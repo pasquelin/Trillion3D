@@ -10,7 +10,7 @@ import { FLAGS_VIEW, viewOf } from '../../../materials/surface/surfaceOutputs.ts
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { reflectionLayout } from '../../rays/view/layouts.ts'
 import { reflectionGroupOf } from '../../translucencyGi/image.ts'
-import type { GpuBounceProbes } from '../probes/probes.ts'
+import type { GpuBounceProbes } from '../../../modules/bounce/probes/probes.ts'
 import {
   FIELD_GATHER_BINDINGS,
   FIELD_GATHER_FORMAT,

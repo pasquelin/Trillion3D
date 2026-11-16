@@ -4,7 +4,7 @@ import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { BOUNCE_ATLAS_FORMAT, TABLE_LANES, TABLE_LAYER, TABLE_WIDTH } from '../atlas.ts'
 import { BOUNCE_CELLS_WGSL, BOUNCE_GRID_STRUCTS_WGSL } from '../gridWgsl.ts'
-import { PROBE_QUEUE_WORDS, QUEUE_WORD_WGSL } from '../probes/probeQueueWgsl.ts'
+import { PROBE_QUEUE_WORDS, QUEUE_WORD_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
 import { BOUNCE_GRID } from '../uniform.ts'
 import {
   FINISH_BINDINGS as F,

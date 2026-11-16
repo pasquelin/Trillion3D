@@ -28,7 +28,7 @@ import {
 import { clearVolumeView } from '../../gpu/core/standIns.ts'
 import { trianglesStageOf } from './trianglesStage.ts'
 import { createGiResources, giSampler, giveBack, resourcesKey } from './resources.ts'
-import { idleExpired } from '../bounce/probes/hold.ts'
+import { idleExpired } from '../../modules/bounce/probes/hold.ts'
 import {
   translucencyGiEndDistanceOf,
   translucencyCacheLight,

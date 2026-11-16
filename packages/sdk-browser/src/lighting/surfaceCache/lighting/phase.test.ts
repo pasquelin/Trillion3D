@@ -122,11 +122,11 @@ test('no pass turns its noise on an image count of its own, so that a view at re
     'the pool keeps its own count for its stamps',
   )
   assert.match(read('../../bounce/uniform.ts'), /integers\[G\.frame\] = phase/)
-  assert.match(read('../../bounce/probes/probeEncode.ts'), /phase \? phase\(\) : frame/)
+  assert.match(read('../../../modules/bounce/probes/probeEncode.ts'), /phase \? phase\(\) : frame/)
   assert.match(
-    read('../../bounce/probes/probes.ts'),
+    read('../../../modules/bounce/probes/probes.ts'),
     /createProbeEncoder\(parts, lights, settings, options\.phase\)/,
   )
-  for (const path of ['../../../frame/prepare/bounce.ts', '../../bounce/probes/hold.ts'])
+  for (const path of ['../../../frame/prepare/bounce.ts', '../../../modules/bounce/probes/hold.ts'])
     assert.match(read(path), /phase: \(\) => lightingPhase\(rt\)/, path)
 })

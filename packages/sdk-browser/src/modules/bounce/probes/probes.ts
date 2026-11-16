@@ -6,15 +6,15 @@ import {
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { createBounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { BOUNCE_SETTINGS, type BounceShape } from '../../../../../sdk-core/src/bounce/contracts.ts'
-import { tableBytes, tableExtent } from '../atlas.ts'
-import { ensureBounceFits } from '../limits.ts'
-import { createBouncePool, type PoolStats } from '../pool/pool.ts'
-import { POOL_SLOT, poolShapeOf, poolWorkWords } from '../pool/poolLayout.ts'
+import { tableBytes, tableExtent } from '../../../lighting/bounce/atlas.ts'
+import { ensureBounceFits } from '../../../lighting/bounce/limits.ts'
+import { createBouncePool, type PoolStats } from '../../../lighting/bounce/pool/pool.ts'
+import { POOL_SLOT, poolShapeOf, poolWorkWords } from '../../../lighting/bounce/pool/poolLayout.ts'
 import { PROBE_QUEUE_WORDS } from './probeQueueWgsl.ts'
 import { lightAtlasFormat, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
-import { createCacheKernels } from '../cache/cacheKernels.ts'
-import type { CacheHitLighting } from '../cache/cacheHitLit.ts'
-import { createRadianceCache, type AfterUpdate } from '../cache/radianceCache.ts'
+import { createCacheKernels } from '../../../lighting/bounce/cache/cacheKernels.ts'
+import type { CacheHitLighting } from '../../../lighting/bounce/cache/cacheHitLit.ts'
+import { createRadianceCache, type AfterUpdate } from '../../../lighting/bounce/cache/radianceCache.ts'
 import { createProbeStorage } from './probeStorage.ts'
 import { createPlacementFollow } from './probeSync.ts'
 import { createProbeEncoder, type ProbeParts, type ProbeScene } from './probeEncode.ts'
@@ -132,7 +132,7 @@ function probeApi(
     uniform: uniform.buffer,
     /** The radiance cache: the maps of the light by direction in every probe, which the screen probes read. */
     cache,
-    /** The cell table, which the passes that look for the probe of a cell read (`../atlas.ts`); what it weighs. */
+    /** The cell table, which the passes that look for the probe of a cell read (`../../../lighting/bounce/atlas.ts`); what it weighs. */
     table: rig.view,
     tableBytes: tableBytes(rig.extent),
     /** After the image's submit: its pool statistics. */

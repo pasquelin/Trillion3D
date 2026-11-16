@@ -3,7 +3,7 @@
 // the bounce does, and read no kernel of it.
 import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { WebgpuBounceState } from '../../frame/backend/state/bounce.ts'
-import type { ProbeHold } from '../bounce/probes/hold.ts'
+import type { ProbeHold } from '../../modules/bounce/probes/hold.ts'
 
 /** What the volume keeps of its own cache between two images; its pool is marked from the cells' mark alone, no image surface. */
 export interface TranslucencyCacheHold extends ProbeHold {

@@ -1,6 +1,6 @@
 import { bounceRigOwed } from './lit.ts'
 import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
-import { createGpuBounceProbes } from '../../lighting/bounce/probes/probes.ts'
+import { createGpuBounceProbes } from '../../modules/bounce/probes/probes.ts'
 import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import { restartIrradianceField } from '../../lighting/bounce/irradianceField/cache.ts'
@@ -148,7 +148,7 @@ function publish(rt: WebgpuPagesRuntime) {
 }
 
 /** Probes follow the placements: the first image after one moved or arrived restarts the series
- *  (`lighting/bounce/probes/probeSync.ts`). One look at the scene's revision when nothing was written. */
+ *  (`modules/bounce/probes/probeSync.ts`). One look at the scene's revision when nothing was written. */
 export function syncBouncePlacements(rt: WebgpuPagesRuntime) {
   const { probes } = rt.bounce
   if (!probes) return

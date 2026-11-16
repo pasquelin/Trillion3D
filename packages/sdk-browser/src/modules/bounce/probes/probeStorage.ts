@@ -1,8 +1,8 @@
 import { arrayView } from '../../../gpu/core/textureViews.ts'
 import type { BounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { constructGpuResources } from '../../../gpu/core/deviceLedger.ts'
-import { createBounceUniform } from '../uniform.ts'
-import { BOUNCE_ATLAS_FORMAT } from '../atlas.ts'
+import { createBounceUniform } from '../../../lighting/bounce/uniform.ts'
+import { BOUNCE_ATLAS_FORMAT } from '../../../lighting/bounce/atlas.ts'
 
 /** Initial probe storage is atomic even when admission refuses the last resource: the levels' uniform, the frame's queue of probes
  *  the pool writes (a storage buffer of `queueBytes`) and the cell table (`atlas.ts`, of `extent`), written as storage by the pool and

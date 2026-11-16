@@ -1,9 +1,9 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
-import { BOUNCE_GRID_STRUCTS_WGSL } from '../gridWgsl.ts'
+import { BOUNCE_GRID_STRUCTS_WGSL } from '../../../lighting/bounce/gridWgsl.ts'
 
 /** Words of a queue entry: the slot, the level, the downsample flag and the probe's rank packed in one, then the three
- *  coordinates of the cell the probe carries and the three floats of its offset from the cell's place (`../pool/poolWgsl.ts` writes them). */
+ *  coordinates of the cell the probe carries and the three floats of its offset from the cell's place (`../../../lighting/bounce/pool/poolWgsl.ts` writes them). */
 export const PROBE_QUEUE_WORDS = 7
 
 /** The packing of a queue entry's first word: the slot in the low 16 bits, the level above it, a bit set where the probe's
@@ -37,7 +37,7 @@ fn packQueued(slot:u32,level:u32,downsampled:bool,rank:u32)->u32{
 )
 
 /**
- * Queue entry `entry`, as the radiance cache's kernels read it (`../cache/`): its slot in the pool, its level, the cell the probe
+ * Queue entry `entry`, as the radiance cache's kernels read it (`../../../lighting/bounce/cache/`): its slot in the pool, its level, the cell the probe
  * carries and its offset from the cell's place (`queuedPosition`: where the probe stands), its rank, whether its map is traced at half its side, and whether the level exists.
  */
 export const QUEUED_PROBE_WGSL = wgslBlock(

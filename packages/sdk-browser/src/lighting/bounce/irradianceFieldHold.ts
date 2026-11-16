@@ -4,7 +4,7 @@
 import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import type { WebgpuBounceState } from '../../frame/backend/state/bounce.ts'
-import type { ProbeHold } from './probes/hold.ts'
+import type { ProbeHold } from '../../modules/bounce/probes/hold.ts'
 import type { FieldMaps } from './irradianceField/maps.ts'
 import type { ProbeOffsets } from './irradianceField/offsets.ts'
 import type { FieldPixels } from './irradianceField/pixels.ts'

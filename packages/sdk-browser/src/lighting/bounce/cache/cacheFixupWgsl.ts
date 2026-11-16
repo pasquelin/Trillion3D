@@ -10,7 +10,7 @@ import {
   type LightAtlasFormat,
 } from '../../../gpu/core/lightAtlasFormat.ts'
 import { bounceBindingsWgsl } from '../gridWgsl.ts'
-import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
+import { QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
 import { CACHE_FIXUP_BINDINGS as B } from './cacheBindings.ts'
 import {
   CACHE_TILE_SIDE,

@@ -2,14 +2,14 @@ import type { BounceCascades } from '../../../../../sdk-core/src/bounce/cascades
 import { probeQueueShapeOf } from '../../../../../sdk-core/src/bounce/contracts.ts'
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { BOUNCE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
-import type { SurfaceHitReads } from '../../surfaceCache/hitWgsl.ts'
-import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
-import type { CacheHitLighting } from '../cache/cacheHitLit.ts'
-import type { RadianceCache } from '../cache/radianceCache.ts'
-import type { BouncePool, MarkSurface, PoolWork } from '../pool/pool.ts'
-import type { createBounceUniform } from '../uniform.ts'
+import type { SurfaceHitReads } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import type { CacheHitLighting } from '../../../lighting/bounce/cache/cacheHitLit.ts'
+import type { RadianceCache } from '../../../lighting/bounce/cache/radianceCache.ts'
+import type { BouncePool, MarkSurface, PoolWork } from '../../../lighting/bounce/pool/pool.ts'
+import type { createBounceUniform } from '../../../lighting/bounce/uniform.ts'
 import type { PlacementBoxes } from '../../../geometry/dag/placement/placementBoxes.ts'
-import type { SkyLightReadSet } from '../../../modules/sky/skyLight/read.ts'
+import type { SkyLightReadSet } from '../../sky/skyLight/read.ts'
 
 /** What the probes read of the scene's placements (`geometry/dag/placement/placementBoxes.ts`, through the selection): their extent, the
  *  levels first centred on it, and the moves that restart the series. The rays march the global distance field, or are cast through the
@@ -23,7 +23,7 @@ export type ProbeParts = {
   cascades: BounceCascades
   pool: BouncePool
   uniform: ReturnType<typeof createBounceUniform>
-  /** The radiance cache: the maps of the probes queued, made after the pass (`../cache/radianceCache.ts`). */
+  /** The radiance cache: the maps of the probes queued, made after the pass (`../../../lighting/bounce/cache/radianceCache.ts`). */
   cache: RadianceCache
 }
 

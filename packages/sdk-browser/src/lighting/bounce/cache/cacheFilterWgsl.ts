@@ -9,7 +9,7 @@ import {
 } from '../../../gpu/core/lightAtlasFormat.ts'
 import { bounceBindingsWgsl } from '../gridWgsl.ts'
 import { POOL_SLOT } from '../pool/poolLayout.ts'
-import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
+import { QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
 import { CACHE_FILTER_BINDINGS as B } from './cacheBindings.ts'
 import {
   CACHE_TILE_SIDE,
