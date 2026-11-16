@@ -38,3 +38,23 @@ test('no chunk goes while the image’s share is unknown, the first the image it
   await built
   assert.deepEqual(landed, [0, 64 * WORKGROUP])
 })
+
+// While the kernel's program compiles, a build goes to the workers whole rather than wait for it (`runtimeFields.ts`) — never on the
+// world's clock, whose fields land in the same images run after run (#1599). Mutants, each red: `|| pace.shareMs() === Infinity` dropped
+// from `ready`; `pipeline.then(done, done)` dropped from `programOf` (never ready).
+test('a kernel’s program is ready once its pipeline landed, and at once on the world’s clock', async () => {
+  const kernel = createVoxelKernel(
+    device().gpu,
+    createImagePace(() => 1),
+  )
+  assert.equal(kernel.ready(), false, 'compiling')
+  await kernel.program
+  assert.equal(kernel.ready(), true, 'landed')
+  assert.equal(
+    createVoxelKernel(
+      device().gpu,
+      createImagePace(() => Infinity),
+    ).ready(),
+    true,
+  )
+})
