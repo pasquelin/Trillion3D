@@ -131,6 +131,16 @@ export function capsuleSourcesOf(rt: WebgpuPagesRuntime): CapsuleSources | undef
   return sources
 }
 
+/** The frame's sources the session `rt` read last let go (`capsuleSourcesOf`): its image's targets, the
+ *  sky light's read and the lightmap, other modules' — a module stopped after an image holds nothing
+ *  through them. The shadows' frame's end and their stop (`endCapsuleImage`, `releaseCapsuleShadows`). */
+export function forgetCapsuleSources(rt: object) {
+  const sources = scans.get(rt)?.sources
+  if (!sources) return
+  sources.depth = sources.flags = sources.gate = undefined as never
+  sources.sky = sources.lightmap = sources.objects = undefined
+}
+
 /** Whether an object of the cut casts capsule shadows of `kind`: indirect, or direct from bodies of
  *  its own. An indexed loop, nothing made: asked at every frame's entry. */
 export function capsuleCasts(rt: WebgpuPagesRuntime, kind: 'direct' | 'indirect') {

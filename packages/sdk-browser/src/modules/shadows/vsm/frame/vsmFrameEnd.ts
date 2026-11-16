@@ -9,6 +9,7 @@ import { vsmDescentRequestsSubmitted } from '../../../../lighting/shadows/vsm/tr
 import { commitOnSubmit, onSettled } from '../../../../gpu/core/frameRetire.ts'
 import { letGoViewPassLights } from '../../../../lighting/shadows/vsm/render/renderViewPasses.ts'
 import { letGoProjectionImage } from './projectionImage.ts'
+import { endCapsuleImage } from '../../capsuleShadows/host.ts'
 
 /** The pages the pool of `vsm` holds are no longer known to be those its cache kept: the next frame
  *  that shadows draws every light uncached, as a pool newly made is, reads no previous frame's
@@ -126,8 +127,10 @@ function letGoImageInputs(scratch: NonNullable<EngineVsm['frameScratch']>) {
 export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
   const vsm = rt.lights.vsm,
     plan = vsm?.plan
-  // The frame's projection context and what its frame named are this frame's alone.
+  // The frame's projection context and what its frame named are this frame's alone, and so is what
+  // the capsule shadows' passes were handed.
   endFrameScratch(vsm)
+  endCapsuleImage(rt)
   if (!vsm || !plan) return
   vsm.plan = undefined
   holdFrameEnd(vsm, encoder)

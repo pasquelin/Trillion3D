@@ -24,6 +24,7 @@ import {
   type CapsuleSources,
   type CapsuleState,
   type CapsuleSunOutput,
+  letGoCapsulePass,
 } from './frame.ts'
 import type { CapsuleLight } from './plan.ts'
 import { writeObjectShapes, type CapsuleObject } from '../../../lighting/capsuleShadows/gather.ts'
@@ -39,6 +40,7 @@ import { frameRecord } from '../../../frame/frameRecord.ts'
 import { drawn } from '../../../lighting/capsuleShadows/indirectRead.ts'
 import {
   capsuleCasts,
+  forgetCapsuleSources,
   capsuleIndirectPlanned,
   capsuleObjectsOf,
   capsuleSettingsOf,
@@ -767,6 +769,36 @@ export function encodeCapsuleIndirectFactors(
   drawn.set(rt, made.drawn)
 }
 
+/** What `h`'s records named of the image let go: the frame's sources — the image's targets, the sky
+ *  light's read, the lightmap, the meshes' fields —, the settings, the image, the data handed and the
+ *  targets drawn into. */
+function letGoImage(h: Held) {
+  const none = undefined as never
+  const { direct, indirectSources: fields, directJob, indirectJob, skyJob, sunOutput } = h
+  direct.sources = direct.options = direct.device = none
+  fields.depth = fields.flags = fields.gate = none
+  fields.sky = fields.lightmap = fields.objects = undefined
+  directJob.sources = directJob.settings = directJob.light = directJob.output = none
+  directJob.scissor = undefined
+  indirectJob.sources = indirectJob.settings = indirectJob.data = none
+  skyJob.sources = skyJob.settings = skyJob.data = skyJob.receiver = skyJob.size = none
+  sunOutput.sunMask = none
+}
+
+/**
+ * THE END OF A SESSION'S IMAGE FOR ITS CAPSULE SHADOWS, once every pass of it is encoded (`finishVsmFrame`, the shadows' frame end): what
+ * the records the passes were handed named of the image let go — the frame's sources (`forgetCapsuleSources`), the session's jobs
+ * (`letGoImage`), the last pass's (`letGoCapsulePass`) and the targets drawn into —, so a module stopped between two images (the baked
+ * light's lightmap, the sky's read) is named by none of them; the next image writes them again before it reads them.
+ */
+export function endCapsuleImage(rt: WebgpuPagesRuntime) {
+  forgetCapsuleSources(rt)
+  const h = held.get(rt)
+  if (h) letGoImage(h)
+  letGoCapsulePass()
+  layerTarget.view = clearLayer.view = factorsClear.view = factorsTarget.view = undefined as never
+}
+
 /**
  * All the session `rt` holds of the capsule shadows given back on its handle of the device `device`, retired where an image may still name
  * it — the view the passes draw through (`CapsuleView`), the local lights' layers the one-pass projection reads, the indirect factors' texture
@@ -776,6 +808,9 @@ export function encodeCapsuleIndirectFactors(
 export function releaseCapsuleShadows(rt: object, device: GPUDevice) {
   drawn.delete(rt)
   const h = held.get(rt)
+  if (h) letGoImage(h)
+  forgetCapsuleSources(rt)
+  letGoCapsulePass()
   held.delete(rt)
   h?.state.view?.dispose()
   const layers = h?.layers
