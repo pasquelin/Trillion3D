@@ -25,11 +25,11 @@ function vectorInterpTo(
 }
 
 /**
- * The arm's location lag (`UpdateDesiredArmLocation`): `previous`, the origin the
+ * The arm's location lag: `previous`, the origin the
  * arm stood at last, brought toward `origin` over `delta` seconds at `speed`, written into
  * `previous`. Past `maxStep` seconds with `substep`, the way is cut in steps of `maxStep` at most,
  * each toward a target moving on the straight line from `previous` to `origin`; otherwise one
- * `VInterpTo` over the whole `delta`. Then, with `maxDistance` above 0, it is held that close to
+ * step over the whole `delta`. Then, with `maxDistance` above 0, it is held that close to
  * `origin`. Returns whether it was held so.
  */
 export function lagLocation(

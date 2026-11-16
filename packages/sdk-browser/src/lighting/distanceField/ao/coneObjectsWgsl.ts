@@ -15,7 +15,7 @@ export const CULLED_TILE_DATA_STRIDE = 2
 
 /** The options of the cone trace against one mesh. */
 export interface ConeObjectsShape {
-  /** The global field traces the rest of the cone (`GlobalMaxOcclusionDistance` above zero and a field to read). */
+  /** The global field traces the rest of the cone (the global reach above zero and a field to read). */
   global: boolean
   /** A cone climbs to the coarser mips of the field away from the surface. */
   traverseMips: boolean

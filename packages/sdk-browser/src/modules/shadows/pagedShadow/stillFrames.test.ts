@@ -1,7 +1,7 @@
 // A still scene asks nothing new of the device (S20): every bind group of the shadow passes is
 // made once a frame set — the two sets in turn — and kept while what it binds stays; an upload
 // sends only what changed, so once its lights have settled — a new light counts as moving for its
-// first 10 frames (`LightActiveFrameCount`), its maps' bias easing back meanwhile — a frame
+// first 10 frames (`shadowLightActiveFrameCount`), its maps' bias easing back meanwhile — a frame
 // writes none of them (`planFrames.fixture.ts`).
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import test from 'node:test'

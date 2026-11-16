@@ -173,7 +173,7 @@ test('a frame with no rectangle light asks for the resolve with no rectangle cod
   assert.equal(directLightResources(rt).rectless, true)
 })
 
-test('a frame asks for the shadow read of the kinds its shadowed lights are, never a slot (`ShadowKinds`)', () => {
+test('a frame asks for the shadow read of the kinds its shadowed lights are, never a slot', () => {
   const b = harness()
   const rt = {
     ...bareRuntime(b),

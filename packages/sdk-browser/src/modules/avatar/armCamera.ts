@@ -70,7 +70,7 @@ function planArm(plan: ArmPlan, s: ArmCameraSettings) {
   plan.step = Math.max(s.armLagMaxTimeStep, LEAST_STEP)
 }
 
-/** `out` = the rotator the arm aims at (`GetTargetRotation`): the look's or the parent's, each axis
+/** `out` = the rotator the arm aims at: the look's or the parent's, each axis
  *  it does not inherit held — the pitch at `armPitch`, else level. */
 function targetRotation(out: Float64Array, mount: ArmMount, s: ArmCameraSettings) {
   const from = (s.armFollowsLook ? mount.look : mount.parent).rotator

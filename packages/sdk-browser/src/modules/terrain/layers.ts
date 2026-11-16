@@ -24,7 +24,7 @@ export type TerrainLayer = {
   /** What its quads are made of where it dominates. Left out, the terrain's. */
   physicalMaterial?: TerrainPhysicalMaterial
   /** The least weight, 0 to 1, that lets it dominate a quad for the physics
-   *  (`MinimumCollisionRelevanceWeight`). @defaultValue 0 */
+   *  @defaultValue 0 */
   minimumWeight?: number
 }
 

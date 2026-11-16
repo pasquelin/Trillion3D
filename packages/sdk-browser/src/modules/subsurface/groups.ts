@@ -33,7 +33,7 @@ interface Kernel {
 }
 
 /** The groups of an image's passes over the resources it names: the common one, the buffers', and one of textures for each pass —
- *  the history's states (not read, or read from one of the pair and the other written, `HistoryState`) in the passes that read it. */
+ *  the history's states (not read, or read from one of the pair and the other written) in the passes that read it. */
 export interface SubsurfaceGroups {
   common: GPUBindGroup
   tiles: GPUBindGroup

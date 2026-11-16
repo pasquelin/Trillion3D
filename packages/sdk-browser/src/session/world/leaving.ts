@@ -3,7 +3,7 @@
  * as it was until everything that set brought draws, then let go in the write that shows them
  * (`contents.ts`, `handOver`), what came held hidden meanwhile — never drawn beside what it
  * replaces —, as the GPU scene applies the removals and the adds queued between two frames
- * together, before the frame that draws them (its `PrimitiveUpdates`). A page that
+ * together, before the frame that draws them. A page that
  * replaces a mesh by its rebuilt copy, or a model by its reload, in one frame never shows an image
  * with neither, nor one with both: the copy's resource is cut off the frame and joins the session
  * over the frames that follow (`joinNextFrame.test.ts`) — a model's join, the pages that cover it
@@ -88,8 +88,7 @@ export function leave(
  * `before`, which awaited a node the set of `list` took away, waits with `list` from now on: what
  * it took away, with the rest it brought — each one's walk kept — but those the set takes away
  * (`taken`), awaited by none, let go with it; and its wait so far, the longer kept — a set rebuilt
- * every frame is bounded still. Its warm-up is not kept: what `list` brought warms its own frames, one new to it warmed from the start
- * (`WarmupLastRequestedFrame`).
+ * every frame is bounded still. Its warm-up is not kept: what `list` brought warms its own frames, one new to it warmed from the start.
  */
 function handOn(before: Leaving, list: Leaving, taken: ReadonlySet<Object3D>) {
   for (const leaver of before.leavers) list.leavers.add(leaver)

@@ -30,7 +30,7 @@ export interface CubemapShared {
 export const cubemapPipelinesOf = (shared: CubemapShared) =>
   (shared.pipelines ??= createCubemapPipelines(shared.device, shared.failed))
 
-/** The capture of one cube: the source (`w` 0) or the blend's destination (`w` 1, `SetCubemapBlend`), each its own
+/** The capture of one cube: the source (`w` 0) or the blend's destination (`w` 1), each its own
  *  filtered cube and harmonics, captured in a frame of its own (they share the copy's block). */
 export interface CubemapHolds {
   readonly w: 0 | 1

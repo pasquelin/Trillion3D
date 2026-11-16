@@ -64,7 +64,7 @@ import {
  * masks, the lights, the factors and the traces.
  */
 
-/** The factor above which a texel sees its light (`IsVisibleToLight`): a texel under it is settled. */
+/** The factor above which a texel sees its light: a texel under it is settled. */
 const SHADOW_VISIBLE_ABOVE = 0.01
 /** The most a colour channel of a texel's factor holds in the colour format: 5 bits. */
 const SHADOW_CHANNEL_MAX = 31
@@ -123,7 +123,7 @@ fn facesLightCentre(rank:u32,light:DirectLight,P:vec3f,N:vec3f,standalone:bool)-
 
 /** What differs between the formats in the mask's helpers: the type of a texel's factor and its values for none of the light and
  *  all of it, whether it is visible to its light
- *  (`IsVisibleToLight`: any channel above the threshold) or reaches the texel at all, its bits and back, and the share of a light
+ *  (any channel above the threshold) or reaches the texel at all, its bits and back, and the share of a light
  *  pattern's colour it takes. The grey format keeps the factor a scalar, the mean of the function's channels; the colour one
  *  keeps the function's colour, each channel on 5 bits. */
 const SHADOW_FORMAT_PARTS = {

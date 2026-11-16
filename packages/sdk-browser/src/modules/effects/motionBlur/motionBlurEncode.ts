@@ -10,7 +10,7 @@ import type { Kit } from './motionBlurVariants.ts'
 import type { MotionBlurTargets } from './motionBlurTargets.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
-/** The groups the passes of one blur are bound with (`MotionBlurSet`). */
+/** The groups the passes of one blur are bound with. */
 export type MotionBlurGroups = {
   flatten: GPUBindGroup
   /** The spread by reading the neighbours. */

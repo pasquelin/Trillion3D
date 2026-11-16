@@ -217,8 +217,7 @@ type ContentsState = {
  *  this frame never drawn —, and its joins hide its rows (`ModelJoins.told`) as the change set that
  *  took it away lets it go (`letModelGo`): at the next prologue, or once what that set brought
  *  draws, the destroyed model drawn meanwhile as it stood, never read — as the GPU scene deletes a
- * primitive in the update that applies its removal (
- *  `DeletedPrimitiveSceneInfos`). Disposed, the world is told nothing and owes nothing: the call a
+ *  primitive in the update that applies its removal. Disposed, the world is told nothing and owes nothing: the call a
  *  model keeps of it holds none of its tables. */
 function createModelWatch() {
   const ref: { state: ContentsState | null } = { state: null }

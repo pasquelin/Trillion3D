@@ -17,7 +17,7 @@ const vInterp = (current: number[], target: number[], delta: number, speed: numb
   return current.map((value, k) => value + gap[k] * share)
 }
 
-/** `UpdateDesiredArmLocation`'s location lag: `previous` toward `origin` over `delta`, in sub-steps
+/** The arm's location lag: `previous` toward `origin` over `delta`, in sub-steps
  *  of `maxStep` when `substep`. */
 function zUpLag(
   previous: number[],
@@ -75,7 +75,7 @@ test('the location lag steps the camera in sub-steps, frame by frame', () => {
   }
 })
 
-test('the lag snaps to the origin as `VInterpTo` does, once the gap’s length is under 0.1 mm, never axis by axis', () => {
+test('the lag snaps to the origin once the gap’s length is under 0.1 mm, never axis by axis', () => {
   for (const [side, snaps] of [
     // 0.08 mm on two axes: each under 0.1 mm, the gap 0.113 mm long; 0.06 mm: 0.085 mm long.
     [0.8e-4, false],
@@ -110,7 +110,7 @@ test('a lag turned on starts from where the arm stood the frame before', () => {
   )
 })
 
-test('`armLagMaxDistance` holds the lagged origin that close, as `GetClampedToMaxSize`', () => {
+test('`armLagMaxDistance` holds the lagged origin that close', () => {
   const arm = armOf({ armLength: 0, armLag: true, armLagSpeed: 1, armLagMaxDistance: 0.25 })
   const { out } = arm
   arm.place(mountAt([0, 0, 0]), 0)

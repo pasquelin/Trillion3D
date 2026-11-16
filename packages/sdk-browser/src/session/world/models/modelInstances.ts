@@ -121,8 +121,8 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
     this.#seed = seed
     this.#rewrite()
   }
-  /** Metres from the eye to the centre of a copy's bounds at which its fade begins (the
-   *  reference's `InstanceStartCullDistance`), down to nothing left at `maxDrawDistance`: what a
+  /** Metres from the eye to the centre of a copy's bounds at which its fade begins,
+   *  down to nothing left at `maxDrawDistance`: what a
    *  graph's `perInstanceFadeAmount` reads, both at the view's distance scale; 0, the default, from
    *  the eye on. No fade without a `maxDrawDistance`. */
   get instanceStartCullDistance() {

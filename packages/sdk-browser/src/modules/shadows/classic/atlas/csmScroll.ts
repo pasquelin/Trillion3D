@@ -16,7 +16,7 @@ export type CascadeCacheMode =
   /** The cache is drawn again with the static casters, then copied, then the movable casters drawn. */
   | 'refresh'
 
-/** The settings that choose the mode ( as `enabled`). */
+/** The settings that choose the mode. */
 export interface CascadeCacheSettings {
   readonly enabled: boolean
   readonly overlapAreaThrottle: number

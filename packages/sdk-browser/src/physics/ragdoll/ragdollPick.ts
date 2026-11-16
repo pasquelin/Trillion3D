@@ -1,7 +1,5 @@
 /**
- * A ray against a ragdoll's guides (`helper.ragdoll`), as the Physics Asset editor picks a body or
- * a constraint by their hit proxies (`HPhysicsAssetEditorEdBoneProxy`,
- * `HPhysicsAssetEditorEdConstraintProxy`): each capsule met exactly — its cylinder and its two
+ * A ray against a ragdoll's guides (`helper.ragdoll`), which picks a body or a constraint: each capsule met exactly — its cylinder and its two
  * caps —, each joint's cone by the triangles of its drawn surface, open at its base, the nearest met
  * winning, a hidden one passed by. Read in each guide's own frame, its pose as it stands, on the
  * CPU: a few dozen shapes; nothing allocated but the answer.

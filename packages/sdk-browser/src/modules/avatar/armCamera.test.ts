@@ -1,5 +1,4 @@
-// The arm camera's rotation and reach, as and
-// `UpdateDesiredArmLocation` place it: what it follows, axis by axis; its offsets; its probe; its
+// The arm camera's rotation and reach: what it follows, axis by axis; its offsets; its probe; its
 // lag markers drawn through the world's guides.
 import test from 'node:test'
 import assert from 'node:assert/strict'

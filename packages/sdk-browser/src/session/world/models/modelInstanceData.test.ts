@@ -1,7 +1,7 @@
 // What a copy of a model's instances carries to its surfaces' graphs (`PlacementRows.instanceData`):
 // the `i`-th number of the sequence its object's seed starts, and the fade group of the distances its fade
-// runs between (`InstanceStartCullDistance`, `InstanceEndCullDistance`, read by
-// `PerInstanceFadeAmount`; none without an end). A write of the seed or of the distances writes every
+// runs between (read by
+// `perInstanceFadeAmount`; none without an end). A write of the seed or of the distances writes every
 // copy again; the object destroyed gives its rows back carrying none. Both are the copies' family's.
 import test from 'node:test'
 import assert from 'node:assert/strict'

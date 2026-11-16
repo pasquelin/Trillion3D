@@ -38,7 +38,7 @@ const READ = new Float64Array(1)
  * physics, a avatar's controller, the frame hooks' `delta` and `time`, and the world's sounds. Paused, it
  * stands and every one of them with it: the world is still drawn, its
  * camera moved by the page or a gesture, the image's own clock runs. Dilated, a real second lives `timeDilation` of the
- * world's (`SetGlobalTimeDilation`). Each frame's real seconds —
+ * world's. Each frame's real seconds —
  * the display's interval, bounded after a pause of the loop, or the fixed time step — are mapped
  * here, from the time and real seconds of its last change: never a sum of dilated steps that
  * drifts. The time only moves on: no seek, which no clocked part of the world could

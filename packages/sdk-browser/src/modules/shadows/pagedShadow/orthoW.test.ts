@@ -127,7 +127,7 @@ test("an orthographic view's first level follows its box, then the bias: never b
 test("an orthographic view's resolution bias takes a projection scale of 1, whatever its width", () => {
   // Width: its 10 m box doubled in centimetres, 2000 px; 0.5 level-0 texels over 16384 / 2000 of them.
   const expected = Math.log2((0.5 * 16384) / 2000)
-  // The setting's bias for a sun at rest is added to it (`InterpolateResolutionBias`) and the sum held
+  // The setting's bias for a sun at rest is added to it and the sum held
   // to 0 or more: with the setting at 0 the bias is the screen's alone, with the default's -1.5 it is
   // lower by that.
   const none = {

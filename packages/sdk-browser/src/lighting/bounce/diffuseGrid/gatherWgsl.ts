@@ -81,7 +81,7 @@ export const fieldGatherEntries = (light: LightAtlasFormat = WORD_LIGHT_FORMAT) 
  *  then `x` whether the field places probes adaptively, `y` the mask of the tile of pixels one of which reports the interpolation misses and `zw` that pixel's place in the tile. */
 export const FIELD_GATHER_PARAM_WORDS = 12
 
-/** The weight a probe is never given less than, and the one under which the interpolation has failed (`MinWeight`, `* 8 * 1.5`). */
+/** The weight a probe is never given less than, and the one under which the interpolation has failed (times `8 * 1.5`). */
 const MIN_WEIGHT = 0.0001
 
 /** The declarations of the gather: the surface, the maps, the parameters, the outputs and the pool's buffers, and the constants of the pool's slots. */
@@ -191,7 +191,7 @@ fn fieldProbe(sum:FieldSum,slot:u32,probePosition:vec3f,P:vec3f,S:vec3f,N:vec3f,
  }
  weight=max(weight*max(chebyshev,0.05),FIELD_MIN_WEIGHT);
  if(weight<0.2){weight*=weight*weight/0.04;}
- // A probe inside a surface (invalid) weighs a thousandth, never under the minimum (RWProbeValid).
+ // A probe inside a surface (invalid) weighs a thousandth, never under the minimum.
  weight=max(weight*max(select(0.0,1.0,probeValid[slot-1u]!=0u),0.001),FIELD_MIN_WEIGHT)*trilinear;
  // An adaptive probe that weighs on the pixel the feedback tile picks is read: the pool keeps it (the frame it was last read).
  if(adaptiveUsed&&weight>FIELD_MIN_WEIGHT){poolSlots[(slot-1u)*FIELD_SLOT_WORDS+FIELD_SLOT_USED]=bounce.frame.z;}
@@ -292,13 +292,13 @@ fn fieldGather(@builtin(global_invocation_id) id:vec3u){
 }`
 
 /**
- * THE GATHER OF THE DIFFUSE GRID, a thread a pixel of the image at the reduction `z` (`GetDiffuseGridInterpolatedLighting`, `InterpolateIrradianceProbesToPixelsCS`): the level of probes
+ * THE GATHER OF THE DIFFUSE GRID, a thread a pixel of the image at the reduction `z`: the level of probes
  * that covers the pixel's point (`cacheCoverage`, chosen with the pixel's noise), and, from the point moved off the surface — along the normal (a fifth) and toward the eye (up to four fifths, the less the nearer the eye is than a cell),
  * by three quarters of a cell times `diffuseGridProbeOcclusionBias` — the eight probes round it, each weighed: by its place trilinearly (never under a thousandth), by how much it faces the surface (the square of the half of one plus the
  * cosine, plus a fifth), by the Chebyshev bound that the point is not behind a surface of the probe's own map (the visibility the cube of its variance gives, never under a twentieth, the probe's own minimum
  * under it, a weight under a fifth crushed by its square over the fifth's), the weight of a probe inside a surface (its validity) a thousandth at most. A cell's adaptive probes weigh as its own does, at the cell's trilinear share. The irradiance of the probe along the normal
  * (its map read bilinearly at the normal's equal-area point) and, where the pixel's roughness asks it, the radiance along the reflection at the cone's level of detail, are averaged in square roots by the weights and squared back. A pixel past the
- * levels takes the sky light's; a pixel whose weights are all under the minimum's eight and a half answers none (alpha zero) and, where it is the pixel of its tile the frame picks, counts the miss for the nearest cell, which takes an adaptive probe once it counted enough (`fieldMiss`). The pixel's rough specular is its diffuse light by the share its roughness gives (`DiffuseLerp`).
+ * levels takes the sky light's; a pixel whose weights are all under the minimum's eight and a half answers none (alpha zero) and, where it is the pixel of its tile the frame picks, counts the miss for the nearest cell, which takes an adaptive probe once it counted enough (`fieldMiss`). The pixel's rough specular is its diffuse light by the share its roughness gives.
  */
 export const fieldGatherProgram = (light: LightAtlasFormat = WORD_LIGHT_FORMAT) =>
   wgslProgram(

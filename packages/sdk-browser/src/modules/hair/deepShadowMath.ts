@@ -14,7 +14,7 @@ export const HAIR_DEEP_SHADOW_TILE_BINS = 6
 export const HAIR_DEEP_SHADOW_MIN_NEAR = 0.01
 /** The words of a slot's light (`DeepLight`). */
 export const HAIR_DEEP_SHADOW_LIGHT_WORDS = 8
-/** The bytes of a slot's view info (`DeepShadowViewInfo`). */
+/** The bytes of a slot's view info. */
 export const HAIR_DEEP_SHADOW_VIEW_INFO_BYTES = 160
 
 /** The settings of the deep shadows (`hairDeepShadow*`, `hairShadowRasterizationScale`). */

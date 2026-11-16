@@ -22,7 +22,7 @@ import { PAGED_SHADOW_TABLES_PER_ROW, type PagedShadowLayout } from './layout.ts
 // ---- Page bits -----------------------------------------------------------------------------------
 /** A page the view asked: a pixel's, a froxel's or a coarse page (`pagedShadowRequestPage`). */
 export const PAGED_SHADOW_PAGE_PRIMARY = 1 << 16
-/** A page a finer level's page falls back on, asked for the filter (`PropagateFilterableRequests`). */
+/** A page a finer level's page falls back on, asked for the filter. */
 export const PAGED_SHADOW_PAGE_SECONDARY = 1 << 17
 /** The bits of a request a page holds and is compared in: a different one draws the page again whole. */
 export const PAGED_SHADOW_PAGE_AUX_MASK = PAGED_SHADOW_PAGE_FINE | PAGED_SHADOW_PAGE_PRIMARY | PAGED_SHADOW_PAGE_SECONDARY

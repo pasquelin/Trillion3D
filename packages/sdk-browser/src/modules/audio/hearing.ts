@@ -131,8 +131,7 @@ function focusOn(settings: SoundAttenuation, ears: Ears, distance: number) {
 }
 
 /** The level the shape, its falloff and the focus leave, and the air's cutoff, into `heard`: in
- *  focus or out of it, the distance scaled by the focus's scales mixed by its factor
- *  (`GetFocusDistanceScale`), 1 while the attenuation asks no focus. */
+ *  focus or out of it, the distance scaled by the focus's scales mixed by its factor, 1 while the attenuation asks no focus. */
 function shaped(settings: SoundAttenuation, ears: Ears, m: ArrayLike<number>, distance: number) {
   if (!read(settings, D, 'focus')) {
     heard.gain = shapeGain(settings, m, offset)

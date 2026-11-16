@@ -35,7 +35,7 @@ const DRAW_STEPS = STREAM_STEPS.map(
 /**
  * THE LATTICE a noise's cells are laid on, which the noise (`NOISE_WGSL`) and the vector noise
  * (`VECTOR_NOISE_WGSL`) share: a position wrapped to the tile it repeats in (`mgNoiseWrap`), and the
- * point of a cell, jittered by the cell's hash (`mgNoiseJitter`, `VoronoiCornerSample`): on a
+ * point of a cell, jittered by the cell's hash (`mgNoiseJitter`): on a
  * sphere of 0.2588 a cell at quality 1 or 2, of 0.3090 at 3 — so that the cells searched hold the
  * nearest point —, anywhere in the cell at 4.
  */
@@ -242,9 +242,9 @@ const nearestPoint = (cell: string, o: string, at: string, base: string) =>
 
 /**
  * THE FUNCTIONS of a `vectorNoise` node, beside the noise's: a random colour
- * for each unit cell of the lattice, each channel 0 to 1 (`mgVectorCellnoise`, `VNF_CellnoiseALU`:
+ * for each unit cell of the lattice, each channel 0 to 1 (`mgVectorCellnoise`:
  * the hash of the cell, `rand3dPcg16`), and the point nearest to the position among the points
- * jittered in the cells, with its distance (`mgVectorVoronoi`, `VNF_VoronoiALU`: the search of the
+ * jittered in the cells, with its distance (`mgVectorVoronoi`: the search of the
  * noise's Voronoi, `voronoiSearch`, its candidate kept): every position of one Voronoi cell finds
  * the same point, the cell's identifier — at quality 3, and for the half-cell points at 2, in the
  * lattice half a cell over, its position plus 0.5 on each axis.

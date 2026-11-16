@@ -205,7 +205,7 @@ function encodeCompose(
 }
 
 /** The image `shown` laid over the scene copy behind the water, `target` of `width` by `height` texels, `depth` its linear depth, `factor` times fewer pixels a side
- *  than the image (`VolumetricComposeOverScene` under the water): the clouds the water refracts. Nothing while its program compiles,
+ *  than the image, under the water: the clouds the water refracts. Nothing while its program compiles,
  *  which the draw never asks: made ahead (`cloudProgramsReady`), the session's first image waits for it and no later one does, its
  *  landing drawing every view again (`cloudViewProgramsOf`'s `settled`). */
 function encodeComposeBehindWater(

@@ -1,6 +1,6 @@
 // A compiled model's surface (`model.surface()`): its cook's every collider at each node placing it,
 // in the model's frame, read once a model; and the queries made of it at once — a ray and a box
-// (`overlapNow`, `OverlapBlockingTestByChannel`) —, at each world a model stands at: a placement
+// (`overlapNow`) —, at each world a model stands at: a placement
 // moved, scaled, mirrored (a model's instances at their copies: `surfaceCopies.test.ts`); a hidden
 // model, one `skip` names and one whose surface was not read pass by.
 import test from 'node:test'

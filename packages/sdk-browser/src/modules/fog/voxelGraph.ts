@@ -20,7 +20,7 @@ import { FOG_BINDING } from '../../lighting/fog/bindings.ts'
  * The programs of the objects of an image — the distinct graphs, by the text they compile to — are
  * the functions of one voxelisation program (`voxelGraphWgsl`), made when the set changes
  * (`FogGraphResources.programOf`); an object names its program by its place in the set and its values
- * by their texel in one buffer (`GraphValues`), which the program reads like the material table.
+ * by their texel in one buffer (`voxelGraphValues`), which the program reads like the material table.
  * An object whose graph does not compile adds what its material gives.
  */
 export interface VolumeProgram {

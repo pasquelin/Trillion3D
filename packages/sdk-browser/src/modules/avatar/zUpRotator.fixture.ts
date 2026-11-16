@@ -6,7 +6,7 @@ type Quat = [number, number, number, number]
 const DEG_TO_RAD = Math.PI / 180,
   RAD_TO_DEG = 180 / Math.PI
 
-/**: degrees into (−180, 180]. */
+/** `angle`, degrees, into (−180, 180]. */
 function normalizeAxis(angle: number) {
   let clamped = angle % 360
   if (clamped < 0) clamped += 360
@@ -42,7 +42,7 @@ export function rotatorOfZUp([x, y, z, w]: Quat): Rotator {
   ]
 }
 
-/**: `Slerp_NotNormalized`, then normalised. */
+/** `a` toward `b` by `t`, along the arc under a cosine of 0.9999, then normalised. */
 function zUpSlerp(a: Quat, b: Quat, t: number): Quat {
   let cosom = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
   const sign = cosom >= 0 ? 1 : -1
@@ -69,7 +69,7 @@ function zUpQInterpTo(current: Quat, target: Quat, delta: number, speed: number)
   return zUpSlerp(current, target, Math.min(1, Math.max(0, speed * delta)))
 }
 
-/** The rotation lag of `UpdateDesiredArmLocation`: `previous` toward `desired` over `delta`. */
+/** The arm's rotation lag: `previous` toward `desired` over `delta`. */
 export function zUpRotationLag(
   previous: Rotator,
   desired: Rotator,

@@ -14,7 +14,7 @@ import { HALF_PI, PI, TAU } from '../../../../math/src/constants.ts'
 
 export const SMALL_TOLERANCE = 1e-4
 
-/** Under this cosine follows the arc, above it the chord (`Slerp_NotNormalized`). */
+/** Under this cosine follows the arc, above it the chord. */
 const ARC_COSINE = 0.9999
 
 /**'s `SINGULARITY_THRESHOLD`: past this half sine of the pitch the yaw and the
@@ -131,7 +131,7 @@ function interpOnce(
 }
 
 /**
- * The arm's rotation lag (`UpdateDesiredArmLocation`): `previous`, the rotator the
+ * The arm's rotation lag: `previous`, the rotator the
  * arm turned to last, brought toward `desired` over `delta` seconds at `speed`, written into
  * `previous`. Past `maxStep` seconds with `substep`, the way is cut in steps of `maxStep` at most,
  * each toward a target that moves on a straight line of rotator from `previous` to `desired` (their

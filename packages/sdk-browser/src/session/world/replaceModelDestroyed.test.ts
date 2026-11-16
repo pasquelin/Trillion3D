@@ -2,8 +2,7 @@
 // stood — its rows, its cells — until its copy is drawn whole, then let go in the write that draws
 // the copy, never read again: no image without either, none with both, no error, its rank given
 // back once the world forgot it (`contents.ts`, `createModelWatch`), as the GPU scene deletes a
-// primitive in the update that applies its removal (
-// `DeletedPrimitiveSceneInfos`). Destroyed with nothing in its place, it leaves at once; its world
+// primitive in the update that applies its removal. Destroyed with nothing in its place, it leaves at once; its world
 // disposed meanwhile, its rank is given back all the same. The engine's own session over the mock
 // device, on the full compiles of the repository's test scenes (`models/compiledModel.fixture.ts`),
 // the copy's files coming slowly.

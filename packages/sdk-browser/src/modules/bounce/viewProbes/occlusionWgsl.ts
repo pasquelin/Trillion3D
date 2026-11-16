@@ -106,7 +106,7 @@ fn spHorizonCos(at:vec2f,P:vec3f,V:vec3f,depth:f32,invForeground:f32,low:f32,cur
   )
 
 /**
- * THE LIGHT A SAMPLE GIVES (`spHorizonLight`), the short-range global illumination's step (`UpdateOccludedHorizonForStep`): a sample of the depth at \`at\`, its point \`Q\`, raises the light's horizon
+ * THE LIGHT A SAMPLE GIVES (`spHorizonLight`), the short-range global illumination's step: a sample of the depth at \`at\`, its point \`Q\`, raises the light's horizon
  * (`lit`, the cosine of its angle from the view vector `V`) when its direction \`toSample\` is above it; the share of the horizon it raises (the angles' difference over pi), the cosine of the
  * pixel's normal with the direction, a fade for the samples in front of the search (twice the foreground distance) and the search's own (`fade`) weigh the colour the last image lit it with
  * (`spSampleColor`) by the cosine of the sample's normal with the way back; the colour joins the light in \`xyz\`, the horizon so far in \`w\`.

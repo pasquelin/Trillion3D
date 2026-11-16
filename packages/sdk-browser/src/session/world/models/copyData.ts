@@ -50,8 +50,7 @@ function randomsOf(model: ModelInstances) {
 const inverse = new Float64Array(MATRIX_VALUES)
 
 /** The centre of `model`'s box — the whole copy's, every mesh of it — in the frame of a mesh posed
- *  by `local` within the model: what each of the copy's meshes measures its fade to, as the
- *  reference measures an instance's to its `LocalBoundsCenter`; the mesh's origin for an empty box. */
+ *  by `local` within the model: what each of the copy's meshes measures its fade to; the mesh's origin for an empty box. */
 function centreIn(model: ModelInstances, local: ArrayLike<number>) {
   const { min, max } = model.bounds,
     centre = new Float64Array(3)

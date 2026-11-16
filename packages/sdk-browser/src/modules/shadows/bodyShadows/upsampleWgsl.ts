@@ -7,7 +7,7 @@ import { UPSAMPLE_BINDINGS as B } from './layout.ts'
 
 /**
  * THE UPSAMPLE: the shadow factors, worked out at a fraction of the image, put back at the image's resolution by a draw of the tiles that
- * met a shape (`BodyShadowProgram` wrote their counts; a tile with none is collapsed to a point and draws nothing).
+ * met a shape (the shadow program wrote their counts; a tile with none is collapsed to a point and draws nothing).
  *
  * Each pixel reads the four factors around it and weighs each by its distance in the grid, by the likeness of the depth it was worked out
  * at to the pixel's own (the inverse of their difference), and drops the neighbours that are no shadow and lie where no shadow was

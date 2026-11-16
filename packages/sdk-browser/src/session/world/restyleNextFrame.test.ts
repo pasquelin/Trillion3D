@@ -1,8 +1,5 @@
 // A drawn mesh given another geometry or material in a running world is never missing from an
-// image: it draws the look it wore until its new one draws, then the new one alone, as a primitive
-// whose render state is created again keeps its proxy drawn while the pipeline states of its new
-// materials precache (`FPSOPrecacheComponentData`, `UseFallbackMaterialUntilPSOPrecached`, the
-// previous look standing for the fallback). The new look is in the image of the frame that
+// image: it draws the look it wore until its new one draws, then the new one alone. The new look is in the image of the frame that
 // follows the work it waits on: its resource cut — the next frame, as a mesh added is
 // (`joinNextFrame.test.ts`) —, and the pipelines of a class it brings compiled; frames are not
 // held meanwhile. Its row joins the session's cut in the change list of the frame that draws it
