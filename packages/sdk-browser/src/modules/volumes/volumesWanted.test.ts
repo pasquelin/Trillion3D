@@ -54,7 +54,7 @@ function codeDraws(has: readonly Dimension[]) {
   const file = pendingReader()
   const rt = runtimeOf(has, file)
   const frame = { device: rt.gpu.device, encoder: {}, cam: {} } as never
-  for (const point of IMAGE_POINTS) passSlot.encode(rt, point, frame)
+  for (const point of IMAGE_POINTS) passSlot.encode!(rt, point, frame)
   return states.has(viewKey(rt.gpu)) || file.reads() > 0
 }
 
