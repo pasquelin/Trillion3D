@@ -28,10 +28,9 @@ export interface GraphCalls {
    */
   check(graph: MaterialGraph, options?: GraphReadingOptions): Promise<GraphProblem[]>
   /**
-   * What `graph` costs compiled as the pass of its domain compiles it (a surface for `options`), as
-   * the reference's material stats show it: the instructions and the texture reads of the stage
-   * that places the vertices and of the stage that shades the pixels, the samplers and the textures
-   * it takes against the most there may be.
+   * What `graph` costs compiled as the pass of its domain compiles it (a surface for `options`):
+   * the instructions and the texture reads of the stage that places the vertices and of the stage
+   * that shades the pixels, the samplers and the textures it takes against the most there may be.
    * @param graph - The graph to cost.
    * @param options - How a surface wearing it blends and whether it is lit.
    * @returns Its cost by stage and its samplers and textures.
@@ -40,10 +39,9 @@ export interface GraphCalls {
    */
   cost(graph: MaterialGraph, options?: GraphReadingOptions): Promise<GraphCost>
   /**
-   * The value the parameter `name` takes where `graph` is drawn, as Unreal's
-   * `GetScalarParameterValue`, `GetVectorParameterValue` and `GetTextureParameterValue` read it: the
-   * one written to it (`graph.set`) — an instance's own, else the nearest of its parents' —, else
-   * the default of its first node of that name, a node of a function the graph calls among them.
+   * The value the parameter `name` takes where `graph` is drawn: the one written to it
+   * (`graph.set`) — an instance's own, else the nearest of its parents' —, else the default of its
+   * first node of that name, a node of a function the graph calls among them.
    * @param graph - The graph, an instance's (`material.instance(parent).graph`) among them.
    * @param name - The parameter's name.
    * @returns Its value: a number, the numbers of a vector, a texture, or a sparse volume's scene

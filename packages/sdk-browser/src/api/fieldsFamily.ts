@@ -34,11 +34,11 @@ export type {
 
 /**
  * The fields by name, loaded (`fields()`): a field named at run time — by a form, a saved file, an
- * agent —, as Unreal's Details panel writes a property by its name, read and written at the call,
- * through the very member a page's code writes — a colour set in place, the same bounds refused,
- * the wearers and the world told the same, the same frame asked —, its name and value refused by
- * name before anything is written. A write by name is a write like any other: the last one wins,
- * whether it was typed or by name. A literal name and its value are checked by TypeScript too.
+ * agent —, read and written at the call, through the very member a page's code writes — a colour
+ * set in place, the same bounds refused, the wearers and the world told the same, the same frame
+ * asked —, its name and value refused by name before anything is written. A write by name is a
+ * write like any other: the last one wins, whether it was typed or by name. A literal name and its
+ * value are checked by TypeScript too.
  */
 export interface Fields {
   /**
@@ -104,14 +104,12 @@ export interface Fields {
     name: KnownName<N, FieldName<FieldOwnerOf<T>>>,
   ): FieldValue<FieldOwnerOf<T>, N>
   /**
-   * The default of the field `name` for the kind of `target`: what a fresh object of that kind
-   * holds, as the maker of that kind makes it of no option (`light.spot()`, `material.meshPhysical()`,
-   * a mesh of its primitive, an effect pass of its class), as Unreal's class default object holds
-   * it — a spot's and a point's each their own maker's —, read as `get` reads it: a colour its
-   * linear `[r, g, b]`, a field the kind leaves unset `null`. Read once a kind, then shared and
-   * frozen: a call allocates nothing. A material instance's default is its parent's value
-   * (`byName.get(instance.parent, name)`, read at the call), as Unreal's reset to default reads an
-   * instance's archetype.
+   * The default of the field `name` for the kind of `target`: what a fresh object of that kind holds,
+   * as the maker of that kind makes it of no option (`light.spot()`, `material.meshPhysical()`, a mesh
+   * of its primitive, an effect pass of its class) — a spot's and a point's each their own maker's —,
+   * read as `get` reads it: a colour its linear `[r, g, b]`, a field the kind leaves unset `null`.
+   * Read once a kind, then shared and frozen: a call allocates nothing. A material instance's default
+   * is its parent's value (`byName.get(instance.parent, name)`, read at the call).
    * @throws TypeError for any other target, or naming a field its type takes none of.
    * @example byName.defaultOf(light.spot(), 'intensity') // 5000
    */
@@ -132,9 +130,9 @@ export interface Fields {
 /**
  * Loads the fields by name, once: the reflection data of the engine's objects and of a world's
  * settings and running physics — the tables of their fields' names, kinds and bounds — and their
- * checks, a family of its own fetched by the first call, as Unreal keeps a property's editor
- * metadata out of a shipping build: a page that names no field never downloads it, and no engine
- * object carries a member for it. Every read and write of what it resolves is synchronous.
+ * checks, a family of its own fetched by the first call: a page that names no field never
+ * downloads it, and no engine object carries a member for it. Every read and write of what it
+ * resolves is synchronous.
  * @returns The fields by name (`Fields`), the same object at every call.
  * @throws EngineError `FAMILY_LOAD_FAILED` where the family could not load; a later call tries
  *   again.

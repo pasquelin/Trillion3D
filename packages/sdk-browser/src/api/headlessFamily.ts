@@ -6,13 +6,9 @@ import type { World } from '../session/world/world.ts'
 /**
  * The headless worlds, loaded (`headless()`): worlds a page ticks by hand, which draw, sound and
  * simulate nothing — what a test, a tool or a server makes where no GPU is, in Node or in a page.
- * They stand where Unreal's test world stands (made by
- * `UWorld::CreateWorld(Type, false)` and ticked by `TickTestWorld`), which keeps its scenes: a
- * render scene, drawn on the null RHI where there is no GPU, and a physics scene that does not
- * simulate (`ShouldSimulatePhysics(false)`). This engine's render scene is a session on a WebGPU
- * device, so a headless world, holding none, opens none; its physics, which would not simulate,
- * starts no session (no Jolt, no worker); its sound plays nothing, as Unreal's world that allows no
- * audio playback (`AllowAudioPlayback(false)`).
+ * This engine's render scene is a session on a WebGPU device, so a headless world, holding none,
+ * opens none; its physics, which would not simulate, starts no session (no Jolt, no worker); its
+ * sound plays nothing.
  */
 export interface Headless {
   /**
@@ -45,8 +41,8 @@ export interface Headless {
 }
 
 /**
- * Loads the headless worlds, once: a family of its own, fetched by the first call, as Unreal keeps
- * its automation out of a shipping build — a page that makes none never downloads it.
+ * Loads the headless worlds, once: a family of its own, fetched by the first call — a page that
+ * makes none never downloads it.
  * @returns The headless worlds (`Headless`), the same object at every call.
  * @throws EngineError `FAMILY_LOAD_FAILED` where the family could not load; a later call tries
  *   again.

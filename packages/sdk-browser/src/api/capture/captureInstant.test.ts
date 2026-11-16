@@ -1,9 +1,7 @@
-// A capture is the instant it is asked at (#1598): it draws frames of the view alone — the
-// reference's hold and samples, a view drawn aside —, never a frame of the world. Between two
-// frames of a play it steps no clock, no clip, no physics and runs none of the world's frame hooks,
-// so the frames after it are those a play without it draws: the same scripted world played twice
-// through the world's own frame — its step ahead of the draw, its hooks after it — reaches the
-// same poses at every frame after the capture, and the capture moves none of them.
+// Between two frames of a play it steps no clock, no clip, no physics and runs none of the world's
+// frame hooks, so the frames after it are those a play without it draws: the same scripted world
+// played twice through the world's own frame — its step ahead of the draw, its hooks after it —
+// reaches the same poses at every frame after the capture, and the capture moves none of them.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/kit.fixture.ts'

@@ -12,8 +12,8 @@ import { loadModuleFamily } from '../session/world/liveModuleState.ts'
 export type { RagdollProblem }
 
 /** How a ragdoll is fitted at run time (`ragdoll.refit`): its root's sources and the compile's
- *  options — `ragdoll` the job's settings (Unreal's body generation settings), the others how the
- *  compiler runs in the page and reads its sources (`listNodesInBrowser`'s). */
+ *  options — `ragdoll` the job's settings, the others how the compiler runs in the page and reads
+ *  its sources (`listNodesInBrowser`'s). */
 export type RagdollFitOptions = BrowserListOptions & {
   /** The files the root was compiled or built from, and the one compiled: the fit reads its skin
    *  there, as its compile did. */
@@ -29,18 +29,17 @@ export type RagdollPartFitOptions = RagdollFitOptions & {
 
 /** The page's `ragdoll` family: a ragdoll made on any skeleton, what the Physics Asset editor asks
  *  of a ragdoll's asset, and the catalogue a gallery lists (`catalogue`); its code the ragdoll
- *  family's, fetched by the first call — the catalogue's a family of its own. A skeleton
- *  is a root's — a compiled model, whose bones are its file's nodes at rest (`model.skeleton`), or
- *  any node whose subtree holds skinned meshes, whose bones are their skeletons' joints
- *  (`Skeleton.ranks`) at their bind pose —, an asset's part binding to the bone it names
- *  (`boneName`, Unreal's `BoneName`), else to the bone of its rank. */
+ *  family's, fetched by the first call — the catalogue's a family of its own. A skeleton is a
+ *  root's — a compiled model, whose bones are its file's nodes at rest (`model.skeleton`), or any
+ *  node whose subtree holds skinned meshes, whose bones are their skeletons' joints
+ *  (`Skeleton.ranks`) at their bind pose —, an asset's part binding to the bone it names, else to
+ *  the bone of its rank. */
 export interface RagdollCalls {
   /**
-   * The ragdoll of `asset` on `root`'s skeleton, as Unreal's physics asset simulates on any
-   * skeletal mesh component: simulated while `root` is in a world whose physics runs, its bones
-   * posed through their nodes so every skinned mesh they bend follows on the GPU, its parts
-   * colliding with the world (`Ragdoll`). `model.ragdoll(asset)` is this call on a compiled
-   * model.
+   * The ragdoll of `asset` on `root`'s skeleton: simulated while `root` is in a world whose
+   * physics runs, its bones posed through their nodes so every skinned mesh they bend follows
+   * on the GPU, its parts colliding with the world (`Ragdoll`). `model.ragdoll(asset)` is this
+   * call on a compiled model.
    * @param root - A compiled model, or a node whose subtree holds skinned meshes sharing their
    *   bones (`mesh.skeleton`).
    * @param asset - Its parts, each on the bone of `root`'s skeleton it names (`boneName`) — of
@@ -71,10 +70,7 @@ export interface RagdollCalls {
    */
   check(asset: RagdollAsset, root?: Object3D): Promise<RagdollProblem[]>
   /**
-   * The whole asset the compile fits to `root` with `options.ragdoll` — Unreal's Physics Asset
-   * regenerated from its body settings —, by the compiler itself run in the page on its sources
-   * (`listNodesInBrowser`'s run): the very rules, numbers and order of a compile's
-   * `skeleton.ragdoll`. `null` for none: no skin, no body worth one, or `ragdoll: false`.
+   * `null` for none: no skin, no body worth one, or `ragdoll: false`.
    * @param root - The skeleton's root it is fitted to.
    * @param options - Its sources, the job's `ragdoll` settings, how the compiler runs.
    * @returns The asset, or `null`.
@@ -84,11 +80,8 @@ export interface RagdollCalls {
    */
   refit(root: Object3D, options: RagdollFitOptions): Promise<RagdollAsset | null>
   /**
-   * The part the compile fits to `bone` once it is made a part whatever its size or its name —
-   * Unreal's editor adding a body to a bone (`MakeNewBody`) —: its capsule and turn, its joint and
-   * its share of the body's mass, its role and side, from the vertices it holds and those of the
-   * bones below it that hold no part, by the compiler itself (`refit`'s run). Its `parent` is the
-   * rank in `options.asset` of the part on the nearest bone above it, -1 for none.
+   * Its `parent` is the rank in `options.asset` of the part on the nearest bone above it, -1 for
+   * none.
    * @param root - The skeleton's root it is fitted to.
    * @param bone - Its bone: a rank (`ModelBone.index`, `Skeleton.ranks`), or the name one bone
    *   of the skeleton bears.

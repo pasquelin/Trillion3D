@@ -16,9 +16,8 @@ const refuser =
     refuseModuleOff(call, 'terrain', world.modules, false, grass ? 'grass' : undefined)
 
 /**
- * The `terrain` family: the reference's landscape, the terrain module's page word (`world.modules`,
- * `'terrain'`, on by default). Its code is a chunk of its own, fetched by the first `create`
- * (`../session/host/families.ts`): a page that makes no terrain downloads none of it.
+ * Its code is a chunk of its own, fetched by the first `create` (`../session/host/families.ts`): a
+ * page that makes no terrain downloads none of it.
  */
 export const terrain = {
   /**
@@ -39,14 +38,14 @@ export const terrain = {
     return code.createTerrain(world, options)
   },
   /**
-   * Grass grown on `land` where its layer `options.layer` is painted, as the reference's landscape
-   * grass type: each variety's compiled model copied on a jittered grid of its density, a copy kept
-   * where the layer's weight is not below a number drawn, set on the surface, scaled, turned and
-   * aligned; grown near the views' eyes and let go far from them, again where the terrain is
-   * written, anew at a new `world.foliage.grassDensityScale` (`TerrainGrass`). Its code is a chunk
-   * of its own, fetched by the first call. Refused by name (`INVALID_GRASS`); the terrain module or
-   * its part `grass` off, or the world disposed, refused before its code is fetched, and again once
-   * it has arrived, the module switched off or the world disposed meanwhile (`MODULE_OFF`).
+   * Grass grown on `land` where its layer `options.layer` is painted: each variety's compiled model
+   * copied on a jittered grid of its density, a copy kept where the layer's weight is not below a
+   * number drawn, set on the surface, scaled, turned and aligned; grown near the views' eyes and
+   * let go far from them, again where the terrain is written, anew at a new
+   * `world.foliage.grassDensityScale` (`TerrainGrass`). Its code is a chunk of its own, fetched by
+   * the first call. Refused by name (`INVALID_GRASS`); the terrain module or its part `grass` off,
+   * or the world disposed, refused before its code is fetched, and again once it has arrived, the
+   * module switched off or the world disposed meanwhile (`MODULE_OFF`).
    * @param world - The world `land` stands in.
    * @param land - The terrain it grows on (`terrain.create`).
    * @param options - Its layer and varieties.

@@ -73,11 +73,11 @@ function boneMarks(model: LoadedModel, color: ColorInput) {
 }
 
 /**
- * A line from each node of a loaded model's file to its parent's — its skeleton, as Unreal's
- * persona shows it —, posed where the model's own nodes stand (`model.bone`), so a clip, a page or
- * the physics moving them moves the lines at the next `update()`. The group follows the model's
- * world as any following helper does (`following`): on the same call, and by itself once drawn as
- * a guide; a node a partition's cells place has no line.
+ * A line from each node of a loaded model's file to its parent's — its skeleton —, posed where the
+ * model's own nodes stand (`model.bone`), so a clip, a page or the physics moving them moves the
+ * lines at the next `update()`. The group follows the model's world as any following helper does
+ * (`following`): on the same call, and by itself once drawn as a guide; a node a partition's cells
+ * place has no line.
  */
 function skeletonLines(model: LoadedModel, color: ColorInput = 0x00ffff) {
   const bones = boneMarks(model, color)
