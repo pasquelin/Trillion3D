@@ -479,7 +479,7 @@ function encodeBounce(
   // The irradiance diagnostic view outputs raw values: composition skips ACES and sRGB.
   rt.gpu.deferred?.setRawOutput(lights.store.lightingView === 'bounce')
   if (!probes) {
-    releaseTranslucencyCache(bounce)
+    releaseTranslucencyCache(bounce, device)
     // A session waking for the bounce's code keeps the field's cache its code makes ahead of the image that wakes it, by the rule it is
     // made by (`askGatherAhead`): a session that wakes in a view that will not bounce — a raw one, the host's word off — keeps none.
     if (!(bounce.waking && bounceLitOwed(rt))) releaseIrradianceField(bounce, device)
