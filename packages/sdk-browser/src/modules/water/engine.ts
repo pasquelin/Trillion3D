@@ -5,10 +5,11 @@
 // (`waterViewOf`), which orders the sky, the fog and the layers about it; the surface its passes
 // shaded (`takeWaterShown`); the bytes its targets cost and their release at a session's close; its
 // exclusion volumes and their table, which the front layer and the object shadows bind; and what
-// other owners' programs are built with — the blend program's water stage and its pipelines, the
-// body's lane, the group and format the clouds and the front pass bind. Its code — the passes,
-// their own programs, their groups and the view's uniform — is the `water` family's
-// (`./passes/waterCode.ts`), fetched by the first image that may draw water.
+// other owners' programs are built with — the blend program's water pipelines (its stage has a
+// door of its own, `./stage/engine.ts`), the body's lane, the group and format the clouds and the
+// front pass bind. Its code — the passes, their own programs, their groups and the view's uniform
+// — is the `water` family's (`./passes/waterCode.ts`), fetched by the first image that may draw
+// water.
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import { waterWanted } from './waterTargets.ts'
 
@@ -28,7 +29,6 @@ export { WATER_GROUP, WATER_SPECULAR_FORMAT } from './waterLayout.ts'
 export { createWaterPipelines, type WaterPipelines } from './waterPipelines.ts'
 export { waterFrontOf, waterTraces } from './waterReflection.ts'
 export { takeWaterShown } from './waterShown.ts'
-export { waterWgsl } from './waterStageWgsl.ts'
 export {
   disposeWaterTargets,
   waterDepthMarked,
