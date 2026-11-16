@@ -7,7 +7,7 @@ import {
 import { heldImage } from '../../frame/loop/hold.ts'
 import { taaPhaseCount } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { WebgpuTileStreamer } from './streamer/streamer.ts'
+import type { WebgpuTileStreamer } from '../../materials/virtual/streamer/streamer.ts'
 import { followTexturePressure } from '../../frame/io/memory.ts'
 import { shadowsAwaited } from '../../frame/backend/state/lights.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'

@@ -2,7 +2,7 @@
 // its counters.
 import assert from 'node:assert/strict'
 import { createTilePump } from './pump.ts'
-import { createTileCounters } from './counters.ts'
+import { createTileCounters } from '../../materials/virtual/counters.ts'
 import { createFrameBudget } from '../../geometry/integration/frameBudget.ts'
 import type { TileRequest } from './requests.ts'
 

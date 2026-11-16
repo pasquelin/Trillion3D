@@ -2,7 +2,7 @@
  * Virtual-texture image feedback: what the pixels ASKED for, tile by tile.
  *
  * Each pixel posts in the feedback target the rank of the tile it wants, and a compute pass
- * (`reduce.ts`) counts one in 256, listing each tile the first time it is counted. At the end
+ * (`../../modules/virtualTextures/reduce.ts`) counts one in 256, listing each tile the first time it is counted. At the end
  * of the image a second pass gathers each listed tile's count, zeroing its counter, and the list
  * alone is copied into a readback buffer: the tiles asked and their weights, never the table of every
  * tile. The read is asynchronous and comes back one image later, never blocking the current image.
@@ -37,7 +37,7 @@ export const FEEDBACK_STRIDE_BITS = floorLog2(FEEDBACK_STRIDE)
 export const feedbackStrideOf = (word: number) => (word & FEEDBACK_EVERY ? 1 : FEEDBACK_STRIDE)
 /** The image's speaking pixels name what is missing, as a convergence's do (`feedbackMissing`,
  *  `requestWgsl.ts`), and the others stay silent: the reduction hears them alone, and an atomic for
- *  every pixel of an image is what only a barrier can afford (`reduce.ts`). */
+ *  every pixel of an image is what only a barrier can afford (`../../modules/virtualTextures/reduce.ts`). */
 export const FEEDBACK_MISSING = FEEDBACK_EVERY * 2
 /** The bit of the phase word that flips from one image to the next, what swaps the rows when every
  *  pixel speaks: the phase's lowest bit, the row's highest in the order `reversedMortonOffset`

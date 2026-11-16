@@ -289,14 +289,14 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
 | Mechanism                              | Where                                                          |
 | -------------------------------------- | -------------------------------------------------------------- |
 | Tile geometry, layer size, pinned tail | `texture/tiles.ts`                                             |
-| Image feedback                         | `materials/virtual/feedback.ts`, `materials/virtual/reduce.ts` |
-| Request priority, prefetch             | `materials/virtual/requests.ts`                                |
+| Image feedback                         | `materials/virtual/feedback.ts`, `modules/virtualTextures/reduce.ts` |
+| Request priority, prefetch             | `modules/virtualTextures/requests.ts`                                |
 | Victim queue, exact LRU                | `materials/virtual/evictSortWgsl.ts`                           |
 | Residency bias                         | `materials/virtual/residencyBias.ts`                           |
 | Streamer                               | `virtual/streamer/streamer.ts`                                 |
 | Lanes and pools                        | `geometry/residency/memoryBudgets.ts`                          |
 | Pool growth                            | `frame/io/memory.ts` (`followTexturePressure`)                 |
-| `flush()` pose                         | `materials/virtual/converge.ts`                                |
+| `flush()` pose                         | `modules/virtualTextures/converge.ts`                                |
 
 - Only layer count follows budget. Every texture's tail is resident from `prepare()`; a missing tile
   uses its finest resident ancestor.

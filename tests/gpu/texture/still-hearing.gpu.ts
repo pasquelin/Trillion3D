@@ -1,9 +1,9 @@
-// A still view holds with every tile it reads, within a few images of the last (`hearsEveryPixel`, `materials/virtual/convergeRules.ts`): the
+// A still view holds with every tile it reads, within a few images of the last (`hearsEveryPixel`, `modules/virtualTextures/convergeRules.ts`): the
 // helmet walked up to, its five maps each read finer, a pixel missing several tiles at once. Its speaking pixels alone — one in 256 —
 // named a pixel's next missing tile a round of the rows after its last, so the view either drew on, or held with tiles a barrier then
 // served. Once held, a barrier (`flush`) serves nothing: the image at rest lacks no tile the pose reads. Under a pool smaller than what
 // the pose reads, the view holds all the same within those frames: what the pool refuses is neither pending nor asked again
-// (`pump.ts`), as Unreal's streaming pool over budget keeps its choice.
+// (`modules/virtualTextures/pump.ts`), as Unreal's streaming pool over budget keeps its choice.
 //
 //   node bench/dawn/proofs.ts tests/gpu/texture/still-hearing.gpu.ts
 import test from 'node:test'

@@ -1,9 +1,9 @@
 import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { createWebgpuTileFeedback } from '../feedback.ts'
-import { createTilePublish } from '../publish.ts'
+import { createTilePublish } from '../../../modules/virtualTextures/publish.ts'
 import { createTileCounters } from '../counters.ts'
-import { createTileRequests } from '../requests.ts'
-import { createTilePump } from '../pump.ts'
+import { createTileRequests } from '../../../modules/virtualTextures/requests.ts'
+import { createTilePump } from '../../../modules/virtualTextures/pump.ts'
 import { sharedGpuDevice } from '../../../gpu/core/sessionHandle.ts'
 import type { TileTexture } from '../tileTexture.ts'
 import type { AtlasLanes } from '../../texture/blockFormats.ts'
@@ -27,7 +27,7 @@ export type SeatOptions = Pick<
  * of bytes AND milliseconds, most urgent tile first. Image-feedback counters name the tiles; the streamer
  * skips those that reside, reads the cooked levels of the others and copies them as soon as
  * their bytes are there, taking the places the GPU's queue gives up when the pool is full: the
- * places no pixel read of late (`../publish.ts`). A tile one seat landed is resident for every
+ * places no pixel read of late (`../../../modules/virtualTextures/publish.ts`). A tile one seat landed is resident for every
  * seat: each is told its colour moved (`SeatHooks.onColorChanged`).
  *
  * Both budgets are fixed by the host, never read off the machine. The millisecond one is what
@@ -88,7 +88,7 @@ export function seatOn(residency: TileResidency, options: SeatOptions, opened = 
      *  rule switched since this seat last asked. */
     followSampling: () => residency.followSampling(seat),
     warm: createWarmth(color, data, requests),
-    /** An image's feedback leaves with it (`../publish.ts`). */
+    /** An image's feedback leaves with it (`../../../modules/virtualTextures/publish.ts`). */
     publishRequests: published.publish,
     /** The slot of `kind` that already gives the tiles `entry` asks, taken: none when none does. */
     take: (kind: 'color' | 'data', entry: TileTexture) => residency.take(seat, kind, entry),

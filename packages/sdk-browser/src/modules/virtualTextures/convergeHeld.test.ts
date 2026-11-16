@@ -9,7 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { settlePose } from './converge.ts'
-import { createTileCounters } from './counters.ts'
+import { createTileCounters } from '../../materials/virtual/counters.ts'
 import { establishedRt, keptImage } from '../../frame/loop/hold.fixture.ts'
 import { heldImage, holdWebgpuFrame } from '../../frame/loop/hold.ts'
 import { advanceImageNumber } from '../../frame/loop/imageNumber.ts'

@@ -3,7 +3,7 @@
 // and the queue comes back in the feedback readback to the pool.
 import { createWebgpuTileAtlas } from '../../../packages/sdk-browser/src/materials/virtual/atlas/atlas.ts'
 import { createWebgpuTileFeedback } from '../../../packages/sdk-browser/src/materials/virtual/feedback.ts'
-import { createTilePublish } from '../../../packages/sdk-browser/src/materials/virtual/publish.ts'
+import { createTilePublish } from '../../../packages/sdk-browser/src/modules/virtualTextures/publish.ts'
 import { stampedPlace } from '../../../packages/sdk-browser/src/materials/virtual/stamp.fixture.ts'
 import { poolEncoding } from '../../../packages/sdk-browser/src/materials/texture/blockFormats.ts'
 import { tileLayout } from '../../../packages/sdk-browser/src/materials/texture/tiles.ts'
@@ -41,7 +41,7 @@ export async function run(kase: TileEvictCase) {
   const feedback = createWebgpuTileFeedback(device, color.pages.entries + data.pages.entries)
   const published = createTilePublish(device, feedback, [color, data])
   // The reduction and the sort compile off the frame, and an image publishes nothing meanwhile
-  // (`publish.ts`): the images here begin once they have.
+  // (`modules/virtualTextures/publish.ts`): the images here begin once they have.
   await pipelinesSettled(device)
   for (const each of [color, data]) each.pinTails(device.queue, () => {})
   const level0 = (i: number) => ({ slot: 0, level: 0, tx: i % 32, ty: Math.floor(i / 32) })
