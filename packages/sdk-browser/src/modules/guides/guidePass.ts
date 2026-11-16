@@ -314,6 +314,10 @@ function createPackingBuffers(
     /** Its segments and opaque faces, or its translucent faces (`blended`), over the pass's target. */
     draw: (pass: GPURenderPassEncoder, packed: Held, drawn: Programs, blended: boolean) =>
       drawPacking(pass, group!, vertices, packed, drawn, blended),
+    /** The bytes its uniform and its vertices hold. */
+    get bytes() {
+      return (uniform?.size ?? 0) + vertices.buffers.bytes
+    },
     dispose() {
       uniform?.destroy()
       vertices.drop()
@@ -411,6 +415,12 @@ function createPackings(
         for (let k = 0; k < packs.length; k++)
           if (drawsAny(held[k]!)) buffers.get(packs[k]!)!.draw(pass, held[k]!, drawn, blended)
       pass.end()
+    },
+    /** The bytes every packing's buffers hold. */
+    get bytes() {
+      let bytes = 0
+      for (const made of buffers.values()) bytes += made.bytes
+      return bytes
     },
     dispose() {
       for (const made of buffers.values()) made.dispose()
@@ -535,6 +545,11 @@ function createGuideLayers(device: GPUDevice, refused: (reason: string) => void)
       fronts.release(key)
       cameras.release(key)
     },
+    /** The bytes its packings' buffers hold: the views' depths are retired by their own release, each
+     *  with its bytes (`releaseSized`), so a retire of the layers declares them not twice. */
+    get bytes() {
+      return packings.bytes
+    },
     dispose() {
       packings.dispose()
       fronts.dispose()
@@ -601,6 +616,10 @@ export function createWebgpuGuidePass(
      *  is shown: the frames wait for it where it has not landed, never drawn without it. */
     askShown: () => void layers.segments.ask(),
     releaseView: layers.releaseView,
+    /** The bytes it holds: what a retire of it whole gives back (`retireDisposable`). */
+    get bytes() {
+      return layers.bytes
+    },
     dispose: layers.dispose,
   }
 }
