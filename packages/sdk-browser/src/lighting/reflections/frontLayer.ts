@@ -314,6 +314,25 @@ function releaseFrontLit(
   return true
 }
 
+/** The front surface's grids `held` holds past a texel (`growFrontHeld`) made a texel again, retired
+ *  with the image that may still name them, their bytes taken off `bytes` — the traced reflections
+ *  module's stop: the next pass that writes the reflecting surface makes them again. Whether it
+ *  held them. */
+function releaseFrontGrids(
+  device: GPUDevice,
+  held: FrontHeld,
+  bytes: { targetBytes: number },
+) {
+  const { grids } = held
+  const [width, height] = grids.pixels
+  if (width * height <= 1) return false
+  retire(device, grids)
+  held.grids = createReflectionGrids(device, LABEL, [1, 1])
+  const freed = gridBytes(width, height) - gridBytes(1, 1)
+  bytes.targetBytes = Math.max(0, bytes.targetBytes - freed)
+  return true
+}
+
 /** The front pass's attachments: one per output (`FRONT_OUTPUT`), the pass descriptor over the depth copy, and each `FrontOutputs`' attachments in its outputs' order;
  *  for a lit layer drawn in two passes (`FRONT_SPLIT_OUTPUTS`), the first's attachments and the second's descriptor, the base colour over that depth. */
 function frontPassTargets(views: FrontHeld['views']) {
@@ -488,6 +507,11 @@ function frontPasses(
      *  read after a start. Whether it held it. */
     releaseLit(bytes: { targetBytes: number }) {
       return releaseFrontLit(device, size, held, bytes)
+    },
+    /** The front surface's grids given back (the traced reflections module's stop,
+     *  `releaseFrontGrids`), their bytes taken off `bytes`. Whether it held them. */
+    releaseGrids(bytes: { targetBytes: number }) {
+      return releaseFrontGrids(device, held, bytes)
     },
     dispose() {
       destroyHeld(held)
