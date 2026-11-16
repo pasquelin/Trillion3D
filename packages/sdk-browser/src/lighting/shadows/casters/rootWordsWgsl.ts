@@ -3,31 +3,7 @@ import { FLOAT32_MAX } from '../../../../../math/src/wgsl/constants.ts'
 import { casterReachWgsl } from '../../../geometry/dag/placement/rootReach.ts'
 import { LIGHTING_CHANNELS_WGSL } from '../../lightingChannelsWgsl.ts'
 import { MOBILITY_CHANNELS_SHIFT } from '../mobilityBits.ts'
-
-/** The sections of the placements' buffer (`rootWords.ts`), a word a placement each, in the order
- *  they lie: the mobility words, the instances' state per view (`castDiffWgsl.ts`,
- *  `castInstanceState`), the squares of the offsets' distances, the reach of the deformations and
- *  the box a skin lies in this frame and the last, in its palette's space (`posedBoxOf`), an axis a
- *  section, its low corner then its high one — zeros, an empty box, where none bounds it.
- *  Each holds the room the buffer was made with, past the placements; their count is the word
- *  after them, as the reference's scene buffers are sized apart from the primitives they hold. */
-export const ROOT_SECTION = {
-  word: 0,
-  state: 1,
-  distance: 2,
-  reach: 3,
-  posedLoX: 4,
-  posedLoY: 5,
-  posedLoZ: 6,
-  posedHiX: 7,
-  posedHiY: 8,
-  posedHiZ: 9,
-} as const
-// The word section lies first: a placement's word is `rootWords[w]`.
-const ROOT_SECTIONS = Object.keys(ROOT_SECTION).length
-
-/** The words of a buffer with room for `room` placements: their sections, then their count. */
-export const rootWordsLength = (room: number) => ROOT_SECTIONS * room + 1
+import { ROOT_SECTION, ROOT_SECTIONS } from './rowBuffers.ts'
 
 /**
  * What a program reads of the placements' buffer `rootWords`, which it declares (read, or read and
