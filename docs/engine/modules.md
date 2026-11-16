@@ -1533,8 +1533,8 @@ their grants, the combination, its text and pipelines, the frame's asks —, fet
 of a session whose blend programs collect the layers a pixel sorts while the module runs (the row's
 `wanted`), so the renderer's chunk holds none of it (`scripts/build/not-in-renderer.ts`) but the row
 and the reading of its code (`sortedTranslucencyCode`), which the transparents' draw, the frame's
-entry, the targets made aside and released, the submit and the barriers call where they called it
-before it moved. The row stands at no point of an image: the collect and combine passes are encoded
+entry, the targets made aside and released and the barriers call where they called it before it
+moved; the submit maps its demand through the row's own hook (`PassSlotCode.submitted`). The row stands at no point of an image: the collect and combine passes are encoded
 inside the transparents' draw. The frame's ask of the combination and the first buffers is the
 code's ask (`PassSlotCode.ask`), at each entry and once more at the preparation's end: the first image
 of a session that sorts waits for them as before; after it no frame waits, the layers blended until

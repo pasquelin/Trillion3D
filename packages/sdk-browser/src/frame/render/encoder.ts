@@ -1,7 +1,6 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { slotsSubmitted } from '../slots/run.ts'
 import { oitDebugSubmitted } from '../../blend/oit/oitDebug.ts'
-import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import {
   cardCaptureDropped,
   cardCaptureSubmitted,
@@ -263,7 +262,6 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   hzbOcclusionSubmitted(rt)
   vsmSubmitted(rt)
   oitDebugSubmitted(rt)
-  sortedTranslucencyCode()?.oitSubmitted(rt.gpu)
   distanceFieldsSubmitted(rt)
 }
 
