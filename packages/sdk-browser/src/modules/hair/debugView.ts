@@ -149,8 +149,8 @@ function deepShadowInfo(state: DebugState, frame: DebugFrame) {
   const atlas = view.deepShadows
   let y = row(lines, LEFT, 40, DEBUG_COLORS.yellow, 'Hair Components')
   for (let at = 0; at < COMPONENT_ROWS.length; at++) {
-    const [name, bit] = COMPONENT_ROWS[at]!
-    y = flagRow(lines, LEFT, y, name, (components & bit) !== 0)
+    const component = COMPONENT_ROWS[at]!
+    y = flagRow(lines, LEFT, y, component[0], (components & component[1]) !== 0)
   }
   y = row(lines, LEFT, y + LINE, DEBUG_COLORS.yellow, 'Misc')
   y = flagRow(lines, LEFT, y, 'Voxelization', !!view.inputs.voxel)
