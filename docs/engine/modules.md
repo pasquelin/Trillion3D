@@ -1650,7 +1650,7 @@ the world's life, handed by reference to every session it opens (`EngineContext.
 life made with the leaves' lives, `worldLeafLivesOf`); its one reading (`bounceRuns`,
 `world/gate.ts`) is folded into the session's word on the bounce every image reads
 (`WebgpuBounceState.wanted`, `frame/backend/state/bounce.ts`: the host's word `asked`, while the
-module runs and the session is not waking for its code): off, it reads off whatever the host says —
+module runs, the session is not waking for its code and its probes were not refused): off, it reads off whatever the host says —
 the image `bounce: false` draws, the pixels reading the sky light's irradiance —, and the same
 reading answers the row's `wanted` (the module runs and the host asks the bounce, its code's
 readiness aside — `bounceAsked`; the reservoirs gather none without it), the probes' rig

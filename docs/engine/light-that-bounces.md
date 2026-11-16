@@ -28,7 +28,7 @@ kit (`modules/bounce/kit.fixture.ts`).
 
 The module's word (`world.modules.set('bounce', …)`, the world's gate read live, `bounceRuns`) folds
 into the session's word every image reads (`rt.bounce.wanted` = the host's `bounce` word, while the
-module runs and the session is not waking for its code). `bounce: false` keeps the pool for a
+module runs, the session is not waking for its code and its probes were not refused). `bounce: false` keeps the pool for a
 switch back; the module's stop gives back everything (`modules/bounce/release.ts`): the probes and
 their radiance cache, the irradiance field's and the translucency volume's own caches, each view's
 screen probes, translucency volume and reservoirs, the screen probes' kernels, the field's
