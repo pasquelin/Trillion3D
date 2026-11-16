@@ -252,6 +252,8 @@ export const REFLECTION_BILATERAL_WGSL = wgslBlock(
   `@group(0) @binding(${B.bilateralIn}) var bilateralIn:texture_2d<u32>;
 @group(0) @binding(${B.target}) var reflectionOut:texture_storage_2d_array<${HDR_FORMAT},write>;
 @group(0) @binding(${B.frontTarget}) var frontOut:texture_storage_2d<${FRONT_TRACED_FORMAT},write>;
+/** The tangent of the half angle of a lobe of roughness \`r\`: the angle that holds three quarters of the lobe's energy,
+ *  r² · 0.75 / 0.25. */
 fn bilateralLobeTangent(r:f32)->f32{return 3.0*r*r;}
 /** The footprint on the screen, in pixels, of the lobe the pixel \`own\` at \`coord\` traces, \`depth\` its linear depth: where the lobe's ray
  *  met the scene its spread, the hit's distance (the resolved pixel's, \`temporalIn\`) times the tangent of the lobe's half angle
@@ -327,7 +329,8 @@ fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
  return reflectionLinear(weightedUntonemap(sum/total,share));
 }
 /** What a pixel reflects, for the last pass: the ray its lobe traces, denoised (\`ray\`); the environment through its base lobe (\`field\`), the rough light of both its lobes; and the
- *  share of each lobe the ray answers, the environment answering the rest. */
+ *  share of each lobe the ray answers (\`share\`, the base's and the coat's: a bare lobe's \`reflectionTraceShare\` of its roughness, the
+ *  fade to the lobe's rough light; a coated pixel's coat whole and its base lobe none), the environment answering the rest. */
 struct BilateralSeen{ray:vec3f,field:vec3f,share:vec2f,}
 /** Whether this pixel's opaque answer left its base lobe's rough light to the opaque resolve. */
 var<private> bilateralProbesLeft:bool=false;
