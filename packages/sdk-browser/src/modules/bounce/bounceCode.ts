@@ -41,11 +41,11 @@ export const passSlot: PassSlotCode = {
   // At each frame's entry and once more at the preparation's end: the probes rigged once a lamp, a
   // sky light or a surface that gives light is there, and the screen probes' kernels once the level
   // casts them, each compiled off the frame; a session waking for the code after the module's start
-  // woken once the probes stand (`wakeBounce`), its images drawn as the module off's until then.
+  // woken once the probes stand and the kernels its gather reads answered (`wakeBounce`), its images
+  // drawn as the module off's until then.
   ask(rt, device) {
     askBounce(rt, device)
-    askScreenProbes(rt, device)
-    wakeBounce(rt)
+    wakeBounce(rt, askScreenProbes(rt, device))
   },
   // The screen probes' history, built over the frames it holds at most.
   settling: screenProbesSettling,
