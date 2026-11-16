@@ -10,7 +10,8 @@ import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { askGraphCompiler, compilerAbsent, enterGraphFrame } from '../../materials/graph/graphCompiler.ts'
+import { askGraphCompiler, compilerAbsent } from '../../materials/graph/graphCompiler.ts'
+import { inFrame } from '../../materials/graph/graphFrame.fixture.ts'
 import { servedFamily } from './passSlot.fixture.ts'
 import { heard } from './passSlotRun.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
@@ -60,11 +61,11 @@ test('the compiler refused: a runtime that asked it is drawn again at its pauseâ
   try {
     const asking = heardRuntime(),
       idle = heardRuntime()
-    enterGraphFrame(idle.rt)
-    askGraphCompiler(idle.rt, device, false)
-    enterGraphFrame(asking.rt)
-    askGraphCompiler(asking.rt, device, false)
-    assert.equal(compilerAbsent(), true, 'a pass of the asking runtime asks it')
+    inFrame(idle.rt, () => askGraphCompiler(idle.rt, device, false))
+    inFrame(asking.rt, () => {
+      askGraphCompiler(asking.rt, device, false)
+      assert.equal(compilerAbsent(), true, 'a pass of the asking runtime asks it')
+    })
     await served.demand.settled()
     assert.equal(served.refusals(), 1, 'its round refused')
     const after = stillClock(1000 + RETRY_AFTER_CAP_MS)

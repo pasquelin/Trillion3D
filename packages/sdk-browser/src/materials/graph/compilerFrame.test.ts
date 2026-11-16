@@ -11,12 +11,8 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { litSession, servedFamily, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { heard } from '../../frame/slots/passSlotRun.fixture.ts'
-import {
-  askGraphCompiler,
-  compilerAbsent,
-  enterGraphFrame,
-  leaveGraphFrame,
-} from './graphCompiler.ts'
+import { askGraphCompiler, compilerAbsent } from './graphCompiler.ts'
+import { inFrame } from './graphFrame.fixture.ts'
 
 /** The code the test serves for the family: the engine's own. */
 const graphCode = () => import('./graphCode.ts')
@@ -25,16 +21,6 @@ const graphCode = () => import('./graphCode.ts')
 function heardRuntime() {
   const causes: number[] = []
   return { causes, rt: heard(causes) as unknown as WebgpuPagesRuntime }
-}
-
-/** `work` run inside a frame of `rt`, left after it whatever it threw. */
-function inFrame(rt: WebgpuPagesRuntime, work: () => void) {
-  const within = enterGraphFrame(rt)
-  try {
-    work()
-  } finally {
-    leaveGraphFrame(within)
-  }
 }
 
 test('an ask outside every frame marks no session: a session whose frame ended is not drawn again for another’s graph', async () => {

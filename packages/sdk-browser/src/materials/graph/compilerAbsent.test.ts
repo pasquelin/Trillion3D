@@ -19,7 +19,8 @@ import { material as pageMaterial } from '../../api/materialFamily.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { usablePostProgram } from '../../post/materials/postProgram.ts'
-import { askGraphCompiler, compilerAbsent, enterGraphFrame, graphsArriving } from './graphCompiler.ts'
+import { askGraphCompiler, compilerAbsent, graphsArriving } from './graphCompiler.ts'
+import { inFrame } from './graphFrame.fixture.ts'
 import { isProgram, programOf } from './surfaceProgram.ts'
 import { compileKept, takeGraphRefusals } from './kept.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
@@ -59,16 +60,19 @@ test('a runtime is told once the compiler arrived, from its first frame, though 
   const rt = heard(causes) as unknown as WebgpuPagesRuntime
   const device = {} as GPUDevice
   try {
-    enterGraphFrame(rt)
-    askGraphCompiler(rt, device, false)
-    assert.equal(served.asked(), 0, 'no pass asked it: no round')
-    assert.equal(compilerAbsent(), true, 'a pass asks it inside the frame')
+    inFrame(rt, () => {
+      askGraphCompiler(rt, device, false)
+      assert.equal(served.asked(), 0, 'no pass asked it: no round')
+      assert.equal(compilerAbsent(), true, 'a pass asks it inside the frame')
+    })
     assert.equal(served.asked(), 1, 'its round started')
     served.open()
     await served.demand.settled()
     assert.deepEqual(causes, [CAUSE.programLanded], 'told: the view at rest is drawn again')
-    askGraphCompiler(rt, device, false)
-    assert.equal(compilerAbsent(), false)
+    inFrame(rt, () => {
+      askGraphCompiler(rt, device, false)
+      assert.equal(compilerAbsent(), false)
+    })
     assert.deepEqual(causes, [CAUSE.programLanded], 'once')
   } finally {
     served.restore()
@@ -82,16 +86,13 @@ test('two sessions, one wearing a graph: the other neither waits for the compile
   const [deviceA, deviceB] = [fakeDevice().device, fakeDevice().device] as unknown as GPUDevice[]
   try {
     // B's preparation, its scene holding no graph: no round, nothing waited for.
-    enterGraphFrame(rtB)
-    askGraphCompiler(rtB, deviceB, true)
+    inFrame(rtB, () => askGraphCompiler(rtB, deviceB, true))
     // A's preparation, whose scene wears one: its round asked for A and waited for there.
     assert.ok(graphsArriving([tinted()], rtA), 'A waits for it')
-    enterGraphFrame(rtA)
-    askGraphCompiler(rtA, deviceA, true)
+    inFrame(rtA, () => askGraphCompiler(rtA, deviceA, true))
     assert.equal(served.asked(), 1, 'one round, A’s')
     // B's frames after: none asks it, follows it nor waits for it.
-    enterGraphFrame(rtB)
-    askGraphCompiler(rtB, deviceB, true)
+    inFrame(rtB, () => askGraphCompiler(rtB, deviceB, true))
     assert.ok(heldCompiles(deviceA).includes('material graph compiler'), 'A’s frames wait for it')
     assert.equal(heldCompiles(deviceB).includes('material graph compiler'), false, 'B’s do not')
     served.open()
