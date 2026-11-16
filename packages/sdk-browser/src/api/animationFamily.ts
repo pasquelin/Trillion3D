@@ -14,7 +14,8 @@ import { families } from '../session/host/families.ts'
  *  is fetched on first use (`animationGraph`). */
 export interface AnimationGraphCalls {
   /**
-   * Each update it reads its parameters (set by the page, read by a function, or off a body), takes
+   * An animation graph playing on `mixer` from the next update: a state machine of clips and blend
+   * grids. Each update it reads its parameters (set by the page, read by a function, or off a body), takes
    * the first way out of its state whose rule holds and cross-fades into the next, gives each blend
    * grid's clips their weights at the reading, synced on their markers, and sets its actions'
    * weights and times; the mixer blends them by their layer and bones, with their root motion. Its

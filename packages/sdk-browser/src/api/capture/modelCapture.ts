@@ -23,10 +23,14 @@ export interface ModelCaptureOptions {
    *  a side by default, the height the width's. */
   width?: number
   height?: number
-  /** Need not be unit; finite, of a length above 0. */
+  /** The way the camera looks, in the world: by default the thumbnail orbit, 11.25° from above
+   *  and 22.5° from the side of the model's front (−z). Need not be unit; finite, of a length
+   *  above 0. */
   direction?: { x: number; y: number; z: number }
 }
 
+/** The thumbnail: a field of 30° and its sphere 1.15 times as wide, seen from its orbit
+ * (pitch −11.25°, yaw −157.5°). */
 const THUMBNAIL_FOV = 30,
   THUMBNAIL_MARGIN = 1.15,
   ORBIT_PITCH = 11.25 * DEG2RAD,
@@ -41,7 +45,7 @@ const ORBIT = [
 const sphere = [0, 0, 0, 0]
 
 /** `direction` made unit, checked at the door (`INVALID_CAPTURE` unless finite and of a length
- *  above 0); none. */
+ *  above 0); none, the thumbnail orbit. */
 function unitDirection(direction: ModelCaptureOptions['direction']) {
   if (!direction) return ORBIT
   const { x, y, z } = direction,

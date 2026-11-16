@@ -10,6 +10,15 @@ import type { ModelCaptureOptions } from './modelCapture.ts'
 import { capture } from './index.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 
+// An image of a model alone, taken in its world without changing its view (`capture.model`): a
+// camera of its own frames the sphere of the model's box — a field of 30°, the sphere 1.15 times as
+// wide whole in the narrower side, by the one framing of a sphere (`framingFromBounds`), its planes
+// about it at any size —, from the thumbnail orbit or along a direction asked, of any length,
+// showing the model alone — each read through `capture.model`, the one way to its camera —; drawn
+// by the session's capture of a view aside, the world's own camera untouched; the image top row
+// first; the camera framed at the pose the model is drawn at, once the world drew what it will; a
+// direction or a size it cannot take refused by name at once.
+
 /** A model of the box from (-1, 0, -1) to (1, 2, 1) at `x` along the world's x, `scale` times. */
 function boxed(x = 0, scale = 1) {
   const model = Object.assign(new Object3D(), {

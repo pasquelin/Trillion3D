@@ -16,8 +16,9 @@ const refuser =
     refuseModuleOff(call, 'terrain', world.modules, false, grass ? 'grass' : undefined)
 
 /**
- * Its code is a chunk of its own, fetched by the first `create` (`../session/host/families.ts`): a
- * page that makes no terrain downloads none of it.
+ * The `terrain` family: the terrain module's page word (`world.modules`, `'terrain'`, on by
+ * default). Its code is a chunk of its own, fetched by the first `create`
+ * (`../session/host/families.ts`): a page that makes no terrain downloads none of it.
  */
 export const terrain = {
   /**
