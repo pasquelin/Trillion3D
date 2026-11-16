@@ -1,4 +1,5 @@
 import { unmetered, type ByteMeter } from '../../geometry/cluster/byteMeter.ts'
+import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { optionalFile } from '../../geometry/cluster/checked.ts'
 import { decodeLightProfile, isCompiledProfile, lightProfileUrl } from './profileCodec.ts'
 import type { LightProfileData } from './profileCodec.ts'
@@ -21,11 +22,16 @@ async function loadLightProfile(
   return decodeLightProfile(await meter.read(response, url).arrayBuffer())
 }
 
-/** The reader of a cache's light profiles: a profile id to its data, none for a file the cache lacks. */
-export type LightProfileReader = (id: string) => Promise<LightProfileData | undefined>
+/** The reader of a cache's light profiles: a profile id to its data, none for a file the cache lacks; the read cut when `signal`
+ *  aborts, where its asker gives one (the frame's own, which the light profiles' stop aborts). */
+export type LightProfileReader = (
+  id: string,
+  signal?: AbortSignal,
+) => Promise<LightProfileData | undefined>
 
-/** The reader of the profiles of the cache at `base` (`loadLightProfile`), cut when `signal` aborts. */
+/** The reader of the profiles of the cache at `base` (`loadLightProfile`), each read cut when `signal` aborts — the session's —, or
+ *  the signal its asker gives. */
 export const lightProfileReader =
   (base: string, signal?: AbortSignal, meter?: ByteMeter): LightProfileReader =>
-  (id) =>
-    loadLightProfile(base, id, signal, meter)
+  (id, asker) =>
+    loadLightProfile(base, id, asker ? signalWith(asker, signal) : signal, meter)

@@ -2,6 +2,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { readLightProfileSetting } from '../../../../sdk-core/src/contracts/lightProfileOptions.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 import { createLightProfileAtlas, type LightProfileAtlas } from './profileAtlas.ts'
 import type { LightProfileResources } from '../../lighting/lightProfile/profileBindings.ts'
 import { lightProfileStandIn } from '../../lighting/lightProfile/profileStandIn.ts'
@@ -23,6 +24,9 @@ export interface LightProfileFrame {
   requestedEpoch: number
   /** The files asked of the cache and not yet answered: an image drawn meanwhile is drawn again, never held. */
   loading: number
+  /** The frame's own signal over the files it asks, aborted as the frame is let go (`releaseLightProfiles`): a read under way at
+   *  the module's stop or the session's close stops, and its end is told nowhere. */
+  readonly reads: AbortController
 }
 
 type Rt = WebgpuPagesRuntime
@@ -47,6 +51,7 @@ const frameOf = (rt: Rt, device: GPUDevice) => {
     sync: createLightProfileSync(atlas, registry),
     requestedEpoch: -1,
     loading: 0,
+    reads: new AbortController(),
   })
 }
 
@@ -64,11 +69,15 @@ export function encodeLightProfiles(rt: Rt, device: GPUDevice) {
   const read = rt.context.lightProfileFile
   if (read && frame.requestedEpoch !== store.profileEpoch) {
     frame.requestedEpoch = store.profileEpoch
-    const loads = requestLightProfiles(store, frame.registry, read)
+    const { signal } = frame.reads
+    const loads = requestLightProfiles(store, frame.registry, (id) => read(id, signal))
     frame.loading += loads.length
     for (const load of loads)
       load
-        .catch((error) => rt.diag.diagnosticFailure('light-profile-failed', error))
+        .catch((error) => {
+          // A read the frame let go of ends where nothing waits for it: no failure to tell.
+          if (!signal.aborted) rt.diag.diagnosticFailure('light-profile-failed', error)
+        })
         .finally(() => frame.loading--)
   }
   frame.sync.sync(
@@ -116,9 +125,12 @@ export function lightProfileResources(rt: Rt): LightProfileResources | undefined
   }
 }
 
-/** Hands the atlas to the retire list: the session's end. */
+/** Hands the atlas to the retire list and aborts the files still read for it: the session's end, or the module's stop. */
 export function releaseLightProfiles(rt: Rt) {
-  rt.lights.lightProfile?.atlas.destroy()
+  const frame = rt.lights.lightProfile
+  if (!frame) return
+  frame.reads.abort(ABANDONED)
+  frame.atlas.destroy()
   rt.lights.lightProfile = undefined
 }
 

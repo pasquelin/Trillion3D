@@ -21,6 +21,7 @@ import { pickKeyOf } from '../../frame/prepare/contractLight.ts'
 import { profiledLights } from './frame.ts'
 import { PROFILE_SIDE } from './profileCodec.ts'
 import { createLightProfilesGate } from './world/engine.ts'
+import type { LightProfileReader } from './file/engine.ts'
 
 /** A spot that names the profile `lamp-profile`, as a cache's record names one. */
 const PROFILED: SceneLight = {
@@ -50,10 +51,14 @@ const sliceOf = ({ rt }: Session) => {
   return store.lightProfileSliceOf(store.ids.indexOf(PROFILED.id))
 }
 
+/** A cache's reader that answers each profile at once. */
+const ANSWERED: LightProfileReader = () =>
+  Promise.resolve({ texels: new Uint16Array(PROFILE_SIDE * PROFILE_SIDE) })
+
 /** The lit quad under the sun with the profiled spot, its world's modules over the profiles' life
  *  (`createSlotLife`), told as a world tells its open session — `session`, once opened — to follow
- *  the word; the cache's reader counts the profiles it is asked (`reads`). */
-function profiledWorld(t: TestContext) {
+ *  the word; the cache's reader, `read`, counts the profiles it is asked (`reads`). */
+function profiledWorld(t: TestContext, read = ANSWERED) {
   const gate = createLightProfilesGate()
   const followed: boolean[] = []
   let reads = 0
@@ -74,9 +79,9 @@ function profiledWorld(t: TestContext) {
     session = litSession({
       sceneLights,
       lightProfilesGate: gate,
-      lightProfileFile: () => {
+      lightProfileFile: (id, signal) => {
         reads++
-        return Promise.resolve({ texels: new Uint16Array(PROFILE_SIDE * PROFILE_SIDE) })
+        return read(id, signal)
       },
     })
     modules.opened()
@@ -150,6 +155,28 @@ test('on: the profile read and worn; off: every slice, the atlas and the profile
   assert.equal(atlases(session), 1, 'back on: an atlas made again')
   assert.ok(sliceOf(session) >= 0, 'back on: worn again')
   assert.equal(pickKeyOf(session.rt).profileless, false, 'back on: read by the lit program')
+})
+
+test('a profile read under way at the stop is aborted and its end told nowhere; back on, it is read again', async (t) => {
+  const signals: AbortSignal[] = []
+  // A cache whose read ends only when its asker aborts it.
+  const world = profiledWorld(t, (_id, signal) => {
+    signals.push(signal!)
+    return new Promise((_, refuse) => signal!.addEventListener('abort', () => refuse(signal!.reason)))
+  })
+  const session = world.open()
+  const failed = t.mock.method(session.rt.diag, 'diagnosticFailure', () => {})
+  await session.backend.prepare()
+  await settle(session, 2)
+  assert.deepEqual([signals.length, signals[0]?.aborted], [1, false], 'asked once, under way')
+  world.modules.page.set('lightProfiles', false)
+  assert.equal(signals[0].aborted, true, 'the read under way aborted')
+  await settle(session, 2)
+  const told = failed.mock.calls.filter(({ arguments: [code] }) => code === 'light-profile-failed')
+  assert.equal(told.length, 0, 'its end told nowhere')
+  world.modules.page.set('lightProfiles', true)
+  await settle(session, 2)
+  assert.deepEqual([signals.length, signals[1]?.aborted], [2, false], 'back on: asked anew')
 })
 
 test('a session opened after the stop honours it from its first image: nothing asked, nothing made', async (t) => {
