@@ -15,6 +15,7 @@ import { manifestFamilies } from '../../scene/manifestRead.ts'
 import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { joinDeformation } from './growth.ts'
+import { deformationStages } from './stages.ts'
 import { follow, morphed, sessionOf, still } from './deformationSession.fixture.ts'
 
 test('off, nothing is asked of the stage; on, a session whose roots deform nothing deforms at once', async () => {
@@ -60,9 +61,11 @@ test('off, a deforming root is drawn at rest; the start deforms it, the stop giv
   assert.equal(rt.setup.deformationBlocks.length, 1)
   const code = rt.vis.deformationCode as { pooledDeformationRows: unknown }
   assert.deepEqual(session.laid, [{ code: code.pooledDeformationRows, whole: true }])
+  assert.ok(deformationStages.known(gpu.device), 'the stage made on the device')
   gate.drawn = false
   const destroyed = gpu.destroyed.length
   assert.equal(follow(rt), true, 'the stop gives back')
+  assert.equal(deformationStages.known(gpu.device), undefined, 'its stage let go')
   assert.deepEqual([rt.vis.deformationCode, rt.vis.deformationCompute], [undefined, undefined])
   assert.deepEqual([roots[0].deformationOutputs, rt.setup.deformationBlocks.length], [undefined, 0])
   assert.deepEqual([session.deformation().still, session.laid.length], [true, 2])
