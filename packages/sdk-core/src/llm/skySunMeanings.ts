@@ -1,5 +1,4 @@
-import type { SUN_LIGHT_RULES } from '../modules/sky/sunPart.ts'
-import type { CLOUD_SHADOW_LIGHT_RULES } from '../modules/sky/cloudShadow.ts'
+import type { SUN_LIGHT_RULES, CLOUD_SHADOW_LIGHT_RULES } from '../modules/sky/engine.ts'
 
 /** What each setting of the sky module's sun means (`../modules/sky/sunPart.ts`): its light, the
  *  one directional light of the air, with the defaults of a new level's sun. */

@@ -3,8 +3,10 @@
 // as it gives it, a backdrop's intensity as the light's own (`effectiveSkyLightColor`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import {
+  resolveSkyLight,
+  DEFAULT_SKY_QUALITY,
+} from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { setSkyLightSource, type SkyLightSource } from '../render/skyLightState.ts'
 import { followGlobalLighting } from './globalLighting.ts'
 

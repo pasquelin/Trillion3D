@@ -23,7 +23,7 @@ import type { ReflectionOptions } from '../../../../sdk-core/src/contracts/refle
 import type { ScreenProbeOptions } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { ShadingOptions } from '../../../../sdk-core/src/contracts/shadingOptions.ts'
 import type { ShadowOptions } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
-import type { SkyQualityOptions } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import type { SkyQualityOptions } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { TemporalOptions } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import type { TessellationOptions } from '../../../../sdk-core/src/contracts/tessellationOptions.ts'
 import type { TextureFilteringOptions } from '../../../../sdk-core/src/contracts/textureFilteringOptions.ts'

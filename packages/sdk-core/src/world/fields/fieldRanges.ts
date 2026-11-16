@@ -19,7 +19,7 @@ import { OBJECT_CAPSULE_SHADOW_RULES } from '../../contracts/capsuleShadowOption
 import { LIGHT_SHADOW_RULES } from '../../contracts/lightShadowOptions.ts'
 import { LIGHT_CONTACT_SHADOW_RULES } from '../../contracts/lightContactShadowOptions.ts'
 import { LIGHT_SHAFT_LIGHT_RULES } from '../../scene/light/lightShaftRules.ts'
-import { CLOUD_SHADOW_LIGHT_RULES } from '../../modules/sky/cloudShadow.ts'
+import { CLOUD_SHADOW_LIGHT_RULES } from '../../modules/sky/engine.ts'
 import { LIGHT_NUMBER_RULES } from '../../scene/light/lightNumberRules.ts'
 import { LIGHT_FUNCTION_RULES } from '../../scene/light/lightFunction.ts'
 import { BARN_DOOR_RULES } from '../../scene/light/lightBarnDoor.ts'

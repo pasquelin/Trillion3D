@@ -17,7 +17,7 @@ import {
   occlusionDistances,
   sizeForTraces,
 } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
-import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { createReflectionSettingsReader } from '../reflections/settings.ts'
 import { reflectionsTraceReady } from '../../modules/reflections/engine.ts'
 import { createSkyOcclusionState, releaseSkyOcclusion, type SkyOcclusionState } from './ao/state.ts'

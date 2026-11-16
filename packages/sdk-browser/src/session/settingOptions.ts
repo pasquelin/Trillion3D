@@ -32,7 +32,7 @@ import type { ColorGradingSettings } from '../../../sdk-core/src/contracts/color
 import type { AmbientOcclusionOptions } from '../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import type { AmbientCubemapOptions } from '../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
 import type { ReflectionCaptureOptions } from '../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
-import type { SkyQualityOptions } from '../../../sdk-core/src/modules/sky/quality.ts'
+import type { SkyQualityOptions } from '../../../sdk-core/src/modules/sky/engine.ts'
 import type { ScreenProbeOptions } from '../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { ReflectionOptions } from '../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { VolumetricFogOptions } from '../../../sdk-core/src/contracts/volumetricFogOptions.ts'

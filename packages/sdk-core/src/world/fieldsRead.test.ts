@@ -5,9 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { light } from './light/light.ts'
 import { Material } from './material/material.ts'
-import { resolveCloudPart } from '../modules/sky/clouds.ts'
+import { resolveCloudPart, SKY_QUALITY_RULES } from '../modules/sky/engine.ts'
 import { resolveSettings } from '../contracts/settingRules.ts'
-import { SKY_QUALITY_RULES } from '../modules/sky/quality.ts'
 import { resolveLightShadow } from '../contracts/lightShadowOptions.ts'
 
 test('a light falls off by its inverse square or its exponent, and has no decay of its own', () => {

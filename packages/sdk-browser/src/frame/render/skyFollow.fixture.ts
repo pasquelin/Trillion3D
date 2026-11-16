@@ -5,13 +5,14 @@ import {
   resolveModuleOption,
   type ModuleParts,
 } from '../../../../sdk-core/src/modules/descriptor.ts'
-import { resolveSky, SKY_MODULE } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import {
+  resolveSky,
+  SKY_MODULE,
   DEFAULT_SKY_QUALITY,
   type SkyQualityOptions,
-} from '../../../../sdk-core/src/modules/sky/quality.ts'
+  skyLightSource,
+} from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { skyLightSource } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import type { SceneCaptureHost } from '../../modules/sky/kit.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
