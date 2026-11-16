@@ -146,15 +146,18 @@ ${boxPastText(p)}
  *  band is thin, and the history update would keep the band past its box image after image (#1598).
  *  As it stands, a history keeps its lift where the input spans it: in space, its value in the
  *  input's filtered box — an edge or a line shifted by a texel —, or over the last images, the
- *  flicker error's spread. But where the texel is \`settled\` — a still quad of a view still as many
- *  images in a row as its history takes to forget the view before (\`viewSettled\`) —, measured on
- *  the history held onto the input: nothing its history holds can have left since, every value of it
- *  the image showed at some phase of the jitter, and a line under a render texel the history holds
- *  is darker than every input texel around on each image whose jitter misses it, the band's case in
- *  one image; as it stands, the lift was lost on those images, the history update held the line's
- *  history to the wall and dropped its validity, and the next image that met the line drew it
- *  again — the line blinked at rest (#1598). A band that leaves leaves on an image where something
- *  moved, which no settled view holds.
+ *  flicker error's spread. But where the texel is \`settled\`, measured on the history held onto the
+ *  input: a still quad where still thin geometry was seen within the jitter's last cycle
+ *  (\`stillWitnessed\`, a ridge of the depth, \`thinRidge\`), or of a view still as many images in a row
+ *  as its history takes to forget the view before (\`viewSettled\`). A line under a render texel the
+ *  history holds is darker than every input texel around on each image whose jitter misses it, the
+ *  band's case in one image; as it stands, the lift was lost on those images, the history update
+ *  held the line's history to the wall and dropped its validity, and the next image that met the
+ *  line drew it again — the line blinked at rest, one image a cycle, whatever moved elsewhere
+ *  (#1598). What tells the two apart is the depth: a band of shading over a floor leaves no ridge,
+ *  and is cut the image it leaves; a still line is a ridge at the phases that meet it, and its
+ *  witness lasts a cycle. At a settled view nothing the history holds can have left since, every
+ *  value of it the image showed at some phase of the jitter: a line of texture alike.
  *  The history is compared as its offset from the input (\`offset\`, \`standing\`, filtered
  *  \`filteredOffset\`, \`filteredStanding\`) and the box as its bounds' offsets from the texel's filtered
  *  input, which it holds: the same values, each offset rounded at its own size, never at the
@@ -455,9 +458,10 @@ const loadText = (rows: LaneRows, reduced: boolean, { F, cast }: RejectionTypes)
   nearMoves[r]=nearerMoves(word[r],followed.vector);
   if(view.layers.x!=0.0&&followed.astray&&!isAnimated(word[r])){astray[r]=${cast(F, 'translucencyRatio(composed[r],lay)')};}
   phased[r]=standsStill(word[r],followed,c,lay);
-  // A still quad of a view settled still (\`view.draws.z\`, \`viewSettled\`): its clamp's lift is
-  // measured on its history held onto the image (\`measureRejection\`).
-  settled[r]=phased[r]&&view.draws.z!=0u;
+  // A still quad that holds still thin geometry seen within the jitter's last cycle
+  // (\`stillWitnessed\`), or of a view settled still (\`view.draws.z\`, \`viewSettled\`): its clamp's
+  // lift is measured on its history held onto the image (\`measureRejection\`).
+  settled[r]=phased[r]&&(view.draws.z!=0u||stillWitnessed(word[r]));
  }
  // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[${Math.min(2, rows - 1)}].z)+f32(composed[${Math.min(3, rows - 1)}].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[${Math.min(2, rows - 1)}])+f32(word[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(1.0));}`
 }
@@ -704,7 +708,8 @@ const entryText = (rows: LaneRows, t: RejectionTypes, wave: Wave | undefined, re
  *   it follows (`guideError`), relaxed by the thin geometry where it runs; the clamp's lift measured
  *   alike on the history as it stands, never held to the input, which keeps it only where the input
  *   spans it, in its filtered 3×3 box or by the flicker error's spread (#1598) — but on a still quad
- *   of a view settled still (`view.draws.z`, `viewSettled`), held to it as the rejection's.
+ *   that still thin geometry was seen in within the jitter's last cycle (`stillWitnessed`), or of a
+ *   view settled still (`view.draws.z`, `viewSettled`), held to it as the rejection's.
  * - Resurrection, where the history resurrects (`RESURRECTION`) and may this image
  *   (`view.resurrection.x`): the resurrected frame is closer to the image where, over the 3×3, the
  *   channels' differences to the last image's history less those to the resurrected one's sum past
