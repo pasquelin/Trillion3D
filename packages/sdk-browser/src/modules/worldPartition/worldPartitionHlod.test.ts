@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
-import { cellUrl, io, noBudget, settled, sizedWhole, world } from '../../geometry/partition/cells.fixture.ts'
+import { beyondMainReach, noBudget, settled } from '../../geometry/partition/cells.fixture.ts'
 import { partitionStreaming } from './world/engine.ts'
 import { partitionWorld } from './worldPartitionModule.fixture.ts'
 
@@ -44,13 +44,7 @@ test('the settings are read into the object a frame reuses, the part folded in a
 })
 
 test('the part off, a partition holds no file for an HLOD cell from its first frame; on, it holds them', async () => {
-  // The main grid reaches 1 000, the HLOD 0 grid 3 500: from x = 2 000 both cells, 1 997 and 3 000
-  // away, lie in the HLOD 0 grid's range and in no main range.
-  const { cells, bytes } = await sizedWhole(world(0, null, [], [1000, 3500, 7000]))
-  const { port, held } = io(bytes)
-  ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))
-  const at = [2000, 0, 0],
-    ahead = [0, 0, -1]
+  const { cells, port, at, ahead } = await beyondMainReach()
   const feed: PartitionFeed = { revision: 0, hlod: false }
   const streams = async () => {
     port.streaming = partitionStreaming({}, feed)

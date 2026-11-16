@@ -2,33 +2,15 @@
 // walks in place of every root (`webgpuFrame.ts`). A root joining with none is never walked.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { createPlacementRows } from '../../placement/rows/rows.ts'
 import { createSessionDeformation } from './session.ts'
-import { deformationRuntime } from './deformationRuntime.fixture.ts'
+import { deformationRuntime, morphedRoots } from './deformationRuntime.fixture.ts'
 import { updateWebgpuDeformation } from './webgpuFrame.ts'
 import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 
 /** `count` roots on rows of their own, those of `morphed` ranks morphed by one target. */
-function rootsOf(count: number, morphed: readonly number[]) {
-  const rows = createPlacementRows(count)
-  const owners = Array.from({ length: count }, () => new Mesh())
-  rows.sources = owners
-  rows.sourceModels = new Set(owners)
-  return owners.map((mesh, index) => {
-    const moves = morphed.includes(index)
-    if (moves)
-      (mesh as unknown as { morphTargetInfluences: number[] }).morphTargetInfluences = [0.5]
-    return {
-      pages: [{ drawSource: { node: mesh } }],
-      world: mesh.matrixWorld,
-      placement: { rows, index },
-      deformation: moves ? { joints: [], targets: [2] } : null,
-      localBox: Float64Array.of(-1, -1, -1, 1, 1, 1),
-    }
-  }) as unknown as ClusterRoot<PageRec>[]
-}
+const rootsOf = (count: number, morphed: readonly number[]) =>
+  morphedRoots(count, (rank) => (morphed.includes(rank) ? 0.5 : undefined))
 
 test('the ranks with a record are listed as they join, increasing, those with none left out', () => {
   const roots = rootsOf(6, [1, 4])

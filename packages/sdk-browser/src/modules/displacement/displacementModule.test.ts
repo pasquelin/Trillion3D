@@ -57,6 +57,16 @@ function displacementWorld(t: TestContext, context: Partial<EngineContext> = {})
 /** Whether the image of `session` tessellates, as every reader of it reads it. */
 const tessellates = ({ session }: Session) => tessellationWanted(session.rt)
 
+/** Two images of `opened`, the session `world` opened, drawn: the family never asked, the displaced
+ *  surfaces drawn flat, no raster holding an instance and nothing made. */
+async function drawnFlat(world: ReturnType<typeof displacementWorld>, opened: Session) {
+  await opened.session.backend.prepare()
+  await draw(opened.session.backend, 2)
+  assert.equal(world.served.asked(), 0, 'its family never asked')
+  assert.equal(tessellates(opened), false, 'drawn flat')
+  assert.deepEqual([opened.held(), opened.live()], [undefined, 0])
+}
+
 test('the displacement module is on by default, with no part, and the tessellation family is its own', () => {
   const { name, enabledByDefault, requires, parts } = DISPLACEMENT_MODULE
   assert.deepEqual([name, enabledByDefault, requires, parts], ['displacement', true, [], []])
@@ -119,11 +129,7 @@ test('a session opened after the stop is told so, asks no code and tessellates n
   world.modules.page.set('displacement', false)
   const opened = world.open()
   assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  await opened.session.backend.prepare()
-  await draw(opened.session.backend, 2)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
-  assert.equal(tessellates(opened), false, 'drawn flat')
-  assert.deepEqual([opened.held(), opened.live()], [undefined, 0])
+  await drawnFlat(world, opened)
 })
 
 test('the module on, the setting off: nothing asked nor tessellated', async (t) => {
@@ -131,9 +137,5 @@ test('the module on, the setting off: nothing asked nor tessellated', async (t) 
   const world = displacementWorld(t, { tessellation: false } as Partial<EngineContext>)
   const opened = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  await opened.session.backend.prepare()
-  await draw(opened.session.backend, 2)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
-  assert.equal(tessellates(opened), false, 'drawn flat')
-  assert.deepEqual([opened.held(), opened.live()], [undefined, 0])
+  await drawnFlat(world, opened)
 })
