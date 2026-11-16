@@ -3,7 +3,6 @@ import type { PerLightInputs } from '../projection/perLightPass.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'
 import type { VsmPerLightMask } from '../../../../lighting/shadows/vsm/frame/vsmMask.ts'
 import type { VsmFrame } from './vsmProject.ts'
-import { afterBoth } from './vsmSelfShadow.ts'
 
 /**
  * A SHADOW THAT IS LAID INTO THE LIGHTS' MASKS BESIDE THE VIRTUAL MAPS' PROJECTION: the translucent object shadows today (`vsmObjectShadow.ts`). The projector walks the
@@ -38,17 +37,6 @@ export interface MaskContributor {
   readonly holdKey: number
 }
 
-/** The callback the per-light path takes of the contributors that lay a layer (`perLightAfterLayer`). */
-const contributorsLocal =
-  (contributors: readonly MaskContributor[]) =>
-  (
-    encoder: GPUCommandEncoder,
-    light: VsmProjectionLight,
-    layer: GPUTextureView,
-    rect: readonly [number, number, number, number],
-  ) => {
-    for (const c of contributors) c.local?.(encoder, light, layer, rect)
-  }
 
 /** The shadow mask denoise of a frame (`shadowDenoise`): the camera and target its filter reconstructs pixels with, and its passes
  *  over the suns' masks and over the local lights' (none for a kind of light that takes no ray); and the penumbra the suns' disk
@@ -68,24 +56,55 @@ export function perLightAfterLayer(
   denoise: MaskDenoise | undefined,
   contributors: readonly MaskContributor[],
 ): PerLightInputs['afterLayer'] {
-  return (
-    mask &&
-    afterBoth(
-      denoise?.iterations.locals
-        ? (encoder, _light, layer, rect) =>
-            denoiseLayer(
-              device,
-              encoder,
-              denoise.view,
-              denoise.iterations.locals,
-              layer,
-              [mask.texture.width, mask.texture.height],
-              rect,
-            )
-        : undefined,
-      contributors.length ? contributorsLocal(contributors) : undefined,
-    )
-  )
+  if (!mask || (!denoise?.iterations.locals && !contributors.length)) return undefined
+  const held = afterLayerOf(mask)
+  held.device = device
+  held.denoise = denoise
+  held.contributors = contributors
+  held.size[0] = mask.texture.width
+  held.size[1] = mask.texture.height
+  return held.run
+}
+
+/** What a mask's layers are given once complete (`perLightAfterLayer`), this frame's: its device, the
+ *  denoise, the contributors and the mask's size, written over at each frame; its callback made with it. */
+interface AfterLayer {
+  device: GPUDevice
+  denoise: MaskDenoise | undefined
+  contributors: readonly MaskContributor[]
+  readonly size: [number, number]
+  readonly run: NonNullable<PerLightInputs['afterLayer']>
+}
+
+/** Each mask's record, made once: a frame hands its layers one callback, where each made closures. */
+const afterLayers = new WeakMap<VsmPerLightMask, AfterLayer>()
+
+function afterLayerOf(mask: VsmPerLightMask) {
+  let held = afterLayers.get(mask)
+  if (held) return held
+  const made: AfterLayer = {
+    device: undefined as never,
+    denoise: undefined,
+    contributors: [],
+    size: [0, 0],
+    // The layer filtered by the local lights' passes, then the contributors' shadows laid, in that order.
+    run: (encoder, light, layer, rect) => {
+      const { denoise, contributors } = made
+      if (denoise?.iterations.locals)
+        denoiseLayer(
+          made.device,
+          encoder,
+          denoise.view,
+          denoise.iterations.locals,
+          layer,
+          made.size,
+          rect,
+        )
+      for (let k = 0; k < contributors.length; k++) contributors[k].local?.(encoder, light, layer, rect)
+    },
+  }
+  afterLayers.set(mask, (held = made))
+  return held
 }
 
 /** The key of the contributors the held projection compares: 0 for none. */
