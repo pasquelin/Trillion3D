@@ -13,8 +13,8 @@
  * it is held (`keepSlot`): a held record never reads a slot given back, or another texture's taken
  * there since. A slot so kept that the session wears again is the session's (`slotWorn`).
  *
- * A graph written in place while the material graph's compiler is absent holds the surface's record
- * and rows the same way, until it arrived (`compilerHolds`): no graph is compiled before.
+ * A graph read while the material graph's compiler is absent holds nothing: the surface is read as
+ * one with no graph and written again once it arrived (`awaitCompiler`).
  */
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { variantPlain } from '../../geometry/pages/surfaceVariant.ts'
@@ -59,24 +59,21 @@ export const createHolds = () => ({
    *  `followReleased`, which clears it. */
   released: new Set<MaterialSurface>(),
   /** The surfaces read wearing a graph while the material graph's compiler was absent
-   *  (`compilerHolds`), written again once it arrived. */
+   *  (`awaitCompiler`), written again once it arrived. */
   compiling: new Set<MaterialSurface>(),
 })
 
 /**
- * Whether the write of `mat`, read before (not `first`), holds its record and its rows as they were
- * until the material graph's compiler arrived: it wears a graph and the compiler is absent
- * (`compilerAbsent`, which starts its round and has the view drawn again once it arrived) — on its
- * way, or its round refused, which is no refusal of the graph. A surface first read so wears no
- * record yet: it is read now as one with no graph (`programOf` gives none while the compiler is
- * absent) — what the preparation and an object's entry do after a refused round, as they wait only
- * for the round under way (`graphsArriving`). Either is kept (`compiling`) and written again by the
- * first `follow` after it arrived, the values it wore drawn meanwhile, no frame waiting.
+ * Keeps `mat` among the surfaces written again once the material graph's compiler arrived
+ * (`compiling`), where it wears a graph and the compiler is absent (`compilerAbsent`, which starts its
+ * round and has the view drawn again once it arrived) — on its way, or its round refused, which is no
+ * refusal of the graph. Nothing is held: before the compiler first arrived no surface ever wore a
+ * compiled graph, so a surface so read — first read, or written in place — is read now as one with no
+ * graph (`programOf` gives none), every other value it brings taken at once, and written with its
+ * graph by the first `follow` after it arrived.
  */
-export function compilerHolds(p: MaterialRecords, mat: MaterialSurface, first: boolean) {
-  if (!mat.graph || !compilerAbsent()) return false
-  p.compiling.add(mat)
-  return !first
+export function awaitCompiler(p: MaterialRecords, mat: MaterialSurface) {
+  if (mat.graph && compilerAbsent()) p.compiling.add(mat)
 }
 
 /**
