@@ -22,7 +22,7 @@ import {
   RTT_TEMPORAL_ENTRY,
   tracedTranslucencyDenoiseProgram,
 } from '../../lighting/reflections/translucency/denoiseWgsl.ts'
-import { TRACED_TRANSLUCENCY_COMPOSE_WGSL } from '../../lighting/reflections/translucency/stage.ts'
+import { TRACED_TRANSLUCENCY_COMPOSE_WGSL } from '../../lighting/reflections/translucency/composeWgsl.ts'
 import { tracedTranslucencyProgram } from '../../lighting/reflections/translucency/traceWgsl.ts'
 import { SCENE_CULL_WGSL, sceneCullWgsl } from '../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
 import { SCENE_TRACE_PROBE } from '../../lighting/rays/sceneTrace/sceneTraceProbe.fixture.ts'
