@@ -17,7 +17,7 @@ import { HIZ_IMAGE_LEVEL0, HIZ_SHADER, hizBuildShader } from '../../visibility/h
 import { hizWorkSource } from '../../visibility/hiz/gpu/workDepthSource.ts'
 import { reflectionTraceShader } from '../../lighting/reflections/trace/trace.ts'
 import { blendFrontShader, blendFrontSplitShader } from '../../blend/frontStageWgsl.ts'
-import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from '../../modules/sortedTranslucency/oitCombineWgsl.ts'
+import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from '../../modules/sortedTranslucency/kit.fixture.ts'
 import { blendRadianceMarkShader } from '../../blend/radianceMarkWgsl.ts'
 import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWgsl.ts'
 import {

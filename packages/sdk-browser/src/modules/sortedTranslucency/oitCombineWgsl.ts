@@ -1,7 +1,7 @@
 // THE COMBINATION'S TEXT, the sorted translucency's own pass (`oitResources.ts`, `oitCombinePipelines`): the insertion of a pixel's fragments
 // as the reference's multi-layer blending inserts them, the walk that puts them in key order, and the full-screen programs that compose them
 // onto the translucency target. The blend programs' stage that collects them, and the packing and addresses both read, are the blend's
-// (`oitWgsl.ts`).
+// (`../../blend/oit/oitWgsl.ts`).
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
