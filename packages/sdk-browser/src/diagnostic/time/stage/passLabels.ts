@@ -25,7 +25,7 @@ export const LIGHT_FUNCTION_ATLAS_PASS = 'Trillion3D light function atlas'
 export const FOG_SUN_LIGHT_FUNCTION_PASS = 'Trillion3D fog sun light function'
 /** The bake of a toon profile's images into the patterns the lights read (`../../../lighting/toon/bake.ts`). */
 export const TOON_PROFILE_BAKE_PASS = 'Trillion3D toon profile bake'
-/** The passes of the rectangle lights' source-texture atlas (`../../../lighting/rectLightAtlas/`): a picture drawn into it, a slot moved
+/** The passes of the rectangle lights' source-texture atlas (`../../../modules/rectLightPictures/`): a picture drawn into it, a slot moved
  *  to a new atlas, a level filtered, the atlas cleared, and the debug view made and drawn over the image. */
 export const RECT_ATLAS_ADD_PASS = 'Trillion3D rect light atlas add'
 export const RECT_ATLAS_COPY_PASS = 'Trillion3D rect light atlas copy'

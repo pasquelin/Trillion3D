@@ -498,7 +498,7 @@ export interface EngineContext extends SettingOptions {
    *  (`../../modules/lightProfiles/frame.ts`); none where the session has no cache to read them from. */
   lightProfileFile?: LightProfileReader
   /** The pictures the host registered for the rectangle lights (`world.setRectLightTexture`), read by the atlas
-   *  (`../../lighting/rectLightAtlas/frame.ts`); made at the first registration. */
+   *  (`../../modules/rectLightPictures/frame.ts`); made at the first registration. */
   rectLightImages?: RectLightImages
   /** The display's numbers a camera's post-process sets over the world's, with its weight: held
    *  by the context of the view drawn from that camera alone (`../../frame/render/cameraPost.ts`). */
