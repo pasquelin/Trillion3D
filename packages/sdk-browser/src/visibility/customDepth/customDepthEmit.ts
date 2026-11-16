@@ -84,11 +84,11 @@ const stencilPass: GPURenderPassDescriptor = {
 }
 
 /**
- * The custom depth emission of one session (`encodeCustomDepth.ts`): its bind groups belong to the
- * inputs they bind, the session's, so they are held by it — made at its first emission, let go at
- * its close or while its view is parked (`release`), and never made again for the inputs of another
- * session drawn between two. Only the group the image binds names the inputs: an image that emits
- * nothing lets both go, one that binds a variant lets the other's go.
+ * The custom depth emission of one session (`../../frame/render/encodeCustomDepth.ts`): its bind
+ * groups belong to the inputs they bind, the session's, so they are held by it — made at its first
+ * emission, let go at its close or while its view is parked (`release`), and never made again for
+ * the inputs of another session drawn between two. Only the group the image binds names the inputs:
+ * an image that emits nothing lets both go, one that binds a variant lets the other's go.
  *
  * `encode` writes the custom depth of an image into `targets` (made, `createCustomDepthTargets`): the
  * depth of each pixel that shows a cluster, the far elsewhere, and with a stencil target the value of
