@@ -1,7 +1,6 @@
-/** WebGPU's guaranteed `maxTextureDimension2D`, the side every device grants a target. The
- *  reference plans its tiles on it, not on the device's own limit: a reference is the same image,
- *  at the same factor and tiling, on every machine. Elsewhere it stands only for a device that
- *  names no limits; a real device's granted side bounds the atlases (`textureLimits`). */
+/** WebGPU's guaranteed `maxTextureDimension2D`, the side every device grants a target. Elsewhere
+ *  it stands only for a device that names no limits; a real device's granted side bounds the
+ *  atlases (`textureLimits`). */
 export const GUARANTEED_SIDE = 8192
 /** WebGPU's guaranteed `maxTextureArrayLayers`, the layers every device grants an array. */
 export const PORTABLE_TEXTURE_LAYERS = 256
