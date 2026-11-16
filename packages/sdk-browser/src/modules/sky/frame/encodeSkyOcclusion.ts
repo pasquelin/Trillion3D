@@ -77,10 +77,10 @@ function readOf(state: SkyOcclusionState, bent: GPUBuffer, params: GPUBuffer) {
 /** How the sky light applies the occlusion: what `state` left last while it is the same. */
 function useOf(state: SkyOcclusionState, specularMode: number, specularStrength: number) {
   const held = left.get(state)!
-  const was = held.use
-  if (was?.specularMode !== specularMode || was.specularStrength !== specularStrength)
-    held.use = { applied: true, specularMode, specularStrength }
-  return held.use
+  let use = held.use
+  if (use?.specularMode !== specularMode || use.specularStrength !== specularStrength)
+    held.use = use = { applied: true, specularMode, specularStrength }
+  return use
 }
 
 /** The image described to the occlusion, from the camera and the frame's targets. */
