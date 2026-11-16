@@ -8,8 +8,11 @@ import { DEBUG_COLORS } from '../../../diagnostic/see/debugLines.ts'
 import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
 import {
   INTEGRATE_TILE_ARGS_WORDS,
+  INTEGRATE_TILE_COUNTS_AT,
   integrateTileGrid,
 } from '../../bounce/screen/screenProbeLayout.ts'
+import { directUpdateTiles } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
+import { heldTable, tableMoved, type HeldTable } from './heldTable.ts'
 import type { GpuLines } from './gpuLines.ts'
 import { drawProbeLines, type ProbeLineState } from './probeLines.ts'
 import { createMaterialProperties, type MaterialProperties } from './materialProperties.ts'
@@ -19,7 +22,11 @@ import { createSceneVisualize, type SceneLabel, type SceneVisualize } from './sc
 import { createCursorCard, type CursorCard } from './cursorCard.ts'
 import { createHistoryVisualize, type HistoryVisualize } from './historyVisualize.ts'
 import { VISUALIZE_HISTORY_MODES } from '../visualizeModes.ts'
-import { directLightCounts, directLightingStatsLines } from './directLightingStats.ts'
+import {
+  directLightCounts,
+  directLightingStatsLines,
+  type DirectLightCounts,
+} from './directLightingStats.ts'
 import {
   PROBE_COUNTER_WORDS,
   TILE_MODE_NAMES,
@@ -36,6 +43,7 @@ import {
   sceneDebugOf,
   sceneDebugShown,
   sceneStatsLines,
+  type SceneCounts,
   type SceneDebug,
 } from './views.ts'
 
@@ -51,6 +59,13 @@ const COUNTERS_AT = 0.8
 
 /** The colours of the three modes' names in the legend of the tiles, in the order of `TILE_MODE_NAMES`. */
 const TILE_LEGEND_COLORS = [DEBUG_COLORS.green, DEBUG_COLORS.orange, DEBUG_COLORS.cyan] as const
+
+/** The legend's lines, one a mode, and the table of tiles not classified: made once. */
+const TILE_LEGEND: readonly (readonly string[])[] = TILE_MODE_NAMES.map((name) => [name])
+const NOT_CLASSIFIED: readonly string[] = ['Tiles are not classified']
+
+/** The ops of a scene that counts none, before its first table. */
+const NO_OPS: ArrayLike<number> = Object.freeze([0])
 
 interface DebugState extends ProbeLineState {
   readonly text: ReturnType<typeof createTextOverlay>
@@ -73,6 +88,12 @@ interface DebugState extends ProbeLineState {
     readonly words: Uint32Array<ArrayBuffer>
     readonly reader: ReturnType<typeof createGpuPeriodicReadback>
   }
+  /** The tables, each kept with the numbers it was written from (`heldTable`): written again only
+   *  where one moved — the lighting update's, the scene's, the world's probes', the screen probes'
+   *  count and the tiles' —, and the counts two of them read, rewritten in place. */
+  readonly tables: Readonly<Record<'lighting' | 'scene' | 'radiance' | 'counters' | 'tiles', HeldTable>>
+  readonly lightCounts: DirectLightCounts
+  readonly sceneCounts: SceneCounts
 }
 /** The corners of the box being drawn, metres. */
 const low = new Float64Array(3)
@@ -88,7 +109,27 @@ const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice): DebugState => {
       { label: 'Trillion3D surface cache context header', bytes: header.byteLength, eager: true },
       (mapped) => header.set(new Uint32Array(mapped, 0, header.length)),
     )
-    state = { text: createTextOverlay(device), header, reader }
+    state = {
+      text: createTextOverlay(device),
+      header,
+      reader,
+      tables: {
+        lighting: heldTable(),
+        scene: heldTable(),
+        radiance: heldTable(),
+        counters: heldTable(),
+        tiles: heldTable(),
+      },
+      lightCounts: {
+        lights: 0,
+        batched: 0,
+        standalone: 0,
+        rect: false,
+        lightFunctions: false,
+        ies: false,
+      },
+      sceneCounts: { placements: 0, meshCards: 0, cards: 0, addOps: NO_OPS, removeOps: NO_OPS },
+    }
     states.set(rt, state)
   }
   return state
@@ -133,14 +174,10 @@ function writeTable(
   color: number = DEBUG_COLORS.white,
   across = TABLE_AT,
 ) {
-  lines.forEach((line, at) =>
-    state.text.lines.text(
-      line,
-      Math.round(size[0] * across),
-      Math.round(size[1] * TABLE_AT) + (firstLine + at) * TEXT_LINE,
-      color,
-    ),
-  )
+  const x = Math.round(size[0] * across),
+    top = Math.round(size[1] * TABLE_AT)
+  for (let at = 0; at < lines.length; at++)
+    state.text.lines.text(lines[at]!, x, top + (firstLine + at) * TEXT_LINE, color)
   return firstLine + lines.length
 }
 
@@ -188,6 +225,48 @@ function sampleProbes(
     reader.sampled(rt.run.frame)
 }
 
+/** The lines the placements' boxes are written to while they are walked (`boxPlacement`). */
+const boxed: { lines: ReturnType<typeof createTextOverlay>['lines'] | undefined } = {
+  lines: undefined,
+}
+
+/** Writes the box of a placement that has mesh cards (a walk of the placements, nothing made). */
+const boxPlacement = ({ meshCards, bounds }: { meshCards: number; bounds: ArrayLike<number> }) => {
+  if (meshCards < 0) return
+  for (let k = 0; k < 3; k++) {
+    low[k] = bounds[k]! / CM
+    high[k] = bounds[3 + k]! / CM
+  }
+  boxed.lines!.box(low, high, DEBUG_COLORS.white)
+}
+
+/** The table of the lighting update `stats` names (1 the direct light's, 2 the indirect's, 3 the
+ *  lights and atlas of the direct light's), kept by value (`tableMoved`): the header read back, the
+ *  lights counted and the figures of the atlas it is written from. */
+function lightingTable(rt: WebgpuPagesRuntime, state: DebugState, stats: number, side: number) {
+  const settings = rt.surfaceCache!.settings
+  const table = state.tables.lighting
+  const { next: key } = table
+  const { header } = state
+  key.length = 0
+  key.push(stats)
+  for (let at = 0; at < header.length; at++) key.push(header[at]!)
+  const counts = state.lightCounts
+  if (stats === 3) {
+    directLightCounts(rt, settings, counts)
+    key.push(counts.lights, counts.batched, counts.standalone, +counts.rect, +counts.ies)
+    key.push(+counts.lightFunctions, side, directUpdateTiles(settings, side))
+    key.push(settings.surfaceCacheDirectLightingUpdateFactor)
+    key.push(+settings.surfaceCacheDirectLightingHardwareRayTracing)
+  }
+  if (tableMoved(table))
+    table.lines =
+      stats === 3
+        ? directLightingStatsLines(counts, side, settings, header)
+        : lightingStatsLines(header, stats === 1 ? 0 : 1)
+  return table.lines
+}
+
 /** Draws the surface cache's tables and boxes, from the line the first table begins at; returns the line after them. */
 function drawCacheViews(
   rt: WebgpuPagesRuntime,
@@ -202,34 +281,26 @@ function drawCacheViews(
   if (view.lightingStats > 0) {
     sampleHeader(rt, encoder, state)
     if (state.reader.ready && surface.lighting?.resources && surface.atlases) {
-      const table =
-        view.lightingStats === 3
-          ? directLightingStatsLines(
-              directLightCounts(rt, surface.settings),
-              surface.atlases.side,
-              surface.settings,
-              state.header,
-            )
-          : lightingStatsLines(state.header, view.lightingStats === 1 ? 0 : 1)
+      const table = lightingTable(rt, state, view.lightingStats, surface.atlases.side)
       next = writeTable(state, gpu.displaySize, table, next)
     }
   }
-  if (view.sceneStats && surface.metrics)
-    next = writeTable(
-      state,
-      gpu.displaySize,
-      sceneStatsLines({ ...surface.metrics, ...surface.cache.stats }),
-      next,
-    )
+  if (view.sceneStats && surface.metrics) {
+    const counts = Object.assign(state.sceneCounts, surface.metrics, surface.cache.stats)
+    const table = state.tables.scene
+    const { next: key } = table
+    key.length = 0
+    key.push(counts.placements, counts.meshCards, counts.cards, -1)
+    for (let at = 0; at < counts.addOps.length; at++) key.push(counts.addOps[at]!)
+    key.push(-1)
+    for (let at = 0; at < counts.removeOps.length; at++) key.push(counts.removeOps[at]!)
+    if (tableMoved(table)) table.lines = sceneStatsLines(counts)
+    next = writeTable(state, gpu.displaySize, table.lines, next)
+  }
   if (view.primitiveGroups) {
-    for (const { meshCards, bounds } of surface.cache.placements.values()) {
-      if (meshCards < 0) continue
-      for (let k = 0; k < 3; k++) {
-        low[k] = bounds[k]! / CM
-        high[k] = bounds[3 + k]! / CM
-      }
-      lines.box(low, high, DEBUG_COLORS.white)
-    }
+    boxed.lines = lines
+    surface.cache.placements.forEach(boxPlacement)
+    boxed.lines = undefined
   }
   return next
 }
@@ -248,41 +319,45 @@ function drawProbeViews(
   const counters = view.gatherCounters || view.tileStats ? probeReadback(state, device) : undefined
   if (counters) sampleProbes(rt, encoder, counters)
   const radiance = rt.bounce.probes
-  if (view.radianceCacheStats && radiance)
-    next = writeTable(
-      state,
-      size,
-      radianceCacheStatsLines(radiance.stats, radiance.cascades.probes),
-      next,
-    )
+  if (view.radianceCacheStats && radiance) {
+    const { stats } = radiance
+    const table = state.tables.radiance
+    const { next: key } = table
+    key.length = 0
+    key.push(radiance.cascades.probes, stats.live, stats.unfilled, stats.refreshing)
+    key.push(stats.refused, stats.queued, stats.marked)
+    if (tableMoved(table)) table.lines = radianceCacheStatsLines(stats, radiance.cascades.probes)
+    next = writeTable(state, size, table.lines, next)
+  }
   const screen = rt.gpu.screenProbes
   if (!counters?.reader.ready || !screen?.image) return next
   if (view.gatherCounters) {
     const { geometry } = screen.resources
-    writeTable(
-      state,
-      size,
-      screenProbeCounterLines(geometry.uniform, Math.min(counters.words[0]!, geometry.maxAdaptive)),
-      0,
-      DEBUG_COLORS.white,
-      COUNTERS_AT,
-    )
+    const table = state.tables.counters
+    const { next: key } = table
+    key.length = 0
+    key.push(geometry.uniform, Math.min(counters.words[0]!, geometry.maxAdaptive))
+    if (tableMoved(table)) table.lines = screenProbeCounterLines(key[0]!, key[1]!)
+    writeTable(state, size, table.lines, 0, DEBUG_COLORS.white, COUNTERS_AT)
   }
   if (view.tileStats) {
     const classified = screen.resources.tileArgs.size >= INTEGRATE_TILE_ARGS_WORDS * 4
     const { integrateDownsample } = screenProbeSettingsOf(rt)
-    const tiles = integrateTileGrid(screen.image, integrateDownsample)
-    next = writeTable(
-      state,
-      size,
-      classified ? tileStatsLines(tiles, counters.words) : ['Tiles are not classified'],
-      next,
-      DEBUG_COLORS.silver,
-    )
+    const table = state.tables.tiles
+    const { next: key } = table
+    key.length = 0
+    key.push(+classified, screen.image.width, screen.image.height, integrateDownsample)
+    const counted = 1 + INTEGRATE_TILE_COUNTS_AT
+    for (let mode = 0; mode < TILE_MODE_NAMES.length; mode++)
+      key.push(counters.words[counted + mode]!)
+    if (tableMoved(table))
+      table.lines = classified
+        ? tileStatsLines(integrateTileGrid(screen.image, integrateDownsample), counters.words)
+        : NOT_CLASSIFIED
+    next = writeTable(state, size, table.lines, next, DEBUG_COLORS.silver)
     if (classified)
-      TILE_MODE_NAMES.forEach((name, mode) => {
-        next = writeTable(state, size, [name], next, TILE_LEGEND_COLORS[mode])
-      })
+      for (let mode = 0; mode < TILE_LEGEND.length; mode++)
+        next = writeTable(state, size, TILE_LEGEND[mode]!, next, TILE_LEGEND_COLORS[mode])
   }
   return next
 }

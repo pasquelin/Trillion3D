@@ -5,9 +5,10 @@ import { createGpuLines, type GpuLines } from './gpuLines.ts'
 import { encodeProbePlacement } from './probePlacement.ts'
 import type { ProbeDebug } from './probeTables.ts'
 import { encodeTileQuads } from './tileQuads.ts'
-import { visualizeTonemapBindings } from './visualizeTonemap.ts'
+import { visualizeTonemapBindings, type VisualizeTonemapBindings } from './visualizeTonemap.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 import { createReflectionTraces, type ReflectionTraces } from './reflectionTraces.ts'
-import { createProbeTraces, type ProbeTraces } from './traceLines.ts'
+import { createProbeTraces, type ProbeTraceOptions, type ProbeTraces } from './traceLines.ts'
 
 /**
  * THE LINES THE PROBES' VIEWS APPEND over the display image, from the records of the image the screen probes last cast: where the probes stand (`probePlacement.ts`) and the
@@ -26,6 +27,34 @@ export interface ProbeLineState {
   reflection?: ReflectionTraces
   /** What the lines pass draws of the last image that appended lines: one record, rewritten at each. */
   appended?: { lines: GPUBuffer; args: GPUBuffer; depth?: GPUTextureView }
+}
+
+/** What the rays' view asks of the image (`ProbeTraceOptions`): one record, rewritten at each image
+ *  and read by its encode, let go of at a session's close (`frameRecord`). */
+const traceAsk = frameRecord({
+  cursor: [0, 0] as readonly [number, number],
+  size: [0, 0] as readonly [number, number],
+  frozen: false,
+  importance: false,
+  tonemapped: false,
+  depthTested: false,
+  tone: [] as readonly GPUBindingResource[],
+} satisfies ProbeTraceOptions)
+
+function traceAskOf(
+  rt: WebgpuPagesRuntime,
+  view: ProbeDebug,
+  size: readonly [number, number],
+  tone: VisualizeTonemapBindings,
+): ProbeTraceOptions {
+  traceAsk.cursor = view.cursor
+  traceAsk.size = size
+  traceAsk.frozen = view.tracesFrozen
+  traceAsk.importance = screenProbeSettingsOf(rt).values.screenProbeImportanceSampling
+  traceAsk.tonemapped = view.tracesTonemapped && tone.baked
+  traceAsk.depthTested = view.tracesDepthTested
+  traceAsk.tone = tone.resources
+  return traceAsk
 }
 
 /** Appends the lines of `view` to `lines`; whether the probes had an image cast to draw from. */
@@ -73,15 +102,7 @@ function appendProbeLines(
       screen.image,
       // The records of the image just cast, as the placement reads them.
       (1 - screen.turn) as 0 | 1,
-      {
-        cursor: view.cursor,
-        size,
-        frozen: view.tracesFrozen,
-        importance: screenProbeSettingsOf(rt).values.screenProbeImportanceSampling,
-        tonemapped: view.tracesTonemapped && tone.baked,
-        depthTested: view.tracesDepthTested,
-        tone: tone.resources,
-      },
+      traceAskOf(rt, view, size, tone),
     )
   return true
 }
