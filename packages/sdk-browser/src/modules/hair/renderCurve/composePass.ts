@@ -31,7 +31,8 @@ const pipeline = oncePerDevice((device) => {
   })
 })
 
-/** The lit image the pass lays the curves on, written in place by each image. */
+/** The lit image the pass lays the curves on, written in place by each image and let go once its
+ *  pass is encoded: the record outlives the session. */
 const composeTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
 const COMPOSE: GPURenderPassDescriptor = frameRecord({
   label: LABEL,
@@ -65,4 +66,5 @@ export function encodeRenderCurveCompose(
   pass.setBindGroup(0, binds(device, draw, curves, undefined, undefined))
   pass.draw(3)
   pass.end()
+  composeTarget.view = undefined as never
 }
