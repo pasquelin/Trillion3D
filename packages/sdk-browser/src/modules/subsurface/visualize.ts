@@ -190,12 +190,13 @@ export function encodeSubsurfaceDebug(
   const pixel = source?.pixel?.ready && source.settings.debugPixel ? source.pixel : undefined
   if (!source || !gpu.displayView || (!map && !pixel)) return subsurfaceTexts.release(gpu)
   let held = subsurfaceTexts.get(gpu)
-  if (!held) subsurfaceTexts.set(gpu, (held = { text: createTextOverlay(device), device }))
+  if (!held)
+    subsurfaceTexts.set(gpu, (held = { text: createTextOverlay(device, rt.run.gate), device }))
   const { text } = held
   text.begin(cam)
   if (map) {
     const made = visualizePrograms(device)
-    const pipeline = screenPassReady(made.pipeline)
+    const pipeline = screenPassReady(device, made.pipeline, rt.run.gate)
     if (pipeline) {
       mapWords[0] = gpu.displaySize[0]
       mapWords[1] = gpu.displaySize[1]

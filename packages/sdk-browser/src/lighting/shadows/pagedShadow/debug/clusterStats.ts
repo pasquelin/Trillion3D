@@ -113,7 +113,7 @@ export function encodeClusterStats(
   }
   if (!state) {
     const made: ClusterStatsState = {
-      overlay: createTextOverlay(device),
+      overlay: createTextOverlay(device, rt.run.gate),
       ring: undefined as never,
       mapSlots,
       counts: [],

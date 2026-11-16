@@ -102,7 +102,7 @@ export function encodeOitDebug(
     (z) => oitSceneDepth(cam.projection, z),
   )
   let overlay = overlays.get(rt)
-  if (!overlay) overlays.set(rt, (overlay = createTextOverlay(device)))
+  if (!overlay) overlays.set(rt, (overlay = createTextOverlay(device, rt.run.gate)))
   overlay.begin(cam)
   global.forEach((line, at) =>
     overlay.lines.text(line, GLOBAL_LEFT, GLOBAL_TOP + at * TEXT_LINE, DEBUG_COLORS.yellow),

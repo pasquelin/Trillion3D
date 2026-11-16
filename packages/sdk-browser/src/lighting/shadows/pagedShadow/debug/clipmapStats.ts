@@ -62,7 +62,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const held = states.get(rt)
   if (held) return held
   const state: ClipmapStatsState = {
-    overlay: createTextOverlay(device),
+    overlay: createTextOverlay(device, rt.run.gate),
     ring: createReadbackRing<number>(
       device,
       { label: 'pagedShadow.clipmapStats', bytes: 4096, count: READBACKS },

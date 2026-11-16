@@ -100,7 +100,7 @@ export function encodeShadowCasterColor(
   let pipeline = pipelines.get(device)
   if (!pipeline)
     pipelines.set(device, (pipeline = screenPassPipeline(device, PASS, CODE, 'fsCasterColor')))
-  const made = screenPassReady(pipeline)
+  const made = screenPassReady(device, pipeline, rt.run.gate)
   if (!made) return
   let block = params.get(device)
   if (!block)

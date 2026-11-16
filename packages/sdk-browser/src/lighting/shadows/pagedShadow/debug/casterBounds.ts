@@ -79,7 +79,7 @@ export function encodeShadowCasterBounds(
   // The false colour of the placements' classes first, the boxes over it.
   encodeShadowCasterColor(rt, device, encoder)
   let overlay = overlays.get(rt)
-  if (!overlay) overlays.set(rt, (overlay = createTextOverlay(device)))
+  if (!overlay) overlays.set(rt, (overlay = createTextOverlay(device, rt.run.gate)))
   overlay.begin(cam)
   const { words } = rt.lights.mobility
   for (let rank = 0, count = shadowRootCount(rt); rank < count; rank++) {

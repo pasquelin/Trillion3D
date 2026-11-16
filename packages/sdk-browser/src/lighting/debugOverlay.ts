@@ -187,7 +187,7 @@ function encodeOverlay(
   const computeReady = chainReady(options.program(device))
   if (!overlayReady(device) || !computeReady) return
   const state: OverlayState = states.get(rt) ?? {
-    text: createTextOverlay(device),
+    text: createTextOverlay(device, rt.run.gate),
     buffers: new Map(),
     compute: heldGroup(),
   }

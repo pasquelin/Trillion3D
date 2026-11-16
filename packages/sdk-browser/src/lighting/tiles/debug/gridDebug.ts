@@ -56,7 +56,7 @@ export function encodeLightGridDebug(
         words: new Uint32Array(PARAM_WORDS),
       }),
     )
-  const pipeline = screenPassReady(state.pipeline)
+  const pipeline = screenPassReady(device, state.pipeline, rt.run.gate)
   if (!pipeline) return
   const [width, height] = gpu.displaySize
   const slice = readHizSetting(rt, 'lightGridDebugSlice')

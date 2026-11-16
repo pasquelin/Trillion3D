@@ -112,7 +112,7 @@ const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice): DebugState => {
       (mapped) => header.set(new Uint32Array(mapped, 0, header.length)),
     )
     state = {
-      text: createTextOverlay(device),
+      text: createTextOverlay(device, rt.run.gate),
       header,
       reader,
       tables: {

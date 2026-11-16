@@ -357,7 +357,7 @@ export function encodeHairDebug(
     return
   }
   const state = stateOf(rt)
-  state.panels ??= createDebugPanelsGpu(device)
+  state.panels ??= createDebugPanelsGpu(device, rt.run.gate)
   const frame = frameOf(state, rt, encoder, view, gpu.displayView)
   const { lines } = state
   lines.begin(cam.eye)
@@ -370,6 +370,6 @@ export function encodeHairDebug(
       if (gpu.depthView) drawVoxelView(state, frame, gpu.depthView)
     } else drawDeepShadowView(state, frame, mode)
   }
-  const linesGpu = (state.linesGpu ??= createDebugLinesGpu(device))
+  const linesGpu = (state.linesGpu ??= createDebugLinesGpu(device, rt.run.gate))
   linesGpu.encode(encoder, frame.target, frame.size, cam.viewProjectionRelative, lines, frame.boxes)
 }

@@ -83,7 +83,7 @@ const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice): DebugState => {
   let state = states.get(rt)
   if (!state) {
     const counts = new Uint32Array(4 + 2 * SAMPLED_TILE_MODES)
-    state = { text: createTextOverlay(device), counts }
+    state = { text: createTextOverlay(device, rt.run.gate), counts }
     state.reader = createGpuPeriodicReadback(
       device,
       {
@@ -222,7 +222,7 @@ function drawVisualize(
     tiles: [],
   })
   const debugPixels = debugPixelsOf(rt)
-  const pipeline = screenPassReady(visualize.pipeline)
+  const pipeline = screenPassReady(device, visualize.pipeline, rt.run.gate)
   if (!pipeline || !debugPixels) return
   const layout = overviewLayout(view)
   const single = !isOverview(view)

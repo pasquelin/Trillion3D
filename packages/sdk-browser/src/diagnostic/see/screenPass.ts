@@ -2,6 +2,8 @@ import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { followLanding, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../why/names.ts'
 
 /** The vertex stage of a screen pass: one triangle that covers the viewport; the fragment stage chooses the pixels it paints. */
 export const SCREEN_PASS_VERTEX = `@vertex fn screenPassVs(@builtin(vertex_index) vertex:u32)->@builtin(position) vec4f{
@@ -12,7 +14,7 @@ export const SCREEN_PASS_VERTEX = `@vertex fn screenPassVs(@builtin(vertex_index
 /**
  * THE ONE SCREEN PASS OF THE DIAGNOSTIC VIEWS: a fragment stage `entry` of `code` (which includes `SCREEN_PASS_VERTEX`) over the display image, painting only the
  * pixels it does not discard. Compiled off the frame, no image waiting for it: the view shows from the image its program landed
- * (`screenPassReady`), the image drawn on without it meanwhile.
+ * (`screenPassReady`), which its landing draws, the image drawn on without it meanwhile.
  */
 export function screenPassPipeline(
   device: GPUDevice,
@@ -31,10 +33,21 @@ export function screenPassPipeline(
   }).start()
 }
 
-/** The compiled program of a screen pass, none while it compiles: a pure read that asks nothing, so no image waits for a
- *  diagnostic view — it is swapped in at the image its program landed. A refused one is tried again by its own timer. */
-export const screenPassReady = (pipeline: PreparedPipeline<GPURenderPipeline>) =>
-  pipeline.ready ? pipeline.get() : undefined
+/**
+ * The compiled program of a diagnostic view's pass, none while it compiles: started when it was made (`screenPassPipeline`), never
+ * asked, so no image waits for a diagnostic view — it is swapped in, its compile followed to its landing on `device`'s ledger and
+ * `gate` told then (`followLanding`, `CAUSE.programLanded`), so a view at rest is drawn again once, with it. A refused one is tried
+ * again by its own timer, its landing heard as any retry's (`onRetryLanded`).
+ */
+export function screenPassReady(
+  device: GPUDevice,
+  pipeline: PreparedPipeline<GPURenderPipeline>,
+  gate: LandingGate,
+) {
+  if (pipeline.ready) return pipeline.get()
+  followLanding(device, pipeline, gate, CAUSE.programLanded)
+  return undefined
+}
 
 /** The bind group of a pass whose layout the pipeline derives — a screen pass's, or any render or compute pass's —: `resources`
  *  at the bindings 0, 1, 2... of `pipeline`'s group `index`. */

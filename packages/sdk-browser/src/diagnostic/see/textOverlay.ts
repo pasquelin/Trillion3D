@@ -5,6 +5,7 @@ import {
   type DebugAppendedLines,
   type DebugLinesGpu,
 } from '../../modules/hair/debugLines/engine.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 
 /** The boxes a text overlay hands the lines pass: none, one record for every image. */
 const NO_BOXES = Object.freeze({})
@@ -14,9 +15,10 @@ export const TEXT_LINE = 14
 
 /**
  * THE TEXT OF A DIAGNOSTIC VIEW over the display image: the words and figures a view writes (`lines.text`, the mini font of `debugFont.ts`) and the pass that draws them as lines
- * (`../../modules/hair/debugLines/engine.ts`), made at the first image that draws any and kept by their owner.
+ * (`../../modules/hair/debugLines/engine.ts`), made at the first image that draws any and kept by their owner, its programs' landing
+ * told `gate`, the frame gate of the owner's runtime: a view at rest is drawn again with its text.
  */
-export function createTextOverlay(device: GPUDevice) {
+export function createTextOverlay(device: GPUDevice, gate: LandingGate) {
   const lines: DebugLines = createDebugLines()
   let gpu: DebugLinesGpu | undefined
   return {
@@ -31,7 +33,7 @@ export function createTextOverlay(device: GPUDevice) {
       cam: EngineCamera,
       appended?: DebugAppendedLines,
     ) {
-      gpu ??= createDebugLinesGpu(device)
+      gpu ??= createDebugLinesGpu(device, gate)
       gpu.encode(encoder, target, size, cam.viewProjectionRelative, lines, NO_BOXES, appended)
     },
     /** Gives the lines pass back, retired on `holder`, the device the owner holds now — destroyed at
