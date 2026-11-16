@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the world partition's page control —, each with its
+ *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the translucency lighting volume, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the world partition's page control —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -296,6 +296,21 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     // its images and its one reading, which its life (`session/world/slotLife.ts`) turns, and the
     // descriptor the table lists.
     held: ['sdk-browser/src/modules/fog/world/gate.js', 'sdk-core/src/modules/fog/descriptor.js'],
+  },
+  {
+    // The translucency lighting volume: its row, its passes, its programs and the views' volumes,
+    // fetched with the renderer and their family by the first image of a session whose blended
+    // surfaces are lit from it, or by such layers as they join, while their module runs.
+    name: 'the translucency lighting volume',
+    under: ['sdk-browser/src/modules/translucencyVolume/', 'sdk-core/src/modules/translucencyVolume/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/translucencyVolume/world/engine.ts`, `sdk-core/src/modules/translucencyVolume/engine.ts`):
+    // the world's gate on its images and its one reading, which its life
+    // (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/translucencyVolume/world/gate.js',
+      'sdk-core/src/modules/translucencyVolume/descriptor.js',
+    ],
   },
   {
     // The light profiles: their atlas, its slots, resampling and sync and the frame's step over it,

@@ -74,6 +74,12 @@ import type { EngineModuleName } from './table.ts'
  * its switch, the loading range and the bricks' memory are read by the lightmap's frame step, and
  * the samples' debug view by the spheres drawn over the lightmap, each only while a lightmap is
  * read; while it is off none is read nor made, and no row of the family changes an image.
+ * The translucency lighting volume's (`translucencyVolume`) is no module's: its row
+ * `translucencyVolumeMarkVoxels` keys the blend programs' radiance mark stage (`contractLight.ts`)
+ * and its row `translucencyVolumeDebug` asks the debug views' family whatever the translucency
+ * volume module says — as they do while the setting `translucencyVolume` is off, the image the
+ * module off draws —, though its other rows act through the volume's passes alone, none made while
+ * it is off; the module is a switch over that setting, not that setting.
  * The instruments have no family of their own: the debug settings their views read
  * (`shadowShowStats`, `lightGridDebug`, `oitDebug`, `cloudShadowMapDebug`,
  * `translucencyVolumeDebug`, `globalDistanceFieldDebugShowStats`, the atlases' and the surface

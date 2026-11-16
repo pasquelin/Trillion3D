@@ -5,7 +5,7 @@
  * word on the views, the volumes module's word on the heterogeneous volumes, the decals module's word
  * on the scenes' decals, the subsurface module's word on the images, the water module's word on
  * their single-layer water, the ambient occlusion module's word on their occlusion, the hair
- * module's word on their strands, the fog module's word on their fog volumes, the light profiles module's word on their lamps' profiles, the rect light pictures module's word on their rectangles' pictures, the automatic exposure module's word on their exposure, the displacement module's word on their displaced surfaces, the virtual textures module's word on their textures' streaming, the baked light module's word on their lightmap, the instruments module's word on their debug views, the deformation module's word on the sessions, the guides, the
+ * module's word on their strands, the fog module's word on their fog volumes, the translucency volume module's word on their translucency lighting volume, the light profiles module's word on their lamps' profiles, the rect light pictures module's word on their rectangles' pictures, the automatic exposure module's word on their exposure, the displacement module's word on their displaced surfaces, the virtual textures module's word on their textures' streaming, the baked light module's word on their lightmap, the instruments module's word on their debug views, the deformation module's word on the sessions, the guides, the
  * ambient cubemap's cube and the particle pools;
  * the switches with a setting of the registry of their own, the render scale the world's quality
  * writes, the ambient cubemap, and the switches the open session answers.
@@ -25,6 +25,7 @@ import { createWaterGate } from '../../modules/water/world/engine.ts'
 import { createAmbientOcclusionGate } from '../../modules/ambientOcclusion/world/engine.ts'
 import { createHairGate } from '../../modules/hair/world/engine.ts'
 import { createFogGate } from '../../modules/fog/world/engine.ts'
+import { createTranslucencyVolumeGate } from '../../modules/translucencyVolume/world/engine.ts'
 import { createLightProfilesGate } from '../../modules/lightProfiles/world/engine.ts'
 import { createLightFunctionsGate } from '../../modules/lightFunctions/world/engine.ts'
 import { createAutoExposureGate } from '../../modules/autoExposure/world/engine.ts'
@@ -156,6 +157,10 @@ export function heldSwitches(
     // draw, which its hooks write, and the view's settings of each, read from the world's.
     effectsGate: createEffectsGate((field) => settings.get(field as never)),
     ...slotGates(),
+    // The translucency volume module's word on the world's images, every session reading it live:
+    // whether their views make the translucency lighting volume, which its life turns; on until the
+    // module stops. Beside the other slot modules' words (`slotGates`), whose bound it holds.
+    translucencyVolumeGate: createTranslucencyVolumeGate(),
     guides: createGuideSet(invalidate),
     // The ambient cubemap's cube as the page last gave it, at creation or since
     // (`ambientCubemapAccessors`): what every session opens with.

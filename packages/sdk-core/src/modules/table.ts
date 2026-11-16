@@ -27,6 +27,7 @@ import { SKY_MODULE } from './sky/descriptor.ts'
 import { STATS_MODULE } from './stats/engine.ts'
 import { SUBSURFACE_MODULE } from './subsurface/engine.ts'
 import { TERRAIN_MODULE } from './terrain/engine.ts'
+import { TRANSLUCENCY_VOLUME_MODULE } from './translucencyVolume/engine.ts'
 import { VIRTUAL_TEXTURES_MODULE } from './virtualTextures/engine.ts'
 import { VOLUMES_MODULE } from './volumes/engine.ts'
 import { WATER_MODULE } from './water/engine.ts'
@@ -61,6 +62,7 @@ export const ENGINE_MODULES = Object.freeze([
   AMBIENT_OCCLUSION_MODULE,
   HAIR_MODULE,
   FOG_MODULE,
+  TRANSLUCENCY_VOLUME_MODULE,
   LIGHT_PROFILES_MODULE,
   LIGHT_FUNCTIONS_MODULE,
   AUTO_EXPOSURE_MODULE,
