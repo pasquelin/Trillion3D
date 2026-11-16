@@ -6,7 +6,7 @@
 // casters, the sorted translucency's figures, the clouds' maps, the light grid, the translucency
 // volume's table, the global field's page statistics, the two atlases and the surface cache's
 // views — is the `debugViews` family's (`./debugViewsCode.ts`), fetched by the first image that
-// asks one while the instruments module runs: off, the row wants none (`instrumentsRuns`,
+// asks one while the instruments module runs: off, the row wants none (`debugViewsDrawn`,
 // `./world/engine.ts`, the module's word).
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import { debugViewsWanted } from './wanted.ts'

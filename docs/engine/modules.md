@@ -1887,10 +1887,11 @@ The instruments module (`sdk-core/src/modules/instruments/`, the world's `SlotGa
 debug settings, not in their place: a world that says nothing draws the views as before the module,
 and the mode and the settings decide while it runs. The gate is one record for the world's life,
 handed by reference to every session it opens (`EngineContext.instrumentsGate`); one reader
-(`instrumentsRuns`, `world/gate.ts`) is read by the row's `wanted`, the code at its head and the
-read sides that work for the views alone: the sorted pass's copy of the cursor's pixel
-(`oitDebugAsked`), the surface cache's upkeep and redraw for its tables and boxes
-(`sceneViewsShown`), the scene view's trace and the eye's mark (`sceneVisualizeTraced`,
+(`debugViewsDrawn`, `world/gate.ts`) is read by the row's `wanted`, the code at its head and the
+read sides that work for the views alone, each straight from that light door: the sorted pass's copy
+of the cursor's pixel (`oitDebugAsked`), the shadow maps' count of clusters (`vsmCountsClusters`),
+the surface cache's upkeep and redraw for its tables and boxes (`surfaceCacheViewsAsked`), the
+scene view's trace and the eye's mark (`sceneVisualizeTraced`,
 `eyeMarker`). Off, no view is drawn whatever the mode and the settings say: the row wants no image,
 so the code is never fetched, a code that arrived draws nothing and maps nothing at its head, and
 nothing is copied, kept nor marked for a view. No call is refused: the mode and the settings are

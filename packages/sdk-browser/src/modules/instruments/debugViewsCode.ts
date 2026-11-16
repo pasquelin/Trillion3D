@@ -59,7 +59,7 @@ import {
 } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { runAll } from '../../gpu/core/frameRetire.ts'
-import { debugViewsDrawn } from './wanted.ts'
+import { debugViewsDrawn } from './world/gate.ts'
 
 /** What each view holds of a session, given back — its text, lines, readbacks, buffers and
  *  textures, the sorted pass's readback of the cursor's pixel among them, a texture or a buffer an
