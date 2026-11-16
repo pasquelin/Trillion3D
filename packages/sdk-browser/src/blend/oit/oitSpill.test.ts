@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spillTwin, spilled } from './oit.fixture.ts'
 
-test('the spill is a sum of fixed points: it starts as the identity, commutes, and chains the transmittances as the reference merges them', () => {
+test('the spill is a sum of fixed points: it starts as the identity, commutes, and chains the transmittances', () => {
   assert.deepEqual(spillTwin.oitSpillTransOf([0, 0, 0], 0), [1, 1, 1])
   assert.deepEqual(spillTwin.oitSpillLightOf([0, 0, 0], 0), [0, 0, 0])
   const fragments = [

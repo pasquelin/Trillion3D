@@ -178,22 +178,20 @@ const oitFragmentText = (shade: { readonly entry: string }) =>
 `
 
 /**
- * THE COLLECTION, the fragment stage of the blend module that draws the layers of the modes it sorts (`normal`, `additive`) in place
- * of blending them: the layer's fragment is lit as the blend stage lights it, and its light and transmittance (one minus its opacity, for
- * the additive layers too) are put in the pixel's storage instead of being blended (`fsBlendOit`); its output writes nothing. A fragment the
- * depth the blended path tests against hides adds nothing — the test is made here, for a shader that writes memory may run before the depth
- * test. Every fragment is kept (whatever the method: the combination always merges as the reference does) with the order key its primitive
- * carries (`oitOrder.ts`): the count of the pixel's fragments is taken by an atomic add, and the first `samples` take the slots the pixel
- * owns, the others up to `OIT_LIST_BOUND` a node of the pool by an atomic add, linked at the head of the pixel's list by an atomic exchange. There
- * is no lock and no wait, and no order between fragments: the combination sorts them. A fragment past the bound, or one the pool has no node for
- * (the pool is grown to the demand counted, a few images late), is never dropped: it is summed into the pixel's spill (`oitSpill`), light per channel
- * in a fixed point and transmittance as the fixed point of its negative logarithm, by atomic adds that commute: the spill of a given set of fragments is
- * the same whatever the order they arrive in. Which fragments are in that set depends on the arrival order (the ones past the bound, the ones the pool
- * had no node for). A sum that wraps past its 32 bits sets its flag (`OIT_HEADER_SPILL_SAT`) and reads as the top.
- * A helper invocation — one that covers no sample of the primitive, run for its quad's derivatives — adds nothing: WGSL performs none of
- * its stores nor atomics (their results indeterminate), and the insertion holds no wait a value read there could hang (the reference
- * returns early for the wait of its raster-ordered view). The stage takes no sample mask to tell it: with the front face and a program's
- * two extras its inputs are the sixteen inter-stage variables a device grants (`interStage.test.ts`), the mask a seventeenth.
+ * THE COLLECTION, the fragment stage of the blend module that draws the layers of the modes it sorts (`normal`, `additive`) in place of blending them:
+ * the layer's fragment is lit as the blend stage lights it, and its light and transmittance (one minus its opacity, for the additive layers too) are put
+ * in the pixel's storage instead of being blended (`fsBlendOit`); its output writes nothing. A fragment the depth the blended path tests against hides
+ * adds nothing — the test is made here, for a shader that writes memory may run before the depth test. Every fragment is kept with the order key its
+ * primitive carries (`oitOrder.ts`): the count of the pixel's fragments is taken by an atomic add, and the first `samples` take the slots the pixel
+ * owns, the others up to `OIT_LIST_BOUND` a node of the pool by an atomic add, linked at the head of the pixel's list by an atomic exchange. There is no
+ * lock and no wait, and no order between fragments: the combination sorts them. A fragment past the bound, or one the pool has no node for (the pool is
+ * grown to the demand counted, a few images late), is never dropped: it is summed into the pixel's spill (`oitSpill`), light per channel in a fixed
+ * point and transmittance as the fixed point of its negative logarithm, by atomic adds that commute: the spill of a given set of fragments is the same
+ * whatever the order they arrive in. Which fragments are in that set depends on the arrival order (the ones past the bound, the ones the pool had no
+ * node for). A sum that wraps past its 32 bits sets its flag (`OIT_HEADER_SPILL_SAT`) and reads as the top. A helper invocation — one that covers no
+ * sample of the primitive, run for its quad's derivatives — adds nothing: WGSL performs none of its stores nor atomics (their results indeterminate),
+ * and the insertion holds no wait a value read there could hang. The stage takes no sample mask to tell it: with the front face and a program's two
+ * extras its inputs are the sixteen inter-stage variables a device grants (`interStage.test.ts`), the mask a seventeenth.
  */
 export const oitCollectWgsl = (
   shade: { readonly entry: string },

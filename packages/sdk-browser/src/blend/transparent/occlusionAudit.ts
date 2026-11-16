@@ -25,10 +25,7 @@ export function packedPageCornersInto(
  * believing anything of the GPU.
  *
  * Each rejected cluster comes out with its world corners in double precision and the image's
- * matrices; the image depth comes with it, full resolution, as the opaque pass left it. A caller
- * therefore redoes the reference projection, takes the depth maximum on the REFERENCE rectangle —
- * the tighter of the two — and checks that the reference bound is still beyond: the cluster was
- * indeed entirely behind the opaque.
+ * matrices; the image depth comes with it, full resolution, as the opaque pass left it.
  *
  * This is not a pass of the image: nothing exists until the host asks for it.
  */

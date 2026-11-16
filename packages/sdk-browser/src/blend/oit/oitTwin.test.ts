@@ -14,7 +14,7 @@ interface Twin {
 }
 const twin = shaderRun<Twin>(wgslModule(OIT_PACK_WGSL), ['oitMerge', 'oitHidden', 'oitClean'], {})
 
-test('the merge chains the last layer with the ones behind it, as the reference does', () => {
+test('the merge chains the last layer with the ones behind it', () => {
   const near: Frag = { colour: [0.2, 0.1, 0], depth: 1, trans: [0.5, 0.5, 0.5] }
   const mid: Frag = { colour: [0.1, 0.1, 0.1], depth: 2, trans: [0.5, 0.25, 0.5] }
   const far: Frag = { colour: [0, 0, 0.4], depth: 3, trans: [0.5, 0.5, 0.5] }

@@ -25,7 +25,7 @@ export interface OitPixelFigures {
 /** @internal The bytes copied for a pixel: the figures the combination wrote (`oitLayout.ts`). */
 export const OIT_PIXEL_BYTES = OIT_DEBUG_WORDS * 4
 
-/** @internal Reads the words copied for a pixel keeping `samples` fragments at most (`OIT_PIXEL_BYTES`): the fragments kept, the count that reached the pixel (shown as the reference stores it, held to `samples`), then each kept fragment's three words. */
+/** @internal Reads the words copied for a pixel keeping `samples` fragments at most (`OIT_PIXEL_BYTES`): the fragments kept, the count that reached the pixel, then each kept fragment's three words. */
 export function readOitPixel(words: Uint32Array, samples: number): OitPixelFigures {
   const count = Math.min(words[1]!, samples)
   const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
@@ -87,8 +87,7 @@ export function oitCursorWord(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * After a draw composed its fragments: the copy of the figures of the cursor's pixel to a staging buffer, read a few images late. Taken once an
- * image, by the first draw that sorted layers: the reference writes the figures of the one pass that matches the pass asked.
+ * After a draw composed its fragments: the copy of the figures of the cursor's pixel to a staging buffer, read a few images late.
  */
 export function copyOitPixel(
   rt: WebgpuPagesRuntime,

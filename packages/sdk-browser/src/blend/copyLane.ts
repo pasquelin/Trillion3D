@@ -4,17 +4,15 @@ import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'
 import type { CloudVertexText } from './cloudVertexText.ts'
 
 /**
- * WHAT A COPY OF A MODEL'S INSTANCES GIVES A TRANSLUCENT GRAPH (`perInstanceRandom`,
- * `perInstanceFadeAmount`): its item's random number and the share its fade takes away, measured by
- * the vertex stage from the eye to the centre of the item's bounds as the opaque resolve measures it
- * (`mgInstanceFadeOut`), handed to the fragment in the fourth lane of the barycentric weights
- * (`VSOut.bary`), as the reference hands its `PerInstanceParams` over. It
- * is the one lane every blend stage has free, the extras holding seven at most
- * (`../modules/water/waterBodyLane.ts`): the random number is held to the part of 16 384 it lies in, read back
- * at the part's middle — under 1, as the reference's draws are, and the very number every other
- * pass reads, a copy's row carrying it at a part's middle (`COPY_RANDOM_PARTS`) —, above the fade to
- * a part in 511 and a guard of 256 between them. The lane is the same at the three corners, so the
- * interpolation leaves it whole up to a rounding the guard takes in.
+ * WHAT A COPY OF A MODEL'S INSTANCES GIVES A TRANSLUCENT GRAPH (`perInstanceRandom`, `perInstanceFadeAmount`):
+ * its item's random number and the share its fade takes away, measured by the vertex stage from the eye to the
+ * centre of the item's bounds as the opaque resolve measures it (`mgInstanceFadeOut`), handed to the fragment
+ * in the fourth lane of the barycentric weights (`VSOut.bary`). It is the one lane every blend stage has free,
+ * the extras holding seven at most (`../modules/water/waterBodyLane.ts`): the random number is held to the
+ * part of 16 384 it lies in, read back at the part's middle — under 1, and the very number every other pass
+ * reads, a copy's row carrying it at a part's middle (`COPY_RANDOM_PARTS`) —, above the fade to a part in 511
+ * and a guard of 256 between them. The lane is the same at the three corners, so the interpolation leaves it
+ * whole up to a rounding the guard takes in.
  */
 export const BLEND_COPY_LANE_WGSL = wgslBlock(
   'BLEND_COPY_LANE_WGSL',

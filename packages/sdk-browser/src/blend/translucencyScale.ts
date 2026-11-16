@@ -34,12 +34,11 @@ export interface TranslucencyExtent {
 }
 
 /** The extent the translucency targets of the runtime are made at for render targets of `allocated` size (the largest a frame is drawn at) and
- *  a display of `display` size. The layers are drawn at their own size only where it differs from the image's (the reference scales its
- *  translucency only when the rects differ): a share of 100 on the render basis, or on the display basis with the render targets the display's
- *  size and the frame never drawn below it (`apart` false), leaves them the image's, with none of the smaller layers' targets or programs.
- *  Where the frame may be drawn below the display (`apart`) the display basis keeps them, for the images whose rect then differs from the
- *  display's (`fitLayers` decides each image). With the display basis the extent follows the display, which the drawn size times the
- *  fraction keeps whatever the frame is drawn at. */
+ *  a display of `display` size. The layers are drawn at their own size only where it differs from the image's: a share of 100 on the render
+ *  basis, or on the display basis with the render targets the display's size and the frame never drawn below it (`apart` false), leaves them
+ *  the image's, with none of the smaller layers' targets or programs. Where the frame may be drawn below the display (`apart`) the display
+ *  basis keeps them, for the images whose rect then differs from the display's (`fitLayers` decides each image). With the display basis the
+ *  extent follows the display, which the drawn size times the fraction keeps whatever the frame is drawn at. */
 export function runtimeTranslucencyExtent(
   rt: Pick<WebgpuPagesRuntime, 'context'>,
   allocated: readonly [number, number],

@@ -4,11 +4,6 @@ import {
 } from '../../../sdk-core/src/world/constants/index.ts'
 import { BLEND_EQUATIONS, OVER, weighsByAlpha } from '../materials/surface/materialBlending.ts'
 
-/**
- * WebGPU's variants of the one blend table (`../materials/surface/materialBlending.ts`), which the
- * display layers write as a canvas of display values does: the reference display multiplies and
- * subtracts on a canvas that holds display values, after the tone curve (`display/displayFilter.ts`).
- */
 
 /** The target keeps its alpha: a layer that leaves the coverage. */
 export const KEEP: GPUBlendComponent = BLEND_EQUATIONS.subtractive.alpha

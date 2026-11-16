@@ -54,7 +54,7 @@ test('the fragment reads back the random number and the share faded away, whole 
   // A copy's number, drawn at a part's middle, reads back as itself: the opaque passes' value.
   const held = copyRandomOf(0.618034)
   for (const noise of [-3, 0, 3]) assert.equal(lane(held, 55, noise)[0], held, `at ${noise}`)
-  // The last part of the random numbers reads back under 1, as the reference's draws are.
+  // The last part of the random numbers reads back under 1.
   for (const last of [0.99999, 1]) {
     const [random, fadeOut] = lane(last, 500, 3)
     assert.equal(random, 16383.5 / 16384, `${last} in the last part`)

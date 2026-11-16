@@ -50,7 +50,6 @@ export function spilled(
   return { light: sums.slice(0, 3), trans: sums.slice(3), flags }
 }
 
-/** The reference's multi-layer insertion, fragment by fragment in the order its raster-ordered view gives them, as it is written. */
 export function mlab(fragments: readonly Frag[], samples: number, threshold: number) {
   const kept: Frag[] = []
   for (const fragment of fragments) {
