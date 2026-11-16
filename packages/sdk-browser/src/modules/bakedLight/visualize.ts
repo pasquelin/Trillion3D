@@ -19,7 +19,7 @@ import { LIGHTING_ONLY_BRIGHTNESS } from '../../lighting/direct/litViewWgsl.ts'
 import { lightViewCode } from '../../visibility/shader/shadeMode.ts'
 import { volumetricLightmapLayoutEntries } from '../../lighting/volumetricLightmap/textures.ts'
 import { VLM_VISUALIZE_WGSL, visualizeInstances, visualizeQuadIndices } from './visualizeWgsl.ts'
-import { disposeVolumetricLightmapVisualize, newState, states } from './visualizeState.ts'
+import { disposeVolumetricLightmapVisualize, visualizeStateOf } from './visualizeState.ts'
 
 const read = contextReader(VOLUMETRIC_LIGHTMAP_RULES)
 /** The grey of the spheres: a surface of the scene's average reflectance, or the brightness the lighting view gives every surface. */
@@ -96,8 +96,10 @@ export function encodeVolumetricLightmapVisualize(
     return disposeVolumetricLightmapVisualize(rt)
   const { viewer, lightmap: lightmapLayout, pipeline, indexBuffer, indexCount } = spheres(device)
   if (!chainReady(pipeline)) return
-  let state = states.get(rt)
-  if (!state) states.set(rt, (state = newState(device)))
+  const { data } = lightmap
+  const cells = cellsOf(data.indirectionSize, data.brickSize)
+  if (cells <= 0) return
+  const state = visualizeStateOf(rt, device)
   const staged = state.block.words.f
   // The matrix the opaque surfaces were drawn with (jittered while the image accumulates), at the eye: the depth written here lands on theirs.
   matrixAtRenderOrigin(RENDER_MATRIX, taaRenderMatrix(rt, cam), cam.eye)
@@ -111,9 +113,6 @@ export function encodeVolumetricLightmapVisualize(
   staged[29] =
     lightViewCode(rt.run.diagnostic) === LIGHTING_VIEW ? LIGHTING_ONLY_ALBEDO : SPHERE_ALBEDO
   state.block.send()
-  const { data } = lightmap
-  const cells = cellsOf(data.indirectionSize, data.brickSize)
-  if (cells <= 0) return
   const surfaces = gpu.surfaces.views()
   const pass = beginSpheresPass(
     encoder,
