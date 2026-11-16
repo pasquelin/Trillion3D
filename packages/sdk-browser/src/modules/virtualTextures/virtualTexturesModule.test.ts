@@ -22,6 +22,7 @@ import { createVirtualTexturesGate } from './world/engine.ts'
 const runtime = (gate: { drawn: boolean } | undefined, held = false, writes = false) =>
   ({
     context: { virtualTexturesGate: gate },
+    gpu: {},
     vis: {
       mapLayer: { size: 1 },
       dataLayer: { size: 0 },
