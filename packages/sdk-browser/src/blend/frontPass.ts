@@ -16,6 +16,7 @@ import type { FrontStagePipelines, RankedPipelines } from './stagePipelines.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { readHizSetting } from '../../../sdk-core/src/contracts/hizOptions.ts'
 import { drawBlendRuns, type BlendRuns } from './draw.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import { blendItemsGroup } from './itemsGroup.ts'
 import { WATER_GROUP, waterFrontOf, waterTableGroup } from '../modules/water/engine.ts'
 import { emptyGroup } from './transmission/distortionGroups.ts'
@@ -31,11 +32,12 @@ import { translucencyPassBit } from './translucencyPasses.ts'
 import { prepareGrantedTranslucency } from '../frame/prepare/translucencyPrograms.ts'
 import { prepareTranslucencyVolume } from '../lighting/translucency/volumePrograms.ts'
 
-/** The front pass's runs (`BlendRuns`), rewritten by each pass — a frame allocates none —: no
- *  reflection read, near to far — the depth it writes rejects early what lies behind —, on the
- *  items group (`blendItemsGroup`), which the front stages' layout holds; the water's with the
- *  others, or apart where its surface is cut. */
-const frontRuns: BlendRuns = { reflected: false, nearFirst: true }
+/** The front pass's runs (`BlendRuns`), rewritten by each pass — a frame allocates none — and put
+ *  back at a session's close (`frameRecord`), so the group a pass drew on names no closed
+ *  session: no reflection read, near to far — the depth it writes rejects early what lies behind
+ *  —, on the items group (`blendItemsGroup`), which the front stages' layout holds; the water's
+ *  with the others, or apart where its surface is cut. */
+const frontRuns: BlendRuns = frameRecord({ reflected: false, nearFirst: true })
 
 /** What `frontOutputsOf` read, rewritten by each call: a frame allocates none. */
 const frontRead = { outputs: 0 as FrontOutputs, traced: false }
