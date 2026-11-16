@@ -141,10 +141,10 @@ export const families = {
     'model arrival',
     () => import('../../session/world/models/modelArrivalCode.ts'),
   ),
-  /** A compiled model's collision surface on the page (`../../foliage/surfaceCode.ts`): read and
+  /** A compiled model's collision surface on the page (`../../modules/foliage/surfaceCode.ts`): read and
    *  held by `model.surface()`, which fetches it, and queried at once by `world.raycastNow` and
    *  `world.overlapNow`, which read the surfaces held, none before it arrived. */
-  modelSurface: family('model surface', () => import('../../foliage/surfaceCode.ts')),
+  modelSurface: family('model surface', () => import('../../modules/foliage/surfaceCode.ts')),
   /** A compiled model's image taken in its world (`../../api/capture/modelCapture.ts`), behind
    *  `capture.model`, fetched by the first of them. */
   modelCapture: family('model capture', () => import('../../api/capture/modelCapture.ts')),

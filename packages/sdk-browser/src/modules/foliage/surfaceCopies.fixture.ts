@@ -1,11 +1,11 @@
 // A model's instances whose surface the queries read, as their tests build them: copies of a model
 // of one floor collider along x, and the ray and the box the tests ask, each through its door.
 import type { TestContext } from 'node:test'
-import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
-import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
-import { ModelInstances } from '../session/world/models/modelInstances.ts'
-import { loadedModel, meshLinks } from '../session/world/models/models.fixture.ts'
+import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { ModelInstances } from '../../session/world/models/modelInstances.ts'
+import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
 import { modelSurface } from './modelSurface.ts'
 import { boxQuery, rayQuery } from './surfaceInputs.ts'
 import { floorAt, served } from './surface.fixture.ts'

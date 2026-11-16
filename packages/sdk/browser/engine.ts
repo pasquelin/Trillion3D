@@ -61,14 +61,14 @@ export type {
 } from '../../sdk-browser/src/modules/guides/guideSet.ts'
 export type { GuideShapeHandle } from '../../sdk-browser/src/modules/guides/guideShape.ts'
 export type { HeadSettings, PersonHead } from '../../sdk-browser/src/camera/controls/look.ts'
-export type { ModelSurface } from '../../sdk-browser/src/foliage/modelSurface.ts'
+export type { ModelSurface } from '../../sdk-browser/src/modules/foliage/modelSurface.ts'
 export type { OrbitCameraControls } from '../../sdk-browser/src/camera/controls/orbitControls.ts'
 export type {
   OverlapBox,
   SurfaceHit,
   SurfaceOverlap,
   SurfaceQueryOptions,
-} from '../../sdk-browser/src/foliage/surfaceQueries.ts'
+} from '../../sdk-browser/src/modules/foliage/surfaceQueries.ts'
 export type { PanZoomCameraControls } from '../../sdk-browser/src/camera/controls/panZoomControls.ts'
 export type { ParticleHandle } from '../../sdk-browser/src/modules/particles/emitterSet.ts'
 export type { PartitionGrid } from '../../sdk-core/src/scene/core/tablePartition.ts'

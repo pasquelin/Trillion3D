@@ -1,4 +1,4 @@
-import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 
 /** Magic of a tile's surface, `T3SF` as a little-endian word. */
 const SURFACE_MAGIC = 0x46533354

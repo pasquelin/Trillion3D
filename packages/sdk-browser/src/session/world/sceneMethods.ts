@@ -15,10 +15,10 @@ import type {
   SurfaceHit,
   SurfaceOverlap,
   SurfaceQueryOptions,
-} from '../../foliage/surfaceQueries.ts'
-import { boxQuery, rayQuery } from '../../foliage/surfaceInputs.ts'
+} from '../../modules/foliage/surfaceQueries.ts'
+import { boxQuery, rayQuery } from '../../modules/foliage/surfaceInputs.ts'
 
-/** The surfaces' family (`../../foliage/surfaceCode.ts`), which a query never fetches: none read,
+/** The surfaces' family (`../../modules/foliage/surfaceCode.ts`), which a query never fetches: none read,
  *  none arrived. */
 const surfaces = families.modelSurface
 
@@ -110,7 +110,7 @@ export function worldSceneMethods(
 
 /** The queries a world answers at once of the surfaces the models its scene holds now
  *  (`runtime.models`), the surfaces' family's code, each input checked at its door first
- *  (`../../foliage/surfaceInputs.ts`). */
+ *  (`../../modules/foliage/surfaceInputs.ts`). */
 const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) => ({
   /**
    * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once — as

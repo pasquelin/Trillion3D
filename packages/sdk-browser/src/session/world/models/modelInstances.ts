@@ -97,7 +97,7 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
       )
   }
   /** @internal What the queries' index of the copies hears of each run written — a matrix set,
-   *  the count moved, a hand write (`../../../foliage/copyIndex.ts`) —: none until a query indexed
+   *  the count moved, a hand write (`../../../modules/foliage/copyIndex.ts`) —: none until a query indexed
    *  them. */
   _copiesMoved?: (from: number, to: number) => void
   /** One matrix per copy, column after column; its length is the capacity. */
