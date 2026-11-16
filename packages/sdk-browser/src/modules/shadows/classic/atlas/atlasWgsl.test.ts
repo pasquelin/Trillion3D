@@ -9,8 +9,8 @@ import {
   vsmAtlasBinWgsl,
 } from './atlasBinWgsl.ts'
 import { vsmAtlasRasterWgsl } from './atlasRasterWgsl.ts'
-import { vsmRenderRasterWgsl } from '../../../../lighting/shadows/vsm/render/renderRasterWgsl.ts'
-import { vsmRenderVoxelWgsl } from '../../../../lighting/shadows/vsm/render/renderVoxelWgsl.ts'
+import { vsmRenderRasterWgsl } from '../../vsm/render/renderRasterWgsl.ts'
+import { vsmRenderVoxelWgsl } from '../../vsm/render/renderVoxelWgsl.ts'
 
 const layout = vsmLayout({ coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
 

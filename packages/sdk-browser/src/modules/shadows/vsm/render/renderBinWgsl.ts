@@ -2,17 +2,17 @@ import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, wgslVariants } from '../../../../../../math/src/wgsl/decl.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
 import { SUBGROUP_ALL_WGSL } from '../../../../gpu/core/subgroups.ts'
-import { VSM_CONSTANTS_WGSL } from '../constants.ts'
-import { vsmBoxCullBlock } from '../invalidation/boxCullWgsl.ts'
-import { VSM_PAGE_MARKS_GATHER_WGSL } from '../pageGatherWgsl.ts'
+import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
+import { vsmBoxCullBlock } from '../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
+import { VSM_PAGE_MARKS_GATHER_WGSL } from '../../../../lighting/shadows/vsm/pageGatherWgsl.ts'
 import {
   VSM_HANDLE_WGSL,
   VSM_PAGE_ADDRESS_WGSL,
   VSM_PAGE_LOOKUP_WGSL,
   VSM_TABLE_ORIGIN_WGSL,
-} from '../pageTableWgsl.ts'
-import { type VsmBindingSpec, vsmBindingsWgsl } from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
+} from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import { type VsmBindingSpec, vsmBindingsWgsl } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { VSM_RASTER_MARKS_WGSL } from './renderCullWgsl.ts'
 import {
   VSM_RENDER_PARAMS_WGSL,

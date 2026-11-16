@@ -26,7 +26,7 @@ import {
 } from './invalidation/castInvalidation.ts'
 import { vsmCastBoxes } from './invalidation/castBoxes.ts'
 import { createCastChanges } from '../casters/castChanges.ts'
-import { encodeVsmRender } from './render/renderPass.ts'
+import { encodeVsmRender } from '../../../modules/shadows/vsm/render/renderPass.ts'
 
 /** One frame's world: its lights, the eye (looking down −Z) and the boxes that moved. */
 export interface PlanWorld {

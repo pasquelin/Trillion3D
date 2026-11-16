@@ -41,7 +41,7 @@ import { FLAG_CLUSTER_PAGE, FLAG_MASK } from '../types.ts'
 /**
  * What a program's software raster rasters, and where: the one cluster kernel (`clusterRasterKernels`)
  * reads its item, transforms its vertices and writes its pixels through these, the camera's
- * (`clusterKernels`) and a shadow map's (`../../lighting/shadows/vsm/render/renderSoftwareWgsl.ts`).
+ * (`clusterKernels`) and a shadow map's (`../../modules/shadows/vsm/render/renderSoftwareWgsl.ts`).
  * - `item`: the text, run by the group's first lane with \`at\` (the group's flat rank), that may
  *   set \`groupRow\` to the row it rasters; it starts at \`NONE\`, a group with no row returns; `itemOwn`, run by every lane once the row is
  *   known, what each lane holds of the item (its private words).

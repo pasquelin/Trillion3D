@@ -10,7 +10,7 @@ import {
 } from '../../../../materials/graph/graphRasters.ts'
 import { shadowMasks } from '../../../../visibility/shader/maskSets.ts'
 import { shadowWpo, voxelWpo } from '../../../../visibility/shader/wpoSets.ts'
-import { preparedPipeline, type PreparedPipeline } from '../../../deferred/fullscreen.ts'
+import { preparedPipeline, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../../gpu/core/oncePerDevice.ts'
 import { COMPUTE, computeBufferEntry } from '../../../../gpu/core/computeBindings.ts'
@@ -21,15 +21,15 @@ import {
   type WebgpuBindIdentity,
 } from '../../../../gpu/bind/bindIdentity.ts'
 import type { UniformSlots } from '../../../../session/memory/pools.ts'
-import { vsmComputePipe, vsmProgramPipe } from '../passKit.ts'
-import { vsmOcclusionEntries } from '../occlusion/occlusionPass.ts'
+import { vsmComputePipe, vsmProgramPipe } from '../../../../lighting/shadows/vsm/passKit.ts'
+import { vsmOcclusionEntries } from '../../../../lighting/shadows/vsm/occlusion/occlusionPass.ts'
 import {
   vsmBindGroupLayoutEntries,
   vsmFrameSetHeld,
   type VsmPerFrameSet,
   type VsmResources,
-} from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
+} from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { vsmRenderCullSpecs, vsmRenderCullWgsl } from './renderCullWgsl.ts'
 import { vsmRenderBinSpecs, vsmRenderBinWgsl } from './renderBinWgsl.ts'
 import { VSM_RENDER_VIEWS_SPECS, vsmRenderViewsWgsl } from './renderViewsWgsl.ts'
@@ -58,7 +58,7 @@ import {
   vsmSoftwareMerged,
   vsmSoftwareOverdraw,
   vsmViewsLaid,
-} from '../bytes/renderBytes.ts'
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { VSM_RENDER_ARGS_WGSL, vsmCullMarks } from './renderParamsWgsl.ts'
 import {
   vsmCandidatesEntries,
@@ -73,10 +73,10 @@ import {
   vsmRenderSoftwareWgsl,
   vsmSoftwareSpecs,
 } from './renderSoftwareWgsl.ts'
-import { shadowPageComputeEntries } from '../../casters/pageGroup.ts'
+import { shadowPageComputeEntries } from '../../../../lighting/shadows/casters/pageGroup.ts'
 import { hasSubgroups } from '../../../../gpu/core/subgroups.ts'
-import type { AtlasRaster } from '../../../../modules/shadows/classic/atlas/atlasRaster.ts'
-import { ATLAS_RASTER_BINDING } from '../../../../modules/shadows/classic/atlas/atlasTileWgsl.ts'
+import type { AtlasRaster } from '../../classic/atlas/atlasRaster.ts'
+import { ATLAS_RASTER_BINDING } from '../../classic/atlas/atlasTileWgsl.ts'
 import type { RasterTables, RenderListGroups, VsmRasterWork } from './renderEncode.ts'
 import type { VsmRenderStats } from './renderPass.ts'
 import { RENDER_LABEL } from '../../../../diagnostic/time/stage/passLabels.ts'
@@ -89,7 +89,7 @@ const read = (binding: number) => computeBufferEntry(binding, 'read-only-storage
 
 /** The cull's four kernels of `layout` (`vsmComputePipe`): with no test, the occlusion's first, second
  *  and post culls, which mark the pages they emit drawn where the device allows it (`vsmCullMarks`). `throttled`, the family that also counts the clusters it draws in each map for the
- *  compute throttle (`../throttle.ts`), made when a throttled frame asks it: the bindings are the same,
+ *  compute throttle (`../../../../lighting/shadows/vsm/throttle.ts`), made when a throttled frame asks it: the bindings are the same,
  *  so the groups of one family bind to the other's pipes. */
 export function vsmRenderCullPipes(device: GPUDevice, layout: VsmLayout, throttled = false) {
   const marks = vsmCullMarks(device)

@@ -104,7 +104,7 @@ fn worldDraws(i:u32,w:u32)->bool{return !worldCovers(w)&&!worldHides(i,w);}
  * (`worldNodeHides`), as nothing of an actor not shown is: every page under such a node is that
  * actor's (`hlod/chain/merge.rs`). Outside the level text, so a descent of another shape reads the
  * same words, and a pass beside the descent the same switch on a resident page (`worldDraws`): the
- * shadow casters (`../../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts`), so that what the
+ * shadow casters (`../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts`), so that what the
  * view does not draw casts nothing.
  *
  * `links` is the WGSL expression of the cold word the placements' links start at, zero for a cut

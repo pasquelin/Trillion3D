@@ -14,8 +14,8 @@ import {
 } from '../../visibility/shader/castingMark.ts'
 import { DFSH_CULL_WGSL } from '../distanceField/shadow/cullWgsl.ts'
 import { flagsOf } from '../distanceField/objectCasting.ts'
-import { vsmRenderCandidatesWgsl } from './vsm/render/renderCandidatesWgsl.ts'
-import { vsmRenderCullWgsl } from './vsm/render/renderCullWgsl.ts'
+import { vsmRenderCandidatesWgsl } from '../../modules/shadows/vsm/render/renderCandidatesWgsl.ts'
+import { vsmRenderCullWgsl } from '../../modules/shadows/vsm/render/renderCullWgsl.ts'
 import { VSM_RENDER_PARAMS } from './vsm/bytes/renderBytes.ts'
 import { SUNS_LAYOUT } from './vsm/layout.fixture.ts'
 

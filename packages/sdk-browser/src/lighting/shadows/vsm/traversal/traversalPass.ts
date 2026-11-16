@@ -1,6 +1,6 @@
 /**
  * THE SHADOW VIEWS' DESCENT ENCODED (`traversalWgsl.ts`), at the head of the raster's first compute
- * pass (`../render/renderEncode.ts`), as the camera's cut encodes its own (`../../../../geometry/dag/encode.ts`):
+ * pass (`../../../../modules/shadows/vsm/render/renderEncode.ts`), as the camera's cut encodes its own (`../../../../geometry/dag/encode.ts`):
  * the views listed, queue 0 written, the levels a resident page needs reached — level 0 flat, every
  * later level on what the one before it deposited, its arguments armed in the pass —, then the pages
  * it listed handed to the casters' kernel (`VSM_RENDER_COUNT_LISTED`), which dispatches on them.
@@ -59,7 +59,7 @@ import {
 import { VSM_LIGHT_WORDS, VSM_RENDER_LIGHT_BYTES } from '../constants.ts'
 import type { VsmLayout } from '../layout.ts'
 import { vsmOcclusionEntries } from '../occlusion/occlusionPass.ts'
-import { VSM_RENDER_FIRST_SLOT, vsmRenderParamsEntry } from '../render/renderParams.ts'
+import { VSM_RENDER_FIRST_SLOT, vsmRenderParamsEntry } from '../../../../modules/shadows/vsm/render/renderParams.ts'
 import {
   VSM_DESCENT_ENTRY,
   VSM_DESCENT_SHAPE,

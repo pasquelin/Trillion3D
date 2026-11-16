@@ -1,6 +1,6 @@
 // The occlusion tests' cull shader and the scene its pyramid and tables are read from.
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
-import { vsmRenderCullWgsl } from '../render/renderCullWgsl.ts'
+import { vsmRenderCullWgsl } from '../../../../modules/shadows/vsm/render/renderCullWgsl.ts'
 import { SUNS_LAYOUT } from '../layout.fixture.ts'
 
 const LAYOUT = SUNS_LAYOUT

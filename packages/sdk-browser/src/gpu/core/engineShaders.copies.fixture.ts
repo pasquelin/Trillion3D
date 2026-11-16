@@ -24,7 +24,7 @@ import { transmitWgsl } from '../../blend/transmission/transmitWgsl.ts'
 import { waterWgsl } from '../../modules/water/stage/engine.ts'
 import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
 import { treeLeavesWgsl } from '../../placement/tree/treeLeavesWgsl.ts'
-import { vsmRenderCandidatesWgsl } from '../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
+import { vsmRenderCandidatesWgsl } from '../../modules/shadows/vsm/render/renderCandidatesWgsl.ts'
 
 /** The outputs of masked foliage: its mask its copy's fade. */
 function foliageRasters() {

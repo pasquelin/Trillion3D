@@ -20,29 +20,29 @@
  * and no view pass.
  *
  * Order (one frame per submit: parameters go through `queue.writeBuffer`):
- *   clear counters → the shadow views' descent (`../traversal/`) → vsmRenderCandidates (a thread a
+ *   clear counters → the shadow views' descent (`../../../../lighting/shadows/vsm/traversal/`) → vsmRenderCandidates (a thread a
  *              page it listed) → vsmRenderCandidatesDone → the decode of the casters
- *              (`../../casters/casterFeed.ts`)
+ *              (`../../../../lighting/shadows/casters/casterFeed.ts`)
  *   per view pass (the second on: its counters cleared): vsmRenderViews (a thread a light) →
  *              vsmRenderArgsCull → vsmRenderCull (indirect, a thread a caster and a listed light) →
  *              vsmRenderArgsBin → vsmRenderBin (indirect, a thread a record) → raster pass, one
  *              drawIndirect a tier into a window-sized dummy target;
- *              with the occlusion's two culls (`../occlusion/`), vsmRenderCullFirst in place of the
+ *              with the occlusion's two culls (`../../../../lighting/shadows/vsm/occlusion/`), vsmRenderCullFirst in place of the
  *              cull, then after the raster: the pyramid's build (select, tiles, top) → the
  *              descent's post pass (the nodes it held back, judged by this pyramid) →
  *              vsmRenderCandidates over the pages it listed → vsmRenderCandidatesPostDone → their
  *              decode → vsmRenderArgsSecond → vsmRenderCullPost (a thread a caster it found) →
  *              vsmRenderCullSecond (indirect, a thread a record held back) →
  *              vsmRenderArgsBin → vsmRenderBin → raster pass.
- *   The pyramid's last build of the frame follows the raster (`../frame/vsmEncode.ts`).
+ *   The pyramid's last build of the frame follows the raster (`../../../../lighting/shadows/vsm/frame/vsmEncode.ts`).
  */
 import { clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
 import type { GraphRasters } from '../../../../materials/graph/graphRasters.ts'
 import type { RasterPass } from '../../../../visibility/raster/contract.ts'
 import { ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
-import { vsmFrameParity, type VsmResources } from '../resources.ts'
-import type { VsmBoundLight } from '../mapViews.ts'
-import type { VsmShadowTessellation } from '../../../../modules/displacement/shadows/engine.ts'
+import { vsmFrameParity, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmBoundLight } from '../../../../lighting/shadows/vsm/mapViews.ts'
+import type { VsmShadowTessellation } from '../../../displacement/shadows/engine.ts'
 import {
   vsmWriteLights,
   vsmWriteRenderParams,
@@ -57,13 +57,13 @@ import {
   vsmListSizes,
   type VsmListSizes,
   vsmViewsLaid,
-} from '../bytes/renderBytes.ts'
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { RENDER_LABEL } from '../../../../diagnostic/time/stage/passLabels.ts'
 import {
   vsmRenderContext,
   type VsmRenderContext,
 } from './renderPipes.ts'
-import { vsmViewPasses, vsmViewsPerPass, type VsmViewPasses } from './renderViewPasses.ts'
+import { vsmViewPasses, vsmViewsPerPass, type VsmViewPasses } from '../../../../lighting/shadows/vsm/render/renderViewPasses.ts'
 import {
   renderGroups,
   vsmEncodeRaster,
@@ -71,26 +71,26 @@ import {
   vsmWorldGroup,
   type VsmRasterWork,
 } from './renderEncode.ts'
-import { createAtlasRaster, type AtlasFrame } from '../../../../modules/shadows/classic/atlas/atlasRaster.ts'
-import { vsmOcclusionContext, vsmTwoPass } from '../occlusion/occlusionPass.ts'
+import { createAtlasRaster, type AtlasFrame } from '../../classic/atlas/atlasRaster.ts'
+import { vsmOcclusionContext, vsmTwoPass } from '../../../../lighting/shadows/vsm/occlusion/occlusionPass.ts'
 import {
   prepareVsmDescent,
   vsmDescentGrowth,
   type DescentSizes,
   type VsmDescentScene,
-} from '../traversal/traversalPass.ts'
+} from '../../../../lighting/shadows/vsm/traversal/traversalPass.ts'
 import {
   encodeVsmDescentRequests,
   vsmDescentPeakNodes,
-} from '../traversal/requests.ts'
-import type { VsmThrottleState } from '../throttle.ts'
+} from '../../../../lighting/shadows/vsm/traversal/requests.ts'
+import type { VsmThrottleState } from '../../../../lighting/shadows/vsm/throttle.ts'
 import { viewsNodeBudget } from '../../../../geometry/dag/flagSections.ts'
 import { viewWord } from '../../../../geometry/dag/viewLayout.ts'
 
 /**
  * The engine's casters: every resident cluster that may cast, listed each frame by the candidates
  * kernel from the packed pages (`renderCandidatesWgsl.ts`) and decoded by the engine's decode
- * (`../../casters/casterFeed.ts`); `pageLayout` / `pageGroup` the shadow page group
+ * (`../../../../lighting/shadows/casters/casterFeed.ts`); `pageLayout` / `pageGroup` the shadow page group
  * (`shadows.freshDraws.pageLayout`, `shadowPageGroup(rt, device)`), group 0 of the raster, which
  * names the decoded clusters.
  */
@@ -105,7 +105,7 @@ export interface VsmRenderScene {
    *  residency bits). */
   packedPages: number
   pageCount: number
-  /** What the shadow views' descent reads of the camera cut (`../traversal/traversalPass.ts`). */
+  /** What the shadow views' descent reads of the camera cut (`../../../../lighting/shadows/vsm/traversal/traversalPass.ts`). */
   descent: VsmDescentScene
   /** The cut's cluster records, the placements' words and world boxes the candidates read, and the
    *  list of casters they write. */
@@ -169,7 +169,7 @@ export interface VsmRenderScene {
    *  (`hardwareRasterEdgePixels`); 0 or absent, the software
    *  raster is off (`softwareRaster`) and every cluster is the hardware raster's. */
   hardwareEdge?: number
-  /** The shadow page group's compute twin (`../../casters/pageGroup.ts`), which the software raster
+  /** The shadow page group's compute twin (`../../../../lighting/shadows/casters/pageGroup.ts`), which the software raster
    *  binds; absent, no software raster. */
   pageCompute?: { layout: GPUBindGroupLayout; group: GPUBindGroup }
 }

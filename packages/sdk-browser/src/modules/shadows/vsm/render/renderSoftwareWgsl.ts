@@ -36,7 +36,7 @@
  * the views of the maps the bin laid in the sorted list, after its counts
  * (`VSM_RENDER_SOFTWARE_VIEWS_WGSL`): the same words either way.
  *
- * Group 0: the shadow page group's compute twin (`../../casters/pageGroup.ts`). Group 1: 0 the sorted
+ * Group 0: the shadow page group's compute twin (`../../../../lighting/shadows/casters/pageGroup.ts`). Group 1: 0 the sorted
  * records, the software records first, the dynamic layer's then the static layer's, their two counts
  * at the capacity's place and the views of the pass's maps after it where they are laid; 1 the page
  * table; 2 the pool slice (atomic; 2 and 3 the two slices where merged); 3 the uniforms (5 where
@@ -68,11 +68,11 @@ import {
 } from '../../../../materials/virtual/wgsl.ts'
 import { NO_MASKS, maskKnowsPixel, type MaskSet } from '../../../../materials/graph/maskProgram.ts'
 import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
-import { VSM_CONSTANTS_WGSL, VSM_PAGE_TEXELS } from '../constants.ts'
-import { VSM_PAGE_ADDRESS_WGSL } from '../pageTableWgsl.ts'
-import { VSM_PROJECTION_RECORD_WGSL } from '../projection/projectionDataWgsl.ts'
-import { type VsmBindingSpec, vsmBindingsWgsl } from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
+import { VSM_CONSTANTS_WGSL, VSM_PAGE_TEXELS } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_PAGE_ADDRESS_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import { VSM_PROJECTION_RECORD_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
+import { type VsmBindingSpec, vsmBindingsWgsl } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { VSM_CASTER_PROJECTION_WGSL } from './renderCasterWgsl.ts'
 import {
   VSM_SOFTWARE_PLACE_WGSL,
@@ -85,7 +85,7 @@ import {
   VSM_RENDER_RECORD_WGSL,
   VSM_RENDER_SOFTWARE_VIEWS_WGSL,
 } from './renderParamsWgsl.ts'
-import { VSM_RENDER_SOFTWARE_VIEW_RECORDS } from '../bytes/renderBytes.ts'
+import { VSM_RENDER_SOFTWARE_VIEW_RECORDS } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 
 /** Group 1's VSM resources: the page table, the one pool slice the entry writes, the uniforms. */
 const VSM_RENDER_SOFTWARE_SPECS: readonly VsmBindingSpec[] = [

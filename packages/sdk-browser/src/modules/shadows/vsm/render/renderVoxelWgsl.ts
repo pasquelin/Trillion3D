@@ -4,10 +4,10 @@ import { PAGE_BINDING, PAGE_INFO_WGSL } from '../../../../visibility/shader/page
 import { VIS_BINDINGS } from '../../../../gpu/bind/bindLayout.ts'
 import { VOXEL_HIT_WGSL } from '../../../../visibility/shader/voxelHitWgsl.ts'
 import { VOXEL_BRICK_CORNERS } from '../../../../../../sdk-core/src/page/voxelPage.ts'
-import { DRAW_BIAS_WGSL } from '../../../../modules/shadows/classic/atlas/atlasTileWgsl.ts'
-import { VSM_CONSTANTS_WGSL } from '../constants.ts'
-import { VSM_PROJECTION_DATA_WGSL } from '../projection/projectionDataWgsl.ts'
-import { vsmBindingsWgsl } from '../resources.ts'
+import { DRAW_BIAS_WGSL } from '../../classic/atlas/atlasTileWgsl.ts'
+import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_PROJECTION_DATA_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
+import { vsmBindingsWgsl } from '../../../../lighting/shadows/vsm/resources.ts'
 import {
   VSM_RENDER_JOIN_WGSL,
   VSM_RENDER_OUT_WGSL,
@@ -16,7 +16,7 @@ import {
   VSM_RENDER_RASTER_SHARED_SPECS,
   VSM_RENDER_RASTER_VERTEX_SPECS,
 } from './renderRasterWgsl.ts'
-import type { VsmLayout } from '../layout.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
 import { materialTableWgsl } from '../../../../materials/table/materialWgsl.ts'
 import { wpoGraphWgsl } from '../../../../visibility/shader/wpoGraphWgsl.ts'

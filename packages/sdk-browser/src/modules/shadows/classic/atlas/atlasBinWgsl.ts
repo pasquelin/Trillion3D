@@ -14,14 +14,14 @@
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
-import { VSM_RENDER_RECORD_WGSL } from '../../../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
+import { VSM_RENDER_RECORD_WGSL } from '../../vsm/render/renderParamsWgsl.ts'
 import {
   VSM_RENDER_ARGS_DRAW,
   VSM_RENDER_FAMILY,
   vsmRenderTierCorners,
   vsmRenderTierFamily,
 } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
-import { TIERS } from '../../../../lighting/shadows/vsm/render/renderPipes.ts'
+import { TIERS } from '../../vsm/render/renderPipes.ts'
 import { atlasTileWgsl } from './atlasTileWgsl.ts'
 
 /** The tiers the atlas draws (the voxel rows keep the pool raster), lowest first: the slots of the second sort are laid tier by tier. */

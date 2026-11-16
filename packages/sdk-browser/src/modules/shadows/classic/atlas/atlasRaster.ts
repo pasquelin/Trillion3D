@@ -20,9 +20,9 @@ import { vsmComputePipe, type VsmComputePipe } from '../../../../lighting/shadow
 import {
   VSM_RENDER_RASTER_SHARED_SPECS,
   VSM_RENDER_RASTER_VERTEX_SPECS,
-} from '../../../../lighting/shadows/vsm/render/renderRasterWgsl.ts'
+} from '../../vsm/render/renderRasterWgsl.ts'
 import { RENDER_LABEL } from '../../../../diagnostic/time/stage/passLabels.ts'
-import { TIERS, madeLater } from '../../../../lighting/shadows/vsm/render/renderPipes.ts'
+import { TIERS, madeLater } from '../../vsm/render/renderPipes.ts'
 import {
   VSM_RENDER_ARGS_BIN,
   VSM_RENDER_FAMILY,

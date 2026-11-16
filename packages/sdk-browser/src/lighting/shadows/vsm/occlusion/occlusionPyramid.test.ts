@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 
-import { vsmRenderCullWgsl } from '../render/renderCullWgsl.ts'
+import { vsmRenderCullWgsl } from '../../../../modules/shadows/vsm/render/renderCullWgsl.ts'
 
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 

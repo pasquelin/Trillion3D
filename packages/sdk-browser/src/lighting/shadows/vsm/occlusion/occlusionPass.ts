@@ -3,7 +3,7 @@
  * its pipes and groups, held by the set (`VsmResources.occlusionPass`), the build's encoding
  * (`prepareVsmPyramid`, `encodeVsmPyramid`) and the frame's tables kept for the next frame (`keepOcclusionTables`).
  *
- * When the raster calls it (`../render/renderEncode.ts`): with the culling on, each view pass draws what its first cull
+ * When the raster calls it (`../../../../modules/shadows/vsm/render/renderEncode.ts`): with the culling on, each view pass draws what its first cull
  * keeps, the pyramid is built over the pages drawn, its second cull tests what the first held back
  * and draws what it finds visible; once every view pass is drawn, the pyramid is built again. A
  * frame that keeps no previous frame (the set's first, a frame after one that drew no map) has no

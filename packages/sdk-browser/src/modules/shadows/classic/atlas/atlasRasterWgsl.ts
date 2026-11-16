@@ -26,8 +26,8 @@ import {
   VSM_PROJECTION_DATA_WGSL,
   VSM_PROJECTION_RECORD_WGSL,
 } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
-import { VSM_CASTER_PROJECTION_WGSL } from '../../../../lighting/shadows/vsm/render/renderCasterWgsl.ts'
-import { VSM_RENDER_RECORD_WGSL } from '../../../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
+import { VSM_CASTER_PROJECTION_WGSL } from '../../vsm/render/renderCasterWgsl.ts'
+import { VSM_RENDER_RECORD_WGSL } from '../../vsm/render/renderParamsWgsl.ts'
 import {
   VSM_RENDER_OUT_WGSL,
   VSM_RENDER_RASTER_SHARED_SPECS,
@@ -35,7 +35,7 @@ import {
   POOL_PLACE,
   renderRasterVertex,
   type RasterPlace,
-} from '../../../../lighting/shadows/vsm/render/renderRasterWgsl.ts'
+} from '../../vsm/render/renderRasterWgsl.ts'
 import { vsmBindingsWgsl } from '../../../../lighting/shadows/vsm/resources.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { DRAW_BIAS_CLIP_WGSL } from './atlasTileWgsl.ts'

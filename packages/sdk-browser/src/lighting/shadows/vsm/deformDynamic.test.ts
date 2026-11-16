@@ -7,8 +7,8 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { MOBILITY_DEFORMS, MOBILITY_MOVING } from '../mobilityBits.ts'
-import { vsmRenderBinWgsl } from './render/renderBinWgsl.ts'
-import { vsmRenderCandidatesWgsl } from './render/renderCandidatesWgsl.ts'
+import { vsmRenderBinWgsl } from '../../../modules/shadows/vsm/render/renderBinWgsl.ts'
+import { vsmRenderCandidatesWgsl } from '../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts'
 import { vsmLayout } from './layout.ts'
 
 const candidates = vsmRenderCandidatesWgsl(),
