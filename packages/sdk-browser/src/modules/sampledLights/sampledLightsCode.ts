@@ -28,7 +28,11 @@ import { encodeSampledHair, sampledHairReady } from './hairFrame.ts'
 import { findRecord, releaseSampledLightsView } from './release.ts'
 import { lendSampledLights } from './sampledOutputs.ts'
 import { releaseSampledLights } from './stop.ts'
-import { encodeSampledVolume, sampleTranslucencyCells } from './volumeFrame.ts'
+import {
+  encodeSampledVolume,
+  sampleTranslucencyCells,
+  volumeFrameInputsOf,
+} from './volumeFrame.ts'
 
 /** The fog's volume of the image sampled before the fog is built (`encodeSampledVolume`), over the
  *  medium the image's pre-light step resolved (`imageFogMedium`) and what the frame gives it of the
@@ -41,12 +45,13 @@ function encodeVolume(
   cam: EngineCamera,
 ) {
   const volumeCells = directTiles()
-  encodeSampledVolume(rt, device, encoder, cam, imageFogMedium(), {
-    lightCells: [volumeCells[1]!, volumeCells[2]!],
-    preExposure: preExposureOf(rt).now,
-    cloudShadow: cloudShadowOf(rt) ?? cloudShadowStandIn(device),
-    lampSoftening: fogSettingsOf(rt).volumetricFogLampSoftening,
-  })
+  const inputs = volumeFrameInputsOf(rt)
+  inputs.lightCells[0] = volumeCells[1]!
+  inputs.lightCells[1] = volumeCells[2]!
+  inputs.preExposure = preExposureOf(rt).now
+  inputs.cloudShadow = cloudShadowOf(rt) ?? cloudShadowStandIn(device)
+  inputs.lampSoftening = fogSettingsOf(rt).volumetricFogLampSoftening
+  encodeSampledVolume(rt, device, encoder, cam, imageFogMedium())
 }
 
 export const passSlot: PassSlotCode = {

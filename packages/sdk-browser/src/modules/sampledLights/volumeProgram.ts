@@ -232,108 +232,107 @@ function encodeVolumeSamples(
         'Trillion3D sampled volume sampling',
       ),
   )
-  const [dx, dy, dz] = volume.downSize
-  dispatchCubes(pass, dx, dy, dz)
+  const down = volume.downSize
+  dispatchCubes(pass, down[0], down[1], down[2])
 }
 
-/** The bind group of a pass whose bindings change with the identity of `identity`, kept while they do not. */
-function passGroup(
-  device: GPUDevice,
-  program: ReturnType<typeof askedComputeProgram>,
-  groups: ReturnType<typeof createProgramGroups>,
-  identity: readonly unknown[],
-  entries: GPUBindGroupEntry[],
-  label: string,
-) {
-  identity.forEach((resource, i) => (groups.identity.next[i] = resource))
-  return (
-    heldProgramGroup(groups) ?? keptProgramGroup(device, program.layout, groups, entries, label)
-  )
-}
+/** The list's length's entry, shared by the compaction's passes and the trace. */
+const countEntry = (volume: SampledVolumeBinding): GPUBindGroupEntry => ({
+  binding: B.compactCount,
+  resource: { buffer: volume.compactCount },
+})
 
-/** The samples marked to be traced listed, then traced through the distance field: the list's length cleared, the marks compacted, the dispatch built from the length, the dispatch over the list. */
+/** The samples marked to be traced listed, then traced through the distance field `field`: the list's length cleared, the marks compacted, the dispatch built from the length, the dispatch over the list.
+ *  Each pass's group is named in place and its entries listed only where it is made. */
 function encodeVolumeTraces(
   device: GPUDevice,
   pass: GPUComputePassEncoder,
   programs: VolumePrograms,
   groups: VolumeGroups,
-  inputs: VolumePassInputs & { field: GlobalFieldRead },
+  inputs: VolumePassInputs,
+  field: GlobalFieldRead,
   volume: SampledVolumeBinding,
 ) {
-  const count = { binding: B.compactCount, resource: { buffer: volume.compactCount } }
   const reset = programs.compactReset()
   pass.setPipeline(reset.pipeline.get()!)
+  groups.compactReset.identity.next[0] = volume.compactCount
   pass.setBindGroup(
     0,
-    passGroup(
-      device,
-      reset,
-      groups.compactReset,
-      [volume.compactCount],
-      [count],
-      'Trillion3D sampled volume compaction reset',
-    ),
+    heldProgramGroup(groups.compactReset) ??
+      keptProgramGroup(
+        device,
+        reset.layout,
+        groups.compactReset,
+        [countEntry(volume)],
+        'Trillion3D sampled volume compaction reset',
+      ),
   )
   pass.dispatchWorkgroups(1)
   const compact = programs.compact()
   pass.setPipeline(compact.pipeline.get()!)
+  const compactNamed = groups.compact.identity.next
+  compactNamed[0] = volume.rays
+  compactNamed[1] = volume.compactData
+  compactNamed[2] = volume.compactCount
   pass.setBindGroup(
     0,
-    passGroup(
-      device,
-      compact,
-      groups.compact,
-      [volume.rays, volume.compactData, volume.compactCount],
-      [
-        { binding: B.raysIn, resource: volume.rays },
-        { binding: B.compactData, resource: { buffer: volume.compactData } },
-        count,
-      ],
-      'Trillion3D sampled volume compaction',
-    ),
+    heldProgramGroup(groups.compact) ??
+      keptProgramGroup(
+        device,
+        compact.layout,
+        groups.compact,
+        [
+          { binding: B.raysIn, resource: volume.rays },
+          { binding: B.compactData, resource: { buffer: volume.compactData } },
+          countEntry(volume),
+        ],
+        'Trillion3D sampled volume compaction',
+      ),
   )
-  const [sx, sy, sz] = volume.sampleSize
-  dispatchCubes(pass, sx, sy, sz)
+  const samples = volume.sampleSize
+  dispatchCubes(pass, samples[0], samples[1], samples[2])
   const args = programs.compactArgs()
   pass.setPipeline(args.pipeline.get()!)
+  groups.compactArgs.identity.next[0] = volume.compactCount
+  groups.compactArgs.identity.next[1] = volume.compactArgs
   pass.setBindGroup(
     0,
-    passGroup(
-      device,
-      args,
-      groups.compactArgs,
-      [volume.compactCount, volume.compactArgs],
-      [count, { binding: B.compactArgs, resource: { buffer: volume.compactArgs } }],
-      'Trillion3D sampled volume compaction arguments',
-    ),
+    heldProgramGroup(groups.compactArgs) ??
+      keptProgramGroup(
+        device,
+        args.layout,
+        groups.compactArgs,
+        [countEntry(volume), { binding: B.compactArgs, resource: { buffer: volume.compactArgs } }],
+        'Trillion3D sampled volume compaction arguments',
+      ),
   )
   pass.dispatchWorkgroups(1)
   const trace = programs.trace()
   pass.setPipeline(trace.pipeline.get()!)
+  const traceNamed = groups.trace.identity.next
+  traceNamed[0] = inputs.lights
+  traceNamed[1] = volume.params
+  traceNamed[2] = volume.samplesWrite
+  traceNamed[3] = volume.compactData
+  traceNamed[4] = volume.compactCount
+  traceNamed[5] = field.readGeneration
   pass.setBindGroup(
     0,
-    passGroup(
-      device,
-      trace,
-      groups.trace,
-      [
-        inputs.lights,
-        volume.params,
-        volume.samplesWrite,
-        volume.compactData,
-        volume.compactCount,
-        inputs.field.readGeneration,
-      ],
-      [
-        { binding: B.lights, resource: { buffer: inputs.lights } },
-        { binding: B.params, resource: { buffer: volume.params } },
-        { binding: B.samplesOut, resource: volume.samplesWrite },
-        { binding: B.compactData, resource: { buffer: volume.compactData } },
-        count,
-        ...inputs.field.readEntries(B.field),
-      ],
-      'Trillion3D sampled volume trace',
-    ),
+    heldProgramGroup(groups.trace) ??
+      keptProgramGroup(
+        device,
+        trace.layout,
+        groups.trace,
+        [
+          { binding: B.lights, resource: { buffer: inputs.lights } },
+          { binding: B.params, resource: { buffer: volume.params } },
+          { binding: B.samplesOut, resource: volume.samplesWrite },
+          { binding: B.compactData, resource: { buffer: volume.compactData } },
+          countEntry(volume),
+          ...field.readEntries(B.field),
+        ],
+        'Trillion3D sampled volume trace',
+      ),
   )
   pass.dispatchWorkgroupsIndirect(volume.compactArgs, 0)
 }
@@ -366,8 +365,8 @@ function encodeVolumeSets(
         'Trillion3D sampled volume hash',
       ),
   )
-  const [tx, ty, tz] = volume.hashTiles
-  dispatchCubes(pass, tx, ty, tz)
+  const tiles = volume.hashTiles
+  dispatchCubes(pass, tiles[0], tiles[1], tiles[2])
 }
 
 /** The voxels of the volume sampled, their rays traced, then the tiles' sets, into `pass`. */
@@ -381,7 +380,7 @@ export function encodeVolumePass(
 ) {
   encodeVolumeSamples(device, pass, programs, groups, inputs, volume)
   if (inputs.field)
-    encodeVolumeTraces(device, pass, programs, groups, { ...inputs, field: inputs.field }, volume)
+    encodeVolumeTraces(device, pass, programs, groups, inputs, inputs.field, volume)
   encodeVolumeSets(device, pass, programs, groups, volume)
   volume.drawn = volume.image
 }

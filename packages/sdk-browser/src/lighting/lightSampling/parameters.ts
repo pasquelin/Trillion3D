@@ -52,9 +52,12 @@ export const sampledSamplesForInput = (settings: SampledLightsSettings, input: S
       : settings.sampledLightsSamplesPerPixel,
   )
 
-/** The samples of one sampled voxel along x, y and z: 4 or more take 2 by 2 by 1, less 2 by 1 by 1. */
+const FOUR_PER_VOXEL: readonly [number, number, number] = [2, 2, 1]
+const TWO_PER_VOXEL: readonly [number, number, number] = [2, 1, 1]
+
+/** The samples of one sampled voxel along x, y and z: 4 or more take 2 by 2 by 1, less 2 by 1 by 1 (a list made once each). */
 export const sampledSamplesPerVoxel3d = (count: number): readonly [number, number, number] =>
-  count >= 4 ? [2, 2, 1] : [2, 1, 1]
+  count >= 4 ? FOUR_PER_VOXEL : TWO_PER_VOXEL
 
 /** The fog cells one drawn cell covers along each axis: 2 when the setting says 2, else 1. */
 export const sampledVolumeDownsampleFactor = (settings: SampledLightsSettings) =>
