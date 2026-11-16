@@ -10,7 +10,7 @@ import {
 
 /**
  * THE VIEW'S SETTINGS OF THE CAPSULE SHADOWS: the soft shadows that spheres and capsules, fitted to a
- * skinned object's bones, cast on the scene (`packages/sdk-browser/src/lighting/shadows/capsuleShadows/`). A light
+ * skinned object's bones, cast on the scene (`packages/sdk-browser/src/modules/shadows/capsuleShadows/`). A light
  * casts them on the pixels near the object (the direct shadows); the sky and the indirect light of the
  * place are blocked by them in the direction they come from (the indirect shadows). Only an object that
  * carries capsules and asks for them casts them (`castCapsuleDirectShadow`, `castCapsuleIndirectShadow`).

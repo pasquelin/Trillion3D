@@ -100,7 +100,7 @@ export interface DirectLightResources extends Partial<ContractKey> {
    *  in a buffer, and the uniform that describes them. Present, the indirect pass's program holding the code that applies it lights
    *  the image (`contractVariants.ts`); absent, the stand-ins and the program without it. */
   skyShadowing?: { bent: GPUBuffer; params: GPUBuffer }
-  /** The indirect capsule shadows' factors this image drew (`../shadows/capsuleShadows/host.ts`): a buffer whose first word is a row's bytes and whose pixels
+  /** The indirect capsule shadows' factors this image drew (`../../modules/shadows/capsuleShadows/host.ts`): a buffer whose first word is a row's bytes and whose pixels
    *  begin at byte 256. Present, the indirect pass's program holding the code that applies them lights the image; absent, the stand-in and the program without it. */
   capsuleIndirect?: GPUBuffer
   /** The lit program's tables, decided once for the frame from what it will draw (`skyOcclusionPlanned`, `capsuleIndirectPlanned`), not from what the encoding drew: the program the frame is held for

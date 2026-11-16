@@ -14,7 +14,7 @@ import { writeSkyLightParams } from './encodeSkyLight.ts'
 import { encodeQueuedBounce } from './encodeLights.ts'
 import { encodeSkyOcclusion } from './encodeSkyOcclusion.ts'
 import { encodePlanarReflections } from '../../modules/planarReflections/engine.ts'
-import { encodeCapsuleIndirectFactors } from '../../lighting/shadows/capsuleShadows/host.ts'
+import { encodeCapsuleIndirectFactors } from '../../modules/shadows/capsuleShadows/host.ts'
 import { encodeLightShaftOcclusion } from '../../modules/sky/lightShafts/frame.ts'
 import {
   encodeScreenSpaceIndirect,

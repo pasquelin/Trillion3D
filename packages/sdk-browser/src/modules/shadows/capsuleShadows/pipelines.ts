@@ -9,10 +9,10 @@ import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
 import { hizLevelZeroEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
-import { preparedPipeline } from '../../deferred/fullscreen.ts'
-import { VSM_SUN_MASK_FORMAT as SUN_MASK_FORMAT } from '../vsm/projection/maskFormat.ts'
-import { sceneLayoutEntries } from '../../distanceField/sceneBindings.ts'
-import { volumetricLightmapLayoutEntries } from '../../volumetricLightmap/textures.ts'
+import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { VSM_SUN_MASK_FORMAT as SUN_MASK_FORMAT } from '../../../lighting/shadows/vsm/projection/maskFormat.ts'
+import { sceneLayoutEntries } from '../../../lighting/distanceField/sceneBindings.ts'
+import { volumetricLightmapLayoutEntries } from '../../../lighting/volumetricLightmap/textures.ts'
 import { capsuleShadowShader, type CapsuleMode } from './capsuleShadowWgsl.ts'
 import { capsuleHooks } from './hooks.ts'
 import {
@@ -26,7 +26,7 @@ import {
   UPSAMPLE_PARAM_BYTES,
 } from './layout.ts'
 import { lightDirectionShader } from './lightDirectionWgsl.ts'
-import { skyLightDiffuseLayoutEntries } from '../../../modules/sky/skyLight/read.ts'
+import { skyLightDiffuseLayoutEntries } from '../../sky/skyLight/read.ts'
 import { capsuleComposeShader, capsuleUpsampleShader } from './upsampleWgsl.ts'
 
 const LABEL = 'Trillion3D capsule shadows'

@@ -181,8 +181,8 @@ test('the composition into a sun’s mask takes the minimum of the layer and the
 })
 
 test('the indirect pass reads the capsule factors only in the program that asks, and applies them to the indirect light alone', async () => {
-  const { indirectPassWgsl } = await import('../../deferred/indirectPassWgsl.ts')
-  const { TILE_CLASS } = await import('../../deferred/tileClass.ts')
+  const { indirectPassWgsl } = await import('../../../lighting/deferred/indirectPassWgsl.ts')
+  const { TILE_CLASS } = await import('../../../lighting/deferred/tileClass.ts')
   const base = { bounce: false, skyShadowing: false, tileClass: TILE_CLASS.single }
   const text = (capsule: boolean | undefined) => wgslModule(indirectPassWgsl({ ...base, capsule }))
   const plain = text(undefined)

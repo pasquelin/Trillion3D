@@ -40,7 +40,7 @@ import {
   capsuleLightMask,
   capsuleLocalLayers,
   encodeCapsuleSunMasks,
-} from '../../capsuleShadows/host.ts'
+} from '../../../../modules/shadows/capsuleShadows/host.ts'
 import {
   encodeObjectShadowDepths,
   releaseObjectShadowDraw,
