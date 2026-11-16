@@ -45,9 +45,10 @@ export function viewResources<Sizes extends Record<string, number> = Record<stri
       made.push(gpu)
       return { texture: gpu, view: gpu.createView() }
     },
-    // Each retired with its bytes: the image being encoded may still name it.
-    dispose: () => {
-      for (const resource of made) retire(device, resource)
+    // Each retired with its bytes: the image being encoded may still name it; `replaced`: the
+    // device was replaced, so none will ever be submitted and each goes at once.
+    dispose: (replaced = false) => {
+      for (const resource of made) retire(device, resource, replaced)
     },
   }
 }

@@ -255,7 +255,7 @@ export function releaseFieldShadow(gpu: { viewKey?: object }, replaced = false) 
   fieldViews.delete(viewKey(gpu))
   const { device, traced, state } = held
   // The lists' view and store retire their own buffers and textures (`viewResources`' dispose).
-  releaseMeshShadow(state)
+  releaseMeshShadow(state, replaced)
   if (traced) retire(device, traced.texture, replaced)
   runsOf.release(viewKey(gpu), replaced)
 }
