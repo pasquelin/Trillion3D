@@ -39,7 +39,7 @@ import {
 } from '../../modules/sampledLights/kit.fixture.ts'
 import { SUNS_LAYOUT } from '../../lighting/shadows/vsm/layout.fixture.ts'
 import { vsmSampleMarkingWgsl } from '../../lighting/lightSampling/vsmSampleMarkingWgsl.ts'
-import { injectProgram } from '../../lighting/translucency/injectWgsl.ts'
+import { injectProgram } from '../../modules/translucencyVolume/injectWgsl.ts'
 import { hairLightPassWgsl } from '../../modules/hair/kit.fixture.ts'
 
 export const SAMPLED_LIGHTS_SHADERS: Record<string, string> = {

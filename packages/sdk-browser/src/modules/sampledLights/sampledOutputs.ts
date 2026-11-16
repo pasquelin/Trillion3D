@@ -16,7 +16,7 @@ import type {
   VsmMarkingFrontSamples,
   VsmMarkingSamples,
 } from '../../lighting/shadows/vsm/markingPass.ts'
-import type { Cascade } from '../../lighting/translucency/bounds.ts'
+import type { Cascade } from '../translucencyVolume/bounds.ts'
 import { SAMPLED_GROUP } from '../../lighting/lightSampling/layout.ts'
 import type { SampledSamples } from './sampledLights.ts'
 import type { SampledVolumeBinding } from './volume.ts'

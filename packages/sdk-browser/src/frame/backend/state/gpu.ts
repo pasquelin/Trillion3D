@@ -220,7 +220,7 @@ export interface WebgpuGpuState {
   /** The fog drawn into textures of its own, made once a scene asks for it (`../../render/encodeFogSeparate.ts`). */
   fogSeparate?: FogSeparateState
   /** The translucency lighting volume, made once a scene's surfaces are lit from it
-   *  (`../../../lighting/translucency/frame.ts`). */
+   *  (`../../../modules/translucencyVolume/frame.ts`). */
   translucencyVolume?: TranslucencyVolumeState
   /** The translucency global illumination volume, made once a scene's see-through surfaces could read it
    *  (`../../../lighting/translucencyGi/frame.ts`). */

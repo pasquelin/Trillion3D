@@ -12,18 +12,18 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { litImageShown } from '../../frame/prepare/contractLight.ts'
 import { cloudShadowOf } from '../../frame/render/encodeCloudShadow.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
-import { cloudShadowStandIn } from '../atmosphere/cloudShadowStandIn.ts'
-import { ambientCubemapReady } from '../deferred/ambientCubemapFrame.ts'
-import { lightFunctionResources } from '../../modules/lightFunctions/engine.ts'
-import { vsmConsumerResources, vsmOrStandIns } from '../shadows/vsm/frame/vsmConsumers.ts'
+import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
+import { ambientCubemapReady } from '../../lighting/deferred/ambientCubemapFrame.ts'
+import { lightFunctionResources } from '../lightFunctions/engine.ts'
+import { vsmConsumerResources, vsmOrStandIns } from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
 import type { CascadeView } from './bounds.ts'
-import { sampledTranslucencyCells, sampledVolumeFog } from '../../modules/sampledLights/engine.ts'
+import { sampledTranslucencyCells, sampledVolumeFog } from '../sampledLights/engine.ts'
 import {
   createTranslucencyVolumeGpu,
   type TranslucencyInputs,
   type TranslucencyVolumeGpu,
 } from './gpu.ts'
-import { disposeTranslucencyVolume, type TranslucencyVolumeState } from './read.ts'
+import { disposeTranslucencyVolume, type TranslucencyVolumeState } from '../../lighting/translucency/read.ts'
 
 const newState = (): TranslucencyVolumeState => ({
   get bytes() {

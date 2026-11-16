@@ -8,7 +8,7 @@
 import {
   cloudShadowLayoutEntries,
   type CloudShadowBindings,
-} from '../atmosphere/cloudShadowRead.ts'
+} from '../../lighting/atmosphere/cloudShadowRead.ts'
 import {
   computeBufferEntry,
   computeSamplerEntry,
@@ -19,10 +19,10 @@ import {
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { madeOnce as oncePerCall } from '../../gpu/core/madeOnce.ts'
-import { lightFunctionLayoutEntry } from '../lightFunction/bindings.ts'
+import { lightFunctionLayoutEntry } from '../../lighting/lightFunction/bindings.ts'
 import { FILTER_BINDING, FILTER_PROGRAM } from './filterWgsl.ts'
 import { INJECT_BINDING, INJECT_PROGRAM, injectProgram } from './injectWgsl.ts'
-import { FOG_BINDING } from '../fog/bindings.ts'
+import { FOG_BINDING } from '../../lighting/fog/bindings.ts'
 import {
   ARGS_BINDING,
   ARGS_PROGRAM,
@@ -32,8 +32,8 @@ import {
   DILATE_PROGRAM,
   GATHER_BINDING,
   GATHER_PROGRAM,
-} from './markWgsl.ts'
-import { MARK_FORMAT, VOLUME_FORMAT } from './layout.ts'
+} from '../../lighting/translucency/markWgsl.ts'
+import { MARK_FORMAT, VOLUME_FORMAT } from '../../lighting/translucency/layout.ts'
 import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   TRANSLUCENCY_VOLUME_RULES,

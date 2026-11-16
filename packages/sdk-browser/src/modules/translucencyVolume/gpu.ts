@@ -2,13 +2,13 @@ import { storageBufferCap } from '../../session/memory/pools.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import { ambientCubemapStandIn } from '../deferred/ambientCubemapFrame.ts'
+import { ambientCubemapStandIn } from '../../lighting/deferred/ambientCubemapFrame.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { TRANSLUCENCY_VOLUME_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { SimpleLights } from '../../../../sdk-core/src/scene/light/simpleLights.ts'
 import type { TranslucencyVolumeValues } from '../../../../sdk-core/src/contracts/translucencyVolumeOptions.ts'
-import { cloudShadowBindEntries, type CloudShadowSet } from '../atmosphere/cloudShadowRead.ts'
+import { cloudShadowBindEntries, type CloudShadowSet } from '../../lighting/atmosphere/cloudShadowRead.ts'
 import {
   createProgramGroups,
   heldProgramGroup,
@@ -25,16 +25,16 @@ import {
 } from './bounds.ts'
 import { FILTER_BINDING } from './filterWgsl.ts'
 import { INJECT_BINDING } from './injectWgsl.ts'
-import { FOG_BINDING } from '../fog/bindings.ts'
-import type { SampledVolumeBinding } from '../../modules/sampledLights/engine.ts'
-import { ARGS_BINDING, CLEAR_BINDING, DILATE_BINDING, GATHER_BINDING } from './markWgsl.ts'
+import { FOG_BINDING } from '../../lighting/fog/bindings.ts'
+import type { SampledVolumeBinding } from '../sampledLights/engine.ts'
+import { ARGS_BINDING, CLEAR_BINDING, DILATE_BINDING, GATHER_BINDING } from '../../lighting/translucency/markWgsl.ts'
 import {
   TRANSLUCENCY_CASCADES,
   TRANSLUCENCY_FRAME,
   TRANSLUCENCY_WORKGROUP,
   markedListBytes,
   mostCellsPerSide,
-} from './layout.ts'
+} from '../../lighting/translucency/layout.ts'
 import {
   createTranslucencyGroups,
   createTranslucencyResources,
@@ -42,7 +42,7 @@ import {
   type TranslucencyGroups,
 } from './resources.ts'
 import { INJECT_CLOUD_SHADOW } from './volumePrograms.ts'
-import { historyImages } from './history.ts'
+import { historyImages } from '../../lighting/translucency/history.ts'
 
 /** What an image gives the volume's passes: the camera, the settings, the lights and what a light's colour is read through. */
 export interface TranslucencyInputs {

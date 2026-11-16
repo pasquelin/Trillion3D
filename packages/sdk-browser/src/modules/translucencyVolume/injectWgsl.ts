@@ -2,23 +2,23 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
 import { luminance } from '../../../../math/src/wgsl/color.ts'
-import { AIR_TINT_WGSL } from '../atmosphere/airTintWgsl.ts'
-import { cloudShadowReadWgsl } from '../atmosphere/cloudShadowRead.ts'
-import { DIRECT_LIGHT_WGSL } from '../direct/lightWgsl.ts'
-import { VOLUME_LAMP_WGSL } from '../direct/lampSeenWgsl.ts'
-import { lightStrengthWgsl } from '../direct/lightStrengthWgsl.ts'
-import { directShadowWgsl } from '../direct/shadowWgsl.ts'
-import { NO_LIGHT_INDEX, smoothFalloffMask } from '../lightSampling/lightSamplerWgsl.ts'
-import { ML_SETS_WGSL } from '../lightSampling/volumeWgsl.ts'
-import { lightFunctionReadWgsl } from '../lightFunction/readWgsl.ts'
-import { VSM_TRACE_KINDS_BOTH } from '../shadows/vsm/trace/traceWgsl.ts'
-import { TV_FRAME_WGSL, TV_SH_WGSL, TV_TEXEL_WGSL } from './frameWgsl.ts'
+import { AIR_TINT_WGSL } from '../../lighting/atmosphere/airTintWgsl.ts'
+import { cloudShadowReadWgsl } from '../../lighting/atmosphere/cloudShadowRead.ts'
+import { DIRECT_LIGHT_WGSL } from '../../lighting/direct/lightWgsl.ts'
+import { VOLUME_LAMP_WGSL } from '../../lighting/direct/lampSeenWgsl.ts'
+import { lightStrengthWgsl } from '../../lighting/direct/lightStrengthWgsl.ts'
+import { directShadowWgsl } from '../../lighting/direct/shadowWgsl.ts'
+import { NO_LIGHT_INDEX, smoothFalloffMask } from '../../lighting/lightSampling/lightSamplerWgsl.ts'
+import { ML_SETS_WGSL } from '../../lighting/lightSampling/volumeWgsl.ts'
+import { lightFunctionReadWgsl } from '../../lighting/lightFunction/readWgsl.ts'
+import { VSM_TRACE_KINDS_BOTH } from '../../lighting/shadows/vsm/trace/traceWgsl.ts'
+import { TV_FRAME_WGSL, TV_SH_WGSL, TV_TEXEL_WGSL } from '../../lighting/translucency/frameWgsl.ts'
 import {
   MARKED_WORKGROUP,
   TRANSLUCENCY_WORKGROUP,
   VOLUME_FORMAT,
   WRAPPED_GROUP_STRIDE,
-} from './layout.ts'
+} from '../../lighting/translucency/layout.ts'
 
 /** Where the injection binds what it reads and writes, in group 0: the light buffer, the frame, the lists of ranks
  *  of the lights each cascade is lit by, the texture written (`VOLUME_FORMAT`), the virtual shadow maps a light's shadow is read

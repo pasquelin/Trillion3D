@@ -11,12 +11,12 @@ import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { COLOUR_ONLY } from '../../materials/surface/materialBlending.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { chainReady } from '../deferred/fullscreen.ts'
-import { askSpheresPipeline, beginSpheresPass } from '../debugSpheres.ts'
+import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { askSpheresPipeline, beginSpheresPass } from '../../lighting/debugSpheres.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
-import { DEBUG_CUBE_VERTICES, TV_DEBUG_VISUALIZE_WGSL } from './debugWgsl.ts'
+import { DEBUG_CUBE_VERTICES, TV_DEBUG_VISUALIZE_WGSL } from '../../lighting/translucency/debugWgsl.ts'
 import type { PublishedVolume } from './gpu.ts'
-import { TRANSLUCENCY_CASCADES } from './layout.ts'
+import { TRANSLUCENCY_CASCADES } from '../../lighting/translucency/layout.ts'
 
 /** The words of a sphere draw's uniform (`TV_DEBUG_VISUALIZE_WGSL`'s `Viewer`): the view-projection, the radius, the cascade and the cells a side, padded to a vector. */
 const VIEWER_WORDS = 20

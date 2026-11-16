@@ -334,7 +334,7 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
  *  the volumetric fog's (`../../../../sdk-core/src/contracts/volumetricFogOptions.ts`), written by
  *  `setVolumetricFog`, read at each image by the fog volume (`../../frame/render/encodeFogVolume.ts`);
  *  the translucency lighting volume's (`../../../../sdk-core/src/contracts/translucencyVolumeOptions.ts`), written by
- *  `setTranslucencyVolume`, read at each image by the volume's injection (`../../lighting/translucency/frame.ts`);
+ *  `setTranslucencyVolume`, read at each image by the volume's injection (`../../modules/translucencyVolume/frame.ts`);
  *  the screen-space subsurface scattering's (`../../../../sdk-core/src/contracts/subsurfaceScatteringOptions.ts`), written by
  *  `setSubsurfaceScattering`, read at each image by its passes (`../../modules/subsurface/frame.ts`);
  *  the screen probes' (`../../../../sdk-core/src/bounce/screenProbeOptions.ts`), written by

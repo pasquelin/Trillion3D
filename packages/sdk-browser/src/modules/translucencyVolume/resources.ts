@@ -12,7 +12,7 @@ import {
   markExtent,
   markedCells,
   volumeExtent,
-} from './layout.ts'
+} from '../../lighting/translucency/layout.ts'
 import { askVolumeStages } from './volumePrograms.ts'
 
 /** Whether the blur writes a volume of its own: it does, unless the temporal filter's volume — the history too — is the one

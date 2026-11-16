@@ -42,7 +42,7 @@ import {
 import { holdVolumeMarks, markDrawable, radianceMarker } from '../../blend/radianceMark.ts'
 import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
-import { prepareTranslucencyVolumeMarks } from '../../lighting/translucency/frame.ts'
+import { prepareTranslucencyVolumeMarks } from '../../modules/translucencyVolume/frame.ts'
 import { translucencyGiMarkers } from '../../lighting/translucencyGi/marker.ts'
 import { hairMarker } from '../../lighting/bounce/pool/hairMarker.ts'
 import { eyeMarker } from '../../lighting/surfaceCache/sceneDebug/eyeMarker.ts'
