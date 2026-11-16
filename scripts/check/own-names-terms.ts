@@ -158,6 +158,8 @@ export const LIBRARY_NAMES: readonly string[] = [
   'DoubleSide',
   'FrontSide',
   'SphereGeometry',
+  // The physics library's settings our vehicle reads.
+  'VehicleTransmissionSettings',
   // An image container's format, the system's resident memory counter, the WebGPU
   // implementation's runner the bench drives.
   'AsyncRunner',
