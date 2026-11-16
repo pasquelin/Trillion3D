@@ -316,7 +316,7 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
  *  (`../../../../sdk-core/src/contracts/temporalOptions.ts`), written by `setTemporal`, read at
  *  each image by the pass (`../../post/taa/frame.ts`); the sun's shadows'
  *  (`../../../../sdk-core/src/contracts/shadowOptions.ts`), written by `setShadows`, read at each
- *  frame's shadow planning (`../../lighting/shadows/vsm/frame/vsmFarShadow.ts`); the motion blur's
+ *  frame's shadow planning (`../../lighting/shadows/vsm/frame/vsmMapSettings.ts`); the motion blur's
  *  drawing (`../../../../sdk-core/src/contracts/motionBlurOptions.ts`), written by
  *  `setMotionBlur`, read at each image by the blur (`../../frame/render/encodeEffects.ts`);
  *  the depth of field's drawing (`../../../../sdk-core/src/contracts/depthOfFieldRules.ts`), written by

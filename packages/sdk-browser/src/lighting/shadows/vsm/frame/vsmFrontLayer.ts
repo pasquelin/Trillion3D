@@ -6,7 +6,7 @@ import {
   previousCameraOf,
 } from '../../../../frame/backend/state/previousCamera.ts'
 import { frontStamp } from '../../../reflections/frontLayer.ts'
-import { vsmMapSettings } from './vsmFarShadow.ts'
+import { vsmMapSettings } from './vsmMapSettings.ts'
 import { marksSunPages, tracesTranslucent } from './vsmGates.ts'
 import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
 import { viewMarking, type VsmMarkingFront } from '../markingPass.ts'

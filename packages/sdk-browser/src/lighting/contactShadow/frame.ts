@@ -10,7 +10,7 @@ import {
 } from '../../../../sdk-core/src/scene/light/shadowedBits.ts'
 import { wantsPixelModels } from '../../materials/surface/subsurface.ts'
 import { shadowsOn } from '../shadows/vsm/frame/vsmGates.ts'
-import { vsmMapSettings } from '../shadows/vsm/frame/vsmFarShadow.ts'
+import { vsmMapSettings } from '../shadows/vsm/frame/vsmMapSettings.ts'
 import { cameraForward } from '../../camera/forward.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'

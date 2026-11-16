@@ -27,12 +27,8 @@ import { shadowsFollowCells } from '../../casters/followChanges.ts'
 import { settingsRevision } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { createViewFingerprint } from '../../../../frame/view/viewFingerprint.ts'
 import { assignChannels, heldVsm } from './vsmPlanSteps.ts'
-import {
-  noteShadowMoves,
-  sunCascadesOf,
-  vsmFirstPersonActive,
-  vsmMapSettings,
-} from './vsmFarShadow.ts'
+import { sunCascadesOf } from './vsmFarShadow.ts'
+import { noteShadowMoves, vsmFirstPersonActive, vsmMapSettings } from './vsmMapSettings.ts'
 import { followCacheContent } from './cacheContent.ts'
 import { applyCascades } from './vsmCascadeCache.ts'
 import { shadowsOn, tracesTranslucent } from './vsmGates.ts'
