@@ -3,7 +3,7 @@ import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/descripto
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { cloudShadowOfLight } from '../../../../sdk-core/src/scene/light/lightCloudShadow.ts'
 import type { CloudTraceFrame } from '../../modules/sky/clouds/traceExtraLayout.ts'
-import { setCloudShadowSource } from './encodeCloudShadow.ts'
+import { setCloudShadowSource } from '../../modules/sky/clouds/encodeShadowMaps.ts'
 import { setSkyLightSource } from './skyLightState.ts'
 import { type SkyModuleExtras, cloudShadowSourceOf, skyLightSourceOf } from './skyModuleSources.ts'
 
