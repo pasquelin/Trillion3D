@@ -25,7 +25,7 @@ import { type HistoryFrame, runImages } from './stillView.fixture.ts'
 import { RIDGE_MARK } from './velocityWgsl.ts'
 
 /** The history's pixels a render texel a side. */
-export const RATIO = 2
+const RATIO = 2
 /** The wall and the line in linear light; their device depths (reversed), the line a metre-scale
  *  gap nearer; a pixel depth error. */
 export const WALL = 0.6
