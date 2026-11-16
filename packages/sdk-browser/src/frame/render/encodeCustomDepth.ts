@@ -176,10 +176,12 @@ export function renderCustomDepth(rt: WebgpuPagesRuntime, main: ViewCamera) {
   let held = states.get(rt)
   const wanted = !!device && mode !== 0 && offsets.askingCustomDepth().size > 0
   if (!wanted) {
-    // No object asks: the view stays, parked. The modes that make the targets on demand give them back; the others keep them.
+    // No object asks: the view stays, parked. The modes that make the targets on demand give them back; the others keep them. The
+    // emission's groups, which name the session's inputs, are let go either way.
     if (held) {
       held.view.parked = true
       if (mode <= 1 && device) held.targets.release(device)
+      held.emit.release()
     }
     return
   }

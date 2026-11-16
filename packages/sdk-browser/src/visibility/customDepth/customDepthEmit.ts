@@ -86,7 +86,9 @@ const stencilPass: GPURenderPassDescriptor = {
 /**
  * The custom depth emission of one session (`encodeCustomDepth.ts`): its bind groups belong to the
  * inputs they bind, the session's, so they are held by it — made at its first emission, let go at
- * its close (`release`), and never made again for the inputs of another session drawn between two.
+ * its close or while its view is parked (`release`), and never made again for the inputs of another
+ * session drawn between two. Only the group the image binds names the inputs: an image that emits
+ * nothing lets both go, one that binds a variant lets the other's go.
  *
  * `encode` writes the custom depth of an image into `targets` (made, `createCustomDepthTargets`): the
  * depth of each pixel that shows a cluster, the far elsewhere, and with a stencil target the value of
@@ -95,6 +97,9 @@ const stencilPass: GPURenderPassDescriptor = {
  */
 export function createCustomDepthEmit() {
   let held: ReturnType<typeof sessionGroups> | undefined
+  /** The variant whose group names the inputs, the one the last image that emitted bound; none
+   *  once an image emitted nothing. */
+  let named: ReturnType<typeof groups> | undefined
   return {
     encode(
       device: GPUDevice,
@@ -110,9 +115,17 @@ export function createCustomDepthEmit() {
       if (stencilView) stencilAttachment.view = stencilView
       const pass = encoder.beginRenderPass(stencilView ? stencilPass : depthPass)
       depthAttachment.view = stencilAttachment.view = undefined!
-      if (inputs && draw) {
+      if (!inputs) {
+        named?.clear()
+        named = undefined
+      } else if (draw) {
         held ??= sessionGroups()
-        const bind = (stencilView ? held.depthStencil : held.depth)(
+        const groupOf = stencilView ? held.depthStencil : held.depth
+        // The variant this image does not bind keeps nothing: a mode switch leaves no group naming
+        // the inputs it last bound. Let go once, as it stops being bound, not at each image.
+        if (named !== groupOf) named?.clear()
+        named = groupOf
+        const bind = groupOf(
           device,
           draw,
           inputs.ids,
@@ -127,9 +140,9 @@ export function createCustomDepthEmit() {
       }
       pass.end()
     },
-    /** The session closed: its groups, and the inputs they name, let go. */
+    /** The session closed, or its view parked: its groups, and the inputs they name, let go. */
     release() {
-      held = undefined
+      held = named = undefined
     },
   }
 }
