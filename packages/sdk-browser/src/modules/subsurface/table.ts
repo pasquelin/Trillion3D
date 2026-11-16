@@ -13,7 +13,8 @@ export interface ProfileTable {
   readonly revision: number
   /** The channel that steers the sampled scattering it was made for (`buildProfileTable`). */
   readonly samplingChannel: number
-  destroy(): void
+  /** Destroys the texture at once: given back through `retireDisposable`, which declares its bytes. */
+  dispose(): void
 }
 
 /** The table of `profiles` (at most 255), made on `device`. */
@@ -42,6 +43,6 @@ export function createProfileTable(
     bytes: halves.byteLength,
     revision,
     samplingChannel,
-    destroy: () => texture.destroy(),
+    dispose: () => texture.destroy(),
   }
 }

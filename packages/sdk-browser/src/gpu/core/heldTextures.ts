@@ -130,7 +130,8 @@ function makeSet<S extends object, X extends object>(
         ...extend?.(resources),
         key,
         bytes,
-        dispose: () => retire(device, { destroy: () => allocator.destroy() }),
+        // Retired whole, the bytes its textures hold declared (`retiredBytes`).
+        dispose: () => retire(device, allocator),
       } as S & X & HeldSet
     },
   })

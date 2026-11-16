@@ -8,7 +8,6 @@ import { drawScreenPass, screenPassPipeline } from '../../diagnostic/see/screenP
 import { createTextOverlay, TEXT_LINE } from '../../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
 import {
   defaultSkinProfile,
@@ -67,7 +66,7 @@ const entryString = (index: number, p: SubsurfaceProfile) =>
 export const subsurfaceTexts = viewState<{
   readonly text: ReturnType<typeof createTextOverlay>
   readonly device: GPUDevice
-}>(({ text, device }) => retire(device, { destroy: () => text.dispose(undefined) }))
+}>(({ text, device }) => text.dispose(device))
 
 /** Writes the table of the pixel the debug cursor points at, from the pixel (50, 50): what the kernel found of its lighting and its recombine. */
 function writePixelTable(
