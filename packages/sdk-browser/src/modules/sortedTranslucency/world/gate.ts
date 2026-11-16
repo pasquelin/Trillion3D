@@ -1,0 +1,21 @@
+import type { SlotGate } from '../../../session/world/worldModules.ts'
+import type { EngineContext } from '../../../session/engine/types.ts'
+
+/**
+ * THE SORTED TRANSLUCENCY MODULE'S WORD ON A WORLD'S IMAGES, one for the world's life, held with its
+ * switches and handed by reference to every session it opens (`EngineContext.sortedTranslucencyGate`),
+ * so each reads it live (`sortedTranslucencyRuns`): whether the session's views may sort the layers a
+ * pixel collects (`drawn`) — written in place by the module's life alone (`createSlotLife`), drawn
+ * before it, as the module is on by default. A switch over the project switch `oitSortedPixels`:
+ * drawn, it decides, as it does in a session opened with none, one no world opened. Not drawn, the
+ * layers are blended whatever it says — the blend programs are built without the stage that collects,
+ * as for `oitSortedPixels: false` —, the row of the pass slots wants no image and nothing is sorted.
+ */
+export const createSortedTranslucencyGate = (): SlotGate => ({ drawn: true })
+
+/** Whether the sorted translucency module runs for the session of `context`: its world's word
+ *  (`sortedTranslucencyGate`), read live — on where no world opened the session. The one reading of
+ *  the module's word, which the world's variant of the blend programs, the row of the pass slots,
+ *  the code's own ask and draw and the object shadow's fold of the depth share. Allocation-free. */
+export const sortedTranslucencyRuns = (context: Pick<EngineContext, 'sortedTranslucencyGate'>) =>
+  context.sortedTranslucencyGate?.drawn !== false

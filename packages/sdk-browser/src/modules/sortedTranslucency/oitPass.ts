@@ -41,6 +41,7 @@ import {
   type OitBuffers,
 } from './oitResources.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { sortedTranslucencyRuns } from './world/gate.ts'
 
 /**
  * THE SORTED TRANSLUCENCY OF A DRAW OF THE LAYERS (`drawBlendPass`): the layers of the modes the pixels sort are not blended into the
@@ -77,10 +78,11 @@ const COMBINE: GPURenderPassDescriptor = {
 const foldsDepth = (rt: WebgpuPagesRuntime) =>
   readFoldsDepth(rt.vis.blendPipelines?.objectShadowRead)
 
-/** Whether the sorting is asked now: the project switch and the run-time switch on, the separate translucency among the passes (every layer of the
- *  engine is drawn apart from the lit image). The project switch turned off draws the layers blended at once, whatever programs are in place
+/** Whether the sorting is asked now: the sorted translucency module running (`sortedTranslucencyRuns`), the project switch and the run-time switch on,
+ *  the separate translucency among the passes (every layer of the engine is drawn apart from the lit image). The module or the project switch turned off draws the layers blended at once, whatever programs are in place
  *  until those built without the stage land (`followBlendWorld`). */
 const oitAsked = (rt: WebgpuPagesRuntime) =>
+  sortedTranslucencyRuns(rt.context) &&
   read(rt, 'oitSortedPixels') &&
   read(rt, 'oitSortedPixelsEnable') &&
   (read(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0

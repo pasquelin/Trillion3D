@@ -158,6 +158,10 @@ export const MODULE_FILES = {
   // A world whose partition module is off refuses `world.partition()` before its family is asked;
   // the streaming of its partitioned scenes is the engine's, whatever the module says.
   worldPartition: { families: ['partition'], workers: [], resources: [] },
+  // A world whose sorted translucency is off asks it not, nor one whose blend programs hold no stage
+  // that collects the layers a pixel sorts (`oitSortedPixels` off, its default, or a device that
+  // cannot bind it): its row wants no image, the layers blended in drawing order.
+  sortedTranslucency: { families: ['sortedTranslucency'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
