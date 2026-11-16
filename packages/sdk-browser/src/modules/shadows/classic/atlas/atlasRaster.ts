@@ -524,8 +524,9 @@ function atlasCompiled(
 ) {
   let ready = !!copyOutPipe(atlas, layers).pipeline
   for (let layer = 0; layer < layers; layer++) if (!atlas.copyIn[layer]!.get()) ready = false
-  for (const pipe of sortPipes(atlas, buckets, layers)) if (!pipe.pipeline) ready = false
-  for (const t of tiers) if (!atlas.tiers[t]!.get()) ready = false
+  const pipes = sortPipes(atlas, buckets, layers)
+  for (let k = 0; k < pipes.length; k++) if (!pipes[k]!.pipeline) ready = false
+  for (let k = 0; k < tiers.length; k++) if (!atlas.tiers[tiers[k]!]!.get()) ready = false
   return ready
 }
 
@@ -646,7 +647,8 @@ export function drawAtlas(
     pass.setViewport(0, 0, frame.plan.width, frame.plan.height, 0, 1)
     pass.setBindGroup(0, pageGroup)
     pass.setBindGroup(1, passes.groups.raster1)
-    for (const t of passes.tiers) {
+    for (let k = 0; k < passes.tiers.length; k++) {
+      const t = passes.tiers[k]!
       pass.setPipeline(atlas.tiers[t]!.get()!)
       // The tiers the atlas draws are the first of the list (`ATLAS_BIN_TIERS`), so a tier's number is its place.
       pass.drawIndirect(sort.draws, atlasBinDrawOffset(t, at, sort.buckets))
