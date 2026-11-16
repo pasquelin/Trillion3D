@@ -10,6 +10,14 @@ import { turn } from '../../../frame/slots/passSlot.fixture.ts'
 import { createCloudMaterialGpu } from './materialGpu.ts'
 
 const NOISE = 'Trillion3D cloud noise volume'
+/** The material's five textures, by their labels. */
+const FIVE = [
+  'noise volume',
+  'layout pattern',
+  'height profile',
+  'global mask',
+  'lightning volume',
+].map((name) => `Trillion3D cloud ${name}`)
 
 test('a material let go while its kernels compile gives back the textures made, then each one made after', async () => {
   const { device, textures, destroyed } = fakeDevice()
@@ -36,7 +44,11 @@ test('a material let go while its kernels compile gives back the textures made, 
   assert.ok(early.every((texture) => destroyed.includes(texture)), 'given back at the drain')
   land()
   const standing = () => clouds().filter((texture) => !destroyed.includes(texture))
-  for (let at = 0; at < 2000 && standing().length; at++) await turn()
+  const allMade = () => FIVE.every((label) => clouds().some((texture) => texture.label === label))
+  // Until every texture is made, not only until none stands: none stands from the drain on, before
+  // the kernels landed and the others were made.
+  for (let at = 0; at < 2000 && (!allMade() || standing().length); at++) await turn()
+  assert.ok(allMade(), 'the five made')
   assert.ok(clouds().length > early.length, 'textures made after the material was let go')
   assert.deepEqual(
     standing().map(({ label }) => label),
