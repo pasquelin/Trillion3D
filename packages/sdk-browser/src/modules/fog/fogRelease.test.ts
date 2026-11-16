@@ -8,7 +8,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { passSlotEngine } from '../../frame/slots/run.ts'
-import { destroyAllRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
+import { destroyAllRetired, destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
+import { disposeViewPasses } from '../../frame/backend/state/viewSwitch.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
 import { loadFogCode } from './kit.fixture.ts'
@@ -83,7 +84,19 @@ test("a session's close gives back what its views hold of the fog's code", async
   }
 })
 
-test("a view let go, which names no device, destroys its local volumes' lists at once, the one release the fog's stop retires through", () => {
+test("a view let go retires its local volumes' lists on the session's device, destroyed once the image that may name them settled", () => {
+  const device = {} as GPUDevice
+  const destroyed: string[] = []
+  const tiles = { destroy: () => void destroyed.push('tiles') } as unknown as GPUBuffer
+  const gpu = { localFog: { tiles } as LocalFogGpu } as { localFog?: LocalFogGpu }
+  const image = openEncoder(device, () => ({}) as GPUCommandEncoder)
+  disposeViewPasses(gpu as never, device)
+  assert.deepEqual([destroyed, gpu.localFog], [[], undefined], 'forgotten, standing')
+  destroyRetired(device, image)
+  assert.deepEqual(destroyed, ['tiles'], 'destroyed once that image settled')
+})
+
+test("with no device, the local volumes' lists go at once, the one release the fog's stop retires through", () => {
   const destroyed: string[] = []
   const tiles = { destroy: () => void destroyed.push('tiles') } as unknown as GPUBuffer
   const gpu = { localFog: { tiles } as LocalFogGpu } as { localFog?: LocalFogGpu }

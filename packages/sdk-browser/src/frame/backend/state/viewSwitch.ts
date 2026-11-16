@@ -108,7 +108,7 @@ export function disposeViewPasses(gpu: WebgpuView['gpu'], device: GPUDevice | un
   disposeFogSeparate(gpu)
   disposeTranslucencyVolume(gpu)
   disposeTranslucencyGi(gpu, device)
-  disposeLocalFog(gpu)
+  disposeLocalFog(gpu, device)
   disposeLightShafts(gpu)
 }
 
