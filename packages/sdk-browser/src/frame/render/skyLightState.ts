@@ -155,12 +155,14 @@ export const skyCaptureOwed = (rt: WebgpuPagesRuntime) =>
  * Whether the bounce probes must wait for the sky: the scene has a sky light that captures in real time and no
  * cube of it is ready yet — the probes would hold a sky of none, and the surfaces they answer be dark until
  * they were made again. Meanwhile a surface reads the sky light's own diffuse light where the probes answer
- * nothing, once the harmonics land.
+ * nothing, once the harmonics land. Never while the sky is not shown (`skyShown`): the image is of no sky,
+ * its probes and its paths go on without it, and the landing restarts them with it.
  */
 export function skyLightPending(rt: WebgpuPagesRuntime) {
   const state = skyLightStateOf(rt),
     { source } = state
-  return !!source && skyLightSource(source.part) === 'realTime' && !skyLightReady(state)
+  if (!source || skyLightSource(source.part) !== 'realTime' || !skyShown(rt)) return false
+  return !skyLightReady(state)
 }
 
 /** What the capture has ready to read: its cube and harmonics — the last shape's (`previous`)

@@ -13,6 +13,7 @@ import {
   skyLightStateOf,
 } from '../../frame/render/skyLightState.ts'
 import { chainCompiled, chainPending, chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { skyShown } from '../sky/read/engine.ts'
 import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import { airHeld, airTraced } from './airDepth.ts'
 import { cloudsAtTime } from './cloudFrame.ts'
@@ -105,7 +106,8 @@ function settledImage(
   // The traced air stands for the sky: the sky light's cube is no light of the tracer then, or the sky would be counted twice. A view of the payload only suspends it: its table and the clouds' map stay built (and counted).
   const held = airHeld(settings, store.atmospherePacked)
   const air = airTraced(settings, store.atmospherePacked)
-  const skyReady = skyLightReady(skyLightStateOf(rt))
+  // The sky not shown yet (`skyShown`) is no light of the paths: the image is of no sky until it lands.
+  const skyReady = skyShown(rt) ? skyLightReady(skyLightStateOf(rt)) : undefined
   // The table is built at the cube's size whenever the sky is ready, not only while the sky is traced: a view of the payload suspends the traced air and lights the sky through it, and must neither read a 2x2 table nor remake the resources.
   const skySize = skyReady ? 2 ** skyLightStateOf(rt).uniform[5]! : 0
   const room = resourcesOf(device, settings, size, store.count + 1, skySize, held, multiple, copies)
