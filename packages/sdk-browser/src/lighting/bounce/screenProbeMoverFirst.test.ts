@@ -1,6 +1,7 @@
 // What the memory of the probes' light keeps beside a direction's light (#1598): its word — the hit it saw, the images it holds, whether a
-// mover's light is in it — and the importance sampling that gives a direction whose history is a mover's its ray first, so that the place a
-// mover left takes its still light back the next image whatever the light's darkness there.
+// mover's light is in it —, the images climbing one at a time to the longest, and the importance sampling that gives a direction whose
+// history is a mover's its ray first, so that the place a mover left takes its still light back the next image whatever the light's
+// darkness there.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -11,20 +12,16 @@ import { probeFilterShader } from './screen/probeFilterWgsl.ts'
 const filter = probeFilterShader(8, [4, 2])
 const rays = raysShader(8, 8, [4, 2])
 
-/** The word's coding and the hits' agreement of the temporal filter of the probes, under a longest history of `longest` images. */
+/** The word's coding of the temporal filter of the probes, under a longest history of `longest` images. */
 function words(longest: number) {
   return shaderRun<{
     spHistoryWord: (hit: number, images: number, mover: boolean) => number
     spWordImages: (word: number) => number
     spWordHit: (word: number) => number
     spWordMover: (word: number) => boolean
-    spHitsAgree: (was: number, now: number) => boolean
-    spHitCode: (distance: number) => number
-  }>(
-    filter,
-    ['spHistoryWord', 'spWordImages', 'spWordHit', 'spWordMover', 'spHitsAgree', 'spHitCode'],
-    { sp: { counts: [longest, 0, 0, 0] } },
-  )
+  }>(filter, ['spHistoryWord', 'spWordImages', 'spWordHit', 'spWordMover'], {
+    sp: { counts: [longest, 0, 0, 0] },
+  })
 }
 
 test('a direction’s word holds its halved hit, its images and the mover’s mark, a whole number a half float holds', () => {
@@ -42,22 +39,27 @@ test('a direction’s word holds its halved hit, its images and the mover’s ma
       [hit, images, mover],
     )
   }
-  // Past fifteen images a step is a fifteenth of the longest, and an image is never none.
+  // Past fifteen images each image up to fourteen, the last code the longest, and an image is never none.
   const thirty = words(30)
-  assert.equal(thirty.spWordImages(thirty.spHistoryWord(5, 1, false)), 2)
-  assert.equal(thirty.spWordImages(thirty.spHistoryWord(5, 30, false)), 30)
+  assert.equal(thirty.spWordImages(thirty.spHistoryWord(5, 1, false)), 1)
+  assert.equal(thirty.spWordImages(thirty.spHistoryWord(5, 14, false)), 14)
+  assert.equal(thirty.spWordImages(thirty.spHistoryWord(5, 15, false)), 30)
   assert.equal(thirty.spWordImages(thirty.spHistoryWord(5, 0, false)), 0)
 })
 
-test('two halved hits agree a step apart or a quarter of the farther’s distance, either not known agreeing with any', () => {
-  const { spHitsAgree, spHitCode } = words(10)
-  const halved = (distance: number) => Math.floor(spHitCode(distance) / 2)
-  assert.equal(spHitsAgree(50, 51), true, 'a step')
-  assert.equal(spHitsAgree(halved(10), halved(11)), true, 'a tenth')
-  assert.equal(spHitsAgree(halved(10), halved(14)), false, 'four tenths')
-  assert.equal(spHitsAgree(halved(0.5), halved(3)), false, 'a column before the wall, or gone')
-  assert.equal(spHitsAgree(0, 50), true, 'no hit known then')
-  assert.equal(spHitsAgree(50, 0), true, 'no ray now')
+test('a still direction’s images climb an image at a time to the longest, whatever the longest', () => {
+  for (const longest of [7, 10, 15, 30, 40]) {
+    const { spHistoryWord, spWordImages } = words(longest)
+    let images = 0
+    const climbed: number[] = []
+    for (let k = 0; k < 20; k++) {
+      images = spWordImages(spHistoryWord(5, Math.min(images + 1, longest), false))
+      climbed.push(images)
+    }
+    assert.equal(climbed[climbed.length - 1], longest, `${longest}: ${climbed}`)
+    const most = Math.min(longest, 15)
+    for (let k = 0; k + 1 < most; k++) assert.equal(climbed[k], k + 1, `${longest}: ${climbed}`)
+  }
 })
 
 type RayPdf = {
