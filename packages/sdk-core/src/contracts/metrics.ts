@@ -136,6 +136,14 @@ export interface FrameMetrics
   /** The display's refresh interval, ms, as the engine measured it on its frames' rAF timestamps
    *  (the frame time budget's clock); null until it found one. */
   displayRefreshMs?: number | null
+  /** The whole display refreshes the loop begins its frames apart, as its frame pace holds them —
+   *  the page's frame cap's at least: 1 draws at every refresh, 3 at every third (40 images a
+   *  second at 120 Hz), every interval the same. Null until the refresh is measured. */
+  cadenceTicks?: number | null
+  /** The display refreshes the main images missed since the session began: an image still on the
+   *  device at the refresh it was due at is shown a refresh later, and the images after it with it
+   *  — one longer interval the eye sees. Its rate is the stutter a page shows. */
+  missedRefreshes?: number | null
   /** Width in pixels the image was drawn at, before temporal antialiasing or the resample rebuilt
    *  it to the display: the display's own at a render scale of 1. Null before an image. */
   renderWidth?: number | null

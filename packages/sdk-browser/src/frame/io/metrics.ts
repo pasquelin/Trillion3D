@@ -77,6 +77,7 @@ import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.
 import { restFrameRecords } from '../frameRecord.ts'
 import { dropCaptureRing } from '../../gpu/core/heldReadback.ts'
 import type { ImageDelay } from '../loop/imageDelay.ts'
+import type { ScaleControl } from '../scale/scaleControl.ts'
 
 /** Geometry bytes beside the page pool: the float pool's three lists. */
 export function vertexBytesOf(
@@ -167,11 +168,20 @@ function writeImageMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   out.imageAtMs = timing.mainAtMs
   writeDelayMetrics(run.delay, out)
   out.drawnBecause = run.drawnBecause
-  out.rafIntervalMs = rt.views.main.scale.frameIntervalMs
-  out.displayRefreshMs = rt.views.main.scale.refreshMs
+  writeCadenceMetrics(rt.views.main.scale, out)
   out.renderWidth = gpu.targetSize[0]
   out.renderHeight = gpu.targetSize[1]
   writeHeldMetrics(rt, out)
+}
+
+/** The display's cadence from the clock the render-scale budget reads, and the frame pace's: the
+ *  whole refreshes it begins the frames apart (`ScaleControl.cadence`, null till the refresh is
+ *  measured) and the refreshes the main images missed (`../framePaceFlight.ts` `behind`). */
+function writeCadenceMetrics(scale: ScaleControl, out: PublishedMetrics) {
+  out.rafIntervalMs = scale.frameIntervalMs
+  out.displayRefreshMs = scale.refreshMs
+  out.cadenceTicks = scale.refreshMs === null ? null : scale.cadence
+  out.missedRefreshes = scale.flight.missed
 }
 
 /** The time the last image put on the canvas took from its world's step, and the last the device
