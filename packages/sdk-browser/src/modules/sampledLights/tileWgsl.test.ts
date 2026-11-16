@@ -10,7 +10,7 @@ import {
   tileListsWgsl,
 } from './tileWgsl.ts'
 
-test('the kernels declare their entries, and the WGSL holds the same mode numbers as the reference', () => {
+test('the kernels declare their entries, and the WGSL holds the mode numbers', () => {
   const bitmask = tileBitmaskWgsl()
   assert.ok(bitmask.includes(`fn ${TILE_BITMASK_ENTRY}(`))
   const lists = tileListsWgsl()

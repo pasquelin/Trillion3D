@@ -77,7 +77,7 @@ test('the cursor selects the light whose row it is in, else the nearest whose sp
   assert.equal(pick([1000, 900], [0, 0, 0], [1, 0, 0], 1), -1)
 })
 
-test('the dump writes the lights in the reference’s columns, the share over the sum held to a millionth', () => {
+test('the dump writes the lights in its columns, the share over the sum held to a millionth', () => {
   const text = dumpText(list, names)
   const rows = text.split('\n')
   assert.equal(rows[1], 'NumLights: 3')

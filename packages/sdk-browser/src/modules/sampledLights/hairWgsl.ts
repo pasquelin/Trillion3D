@@ -5,9 +5,9 @@
  * - `hairSampleMain`: one thread a sample. The lights of its cell of the light grid that share a light group with it are offered to a stratified sampler by the luminance of the light they give it
  *   (the hair BSDF, a mask that holds no hair; an estimate of power, range and falloff drops the faint ones first), each of the sample's `count` draws keeps one by a weighted reservoir, and writes the light's rank and its weight (the sum of the weights over the weight kept).
  *   With `flags.x` bit 0 the sun joins the draw and the rest the components of the fibre's scattering; `flags.y` is the block of pixels (across, down << 4) that draw with the same random numbers.
- * - `hairMaskMain`: one thread a sample, for each of its draws: the ray from the sample toward the point of the light the draw picks (`lightSampleTrace`) is marched through its macro group's voxels
- *   (`traceVoxels`, the reference's `TraverseHair`), and the hair count and the visibility the march finds are written as the mask word the strands' lighting reads (`hairTransmittanceFor`).
- * A draw is three words, `draws[(sample * count + draw) * 3]`: the rank (`HAIR_NO_LIGHT` for none), the weight, the mask (the sampling writes the empty one: no hair, all visible).
+ * - `hairMaskMain`: one thread a sample, for each of its draws: the ray from the sample toward the point of the light the draw picks (`lightSampleTrace`) is marched through its macro group's
+ *   voxels, and the hair count and the visibility the march finds are written as the mask word the strands' lighting reads (`hairTransmittanceFor`). A draw is three words, `draws[(sample * count +
+ *   draw) * 3]`: the rank (`HAIR_NO_LIGHT` for none), the weight, the mask (the sampling writes the empty one: no hair, all visible).
  */
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
@@ -140,7 +140,7 @@ const HAIR_PART_2 = `  let toLight=light.positionRange.xyz-P;
   let power=dot(light.colorIntensity.rgb,vec3f(0.3,0.59,0.11))*lightStrength(light)*max(shares.x,shares.y);
   let estimate=estimateLocalLight(dot(toLight,toLight),power,1.0/max(light.positionRange.w,1e-6),light.shape.y,hs.voxel.w);
   if(!isRect(light)&&estimate<hs.minEstimate){continue;}
-  // The weight is the luminance of the light the fibre's response gives the sample (the hair BSDF, a mask that holds no hair), as the reference's target weighs it.
+  // The weight is the luminance of the light the fibre's response gives the sample (the hair BSDF, a mask that holds no hair).
   let seen=volumeLamp(light,P,LAMP_BIAS);
   let weight=lightTargetWeight(hairLuminance(strand,P,seen.xyz,light.colorIntensity.rgb*(lightStrength(light)*seen.w)),hs.minWeight);
   if(weight>0.0){addLightSample(&draw,weight,rank,true,true,hs.count,0.0,0.0);}

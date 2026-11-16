@@ -126,7 +126,7 @@ test('an entry is eight words and the sort copies whole entries into the result 
   )
 })
 
-test('the cost kernel adds the costs of the reference per light and the heat map paints blue to red', () => {
+test('the cost kernel adds the costs per light and the heat map paints blue to red', () => {
   const cost = costWgsl()
   assert.ok(cost.includes(`fn ${COST_ENTRY}(`))
   for (const part of [

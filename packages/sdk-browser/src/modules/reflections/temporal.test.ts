@@ -216,7 +216,7 @@ test('a dynamic pixel’s depth is carried by its own step: the step the velocit
   near([ownDepth(moving, flags, 1)], [0], 'the front surface has no vector')
 })
 
-test('every constant of the reference in pre-exposed radiance is divided by the image’s pre-exposure: the better history’s margin, the clamp’s floor, the denoiser’s tonemap', () => {
+test('every constant in pre-exposed radiance is divided by the image’s pre-exposure: the better history’s margin, the clamp’s floor, the denoiser’s tonemap', () => {
   const text = wgslModule(REFLECTION_TEMPORAL_WGSL)
   assert.match(
     text,

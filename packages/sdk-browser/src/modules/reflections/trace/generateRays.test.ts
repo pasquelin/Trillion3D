@@ -98,7 +98,7 @@ test('a texel whose picked pixel casts none keeps the negated depth of the pixel
   assert.equal(run.reflectionRayTraces(-0), false)
 })
 
-test('the clear of an unused tracing tile leaves the depth negative, as the reference clears its downsampled depth, and the least cone angle is the reference’s', () => {
+test('the clear of an unused tracing tile leaves the depth negative, and the least cone angle holds its floor', () => {
   assert.ok(PROGRAM.includes('const REFLECTION_NO_RAY_DEPTH:f32=-1.0;'))
   assert.ok(
     PROGRAM.includes(

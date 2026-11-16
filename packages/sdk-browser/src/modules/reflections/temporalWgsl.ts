@@ -469,12 +469,11 @@ fn temporalHitMotion(coord:vec2i,P:vec3f,V:vec3f,N:vec3f,hit:f32)->TemporalHitMo
  *  the one read from its hit, a hit whose motion is known (\`temporalHitMotion\`), read at rest — a still view's one texel
  *  (\`TemporalHistory.still\`): the setting's. At full resolution the short law (\`reflectionHistoryLaw\`), two lerped up to the setting's
  *  by the roughness over \`REFLECTION_MIRROR_ROUGHNESS\`, for a history read from the surface, which a mirror's reflection moves unlike,
- *  from a hit whose motion is not known, or read between texels, and for a true mirror's (a roughness of zero) whatever it is read from;
- *  a near mirror's history read at rest, the setting's: a read that softens nothing, its images averaging noise alone. In motion every
+ *  from a hit whose motion is not known, or read between texels, and for a true mirror's (a roughness of zero) whatever it is read from; a
+ *  near mirror's history read at rest, the setting's: a read that softens nothing, its images averaging noise alone. In motion every
  *  history is resampled, each image softening what it holds, and the short law holds: a sharper kernel keeps more of the noise at every
- *  frequency it keeps more of the content at, so no longer law read through it stays as near the reference as the short one read
- *  bilinearly for every share of noise (\`docs/engine/light-that-bounces.md\`). A history settled at rest, the clamp leaving it in place,
- *  holds more, whatever it is read from (\`temporalRestImages\`). */
+ *  frequency it keeps more of the content at, so no longer law read through it stays. A history settled at rest, the clamp leaving it in
+ *  place, holds more, whatever it is read from (\`temporalRestImages\`). */
 fn temporalMostImages(rough:f32,still:bool)->f32{
  let full=all(reflectionBlock()==vec2u(1u));
  return select(reflectionHistoryLaw(rough,full),reflectionView.denoise.x,still&&full&&rough>0.0);

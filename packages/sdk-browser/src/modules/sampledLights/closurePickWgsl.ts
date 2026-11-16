@@ -1,10 +1,9 @@
 /**
- * THE CLOSURES OF A PIXEL IN THE SAMPLED LIGHTING, for a view whose pixels hold several (`ContractKey.closures`). Two ways to light them, as the
- * reference's two, the setting `stochasticClosureLighting` (off) picking one:
+ * THE CLOSURES OF A PIXEL IN THE SAMPLED LIGHTING, for a view whose pixels hold several (`ContractKey.closures`). Two ways to light them, the
+ * setting `stochasticClosureLighting` (off) picking one:
  *
- * - summed: every closure is weighed, shaded and demodulated, and the sums are weighed by the closure's weight (`closureWeightAt`: its coverage and the
- *   luminance weight the tops leave it, the reference's `LuminanceWeight`): the light of the pixel is the sum of the closures' weighted lights, the colours
- *   the light is demodulated by (and put back by, after the filters) the sums of the closures' weighted colours;
+ * - summed: every closure is weighed, shaded and demodulated, and the sums are weighed by the closure's weight: the light of the pixel is the sum of the
+ *   closures' weighted lights, the colours the light is demodulated by (and put back by, after the filters) the sums of the closures' weighted colours;
  * - stochastic: one closure is picked for the pixel, each equally likely, by the blue noise of the pixel and the image
  *   (uniform sampling: the pick is `count · noise` held to the last closure, its chance `1 / count`); the pixel is weighed, shaded and demodulated as that
  *   closure alone, its light multiplied by the closure's weight and divided by the chance of the pick, its colours by

@@ -572,26 +572,16 @@ function copyUnwrittenClosures(encoder: GPUCommandEncoder, run: TraceRun) {
 }
 
 /**
- * The reflections of the pixels of `size` in the trace's three passes on `encoder` (`PASSES`), each
- * opened, filled and ended in turn (`trace.ts`): for the opaque surface — and, with `front`, the image's
- * front pass having written a reflecting surface, for the front one —, its lists emptied on the encoder,
- * its tiles classified (`../tiles.ts`) over the grid of this image's blocks, its rays generated (the kernel `generateRays`, after the clear of the
- * unused tiles, as the reference's pass of its own is) and traced on the screen; the rays the screen missed traced through the scene; then resolved, accumulated and filtered
- * over the resolve tiles, and answered by the field over the clear ones. Every kernel after the
- * classification is dispatched indirectly: over a list of tiles, the scene stage over the rays missed.
- * `depthGroup` is the reflection group over the depth pyramid, `block` the blocks of pixels a grid texel
- * traces, across and down (the level's row), `frontBlock` the front layer's, `grid` the grid this image uses (`usedAxis` of them along each axis: what the buffers of the scene stage's hits and of the hit shading are sized on), `reconstruct` whether the opaque surface's and
- * the front one's resolve reads the neighbours' rays. The clear of the unused tracing tiles runs only where a resolve reads
- * a texel of another tile: a surface reconstructing, or tracing for blocks larger than one pixel. With `hardware` and the scene
- * trace of the image (`inputs.rays`) the opaque surface's and the closures' scene stages are followed by the program that casts the mirror rays the
- * march listed through the scene's triangles (`../sceneTraceHardware.ts`), over its own groups (`traceHardwareGroups.ts`). With `meshes` (`meshes.ts`) the opaque surface's scene pass starts with the meshes' fields stage over the
- * rays the screen missed. With `cache` (`../probeCache/stage.ts`) the opaque surface's rays are shortened before the screen stage and the ones that met nothing
- * within their distance read the probe cache after the scene stage. The history's parity turns every call.
- * With `closures` and the sides of the closures past the first (`TraceResources.closureSides`), each such closure is traced after the opaque surface, by the same
- * kernels over its own textures (the reference's, a classification, a trace and a resolve for each closure of the overflow region): its flags written first, over its
- * overflow tiles (`closureFlags.ts`); its tiles classified over those overflow tiles (`closureClassify.ts`: marked, listed, classified), not over the grid; and its scene path is the opaque surface's:
- * the meshes' fields stage, the probe cache's limits and reads, the trace through the triangles and the hit shading, each over the closure's own lists. A closure no trace has written
- * yet gets the first closure's layers (`ClosureSide.copyFirst`).
+ * The reflections of the pixels of `size` in the trace's three passes on `encoder` (`PASSES`), each opened, filled and ended in turn (`trace.ts`): for the opaque surface — and, with `front`, the image's front pass having written a reflecting surface, for the front one —,
+ * its lists emptied on the encoder, its tiles classified (`../tiles.ts`) over the grid of this image's blocks, its rays generated and traced on the screen; the rays the screen missed traced through the scene; then resolved, accumulated and filtered over the resolve tiles,
+ * and answered by the field over the clear ones. Every kernel after the classification is dispatched indirectly: over a list of tiles, the scene stage over the rays missed. `depthGroup` is the reflection group over the depth pyramid, `block` the blocks of pixels a grid
+ * texel traces, across and down (the level's row), `frontBlock` the front layer's, `grid` the grid this image uses (`usedAxis` of them along each axis: what the buffers of the scene stage's hits and of the hit shading are sized on), `reconstruct` whether the opaque
+ * surface's and the front one's resolve reads the neighbours' rays. The clear of the unused tracing tiles runs only where a resolve reads a texel of another tile: a surface reconstructing, or tracing for blocks larger than one pixel. With `hardware` and the scene trace of
+ * the image (`inputs.rays`) the opaque surface's and the closures' scene stages are followed by the program that casts the mirror rays the march listed through the scene's triangles (`../sceneTraceHardware.ts`), over its own groups (`traceHardwareGroups.ts`). With `meshes`
+ * (`meshes.ts`) the opaque surface's scene pass starts with the meshes' fields stage over the rays the screen missed. With `cache` (`../probeCache/stage.ts`) the opaque surface's rays are shortened before the screen stage and the ones that met nothing within their distance
+ * read the probe cache after the scene stage. The history's parity turns every call. With `closures` and the sides of the closures past the first (`TraceResources.closureSides`), each such closure is traced after the opaque surface, by the same kernels over its own
+ * textures: its flags written first, over its overflow tiles (`closureFlags.ts`); its tiles classified over those overflow tiles (`closureClassify.ts`: marked, listed, classified), not over the grid; and its scene path is the opaque surface's: the meshes' fields stage, the
+ * probe cache's limits and reads, the trace through the triangles and the hit shading, each over the closure's own lists. A closure no trace has written yet gets the first closure's layers (`ClosureSide.copyFirst`).
  */
 export function encodeReflectionTrace(
   encoder: GPUCommandEncoder,

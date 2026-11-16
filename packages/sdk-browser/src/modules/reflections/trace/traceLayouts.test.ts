@@ -173,7 +173,7 @@ test('no kernel binds more storage textures than a stage holds (four): the rayâ€
   assert.ok(program.includes('textureLoad(surfaceRaysRead,g,REFLECTION_RAY_DEPTH,0)'))
 })
 
-test('the ray generation writes each ray as the reference stores it, its direction and its cone angle in the four half floats of two words beside the depth of its pixel, which the stages trace and the resolve reads, its pdf the inverse of the cone', () => {
+test('the ray generation writes each ray: its direction and its cone angle in the four half floats of two words beside the depth of its pixel, which the stages trace and the resolve reads, its pdf the inverse of the cone', () => {
   const program = reflectionTraceShader(false)
   assert.equal(REFLECTION_RAY_FORMAT, 'r32uint')
   assert.ok(
