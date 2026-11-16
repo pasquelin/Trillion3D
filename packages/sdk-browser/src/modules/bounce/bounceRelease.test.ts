@@ -52,7 +52,7 @@ test("the stop retires the probes and the store's grid whole, their bytes given 
   const made = device.createBuffer({ size: 200, usage: GPUBufferUsage.STORAGE })
   Object.assign(rt.gpu, { device })
   let destroyed = 0
-  bounce.probes = { tableBytes: 120, dispose: () => void destroyed++ } as never
+  bounce.probes = { bytes: 120, dispose: () => void destroyed++ } as never
   screen.meshes.grid.view = { bytes: 80, dispose: () => (destroyed++, made.destroy()) } as never
   const image = openEncoder(device, () => device.createCommandEncoder())
   assert.equal(releaseBounce(rt), true)
