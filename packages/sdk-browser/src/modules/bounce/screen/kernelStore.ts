@@ -435,7 +435,9 @@ function assemble(
   const parts = (asked.parts ??= partsOf(device, asked))
   let missing = false,
     compiling = false
-  for (const part of parts) {
+  // By index: a walk by `for…of` makes an iterator and a result a kernel, at every ask.
+  for (let at = 0; at < parts.length; at++) {
+    const part = parts[at]!
     caches.used(part.key)
     const entry = caches.kernels.get(part.key)
     if (!entry) missing = true
