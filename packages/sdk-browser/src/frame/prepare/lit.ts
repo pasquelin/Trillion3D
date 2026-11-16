@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { bounceAsked } from '../backend/state/bounce.ts'
 import { keepsBeautyChain } from '../../visibility/shader/shadeMode.ts'
-import { skyLightGetsCube, skyLightShines } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import { skyLightGetsCube, skyLightShines } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { heldSkyLight } from '../render/skyLightHeld.ts'
 
 /**

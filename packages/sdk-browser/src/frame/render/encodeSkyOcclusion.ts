@@ -6,7 +6,7 @@ import {
   type DistanceFieldOcclusionValues,
 } from '../../../../sdk-core/src/contracts/distanceFieldOcclusionOptions.ts'
 import { occlusionDistances } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
-import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { encodeDistanceFieldOcclusion } from '../../lighting/distanceField/ao/frame.ts'
 import type { DfaoImage } from '../../lighting/distanceField/ao/params.ts'

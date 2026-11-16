@@ -3,8 +3,7 @@
 // Programs that compile draw nothing on: their landing draws the views (`viewChoice.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { skyAtQuality, DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { cloudsMoved, applySkyToRuntime, skyStateOf } from '../../modules/sky/kit.fixture.ts'
 import { STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'

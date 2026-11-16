@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
-import type { CloudPart } from '../../../../sdk-core/src/modules/sky/clouds.ts'
+import type { CloudPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { cloudShadowOfLight } from '../../../../sdk-core/src/scene/light/lightCloudShadow.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { ATMOSPHERE_SLOT } from '../../../../sdk-core/src/scene/core/atmospherePack.ts'

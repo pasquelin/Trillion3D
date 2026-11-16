@@ -1,7 +1,7 @@
 // The clouds the paths trace, from the sky's word to the block the programs read: the clip frame about the eye, the layer, the march's reach, the cutoff and the flags.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { CloudPart } from '../../../../sdk-core/src/modules/sky/clouds.ts'
+import type { CloudPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import {
   ATMOSPHERE_SLOT,
   ATMOSPHERE_SLOTS,

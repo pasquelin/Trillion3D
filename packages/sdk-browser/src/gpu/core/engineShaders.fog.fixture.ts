@@ -1,7 +1,7 @@
 import '../../materials/graph/compilerHeld.fixture.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { blendShader } from '../../blend/shader.ts'
 import { transmitWgsl } from '../../blend/transmission/transmitWgsl.ts'

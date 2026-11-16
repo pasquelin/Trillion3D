@@ -1,5 +1,5 @@
 import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
-import { namesOtherFogLaw } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
+import { namesOtherFogLaw } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { HEIGHT_FOG_DEFAULTS } from '../../../../sdk-core/src/scene/core/fogHeight.ts'
 import type { SavedNode, SavedScene } from './format.ts'
 

@@ -12,7 +12,7 @@ import type { GlbExport, GltfExport, GltfExportOptions } from '../../modules/glt
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import { families } from '../host/families.ts'
 import { refuseGltfExportOff } from '../../modules/gltfExport/world/engine.ts'
-import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
+import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
 
 /** What `scene.load` may be told about the model it loads; every field is optional. */

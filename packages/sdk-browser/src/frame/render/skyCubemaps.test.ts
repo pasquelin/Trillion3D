@@ -19,16 +19,15 @@ import {
   mergeModuleParts,
   resolveModuleOption,
 } from '../../../../sdk-core/src/modules/descriptor.ts'
-import { resolveSky, SKY_MODULE } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
 import {
+  resolveSky,
+  SKY_MODULE,
+  DEFAULT_SKY_QUALITY,
   resolveSkyLight,
   type SkyLightPart,
-} from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import {
   renewSkyLightCubemap,
   type SkyLightCubemap,
-} from '../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
+} from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { HALF_MAX } from '../../../../math/src/constants.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'

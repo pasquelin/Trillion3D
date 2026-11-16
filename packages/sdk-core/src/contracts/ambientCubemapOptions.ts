@@ -8,7 +8,7 @@ import {
   type SettingValues,
 } from './settingRules.ts'
 import { isPow2 } from '../../../math/src/scalar/integers.ts'
-import { resolveSkyLightCubemap, type SkyLightCubemap } from '../modules/sky/skyLightCubemap.ts'
+import { resolveSkyLightCubemap, type SkyLightCubemap } from '../modules/sky/engine.ts'
 
 /**
  * THE AMBIENT CUBEMAP, a light the image adds to every lit surface from a cube of the host's, in the

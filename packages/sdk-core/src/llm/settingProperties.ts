@@ -23,7 +23,7 @@ import { FOLIAGE_RULES, type FoliageField } from '../contracts/foliageOptions.ts
 import { SHADING_RULES, type ShadingField } from '../contracts/shadingOptions.ts'
 import { EXPOSURE_RULES } from '../contracts/exposureOptions.ts'
 import { EXPOSURE_MEANINGS } from './exposureMeanings.ts'
-import { SKY_QUALITY_RULES, type SkyQualityField } from '../modules/sky/quality.ts'
+import { SKY_QUALITY_RULES, type SkyQualityField } from '../modules/sky/engine.ts'
 import { SKY_TRANSLUCENT_MEANINGS, type SkyTranslucentField } from './skyTranslucentMeanings.ts'
 import { TEMPORAL_RULES, type TemporalField } from '../contracts/temporalOptions.ts'
 import { HIZ_RULES, type HizField } from '../contracts/hizOptions.ts'

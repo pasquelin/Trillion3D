@@ -1,5 +1,5 @@
 import type { ResolvedVolumetricFog } from '../../../../sdk-core/src/scene/core/fogVolumetric.ts'
-import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
 
 /**

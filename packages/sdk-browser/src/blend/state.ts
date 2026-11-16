@@ -12,7 +12,7 @@ import { readAtOpen } from '../../../sdk-core/src/contracts/settingRules.ts'
 import {
   SKY_QUALITY_RULES,
   type SkyQualityOptions,
-} from '../../../sdk-core/src/modules/sky/quality.ts'
+} from '../../../sdk-core/src/modules/sky/engine.ts'
 import type { BlendViewGroups } from './identity.ts'
 import type { BlendLighting } from '../gpu/bind/blendBindEntries.ts'
 import type { BlendOverdraw } from './overdraw.ts'

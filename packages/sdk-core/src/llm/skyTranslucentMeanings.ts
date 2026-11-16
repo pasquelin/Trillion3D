@@ -1,4 +1,4 @@
-import type { SkyQualityField } from '../modules/sky/quality.ts'
+import type { SkyQualityField } from '../modules/sky/engine.ts'
 
 /** The setting of the sky's quality that lights the translucent surfaces by the clouds' shade. */
 export type SkyTranslucentField = Extract<SkyQualityField, 'cloudShadowOnTranslucent'>

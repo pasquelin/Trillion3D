@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { texture } from '../../materials/live/index.ts'
 import { leastHeapGrowth } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
-import { resolveBackdrop } from '../../../../sdk-core/src/modules/sky/backdrop.ts'
+import { resolveBackdrop } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import {
   followSkyBackdrop,
   releaseSkyBackdrop,

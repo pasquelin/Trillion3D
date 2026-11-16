@@ -1,4 +1,4 @@
-import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 
 /** The sky light each runtime holds, written where it is set (`setSkyLightSource`) and read by whoever needs only the
  *  light's settings — the distance fields' update, the occlusion's gate —: a leaf, so that none of them reaches the

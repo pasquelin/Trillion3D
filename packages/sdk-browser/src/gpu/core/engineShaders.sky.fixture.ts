@@ -30,7 +30,7 @@ import { AIR_SHADERS, airProgramsOf } from '../../lighting/atmosphere/airProgram
 import { opaqueHazeProgram } from '../../lighting/atmosphere/opaqueHazeWgsl.ts'
 import { airShapeOf, DEFAULT_AIR_SHAPE } from '../../lighting/atmosphere/shape.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { lightShaftProgram } from '../../lighting/lightShafts/wgsl.ts'
 import { lightShaftTemporalProgram } from '../../lighting/lightShafts/temporalWgsl.ts'
 

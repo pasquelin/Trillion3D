@@ -3,7 +3,7 @@ import {
   isAmbientCubemapActive,
   readAmbientCubemapSetting,
 } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
-import type { SkyLightCubemap } from '../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
+import type { SkyLightCubemap } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'

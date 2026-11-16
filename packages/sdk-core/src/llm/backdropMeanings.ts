@@ -1,4 +1,4 @@
-import type { BACKDROP_RULES } from '../modules/sky/backdrop.ts'
+import type { BACKDROP_RULES } from '../modules/sky/engine.ts'
 
 /** What each setting of the sky module's backdrop means (`../modules/sky/backdrop.ts`): a picture of
  *  the surroundings drawn at infinity behind every surface and given to the sky light, as Unreal's

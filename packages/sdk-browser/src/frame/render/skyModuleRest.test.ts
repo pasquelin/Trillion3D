@@ -10,7 +10,7 @@ import { changeRow, noOpRow } from '../restGridCases.fixture.ts'
 import { MEMBERS, SUN, gridScene } from '../restGridScenes.fixture.ts'
 import { applySkyToRuntime } from '../../modules/sky/kit.fixture.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'
-import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
+import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/engine.ts'
 
 const MAIN = [MAIN_KEY]
 

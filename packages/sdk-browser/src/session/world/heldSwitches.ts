@@ -56,7 +56,7 @@ import {
   resolveAmbientCubemap,
   type AmbientCubemapOptions,
 } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
-import { renewSkyLightCubemap } from '../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
+import { renewSkyLightCubemap } from '../../../../sdk-core/src/modules/sky/engine.ts'
 
 /** What of the world's runtime the switches reach: its open session, whether a session read the
  *  settings (a setting decided when the world opens is then refused, `ruledSwitches`; never while

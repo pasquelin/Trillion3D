@@ -9,7 +9,7 @@ import type { LightingCapabilities } from '../../../sdk-core/src/scene/light/cap
 import type { SceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
 import type { SimpleLightEntry } from '../../../sdk-core/src/scene/light/simpleLights.ts'
 import { cloneSceneLight } from '../../../sdk-core/src/scene/light/clone.ts'
-import type { ResolvedSky } from '../../../sdk-core/src/modules/sky/descriptor.ts'
+import type { ResolvedSky } from '../../../sdk-core/src/modules/sky/engine.ts'
 import type { Engine } from '../session/engine/types.ts'
 import { requiredStore } from './namedStoreApi.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'

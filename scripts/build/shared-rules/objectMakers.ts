@@ -42,9 +42,11 @@ import {
 } from '../../../packages/sdk-browser/src/session/world/frames/worldClock.ts'
 import { resolvedMobility } from '../../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
 import { nodeCasting } from '../../../packages/sdk-browser/src/visibility/shader/castingMark.ts'
-import { SUN_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/sunPart.ts'
+import {
+  SUN_LIGHT_RULES,
+  CLOUD_SHADOW_LIGHT_RULES,
+} from '../../../packages/sdk-core/src/modules/sky/engine.ts'
 import { LIGHT_SHAFT_LIGHT_RULES } from '../../../packages/sdk-core/src/scene/light/lightShaftRules.ts'
-import { CLOUD_SHADOW_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/cloudShadow.ts'
 import type { SettingRule } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
 import { FIELD_RANGES } from '../../../packages/sdk-core/src/world/fields/fieldRanges.ts'
 import { HUMAN_BODY } from '../../../packages/sdk-core/src/collision/characterSettings.ts'
