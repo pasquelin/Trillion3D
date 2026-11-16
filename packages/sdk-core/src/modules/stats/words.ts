@@ -2847,6 +2847,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'ray tracing',
     "The scene's acceleration structures were read, or their read failed.",
   ),
+  'cause.volumetricLightmap': word(
+    'volumetric lightmap',
+    "The scene's volumetric lightmap was read again once its module started.",
+  ),
   'cause.programLanded': word(
     'program landed',
     'A program the image was drawn without while it compiled landed: the image is drawn with it.',

@@ -70,6 +70,10 @@ import type { EngineModuleName } from './table.ts'
  * textured program reads its tiles by, and `textureMaxAnisotropy` filters the textures read whole,
  * whatever the virtual textures module says, which governs which tiles are streamed, never how
  * they are read.
+ * The volumetric lightmap's (`volumetricLightmap`, the family whole) are the baked light module's:
+ * its switch, the loading range and the bricks' memory are read by the lightmap's frame step, and
+ * the samples' debug view by the spheres drawn over the lightmap, each only while a lightmap is
+ * read; while it is off none is read nor made, and no row of the family changes an image.
  * Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */
@@ -85,4 +89,5 @@ export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, Engine
   hairStrands: 'hair',
   lightProfile: 'lightProfiles',
   tessellation: 'displacement',
+  volumetricLightmap: 'bakedLight',
 }

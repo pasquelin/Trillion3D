@@ -7,6 +7,7 @@ import { VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS } from '../../diagnostic/time/stage/
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import {
   FLAGS_VIEW,
@@ -81,9 +82,10 @@ type Lightmap = NonNullable<WebgpuPagesRuntime['volumetricLightmap']>['gpu']
 const states = new WeakMap<WebgpuPagesRuntime, VisualizeState>()
 const RENDER_MATRIX = new Float64Array(16)
 
-/** Gives the spheres' buffer back. */
-export function disposeVolumetricLightmapVisualize(rt: WebgpuPagesRuntime) {
-  states.get(rt)?.block.buffer.destroy()
+/** Gives the spheres' buffer back: retired on `device` where one is given — the baked light module's stop, outside a
+ *  frame —, destroyed at once else. */
+export function disposeVolumetricLightmapVisualize(rt: WebgpuPagesRuntime, device?: GPUDevice) {
+  retireOrDestroy(device, states.get(rt)?.block.buffer)
   states.delete(rt)
 }
 

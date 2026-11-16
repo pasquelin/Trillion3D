@@ -93,6 +93,9 @@ type Statics = {
   /** The volumetric lightmap's light pass, made at the first lit image that has a lightmap
    *  (`lightPass`). */
   volumetricLight(): ReturnType<typeof createVolumetricLightPass>
+  /** Gives back the target that pass left the light in, its pipeline kept, where it was made: the baked
+   *  light module stopped. */
+  releaseVolumetricLight(): void
   release(): void
 }
 
@@ -111,6 +114,7 @@ function lazyPasses(
     },
     fog: () => fogPass,
     volumetricLight: () => (lightmapPass ??= createVolumetricLightPass(device, uniform, failed)),
+    releaseVolumetricLight: () => lightmapPass?.releaseTarget(),
     release() {
       fogPass?.release()
       lightmapPass?.release()
@@ -202,6 +206,7 @@ export async function createDeferredLighting(
     fog: lazy.fog,
     askFog: lazy.askFog,
     volumetricLight: lazy.volumetricLight,
+    releaseVolumetricLight: lazy.releaseVolumetricLight,
     release() {
       stopLanded?.()
       classification.dispose()
@@ -385,6 +390,9 @@ function lightingOf(parts: LightingParts) {
     askFog: () => statics.askFog(),
     /** Draws the lit image's light (`lightPass`). */
     light: lightPass(state, statics, placeholders, view.buffer),
+    /** Gives back the target the volumetric lightmap's light is left in, retired with the image that may still name it,
+     *  its pipeline kept: the baked light module stopped (`../../modules/bakedLight/frame.ts`). */
+    releaseVolumetricLight: () => statics.releaseVolumetricLight(),
     /** Replaces the lit image by the shading furnace test (`furnaceWgsl.ts`), `samples` samples of each set at a pixel; nothing where the frame is not lit. Returns the draws made. */
     furnace: furnacePass(state, statics),
     ...fogCalls(state, statics, placeholders),

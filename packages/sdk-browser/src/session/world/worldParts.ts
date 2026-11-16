@@ -30,6 +30,7 @@ import { createWorldAnimation } from '../../modules/animation/engine.ts'
 import { createEffectsLife } from '../../modules/effects/world/engine.ts'
 import { createGuidesLife } from '../../modules/guides/engine.ts'
 import { createDeformationLife } from '../../modules/deformation/world/engine.ts'
+import { createFoliageLife } from '../../modules/foliage/life/engine.ts'
 import { followSettingWord } from './settingWord.ts'
 import { createSlotLife } from './slotLife.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
@@ -285,9 +286,10 @@ const slotTurned =
   }
 
 /** What the life of a module the renderer's own frame fills for — the light profiles', the light
- *  functions', the rect light pictures', the virtual textures' streaming, which draw no row of the pass slots — is told at each turn:
+ *  functions', the rect light pictures', the virtual textures' streaming, the baked light's, which draw no row of the pass slots — is told at each turn:
  *  the world's open session follows the word (`call`: `Engine.followLightProfiles`,
- *  `Engine.followLightFunctions`, `Engine.followRectLightPictures`, `Engine.followVirtualTextures`) — off,
+ *  `Engine.followLightFunctions`, `Engine.followRectLightPictures`, `Engine.followVirtualTextures`,
+ *  `Engine.followBakedLight`) — off,
  *  what it holds of the module given back; on, its views drawn again — and is asked an image at
  *  every turn, but for a session told as it `opened` while the module is off, which read the gate
  *  as it was prepared: asked one only where it held some. A world being disposed releases nothing
@@ -300,6 +302,7 @@ const followTurned =
       | 'followLightProfiles'
       | 'followLightFunctions'
       | 'followRectLightPictures'
+      | 'followBakedLight'
       | 'followVirtualTextures',
   ) =>
   (_on: boolean, opened = false) => {
@@ -317,8 +320,8 @@ const followTurned =
  *  also as a session opens after the stop (`SlotLife.opened`) —, and the lives of its light
  *  profiles, of its light functions, of its rect light pictures and of its virtual textures'
  *  streaming over theirs (`lightProfilesGate`, `lightFunctionsGate`, `rectLightPicturesGate`,
- *  `virtualTexturesGate`), each turn followed by the
- *  open session (`followTurned`). */
+ *  `virtualTexturesGate`), and the life of its baked light over its own (`bakedLightGate`), each
+ *  turn followed by the open session (`followTurned`). */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
@@ -368,6 +371,10 @@ const worldSlotLivesOf = (
     switches.held.virtualTexturesGate,
     followTurned(state, runtime, 'followVirtualTextures'),
   ),
+  bakedLight: createSlotLife(
+    switches.held.bakedLightGate,
+    followTurned(state, runtime, 'followBakedLight'),
+  ),
 })
 
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
@@ -397,7 +404,8 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
  *  (`worldGuidesOf`), its deformation's (`worldDeformationOf`), its path tracer's, its volumes',
  *  its decals', its subsurface scattering's, its sampled lighting's, its water's, its ambient
- *  occlusion's, its hair strands', its fog's, its light profiles', its rect light pictures' and its virtual textures' (`worldSlotLivesOf`) among them —: a
+ *  occlusion's, its hair strands', its fog's, its light profiles', its rect light pictures', its virtual textures' and its baked light's (`worldSlotLivesOf`), its foliage's
+ *  (`createFoliageLife`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
 function modulesWithLives(
@@ -437,6 +445,14 @@ function modulesWithLives(
     rectLightPictures: slots.rectLightPictures,
     displacement: slots.displacement,
     virtualTextures: slots.virtualTextures,
+    bakedLight: slots.bakedLight,
+    // The copies that scale with the density written again at each turn, the surfaces its
+    // models hold let go at its stop.
+    foliage: createFoliageLife(
+      parts.switches.settings,
+      () => runtime().models,
+      () => parts.state.disposed,
+    ),
   })
   return { particles, listener, modules }
 }

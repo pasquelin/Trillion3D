@@ -1,0 +1,213 @@
+// The baked light is a module, on by default: a world that says nothing reads its baked scenes'
+// volumetric lightmap as it always did. Off, the lightmap is neither read from the cache nor made —
+// every reader of it answers black, the image a scene baked with none draws —; the stop gives back
+// the lightmap read (the reader forgotten) and its resources (retired, destroyed at once outside a
+// frame), and the start reads and makes it again. The lightmap draws no pass of its own beside the
+// lighting's, so the module's life has the session follow its word (`Engine.followBakedLight`); a
+// session opened while it is off reads nothing.
+import test, { type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { BAKED_LIGHT_MODULE } from '../../../../sdk-core/src/modules/bakedLight/descriptor.ts'
+import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
+import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
+import { createWorldModules } from '../../session/world/worldModules.ts'
+import { createSlotLife } from '../../session/world/slotLife.ts'
+import { draw, litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { standInWorld } from '../../session/world/standInSession.fixture.ts'
+import { unmetered } from '../../geometry/cluster/byteMeter.ts'
+import {
+  lightmapAtOpen,
+  volumetricLightmapReader,
+  type VolumetricLightmapReader,
+} from './fileLoad.ts'
+import { volumetricLightmapOf } from './frame.ts'
+import { createBakedLightGate } from './world/engine.ts'
+
+/** A layer of `texels` texels of `bytes` bytes each, every byte `fill`. */
+const layer = <F extends string>(format: F, texels: number, bytes: number, fill: number) => ({
+  format,
+  bytes: new Uint8Array(texels * bytes).fill(fill),
+})
+
+/** A lightmap of one brick of 4³ samples (5³ padded texels) over a box of 4 m, its indirection one
+ *  texel, every brick in its layers: no cell to stream. */
+const LIGHTMAP: VolumetricLightmapData = {
+  brickSize: 4,
+  min: [-2, -2, -2],
+  max: [2, 2, 2],
+  indirectionSize: [1, 1, 1],
+  atlasSize: [5, 5, 5],
+  indirection: layer('rgba8uint', 1, 4, 0),
+  ambient: layer('rg11b10ufloat', 125, 4, 1),
+  coefficients: Array.from({ length: 6 }, () => layer('rgba8unorm', 125, 4, 128)),
+}
+
+type Session = ReturnType<typeof litSession>
+
+/** The lightmap's resources `session`'s device made and has not destroyed: its nine textures, its
+ *  view block and the target the lighting's gather leaves its light in. */
+const lightmapHeld = ({ gpu }: Session) =>
+  [...gpu.textures, ...gpu.buffers].filter(
+    (made) =>
+      made.label?.startsWith('Trillion3D volumetric lightmap') && !gpu.destroyed.includes(made),
+  ).length
+
+/** The cache's reader of the lightmap: each read counted (`reads`), each `forget` too. */
+function lightmapFile() {
+  const counts = { reads: 0, forgets: 0 }
+  const read: VolumetricLightmapReader = Object.assign(
+    () => (counts.reads++, Promise.resolve({ data: LIGHTMAP })),
+    { forget: () => void counts.forgets++ },
+  )
+  return { read, counts }
+}
+
+/** The lit quad's session over a world's modules whose baked light's life (`createSlotLife`) tells
+ *  `session`, once opened, to follow the word; `open` makes it as the world's opening would, the
+ *  lightmap read beside the manifest while the module runs (`lightmapAtOpen`). */
+function bakedWorld(t: TestContext, context: Partial<EngineContext> = {}) {
+  const gate = createBakedLightGate()
+  const followed: boolean[] = []
+  const file = lightmapFile()
+  let session: Session | undefined
+  const life = createSlotLife(gate, () => {
+    if (session) followed.push(session.backend.followBakedLight())
+  })
+  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, bakedLight: life })
+  t.after(async () => {
+    modules.dispose()
+    await session?.close()
+  })
+  const open = async () => {
+    const read = await lightmapAtOpen({ bakedLightGate: gate }, file.read)
+    session = litSession({
+      bakedLightGate: gate,
+      volumetricLightmapFile: file.read,
+      volumetricLightmapData: read?.data,
+      ...context,
+    })
+    modules.opened()
+    await session.backend.prepare()
+    return session
+  }
+  return { gate, followed, modules, open, counts: file.counts }
+}
+
+/** `count` images drawn, the lightmap's reads settled between them. */
+async function settle(session: Session, count = 4) {
+  for (let image = 0; image < count; image++) {
+    await draw(session.backend, 1)
+    await turn()
+  }
+}
+
+test('the baked light module is on by default, with no part; the lightmap settings are its own', () => {
+  const { name, enabledByDefault, requires, parts } = BAKED_LIGHT_MODULE
+  assert.deepEqual([name, enabledByDefault, requires, parts], ['bakedLight', true, [], []])
+  assert.equal(MODULE_SETTING_FAMILIES.volumetricLightmap, 'bakedLight')
+})
+
+test("the baked light's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
+  const gate = createBakedLightGate()
+  const told: boolean[] = []
+  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
+  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, bakedLight: life })
+  t.after(() => modules.dispose())
+  const { enabled, by } = modules.page.state('bakedLight')
+  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
+  modules.opened()
+  modules.page.set('bakedLight', false)
+  modules.opened()
+  assert.deepEqual([gate.drawn, told], [false, [false, false]])
+  modules.page.set('bakedLight', true)
+  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
+})
+
+test('a session opens with the lightmap read while the module runs, and reads none while it is off', async () => {
+  const gate = createBakedLightGate()
+  const { read, counts } = lightmapFile()
+  assert.equal((await lightmapAtOpen({ bakedLightGate: gate }, read))?.data, LIGHTMAP)
+  assert.equal((await lightmapAtOpen({}, read))?.data, LIGHTMAP, 'a session no world opened')
+  gate.drawn = false
+  assert.equal(await lightmapAtOpen({ bakedLightGate: gate }, read), undefined)
+  assert.equal(counts.reads, 2, 'nothing read while off')
+  assert.equal(lightmapAtOpen({ bakedLightGate: gate }, undefined), undefined, 'no lightmap baked')
+  const none = volumetricLightmapReader(
+    {} as never,
+    'https://c/',
+    undefined,
+    unmetered,
+    undefined as never,
+  )
+  assert.equal(none, undefined, 'a cache whose job baked none has no reader')
+})
+
+test('on: the lightmap made; off: the read and every resource given back, none read nor made; on again: read and made again', async (t) => {
+  const world = bakedWorld(t)
+  const session = await world.open()
+  await settle(session)
+  assert.equal(world.counts.reads, 1, 'read beside the manifest')
+  assert.ok(lightmapHeld(session) >= 10, 'its nine textures and view block made')
+  assert.ok(session.rt.volumetricLightmap?.gpu, 'the lit image reads it')
+  world.modules.page.set('bakedLight', false)
+  assert.deepEqual(world.followed, [true], 'followed once, holding it')
+  assert.equal(lightmapHeld(session), 0, 'every resource given back')
+  assert.equal(session.rt.volumetricLightmap, undefined)
+  assert.equal(session.rt.context.volumetricLightmapData, undefined, 'the lightmap read let go')
+  assert.equal(world.counts.forgets, 1, 'its reader forgotten')
+  await settle(session)
+  assert.deepEqual([world.counts.reads, lightmapHeld(session)], [1, 0], 'off: none read nor made')
+  world.modules.page.set('bakedLight', true)
+  await settle(session)
+  assert.deepEqual(world.followed, [true, true], 'the start followed, its views drawn again')
+  assert.equal(world.counts.reads, 2, 'back on: read again')
+  assert.ok(lightmapHeld(session) >= 10, 'back on: made again')
+  assert.ok(session.rt.volumetricLightmap?.gpu, 'back on: read by the lit image')
+})
+
+test('a session opened after the stop honours it from its first image: nothing read, nothing made', async (t) => {
+  const world = bakedWorld(t)
+  world.modules.page.set('bakedLight', false)
+  const session = await world.open()
+  assert.deepEqual(world.followed, [false], 'told as it opened, holding nothing')
+  await settle(session)
+  assert.deepEqual([world.counts.reads, lightmapHeld(session)], [0, 0])
+  assert.equal(volumetricLightmapOf(session.rt, session.gpu.device), undefined)
+})
+
+test('the setting off with the module on makes none, and asks no read after a stop', async (t) => {
+  const world = bakedWorld(t, { volumetricLightmap: false })
+  const session = await world.open()
+  await settle(session)
+  assert.equal(world.counts.reads, 1, 'the opening read alone, as before the module')
+  assert.equal(lightmapHeld(session), 0, 'nothing made')
+  world.modules.page.set('bakedLight', false)
+  world.modules.page.set('bakedLight', true)
+  await settle(session)
+  assert.deepEqual([world.counts.reads, lightmapHeld(session)], [1, 0], 'nothing read nor made')
+})
+
+test("a world's word on the baked light has its open session follow it, no other module's release", (t) => {
+  const { world, told } = standInWorld(t)
+  t.after(() => world.dispose())
+  const said = told.said.length
+  world.modules.set('bakedLight', false)
+  assert.deepEqual(told.said.slice(said), ['bakedLight'], 'the stop followed, nothing else')
+  const frames = told.frames
+  world.modules.set('bakedLight', true)
+  assert.deepEqual(told.said.slice(said), ['bakedLight', 'bakedLight'], 'the start too')
+  assert.equal(told.frames, frames + 1, 'an image asked')
+})
+
+test('a session opened while the baked light is off and held nothing is asked no image', (t) => {
+  const { world, told, opened } = standInWorld(t, { open: false })
+  t.after(() => world.dispose())
+  told.held = false
+  const said = told.said.length
+  world.modules.set('bakedLight', false)
+  opened()
+  // The modules off by default (the path tracing, the sampled lighting) are told as it opens too.
+  const followed = told.said.slice(said).filter((name) => name === 'bakedLight')
+  assert.deepEqual([followed.length, told.frames], [1, 0])
+})

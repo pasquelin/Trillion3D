@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures —, each with its
+ *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -386,6 +386,21 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/virtualTextures/world/gate.js',
       'sdk-core/src/modules/virtualTextures/descriptor.js',
+    ],
+  },
+  {
+    // The baked light: the lightmap's frame step, its resources on the GPU, the cells' streamer and
+    // the debug view of its samples, fetched with the renderer, whose lit image reads it; the
+    // reader of the cache's file, the session's.
+    name: 'the baked light',
+    under: ['sdk-browser/src/modules/bakedLight/', 'sdk-core/src/modules/bakedLight/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/bakedLight/world/engine.ts`, `sdk-core/src/modules/bakedLight/engine.ts`): the
+    // world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
+    // descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/bakedLight/world/gate.js',
+      'sdk-core/src/modules/bakedLight/descriptor.js',
     ],
   },
 ]

@@ -133,6 +133,9 @@ export const MODULE_FILES = {
   // streaming's code; the cooked levels and tails are the scene's own files, asked by the pages
   // whatever the module says of a later tile.
   virtualTextures: { families: [], workers: [], resources: [] },
+  // None: the frame reads the lightmap inside the renderer, whose chunk holds its code, and the
+  // cache's lightmap file is no build's.
+  bakedLight: { families: [], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
