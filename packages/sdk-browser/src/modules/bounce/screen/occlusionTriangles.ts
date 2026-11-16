@@ -36,7 +36,7 @@ const shapes = new WeakMap<GPUDevice, Map<string, OcclusionTrianglesShape>>()
  * What tells apart the kernels made for the occlusion of `settings`, whatever the programs (`key`), and what the kernel is made of (`shape`, out of the settings, which a maker does not
  * keep): both out of one reading of the settings.
  */
-function occlusionTrianglesOf(settings: ScreenProbeSettings, overflow = false) {
+function readOcclusionTriangles(settings: ScreenProbeSettings, overflow: boolean) {
   const { occlusion, samples } = kernelShapeOf(settings)
   const rays = settings.occlusionTriangleRays,
     bias = settings.occlusionTriangleBias
@@ -46,7 +46,18 @@ function occlusionTrianglesOf(settings: ScreenProbeSettings, overflow = false) {
   }
 }
 
-type OcclusionTrianglesShape = ReturnType<typeof occlusionTrianglesOf>['shape']
+type OcclusionTrianglesOf = ReturnType<typeof readOcclusionTriangles>
+type OcclusionTrianglesShape = OcclusionTrianglesOf['shape']
+
+/** The reading of each settings object, the first closure's and the overflow's (`readOcclusionTriangles`), made once: an image reads it
+ *  and makes nothing. */
+const readings = new WeakMap<ScreenProbeSettings, [OcclusionTrianglesOf?, OcclusionTrianglesOf?]>()
+function occlusionTrianglesOf(settings: ScreenProbeSettings, overflow = false) {
+  let held = readings.get(settings)
+  if (!held) readings.set(settings, (held = []))
+  const at = overflow ? 1 : 0
+  return (held[at] ??= readOcclusionTriangles(settings, overflow))
+}
 
 /**
  * The kernel that casts the short-range occlusion through the scene's triangles (`occlusionTrianglesWgsl.ts`) for the occlusion of `shape`, compiled off the
@@ -84,7 +95,9 @@ export function occlusionTrianglesBinder(g: GroupParts) {
   const identity = createWebgpuBindIdentity()
   const sceneGroup = sceneTraceGroupBinder(device)
   let group: GPUBindGroup | undefined
-  return (layouts: readonly GPUBindGroupLayout[], rays: SceneRays) => {
+  // The pair answered, written over at each call: the caller reads it before the next.
+  const pair: [GPUBindGroup, GPUBindGroup] = [undefined!, undefined!]
+  return (layouts: readonly GPUBindGroupLayout[], rays: SceneRays): readonly [GPUBindGroup, GPUBindGroup] => {
     const { views } = rays
     identity.next[0] = layouts[0]
     identity.next[1] = views.nodes
@@ -114,21 +127,46 @@ export function occlusionTrianglesBinder(g: GroupParts) {
       rays.sceneTrace,
       OCCLUSION_TRIANGLES_SCENE.first,
     )
-    return [group!, scene] as const
+    pair[0] = group!
+    pair[1] = scene
+    return pair
   }
 }
 
 /** The occlusion's pass through the scene's triangles of an image, ready to dispatch: the scene trace it is made for, the pipeline and the groups 0 and 2. */
 export interface OcclusionTrianglesStage {
-  readonly rays: SceneRays
-  readonly pipeline: GPUComputePipeline
-  readonly groups: readonly [GPUBindGroup, GPUBindGroup]
+  rays: SceneRays
+  pipeline: GPUComputePipeline
+  groups: readonly [GPUBindGroup, GPUBindGroup]
   /** The pass over the overflow tiles of the closures past the first, once compiled: its pipeline and the groups 0 and 2 of each closure, over the closure's own textures and its region of the closure tiles' list (none for a closure whose region is not there). */
-  readonly overflow?: {
-    readonly pipeline: GPUComputePipeline
-    readonly closures: readonly (readonly [GPUBindGroup, GPUBindGroup] | undefined)[]
-  }
+  overflow?: OverflowStage
 }
+
+/** The overflow tiles' pass of an image (`OcclusionTrianglesStage.overflow`). */
+interface OverflowStage {
+  pipeline: GPUComputePipeline
+  readonly closures: (readonly [GPUBindGroup, GPUBindGroup] | undefined)[]
+}
+
+type Binder = ReturnType<typeof occlusionTrianglesBinder>
+
+/** The stage each first closure's binder answers, and the overflow pass beside it, written over at each image: none made per image. */
+const stages = new WeakMap<Binder, { stage: OcclusionTrianglesStage; overflow: OverflowStage }>()
+function stageRecordOf(bind: Binder) {
+  let held = stages.get(bind)
+  if (!held)
+    stages.set(
+      bind,
+      (held = {
+        stage: { rays: undefined!, pipeline: undefined!, groups: undefined!, overflow: undefined },
+        overflow: { pipeline: undefined!, closures: [] },
+      }),
+    )
+  return held
+}
+
+/** No closure past the first. */
+const NO_CLOSURES: readonly (Binder | undefined)[] = []
 
 /**
  * Whether this image casts its short-range occlusion through the scene's triangles (`screenProbeShortRangeAOHardwareRayTracing`), and the stage that does: the
@@ -138,8 +176,8 @@ export function occlusionTrianglesStageOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   settings: ScreenProbeSettings,
-  bind: ReturnType<typeof occlusionTrianglesBinder>,
-  closureBinds: readonly (ReturnType<typeof occlusionTrianglesBinder> | undefined)[] = [],
+  bind: Binder,
+  closureBinds: readonly (Binder | undefined)[] = NO_CLOSURES,
 ): OcclusionTrianglesStage | undefined {
   if (!settings.occlusionTriangles) return undefined
   const rays = sceneRaysOf(rt.surfaceCache?.lighting, rt.run.frame)
@@ -156,12 +194,13 @@ export function occlusionTrianglesStageOf(
     isPending,
   )?.kernel
   if (!kernel?.ready) return undefined
-  return {
-    rays,
-    pipeline: kernel.pipeline(),
-    groups: bind(kernel.layouts, rays),
-    overflow: overflowStageOf(device, settings, rays, closureBinds),
-  }
+  const held = stageRecordOf(bind)
+  const { stage } = held
+  stage.rays = rays
+  stage.pipeline = kernel.pipeline()
+  stage.groups = bind(kernel.layouts, rays)
+  stage.overflow = overflowStageOf(device, settings, rays, closureBinds, held.overflow)
+  return stage
 }
 
 /** The pass over the overflow tiles of the closures past the first, where the view has any (`closureBinds`) and its kernel is compiled: asked beside the first closure's, and not waited for (until it is ready those closures' occlusion is the horizon search's). */
@@ -169,8 +208,9 @@ function overflowStageOf(
   device: GPUDevice,
   settings: ScreenProbeSettings,
   rays: SceneRays,
-  closureBinds: readonly (ReturnType<typeof occlusionTrianglesBinder> | undefined)[],
-): OcclusionTrianglesStage['overflow'] {
+  closureBinds: readonly (Binder | undefined)[],
+  into: OverflowStage,
+): OverflowStage | undefined {
   if (!closureBinds.length) return undefined
   const { key, shape } = occlusionTrianglesOf(settings, true)
   const ofDevice = shapes.get(device)!
@@ -183,8 +223,11 @@ function overflowStageOf(
     isPending,
   )?.kernel
   if (!kernel?.ready) return undefined
-  return {
-    pipeline: kernel.pipeline(),
-    closures: closureBinds.map((bindClosure) => bindClosure?.(kernel.layouts, rays)),
-  }
+  into.pipeline = kernel.pipeline()
+  const { closures } = into
+  closures.length = closureBinds.length
+  // Each closure's binder answers its own pair, written over at its next call.
+  for (let at = 0; at < closureBinds.length; at++)
+    closures[at] = closureBinds[at]?.(kernel.layouts, rays)
+  return into
 }
