@@ -5,7 +5,7 @@
  * any of it — one that never deformed is made at rest by the renderer alone.
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { holdReach } from '../../geometry/dag/placement/rootReach.ts'
 import { noteDeformed } from '../../frame/render/movedGeometry.ts'
 import { worldStretch } from '../../geometry/selection/rootWorld.ts'
@@ -46,7 +46,7 @@ export function restDeformation(rt: WebgpuPagesRuntime) {
     compute = vis.deformationCompute,
     rows = vis.deformedEntries?.table
   if (gpu.device) {
-    if (compute) retire(gpu.device, { destroy: () => compute.dispose() })
+    retireDisposable(gpu.device, compute)
     if (rows) retire(gpu.device, rows)
     forgetDeformationStages(gpu.device)
   }
