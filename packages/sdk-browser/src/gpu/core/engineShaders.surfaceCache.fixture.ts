@@ -9,16 +9,16 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 import { FILTER_PROGRAM, INJECT_PROGRAM } from '../../modules/translucencyVolume/kit.fixture.ts'
 import {
   ARGS_PROGRAM,
-  CLEimport {
+  CLEAR_PROGRAM,
+  DILATE_PROGRAM,
+  GATHER_PROGRAM,
+} from '../../lighting/translucency/markWgsl.ts'
+import {
   filterGiProgram,
   integrateGiProgram,
   MARK_GI_PROGRAM,
   traceGiProgram,
 } from '../../modules/bounce/kit.fixture.ts'
-AR_PROGRAM,
-  DILATE_PROGRAM,
-  GATHER_PROGRAM,
-} from '../../lighting/translucency/markWgsl.ts'
 import {
   COMPOSE_DUAL_WGSL,
   COMPOSE_WGSL,
