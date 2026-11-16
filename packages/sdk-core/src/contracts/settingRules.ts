@@ -130,6 +130,21 @@ export const INT32_RANGE: SettingRange = [-2147483648, INT32_MAX]
 /** The range of a finite number from `low` up. */
 export const atLeast = (low: number): SettingRange => [low, ANY_NUMBER[1]]
 
+/**
+ * `rule`, its default held as the value it is given: written over a `null` once, the member holds
+ * a value of any kind, a number as the one object it is. A member that only ever held numbers keeps
+ * a copy of its own, which every read copies into a new number again — one a number setting at each
+ * reading (`resolveSetting`), each frame. Every rule whose default is a number is made through it,
+ * a copy of one too (`atOpen`, a rule spread with more members), whose members are made anew.
+ */
+const heldAsGiven = <R extends { readonly default: unknown }>(rule: R): R => {
+  const written = rule as { default: unknown }
+  const value = written.default
+  written.default = null
+  written.default = value
+  return rule
+}
+
 /** A switch of field `field` and default `value`. */
 export const flagSetting = <F extends string>(field: F, value: boolean) =>
   ({ kind: 'flag', field, default: value }) as const
@@ -142,7 +157,7 @@ export const flagSetting = <F extends string>(field: F, value: boolean) =>
  * the switch but in part: the write is applied and that part said, once.
  */
 export const atOpen = <R extends SettingRule>(rule: R, part?: string) =>
-  ({ ...rule, atOpen: part ?? true }) as R & { readonly atOpen: true | string }
+  heldAsGiven({ ...rule, atOpen: part ?? true }) as R & { readonly atOpen: true | string }
 
 /** What of `rule` is decided when the world opens (`atOpen`): `true` the whole of it, the words of the part that keeps the open's
  *  verdict, nothing for a rule the session follows. */
@@ -169,10 +184,10 @@ export const gatedFlagSetting = <F extends string, G extends string>(
 ) => ({ kind: 'flag', field, default: value, gatedBy: gate }) as const
 /** A number of field `field`, default `value`, within `range`. */
 export const numberSetting = <F extends string>(field: F, value: number, range: SettingRange) =>
-  ({ kind: 'float', field, default: value, range }) as const
+  heldAsGiven({ kind: 'float', field, default: value, range } as const)
 /** A whole number of field `field`, default `value`, within `range`. */
 export const integerSetting = <F extends string>(field: F, value: number, range: SettingRange) =>
-  ({ kind: 'int', field, default: value, range }) as const
+  heldAsGiven({ kind: 'int', field, default: value, range } as const)
 /** The range of a finite number of at least zero. */
 const FROM_ZERO = /* @__PURE__ */ atLeast(0)
 /** A number of field `field` and default `value`, whole when `kind` is `int`, within `range` —
@@ -184,13 +199,12 @@ const bounded = <F extends string, K extends 'int' | 'float'>(
   range: SettingRange,
   takes: string,
   above = false,
-) => ({ kind, field, default: value, range, takes, ...(above && { above: true as const }) })
+) =>
+  heldAsGiven({ kind, field, default: value, range, takes, ...(above && { above: true as const }) })
 /** A finite number but zero of field `field` and default `value`, `takes` its words: a scale the
  *  engine divides by, which may be negative where the reference lets it. */
-export const nonZeroSetting = <F extends string>(field: F, value: number, takes: string) => ({
-  ...bounded('float', field, value, ANY_NUMBER, takes),
-  excluding: 0,
-})
+export const nonZeroSetting = <F extends string>(field: F, value: number, takes: string) =>
+  heldAsGiven({ ...bounded('float', field, value, ANY_NUMBER, takes), excluding: 0 })
 /** A finite number from 0 up to `end`, `end` itself refused — and 0 too where `above` —, of field
  *  `field` and default `value`, `takes` its words: an angle short of a right one. */
 export const belowSetting = <F extends string>(
@@ -199,7 +213,7 @@ export const belowSetting = <F extends string>(
   end: number,
   takes: string,
   above = false,
-) => ({ ...bounded('float', field, value, [0, end], takes, above), excluding: end })
+) => heldAsGiven({ ...bounded('float', field, value, [0, end], takes, above), excluding: end })
 /** A finite number above zero of field `field` and default `value`, `takes` its words. */
 export const positiveSetting = <F extends string>(
   field: F,
@@ -209,16 +223,17 @@ export const positiveSetting = <F extends string>(
 /** A distance in metres of field `field` and default `value`: a finite number of at least 0, which
  *  also takes `true`, the default, and `false`, none (0), the way a light's shadow distance is
  *  written. */
-export const distanceSetting = <F extends string>(field: F, value: number) => ({
-  ...bounded(
-    'float',
-    field,
-    value,
-    FROM_ZERO,
-    'a finite number of metres of at least 0, true or false',
-  ),
-  distance: true as const,
-})
+export const distanceSetting = <F extends string>(field: F, value: number) =>
+  heldAsGiven({
+    ...bounded(
+      'float',
+      field,
+      value,
+      FROM_ZERO,
+      'a finite number of metres of at least 0, true or false',
+    ),
+    distance: true as const,
+  })
 /** A finite number of at least zero of field `field` and default `value`, `takes` its words. */
 export const nonNegativeSetting = <F extends string>(
   field: F,
@@ -445,11 +460,16 @@ export function readAtOpen<R extends SettingRules, F extends keyof R>(
 
 /** Every setting of `rules` at its default, by the name `rules` give it, its members made at once:
  *  the object a reading (`resolveSettingsInto`) writes in place and a frame reads by name. Given
- *  one by one, past a few members it was a dictionary, every read of it a lookup by name. */
+ *  one by one, past a few members it was a dictionary, every read of it a lookup by name. Each
+ *  member is made `null`, then read: it holds a number as the one object it is given (as a rule's
+ *  default, `heldAsGiven`), where a member made a number kept a copy of its own, which each read of
+ *  it by name — a comparison of two readings (`settingsDiffer`) — copied into a new number. */
 export const settingsRecord = <T extends SettingRules>(rules: T) =>
-  Object.fromEntries(
-    Object.entries(rules).map(([name, rule]) => [name, rule.default]),
-  ) as SettingValues<T>
+  resolveSettingsInto(
+    rules,
+    {},
+    Object.fromEntries(Object.keys(rules).map((name) => [name, null])) as SettingValues<T>,
+  )
 
 /** The reader of the settings of the rules by field `rules` a runtime's context holds: `read(rt,
  *  field)` is `readSetting` of `rt.context`, each frame's one reading of a setting a session
