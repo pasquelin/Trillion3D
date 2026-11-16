@@ -238,6 +238,11 @@ const states = viewState<TracedTranslucencyState>((state) =>
   }),
 )
 
+/** The traced translucency's images and parameters of the view of `gpu` given back, retired with the
+ *  image that may still name them — the traced reflections module's stop (`releaseReflections`):
+ *  whether it held any. */
+export const releaseTracedTranslucency = (gpu: { viewKey?: object }) => states.release(gpu)
+
 function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   let state = states.get(rt.gpu)
   if (state?.device !== device) {

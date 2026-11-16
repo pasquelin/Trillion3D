@@ -165,6 +165,9 @@ export const MODULE_FILES = {
   // that collects the layers a pixel sorts (`oitSortedPixels` off, its default, or a device that
   // cannot bind it): its row wants no image, the layers blended in drawing order.
   sortedTranslucency: { families: ['sortedTranslucency'], workers: [], resources: [] },
+  // A world whose traced reflections are off asks them not: their row wants no image, the
+  // settings resolved as `reflectionQuality: 'off'`, the see-through surfaces drawn by the raster.
+  reflections: { families: ['reflections'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the

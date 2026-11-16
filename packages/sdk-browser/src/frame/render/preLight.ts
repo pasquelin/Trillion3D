@@ -93,8 +93,8 @@ export function encodePreLight(
   encodeHeldVsmProjection(rt, projection)
   projection.end()
   // The reflection grids' keeping windows fold every image, whether the view is lit or not and whether the trace, the screen's march or none ran
-  // — by the traced reflections' code, none while it is absent.
-  reflectionsCode()?.keepReflectionGrids(rt)
+  // — by the traced reflections' code, none while it is absent or its module off.
+  reflectionsCode(rt)?.keepReflectionGrids(rt)
 }
 
 /**
@@ -160,7 +160,7 @@ function encodeIndirectLight(
   // Where the view's method is the screen's, the rays march the depth and read the last lit image, in the place of the scene's trace.
   const screen = screenReflectionsAsked(rt, reflects(overrides), !!reflections)
   if (screen) encodeScreenSpaceReflections(rt, device, encoder, cam)
-  else reflectionsCode()?.traceReflections(rt, encoder, reflections)
+  else reflectionsCode(rt)?.traceReflections(rt, encoder, reflections)
   // The planar reflections laid over them, winning over the rest, as the reference lays them over its screen reflections.
   encodePlanarReflections(rt, device, encoder, cam, screen ? 'screen' : reflections && 'scene')
   // The passes of the `occlusion` point (`../slots/table.ts`) — the ambient occlusion, where no global illumination is on (or,

@@ -388,9 +388,10 @@ const worldSlotLivesOf = (
 })
 
 /** The lives of the world's leaves of the lighting — its translucency lighting volume's, its
- *  reflection captures', its planar reflections' and its sorted translucency's (`createSlotLife`) —
- *  over their gates (`translucencyVolumeGate`, `reflectionCapturesGate`, `planarReflectionsGate`,
- *  `sortedTranslucencyGate`), each turn told as a slot module's (`slotTurned`) — off also as a
+ *  reflection captures', its planar reflections', its sorted translucency's and its traced
+ *  reflections' (`createSlotLife`) — over their gates (`translucencyVolumeGate`,
+ *  `reflectionCapturesGate`, `planarReflectionsGate`, `sortedTranslucencyGate`, `reflectionsGate`),
+ *  each turn told as a slot module's (`slotTurned`) — off also as a
  *  session opens after the stop (`SlotLife.opened`) —, as those `worldSlotLivesOf` makes, beside
  *  it, whose bound it holds. */
 const worldLeafLivesOf = (
@@ -412,6 +413,10 @@ const worldLeafLivesOf = (
   sortedTranslucency: createSlotLife(
     switches.held.sortedTranslucencyGate,
     slotTurned(state, runtime, 'sortedTranslucency'),
+  ),
+  reflections: createSlotLife(
+    switches.held.reflectionsGate,
+    slotTurned(state, runtime, 'reflections'),
   ),
 })
 

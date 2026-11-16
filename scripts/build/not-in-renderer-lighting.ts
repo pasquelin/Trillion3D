@@ -129,8 +129,13 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     name: 'the traced reflections',
     under: ['sdk-browser/src/modules/reflections/'],
     // Their row of the pass slots and the reading of their code once its family arrived, which the
-    // renderer calls where it called it before (`engine.js`): no pass.
-    held: ['sdk-browser/src/modules/reflections/engine.js'],
+    // renderer calls where it called it before (`engine.js`): no pass; and the world's gate on their
+    // images, which the core holds and the row, the reading of the code and the reflections'
+    // settings reader read (`world/gate.ts`).
+    held: [
+      'sdk-browser/src/modules/reflections/world/gate.js',
+      'sdk-browser/src/modules/reflections/engine.js',
+    ],
   },
   {
     // The automatic exposure's measure, fetched with its family

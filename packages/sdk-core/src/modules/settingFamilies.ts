@@ -107,6 +107,11 @@ import type { EngineModuleName } from './table.ts'
  * `oitSortedPixels` is off, the image the module off draws; its other rows act through the stage
  * that collects and the sorting's passes alone, none while it is off — `oitSortedPixels` shapes the
  * blend programs only while it runs —; the module is a switch over that setting, not that setting.
+ * The reflections' (`reflections`) is no module's: the traced reflections module is a switch over its
+ * `reflectionQuality`, and while it is off the look of the light a surface reflects
+ * (`reflectionContrast`, `reflectionSpecularScale`), the lobes the lighting resolves and the rows the
+ * screen probes share are read all the same, as they are at `reflectionQuality: 'off'`, the image
+ * the module off draws.
  * Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */
