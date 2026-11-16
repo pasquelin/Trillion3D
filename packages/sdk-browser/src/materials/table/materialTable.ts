@@ -321,15 +321,22 @@ function follow(p: MaterialRecords, layers: MaterialLayers) {
  *  keeps them all as they wore until it ends (`endHold`), and its end wrote them all and handed
  *  them — a wearer after it written again would read every wearer again, or write it twice. */
 function followCompiled(p: MaterialRecords, layers: MaterialLayers) {
-  for (const entry of p.compiling)
-    for (const worn of entry.wornBy) {
-      const mat = worn.deref()
+  for (const entry of p.compiling) {
+    const { wornBy } = entry
+    for (let at = 0; at < wornBy.length; at++) {
+      const worn = wornBy[at],
+        mat = worn.deref()
       if (!mat) continue
-      const wasHeld = isHeld(p, entry)
+      const wasHeld = isHeld(p, entry),
+        wearers = wornBy.length
       refresh(p, mat, entry, layers)
       if (wasHeld || isHeld(p, entry)) break
       p.released.add(mat)
+      // The write let go of the wearers the collector took (`recordWaits`), some maybe before this
+      // one: the walk goes on from where it now stands, the next wearer never skipped.
+      if (wornBy.length !== wearers) at = wornBy.indexOf(worn)
     }
+  }
   p.compiling.clear()
 }
 
