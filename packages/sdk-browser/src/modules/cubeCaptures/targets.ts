@@ -27,6 +27,7 @@ import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
 /** The dispatches of one capture that read the filter block at a dynamic offset: the mips and the filter of every level. */
 const FILTER_SLOTS = 64
 
+/** The side of the cube the diffuse light is convolved into before it is copied to the mips. */
 const TEMPORARY_SIDE = 1 << (CAPTURE_DIFFUSE_RESULT_MIPS - 1)
 
 const uniform = (
