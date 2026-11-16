@@ -818,6 +818,12 @@
       ]
     },
     {
+      "term": "a lamp spread cosine named after a product",
+      "forms": [
+        ["lumenCosine", "spreadConeCosine"]
+      ]
+    },
+    {
       "term": "simple light entry (a copied type)",
       "forms": [["SimpleLightEntry", "BasicLightEntry"]]
     }

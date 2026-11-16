@@ -271,7 +271,7 @@ type LampShape = Pick<
 
 /** The half-angle cosine of the cone a lamp's lumen spreads over: a point's whole sphere (−1), a
  *  spot's outer cone, a rect's cosine lobe (0.5, a solid angle of π). */
-function lumenCosine(light: LampShape) {
+function spreadConeCosine(light: LampShape) {
   if (light.kind === 'rect') return 0.5
   if (light.kind !== 'spot') return -1
   return Math.cos(
@@ -305,7 +305,7 @@ export const readsUnits = (light: Pick<SceneLight, 'kind' | 'inverseSquared'>) =
 export function defaultIntensityOf(light: LampShape) {
   if (light.kind === 'directional') return DEFAULT_SUN_INTENSITY
   const units = lightUnitsOf(light)
-  const cos = lumenCosine(light)
+  const cos = spreadConeCosine(light)
   if (units !== 'ev' && units !== 'nits')
     return DEFAULT_LAMP_UNITLESS * lightUnitsFactor('unitless', units, cos)
   const candelas = DEFAULT_LAMP_UNITLESS * lightUnitsFactor('unitless', 'candelas', cos)
@@ -331,7 +331,7 @@ export function brightnessOf(light: SceneLight) {
     intensity,
     lightUnitsOf(light),
     sourceAreaOf(light),
-    TAU * (1 - lumenCosine(light)),
+    TAU * (1 - spreadConeCosine(light)),
   )
   if (light.kind !== 'rect') return candelas
   const [width, height] = rectSidesOf(light)

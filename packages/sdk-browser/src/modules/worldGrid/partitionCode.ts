@@ -1,6 +1,6 @@
 /**
  * A WORLD'S PARTITION, a family of its own (`partition`, loaded once by `world.partition()`,
- * `../../api/partitionFamily.ts`): what a world partition gives a game — streaming
+ * `../../api/partitionFamily.ts`): what a world grid gives a game — streaming
  * sources beside the player's, each grid's loading range at run time, each cell's state changes
  * and whether the streaming is complete. It fills the world's feed (`PartitionFeed`), which every session the world opens reads at each
  * frame (`../../scene/drive/partitionFrame.ts`): a page that asks none of it never downloads it, and
