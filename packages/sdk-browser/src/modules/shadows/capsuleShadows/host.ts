@@ -559,8 +559,7 @@ function layersFor(h: Held, device: GPUDevice, extent: readonly [number, number]
   const kept = h.layers
   if (kept?.width === extent[0] && kept.height === extent[1] && kept.each.length === count)
     return kept
-  const old = h.layers
-  if (old) retire(device, { destroy: () => old.texture.destroy() })
+  if (h.layers) retire(device, h.layers.texture)
   const texture = device.createTexture({
     label: 'Trillion3D capsule shadows local layers',
     size: [extent[0], extent[1], count],
@@ -661,7 +660,10 @@ const factors = new WeakMap<object, IndirectFactors>()
 function factorsFor(rt: WebgpuPagesRuntime, device: GPUDevice, extent: readonly [number, number]) {
   const before = factors.get(rt)
   if (before?.width === extent[0] && before.height === extent[1]) return before
-  if (before) retire(device, { destroy: () => (before.texture.destroy(), before.buffer.destroy()) })
+  if (before) {
+    retire(device, before.texture)
+    retire(device, before.buffer)
+  }
   const rowBytes = alignUp(extent[0], 256)
   const texture = device.createTexture({
     label: 'Trillion3D indirect capsule shadows',
@@ -816,9 +818,11 @@ export function releaseCapsuleShadows(rt: object, device: GPUDevice) {
   letGoCapsulePass()
   held.delete(rt)
   h?.state.view?.dispose()
-  const layers = h?.layers
-  if (layers) retire(device, { destroy: () => layers.texture.destroy() })
+  if (h?.layers) retire(device, h.layers.texture)
   const made = factors.get(rt)
   factors.delete(rt)
-  if (made) retire(device, { destroy: () => (made.texture.destroy(), made.buffer.destroy()) })
+  if (made) {
+    retire(device, made.texture)
+    retire(device, made.buffer)
+  }
 }
