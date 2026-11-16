@@ -90,7 +90,9 @@ export const REFLECTION_COUNTS = {
    *  last filter run, a scene hit taking the lit image, the lighting fogged along its ray, a scene hit read on the finest
    *  page of the cache; and the view of the stages drawn (`'reflection-stages'`, `stageViewWgsl.ts`): each stage writes its colour
    *  in place of its ray's light; and the rays the field's march came near a surface with go on through the scene's triangles too
-   *  (`reflectionHardwareRayTracing`, `castsSceneRays`), where those the meshes' fields stage answers alone do by default. */
+   *  (`reflectionHardwareRayTracing`, `castsSceneRays`), where those the meshes' fields stage answers alone do by default; and this
+   *  image's scene stage goes on through the triangles at all (`reflectionSceneRays`, the opaque layer's flags alone): the screen then
+   *  hands them the hits that stand at the silhouette of what the fields hold (`reflectionHitOnSilhouette`, `seen.ts`). */
   REFLECTION_SCENE_TRACES: 1,
   REFLECTION_DISTANT_TRACES: 2,
   REFLECTION_SCREEN_TRACES: 4,
@@ -102,6 +104,7 @@ export const REFLECTION_COUNTS = {
   REFLECTION_HI_RES_SURFACE: 256,
   REFLECTION_STAGE_VIEW: 512,
   REFLECTION_FIELD_TRIANGLES: 1024,
+  REFLECTION_SCENE_TRIANGLES: 2048,
 } as const
 
 /** Threads per side of a reflection workgroup: one pixel or one texel each. */

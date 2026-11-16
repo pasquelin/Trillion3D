@@ -150,12 +150,14 @@ function writeFrame(
   frame.cardDepthBias = mirrorRaysOf(rt.surfaceCache?.lighting, run.frame)?.depthBias
   frame.fieldReach = rt.surfaceCache ? litFieldReach(rt, rt.surfaceCache) / CM : 0
   frame.background = backgroundOf(rt)
+  // Whether the scene stage goes on through the scene's triangles this image (`reflectionSceneRays`): the screen then hands them the
+  // silhouettes of what the fields hold (`REFLECTION_SCENE_TRIANGLES`).
+  const triangles = !!reflectionSceneRays(rt, reflection.device, settings)
+  frame.sceneTriangles = triangles
   // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field, not
   // where every ray the march came near a surface with goes on through the scene's triangles (`castsSceneRays`). The sharp rays the meshes'
-  // fields stage answers going through them alone (`reflectionSceneRays`), a ray it leaves is still the field's march's.
-  const marched =
-    settings.marchesField &&
-    !(castsSceneRays(settings) && reflectionSceneRays(rt, reflection.device, settings))
+  // fields stage answers going through them alone, a ray it leaves is still the field's march's.
+  const marched = settings.marchesField && !(castsSceneRays(settings) && triangles)
   frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, marched, fieldBand)
   frame.settings = settings
   frame.hitUnlit = false

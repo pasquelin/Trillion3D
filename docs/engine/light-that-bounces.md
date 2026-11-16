@@ -538,6 +538,14 @@ thickness is taken along the eye's line, a millimetre across a face seen edge-on
 past its edge took the face's light, a horn of a block's colour off its reflected corner. The meshes' fields stage traces such a
 ray from twice the screen's thickness short of that point, so a plate thinner than it is met; where no stage vouches for what the
 screen met its light stands (`reflectionMetAnswers`); a surface no field holds stays the screen's. +4 nearest-depth loads a hit.
+Where the image's scene stage goes on through the triangles (`REFLECTION_SCENE_TRIANGLES`), a hit of a ray they show sharp
+(`reflectionShownSharp`, the rule the scene stage lists them by) that stands at a silhouette — the depth breaks across its tile, along
+a row, a column or a diagonal, by more than the thickness (`reflectionHitOnSilhouette`; a plane's device depth is affine on the screen,
+so an oblique face does not break): its surface's edge, or the edge of one covering it — is handed on as well: the screen draws an
+outline by its raster, a pixel off the shape from image to image as the jitter moves the samples, takes for a hit a ray that passes
+the edge behind it within the thickness, and sends past it one that clips it where a pixel's sample missed; screen and triangles
+taking turns along one edge toothed a moving block's reflected outline by two pixels and more, where the block seen directly had
+none. The outline is the triangles' whole. +8 depth loads a sharp hit the screen keeps.
 Traced pixel accumulates the history read from its surface or, for a narrow lobe (dominant-direction
 factor past ½), from its hit, whichever lies nearer this image's neighbourhood: the hit's image across
 a flat mirror's plane, a hit distance on along the pixel's view ray (`temporalHitPoint`). Each texel a
