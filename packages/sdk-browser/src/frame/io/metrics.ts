@@ -50,9 +50,7 @@ import {
 } from '../../gpu/core/frameRetire.ts'
 import { bounceState } from '../backend/state/bounce.ts'
 import { viewTargetBytes } from '../backend/state/gpu.ts'
-import { releaseIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
 import { releaseScreenProbes } from '../../lighting/bounce/screen/settingsOf.ts'
-import { releaseTranslucencyCache } from '../../lighting/translucencyGi/cacheHold.ts'
 import { disposeDistanceFields } from '../../lighting/distanceField/frame.ts'
 import { disposeSurfaceCache, surfaceCacheMetrics } from '../../lighting/surfaceCache/frame.ts'
 import {
@@ -351,9 +349,7 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
     // The shadow masks' denoise holds its ring, tile lists and scratch by the session's handle.
     ({ gpu }) => gpu.device && disposeDenoise(gpu.device),
     ({ lights }) => releaseShadowCasters(lights),
-    ({ bounce }) => (bounce.probes?.dispose(), (bounce.probes = undefined)),
-    ({ bounce }) => releaseTranslucencyCache(bounce),
-    ({ bounce }) => releaseIrradianceField(bounce),
+    // The probes and the bounce's own caches are its code's, given back with it (`releaseSlotsHeld`).
     ({ bounce }) => releaseScreenProbes(bounce),
     (rt) => rt.compose?.gpu?.dispose(),
     disposeRootWorlds,

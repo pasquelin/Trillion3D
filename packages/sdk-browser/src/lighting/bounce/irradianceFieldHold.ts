@@ -1,6 +1,7 @@
 // What the irradiance field keeps between two images, its release and its restart, apart from its
-// pass (`modules/bounce/irradianceField/cache.ts`): the frame's metrics give it back at a device's
-// loss whatever the bounce does, and the probes' sync restarts it, reading no kernel of it.
+// pass (`modules/bounce/irradianceField/cache.ts`): the lights' encode gives it back where the image
+// works no probe whatever the bounce does, the bounce's release at its stop and the session's close
+// (`releaseBounce`), and the probes' sync restarts it, reading no kernel of it.
 import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import type { WebgpuBounceState } from '../../frame/backend/state/bounce.ts'
