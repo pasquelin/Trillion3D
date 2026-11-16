@@ -20,6 +20,7 @@ import { draw, litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { pickKeyOf } from '../../frame/prepare/contractLight.ts'
 import { createRectLightImages } from '../../lighting/rectLightAtlas/images.ts'
+import { refreshLightPictures } from '../../frame/io/hostApi.ts'
 import { picturedRectLights, rectAtlasResources } from './frame.ts'
 import { createRectLightPicturesGate } from './world/engine.ts'
 
@@ -138,6 +139,26 @@ test('off, the lit programs count no pictured rectangle and bind no atlas', () =
   gate.drawn = false
   assert.equal(picturedRectLights(rt), 0, 'asked as a scene whose rectangles name none')
   assert.equal(rectAtlasResources(rt), undefined, 'the stand-in bound in its place')
+})
+
+test('a picture written while no rectangle wears one draws nothing again: off, or none named', () => {
+  const gate = createRectLightPicturesGate()
+  let moved = 0
+  const rt = {
+    context: { rectLightPicturesGate: gate },
+    lights: { store: { sourceTextured: 1 } },
+    capture: { capturedRevision: 5 },
+    run: { gate: { movedInPlace: () => void moved++ } },
+  } as unknown as WebgpuPagesRuntime
+  gate.drawn = false
+  refreshLightPictures(rt)
+  assert.deepEqual([moved, rt.capture.capturedRevision], [0, 5], 'off: the image cannot change')
+  gate.drawn = true
+  refreshLightPictures(rt)
+  assert.deepEqual([moved, rt.capture.capturedRevision], [1, -1], 'worn: drawn again')
+  Object.assign(rt.lights.store, { sourceTextured: 0 })
+  refreshLightPictures(rt)
+  assert.equal(moved, 1, 'none named: nothing drawn again')
 })
 
 test('on: the picture drawn and worn; off: the lanes and the atlas given back, none made; on again: worn', async (t) => {
