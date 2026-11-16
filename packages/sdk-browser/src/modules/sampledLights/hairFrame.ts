@@ -4,6 +4,12 @@
  */
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { askedComputeProgram } from '../../gpu/core/computeStages.ts'
+import {
+  createProgramGroups,
+  heldProgramGroup,
+  keptProgramGroup,
+  type ProgramGroups,
+} from '../../gpu/bind/programGroups.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import {
@@ -147,66 +153,104 @@ function ensureDraws(device: GPUDevice, held: ReturnType<typeof deviceOf>, words
 /** The sampling's uniform of an image: the eye, the noise, the fibre's components, the downsample, the tiles, the weights and the transmittance's settings. */
 function hairParams(
   rt: WebgpuPagesRuntime,
-  input: {
-    values: ReturnType<typeof followSampledLights>
-    count: number
-    tiles: ReturnType<typeof directTiles>
-    eye: ArrayLike<number>
-    voxels: { settings: HairVoxelSettings } | undefined
-    components: number
-  },
+  values: ReturnType<typeof followSampledLights>,
+  count: number,
+  tiles: ReturnType<typeof directTiles>,
+  eye: ArrayLike<number>,
+  voxels: { settings: HairVoxelSettings } | undefined,
+  components: number,
 ) {
-  const { values, count, tiles, eye, voxels } = input
-  const data = new ArrayBuffer(HAIR_PARAMS_WORDS * 4)
-  const f = new Float32Array(data)
-  const u = new Uint32Array(data)
-  f.set([eye[0]!, eye[1]!, eye[2]!, 1], 0)
-  const [bx, by] = sampledDownsampleFactor(values, 'hair')
-  u.set(
-    [
-      noiseFrame(rt) >>> 0,
-      count,
-      (values.sampledLightsDirectional ? 1 : 0) | (input.components << 1),
-      bx | (by << 4),
-      tiles[1]!,
-      tiles[2]!,
-    ],
-    4,
-  )
-  f.set([sampledMinSampleWeightEstimate(values), values.sampledLightsMinSampleWeight], 10)
-  f.set(
-    [
-      voxels?.settings.densityScaleTransmittance ?? 0,
-      voxels?.settings.depthBiasScaleTransmittance ?? 0,
-      voxels?.settings.steppingScaleTransmittance ?? 0,
-      preExposureOf(rt).now,
-    ],
-    12,
-  )
-  return data
+  const { floats: f, uints: u } = paramWords
+  f[0] = eye[0]!
+  f[1] = eye[1]!
+  f[2] = eye[2]!
+  f[3] = 1
+  const down = sampledDownsampleFactor(values, 'hair')
+  u[4] = noiseFrame(rt) >>> 0
+  u[5] = count
+  u[6] = (values.sampledLightsDirectional ? 1 : 0) | (components << 1)
+  u[7] = down[0] | (down[1] << 4)
+  u[8] = tiles[1]!
+  u[9] = tiles[2]!
+  f[10] = sampledMinSampleWeightEstimate(values)
+  f[11] = values.sampledLightsMinSampleWeight
+  f[12] = voxels?.settings.densityScaleTransmittance ?? 0
+  f[13] = voxels?.settings.depthBiasScaleTransmittance ?? 0
+  f[14] = voxels?.settings.steppingScaleTransmittance ?? 0
+  f[15] = preExposureOf(rt).now
+  return paramWords.words
 }
 
-/** The bind group of the pass that masks the draws by the strands' voxels: the voxels, the nodes, the draws, the view, the uniform and the lights, bound in order. */
+/** The sampling's uniform words, written again at each image (`hairParams`): one image's draws are written before the next. */
+const paramWords = (() => {
+  const words = new ArrayBuffer(HAIR_PARAMS_WORDS * 4)
+  return { words, floats: new Float32Array(words), uints: new Uint32Array(words) }
+})()
+
+/** What a runtime keeps of its strands' draws: the groups of the sampling and of the masks, kept
+ *  while what they bind holds, and the answer of its last draw, written in place. The runtime's own,
+ *  so a closed session's buffers go with it. */
+interface HeldHair {
+  readonly sample: ProgramGroups
+  readonly mask: ProgramGroups
+  readonly drawn: { draws: GPUBuffer; word: number }
+}
+const heldHair = new WeakMap<WebgpuPagesRuntime, HeldHair>()
+
+function heldHairOf(rt: WebgpuPagesRuntime): HeldHair {
+  let held = heldHair.get(rt)
+  if (!held)
+    heldHair.set(
+      rt,
+      (held = {
+        sample: createProgramGroups(),
+        mask: createProgramGroups(),
+        drawn: { draws: undefined as unknown as GPUBuffer, word: 0 },
+      }),
+    )
+  return held
+}
+
+/** The bind group of the pass that masks the draws by the strands' voxels, on `layout`: the voxels, the nodes, the draws, the view, the uniform and the lights, bound in order — named in place, its entries listed only where it is made. */
 function maskGroup(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
-  bound: {
-    voxels: { set: HairVoxelSet }
-    nodes: HairNodes
-    draws: GPUBuffer
-    viewBuffer: GPUBuffer
-    params: GPUBuffer
-    lights: GPUBuffer
-  },
+  groups: ProgramGroups,
+  set: HairVoxelSet,
+  nodes: HairNodes,
+  draws: GPUBuffer,
+  viewBuffer: GPUBuffer,
+  params: GPUBuffer,
+  lights: GPUBuffer,
 ) {
-  const resources = voxelSetResources(bound.voxels.set, bound.nodes)
-  resources.push(
-    { buffer: bound.draws },
-    { buffer: bound.viewBuffer },
-    { buffer: bound.params },
-    { buffer: bound.lights },
+  const named = groups.identity.next
+  named[0] = layout
+  named[1] = set.paramsBuffer
+  named[2] = set.nodes
+  named[3] = set.pageIndex
+  named[4] = set.voxels
+  named[5] = nodes.nodeCoord
+  named[6] = nodes.nodeData
+  named[7] = nodes.nodeCounter
+  named[8] = draws
+  named[9] = viewBuffer
+  named[10] = params
+  named[11] = lights
+  const held = heldProgramGroup(groups)
+  if (held) return held
+  const resources = voxelSetResources(set, nodes)
+  resources.push({ buffer: draws }, { buffer: viewBuffer }, { buffer: params }, { buffer: lights })
+  return keptProgramGroup(
+    device,
+    layout,
+    groups,
+    sequentialEntries(resources),
+    `${HAIR_STRANDS_PASS_PREFIX}sampled masks`,
   )
-  return device.createBindGroup({ layout, entries: sequentialEntries(resources) })
+}
+
+const SAMPLE_PASS: GPUComputePassDescriptor = {
+  label: `${HAIR_STRANDS_PASS_PREFIX}sampled lights`,
 }
 
 /**
@@ -225,35 +269,54 @@ export function encodeSampledHair(
 ): SampledHair {
   const values = followSampledLights(rt)
   const held = deviceOf(rt, device)
-  const [nx, ny] = sampledSamplesForInput(values, 'hair')
-  const count = nx * ny
+  const kept = heldHairOf(rt)
+  const samples = sampledSamplesForInput(values, 'hair')
+  const count = samples[0] * samples[1]
   const words = Math.max(nodes.capacity * count * HAIR_DRAW_WORDS, 4)
   const draws = ensureDraws(device, held, words)
   const direct = directLightResources(rt)
   const tiles = directTiles()
-  const data = hairParams(rt, { values, count, tiles, eye, voxels, components: fibre.components })
+  const data = hairParams(rt, values, count, tiles, eye, voxels, fibre.components)
   device.queue.writeBuffer(held.params, 0, data)
   const placeholders = rt.gpu.deferred!.placeholders
   const lights = direct.lights!
-  const pass = encoder.beginComputePass({ label: `${HAIR_STRANDS_PASS_PREFIX}sampled lights` })
+  const lightTiles = direct.tiles ?? placeholders.tiles
+  const pass = encoder.beginComputePass(SAMPLE_PASS)
   pass.setPipeline(held.sample.pipeline.get()!)
+  // The sampling's group named in place, its entries listed only where it is made.
+  const named = kept.sample.identity.next
+  named[0] = held.sample.layout
+  named[1] = nodes.nodeCoord
+  named[2] = nodes.nodeData
+  named[3] = nodes.nodeCounter
+  named[4] = draws
+  named[5] = viewBuffer
+  named[6] = held.params
+  named[7] = lights
+  named[8] = lightTiles
+  named[9] = fibre.lut
+  named[10] = fibre.sampler
   pass.setBindGroup(
     0,
-    device.createBindGroup({
-      layout: held.sample.layout,
-      entries: [
-        { binding: B.nodeCoord, resource: { buffer: nodes.nodeCoord } },
-        { binding: B.nodeData, resource: { buffer: nodes.nodeData } },
-        { binding: B.nodeCounter, resource: { buffer: nodes.nodeCounter } },
-        { binding: B.draws, resource: { buffer: draws } },
-        { binding: B.view, resource: { buffer: viewBuffer } },
-        { binding: B.params, resource: { buffer: held.params } },
-        { binding: B.lights, resource: { buffer: lights } },
-        { binding: B.tiles, resource: { buffer: direct.tiles ?? placeholders.tiles } },
-        { binding: B.lut, resource: fibre.lut },
-        { binding: B.lut + 1, resource: fibre.sampler },
-      ],
-    }),
+    heldProgramGroup(kept.sample) ??
+      keptProgramGroup(
+        device,
+        held.sample.layout,
+        kept.sample,
+        [
+          { binding: B.nodeCoord, resource: { buffer: nodes.nodeCoord } },
+          { binding: B.nodeData, resource: { buffer: nodes.nodeData } },
+          { binding: B.nodeCounter, resource: { buffer: nodes.nodeCounter } },
+          { binding: B.draws, resource: { buffer: draws } },
+          { binding: B.view, resource: { buffer: viewBuffer } },
+          { binding: B.params, resource: { buffer: held.params } },
+          { binding: B.lights, resource: { buffer: lights } },
+          { binding: B.tiles, resource: { buffer: lightTiles } },
+          { binding: B.lut, resource: fibre.lut },
+          { binding: B.lut + 1, resource: fibre.sampler },
+        ],
+        `${HAIR_STRANDS_PASS_PREFIX}sampled draws`,
+      ),
   )
   pass.dispatchWorkgroupsIndirect(nodes.nodeArgs, 0)
   if (voxels) {
@@ -261,19 +324,25 @@ export function encodeSampledHair(
     pass.setPipeline(stage.pipeline.get()!)
     pass.setBindGroup(
       0,
-      maskGroup(device, stage.layout, {
-        voxels,
+      maskGroup(
+        device,
+        stage.layout,
+        kept.mask,
+        voxels.set,
         nodes,
         draws,
         viewBuffer,
-        params: held.params,
+        held.params,
         lights,
-      }),
+      ),
     )
     pass.dispatchWorkgroupsIndirect(nodes.nodeArgs, 0)
   }
   pass.end()
-  return { draws, word: count | (values.sampledLightsDirectional ? 8 : 0) }
+  const drawn = kept.drawn
+  drawn.draws = draws
+  drawn.word = count | (values.sampledLightsDirectional ? 8 : 0)
+  return drawn
 }
 
 /** Frees the strands' passes of a device (the module's stop, a session's close): its buffers
