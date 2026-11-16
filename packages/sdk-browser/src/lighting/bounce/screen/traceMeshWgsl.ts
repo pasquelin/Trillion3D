@@ -166,9 +166,9 @@ fn traceMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) 
  let surface=scMeshHit(start*100.0+d*hit.distance,face,derived.instance,scConeTangent(spRayCone(ray.atlas,t))*hit.distance,MESH_CARD_RADIUS,false,spRayNoiseTexel(index,t));
  let light=spRayLit(select(vec3f(0.0),surface.radiance*(1.0-fade),surface.valid),probe,d,end,true);
  // A mesh that moves is a mover's hit, as a hit of the field's march is (#1598): its placement's speed at the point; so is a still
- // surface whose direct light changed since the last image (\`spLightChanged\`).
+ // surface whose direct light changed since the last image (\`spLightChanged\`), and a ray that crossed the place a mover left (\`spCrossesLeft\`).
  let point=start+d*(hit.distance*0.01);
- let moving=spHitPlacementMoving(probe,derived.instance,point)||spLightChanged(point);
+ let moving=spHitPlacementMoving(probe,derived.instance,point)||spLightChanged(point)||spCrossesLeft(start,point);
  textureStore(radianceOut,texel,vec4u(spTraceLight(light,texel),0u,0u,0u));
  textureStore(hitIo,texel,vec4u(spHitWord(end,moving)|SP_MESH_HIT,0u,0u,0u));
 }`,

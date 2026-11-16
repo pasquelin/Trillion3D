@@ -295,8 +295,9 @@ fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32)-
   end=far.distance;
   stored=far.stored;
  }
- // A hit on a still surface whose direct light changed since the last image is a mover's too (\`spLightChanged\`).
- let moving=spMarchMoving(probe,march)||(march.hit&&spLightChanged(march.point));
+ // A hit on a still surface whose direct light changed since the last image is a mover's too (\`spLightChanged\`), and so is a ray that crossed
+ // the place a mover left before the end its light came from (\`spCrossesLeft\`).
+ let moving=spMarchMoving(probe,march)||(march.hit&&spLightChanged(march.point))||spCrossesLeft(probe.P,probe.P+d*end);
  return SpScene(spRayLit(radiance,probe,d,end,march.hit),spHitWord(stored,moving));
 }`,
   )
@@ -346,7 +347,7 @@ fn traceFar(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) gro
  let direction=spRayDirection(ray.atlas,t,index);
  let far=spFarRay(ray.probe,direction,spRayCone(ray.atlas,t),spCacheDither(index));
  textureStore(radianceOut,texel,vec4u(spTraceLight(spRayLit(far.radiance,ray.probe,direction,far.distance,false),texel),0u,0u,0u));
- textureStore(hitIo,texel,vec4u(spHitWord(far.stored,false),0u,0u,0u));
+ textureStore(hitIo,texel,vec4u(spHitWord(far.stored,spCrossesLeft(ray.probe.P,ray.probe.P+direction*far.distance)),0u,0u,0u));
 }`,
   )
 

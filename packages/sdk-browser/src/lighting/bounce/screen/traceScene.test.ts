@@ -81,6 +81,8 @@ function sceneRay(
     spFarOf: (point: Vec3) => (far.push(point), { radiance: [4, 5, 6], distance: 12, stored }),
     spHitWord: (distance: number, moving: boolean) => [distance, moving],
     spLightChanged: (point: Vec3) => (lit.push(point), changed),
+    // No mover left a place this image (\`lightChangesLeft.test.ts\`).
+    spCrossesLeft: () => false,
     // The sky light that leaks onto what the ray found: `leak` a metre of the way to where it leaks whole, none by default.
     spSkyLeak: (_: Vec3, distance: number) => [leak * distance, leak * distance, leak * distance],
     ...(fog && fogScope(fog)),

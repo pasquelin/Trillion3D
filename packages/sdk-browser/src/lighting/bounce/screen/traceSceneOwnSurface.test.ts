@@ -141,6 +141,7 @@ test('the scene stage answers a ray that met its own surface with what lies alon
     ),
     spHitWord: (distance: number, moving: boolean) => [distance, moving],
     spSkyLeak: () => [0, 0, 0],
+    spCrossesLeft: () => false,
   })
   const ray = spSceneRay(probe(), LEAVING, 0, [3, 4], 8, 0.5)
   assert.deepEqual(ray.radiance, [0.2, 0.25, 0.3])

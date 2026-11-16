@@ -45,6 +45,7 @@ test('a probe’s rays trace and read the radiance cache in the one level its nu
     spFarOf: () => ({ radiance: [1, 1, 1], distance: 12, stored: 12 }),
     spHitWord: (distance: number, moving: boolean) => [distance, moving],
     spSkyLeak: () => [0, 0, 0],
+    spCrossesLeft: () => false,
   })
   spSceneRay({ P: [1, 1, 1], depth: 10, N: [0, 1, 0], speed: 0 }, [1, 0, 0], 0.5, [3, 4], 8, 0.37)
   assert.deepEqual(asked, { reach: [0, 0.37], read: [0.37] })

@@ -25,6 +25,8 @@ const PACKED = 77
 interface MeshRay {
   /** What the image's light changes answer of the point a hit met (`spLightChanged`): unchanged by default. */
   changed?: boolean
+  /** Whether the ray crossed the place a mover left (\`spCrossesLeft\`, asked from its start to its hit): not by default. */
+  left?: boolean
   probeSpeed?: number
   placement?: number
   poses?: boolean
@@ -35,8 +37,17 @@ interface MeshRay {
 /** What the stage writes for the ray: its word's distance, the meshes' bit and the moving one, the light where it wrote one, and what
  *  `stHitVelocity` was asked. */
 function meshRay(ray: MeshRay = {}) {
-  const { changed = false, probeSpeed = 0, placement = 0, poses = true, meets = 35, eye = 5 } = ray
+  const {
+    changed = false,
+    left = false,
+    probeSpeed = 0,
+    placement = 0,
+    poses = true,
+    meets = 35,
+    eye = 5,
+  } = ray
   const lit: number[][] = []
+  const crossed: number[][][] = []
   const radianceOut = {},
     hitIo = {}
   const written: { light?: number[]; packed?: number; word?: number } = {}
@@ -86,6 +97,7 @@ function meshRay(ray: MeshRay = {}) {
     interleavedGradientNoise: () => 0.5,
     scMeshHit: () => ({ radiance: CARDS, valid: true }),
     spLightChanged: (point: number[]) => (lit.push(point), changed),
+    spCrossesLeft: (a: number[], b: number[]) => (crossed.push([a, b]), left),
     scConeTangent: () => 0,
     spRayCone: () => 8,
     spSkyLeak: () => [0, 0, 0],
@@ -100,6 +112,7 @@ function meshRay(ray: MeshRay = {}) {
     light: written.packed === PACKED ? written.light : undefined,
     asked: JSON.parse(JSON.stringify(asked)) as unknown[][],
     lit,
+    crossed,
   }
 }
 
@@ -112,6 +125,17 @@ test('a still mesh’s hit whose direct light changed since the last image (a mo
     `${hit.lit[0]}`,
   )
   assert.ok(!meshRay().moving, 'unchanged: still')
+})
+
+test('a still mesh’s hit whose ray crossed the place a mover left is a mover’s, asked from the ray’s start to its hit', () => {
+  const hit = meshRay({ left: true })
+  assert.ok(hit.mesh && hit.moving)
+  const [start, end] = hit.crossed[0]!
+  assert.ok(
+    [0, 0, 0.1].every((x, i) => Math.abs(start![i]! - x) < 1e-6) &&
+      [0, 0, 0.45].every((x, i) => Math.abs(end![i]! - x) < 1e-6),
+    `${hit.crossed[0]}`,
+  )
 })
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6

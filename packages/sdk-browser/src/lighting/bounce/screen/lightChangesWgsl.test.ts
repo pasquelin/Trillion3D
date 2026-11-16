@@ -168,7 +168,7 @@ test('the box is taken to the lighting’s frame and grown past the rounding and
 test('every stage marks a hit whose light changed as it marks a mover’s, at the point it met', () => {
   assert.match(
     traceScreenShader(8, [4, 2]),
-    /seen\.moving=spHitMoving\(probe,previous\.speed\)\|\|spLightChanged\(hitPoint\);/,
+    /seen\.moving=spHitMoving\(probe,previous\.speed\)\|\|spLightChanged\(hitPoint\)\|\|/,
   )
   const lit: Vec3[] = []
   const { spTracedMoving } = shaderRun<{

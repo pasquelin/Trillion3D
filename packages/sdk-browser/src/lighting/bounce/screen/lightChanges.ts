@@ -11,8 +11,11 @@ import { LIGHT_FIELD, NO_CONE } from '../../../../../sdk-core/src/scene/light/fi
 export const LIGHT_CHANGES = 64
 /** The regions of the lights that changed the host hands the list's build: past them every point is marked. */
 export const CHANGED_REGIONS = 32
-/** The words of the list (its head, then three `vec4f` an entry) and of the regions the host hands (its head, then two `vec4f` a region). */
-export const LIGHT_CHANGE_WORDS = 4 + LIGHT_CHANGES * 12
+/** The boxes the movers left the list keeps, one a cluster of the movers' list: as many as the bits of its mask of the clusters held. */
+export const LEFT_BOXES = 32
+/** The words of the list (its head, then three `vec4f` an entry, then two `vec4f` a box a mover left) and of the regions the host hands (its
+ *  head, then two `vec4f` a region). */
+export const LIGHT_CHANGE_WORDS = 4 + LIGHT_CHANGES * 12 + LEFT_BOXES * 8
 export const CHANGED_REGION_WORDS = 4 + CHANGED_REGIONS * 8
 
 /** The words of a light's record the light it gives a surface depends on: its first six `vec4f` (place and range, colour and strength,
