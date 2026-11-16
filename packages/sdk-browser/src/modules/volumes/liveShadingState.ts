@@ -53,7 +53,7 @@ export interface Program {
   readonly layout: GPUBindGroupLayout
   /** What else decides the program (`programOf`): the beer map's format, whether it binds the
    *  holdout, and its variant. */
-  readonly beer: GPUTextureFormat
+  readonly beerFormat: GPUTextureFormat
   readonly holdout: boolean
   readonly variant: HvVariant
   cache?: GPUComputePipeline
@@ -372,7 +372,7 @@ export function programOf(
   const programs = entryOf(held.scene.programs, compiled, newPrograms)
   for (let at = 0; at < programs.length; at++) {
     const made = programs[at]
-    if (made.beer === beer && made.holdout === holdout && made.variant === variant) return made
+    if (made.beerFormat === beer && made.holdout === holdout && made.variant === variant) return made
   }
   const sparse = sparseSlotsOf(compiled).length
   // A graph that reads more sparse volumes than the stage may sample textures for gets a program with no pipeline: nothing is drawn.
@@ -388,14 +388,14 @@ export function programOf(
       ),
     )
     const empty = device.createBindGroupLayout({ entries: [] })
-    const refused: Program = { compiled, beer, holdout, variant, layout: empty }
+    const refused: Program = { compiled, beerFormat: beer, holdout, variant, layout: empty }
     programs.push(refused)
     return refused
   }
   const layout = device.createBindGroupLayout({
     entries: liveShadingLayoutEntries(sparse, compiled.uses.textures, beer, holdout, variant),
   })
-  const program: Program = { compiled, beer, holdout, variant, layout }
+  const program: Program = { compiled, beerFormat: beer, holdout, variant, layout }
   programs.push(program)
   const module = device.createShaderModule({
     label: 'Trillion3D heterogeneous volume',
