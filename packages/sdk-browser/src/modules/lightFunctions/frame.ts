@@ -36,9 +36,10 @@ export type LightFunctionConsumer = (typeof CONSUMERS)[number]
 export interface LightFunctionFrame {
   readonly atlas: LightFunctionAtlas
   plan?: LightFunctionPlan
-  /** The store's epoch the plan was made at, and the settings it was made with. */
+  /** The store's epoch the plan was made at, and the settings it was made with: the atlas's slots
+   *  a side and texels a slot, the most lights and whether the fog's local lights read them. */
   epoch: number
-  settings: string
+  readonly settings: { edge: number; slot: number; maxLights: number; fog: boolean }
   /** Whether the plan reads the eye (a limit left a light out): made again at each image. */
   limited: boolean
   /** Whether the atlas is made and its light indices are in the light buffer. */
@@ -64,8 +65,14 @@ function lightFunctionsWanted(rt: Rt) {
     rt.lights.store.lightFunctionCount > 0 &&
     read(rt, 'lightFunctionAtlas') &&
     lightFunctionsDrawn(rt) &&
-    CONSUMERS.some((consumer) => read(rt, consumer))
+    consumerAsks(rt)
   )
+}
+
+/** Whether a consumer of the atlas asks it (`CONSUMERS`). */
+function consumerAsks(rt: Rt) {
+  for (let at = 0; at < CONSUMERS.length; at++) if (read(rt, CONSUMERS[at]!)) return true
+  return false
 }
 
 /** The format of the atlas, which is also that of the shadow masks of the surface cache's lighting: the setting
@@ -76,22 +83,33 @@ export const lightFunctionFormatOf = (rt: Rt): AtlasFormat =>
 /** The texels a side of a slot of the atlas: the detail a map of a light function is read at. */
 export const lightFunctionSlotSize = (rt: Rt, device: GPUDevice) => shapeOf(rt, device).slot
 
-/** The atlas's shape and format from the settings, the device's largest texture bounding the side. */
+/** The shape last worked out, with the settings and the device's largest texture it was worked out
+ *  of: read by every image, worked out again where one moved. */
+let shapeHeld:
+  | { size: number; resolution: number; most: number; shape: AtlasShape }
+  | undefined
+
+/** The atlas's shape from the settings, the device's largest texture bounding the side. */
 function shapeOf(rt: Rt, device: GPUDevice): AtlasShape {
-  return lightFunctionAtlasShape(
-    {
-      lightFunctionAtlasSize: read(rt, 'lightFunctionAtlasSize'),
-      lightFunctionSlotResolution: read(rt, 'lightFunctionSlotResolution'),
-    },
-    device.limits.maxTextureDimension2D,
+  const size = read(rt, 'lightFunctionAtlasSize'),
+    resolution = read(rt, 'lightFunctionSlotResolution'),
+    most = device.limits.maxTextureDimension2D,
+    held = shapeHeld
+  if (held?.size === size && held.resolution === resolution && held.most === most)
+    return held.shape
+  const shape = lightFunctionAtlasShape(
+    { lightFunctionAtlasSize: size, lightFunctionSlotResolution: resolution },
+    most,
   )
+  shapeHeld = { size, resolution, most, shape }
+  return shape
 }
 
 const frameOf = (rt: Rt, device: GPUDevice) =>
   (rt.lights.lightFunction ??= {
     atlas: createLightFunctionAtlas(device, rt.run.graphClocks),
     epoch: -1,
-    settings: '',
+    settings: { edge: -1, slot: -1, maxLights: 0, fog: false },
     limited: false,
     active: false,
   })
@@ -123,8 +141,16 @@ export function askLightFunctionPrograms(rt: Rt, device: GPUDevice) {
   if (!lightFunctionsWanted(rt)) return
   const frame = frameOf(rt, device),
     shape = shapeOf(rt, device),
-    format = lightFunctionFormatOf(rt)
-  for (const { material } of wearing(rt)) {
+    format = lightFunctionFormatOf(rt),
+    { store } = rt.lights
+  // The walk of `lightsWearing` without its records: asked at every image.
+  let left = store.lightFunctionCount
+  for (let slot = 0; slot < store.count && left > 0; slot++) {
+    const named = store.light(store.ids[slot])?.lightFunction
+    if (named === undefined) continue
+    left--
+    const material = lightFunctionMaterialOf(named)
+    if (!material) continue
     nameRefusal(rt, material)
     frame.atlas.ask(material, shape, format)
   }
@@ -207,20 +233,22 @@ export function encodeLightFunctions(
     shape = shapeOf(rt, device),
     format = lightFunctionFormatOf(rt),
     maxLights = read(rt, 'lightFunctionMaxLights'),
-    settings = `${shape.edge}|${shape.slot}|${maxLights}|${read(rt, 'lightFunctionFog')}`
-  if (!live.plan || live.limited || live.epoch !== store.epoch || live.settings !== settings) {
-    const plan = planLightFunctions(
-      store,
-      shape,
-      maxLights,
-      cam.eye,
-      read(rt, 'lightFunctionFog'),
-      lightFunctionMaterialOf,
-    )
+    fog = read(rt, 'lightFunctionFog'),
+    { settings } = live
+  const moved =
+    settings.edge !== shape.edge ||
+    settings.slot !== shape.slot ||
+    settings.maxLights !== maxLights ||
+    settings.fog !== fog
+  if (!live.plan || live.limited || live.epoch !== store.epoch || moved) {
+    const plan = planLightFunctions(store, shape, maxLights, cam.eye, fog, lightFunctionMaterialOf)
     for (let slot = 0; slot < store.count; slot++)
       store.assignLightFunction(slot, plan.entryOf[slot])
     live.plan = plan
-    live.settings = settings
+    settings.edge = shape.edge
+    settings.slot = shape.slot
+    settings.maxLights = maxLights
+    settings.fog = fog
     // The assignment moved the epoch itself: the plan is held as of it.
     live.epoch = store.epoch
     live.limited = plan.skipped > 0

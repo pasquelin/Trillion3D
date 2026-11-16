@@ -26,9 +26,9 @@ export const GIVEN_BYTES = 16
 export interface SlotPrograms {
   readonly device: GPUDevice
   readonly programs: ReturnType<
-    typeof keyedValues<object | 'plain', Map<string, PreparedPipeline<GPURenderPipeline>>>
+    typeof keyedValues<object | 'plain', Map<number, PreparedPipeline<GPURenderPipeline>>>
   >
-  readonly layouts: Map<string, GPUBindGroupLayout>
+  readonly layouts: Map<number, GPUBindGroupLayout>
 }
 
 export const createSlotPrograms = (device: GPUDevice): SlotPrograms => ({
@@ -37,11 +37,11 @@ export const createSlotPrograms = (device: GPUDevice): SlotPrograms => ({
   layouts: new Map(),
 })
 
-const newPrograms = () => new Map<string, PreparedPipeline<GPURenderPipeline>>()
+const newPrograms = () => new Map<number, PreparedPipeline<GPURenderPipeline>>()
 
 /** The layout of a program whose parameters take `bytes`, with the colour atlas when `mapped`. */
 export function layoutOf({ device, layouts }: SlotPrograms, bytes: number, mapped: boolean) {
-  const key = `${bytes}|${mapped}`
+  const key = bytes * 2 + (mapped ? 1 : 0)
   let layout = layouts.get(key)
   if (!layout) {
     const entry = computeUniformEntry(
@@ -67,10 +67,11 @@ export function programOf(
   const graph = usableGraphSlot(material)
   const mapped = graph ? graph.textured : !!material.emissiveMap
   const programs = entryOf(set.programs, graph ?? 'plain', newPrograms)
-  const key = `${format}|${at.slot}|${mapped}`
+  // A number, not a text: asked by every image for every slot.
+  const key = at.slot * 4 + (format === 'colour' ? 2 : 0) + (mapped ? 1 : 0)
   let program = programs.get(key)
   if (!program) {
-    const label = `Trillion3D light function ${key}`
+    const label = `Trillion3D light function ${format}|${at.slot}|${mapped}`
     const module = device.createShaderModule({
       label,
       code: graph

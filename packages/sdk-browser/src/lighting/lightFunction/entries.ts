@@ -97,12 +97,32 @@ export function writeEntry(
 ) {
   const base = index * ENTRY_FLOATS
   out.fill(0, base, base + ENTRY_FLOATS)
-  const words = new Uint32Array(out.buffer, out.byteOffset + base * 4, 4)
+  const words = wordsOf(out)
   out[base] = lightFunctionFadeOf(light)
-  words[1] = LIGHT_KIND[light.kind] | (toHalf(lightFunctionDisabledOf(light)) << 8)
-  words[2] = cornerWord(at.x, at.y, at.slot, at.side)
+  words[base + 1] = LIGHT_KIND[light.kind] | (toHalf(lightFunctionDisabledOf(light)) << 8)
+  words[base + 2] = cornerWord(at.x, at.y, at.slot, at.side)
   out[base + 3] = coneTangentOf(light)
   writeMatrix(out, base + 4, light)
+}
+
+/** The words over each table or block written, made at its first write and held for its life. */
+const tableWords = new WeakMap<Float32Array, Uint32Array>()
+const blockViews = new WeakMap<ArrayBuffer, { floats: Float32Array; words: Uint32Array }>()
+
+/** The words over the floats of `out`. */
+function wordsOf(out: Float32Array) {
+  let words = tableWords.get(out)
+  if (!words)
+    tableWords.set(out, (words = new Uint32Array(out.buffer, out.byteOffset, out.length)))
+  return words
+}
+
+/** The floats and the words over the whole of `out`. */
+function viewsOf(out: ArrayBuffer) {
+  let views = blockViews.get(out)
+  if (!views)
+    blockViews.set(out, (views = { floats: new Float32Array(out), words: new Uint32Array(out) }))
+  return views
 }
 
 /** The bytes of a light's block for the pass that evaluates its function apart from the atlas (`writeStandaloneLight`). */
@@ -120,17 +140,17 @@ export function writeStandaloneLight(
   light: SceneLight,
   rank: number,
 ) {
-  const floats = new Float32Array(out, base, STANDALONE_LIGHT_BYTES / 4)
-  const words = new Uint32Array(out, base, STANDALONE_LIGHT_BYTES / 4)
-  writeMatrix(floats, 0, light)
-  floats[16] = light.kind === 'spot' ? Math.tan(light.outerConeAngle!) : 1
-  floats[17] = lightFunctionFadeOf(light)
-  floats[18] = lightFunctionDisabledOf(light)
-  floats[19] = 0
-  words[20] = rank
-  words[21] = LIGHT_KIND[light.kind]
-  words[22] = 0
-  words[23] = 0
+  const { floats, words } = viewsOf(out)
+  const at = base / 4
+  writeMatrix(floats, at, light)
+  floats[at + 16] = light.kind === 'spot' ? Math.tan(light.outerConeAngle!) : 1
+  floats[at + 17] = lightFunctionFadeOf(light)
+  floats[at + 18] = lightFunctionDisabledOf(light)
+  floats[at + 19] = 0
+  words[at + 20] = rank
+  words[at + 21] = LIGHT_KIND[light.kind]
+  words[at + 22] = 0
+  words[at + 23] = 0
 }
 
 /** Writes entry 0, which no light reads as its own: white's head, and the atlas's numbers every
@@ -142,6 +162,11 @@ export function writeDefaultEntry(
   side: number,
   fogLocals: boolean,
 ) {
-  out.set([1, 1, 1, 0], 0)
-  out.set([(slot - 1) / side, side, slot, fogLocals ? 1 : 0], ATLAS_NUMBERS_AT * 4)
+  out[0] = out[1] = out[2] = 1
+  out[3] = 0
+  const at = ATLAS_NUMBERS_AT * 4
+  out[at] = (slot - 1) / side
+  out[at + 1] = side
+  out[at + 2] = slot
+  out[at + 3] = fogLocals ? 1 : 0
 }
