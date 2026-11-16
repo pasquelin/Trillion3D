@@ -15,12 +15,12 @@ import { SCREEN_SPACE_GROUP } from '../../lighting/screenSpaceTracing/screenSpac
  * pixel's own (the background the clip plane uncovered) and those outside the image; the sum divided by its weights. The alpha it writes is the share
  * of the kernel that held a drawn surface: the image carries no alpha of its own, so a sample counts as drawn where its depth is (the sky is left to
  * the sky light, which holds it). Two texels are read at a time with one bilinear fetch where the samples are all accepted. The distance to the plane
- * is measured along the view depth.
+ * is measured along the view depth, which differs off the axis from the distance along the ray.
  *
  * THE COMPOSITE (`planarCompositeMain`), one pixel of the main view at a time: the fades of the distance to the plane, to the box's edges, of the
  * surface's angle to the plane and of its roughness; then the mirrored reflection direction off the surface's normal, a point of the sphere that
  * stands for the scene along it, projected with the mirrored view's projection and read from the image. The image is the mirrored view flipped left to
- * right (`mirror.ts`), so the horizontal is flipped back. The colour is laid over the reflection; the alpha is the largest of the two, or left alone
+ * right (`mirror.ts`), so the horizontal is flipped back. The colour is laid over the reflection (one, one minus source alpha); the alpha is the largest of the two, or left alone
  * where the reflection already holds the environment (`screen`).
  */
 
