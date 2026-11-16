@@ -54,6 +54,8 @@ export const TERMS: readonly Term[] = [
   plural('mesh card'),
   plural('card atlas'),
   one('short range AO'),
+  one('short range GI'),
+  one('short range occlusion'),
   one('hit lighting'),
   plural('translucency lighting volume'),
   plural('translucency volume'),
@@ -106,6 +108,8 @@ export type Allowed = { file: string; line?: RegExp }
 const GUARD = /unreal\|epic/i
 
 export const ALLOWED: readonly Allowed[] = [
+  // A licence's own identifier, which names its vendor: the audit must read it as written.
+  { file: 'scripts/release/asset-license-audit.ts', line: /quixel-epic-engine/ },
   // Each test below asserts that no product name reaches the text of a generated shader, so its
   // pattern lists the names it refuses; its other lines are counted.
   // The object shadow pass's program.
