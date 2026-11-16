@@ -12,7 +12,7 @@ import {
 import type { GpuLightTiles } from '../../../lighting/tiles/tiles.ts'
 import { createDrawnLights, type DrawnLights } from '../../../lighting/lightDrawRange.ts'
 import type { LightFunctionFrame } from '../../../lighting/lightFunction/frame.ts'
-import type { LightProfileFrame } from '../../../modules/lightProfiles/frame.ts'
+import type { LightProfileFrame } from '../../../modules/lightProfiles/engine.ts'
 import type { LightShapeFrame } from '../../../lighting/lightShape/frame.ts'
 import type { RectLightAtlasFrame } from '../../../lighting/rectLightAtlas/frame.ts'
 import type { AmbientCubemapFrame } from '../../../lighting/deferred/ambientCubemapFrame.ts'
