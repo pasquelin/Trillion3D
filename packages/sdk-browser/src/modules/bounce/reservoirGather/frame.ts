@@ -11,6 +11,7 @@ import { bounceLitImage } from '../../../lighting/bounce/screen/cast.ts'
 import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
+import { ledgerAdmitted } from '../../../gpu/core/deviceLedger.ts'
 import { DEG2RAD } from '../../../../../math/src/constants.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
@@ -20,14 +21,20 @@ import { cachedLightingPreExposureOf } from '../../../post/exposure/frame.ts'
 import { vectorsReach } from '../../../lighting/reflections/litImage.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceCacheLightOf } from '../../../lighting/surfaceCache/light.ts'
-import { surfaceHitCardsEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import {
+  surfaceHitCardsEntries,
+  type SurfaceHitReads,
+} from '../../../lighting/surfaceCache/hitWgsl.ts'
 import { surfaceHitReads } from '../../../lighting/surfaceCache/frame.ts'
 import { sceneRaysOf } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import { reflectionGroupOf } from '../translucencyGi/image.ts'
 import { NORMALS_VIEW } from '../irradianceField/pixels.ts'
 import { encodeReservoirOcclusion } from '../screen/frame.ts'
 import { screenProbeVectors } from '../../../lighting/bounce/screen/vectorSource.ts'
-import { writeIndirectWords } from '../../../lighting/bounce/screen/indirectWords.ts'
+import {
+  writeIndirectWords,
+  type IndirectSource,
+} from '../../../lighting/bounce/screen/indirectWords.ts'
 import { screenProbeSettingsOf } from '../../../lighting/bounce/screen/settingsOf.ts'
 import {
   TRACE_TRACED_HIT,
@@ -40,13 +47,18 @@ import {
   createParamBlock,
   PARAM_SLOT,
   PARAM_SLOT_BYTES,
-  RESERVOIR_PARAMS,
   RESERVOIR_SET,
   UPSAMPLE_METHODS,
   wordOf,
 } from './params.ts'
 import { RESAMPLE_ENTRIES } from './resampleWgsl.ts'
-import { createReservoirResources, type LightSet, type ReservoirResources } from './resources.ts'
+import {
+  createReservoirResources,
+  reservoirBytes,
+  reservoirPoolsFit,
+  type LightSet,
+  type ReservoirResources,
+} from './resources.ts'
 import { RESERVOIR_TRACE_ENTRY } from './traceWgsl.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
 
@@ -55,11 +67,86 @@ const B = RESERVOIR_BINDINGS
 const KEEP_IMAGES = 120
 /** The settings of the screen probes, which hold the reservoir gather's. */
 type ReservoirValues = ScreenProbeSettings['values']
+/** The words of one slot of the parameters. */
+const SLOT_WORDS = PARAM_SLOT_BYTES / 4
 
-/** What the gather holds of a view between images. */
-interface Held {
+type SceneRays = NonNullable<ReturnType<typeof sceneRaysOf>>
+type Surfaces = NonNullable<WebgpuPagesRuntime['gpu']['surfaces']>
+type Reflection = NonNullable<WebgpuPagesRuntime['gpu']['reflection']>
+
+/** The passes over the pixels, each with a group of its own (two: the sets they read take turns), and their groups' labels. */
+type PixelPass = 'upsample' | 'accumulate' | 'bilateral'
+const PIXEL_LABELS: Readonly<Record<PixelPass, string>> = {
+  upsample: 'Trillion3D reservoir pixels upsample',
+  accumulate: 'Trillion3D reservoir pixels accumulate',
+  bilateral: 'Trillion3D reservoir pixels bilateral',
+}
+
+/** The groups of the chain a view keeps, made anew with its resources. */
+const newGroups = () => ({
+  trace: createCachedGroup(),
+  resample: createCachedGroup(),
+  upsample: createCachedGroup(2),
+  accumulate: createCachedGroup(2),
+  bilateral: createCachedGroup(2),
+})
+
+/** What the image reads, its kernels compiled and its resources made (`gatherReady`), and what its slots plan (`planSlots`): written over at each
+ *  image, nothing made. */
+interface Ready {
+  values: ReservoirValues
+  surfaces: Surfaces
+  reflection: Reflection
+  reflectionGroup: GPUBindGroup
+  rays: SceneRays
+  noise: GPUTextureView
+  light: LightAtlasFormat
+  resample: ReturnType<typeof resampleKernel>
+  pixels: ReturnType<typeof imageKernel>
+  trace: ReturnType<typeof traceKernel>
+  resources: ReservoirResources
+  validates: boolean
+  temporal: boolean
+  historyOk: boolean
+  /** The spatial passes the settings run. */
+  spatialPasses: number
+  accumulates: boolean
+  currentLight: LightSet
+  previousLight: LightSet
+  /** The pre-exposure of the image. */
+  pre: number
+}
+
+/** What the chain's groups bind besides their kernel's own: the slots' parameters, the blue noise, the two pools and the image's normals,
+ *  its vectors where they reach the last image, the cards' hit the rays read, the scene trace's tables, and the light sets of the pass
+ *  over the pixels being bound. Written over at each image; the resources each group names (`*Deps`) and the entries it is made from
+ *  are kept, the entries read only when a group is made again. */
+interface Binds {
+  resources: ReservoirResources
+  noise: GPUTextureView
+  normals: GPUTextureView
+  vectors: GPUTextureView
+  readonly reads: SurfaceHitReads
+  rays: SceneRays
+  pixelReads: LightSet
+  pixelWrites: LightSet
+  previousLight: LightSet
+  currentLight: LightSet
+  readonly traceDeps: unknown[]
+  readonly resampleDeps: unknown[]
+  readonly pixelDeps: unknown[]
+  readonly traceEntries: () => GPUBindGroupEntry[]
+  readonly resampleEntries: () => GPUBindGroupEntry[]
+  readonly pixelEntries: () => GPUBindGroupEntry[]
+}
+
+/** @internal What the gather holds of a view between images. */
+export interface Held {
   resources?: ReservoirResources
-  key: string
+  /** The image's size and the reduction asked the resources were made for (the reduction made may be larger): -1 where none is. */
+  width: number
+  height: number
+  factor: number
   /** The image number the last reservoirs and accumulation were made at, and the parity of the set they were written to. */
   lastImage: number
   /** The image the last reservoirs, then the last accumulated light, were written at (a pass switched off leaves its history behind). */
@@ -73,17 +160,71 @@ interface Held {
   /** The inverse of the view-projection the last lit image was drawn with, rewritten each image. */
   readonly inverse: Float64Array
   readonly params: ReturnType<typeof createParamBlock>
-  readonly groups: Record<string, ReturnType<typeof createCachedGroup>>
+  groups: ReturnType<typeof newGroups>
   sceneBinder?: ReturnType<typeof sceneTraceGroupBinder>
+  readonly ready: Ready
+  readonly binds: Binds
+  /** The groups the rays, the resampling and a pass over the pixels dispatch with, written over at each image. */
+  readonly traceGroups: GPUBindGroup[]
+  readonly resampleGroups: GPUBindGroup[]
+  readonly pixelGroups: GPUBindGroup[]
+  /** What the gather hands the lighting's words (`writeIndirectWords`), written over at each image. */
+  readonly words: IndirectSource
 }
-/** The reservoir gather's resources of a view let go with it (retired by `dispose`). */
-const held = viewState<Held>((state) => state.resources?.dispose())
 
-const heldOf = (rt: WebgpuPagesRuntime): Held => {
+/** The reservoir gather's resources of a view let go with it (retired by `dispose`), counted in the view's bytes. */
+const held = viewState<Held>(
+  (state) => state.resources?.dispose(),
+  (state) => state.resources?.bytes ?? 0,
+)
+
+/** The binds of a view, its closures made once: they read the record as it stands when a group is made. */
+function newBinds(): Binds {
+  const binds: Binds = {
+    resources: undefined!,
+    noise: undefined!,
+    normals: undefined!,
+    vectors: undefined!,
+    reads: {} as SurfaceHitReads,
+    rays: undefined!,
+    pixelReads: undefined!,
+    pixelWrites: undefined!,
+    previousLight: undefined!,
+    currentLight: undefined!,
+    traceDeps: [],
+    resampleDeps: [],
+    pixelDeps: [],
+    traceEntries: () => [
+      ...sharedEntries(binds),
+      ...dagReadGroupEntries(binds.rays.views),
+      ...surfaceHitCardsEntries(TRACE_TRACED_HIT, binds.reads.hit),
+    ],
+    resampleEntries: () => [...sharedEntries(binds), { binding: B.vectors, resource: binds.vectors }],
+    pixelEntries: () => [
+      ...sharedEntries(binds),
+      { binding: B.vectors, resource: binds.vectors },
+      ...lightEntries(B.lightIn, B.restIn, binds.pixelReads),
+      ...lightEntries(B.historyLight, B.historyRest, binds.previousLight, B.historyFrames),
+      ...lightEntries(
+        B.lightOut,
+        B.restOut,
+        binds.pixelWrites,
+        B.framesOut,
+        binds.currentLight.frames,
+      ),
+    ],
+  }
+  return binds
+}
+
+/** @internal The gather's state of the view `rt` draws, made at its first ask. */
+export const heldOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): Held => {
   let state = held.get(rt.gpu)
   if (!state) {
     state = {
-      key: '',
+      width: -1,
+      height: -1,
+      factor: -1,
       lastImage: NEVER_SEEN,
       temporalImage: NEVER_SEEN,
       accumulateImage: NEVER_SEEN,
@@ -93,7 +234,24 @@ const heldOf = (rt: WebgpuPagesRuntime): Held => {
       idle: 0,
       inverse: new Float64Array(16),
       params: createParamBlock(),
-      groups: {},
+      groups: newGroups(),
+      ready: {} as Ready,
+      binds: newBinds(),
+      traceGroups: [],
+      resampleGroups: [],
+      pixelGroups: [],
+      words: {
+        light: undefined!,
+        rough: undefined!,
+        open: undefined!,
+        reduction: 1,
+        alphaAnswers: true,
+        openTexture: false,
+        openReduction: 0,
+        openBent: false,
+        exposure: 1,
+        appliesOcclusion: false,
+      },
     }
     held.set(rt.gpu, state)
   }
@@ -101,113 +259,106 @@ const heldOf = (rt: WebgpuPagesRuntime): Held => {
 }
 
 /**
- * Writes the slots of an image's dispatches: what they share (the reservoir view, the image, the exposure, the limits, the cards' sampling, the sky light that leaks) and what each pass owns (`fill`). `values` are the
- * settings, `frame` the number the reservoirs of this image are placed with, `last` the one of the last image, `pre` the pre-exposure of this image and of the last.
+ * Writes the fields every dispatch's slot shares in the slot of the first rays, the one every image dispatches, which the other slots the
+ * image dispatches copy (`copyCommon`): the reservoir view, the image, the exposure, the limits, the cards' sampling, the sky light that leaks;
+ * the fields a pass owns left neutral, each pass's written after (`planSlots`). `frame` is the number the reservoirs of this image are placed
+ * with, `last` the one of the last image, `pre` and `previous` the pre-exposure of this image and of the last. By index: nothing made.
  */
-function fillParams(
+function writeCommon(
   state: Held,
   resources: ReservoirResources,
   values: ReservoirValues,
-  common: {
-    frame: number
-    last: number
-    pre: readonly [number, number]
-    inverse: Float64Array
-    depthBias: number
-    minHit: number
-    avoid: number
-  },
+  frame: number,
+  last: number,
+  pre: number,
+  previous: number,
+  rays: SceneRays,
 ) {
   const { floats, words } = state.params
-  const [rw, rh] = resources.reduced
+  const slot = PARAM_SLOT.rays
+  const rw = resources.reduced[0]
   const maxTrace = values.screenProbeMaxTraceDistance
   const leakDistance = Math.min(values.screenProbeFullSkylightLeakingDistance, maxTrace)
-  for (let slot = 0; slot < PARAM_SLOT.count; slot++) {
-    const at = (field: keyof typeof RESERVOIR_PARAMS.at) => wordOf(slot, field)
-    words.set([rw, rh, resources.factor, common.frame], at('size'))
-    words.set([resources.size[0], resources.size[1], common.last, 0], at('image'))
-    floats.set(
-      [
-        common.pre[0],
-        common.pre[0] / common.pre[1],
-        values.reservoirGatherMaxRayIntensity,
-        maxTrace,
-      ],
-      at('exposure'),
-    )
-    floats.set(
-      [
-        values.reservoirGatherResamplingDepthErrorThreshold,
-        Math.cos(values.reservoirGatherResamplingAngleThreshold * DEG2RAD),
-        0,
-        0,
-      ],
-      at('threshold'),
-    )
-    floats.set(
-      [
-        values.reservoirGatherSpatialResamplingKernelRadius * rw,
-        values.reservoirGatherSpatialResamplingOcclusionScreenTraceDistance,
-        values.reservoirGatherSpatialResamplingNumSamples,
-        0,
-      ],
-      at('spatial'),
-    )
-    const method = UPSAMPLE_METHODS.indexOf(values.reservoirGatherUpsampleMethod)
-    floats.set(
-      [
-        method,
-        values.reservoirGatherUpsampleKernelSize,
-        values.reservoirGatherUpsampleNumSamples,
-        // The passthrough computes no variance of its own: only the disocclusions the accumulation finds are blurred.
-        values.reservoirGatherBilateralFilter ? 1 : 0,
-      ],
-      at('upsample'),
-    )
-    const speed = 1 / Math.sqrt(clamp(values.screenProbeUpdateSpeed, 0.5, 8))
-    floats.set(
-      [
-        Math.max(1, Math.round(values.reservoirGatherTemporalMaxFramesAccumulated * speed)),
-        values.reservoirGatherTemporalDistanceThreshold,
-        0,
-        0,
-      ],
-      at('accumulate'),
-    )
-    floats.set(
-      [
-        values.reservoirGatherBilateralFilterSpatialKernelRadius,
-        values.reservoirGatherBilateralFilterNumSamples,
-        values.reservoirGatherBilateralFilterDepthWeightScale,
-        values.reservoirGatherBilateralFilterNormalAngleThresholdScale,
-      ],
-      at('bilateral'),
-    )
-    floats.set(
-      [values.reservoirGatherBilateralFilterStrongBlurVarianceThreshold, 0, 0, 0],
-      at('strong'),
-    )
-    floats.set([common.depthBias, common.minHit, common.avoid, 0], at('trace'))
-    floats.set(
-      [values.screenProbeSkylightLeakingRoughness, 1 / Math.max(leakDistance, 1e-6), 0, 0],
-      at('leak'),
-    )
-    floats.set(common.inverse, at('previousInverse'))
-  }
+  let at = wordOf(slot, 'size')
+  words[at] = rw
+  words[at + 1] = resources.reduced[1]
+  words[at + 2] = resources.factor
+  words[at + 3] = frame
+  at = wordOf(slot, 'image')
+  words[at] = resources.size[0]
+  words[at + 1] = resources.size[1]
+  words[at + 2] = last
+  words[at + 3] = 0
+  at = wordOf(slot, 'sets')
+  words.fill(0, at, at + 4)
+  at = wordOf(slot, 'exposure')
+  floats[at] = pre
+  floats[at + 1] = pre / previous
+  floats[at + 2] = values.reservoirGatherMaxRayIntensity
+  floats[at + 3] = maxTrace
+  at = wordOf(slot, 'threshold')
+  floats[at] = values.reservoirGatherResamplingDepthErrorThreshold
+  floats[at + 1] = Math.cos(values.reservoirGatherResamplingAngleThreshold * DEG2RAD)
+  floats[at + 2] = 0
+  floats[at + 3] = 0
+  at = wordOf(slot, 'spatial')
+  floats[at] = values.reservoirGatherSpatialResamplingKernelRadius * rw
+  floats[at + 1] = values.reservoirGatherSpatialResamplingOcclusionScreenTraceDistance
+  floats[at + 2] = values.reservoirGatherSpatialResamplingNumSamples
+  floats[at + 3] = 0
+  at = wordOf(slot, 'upsample')
+  floats[at] = UPSAMPLE_METHODS.indexOf(values.reservoirGatherUpsampleMethod)
+  floats[at + 1] = values.reservoirGatherUpsampleKernelSize
+  floats[at + 2] = values.reservoirGatherUpsampleNumSamples
+  // The passthrough computes no variance of its own: only the disocclusions the accumulation finds are blurred.
+  floats[at + 3] = values.reservoirGatherBilateralFilter ? 1 : 0
+  const speed = 1 / Math.sqrt(clamp(values.screenProbeUpdateSpeed, 0.5, 8))
+  at = wordOf(slot, 'accumulate')
+  floats[at] = Math.max(1, Math.round(values.reservoirGatherTemporalMaxFramesAccumulated * speed))
+  floats[at + 1] = values.reservoirGatherTemporalDistanceThreshold
+  floats[at + 2] = 0
+  floats[at + 3] = 0
+  at = wordOf(slot, 'bilateral')
+  floats[at] = values.reservoirGatherBilateralFilterSpatialKernelRadius
+  floats[at + 1] = values.reservoirGatherBilateralFilterNumSamples
+  floats[at + 2] = values.reservoirGatherBilateralFilterDepthWeightScale
+  floats[at + 3] = values.reservoirGatherBilateralFilterNormalAngleThresholdScale
+  at = wordOf(slot, 'strong')
+  floats[at] = values.reservoirGatherBilateralFilterStrongBlurVarianceThreshold
+  floats[at + 1] = 0
+  floats[at + 2] = 0
+  floats[at + 3] = 0
+  at = wordOf(slot, 'trace')
+  floats[at] = rays.depthBias
+  floats[at + 1] = rays.minHitDistance
+  floats[at + 2] = rays.selfIntersections
+  floats[at + 3] = 0
+  at = wordOf(slot, 'leak')
+  floats[at] = values.screenProbeSkylightLeakingRoughness
+  floats[at + 1] = 1 / Math.max(leakDistance, 1e-6)
+  floats[at + 2] = 0
+  floats[at + 3] = 0
+  floats.set(state.inverse, wordOf(slot, 'previousInverse'))
 }
 
-/** The fields of the slot `slot` set apart from the common ones. */
-function fill(
-  state: Held,
-  slot: number,
-  fields: Partial<Record<'sets' | 'history' | 'trace' | 'spatial', readonly number[]>>,
-) {
-  const { floats, words } = state.params
-  if (fields.sets) words.set(fields.sets, wordOf(slot, 'sets'))
-  if (fields.history) words[wordOf(slot, 'image') + 3] = fields.history[0]!
-  if (fields.trace) floats[wordOf(slot, 'trace') + 3] = fields.trace[0]!
-  if (fields.spatial) floats[wordOf(slot, 'spatial') + 3] = fields.spatial[0]!
+/** The shared fields of the slot `slot` copied from the first rays' (`writeCommon`), before the pass's own are written. */
+function copyCommon(state: Held, slot: number) {
+  const from = PARAM_SLOT.rays * SLOT_WORDS
+  state.params.words.copyWithin(slot * SLOT_WORDS, from, from + SLOT_WORDS)
 }
+
+/** The sets the slot `slot` reads (`read`), writes (`write`) and keeps of the last image (`last`). */
+function writeSets(state: Held, slot: number, read: number, write: number, last: number) {
+  const { words } = state.params
+  const at = wordOf(slot, 'sets')
+  words[at] = read
+  words[at + 1] = write
+  words[at + 2] = last
+  words[at + 3] = 0
+}
+
+/** The dynamic offset of group 0, written at each dispatch: no list made for it. */
+const SLOT_OFFSET = new Uint32Array(1)
 
 /** A dispatch over `x` by `y` workgroups of `pipeline` in `pass`, group 0 read at the parameter slot `slot`, then the reflection group and, where it has one, the scene trace's. */
 function dispatch(
@@ -218,7 +369,8 @@ function dispatch(
   size: readonly [number, number],
 ) {
   pass.setPipeline(pipeline)
-  pass.setBindGroup(0, groups[0]!, [slot * PARAM_SLOT_BYTES])
+  SLOT_OFFSET[0] = slot * PARAM_SLOT_BYTES
+  pass.setBindGroup(0, groups[0]!, SLOT_OFFSET, 0, 1)
   for (let at = 1; at < groups.length; at++) pass.setBindGroup(at, groups[at]!)
   pass.dispatchWorkgroups(ceilDiv(size[0], 8), ceilDiv(size[1], 8))
 }
@@ -246,28 +398,55 @@ export function askReservoirGather(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return answered(resample) && answered(pixels) && (!trace || answered(trace))
 }
 
-/** The resources at the size of the image and the reduction asked: the held ones, else made (at a larger reduction where the pools pass the device's limits, none past `MAX_FACTOR`); the history starts over when they are made. */
+/** The largest reduction the resources are made at where the pools pass the device's limits. */
 const MAX_FACTOR = 8
-const reservoirResourcesOf = (
-  rt: WebgpuPagesRuntime,
+
+/** @internal The resources at the size of the image and the reduction asked: the held ones, else made — at a larger reduction where the
+ *  pools pass the device's limits, none past `MAX_FACTOR` —, admitted by the device's budget, the held ones' bytes credited
+ *  (`ledgerAdmitted`): none where it refuses them, the pixels then take the sky light's irradiance. The history starts over when they are
+ *  made. */
+export function reservoirResourcesOf(
+  rt: Pick<WebgpuPagesRuntime, 'gpu'>,
   device: GPUDevice,
   state: Held,
   factor: number,
-) => {
-  const [w, h] = rt.gpu.targetSize
-  const key = `${w}x${h}:${factor}`
-  if (state.key !== key) {
+) {
+  const size = rt.gpu.targetSize
+  const width = size[0],
+    height = size[1]
+  if (state.width === width && state.height === height && state.factor === factor)
+    return state.resources
+  state.width = width
+  state.height = height
+  state.factor = factor
+  // The reduction goes up until the pools fit the device's largest storage buffer.
+  let reduction = factor
+  while (reduction <= MAX_FACTOR && !reservoirPoolsFit(device, width, height, reduction))
+    reduction++
+  if (reduction > MAX_FACTOR) {
     state.resources?.dispose()
-    // The reduction goes up until the pools fit the device's largest storage buffer.
     state.resources = undefined
-    for (let reduction = factor; reduction <= MAX_FACTOR && !state.resources; reduction++)
-      state.resources = createReservoirResources(device, [w, h], reduction)
-    state.key = key
-    state.lastImage = NEVER_SEEN
-    for (const name of Object.keys(state.groups)) delete state.groups[name]
-  }
+  } else
+    state.resources = ledgerAdmitted(device, {
+      held: state.resources,
+      asked: reservoirBytes(width, height, reduction),
+      what: 'the reservoir gather',
+      make: () => createReservoirResources(device, [width, height], reduction),
+    }).value
+  state.lastImage = NEVER_SEEN
+  state.groups = newGroups()
   return state.resources
 }
+
+/** The entries every group of the chain binds: the slots' parameters, the blue noise, the two pools and the image's normals. Made only
+ *  when a group is made again. */
+const sharedEntries = ({ resources, noise, normals }: Binds): GPUBindGroupEntry[] => [
+  { binding: B.params, resource: { buffer: resources.params, size: PARAM_SLOT_BYTES } },
+  { binding: B.blue, resource: noise },
+  { binding: B.poolA, resource: { buffer: resources.pools[0] } },
+  { binding: B.poolB, resource: { buffer: resources.pools[1] } },
+  { binding: B.normals, resource: normals },
+]
 
 /** The entries that bind a light set's colour at `light` and rough specular at `rest` and, where `framesAt` is given, its frames (`frames`, else the set's own) there. */
 const lightEntries = (
@@ -288,6 +467,7 @@ const lightEntries = (
  * without history, a cleared history), the spatial passes, the upsampling and integration to the pixels, the temporal accumulation, the bilateral filter, then the one write of the lighting's words
  * (`writeIndirectWords`). Nothing while a kernel compiles or the frame lacks the scene trace of the image, the cards, the surfaces or the vectors' reach: the lighting then takes the sky light's irradiance.
  * Nothing either, the gather idle, where the bounce does not light the image (`bounceLitImage`): the image of `bounce: false` is the sky light's.
+ * An image allocates nothing: what it reads, plans and binds is written over in records the view keeps.
  */
 export function encodeReservoirGather(
   rt: WebgpuPagesRuntime,
@@ -297,49 +477,27 @@ export function encodeReservoirGather(
   if (!bounceLitImage(rt)) return idleReservoirGather(rt)
   const state = heldOf(rt)
   state.idle = 0
-  const ready = gatherReady(rt, device, state)
-  if (!ready) return
-  const { values, surfaces, reflection, reflectionGroup, rays, noise, light } = ready
-  const { resample, pixels, trace, resources } = ready
+  if (!gatherReady(rt, device, state)) return
+  const r = state.ready
+  const { resources } = r
   const image = rt.run.frame
   const pre = preExposureOf(rt)
-  const reach = vectorsReach(reflection.lit.held, reflection.frame.image ?? NEVER_SEEN)
+  r.pre = pre.now
+  const reach = vectorsReach(r.reflection.lit.held, r.reflection.frame.image ?? NEVER_SEEN)
   const continues = state.lastImage === image - 1 && reach
-  fillImageParams(state, resources, values, rays, reflection.lit.held.viewProjection, image, pre)
-  const plan = planSlots(rt, state, values, image, continues)
+  fillImageParams(state, r.values, r.rays, r.reflection.lit.held.viewProjection, image, pre)
+  planSlots(state, r.values, image, continues, rt.bounce.historyLost)
   device.queue.writeBuffer(resources.params, 0, state.params.bytes)
-
-  const binds = bindsOf(rt, device, state, resources, noise, surfaces, reflection, reach, light)
-  const traceGroup = traceGroupOf(binds, trace, rays)
-  state.sceneBinder ??= sceneTraceGroupBinder(device)
-  const sceneGroup = state.sceneBinder(
-    trace.layouts[TRACE_TRACED_SCENE.group]!,
-    rays.sceneTrace,
-    TRACE_TRACED_SCENE.first,
-  )
-  const resampleGroup = resampleGroupOf(binds, resample)
-
   // The textures of light: the history of the last image is read, this image's written (the sets alternate, so a group is kept for each); a pass binds the ones it does not use all the same, clear of the ones it writes.
-  const previousLight = resources.history[state.turn]
-  const currentLight = resources.history[1 - state.turn]
-  return finish(rt, device, encoder, state, resources, {
-    trace,
-    resample,
-    pixels,
-    traceGroups: [traceGroup, reflectionGroup, sceneGroup],
-    resampleGroups: [resampleGroup, reflectionGroup],
-    pixelGroup: pixelGroupOf(binds, pixels, previousLight, currentLight),
-    reflectionGroup,
-    ...plan,
-    values,
-    currentLight,
-    previousLight,
-    pre,
-  })
+  r.previousLight = resources.history[state.turn]
+  r.currentLight = resources.history[1 - state.turn]
+  bindGroups(rt, device, state, reach)
+  finish(rt, device, encoder, state)
 }
 
-/** What the gather reads this image, its kernels compiled and its resources made at the image's size (`encodeReservoirGather`):
- *  none while a kernel compiles or the frame lacks the scene trace of the image, the cards, the surfaces or the blue noise. */
+/** What the gather reads this image, its kernels compiled and its resources made at the image's size, written in the view's record
+ *  (`Held.ready`): whether it has all of it — none while a kernel compiles or the frame lacks the scene trace of the image, the cards,
+ *  the surfaces or the blue noise. */
 function gatherReady(rt: WebgpuPagesRuntime, device: GPUDevice, state: Held) {
   const values = screenProbeSettingsOf(rt).values
   const { surfaces } = rt.gpu
@@ -351,34 +509,33 @@ function gatherReady(rt: WebgpuPagesRuntime, device: GPUDevice, state: Held) {
   // The kernels that do not depend on the scene trace compile from the first image, whatever the guard below holds back.
   const resample = resampleKernel(device)
   const pixels = imageKernel(device)
-  if (!surfaces || !reflection || !reflectionGroup || !rays || !noise) return undefined
+  if (!surfaces || !reflection || !reflectionGroup || !rays || !noise) return false
   const trace = traceOf(rays.sceneTrace.maskHold, device, light)
-  if (!trace?.ready || !resample.ready || !pixels.ready) return undefined
+  if (!trace?.ready || !resample.ready || !pixels.ready) return false
   const resources = reservoirResourcesOf(rt, device, state, values.reservoirGatherDownsampleFactor)
-  if (!resources) return undefined
-  return {
-    values,
-    surfaces,
-    reflection,
-    reflectionGroup,
-    rays,
-    noise,
-    light,
-    resample,
-    pixels,
-    trace,
-    resources,
-  }
+  if (!resources) return false
+  const r = state.ready
+  r.values = values
+  r.surfaces = surfaces
+  r.reflection = reflection
+  r.reflectionGroup = reflectionGroup
+  r.rays = rays
+  r.noise = noise.view
+  r.light = light
+  r.resample = resample
+  r.pixels = pixels
+  r.trace = trace
+  r.resources = resources
+  return true
 }
 
-/** The image's own words of the slots (`fillParams`): the number its reservoirs are placed with and the last image's — the fixed
- *  jitter index where the settings fix one —, the pre-exposure now and before, the inverse of the view and projection the last lit
- *  image was drawn with (`viewProjection`), and the rays' depth bias, shortest hit and self intersections. */
-function fillImageParams(
+/** @internal The image's own words of the slots: the number its reservoirs are placed with and the last image's — the fixed jitter index where the
+ *  settings fix one —, the pre-exposure now and before, the inverse of the view and projection the last lit image was drawn with
+ *  (`viewProjection`), and the rays' depth bias, shortest hit and self intersections (`writeCommon`). */
+export function fillImageParams(
   state: Held,
-  resources: ReservoirResources,
   values: ReservoirValues,
-  rays: NonNullable<ReturnType<typeof sceneRaysOf>>,
+  rays: SceneRays,
   viewProjection: Parameters<typeof invertMatrix4>[1],
   image: number,
   pre: ReturnType<typeof preExposureOf>,
@@ -386,29 +543,23 @@ function fillImageParams(
   const fixed = values.reservoirGatherFixedJitterIndex
   const frame = fixed >= 0 ? fixed : image
   const last = fixed >= 0 ? fixed : image - 1
-  const previousInverse = state.inverse
-  if (!invertMatrix4(previousInverse, viewProjection)) previousInverse.fill(0)
-  fillParams(state, resources, values, {
-    frame,
-    last,
-    pre: [pre.now, pre.previous],
-    inverse: previousInverse,
-    depthBias: rays.depthBias,
-    minHit: rays.minHitDistance,
-    avoid: rays.selfIntersections,
-  })
+  if (!invertMatrix4(state.inverse, viewProjection)) state.inverse.fill(0)
+  writeCommon(state, state.ready.resources, values, frame, last, pre.now, pre.previous, rays)
 }
 
-/** The slots of the dispatches (`fill`): the sets each pass reads and writes, the temporal resampling's history — kept where the
- *  last image gathered and no reset is asked — and the passes it validates, the spatial passes, and whether the accumulation reads
- *  its history. What the dispatches run. */
-function planSlots(
-  rt: WebgpuPagesRuntime,
+/** @internal The slots of the dispatches the image runs, each the shared fields copied (`copyCommon`) then its own written: the sets each pass reads and
+ *  writes, the temporal resampling's history — kept where the last image gathered and no reset is asked — and the passes it validates, the
+ *  spatial passes, and whether the accumulation reads its history (`historyLost`, a great change of the lighting, drops it). What the
+ *  dispatches run, in the view's record (`Held.ready`). */
+export function planSlots(
   state: Held,
   values: ReservoirValues,
   image: number,
   continues: boolean,
+  historyLost: boolean,
 ) {
+  const r = state.ready
+  const { words, floats } = state.params
   const temporal = values.reservoirGatherTemporalResampling
   const history = RESERVOIR_SET.history
   const previousSet = history[state.turn]
@@ -424,187 +575,183 @@ function planSlots(
     historyOk &&
     values.reservoirGatherValidateTemporalReservoirsEveryNFrames > 0 &&
     image % values.reservoirGatherValidateTemporalReservoirsEveryNFrames === 0
-
-  fill(state, PARAM_SLOT.validate, { sets: [0, 0, previousSet, 0], trace: [1] })
-  fill(state, PARAM_SLOT.rays, { sets: [0, RESERVOIR_SET.rays, 0, 0], trace: [0] })
-  fill(state, PARAM_SLOT.temporal, {
-    sets: [RESERVOIR_SET.rays, currentSet, previousSet, 0],
-    history: [1],
-  })
-  const first: number = temporal && historyOk ? currentSet : RESERVOIR_SET.rays
-  const { spatialSets, final } = spatialSlots(state, values, first)
-  fill(state, PARAM_SLOT.upsample, { sets: [final, 0, 0, 0] })
-  const accumulates = values.reservoirGatherTemporal
-  // A great change of the lighting (`bounce.historyLost`) also drops the accumulated light.
-  const accumulateHistory =
-    continues &&
-    state.accumulateImage === image - 1 &&
-    !values.reservoirGatherClearHistoryEveryFrame &&
-    !rt.bounce.historyLost
-  fill(state, PARAM_SLOT.accumulate, { history: [accumulateHistory ? 1 : 0] })
-  return { validates, temporal, historyOk, spatialSets, accumulates }
-}
-
-/** The slots of the spatial passes the settings run, each reading the set the one before wrote, the first `first`: the sets they
- *  read, and the one the last wrote. */
-function spatialSlots(state: Held, values: ReservoirValues, first: number) {
-  let final = first
+  if (validates) {
+    copyCommon(state, PARAM_SLOT.validate)
+    writeSets(state, PARAM_SLOT.validate, 0, 0, previousSet)
+    floats[wordOf(PARAM_SLOT.validate, 'trace') + 3] = 1
+  }
+  if (temporal) {
+    copyCommon(state, PARAM_SLOT.temporal)
+    writeSets(state, PARAM_SLOT.temporal, RESERVOIR_SET.rays, currentSet, previousSet)
+    words[wordOf(PARAM_SLOT.temporal, 'image') + 3] = 1
+  }
+  // The spatial passes the settings run, each reading the set the one before wrote, the first the temporal resampling's where it kept a history.
+  let final: number = temporal && historyOk ? currentSet : RESERVOIR_SET.rays
   const passes = values.reservoirGatherSpatialResampling
     ? values.reservoirGatherSpatialResamplingNumPasses
     : 0
-  const spatialSets: number[] = []
   for (let pass = 0; pass < passes; pass++) {
+    const slot = PARAM_SLOT.spatial + pass
     const out = final === RESERVOIR_SET.rays ? RESERVOIR_SET.spatial : RESERVOIR_SET.rays
-    fill(state, PARAM_SLOT.spatial + pass, { sets: [final, out, 0, 0], spatial: [pass] })
-    spatialSets.push(final)
+    copyCommon(state, slot)
+    writeSets(state, slot, final, out, 0)
+    floats[wordOf(slot, 'spatial') + 3] = pass
     final = out
   }
-  return { spatialSets, final }
+  copyCommon(state, PARAM_SLOT.upsample)
+  writeSets(state, PARAM_SLOT.upsample, final, 0, 0)
+  const accumulates = values.reservoirGatherTemporal
+  if (accumulates) {
+    const accumulateHistory =
+      continues &&
+      state.accumulateImage === image - 1 &&
+      !values.reservoirGatherClearHistoryEveryFrame &&
+      !historyLost
+    copyCommon(state, PARAM_SLOT.accumulate)
+    words[wordOf(PARAM_SLOT.accumulate, 'image') + 3] = accumulateHistory ? 1 : 0
+  }
+  if (values.reservoirGatherBilateralFilter) copyCommon(state, PARAM_SLOT.bilateral)
+  // The first rays' own fields last: their slot is the one the others copied.
+  writeSets(state, PARAM_SLOT.rays, 0, RESERVOIR_SET.rays, 0)
+  r.validates = validates
+  r.temporal = temporal
+  r.historyOk = historyOk
+  r.spatialPasses = passes
+  r.accumulates = accumulates
 }
 
-/** What the chain's groups bind besides their kernel's own (`encodeReservoirGather`): the slots' parameters, the blue noise, the
- *  two pools and the image's normals (`shared`), its vectors where they reach the last image, and the cards' hit the rays read;
- *  each group held by its name in the view's state (`groupOf`). */
-function bindsOf(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  state: Held,
-  resources: ReservoirResources,
-  blue: { readonly view: GPUTextureView },
-  surfaces: NonNullable<WebgpuPagesRuntime['gpu']['surfaces']>,
-  reflection: NonNullable<WebgpuPagesRuntime['gpu']['reflection']>,
-  reach: boolean,
-  light: LightAtlasFormat,
-) {
-  const noise = blue.view
-  const frames = surfaces.views()
-  const normals = frames[NORMALS_VIEW]
-  const vectors = (reach && screenProbeVectors(rt)) || reflection.noVectors
-  const hit = surfaceHitReads(rt, device, undefined, light).hit
-  const [poolRays, poolHistory] = resources.pools
-  const shared = (): GPUBindGroupEntry[] => [
-    { binding: B.params, resource: { buffer: resources.params, size: PARAM_SLOT_BYTES } },
-    { binding: B.blue, resource: noise },
-    { binding: B.poolA, resource: { buffer: poolRays } },
-    { binding: B.poolB, resource: { buffer: poolHistory } },
-    { binding: B.normals, resource: normals },
-  ]
-  const groupOf = (name: string, depth = 1) => (state.groups[name] ??= createCachedGroup(depth))
-  return { device, resources, noise, normals, vectors, hit, shared, groupOf }
-}
-
-/** What the chain's groups bind (`bindsOf`). */
-type GatherBinds = ReturnType<typeof bindsOf>
-
-/** The group the rays are traced with: the shared entries, the scene's nodes, frames, worlds and tree, and the cards' hit. */
-const traceGroupOf = (
-  { device, resources, noise, normals, hit, shared, groupOf }: GatherBinds,
-  trace: ReturnType<typeof traceKernel>,
-  rays: NonNullable<ReturnType<typeof sceneRaysOf>>,
-) =>
-  groupOf('trace')(
+/** The groups the chain dispatches with this image (`Held.traceGroups`, `resampleGroups`), what they bind written in the view's record
+ *  (`Held.binds`): each made again only where a resource it names moved. */
+function bindGroups(rt: WebgpuPagesRuntime, device: GPUDevice, state: Held, reach: boolean) {
+  const r = state.ready
+  const b = state.binds
+  const frames = r.surfaces.views()
+  b.resources = r.resources
+  b.noise = r.noise
+  b.normals = frames[NORMALS_VIEW]!
+  b.vectors = (reach && screenProbeVectors(rt)) || r.reflection.noVectors
+  b.rays = r.rays
+  const hit = surfaceHitReads(rt, device, b.reads, r.light).hit
+  b.previousLight = r.previousLight
+  b.currentLight = r.currentLight
+  const trace = b.traceDeps
+  trace[0] = b.resources
+  trace[1] = b.noise
+  trace[2] = b.normals
+  trace[3] = r.rays.views.nodes
+  trace[4] = r.rays.views.frames
+  trace[5] = r.rays.views.worlds
+  trace[6] = r.rays.views.tree
+  trace[7] = hit.tables
+  trace[8] = hit.depth
+  trace[9] = hit.final
+  trace[10] = hit.instances
+  state.sceneBinder ??= sceneTraceGroupBinder(device)
+  const traceGroups = state.traceGroups
+  traceGroups[0] = state.groups.trace(
     device,
-    trace.layouts[0]!,
-    [
-      resources,
-      noise,
-      normals,
-      rays.views.nodes,
-      rays.views.frames,
-      rays.views.worlds,
-      rays.views.tree,
-      hit.tables,
-      hit.depth,
-      hit.final,
-      hit.instances,
-    ],
-    () => [
-      ...shared(),
-      ...dagReadGroupEntries(rays.views),
-      ...surfaceHitCardsEntries(TRACE_TRACED_HIT, hit),
-    ],
+    r.trace.layouts[0]!,
+    trace,
+    b.traceEntries,
     'Trillion3D reservoir rays',
   )
-
-/** The group the resampling reads: the shared entries and the image's vectors. */
-const resampleGroupOf = (
-  { device, resources, noise, normals, vectors, shared, groupOf }: GatherBinds,
-  resample: ReturnType<typeof resampleKernel>,
-) =>
-  groupOf('resample')(
+  traceGroups[1] = r.reflectionGroup
+  traceGroups[2] = state.sceneBinder(
+    r.trace.layouts[TRACE_TRACED_SCENE.group]!,
+    r.rays.sceneTrace,
+    TRACE_TRACED_SCENE.first,
+  )
+  const resample = b.resampleDeps
+  resample[0] = b.resources
+  resample[1] = b.noise
+  resample[2] = b.normals
+  resample[3] = b.vectors
+  state.resampleGroups[0] = state.groups.resample(
     device,
-    resample.layouts[0]!,
-    [resources, noise, normals, vectors],
-    () => [...shared(), { binding: B.vectors, resource: vectors }],
+    r.resample.layouts[0]!,
+    resample,
+    b.resampleEntries,
     'Trillion3D reservoir resampling',
   )
-
-/** The group of a pass over the pixels, named `name`, that reads `reads` and writes `writes`, the last image's light and this
- *  image's bound all the same. */
-const pixelGroupOf =
-  (
-    { device, resources, noise, normals, vectors, shared, groupOf }: GatherBinds,
-    pixels: ReturnType<typeof imageKernel>,
-    previousLight: LightSet,
-    currentLight: LightSet,
-  ) =>
-  (name: string, reads: LightSet, writes: LightSet) =>
-    groupOf(name, 2)(
-      device,
-      pixels.layouts[0]!,
-      [resources, noise, normals, vectors, reads, writes, previousLight, currentLight],
-      () => [
-        ...shared(),
-        { binding: B.vectors, resource: vectors },
-        ...lightEntries(B.lightIn, B.restIn, reads),
-        ...lightEntries(B.historyLight, B.historyRest, previousLight, B.historyFrames),
-        ...lightEntries(B.lightOut, B.restOut, writes, B.framesOut, currentLight.frames),
-      ],
-      `Trillion3D reservoir pixels ${name}`,
-    )
-
-/** What `encodeReservoirGather` has made ready for the dispatches. */
-interface Ready {
-  trace: ReturnType<typeof traceKernel>
-  resample: ReturnType<typeof resampleKernel>
-  pixels: ReturnType<typeof imageKernel>
-  traceGroups: readonly GPUBindGroup[]
-  resampleGroups: readonly GPUBindGroup[]
-  pixelGroup: (name: string, reads: LightSet, writes: LightSet) => GPUBindGroup
-  reflectionGroup: GPUBindGroup
-  validates: boolean
-  temporal: boolean
-  historyOk: boolean
-  spatialSets: readonly number[]
-  accumulates: boolean
-  values: ReservoirValues
-  currentLight: LightSet
-  previousLight: LightSet
-  pre: ReturnType<typeof preExposureOf>
+  state.resampleGroups[1] = r.reflectionGroup
 }
 
-/** The dispatches of the chain, then the lighting's words from the light it ends with. */
-function finish(
-  rt: WebgpuPagesRuntime,
+/** The groups of the pass over the pixels `name`, which reads `reads` and writes `writes`, the last image's light and this image's bound
+ *  all the same, in the view's pair (`Held.pixelGroups`). */
+function pixelGroups(
   device: GPUDevice,
-  encoder: GPUCommandEncoder,
   state: Held,
-  resources: ReservoirResources,
-  r: Ready,
+  name: PixelPass,
+  reads: LightSet,
+  writes: LightSet,
 ) {
+  const r = state.ready
+  const b = state.binds
+  b.pixelReads = reads
+  b.pixelWrites = writes
+  const deps = b.pixelDeps
+  deps[0] = b.resources
+  deps[1] = b.noise
+  deps[2] = b.normals
+  deps[3] = b.vectors
+  deps[4] = reads
+  deps[5] = writes
+  deps[6] = b.previousLight
+  deps[7] = b.currentLight
+  const pair = state.pixelGroups
+  pair[0] = state.groups[name](
+    device,
+    r.pixels.layouts[0]!,
+    deps,
+    b.pixelEntries,
+    PIXEL_LABELS[name],
+  )
+  pair[1] = r.reflectionGroup
+  return pair
+}
+
+/** The dispatches of the chain the view's record plans (`Held.ready`), then the lighting's words from the light it ends with. */
+function finish(rt: WebgpuPagesRuntime, device: GPUDevice, encoder: GPUCommandEncoder, state: Held) {
+  const r = state.ready
   const pass = encoder.beginComputePass({ label: 'Trillion3D reservoir gather' })
+  const result = dispatchChain(device, pass, state)
+  pass.end()
+  state.lastImage = rt.run.frame
+  if (r.temporal) state.temporalImage = rt.run.frame
+  if (r.accumulates) state.accumulateImage = rt.run.frame
+  state.turn = (1 - state.turn) as 0 | 1
+  // The short-range occlusion the spatial filtering lacks (`reservoirGatherShortRangeAO`), which the lighting then applies to the light; none where the pass searches none.
+  const occlusion = encodeReservoirOcclusion(rt, encoder)
+  const words = state.words
+  words.light = result.light
+  words.rough = result.rest
+  words.open = occlusion?.view ?? result.light
+  words.openTexture = !!occlusion
+  words.openReduction = occlusion?.reduction ?? 0
+  words.openBent = occlusion?.bent ?? false
+  // The light is written under the image's pre-exposure: the words are under the cached lighting's.
+  words.exposure = cachedLightingPreExposureOf(rt) / r.pre
+  words.appliesOcclusion = !!occlusion
+  writeIndirectWords(rt, device, encoder, words)
+}
+
+/** @internal The dispatches of the chain the view's record plans (`Held.ready`) in `pass`, the groups of the passes over the pixels made
+ *  again where what they bind moved (`pixelGroups`): the light set it ends with. Allocation-free (`reservoirGatherAlloc.test.ts`). */
+export function dispatchChain(device: GPUDevice, pass: GPUComputePassEncoder, state: Held) {
+  const r = state.ready
+  const { resources } = r
   if (r.validates)
     dispatch(
       pass,
       r.trace.pipeline(RESERVOIR_TRACE_ENTRY),
-      r.traceGroups,
+      state.traceGroups,
       PARAM_SLOT.validate,
       resources.reduced,
     )
   dispatch(
     pass,
     r.trace.pipeline(RESERVOIR_TRACE_ENTRY),
-    r.traceGroups,
+    state.traceGroups,
     PARAM_SLOT.rays,
     resources.reduced,
   )
@@ -613,76 +760,60 @@ function finish(
     dispatch(
       pass,
       r.resample.pipeline(entry),
-      r.resampleGroups,
+      state.resampleGroups,
       PARAM_SLOT.temporal,
       resources.reduced,
     )
   }
-  r.spatialSets.forEach((_, at) =>
+  for (let at = 0; at < r.spatialPasses; at++)
     dispatch(
       pass,
       r.resample.pipeline(RESAMPLE_ENTRIES.spatial),
-      r.resampleGroups,
+      state.resampleGroups,
       PARAM_SLOT.spatial + at,
       resources.reduced,
-    ),
-  )
-  const pixelGroups = (name: string, reads: LightSet, writes: LightSet) =>
-    [r.pixelGroup(name, reads, writes), r.reflectionGroup] as const
+    )
   const size = resources.size
-  const pixelKernel = (
-    entry: (typeof IMAGE_ENTRIES)[keyof typeof IMAGE_ENTRIES],
-    groups: readonly GPUBindGroup[],
-    slot: number,
-  ) => dispatch(pass, r.pixels.pipeline(entry), groups, slot, size)
   let result: LightSet = resources.upsampled
   // The upsampling reads no light: it binds the last image's, clear of the textures it writes.
-  pixelKernel(
-    IMAGE_ENTRIES.upsample,
-    pixelGroups('upsample', r.previousLight, resources.upsampled),
+  dispatch(
+    pass,
+    r.pixels.pipeline(IMAGE_ENTRIES.upsample),
+    pixelGroups(device, state, 'upsample', r.previousLight, resources.upsampled),
     PARAM_SLOT.upsample,
+    size,
   )
   if (r.accumulates) {
-    pixelKernel(
-      IMAGE_ENTRIES.accumulate,
-      pixelGroups('accumulate', resources.upsampled, r.currentLight),
+    dispatch(
+      pass,
+      r.pixels.pipeline(IMAGE_ENTRIES.accumulate),
+      pixelGroups(device, state, 'accumulate', resources.upsampled, r.currentLight),
       PARAM_SLOT.accumulate,
+      size,
     )
     result = r.currentLight
   }
   if (r.values.reservoirGatherBilateralFilter) {
-    pixelKernel(
-      IMAGE_ENTRIES.bilateral,
-      pixelGroups('bilateral', result, resources.filtered),
+    dispatch(
+      pass,
+      r.pixels.pipeline(IMAGE_ENTRIES.bilateral),
+      pixelGroups(device, state, 'bilateral', result, resources.filtered),
       PARAM_SLOT.bilateral,
+      size,
     )
     result = resources.filtered
   }
-  pass.end()
-  state.lastImage = rt.run.frame
-  if (r.temporal) state.temporalImage = rt.run.frame
-  if (r.accumulates) state.accumulateImage = rt.run.frame
-  state.turn = (1 - state.turn) as 0 | 1
-  // The short-range occlusion the spatial filtering lacks (`reservoirGatherShortRangeAO`), which the lighting then applies to the light; none where the pass searches none.
-  const occlusion = encodeReservoirOcclusion(rt, encoder)
-  writeIndirectWords(rt, device, encoder, {
-    light: result.light,
-    rough: result.rest,
-    open: occlusion?.view ?? result.light,
-    reduction: 1,
-    alphaAnswers: true,
-    openTexture: !!occlusion,
-    openReduction: occlusion?.reduction ?? 0,
-    openBent: occlusion?.bent ?? false,
-    // The light is written under the image's pre-exposure: the words are under the cached lighting's.
-    exposure: cachedLightingPreExposureOf(rt) / r.pre.now,
-    appliesOcclusion: !!occlusion,
-  })
+  return result
 }
 
 /** The gather's state of the view of `gpu` let go — its resources retired (`ReservoirResources.dispose`) —, the bounce module's
- *  stop (`releaseBounce`): the next image that gathers makes it anew. Whether the view held one. */
-export const releaseReservoirGather = (gpu: { viewKey?: object }) => held.release(gpu)
+ *  stop (`releaseBounce`): the next image that gathers makes it anew. Whether the view held resources: a state whose resources an idle
+ *  gather already gave back (`idleReservoirGather`) changes no image. */
+export function releaseReservoirGather(gpu: { viewKey?: object }) {
+  const resources = !!held.get(gpu)?.resources
+  held.release(gpu)
+  return resources
+}
 
 /** An image whose pixels the reservoirs did not gather: the gather's resources are given back after `KEEP_IMAGES` of them. */
 export function idleReservoirGather(rt: WebgpuPagesRuntime) {
@@ -690,5 +821,5 @@ export function idleReservoirGather(rt: WebgpuPagesRuntime) {
   if (!state?.resources || ++state.idle < KEEP_IMAGES) return
   state.resources.dispose()
   state.resources = undefined
-  state.key = ''
+  state.width = state.height = state.factor = -1
 }
