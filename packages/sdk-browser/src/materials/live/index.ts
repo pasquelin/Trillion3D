@@ -39,10 +39,7 @@ export const texture = {
   /**
    * A texture from raw pixels in memory. Bytes read from 0 to 1: plain numbers in a data map, a
    * picture's colours, decoded from sRGB, wherever it is a colour (a colour map, the sky module's
-   * backdrop), whatever `colorSpace` says. Half floats and floats are linear light that keeps past
-   * white, an HDR picture held in half floats as Unreal holds one (`PF_FloatRGBA`): a colour map
-   * (`map`, `emissiveMap`, a sky material's) samples them filtered, as they are; floats are made
-   * half floats on the CPU, the rows written alone, so `'rgba16f'` is sent as it is. Storage that is
+   * backdrop), whatever `colorSpace` says. Storage that is
    * not the format's is refused by name where the texture is filled.
    * @param pixels - The pixel values, row after row: bytes (`Uint8Array`) for `'r'`, `'rgb'` and
    *   `'rgba'`, half floats' bits (`Uint16Array`) for `'rgb16f'` and `'rgba16f'`, floats
@@ -50,9 +47,9 @@ export const texture = {
    * @param width - Pixels in a row.
    * @param height - Rows.
    * @param format - Which channels each pixel has and how each is stored: `'r'` a grey, read
-   *   (g, g, g, 1), and `'rgb'` a colour, read opaque, as Unreal reads a G8 and an RGB8 texture;
+   *   (g, g, g, 1), and `'rgb'` a colour, read opaque;
    *   `'rgba'` a colour and its alpha; `'rgb16f'`, `'rgba16f'` the same in half floats,
-   *   `'rgb32f'`, `'rgba32f'` in floats, both held as half floats, as Unreal holds an HDR texture.
+   *   `'rgb32f'`, `'rgba32f'` in floats, both held as half floats.
    */
   data(pixels: ArrayBufferView, width: number, height: number, format: TexelFormat = 'rgba') {
     const t = of({ data: pixels, width, height } satisfies PixelImage, 'data', format)

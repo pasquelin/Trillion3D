@@ -4,8 +4,6 @@
 import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
 import { unorm8Byte } from '../../../../math/src/wgsl/color.ts'
 
-/** A value held to [0, 1] as an 8-bit unsigned normalised channel holds it: its byte (`unorm8Byte`, the library's
- *  rounding) over 255 — how the reference's surface buffer keeps the eye's iris and the clear coat's bottom normal. */
 export const quantise8 = wgslFn(
   'quantise8',
   [unorm8Byte],

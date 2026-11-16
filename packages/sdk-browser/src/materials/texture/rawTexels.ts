@@ -7,8 +7,7 @@ import { writeTexels } from '../virtual/write.ts'
 /**
  * THE RAW TEXELS A PAGE GAVE (`texture.data`), as the texture paths read them — where a texture is
  * filled, baked or measured, never by the core: the gate that names a storage it cannot read
- * (`texelsRefusal`), bytes four channels a texel (`textureRgba`: a grey or a colour widened opaque
- * as Unreal samples a G8 or an RGB8 texture, once a version of them, `fourChannels`), half floats
+ * (`texelsRefusal`), bytes four channels a texel, half floats
  * or floats as the page gave them (`textureFloats`), and how they go up (`writeRowsUp`): widened,
  * made half floats or kept finite a band of rows at a time where they must be made, never a copy of
  * the picture kept.

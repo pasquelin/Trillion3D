@@ -207,7 +207,7 @@ const moved: [number, number] = [0, 0]
 
 /**
  * The rows of the picture written in place since `sent` (`rowsSince`, `Texture.writeRows`) sent
- * again alone, as the reference updates a texture's regions (`UpdateTextureRegions`): raw texels,
+ * again alone: raw texels,
  * into level 0, or into `raw`, which the next reduction turns. False when they cannot be — another
  * kind of picture, another size, raw texels let go, a write since that moved more than rows.
  */

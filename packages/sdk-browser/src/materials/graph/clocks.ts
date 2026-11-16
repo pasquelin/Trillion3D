@@ -25,8 +25,7 @@ export interface GraphClocks {
  * its rendering update —, or where the session
  * opened on it (`EngineContext.worldImageClock`) the real seconds the world's frames lived
  * (`realClock`, read in its slot), its pause and dilation aside: a world on a fixed time step lives
- * the step each frame whatever the wall clock, as the reference's `-FixedTimeStep` steps its real
- * time too, and one in reference mode stands while a reference capture draws.
+ * the step each frame whatever the wall clock, and one in reference mode stands while a reference capture draws.
  */
 export const imageTimeMs = ({
   context,
@@ -86,8 +85,7 @@ export function worldTimeMoved(rt: {
 
 /** Whether what reads the clocks `read` (`timeReadOf`) changes at this image with nothing else
  *  moving: one that reads the real time always, one that reads the world's while its time moves
- *  (`worldTimeMoved`) — a paused world's stands, as Unreal's paused world draws its materials at the
- *  time it stopped —; neither while a reference stands both clocks (`clockStands`). */
+ *  (`worldTimeMoved`); neither while a reference stands both clocks (`clockStands`). */
 export const clockMoves = (
   rt: Parameters<typeof clockStands>[0] & Parameters<typeof worldTimeMoved>[0],
   read: number,

@@ -120,8 +120,6 @@ test('texels the RGBA8 working texture cannot be filled from are refused by name
     assert.throws(() => upload(texture.data(...texels), [2, 2]), { message })
 })
 
-// Unreal samples a G8 texture grey and an RGB8 one opaque: texels of one or three bytes go up
-// widened to the working texture's RGBA8, a grey g as (g, g, g, 255), a colour as (r, g, b, 255).
 test('grey and colour texels go up widened to RGBA8: (g, g, g, 255) and (r, g, b, 255)', () => {
   const grey = upload(texture.data(new Uint8Array([10, 20, 30, 40]), 2, 2, 'r'), [2, 2])
   assert.deepEqual(
@@ -134,7 +132,7 @@ test('grey and colour texels go up widened to RGBA8: (g, g, g, 255) and (r, g, b
 })
 
 // A live picture of raw texels written a few rows at a time (`Texture.writeRows`, a terrain's
-// painted weights) sends those rows alone, as Unreal's `UpdateTextureRegions` does; any other
+// painted weights) sends those rows alone; any other
 // write of it, or rows past what the working texture sent, the whole picture.
 test('rows written in place go up alone; a whole write, the whole picture', () => {
   for (const flipY of [true, false]) {

@@ -14,8 +14,7 @@ import type { PixelProgram } from './pixelProgram.ts'
  * values the surface writes beside its record are laid out by that program, so the mask reads them as
  * the resolve does, and is chosen by the program's id in the header of the values. What a raster has
  * of a pixel is its first texture set, its footprint, the clocks and what a copy of a model's
- * instances carries (`perInstanceRandom`, `perInstanceFadeAmount`, from the drawn cluster's record:
- * masked foliage fades as the reference's does): a mask that reads a world position, a camera, a
+ * instances carries: a mask that reads a world position, a camera, a
  * normal, a vertex colour or more than one texture set is refused (named with the other refused
  * graphs, `refuseGraph`) and its surface drawn whole.
  */

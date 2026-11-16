@@ -75,7 +75,7 @@ function dispatchClasses(
 }
 
 /**
- * Surfaces of the opaque image, shaded in compute as the reference shades them. The surfaces and
+ * The surfaces and
  * the feedback target are cleared first, by a pass of no draw: the background keeps the clear.
  * Then one compute pass: the shading bins, every pixel sorted by its class (`shadeBins.ts`) from
  * the shading masks the depth export wrote (`../../visibility/raster/exportWgsl.ts`), by pixel

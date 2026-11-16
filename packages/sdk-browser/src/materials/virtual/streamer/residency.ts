@@ -264,8 +264,7 @@ function slotHolders(parts: Parts, seats: ReadonlySet<Seat>, registered: Registe
 }
 
 /**
- * THE TEXTURE PAGES OF A DEVICE, ONE SET FOR EVERY WORLD ON IT, as the reference keeps one virtual
- * texture system for every scene of a process: the atlases — their lane pools, page tables and
+ * THE TEXTURE PAGES OF A DEVICE, ONE SET FOR EVERY WORLD ON IT: the atlases — their lane pools, page tables and
  * places' words —, the sources of the texels — the host pictures' working textures, the cooked
  * levels held —, the journal of the texture records, the headers, the clock the places are stamped
  * at and the residency bias. A texture worn in two worlds is one slot: its tail pinned once, each

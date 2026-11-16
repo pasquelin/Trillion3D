@@ -8,12 +8,7 @@ export const BC6H_GROUP = 8
 export const BC6H_ENCODE_ENTRY = 'encodeBc6hBlocks'
 
 /**
- * THE BC6H BLOCKS OF A LEVEL, encoded on the GPU as Unreal adapts a texture of another format into a
- * BC6H pool (`CompressBC6HBlock` of): mode 11
- * alone — one region, ten-bit endpoints, four-bit indices —, the endpoints the block's least and most
- * light, quantised from their half-float bits, each texel's index its place along the line between
- * them, measured in half-float bits too, the first texel's index held under eight by a swap of the
- * endpoints (its top bit is implied). One invocation a block of the level bound (`level`, read
+ * One invocation a block of the level bound (`level`, read
  * texel by texel, a block past its edge reading its last texels again), written at its place in
  * `blocks`: its rows of blocks a multiple of 256 bytes apart, as a copy from a buffer into a texture
  * reads them. Light is held in what an unsigned half float keeps, 0 to its largest. A block of one

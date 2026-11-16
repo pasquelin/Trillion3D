@@ -9,7 +9,7 @@ import { closureWriter } from '../../visibility/shader/shadeClosuresWgsl.ts'
 import { closureCountOf, closureSlotsOf } from '../closures/viewClosures.ts'
 import { treeProgram, valid } from './surfaceClosures.fixture.ts'
 
-test("the pixel's occlusion is its first closure's alone: the reference keeps one material occlusion for the pixel, no closure past the first stores its own", () => {
+test("the pixel's occlusion is its first closure's alone: one material occlusion is kept for the pixel, no closure past the first stores its own", () => {
   const g = material.graph('surface')
   const first = g.slab({ baseColor: g.constant(1, 0, 0), ambientOcclusion: g.constant(0.5) })
   const second = g.slab({ baseColor: g.constant(0, 1, 0), ambientOcclusion: g.constant(0.25) })
@@ -73,7 +73,7 @@ test('the fused vertical layering shows the base only where the top is absent, a
   const program = programOf({ graph: g }, undefined, 8)
   assert.ok(isProgram(program))
   const text = program.compiled.wgsl.text
-  // The base's share is what the top leaves uncovered, over the coverage (the reference's SurfaceBottom over Coverage).
+  // The base's share is what the top leaves uncovered, over the coverage.
   assert.match(text, /let bf\d+=\(1\.0-tc\d+\)\*bc\d+\/max\(1e-10,cv\d+\);/)
   valid(shadeShader({ graph: program.compiled }))
 })

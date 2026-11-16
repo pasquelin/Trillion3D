@@ -4,9 +4,7 @@ import { PAGE_FILTER_SHIFT, SLOT_FILTER_WORD, slotHeader } from '../page/pageTab
 import type { StreamedFiltering } from '../streamer/streamerParts.ts'
 import { SAMPLE_SLOT_MASK } from '../../texture/sampling.ts'
 
-/** True when the texture at `slot` of a page table has a filter word, or is read once
- *  (`SAMPLE_ONE_READ`, the default of `virtualTextureAnisotropicFiltering`: the reference's rule is
- *  every streamed texture's, anisotropy 1 included): it is read through its filter rule. Slot 0, the fill texel, never has one. */
+/** True when the texture at `slot` of a page table has a filter word, or is read once: it is read through its filter rule. Slot 0, the fill texel, never has one. */
 export function slotSampled({ words }: { readonly words: Uint32Array }, slot: number) {
   const word = words[slotHeader(slot) + SLOT_FILTER_WORD]
   return ((word >>> PAGE_FILTER_SHIFT) & SAMPLE_SLOT_MASK) !== 0

@@ -1,5 +1,5 @@
 // An HDR picture a page builds in memory (`texture.data` in half floats or floats) is a colour map's
-// texture of light past white, as Unreal holds a `PF_FloatRGBA` or `PF_A32B32G32R32F` texture: its
+// texture of light past white: its
 // working texture is of the half-float pool's format, its texels go up as they are — never clamped
 // at white, never cut to bytes —, a colour widened opaque, and its mips are means of floats.
 import test from 'node:test'

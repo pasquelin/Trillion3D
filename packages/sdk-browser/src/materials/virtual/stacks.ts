@@ -12,11 +12,7 @@ import type { TileTexture } from './tileTexture.ts'
 
 /**
  * THE STACKS OF A MATERIAL: the maps it reads at the same coordinates — the same UV set, the same
- * transform, the same addressing and the same aspect — are one stack, as the reference groups the
- * layers of a material (a stack is its coordinate, mip value, page table, addressing and aspect: not
- * its filter, which each layer's sampler keeps). A pixel that reads one of them reads the others' tiles
- * at the same place of the image, whatever their sizes: the reference aligns the layers of a stack by a
- * mip bias, the log2 of the ratio of the sizes (`sizeBias`). The page table lists the siblings of each
+ * transform, the same addressing and the same aspect — are one stack. The page table lists the siblings of each
  * texture (`page/pageTable.ts`); the stamp reads them (`../stampWgsl.ts`).
  */
 
@@ -32,7 +28,7 @@ function stackKey(texture: Texture) {
   return `${texture.channel ?? 0}|${wrapNibble(texture)}|${words.slice(1).join(',')}`
 }
 
-/** @internal The log2 of the ratio of a texture's size to a sibling's, as the reference takes it: the smaller of
+/** @internal The log2 of the ratio of a texture's size to a sibling's: the smaller of
  *  the two sides' rounded-up, negative when the sibling is the larger. */
 export function sizeBias(
   width: number,
@@ -65,7 +61,7 @@ export function noteStacks(into: SiblingSets, maps: readonly StackedMap[]) {
 
 /**
  * The words a texture lists for the references of its stack (`refs`, from `noteStacks`): those of its
- * aspect — the reference keeps the aspect in a stack's key —, each with the bias of the sizes
+ * aspect, each with the bias of the sizes
  * (`sizeBias`), at most `SIBLING_CAP` of them.
  */
 export function siblingWords(

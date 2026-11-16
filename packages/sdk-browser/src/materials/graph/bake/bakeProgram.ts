@@ -46,11 +46,7 @@ function bakedAttributes(attributes: Partial<Record<ClosureOutput, Pin>>) {
 }
 
 /** A copy of the graph `given` holds wired to the outputs the bake reads alone (`BAKED_OUTPUTS`),
- *  on the graph and on each slab of its closure tree — what its compile, its values, its texture
- *  slots, what it uses and the nodes it freezes then hold: an offset of its vertices, a slab's
- *  anisotropy, tangent, coat, cloth or subsurface colour read nothing of the bake, the one closure
- *  its tree folds into blending none of them (`closureBlend.ts`), as Unreal's fully simplified
- *  material keeps none of them —, every texture node holding a texture: its own, or a new one,
+ *  on the graph and on each slab of its closure tree, every texture node holding a texture: its own, or a new one,
  *  which a saved graph's nodes hold none of. */
 function bakedGraph(given: MaterialGraph | GraphData): MaterialGraph {
   const graph = given instanceof MaterialGraph ? given.clone() : MaterialGraph.fromJSON(given)
@@ -78,8 +74,7 @@ function ownText(compiled: CompiledGraph) {
 }
 
 /** The call of each output `compiled` gives the bake, and the line that computes what they read
- *  first: the graph's own functions; for a graph of closures — compiled into one closure, as
- *  Unreal bakes Substrate's fully simplified material (`variantOf`) — that closure's, as the
+ *  first: the graph's own functions; for a graph of closures that closure's, as the
  *  runtime reads its first closure (`shadeClosuresWgsl.ts`'s `closureCall`): where it is blended
  *  from several slabs, the fields its blend computes once (`blendFieldOf`), its other outputs its
  *  first slab's, the outputs no closure carries (the opacity, the mask) the graph's. */
@@ -232,8 +227,7 @@ function valueWords(graph: MaterialGraph, compiled: CompiledGraph) {
  *  (`compileGraph`, `surfaceProgram.ts`'s `programOf`): the transparent pass's compile — its
  *  opacity read — for a blended one, the opaque passes' otherwise, its texture reads and context
  *  those of the bake (`bakeWgsl.ts`), its footprints found at the neighbouring texels, a tree of
- *  closures folded into the one closure a pixel of one closure keeps (`closureLimit`), as Unreal
- *  bakes Substrate's fully simplified material; as the bake reads it (`GraphVariantWire`): its
+ *  closures folded into the one closure a pixel of one closure keeps (`closureLimit`); as the bake reads it (`GraphVariantWire`): its
  *  block and the function the bake calls (`entryText`). */
 function variantOf(
   graph: MaterialGraph,

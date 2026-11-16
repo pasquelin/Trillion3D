@@ -105,5 +105,5 @@ test('a texture at the default read is still read through the filter rule while 
   const words = (taps: boolean) => samplingWords(record({ anisotropy: 1 }), 8, taps)[0]
   const sampled = (word: number) => ((word >>> 0) & SAMPLE_SLOT_MASK) !== 0
   assert.equal(sampled(words(true)), false, 'with taps, the default read as before')
-  assert.equal(sampled(words(false)), true, 'once: the reference’s rule, no trilinear mix')
+  assert.equal(sampled(words(false)), true, 'once: no trilinear mix')
 })
