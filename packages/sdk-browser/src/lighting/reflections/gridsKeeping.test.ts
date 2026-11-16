@@ -5,7 +5,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { IDLE_KEEP_IMAGES } from '../../gpu/core/idleKeep.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { keepReflectionGrids } from './frame.ts'
+import { keepReflectionGrids } from './traceFrame.ts'
 import { createReflectionGrids } from './grids.ts'
 
 const gridsOf = () => {
@@ -19,19 +19,16 @@ const gridsOf = () => {
 test('images that trace nothing (screen reflections) still fold the windows, so the hit lighting’s state is let go after the window', () => {
   const grids = gridsOf()
   const front = gridsOf()
-  const reflection = {
-    grids,
-    front: { grids: front },
-    litAsk: { set: false, grid: [0, 0] as [number, number], vertices: 0 },
-  }
+  const traced = { grids, litAsk: { set: false, grid: [0, 0] as [number, number], vertices: 0 } }
+  const reflection = { front: { grids: front }, traced }
   const rt = (frame: number) =>
     ({ gpu: { reflection }, run: { frame } }) as unknown as WebgpuPagesRuntime
   const big = grids.lit([32, 32], 1)
   const bigFront = front.lit([32, 32], 1)
   // The trace records its ask; the one fold at the end of the image takes it and leaves none for the next image.
-  Object.assign(reflection.litAsk, { set: true, grid: [32, 32], vertices: 1 })
+  Object.assign(traced.litAsk, { set: true, grid: [32, 32], vertices: 1 })
   keepReflectionGrids(rt(1))
-  assert.equal(reflection.litAsk.set, false)
+  assert.equal(traced.litAsk.set, false)
   // The view then switches to screen reflections: no trace, no ask.
   for (let frame = 2; frame <= 3 * IDLE_KEEP_IMAGES; frame++) keepReflectionGrids(rt(frame))
   assert.notEqual(grids.lit([8, 8], 1), big)

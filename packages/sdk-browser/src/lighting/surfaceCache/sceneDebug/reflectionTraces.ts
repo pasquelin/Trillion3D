@@ -103,9 +103,9 @@ function encodeReflectionTraces(
   cursor.set([cursorAt[0], cursorAt[1], size[0], size[1]])
   device.queue.writeBuffer(query, 0, cursor)
   const surfaces: (GPUBindingResource | undefined)[] = []
-  surfaces[B.raysRead] = reflection.grids.rays
+  surfaces[B.raysRead] = reflection.traced.grids.rays
   surfaces[AT.query] = { buffer: query }
-  surfaces[AT.fresh] = reflection.grids.fresh
+  surfaces[AT.fresh] = reflection.traced.grids.fresh
   surfaces[AT.found] = { buffer: found }
   surfaces[AT.lines] = { buffer: sink.lines }
   surfaces[AT.count] = { buffer: sink.count }

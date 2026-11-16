@@ -3,7 +3,7 @@ import { isPending, isReady, REFLECTION_HIT_GROUP } from '../rays/sceneTrace/sce
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { mirrorRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'
 import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
-import type { ScreenReflection } from './gpu.ts'
+import type { ReflectionTrace } from './traceState.ts'
 import { wants } from './wanted.ts'
 import { hardwareKernelKey, hardwareReflectionMaker } from './reflectionPipelines.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
@@ -18,7 +18,7 @@ export function reflectionSceneRays(rt: WebgpuPagesRuntime, settings: Reflection
  *  structures, its buffers do not fit), or the program is still compiling. */
 export function hardwareReflections(
   rt: WebgpuPagesRuntime,
-  reflection: ScreenReflection,
+  reflection: ReflectionTrace,
   settings: ReflectionSettings,
   light: LightAtlasFormat,
   lit: boolean,
@@ -42,7 +42,7 @@ export function hardwareReflections(
  *  there, and the images that make it whole are the ones a change is owed. */
 function noteMirrorProgram(
   rt: WebgpuPagesRuntime,
-  reflection: ScreenReflection,
+  reflection: ReflectionTrace,
   stage: { readonly ready: boolean; readonly pending: boolean } | undefined,
 ) {
   if (stage?.pending) {

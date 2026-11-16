@@ -46,7 +46,7 @@ test('the groups of a closure past the first bind its flags, its normals and rou
   const layouts = traceLayouts(descriptors, false, 'r32uint')
   const inputs = traceInputs({ closureNormals: [view('normals 1'), view('normals 2')] })
   const groups = traceGroups(
-    joined(reflection, { device: descriptors, closureSides: reflection.closureSides }),
+    joined(reflection.traced, { device: descriptors, closureSides: reflection.closureSides }),
     {},
     layouts,
     inputs,
@@ -81,7 +81,7 @@ test('the groups of a closure past the first bind its flags, its normals and rou
   // A closure whose normals the frame does not bind is not traced.
   inputs.closureNormals = [inputs.closureNormals![0]!]
   const again = traceGroups(
-    joined(reflection, { device: descriptors, closureSides: reflection.closureSides }),
+    joined(reflection.traced, { device: descriptors, closureSides: reflection.closureSides }),
     {},
     layouts,
     inputs,
@@ -94,11 +94,11 @@ test('the front surface resolves into pixels of its own once it reflects, so the
   const reflection = createScreenReflection(device, 16, 8, false)
   const layouts = traceLayouts(descriptors, false, 'r32uint')
   const inputs = traceInputs()
-  const resources = () => joined(reflection, { device: descriptors })
+  const resources = () => joined(reflection.traced, { device: descriptors })
   // Before it reflects: the opaque surface's pixels are bound for it (it traces nothing).
   assert.equal(reflection.front.views.resolved, undefined)
   const before = traceGroups(resources(), {}, layouts, inputs)
-  assert.equal(entryOf(before.front.resolve[0]!, B.resolvedOut), reflection.resolvedView)
+  assert.equal(entryOf(before.front.resolve[0]!, B.resolvedOut), reflection.traced.resolvedView)
   // Once its pass wrote the surface it resolves into its own, and the opaque surface keeps its.
   const bytes = { targetBytes: 0 }
   reflection.front.begin(1, view('front'), 1, bytes)
@@ -107,8 +107,8 @@ test('the front surface resolves into pixels of its own once it reflects, so the
   const after = traceGroups(resources(), {}, layouts, inputs)
   assert.equal(entryOf(after.front.resolve[0]!, B.resolvedOut), reflection.front.views.resolved)
   assert.equal(entryOf(after.front.temporal[0]!, B.temporalIn), reflection.front.views.resolved)
-  assert.equal(entryOf(after.opaque.resolve[0]!, B.resolvedOut), reflection.resolvedView)
-  assert.equal(entryOf(after.opaque.temporal[0]!, B.temporalIn), reflection.resolvedView)
+  assert.equal(entryOf(after.opaque.resolve[0]!, B.resolvedOut), reflection.traced.resolvedView)
+  assert.equal(entryOf(after.opaque.temporal[0]!, B.temporalIn), reflection.traced.resolvedView)
 })
 
 test('each parity’s classification binds the marks of the empty tiles of its own history and those of the resolved pixels, each surface its own (#1598)', () => {
@@ -116,18 +116,18 @@ test('each parity’s classification binds the marks of the empty tiles of its o
   const reflection = createScreenReflection(device, 16, 8, false)
   const layouts = traceLayouts(descriptors, false, 'r32uint')
   const groups = traceGroups(
-    joined(reflection, { device: descriptors }),
+    joined(reflection.traced, { device: descriptors }),
     {},
     layouts,
     traceInputs(),
   )
-  const marks = reflection.grids.emptyMarks(reflection.resolvedView)
+  const marks = reflection.traced.grids.emptyMarks(reflection.traced.resolvedView)
   for (const parity of [0, 1]) {
     const classify = groups.opaque.classify[parity]!
     assert.equal(entryOf(classify, B.emptyResolved), marks.resolved)
     assert.equal(entryOf(classify, B.emptyHistory), marks.history[parity], `parity ${parity}`)
   }
-  const front = reflection.front.grids.emptyMarks(reflection.resolvedView)
+  const front = reflection.front.grids.emptyMarks(reflection.traced.resolvedView)
   assert.equal(entryOf(groups.front.classify[1]!, B.emptyHistory), front.history[1])
   assert.notEqual(front.texture, marks.texture, 'the front surface’s own')
 })
@@ -137,7 +137,7 @@ test('both surfaces’ accumulations bind the layers’ motion at either parity,
   const reflection = createScreenReflection(device, 16, 8, false)
   const layouts = traceLayouts(descriptors, false, 'r32uint')
   const inputs = traceInputs()
-  const resources = () => joined(reflection, { device: descriptors })
+  const resources = () => joined(reflection.traced, { device: descriptors })
   const groups = traceGroups(resources(), {}, layouts, inputs)
   for (const surface of [groups.front, groups.opaque])
     for (const parity of [0, 1])
