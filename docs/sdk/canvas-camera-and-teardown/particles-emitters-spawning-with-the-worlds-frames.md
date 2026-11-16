@@ -1,13 +1,13 @@
 # Particles: emitters spawning with the world's frames
 
 `world.particles.add(spec)` makes an emitter over a particle pool, spawned, stepped and drawn
-on the GPU with the translucent layers. Like an effect's emitter in Unreal's Niagara, it is a stack
+on the GPU with the translucent layers. It is a stack
 of modules written as fields: it spawns `rate` particles a second plus any `burst` the page asks;
 each newborn is drawn on the GPU — its place in the `shape`, its lifetime, speed and direction
 inside a cone, its look — from a hash of its birth number and the `seed`, so one seed and one clock
 give one effect and the processor never touches a particle. Every field can be changed while the
 emitter lives, with no new pool: what a particle is born with, from the next particle on; the rest
-at once. The pool's own follow Niagara, never a frame without the effect: another `capacity`
+at once. The pool's own never leave a frame without the effect: another `capacity`
 reallocates it in place at the next image, its newest live particles kept where they fit and the
 ring going on where it stood; another `emitPerFrame` takes effect at once (one that was never set
 follows the capacity); another `space` leaves every live particle where it stands, re-expressed in
@@ -86,7 +86,7 @@ space.
 | `inheritVelocity` | the share of the emitter's velocity a newborn takes                             |
 | `size`, `aspect`  | half width, drawn from a range; half height over half width                    |
 | `rotation`, `spin`| the turn at birth and the radians a second it turns by, each from a range      |
-| `align`, `stretch`| `'camera'`: across the view; `'velocity'`: along its velocity as seen (Niagara's velocity-aligned sprite), lengthened by the way it goes across the view in `stretch` seconds — rain, sparks, tracers |
+| `align`, `stretch`| `'camera'`: across the view; `'velocity'`: along its velocity as seen, lengthened by the way it goes across the view in `stretch` seconds — rain, sparks, tracers |
 | `color`           | one colour, or two a newborn's is drawn between                                |
 
 ## Its picture
@@ -104,8 +104,7 @@ world.particles.add({
 })
 ```
 
-`flipbook` gives the sprites a picture cut into a `grid` of frames, read row after row from the top
-left (Niagara's SubUV): the picture's colour multiplies the particle's, its opacity takes the round
+`flipbook` gives the sprites a picture cut into a `grid` of frames, read row after row from the top left: the picture's colour multiplies the particle's, its opacity takes the round
 disc's place. `mode: 'life'` (the default) plays its `frames` once over a particle's life, `'rate'`
 at `rate` frames a second, round and round, `'random'` holds one drawn at birth; `startFrame`, a
 range, starts each particle at another frame, drawn from its birth as the rest is; `blend` blends a
@@ -116,15 +115,14 @@ its picture is on the device. A picture past the device's textures refuses its p
 ## Its order
 
 `sort: 'viewDepth'` draws a pool's particles the farthest first along the view, `'viewDistance'`
-the farthest first from the eye (Niagara's sort mode): premultiplied smoke covers itself as it
+the farthest first from the eye: premultiplied smoke covers itself as it
 should. Each image sorts the pool on the GPU, its live particles ranked in 1,024 steps between its
 nearest and its farthest, for seven dispatches; `'none'`, the default, draws them as they lie in the
 pool. Pools themselves are drawn far to near by their origin, unless their `sortPriority` says
-otherwise (Unreal's translucency sort priority, as a fog sphere's): a pool of a lower priority
+otherwise: a pool of a lower priority
 is drawn behind one of a higher wherever each stands — smoke of 0 under the fire of 1 it rises from
 —, those of one priority far to near; 0 by default, any finite number. The pools of one effect — of
-one place and one priority, which the distance cannot order — are drawn as Niagara draws a system's
-renderers: by their `sortOrderHint`, the lower behind, then by their `emitterOrder`, their emitter's
+one place and one priority, which the distance cannot order — are drawn by their `sortOrderHint`, the lower behind, then by their `emitterOrder`, their emitter's
 rank in the effect, then in the order they were made; each 0 by default, any finite number, changed
 live. A pool made again, or added while the effect plays, takes its place by them.
 
@@ -148,7 +146,7 @@ trail.update({ origin: sword.tip }) // its births spread along the way the tip w
 ```
 
 `ribbon` draws the pool as one band through its live particles in birth order instead of sprites
-(Niagara's ribbon renderer, facing the screen): each particle's size is the band's half width there,
+(facing the screen): each particle's size is the band's half width there,
 its colour the band's, soft across. A flipbook's picture spans the band whole, V across it and U along
 it: stretched once over its particles, the newest at U 0 (`uv: 'segments'`, the default), or each
 particle at its share of its life (`'age'`), the picture then flowing with them. Each image orders the
@@ -169,7 +167,7 @@ world.particles.add({
 }).burst(200)
 ```
 
-`mesh` draws a mesh at each particle instead of a sprite (Niagara's mesh renderer): its triangles,
+`mesh` draws a mesh at each particle instead of a sprite: its triangles,
 counterclockwise seen from outside, scaled by the particle's size — its height by its `aspect` —, in
 the particle's colour, the faces turned away from the view not drawn. `facing: 'tumble'` (the
 default) turns it by its rotation and spin about an axis its birth draws; `'velocity'` heads its x
@@ -197,14 +195,13 @@ them, held past the ends, each multiplying what the particle was born with. With
 
 ## Collisions
 
-`collision` makes the particles meet the scene as Unreal's GPU particles do, against the depth of
+`collision` makes the particles meet the scene against the depth of
 the image: a particle heading into a surface the view sees — a sphere of its half width times
 `radiusScale`, plus `radiusBias` metres — meets the plane the depth draws there. It `'bounce'`s off
 it (the default), its speed across the plane times `restitution` (0.5), its speed along it less
 `friction` (0); it `'stop'`s on it; or it dies, `'kill'`. A surface the view does not see — behind
 another, past the image's edges, behind the eye — is not met, nor one more than `depthBounds` metres
-(5) from the particle along the view, nor a silhouette's edge, nor the sky. A particle behind a surface
-before its step and after it dies, as in Unreal's improved depth collision. An effect that collides waits for an image with a depth: one step an
+(5) from the particle along the view, nor a silhouette's edge, nor the sky.  An effect that collides waits for an image with a depth: one step an
 image, the main view's.
 
 ```js
@@ -218,7 +215,7 @@ world.particles.add({
 
 ## Its clock
 
-An effect runs on its own clock, as a Niagara component does. `paused: true` stops it — nothing is
+An effect runs on its own clock. `paused: true` stops it — nothing is
 born nor moves, its particles are drawn as they stand —; `timeScale` plays it slower or faster, its
 births with it, and 0 stands it still as a pause does. `handle.advance(seconds)` steps it ahead at the next image, paused or not, in steps
 of a fifteenth of a second (at most 64 an image, the rest at the next ones); time past what anything
@@ -238,8 +235,8 @@ clouds.advance(5) // five seconds on, at the next image
 
 ## Culled, and counted
 
-`cull` is an effect's scalability, as Niagara's: past `distance` metres from the eye it is culled
-at once; with a `radius` — the sphere its particles stay within, Niagara's fixed bounds — it is
+`cull` is an effect's scalability: past `distance` metres from the eye it is culled
+at once; with a `radius` — the sphere its particles stay within — it is
 culled once that sphere has been out of the view for `outsideView` seconds of the world (1 by
 default; an effect made out of the view is culled at once). Culled, its rate spawns nothing, and it
 reacts as `reaction` says: `'asleepAndClear'` (the default) clears its particles and gives its
@@ -249,16 +246,14 @@ stands, drawn. A culled effect steps nothing and keeps no image from being held 
 are gone.
 
 `qualityShare` is the share of its rate and bursts spawned at each level of the world's effects
-quality (`world.quality`, its `effects` group), as Niagara's emitter scalability scales its spawn
-count by quality level: `{ smooth: 0.25, balanced: 0.5 }` spawns a quarter of the rate on the
+quality (`world.quality`, its `effects` group): `{ smooth: 0.25, balanced: 0.5 }` spawns a quarter of the rate on the
 smoothest level, half on the next, all of it on `fine`, `max` and `cinematic`, which it leaves out.
-A burst spawns its share too, rounded down, one particle at least, as Niagara's. The level is read
+A burst spawns its share too, rounded down, one particle at least. The level is read
 at each frame, so a quality the page or the benchmark changes takes from the next. A share that
 names no level or is not a finite number of 0 or more refuses the pool at its next image
 (`PARTICLE_QUALITY`, told to the diagnostic once).
 
-`handle.alive` is its live particles at the GPU's last count, read back a few images late, never
-waited for (Niagara's GPU instance count): 0 until the first count lands. Reading it once keeps its
+`handle.alive` is its live particles at the GPU's last count, read back a few images late, never waited for: 0 until the first count lands. Reading it once keeps its
 pool counted as it steps; a pool nobody reads costs nothing.
 
 ```js

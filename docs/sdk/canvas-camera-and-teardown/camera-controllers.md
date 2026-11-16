@@ -42,7 +42,7 @@ trackball and the pan-zoom to the presses that start it: `rotate` (turn about th
 notches) and `fly` (the orbit's alone). Each is a list of chords: `button` (`PointerEvent.button`: 0
 left, 1 middle, 2 right; absent, any) and `alt`, `shift`, `ctrl`, `meta` (`true` held, `false` not,
 absent either). A press takes the gesture of the most constrained chord it matches — the one naming
-the most of its button and modifiers, as Unreal's chord that adds a modifier masks the other: with
+the most of its button and modifiers: with
 `rotate: [{ button: 1 }]` and `pan: [{ button: 1, shift: true }]`, Shift + middle pans —, chords as
 constrained in the order `dolly`, `fly`, `rotate`, `pan`, and keeps it till its button is let go; one
 that matches none does nothing. A table that is not one, or a `pivot` that is no point, is refused by
@@ -62,7 +62,7 @@ is cast.
 ```js
 world.controls.kind = 'orbit'
 world.controls.gestures = {
-  rotate: [{ button: 0, alt: true }], // the reference editor's Alt + left orbits
+  rotate: [{ button: 0, alt: true }], // Alt + left orbits
   dolly: [{ button: 2, alt: true }], // Alt + right dollies
   pan: [{ button: 1 }], // middle pans
   fly: [{ button: 2, alt: false }], // right held flies, W A S D E Q
@@ -107,8 +107,7 @@ world.controls.flying = true // the body flies; false lets it fall
 
 `world.controls.input` (`CharacterControlInput`, `null` by default) is read at each update in place
 of the keys: W, Space and C are unheard while it is set, `null` hands them back. `forward`, `right`
-(a stick, along the head's yaw) and `wishX`, `wishZ` (along the world's axes, Unreal's
-`AddMovementInput`) add, cut to a length of 1; shorter is an analog walk (`minAnalogWalkSpeed`).
+(a stick, along the head's yaw) and `wishX`, `wishZ` (along the world's axes) add, cut to a length of 1; shorter is an analog walk (`minAnalogWalkSpeed`).
 `jump` jumps as it turns true and, held, keeps a `jumpMaxHoldTime` jump; `crouch` crouches; `up`
 rises or sinks in a fluid (else `jump` and `crouch` do). Setting one that asks anything wakes a
 still world; written in place, it is read at the next update (`controlsInput.test.ts`).
@@ -126,36 +125,33 @@ world.beforeFrame(() => {
 
 ## The character seen from outside
 
-The camera stands on the engine's one arm camera (Unreal's), the character's
+The camera stands on the engine's one arm camera, the character's
 and every avatar's (`ARM_CAMERA_SCHEMA`, `trillion3d/llm`, lists each field). `armLength` above 0 (0,
 first person, by default) stands it behind the arm's origin: the pointer turns it round the body,
 the keys walk where it looks. The origin is the eye, or `armPivot` (`[x, y, z]` m in the body's
 frame: its feet turned by the look's yaw alone, so a point before the eyes stays there whatever the
 pitch, lowered on a crouch as the eye is), or a node `armParent` hangs it from (a bone,
-`model.bone('head')`, read where the frame's animation left it; taken out of the world, the arm falls
-back to the body, as Unreal moves a destroyed parent's children up), moved by `armTargetOffset` in
-the world. `armOffset` (Unreal's `SocketOffset`, `[right, up, back]` m in the arm's frame) looks
+`model.bone('head')`, read where the frame's animation left it; taken out of the world, the arm falls back to the body), moved by `armTargetOffset` in
+the world. `armOffset` (`[right, up, back]` m in the arm's frame) looks
 over a shoulder, in first person too. A write that is not a setting — a point of other than three
 finite numbers, a parent that is not a node, a number past the bound `ARM_CAMERA_SCHEMA` publishes
 (`armLength`, `armProbeRadius`, `armLagSpeed`, `armLagMaxDistance`, `armRotationLagSpeed` below 0,
 `armLagMaxTimeStep` below 1/200) — is refused with a `TypeError`, nothing changed, by a write as by
 `possess`; a point is kept as a copy, so the page's own array is its own.
 
-The arm turns as the look (`armFollowsLook`, Unreal's: the character's
-default) or as its parent, axis by axis: `armInheritPitch`, `armInheritYaw`, `armInheritRoll`
+The arm turns as the look (`armFollowsLook`: the character's default) or as its parent, axis by axis: `armInheritPitch`, `armInheritYaw`, `armInheritRoll`
 (true) hold an axis not inherited level, facing −z, upright; `armPitch` (`null`) holds the pitch at
 a number, a top view. With physics `armCollision` (true) sweeps a sphere of `armProbeRadius`
 (0.12 m) from the origin to the camera in `armProbeChannel` (`'camera'`), through the
-character's capsule or every body under a avatar's node (Unreal ignores the arm's owner), and
+character's capsule or every body under a avatar's node, and
 stops the camera where it is blocked, as the last sweep answered between two frames; an arm of no
 length sweeps nothing.
 
-`armLag` (false) lags the origin by `armLagSpeed` (10, Unreal's `CameraLagSpeed`, `VInterpTo`), at
+`armLag` (false) lags the origin by `armLagSpeed` (10), at
 most `armLagMaxDistance` (0: no bound) behind; `armRotationLag` (false) lags the turn by
-`armRotationLagSpeed` (10, `QInterpTo`); both live a long frame in sub-steps of `armLagMaxTimeStep`
-(1/60 s, at least 1/200) while `armLagSubstepping` (true), as Unreal does: each sub-step chases a
-target running from where the lag held it to where it is wanted. Both lag in first person too, as
-Unreal's at a `TargetArmLength` of 0, and a lag turned on starts from where the arm stood the frame
+`armRotationLagSpeed` (10); both live a long frame in sub-steps of `armLagMaxTimeStep`
+(1/60 s, at least 1/200) while `armLagSubstepping` (true): each sub-step chases a
+target running from where the lag held it to where it is wanted. Both lag in first person too, and a lag turned on starts from where the arm stood the frame
 before. `armDrawLagMarkers` draws the origin (green), the lagged origin (yellow) and the line
 between (red while held) through the world's guides. What a frame of the arm branches on is worked
 out when a setting is written, never in a frame. `world.controls.feet` reads where the body is drawn; a camera the page moves still
@@ -172,10 +168,7 @@ world.controls.armParent = model.bone('head') // or a camera on the head
 ## The character's first-person camera
 
 First person is the same arm at `armLength` 0: the camera stands at the arm's origin and the look
-turns it alone (`armFollowsLook`), and an arm of no length sweeps nothing, as Unreal's arm traces
-nothing at a `TargetArmLength` of 0. That is Unreal's first-person template: a camera on the
-first-person mesh's `head` socket, turning as the look, with no arm
-camera. With no other setting the origin is the eye, on the body's axis, inside a model's head. Two
+turns it alone (`armFollowsLook`), and an arm of no length sweeps nothing. With no other setting the origin is the eye, on the body's axis, inside a model's head. Two
 settings stand it elsewhere, each read where the frame drew the body, and `armOffset`
 (`[0, 0, 0]`) is best left at none: it turns with the pitch, under the eye looking down.
 
@@ -183,8 +176,7 @@ settings stand it elsewhere, each read where the frame drew the body, and `armOf
   `[0, 1.52, -0.12]` stands 12 cm before the default eye. Looking down turns the camera, never moves
   it: it does not enter the head, and it lowers with a crouch as the eye does.
 - **On a bone**: `armParent` a bone of the character's model (`model.bone('head')`), `armPivot` a
-  point in that bone's frame, scaled as the bone is (Unreal's camera's relative location to the
-  socket): the camera rides the head's nod and sway of this frame's clips — the world places it
+  point in that bone's frame, scaled as the bone is): the camera rides the head's nod and sway of this frame's clips — the world places it
   after the clips and the physics —, the look still turning it alone.
 
 ```js
@@ -194,16 +186,6 @@ world.controls.armPivot = [0, 1.52, -0.12] // before the eyes, whatever the pitc
 world.controls.armParent = model.bone('head')
 world.controls.armPivot = [0, 0.05, -0.12]
 ```
-
-The template also draws the character's own body apart, by three settings; the engine holds two of
-them ([object
-switches](../material-graph/world-position-offset.md#world-position-offset-and-object-switches)):
-the body hidden from its owner's view, its shadow kept (`firstPersonWorldSpaceRepresentation` on the
-body's model, Unreal's `SetOwnerNoSee` with `WorldSpaceRepresentation`), and the arms and the weapon
-drawn as first-person ones (`firstPerson`, Unreal's `FirstPerson` primitive type). The third is not
-in the engine: Unreal draws the first-person primitives at a field of view of their own
-(`FirstPersonFieldOfView`, 70°) and pressed toward the camera (`FirstPersonScale`, 0.6), so they
-never enter a wall; here they are drawn at the camera's field of view and their own size.
 
 ## The character's gravity
 
@@ -227,39 +209,35 @@ world.controls.gravityScale = 0.5 // and feels half of it
 
 ## Avatars: what the player takes in hand
 
-`world.controls.possess(target)` (Unreal's) takes `'character'` or a
+`world.controls.possess(target)` takes `'character'` or a
 avatar (`Avatar`): a `body` the camera's arm follows where the frame draws it, and what hears the
 player — a `vehicle` (`drive(VehicleInput)`: `W` throttle, `S` brake, `A`/`D` steer, `Space`
 handbrake), or the page's `drive(input, delta)` (`AvatarInput`: `forward`, `right`, `up`, `jump`,
 `crouch` from the keys), or neither. `world.controls.input` reaches it in the keys' place (a
 vehicle reads `forward` as throttle and, below 0, brake). Its camera stands on its own arm,
-`avatar.arm` over Unreal's defaults (3 m, turning as the body, no lag), read when first taken; while it
+`avatar.arm` over its defaults (3 m, turning as the body, no lag), read when first taken; while it
 is in hand `world.controls.arm…` reads and writes it, and its look starts as the body is turned.
 One at a time: taking another lets the first go — its pedals or its move released, then
-`onUnpossessed`, as Unreal's drops the input before its event —, then
+`onUnpossessed` —, then
 `onPossessed` on the new one; `unpossess()` gives the controls back to the kind in place before the
 first `possess`, a character let go standing where it was (the character in hand is kept as it is).
 A new world camera keeps the character, in hand or let go, where it stood, and a avatar in hand its
 keys, its look and its arm: each places the new camera.
 A `possess`, an `unpossess` or a `kind` written applies at its call and is refused there
-(`INVALID_AVATAR`, `NO_VEHICLE`, `NO_AVATAR`). Each callback reads what Unreal's `GetAvatar()` reads at
-that point: inside `onUnpossessed` the avatar let go is still `world.controls.avatar`, inside
+(`INVALID_AVATAR`, `NO_VEHICLE`, `NO_AVATAR`). Each callback reads the avatar at that point: inside `onUnpossessed` the avatar let go is still `world.controls.avatar`, inside
 `onPossessed` the one taken is, and an arm written there is its own. A change asked from a callback
 applies once the change under way and its callbacks are through — refused at its call against the
-hand it will apply to —, so the last asked wins, as Unreal's game mode respawns on its own tick,
-never inside `UnPossessed`: `onUnpossessed = () => world.controls.possess(spawn())` puts the new
+hand it will apply to —, so the last asked wins: `onUnpossessed = () => world.controls.possess(spawn())` puts the new
 avatar in hand, once per death. Each avatar told `onPossessed` is told `onUnpossessed` once; once
 `world.controls` is disposed — from a callback too — nothing is taken nor told taken. What a page's
 callback the controls call throws — `onPossessed`, `onUnpossessed`, a avatar's or a vehicle's
 `drive`, `onLand`, `onJump` — is reported on `world.diagnostic.error`, never the end of the change,
 the step, the release or the dispose that called it. A avatar whose body leaves the world while in hand is let go as
-`unpossess()` lets it go (Unreal's `DetachFromControllerPendingDestroy`), to `'none'` when the kind
+`unpossess()` lets it go to `'none'` when the kind
 before cannot be made again (`NO_VEHICLE`).
-The character taken again looks level at its body's turn, as `Possess` sets the control rotation to
-the actor's. A `possess` inside a frame — from a avatar's `drive`, from `onLand`, from a mixer's event
+ The character taken again looks level at its body's turn. A `possess` inside a frame — from a avatar's `drive`, from `onLand`, from a mixer's event
 — takes effect at the next: the camera stands where it stood, place and turn, until the new avatar's
-first step has set it up, the character taken back included. The physics streams its tiles around the avatar in hand (Unreal's streaming source, its
-view target's eyes: the character's eye, a avatar's body), else around the camera; one taken inside
+first step has set it up, the character taken back included. The physics streams its tiles around the avatar in hand (the character's eye, a avatar's body), else around the camera; one taken inside
 a frame from its first step, the eyes before held until then — never a character not yet set up. `kind` reads `'avatar'`, `avatar` the one in
 hand; `kind = 'avatar'` with none throws `NO_AVATAR`, a target with no node `body` `INVALID_AVATAR`. The
 character's and the avatars' controllers are a family of its own, fetched by the first world that

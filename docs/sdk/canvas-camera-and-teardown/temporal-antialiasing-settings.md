@@ -33,9 +33,7 @@ changed settings, `null` restores a default; a value of another kind is refused 
     device stores to it; `false`: half floats, eight bytes, finer blue and shadows (`cinematic`
     preset writes it). The pass is remade on change.
 
-## The reference's own knobs
-
-Reference's pass knobs, each at default.
+## The pass's own knobs
 
 History laws:
 

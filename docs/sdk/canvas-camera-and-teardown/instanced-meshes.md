@@ -56,42 +56,36 @@ const hit = await world.raycast(ray) // hit.object === trees, hit.instanceId: th
 
 - a mesh gives an instanced mesh over its shape and material, as `object.instanced` does;
 - a compiled model (`scene.load`) gives a `ModelInstances`: every mesh of the model drawn at each
-  copy, as the reference's instanced static mesh component. It is one more placement of the model,
+  copy. It is one more placement of the model,
   holding `capacity` ranks rather than one: each mesh of the model draws one more row per copy in
   the batch its other placements are drawn from — the same pages, images and buffers. Nothing is
   made per copy but its rows: no node, no placement object, no light of the file, no body.
 
 Each copy is culled and its detail chosen on its own. `maxDrawDistance` (0, none) is tested per copy
 at the centre of the whole copy's bounds — every mesh of a copy of several (a tree's trunk and crown)
-at that one point, the point its fade is measured to —, as the reference culls an instance whole at
-its bounds' centre (`InstanceEndCullDistance` under Nanite), and stands in for the distance each mesh
+at that one point, the point its fade is measured to —, and stands in for the distance each mesh
 of the file names; `visible`, `castShadow` (`true`: the meshes cast as the file
 says) and a material set in a slot (`setMaterial`) are one for all. A ray that meets a copy answers
 the object and the copy's rank as `instanceId`; an outline or a ray filter naming the object names
 every copy. A copy written at another rank keeps its motion as an instanced mesh's placement does
 (above): every mesh of it follows the rank whose matrix it took.
 
-What each copy carries to its surfaces' graphs, as the reference's instanced static mesh:
+What each copy carries to its surfaces' graphs:
 
 - `instancingRandomSeed` (a whole 32-bit number; `InstancingRandomSeed`): copy `i` draws the
   `i`-th number in `[0, 1)` of the sequence it starts (`FRandomStream.GetFraction`), which a graph
-  reads as `perInstanceRandom()`. 0, the default, as the reference's, seeds the copies anew: the
+  reads as `perInstanceRandom()`. 0, the default, seeds the copies anew: the
   model's address and the object's rank among its placements mixed, the same in every world built
   alike. Written, every copy is written again.
 - `enableDensityScaling` (`false`): copy `i` is drawn only where its random
   number is not above the world's foliage density (`world.foliage.foliageDensityScale`, the
-  `foliage` quality group's: 0, 0.4, 0.8, then 1), as the reference keeps an instance under
-  `foliage.DensityScale`; a new density writes those copies again.
+  `foliage` quality group's: 0, 0.4, 0.8, then 1); a new density writes those copies again.
 - `instanceStartCullDistance` (0) and `setCullDistances(start, end)` (`SetCullDistances`, `end`
   written to `maxDrawDistance`): a graph reads `perInstanceFadeAmount()`, 1 nearer than the start, 0
   at the end, the eye's distance taken to the centre of the whole copy's bounds — every mesh of a
-  copy of several (a tree's trunk and crown) measured to that one point, the reference's instance
-  `LocalBoundsCenter` —, both at the view distance's scale — an offset shrinking a copy by it, its colour or its mask fades it out before
+  copy of several (a tree's trunk and crown) measured to that one point —, both at the view distance's scale — an offset shrinking a copy by it, its colour or its mask fades it out before
   `maxDrawDistance` culls it: the fade and the cull share that one point and that one band, so no
-  mesh of a copy goes before another, nor before its fade took it whole. Shadows: a copy's cached shadow pages keep the fade they were drawn with, as the reference's
-  (`ShadowCacheInvalidationBehavior` `Auto` invalidates for a transform or an offset, never for a
-  fade); `copies.shadowCacheInvalidation = 'always'` draws its pages again every image, as the
-  reference's `Always`.
+  mesh of a copy goes before another, nor before its fade took it whole. Shadows: a copy's cached shadow pages keep the fade they were drawn with (a transform or an offset invalidates them, never a fade); `copies.shadowCacheInvalidation = 'always'` draws its pages again every image.
 
 Cost: each copy's row carries five floats (`PlacementRows.instanceData`: its number, its object's
 fade group, and the whole copy's centre in the row's mesh frame, found once a mesh of a write); its
@@ -115,8 +109,7 @@ take in the drawn cluster's and the placement's record structs (`PageInfo.random
   likewise (a seventh) and the sun's casters' candidates too (a ninth), and each measures such a copy
   to its whole copy's centre for its draw distance, as the scene trace's culling does from its copy
   words. A leaf of such a copy holds that centre in its box, so a group of the tree holds every
-  point its placements are measured to, as the reference's chunk holds its instances' bounds, and
-  the groups are culled by their farthest distance as before copies: a world of copies tests the
+  point its placements are measured to, and the groups are culled by their farthest distance as before copies: a world of copies tests the
   placements a world of none does. Each variant compiles off the frame, the culls as before until it
   is ready, never a frame held; the cut takes its own once every leaf holds those centres. A device
   that grants a shader stage eight storage buffers, WebGPU's guarantee, keeps the casters' candidates
@@ -124,8 +117,7 @@ take in the drawn cluster's and the placement's record structs (`PageInfo.random
   the culls of before copies;
 - the distance fields' shadows, occlusion and mesh traces list such a copy's meshes at its whole
   copy's centre too, each mesh's bounds centred there and grown to hold it, and every object's draw
-  distances at the view distance's scale, as the cut culls them (the reference's
-  `MaxCullDistance * ViewDistanceScale`): a copy's far shadow lasts as long as the copy;
+  distances at the view distance's scale, as the cut culls them: a copy's far shadow lasts as long as the copy;
 - the scene trace's table holds five words a placement past its materials (number, group word,
   centre), written for the ranks a copy moved or a root came, an accumulation restarting only where
   a word changed; a ray's mask reads them only for a mask whose graph reads a copy

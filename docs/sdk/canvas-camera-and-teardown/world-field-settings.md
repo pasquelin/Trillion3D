@@ -4,7 +4,7 @@
 composited from meshes' distance fields around the camera (a mesh has one where its build sets
 `distanceField`, [COMPILER.md](../../compiler/distance-fields.md#distance-fields)) and the brick
 atlas they stream into ([ENGINE.md](../../engine/distance-fields.md#distance-fields)). Lengths in
-centimetres. Each setting is the reference console variable of that name, with its default.
+centimetres. 
 
 ## Clipmaps and updates
 

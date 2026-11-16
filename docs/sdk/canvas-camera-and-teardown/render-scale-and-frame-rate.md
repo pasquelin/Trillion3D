@@ -4,8 +4,7 @@
 temporal antialiasing rebuilds the image.
 
 - Absent: the display's default fraction (`displayResolutionFraction`: 1 on a 720-tall drawing
-  buffer, about 0.73 on 1920×1080, 0.5 on 3840×2160 and past it), as the reference's screen
-  percentage with its dynamic resolution off: the image is the same whether the camera moves or
+  buffer, about 0.73 on 1920×1080, 0.5 on 3840×2160 and past it): the image is the same whether the camera moves or
   stands. It is held while the frames show 30 images a second. Below, a guard
   (`scale/scaleGuard.ts`) lowers it by whole sixteenths of it — the fewest that bring the middle
   of the newest GPU times under 30 a second's target (its interval less the work the device runs
@@ -86,8 +85,7 @@ cap (12: every 5th refresh at 60 Hz, every 10th at 120 Hz), so each image shows 
 refreshes between draw and count nothing, and `'auto'` render scale fits each image to the time the
 cap gives. A write applies from next frame; a multi-world page caps out-of-focus worlds.
 
-The frames' cost spaces them too, past the cap (`framePace.ts`, the automatic swap interval of the
-reference's mobile frame pacer): the loop begins its frames `s` refreshes apart on average, `s` the
+The frames' cost spaces them too, past the cap (`framePace.ts`): the loop begins its frames `s` refreshes apart on average, `s` the
 cost of a frame — the larger of the image's GPU time and the engine's CPU time — and 1 ms, on the
 whole refreshes around it in the evenest order (2.22 refreshes: 2, 2, 2, 2, 3), each image shown a
 fixed number of refreshes after its frame began, its delay — so it is shown after the one before by
@@ -150,8 +148,7 @@ pace of 81d82375cd showed 60, 30, 30, 30, 30, 20, 20, 20, 15 at 60 Hz and 60, 40
 
 `world.drawing` (`true`): whether the world draws its frames. `false` stops its images while the
 page covers the canvas, a loading screen: no view is drawn, no image work reaches the GPU. The world
-still ticks, as the reference engine's does while its world rendering is switched off behind a
-loading screen: at every frame — each display frame, each `render()` of a world its page leads —
+still ticks: at every frame — each display frame, each `render()` of a world its page leads —
 its clock runs; its physics, clips, controls and `beforeFrame` hooks step; its models load and join;
 the pages and cells around the camera stream; the programs its next image binds compile. Only the
 images stop, and with them the `onFrame` hooks, which follow a drawn frame: the first one after is

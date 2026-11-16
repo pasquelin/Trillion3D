@@ -72,22 +72,9 @@ pixel (a thin two-sided sheet and a silhouette keep the shading normal).
 
   A quiet view is redrawn until the history settles (231 images), then holds.
 
-Differences from the reference (faults fixed):
-
-- Temporal-rejection sample set: reference picks a 7x7 box (49 taps) by a mistyped test; here the
-  rotated 3x3.
-- Samples' hit distance sits in a field the kernels do not read (radius invalid); here the radius
-  is the hit distance.
-- Geometric normal reads depth at the clamped pixel but places it unclamped; here both clamped.
-- Orthographic: pixel radius undivided by width (silhouette test five half-widths); here divided.
-- Horizon at half size: reference's spatial filter reads depth at the wrong place (top-left
-  quarter); here at the texel.
-- Spatial filter off: reference leaves the integral at 2/π (0.637), never applies power or
-  intensity (36 % darker); here the last pass rescales to one and applies both.
-
 ## Settings
 
-Defaults are the reference's; lengths in metres.
+Lengths in metres.
 
 | Setting | Default | Meaning |
 | - | - | - |
@@ -143,11 +130,10 @@ radius scale:
 - `smooth`: `ambientOcclusionLevels` 0 (none drawn), ceiling 0, climb 1, scale 1.2;
 - `balanced`: follows quality, ceiling 60, climb 1, scale 1.5;
 - `fine`: ceiling 100, climb 0.6, scale 1.5;
-- `max` writes nothing: defaults are the reference's (ceiling 100, climb 0.4, scale 1);
+- `max` writes nothing: defaults (ceiling 100, climb 0.4, scale 1);
 - `cinematic`: as `max`, plus `ambientOcclusionHorizonAngles` 4.
 
-A value the page writes holds over the level. Not offered: the reference's falloff ratio, upsample
-switch, deprecated distance, depth-bounds test, framebuffer compression.
+A value the page writes holds over the level. 
 
 Frame metrics publish `ambientOcclusion: { method, drawn, bytes, why }`: method run, whether
 drawn, texture bytes, and the reason when the memory budget kept the view from being made. The
