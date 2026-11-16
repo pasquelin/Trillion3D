@@ -3,7 +3,7 @@ import { VSM_LEVEL0_TEXELS, VSM_UNIT_PER_CM } from '../../../../lighting/shadows
 import { BIAS_FACTOR_MAX } from '../../../../lighting/shadows/classic/classicView.ts'
 import { DEFAULT_SHADOW_BIAS } from '../../../../../../sdk-core/src/scene/light/fields.ts'
 import type { DrawBias } from '../../../../lighting/shadows/classic/atlas/atlasPlan.ts'
-import type { Written } from '../../../../lighting/shadows/classic/cascadeSplits.ts'
+import type { Written } from '../../../../frame/frameRecord.ts'
 
 /**
  * THE DEPTH BIAS A CLASSIC MAP'S CASTERS ARE DRAWN WITH (`atlasRasterWgsl.ts` applies it per vertex): a sun's cascade and a spot light's map take a constant bias grown by the slope of

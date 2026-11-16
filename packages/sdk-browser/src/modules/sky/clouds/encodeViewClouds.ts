@@ -56,6 +56,7 @@ import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import { followSkyLanding, skyAwaitsLanding } from '../landing.ts'
 import { skyShown } from '../shown.ts'
+import type { Written } from '../../../frame/frameRecord.ts'
 
 /**
  * THE CLOUDS IN THE VIEW'S IMAGE, drawn after the sky and the haze on the surfaces and before the
@@ -217,9 +218,6 @@ function programHearers(rt: WebgpuPagesRuntime) {
   }
   return made
 }
-
-/** A record whose fields are written in place. */
-type Written<T> = { -readonly [K in keyof T]: T[K] }
 
 /** What this image wants its clouds drawn with: the part, the programs of the air's shape and the
  *  options their key says, given this image's maps, sun's channel and lamps — written into `into`,

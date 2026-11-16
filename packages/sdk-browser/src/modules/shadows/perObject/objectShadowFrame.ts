@@ -21,6 +21,7 @@ import {
 import { translucentAtlasSide } from './objectShadowSize.ts'
 import type { ObjectShadowSettings } from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
 import type { ObjectShadowSubject } from './objectShadowSubjects.ts'
+import type { Written } from '../../../frame/frameRecord.ts'
 
 /**
  * THE TRANSLUCENT OBJECT SHADOWS OF AN IMAGE: for the lights the shadow plan projects, the subjects the scene gives (`objectShadowSubjectsOf`), their
@@ -57,9 +58,6 @@ interface ObjectShadowHold {
   readonly tuple: number[]
   epoch: number
 }
-
-/** A record whose fields are written in place. */
-type Written<T> = { -readonly [K in keyof T]: T[K] }
 
 /** What a view keeps of its frame from one image to the next: the frame, the suns and their entries, and what the projector is
  *  handed (`createObjectShadowProjector`), refilled each image. */

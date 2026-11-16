@@ -4,7 +4,7 @@ import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shad
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../../sdk-core/src/page/format.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { frameRecord } from '../../../../frame/frameRecord.ts'
+import { frameRecord, type Written } from '../../../../frame/frameRecord.ts'
 import {
   createVolumeBounds,
   sliceBounds,
@@ -13,7 +13,6 @@ import {
 } from '../../../../lighting/distanceField/shadow/bounds.ts'
 import { DFSH_MAX_LIGHTS } from '../../../../lighting/distanceField/shadow/layout.ts'
 import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
-import type { Written } from '../../../../lighting/shadows/classic/cascadeSplits.ts'
 import { cascadeSuns, copySuns, createCascadeSuns, sameRun } from './fieldCascadeSuns.ts'
 import type { PreparedField } from './fieldShadowKit.ts'
 

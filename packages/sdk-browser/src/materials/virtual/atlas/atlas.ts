@@ -16,6 +16,7 @@ import { releaseTileSlot } from '../release.ts'
 import { regrownPageTable } from '../regrow.ts'
 import type { TileKey } from '../page/pageTable.ts'
 import type { WebgpuTileAtlas } from './atlasTypes.ts'
+import type { Written } from '../../../frame/frameRecord.ts'
 
 /** The lanes of an atlas that refused no arrival (`WebgpuTileAtlas.takePressure`). */
 const NO_LANES: readonly PoolLane[] = []
@@ -47,10 +48,8 @@ type AtlasState = {
   evictions: number
   refused: number
   /** The atlas its page reads: the fields above it shows, written again by `shown` as they move. */
-  atlas?: Pick<Writable<WebgpuTileAtlas>, 'pools' | 'views' | 'pages' | 'evictions' | 'refused'>
+  atlas?: Pick<Written<WebgpuTileAtlas>, 'pools' | 'views' | 'pages' | 'evictions' | 'refused'>
 }
-
-type Writable<T> = { -readonly [K in keyof T]: T[K] }
 
 /** The fields of `a` its atlas shows, written again after a change: data fields, never an
  *  accessor, which would make the atlas a dictionary, each read a lookup by name. */

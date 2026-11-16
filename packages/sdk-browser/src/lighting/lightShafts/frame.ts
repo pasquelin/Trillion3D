@@ -39,9 +39,7 @@ import {
 } from './targets.ts'
 import { shaftTemporal, type ShaftTemporal } from './temporal.ts'
 import type { LightShaftLight } from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
-
-/** `T` whose fields are written in place. */
-type Written<T> = { -readonly [K in keyof T]: T[K] }
+import type { Written } from '../../frame/frameRecord.ts'
 
 /** A light asking for shafts as this image found it, written in place by each (`lightsOf`). */
 interface HeldLight extends LightShaftLightInput {
