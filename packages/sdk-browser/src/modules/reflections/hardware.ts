@@ -21,7 +21,7 @@ export function hardwareReflections(
   light: LightAtlasFormat,
   lit: boolean,
 ) {
-  const rays = reflectionSceneRays(rt, settings)
+  const rays = reflectionSceneRays(rt, reflection.device, settings)
   if (!rays) return undefined
   const key = hardwareKernelKey(light, lit)
   const stage = rays.sceneTrace.maskHold.use(
