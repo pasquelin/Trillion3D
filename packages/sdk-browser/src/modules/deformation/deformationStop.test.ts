@@ -93,6 +93,21 @@ test('a stage asked ahead is built only while the module runs, and goes with its
   assert.equal(deformationStages.known(gpu.device), undefined, 'let go by the stop')
 })
 
+test('a growth under a session at rest, its start under way, makes no compute of its own', async () => {
+  const gpu = fakeDevice()
+  await families.deformation.load()
+  const gate = { drawn: false }
+  const session = sessionOf(gpu.device, gate, [still()])
+  await session.prepared()
+  gate.drawn = true
+  const joining = { pages: [morphed()], world: {} }
+  await prepareDeformationGrowth(session.rt as never, gpu.device, [joining] as never, [])
+  assert.deepEqual([session.rt.vis.deformationCompute, deformationStages.known(gpu.device)], [
+    undefined,
+    undefined,
+  ])
+})
+
 test('a deformation made anew keeps the roots a class move parked at rest', async () => {
   const { device } = fakeDevice()
   const session = sessionOf(device, { drawn: true }, [morphed(), morphed()])
