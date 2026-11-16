@@ -4,7 +4,9 @@ import { test } from 'node:test'
 import {
   CPU_METHODS,
   GPU_METHODS,
+  boundedWorkScale,
   checkBenchmarkOptions,
+  iterationWorkScale,
   measuresOf,
   steppedWorkScale,
   timerStep,
@@ -131,6 +133,22 @@ test('a clock’s step is the greatest common gap of its stamps, and the work gr
   assert.equal(steppedWorkScale(10, 100), 1000)
   assert.equal(steppedWorkScale(10, 1), 10)
   assert.equal(steppedWorkScale(20, 100), 1000, 'held to the most work a run asks')
+})
+
+test('the measure’s work is the stepped one, held to what runs three iterations in the time left, whole', () => {
+  // A probe of 10 iterations at 1.5 where a unit of work took 1 ms.
+  let probed = 0
+  for (let i = 0; i < 10; i++) probed += iterationWorkScale(i, 1.5)
+  const share = probed / 1000 / GPU_METHODS.length
+  const measures = GPU_METHODS.map(() => ({ total: share, normalized: 1 }))
+  const least = 1 + 1.1 + 1.2
+  assert.equal(boundedWorkScale(1000, measures, 1.5, 10, 100), 1000, 'time enough: the stepped work')
+  const held = boundedWorkScale(1000, measures, 1.5, 10, 2)
+  assert.equal(held, Math.floor(2 / (0.001 * least)), 'three iterations in 2 s')
+  assert.ok(held * least * 0.001 <= 2 && (held + 1) * least * 0.001 > 2)
+  assert.equal(boundedWorkScale(1000, measures, 1.5, 10, 0), 1, 'no time left: the least work')
+  const unmeasured = GPU_METHODS.map(() => ({ total: -1, normalized: -1 }))
+  assert.equal(boundedWorkScale(1000, unmeasured, 1.5, 10, 2), 1000, 'nothing timed: the stepped')
 })
 
 test('a run asks a whole work from 1 to 1000 and multipliers above 0', () => {
