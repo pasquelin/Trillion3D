@@ -3,16 +3,11 @@ import { encodeHeldVsmProjection } from '../../lighting/shadows/vsm/frame/vsmPro
 import { encodeDepthPyramid, stageReflections } from '../../lighting/reflections/frame.ts'
 import { reflectionsCode } from '../../modules/reflections/engine.ts'
 import { drawHeldVolumeMarks } from '../../blend/radianceMark.ts'
-import { flushRadianceCache } from '../../modules/bounce/cache/cacheFrame.ts'
-import { encodeFieldPixels } from '../../modules/bounce/irradianceField/cache.ts'
+import { bounceCode } from '../../modules/bounce/engine.ts'
 import { indirectSourceOf } from '../../lighting/bounce/screen/cast.ts'
-import {
-  encodeReservoirGather,
-  idleReservoirGather,
-} from '../../modules/bounce/reservoirGather/frame.ts'
-import { writeIndirectWords } from '../../lighting/bounce/screen/indirectWords.ts'
+import { leaveToSkyLight, writeIndirectWords } from '../../lighting/bounce/screen/indirectWords.ts'
+import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
-import { placeScreenProbes, traceScreenProbes } from '../../modules/bounce/screen/frame.ts'
 import { encodePoint } from '../slots/run.ts'
 import { encodeFogVolume, resolveImageFogMedium } from './encodeFogVolume.ts'
 import { encodeTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
@@ -99,7 +94,8 @@ export function encodePreLight(
 
 /**
  * The pixels' indirect light where the screen probes gather none (`indirectSourceOf`): the irradiance field's gather over the maps just made, the reservoirs' gather, or the screen's own indirect light traced
- * from the last lit image, each written by the one writer of the lighting's words (`writeIndirectWords`) — never both, never with the probes' own.
+ * from the last lit image, each written by the one writer of the lighting's words (`writeIndirectWords`) — never both, never with the probes' own. The field's and the reservoirs' gathers are the bounce's code
+ * (`bounceCode`), none while it is absent.
  */
 function encodeIndirectWords(
   rt: WebgpuPagesRuntime,
@@ -108,9 +104,10 @@ function encodeIndirectWords(
   cam: EngineCamera,
 ) {
   const source = indirectSourceOf(rt)
-  if (source === 'reservoirs') return encodeReservoirGather(rt, device, encoder)
-  idleReservoirGather(rt)
-  if (source === 'field') return encodeFieldPixels(rt, device, encoder)
+  const code = bounceCode()
+  if (source === 'reservoirs') return code?.encodeReservoirGather(rt, device, encoder)
+  code?.idleReservoirGather(rt)
+  if (source === 'field') return code?.encodeFieldPixels(rt, device, encoder)
   if (source !== 'screen' || !screenIndirectAsked(rt, true)) return
   const out = encodeScreenSpaceIndirect(rt, device, encoder, cam)
   writeIndirectWords(rt, device, encoder, {
@@ -142,16 +139,19 @@ function encodeIndirectLight(
 ) {
   const reflections = stageReflections(rt, reflects(overrides))
   // The pixels' indirect light, from the probes placed on the image: after the reflection view is staged, and before the lighting, which reads them.
-  const placed = placeScreenProbes(rt, encoder)
+  // Where the bounce's code is absent no probe is placed, and the lighting is told so, as the probes' pass tells it where they cast none.
+  const code = bounceCode()
+  const placed = code?.placeScreenProbes(rt, encoder)
+  if (!code) leaveToSkyLight(rt, screenProbeSettingsOf(rt))
   // The probe pass held for the placement: it marks the cells the probes just placed stand in — from the last image's, where they cast none this image —,
   // before the radiance cache's update that follows fills every cell they read.
   encodeQueuedBounce(rt, encoder, placed?.marks)
   // The translucency volume's marks no pass drew with the radiance cache's: the reference's mark pass runs when only the volume is marked too.
   drawHeldVolumeMarks(rt, device, encoder)
   // The probes' rays, traced over the cells just filled, and the pixels' integration of them.
-  traceScreenProbes(rt, encoder, placed)
+  code?.traceScreenProbes(rt, encoder, placed)
   // The world probes' radiance maps the image queued, where the screen probes made none of the update: before the lighting.
-  flushRadianceCache(rt, encoder)
+  code?.flushRadianceCache(rt, encoder)
   // The light of the sources other than the probes (the irradiance field's gather, the screen's own indirect light), written as the one set of words the lighting reads.
   encodeIndirectWords(rt, device, encoder, cam)
   // The see-through surfaces' indirect light, traced from the radiance cache just brought up to date: before the blends, which read it.

@@ -28,12 +28,11 @@ import {
   type PoolMarker,
 } from '../../lighting/bounce/pool/marks.ts'
 import {
-  encodeIrradianceField,
+  releaseIrradianceField,
   restartIrradianceField,
-} from '../../modules/bounce/irradianceField/cache.ts'
-import { releaseIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
+} from '../../lighting/bounce/irradianceFieldHold.ts'
 import { screenProbesCast } from '../../lighting/bounce/screen/cast.ts'
-import { lastCastProbes } from '../../modules/bounce/screen/frame.ts'
+import { bounceCode } from '../../modules/bounce/engine.ts'
 import {
   encodeTranslucencyCache,
   restartTranslucencyCache,
@@ -44,7 +43,6 @@ import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { translucencyVolumeMarks } from '../../modules/translucencyVolume/engine.ts'
 import { translucencyGiMarkers } from '../../lighting/translucencyGi/marker.ts'
-import { hairMarker } from '../../modules/bounce/pool/hairMarker.ts'
 import { eyeMarker } from '../../lighting/surfaceCache/sceneDebug/eyeMarker.ts'
 import { planVsmFrame } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
 import { encodeVsmFrame } from '../../lighting/shadows/vsm/frame/vsmEncode.ts'
@@ -114,10 +112,15 @@ interface Marking {
 }
 const markings = new WeakMap<WebgpuPagesRuntime, Marking>()
 
+/** The bounce's code where the image works probes: they are its own making (`createGpuBounceProbes`), so it arrived before any
+ *  was rigged. */
+const probesCode = () => bounceCode()!
+
 /** The marks of the cells the image's lit passes read: the translucency volume's (while it marks), the strands' and the eye's (while the scene view reads the probes). */
 function markersOf(rt: WebgpuPagesRuntime): readonly PoolMarker[] {
   let held = markings.get(rt)
-  if (!held) markings.set(rt, (held = { hair: hairMarker(rt), eye: eyeMarker(rt), list: [] }))
+  if (!held)
+    markings.set(rt, (held = { hair: probesCode().hairMarker(rt), eye: eyeMarker(rt), list: [] }))
   const { list } = held
   list.length = 0
   appendAll(list, translucencyGiMarkers(rt, 'shared'))
@@ -137,7 +140,7 @@ function drawnSurface(rt: WebgpuPagesRuntime, device: GPUDevice, prepared: boole
   drawn.view = opaque ? gpu.deferred!.uniform : undefined
   drawn.size[0] = gpu.targetSize[0]
   drawn.size[1] = gpu.targetSize[1]
-  drawn.probes = opaque ? lastCastProbes(gpu.screenProbes) : undefined
+  drawn.probes = opaque ? probesCode().lastCastProbes(gpu.screenProbes) : undefined
   drawn.markers = opaque ? markersOf(rt) : NO_MARKERS
   return drawn
 }
@@ -534,7 +537,7 @@ function encodeBouncePass(
     forward: orthographic ? viewForward : undefined,
   })
   // The irradiance field's cache, where it gathers the pixels' light: its cells marked from this image's pixels, as the world's are.
-  encodeIrradianceField(rt, encoder, {
+  probesCode().encodeIrradianceField(rt, encoder, {
     reads,
     rays,
     viewpoint,

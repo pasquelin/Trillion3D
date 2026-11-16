@@ -197,8 +197,3 @@ export function encodeFieldPixels(
 export function flushIrradianceField(bounce: WebgpuBounceState, encoder: GPUCommandEncoder) {
   bounce.irradianceField?.probes?.cache.flush(encoder)
 }
-
-/** The world's placements moved or arrived: the field's cache holds the light of a scene that was. */
-export function restartIrradianceField(bounce: WebgpuBounceState) {
-  bounce.irradianceField?.probes?.restart()
-}

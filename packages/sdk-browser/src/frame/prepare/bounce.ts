@@ -1,9 +1,9 @@
 import { bounceRigOwed } from './lit.ts'
 import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
-import { createGpuBounceProbes } from '../../modules/bounce/probes/probes.ts'
+import { bounceCode } from '../../modules/bounce/engine.ts'
 import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
-import { restartIrradianceField } from '../../modules/bounce/irradianceField/cache.ts'
+import { restartIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
 import { restartTranslucencyCache } from '../../lighting/translucencyGi/cache.ts'
 import { grantCapability } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -71,7 +71,8 @@ const runningBoxes = (rt: WebgpuPagesRuntime) =>
   rt.run.gpuSelection?.placementBoxes() ?? NO_PLACEMENT_BOXES
 
 /** The probes' pool, allocated over the extent of the placements, its levels following the eye; the
- *  rays march the global distance field. The probes follow the placements of the cut that runs,
+ *  rays march the global distance field. Made by the bounce's code (`bounceCode`): none while it is
+ *  absent — its arrival asks the rig again at the next frame's entry (`askBounce`, its ask). The probes follow the placements of the cut that runs,
  *  read through the runtime (`runningBoxes`): no closure names the cut they were rigged over —
  *  every closure made here shares one scope, so one that named it kept it, and with it each of its
  *  tables, destroyed when a cut replaced it, for the session's life, while the probes followed its
@@ -80,9 +81,10 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { bounce, lights } = rt
   // The placements' extent is the cut's: rigged at the first image that has one.
   const selection = rt.run.gpuSelection
-  if (!selection) return
+  const code = bounceCode()
+  if (!selection || !code) return
   selection.placementBoxes()
-  const rigging = createGpuBounceProbes(
+  const rigging = code.createGpuBounceProbes(
     device,
     selection.placementExtent(),
     { boxes: () => runningBoxes(rt) },

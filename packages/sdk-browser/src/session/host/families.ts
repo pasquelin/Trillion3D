@@ -246,6 +246,12 @@ export const families = {
     'traced reflections',
     () => import('../../modules/reflections/reflectionsCode.ts'),
   ),
+  /** The bounce's code — the probes and their pool, the radiance cache, the screen probes, the
+   *  irradiance field, the reservoir gather — (`../../modules/bounce/bounceCode.ts`), behind its row
+   *  of the renderer's pass slots (`../../frame/slots/table.ts`), fetched as the preparation of a
+   *  session whose image would run it starts (`bounceAhead`), whose frame entries rig the probes once
+   *  it arrived, as they did before it moved. */
+  bounce: family('bounce', () => import('../../modules/bounce/bounceCode.ts')),
   /** The hair strands' passes — their visibility, lighting, composition, shadow over the surfaces
    *  and debug views — (`../../modules/hair/hairCode.ts`), behind their row of the renderer's pass
    *  slots (`../../frame/slots/table.ts`), fetched by the first image of a session whose cache

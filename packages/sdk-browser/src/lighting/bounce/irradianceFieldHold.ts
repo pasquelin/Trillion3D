@@ -1,13 +1,15 @@
-// What the irradiance field keeps between two images, and its release, apart from its pass
-// (`modules/bounce/irradianceField/cache.ts`): the frame's metrics give it back at a device's loss
-// whatever the bounce does, and read no kernel of it.
+// What the irradiance field keeps between two images, its release and its restart, apart from its
+// pass (`modules/bounce/irradianceField/cache.ts`): the frame's metrics give it back at a device's
+// loss whatever the bounce does, and the probes' sync restarts it, reading no kernel of it.
 import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import type { WebgpuBounceState } from '../../frame/backend/state/bounce.ts'
-import type { ProbeHold } from '../../modules/bounce/probes/hold.ts'
-import type { FieldMaps } from '../../modules/bounce/irradianceField/maps.ts'
-import type { ProbeOffsets } from '../../modules/bounce/irradianceField/offsets.ts'
-import type { FieldPixels } from '../../modules/bounce/irradianceField/pixels.ts'
+import type {
+  FieldMaps,
+  FieldPixels,
+  ProbeHold,
+  ProbeOffsets,
+} from '../../modules/bounce/engine.ts'
 
 /** What the irradiance field keeps of its own cache of probes between two images (the second radiance cache, as the translucency volume
  *  keeps one); its pool is marked from the image's pixels (`MarkProbesUsedByGBuffer`: the image's depth and view, no screen probes). */
@@ -44,4 +46,9 @@ export function dropIrradianceField(hold: IrradianceFieldHold) {
 /** The cache given back, now. */
 export function releaseIrradianceField(bounce: WebgpuBounceState) {
   if (bounce.irradianceField) dropIrradianceField(bounce.irradianceField)
+}
+
+/** The world's placements moved or arrived: the field's cache holds the light of a scene that was. */
+export function restartIrradianceField(bounce: WebgpuBounceState) {
+  bounce.irradianceField?.probes?.restart()
 }
