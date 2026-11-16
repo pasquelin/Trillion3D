@@ -38,7 +38,7 @@ export function resourcesOf(
   const grid = clampLowWins(settings.pathTracingLightGridMaxCount, 1, capacity)
   const resolution = nextPow2(settings.pathTracingLightGridResolution)
   const sky = skySize === 0 ? 2 : skyTableSize(skySize, device.limits.maxTextureDimension2D)
-  // The held air's table and its parameters are made as the settings ask, so the table's side is part of the key and of what the ledger is asked for. The clouds' map is made again in place and admitted on its own (`admitCloudMap`; its bytes follow the tables, `PathTracingGpu.volumeBytes`), so that the clouds' textures arriving, or a refusal of the map, does not make the view again.
+  // The held air's table and its parameters are made as the settings ask, so the table's side is part of the key and of what the ledger is asked for. The clouds' map is made again in place and admitted on its own (`admitCloudMap`; its bytes follow the tables, `PathTracingGpu.inPlaceBytes`), so that the clouds' textures arriving, or a refusal of the map, does not make the view again.
   const airSide = airHeld ? settings.pathTracingAtmosphereOpticalDepthLUTResolution : 0
   const tables = airBytesOf(airSide)
   const key = [
@@ -104,7 +104,7 @@ export function admitResources(
     room.copies,
   )
   const admitted = ledgerAdmitted(device, {
-    held: old && { bytes: state.bytes + old.volumeBytes(), dispose: () => old.destroy() },
+    held: old && { bytes: state.bytes + old.inPlaceBytes(), dispose: () => old.destroy() },
     asked,
     what: 'the path tracer',
     make: () =>

@@ -112,9 +112,10 @@ export function writeRecords(
     state.lightCount = lights.count
   }
   if (state.placementsPending) {
-    state.placementsPending = false
     const placed = hitPlacementsOf(rt)
-    gpu.writePlacements(placed.words)
+    // A table the budget refuses leaves the run's restart owing it: the image is not traced on the placements before.
+    if (!gpu.writePlacements(placed.words)) return false
+    state.placementsPending = false
     state.classes = placed.classes
     state.passRounds = placed.passRounds
   }
