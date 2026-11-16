@@ -19,8 +19,8 @@ import {
   type DenseLocal,
   type DenseSun,
   type DenseTiles,
-} from '../../classic/denseEntries.ts'
-import { atlasBudgetOf, cascadeResolutionIn } from '../../classic/atlas/atlasBudget.ts'
+} from '../../../../modules/shadows/classic/denseEntries.ts'
+import { atlasBudgetOf, cascadeResolutionIn } from '../../../../modules/shadows/classic/atlas/atlasBudget.ts'
 import {
   createAtlasPlan,
   planAtlasIn,
@@ -28,12 +28,12 @@ import {
   type AtlasPlan,
   type HeldAtlasPlan,
 } from '../../classic/atlas/atlasPlan.ts'
-import type { UserBias } from '../../classic/atlas/drawBias.ts'
+import type { UserBias } from '../../../../modules/shadows/classic/atlas/drawBias.ts'
 import {
   capResolutionChanges,
   type HeldMips,
   type HeldWaits,
-} from '../../classic/atlas/resolutionBudget.ts'
+} from '../../../../modules/shadows/classic/atlas/resolutionBudget.ts'
 import type { VsmFramePlan } from '../frameSetup.ts'
 import { writeLocalShadowResolution, type VsmGateView } from '../localGate.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'

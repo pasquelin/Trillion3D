@@ -12,15 +12,15 @@ import {
   createViewCascades,
 } from '../../classic/cascadeSplits.ts'
 import { viewCascadesAt } from '../../classic/classicView.ts'
-import { sunLevelIndexOf } from '../../classic/denseLevels.ts'
+import { sunLevelIndexOf } from '../../../../modules/shadows/classic/denseLevels.ts'
 import {
   noteCascadeLevel,
   planCascadeCaches,
   type CascadeNow,
   type CascadeRecord,
   type CascadeRoots,
-} from '../../classic/atlas/csmCache.ts'
-import { classicCascadeResolution } from '../../classic/atlas/atlasBudget.ts'
+} from '../../../../modules/shadows/classic/atlas/csmCache.ts'
+import { classicCascadeResolution } from '../../../../modules/shadows/classic/atlas/atlasBudget.ts'
 import { VSM_UNIT_PER_CM } from '../constants.ts'
 import { vsmClipmapCascadeMap } from '../clipmap.ts'
 import { vsmClipmapConfig } from '../mapSettings.ts'

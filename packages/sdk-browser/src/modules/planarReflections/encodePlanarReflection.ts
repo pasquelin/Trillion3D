@@ -20,7 +20,7 @@ import { releaseShadowDenoise } from '../../lighting/denoise/shadowDenoiseFrame.
 import { releaseFirstPersonSelfShadow } from '../shadows/firstPerson/selfShadow.ts'
 import { releaseRayTracedLocal } from '../shadows/rayTraced/rayTracedLocal.ts'
 import { releaseObjectShadows } from '../shadows/perObject/objectShadowFrame.ts'
-import { releaseFieldShadow } from '../../lighting/shadows/classic/fieldShadow/fieldShadowKit.ts'
+import { releaseFieldShadow } from '../shadows/classic/fieldShadow/fieldShadowKit.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
 import {
   createPlanarGpu,

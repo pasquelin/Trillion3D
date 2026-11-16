@@ -1,5 +1,5 @@
 // The frame's shadow-map raster and projection (`vsmEncode.ts`).
-import type { AtlasFrame } from '../../classic/atlas/atlasRaster.ts'
+import type { AtlasFrame } from '../../../../modules/shadows/classic/atlas/atlasRaster.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { shadowCasterCount } from '../../../../geometry/clusters/clusterState.ts'
@@ -89,15 +89,15 @@ import { createSunCascades, sunCascadesOf } from './classicSunCascades.ts'
 import {
   classicCascadeResolution,
   type CascadeAtlasSettings,
-} from '../../classic/atlas/atlasBudget.ts'
+} from '../../../../modules/shadows/classic/atlas/atlasBudget.ts'
 import {
   nearInCentimetres,
   type ClassicSettings,
   type ClassicSun,
 } from '../../classic/classicView.ts'
 import type { SunCascadeSettings, Written } from '../../classic/cascadeSplits.ts'
-import { encodeFieldShadowSuns } from '../../classic/fieldShadow/fieldShadow.ts'
-import { idleFieldShadow, releaseFieldShadow } from '../../classic/fieldShadow/fieldShadowKit.ts'
+import { encodeFieldShadowSuns } from '../../../../modules/shadows/classic/fieldShadow/fieldShadow.ts'
+import { idleFieldShadow, releaseFieldShadow } from '../../../../modules/shadows/classic/fieldShadow/fieldShadowKit.ts'
 import { vsmRasterHeld, vsmRasterScene } from './vsmRasterScene.ts'
 import { vsmMapSettings } from './vsmMapSettings.ts'
 import { vsmTraceKey } from './vsmProjectionHold.ts'

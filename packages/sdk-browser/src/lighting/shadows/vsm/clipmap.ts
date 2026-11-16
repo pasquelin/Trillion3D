@@ -56,7 +56,7 @@ import {
 } from './projection/projectionData.ts'
 import { VSM_MAP_LEVEL_INDEX_SHIFT, VSM_MAP_PREFILTERED_DISTANT } from './prefilteredConstants.ts'
 import { viewOrigin } from './viewOrigin.ts'
-import { classicSunMoved } from '../classic/stillCascades.ts'
+import { classicSunMoved } from '../../../modules/shadows/classic/stillCascades.ts'
 import type { VsmCacheManager } from './cacheManager.ts'
 import { createLevelAsk, type VsmLightCache } from './lightCache.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
