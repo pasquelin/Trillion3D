@@ -27,15 +27,8 @@ const overlay = createDebugOverlay({
   program,
 })
 
-/** The sessions an image encoded the view for: its overlay may hold their state. */
-const encodedFor = new WeakSet<object>()
-
-/** Gives the debug view's resources back; whether an image encoded it since (its overlay's state,
- *  made once its pipelines are compiled). */
-export function disposeLightProfileDebug(rt: WebgpuPagesRuntime) {
-  overlay.dispose(rt)
-  return encodedFor.delete(rt)
-}
+/** Gives the debug view's resources back; whether it held them. */
+export const disposeLightProfileDebug = overlay.dispose
 
 /** The figures of the atlas as rows of a name, its text and its colour, in the order the reference prints them. */
 function figureRows(atlas: LightProfileDebugFigures, forceUpdate: boolean) {
@@ -78,7 +71,6 @@ export function encodeLightProfileDebug(
   if (!lightProfileAtlasAsked(rt)) return void disposeLightProfileDebug(rt)
   const atlas = rt.lights.lightProfile?.atlas.debugFigures()
   if (!atlas) return
-  encodedFor.add(rt)
   overlay.encode(rt, device, encoder, cam, ({ width, shown, picture, upload }) => {
     const rect = profileDebugRect(width)
     return {

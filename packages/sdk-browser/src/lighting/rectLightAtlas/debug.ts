@@ -27,15 +27,8 @@ const overlay = createDebugOverlay({
   program,
 })
 
-/** The sessions an image encoded the view for: its overlay may hold their state. */
-const encodedFor = new WeakSet<object>()
-
-/** Gives the debug view's resources back; whether an image encoded it since (its overlay's state,
- *  made once its pipelines are compiled). */
-export function disposeRectLightAtlasDebug(rt: WebgpuPagesRuntime) {
-  overlay.dispose(rt)
-  return encodedFor.delete(rt)
-}
+/** Gives the debug view's resources back; whether it held them. */
+export const disposeRectLightAtlasDebug = overlay.dispose
 
 /** A boolean as a figure: its text and its colour. */
 const flag = (on: boolean): readonly [string, number] => [on ? 'TRUE' : 'FALSE', switchColour(on)]
@@ -85,7 +78,6 @@ export function encodeRectLightAtlasDebug(
   if (!rectLightAtlasAsked(rt)) return void disposeRectLightAtlasDebug(rt)
   const frame = rt.lights.rectAtlas
   if (!frame?.gpu.texture) return
-  encodedFor.add(rt)
   overlay.encode(rt, device, encoder, cam, ({ width, shown, picture, upload }) => {
     const placed = frame.manager.slots.filter((s) => s.source && s.rect.origin.x >= 0)
     const occupied = placed.reduce((sum, s) => sum + s.rect.size.x * s.rect.size.y, 0)
