@@ -68,6 +68,17 @@ function drawFrame(rt: WebgpuPagesRuntime, camera: ViewCamera) {
   renderWebgpuPages(rt, camera)
 }
 
+/** The session's following of the modules' words it is told of: the deformation's
+ *  (`Engine.followDeformation`) and those of the modules the renderer's own frame fills for — the
+ *  light profiles, the light functions, the rect light pictures, the virtual textures' streaming. */
+const moduleFollows = (rt: WebgpuPagesRuntime) => ({
+  followDeformation: () => followDeformationGate(rt),
+  followLightProfiles: () => followLightProfiles(rt),
+  followLightFunctions: () => followLightFunctions(rt),
+  followRectLightPictures: () => followRectLightPictures(rt),
+  followVirtualTextures: () => followVirtualTextures(rt),
+})
+
 /** WebGPU raster of cluster pages, cut on the GPU — frustum and per-cluster error band —, its one
  *  cut (#1483). The state lives in the runtime; each method hands it to the module that owns that
  *  responsibility. A caller that keeps the runtime it made hands it as the second argument. */
@@ -111,11 +122,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     releaseEffects: (off) => releaseEffects(rt, off, viewGpu),
     releaseGuides: () => releaseGuidePass(rt.gpu),
     ...passSlotEngine(rt),
-    followDeformation: () => followDeformationGate(rt),
-    followLightProfiles: () => followLightProfiles(rt),
-    followLightFunctions: () => followLightFunctions(rt),
-    followRectLightPictures: () => followRectLightPictures(rt),
-    followVirtualTextures: () => followVirtualTextures(rt),
+    ...moduleFollows(rt),
     captureDrawing: () => captureDrawing(rt.capture),
     /** The only engine that carries the contract's shadow atlas: everything else is read in its methods. */
     lighting: { shadows: true },
