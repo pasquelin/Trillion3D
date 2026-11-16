@@ -131,7 +131,8 @@ test('a neighbour’s light weighs in the filter by the angle its ray makes seen
 })
 
 test('a neighbour allocated but not traced yet, whose map still holds the light of the probe that had its slot before, weighs nothing in the filter', () => {
-  // The
+  // A probe is allocated for every cell the image reads, and marked valid at once, then traced only as far as the trace list
+  // holds it: a probe whose rank in the list is past the most probes traced is written to no trace data, nor its last traced frame. The
   // probes of the first bucket, the new ones, are all traced, those over the budget downsampled, and the list holds no more than the temporary
   // atlas does, so that more new probes than that leave the surplus valid and untraced. The filter runs over the traced probes alone and
   // gathers their neighbours by their validity alone, reading each one's atlas at the probe's own texel: the depth, the radiance and the
@@ -153,10 +154,13 @@ test('a neighbour allocated but not traced yet, whose map still holds the light 
   const add = (a: number[], b: number[]) => a.map((v, i) => v + b[i])
   const scale = (a: number[], k: number) => a.map((v) => v * k)
   const dot = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v * b[i], 0)
+  // The arccosine: Eberly's polynomial of degree one.
   const acosFast = (x: number) => {
     const res = (-0.156583 * Math.abs(x) + 0.5 * Math.PI) * Math.sqrt(1 - Math.abs(x))
     return x >= 0 ? res : Math.PI - res
   }
+  // The filter for the texel, the one neighbour (+x), every ray of both maps
+  // 100 m and facing, so that the depth read at any texel is 100.
   const reference = (valid: boolean) => {
     let lighting = ownLight
     let total = 1
@@ -211,6 +215,7 @@ test('a neighbour allocated but not traced yet, whose map still holds the light 
     [0, 0, 0],
     [1, 0, 0],
   ])
+  // The neighbour is allocated (slot plus one 2) and not published, as only a probe the queue holds is.
   assert.equal(gate(allocated), 2)
   assert.equal(gate(traced), 0)
   const { light, total } = reference(true)

@@ -42,6 +42,9 @@ export interface AirShape {
     readonly samples: number
     readonly highQuality: boolean
   }
+  /** The sky table seen from the eye: its size, its samples' minimum and cap
+   *  (before the scale of the samples), the distance the samples reach their cap at, and whether
+   *  the sky is read from it (else every sky pixel is marched). */
   readonly skyView: {
     readonly width: number
     readonly height: number
@@ -154,7 +157,8 @@ const f32 = (value: number) => (Number.isInteger(value) ? `${value}.0` : `${valu
 
 /**
  * The WGSL constants of a shape, declared ahead of the programs' own text: sizes of the tables,
- * counts of samples and the lengths the marches use, by name.
+ * counts of samples and the lengths the marches use, by name. A count is the cap
+ * of a march before the scale of the samples (`samplesMaxOf`, `opticsWgsl.ts`).
  */
 export function shapeConstants({
   transmittance,

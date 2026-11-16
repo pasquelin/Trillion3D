@@ -6,6 +6,8 @@ import { screenDataShader } from '../../modules/bounce/kit.fixture.ts'
 
 type Vector = [number, number, number]
 
+/** The nine coefficients of the diffuse transfer of a normal (exponent one) and the nine harmonics of a direction, in the order and signs
+ *  of the three-band basis (a `y`, `z`, `x` first band). */
 const REFERENCE = {
   basis: ([x, y, z]: Vector) => [
     0.282095,

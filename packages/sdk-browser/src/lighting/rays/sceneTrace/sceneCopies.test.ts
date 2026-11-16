@@ -213,6 +213,7 @@ test('a placement’s copy words are its row’s random number, its group’s wo
   assert.equal(read.moved(0), undefined)
 })
 
+/** A view of the trace: from the origin, the culling of the defaults. */
 const VIEW = {
   eye: [0, 0, 0],
   treeRoot: 0,

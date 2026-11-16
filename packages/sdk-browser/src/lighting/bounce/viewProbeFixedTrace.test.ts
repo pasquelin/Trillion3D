@@ -11,6 +11,9 @@ import { SP_FIXED_TOLERANCE } from './screen/traceFeatureWgsl.ts'
 const apply = (m: readonly number[], v: readonly number[]) =>
   [0, 1, 2, 3].map((row) => v.reduce((sum, x, column) => sum + m[column * 4 + row] * x, 0))
 
+/** The tolerance of a ray from clip point `start`: the clip depth moved a view
+ *  distance `span` along the view's depth axis by the projection, the screen depth it gives, then the perspective's or the
+ *  orthographic projection's rule. */
 function reference(
   projection: readonly number[],
   perspective: boolean,

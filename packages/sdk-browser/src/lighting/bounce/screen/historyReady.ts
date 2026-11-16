@@ -7,7 +7,7 @@ import { lightInputsReady } from '../../lightInputsReady.ts'
  * imprints, which their rays read at their hits — under its shadows and its textures. While one of them is still on its way, an image's
  * gather is not the scene's: a history accumulated from it keeps a residue that depends on the instant they came, which two worlds of
  * one scene do not share. The history therefore begins with its inputs ready — the shadows landed, the textures whole — and the cache's
- * lighting begun (its latch `begun`, which waits for the same inputs): not its establishment, which a moving camera never reaches.
+ * lighting begun (its latch `begun`, which waits for the same inputs): not its establishment, which a moving camera never reaches. Once begun, the history accumulates and rejects by pixel what changed.
  */
 export function probeInputsReady(
   rt: Pick<WebgpuPagesRuntime, 'lights' | 'vis' | 'run' | 'context' | 'surfaceAtlas' | 'gpu'>,

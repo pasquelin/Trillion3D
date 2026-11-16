@@ -1,3 +1,4 @@
+// The light shapes' meshes (`meshes.ts`): the counts of their vertices and triangles, every index inside the vertices, the shapes they draw.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { edgeIndices, pointMesh, rectMesh, spotMesh } from './meshes.ts'

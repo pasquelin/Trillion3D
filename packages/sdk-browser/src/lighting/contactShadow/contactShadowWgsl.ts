@@ -214,7 +214,8 @@ const MODES = (bend: boolean) => {
   >
 }
 
-/** The light's share past what stands against the surface, along `L` (`contactShadow`). */
+/** The light's share past what stands against the surface, along `L` (`contactShadow`). A ray is cast only where the
+ *  conditions hold; each ray is cast once, the pixel's shared work done once. */
 const shadowOf = (
   rays: ContactRays,
   bend: boolean,

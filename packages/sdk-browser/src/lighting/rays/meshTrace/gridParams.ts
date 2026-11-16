@@ -153,6 +153,8 @@ export function writeMeshGridParams(
   words[at.counts + 2] = scene.sphereIndices
   words[at.counts + 3] = shape.cells[2] > 1 ? MESH_GRID_FLAG.slices : 0
   words.set([shape.cells[0], shape.cells[1], shape.cells[2], shape.pixelShift], at.grid)
+  // The level `max(log2(cell) - 1, 0)` is read of a pyramid whose first level is half the view's size;
+  // ours starts at the full size, so the same texels are one level up.
   words.set(
     [
       scene.entries,

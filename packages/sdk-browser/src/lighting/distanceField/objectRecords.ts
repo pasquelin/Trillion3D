@@ -49,6 +49,8 @@ export interface ObjectSource {
     readonly max: number
     readonly perInstance?: boolean
   }
+  /** The view distance's scale those distances are taken at (`viewDistanceFactor`), as the cut takes
+   * them; 1 where none. */
   readonly drawScale?: number
   /** Whether an instance's distances cull it (`cutDrawDistanceCulling`), as the cut, the scene trace's
    *  cull and the casters read the switch; an object of its own is culled by its own whatever it

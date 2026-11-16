@@ -33,6 +33,7 @@ const overlay = createDebugOverlay({
 /** Gives the debug view's resources back; whether it held them. */
 export const disposeLightProfileDebug = overlay.dispose
 
+/** The figures of the atlas as rows of a name, its text and its colour, in the order they are printed. */
 function figureRows(atlas: LightProfileDebugFigures, forceUpdate: boolean) {
   const used = atlas.used.reduce((sum, u) => sum + u, 0)
   const occupancy = used / atlas.slices

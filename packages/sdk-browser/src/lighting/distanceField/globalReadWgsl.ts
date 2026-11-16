@@ -21,6 +21,10 @@ import { ATLAS_BUFFER_WGSL, ATLAS_TEXTURE_WGSL, COVERAGE_FETCH_WGSL } from './at
  * mapped from [0, 1] to [-range, range], range being the clipmap's influence range (four voxels
  * either side); a value of 1 is a position no surface reaches. A clipmap wraps: a position outside
  * it reads the page it wraps to, so a read is taken only inside the clipmap whose box holds it.
+ * Lengths are in centimetres; the positions the functions take are
+ * TRANSLATED, the view's `translation` added to a world position (`gdfTranslated`), so that a
+ * float holds them whatever the distance of the camera from the origin, and so are the view
+ * block's clipmaps.
  *
  * The coarse mip (`gdfMipUv`, `gdfMipSample`) is read at a position of the same clipmaps and holds
  * the distance in units of the mip's range, clamped to the clipmap's layer. It is filtered trilinearly

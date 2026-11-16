@@ -3,7 +3,8 @@
  * record and the formats of the cube array.
  */
 
-/** The most captures the lighting holds at once. */
+/** The most captures the lighting holds at once: the uniform block (`341` records fill 43 KB, under the 64 KB a
+ *  uniform binding takes). */
 export const MAX_CUBE_CAPTURES = 341
 
 /** The words of a capture's record: eight vectors of four. */

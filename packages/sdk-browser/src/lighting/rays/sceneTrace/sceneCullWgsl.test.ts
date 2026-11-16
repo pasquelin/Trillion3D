@@ -1,4 +1,8 @@
 
+// The scene trace's culling of the placements (`sceneCullWgsl.ts`): the program assembles and binds what its layout
+// describes; the shipped WGSL, run in JavaScript, culls a placement by two tests — the primitive's
+// bounds then the instance's — which a twin written from their formulas states
+// independently, on chosen placements and on placements drawn at random.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'

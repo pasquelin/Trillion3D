@@ -26,6 +26,11 @@ import {
  * Each sets them once a pixel (`setLobes`) where it carries them, and every term below falls back
  * on the standard one, operand for operand, on a pixel that does not.
  *
+ * A clear coat (`clearCoatWgsl.ts`): a pixel whose coat is above zero is lit
+ * by `coatedPoint`, `coatedLamp` and the rectangle's `coatedRect`, which replace the base's lobes whole; the indirect
+ * light sees its base through the coat's absorption (`coatRemap`, by `clothDiffuse` for the diffuse colour and
+ * `indirectF0` for the specular's) and its reflections as the two layers' mix (`coatLayerKeep`).
+ *
  * Anisotropic GGX: αt = α(1 + s) along the direction T, αb = α(1 − s) across it (`../lobeAxisWgsl.ts`),
  * the distribution 1 / (π αt αb |(T·H/αt, B·H/αb, N·H)|⁴) and its height-correlated visibility.
  * A cloth (`setCloth`, the cloth model has no coat and no anisotropy) is a fuzz of fibres over its base

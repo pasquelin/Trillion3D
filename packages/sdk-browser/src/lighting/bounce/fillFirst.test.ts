@@ -8,6 +8,8 @@ test('the probes that hold nothing fill before any refresh: every new probe in t
   const eye = [100, 5, 100]
   const { cascades, pool, read } = cityPool(eye)
   read()
+  // The queue takes new probes in the order the kernel meets them, never one already traced, and
+  // only the cells the image read, each within the read block about the eye at its own level.
   // A budget of ten probes: the cells that hold nothing are not throttled by it, the queue is.
   const queued = pool.image({ rank: 2, eye, budget: 10 })
   assert.equal(queued.length, queueFor(10), 'the queue the budget names fills past a budget of ten')

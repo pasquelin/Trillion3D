@@ -175,8 +175,11 @@ const KIND_OF_LIGHT: Partial<Record<number, Kind>> = {
   [LIGHT_KIND.spot]: 'spot',
   [LIGHT_KIND.rect]: 'rect',
 }
+/** The order of the kinds in a tie of distance: by distance, then kind, then position, farthest and largest first. */
 const KIND_RANK: Record<Kind, number> = { point: 0, spot: 1, rect: 2 }
 
+/** The cosine of the barn doors' angle where the light's shade nothing: flat doors, 88 degrees, a rect's default
+ *  (`BARN_DOOR_FLAT_ANGLE`). */
 const BARN_COSINE = Math.cos(BARN_DOOR_FLAT_ANGLE * DEG2RAD)
 
 /** The local lights the view `draw`s, each of a kind a shape is drawn for and a range, in the order they are drawn: the farthest from the eye

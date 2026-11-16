@@ -6,7 +6,9 @@ import { RRT_MEASURES_WGSL } from '../filmCurveWgsl.ts'
 const { wgsl: M } = FILM
 
 /**
- * The light the three points lie at is `minLight`,
+ * The tone scale of the first version of the standard output transform, a spline through three
+ * points in the logarithms of the light and of the luminance, for the standard display, unless a high-range one is on: its least luminance `minNits` (10⁻⁴), the luminance of middle
+ * grey 15 and its greatest `maxNits` (1000). The light the three points lie at is `minLight`,
  * `midLight` and `maxLight`; the least and the greatest point end the curve flat (slope 0). The
  * coefficients are the knots of the quadratic spline of each half, the sixth of each repeating the
  * fifth. `scaleOf` (`aces13Model.fixture.ts`) derives all of these from the three luminances.
@@ -71,6 +73,7 @@ fn aces13Distance${i}(dist:f32)->f32{
  *   primaries cut, the share taken back to nits;
  * - to sRGB's primaries by the adaptation of the colour encoding's white to sRGB's, a hundredth
  *   (the display's white is 100 nits), cut to [0, 1].
+ * Nothing is cut but the glow's square root (`RRT_MEASURES_WGSL`).
  * The light is cut to the table's range (`displayLight`, `./toneBakeWgsl.ts`) before it.
  */
 export const STANDARD_OUTPUT_13_WGSL = wgslBlock(
