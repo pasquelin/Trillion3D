@@ -128,11 +128,11 @@ export const dagReadEntries = (tables: () => DagReadTables) =>
 export const dagReadGroupEntries = (tables: DagReadTables): GPUBindGroupEntry[] =>
   READ_TABLES.map((name) => ({ binding: DAG_BINDING[name], resource: tables[name] }))
 
-/** The tables' views pushed onto `into`, in the order of their entries (`dagReadGroupEntries`): the resources a group of them names,
- *  for its identity. */
-export function dagReadResourcesInto(tables: DagReadTables, into: unknown[]) {
-  for (let at = 0; at < READ_TABLES.length; at++) into.push(tables[READ_TABLES[at]!])
-  return into
+/** The tables' views written into `into` from `at`, in the order of their entries (`dagReadGroupEntries`): the resources a group of
+ *  them names, for its identity; the place past the last written. */
+export function dagReadResourcesAt(tables: DagReadTables, into: unknown[], at: number) {
+  for (let k = 0; k < READ_TABLES.length; k++) into[at++] = tables[READ_TABLES[k]!]
+  return at
 }
 
 /** The layout entries of those tables (`DAG_READ_TABLES_WGSL`), each at the culling's binding: what a

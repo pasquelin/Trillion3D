@@ -105,26 +105,29 @@ export function planPathTracingFrame(
     (progress.iteration + 1 === maxSamples ||
       (!needsMoreRays && denoiserMode !== progress.lastDenoiserMode))
   const denoise = denoiseNow || (denoiserMode !== 0 && online)
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
   const { stages } = into
-  stages.length = 0
+  let n = 0
   if (needsMoreRays) {
-    stages.push('clear')
-    if (adaptive && progress.iteration > 0) stages.push('adaptiveMask')
-    stages.push('trace')
-    if (adaptive) stages.push('adaptiveErrorMips')
+    stages[n++] = 'clear'
+    if (adaptive && progress.iteration > 0) stages[n++] = 'adaptiveMask'
+    stages[n++] = 'trace'
+    if (adaptive) stages[n++] = 'adaptiveErrorMips'
   }
   if (denoiserMode !== 0) {
-    stages.push('denoiserPrepass')
+    stages[n++] = 'denoiserPrepass'
     if (denoise) {
       if (settings.pathTracingSpatialDenoiser) {
-        if (settings.pathTracingDenoiserNormalSpace !== 0) stages.push('normalSpace')
-        stages.push('spatialDenoiser')
+        if (settings.pathTracingDenoiserNormalSpace !== 0) stages[n++] = 'normalSpace'
+        stages[n++] = 'spatialDenoiser'
       }
       if (settings.pathTracingTemporalDenoiser && progress.hasHistory)
-        stages.push('temporalDenoiser')
+        stages[n++] = 'temporalDenoiser'
     }
   }
-  stages.push('display')
+  stages[n++] = 'display'
+  if (stages.length !== n) stages.length = n
   into.maxSamples = maxSamples
   into.adaptive = adaptive
   into.varianceMips = varianceMips
