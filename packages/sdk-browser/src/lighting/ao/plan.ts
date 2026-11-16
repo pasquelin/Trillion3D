@@ -1,5 +1,6 @@
 import { alignUp, ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { AO_OCCLUSION_FORMAT, AO_SETUP_FORMAT } from './layout.ts'
+import { AO_OCCLUSION_FORMAT } from '../deferred/ambientOcclusionWgsl.ts'
+import { AO_SETUP_FORMAT } from './layout.ts'
 
 /**
  * THE PASSES OF AN IMAGE'S OCCLUSION, in the order they are drawn (`aoPasses`): the search runs at the

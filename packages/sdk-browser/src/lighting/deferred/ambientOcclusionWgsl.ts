@@ -3,6 +3,11 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { DEFERRED_BINDINGS } from './bindings.ts'
 import { VIEW_WGSL } from './worldAtWgsl.ts'
 
+/** The format of the screen-space occlusion's texture the lit passes read (`ambientOcclusion`): one
+ *  byte a pixel. The occlusion's passes draw into it, and the lighting binds a stand-in of it where
+ *  the image drew none (`setup.ts`), whatever the ambient occlusion module says. */
+export const AO_OCCLUSION_FORMAT: GPUTextureFormat = 'r8unorm'
+
 /**
  * THE SCREEN-SPACE OCCLUSION the image drew (`../ao/frame.ts`), as every pass that reads it reads it: a texture of one byte a pixel, read
  * by load, and the view's word that says whether the image drew any (`views.y`, the mode: 0 none). `screenOcclusionAt` answers the texel of

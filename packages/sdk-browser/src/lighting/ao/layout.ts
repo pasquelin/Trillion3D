@@ -47,6 +47,7 @@ export const AO_BINDINGS = {
   lower: 6,
 } as const
 
-/** The formats of the textures the passes draw: the setup's normal and depth, and the occlusion. */
+/** The format of the setup's normal and depth, which the passes draw; the occlusion's, the texture
+ *  the lighting reads, is the lighting's (`AO_OCCLUSION_FORMAT`,
+ *  `lighting/deferred/ambientOcclusionWgsl.ts`). */
 export const AO_SETUP_FORMAT: GPUTextureFormat = 'rgba16float'
-export const AO_OCCLUSION_FORMAT: GPUTextureFormat = 'r8unorm'

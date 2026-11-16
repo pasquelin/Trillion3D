@@ -1,5 +1,6 @@
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
-import { AO_BINDINGS, AO_OCCLUSION_FORMAT } from '../layout.ts'
+import { AO_OCCLUSION_FORMAT } from '../../deferred/ambientOcclusionWgsl.ts'
+import { AO_BINDINGS } from '../layout.ts'
 
 /**
  * THE HORIZON SEARCH'S UNIFORM, one for each pass of an image (`writeHorizonParams`), named `view` in the shaders, in `vec4f`s —
