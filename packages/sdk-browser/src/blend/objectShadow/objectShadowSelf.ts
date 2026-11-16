@@ -306,7 +306,7 @@ export function objectShadowReadResources(
  */
 function askFirstTable(rt: WebgpuPagesRuntime, device: GPUDevice, read: ObjectShadowAtlasRead) {
   const held = kits.get(viewKey(rt.gpu))
-  if (!shadowsOn(rt) || held?.packed || held?.pending || objectShadowCastersOf(rt).length === 0)
+  if (held?.packed || held?.pending || !shadowsOn(rt) || objectShadowCastersOf(rt).length === 0)
     return
   const kit = kitOf(rt, device)
   const { profileRows, depthRows } = shapeOf(rt, device, kit, read)

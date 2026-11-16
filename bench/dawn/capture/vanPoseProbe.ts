@@ -44,11 +44,11 @@ export async function loadEngine(root: string) {
       at<typeof Slot>(`${sdk}frame/loop/slot.ts`),
       at<typeof ScreenLayout>(`${sdk}lighting/bounce/screen/screenProbeLayout.ts`),
     ])
-  // The integration's program and the reflection group it reads, for the face pixel's pick (`vanPick.ts`).
-  const [integrate, reflections, reflectImage] = await Promise.all([
+  // The integration's program and the reflection group it reads, for the face pixel's pick
+  // (`vanPick.ts`): both from the bounce module's kit, loaded once.
+  const [bounce, reflections] = await Promise.all([
     at<typeof Bounce>(`${sdk}modules/bounce/kit.fixture.ts`),
     at<typeof Reflections>(`${sdk}lighting/rays/view/layouts.ts`),
-    at<typeof Bounce>(`${sdk}modules/bounce/kit.fixture.ts`),
   ])
   return {
     assemble,
@@ -62,9 +62,9 @@ export async function loadEngine(root: string) {
     layout,
     slot,
     screen,
-    integrate,
+    integrate: bounce,
     reflections,
-    reflectImage,
+    reflectImage: bounce,
   }
 }
 export type Engine = Awaited<ReturnType<typeof loadEngine>>
