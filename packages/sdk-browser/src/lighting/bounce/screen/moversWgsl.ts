@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { doubleAsSingle } from '../../../../../math/src/wgsl/f32.ts'
 import { rayBoxSpan, rayInverseDirection } from '../../../../../math/src/wgsl/geometry.ts'
 import { eyeAsSingle } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
-import { MOVER_CLUSTERS, moverListRead } from '../../movers/moverListWgsl.ts'
+import { moverListRead } from '../../movers/moverListWgsl.ts'
 
 /**
  * `spMoversReach(origin,d,end)`: where a ray of the screen probes from \`origin\` (from the eye, as the scene trace takes it) along \`d\`, which the
