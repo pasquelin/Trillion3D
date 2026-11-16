@@ -157,29 +157,61 @@ export function perLightRayTraced(
   traced: RayTracedPlan,
   views: readonly GPUTextureView[],
 ): PerLightInputs['afterMask'] {
-  return (encoder, light, layer, rect) => {
-    const k = lights.indexOf(light)
-    const rank = k < 0 ? -1 : rankOf(frame, k)
-    if (rank < 0 || traced.samples[k]! <= 0) return
-    const job: LocalRayTraced = {
-      rank,
-      samples: traced.samples[k]!,
-      target: layer,
-      format: 'rgba8unorm',
-      denoise: traced.denoised[k] ? frame.plan.projected[k]!.id : undefined,
-    }
-    encodeLocalRayTraced(
-      frame.rt,
-      encoder,
-      frame.cam,
-      frame.vsm.state.maps.shadows,
-      traced.rays,
-      traced.canDenoise,
-      [job],
-      views,
-      rect,
-    )
+  const held = rayTracedOf(frame)
+  held.lights = lights
+  held.traced = traced
+  held.views = views
+  return held.run
+}
+
+/** What a frame's lights' layers take of the ray traced shadow (`perLightRayTraced`), this frame's:
+ *  its lights, plan and views written over at each frame, a light's job one record in a list of one,
+ *  its callback made with it — where each frame made a closure, and each light a job and its list. */
+interface RayTracedLayers {
+  lights: readonly VsmProjectionLight[]
+  traced: RayTracedPlan
+  views: readonly GPUTextureView[]
+  readonly jobs: [LocalRayTraced]
+  readonly run: NonNullable<PerLightInputs['afterMask']>
+}
+
+const rayTracedLayers = new WeakMap<VsmFrame, RayTracedLayers>()
+
+function rayTracedOf(frame: VsmFrame) {
+  let held = rayTracedLayers.get(frame)
+  if (held) return held
+  const made: RayTracedLayers = {
+    lights: [],
+    traced: undefined as never,
+    views: [],
+    jobs: [{ rank: 0, samples: 0, target: undefined as never, format: 'rgba8unorm' }],
+    run: (encoder, light, layer, rect) => {
+      const { traced } = made
+      const k = made.lights.indexOf(light)
+      const rank = k < 0 ? -1 : rankOf(frame, k)
+      if (rank < 0 || traced.samples[k]! <= 0) return
+      const job = made.jobs[0]
+      job.rank = rank
+      job.samples = traced.samples[k]!
+      job.target = layer
+      job.denoise = traced.denoised[k] ? frame.plan.projected[k]!.id : undefined
+      encodeLocalRayTraced(
+        frame.rt,
+        encoder,
+        frame.cam,
+        frame.vsm.state.maps.shadows,
+        traced.rays,
+        traced.canDenoise,
+        made.jobs,
+        made.views,
+        rect,
+      )
+      // Nothing of the light named past its draw.
+      job.target = undefined as never
+    },
   }
+  rayTracedLayers.set(frame, (held = made))
+  return held
 }
 
 /** What the view lets go of while no light casts by rays, run once an image of the view: after the keeping delay (`trimRayTraced`), so that a gap of an image keeps the histories. */
