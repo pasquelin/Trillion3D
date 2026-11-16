@@ -52,10 +52,10 @@ export async function prepareDirectLights(rt: WebgpuPagesRuntime, device: GPUDev
  * The shadow step's cold work, said apart from every frame: the shadow maps' pipelines for
  * the set its casting lights are first granted (`prepareVsmPipelines`), compiled now for a scene
  * with shadows, and the session then holding them. One that fails here is compiled again, and said,
- * where it is first used.
+ * where it is first used. A device that refused the shadow raster's page group makes none: the
+ * session lands with no map, as the code's ask lands it (`askShadowPrograms`).
  */
 export async function prepareShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (!rt.lights.pageLayout) return
   // The shadows' code, on its way since the preparation started (`shadowsAhead`): none, no map made.
   await shadowsArriving(rt)
   // A session closed while it waited compiles nothing more.
