@@ -1,3 +1,7 @@
+import {
+  OIT_PASS_SEPARATE,
+  readOrderIndependentTranslucencySetting as readOit,
+} from '../../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
 import type { SlotGate } from '../../../session/world/worldModules.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
 
@@ -19,3 +23,16 @@ export const createSortedTranslucencyGate = (): SlotGate => ({ drawn: true })
  *  the code's own ask and draw and the object shadow's fold of the depth share. Allocation-free. */
 export const sortedTranslucencyRuns = (context: Pick<EngineContext, 'sortedTranslucencyGate'>) =>
   context.sortedTranslucencyGate?.drawn !== false
+
+/** Whether the sorting is asked now in the session of `rt`: the sorted translucency module running
+ *  (`sortedTranslucencyRuns`), the project switch and the run-time switch on, the separate
+ *  translucency among the passes (every layer of the engine is drawn apart from the lit image). The
+ *  module or the project switch turned off draws the layers blended at once, whatever programs are
+ *  in place until those built without the stage land (`followBlendWorld`). The one reading of it,
+ *  which the sorting's own ask and draw (`prepareOit`) and the object shadow's fold of the depth into
+ *  its table (`sortsFoldedDepth`) share. Allocation-free. */
+export const oitAsked = (rt: { readonly context: EngineContext }) =>
+  sortedTranslucencyRuns(rt.context) &&
+  readOit(rt, 'oitSortedPixels') &&
+  readOit(rt, 'oitSortedPixelsEnable') &&
+  (readOit(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0
