@@ -17,13 +17,13 @@ function tracerOn(limit: () => number) {
     size: 16,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   })
-  const tracer = Object.assign(Object.create(PathTracingGpu.prototype) as PathTracingGpu, {
+  const tracer = Object.assign(Object.create(PathTracingGpu.prototype) as object, {
     device: gpu.device,
     placements,
     made: [placements],
     airSide: 0,
     cloudMaps: [],
-  })
+  }) as unknown as PathTracingGpu
   return { gpu, ledger, tracer, placements }
 }
 
