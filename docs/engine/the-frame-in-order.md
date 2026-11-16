@@ -19,7 +19,7 @@ One WebGPU image is one command buffer, encoded in this order — but for an ima
 | Sky, height fog, haze on the surfaces, clouds | `src/frame/render/encodeClouds.ts` |
 | Transparents, distortion, particles | `src/frame/render/encodeBlend.ts` |
 | Temporal resolve | `taa/frame.ts` |
-| Exposure: histogram and update of the image composed | `post/exposure/meter.ts` |
+| Exposure: histogram and update of the image composed | `post/exposure/meter.ts`, the measure `modules/autoExposure/measured.ts` |
 | Finishing: scene chain, local exposure's grid and blur | `post/finish/frame.ts` |
 | Effect chain (bloom) | `src/frame/render/encodeEffects.ts` |
 | Composition, presentation, submission | `lighting/deferred/deferred.ts`, `src/frame/render/encoder.ts` |
