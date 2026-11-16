@@ -891,7 +891,7 @@ translucency's figures, the clouds' maps, the light grid, the translucency volum
 global distance field's page statistics, the rectangle lights' and the light profiles' atlases, the
 surface cache's and the probes' views. Their code is the `debugViews` family
 (`diagnostic/views/debugViewsCode.ts`), fetched by the first image that asks one of them
-(`debugViewsWanted`, `wanted.ts`: the diagnostic mode, the settings and the frame's facts alone,
+(`debugViewsWanted`, `wanted.ts`: the diagnostic mode and the settings as the context holds them, read at the frame's entry and the preparation ahead of any encode,
 each view's own encode reading the same predicate where its gate is that predicate alone), so the
 renderer's chunk holds none of it (`scripts/build/not-in-renderer.ts`) but the row, its rule and
 the read sides the renderer keeps: the surface cache's and the probes' choices of a view, which the
