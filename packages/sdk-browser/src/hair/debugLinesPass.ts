@@ -1,4 +1,5 @@
 import { DISPLAY_FORMAT } from '../scene/targetFormats.ts'
+import { retire } from '../gpu/core/frameRetire.ts'
 import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../gpu/core/computeStages.ts'
 import { composeGroup, heldGroup } from '../gpu/bind/bindIdentity.ts'
@@ -203,12 +204,14 @@ export function createDebugLinesGpu(device: GPUDevice) {
       }
       pass.end()
     },
+    /** Gives the buffers back, retired with the image that may still name them: an instrument may
+     *  close its view while an image is encoded. */
     dispose() {
-      buffers.lines.destroy()
-      buffers.view.destroy()
-      buffers.viewTranslucent.destroy()
-      buffers.viewDepthTested.destroy()
-      for (const count of buffers.counts) count.destroy()
+      retire(device, buffers.lines)
+      retire(device, buffers.view)
+      retire(device, buffers.viewTranslucent)
+      retire(device, buffers.viewDepthTested)
+      for (const count of buffers.counts) retire(device, count)
     },
   }
 }
