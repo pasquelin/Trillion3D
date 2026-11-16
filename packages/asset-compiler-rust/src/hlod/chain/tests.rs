@@ -49,6 +49,17 @@ const UNBOUNDED: crate::compiler::tables::partition::Box6 = [
     f64::INFINITY,
 ];
 
+/// The simple form's chain of `levels`; `dags` gives each merged level's mesh a cluster DAG
+/// (`clusterDag`), which the simple form asks for none of.
+fn simple(levels: usize, dags: bool) -> crate::Hlod {
+    let mut hlod =
+        crate::Hlod::read(Some(&json!({ "levels": levels }))).expect("the simple form reads");
+    for layer in &mut hlod.layers {
+        layer.cluster_dag |= dags && layer.builder == crate::HlodBuilder::Merge;
+    }
+    hlod
+}
+
 /// A chain of three merged levels over HLOD 0, level `n` of the layer `layer(n)` names, each
 /// under the next, the last not spatially loaded.
 pub(super) fn merged_levels(layer: impl Fn(usize) -> Value) -> crate::Hlod {
