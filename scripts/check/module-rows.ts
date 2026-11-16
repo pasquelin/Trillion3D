@@ -297,13 +297,16 @@ export const MODULES = [
     held: true,
   },
   // The instruments — the debug views drawn over the composed image —, behind the renderer's pass
-  // slots too, ahead of their descriptor: their code the `debugViews` family. Their door the
-  // renderer's (`engine.ts`: their row and each view's choice, which the views' encoders, standing
-  // with the owners of what they show, read). The rest of the instruments (`diagnostic/`) stays
-  // named in place.
+  // slots too: their code the `debugViews` family. Their doors the renderer's (`engine.ts`: their
+  // row and each view's choice, which the views' encoders, standing with the owners of what they
+  // show, read) and the world's word on their images (`world/`), which the read sides that work for
+  // the views read too. The rest of the instruments (`diagnostic/`) stands outside the border.
   {
     name: 'instruments',
-    folders: ['packages/sdk-browser/src/modules/instruments/'],
+    folders: [
+      'packages/sdk-browser/src/modules/instruments/',
+      'packages/sdk-core/src/modules/instruments/',
+    ],
     held: true,
   },
 ] as const satisfies readonly BorderedModule[]

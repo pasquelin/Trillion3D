@@ -133,6 +133,7 @@ const moduleGates = (options: ExplorerSession['options']) => ({
   displacementGate: options.displacementGate,
   virtualTexturesGate: options.virtualTexturesGate,
   bakedLightGate: options.bakedLightGate,
+  instrumentsGate: options.instrumentsGate,
 })
 
 /** What the session's options hand the engine as they are. */

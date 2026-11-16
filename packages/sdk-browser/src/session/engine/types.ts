@@ -514,6 +514,10 @@ export interface EngineContext extends SettingOptions {
    *  into the cache, read live: off, the lightmap neither read nor made, every reader of it
    *  answering black; on or absent, the session's own `volumetricLightmap` setting says. */
   bakedLightGate?: SlotGate
+  /** The instruments module's word on the images (`SlotGate`): whether they may draw the debug
+   *  views over the composed image, read live: off, none whatever the diagnostic mode and the debug
+   *  settings say, their code never fetched; on or absent, they decide. */
+  instrumentsGate?: SlotGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]

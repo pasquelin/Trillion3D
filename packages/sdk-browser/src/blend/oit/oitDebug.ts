@@ -8,6 +8,7 @@ import { layersSize } from '../reducedView.ts'
 import { unpackLightWord } from '../../gpu/core/smallFloat.ts'
 import { OIT_DEBUG_WORDS, OIT_NO_CURSOR, oitDebugOffset } from './oitLayout.ts'
 import type { OitBuffers } from './oitResources.ts'
+import { instrumentsRuns } from '../../modules/instruments/world/engine.ts'
 
 const READBACKS = 2
 
@@ -69,9 +70,9 @@ export function oitDebugCursor(rt: WebgpuPagesRuntime): [number, number] | undef
 
 /** Whether the debug figures are asked for the separate translucency, which every layer of the engine is drawn in: read by the sorted pass, which
  *  copies them, by their view over the image (`oitDebugView.ts`) and by the debug views' row, which fetches that view's code
- *  (`../../modules/instruments/wanted.ts`). */
+ *  (`../../modules/instruments/wanted.ts`); none while the instruments module is off (`instrumentsRuns`), the copy then let go. */
 export const oitDebugAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  read(rt, 'oitDebug') === OIT_PASS_SEPARATE
+  instrumentsRuns(rt.context) && read(rt, 'oitDebug') === OIT_PASS_SEPARATE
 
 /** The word of the pixel whose figures the combination writes (the pixel index in the size the layers are drawn at, the cursor's place scaled to it
  *  where the layers are smaller than the image), `OIT_NO_CURSOR` where the debug is off or the cursor is out of the view. */
