@@ -8,6 +8,7 @@ import {
   SMALL_DEPTH_WGSL,
 } from '../../visibility/hardwareOcclusion/hardwareOcclusionWgsl.ts'
 import { PAGE_STATS_WGSL } from '../../lighting/distanceField/debug/pageStatsWgsl.ts'
+import { BEND_WGSL } from '../../modules/shadows/contactShadow/bendWgsl.ts'
 import { PRESENT_AT_SHADER } from './presentWgsl.ts'
 import { BENCHMARK_WGSL } from '../../modules/benchmark/gpu/kit.fixture.ts'
 import { transparentOcclusionShader } from './transparentOcclusionWgsl.ts'
@@ -183,6 +184,8 @@ export const ENGINE_SHADERS: Record<string, string> = {
   OCCLUSION_VERDICT_WGSL,
   SMALL_DEPTH_WGSL,
   PAGE_STATS_WGSL,
+  // The contact shadows' march from a light's pixel, its mode a pipeline constant (`modules/shadows/contactShadow/bendPass.ts`).
+  BEND_WGSL,
   ...POST_SHADERS,
   ...BLUR_SHADERS,
   ...FOG_SHADERS,
