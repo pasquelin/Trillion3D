@@ -28,16 +28,18 @@ export const bendStages = oncePerDevice((device: GPUDevice) =>
   KERNELS.map((kernel) => kernel(device)),
 )
 
-/** The group a slot of the parameters is bound through, kept while the kernel and the textures it names stay. */
+/** The group a slot of the parameters is bound through for one output, kept while the kernel and the textures it reads stay. */
 interface SlotGroup {
   kernel: GPUComputePipeline
   depth: GPUTextureView
   flags: GPUTextureView
-  output: GPUTextureView
   group: GPUBindGroup
 }
 
-/** What a device holds for the march: the parameters of its dispatches, a slot each, and the group of each slot. */
+/** The groups of each output view by slot: they go with the view (a session's target let go), never held by the device past it. */
+const outputGroups = new WeakMap<GPUTextureView, (SlotGroup | undefined)[]>()
+
+/** What a device holds for the march: the parameters of its dispatches, a slot each. */
 interface BendState {
   params: GPUBuffer
   stride: number
@@ -45,7 +47,6 @@ interface BendState {
   words: Int32Array<ArrayBuffer>
   /** The next free slot of the parameters: each light of a frame takes its own, the buffer being written before the encoder is submitted. */
   cursor: number
-  readonly groups: (SlotGroup | undefined)[]
 }
 
 /** The slots of the parameters, a light taking up to `BEND_MAX_DISPATCHES` of them: 32 lights a frame before the ring turns. */
@@ -65,7 +66,6 @@ const stateOf = oncePerDevice((device: GPUDevice): BendState => {
     floats: new Float32Array(data),
     words: new Int32Array(data),
     cursor: 0,
-    groups: [],
   }
 })
 
@@ -78,13 +78,10 @@ function slotGroup(
   slot: number,
   inputs: BendInputs,
 ) {
-  const held = state.groups[slot]
-  if (
-    held?.kernel === kernel &&
-    held.depth === inputs.depth &&
-    held.flags === inputs.flags &&
-    held.output === inputs.output
-  )
+  let groups = outputGroups.get(inputs.output)
+  if (!groups) outputGroups.set(inputs.output, (groups = []))
+  const held = groups[slot]
+  if (held?.kernel === kernel && held.depth === inputs.depth && held.flags === inputs.flags)
     return held.group
   const group = device.createBindGroup({
     label: LABEL,
@@ -99,13 +96,7 @@ function slotGroup(
       { binding: BEND_BINDING.output, resource: inputs.output },
     ],
   })
-  state.groups[slot] = {
-    kernel,
-    depth: inputs.depth,
-    flags: inputs.flags,
-    output: inputs.output,
-    group,
-  }
+  groups[slot] = { kernel, depth: inputs.depth, flags: inputs.flags, group }
   return group
 }
 
