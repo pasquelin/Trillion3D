@@ -63,8 +63,7 @@ test('a distance field is built in two worker tasks with the device between them
   const { prepareDistanceField, finishDistanceField } =
     await import('../../../../sdk-core/src/lighting/distanceFieldBuild.ts')
   const { soupIndices } = await import('../../../../sdk-core/src/lighting/rayTracingTree.ts')
-  const { doubtfulArrays, voxelJobOf } =
-    await import('../../../../sdk-core/src/lighting/distanceFieldGpu.ts')
+  const { voxelJobOf } = await import('../../../../sdk-core/src/lighting/distanceFieldGpu.ts')
   const positions = Float32Array.from([0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 1])
   const source = () => positions.slice().buffer
   const planned = await runPageTask(
@@ -72,40 +71,28 @@ test('a distance field is built in two worker tasks with the device between them
   )
   assert.equal(planned.answer.ok, true)
   const plan = planned.answer.ok ? planned.answer.fieldPlan : undefined
-  assert.ok(plan && plan.touched.length > 0, 'bricks are named for the device')
+  assert.ok(plan && plan.points.length > 0, 'the points are made for the device')
   assert.ok(planned.transfer.includes(plan.words.buffer), 'the scene words are transferred')
-  // The device gives every voxel up: the second task measures them all.
+  assert.ok(planned.transfer.includes(plan.points.buffer), 'and the points')
+  // The device gives every voxel up, its results still all ones: the second task reads them and measures them all.
   const job = voxelJobOf(plan)
-  const voxels = new Uint8Array(job.count)
-  const doubtful = Array.from({ length: job.count }, (_, at) => ({ at }))
-  const { at, settled } = doubtfulArrays(doubtful)
+  const dropped = () => new Uint32Array(2 * job.count).fill(0xffffffff)
   const finished = await runPageTask(
     requete({
       op: 'fieldFinish',
       source: source(),
-      field: {
-        doubleSided: true,
-        mesh: -3,
-        voxels: voxels.buffer,
-        doubtfulAt: at.buffer,
-        doubtfulSettled: settled.buffer,
-      },
+      field: { doubleSided: true, mesh: -3, results: dropped().buffer },
     }),
   )
   const field = finished.answer.ok ? finished.answer.distanceField : undefined
   assert.ok(field && field.mesh === -3 && field.mips.length === 3)
   const indices = soupIndices(positions)
-  const alone = finishDistanceField(
-    -3,
-    positions,
-    indices,
-    { voxels: new Uint8Array(job.count), doubtful },
-    { doubleSided: true },
-  )!
+  const options = { doubleSided: true }
+  const alone = finishDistanceField(-3, positions, indices, { results: dropped() }, options)!
   assert.deepEqual(Array.from(field.mips[0].bricks), Array.from(alone.mips[0].bricks))
-  assert.equal(
-    prepareDistanceField(positions, indices, { doubleSided: true })!.touched.length,
-    plan.touched.length,
+  assert.deepEqual(
+    Array.from(prepareDistanceField(positions, indices, options)!.points),
+    Array.from(plan.points),
   )
   const none = await runPageTask(
     requete({ op: 'fieldPlan', source: new ArrayBuffer(0), field: { doubleSided: false } }),

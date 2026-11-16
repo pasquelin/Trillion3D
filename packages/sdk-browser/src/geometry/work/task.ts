@@ -168,20 +168,17 @@ async function runFieldPlan(request: PageTaskRequest, started: number) {
     await import('../../../../sdk-core/src/lighting/distanceFieldBuild.ts')
   const { positions, indices } = fieldTriangles(request)
   const fieldPlan = prepareDistanceField(positions, indices, request.field) ?? null
-  return done(request, started, { fieldPlan }, fieldPlan ? [fieldPlan.words.buffer] : [])
+  const transfer = fieldPlan ? [fieldPlan.words.buffer, fieldPlan.points.buffer] : []
+  return done(request, started, { fieldPlan }, transfer)
 }
 
-/** The second half (`finishDistanceField`), the voxels the device measured and the ones it was in doubt of being in `request.field`. */
+/** The second half (`finishDistanceField`), the device's results in `request.field` read here. */
 async function runFieldFinish(request: PageTaskRequest, started: number) {
   const { finishDistanceField } =
     await import('../../../../sdk-core/src/lighting/distanceFieldBuild.ts')
-  const { doubtfulOf } = await import('../../../../sdk-core/src/lighting/distanceFieldGpu.ts')
   const { positions, indices } = fieldTriangles(request)
-  const { mesh, voxels, doubtfulAt, doubtfulSettled } = request.field!
-  const measured = {
-    voxels: new Uint8Array(voxels!),
-    doubtful: doubtfulOf(new Uint32Array(doubtfulAt!), new Float64Array(doubtfulSettled!)),
-  }
+  const { mesh, results } = request.field!
+  const measured = { results: new Uint32Array(results!) }
   const distanceField =
     finishDistanceField(mesh!, positions, indices, measured, request.field) ?? null
   const transfer =
@@ -210,8 +207,7 @@ function failed(
 }
 
 /** What the answer to `request` hands over across the thread: `transfer`, and every buffer of the
- *  request — its `source`, and those of the records it carries, a field's voxels and doubtful ones
- *  —, each once — moved back to the thread that asked, never copied, they are its collector's to
+ *  request — its `source`, and those of the records it carries, a field's results —, each once — moved back to the thread that asked, never copied, they are its collector's to
  *  free. Kept by the worker that ran the task, they stayed till its own collection, which a worker
  *  waiting between tasks seldom runs: each task's bytes held meanwhile, whatever the asking thread
  *  collected — those the request was copied with as those it was transferred with. */
