@@ -40,7 +40,8 @@ import { hasTextureFormatsTier1 } from '../../gpu/core/textureFormatsTier.ts'
 export const TRANSLUCENT_BOUNCE_VOLUME_FORMAT: GPUTextureFormat = 'rgba16float'
 
 /**
- * A storage texture of the 11-11-10 format needs the device feature `texture-formats-tier1`
+ * The format of the cones' light, from the setting `translucentBounceLightingDataFormat`: `rgba16` half
+ * floats, the default; `r11g11b10` the 11-11-10 floats; `rgba32` single floats. A storage texture of the 11-11-10 format needs the device feature `texture-formats-tier1`
  * (`../../gpu/core/textureFormatsTier.ts`); a device without it keeps half floats (JUSTIFIED-WEB: the core of WebGPU lists no 11-11-10
  * storage format), as the temporal history does.
  */
@@ -153,6 +154,10 @@ export function translucentBounceGrid(
   return into
 }
 
+/**
+ * The level of the depth pyramid (level 0 the image's pixels, a texel of level `n` `2^n` pixels a side) whose texel covers the footprint
+ * of a cell the visibility test reads: `max(shift − 1, 0) + 2`, a texel two cells across (four where a cell is a pixel).
+ */
 export const translucentBounceFootprintLevel = (shift: number) => Math.max(shift - 1, 0) + 2
 
 /** The point of a cell an image traces its light from, in cells (`xyz`), and the turn of its cone directions (`w`, negative for none): the

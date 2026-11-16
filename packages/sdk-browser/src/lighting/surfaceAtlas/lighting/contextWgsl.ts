@@ -25,7 +25,8 @@ import {
  *   updates: a page's bucket is 15 less the log2 of four times the images since it was lit times its speed — one over
  *   one plus its distance from the eye over the first clipmap's half side, doubled within the prioritised distance of
  *   the frustum's planes, or four where the rays read the page at its finest level within the last two images (the
- *   feedback, `FLAG_FEEDBACK`), whatever the rest gave —, a page never lit having waited 2048 images;
+ *   feedback, `FLAG_FEEDBACK`), whatever the rest gave —, a page never lit having waited 2048 images; a page whose radiosity history was lost is put in the bucket of
+ *   a page never lit in the histogram as well as in the listing, so that the budget it selects is the pages' it lists;
  *   the distance is the nearest of the cache's views' and a page is near the frustum of either (`pageView`).
  * - `contextSelect` takes the bucket whose tiles bring the sum to the update's budget, and the tiles of it that fit;
  * - `contextCut`, one workgroup, finds the cut among the pages of the bucket the budget ends in: those pages are taken in the order of their index, as many as the

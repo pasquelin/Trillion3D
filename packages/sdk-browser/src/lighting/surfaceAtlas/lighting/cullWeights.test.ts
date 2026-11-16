@@ -23,6 +23,10 @@ const unit = (a: V) => scale(a, 1 / Math.hypot(...a))
 const saturate = (x: number) => Math.min(Math.max(x, 0), 1)
 const square = (x: number) => x * x
 
+/** The test twin of the weight of a light for a tile, written from its steps on the light's record: the luminance of the
+ *  light's colour times its local attenuation (the inverse-square falloff windowed by the range, the spot's cone, the radial mask), times the
+ *  irradiance a point with no normal takes from the rectangle (its Lambert integral over the edges) or from the capsule (the line integral,
+ *  no bias). */
 function referenceWeight(light: SceneLight, r: LightRecord, P: V, sunTransmittance?: V) {
   const [intensity, indirectScale] = [r.colorIntensity[3], r.contactGi[3]]
   let colour = r.colorIntensity.slice(0, 3).map((c) => c * intensity * indirectScale)

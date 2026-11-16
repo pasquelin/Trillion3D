@@ -1,3 +1,5 @@
+// The radiosity's rays: the program that marches the global field and the one that casts through the scene's triangles
+// assemble, bind clear of the cut's tables, and the traced one follows the ray step by step.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DAG_BINDING } from '../../../geometry/dag/shader/bindings.ts'
@@ -186,6 +188,7 @@ test('the traced ray keeps the distance it met its surface at, from the texel, t
 })
 
 test('the traced radiosity culls the back faces only where the self intersections are not avoided', () => {
+  // The culling flags are set only in the mode that avoids nothing.
   const culls = RADIOSITY_TRACED_WGSL.match(/\|=ST_CULL_BACK/g) ?? []
   assert.equal(culls.length, 1)
   assert.ok(RADIOSITY_TRACED_WGSL.includes('if(avoid==ST_AVOID_CULL){flags|=ST_CULL_BACK;}'))
