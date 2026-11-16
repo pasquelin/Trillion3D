@@ -15,7 +15,7 @@ import type { MeshEdges } from '../../../../sdk-core/src/diagnostic/meshEdges.ts
 import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
 import type { HairStrandsReader } from '../../modules/hair/file/engine.ts'
-import type { LightProfileReader } from '../../lighting/lightProfile/profileFile.ts'
+import type { LightProfileReader } from '../../modules/lightProfiles/file/engine.ts'
 import type { RectLightImages } from '../../lighting/rectLightAtlas/images.ts'
 import type { RayTracing } from '../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { RayTracingReader } from '../../lighting/rays/sceneTrace/rayTracingLoad.ts'
@@ -135,6 +135,12 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  back; on, its models deformed again, at once or once the code arrived. Whether its image may
    *  change: the module's life asks one then. */
   followDeformation(): boolean
+  /** The light profiles module turned, or the session opened under its word: the session follows
+   *  it (`followLightProfiles`) — off, every lamp's slice let go, the atlas retired and destroyed,
+   *  the profiles read from the cache let go; on, its views drawn again, the next image asking the
+   *  files and making the atlas anew. Whether its image may change: the module's life asks one
+   *  then. */
+  followLightProfiles(): boolean
   /** Extra lighting facts: shadow support and a reason when absent. */
   lighting: { shadows: boolean; reason?: string }
   /** Sets memory pools during the session; returns what the engine holds afterwards. */
@@ -324,7 +330,7 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
  *  the light functions' (`../../../../sdk-core/src/contracts/lightFunctionOptions.ts`), written by
  *  `setLightFunction`, read at each image by the atlas (`../../lighting/lightFunction/frame.ts`);
  *  the light profiles' atlas's (`../../../../sdk-core/src/contracts/lightProfileOptions.ts`), written by
- *  `setLightProfile`, read at each image by the atlas (`../../lighting/lightProfile/frame.ts`);
+ *  `setLightProfile`, read at each image by the atlas (`../../modules/lightProfiles/frame.ts`);
  *  the software raster, on by default, the projected edge in pixels from which a cluster is
  *  the hardware rasterizer's, and the ordering of its cutout clusters by depth bucket
  *  (`../../../../sdk-core/src/contracts/rasterOptions.ts`), written by
@@ -452,6 +458,14 @@ export interface EngineContext extends SettingOptions {
    *  read live: off, none whatever the settings say; on or absent, the session's own
    *  `hairStrands` setting says. */
   hairGate?: SlotGate
+  /** The fog module's word on the images (`SlotGate`): whether they may draw the volumetric fog's
+   *  volume and the local fog volumes, read live: off, none whatever the settings and the scene's
+   *  fog say, the height fog's analytic law drawn all the same; on or absent, they say. */
+  fogGate?: SlotGate
+  /** The light profiles module's word on the images (`SlotGate`): whether their lamps wear the
+   *  profiles they name, read live: off, every lamp shines as one with none, no profile file asked
+   *  nor atlas made; on or absent, they wear them. */
+  lightProfilesGate?: SlotGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
@@ -468,7 +482,7 @@ export interface EngineContext extends SettingOptions {
    *  when the module stops (`forget`). */
   sparseVolumesFile?: SparseVolumesReader
   /** The reader of the cache's light profiles (`light-profile-*.bin`), called for each profile a light names that is not yet held
-   *  (`../../lighting/lightProfile/frame.ts`); none where the session has no cache to read them from. */
+   *  (`../../modules/lightProfiles/frame.ts`); none where the session has no cache to read them from. */
   lightProfileFile?: LightProfileReader
   /** The pictures the host registered for the rectangle lights (`world.setRectLightTexture`), read by the atlas
    *  (`../../lighting/rectLightAtlas/frame.ts`); made at the first registration. */

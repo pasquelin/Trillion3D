@@ -9,6 +9,7 @@ import { EFFECTS_MODULE } from './effects/engine.ts'
 import { FOG_MODULE } from './fog/engine.ts'
 import { GUIDES_MODULE } from './guides/engine.ts'
 import { HAIR_MODULE } from './hair/engine.ts'
+import { LIGHT_PROFILES_MODULE } from './lightProfiles/engine.ts'
 import { PARTICLES_MODULE } from './particles/engine.ts'
 import { PATH_TRACING_MODULE } from './pathTracing/engine.ts'
 import { PHYSICS_MODULE } from './physics/engine.ts'
@@ -49,6 +50,7 @@ export const ENGINE_MODULES = Object.freeze([
   AMBIENT_OCCLUSION_MODULE,
   HAIR_MODULE,
   FOG_MODULE,
+  LIGHT_PROFILES_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */
