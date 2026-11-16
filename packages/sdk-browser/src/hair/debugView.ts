@@ -9,7 +9,6 @@ import { createDebugPanelsGpu, type DebugPanelsGpu } from './debugPanelsPass.ts'
 import { HAIR_COMPONENT } from '../lighting/direct/hairBsdfWgsl.ts'
 import { lastMacroGroups } from './macroGroups.ts'
 import type { HairViewGpu } from './viewGpu.ts'
-import { retireOrDestroy } from '../gpu/core/frameRetire.ts'
 
 /** The hair debug views by diagnostic mode, each with the name it is written under on the image. */
 const VIEWS = {
@@ -42,15 +41,13 @@ export const hairDebugShown = (rt: WebgpuPagesRuntime) =>
   (!!viewOf(rt) || readHairStrandsSetting(rt, 'hairCastShadowWhenOutOfViewDebug'))
 
 /** Gives the passes of a runtime's debug views back, retired with the image that may still name
- *  them: the lines' pass is the instruments' too, which give theirs back at once, so its whole
- *  give-back is retired here. Whether it held them. */
-export function disposeHairDebug(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
-  const state = states.get(rt)
+ *  them (`DebugLinesGpu.dispose`, `DebugPanelsGpu.dispose`). Whether it held them. */
+export function disposeHairDebug(owner: object) {
+  const state = states.get(owner)
   if (!state) return false
-  const lines = state.linesGpu
-  if (lines) retireOrDestroy(rt.gpu.device, { destroy: () => lines.dispose() })
+  state.linesGpu?.dispose()
   state.panels?.dispose()
-  states.delete(rt)
+  states.delete(owner)
   return true
 }
 
