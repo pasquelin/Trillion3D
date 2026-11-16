@@ -63,9 +63,13 @@ export function bendScene(maxLights: number) {
     perspective: 1,
   } as unknown as EngineCamera
   const marched: number[] = []
+  // The stages and the settings held, as the shadows' code holds its own (`bendPass.ts`): a fake
+  // that made them at each call was the allocation measure's bytes.
+  const stages: never[] = []
+  const settings = { mode: 0, surfaceThickness: 0, fadeStart: 0, fadeLength: 1 }
   const code = {
-    bendStages: () => [],
-    bendSettingsOf: () => ({ mode: 0, surfaceThickness: 0, fadeStart: 0, fadeLength: 1 }),
+    bendStages: () => stages,
+    bendSettingsOf: () => settings,
     encodeBendContactShadow: (
       _device: GPUDevice,
       _encoder: GPUCommandEncoder,
