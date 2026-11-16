@@ -156,19 +156,20 @@ const WHOLE = [2 * REFLECTION_SIDE, REFLECTION_SIDE]
 
 test('a tile cleared whole is not cleared again, each history at its own parity; a resolved tile is, at the next image of each parity', () => {
   const s = surface(2)
-  // The target's two layers are written at every reflecting pixel of a clear tile, every image: the planar reflections draw over it.
+  // The target's first layer is written at every reflecting pixel of a clear tile, every image: the planar reflections draw over it. Its
+  // second, the coat's share, is not: no pixel of a clear tile carries a coat (a coated pixel traces), so none reads it.
   const images: [Image, number[]][] = [
     // Nothing marked: both tiles written whole, the resolved pixels and the history of parity 0.
-    [{ parity: 0, viewport: WHOLE, traced: [] }, [128, 128, 256]],
+    [{ parity: 0, viewport: WHOLE, traced: [] }, [128, 128, 128]],
     // The resolved pixels empty, the history of parity 1 never cleared.
-    [{ parity: 1, viewport: WHOLE, traced: [] }, [0, 128, 256]],
+    [{ parity: 1, viewport: WHOLE, traced: [] }, [0, 128, 128]],
     // Tile 0 resolves; tile 1 holds both empty.
-    [{ parity: 0, viewport: WHOLE, traced: [0] }, [0, 0, 128]],
+    [{ parity: 0, viewport: WHOLE, traced: [0] }, [0, 0, 64]],
     // Tile 0's resolved pixels again, its history of parity 1 untouched by the resolve of parity 0.
-    [{ parity: 1, viewport: WHOLE, traced: [] }, [64, 0, 256]],
+    [{ parity: 1, viewport: WHOLE, traced: [] }, [64, 0, 128]],
     // Its history of parity 0, written by that resolve.
-    [{ parity: 0, viewport: WHOLE, traced: [] }, [0, 64, 256]],
-    [{ parity: 1, viewport: WHOLE, traced: [] }, [0, 0, 256]],
+    [{ parity: 0, viewport: WHOLE, traced: [] }, [0, 64, 128]],
+    [{ parity: 1, viewport: WHOLE, traced: [] }, [0, 0, 128]],
   ]
   for (const [at, [image, stores]] of images.entries())
     assert.deepEqual(
