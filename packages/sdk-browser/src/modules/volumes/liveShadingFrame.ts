@@ -13,11 +13,10 @@ import { encodeVoxelGridPhase } from './voxelGridFrame.ts'
 import { arrayView } from '../../gpu/core/textureViews.ts'
 
 /**
- * THE DENSITY VOLUMES IN THE FRAME. The `shadows` phase builds the maps of the volumes' cast
- * shadows before the lights are applied; the `image` phase renders each volume, nearest first, into the volumes' image (the
- * lighting cache over its bounds, then the march of each pixel's ray), brings it back to the view's size and lays it over the lit
- * image (`liveShadingCompose.ts`). A scene with no volume, or whose settings turn them off, encodes no pass and holds no resource.
- * The defaults follow the reference's highest scalability.
+ * THE DENSITY VOLUMES IN THE FRAME. The `shadows` phase builds the maps of the volumes' cast shadows before the lights are
+ * applied; the `image` phase renders each volume, nearest first, into the volumes' image (the lighting cache over its bounds, then
+ * the march of each pixel's ray), brings it back to the view's size and lays it over the lit image (`liveShadingCompose.ts`). A
+ * scene with no volume, or whose settings turn them off, encodes no pass and holds no resource.
  */
 
 /** The maps the `shadows` phase built, packed in the buffer the lit passes read (`volumeShadowRead.ts`). */
@@ -45,7 +44,7 @@ function finishShadows(c: FrameContext) {
   publishHeterogeneousShadowBuffer(c.rt.gpu, held.packedMaps)
 }
 
-/** The camera's beer map and the volumes' radiance, stacked in the array the translucent layers read (the reference's half-float map is this precision). */
+/** The camera's beer map and the volumes' radiance, stacked in the array the translucent layers read. */
 function publishCameraMap(c: FrameContext, maps: [GPUTexture, GPUTexture]) {
   const { held, device, encoder, scaled } = c
   if (!held.camera || held.camera.size[0] !== scaled[0] || held.camera.size[1] !== scaled[1]) {

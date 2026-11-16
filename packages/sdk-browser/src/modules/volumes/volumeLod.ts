@@ -15,8 +15,7 @@ export interface LodView {
   readonly viewProjection: ArrayLike<number>
   /** The tangent of half the horizontal field of view; half the width the view covers, in world units, for an orthographic one (`orthographic`). */
   readonly tanHalfFov: number
-  /** Whether the view is orthographic: a pixel is as wide at any distance, `tanHalfFov` over half the view's width in pixels (the reference treats such a
-   * view as a perspective one, and reads the nominal field of view). */
+  /** Whether the view is orthographic: a pixel is as wide at any distance, `tanHalfFov` over half the view's width in pixels. */
   readonly orthographic?: boolean
   /** The view's width in pixels, and the factor the volumes' image is downsampled by. */
   readonly viewWidth: number

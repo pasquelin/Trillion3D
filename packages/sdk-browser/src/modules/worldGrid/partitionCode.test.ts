@@ -22,7 +22,7 @@ test('a source added fills the feed, moves its revision and asks a frame; one re
   assert.deepEqual(
     [source.name, source.enabled, source.priority, source.targetState, source.targetBehavior],
     ['avatar', true, 128, 'activated', 'include'],
-    "the reference's defaults, named after its node",
+    "its defaults, named after its node",
   )
   assert.deepEqual([source.targetGrids, source.shapes], [[], []])
   assert.equal(feed.sources, partition.sources)

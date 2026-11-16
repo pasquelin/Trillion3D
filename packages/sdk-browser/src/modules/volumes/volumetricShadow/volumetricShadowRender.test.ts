@@ -102,7 +102,7 @@ test('the grid parameters carry each grid with its flag; a grid that is not buil
   assert.equal(i[40], 16, 'the voxels along a side of a top-level cell')
 })
 
-test('the render kernel binds the grids, the lists, the debug strip and the noise, and ends each list as the reference does', () => {
+test('the render kernel binds the grids, the lists, the debug strip and the noise, and ends each list', () => {
   const text = adaptiveVolumeShadowRenderProgram('rgba16float')
   assert.deepEqual(
     [...text.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1])).sort((a, b) => a - b),

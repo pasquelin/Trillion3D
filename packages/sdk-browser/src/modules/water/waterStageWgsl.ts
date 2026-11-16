@@ -286,13 +286,9 @@ const waterStage = (o: StageOptions, exclusion: boolean) =>
   )
 
 /**
- * The water stage of the blend module of `key` (`../shader.ts`): `fsWater`, the water's fragment
- * (`waterStage`), on the lights split as the transmissive layers' are, and the surface read as theirs
- * (`stageSurface`). Only a scene with thin water holds it; the module's text is otherwise
- * what it was. The water casts no contact shadow ray of its own, it is no translucent blend mode in the reference: its prologue is the
- * water's (`stagePrologue`), which sets no ask (`asksContact`), so its ray never marches, while its lights are
- * the module's (`scene`, as the transmissive stages' are, one text of the split term's functions in a module that holds
- * both); where the scene holds contact shadows, the water's light block holds the code.
+ * The water stage of the blend module of `key` (`../shader.ts`): `fsWater`, the water's fragment (`waterStage`), on the lights split
+ * as the transmissive layers' are, and the surface read as theirs (`stageSurface`). Only a scene with thin water holds it; the
+ * module's text is otherwise what it was.
  */
 export const waterWgsl = (
   key: Partial<ContractKey>,
