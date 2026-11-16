@@ -163,6 +163,17 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The sampled lighting, behind the renderer's pass slots too: its code the `sampledLights`
+  // family; its doors the slots' row with the read side the renderer reads, and the world's word
+  // on it (`world/`).
+  {
+    name: 'sampledLights',
+    folders: [
+      'packages/sdk-browser/src/modules/sampledLights/',
+      'packages/sdk-core/src/modules/sampledLights/',
+    ],
+    held: true,
+  },
   // The browser compiler, its folder named in place: the native build writes its WebAssembly there
   // (`build-compiler-wasm.ts`) and other repositories' scripts read it there. Its code is the
   // `browserCompiler` family and its two workers' entries; its doors hold the page's names, the

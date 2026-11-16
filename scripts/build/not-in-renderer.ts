@@ -80,4 +80,25 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/modules/subsurface/wanted.js',
     ],
   },
+  {
+    // The sampled lighting, fetched with its family (`modules/sampledLights/sampledLightsCode.ts`)
+    // by the first image its module lights: its passes, their programs, the views' histories and
+    // the debug views. What the lighting compiles of it whatever the module says is no part of it
+    // (`lighting/lightSampling/`).
+    name: 'the sampled lighting',
+    under: ['sdk-browser/src/modules/sampledLights/'],
+    // Its row of the pass slots and what decides it, which the renderer reads while the code is
+    // absent (`engine.ts`, `wanted.ts`): its settings read through the module's word and what the
+    // frame decides from them (`sampledRead.ts`, the debug views' modes and the shadow caster views'
+    // rays), and what its code leaves the other owners and lends them as it loads
+    // (`sampledOutputs.ts`), none while it is absent: settings read and records kept, no pass.
+    held: [
+      'sdk-browser/src/modules/sampledLights/engine.js',
+      'sdk-browser/src/modules/sampledLights/wanted.js',
+      'sdk-browser/src/modules/sampledLights/sampledRead.js',
+      'sdk-browser/src/modules/sampledLights/sampledOutputs.js',
+      'sdk-browser/src/modules/sampledLights/debug/modes.js',
+      'sdk-browser/src/modules/sampledLights/debug/casters/castersGate.js',
+    ],
+  },
 ]
