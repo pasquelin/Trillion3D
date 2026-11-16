@@ -2,7 +2,8 @@
 import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { afterMasksOf, type VsmFrame } from './vsmProject.ts'
+import type { VsmFrame } from './vsmProject.ts'
+import { afterMasksOf } from './projectionImage.ts'
 
 // The shadows other casters add to a light's layer of the per-light mask — the capsules', the
 // first-person self shadow's, the rays' — are run by one callback a view's frame keeps

@@ -1,5 +1,6 @@
-// What the image's opaque projection is made of (`vsmProject.ts`), the records every image writes in place, and their let-go at
-// the frame's end (`vsmFrameEnd.ts`): a module of their own, which the frame's end reads without loading the projection.
+// What the image's opaque projection is made of (`vsmProject.ts`), the records every image writes in place — the frame's record
+// of the shadows added to the per-light layers among them —, and their let-go at the frame's end (`vsmFrameEnd.ts`): a module
+// of their own, which the frame's end reads without loading the projection.
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 import type { MaskDenoise } from './maskContributors.ts'
 import type { VsmFrameScratch } from './vsmEncode.ts'
@@ -7,6 +8,8 @@ import type { VsmMask } from '../../../../lighting/shadows/vsm/frame/vsmMask.ts'
 import type { RayTracedPlan } from './vsmRayTraced.ts'
 import type { selfShadowLights } from './vsmSelfShadow.ts'
 import type { VsmProjectionSource } from '../projection/projectionPass.ts'
+import type { PerLightInputs } from '../projection/perLightPass.ts'
+import type { VsmFrame } from './vsmProject.ts'
 import type { vsmProjectionReserve } from '../projection/projectionStore.ts'
 
 /** What the image's opaque projection is made of (`encodeVsmProjection`), refilled at each image (`projectionImage`). */
@@ -114,4 +117,50 @@ export function letGoProjectionImage() {
   image.hairShadow = image.selfLocals = image.traced = image.grid = image.denoise = undefined
   const { view } = imageDenoise
   view.view = view.projection = view.depth = view.normals = undefined as never
+}
+
+/** A callback a light's layer of the mask takes once projected (`PerLightInputs.afterMask`). */
+type AfterMask = PerLightInputs['afterMask']
+
+/** The shadows other casters add to a light's layer, this frame's: the capsules', the first-person
+ *  self shadow's and the rays', any absent, run in that order by one callback made with the record. */
+interface AfterMasks {
+  capsule: AfterMask
+  self: AfterMask
+  rays: AfterMask
+  readonly run: NonNullable<AfterMask>
+}
+
+/** Each frame's record of what is added to the layers (`afterMasksOf`), made once a view's frame: its callbacks let go at the
+ *  frame's end (`letGoAfterMasks`). */
+const afterMasks = new WeakMap<VsmFrame, AfterMasks>()
+
+/** @internal The record of `frame`'s added shadows, written over at each frame: their callback the
+ *  one made with it, none where none adds — where each frame chained them in closures of its own. */
+export function afterMasksOf(frame: VsmFrame, capsule: AfterMask, self: AfterMask, rays: AfterMask) {
+  let held = afterMasks.get(frame)
+  if (!held) {
+    const made: AfterMasks = {
+      capsule: undefined,
+      self: undefined,
+      rays: undefined,
+      run: (encoder, light, layer, rect) => {
+        made.capsule?.(encoder, light, layer, rect)
+        made.self?.(encoder, light, layer, rect)
+        made.rays?.(encoder, light, layer, rect)
+      },
+    }
+    afterMasks.set(frame, (held = made))
+  }
+  held.capsule = capsule
+  held.self = self
+  held.rays = rays
+  return capsule || self || rays ? held.run : undefined
+}
+
+/** What `frame`'s layers were handed to add let go at its end (`endFrameScratch`): the capsules', the self shadow's and the
+ *  rays' callbacks, and what they name of the image, written again by the next frame's `afterMasksOf` before its callback runs. */
+export function letGoAfterMasks(frame: VsmFrame) {
+  const held = afterMasks.get(frame)
+  if (held) held.capsule = held.self = held.rays = undefined
 }

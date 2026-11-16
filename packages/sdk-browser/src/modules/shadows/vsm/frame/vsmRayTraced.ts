@@ -177,13 +177,27 @@ interface RayTracedLayers {
 
 const rayTracedLayers = new WeakMap<VsmFrame, RayTracedLayers>()
 
+/** No light and no view: what a frame's record names between two images. */
+const NO_LIGHTS: readonly VsmProjectionLight[] = []
+const NO_VIEWS: readonly GPUTextureView[] = []
+
+/** What `frame`'s layers were handed of the ray traced shadow let go at its end (`endFrameScratch`): its lights, its plan — the
+ *  scene's rays in it — and the surfaces' views, written again by the next frame's `perLightRayTraced` before its callback runs. */
+export function letGoRayTracedLayers(frame: VsmFrame) {
+  const held = rayTracedLayers.get(frame)
+  if (!held) return
+  held.lights = NO_LIGHTS
+  held.traced = undefined as never
+  held.views = NO_VIEWS
+}
+
 function rayTracedOf(frame: VsmFrame) {
   let held = rayTracedLayers.get(frame)
   if (held) return held
   const made: RayTracedLayers = {
-    lights: [],
+    lights: NO_LIGHTS,
     traced: undefined as never,
-    views: [],
+    views: NO_VIEWS,
     jobs: [{ rank: 0, samples: 0, target: undefined as never, format: 'rgba8unorm' }],
     run: (encoder, light, layer, rect) => {
       const { traced } = made

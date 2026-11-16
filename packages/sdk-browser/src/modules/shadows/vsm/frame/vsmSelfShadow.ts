@@ -76,12 +76,25 @@ interface SelfShadowLayers {
 
 const selfShadows = new WeakMap<VsmFrame, SelfShadowLayers>()
 
+/** No light and no view: what a frame's record names between two images. */
+const NO_LIGHTS: readonly VsmProjectionLight[] = []
+const NO_VIEWS: readonly GPUTextureView[] = []
+
+/** What `frame`'s layers were handed of the self shadow let go at its end (`endFrameScratch`): its lights and the surfaces'
+ *  views, written again by the next frame's `perLightSelfShadow` before its callback runs. */
+export function letGoSelfShadowLayers(frame: VsmFrame) {
+  const held = selfShadows.get(frame)
+  if (!held) return
+  held.lights = NO_LIGHTS
+  held.views = NO_VIEWS
+}
+
 function selfShadowOf(frame: VsmFrame) {
   let held = selfShadows.get(frame)
   if (held) return held
   const made: SelfShadowLayers = {
-    lights: [],
-    views: [],
+    lights: NO_LIGHTS,
+    views: NO_VIEWS,
     jobs: [{ light: undefined as never, rank: 0, target: undefined as never, format: 'rgba8unorm' }],
     run: (encoder, light, layer, rect) => {
       const k = made.lights.indexOf(light)
