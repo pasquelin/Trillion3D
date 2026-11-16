@@ -3,6 +3,12 @@ import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
+import {
+  BENCHMARK_MILLISECONDS,
+  GPU_BENCHMARK_ITERATIONS,
+  GPU_METHODS,
+  iterationWorkScale,
+} from '../../../../sdk-core/src/modules/benchmark/hardwareBenchmark.ts'
 import { runHardwareBenchmark } from './hardwareBenchmark.ts'
 import { benchmarkLife, createPageStore, worldBenchmark } from './benchmarkSource.ts'
 import { fakeWorker } from './benchmark.fixture.ts'
@@ -199,4 +205,91 @@ test('on the world’s own device the benchmark makes none and destroys none', a
   )
   assert.equal(adapter, 'v|a|d|x')
   assert.ok(!shared.destroyed, 'the session still draws with it')
+})
+
+/** A clock in milliseconds that only the fakes move. */
+type FakeClock = { now: number }
+
+/**
+ * Graphics tests on a device whose timestamps step by `step` µs — a browser's coarse clock —, each
+ * unit of work taking `unitMs` of `clock`, the long pass 100 ms: what each run was asked (its scale)
+ * and ran (its iterations) is counted.
+ */
+function timedGraphics(clock: FakeClock, unitMs: number, step = 100n) {
+  const runs: { scale: number; iterations: number }[] = []
+  const tests = {
+    async run(scale: number, warms: boolean, more: (iteration: number) => boolean) {
+      if (warms) clock.now += 100
+      let iterations = 0,
+        seconds = 0
+      while (iterations < GPU_BENCHMARK_ITERATIONS && more(iterations)) {
+        const ms = unitMs * iterationWorkScale(iterations++, scale)
+        clock.now += ms
+        seconds += ms / 1000
+      }
+      runs.push({ scale, iterations })
+      const stamps = new BigUint64Array(1 + 2 * iterations * GPU_METHODS.length).map(
+        (_, i) => BigInt(i) * step * 1000n,
+      )
+      const share = seconds / GPU_METHODS.length
+      const measures = GPU_METHODS.map(() => ({ total: share, normalized: unitMs / 1e6 }))
+      return { measures, stamps, iterations }
+    },
+    destroy() {},
+  }
+  return { runs, graphics: async () => tests as never }
+}
+
+/** The processor tests' worker, each run taking `ms` of `clock`. */
+function timedWorker(clock: FakeClock, ms: number) {
+  const worker = fakeWorker(0.05)
+  const post = worker.postMessage.bind(worker)
+  worker.postMessage = () => {
+    clock.now += ms
+    post()
+  }
+  return worker
+}
+
+/** A run on a device with GPU timestamps, its time read on `clock`. */
+async function timedRun(clock: FakeClock, cpuMs: number, unitMs: number) {
+  const device = { ...fakeDevice(), features: new Set(['timestamp-query']) }
+  const worker = timedWorker(clock, cpuMs)
+  const { runs, graphics } = timedGraphics(clock, unitMs)
+  const asked = { ...needs(worker, device), clock: () => clock.now, graphics }
+  const { result } = await runHardwareBenchmark({}, undefined, asked)
+  return { result, runs, worker }
+}
+
+test('a run on a coarse clock ends within its bound: the stepped work kept, its iterations cut', async () => {
+  // A 100 µs clock steps the work to 1000; 70 iterations of it would take 20 s on this device.
+  const clock = { now: 0 }
+  const unitMs = 20_000 / (1000 * 311.5)
+  const { result, runs } = await timedRun(clock, 0, unitMs)
+  assert.ok(clock.now <= BENCHMARK_MILLISECONDS, `${clock.now} ms`)
+  assert.equal(runs[0].iterations, 70, 'the probe, whole')
+  assert.equal(runs[1].scale, 1000, 'the work stepped up for the coarse clock')
+  assert.ok(runs[1].iterations >= 3 && runs[1].iterations < 70, `${runs[1].iterations} iterations`)
+  assert.equal(result.gpuWorkScale, 1000)
+  assert.ok(result.gpuIndex! > 0, 'measured')
+})
+
+test('a device too slow for the stepped work in its bound measures at the work that fits; a slow processor runs fewer tests', async () => {
+  const clock = { now: 0 }
+  const { result, runs, worker } = await timedRun(clock, 100, 5)
+  assert.ok(clock.now <= BENCHMARK_MILLISECONDS, `${clock.now} ms`)
+  assert.equal(worker.posted, 8, 'four runs of each processor test in its 750 ms, not ten')
+  assert.deepEqual(result.cpuSteps, [(100 * 0.02561) / 0.05, (100 * 0.0286) / 0.05])
+  assert.ok(runs[0].iterations < 70, 'the probe cut to its third')
+  assert.ok(runs[1].scale < 1000 && Number.isInteger(runs[1].scale), `scale ${runs[1].scale}`)
+  assert.ok(runs[1].iterations >= 3, `${runs[1].iterations} iterations`)
+  assert.equal(result.gpuWorkScale, runs[1].scale, 'kept whole')
+  assert.ok(result.gpuIndex! > 0)
+})
+
+test('a fast device runs the reference’s whole series at the stepped work, within its bound', async () => {
+  const clock = { now: 0 }
+  const { runs } = await timedRun(clock, 0, 1e-4)
+  assert.deepEqual(runs[1], { scale: 1000, iterations: 70 })
+  assert.ok(clock.now <= BENCHMARK_MILLISECONDS)
 })
