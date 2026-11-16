@@ -57,8 +57,11 @@ export function writeFogTracedLights(
     heldByView.set(key, held)
   }
   held.words.fill(0, 0, words)
-  held.owners.length = 0
-  let used = 0
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  const { owners } = held
+  let used = 0,
+    owned = 0
   for (const id of store.ids) {
     const light = store.light(id)
     const rank = store.slotOf(id)
@@ -67,9 +70,10 @@ export function writeFogTracedLights(
     if (rayTracedSamples(shadows, light) <= 0) continue
     const word = Math.floor(rank / FOG_TRACED_WORD_BITS)
     held.words[word]! |= 1 << (rank % FOG_TRACED_WORD_BITS)
-    held.owners.push(id)
+    owners[owned++] = id
     used = Math.max(used, word + 1)
   }
+  if (owners.length !== owned) owners.length = owned
   if (used === 0) return
   into.tracedLights = held.words
   into.tracedOwners = held.owners
