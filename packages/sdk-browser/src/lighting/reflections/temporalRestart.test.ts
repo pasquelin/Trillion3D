@@ -8,7 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from './temporalRun.fixture.ts'
+import { hitScope, orthoView, runScope } from './temporalRun.fixture.ts'
 
 const DEPTH = 10
 /** The rough metal's lobe of the rough chart (`bench/kit/charts/rough-reflection.ts`). */
@@ -22,15 +22,7 @@ function next(count: number, moved: boolean): Stored {
     ...runScope(HISTORY, orthoView(moved, DEPTH)),
     textureLoad: (texture: object) =>
       texture === HISTORY ? [0.45, 1, 0.45 ** 2, count, DEPTH, false] : [0, 0, 0, 0],
-    historyMover: (t: unknown[]) => t[5],
-    freshHit: () => 20,
-    temporalHitMotion: () => ({ known: true, shift: [0, 0, 0], moves: false }),
-    temporalWindow: () => ({
-      centre: [0.5, 0, 0],
-      extent: [0.1, 0.1, 0.1],
-      low: [0.4, -0.1, -0.1],
-      high: [0.6, 0.1, 0.1],
-    }),
+    ...hitScope(),
   })
 }
 

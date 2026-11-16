@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from './temporalRun.fixture.ts'
+import { hitScope, orthoView, runScope } from './temporalRun.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
@@ -36,16 +36,8 @@ function stored({ motion, texel, loads = [], fresh = false, rough = 0.2 }: Run):
     ...runScope(HISTORY, orthoView(false, ROAD)),
     textureLoad: (texture: object, at: number[]) =>
       texture === HISTORY ? (loads.push([at[0]!, at[1]!]), texel(at[0]!)) : [0, 0, 0, 0],
-    historyMover: (t: Texel) => t[5],
-    freshHit: () => 20,
+    ...hitScope(motion),
     freshMoves: () => fresh,
-    temporalHitMotion: () => motion,
-    temporalWindow: () => ({
-      centre: [0.5, 0, 0],
-      extent: [0.1, 0.1, 0.1],
-      low: [0.4, -0.1, -0.1],
-      high: [0.6, 0.1, 0.1],
-    }),
   })
 }
 
