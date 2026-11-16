@@ -30,10 +30,11 @@ const PASS: GPUComputePassDescriptor = { label: VELOCITY_PASS }
 
 /**
  * The velocity stage's programs once a device and a set of offsets, compiled off the thread
- * (`PreparedPipeline.ask`, `askVelocityProgram`): the frames are held on them, so an image the stage
- * serves is never drawn without its program. One module, two pipelines: the stage of an image with no
- * displaced surface and, made only for the images that draw some (`tessellationWanted`), the one that
- * solves their texels' flat points (`DISPLACED`, `deformWgsl.ts`); the strands' patch and the
+ * (`PreparedPipeline.ask`, `askVelocityProgram`): the frames are held on those asked, so an image the
+ * stage serves is never drawn without its program; the flat one swapped in (`askVelocity`) holds
+ * none, the stage drawing with the program it drew with until it lands (`velocityPass`). One
+ * module, two pipelines: the stage of an image with no displaced surface and, made only for the
+ * images that draw some (`tessellationWanted`), the one that solves their texels' flat points (`DISPLACED`, `deformWgsl.ts`); the strands' patch and the
  * layout of its group are made only where a session may draw strands (`hairPrograms`). A scene
  * whose surfaces' offsets move vertices (`wpo`) has a program that places a pixel's triangle on them, and a layout that binds the
  * records of those surfaces, on the velocity passes' bindings (`velocityWpo`). Each is held by the
@@ -212,6 +213,15 @@ function rememberHair(over: HairNamed, hair?: HairVelocityInputs) {
 /** `over` holds no resource. */
 const forgetHair = (over: HairNamed) => rememberHair(over)
 
+/** `stage`'s pipeline where it landed, none while it compiles: a compile in flight is read, never
+ *  asked again — whoever started it said whether the frames wait for it (`askVelocity`: asked, or
+ *  swapped in with no frame held, `programSwapped`) —, and one nothing started is asked
+ *  (`PreparedPipeline.get`). */
+const landedStage = (stage: {
+  readonly pending: boolean
+  get(): GPUComputePipeline | undefined
+}) => (stage.pending ? undefined : stage.get())
+
 /** A patch pass (the water's, the hair strands') over the `last` render grid: the stage's `group`, then the patch's own. */
 function dispatchPatch(
   steps: ComputeRun,
@@ -261,7 +271,7 @@ function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof ve
         })
         rememberHair(over, hair)
       }
-      dispatchPatch(steps, programs[hair.type].get(), group, samples!, last)
+      dispatchPatch(steps, landedStage(programs[hair.type]), group, samples!, last)
     },
     forget() {
       samples = undefined
@@ -271,14 +281,13 @@ function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof ve
   }
 }
 
-/** The surfaces' own vectors over the `render` texels, by `pipeline` (none while it compiles). */
+/** The surfaces' own vectors over the `render` texels, by `pipeline`. */
 function dispatchSurfaces(
   encoder: GPUCommandEncoder,
-  pipeline: GPUComputePipeline | undefined,
+  pipeline: GPUComputePipeline,
   group: GPUBindGroup,
   render: readonly number[],
 ) {
-  if (!pipeline) return
   const compute = encoder.beginComputePass(PASS)
   compute.setPipeline(pipeline)
   compute.setBindGroup(0, group)
@@ -287,7 +296,8 @@ function dispatchSurfaces(
 }
 
 /** The single-layer water's patch of the vectors (`encodeWater`): the group of its depth, kept for
- *  the view it names — made again where the depth moved. */
+ *  the view it names — made again where the depth moved. None while its program compiles
+ *  (`landedStage`): the water's texels keep the surfaces' own vectors meanwhile. */
 function waterPatch(device: GPUDevice, { water, waterLayout }: ReturnType<typeof velocityProgram>) {
   let depthGroup: GPUBindGroup | undefined, depthOver: GPUTextureView | undefined
   return {
@@ -304,14 +314,18 @@ function waterPatch(device: GPUDevice, { water, waterLayout }: ReturnType<typeof
         })
         depthOver = waterDepth
       }
-      dispatchPatch(steps, water.get(), group, depthGroup, last)
+      dispatchPatch(steps, landedStage(water), group, depthGroup, last)
     },
     forget: () => void (depthGroup = depthOver = undefined),
   }
 }
 
 /** The stage's pass over the vectors target `target`: its group, made again where what it names
- *  moved, and the dispatch over a `render` grid. */
+ *  moved, and the dispatch over a `render` grid by the program the image asks where it landed. An
+ *  image drawn flat while the flat program is swapped in (`programSwapped`, no frame waiting for it)
+ *  is drawn by the one the pass drew with last (`drew`), which the flat one replaces once it landed:
+ *  the displaced one places a flat-drawn texel as the flat one does, its flat point being itself
+ *  (`flatPoint`, `deformWgsl.ts`). */
 function velocityPass(
   device: GPUDevice,
   target: ReturnType<typeof vectorTarget>,
@@ -322,6 +336,7 @@ function velocityPass(
     { layout, flat, displaced } = programs
   const identity = createWebgpuBindIdentity()
   let group: GPUBindGroup | undefined, last: readonly number[] | undefined
+  let drew: GPUComputePipeline | undefined
   const waters = waterPatch(device, programs),
     hairs = hairPatch(device, programs)
   return {
@@ -341,8 +356,12 @@ function velocityPass(
             vectors: target.view!,
           }),
         })
-      last = render
-      dispatchSurfaces(encoder, (tessellated ? displaced : flat).get(), group, render)
+      const pipeline = tessellated ? landedStage(displaced) : (landedStage(flat) ?? drew)
+      last = pipeline ? render : undefined
+      if (!pipeline) return false
+      drew = pipeline
+      dispatchSurfaces(encoder, pipeline, group, render)
+      return true
     },
     /** The vectors of the texels the single-layer water covers (its depth `waterDepth` nearer than the
      *  stage's own), rewritten as the camera's alone at the water's depth. None before the stage ran
@@ -436,7 +455,8 @@ export function createVelocity(device: GPUDevice, wpo: WpoSet = NO_WPO) {
     },
     /** Encodes the measure of the frame's inputs over the `render` grid, which the uniform was
      *  written for, by the program of an image that draws displaced surfaces where `tessellated`
-     *  (`TaaFrameState.tessellated`). */
+     *  (`TaaFrameState.tessellated`), or the one drawn with last while the flat one compiles
+     *  (`velocityPass`); whether it was encoded: not where no program landed yet. */
     encode: pass.encode,
     /** Rewrites the vectors of the texels the single-layer water covers (`velocityPass`). */
     encodeWater: pass.encodeWater,

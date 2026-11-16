@@ -50,6 +50,7 @@ const fakeVelocity = () => ({
   drawn: [] as boolean[],
   encode(_encoder: unknown, _inputs: unknown, _render: unknown, tessellated: boolean) {
     this.drawn.push(tessellated)
+    return true
   },
   release() {},
 })
