@@ -1,7 +1,7 @@
-// A still line under a render texel run image after image through the shipped texts (#1598): a dark
-// upright line on a lit wall, the camera standing, the view never settled (`TaaView.draws.z` 0, as on
+// A still line under a render texel run image after image through the shipped texts (#1598): dark
+// upright lines on a lit wall, the camera standing, the view never settled (`TaaView.draws.z` 0, as on
 // every image where something moves elsewhere), a history twice the render's side. Each image: the
-// nearest velocity's ridge at the texel whose sample meets the line (`thinRidge`), the texels beside
+// nearest velocity's ridge at the texel whose sample meets a line (`thinRidge`), the texels beside
 // it taking its surface (the marks' offset, as `nearestSurface` takes a nearer one); each texel's
 // still witness from its last (`witnessSighted`, `stillWitness`); the shading rejection's measure of
 // the band over its grid — the render texels at the step 1, their 2 × 2 pooled at the step 2, the
@@ -11,13 +11,17 @@
 // texels' samples fall in the history the update wrote the image before; the words each render texel
 // reads (`analysisAt`: its own grid texel's at the step 1, the grid read bilinearly at its centre at
 // the step 2); the history update (`runImages`) with those words and the layers' word given.
+// The measure is the 16-bit program's text run in double precision (`SIXTEEN`): the same operations
+// as the 32-bit text's, each pair of values through one exchange (`share2`) where the 32-bit text
+// takes two, so the band's lockstep, which runs the tile again at each meeting of its lanes, runs it
+// some forty per cent fewer times an image — what a series spends most of its time on.
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { bilinearRead } from '../../materials/texture/bilinear.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { taaJitter, upscalePhases } from './jitter.ts'
 import { velocityShader } from './nearestVelocityWgsl.ts'
 import { TILE } from './rejectionNetwork.fixture.ts'
-import { settledColumns, settledMeasureProgram } from './rejectionBand.fixture.ts'
+import { settledColumns, settledMeasureProgram, SIXTEEN } from './rejectionBand.fixture.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
 import { reprojectShader, WITNESS_SHIFT } from './reprojectWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
@@ -37,7 +41,7 @@ const Z_ERROR = 1e-5
 const GRID_ROWS = 4
 
 const SHIPPED = taaResolveShader()
-const MEASURE = settledMeasureProgram(false)
+const MEASURE = settledMeasureProgram(true)
 const REPROJECT = reprojectShader('rgba16float')
 const { thinRidge } = shaderRun<{ thinRidge: (z: number[], zError: number) => boolean }>(
   velocityShader(),
@@ -119,39 +123,52 @@ function analysisReadOf(step: number, words: readonly number[][]) {
   return analysisAt
 }
 
+/** Where a run of `lineSeries` stands after its last image: the history the update wrote last, each
+ *  render texel's still witness, and the images run, the index of the next. */
+export interface LineState {
+  readonly history: HistoryFrame
+  readonly witnesses: readonly number[]
+  readonly images: number
+}
+
 /** A run of `lineSeries`: the analysis grid's step (1 or 2, `analysisStepOf`), over a band of the
- *  rejection's tile, `TILE` grid texels across; the line's left side and width in render texels;
- *  whether a witnessed grid texel is settled (none where false); the images; the history pixels of
- *  row 3 read; the layers' word (`TaaView.layers`: none, a still image, by default); the light
- *  falling on the wall and the line at each image, a factor of both (1 by default). */
+ *  rejection's tile, `TILE` grid texels across; the lines' left sides (`lines`) and their width in
+ *  render texels; whether a witnessed grid texel is settled (none where false); the images; the
+ *  history pixels of row 3 read; the layers' word (`TaaView.layers`: none, a still image, by
+ *  default); the light falling on the wall and the lines at each image, a factor of both (1 by
+ *  default); and where it starts (`start`, a run's `state`: from a wall's history, none witnessed,
+ *  at the image 0 by default). */
 export interface LineRun {
   readonly step: number
-  readonly from: number
+  readonly lines: readonly number[]
   readonly width: number
   readonly witness: boolean
   readonly images: number
   readonly pixels: readonly (readonly [number, number])[]
   readonly layers?: readonly number[]
   readonly light?: (image: number) => number
+  readonly start?: LineState
 }
 
 /** The series of `run`: each image after the first, the largest change of a pixel since the image
- *  before and the largest fall of a validity; and each image's colours of the pixels read. */
+ *  before and the largest fall of a validity; each image's colours of the pixels read; and where the
+ *  run stands after its last image (`state`). */
 export function lineSeries(run: LineRun) {
   const render = run.step * TILE
   const phases = phasesOf(run.step)
-  const lit = (s: number) => s >= run.from && s < run.from + run.width
+  const lit = (s: number) => run.lines.some((from) => s >= from && s < from + run.width)
   let light = 1
   const shade = (s: number) => (lit(s) ? WIRE : WALL) * light
   const scene = (x: number) => [shade(x), shade(x), shade(x), 1]
-  let witnesses = Array<number>(render).fill(0)
-  let from: HistoryFrame | undefined
+  let witnesses = [...(run.start?.witnesses ?? Array<number>(render).fill(0))]
+  let from = run.start?.history
+  const first = run.start?.images ?? 0
   let colour: number[] | undefined, validity: number[] | undefined
   const steps: number[] = [],
     drops: number[] = [],
     colours: number[][] = []
   const jitter = new Float64Array(2)
-  for (let n = 0; n < run.images; n++) {
+  for (let n = first; n < first + run.images; n++) {
     light = run.light?.(n) ?? 1
     taaJitter(n, jitter, phases)
     const samples = Array.from({ length: render }, (_, t) => t + 0.5 - jitter[0])
@@ -165,7 +182,7 @@ export function lineSeries(run: LineRun) {
     const input = grid.map((g) => measureOf(meanOf(of(samples, g).map(shade))))
     const history = grid.map((g) => measureOf(meanOf(of(samples, g).map(past))))
     const settled = grid.map((g) => run.witness && told.witnessed(maxOf(of(witnesses, g))))
-    const columns = settledColumns(MEASURE, {}, input, history, settled)
+    const columns = settledColumns(MEASURE, SIXTEEN, input, history, settled)
     const analysisAt = analysisReadOf(
       run.step,
       columns.map(({ blend, lift }) => [blend, lift, 1 - lift, 0]),
@@ -197,5 +214,6 @@ export function lineSeries(run: LineRun) {
     colour = now
     validity = valid
   }
-  return { steps, drops, colours }
+  const state: LineState = { history: from!, witnesses, images: first + run.images }
+  return { steps, drops, colours, state }
 }
