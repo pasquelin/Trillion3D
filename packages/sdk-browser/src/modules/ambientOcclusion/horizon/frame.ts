@@ -25,8 +25,7 @@ import {
   type HorizonPass,
 } from './plan.ts'
 import { horizonPrograms } from './pipelines.ts'
-import { compiledOrSwapped } from '../../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import { horizonShapeOf, type HorizonShape } from './searchWgsl.ts'
 import { HORIZON_GROUP } from './tables.ts'
 
@@ -234,14 +233,6 @@ function drawPasses(
   }
 }
 
-/** Whether `program` is compiled, swapped in where it is not (`compiledOrSwapped`), its landing
- *  told to `gate`: one function for the module, no closure made at each image's `ready`. */
-const swappedIn = (
-  device: GPUDevice,
-  program: Parameters<typeof compiledOrSwapped>[1],
-  gate: Parameters<typeof compiledOrSwapped>[2],
-) => compiledOrSwapped(device, program, gate, CAUSE.programLanded)
-
 /**
  * THE HORIZON SEARCH (`ambientOcclusionMethod: 'horizon'`): the passes of the settings (`horizonPasses`) over a view whose
  * textures are the search's, the spatial filter's, the history's pair and the occlusion's. A frame reads the history, which the
@@ -275,10 +266,10 @@ export function horizonMethod(
     },
     ready(device, gate) {
       const programs = horizonPrograms(device)
-      let ready = swappedIn(device, programs.search(shape), gate)
-      if (horizon.spatial) ready = swappedIn(device, programs.spatial, gate) && ready
-      if (horizon.temporal) ready = swappedIn(device, programs.temporal, gate) && ready
-      return swappedIn(device, programs.upsample, gate) && ready
+      let ready = programSwapped(device, programs.search(shape), gate)
+      if (horizon.spatial) ready = programSwapped(device, programs.spatial, gate) && ready
+      if (horizon.temporal) ready = programSwapped(device, programs.temporal, gate) && ready
+      return programSwapped(device, programs.upsample, gate) && ready
     },
     draw(encoder, view, needed, image) {
       if (history.view !== view || image.historyCut || !horizon.temporal) {

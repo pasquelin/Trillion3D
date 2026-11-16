@@ -14,8 +14,7 @@ import { aoShapeOf, type AoShape } from './occlusionWgsl.ts'
 import { writeAoParams, type AoImage } from './params.ts'
 import { aoPasses, aoTargetExtent, aoTargetRect, AO_TARGETS, type AoPass } from './plan.ts'
 import { aoPrograms } from './pipelines.ts'
-import { compiledOrSwapped } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { programSwapped } from '../../lighting/deferred/compileLedger.ts'
 import type { AoView, AoViewSpec } from './view.ts'
 
 /** The groups of a view's passes, made over the depth, the normals and the stand-in this image reads, and kept for the
@@ -141,7 +140,7 @@ export function discMethod(settings: AmbientOcclusionSettings): AoMethod {
       for (const { passes, shapes } of plans)
         for (let at = 0; at < passes.length; at++) {
           const program = programOf(programs, shapes[at], passes[at])
-          ready = compiledOrSwapped(device, program, gate, CAUSE.programLanded) && ready
+          ready = programSwapped(device, program, gate) && ready
         }
       return ready
     },
