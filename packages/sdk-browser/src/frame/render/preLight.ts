@@ -11,7 +11,7 @@ import { encodePoint } from '../slots/run.ts'
 import { encodeFogVolume, resolveImageFogMedium } from './encodeFogVolume.ts'
 import { writeSkyLightParams } from './skyLightParams.ts'
 import { encodeQueuedBounce } from './encodeLights.ts'
-import { encodeSkyOcclusion } from '../../modules/sky/frame/encodeSkyOcclusion.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import { encodePlanarReflections } from '../../modules/planarReflections/engine.ts'
 import { encodeLightShaftOcclusion } from '../../lighting/lightShafts/frame.ts'
 import {
@@ -56,7 +56,8 @@ export function encodePreLight(
   encodePoint(rt, 'depthPyramidBuilt', device, encoder, cam)
   // The sky light's occlusion by the distance fields, where no bounce lights the pixels: before the light's read uniform is
   // written (`writeSkyLightParams`), which says whether the image has one.
-  encodeSkyOcclusion(rt, encoder, cam)
+  // The sky's code's: none while it is absent, as no sky light is held then.
+  skyCode()?.encodeSkyOcclusion(rt, encoder, cam)
   // The indirect capsule shadows, drawn into the buffer the indirect pass reads (R: after the diffuse indirect and the occlusion, before the direct lights).
   shadowsCode()?.encodeCapsuleIndirectFactors(rt, encoder, cam)
   // The light's read uniform, written again with this image's occlusion: the capture and a first write were made on this image's air before the surface cards (`encodeDirectLights`).

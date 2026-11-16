@@ -5,8 +5,11 @@
 // (`requestSkyAir`, `encodeCloudShadow`, `encodeSkyCapture`), the view's clouds and their drift
 // (`encodeClouds`, `cloudsMoved`, `disposeCloudView`), the backdrop in the sky pass
 // (`backdropDrawOf`, `backdropInPass`, `drawSkyBackdrop`, `encodeSkyBackdrop`), the captured scene
-// due between two frames (`skySceneDue`) and the sky meshes' capture drawn aside
-// (`renderSkyMeshes`, `encodeSkyMeshFace`, `disposeSkyMeshes`) — called where the renderer called
+// due between two frames (`skySceneDue`), the sky meshes' capture drawn aside
+// (`renderSkyMeshes`, `encodeSkyMeshFace`, `disposeSkyMeshes`), the sky light's distance-field
+// occlusion (`encodeSkyOcclusion`) and its light traced by rays (`encodeSkyLightTraced`,
+// `skyLightDiffuseTraced`, `skyLightTracedSettling`), which draw only where the code set a light —
+// called where the renderer called
 // them before they moved, through the door's reading of the family (`./engine.ts`, `skyCode`) —,
 // and what it does over a session's life (`./life.ts`). What the lighting reads of the sky whatever
 // the module says — the sky light's read side and stand-in, the clouds' read side for the blends —
@@ -26,9 +29,15 @@ export {
   skyStateOf,
 } from './frame/encodeCloudsSky.ts'
 export { encodeSkyMeshFace } from './frame/encodeSkyMeshFace.ts'
+export { encodeSkyOcclusion } from './frame/encodeSkyOcclusion.ts'
 export { disposeSkyMeshes, renderSkyMeshes } from './frame/encodeSkyMeshes.ts'
 export { backdropDrawOf, drawSkyBackdrop, encodeSkyBackdrop } from './frame/skyBackdrop.ts'
 export { encodeSkyCapture, skySceneDue } from './skyLight/encodeCapture.ts'
+export {
+  encodeSkyLightTraced,
+  skyLightDiffuseTraced,
+  skyLightTracedSettling,
+} from './skyLightTraced/skyLightTracedFrame.ts'
 
 export const passSlot: PassSlotCode = {
   // The word the session was given, taken in where the code arrived after it.

@@ -1769,10 +1769,12 @@ all a session holds of the sky (`releaseSky`, `modules/sky/life.ts`). The atmosp
 shafts and the sky pass's surfaces are no part of it, nor the read side the lighting binds whatever
 the module says, which stays in `modules/sky/` and in the renderer's chunk (the sky's group of
 `scripts/build/not-in-renderer-lighting.ts`); its crossings are counted by `check:module-borders`,
-not held, as that read side and the core's descriptor are read in place. The ray-traced sky light
-(`lighting/skyLightTraced/`) and the sky light's distance-field occlusion
-(`frame/render/encodeSkyOcclusion.ts`) only draw where the sky's code set a light, and still stand
-in the renderer.
+not held, as that read side and the core's descriptor are read in place. The ray-traced sky light's
+passes (`modules/sky/skyLightTraced/`) and the sky light's distance-field occlusion's encode
+(`modules/sky/frame/encodeSkyOcclusion.ts`) draw only where the sky's code set a light, so they are
+the family's too; their settings and gates, which the lit key, the surface cache and the fog read,
+stay read side (`lighting/skyLightTraced/skyLightTracedGate.ts`,
+`frame/render/encodeSkyOcclusion.ts`).
 
 **The instruments.** The views drawn over the composed image that belong to no module behind a row
 of its own stand behind one row of the pass slots (`DEBUG_VIEWS_SLOT`,
