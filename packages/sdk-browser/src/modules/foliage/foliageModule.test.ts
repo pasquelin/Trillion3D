@@ -78,6 +78,10 @@ test('off, the copies that scale with the density are drawn none and written aga
   assert.deepEqual(drawn(), Array(8).fill(0), 'off: none drawn')
   assert.equal(world.settings.get('foliageDensityScale'), 1, 'the setting kept as written')
   assert.equal(keptCopies(grass).kept(0), false, 'none kept for a query either')
+  told.length = 0
+  world.settings.set('foliageDensityScale', 0.5, 'page')
+  assert.deepEqual(told, [], 'off: a new density writes none of them')
+  world.settings.set('foliageDensityScale', 1, 'page')
   grass.enableDensityScaling = false
   models.pose(grass, true)
   assert.deepEqual(drawn(), Array(8).fill(1), 'a copy that scales with none draws whatever it says')

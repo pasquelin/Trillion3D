@@ -62,7 +62,10 @@ export function densityOf(model: ModelInstances) {
   if (!scaling) {
     const held = (scaling = new Set())
     following.set(settings, held)
-    settings.watch('foliageDensityScale', () => writeAgain(held))
+    // Off, the copies are drawn none whatever the density: a new one changes nothing of them.
+    settings.watch('foliageDensityScale', () => {
+      if (foliageDrawnIn(settings)) writeAgain(held)
+    })
   }
   scaling.add(model)
   heldIn.set(model, scaling)
