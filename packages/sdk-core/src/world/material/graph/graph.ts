@@ -17,6 +17,7 @@ import {
 } from './closures.ts'
 import { graphError } from './valueType.ts'
 import type { FunctionData } from './functions.ts'
+import { renamed } from '../../../contracts/renamedNames.ts'
 
 /** A wire's source: the output `output` of the node `node`. */
 export interface Pin {
@@ -112,7 +113,9 @@ export class GraphStore {
   /** What the textures the graph reads tell: one function, so a texture holds it once. */
   private readonly heard = () => this.changed()
 
-  constructor(domain: MaterialDomain) {
+  constructor(given: MaterialDomain) {
+    // A domain named as it was before it was renamed (a saved graph's, a page's) is taken under its new name.
+    const domain = renamed('materialDomain', given)
     if (!isGraphDomain(domain)) throw graphError(`unknown domain '${String(domain)}'`)
     this.domain = domain
   }
@@ -145,7 +148,11 @@ export class GraphStore {
         throw graphError(`${kind} has no input '${name}'`, { node: id, kind, name })
       this.assertPin(pin, id)
     }
-    this.nodes.push({ id, kind, props: { ...spec.props, ...props }, inputs: { ...inputs } })
+    const held = { ...spec.props, ...props }
+    // The image a scene texture node reads, named as it was before it was renamed, read under its new name.
+    if (kind === 'sceneTexture' || kind === 'sceneTextureSize')
+      held.id = renamed('sceneTexture', held.id)
+    this.nodes.push({ id, kind, props: held, inputs: { ...inputs } })
     if (texture) this.holdTexture(id, texture)
     this.shape++
     this.changed()

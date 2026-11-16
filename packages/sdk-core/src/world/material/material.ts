@@ -33,6 +33,7 @@ import { DECLARED_MAPS, KIND_FAMILIES, unreadMapRefusal } from './surfaceFamily.
 import { checkedColour, checkValue, defineStore, fieldKind } from '../fields/fieldCheck.ts'
 import { FIELD_KINDS } from '../fields/fieldTables.ts'
 import { startsOf } from './materialKinds.ts'
+import { currentKeys, renamed, renamedValue } from '../../contracts/renamedNames.ts'
 
 /** The family a kind is drawn as, for the maps it reads: a kind outside `KIND_FAMILIES` is a standard
  *  or physical surface, both read every map. */
@@ -257,17 +258,19 @@ export class Material {
    * @param parameters - Its values by name, each field checked as a write by name checks it, with its
    *   very error, before anything is made (`material.roughness: must be a finite number, got NaN`); a
    *   field of none (`undefined`, `null`) left out, at its default for the kind.
+   * A kind, a field or a value named as it was before it was renamed — a saved scene's, a page's —
+   * is taken under its new name (`renamed`, `currentKeys`).
    */
   constructor(kind: string, parameters: MaterialParameters = {}) {
-    this.kind = kind
+    this.kind = renamed('materialDomain', kind)
     unheld ??= Object.keys(FIELD_KINDS.Material).filter((field) => !(field in this))
     for (const field of unheld) this[field] = undefined
     const changed = this.heard
     listen(this.color, changed)
     listen(this.emissive, changed)
     listen(this.subsurfaceColor, changed)
-    const given = parameters as Readonly<Record<string, unknown>>
-    const starts = startsOf(kind)
+    const given = currentKeys(parameters) as Readonly<Record<string, unknown>>
+    const starts = startsOf(this.kind)
     if (starts)
       for (const key of Object.keys(starts)) if (given[key] == null) this.assign(key, starts[key])
     // A page's values are checked first, by the check of a write by name, nothing outside the
@@ -321,8 +324,10 @@ export class Material {
   }
   /** A page's write (`material.roughness = 0.4`): a field checked as a write by name checks it, with
    *  its very error (`checkValue`), a map its kind never reads refused, the material unchanged; then
-   *  held. */
-  private write(key: string, value: unknown) {
+   *  held. A field or a value named as it was before it was renamed is written under its new name. */
+  private write(field: string, given: unknown) {
+    const key = renamed('key', field)
+    let value = renamedValue(key, given)
     const kind = fieldKind('Material', key)
     if (kind !== undefined) value = checkValue('Material', key, kind, value)
     else if ((DECLARED_MAPS as readonly string[]).includes(key)) this.refuseUnread(key, value)
