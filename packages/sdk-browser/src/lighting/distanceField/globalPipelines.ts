@@ -161,6 +161,9 @@ export type StageKey =
 
 type PassLayouts = ReturnType<typeof passLayouts>
 
+/** The name the passes' compiles are followed under (`followLanding`), and their labels' head. */
+const LABEL = 'Trillion3D global distance field'
+
 /** The compiled stages of one pass: `entries` of `code` over the groups `groups`. */
 const stagesOf = (
   device: GPUDevice,
@@ -172,9 +175,9 @@ const stagesOf = (
 ) =>
   startedComputeStages(
     device,
-    `Trillion3D global distance field ${label}`,
+    `${LABEL} ${label}`,
     device.createPipelineLayout({ bindGroupLayouts: groups }),
-    device.createShaderModule({ label: `Trillion3D global distance field ${label}`, code }),
+    device.createShaderModule({ label: `${LABEL} ${label}`, code }),
     entries,
     constants,
   )
@@ -217,11 +220,15 @@ function passStages(device: GPUDevice, layouts: PassLayouts, textured: boolean) 
   }
 }
 
-/** The passes' layouts and compiled stages. */
+/** The passes' layouts and compiled stages; their landing is followed as one program's
+ *  (`pending`, `prepare`: `../deferred/compileLedger.ts` `followLanding`), so an image drawn
+ *  without the field while they compile is drawn again once they land (`./scene.ts`). */
 function createGlobalPipelines(device: GPUDevice) {
   const textured = hasTextureFormatsTier2(device)
   const layouts = passLayouts(device, textured)
   const pipelines = passStages(device, layouts, textured)
+  // Listed once: the reads below walk it at every image while the stages compile, allocating nothing.
+  const sets: ReturnType<typeof stagesOf>[] = Object.values(pipelines)
   // The object grid's stage is started ahead where the session's surface cache, which reads the grid, holds cards
   // (`startDistanceFieldPrograms`), else from the first frame a pass reads the grid; never for a field none does.
   let grid: ReturnType<typeof stagesOf> | undefined
@@ -245,8 +252,17 @@ function createGlobalPipelines(device: GPUDevice) {
       (key === 'objectGrid' ? gridStage() : pipelines[key]).pipelineOf(entry),
     /** Whether every stage asked for is compiled. */
     get ready() {
-      return Object.values(pipelines).every((stage) => stage.ready) && (grid?.ready ?? true)
+      for (let at = 0; at < sets.length; at++) if (!sets[at].ready) return false
+      return grid?.ready ?? true
     },
+    /** Whether a stage asked for still compiles. */
+    get pending() {
+      for (let at = 0; at < sets.length; at++) if (sets[at].pending) return true
+      return grid?.pending ?? false
+    },
+    label: LABEL,
+    /** Settles once every stage asked for is compiled; rejects where the device refused one. */
+    prepare: () => Promise.all((grid ? [...sets, grid] : sets).map((set) => set.prepare())),
   }
 }
 

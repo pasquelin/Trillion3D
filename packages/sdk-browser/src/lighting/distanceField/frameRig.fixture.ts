@@ -30,11 +30,13 @@ const field = {
 } as unknown as MeshDistanceField
 
 /** The frame's own wiring over `count` placements on the fake device, the `k`th at `at(k)` metres:
- *  an image, and how many times it asked whether one moves. */
+ *  an image, how many times it asked whether one moves, and the causes its gate was told. */
 export function rig(count: number, at = (k: number): readonly number[] => [k * 10, 0, 0]) {
   const gpu = fakeDevice()
   const mobility = createShadowMobility()
   const asked = { now: 0 }
+  const told: number[] = []
+  const gate = { resourcesChanged: (cause: number) => void told.push(cause) }
   const moves = mobility.moves
   mobility.moves = (rank: number) => (asked.now++, moves(rank))
   const roots = Array.from({ length: count }, (_, k) => {
@@ -48,7 +50,7 @@ export function rig(count: number, at = (k: number): readonly number[] => [k * 1
     context: { distanceFields: [field] },
     layout: { selectionRoots: roots },
     lights: { mobility },
-    run: { frame: 0 },
+    run: { frame: 0, gate },
     diag: { diagnosticFailure: () => undefined },
   } as unknown as WebgpuPagesRuntime
   const cam = { eye: [0, 0, 0] } as unknown as EngineCamera
@@ -56,5 +58,5 @@ export function rig(count: number, at = (k: number): readonly number[] => [k * 1
     encodeDistanceFields(rt, gpu.device, gpu.device.createCommandEncoder(), cam, undefined)
     await 0
   }
-  return { gpu, mobility, asked, roots, rt, image }
+  return { gpu, mobility, asked, told, roots, rt, image }
 }
