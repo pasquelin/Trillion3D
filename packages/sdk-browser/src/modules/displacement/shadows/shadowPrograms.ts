@@ -106,6 +106,41 @@ export function createShadowPrograms(
   layout: VsmLayout,
   held: GraphRasters = NO_RASTERS,
 ) {
+  const { layouts, stages, dice } = shadowStages(device, layout, held)
+  const all = [...Object.values(stages), ...dice]
+  const set = new ProgramSet('Trillion3D shadow tessellation', all)
+  /** The pipelines, once all are compiled: the same objects for as long as the programs stand. */
+  let pipelines: ShadowPipelines | undefined
+  return {
+    layouts,
+    /** Every pipeline of the chain: what the image's word on the tessellation waits for with the
+     *  kernels (`../../../visibility/tessellation/ready.ts`). */
+    all,
+    /** Whether the pipelines the frame needs are all compiled; those that are not are swapped in
+     *  as one (`compiledOrSwapped`): asked while the session has shown no image, started after it,
+     *  no frame held, their landing telling `gate` once, so a view at rest draws its maps again. */
+    ready(gate: LandingGate) {
+      if (!compiledOrSwapped(device, set, gate, CAUSE.programLanded)) return false
+      pipelines ??= {
+        ...(Object.fromEntries(
+          Object.entries(stages).map(([name, stage]) => [name, stage.get()]),
+        ) as Omit<ShadowPipelines, 'dice'>),
+        dice: dice.map((stage) => stage.get()!),
+      }
+      return true
+    },
+    /** The compiled pipelines: the dicing's one for each of `DICE_LAYERS`. Read after `ready` answered true. */
+    get pipelines() {
+      return pipelines!
+    },
+  }
+}
+export type ShadowPrograms = ReturnType<typeof createShadowPrograms>
+
+/** The chain's layouts and its stages, asked now, off the frame (`createShadowPrograms`): the
+ *  arguments', seeding's, resume's, plan's, splitting's and windows' stages by name, and the
+ *  dicing's, one for each of `DICE_LAYERS`, under `layout` and the session's graph outputs `held`. */
+function shadowStages(device: GPUDevice, layout: VsmLayout, held: GraphRasters) {
   // The session's graph masks cut the patches as they cut the casters; a patch's vertex being no
   // pixel, the cut there has no blue noise: it is plain.
   const masks = shadowMasks(held, false)
@@ -136,32 +171,5 @@ export function createShadowPrograms(
     ),
   }
   const dice = DICE_LAYERS.map(({ entry }) => stage(diceGroups, diceModule, entry))
-  const all = [...Object.values(stages), ...dice]
-  const set = new ProgramSet('Trillion3D shadow tessellation', all)
-  /** The pipelines, once all are compiled: the same objects for as long as the programs stand. */
-  let pipelines: ShadowPipelines | undefined
-  return {
-    layouts,
-    /** Every pipeline of the chain: what the image's word on the tessellation waits for with the
-     *  kernels (`../../../visibility/tessellation/ready.ts`). */
-    all,
-    /** Whether the pipelines the frame needs are all compiled; those that are not are swapped in
-     *  as one (`compiledOrSwapped`): asked while the session has shown no image, started after it,
-     *  no frame held, their landing telling `gate` once, so a view at rest draws its maps again. */
-    ready(gate: LandingGate) {
-      if (!compiledOrSwapped(device, set, gate, CAUSE.programLanded)) return false
-      pipelines ??= {
-        ...(Object.fromEntries(
-          Object.entries(stages).map(([name, stage]) => [name, stage.get()]),
-        ) as Omit<ShadowPipelines, 'dice'>),
-        dice: dice.map((stage) => stage.get()!),
-      }
-      return true
-    },
-    /** The compiled pipelines: the dicing's one for each of `DICE_LAYERS`. Read after `ready` answered true. */
-    get pipelines() {
-      return pipelines!
-    },
-  }
+  return { layouts, stages, dice }
 }
-export type ShadowPrograms = ReturnType<typeof createShadowPrograms>

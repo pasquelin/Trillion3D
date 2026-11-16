@@ -203,10 +203,8 @@ export async function createDeferredLighting(
     unlit,
     unlitComposer,
     litComposed: litComposer.current,
-    fog: lazy.fog,
-    askFog: lazy.askFog,
-    volumetricLight: lazy.volumetricLight,
-    releaseVolumetricLight: lazy.releaseVolumetricLight,
+    // The fog pass and the lightmap's light pass, their release the statics' own below.
+    ...lazy,
     release() {
       stopLanded?.()
       classification.dispose()
