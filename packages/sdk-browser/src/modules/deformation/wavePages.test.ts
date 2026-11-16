@@ -97,6 +97,17 @@ test('a compaction of the ranks has the groups found again, the roots’ count t
   assert.notDeepEqual(boxOf(rec), box, 'the pages the two others share bounded where they are now')
 })
 
+test('a sea’s pages that no longer qualify as the groups are found again give their boxes back', () => {
+  const { rec, rt, draw } = scene()
+  draw()
+  assert.ok(rec.moved, 'the waves bound them')
+  // A coarser level now: no frame bounds the set, found again as a compaction moved the ranks.
+  Object.assign(rec, { level: 1 })
+  rt.layout.ranksEpoch++
+  draw()
+  assert.equal(rec.moved, undefined)
+})
+
 test('the deformation stopped, the sea’s pages are bounded by their rest box again', () => {
   const { rec, rt, draw } = scene()
   draw()
