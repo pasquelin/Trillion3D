@@ -2,19 +2,21 @@
 // view's mask of the sun's distance-field shadow on the water, the shadow maps' projection's water
 // mask — each retired with the image that may still name it, the release saying it held some —,
 // and nothing where the session holds none of them; the passes' own programs kept, which the device
-// keeps for its life whatever drops them. The targets and the stand-in are the session's test's
-// (`../waterModule.test.ts`).
+// keeps for its life whatever drops them. The masks are the shadows' code's, which only a session
+// whose shadows' family arrived holds: it is loaded first. The targets and the stand-in are the
+// session's test's (`../waterModule.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
-import { fieldViewOf } from '../../shadows/kit.fixture.ts'
+import { fieldViewOf, loadShadowsCode } from '../../shadows/kit.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { releaseWater } from './waterRelease.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 
 installGpuGlobals()
+await loadShadowsCode()
 
 /** A session on a fresh device holding nothing of the water: its main view drawn and a view beside
  *  it, no water target, no shadow maps' state; `res`, where given, the shadow maps' resources. */
