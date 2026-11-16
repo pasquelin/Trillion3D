@@ -69,18 +69,19 @@ async function readVolumetricLightmap(
     (metadata as unknown as { volumetricLightmap?: unknown }).volumetricLightmap,
   )
   if (!section) return undefined
-  const url = new URL(section.file, base).href
   if (section.baseBytes === undefined || section.baseSha256 === undefined) {
+    // The section is checked above, once: the read takes it as it stands.
     const file = await readSidecar(
       metadata,
       'volumetricLightmap',
-      assertLightmapSection,
+      () => section,
       base,
       signal,
       meter,
     )
     return file && { data: parseVolumetricLightmap(new Uint8Array(file.bytes)) }
   }
+  const url = new URL(section.file, base).href
   const verify = (buffer: ArrayBuffer, bytes: number, sha256: string, what: string) =>
     verifiedPart(url, buffer, bytes, sha256, `volumetric lightmap: ${what}`)
   const buffer = await readBase(url, section.baseBytes, signal, meter)
