@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { directionsLightmap, indirectProgramsReady, type CapsuleSources } from './frame.ts'
-import type { CapsuleProgramKey } from './pipelines.ts'
+import { CAPSULE_KEYS } from './pipelines.ts'
 
 /** A program compiled (`ready`) or compiling until `land`, counting its asks and starts. */
 function program(ready: boolean, label: string) {
@@ -44,7 +44,7 @@ function programsOf(stageReady: boolean, skyReady: boolean) {
   return { programs, stage, sky, lightmap }
 }
 
-const KEY: CapsuleProgramKey = { mode: 'skylight', casters: false }
+const KEY = CAPSULE_KEYS.skylight
 const DERIVE = { derive: { sky: undefined } }
 
 /** A session past its first image (`shown`), its sources holding `lightmap`, the causes its gate is told. */

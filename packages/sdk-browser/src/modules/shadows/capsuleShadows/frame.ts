@@ -1,5 +1,4 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import {
   capsuleDirectOn,
   capsuleIndirectOn,
@@ -21,7 +20,7 @@ import {
   UPSAMPLE_PARAM_FLOATS,
 } from './layout.ts'
 import {
-  capsuleCamera,
+  capsuleClipToView,
   capsuleDepthTerms,
   capsuleDownsample,
   capsuleGrid,
@@ -31,9 +30,17 @@ import {
   writeCapsuleParams,
   writeLightDirectionParams,
   writeUpsampleParams,
+  type CapsuleGrid,
   type CapsuleLight,
+  type CapsulePass,
+  type CapsuleUpsample,
 } from './plan.ts'
-import { capsulePrograms, type CapsuleProgramKey } from './pipelines.ts'
+import {
+  CAPSULE_KEY_COUNT,
+  CAPSULE_KEYS,
+  capsulePrograms,
+  type CapsuleProgramKey,
+} from './pipelines.ts'
 import {
   compiledOrSwapped,
   firstImageShown,
@@ -49,10 +56,13 @@ import {
   CAPSULE_SLOTS,
   capsuleRoom,
   ensureCapsuleView,
+  keptAt,
   slotOffsets,
   windowOf,
   type CapsuleShape,
   type CapsuleView,
+  type Kept,
+  type SlotOffsets,
 } from './view.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
@@ -138,7 +148,8 @@ export interface CapsuleData {
   }
 }
 
-/** The targets of the upsample: what it draws into and how it blends. */
+/** The targets of the upsample: what it draws into and how it blends. A caller holds each, so the
+ *  draw finds its pipeline by the list itself (`capsulePrograms`'s `upsample`). */
 interface CapsuleOutput {
   readonly targets: readonly GPUColorTargetState[]
   readonly attachments: readonly GPURenderPassColorAttachment[]
@@ -148,23 +159,28 @@ const paramFloats = createCapsuleParams()
 const upsampleFloats = new Float32Array(UPSAMPLE_PARAM_FLOATS)
 const directionFloats = new Float32Array(LIGHT_DIRECTION_PARAM_FLOATS)
 
-/** A bind group kept on the view while what it names is the same. */
-interface Kept {
-  over: unknown[]
-  group: GPUBindGroup
-}
+/** What a pass's group is asked over, written in place before `keptGroup` reads it, emptied after:
+ *  nothing of a session named past the ask. */
+const asked: unknown[] = frameRecord([])
 
-function kept(view: CapsuleView, key: string, over: unknown[], make: () => GPUBindGroup) {
-  const held = view.groups.get(key) as Kept | undefined
-  if (held && sameValues(held.over, over)) return held.group
-  const group = make()
-  view.groups.set(key, { over, group } satisfies Kept)
-  return group
+/** `held`'s group where it was made over the first `count` values of `asked`, which are let go;
+ *  none where one moved — they become what it holds, its group made again by the caller. */
+function keptGroup(held: Kept, count: number) {
+  const was = held.over
+  let same = was.length === count
+  for (let k = 0; same && k < count; k++) same = was[k] === asked[k]
+  if (!same) {
+    for (let k = 0; k < count; k++) was[k] = asked[k]
+    if (was.length !== count) was.length = count
+    held.group = undefined
+  }
+  for (let k = 0; k < count; k++) asked[k] = undefined
+  return held.group
 }
 
 /**
- * @internal The light directions' group over the volumetric lightmap where the image reads one, else over none: one entry of the
- * view's groups, so the lightmap the baked light module's stop retired — its record holding the file's bytes — is let go by the next
+ * @internal The light directions' group over the volumetric lightmap where the image reads one, else over none: the view's one group
+ * of the lightmap, so the lightmap the baked light module's stop retired — its record holding the file's bytes — is let go by the next
  * image that derives the directions, never kept beside the group of none.
  */
 export function lightmapGroupOf(
@@ -174,41 +190,48 @@ export function lightmapGroupOf(
   programs: Pick<ReturnType<typeof capsulePrograms>, 'noLightmapLayout'>,
   lightmap: VolumetricLightmapGpu | undefined,
 ) {
-  return kept(view, 'lightmap', lightmap ? [lightmap] : [], () =>
-    device.createBindGroup(
+  const held = view.groups.lightmap
+  asked[0] = lightmap
+  return (
+    keptGroup(held, 1) ??
+    (held.group = device.createBindGroup(
       lightmap
         ? { label: `${LABEL} lightmap`, layout, entries: lightmap.entries(0) }
         : { label: `${LABEL} no lightmap`, layout: programs.noLightmapLayout, entries: [] },
-    ),
+    ))
   )
 }
 
-/** Everything one pass shares, worked out once. */
+/** Everything one pass shares, worked out once: one record, written over for each pass (`viewPass`). */
 interface Pass {
-  readonly device: GPUDevice
-  readonly encoder: GPUCommandEncoder
-  readonly view: CapsuleView
-  readonly slot: number
-  readonly key: CapsuleProgramKey
-  readonly image: CapsuleImage
-  readonly sources: CapsuleSources
-  readonly data: CapsuleData
-  readonly settings: CapsuleShadowSettings
+  device: GPUDevice
+  encoder: GPUCommandEncoder
+  view: CapsuleView
+  slot: number
+  key: CapsuleProgramKey
+  image: CapsuleImage
+  sources: CapsuleSources
+  data: CapsuleData
+  settings: CapsuleShadowSettings
+  /** The byte offsets of the slot's windows. */
+  readonly at: SlotOffsets
 }
+const none = undefined as never
+const pass: Pass = frameRecord({
+  device: none,
+  encoder: none,
+  view: none,
+  slot: 0,
+  key: none,
+  image: none,
+  sources: none,
+  data: none,
+  settings: none,
+  at: slotOffsets({ window: { shapes: 0, lights: 0, casters: 0 } }, 0),
+})
 
-/** The pass `job` draws into `view`, in the next slot of the image's passes. */
-function passOf(
-  state: CapsuleState,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  view: CapsuleView,
-  key: CapsuleProgramKey,
-  { image, sources, data, settings }: Pick<Pass, 'image' | 'sources' | 'data' | 'settings'>,
-): Pass {
-  return { device, encoder, view, slot: state.slot, key, image, sources, data, settings }
-}
-
-/** The pass of `job` over a view with room for its data (see `ensureView`); none where the pass cannot be drawn. */
+/** The pass of `job` over a view with room for its data (see `ensureView`), in the next slot of the image's passes; none where the pass
+ *  cannot be drawn. */
 function viewPass(
   state: CapsuleState,
   device: GPUDevice,
@@ -219,7 +242,18 @@ function viewPass(
   bent: readonly [number, number] | undefined,
 ) {
   const view = ensureView(state, device, job.image, job.data, downsample, bent)
-  return view && passOf(state, device, encoder, view, key, job)
+  if (!view) return undefined
+  pass.device = device
+  pass.encoder = encoder
+  pass.view = view
+  pass.slot = state.slot
+  pass.key = key
+  pass.image = job.image
+  pass.sources = job.sources
+  pass.data = job.data
+  pass.settings = job.settings
+  slotOffsets(view, state.slot, pass.at)
+  return pass
 }
 
 /** The view for a pass of `data`, with room for it (the room only grows); none, and the state says why, where the pass cannot be drawn. */
@@ -237,18 +271,18 @@ function ensureView(
   }
   const held = state.view?.shape
   const records = data.records ? data.records.length / LIGHT_DIRECTION_WORDS : 0
-  asked.extent = image.extent
-  asked.downsample = downsample
-  asked.shapes = Math.max(held?.shapes ?? 0, capsuleRoom(data.count))
-  asked.records = Math.max(held?.records ?? 0, capsuleRoom(records))
-  asked.casters = Math.max(held?.casters ?? 0, capsuleRoom(data.casters?.length ?? 0))
-  asked.bent = bent ?? held?.bent
-  return ensureCapsuleView(state, device, asked)
+  shapeAsked.extent = image.extent
+  shapeAsked.downsample = downsample
+  shapeAsked.shapes = Math.max(held?.shapes ?? 0, capsuleRoom(data.count))
+  shapeAsked.records = Math.max(held?.records ?? 0, capsuleRoom(records))
+  shapeAsked.casters = Math.max(held?.casters ?? 0, capsuleRoom(data.casters?.length ?? 0))
+  shapeAsked.bent = bent ?? held?.bent
+  return ensureCapsuleView(state, device, shapeAsked)
 }
 
 /** The shape a pass asks, written in place (`ensureView`): a frame record, the extent of a closed
  *  session's image let go (`frameRecord`). */
-const asked: CapsuleShape = frameRecord({
+const shapeAsked: CapsuleShape = frameRecord({
   extent: [0, 0],
   downsample: 1,
   shapes: 0,
@@ -258,9 +292,7 @@ const asked: CapsuleShape = frameRecord({
 })
 
 /** Writes the pass's data into its windows of the view's buffers. */
-function upload(pass: Pass) {
-  const { device, view, slot, data } = pass
-  const at = slotOffsets(view, slot)
+function upload({ device, view, at, data }: Pass) {
   device.queue.writeBuffer(
     view.shapes,
     at.shapes,
@@ -286,108 +318,130 @@ function upload(pass: Pass) {
     )
 }
 
+/** The group of the light directions' pass over the windows of `pass`'s slot, made at its first. */
+function directionsGroup({ device, view, slot, at }: Pass, layout: GPUBindGroupLayout) {
+  const held = keptAt(view.groups.directions, slot)
+  return (held.group ??= device.createBindGroup({
+    label: `${LABEL} light directions`,
+    layout,
+    entries: [
+      {
+        binding: L.params,
+        resource: windowOf(view.directionParams, at.directionParams, LIGHT_DIRECTION_PARAM_FLOATS * 4),
+      },
+      { binding: L.input, resource: windowOf(view.lights, at.lights, view.window.lights) },
+      {
+        binding: L.output,
+        resource: windowOf(view.derivedLights, at.lights, view.window.lights),
+      },
+    ],
+  }))
+}
+
+/** The group of the sky light's harmonics `sky`, kept while they are the same. */
+function skyGroup(view: CapsuleView, device: GPUDevice, layout: GPUBindGroupLayout, sky: SkyLightReadSet) {
+  const held = view.groups.sky
+  asked[0] = sky.harmonics
+  asked[1] = sky.params
+  return (
+    keptGroup(held, 2) ??
+    (held.group = device.createBindGroup({
+      label: `${LABEL} sky`,
+      layout,
+      entries: skyLightDiffuseBindEntries(LIGHT_DIRECTION_SKY, sky),
+    }))
+  )
+}
+
 /** The light directions, derived on the GPU into the pass's window of the derived records, which the shadow pass then reads: from the volumetric
  *  lightmap where the session has one, else from the sky light's harmonics. */
 function deriveDirections(pass: Pass, programs: ReturnType<typeof capsulePrograms>) {
-  const { device, encoder, view, slot, data, sources, settings } = pass
+  const { device, encoder, view, at, data, sources, settings } = pass
   const { derive, records } = data
   const { sky } = sources
   if (!derive || !records || !sky) return false
   const lightmap = directionsLightmap(programs, sources)
   const stage = programs.directions(!!lightmap).get()
   if (!stage) return false
-  const at = slotOffsets(view, slot)
   const count = records.length / LIGHT_DIRECTION_WORDS
   writeLightDirectionParams(directionFloats, count, skyLightMode(derive.sky), settings)
   device.queue.writeBuffer(view.directionParams, at.directionParams, directionFloats)
-  const [paramsLayout, lightmapLayout, skyLayout] = programs.directionLayouts
-  const group = kept(view, `directions ${slot}`, [], () =>
-    device.createBindGroup({
-      label: `${LABEL} light directions`,
-      layout: paramsLayout,
-      entries: [
-        {
-          binding: L.params,
-          resource: windowOf(
-            view.directionParams,
-            at.directionParams,
-            LIGHT_DIRECTION_PARAM_FLOATS * 4,
-          ),
-        },
-        { binding: L.input, resource: windowOf(view.lights, at.lights, view.window.lights) },
-        {
-          binding: L.output,
-          resource: windowOf(view.derivedLights, at.lights, view.window.lights),
-        },
-      ],
-    }),
-  )
-  const lightmapGroup = lightmapGroupOf(view, device, lightmapLayout, programs, lightmap)
-  const skyGroup = kept(view, 'sky', [sky.harmonics, sky.params], () =>
-    device.createBindGroup({
-      label: `${LABEL} sky`,
-      layout: skyLayout,
-      entries: skyLightDiffuseBindEntries(LIGHT_DIRECTION_SKY, sky),
-    }),
-  )
+  const layouts = programs.directionLayouts
   const compute = encoder.beginComputePass(DIRECTIONS_PASS)
   compute.setPipeline(stage)
-  compute.setBindGroup(0, group)
-  compute.setBindGroup(1, lightmapGroup)
-  compute.setBindGroup(2, skyGroup)
+  compute.setBindGroup(0, directionsGroup(pass, layouts[0]))
+  compute.setBindGroup(1, lightmapGroupOf(view, device, layouts[1], programs, lightmap))
+  compute.setBindGroup(2, skyGroup(view, device, layouts[2], sky))
   compute.dispatchWorkgroups(lightDirectionGroups(count))
   compute.end()
   return true
 }
 
-/** The bind groups of the shadow pass: group 0 over the pass's windows, and the fields' scene as group 1 where the casters are traced. */
-function shadowGroups(
+/** The shadow pass's group 0 over the pass's windows, kept by slot and program while the depth, the flags, where the directions were
+ *  derived and the receiver are the same. */
+function shadowGroup(
   pass: Pass,
-  layouts: readonly GPUBindGroupLayout[],
+  layout: GPUBindGroupLayout,
   derived: boolean,
   receiver: GPUTextureView | undefined,
 ) {
-  const { device, view, slot, key, sources, data } = pass
-  const at = slotOffsets(view, slot)
+  const { device, view, slot, key, sources } = pass
+  const held = keptAt(view.groups.shadow, slot * CAPSULE_KEY_COUNT + key.index)
+  asked[0] = sources.depth
+  asked[1] = sources.flags
+  asked[2] = derived
+  asked[3] = receiver
+  return keptGroup(held, 4) ?? (held.group = makeShadowGroup(pass, layout, derived, receiver))
+}
+
+/** Makes the shadow pass's group 0 (`shadowGroup`). */
+function makeShadowGroup(
+  { device, view, at, key, sources, data }: Pass,
+  layout: GPUBindGroupLayout,
+  derived: boolean,
+  receiver: GPUTextureView | undefined,
+) {
   const bent = key.mode === 'skylight'
-  const over = [sources.depth, sources.flags, derived, receiver, view]
-  const group0 = kept(view, `shadow ${key.mode} ${key.casters} ${slot}`, over, () => {
-    const resources: Partial<Record<keyof typeof B, GPUBindingResource>> = {
-      params: windowOf(view.params, at.params, BLOCK_BYTES.params),
-      shapes: windowOf(view.shapes, at.shapes, view.window.shapes),
-      flags: sources.flags,
-    }
-    if (data.records && (key.mode === 'indirect' || bent))
-      resources.lightData = windowOf(
-        derived ? view.derivedLights : view.lights,
-        at.lights,
-        view.window.lights,
-      )
-    if (key.casters)
-      resources.casterIndices = windowOf(view.casters, at.casters, view.window.casters)
-    if (bent) {
-      resources.receiverBentNormal = receiver
-      resources.bentNormal = view.bent?.view
-    } else {
-      resources.tileCounts = wholeBuffer(view.tileCounts)
-      resources.factors = view.factors.view
-    }
-    return device.createBindGroup({
-      label: `${LABEL} shadow`,
-      layout: layouts[0],
-      entries: [...namedEntries(B, resources), ...hizLevelZeroBindEntries(B.depth, sources.depth)],
-    })
+  const resources: Partial<Record<keyof typeof B, GPUBindingResource>> = {
+    params: windowOf(view.params, at.params, BLOCK_BYTES.params),
+    shapes: windowOf(view.shapes, at.shapes, view.window.shapes),
+    flags: sources.flags,
+  }
+  if (data.records && (key.mode === 'indirect' || bent))
+    resources.lightData = windowOf(
+      derived ? view.derivedLights : view.lights,
+      at.lights,
+      view.window.lights,
+    )
+  if (key.casters) resources.casterIndices = windowOf(view.casters, at.casters, view.window.casters)
+  if (bent) {
+    resources.receiverBentNormal = receiver
+    resources.bentNormal = view.bent?.view
+  } else {
+    resources.tileCounts = wholeBuffer(view.tileCounts)
+    resources.factors = view.factors.view
+  }
+  return device.createBindGroup({
+    label: `${LABEL} shadow`,
+    layout,
+    entries: [...namedEntries(B, resources), ...hizLevelZeroBindEntries(B.depth, sources.depth)],
   })
-  if (!key.casters || !sources.objects) return [group0] as const
+}
+
+/** The fields' scene group of a pass that traces the casters, kept while the scene's resources are the same; none for a pass that traces none. */
+function sceneGroup({ device, view, key, sources }: Pass, layout: GPUBindGroupLayout | undefined) {
   const objects = sources.objects
-  const group1 = kept(view, 'scene', [objects.generation], () =>
-    device.createBindGroup({
+  if (!key.casters || !objects || !layout) return undefined
+  const held = view.groups.scene
+  asked[0] = objects.generation
+  return (
+    keptGroup(held, 1) ??
+    (held.group = device.createBindGroup({
       label: `${LABEL} scene`,
-      layout: layouts[1],
+      layout,
       entries: objects.bindEntries(0),
-    }),
+    }))
   )
-  return [group0, group1] as const
 }
 
 /** A layer of the suns' mask (`r32float`, the visibility itself): the capsule shadow is taken into it by a composition, the minimum of what it holds
@@ -400,39 +454,46 @@ export interface CapsuleSunOutput {
 const isSunOutput = (output: CapsuleOutput | CapsuleSunOutput): output is CapsuleSunOutput =>
   'sunMask' in output
 
-/** The upsample parameters of a pass written to its slot of the view (`layer` the sun mask's, where one is composed into); the slot's offsets. */
+/** The upsample's words, written over for each pass (`writeUpsample`). */
+const upsampleWords: { -readonly [K in keyof CapsuleUpsample]: CapsuleUpsample[K] } = frameRecord({
+  scissor: [0, 0, 0, 0],
+  viewport: [0, 0, 0, 0],
+  extent: [0, 0],
+  downsample: 1,
+  grid: { width: 0, height: 0, tilesAcross: 0, tilesDown: 0 },
+  attenuation: false,
+  selfShadowIntensity: 0,
+  layer: undefined,
+  depth: [0, 0, 0],
+})
+
+/** The upsample parameters of a pass written to its slot of the view, over `scissor` drawn into `viewport` (`layer` the sun mask's, where
+ *  one is composed into). */
 function writeUpsample(
-  pass: Pass,
-  grid: ReturnType<typeof capsuleGrid>,
-  rect: {
-    scissor: readonly [number, number, number, number]
-    viewport: readonly [number, number, number, number]
-  },
+  { device, view, at, image, settings }: Pass,
+  grid: CapsuleGrid,
+  scissor: readonly [number, number, number, number],
+  viewport: readonly [number, number, number, number],
   attenuation: boolean,
   layer?: number,
 ) {
-  const { device, view, slot, image, settings } = pass
-  const at = slotOffsets(view, slot)
-  writeUpsampleParams(upsampleFloats, {
-    ...rect,
-    extent: image.extent,
-    downsample: view.shape.downsample,
-    grid,
-    attenuation,
-    selfShadowIntensity: settings.capsuleIndirectSelfShadowingIntensity,
-    layer,
-    depth: capsuleDepthTerms(image),
-  })
+  const u = upsampleWords
+  u.scissor = scissor
+  u.viewport = viewport
+  u.extent = image.extent
+  u.downsample = view.shape.downsample
+  u.grid = grid
+  u.attenuation = attenuation
+  u.selfShadowIntensity = settings.capsuleIndirectSelfShadowingIntensity
+  u.layer = layer
+  capsuleDepthTerms(image, u.depth as [number, number, number])
+  writeUpsampleParams(upsampleFloats, u)
   device.queue.writeBuffer(view.upsampleParams, at.upsampleParams, upsampleFloats)
-  return at
 }
 
-/** The bindings the upsample and the composition share: the pass's slot of the parameters, the tiles' counts, the factors, the depth and the flags. */
-function upsampleEntries(
-  view: CapsuleView,
-  at: ReturnType<typeof slotOffsets>,
-  sources: CapsuleSources,
-): GPUBindGroupEntry[] {
+/** The bindings the upsample and the composition share: the pass's slot of the parameters, the tiles' counts, the factors, the depth and the
+ *  flags; made with a group alone. */
+function upsampleEntries({ view, at, sources }: Pass): GPUBindGroupEntry[] {
   return [
     {
       binding: U.params,
@@ -445,32 +506,30 @@ function upsampleEntries(
   ]
 }
 
-/** The composition of a pass into a layer of a sun's mask, over the pixels of the tiles that met a shape. */
+/** The composition of a pass into a layer of a sun's mask, over the pixels of the tiles that met a shape; its group kept by slot while the
+ *  depth, the flags and the mask are the same. */
 function compose(
   pass: Pass,
   programs: ReturnType<typeof capsulePrograms>,
   output: CapsuleSunOutput,
-  grid: ReturnType<typeof capsuleGrid>,
+  grid: CapsuleGrid,
   scissor: readonly [number, number, number, number],
 ) {
-  const { device, encoder, view, image, sources } = pass
+  const { device, encoder, view, slot, image, sources } = pass
   const stage = programs.composeSun.get()
   if (!stage) return
-  const at = writeUpsample(
-    pass,
-    grid,
-    { scissor, viewport: [0, 0, image.view[0], image.view[1]] },
-    false,
-    output.layer,
-  )
-  const group = device.createBindGroup({
-    label: `${LABEL} compose`,
-    layout: programs.composeLayout,
-    entries: [
-      ...upsampleEntries(view, at, sources),
-      { binding: U.sunMask, resource: output.sunMask },
-    ],
-  })
+  writeUpsample(pass, grid, scissor, viewOf(image), false, output.layer)
+  const held = keptAt(view.groups.compose, slot)
+  asked[0] = sources.depth
+  asked[1] = sources.flags
+  asked[2] = output.sunMask
+  const group =
+    keptGroup(held, 3) ??
+    (held.group = device.createBindGroup({
+      label: `${LABEL} compose`,
+      layout: programs.composeLayout,
+      entries: [...upsampleEntries(pass), { binding: U.sunMask, resource: output.sunMask }],
+    }))
   const compute = encoder.beginComputePass(COMPOSE_PASS)
   compute.setPipeline(stage)
   compute.setBindGroup(0, group)
@@ -478,36 +537,41 @@ function compose(
   compute.end()
 }
 
-/** The upsample draw of a pass over the tiles that met a shape. */
+/** The upsample's render pass, its attachments the output's (`upsample`). */
+const UPSAMPLE_PASS: GPURenderPassDescriptor = frameRecord({
+  label: `${LABEL} upsample`,
+  colorAttachments: [] as readonly GPURenderPassColorAttachment[],
+})
+
+/** The upsample draw of a pass over the tiles that met a shape, over `scissor` drawn into `viewport`; its group kept by slot while the depth
+ *  and the flags are the same. */
 function upsample(
   pass: Pass,
   programs: ReturnType<typeof capsulePrograms>,
   output: CapsuleOutput,
-  grid: ReturnType<typeof capsuleGrid>,
-  rect: {
-    scissor: readonly [number, number, number, number]
-    viewport: readonly [number, number, number, number]
-  },
+  grid: CapsuleGrid,
+  scissor: readonly [number, number, number, number],
+  viewport: readonly [number, number, number, number],
   attenuation: boolean,
 ) {
   const { device, encoder, view, slot, sources } = pass
-  const stage = programs.upsample({ targets: output.targets }).get()
+  const stage = programs.upsample(output.targets).get()
   if (!stage) return
-  const at = writeUpsample(pass, grid, rect, attenuation)
-  const group = kept(view, `upsample ${slot}`, [sources.depth, sources.flags, view], () =>
-    device.createBindGroup({
+  writeUpsample(pass, grid, scissor, viewport, attenuation)
+  const held = keptAt(view.groups.upsample, slot)
+  asked[0] = sources.depth
+  asked[1] = sources.flags
+  const group =
+    keptGroup(held, 2) ??
+    (held.group = device.createBindGroup({
       label: `${LABEL} upsample`,
       layout: programs.upsampleLayout,
-      entries: upsampleEntries(view, at, sources),
-    }),
-  )
-  const draw = encoder.beginRenderPass({
-    label: `${LABEL} upsample`,
-    colorAttachments: [...output.attachments],
-  })
-  const [x, y, width, height] = rect.viewport
-  draw.setViewport(x, y, width, height, 0, 1)
-  draw.setScissorRect(...rect.scissor)
+      entries: upsampleEntries(pass),
+    }))
+  UPSAMPLE_PASS.colorAttachments = output.attachments
+  const draw = encoder.beginRenderPass(UPSAMPLE_PASS)
+  draw.setViewport(viewport[0], viewport[1], viewport[2], viewport[3], 0, 1)
+  draw.setScissorRect(scissor[0], scissor[1], scissor[2], scissor[3])
   draw.setPipeline(stage)
   draw.setBindGroup(0, group)
   draw.draw(6, grid.tilesAcross * grid.tilesDown)
@@ -520,13 +584,12 @@ function programsReady(
   key: CapsuleProgramKey,
   output: CapsuleOutput | CapsuleSunOutput | undefined,
 ) {
-  const drawn = !output
-    ? []
-    : isSunOutput(output)
-      ? [programs.composeSun.ask()]
-      : [programs.upsample({ targets: output.targets }).ask()]
-  const wanted = [programs.shadow(key).stage.ask(), ...drawn]
-  return wanted.every((pipeline) => pipeline.ready)
+  const shadow = programs.shadow(key).stage.ask().ready
+  if (!output) return shadow
+  const drawn = isSunOutput(output)
+    ? programs.composeSun.ask().ready
+    : programs.upsample(output.targets).ask().ready
+  return shadow && drawn
 }
 
 /** The programs of the light directions: one over the volumetric lightmap, one over the sky light's harmonics alone. */
@@ -569,58 +632,103 @@ export function indirectProgramsReady(
   return programsReady(programs, key, output) && directions
 }
 
+/** The pass's uniform, written over for each pass (`runCamera`). */
+const cameraWords: { -readonly [K in keyof CapsulePass]: CapsulePass[K] } = frameRecord({
+  clipToView: new Float64Array(16),
+  viewToWorld: none,
+  preViewTranslation: none,
+  perspective: true,
+  viewport: [0, 0, 0, 0],
+  scissor: none,
+  downsample: 1,
+  maxOcclusionDistance: 0,
+  shapeCount: 0,
+  tilesAcross: 0,
+  tilesDown: 0,
+  fadeAngle: 0,
+  casterCount: 0,
+  depth: [0, 0, 0],
+  selfShadowIntensity: 0,
+  light: undefined,
+})
+
+/** The image's whole view, `[0, 0, width, height]`, written over (`viewOf`). */
+const wholeView: [number, number, number, number] = [0, 0, 0, 0]
+const viewOf = (image: CapsuleImage) => {
+  wholeView[2] = image.view[0]
+  wholeView[3] = image.view[1]
+  return wholeView
+}
+
 function runCamera(
   pass: Pass,
   scissor: readonly [number, number, number, number],
   light: CapsuleLight | undefined,
   distance: number,
   downsample: number,
-  tiles: { tilesAcross: number; tilesDown: number },
+  tiles: CapsuleGrid,
 ) {
-  const { image, settings, view, slot, device, data } = pass
-  const { clipToView, viewToWorld } = capsuleCamera(image)
-  writeCapsuleParams(paramFloats, {
-    clipToView,
-    viewToWorld,
-    preViewTranslation: image.preViewTranslation,
-    perspective: image.perspective,
-    viewport: [0, 0, image.view[0], image.view[1]],
-    scissor,
-    downsample,
-    maxOcclusionDistance: distance,
-    shapeCount: data.count,
-    tilesAcross: tiles.tilesAcross,
-    tilesDown: tiles.tilesDown,
-    fadeAngle: settings.capsuleShadowFadeAngleFromVertical,
-    casterCount: data.casters?.length ?? 0,
-    depth: capsuleDepthTerms(image),
-    selfShadowIntensity: settings.capsuleIndirectSelfShadowingIntensity,
-    ...(light && { light }),
-  })
-  device.queue.writeBuffer(view.params, slotOffsets(view, slot).params, paramFloats)
+  const { image, settings, view, at, device, data } = pass
+  const c = cameraWords
+  capsuleClipToView(c.clipToView as Float64Array, image)
+  c.viewToWorld = image.world
+  c.preViewTranslation = image.preViewTranslation
+  c.perspective = image.perspective
+  const viewport = c.viewport as [number, number, number, number]
+  viewport[2] = image.view[0]
+  viewport[3] = image.view[1]
+  c.scissor = scissor
+  c.downsample = downsample
+  c.maxOcclusionDistance = distance
+  c.shapeCount = data.count
+  c.tilesAcross = tiles.tilesAcross
+  c.tilesDown = tiles.tilesDown
+  c.fadeAngle = settings.capsuleShadowFadeAngleFromVertical
+  c.casterCount = data.casters?.length ?? 0
+  capsuleDepthTerms(image, c.depth as [number, number, number])
+  c.selfShadowIntensity = settings.capsuleIndirectSelfShadowingIntensity
+  c.light = light
+  writeCapsuleParams(paramFloats, c)
+  device.queue.writeBuffer(view.params, at.params, paramFloats)
 }
 
 function dispatchShadow(
   pass: Pass,
   stage: GPUComputePipeline,
-  groups: readonly GPUBindGroup[],
-  grid: { tilesAcross: number; tilesDown: number },
+  group0: GPUBindGroup,
+  group1: GPUBindGroup | undefined,
+  grid: CapsuleGrid,
   clear: boolean,
 ) {
   const { encoder, view } = pass
   if (clear) encoder.clearBuffer(view.tileCounts)
   const compute = encoder.beginComputePass(SHADOW_PASS)
   compute.setPipeline(stage)
-  groups.forEach((group, at) => compute.setBindGroup(at, group))
+  compute.setBindGroup(0, group0)
+  if (group1) compute.setBindGroup(1, group1)
   compute.dispatchWorkgroups(grid.tilesAcross, grid.tilesDown)
   compute.end()
+}
+
+/** The tiles of a pass, written over for each (`capsuleGrid`). */
+const grid: CapsuleGrid = { width: 0, height: 0, tilesAcross: 0, tilesDown: 0 }
+/** A pass's rectangle's size, written over for each. */
+const sized: [number, number] = [0, 0]
+const gridOf = (
+  scissor: readonly [number, number, number, number],
+  downsample: number,
+  atLeastOne: boolean,
+) => {
+  sized[0] = scissor[2]
+  sized[1] = scissor[3]
+  return capsuleGrid(sized, downsample, atLeastOne, grid)
 }
 
 /**
  * ONE LIGHT'S CAPSULE SHADOW (`encodeCapsuleDirectShadows`), after the light's shadow mask is drawn and before it is read: the shapes of the objects that
  * cast it, culled by tile and traced toward the light at a fraction of the image, then upsampled into `output` by the minimum
  * (`CAPSULE_BLENDS.attenuation`). Returns whether it was drawn; false where the settings are off, there is no shape, the programs are still
- * compiling or the budget refused the view.
+ * compiling or the budget refused the view. Nothing made once the view's groups stand.
  */
 export function encodeCapsuleDirectShadows(
   state: CapsuleState,
@@ -640,33 +748,22 @@ export function encodeCapsuleDirectShadows(
   const { image, settings, light, data, output } = job
   if (!capsuleDirectOn(settings) || data.count === 0) return false
   const programs = capsulePrograms(device)
-  const key: CapsuleProgramKey = {
-    mode: light.directional ? 'directional' : 'point',
-    casters: false,
-  }
+  const key = light.directional ? CAPSULE_KEYS.directional : CAPSULE_KEYS.point
   if (!programsReady(programs, key, output)) return false
   const downsample = capsuleDownsample(settings.capsuleShadowsFullResolution)
   const pass = viewPass(state, device, encoder, job, key, downsample, undefined)
   if (!pass) return false
-  const scissor = job.scissor ?? [0, 0, image.view[0], image.view[1]]
-  const grid = capsuleGrid([scissor[2], scissor[3]], downsample, true)
+  const scissor = job.scissor ?? viewOf(image)
+  const tiles = gridOf(scissor, downsample, true)
   const program = programs.shadow(key)
   const stage = program.stage.get()
   if (!stage) return false
   state.slot++
   upload(pass)
-  runCamera(pass, scissor, light, settings.capsuleMaxDirectOcclusionDistance, downsample, grid)
-  dispatchShadow(pass, stage, shadowGroups(pass, program.layouts, false, undefined), grid, true)
-  if (isSunOutput(output)) compose(pass, programs, output, grid, scissor)
-  else
-    upsample(
-      pass,
-      programs,
-      output,
-      grid,
-      { scissor, viewport: [0, 0, image.view[0], image.view[1]] },
-      true,
-    )
+  runCamera(pass, scissor, light, settings.capsuleMaxDirectOcclusionDistance, downsample, tiles)
+  dispatchShadow(pass, stage, shadowGroup(pass, program.layouts[0], false, undefined), undefined, tiles, true)
+  if (isSunOutput(output)) compose(pass, programs, output, tiles, scissor)
+  else upsample(pass, programs, output, tiles, scissor, viewOf(image), true)
   return true
 }
 
@@ -678,7 +775,7 @@ function traceIndirect(
   layouts: readonly GPUBindGroupLayout[],
   stage: GPUComputePipeline,
   scissor: readonly [number, number, number, number],
-  grid: ReturnType<typeof capsuleGrid>,
+  tiles: CapsuleGrid,
   downsample: number,
   receiver: GPUTextureView | undefined,
 ) {
@@ -691,9 +788,16 @@ function traceIndirect(
     undefined,
     pass.settings.capsuleMaxIndirectOcclusionDistance,
     downsample,
-    grid,
+    tiles,
   )
-  dispatchShadow(pass, stage, shadowGroups(pass, layouts, derived, receiver), grid, !receiver)
+  dispatchShadow(
+    pass,
+    stage,
+    shadowGroup(pass, layouts[0], derived, receiver),
+    sceneGroup(pass, layouts[1]),
+    tiles,
+    !receiver,
+  )
   return true
 }
 
@@ -719,7 +823,7 @@ export function encodeCapsuleIndirectShadows(
   if (!capsuleIndirectOn(settings) || (data.count === 0 && !casters) || !data.records) return false
   if (data.derive && !sources.sky) return false
   const programs = capsulePrograms(device)
-  const key: CapsuleProgramKey = { mode: 'indirect', casters }
+  const key = casters ? CAPSULE_KEYS.indirectCasters : CAPSULE_KEYS.indirect
   if (!indirectProgramsReady(device, programs, key, output, job)) return false
   const downsample = capsuleDownsample(settings.capsuleShadowsFullResolution)
   const pass = viewPass(state, device, encoder, job, key, downsample, undefined)
@@ -727,13 +831,13 @@ export function encodeCapsuleIndirectShadows(
   const program = programs.shadow(key)
   const stage = program.stage.get()
   if (!stage) return false
-  const scissor = [0, 0, image.view[0], image.view[1]] as const
-  const grid = capsuleGrid([scissor[2], scissor[3]], downsample, false)
-  if (grid.tilesAcross === 0 || grid.tilesDown === 0) return false
+  const scissor = viewOf(image)
+  const tiles = gridOf(scissor, downsample, false)
+  if (tiles.tilesAcross === 0 || tiles.tilesDown === 0) return false
   state.slot++
-  if (!traceIndirect(pass, programs, program.layouts, stage, scissor, grid, downsample, undefined))
+  if (!traceIndirect(pass, programs, program.layouts, stage, scissor, tiles, downsample, undefined))
     return false
-  upsample(pass, programs, output, grid, { scissor, viewport: scissor }, false)
+  upsample(pass, programs, output, tiles, scissor, scissor, false)
   return true
 }
 
@@ -760,7 +864,7 @@ export function encodeCapsuleSkyShadows(
   if (!capsuleIndirectOn(settings) || data.count === 0 || !data.records) return undefined
   if (data.derive && !sources.sky) return undefined
   const programs = capsulePrograms(device)
-  const key: CapsuleProgramKey = { mode: 'skylight', casters: false }
+  const key = CAPSULE_KEYS.skylight
   if (!indirectProgramsReady(device, programs, key, undefined, job)) return undefined
   const pass = viewPass(
     state,
@@ -775,10 +879,10 @@ export function encodeCapsuleSkyShadows(
   const program = programs.shadow(key)
   const stage = program.stage.get()
   if (!stage) return undefined
-  const scissor = [0, 0, image.view[0], image.view[1]] as const
-  const grid = capsuleGrid([scissor[2], scissor[3]], downsample, false)
+  const scissor = viewOf(image)
+  const tiles = gridOf(scissor, downsample, false)
   state.slot++
-  if (!traceIndirect(pass, programs, program.layouts, stage, scissor, grid, downsample, receiver))
+  if (!traceIndirect(pass, programs, program.layouts, stage, scissor, tiles, downsample, receiver))
     return undefined
   return pass.view.bent.view
 }
