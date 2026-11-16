@@ -1,7 +1,7 @@
 //! THE MEDIAN SPLIT of a group of ids by their centres, on the axis of least cost, one for every
 //! median tree built over boxed things: the proxy's BVH (`proxy/bvh.rs`) and the world's cells
 //! (`asset-compiler-rust/src/compiler/tables/partition/split.rs`); the culling hierarchy sorts its
-//! parts as the reference does (`culling/tree.rs`).
+//! parts by it (`culling/tree.rs`).
 //! A split is a selection, linear in the group, never a sort: each half is in no order. Ties break
 //! by identifier, so a tree is the same on every build.
 use trillion3d_math::geometry::aabb::{aabb_of, aabb_of_boxes};
