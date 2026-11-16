@@ -1723,7 +1723,8 @@ water's sun projected and traced over its tiles and their masks let go, the stra
 while it is absent; the displaced relief's chain, which draws into the maps the code made and only
 there, composes the maps' texts and binds their raster context through a door of its own
 (`modules/shadows/vsm/engine.ts`), which the displacement's code alone reads. Tests read the rest
-through the kit (`kit.fixture.ts`, `vsm/kit.fixture.ts` for the fixtures that hold a device). The
+through the kit (`kit.fixture.ts`, `vsm/kit.fixture.ts` for the fixtures that hold a device,
+`programs.fixture.ts` for those that build whole programs as they load). The
 renderer's chunk holds none of it but the door (`scripts/build/not-in-renderer-lighting.ts`), and
 `check:module-borders` holds the border.
 The module is a switch over `shadowQuality`, never in its place: its word is one gate a world holds
