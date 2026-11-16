@@ -49,9 +49,11 @@ const binds = (group: GPUBindGroupDescriptor, buffer: GPUBuffer) =>
   )
 
 /** What the blends' lighting and group read of a runtime whose blends are made on `layout`: the device, its stand-ins
- *  and the front's radiance; nothing of a scene. */
+ *  and the front's radiance; nothing of a scene — a session's context that says nothing, no rectangle wearing a picture
+ *  (`picturedRectLights`). */
 const blendRuntime = (device: GPUDevice, layout: GPUBindGroupLayout) =>
   ({
+    context: {},
     gpu: {
       device,
       deferred: { placeholders: createDeferredPlaceholders(device) },
@@ -62,7 +64,7 @@ const blendRuntime = (device: GPUDevice, layout: GPUBindGroupLayout) =>
       materialTable: {},
       graphFrame: { bufferOn: () => undefined },
     },
-    lights: {},
+    lights: { store: { sourceTextured: 0 } },
     blendState: createWebgpuBlendState(),
     run: { frame: 0 },
   }) as unknown as WebgpuPagesRuntime
