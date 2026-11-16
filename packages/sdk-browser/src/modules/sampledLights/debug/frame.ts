@@ -29,7 +29,7 @@ import {
 import { encodeCasters, releaseCasters } from './casters/casters.ts'
 import { castersTraced } from './casters/castersGate.ts'
 import { complexitySubmitted, disposeComplexity, drawComplexity } from './complexity/view.ts'
-import { debugPixelsOf, releaseDebugPixels, sampledOfFrame } from './state.ts'
+import { debugPixelsOf, forgetSampledOf, releaseDebugPixels, sampledOfFrame } from './state.ts'
 import { createTileOverlay, tileClassificationOf, writeTileTable } from './tileOverlay.ts'
 import { CASTER_HITS_FORMAT } from './casters/castersWgsl.ts'
 import { VISUALIZE_BLOCK_WORDS, VISUALIZE_ENTRY, VISUALIZE_WGSL } from './visualizeWgsl.ts'
@@ -136,12 +136,13 @@ function destroyState(state: DebugState) {
 }
 
 /** Gives the passes of a runtime's sampled lighting debug views back — the view turned off, the
- *  module's stop, a session's close —, retired with the image that may still name them. Whether
- *  they held any. */
+ *  module's stop, a session's close —, retired with the image that may still name them, and
+ *  forgets the samples they would read (`forgetSampledOf`). Whether they held any. */
 export function disposeSampledDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
   const device = rt.gpu.device
   states.delete(rt)
+  forgetSampledOf(rt)
   if (state) retireOrDestroy(device, { destroy: () => destroyState(state) })
   const pixels = releaseDebugPixels(rt)
   const casters = releaseCasters(rt)

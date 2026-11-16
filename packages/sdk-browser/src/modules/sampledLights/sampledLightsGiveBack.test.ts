@@ -3,7 +3,7 @@
 // none in an image whose row is not wanted — a session that never lights with it binds no texture
 // another one's code made —; and a session no world opened, its own setting turned off, has its
 // arrived code's passes give back the view's lighting at its next image, as at each image before
-// they moved.
+// they moved; and a stop leaves the debug views no samples of the textures it gave back.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
@@ -13,6 +13,7 @@ import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixtu
 import { SAMPLED_LIGHTS_SLOT } from './engine.ts'
 import { loadSampledLightsCode } from './kit.fixture.ts'
 import { findRecord } from './release.ts'
+import { sampledOfFrame } from './debug/state.ts'
 
 /** A lit session under the sun lit by the sampled lighting through its own setting (no world
  *  opened it), the directional lights sampled too, so the lighting lights something. */
@@ -55,6 +56,30 @@ test("a session no world opened, its setting turned off, gives its view's lighti
     backend.render(cameraAt(0.4, 5))
     await backend.flush()
     assert.equal(surfaceOf(), undefined, "the view's lighting given back")
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a stop leaves the debug views no samples of the textures it gave back', async () => {
+  const served = servedFamily('sampledLights', loadSampledLightsCode)
+  served.open()
+  // A numbered debug view drawn over the image, which reads the samples the image was lit with.
+  const session = litSession({
+    sampledLights: true,
+    sampledLightsDirectional: true,
+    sampledLightsVisualize: 4,
+  })
+  const { rt, backend } = session
+  /** Whether the samples of one of the last images are kept for the debug views. */
+  const kept = () => [0, 1, 2].some((back) => !!sampledOfFrame(rt, rt.run.frame - back))
+  try {
+    await backend.prepare()
+    await draw(backend, 3)
+    assert.ok(kept(), 'the samples kept for the debug views')
+    assert.equal(backend.releasePassSlot('sampledLights'), true)
+    assert.equal(kept(), false, 'none after the stop')
   } finally {
     session.close()
     served.restore()
