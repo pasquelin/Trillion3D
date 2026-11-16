@@ -1,4 +1,8 @@
-// Fetched with the cinematics family (`camera.cine`).
+// A camera with a lens and a film — its focal length, aperture and focus, its filmback, its lens'
+// limits — carried by the camera, every field a property a sequence's number track animates. Its
+// field of view is the film's height seen through the lens; its depth of field pass
+// (`depthOfField`), when it has one, takes the lens. Fetched with the cinematics family
+// (`camera.cine`).
 import { DEG2RAD, RAD2DEG } from '../../../../../math/src/constants.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { refusal } from '../../../contracts/nameMatch.ts'
@@ -39,9 +43,11 @@ function checked(field: CineLensField, value: unknown) {
 }
 
 /**
- * A perspective camera with a lens and a film.
- * A write of
- * `fov` sets the focal length that gives it.
+ * A perspective camera with a lens and a film. A write of any field clamps the current focal length
+ * and aperture to the lens' limits and the focus to its nearest, then sets the field of view and
+ * hands the pass its lens. A write of `fov` sets the focal length that gives it. Its `aspect` is the
+ * film's shape: the crop's where it names one, else the film's width, desqueezed, over its height;
+ * and the picture keeps that shape by default (`constrainAspectRatio`, on), black bars around it.
  * Off, the picture's height is the film's: a
  * wider canvas shows more at the sides.
  */

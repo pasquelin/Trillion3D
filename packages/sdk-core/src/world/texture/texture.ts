@@ -56,8 +56,8 @@ export class Texture implements TextureRecord {
   offset = new Vector2(0, 0)
   /** How far the picture is turned, in radians. */
   rotation = 0
-  /**
-   *  By default the coordinates are turned first: the
+  /** Whether `repeat` stretches the coordinates before `rotation` turns them: a turned picture
+   *  repeated unequally across and up is then slanted. By default the coordinates are turned first: the
    *  picture is stretched along its own sides, then turned. */
   repeatFirst = false
   /** How pixels are picked when the picture looks smaller than it is. */

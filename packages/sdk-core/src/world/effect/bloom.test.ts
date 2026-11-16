@@ -1,3 +1,6 @@
+// A bloom's settings: the defaults, and each refused by the rule its member reads,
+// the refusal naming its path — the glow's own (`bloom.intensity`), the convolution's
+// (`bloom.convolution.intensity`), the dirt mask's (`bloom.dirtMask.intensity`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { effect } from './index.ts'

@@ -1,3 +1,6 @@
+// A film camera: its field of view the film's height through the lens (the crop taken), its
+// current values held to the lens' limits, and its depth of field pass handed the lens.
+// References: 2·atan(height / 2f), in degrees.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { FilmCamera } from './filmCamera.ts'

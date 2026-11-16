@@ -1,3 +1,4 @@
+// A camera's post-process settings: fields of the world's settings, checked as they are written.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { camera } from './index.ts'

@@ -23,8 +23,8 @@ const unary = spec(['input'], ['input'])
 const pair = (constA: number, constB: number) => spec(['a', 'b'], [], { constA, constB })
 const both = spec(['a', 'b'], ['a', 'b'])
 const COLOUR = ['rgb', 'r', 'g', 'b', 'a', 'rgba']
-/**
- *  Each reads its slot of four —
+/** The pins of a vector parameter: its rgb first, its rgba last —, then its first two components,
+ *  the whole value of a parameter of two numbers. Each reads its slot of four —
  *  zeros past two numbers, an alpha of 1 after three —, a wire made by rank included; a page's call
  *  for a pin past the numbers it holds is refused (`declaredWidth`). */
 const PARAMETER = [...COLOUR, 'rg']
