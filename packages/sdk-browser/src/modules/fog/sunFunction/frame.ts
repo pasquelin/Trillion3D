@@ -125,8 +125,8 @@ interface SunFog {
   settling: number
 }
 
-/** What each view keeps, made at the first image of a view whose sun wears a light function; let go of with the view, or at the
- *  first image whose sun wears none. */
+/** What each view keeps, made at the first image of a view whose sun wears a light function; let go of with the view, or once the
+ *  volume took in that its sun wears none (`drawNone`). */
 const states = viewState<SunFog>((state) => {
   if (state.texture) retire(state.device, state.texture)
   retire(state.device, state.viewBuffer)
@@ -355,16 +355,11 @@ export function encodeSunFogFunction(
   medium: ResolvedVolumetricFog | undefined,
 ) {
   const sun = medium && sunWithoutAtlas(rt)
-  // A view whose sun wears none has no state: the volume reads the shared stand-in and its block of zeros (`sunFogResources`). One
-  // whose sun wears none any more — it lost its function, the light functions module stopped, the atlas holds it now, no volume is
-  // built — gives its whole state back: the texture, the view block, the material's block and its programs.
-  if (!sun) return void states.release(rt.gpu)
+  // A view whose sun wears none has no state: the volume reads the shared stand-in and its block of zeros (`sunFogResources`).
+  if (!sun) return void drawNone(rt)
   const state = stateOf(rt, device)
   const wasWaiting = state.waiting
-  state.drawn = -1
-  state.waiting = false
-  state.animated = 0
-  if (state.settling > 0) state.settling--
+  beginImage(state)
   const { material, light } = sun
   const camera = cameraOf(cam)
   const axes = lightAxesOf(light)
@@ -396,6 +391,30 @@ export function encodeSunFogFunction(
   followShown(state, material, state.held.pipeline, fog)
 }
 
+/** What an image of the view starts from: nothing drawn, nothing waiting, no clock read, one image fewer to settle. */
+function beginImage(state: SunFog) {
+  state.drawn = -1
+  state.waiting = false
+  state.animated = 0
+  if (state.settling > 0) state.settling--
+}
+
+/** An image of a view whose sun wears no function any more — it lost its function, the light functions module stopped, the atlas
+ *  holds it now, no volume is built —: the texture and the material's block are given back at once; the function the last image
+ *  drew going, the volume takes the stand-in in over its history's horizon, the view drawn again till then (`followShown`), and the
+ *  view block goes with the rest of the state once it is taken in. */
+function drawNone(rt: WebgpuPagesRuntime) {
+  const state = states.get(rt.gpu)
+  if (!state) return
+  beginImage(state)
+  if (state.texture) retire(state.device, state.texture)
+  if (state.given) retire(state.device, state.given)
+  state.texture = state.view = state.given = state.group = state.held.pipeline = undefined
+  state.side = state.givenBytes = 0
+  if (state.shown) followShown(state, undefined, undefined, fogSettingsOf(rt))
+  if (state.settling === 0) states.release(rt.gpu)
+}
+
 /** The sun's block and its material's, and the view block, that the function `ready` is drawn from this image, into `state.next`. */
 function writeNext(
   state: SunFog,
@@ -422,18 +441,19 @@ function writeNext(
  *  history's horizon (`settling`); the clocks a graph reads, which write its block anew each image, are none of it. */
 function followShown(
   state: SunFog,
-  material: Material,
+  material: Material | undefined,
   pipeline: GPURenderPipeline | undefined,
   fog: Parameters<typeof historyHorizon>[0],
 ) {
   const { shown } = state
-  const same = pipeline
-    ? shown?.material === material &&
-      shown.version === material.version &&
-      shown.pipeline === pipeline
-    : !shown
+  const same =
+    pipeline && material
+      ? shown?.material === material &&
+        shown.version === material.version &&
+        shown.pipeline === pipeline
+      : !shown
   if (same) return
-  state.shown = pipeline && { material, version: material.version, pipeline }
+  state.shown = pipeline && material && { material, version: material.version, pipeline }
   state.settling = historyHorizon(fog) - 1
 }
 

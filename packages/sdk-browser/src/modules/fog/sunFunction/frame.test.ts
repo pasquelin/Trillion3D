@@ -6,7 +6,8 @@
 // time draws the view again while that time moved since the view's last image — neither paused nor
 // while a reference stands it (`clockMoves`) —; a world resumed after a paused image draws it again;
 // a view that draws no light function, or a world whose light functions module is off, none; and an
-// image whose sun wears none any more gives the view's whole state back.
+// image whose sun wears none any more gives its texture and its material's block back at once, the
+// view drawn while the volume takes the stand-in in, then the rest of the view's state.
 import '../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -99,6 +100,11 @@ test('a sun whose light function reads the world’s time keeps the image waitin
   Object.assign(rt.views.active.overrides, { lightFunctions: false })
   image()
   view.step()
+  // The function it drew goes: the volume takes the stand-in in over its history's horizon.
+  for (let drawn = 1; drawn < horizon; drawn++) {
+    assert.equal(sunFogWaiting(rt), true, `image ${drawn} of ${horizon}: the volume takes it out`)
+    image()
+  }
   assert.equal(sunFogWaiting(rt), false, 'a view that draws no light function: nothing asks')
   // The view draws them again, but the light functions module is off: the sun wears none.
   Object.assign(rt.views.active.overrides, { lightFunctions: true })
@@ -108,7 +114,7 @@ test('a sun whose light function reads the world’s time keeps the image waitin
   assert.equal(sunFogWaiting(rt), false, 'the light functions module off: nothing asks')
 })
 
-test('an image whose sun wears none any more gives the view’s whole state back: its texture, its view block and its material’s', async () => {
+test('an image whose sun wears none any more gives its texture and its material’s block back at once, the view drawn while the volume takes the stand-in in, then the view block', async () => {
   const { rt, gpu, image } = sunUnderFog()
   const alive = (label: string) =>
     [...gpu.buffers, ...gpu.textures].filter(
@@ -123,9 +129,18 @@ test('an image whose sun wears none any more gives the view’s whole state back
   await landed()
   image()
   assert.deepEqual(held(), [1, 1, 1], 'drawn: the texture and both blocks')
+  const horizon = historyHorizon(fogSettingsOf(rt))
+  assert.ok(horizon > 1)
   // The light functions module stops: the sun wears none.
   Object.assign(rt.context, { lightFunctionsGate: { drawn: false } })
   image()
+  destroyAllRetired(gpu.device)
+  assert.deepEqual(held(), [0, 1, 0], 'the texture and the material’s block given back at once')
+  for (let drawn = 1; drawn < horizon; drawn++) {
+    assert.equal(sunFogWaiting(rt), true, `image ${drawn} of ${horizon}: the volume takes the stand-in in`)
+    image()
+  }
+  assert.equal(sunFogWaiting(rt), false, 'taken in: at rest')
   destroyAllRetired(gpu.device)
   assert.deepEqual(held(), [0, 0, 0], 'all given back')
   Object.assign(rt.context, { lightFunctionsGate: { drawn: true } })
