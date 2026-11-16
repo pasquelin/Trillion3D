@@ -34,7 +34,7 @@ import {
 } from '../../lighting/subsurfaceProfile/viewProfiles.ts'
 import { encodeAfterWater, encodeSkyAndClouds } from './encodeClouds.ts'
 import { encodeSkyPass } from './encodeSkyPass.ts'
-import { encodeLightShaftBloom } from '../../modules/sky/lightShafts/frame.ts'
+import { encodeLightShaftBloom } from '../../lighting/lightShafts/frame.ts'
 import { encodePreLight } from './preLight.ts'
 import { encodePoint, slotSwitches, slotsReplaceLighting } from '../slots/run.ts'
 import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'

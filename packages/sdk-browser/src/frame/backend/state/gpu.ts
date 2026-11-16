@@ -40,7 +40,7 @@ import type { TranslucencyVolumeState } from '../../../lighting/translucency/rea
 import type { TranslucencyGiState } from '../../../modules/bounce/engine.ts'
 import { localFogBytes, type LocalFogGpu } from '../../render/localFogGpu.ts'
 import { viewStateBytes } from './viewState.ts'
-import type { LightShaftsGpu } from '../../../modules/sky/lightShafts/frame.ts'
+import type { LightShaftsGpu } from '../../../lighting/lightShafts/frame.ts'
 import type { CloudViewGpu } from '../../../modules/sky/clouds/viewTargets.ts'
 import type { HairViewGpu } from '../../../modules/hair/view/engine.ts'
 
@@ -229,7 +229,7 @@ export interface WebgpuGpuState {
    *  while a view draws a volume (`../../render/localFogGpu.ts`). */
   localFog?: LocalFogGpu
   /** The view's light shafts: their images and histories, and the occlusion mask the fog reads,
-   *  made at the first image that draws them (`../../../modules/sky/lightShafts/frame.ts`). */
+   *  made at the first image that draws them (`../../../lighting/lightShafts/frame.ts`). */
   lightShafts?: LightShaftsGpu
   /** The view's clouds: the images they are traced and rebuilt into, with the state the rebuilding
    *  keeps, made at the first image that draws them (`../../render/encodeClouds.ts`). */

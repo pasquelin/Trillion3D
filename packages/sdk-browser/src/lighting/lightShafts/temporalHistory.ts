@@ -1,7 +1,7 @@
-import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
-import { retire } from '../../../gpu/core/frameRetire.ts'
-import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
-import type { Size } from '../clouds/reconstructLayout.ts'
+import { NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
+import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
+import type { Size } from '../../modules/sky/clouds/reconstructLayout.ts'
 import { LIGHT_SHAFT_FORMAT, type LightShaftSizes } from './layout.ts'
 
 /** The usage of a history image: a target a pass draws and reads, never stores — a stored texture is

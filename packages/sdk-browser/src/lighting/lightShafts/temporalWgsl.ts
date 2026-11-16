@@ -1,11 +1,11 @@
-import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
-import { HALF_MAX } from '../../../../../math/src/constants.ts'
-import { uvToNdc } from '../../../../../math/src/wgsl/projection.ts'
-import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
-import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
-import { DITHER_WGSL } from '../../../post/taa/colorSpaceWgsl.ts'
-import { YCOCG_WGSL } from '../../../post/taa/ycocgWgsl.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
+import { HALF_MAX } from '../../../../math/src/constants.ts'
+import { uvToNdc } from '../../../../math/src/wgsl/projection.ts'
+import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
+import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
+import { DITHER_WGSL } from '../../post/taa/colorSpaceWgsl.ts'
+import { YCOCG_WGSL } from '../../post/taa/ycocgWgsl.ts'
 
 /**
  * The temporal filter of the light shafts' image, as a uniform, bindings and a program. It is the
