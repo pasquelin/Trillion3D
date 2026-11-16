@@ -5,7 +5,8 @@ import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
- *  deformation, the heterogeneous volumes, the decals, the subsurface scattering —, each with its
+ *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
+ *  lighting —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -209,6 +210,21 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/subsurface/world/gate.js',
       'sdk-core/src/modules/subsurface/descriptor.js',
+    ],
+  },
+  {
+    // The sampled lighting: its row, its read side, its passes, their programs, the views'
+    // histories and the debug views, fetched with the renderer and its family by the first image
+    // its module lights.
+    name: 'the sampled lighting',
+    under: ['sdk-browser/src/modules/sampledLights/', 'sdk-core/src/modules/sampledLights/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/sampledLights/world/engine.ts`, `sdk-core/src/modules/sampledLights/engine.ts`):
+    // the world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
+    // descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/sampledLights/world/gate.js',
+      'sdk-core/src/modules/sampledLights/descriptor.js',
     ],
   },
 ]
