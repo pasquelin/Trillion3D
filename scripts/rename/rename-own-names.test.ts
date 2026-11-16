@@ -107,6 +107,11 @@ test('a name joined by a dot is code even in a sentence: a label, a key, a membe
       '// the lanes the mask keeps (pagedShadow.onePassMaxLights), one sample of the paged shadow map.',
     ].join('\n'),
   )
+  assert.equal(
+    renamed('[sdk/sequencer.md](sdk/sequencer.md): the player', 'a.md'),
+    '[sdk/sequence-player.md](sdk/sequence-player.md): the player',
+    "a Markdown file's name is in kebab case wherever it is cited",
+  )
 })
 
 test("a folder moved among the GPU proofs takes their folders' kebab name", () => {
