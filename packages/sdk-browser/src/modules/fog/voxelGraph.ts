@@ -76,26 +76,44 @@ function volumeProgramOf(graph: MaterialGraph): VolumeProgram | undefined {
 /** Whether two programs are one: the same whole text, no hash standing for it. */
 const sameProgram = (a: VolumeProgram, b: VolumeProgram) => a.compiled.key === b.compiled.key
 
-/** The distinct programs `voxelGraphSet` finds, by their text: emptied once it answered, a list
- *  refilled in place, so an image whose objects wear the graphs they wore makes nothing. */
+/** No program and no texture: what a list kept from image to image holds where it let one go. */
+const NO_PROGRAM = undefined as unknown as VolumeProgram
+const NO_TEXTURE = undefined as unknown as Texture
+
+/** Lets go of the first `count` items of `list`, its length and store kept: emptied by
+ *  `length = 0`, a list gives its store back, made again by the next image's first write. */
+function letGo<T>(list: T[], count: number, none: T) {
+  for (let i = 0; i < count; i++) list[i] = none
+}
+
+/** The distinct programs `voxelGraphSet` finds, by their text, the first `foundCount`: let go once
+ *  it answered, a list written in place by index, so an image whose objects wear the graphs they
+ *  wore makes nothing. */
 const found: VolumeProgram[] = []
+let foundCount = 0
 
 /** `program` among those `found`, where none of them is it already. */
 function find(program: VolumeProgram) {
-  for (let i = 0; i < found.length; i++) if (sameProgram(found[i]!, program)) return
-  found.push(program)
+  for (let i = 0; i < foundCount; i++) if (sameProgram(found[i]!, program)) return
+  found[foundCount++] = program
 }
 
 /** Whether `set` holds the programs `found` holds, the very ones. */
 function holdsFound(set: VoxelGraphSet) {
   const { programs } = set
-  if (programs.length !== found.length) return false
+  if (programs.length !== foundCount) return false
   for (let i = 0; i < programs.length; i++) {
     let held = false
-    for (let k = 0; k < found.length && !held; k++) held = found[k] === programs[i]
+    for (let k = 0; k < foundCount && !held; k++) held = found[k] === programs[i]
     if (!held) return false
   }
   return true
+}
+
+/** The programs `found` let go, none held past the answer. */
+function forgetFound() {
+  letGo(found, foundCount, NO_PROGRAM)
+  foundCount = 0
 }
 
 /** The distinct programs the graphs of `objects` compile to, in a stable order; none where no
@@ -106,19 +124,18 @@ export function voxelGraphSet(
   objects: readonly ResolvedFogVolume[],
   before?: VoxelGraphSet,
 ): VoxelGraphSet | undefined {
-  found.length = 0
   for (let i = 0; i < objects.length; i++) {
     const { graph } = objects[i]!
     const program = graph && volumeProgramOf(graph)
     if (program) find(program)
   }
-  if (!found.length) return undefined
+  if (!foundCount) return undefined
   if (before && holdsFound(before)) {
-    found.length = 0
+    forgetFound()
     return before
   }
-  const programs = found.slice().sort((a, b) => (a.hash < b.hash ? -1 : 1))
-  found.length = 0
+  const programs = found.slice(0, foundCount).sort((a, b) => (a.hash < b.hash ? -1 : 1))
+  forgetFound()
   return {
     key: programs.map((p) => p.hash).join(','),
     programs,
@@ -242,9 +259,9 @@ export function createGraphValues() {
       words = resized(words, used + size)
       const texel = used / 4
       // The textures the graph reads now, warmed in the atlas; not held past the add, so a graph
-      // let go keeps none of them reached.
+      // let go keeps none of them reached, the list's store kept (`letGo`).
       if (maps) maps.warm(slots.current(program.graph, textures))
-      textures.length = 0
+      letGo(textures, textures.length, NO_TEXTURE)
       slotOf = maps ? maps.slotOf : NO_SLOT
       slots.fill(program.graph, words.buffer, used * 4, slotOrZero)
       used += size
