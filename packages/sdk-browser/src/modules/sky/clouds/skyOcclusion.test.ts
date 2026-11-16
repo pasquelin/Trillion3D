@@ -20,6 +20,7 @@ import {
 import { resolveSkyLight } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { CLOUD_SHADOW_BLOCK } from '../../../lighting/atmosphere/cloudShadowRead.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { materialEntries } from './materialEntries.fixture.ts'
 import { createCloudShadowRun, type CloudShadowRunInput } from './shadowRun.ts'
 import { CLOUD_SHADOW_LAYOUT } from './shadowLayout.ts'
@@ -180,13 +181,15 @@ test('the run builds the sky occlusion where the sky light asks: the trace, then
     [2],
     'a traced texture and a filtered one',
   )
-  // The sky light stops asking: no pass, no map, the block says none, the textures are given back.
+  // The sky light stops asking: no pass, no map, the block says none, the textures are given back,
+  // retired with the image that may still bind them, then destroyed at the drain.
   const after = kit.dispatches.length
   const none = run.encode(encoder, input(undefined))
   assert.equal(kit.dispatches.length, after)
   assert.equal(none.ao, none.maps[0])
   assert.equal(blockOf(none)[at.far + 2], 0)
   assert.equal(kit.textures.filter((t) => /sky occlusion/.test(t.label ?? '')).length, 2)
+  destroyRetired(kit.device)
   assert.ok(kit.destroyed.length >= 2, 'the map’s textures are destroyed')
 })
 
