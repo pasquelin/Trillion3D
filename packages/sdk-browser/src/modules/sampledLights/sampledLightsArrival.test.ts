@@ -137,9 +137,15 @@ test('a stop gives back every history it holds, and the first image after a star
     const lit = stateOf()
     const held = made()
     assert.ok(lit && held.length > 0, 'its histories made')
+    assert.ok(heldDirectLightResources().sampledLight, 'the light it left the lit pass')
     session.gate.drawn = false
     assert.equal(backend.releasePassSlot('sampledLights'), true, 'the stop held something')
     assert.equal(stateOf(), undefined, 'no record of the view kept')
+    assert.equal(
+      heldDirectLightResources().sampledLight,
+      undefined,
+      'the next lit pass binds no light it gave back',
+    )
     const destroyed = new Set(gpu.destroyed)
     assert.deepEqual(
       held.filter((texture) => !destroyed.has(texture)).map((texture) => texture.label),
