@@ -225,6 +225,9 @@ export function renameText(
       c.re.lastIndex = start
       const hit = c.re.exec(text)
       if (!hit) continue
+      // Outside prose, words parted by a space or a line's break are two tokens of code (`Material`
+      // ending one line, `function` opening the next), never one name: only `-` or `_` join them.
+      if (c.kind === 'prose' && /\s/.test(hit[0]) && !isProse(start)) continue
       const end = start + hit[0].length
       if (isFrozen(start, end) || inBlob(text, start, end)) break
       const next = render(c, hit, text, end, place, isProse(start))
