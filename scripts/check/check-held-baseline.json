@@ -212,5 +212,12 @@
   "packages/sdk-core/src/world/material/material.ts:unheld": "The names of the material fields a fresh material does not hold, computed once: strings only.",
   "packages/sdk-core/src/world/math/colorNames.ts:table": "The CSS colour names, parsed once from a module constant: strings to numbers.",
   "packages/sdk-core/src/world/math/curves.ts:lengths": "A Float64Array of cumulative lengths, scratch for the point along a polyline: numbers only.",
-  "packages/sdk-core/src/world/object/instances.ts:modelInstancing": "place is an arrow set by answerModelInstances that closes over nothing but the ModelInstances class: it names no world."
+  "packages/sdk-core/src/world/object/instances.ts:modelInstancing": "place is an arrow set by answerModelInstances that closes over nothing but the ModelInstances class: it names no world.",
+  "packages/sdk-browser/src/session/world/poses/poseLinks.ts:cellFollow": "The follow of the call under way, set for the walk of a model's copied cells and let go in its `finally`: it outlives no call.",
+  "packages/sdk-browser/src/session/world/poses/poseSlots.ts:hashes": "A scratch word array the pose slots' pass reuses from one write to the next, grown to the most slots a write visited: it holds numbers alone, names no session, and is rewritten whole before any read.",
+  "packages/sdk-browser/src/session/world/poses/poseSlots.ts:matches": "A scratch word array the pose slots' pass reuses from one write to the next, grown to the most slots a write visited: it holds numbers alone, names no session, and is rewritten whole before any read.",
+  "packages/sdk-browser/src/session/world/poses/poseSlots.ts:rowMoves": "A scratch word array the rows' moves are written into before each send, grown to the most moves a write sent: numbers alone, no session named, rewritten whole before any read.",
+  "packages/sdk-browser/src/session/world/poses/poseSlots.ts:slotMoves": "The one write's slot moves, a count and a word array reused from one write to the next (the count set back before each write): numbers alone, no session named.",
+  "packages/sdk-browser/src/session/world/poses/poseSlots.ts:states": "A scratch word array the pose slots' pass reuses from one write to the next, grown to the most slots a write visited: it holds numbers alone, names no session, and is rewritten whole before any read.",
+  "packages/sdk-browser/src/session/world/poses/poseSlots.ts:visited": "A scratch word array the pose slots' pass reuses from one write to the next, grown to the most slots a write visited: it holds numbers alone, names no session, and is rewritten whole before any read."
 }
