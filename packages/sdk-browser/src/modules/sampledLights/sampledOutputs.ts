@@ -157,13 +157,8 @@ export const lendSampledLights = (code: SampledLent) => void (lent = code)
 
 /** The translucency volume's own cells sampled into `pass` (`SampledLent.translucencyCells`): none
  *  while the code is absent, the injection then lighting the cells by the walk of their lists. */
-export const sampledTranslucencyCells: SampledLent['translucencyCells'] = (
-  rt,
-  cam,
-  pass,
-  cascades,
-  dim,
-) => lent?.translucencyCells(rt, cam, pass, cascades, dim)
+export const sampledTranslucencyCells: SampledLent['translucencyCells'] = (...call) =>
+  lent?.translucencyCells(...call)
 
 /** Whether the strands are lit by the sampled lighting this image (`SampledLent.hairReady`): never
  *  while the code is absent, the strands then lit by the walk of their cell's lights. */
@@ -172,16 +167,8 @@ export const sampledHairLit: SampledLent['hairReady'] = (rt, device, voxel) =>
 
 /** The strands' draws (`SampledLent.encodeHair`): encoded only where `sampledHairLit` holds, so
  *  never while the code is absent. */
-export const encodeHairSamples = (
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  nodes: HairNodes,
-  viewBuffer: GPUBuffer,
-  eye: ArrayLike<number>,
-  voxels: { set: HairVoxelSet; settings: HairVoxelSettings } | undefined,
-  fibre: { lut: GPUTextureView; sampler: GPUSampler; components: number },
-) => lent?.encodeHair(rt, device, encoder, nodes, viewBuffer, eye, voxels, fibre)
+export const encodeHairSamples = (...call: Parameters<SampledLent['encodeHair']>) =>
+  lent?.encodeHair(...call)
 
 /** Forgets every record `rt` holds here (the module's stop); answers whether its last lit pass ran
  *  the sampled lighting, the image after then drawn again by the walked lights. */
