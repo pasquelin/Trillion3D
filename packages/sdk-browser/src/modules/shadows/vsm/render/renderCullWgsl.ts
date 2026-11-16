@@ -26,7 +26,7 @@ import {
   VSM_RENDER_RECORD_WGSL,
 } from './renderParamsWgsl.ts'
 import { vsmRenderOverlapBlock } from './renderOverlapWgsl.ts'
-import { VSM_OCCLUSION_TEST_WGSL } from '../../../../lighting/shadows/vsm/occlusion/occlusionTestWgsl.ts'
+import { VSM_OCCLUSION_TEST_WGSL } from '../occlusion/occlusionTestWgsl.ts'
 import { LIGHTING_CHANNELS_WGSL } from '../../../../lighting/lightingChannelsWgsl.ts'
 
 /**
@@ -51,7 +51,7 @@ import { LIGHTING_CHANNELS_WGSL } from '../../../../lighting/lightingChannelsWgs
  * their level; otherwise the bin that follows marks the pages of the record's rect (`renderBinWgsl.ts`).
  * The raster draws the record's rect in the pages to draw (`vsmRenderPoolTexel`).
  *
- * With the occlusion culling (`../../../../lighting/shadows/vsm/occlusion/occlusionTestWgsl.ts`), the cull runs twice a view pass. The first
+ * With the occlusion culling (`../occlusion/occlusionTestWgsl.ts`), the cull runs twice a view pass. The first
  * (`vsmRenderCullFirst`) tests each mip view that overlaps a page to draw against the previous
  * frame's pyramid: a caster hidden there emits nothing, marks nothing, and is held back — the
  * candidate, the view and the mip — from the end of the list (`vsmRenderHold`). The second

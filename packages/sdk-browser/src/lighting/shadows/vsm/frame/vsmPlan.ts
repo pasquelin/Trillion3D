@@ -38,7 +38,7 @@ import { vsmCastMaps } from '../invalidation/castInvalidation.ts'
 import { vsmCastPipes } from '../invalidation/castStale.ts'
 import { vsmMarkingPipes } from '../markingPass.ts'
 import { vsmPageManagementPipes } from '../pageManagementPass.ts'
-import { vsmOcclusionPipes } from '../occlusion/occlusionPass.ts'
+import { vsmOcclusionPipes } from '../../../../modules/shadows/vsm/occlusion/occlusionPass.ts'
 import {
   vsmRasterPipe,
   vsmRenderComputePipes,

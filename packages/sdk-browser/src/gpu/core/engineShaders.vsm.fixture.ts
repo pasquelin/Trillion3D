@@ -58,7 +58,7 @@ import {
   vsmBuildPyramidTopWgsl,
   vsmBuildPyramidWgsl,
   vsmSelectPyramidWgsl,
-} from '../../lighting/shadows/vsm/occlusion/occlusionWgsl.ts'
+} from '../../modules/shadows/vsm/occlusion/occlusionWgsl.ts'
 import { CAST_DIFF_WGSL } from '../../lighting/shadows/casters/castDiffWgsl.ts'
 import {
   FROXEL_ARGS_WGSL,

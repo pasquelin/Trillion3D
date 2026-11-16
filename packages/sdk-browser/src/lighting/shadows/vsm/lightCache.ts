@@ -21,7 +21,7 @@ import {
 } from './projection/projectionData.ts'
 import type { VsmClipmap } from './clipmap.ts'
 import type { VsmLocalLightSetup } from './localLight.ts'
-import { moveOcclusionView, occlusionViewOf } from './occlusion/occlusionView.ts'
+import { moveOcclusionView, occlusionViewOf } from '../../../modules/shadows/vsm/occlusion/occlusionView.ts'
 
 /** The next-frame map data, 16 bytes on the GPU (`VsmNextMap`). */
 export interface VsmNextMap {
