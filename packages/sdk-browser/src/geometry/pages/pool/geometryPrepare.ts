@@ -85,16 +85,15 @@ const regrow = (g: Packing, count: number) => {
   })
 }
 
-/** Whether the pool holds the float geometries `pages` read, its tail the records and blocks
- *  they need — laid out again where they moved, or `whole` —: false where the device refuses the
- *  room. */
+/** Whether the pool holds the float geometries `pages` read, its tail the records and the blocks
+ *  `code` places — laid out again where they moved, or `whole` —: false where the device refuses
+ *  the room. */
 const extendPool = (
   g: Packing,
-  pooledRows: PooledRowsOf,
   blocks: readonly DeformationOutput[],
   pages: readonly PageRec[],
-  code: PooledRowsOf = pooledRows,
-  whole = false,
+  code: PooledRowsOf,
+  whole: boolean,
 ) => {
   const { vertexPool } = g,
     deformation = g.deformation()
@@ -123,10 +122,11 @@ const extendPool = (
  * the placements (`blocks`), the code of a session that deforms; `deformation` answers the
  * session's deformation as it stands, read at each layout.
  *
- * `extend` is the same layout drawn again for what a source added to the session brings: the
- * float geometries of its pages placed in the pool's room, the records the session gained and the
- * float-pool blocks after them laid out anew (`pooledRows`), the tail made wider by doubling when
- * they outgrow it.
+ * `extendGeometry` is the same layout drawn again for what a source added to the session brings:
+ * the float geometries of its pages placed in the pool's room, the records the session gained and
+ * the float-pool blocks after them laid out anew by the code it is handed, the tail made wider by
+ * doubling when they outgrow it. Handed none — the deformation module stopped —, the pool places
+ * no block (`noPooledRows`): nothing it keeps reaches a stopped module's code.
  */
 export function prepareWebgpuGeometry(
   device: GPUDevice,
@@ -184,7 +184,7 @@ export function prepareWebgpuGeometry(
     concatNrm,
     vertexPool,
     pooledDeformation: g.pooledDeformation,
-    extendGeometry: (pages: readonly PageRec[], code?: PooledRowsOf, whole?: boolean) =>
-      extendPool(g, pooledRows, blocks, pages, code, whole),
+    extendGeometry: (pages: readonly PageRec[], code: PooledRowsOf | undefined, whole = false) =>
+      extendPool(g, blocks, pages, code ?? noPooledRows, whole),
   }
 }
