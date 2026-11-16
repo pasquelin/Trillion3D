@@ -8,6 +8,7 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import { startedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { skyTableStagesOf } from '../../../lighting/skyTable/skyTableStages.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { SUBSURFACE_FORMAT } from '../../../materials/surface/subsurface.ts'
@@ -171,6 +172,9 @@ export const skyLightTracedKit = oncePerDevice((device: GPUDevice) => {
     voxels,
     directions,
     additive,
+    /** The stages an image's rays wait for beside the trace's: the directions', the composite's and
+     *  the sky table's build (`skyTableStagesOf`), one list kept from image to image (`stagesReady`). */
+    chain: [directions, additive, ...Object.values(skyTableStagesOf(device).stages)],
     stageOf: stageMaker(false),
     hairStageOf: stageMaker(true),
     sceneGroup: sceneTraceGroupBinder(device),

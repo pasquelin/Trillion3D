@@ -13,7 +13,7 @@ import { groupFor } from '../../../gpu/bind/cachedGroup.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { preExposureOf } from '../../../post/exposure/pre.ts'
-import { chainReady } from '../../../lighting/deferred/fullscreen.ts'
+import { stagesReady } from '../../../lighting/deferred/fullscreen.ts'
 import { skyTableSize } from '../../../lighting/skyTable/skyTableWgsl.ts'
 import type { ScreenReflection } from '../../../lighting/reflections/gpu.ts'
 import { reflectionLightView } from '../../../lighting/rays/view/group.ts'
@@ -31,7 +31,6 @@ import {
 import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { createSkyTable, type SkyTable } from '../../../lighting/skyTable/skyTable.ts'
 import { encodeSkyTable } from '../../../lighting/skyTable/skyTableEncode.ts'
-import { skyTableStagesOf } from '../../../lighting/skyTable/skyTableStages.ts'
 import {
   sceneRaysOf,
   type SceneRays,
@@ -122,8 +121,7 @@ function skyLightTracedPlan(rt: WebgpuPagesRuntime): SkyLightTracedPlan | undefi
       isPending,
     )
     ?.kernel.get()
-  const tables = Object.values(skyTableStagesOf(device).stages)
-  if (!pipeline || !chainReady(kit.directions, kit.additive, ...tables)) return undefined
+  if (!pipeline || !stagesReady(kit.chain)) return undefined
   const plan = { frame: rt.run.frame, rays, pipeline, hair, hdrView, lightView }
   plans.set(key, plan)
   return plan
