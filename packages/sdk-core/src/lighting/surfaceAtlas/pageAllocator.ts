@@ -17,7 +17,7 @@ import { imprintMaxResolution, PAGE_SIZE, type MipDesc } from './imprintResoluti
 /** The pages along a side of the atlas: the side in texels over a page, rounded up, times the
  *  atlas's factor, cut to a whole number and held between 1 and 64. */
 export function atlasPages(settings: SurfaceAtlasSettings) {
-  const pages = ceilDiv(settings.surfaceAtlasAtlasSize, PAGE_SIZE)
+  const pages = ceilDiv(settings.surfaceAtlasSize, PAGE_SIZE)
   return clamp(Math.trunc(pages * settings.surfaceAtlasResolution), 1, 64)
 }
 

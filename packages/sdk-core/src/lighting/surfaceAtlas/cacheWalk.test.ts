@@ -19,7 +19,7 @@ import { createSurfaceAtlas, type SurfaceAtlas } from './state.ts'
 const defaults = {} as SettingValues<typeof SURFACE_ATLAS_RULES>
 resolveSettingsInto(SURFACE_ATLAS_RULES, {}, defaults)
 /** An atlas of 512 texels a side, far too small for the world's imprints: most wait for room. */
-const settings = { ...defaults, surfaceAtlasAtlasSize: 512 }
+const settings = { ...defaults, surfaceAtlasSize: 512 }
 
 const BOX = meshImprintsFromBounds(0, [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5])
 const PLATE = meshImprintsFromBounds(1, [-2, -0.05, -2, 2, 0.05, 2])
