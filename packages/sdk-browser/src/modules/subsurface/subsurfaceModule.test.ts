@@ -61,7 +61,7 @@ function runtimeOf(device: GPUDevice, gate: SlotGate) {
 }
 
 /** One image of `rt` at the `beforeSky` point, as the renderer draws it: the settings read at the
- *  site, then the passes. */
+ *  head of the lit image, then the passes. */
 function draw(rt: WebgpuPagesRuntime) {
   followSubsurfaceSettings(rt)
   passSlot.encode(rt, 'beforeSky', { device: rt.gpu.device } as PassFrame)
