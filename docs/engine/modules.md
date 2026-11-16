@@ -1403,10 +1403,12 @@ the volume again at its start. The stop gives back at once, through the open ses
 (`Engine.releasePassSlot`, the code's `releaseTranslucencyVolume`), every view's volume — its
 textures, buffers and history, the blends then binding the one-cell stand-in —, the buffer of its
 spheres' debug view and the marks the last image prepared for the surfaces, retired with the image
-that may still name them; a code that arrived before makes none while it is off; a session opened
-after the stop is told so as it opens (`SlotLife.opened`); the start turns the gate on and has the
-open session draw its views again once (`Engine.passSlotStarted`). Their code is the
-`translucencyVolume` family (`modules/translucencyVolume/translucencyVolumeCode.ts`) — the volume's
+that may still name them; a code that arrived before makes none while it is off; the sampled
+lighting's next image, while it is off or its setting is, gives back the samples of the volume's
+own cells, retired (`encodeSampledVolume`), which only the volume's injection, not run then, gave
+back before; a session opened after the stop is told so as it opens (`SlotLife.opened`); the start
+turns the gate on and has the open session draw its views again once (`Engine.passSlotStarted`).
+Their code is the `translucencyVolume` family (`modules/translucencyVolume/translucencyVolumeCode.ts`) — the volume's
 GPU work, its injection, filters and marks' passes, the cascades' placement, the spheres of its
 debug view, and their programs —, fetched by the first image of a session whose blend programs
 read the volume while its setting makes it and the module runs (the row's `wanted`), or by blended
