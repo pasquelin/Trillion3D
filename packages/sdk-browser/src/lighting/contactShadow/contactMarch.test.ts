@@ -18,8 +18,11 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { LIGHT_SHADOWED } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { contactShadowWgsl } from './contactShadowWgsl.ts'
-import { CONTACT_MAX_CROSSINGS, CONTACT_MAX_HALVINGS, CONTACT_STEPS } from './contactMarchWgsl.ts'
 
+/** The march's reads as `contactMarchWgsl.ts` ships them: eight steps, six halvings and two crossings weighed at most. */
+const STEPS = 8
+const MOST_HALVINGS = 6
+const MOST_CROSSINGS = 2
 const GROUND = 0.5
 /** The light a ray that meets a caster leaves: 0.7 of it taken. */
 const CASTS = 1 - 0.7
@@ -131,18 +134,14 @@ test('a ray that passes far behind an object meets nothing', () => {
 
 test('the reads: the ground alone takes the eight steps, a crossing its halvings and the read a step past it', () => {
   const ground = march(() => GROUND, 50)
-  assert.deepEqual(
-    [ground.depths, ground.flags],
-    [1 + CONTACT_STEPS, 0],
-    'the pixel and its eight steps',
-  )
+  assert.deepEqual([ground.depths, ground.flags], [1 + STEPS, 0], 'the pixel and its eight steps')
   // From pixel 50 the sixth step lands past the edge at 80: three halvings bring its 5.3 pixels to under one, a read past it.
   const met = march(block(80), 50)
   assert.deepEqual([met.depths, met.flags], [1 + 6 + 3 + 1, 1], 'the hit reads its flags')
   // Far behind: the crossing is weighed once, the steps behind it read, none of them weighed again.
   const behind = march((x) => (x >= 80 ? 0.95 : GROUND), 50)
-  assert.deepEqual([behind.depths, behind.flags], [1 + CONTACT_STEPS + 3, 0])
-  const most = 1 + CONTACT_STEPS + CONTACT_MAX_CROSSINGS * (CONTACT_MAX_HALVINGS + 1)
+  assert.deepEqual([behind.depths, behind.flags], [1 + STEPS + 3, 0])
+  const most = 1 + STEPS + MOST_CROSSINGS * (MOST_HALVINGS + 1)
   for (const scene of [block(80), block(90), (x: number) => (x % 6 === 0 ? 0.53 : GROUND)])
     for (const px of span(40, 79))
       assert.ok(march(scene, px).depths <= most, `at most ${most} reads`)
