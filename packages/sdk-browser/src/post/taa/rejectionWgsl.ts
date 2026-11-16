@@ -148,16 +148,18 @@ ${boxPastText(p)}
  *  input's filtered box — an edge or a line shifted by a texel —, or over the last images, the
  *  flicker error's spread. But where the texel is \`settled\`, measured on the history held onto the
  *  input: a still quad where still thin geometry was seen within the jitter's last cycle
- *  (\`stillWitnessed\`, a ridge of the depth, \`thinRidge\`), or of a view still as many images in a row
- *  as its history takes to forget the view before (\`viewSettled\`). A line under a render texel the
- *  history holds is darker than every input texel around on each image whose jitter misses it, the
- *  band's case in one image; as it stands, the lift was lost on those images, the history update
- *  held the line's history to the wall and dropped its validity, and the next image that met the
- *  line drew it again — the line blinked at rest, one image a cycle, whatever moved elsewhere
- *  (#1598). What tells the two apart is the depth: a band of shading over a floor leaves no ridge,
- *  and is cut the image it leaves; a still line is a ridge at the phases that meet it, and its
- *  witness lasts a cycle. At a settled view nothing the history holds can have left since, every
- *  value of it the image showed at some phase of the jitter: a line of texture alike.
+ *  (\`stillWitnessed\`, a ridge of the depth, \`thinRidge\`), one whose image swings past the last
+ *  image's box and back recurrently (swingsRecur, the flicker measure), or of a view still as many
+ *  images in a row as its history takes to forget the view before (\`viewSettled\`). A line under a
+ *  render texel the history holds is darker than every input texel around on each image whose
+ *  jitter misses it, the band's case in one image; as it stands, the lift was lost on those images,
+ *  the history update held the line's history to the wall and dropped its validity, and the next
+ *  image that met the line drew it again — the line blinked at rest, one image a cycle, whatever
+ *  moved elsewhere (#1598). What tells the two apart is the depth: a band of shading over a floor
+ *  leaves no ridge, and is cut the image it leaves; a still line is a ridge at the phases that meet
+ *  it, and its witness lasts a cycle. A line of texture leaves no ridge either: it comes back, image
+ *  after image, where a band does not. At a settled view nothing the history holds can have left
+ *  since, every value of it the image showed at some phase of the jitter: a line of texture alike.
  *  The history is compared as its offset from the input (\`offset\`, \`standing\`, filtered
  *  \`filteredOffset\`, \`filteredStanding\`) and the box as its bounds' offsets from the texel's filtered
  *  input, which it holds: the same values, each offset rounded at its own size, never at the
@@ -361,12 +363,13 @@ fn layersStandOver(q:vec2i)->bool{
 const analysisViewText = () =>
   `override RESURRECTION:bool=false;
 /** The words of analysis view \`mode\` (\`FIRST_ANALYSIS_VIEW\`) of texel \`c\`, its reprojection word
- *  \`word\`, its flicker error and count, and its rejection's three stages; the motion's, in red how far
- *  the vector its history follows moves it (\`followedVector\`, the one the history update reads), in
- *  full from \`MOTION_SHOWN_FULL\` render pixels an image. */
-fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,plain:f32,raw:f32,rejected:f32)->vec3f{
+ *  \`word\`, its flicker error and count, whether it stands still (\`standing\`: none, a half where it
+ *  stands, whole where it is settled too), and its rejection's three stages; the motion's, in red how
+ *  far the vector its history follows moves it (\`followedVector\`, the one the history update reads),
+ *  in full from \`MOTION_SHOWN_FULL\` render pixels an image. */
+fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,standing:f32,plain:f32,raw:f32,rejected:f32)->vec3f{
  let bit=vec3u(${REPROJECT_BITS.disoccluded}u,${REPROJECT_BITS.filled}u,${REPROJECT_BITS.offScreen}u);
- if(mode==${FIRST_ANALYSIS_VIEW}u){return vec3f(saturate(cellError*8.0),cellCount,0.0);}
+ if(mode==${FIRST_ANALYSIS_VIEW}u){return vec3f(saturate(cellError*8.0),cellCount,standing);}
  if(mode==${FIRST_ANALYSIS_VIEW + 1}u){return vec3f(plain,raw,rejected);}
  if(mode==${FIRST_ANALYSIS_VIEW + 2}u){return select(vec3f(0.0),vec3f(1.0),(vec3u(word)&bit)!=vec3u(0u));}
  if(mode==${FIRST_ANALYSIS_VIEW + 5}u){
@@ -460,7 +463,8 @@ const loadText = (rows: LaneRows, reduced: boolean, { F, cast }: RejectionTypes)
   phased[r]=standsStill(word[r],followed,c,lay);
   // A still quad that holds still thin geometry seen within the jitter's last cycle
   // (\`stillWitnessed\`), or of a view settled still (\`view.draws.z\`, \`viewSettled\`): its clamp's
-  // lift is measured on its history held onto the image (\`measureRejection\`).
+  // lift is measured on its history held onto the image (\`measureRejection\`); after the flicker
+  // measure, one whose swings recur too.
   settled[r]=phased[r]&&(view.draws.z!=0u||stillWitnessed(word[r]));
  }
  // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[${Math.min(2, rows - 1)}].z)+f32(composed[${Math.min(3, rows - 1)}].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[${Math.min(2, rows - 1)}])+f32(word[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(1.0));}`
@@ -481,10 +485,18 @@ const relaxationText = (
 
 /** The flicker measure (`flickerMeasureWgsl.ts`) over the tile, where the level rejects by it or an
  *  analysis view is shown: its error and count at each texel of the tile, none else. It is given the
- *  thin geometry's relaxation only where `thinAntiFlickers`; the rejection after it takes it whole. */
+ *  thin geometry's relaxation only where `thinAntiFlickers`; the rejection after it takes it whole.
+ *  A still quad whose image swung past the last image's box and back as often as `swingsRecur` asks
+ *  holds detail under a texel that the jitter meets at some phases — a dot of a perforated cladding,
+ *  a hole in it, a line of texture or of sky, which no ridge of the depth witnesses —: it is settled
+ *  as a witnessed one, its lift measured on its history held onto the image and its input held in its
+ *  history's 5 × 5 box (`holdText`). The swings are of the images alone, so a history the band's law
+ *  cut does not hide them, and counted image by image, whatever the frame rate; only where the level
+ *  rejects by the flicker, so an analysis view leaves the beauty's rejection as it is. */
 const flickerReadText = (rows: LaneRows) => ` var flick:Flicker;
- if(flickerMeasured()){flick=measureFlicker(pixel,place,writes,word,opaque,composed,layers,back,relax,relaxing&&thinAntiFlickers(),scale);}
+ if(flickerMeasured()){flick=measureFlicker(pixel,place,writes,word,opaque,composed,layers,back,relax,relaxing&&thinAntiFlickers(),scale,phased);}
  let cellError=flick.error;
+ if(flickerRejects()){for(var r=0;r<${rows};r++){settled[r]=settled[r]||(phased[r]&&swingsRecur(flick.count[r]));}}
  // @cut flicker keep: if(f32(cellError[0])+f32(cellError[1])+f32(cellError[${Math.min(2, rows - 1)}])+f32(cellError[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(2.0));}`
 
 /** The histories and the rejection's input in the measurement space, and the texels the
@@ -688,7 +700,7 @@ const outputsText = (
   let bits=select(0u,${REJECTION_BITS.resurrected}u,resurrect[r])|select(0u,${REJECTION_BITS.rejected}u,blend[r]<0.25);
   var words=vec3f(${cast(V3, `blend[r]-${wgslF32(HALF_STEP)},lifts[r]-${wgslF32(HALF_STEP)},${wgslF32(1 - HALF_STEP)}-raises[r]`)});
   if(analysisShown()){
-   words=analysisView(u32(view.params.w),g,w,${cast('f32', 'cellError[r]')},${cast('f32', 'flick.count[r]')},${['measured.plain[r]', 'measured.raw[r]', 'blend[r]'].map((e) => cast('f32', e)).join(',')});
+   words=analysisView(u32(view.params.w),g,w,${cast('f32', 'cellError[r]')},${cast('f32', 'flick.count[r]')},select(select(0.0,0.5,phased[r]),1.0,settled[r]),${['measured.plain[r]', 'measured.raw[r]', 'blend[r]'].map((e) => cast('f32', e)).join(',')});
   }
   textureStore(rejectionOut,g,vec4f(words,f32(bits)/255.0));
  }
@@ -742,8 +754,10 @@ const entryText = (rows: LaneRows, t: RejectionTypes, wave: Wave | undefined, re
  *   it follows (`guideError`), relaxed by the thin geometry where it runs; the clamp's lift measured
  *   alike on the history as it stands, never held to the input, which keeps it only where the input
  *   spans it, in its filtered 3×3 box or by the flicker error's spread (#1598) — but on a still quad
- *   that still thin geometry was seen in within the jitter's last cycle (`stillWitnessed`), or of a
- *   view settled still (`view.draws.z`, `viewSettled`), held to it as the rejection's.
+ *   that still thin geometry was seen in within the jitter's last cycle (`stillWitnessed`), whose
+ *   image swung past the last image's box and back as often as `swingsRecur` asks (the flicker
+ *   measure, where the level rejects by it), or of a view settled still (`view.draws.z`,
+ *   `viewSettled`), held to it as the rejection's.
  * - Resurrection, where the history resurrects (`RESURRECTION`) and may this image
  *   (`view.resurrection.x`): the resurrected frame is closer to the image where, over the 3×3, the
  *   channels' differences to the last image's history less those to the resurrected one's sum past

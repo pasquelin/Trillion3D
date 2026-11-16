@@ -19,7 +19,13 @@ test('the measure runs inside the rejection, only where the level rejects by it 
     assert.match(text, /fn measureFlicker\(/)
     assert.match(
       text,
-      /var flick:Flicker;\n if\(flickerMeasured\(\)\)\{flick=measureFlicker\(pixel,place,writes,word,opaque,composed,layers,back,relax,relaxing&&thinAntiFlickers\(\),scale\);\}\n let cellError=flick\.error;/,
+      /var flick:Flicker;\n if\(flickerMeasured\(\)\)\{flick=measureFlicker\(pixel,place,writes,word,opaque,composed,layers,back,relax,relaxing&&thinAntiFlickers\(\),scale,phased\);\}\n let cellError=flick\.error;/,
+    )
+    // A still quad whose swings recur settles only where the level rejects by the flicker: an
+    // analysis view leaves the beauty's rejection as it is.
+    assert.match(
+      text,
+      /\n if\(flickerRejects\(\)\)\{for\(var r=0;r<4;r\+\+\)\{settled\[r\]=settled\[r\]\|\|\(phased\[r\]&&swingsRecur\(flick\.count\[r\]\)\);\}\}\n/,
     )
     // The conditions are written once.
     assert.match(text, /fn flickerRejects\(\)->bool\{return view\.quality\.x>0\.0;\}/)
