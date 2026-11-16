@@ -2194,7 +2194,8 @@ function imageReady(
     missing(fixed.args) +
     missing(fixed.hash) +
     missing(fixed.filterHash) +
-    missing(clears)
+    missing(clears) +
+    missing(k.stages.clearResolved)
   const front = inputs.frontTiles && k.stages.frontTiles
   if (front) wanting += missing(front.list) + missing(front.args) + missing(front.bitmask)
   for (let at = 0; at < SAMPLING_MODES.length; at++) {
