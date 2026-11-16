@@ -107,8 +107,8 @@ function texturesMatch(
 
 /**
  * WHAT THE VOLUME'S PASSES ARE MADE OF, made once (`createTranslucencyVolumeGpu`): the frame's uniform, the device's programs asked
- * off the frame (`askVolumeStages`: the frames wait for those still compiling — none where a layer lit from the volume compiled them
- * before it joined), the list of ranks the lights of the cascades are named in, the textures of the cells' count
+ * off the frame (`askVolumeStages`: before the session's first image the frames wait for those still compiling — none where a layer
+ * lit from the volume compiled them before it joined —, after it they are started, no frame held), the list of ranks the lights of the cascades are named in, the textures of the cells' count
  * the settings ask — made again, the old ones retired, when it changes, the device's budget to refuse them —, and the stand-in
  * volume a filter reads where it has none to read.
  */
@@ -118,7 +118,10 @@ export function createTranslucencyResources(device: GPUDevice, failed: (error: u
     'Trillion3D translucency volume frame',
     TRANSLUCENCY_FRAME_BYTES,
   )
-  const { inject, temporal, blur, markedPipelines, sampledInject } = askVolumeStages(device, failed)
+  const { inject, temporal, blur, programs, markedPipelines, sampledInject } = askVolumeStages(
+    device,
+    failed,
+  )
   const held = createHeldTextures<ReturnType<typeof volumeTextures>>(device)
   const { markStandIn, markView, listStandIn } = createMarkStandIns(device)
   let ranks: GPUBuffer | undefined
@@ -127,6 +130,8 @@ export function createTranslucencyResources(device: GPUDevice, failed: (error: u
     inject,
     temporal,
     blur,
+    /** The injection, the temporal filter and the blur as the one set they are swapped in as. */
+    programs,
     /** The pipelines of the marked cells, asked at the first call (they compile off the frame). */
     markedPipelines,
     sampledInject,

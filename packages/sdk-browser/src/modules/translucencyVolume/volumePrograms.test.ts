@@ -3,12 +3,20 @@
 // (`prepareTranslucencyVolume`), so that the volume the image they join in makes asks none still
 // compiling, and no frame is held on it. Before, each volume made its own stages and asked them
 // where it was made: the image the first lit glass joined in held the next one. The injection lit
-// from the sampled lighting's samples, which the plain one stands in for, holds no frame either.
+// from the sampled lighting's samples, which the plain one stands in for, holds no frame either; nor,
+// after the session's first image, the stages a volume made then binds: they are swapped in.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { askVolumeStages, prepareTranslucencyVolume } from './volumePrograms.ts'
-import { pipelinesCompiling, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import {
+  compiledOrSwapped,
+  noteFirstImage,
+  pipelinesCompiling,
+  pipelinesSettled,
+  swapsSettled,
+} from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -66,4 +74,21 @@ test('the marked cells’ stages are compiled too where the settings mark them',
   const stages = askVolumeStages(device, refused)
   stages.markedPipelines()
   assert.equal(pipelinesCompiling(device), false, 'the marks find their stages made')
+})
+
+test('after the session’s first image the volume’s stages are started, no frame held: the set lands as one, told once, the marks’ too unheld', async () => {
+  const { device } = session()
+  noteFirstImage(device)
+  const stages = askVolumeStages(device, refused)
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for the injection and the filters')
+  let told = 0
+  const gate = { resourcesChanged: () => void told++ }
+  assert.equal(compiledOrSwapped(device, stages.programs, gate, CAUSE.programLanded), false)
+  assert.equal(pipelinesCompiling(device), false, 'swapped in: still none held')
+  stages.markedPipelines()
+  assert.equal(pipelinesCompiling(device), false, 'nor for the marked cells’ stages')
+  await swapsSettled(device)
+  await pipelinesSettled(device)
+  assert.equal(told, 1, 'the set’s landing told once')
+  assert.equal(compiledOrSwapped(device, stages.programs, gate, CAUSE.programLanded), true)
 })

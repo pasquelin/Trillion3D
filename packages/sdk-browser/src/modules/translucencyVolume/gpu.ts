@@ -187,8 +187,9 @@ function newVolumeState(device: GPUDevice, failed: (error: unknown) => void): Vo
  * placed round the camera (`placeCascade`), the lights each reaches listed (`cullLights`), the light injected into the cells
  * (`injectWgsl.ts`) and filtered — the blend with the image before, then the blur — into the volume the surfaces read
  * (`filterWgsl.ts`), in one compute pass.
- * Its pipelines are the device's (`volumePrograms.ts`), compiled off the frame — the frames wait for those still compiling, none where
- * the blended layers lit from it compiled them before they joined (`prepareTranslucencyVolume`) —; the textures follow the cells a side the settings ask, within what the
+ * Its pipelines are the device's (`volumePrograms.ts`), compiled off the frame — before the session's first image the frames wait for
+ * those still compiling, none where the blended layers lit from it compiled them before they joined (`prepareTranslucencyVolume`);
+ * after it no frame waits, the image builds no volume until they landed —; the textures follow the cells a side the settings ask, within what the
  * device's 3D textures hold, and the device's budget may refuse them: the surfaces then read black. One per view: the history follows
  * the camera of the view that made it.
  */
@@ -202,10 +203,9 @@ export function createTranslucencyVolumeGpu(device: GPUDevice, failed: (error: u
     get settling() {
       return history.known && v.frames < v.horizon
     },
-    /** Whether every pipeline is compiled: until then the image builds no volume. */
-    get ready() {
-      return volumeReady(v)
-    },
+    /** The injection, the temporal filter and the blur, swapped in as one set: until they all landed the image builds no volume
+     *  (`compiledOrSwapped`). */
+    programs: resources.programs,
     /** Bytes of the textures the volume holds. */
     get bytes() {
       return resources.bytes
