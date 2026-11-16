@@ -351,6 +351,19 @@ export function releaseDenoise(device: GPUDevice) {
   state.scratch.clear()
 }
 
+/** Gives back everything the denoise holds on `device`, the session's handle — what `releaseDenoise`
+ *  lets go, and what it keeps: the uniform ring, the tile list's arguments and counter —, retired, as
+ *  an image being encoded may still name them, and forgets the device: the session's close
+ *  (`disposeLighting`), after which no frame of it runs. */
+export function disposeDenoise(device: GPUDevice) {
+  const state = states.get(device)
+  if (!state) return
+  releaseDenoise(device)
+  states.delete(device)
+  retire(device, state.ring)
+  if (state.tiles) for (const buffer of [state.tiles.args, state.tiles.counter]) retire(device, buffer)
+}
+
 /** The tile buffers for at least `tiles` tiles. One set serves every filter of a frame: their dispatches run in order, each list used before the next is written. */
 function tilesOf(device: GPUDevice, state: DenoiseState, tiles: number) {
   const held = state.tiles
