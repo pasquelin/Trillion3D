@@ -23,7 +23,7 @@ import { followRectLightPictures } from '../../modules/rectLightPictures/engine.
 import { followVirtualTextures } from '../../modules/virtualTextures/follow/engine.ts'
 import { followBakedLight } from '../../modules/bakedLight/engine.ts'
 import { reflectionCaptureHosts } from '../render/reflectionCaptureState.ts'
-import { recaptureReflections } from '../render/encodeReflectionCapture.ts'
+import { recaptureReflections } from '../../modules/reflectionCaptures/encodeReflectionCapture.ts'
 import { renderPlanarReflections } from '../render/encodePlanarReflection.ts'
 import { renderSkyMeshes, type PersistentViews } from '../render/encodeSkyMeshes.ts'
 import { renderCustomDepth } from '../render/encodeCustomDepth.ts'

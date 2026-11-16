@@ -8,9 +8,9 @@ import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { REFLECTION_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
 import { resolveReflectionCapture } from '../../../../sdk-core/src/scene/reflectionCapture/contracts.ts'
-import { gatedDevice, holdApart } from '../deferred/gatedDevice.fixture.ts'
-import { noteFirstImage, pipelinesCompiling } from '../deferred/compileLedger.ts'
-import { surfaceRewritePipeline } from '../deferred/surfaceOverride.ts'
+import { gatedDevice, holdApart } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
 import { createReflectionCaptures } from './capture.ts'
 
 const run = {

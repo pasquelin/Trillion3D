@@ -10,7 +10,7 @@ import {
   CAPTURE_RECORD_WORDS,
   CAPTURE_SHAPE_CODE,
   MAX_REFLECTION_CAPTURES,
-} from './layout.ts'
+} from '../../lighting/reflectionCapture/layout.ts'
 
 /**
  * THE CAPTURES' RECORDS, as the lighting reads them (`compositeWgsl.ts`): the captures in the order the composite reads them, packed with
