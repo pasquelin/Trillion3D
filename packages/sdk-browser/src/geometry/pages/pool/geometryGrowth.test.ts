@@ -106,3 +106,18 @@ test('a growth whose table is written into the one held keeps it: none made or f
   vertexPool.place(G.triangleAttributes(), true) // past the room: the pool doubles
   assert.deepEqual([tables, handed], [{ made: 1, freed: 0 }, [pooledDeformation?.table]])
 })
+
+test('a layout handed no code places no block, and no later growth reaches the code it was made with', () => {
+  const { device } = fakeDevice()
+  const { vertexPool, extendGeometry, made, handed } = growingPool(device)
+  assert.equal(made.length, 1)
+  // The deformation module stopped: its code is gone, the tail laid out again whole by none.
+  assert.equal(extendGeometry([], undefined, true), true)
+  vertexPool.place(G.triangleAttributes(), true) // past the room: the pool doubles
+  destroyRetired(device)
+  assert.deepEqual(
+    [made.map((table) => table.freed), handed],
+    [[true], [undefined, undefined]],
+    'no table made by the stopped code, the one it made freed',
+  )
+})

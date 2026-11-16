@@ -36,9 +36,10 @@ function restReaches(rt: WebgpuPagesRuntime) {
  * found made by the next start, never compiled again); every root's reach given back
  * (`restReaches`), and the boxes the waves held on a sea's pages (`releaseWavePages`); its
  * deformation made at rest (`remakeDeformation`), no record, no track and no result left, the
- * float pool's tail laid out again whole over none (`placeDeformation`) — the float-pool blocks'
+ * code dropped: no frame encodes the stage, its next start loads it again; and the float pool's
+ * tail laid out again whole over none, by no code (`placeDeformation`) — the float-pool blocks'
  * table retired, the placements' records, the transparent spans and items pointed at their pages'
- * own vertices —; and the code dropped: no frame encodes the stage, its next start loads it again.
+ * own vertices.
  */
 export function restDeformation(rt: WebgpuPagesRuntime) {
   const { vis, gpu } = rt,
@@ -54,6 +55,7 @@ export function restDeformation(rt: WebgpuPagesRuntime) {
   restReaches(rt)
   if (vis.deformation) releaseWavePages(rt, vis.deformation)
   remakeDeformation(rt, true)
-  placeDeformation(rt, true)
+  // The code dropped before the tail is laid out: the pool keeps nothing of it (`noPooledRows`).
   vis.deformationCode = undefined
+  placeDeformation(rt, true)
 }
