@@ -32,7 +32,7 @@ pub(in crate::dag) fn welded_skinned(built: &mut Built, weld: SkinnedWeld) -> (V
     let point = |built: &Built, c: usize| point_f32(&built.positions, corners[c] as usize);
     let mut ranked: Vec<(f32, u32)> = (0..corners.len())
         .map(|c| {
-            // The reference's axes: glTF's `y` up is its `z`.
+            // The ranking's axes: glTF's `y` up is its `z`.
             let [x, y, z] = point(built, c);
             (rank_of([x, z, y]), c as u32)
         })

@@ -1,5 +1,4 @@
-//! The levels above an assembly's instances (`compiler/source/assembly.rs`), built as the
-//! reference builds them: the mesh's own clusters enter the reduction at level 0 beside the root of
+//! The levels above an assembly's instances (`compiler/source/assembly.rs`): the mesh's own clusters enter the reduction at level 0 beside the root of
 //! every instance — the one cluster its part's DAG ends in (`RootCover`), placed by the instance's
 //! transform, its error and ball taken through it —, and the levels above are built over them as
 //! over any DAG's level 0 (`levels.rs`, `coarsen_from`): the same groups and reductions, over
@@ -48,7 +47,7 @@ pub struct Climbed {
 
 /// The external edges of the clusters the climb starts over: those of the mesh's own — the first
 /// `own` — meet each other's, every corner of them a candidate, the ones another cluster's edge
-/// meets counted; an instance's root has none, as the reference's roots hold no external edge.
+/// meets counted; an instance's root has none.
 fn seed_edges(clusters: &[DagCluster], own: usize, welds: &welds::Welds) -> Vec<Vec<u8>> {
     let mut outer: Vec<Vec<u8>> = (clusters.iter().enumerate())
         .map(|(id, cluster)| vec![u8::from(id < own); cluster.indices.len()])
