@@ -141,7 +141,7 @@ export interface SlotGate {
 
 /** What a module behind a row of the renderer's pass slots starts and stops — the path tracer's,
  *  the volumes', the decals', the subsurface scattering's, the sampled lighting's, the water's, the
- *  ambient occlusion's, the hair strands' —: its life (`createSlotLife`), its gate
+ *  ambient occlusion's, the hair strands', the fog's —: its life (`createSlotLife`), its gate
  *  on the world's sessions written as the module runs, each call harmless where the gate already
  *  stands so. Declared here, beside the hooks that call it, as the physics' is. */
 export interface SlotLife extends ModuleLife {
@@ -228,6 +228,8 @@ type Lives = {
   ambientOcclusion: SlotLife | undefined
   /** The life of the world's hair strands (`SlotLife`), given with the world's modules. */
   hair: SlotLife | undefined
+  /** The life of the world's fog volumes (`SlotLife`), given with the world's modules. */
+  fog: SlotLife | undefined
   /** The life of the world's deformation (`DeformationLife`), given with the world's modules. */
   deformation: DeformationLife | undefined
   /** The stop of the world's ragdoll fits (`CompilerLife`), made with the world's modules. */
@@ -278,7 +280,7 @@ type StartedLife =
  *  the only switch of the world's physics' life (`PhysicsLife`), bound before any word on the
  *  module is written, and of its particles', its listener's, its path tracer's, its volumes', its
  *  decals', its subsurface scattering's, its sampled lighting's, its water's, its ambient
- *  occlusion's and its hair strands' lives (`ParticlesLife`, `AudioLife`, `SlotLife`), of the
+ *  occlusion's, its hair strands' and its fog's lives (`ParticlesLife`, `AudioLife`, `SlotLife`), of the
  *  stop of its ragdoll fits (`CompilerLife`) and of its deformation's life (`DeformationLife`),
  *  given with the world's modules, before their first start. */
 const lifeHooks = (
@@ -294,6 +296,7 @@ const lifeHooks = (
     | 'water'
     | 'ambientOcclusion'
     | 'hair'
+    | 'fog'
     | 'compiler'
     | 'deformation',
 ): ModuleHooks<Context, Run> => ({
@@ -444,6 +447,8 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   ambientOcclusion: false,
   // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   hair: false,
+  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
+  fog: false,
 }
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
@@ -571,6 +576,9 @@ interface ModulesHost {
   /** The life of the world's hair strands (`createSlotLife`), which the hair module starts and
    *  stops, given here for the same reason. */
   hair?: SlotLife
+  /** The life of the world's fog volumes (`createSlotLife`), which the fog module starts and
+   *  stops, given here for the same reason. */
+  fog?: SlotLife
 }
 
 /** What the modules of a world made with `host` start with: no world nor panel for the stats yet,
@@ -594,6 +602,7 @@ const contextOf = (host: ModulesHost, compiler: CompilerLife): Context => ({
     water: host.water,
     ambientOcclusion: host.ambientOcclusion,
     hair: host.hair,
+    fog: host.fog,
     deformation: host.deformation,
     compiler,
   },
@@ -627,24 +636,25 @@ const moduleHooks = (
   water: lifeHooks('water'),
   ambientOcclusion: lifeHooks('ambientOcclusion'),
   hair: lifeHooks('hair'),
+  fog: lifeHooks('fog'),
 })
 
 /**
  * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats, the
  * physics, the terrain, the particles, the audio, the animation, the effects, the benchmark, the
  * guides, the path tracing, the compiler, the volumes, the decals, the subsurface scattering, the
- * sampled lighting, the water, the deformation, the ambient occlusion and the hair —, their
+ * sampled lighting, the water, the deformation, the ambient occlusion, the hair and the fog —, their
  * layered options (the scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
  * no lights and no parts, the stats no collector, the physics no session, the terrain no component
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
  * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
  * theirs on the GPU, the benchmark no run, no worker nor code fetched, the guides nothing drawn,
- * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler no fit under way, a world holding nothing else of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched, the sampled lighting nothing drawn, held nor fetched, its lights walked, the water nothing shaded, held nor fetched, the deformation no record, result nor pass, its models drawn at rest, the ambient occlusion nothing drawn, held nor fetched, the lighting applying none, the hair no strand drawn, read, held nor fetched. A change is applied at once; one that starts, updates or stops a module the frame draws —
+ * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler no fit under way, a world holding nothing else of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched, the sampled lighting nothing drawn, held nor fetched, its lights walked, the water nothing shaded, held nor fetched, the deformation no record, result nor pass, its models drawn at rest, the ambient occlusion nothing drawn, held nor fetched, the lighting applying none, the hair no strand drawn, read, held nor fetched, the fog no volume built and no local fog volume drawn, held nor fetched, the height fog's analytic law drawn all the same. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none
  * else does: the physics' switch draws nothing, a word that changes nothing nothing. The modules
  * on by default (the terrain, the particles, the audio, the animation, the effects, the benchmark,
  * the guides, the compiler, the volumes, the decals, the subsurface scattering, the water, the
- * deformation, the ambient occlusion, the hair) start as
+ * deformation, the ambient occlusion, the hair, the fog) start as
  * the world's modules are made, before any word: none holds anything yet, so their start builds
  * nothing and fetches nothing, and a word that switches one off later stops it.
  */

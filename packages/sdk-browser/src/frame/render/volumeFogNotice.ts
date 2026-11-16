@@ -15,7 +15,7 @@ export const VOLUME_UNSEEN = {
   noFog: 'the scene has no height fog (the sky module’s heightFog)',
   noVolume: 'its height fog has no volume (heightFog.volumetric)',
   turnedOff:
-    'the run builds no volume (fogEnabled, volumetricFogQuality, or a volume reaching nowhere)',
+    'the run builds no volume (the fog module, fogEnabled, volumetricFogQuality, or a volume reaching nowhere)',
 } as const
 
 /** @internal Why the objects of the volume are seen nowhere under the scene's height fog `fog`,

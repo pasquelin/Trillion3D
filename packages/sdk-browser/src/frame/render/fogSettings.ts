@@ -6,6 +6,7 @@ import {
 import { shownHeightFog } from '../../../../sdk-core/src/scene/core/fog.ts'
 import type { ResolvedHeightFog } from '../../../../sdk-core/src/scene/core/fogHeight.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { fogRuns } from '../../modules/fog/world/engine.ts'
 
 /** The fog's run-time settings, as this image reads them (`fogSettingsOf`): one object, rewritten. */
 const resolved = {} as VolumetricFogValues
@@ -22,11 +23,14 @@ export const sceneShownFog = (rt: Pick<WebgpuPagesRuntime, 'lights'>) =>
   shownHeightFog(rt.lights.store.environment?.fog)
 
 /** The medium of the volume the scene's fog `fog` builds in a view that shows it: its own, unless the
- *  run holds the quality `off`, draws no fog or the volume reaches nowhere; none where the scene has
- *  no volume, whose run's settings are not read. */
+ *  fog module is off (`fogRuns`), the run holds the quality `off`, draws no fog or the volume
+ *  reaches nowhere; none where the scene has no volume, whose run's settings are not read. Every
+ *  reader of the volume asks it — the volume, the sun's light function drawn for it, the light
+ *  grid's lists behind the surfaces, the sampled lighting of its lights, the translucency volume
+ *  it reads, the fog's row of the pass slots —, so the module off, none of them builds for it. */
 export function sceneMedium(rt: WebgpuPagesRuntime, fog: ResolvedHeightFog) {
   const medium = fog.volumetric
-  if (!medium || medium.farEnd <= 0) return undefined
+  if (!medium || medium.farEnd <= 0 || !fogRuns(rt.context)) return undefined
   const settings = fogSettingsOf(rt)
   return settings.fogEnabled && settings.volumetricFogQuality !== 'off' ? medium : undefined
 }
