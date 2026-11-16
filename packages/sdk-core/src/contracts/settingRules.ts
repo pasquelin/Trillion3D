@@ -468,7 +468,9 @@ export const settingsRecord = <T extends SettingRules>(rules: T) =>
   resolveSettingsInto(
     rules,
     {},
-    Object.fromEntries(Object.keys(rules).map((name) => [name, null])) as SettingValues<T>,
+    Object.fromEntries(
+      Object.keys(rules).map((name): [string, SettingValue | null] => [name, null]),
+    ) as SettingValues<T>,
   )
 
 /** The reader of the settings of the rules by field `rules` a runtime's context holds: `read(rt,
