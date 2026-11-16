@@ -8,8 +8,9 @@ its pose — its eye past 100 m (across its axis for an orthographic one) or an 
 since the last frame entry (`camera/cameraJump.ts`) —, which drops every history of the view at once.
 
 A still view is drawn until every history pixel holds its most samples, 16 at the display's
-resolution and 4 at twice it (`taaConverged`, `historySampleLaws`), then held (`taaConverging`,
-`frame/loop/hold.ts`); a session opened with `drawConverged` keeps drawing. An image whose offsets
+resolution and 4 at twice it (`taaConverged`, `historySampleLaws`), and its history has forgotten
+the view before at the reach its still pixels are given (`taaForgettingImages`, [A still pixel's
+longer reach](#a-still-pixels-longer-reach)), then held (`taaConverging`, `frame/loop/hold.ts`); a session opened with `drawConverged` keeps drawing. An image whose offsets
 sway with a moving clock is not still (`imageStill`): its history converges on nothing while that
 clock runs, and each of its images is drawn for the clock (`graphsAnimated`), not for the history
 (`offsetsMoving`); the clock stood, the history converges on the still images.
@@ -151,17 +152,26 @@ a wire's against the sky, a mullion's against the glass. That is one shimmer of 
 still view, the history update's, not the lighting's; the other, the shading rejection's cut of
 detail under a render texel, is under "A still quad's history".
 
-On an image where something moves (`TaaView.layers.z`; a still image's view is held once its history
-is whole, `taaConverged`), a pixel whose history is whole, that slides under `STILL_SLIDE` (a 1024th
-of a pixel an image) and is no pixel animation weighs up to `STILL_HISTORIES`, four, whole histories
-(`stillReach`, `view.layers.w`): its colour keeps accumulating toward the cycle's mean, moved four
-times less an image. The reach grows as the camera stands (`TaaFrameState.stood`, `stillReachOf`):
-none until a history has filled (`taaHistoryImages`), four once one has forgotten the view before
-(`taaForgettingImages`), so the softer samples the camera's motion left fade as fast as before. What
-stays:
+On every image under a camera that stood, still or not, a pixel whose history is whole, that slides
+under `STILL_SLIDE` (a 1024th of a pixel an image) and is no pixel animation weighs up to
+`STILL_HISTORIES`, four, whole histories (`stillReach`, `view.layers.w`): its colour keeps
+accumulating toward the cycle's mean, moved four times less an image. The reach grows as the camera
+stands (`TaaFrameState.stood`, `stillReachOf`): none until a history has filled (`taaHistoryImages`),
+four once a history of one has forgotten the view before, so the softer samples the camera's motion
+left fade as fast as before.
 
-- a moving pixel, a pixel animation, a history still filling and a still image: updated as before,
-  bit for bit;
+A still view is held once its history has forgotten the view before at the reach its images gave it
+(`taaForgettingImages`): a sample at a reach of `R` histories forgets `ln(1 + 1/(16R)) / ln(1 + 1/16)`
+of what one of a history of one forgets, each image at the reach the images its camera stood give
+it, from those it had stood at the image that began the still run (`TaaFrameState.reachFrom`), until
+they weigh the samples a history of one forgets in (`imagesToForget`), at the end of a cycle. At half
+the display's side that is 370 images at a history of one, 999 for a run begun as the camera stopped
+and 1443 for one begun under a camera that stood past the reach's growth (`reachForgetting.test.ts`);
+held at a history of one's count, a view at the full reach kept a quarter of the view before, which
+a world opened on the view does not have. Still images until then are drawn as before, each at the
+cost of any image; the hold comes up to four times later. What stays:
+
+- a moving pixel, a pixel animation and a history still filling: updated as before, bit for bit;
 - the rejection: the history weighs at most `(1 − b) / b` of the image's weight, so a change the
   analysis rejects is taken as fast as before;
 - the validity: one whole history at most, as the hold and the next image read it;
