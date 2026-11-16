@@ -202,7 +202,13 @@ fn inverseRows(@builtin(workgroup_id) at:vec3u,@builtin(local_invocation_index) 
  * THE FOURIER TRANSFORM OF A CONVOLUTION, three passes, a workgroup to a line, a line held in
  * workgroup memory (`maxLine` values of two floats at most) and transformed in place, a thread for
  * `maxLine / 256` of its values:
- * A line holds four real channels, taken two by two as one complex signal each (red + i green, blue
+ * - `forwardRows` transforms the lines of an image along the first direction, each texel loaded
+ *   with no negative or missing light and, where the transform boosts, its bright pixels boosted:
+ *   a pixel whose luminance in the exposed radiance, `luminance · exposure`, is over `lift.x` — the
+ *   boost's luminance weighs the channels by 0.2126, 0.7152 and 0.0722 (`PRE_FILTER_LUMA`),
+ *   not the engine's, which the kernel's centre reads — takes
+ *   `lift.z · (luminance − lift.x) + lift.x`, at most `lift.y`; its colour is scaled by the ratio,
+ *   its coverage kept, a pixel of no luminance left alone. A line holds four real channels, taken two by two as one complex signal each (red + i green, blue
  *   + i alpha): the transform of a real signal is its own conjugate turned about the middle, so the
  *   transforms of both channels are read off the one transform. They are stored half a spectrum,
  *   from 0 to the middle included, a plane for each channel, a row of the plane for each line.

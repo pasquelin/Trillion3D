@@ -193,7 +193,9 @@ interface ConvolutionAsk {
 }
 
 /**
- * The plan of a convolution of the image `ask.view`, as the settings ask.
+ * The plan of a convolution of the image `ask.view`, as the settings ask. Where a line would be longer than the
+ * workgroup memory, it lowers the fraction of the image the convolution runs at until the lines and the buffers it
+ * needs fit the device (`ConvolutionLimits`), which keeps the glow whole and a little softer.
  */
 export function planConvolution(ask: ConvolutionAsk, limits: ConvolutionLimits): ConvolutionPlan {
   let fraction = convolutionFraction(ask.percent, ask.view, limits)

@@ -54,6 +54,7 @@ export const scattersOver = (
   layer?: Layer,
 ) => plan.convolutions.some((c) => c.scatter && (!layer || c.layer === layer))
 
+/** The convolutions an image gathers. */
 export function convolutionsFor(settings: DepthOfFieldValues, layers: Layers): Convolution[] {
   const { rings, recombine, scatter, gathers, bokeh } = layers
   const postfilter = settings.depthOfFieldPostfilter !== 'none'
