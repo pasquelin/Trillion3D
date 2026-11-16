@@ -70,8 +70,8 @@ async function traced({ rt, gpu }: Session) {
   const group = gpu.bindGroups
     .filter(({ label }) => label === 'Trillion3D traced translucency trace')
     .at(-1)
-  const bound = (binding: number) =>
-    group?.entries.find((entry) => entry.binding === binding)?.resource
+  const entries = Array.from(group?.entries ?? [])
+  const bound = (binding: number) => entries.find((entry) => entry.binding === binding)?.resource
   return {
     drew,
     lights: (bound(TRACE_TRACED_FOG.lights) as GPUBufferBinding | undefined)?.buffer,
@@ -91,8 +91,8 @@ async function assertOwnInputs(session: Session) {
 }
 
 test('the reflections off, the see-through surfaces traced: they read their own lights and fog', async (t) => {
-  const context = { reflectionQuality: 'off', rayTracedTranslucency: 'on' } as const
-  const session = litSession(context, undefined, GRANTS)
+  const context = { reflectionQuality: 'off', rayTracedTranslucency: 'on' }
+  const session = litSession(context as never, undefined, GRANTS)
   t.after(() => session.close())
   await session.backend.prepare()
   await draw(session.backend, 2)
@@ -101,7 +101,7 @@ test('the reflections off, the see-through surfaces traced: they read their own 
 
 test("the module turned on while the trace's kernels compile: the see-through surfaces read their own lights and fog", async (t) => {
   const gate = { drawn: false }
-  const context = { rayTracedTranslucency: 'on', reflectionsGate: gate } as const
+  const context = { rayTracedTranslucency: 'on', reflectionsGate: gate }
   const session = litSession(context as never, undefined, GRANTS)
   t.after(() => session.close())
   await session.backend.prepare()
