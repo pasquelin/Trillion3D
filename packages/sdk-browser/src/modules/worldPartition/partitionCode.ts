@@ -35,7 +35,7 @@ import type { WorldParts } from '../../session/world/worldParts.ts'
 import type { StreamingCellEvent } from '../../geometry/partition/cellEvents.ts'
 import type { PartitionFeed, SourceRecord } from '../../geometry/partition/sourceFeed.ts'
 import type { PartitionSource, StreamingGrid, WorldPartition } from '../../api/partitionFamily.ts'
-import { refusePartitionOff } from './world/engine.ts'
+import { refusePartitionOff } from './world/word.ts'
 
 /** The world a handle writes through: its feed, moved at each write, and its next frame asked; its
  *  modules, which the refusal of a write that streams names who holds the module off by (`refusePartitionOff`). */
