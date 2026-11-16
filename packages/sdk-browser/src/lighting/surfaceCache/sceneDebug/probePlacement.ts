@@ -5,7 +5,7 @@ import { autoKernel } from '../../../gpu/core/computeStages.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { ScreenProbeResources } from '../../../modules/bounce/engine.ts'
 import type { ScreenProbeGeometry } from '../../bounce/screen/screenProbeLayout.ts'
-import { gpuLineColor, gpuLineSink, type GpuLines } from './gpuLines.ts'
+import { bindBuffer, gpuLineColor, gpuLineSink, type GpuLines } from './gpuLines.ts'
 
 /**
  * THE SCREEN PROBES' PLACEMENT over the image (`screenProbeGatherDebugProbePlacement`): a thread for each probe of the atlas that stands on a lit pixel appends a small quad at the
@@ -77,22 +77,30 @@ export function encodeProbePlacement(
   size: readonly [number, number],
   mode: 1 | 2 | 3,
 ) {
-  uints.set([geometry.tilesX, geometry.uniform, geometry.maxAdaptive, mode])
+  uints[0] = geometry.tilesX
+  uints[1] = geometry.uniform
+  uints[2] = geometry.maxAdaptive
+  uints[3] = mode
   // The probes' pixels are the image's: scaled to the display's, the quad round each.
-  const scale = [size[0] / geometry.width, size[1] / geometry.height]
-  floats.set([scale[0]!, scale[1]!, QUAD, QUAD, CROSS, NORMAL], 4)
+  floats[4] = size[0] / geometry.width
+  floats[5] = size[1] / geometry.height
+  floats[6] = QUAD
+  floats[7] = QUAD
+  floats[8] = CROSS
+  floats[9] = NORMAL
+  // The kernel's bindings, kept with the lines and written in place: its group kept with them.
+  const held = lines.bindings('placement')
+  bindBuffer(held, 0, lines.uniform('placement', words))
+  held.list[1] = resources.info[turn]
+  held.list[2] = resources.normal
+  bindBuffer(held, 3, resources.pixels)
+  bindBuffer(held, 4, resources.counts)
+  bindBuffer(held, 5, lines.lines)
+  bindBuffer(held, 6, lines.count)
   lines.run(
     encoder,
     kernel(device),
-    [
-      { buffer: lines.uniform('placement', words) },
-      resources.info[turn],
-      resources.normal,
-      { buffer: resources.pixels },
-      { buffer: resources.counts },
-      { buffer: lines.lines },
-      { buffer: lines.count },
-    ],
+    held.list,
     ceilDiv(geometry.uniform + geometry.maxAdaptive, WORKGROUP),
   )
 }

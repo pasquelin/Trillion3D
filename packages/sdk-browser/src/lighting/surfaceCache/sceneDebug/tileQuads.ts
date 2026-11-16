@@ -9,7 +9,7 @@ import {
   integrateTiles,
   type ScreenProbeGeometry,
 } from '../../bounce/screen/screenProbeLayout.ts'
-import { gpuLineColor, gpuLineSink, type GpuLines } from './gpuLines.ts'
+import { bindBuffer, gpuLineColor, gpuLineSink, type GpuLines } from './gpuLines.ts'
 
 /**
  * THE INTEGRATION'S TILES over the image (`screenProbeTileDebugMode`): a thread for each tile of each mode's list appends the pixels the tile covers as a quad filled half
@@ -60,18 +60,21 @@ export function encodeTileQuads(
   size: readonly [number, number],
 ) {
   const tiles = integrateTiles(geometry, downsample)
-  uints.set([tiles, downsample])
-  floats.set([size[0] / geometry.width, size[1] / geometry.height], 4)
+  uints[0] = tiles
+  uints[1] = downsample
+  floats[4] = size[0] / geometry.width
+  floats[5] = size[1] / geometry.height
+  // The kernel's bindings, kept with the lines and written in place: its group kept with them.
+  const held = lines.bindings('tiles')
+  bindBuffer(held, 0, lines.uniform('tiles', words))
+  bindBuffer(held, 1, resources.tileList)
+  bindBuffer(held, 2, resources.tileArgs)
+  bindBuffer(held, 3, lines.lines)
+  bindBuffer(held, 4, lines.count)
   lines.run(
     encoder,
     kernel(device),
-    [
-      { buffer: lines.uniform('tiles', words) },
-      { buffer: resources.tileList },
-      { buffer: resources.tileArgs },
-      { buffer: lines.lines },
-      { buffer: lines.count },
-    ],
+    held.list,
     ceilDiv(tiles, WORKGROUP),
     INTEGRATE_TILE_MODE_COUNT,
   )
