@@ -215,6 +215,21 @@ export const RENDERER_MODULES = [
     folders: ['packages/sdk-browser/src/modules/bounce/', 'packages/sdk-core/src/modules/bounce/'],
     held: true,
   },
+  // The shadows — the shadow maps, the classic atlas and the field shadows, the capsule, contact,
+  // first-person, per-object and ray-traced shadows —, behind the renderer's pass slots too, ahead
+  // of their descriptor: their code the `shadows` family. Their door the renderer's (`engine.ts`:
+  // their row, the fetch of their code, the preparation's wait for it and the reading of it the
+  // renderer calls where it called it before, and the types of what the lighting, the frame, the
+  // blends and the other modules hold for them); tests read the rest through the kits
+  // (`kit.fixture.ts`, `vsm/kit.fixture.ts`). The read side stays in `lighting/shadows/`,
+  // `lighting/capsuleShadows/` and `lighting/contactShadow/`. Not held yet: the transparents' draw
+  // of the per-object shadows reads the casters' feed (`blend/objectShadow/`), and the displaced
+  // relief's, the water's and the hair strands' code read the maps' texts and passes, in place.
+  {
+    name: 'shadows',
+    folders: ['packages/sdk-browser/src/modules/shadows/'],
+    held: false,
+  },
   // The rect light pictures, the atlas the rectangle lights' pictures are drawn into: their passes
   // drawn inside the lights' step, their code riding with the renderer. Their doors the renderer's
   // (`engine.ts`), which the light profiles' resources, the fog's inputs and the atlas's debug view
