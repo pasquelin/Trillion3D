@@ -142,7 +142,7 @@ export const MODEL_READERS: Readonly<Record<string, Reader>> = {
   cloudFog: seeThrough,
   dither: masked,
   translucentShadow: seeThroughLit,
-  translucencyLighting: seeThroughLit,
+  litFrom: seeThroughLit,
   normalCurvature: lighted,
   subsurfaceOpacity: thinOpacity,
   subsurfaceProfile: lighted,

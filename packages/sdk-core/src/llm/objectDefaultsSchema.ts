@@ -34,12 +34,24 @@ import { MATERIAL_READS } from './materialReads.ts'
 // declaration, never code copied.
 // jscpd:ignore-start
 /**
- * A row without
+ * The default and the schema of every field a form draws of the engine's objects — a material, a
+ * light, a camera, a mesh, a spline mesh, a physics body's options, the physics world's, the running
+ * physics' fields by name (`PhysicsFields`, `Fields.physics`: the options read once are not),
+ * a sound and its settings, an audio volume, the listener, a sound class's mix, the world's clock
+ * (`world.clock`), a character's body,
+ * head and arm camera (`world.controls` of kind `character`), a possessed avatar's arm camera
+ * (`Avatar.arm`), each effect pass
+ * (`world.effects`) —, per kind: what a fresh object of each kind holds, as Unreal's class default
+ * objects hold it, read off the objects the engine's own factories make (`material[kind]()`,
+ * `light[kind]()`, a mesh of each primitive, `effect[pass]()`). A row without
  * a kind is the plain kind's (`types`), every kind's but where a row of that kind says otherwise;
  * a kind's own parameters (a physical material's `ior`) are rows of that kind alone. A colour is
  * its linear `[r, g, b]` (`format`); `null` is a field the fresh object leaves unset, whose
  * value the engine derives as its description says, and `resolved` is that value where the fresh
- * object alone determines it, read off the function the engine resolves it with.
+ * object alone determines it, read off the function the engine resolves it with. `fields` gives
+ * each field's kind, names, bounds and meaning, read from its declaration as Unreal's reflection
+ * reads a property's: what the fields by name read and write, loaded once (`await fields()`),
+ * then at the call (`set(target, name, value)`, `get(target, name)`), the last write winning.
  * `reads` gives what each kind of material reads of those fields and of its maps
  * (`MATERIAL_READS`).
  */
@@ -141,7 +153,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Material', field: 'cloudFog', default: false },
     { type: 'Material', field: 'computeFogPerPixel', default: false },
     { type: 'Material', field: 'contactShadows', default: false },
-    { type: 'Material', field: 'translucencyLighting', default: 'volumetricNonDirectional' },
+    { type: 'Material', field: 'litFrom', default: 'volumeAmbient' },
     { type: 'Material', field: 'translucencyPass', default: 'afterDepthOfField' },
     { type: 'Material', field: 'translucentLocalLightShadow', default: false },
     { type: 'Material', field: 'translucentLocalLightShadowQuality', default: 0 },
@@ -983,13 +995,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       contactShadows: {
         type: 'boolean',
         description:
-          "Whether the lights cast contact shadows on a see-through surface lit with `translucencyLighting: 'forward'` or a transmissive one: a short ray from each pixel toward each light through the opaque scene's depth (never a water's), a ray a light in every pixel.",
+          "Whether the lights cast contact shadows on a see-through surface lit with `litFrom: 'lights'` or a transmissive one: a short ray from each pixel toward each light through the opaque scene's depth (never a water's), a ray a light in every pixel.",
       },
-      translucencyLighting: {
+      litFrom: {
         type: 'string',
-        enum: ['forward', 'volume', 'volumetric', 'volumetricNonDirectional'],
+        enum: ['lights', 'volumeSurface', 'volumeMedium', 'volumeAmbient'],
         description:
-          "How the lights light a see-through surface: `'volumetricNonDirectional'` (the default), read from the translucent light volume (`translucentLightVolume`, a field of the light around the camera) as a medium with no direction; `'volumetric'`, as a medium; `'volume'`, as a surface; `'forward'`, each light evaluated for the pixel. A material imported from a scene file is given `'volume'`, or `'forward'` where it transmits.",
+          "How the lights light a see-through surface: `'volumeAmbient'` (the default), read from the translucent light volume (`translucentLightVolume`, a field of the light around the camera) as a medium with no direction; `'volumeMedium'`, as a medium; `'volumeSurface'`, as a surface; `'lights'`, each light evaluated for the pixel. A material imported from a scene file is given `'volumeSurface'`, or `'lights'` where it transmits.",
       },
       translucencyPass: {
         type: 'string',
@@ -2354,7 +2366,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       tile: {
         type: 'boolean',
         description:
-          "Copies of the source laid end to end along each segment, as many as its length holds — 20 at most, each stretched a little to fit; `false`, one copy stretched over each segment.",
+          'Copies of the source laid end to end along each segment, as many as its length holds — 20 at most, each stretched a little to fit; `false`, one copy stretched over each segment.',
       },
       scaleHeight: {
         type: 'boolean',
@@ -2580,7 +2592,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       maxAngularVelocity: {
         type: 'number',
         description:
-          "Fastest the body spins, rad/s: a faster spin is cut to it each step; above 0. Set when the body is made. 20π by default, ten turns a second.",
+          'Fastest the body spins, rad/s: a faster spin is cut to it each step; above 0. Set when the body is made. 20π by default, ten turns a second.',
         unit: 'radiansPerSecond',
         nullable: true,
       },
@@ -2860,10 +2872,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     },
     Sound: {
       type: { type: 'string', description: "The kind of node, `'Sound'`." },
-      autoplay: {
-        type: 'boolean',
-        description: 'Whether it starts as soon as it enters a world.',
-      },
+      autoplay: { type: 'boolean', description: 'Whether it starts as soon as it enters a world.' },
       loop: {
         type: 'boolean',
         description: 'Whether it plays again from its start once at its end.',
@@ -4022,27 +4031,27 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armInheritPitch: {
         type: 'boolean',
         description:
-          "Whether the arm takes its pitch from the look or its parent; false holds it level, or at `armPitch`. True by default.",
+          'Whether the arm takes its pitch from the look or its parent; false holds it level, or at `armPitch`. True by default.',
       },
       armInheritYaw: {
         type: 'boolean',
         description:
-          "Whether the arm takes its yaw from the look or its parent; false holds it facing −z. True by default.",
+          'Whether the arm takes its yaw from the look or its parent; false holds it facing −z. True by default.',
       },
       armInheritRoll: {
         type: 'boolean',
         description:
-          "Whether the arm takes its roll from the look or its parent; false holds it upright. True by default.",
+          'Whether the arm takes its roll from the look or its parent; false holds it upright. True by default.',
       },
       armCollision: {
         type: 'boolean',
         description:
-          "With physics: whether the arm shortens so that the camera stops short of what blocks `armProbeChannel`; true by default.",
+          'With physics: whether the arm shortens so that the camera stops short of what blocks `armProbeChannel`; true by default.',
       },
       armProbeRadius: {
         type: 'number',
         description:
-          "Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default.",
+          'Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default.',
         unit: 'metres',
       },
       armProbeChannel: {
@@ -4058,12 +4067,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armLagSpeed: {
         type: 'number',
         description:
-          "With `armLag`: how fast the origin catches up, per second; 10 by default, 0 at once.",
+          'With `armLag`: how fast the origin catches up, per second; 10 by default, 0 at once.',
       },
       armLagMaxDistance: {
         type: 'number',
         description:
-          "With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none.",
+          'With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none.',
         unit: 'metres',
       },
       armRotationLag: {
@@ -4074,7 +4083,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armRotationLagSpeed: {
         type: 'number',
         description:
-          "With `armRotationLag`: how fast the rotation catches up, per second; 10 by default, 0 at once.",
+          'With `armRotationLag`: how fast the rotation catches up, per second; 10 by default, 0 at once.',
       },
       armLagSubstepping: {
         type: 'boolean',
@@ -4084,7 +4093,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armLagMaxTimeStep: {
         type: 'number',
         description:
-          "The longest sub-step of a lag, seconds, at least 1/200 at each write; 1/60 by default.",
+          'The longest sub-step of a lag, seconds, at least 1/200 at each write; 1/60 by default.',
         unit: 'seconds',
       },
       armDrawLagMarkers: {
@@ -4144,27 +4153,27 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armInheritPitch: {
         type: 'boolean',
         description:
-          "Whether the arm takes its pitch from the look or its parent; false holds it level, or at `armPitch`. True by default.",
+          'Whether the arm takes its pitch from the look or its parent; false holds it level, or at `armPitch`. True by default.',
       },
       armInheritYaw: {
         type: 'boolean',
         description:
-          "Whether the arm takes its yaw from the look or its parent; false holds it facing −z. True by default.",
+          'Whether the arm takes its yaw from the look or its parent; false holds it facing −z. True by default.',
       },
       armInheritRoll: {
         type: 'boolean',
         description:
-          "Whether the arm takes its roll from the look or its parent; false holds it upright. True by default.",
+          'Whether the arm takes its roll from the look or its parent; false holds it upright. True by default.',
       },
       armCollision: {
         type: 'boolean',
         description:
-          "With physics: whether the arm shortens so that the camera stops short of what blocks `armProbeChannel`; true by default.",
+          'With physics: whether the arm shortens so that the camera stops short of what blocks `armProbeChannel`; true by default.',
       },
       armProbeRadius: {
         type: 'number',
         description:
-          "Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default.",
+          'Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default.',
         minimum: 0,
         unit: 'metres',
       },
@@ -4181,13 +4190,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armLagSpeed: {
         type: 'number',
         description:
-          "With `armLag`: how fast the origin catches up, per second; 10 by default, 0 at once.",
+          'With `armLag`: how fast the origin catches up, per second; 10 by default, 0 at once.',
         minimum: 0,
       },
       armLagMaxDistance: {
         type: 'number',
         description:
-          "With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none.",
+          'With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none.',
         minimum: 0,
         unit: 'metres',
       },
@@ -4199,7 +4208,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armRotationLagSpeed: {
         type: 'number',
         description:
-          "With `armRotationLag`: how fast the rotation catches up, per second; 10 by default, 0 at once.",
+          'With `armRotationLag`: how fast the rotation catches up, per second; 10 by default, 0 at once.',
         minimum: 0,
       },
       armLagSubstepping: {
@@ -4210,7 +4219,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armLagMaxTimeStep: {
         type: 'number',
         description:
-          "The longest sub-step of a lag, seconds, at least 1/200 at each write; 1/60 by default.",
+          'The longest sub-step of a lag, seconds, at least 1/200 at each write; 1/60 by default.',
         minimum: 0.005,
         unit: 'seconds',
       },

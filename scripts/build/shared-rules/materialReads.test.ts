@@ -45,7 +45,7 @@ test('an unlit kind reads no shading model, lighting or see-through lighting set
   const lighting = [
     'shadingModel',
     'normalCurvatureToRoughness',
-    'translucencyLighting',
+    'litFrom',
     'translucentLocalLightShadow',
     'translucentLocalLightShadowQuality',
     'contactShadows',
@@ -83,7 +83,7 @@ const SEE_THROUGH = [
   'twoSidedPasses',
   'translucencyPass',
   'transparentShadow',
-  'translucencyLighting',
+  'litFrom',
   'contactShadows',
   'translucentLocalLightShadow',
   'translucentLocalLightShadowQuality',

@@ -16,9 +16,9 @@ export type { AlphaMode, LinearRgb, Material, Side } from '../../sdk-core/src/co
 export type {
   AmbientOcclusionFrameMetrics,
   BounceFrameMetrics,
-  ViewProbeFrameMetrics,
   ShadowFrameMetrics,
   ToneTableFrameMetrics,
+  ViewProbeFrameMetrics,
 } from '../../sdk-core/src/contracts/shadowMetrics.ts'
 export type { AmbientOcclusionMethod } from '../../sdk-core/src/contracts/ambientOcclusionHorizon.ts'
 export type {
@@ -64,7 +64,7 @@ export type { JobProgress, JobSnapshot, JobStatus } from '../../sdk-core/src/run
 export { createModuleManager } from '../../sdk-core/src/modules/manager.ts'
 export type { ModuleHooks, ModuleManager } from '../../sdk-core/src/modules/manager.ts'
 export { createSceneRoot, SceneRoot } from '../../sdk-core/src/scene/core/root.ts'
-export type { MarkedDepthStencilWriteMask } from '../../sdk-core/src/contracts/markedDepthAbi.ts'
+export type { CubeCaptureShape } from '../../sdk-core/src/scene/cubeCapture/contracts.ts'
 export type { CutOptions } from '../../sdk-core/src/contracts/cutOptions.ts'
 export type {
   DagReport,
@@ -173,6 +173,7 @@ export {
   PREVIEW_BASE,
   TEXTURE_PREVIEW_VERSION,
 } from '../../sdk-core/src/contracts/writtenFormats.ts'
+export type { MarkedDepthStencilWriteMask } from '../../sdk-core/src/contracts/markedDepthAbi.ts'
 export type { MaterialDomain, VolumeMaterial } from '../../sdk-core/src/contracts/volumeMaterial.ts'
 export type { MaterialShadingModel } from '../../sdk-core/src/world/material/shadingModel.ts'
 export type { NoiseFunction } from '../../sdk-core/src/world/material/graph/nodeSpecs.ts'
@@ -186,7 +187,6 @@ export type {
 } from '../../sdk-core/src/runtime/renderSettings.ts'
 export type { QualityLevel } from '../../sdk-core/src/runtime/qualityLevels.ts'
 export type { QualityPreset, ResolutionMode } from '../../sdk-core/src/runtime/qualityNames.ts'
-export type { CubeCaptureShape } from '../../sdk-core/src/scene/cubeCapture/contracts.ts'
 export type {
   ReflectionFrameMetrics,
   ReflectionSceneEnded,

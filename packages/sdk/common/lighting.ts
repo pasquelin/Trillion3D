@@ -15,6 +15,7 @@ export type {
   SceneLight,
   SceneLightingView,
 } from '../../sdk-core/src/scene/light/contracts.ts'
+export type { BasicLightEntry } from '../../sdk-core/src/scene/light/simpleLights.ts'
 export {
   BOUNCE_MAX_LEVELS,
   BOUNCE_SETTINGS,
@@ -39,9 +40,7 @@ export type { LightingCapabilities } from '../../sdk-core/src/scene/light/capabi
 export type { LightRangeView } from '../../sdk-core/src/scene/light/drawRange.ts'
 export type { LightShadowView } from '../../sdk-core/src/scene/light/shadowedBits.ts'
 export type { RayTracingTree } from '../../sdk-core/src/lighting/rayTracingTree.ts'
-export type { ViewProbeLevel } from '../../sdk-core/src/bounce/viewProbeLevels.ts'
 export { SHADOW_PAGE } from '../../sdk-core/src/scene/light/shadow/sunEntries.ts'
-export type { BasicLightEntry } from '../../sdk-core/src/scene/light/simpleLights.ts'
 export type {
   SubsurfaceImplementation,
   SubsurfaceProfile,
@@ -54,3 +53,4 @@ export type {
   ToonProfileInput,
 } from '../../sdk-core/src/lighting/toonProfile/profile.ts'
 export { validateSceneLight } from '../../sdk-core/src/scene/light/validate.ts'
+export type { ViewProbeLevel } from '../../sdk-core/src/bounce/viewProbeLevels.ts'
