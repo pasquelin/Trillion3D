@@ -279,7 +279,7 @@ function programsOf(
 }
 
 /** Whether the clouds this view would draw are ready, read while the sky is not shown
- *  (`skyShown`): none to draw, or the material's textures generated, the air built and every
+ *  (`skyShown`): none to draw or none this image can draw, or the material's textures generated, the air built and every
  *  program they want compiled or refused — asked now, off the frame, as an image would (`cloudProgramsReady`).
  *  Nothing is drawn, nor any of the view's images made; what they want is written into the
  *  runtime's own record (`hiddenWantedOf`). Read only by an image that awaits the landing
@@ -291,9 +291,12 @@ function cloudsReady(
   part: CloudPart | undefined,
   stands: ReturnType<typeof cloudAirOf>,
 ) {
-  if (!part) return true
+  // None to draw, or none this image can draw — it shows no lit scene, or an atmosphere it does
+  // not draw (`cloudAirOf`) —: they hold the landing back no more, and swap in as they land once
+  // an image draws them (`cloudDrawnWith`).
+  if (!part || !stands) return true
   const { gpu, lights } = rt
-  if (!stands || !skyStateOf(rt)?.material?.entries || !gpu.deferred || !lights.buffer) return false
+  if (!skyStateOf(rt)?.material?.entries || !gpu.deferred || !lights.buffer) return false
   if (stands === 'air' && !gpu.atmosphere?.ready) return false
   const airless = stands === 'airless'
   const w = wantedOf(rt, device, part, cam.perspective !== 0, airless, hiddenWantedOf(rt))
