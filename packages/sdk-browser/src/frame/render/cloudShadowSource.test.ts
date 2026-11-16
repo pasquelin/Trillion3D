@@ -14,7 +14,11 @@ import { materialEntries } from '../../modules/sky/clouds/materialEntries.fixtur
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { applySkyToRuntime, skyStateOf } from './encodeCloudsSky.ts'
 import { captureCloudsOf } from './captureCloudsState.ts'
-import { cloudShadowOf, encodeCloudShadow, setCloudShadowSource } from './encodeCloudShadow.ts'
+import { cloudShadowOf } from './encodeCloudShadow.ts'
+import {
+  encodeCloudShadow,
+  setCloudShadowSource,
+} from '../../modules/sky/clouds/encodeShadowMaps.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'
 import { cloudShadowSourceOf } from './skyModuleSources.ts'
 
