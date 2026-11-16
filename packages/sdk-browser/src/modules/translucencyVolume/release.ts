@@ -4,7 +4,6 @@
 // (`releaseSlotsHeld`). What the renderer holds of the volume whatever the code does — the stand-in
 // volume the blends bind, the view's words on it — stays; the programs on the session's handle of
 // the device stay with it, found made by the next volume that asks them.
-import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
 import { holdVolumeMarks } from '../../blend/radianceMark.ts'
@@ -22,7 +21,7 @@ export function releaseTranslucencyVolume(rt: WebgpuPagesRuntime) {
   const held = releaseEveryView(rt, (share) =>
     disposeTranslucencyVolume(share as WebgpuView['gpu'], device),
   )
-  const spheres = releaseTranslucencyVolumeSpheres(rt, (buffer) => retireOrDestroy(device, buffer))
+  const spheres = releaseTranslucencyVolumeSpheres(rt, device)
   if (device) holdVolumeMarks(rt, device, undefined)
   return held || spheres
 }
