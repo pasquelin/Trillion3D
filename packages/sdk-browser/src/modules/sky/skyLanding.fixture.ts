@@ -15,6 +15,7 @@ import { skyLightStandIn } from './skyLight/standIn.ts'
 import { skyShown } from './shown.ts'
 import { backdropDrawOf } from './frame/skyBackdrop.ts'
 import { createSkyGate } from './world/engine.ts'
+import { untag } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 
 export type Session = ReturnType<typeof litSession>
 
@@ -23,14 +24,17 @@ export const NO_LABEL = /(?!)/
 
 /** The asynchronous compiles of `session`'s device, compute and render: those whose label matches
  *  `held` (every labelled one by default) held from `hold` until `land`, those whose label matches
- *  `refused` (none by default) refused for good. A compile with no label is matched as the empty
- *  label. Given before its preparation makes its handle of the device, over its own compile. */
+ *  `refused` (none by default) refused for good. A label is read as the engine wrote it, without the
+ *  tag the session's handle joins to it (`untag`): a compile with no label, which the handle names
+ *  by its tag alone, is matched as the empty label. Given before its preparation makes its handle
+ *  of the device, over its own compile. */
 export function programsHeld({ gpu }: Session, held = /./, refused = NO_LABEL) {
   const { device } = gpu
   let holding = false
   let land = () => {}
   const landed = new Promise<void>((resolve) => (land = resolve))
-  const wait = async (label = '') => {
+  const wait = async (tagged: string | undefined) => {
+    const label = untag(tagged) ?? ''
     if (holding && refused.test(label)) throw new Error(`refused: ${label}`)
     if (holding && held.test(label)) await landed
   }
