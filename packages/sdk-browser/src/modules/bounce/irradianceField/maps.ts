@@ -6,7 +6,7 @@ import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
 import { POOL_ARGS } from '../../../lighting/bounce/pool/poolLayout.ts'
 import { POOL_ROW_PROBES } from '../../../lighting/bounce/atlas.ts'
-import type { AfterUpdate } from '../../../lighting/bounce/cache/radianceCache.ts'
+import type { AfterUpdate } from '../cache/radianceCache.ts'
 import {
   IRRADIANCE_BINDINGS,
   FIELD_OCCLUSION_FORMAT,

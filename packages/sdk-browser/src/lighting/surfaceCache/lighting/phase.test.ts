@@ -110,8 +110,8 @@ test('no pass turns its noise on an image count of its own, so that a view at re
   for (const path of [
     '../../bounce/probeRayWgsl.ts',
     '../../bounce/cache/cacheWordsWgsl.ts',
-    '../../bounce/cache/cacheHitLitWgsl.ts',
-    '../../bounce/cache/cacheFilterWgsl.ts',
+    '../../../modules/bounce/cache/cacheHitLitWgsl.ts',
+    '../../../modules/bounce/cache/cacheFilterWgsl.ts',
     '../../bounce/pool/poolMarkWgsl.ts',
     '../../../modules/bounce/pool/translucentMark.ts',
   ])

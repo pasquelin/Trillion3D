@@ -9,7 +9,7 @@ export function screenProbeSettingsReaderOf(rt: Pick<WebgpuPagesRuntime, 'bounce
 }
 
 /** The screen probes' settings of the view, as the session holds them, resolved once while no value moved (`store.read`): what the
- *  radiance cache of the world's probes follows (`../cache/radianceCache.ts`). */
+ *  radiance cache of the world's probes follows (`../../../modules/bounce/cache/radianceCache.ts`). */
 export function screenProbeSettingsOf(rt: WebgpuPagesRuntime): ScreenProbeSettings {
   return screenProbeSettingsReaderOf(rt)(rt.context)
 }

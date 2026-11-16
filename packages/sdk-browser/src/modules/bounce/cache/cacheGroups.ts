@@ -4,17 +4,17 @@ import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
-import { sceneTraceGroupBinder } from '../../rays/sceneTrace/sceneTraceGroup.ts'
+import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import {
   surfaceHitCardsEntries,
   surfaceHitEntries,
   type SurfaceHitReads,
-} from '../../surfaceCache/hitWgsl.ts'
-import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
+} from '../../../lighting/surfaceCache/hitWgsl.ts'
+import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import {
   skyLightReadBindEntries,
   type SkyLightReadSet,
-} from '../../../modules/sky/skyLight/read.ts'
+} from '../../sky/skyLight/read.ts'
 import {
   CACHE_FILTER_BINDINGS,
   CACHE_FIXUP_BINDINGS,
@@ -34,7 +34,7 @@ import {
   RADIANCE_CACHE_PARAMS,
   RADIANCE_CACHE_TILE_LEVELS,
   type CacheTemp,
-} from './cacheLayout.ts'
+} from '../../../lighting/bounce/cache/cacheLayout.ts'
 import type { CacheStorage, CacheTempStorage, TraceAtlas } from './cacheStorage.ts'
 
 /** What the cache is wired to: the levels' uniform, the cell table, the frame's queue, the pool's slots. */

@@ -4,8 +4,8 @@ import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/scr
 import { BOUNCE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { SurfaceHitReads } from '../../../lighting/surfaceCache/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
-import type { CacheHitLighting } from '../../../lighting/bounce/cache/cacheHitLit.ts'
-import type { RadianceCache } from '../../../lighting/bounce/cache/radianceCache.ts'
+import type { CacheHitLighting } from '../cache/cacheHitLit.ts'
+import type { RadianceCache } from '../cache/radianceCache.ts'
 import type { BouncePool, MarkSurface, PoolWork } from '../pool/pool.ts'
 import type { createBounceUniform } from '../../../lighting/bounce/uniform.ts'
 import type { PlacementBoxes } from '../../../geometry/dag/placement/placementBoxes.ts'
@@ -23,7 +23,7 @@ export type ProbeParts = {
   cascades: BounceCascades
   pool: BouncePool
   uniform: ReturnType<typeof createBounceUniform>
-  /** The radiance cache: the maps of the probes queued, made after the pass (`../../../lighting/bounce/cache/radianceCache.ts`). */
+  /** The radiance cache: the maps of the probes queued, made after the pass (`../cache/radianceCache.ts`). */
   cache: RadianceCache
 }
 

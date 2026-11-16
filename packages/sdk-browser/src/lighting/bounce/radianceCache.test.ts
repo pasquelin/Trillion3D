@@ -10,10 +10,10 @@ import {
   cacheTilesEntries,
   cacheTraceEntries,
   cacheTracedLayouts,
-} from './cache/cacheBindings.ts'
+} from '../../modules/bounce/cache/cacheBindings.ts'
 import { reachedBindings } from './reachedBindings.fixture.ts'
-import { cacheFilterProgram } from './cache/cacheFilterWgsl.ts'
-import { cacheFixupProgram } from './cache/cacheFixupWgsl.ts'
+import { cacheFilterProgram } from '../../modules/bounce/cache/cacheFilterWgsl.ts'
+import { cacheFixupProgram } from '../../modules/bounce/cache/cacheFixupWgsl.ts'
 import {
   RADIANCE_CACHE_FLAGS,
   radianceCacheFormats,
@@ -30,22 +30,22 @@ import {
   CACHE_PDF_WORDS,
 } from './cache/cacheLayout.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
-import { writeCacheParams } from './cache/cacheGroups.ts'
+import { writeCacheParams } from '../../modules/bounce/cache/cacheGroups.ts'
 import { listBytes } from '../../gpu/dispatch/listBytes.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { POOL_ROW_PROBES } from './atlas.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { CACHE_TILES_PROGRAM } from './cache/cacheTilesWgsl.ts'
+import { CACHE_TILES_PROGRAM } from '../../modules/bounce/cache/cacheTilesWgsl.ts'
 import {
   cacheSplatProgramOf,
   cacheTracedProgramOf,
   cacheTraceProgramOf,
-} from './cache/cacheTraceWgsl.ts'
+} from '../../modules/bounce/cache/cacheTraceWgsl.ts'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createRadianceCache } from './cache/radianceCache.ts'
-import type { CacheKernels } from './cache/cacheKernels.ts'
-import type { CacheWiring } from './cache/cacheGroups.ts'
+import { createRadianceCache } from '../../modules/bounce/cache/radianceCache.ts'
+import type { CacheKernels } from '../../modules/bounce/cache/cacheKernels.ts'
+import type { CacheWiring } from '../../modules/bounce/cache/cacheGroups.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 
 const CACHE_FILTER_PROGRAM = cacheFilterProgram(WORD_LIGHT_FORMAT)

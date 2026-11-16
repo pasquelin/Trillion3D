@@ -6,7 +6,7 @@ import {
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { sceneMaskWgsl } from '../rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from '../rays/sceneTrace/sceneTraceWgsl.ts'
-import { CACHE_LIT_MARKING_WGSL } from './cache/cacheLitMark.ts'
+import { CACHE_LIT_MARKING_WGSL } from '../../modules/bounce/cache/cacheLitMark.ts'
 import type { SurfaceHitBindings } from '../surfaceCache/hitWgsl.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { PROBE_RAY_WGSL } from './probeRayWgsl.ts'
@@ -33,7 +33,7 @@ const hitAnswer = (hitLit: boolean) =>
  * two-sided (`front`, `twoSided`). The ray is taken to the eye's frame the scene trace works in (`cache.eye`). A program that calls it
  * declares the cache's parameters (`cache`, `RADIANCE_CACHE_PARAMS`).
  *
- * With `hitLit` a hit is not lit from the cards but marked for the hit lighting's passes (`../cache/cacheHitLitWgsl.ts`): `probeMark` holds the mark word
+ * With `hitLit` a hit is not lit from the cards but marked for the hit lighting's passes (`../../modules/bounce/cache/cacheHitLitWgsl.ts`): `probeMark` holds the mark word
  * (`CACHE_LIT_MARK`, the key of the hit's material in its low fifteen bits, `litMaterialKey`, and whether the surface faces the ray and is two-sided) and the
  * distance of the hit, and the answer's light is none; a ray that marks nothing leaves it zero.
  */

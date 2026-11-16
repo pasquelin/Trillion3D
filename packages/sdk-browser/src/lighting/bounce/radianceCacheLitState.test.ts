@@ -1,7 +1,7 @@
 // The radiance cache's hit lighting state: giving back, the plain trace, the marks and the undecided image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cacheLitRefusalWaits, cacheLitWordOf, cacheTraceSliceOf } from './cache/cacheHitLit.ts'
+import { cacheLitRefusalWaits, cacheLitWordOf, cacheTraceSliceOf } from '../../modules/bounce/cache/cacheHitLit.ts'
 import {
   cacheLitKernelsStep,
   followHitLit,
@@ -9,7 +9,7 @@ import {
   litWordMoved,
   refuseHitLit,
   traceLitOrCards,
-} from './cache/cacheLitState.ts'
+} from '../../modules/bounce/cache/cacheLitState.ts'
 import { holder, kernelsAt, lists, settle } from './radianceCacheLit.fixture.ts'
 
 test('the hit lighting is given back when the settings no longer light the hits, with or without an update queued', () => {

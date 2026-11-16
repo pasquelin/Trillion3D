@@ -12,7 +12,7 @@ import {
 } from './hitLitWgsl.ts'
 import { probeHitLitOf, releaseProbeHitLit } from './hitLitStage.ts'
 import type { LitListResources } from '../../rays/hit/listPasses.ts'
-import type { CacheHitLighting } from '../cache/cacheHitLit.ts'
+import type { CacheHitLighting } from '../../../modules/bounce/cache/cacheHitLit.ts'
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import { hitLightingProbesRun } from '../../../../../sdk-core/src/contracts/hitLightingOptions.ts'

@@ -6,14 +6,14 @@ import {
   cacheSplatEntries,
   cacheTracedLayouts,
   cacheTraceEntries,
-} from '../../lighting/bounce/cache/cacheBindings.ts'
+} from '../../modules/bounce/cache/cacheBindings.ts'
 import {
   cacheSplatProgramOf,
   cacheTraceProgramOf,
   cacheTracedProgramOf,
-} from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
+} from '../../modules/bounce/cache/cacheTraceWgsl.ts'
 import { radianceRawFormat, cacheTraceBytes } from '../../lighting/bounce/cache/cacheLayout.ts'
-import { cacheFilterProgram } from '../../lighting/bounce/cache/cacheFilterWgsl.ts'
+import { cacheFilterProgram } from '../../modules/bounce/cache/cacheFilterWgsl.ts'
 import { occlusionProgram } from '../../modules/bounce/irradianceField/mapsWgsl.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { ensureSurfaceAtlases } from '../../lighting/surfaceCache/atlases.ts'

@@ -1,8 +1,8 @@
 // The WGSL text of `ENGINE_SHADERS` that depends on the format an atlas of light is stored in (`lightAtlasFormat.ts`): the passes that write or read the radiance cache's final maps
 // and the surface cache's direct, indirect and final light (and every pass whose rays read that final light at their hits), in each format but the word format, which the main
 // list holds (`CACHE_FILTER_PROGRAM`, `CACHE_FIXUP_PROGRAM`, `FIELD_IRRADIANCE_MAPS`, `FIELD_GATHER`, `SURFACE_CACHE_*`).
-import { cacheFilterProgram } from '../../lighting/bounce/cache/cacheFilterWgsl.ts'
-import { cacheFixupProgram } from '../../lighting/bounce/cache/cacheFixupWgsl.ts'
+import { cacheFilterProgram } from '../../modules/bounce/cache/cacheFilterWgsl.ts'
+import { cacheFixupProgram } from '../../modules/bounce/cache/cacheFixupWgsl.ts'
 import { fieldGatherProgram } from '../../lighting/bounce/irradianceField/gatherWgsl.ts'
 import {
   irradianceProgram,
@@ -16,7 +16,7 @@ import {
   cacheSplatProgramOf,
   cacheTraceProgramOf,
   cacheTracedProgramOf,
-} from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
+} from '../../modules/bounce/cache/cacheTraceWgsl.ts'
 import { traceTracedShader } from '../../lighting/bounce/screen/traceTracedWgsl.ts'
 import { reflectionTraceShader } from '../../modules/reflections/kit.fixture.ts'
 import { combineWgsl } from '../../lighting/surfaceCache/lighting/combineWgsl.ts'

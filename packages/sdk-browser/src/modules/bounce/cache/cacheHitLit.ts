@@ -1,12 +1,12 @@
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
-import { skyLightReadBindEntries } from '../../../modules/sky/skyLight/read.ts'
+import { skyLightReadBindEntries } from '../../sky/skyLight/read.ts'
 import {
   hitLightingProbesRun,
   type HitLightingSettings,
 } from '../../../../../sdk-core/src/contracts/hitLightingOptions.ts'
-import { litListGroups } from '../../reflections/hitLighting/kernels.ts'
+import { litListGroups } from '../../../lighting/reflections/hitLighting/kernels.ts'
 import {
   admitLitListResources,
   litMostRays,
@@ -14,15 +14,15 @@ import {
   singleBounceLightWord,
   type LitListGroups,
   type LitListResources,
-} from '../../rays/hit/listPasses.ts'
+} from '../../../lighting/rays/hit/listPasses.ts'
 import { deviceRefusal, retryDue, type Refusal } from '../../../gpu/core/refusal.ts'
-import { lightProfileBindEntries } from '../../lightProfile/profileBindings.ts'
-import type { LightProfileResources } from '../../lightProfile/profileBindings.ts'
-import type { LightGridHolder } from '../../rays/lightGrid/lightGridFrame.ts'
-import { isPending, isReady } from '../../rays/sceneTrace/sceneMaskHold.ts'
-import { sceneTraceGroupBinder } from '../../rays/sceneTrace/sceneTraceGroup.ts'
-import { surfaceHitCardsEntries } from '../../surfaceCache/hitWgsl.ts'
-import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
+import { lightProfileBindEntries } from '../../../lighting/lightProfile/profileBindings.ts'
+import type { LightProfileResources } from '../../../lighting/lightProfile/profileBindings.ts'
+import type { LightGridHolder } from '../../../lighting/rays/lightGrid/lightGridFrame.ts'
+import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
+import { surfaceHitCardsEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import {
   CACHE_LIT_BINDINGS as O,
   CACHE_TRACED_SCENE,
@@ -41,7 +41,7 @@ import {
 import type { CacheWiring, Queued } from './cacheGroups.ts'
 import type { CacheStorage, TraceAtlas } from './cacheStorage.ts'
 import { tracedCacheMaker } from './cacheKernels.ts'
-import { CACHE_TILE_SIDE } from './cacheLayout.ts'
+import { CACHE_TILE_SIDE } from '../../../lighting/bounce/cache/cacheLayout.ts'
 
 /** The rays a tile of the trace atlas holds. */
 const TILE_RAYS = CACHE_TILE_SIDE * CACHE_TILE_SIDE

@@ -1,5 +1,5 @@
-import type { SurfaceHitReads } from '../../surfaceCache/hitWgsl.ts'
-import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
+import type { SurfaceHitReads } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { ledgerAdmitted } from '../../../gpu/core/deviceLedger.ts'
 import { refusalNow } from '../../../gpu/core/refusal.ts'
@@ -13,9 +13,9 @@ import {
   type FrameAtlases,
 } from './frameAtlases.ts'
 import { resetList } from '../../../gpu/dispatch/list.ts'
-import { encodeLitList, type LitListResources, type LitListRun } from '../../rays/hit/listPasses.ts'
+import { encodeLitList, type LitListResources, type LitListRun } from '../../../lighting/rays/hit/listPasses.ts'
 import { BOUNCE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
-import { atlasLimitFailure } from '../limits.ts'
+import { atlasLimitFailure } from '../../../lighting/bounce/limits.ts'
 import {
   cacheFilterBinder,
   cacheFixupBinder,
@@ -62,13 +62,13 @@ import {
   cacheTraceTiles,
   sameShape,
   type CacheShape,
-} from './cacheLayout.ts'
+} from '../../../lighting/bounce/cache/cacheLayout.ts'
 import { clearCacheMaps } from './cacheClear.ts'
 import { createCacheStorage, destroyCacheStorage, type CacheStorage } from './cacheStorage.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../../gpu/core/writeChanged.ts'
 import { noiseViewOn } from '../../../gpu/noise/blueNoiseTextures.ts'
-import { POOL_ARGS } from '../pool/poolLayout.ts'
+import { POOL_ARGS } from '../../../lighting/bounce/pool/poolLayout.ts'
 
 /** The cell of the tile list that names the first tile of the slice being traced, as an update begins. */
 const FIRST_SLICE = new Uint32Array(1)
@@ -529,7 +529,7 @@ function newCacheState(
 
 /**
  * THE RADIANCE CACHE of the world's probes: a map of the light by direction in every probe of the pool, made over the frames the
- * probes are traced in (`../../../modules/bounce/pool/pool.ts` queues them), and read by the screen probes (`../screen/cacheReadWgsl.ts`).
+ * probes are traced in (`../pool/pool.ts` queues them), and read by the screen probes (`../../../lighting/bounce/screen/cacheReadWgsl.ts`).
  * An image that works the pool (`queued`) leaves the update pending: the screen probes, where they cast, do it in their own pass
  * (`encode`), else the frame's end does (`flush`). The update is the tiles of every probe awake, their trace (through the scene's triangles,
  * into the trace atlas and then the raw atlas), the filter and the final maps with their border and levels of detail (`cacheTilesWgsl.ts`,

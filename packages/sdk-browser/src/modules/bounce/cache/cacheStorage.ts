@@ -20,7 +20,7 @@ import {
   radianceCacheTempFormats,
   type CacheShape,
   type CacheTemp,
-} from './cacheLayout.ts'
+} from '../../../lighting/bounce/cache/cacheLayout.ts'
 import { levelView } from '../../../gpu/core/textureViews.ts'
 
 /** The atlases of the cache: the raw one, the final one with its border and levels of detail and the sky's share (a texel where it is not

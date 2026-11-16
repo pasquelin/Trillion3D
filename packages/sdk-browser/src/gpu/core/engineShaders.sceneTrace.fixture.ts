@@ -2,7 +2,7 @@
 // the probe that casts one ray through it compiles (`sceneTraceProbe.fixture.ts`), and the programs
 // that cast through the scene's triangles: the reflections' scene stage (`reflectionHardwareKernels`)
 // and the radiance cache's traced rays, and the pass that culls the placements for the image.
-import { cacheTracedProgramOf } from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
+import { cacheTracedProgramOf } from '../../modules/bounce/cache/cacheTraceWgsl.ts'
 import {
   MESH_GRID_COMPACT_WGSL,
   MESH_GRID_CULL_WGSL,

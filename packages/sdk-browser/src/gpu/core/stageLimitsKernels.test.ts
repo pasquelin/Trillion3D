@@ -29,14 +29,14 @@ import { DEFORM_INDEX_SHADER } from '../../lighting/rays/deformIndexWgsl.ts'
 import { SCENE_TRACE_PROBE } from '../../lighting/rays/sceneTrace/sceneTraceProbe.fixture.ts'
 import { probeLitKey, probeLitMaker } from '../../lighting/bounce/screen/hitLitKernels.ts'
 import { NO_SCENE_MASKS } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { cacheLitMaker } from '../../lighting/bounce/cache/cacheHitLitKernels.ts'
-import { tracedCacheKernels } from '../../lighting/bounce/cache/cacheKernels.ts'
+import { cacheLitMaker } from '../../modules/bounce/cache/cacheHitLitKernels.ts'
+import { tracedCacheKernels } from '../../modules/bounce/cache/cacheKernels.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 import {
   cacheSplatProgramOf,
   cacheTracedProgramOf,
-} from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
-import { cacheFixupProgram } from '../../lighting/bounce/cache/cacheFixupWgsl.ts'
+} from '../../modules/bounce/cache/cacheTraceWgsl.ts'
+import { cacheFixupProgram } from '../../modules/bounce/cache/cacheFixupWgsl.ts'
 import { SCENE_CULL_WGSL } from '../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
 import {
   kernelShapeOf,

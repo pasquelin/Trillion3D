@@ -109,7 +109,7 @@ const HANDED_IN = new Set([
   'modules/translucencyVolume/volumePrograms.ts',
   'post/taa/analysisPipelines.ts',
   'post/taa/historyResolve.ts',
-  'lighting/bounce/cache/cacheKernels.ts',
+  'modules/bounce/cache/cacheKernels.ts',
   'lighting/bounce/screen/kernels.ts',
   'modules/bounce/irradianceField/maps.ts',
   'modules/ambientOcclusion/pipelines.ts',

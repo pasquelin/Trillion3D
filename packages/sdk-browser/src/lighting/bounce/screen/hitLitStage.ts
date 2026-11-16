@@ -11,7 +11,7 @@ import {
   type LitListRun,
 } from '../../rays/hit/listPasses.ts'
 import { lightProfileBindEntries } from '../../lightProfile/profileBindings.ts'
-import type { CacheHitLighting } from '../cache/cacheHitLit.ts'
+import type { CacheHitLighting } from '../../../modules/bounce/cache/cacheHitLit.ts'
 import { rayFogBindEntries } from '../../rays/view/rayFog.ts'
 import { sceneTraceGroupBinder } from '../../rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceHitCardsEntries } from '../../surfaceCache/hitWgsl.ts'

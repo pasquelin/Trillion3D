@@ -7,7 +7,7 @@ import {
   cacheTraceBytes,
   sameShape,
   type CacheTemp,
-} from './cacheLayout.ts'
+} from '../../../lighting/bounce/cache/cacheLayout.ts'
 import {
   createCacheTemp,
   createTraceAtlas,

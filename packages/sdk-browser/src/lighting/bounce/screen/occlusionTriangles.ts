@@ -4,7 +4,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
-import { startedTracedKernel } from '../cache/cacheKernels.ts'
+import { startedTracedKernel } from '../../../modules/bounce/cache/cacheKernels.ts'
 import {
   heldMakerOf,
   oncePerDeviceOverPrograms,

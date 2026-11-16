@@ -12,24 +12,24 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { skyLightReadLayoutEntries } from '../../../modules/sky/skyLight/read.ts'
-import { SKY_READ_WGSL } from '../../atmosphere/skyReadWgsl.ts'
-import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
-import { lightFunctionLayoutEntry } from '../../lightFunction/bindings.ts'
-import { lightProfileLayoutEntries } from '../../lightProfile/profileBindings.ts'
-import { hitLightModeWgsl, LIT_SINGLE_VECS } from '../../rays/hit/constants.ts'
-import { litDirectHostWgsl, litListWgsl, litPathHostOf } from '../../rays/hit/hostWgsl.ts'
-import { LIT_THREADS } from '../../reflections/hitLighting/litWgsl.ts'
-import { LIT_RESOLVE_WGSL, litPathWgsl, litScaleWgsl } from '../../rays/hit/pathWgsl.ts'
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
-import { sceneMaskWgsl } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
-import { sceneTraceWgsl } from '../../rays/sceneTrace/sceneTraceWgsl.ts'
-import { surfaceHitCardsLayoutEntries } from '../../surfaceCache/hitWgsl.ts'
-import { VISUALIZE_MODE } from '../../surfaceCache/visualizeModes.ts'
-import { skyLightReadWgsl } from '../../../modules/sky/skyLight/read.ts'
-import { bounceBindingsWgsl } from '../gridWgsl.ts'
-import { QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
-import { BOUNCE_CM_WGSL, tracedCardLightWgsl, tracedLitCardsWgsl } from '../tracedHitWgsl.ts'
+import { skyLightReadLayoutEntries } from '../../sky/skyLight/read.ts'
+import { SKY_READ_WGSL } from '../../../lighting/atmosphere/skyReadWgsl.ts'
+import { DIRECT_LIGHT_WGSL } from '../../../lighting/direct/lightWgsl.ts'
+import { lightFunctionLayoutEntry } from '../../../lighting/lightFunction/bindings.ts'
+import { lightProfileLayoutEntries } from '../../../lighting/lightProfile/profileBindings.ts'
+import { hitLightModeWgsl, LIT_SINGLE_VECS } from '../../../lighting/rays/hit/constants.ts'
+import { litDirectHostWgsl, litListWgsl, litPathHostOf } from '../../../lighting/rays/hit/hostWgsl.ts'
+import { LIT_THREADS } from '../../../lighting/reflections/hitLighting/litWgsl.ts'
+import { LIT_RESOLVE_WGSL, litPathWgsl, litScaleWgsl } from '../../../lighting/rays/hit/pathWgsl.ts'
+import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import { sceneMaskWgsl } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
+import { sceneTraceWgsl } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
+import { surfaceHitCardsLayoutEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import { VISUALIZE_MODE } from '../../../lighting/surfaceCache/visualizeModes.ts'
+import { skyLightReadWgsl } from '../../sky/skyLight/read.ts'
+import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
+import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
+import { BOUNCE_CM_WGSL, tracedCardLightWgsl, tracedLitCardsWgsl } from '../../../lighting/bounce/tracedHitWgsl.ts'
 import {
   CACHE_LIT_BINDINGS as O,
   CACHE_SPLAT_BINDINGS,
@@ -53,8 +53,8 @@ import {
   RADIANCE_CACHE_FLAGS,
   RADIANCE_CACHE_PARAMS,
   radianceRawFormat,
-} from './cacheLayout.ts'
-import { CACHE_WORDS_WGSL } from './cacheWordsWgsl.ts'
+} from '../../../lighting/bounce/cache/cacheLayout.ts'
+import { CACHE_WORDS_WGSL } from '../../../lighting/bounce/cache/cacheWordsWgsl.ts'
 
 /** The compaction's bindings (group 0): those of the spread's kernel up to the tile list, then the texture the trace marked its hits in and the list of the hits to light that it fills. */
 export const CACHE_LIT_COMPACT_BINDINGS = {
