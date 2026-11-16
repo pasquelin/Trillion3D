@@ -3,6 +3,10 @@ import { beginTaaFrame, encodeTaaPass, taaRenderMatrix } from './frame.ts'
 import { createTaaFrameState } from './frameState.ts'
 import { beginCamera } from '../../frame/backend/state/previousCamera.ts'
 import { encodeVelocity } from './velocityFrame.ts'
+import {
+  noteTessellating,
+  tessellationDrawable,
+} from '../../visibility/tessellation/wanted.ts'
 import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
 import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
@@ -153,8 +157,11 @@ export function runtime(options?: Parameters<typeof fakeDevice>[0]) {
    *  as the engine encodes it: the measure before the translucency (`encodeClouds`). */
   const frame = (quiet: boolean, scene?: (encoder: GPUCommandEncoder) => void) => {
     if (!quiet) revisions.view++
-    // The image's number advances and its camera is begun, as the frame begins them (`encodeSurfaceLighting`).
+    // The image's number advances and its camera is begun, as the frame begins them
+    // (`encodeSurfaceLighting`); its word on the tessellation written as an entry whose programs
+    // landed writes it (`followTessellationReady`).
     rt.run.frame++
+    noteTessellating(rt, tessellationDrawable(rt))
     beginTaaFrame(rt, cam)
     beginCamera(rt, cam)
     taaRenderMatrix(rt, cam)

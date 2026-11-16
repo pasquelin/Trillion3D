@@ -18,7 +18,7 @@ import { displacementWanted } from './wanted.ts'
 export type { Tessellation } from './tessellation.ts'
 export type { TessellationResources } from './resources.ts'
 export { displacementOn, displacementWanted } from './wanted.ts'
-export { followTessellation, tessellationArrived } from './lent.ts'
+export { followTessellation, tessellationArrived, tessellationPrograms } from './lent.ts'
 
 /** The displacement's row of the pass slots: wanted where the session may tessellate
  *  (`displacementWanted`: the module's word, the setting and the material table read,

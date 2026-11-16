@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { followCacheContent } from './cacheContent.ts'
 import { loadDisplacementCode } from '../../../../modules/displacement/kit.fixture.ts'
+import { noteTessellating } from '../../../../visibility/tessellation/wanted.ts'
 
 // The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,
 // which the image draws from then on (`tessellationArrived`).
@@ -19,9 +20,12 @@ function runtime() {
     run: { frame: 0, gate: { pixelError: 1 } },
     lights: { vsm: { state: { cache: { invalidate: () => void dropped++ } } } },
   }
-  /** One image: the frame number moves, so the scale of the level of detail is worked out again. */
+  /** One image: the frame number moves, so the scale of the level of detail is worked out again;
+   *  its word on the tessellation on where it holds a displaced surface, as an entry whose
+   *  programs landed writes it (`followTessellationReady`). */
   const follow = () => {
     rt.run.frame++
+    noteTessellating(rt as never, rt.vis.materialTable.displaced.count > 0)
     followCacheContent(rt as never)
     return dropped
   }

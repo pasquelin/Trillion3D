@@ -9,27 +9,30 @@
 // the visibility's (`visibility/tessellation/`, `./engine.ts`).
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { askDisplacedClasses } from '../../visibility/tessellation/prismFrame.ts'
-import { tessellationAsked, tessellationWanted } from '../../visibility/tessellation/wanted.ts'
+import { followTessellationReady } from '../../visibility/tessellation/ready.ts'
+import { tessellationAsked, tessellationDrawable } from '../../visibility/tessellation/wanted.ts'
 import { askVelocity } from '../../post/taa/velocityFrame.ts'
 import { followTessellation } from './follow.ts'
+import { createTessellationPrograms } from './programs.ts'
 import { lendTessellation } from './lent.ts'
 import { releaseDisplacement } from './release.ts'
 import { vsmShadowTessellation } from './shadows/shadowChain.ts'
 
 /**
  * What the image that tessellates binds of it, asked at a frame's entry once the code arrived
- * (`PassSlotCode.ask`): the raster's instance made at the capacity the settings ask and its
- * pipelines asked, the displaced shading variants and the velocity's displaced program. A frame's
- * entry asks them itself before the pass slots (`ensureGpuRaster`, `askDisplacedClasses`,
- * `askVelocity`), each ask of a program asked or made doing nothing more; this one makes them for
- * the first image where the code arrived after the preparation's last entry, whose end waits for
- * them (`finishPreparation`). Nothing where the image does not tessellate.
+ * (`PassSlotCode.ask`): the raster's instance made at the capacity the settings ask, and the
+ * image's word on the tessellation (`followTessellationReady`) — its kernels, the displaced shading
+ * variants and the velocity's displaced program asked before the session's first image, swapped in
+ * after it — with the velocity's program the word chooses. A frame's entry does it itself before
+ * the pass slots (`followTessellationReady`, `askVelocity`, `ensureGpuRaster`), each ask of a
+ * program asked or made doing nothing more; this one makes them for the first image where the code
+ * arrived after the preparation's last entry, whose end waits for them (`finishPreparation`).
+ * Nothing where the image may not tessellate.
  */
 function askTessellation(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (!tessellationWanted(rt)) return
+  if (!tessellationDrawable(rt)) return
   rt.vis.gpuRaster?.followTessellation(device, tessellationAsked(rt))
-  askDisplacedClasses(rt)
+  followTessellationReady(rt, device)
   askVelocity(rt, device)
 }
 
@@ -38,4 +41,8 @@ export const passSlot: PassSlotCode = {
   release: releaseDisplacement,
 }
 
-lendTessellation({ follow: followTessellation, shadow: vsmShadowTessellation })
+lendTessellation({
+  follow: followTessellation,
+  programs: createTessellationPrograms,
+  shadow: vsmShadowTessellation,
+})

@@ -374,7 +374,7 @@ export function vsmShadowTessellation(
   const ctx = vsmRenderContext(vsm.res, device, pageLayout, rt.vis.rasters)
   let chain = chains.get(ctx)
   if (!chain) chains.set(ctx, (chain = createShadowChain(ctx)))
-  if (!chain.programs.ask()) {
+  if (!chain.programs.ready(rt.run.gate)) {
     vsm.renderedStamp = 0
     return undefined
   }

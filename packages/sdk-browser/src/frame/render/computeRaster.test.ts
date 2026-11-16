@@ -71,9 +71,11 @@ test('a frame that tessellates nothing allocates, compiles and dispatches nothin
 })
 
 test('a frame that tessellates seeds, splits six levels and dices in both modes of both passes', async () => {
-  const { f, device, raster, frame } = rasterOf(true)
+  const { f, device, raster, frame, askKernels } = rasterOf(true)
   raster.followTessellation(device, { candidate: 1000, visible: 1000, records: 192 })
-  // The frame is held while the pipelines it asked compile (`askFramePipelines`).
+  // The image's word asks the kernels (`../../visibility/tessellation/ready.ts`): the frame binds
+  // them once they landed.
+  askKernels()
   await new Promise((done) => setTimeout(done, 0))
   const kernels = frame()
   const levels = Array(6).fill(['tessPlan', 'tessSplit']).flat()
@@ -132,7 +134,7 @@ test('the held tessellation is kept while its capacity stands, made again when i
 })
 
 test('a cut in two passes tests the patches against the pyramids: the main pass keeps what it hides, the post pass takes it up again', async () => {
-  const { f, device, raster, frame, input } = rasterOf(true)
+  const { f, device, raster, frame, input, askKernels } = rasterOf(true)
   const pyramid = (label: string) => ({
     view: { label } as unknown as GPUTextureView,
     levels: device.createBuffer({ label, size: 1024, usage: GPUBufferUsage.UNIFORM }),
@@ -140,6 +142,7 @@ test('a cut in two passes tests the patches against the pyramids: the main pass 
   const [previous, current] = [pyramid('previous'), pyramid('current')]
   Object.assign(input.tessellation!.occlusion, { previous, current: () => current })
   raster.followTessellation(device, { candidate: 1000, visible: 1000, records: 192 })
+  askKernels()
   await new Promise((done) => setTimeout(done, 0))
   const kernels = frame()
   // The post pass seeds, then queues what the main pass hid — its arguments, then a launch from the
@@ -201,8 +204,9 @@ test('a cut in two passes tests the patches against the pyramids: the main pass 
 })
 
 test('a cut in one pass tests no patch: the pyramid is a stand-in, nothing is kept, nothing taken up', async () => {
-  const { f, device, raster, frame } = rasterOf(true)
+  const { f, device, raster, frame, askKernels } = rasterOf(true)
   raster.followTessellation(device, { candidate: 1000, visible: 1000, records: 192 })
+  askKernels()
   await new Promise((done) => setTimeout(done, 0))
   const kernels = frame()
   assert.ok(!kernels.includes('tessResume') && !kernels.includes('tessResumeArgs'))

@@ -98,9 +98,10 @@ test('the shadow maps’ programs declare the tessellation’s group as their la
   )
   const { f, device } = rasterOf(true)
   const programs = createShadowPrograms(device, layout)
-  assert.equal(programs.ask(), false, 'compiled off the frame, not ready at once')
+  const gate = { resourcesChanged() {} }
+  assert.equal(programs.ready(gate), false, 'compiled off the frame, not ready at once')
   await new Promise((done) => setTimeout(done, 0))
-  assert.equal(programs.ask(), true)
+  assert.equal(programs.ready(gate), true)
   assert.deepEqual(
     f.computePipelines
       .flatMap((p) => p.compute.entryPoint ?? [])

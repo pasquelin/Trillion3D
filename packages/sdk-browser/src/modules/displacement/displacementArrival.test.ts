@@ -2,7 +2,8 @@
 // whose scene displaces nothing never asks it; a preparation whose scene holds a displaced surface
 // waits for it, and its images tessellate; a view that comes to hold one after the preparation draws
 // it flat while the code is on its way — the image of `tessellation` off, no frame waiting, no
-// instance held —, a page's read waiting for the code, and the images after it tessellate. The code
+// instance held —, a page's read waiting for the code, and the images after its programs landed
+// tessellate. The code
 // lends the renderer the tessellation once loaded, for the process: the tests that need it absent
 // come first.
 import test from 'node:test'
@@ -14,6 +15,7 @@ import {
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { tessellationWanted } from '../../visibility/tessellation/wanted.ts'
+import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { displacedSession } from './displacedSession.fixture.ts'
 
 /** The code as its family loads it. */
@@ -49,7 +51,12 @@ test('a view that comes to hold a displaced surface draws it flat while the code
       assert.equal(live(), 0, 'nothing of it allocated')
     })
     assert.ok(served.asked() > 0, 'its family fetched by the image that wants it')
-    await draw(session.backend, 2)
+    // The code arrived after the first image: its programs are swapped in, the image flat until
+    // they landed (`displacementSwap.test.ts`).
+    for (let image = 0; image < 20 && !tessellationWanted(session.rt); image++) {
+      await draw(session.backend, 1)
+      await swapsSettled(session.rt.gpu.device)
+    }
     assert.equal(tessellationWanted(session.rt), true, 'the code arrived: the image tessellates')
     assert.ok(held(), 'the raster holds the instance')
     assert.ok(live() > 0, 'its buffers made')

@@ -1,14 +1,22 @@
 // The tessellation as the renderer reaches it: the follow of a raster's instance
-// (`visibility/raster/room.ts`) and the shadow maps' chain over it (`lighting/shadows/vsm/frame/
+// (`visibility/raster/room.ts`), the kernels it binds, which the image's word waits for
+// (`visibility/tessellation/ready.ts`), and the shadow maps' chain over it (`lighting/shadows/vsm/frame/
 // vsmProject.ts`), lent by the `displacement` family's code as it loads (`./displacementCode.ts`),
 // none before. Read side, always loaded: while the code is absent no raster holds an instance and
 // the image tessellates nothing (`tessellationWanted`), its displaced surfaces drawn flat by the
 // ordinary raster and cast flat into the shadow maps — the image of `tessellation` off.
 import type { followTessellation as follow } from './follow.ts'
+import type { createTessellationPrograms } from './programs.ts'
 import type { vsmShadowTessellation as shadowChain } from './shadows/shadowChain.ts'
+import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
 
-/** What the code lends: the follow of a raster's instance and the shadow maps' chain of a frame. */
-type TessellationCode = { follow: typeof follow; shadow: typeof shadowChain }
+/** What the code lends: the follow of a raster's instance, the kernels' programs and the shadow
+ *  maps' chain of a frame. */
+type TessellationCode = {
+  follow: typeof follow
+  programs: typeof createTessellationPrograms
+  shadow: typeof shadowChain
+}
 
 /** What the code lent, none before it arrived. */
 let lent: TessellationCode | undefined
@@ -30,6 +38,12 @@ export const followTessellation: typeof follow = (
   clipping,
   rasters,
 ) => lent?.follow(held, device, work, lists, asked, clipping, rasters)
+
+/** Every pipeline of the kernels an instance binds on `device`, under the plane switch `clipping`
+ *  and the session's graph outputs `rasters` (`createTessellationPrograms`): the same objects as
+ *  the raster's instance binds, made once a device. None while the code is absent. */
+export const tessellationPrograms = (device: GPUDevice, clipping: boolean, rasters: GraphRasters) =>
+  lent?.programs(device, clipping, rasters).all
 
 /** The shadow maps' tessellation of this frame (`./shadows/shadowChain.ts`): none while the code is
  *  absent, the casters drawn as the flat triangles they are made of. */

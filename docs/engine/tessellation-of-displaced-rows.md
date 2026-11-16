@@ -12,10 +12,15 @@ programs, resources, losses and kernels (`seedWgsl.ts`, `planWgsl.ts`, `splitWgs
 `displacement` module's (`modules/displacement/`, [modules.md](modules.md)), fetched with its
 family by the first image of a session whose scene holds a displaced surface while the module runs
 and the setting is on (`displacementWanted`); it lends the raster the follow of its instance and the
-shadow maps their chain as it loads. Every reader of the image's tessellation asks one rule
-(`tessellationWanted`, `visibility/tessellation/wanted.ts`): the module runs, the setting is on, a
-surface is displaced and the code arrived. Otherwise — the module off, or its code on its way —
-displaced rows are drawn flat by the rasterizers and cast flat, the image of `tessellation` off.
+shadow maps their chain as it loads. Every reader of the image's tessellation reads one word an
+image (`tessellationWanted`, `visibility/tessellation/wanted.ts`), written at the frame's entry
+(`followTessellationReady`, `ready.ts`): the module runs, the setting is on, a surface is displaced
+and the code arrived (`tessellationDrawable`), and every program the image binds of the
+tessellation — the kernels, the displaced shading variants, the velocity's displaced program — is
+compiled; before a session's first image they are asked, the image waiting for them, after it
+swapped in as one set, no frame held, their landing drawing the view again once. Otherwise — the
+module off, its code on its way or its programs compiling — displaced rows are drawn flat by the
+rasterizers and cast flat, the image of `tessellation` off.
 What every image reads whatever the tessellation does stays in `visibility/tessellation/`: the rule
 and the image's input, the uniform's layout, the bindings, the contract, the displaced shading
 variants and their texts, the rows' flags, the height read and the compiler records' numbers.
