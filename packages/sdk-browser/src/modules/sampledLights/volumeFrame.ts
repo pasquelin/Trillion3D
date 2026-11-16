@@ -17,7 +17,7 @@ import { lightFunctionResources } from '../lightFunctions/engine.ts'
 import { opaquePyramidOf } from '../../lighting/reflections/frame.ts'
 import { surfaceHitReads } from '../../lighting/surfaceCache/frame.ts'
 import type { Cascade } from '../translucencyVolume/engine.ts'
-import { translucencyVolumeRuns } from '../translucencyVolume/world/engine.ts'
+import { translucencyVolumeOn } from '../translucencyVolume/world/engine.ts'
 import { powerOf } from './frame.ts'
 import { followSampledLights } from './sampledRead.ts'
 import { holdVolumeFog } from './sampledOutputs.ts'
@@ -156,8 +156,7 @@ export function encodeSampledVolume(
   const sharesWithTranslucency =
     settings.sampledLightsTranslucencyVolume &&
     settings.sampledLightsVolumeUnified &&
-    translucencyVolumeRuns(rt.context) &&
-    readSetting(TRANSLUCENCY_VOLUME_RULES, rt.context, 'translucencyVolume')
+    translucencyVolumeOn(rt.context)
   if (
     !settings.sampledLights ||
     !settings.sampledLightsVolume ||
