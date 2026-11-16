@@ -222,10 +222,11 @@ const inputs = frameRecord({} as VelocityInputs)
 /**
  * Draws the velocity stage of this image, before the lighting, in the image's encoder: the
  * placements' motion decided and written, the uniform, then the vectors of every render texel
- * (`velocity.vectors`). Nothing where no pass reads them (`followVelocity`), the frame lacks what
- * the stage reads or no program of the stage landed yet (`Velocity.encode`). Where the temporal
- * pass does not run, the image is kept here as the one the next is measured against; where it runs,
- * it keeps it after its own use of the last image's view.
+ * (`velocity.vectors`). Nothing where no pass reads them (`followVelocity`) or the frame lacks what
+ * the stage reads; no vector, the image judged and kept all the same, where no program of the stage
+ * landed yet (`Velocity.encode`, `measured` false). Where the temporal pass does not run, the image
+ * is kept here as the one the next is measured against; where it runs, it keeps it after its own use
+ * of the last image's view.
  */
 export function encodeVelocity(
   rt: WebgpuPagesRuntime,
@@ -262,9 +263,10 @@ export function encodeVelocity(
   )
   // Its program, flat or displaced as `tessellationWanted` says, was asked at the frame's entry (`askVelocity`), or swapped in: the
   // stage draws with the one it drew with until it lands, and where none landed yet no vector is measured — the passes that read
-  // them draw this image without them, as an image no pass asked them of.
-  if (!velocity.encode(encoder, inputs, gpu.targetSize, state.tessellated)) return
-  rt.run.gpuDrawCalls++
+  // them draw this image without them, as an image no pass asked them of. The image is judged and kept all the same: the next is
+  // measured against it, so a still view stays still once the program lands.
+  const encoded = velocity.encode(encoder, inputs, gpu.targetSize, state.tessellated)
+  if (encoded) rt.run.gpuDrawCalls++
   velocity.scan = scan
   velocity.moved = moved
   // A scene that changed may have placed anew what it holds: something may move by itself.
@@ -273,7 +275,7 @@ export function encodeVelocity(
   velocity.still = imageStill(rt, state, cam, scan, moved)
   // The images the camera stood, whatever else moves: what a still pixel's history reach grows by.
   standCamera(state, cam)
-  velocity.measured = true
+  velocity.measured = encoded
   if (!gpu.temporal?.frame.active) keepImage(rt, state, cam, gpu.targetSize)
 }
 
