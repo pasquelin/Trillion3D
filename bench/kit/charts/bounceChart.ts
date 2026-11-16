@@ -37,7 +37,7 @@ import { driveTo, type Situation } from './bounceSituations.ts'
 import { walkIn, type Walked } from './bounceWalks.ts'
 import { wayRun } from './drive.ts'
 import { stand } from './ghost.ts'
-import { keepOut } from './room.ts'
+import { switchPasses } from './room.ts'
 
 /** The movers' speed by default, metres a second. */
 export const SPEED = 1.2
@@ -75,11 +75,7 @@ export function bounceChart({ situation, walk, ...words }: Bounce): Chart<GhostD
       const onChange: GhostDressed['onChange'] = (values, key) => {
         if (turned(key, 'speed')) drive.speed = Number(values.speed)
         if (turned(key, 'pause')) stand(world, values)
-        if (turned(key, 'shadows'))
-          for (const light of shown.lights) light.castShadow = values.shadows !== false
-        if (turned(key, 'indirectLight'))
-          keepOut(world, { indirect: values.indirectLight === false })
-        if (turned(key, 'smoothing')) keepOut(world, { temporal: values.smoothing === false })
+        switchPasses(world, shown.lights, values, key)
         // The page drives the mover from its first change on; a proof that never calls this
         // places it itself.
         drive.start()

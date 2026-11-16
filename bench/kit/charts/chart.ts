@@ -56,6 +56,24 @@ export interface ChartBox {
   readonly half: Vec3
 }
 
+/** Half the way from `a` to `b`, a millimetre at least: a face's thickness. */
+const halfOf = (a: number, b: number) => Math.max((b - a) / 2, 0.001)
+
+/** The box spanning `x0` to `x1`, `y0` to `y1`, `z0` to `z1`: a face where two are one. */
+export function span(
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  z0: number,
+  z1: number,
+): ChartBox {
+  return {
+    centre: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
+    half: [halfOf(x0, x1), halfOf(y0, y1), halfOf(z0, z1)],
+  }
+}
+
 /** What a chart's `dress` hands back: the listener of its controls. */
 export interface Dressed {
   /** Told the controls' values, and the key that changed (none at the start: every value). */

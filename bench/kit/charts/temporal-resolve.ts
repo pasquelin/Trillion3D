@@ -19,14 +19,16 @@
  * Its page shows the whole engine: every pass at the quality preset's value, the bar and the pillar
  * in each — their shadows cast, the bar's green bounced and reflected. Its `isolated` control — on
  * in its proof — keeps out, so that the temporal history alone can leave a green trail: the bar
- * casts no shadow and the pillar none (the shadow maps' cache), the bar gives the surface cache no
- * card and stands in no distance field, and no reflection sees it; the room's indirect light is
- * off — its screen traces would see the bar on the screen and bounce its green, with their own
- * history —, and so are its reflections and its short-range occlusion, two more histories; and the
- * bloom, which keeps no history but spreads the bar's green round where it is now. That hides no
- * interaction this chart judges: the temporal pass resolves the image whatever lit it; the shadows,
- * the bounce and the reflections have their charts, and the chart of them all at once holds their
- * meeting. The bar's mark is its green: hidden, a grey (`colourMark`).
+ * casts no shadow and the pillar none (the shadow maps' cache), and no reflection sees it; the
+ * room's indirect light is off — its screen traces would see the bar on the screen and bounce its
+ * green, with their own history —, and so are its reflections and its short-range occlusion, two
+ * more histories; and the bloom, which keeps no history but spreads the bar's green round where it
+ * is now. The bar keeps its cards and its distance field: with the indirect light and the
+ * reflections off and the room no sky light to occlude, nothing the image shows reads them, and a
+ * bar that casts no shadow casts none through its field either. That hides no interaction this
+ * chart judges: the temporal pass resolves the image whatever lit it; the shadows, the bounce and
+ * the reflections have their charts, and the chart of them all at once holds their meeting. The
+ * bar's mark is its green: hidden, a grey (`colourMark`).
  *
  * What the bar crosses an image on a 1080-row view (6 m away under 40°: 247 pixels a metre; at
  * `normal` 1.4 m a second), against its own width of 59 pixels:
@@ -88,7 +90,7 @@ export const temporalResolve: Chart<GhostDressed> = {
         isolate: isolation(world, {
           passes: ['indirect', 'reflections', 'occlusion', 'bloom'],
           nodes: [
-            [bar, { shadow: true, cards: true, fields: true, reflections: true }],
+            [bar, { shadow: true, reflections: true }],
             [standing.node, { shadow: true }],
           ],
         }),

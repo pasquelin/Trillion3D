@@ -1,14 +1,14 @@
 /**
  * The situations of the colour bounce's charts (#1598, `bounceChart.ts`), one a chart, each made
  * in the world of the chart that shows it and nowhere else: its nodes stood in the scene, the
- * lights its shadow switch turns, its camera, and its mover, set where the page's way run puts it
- * (`drive.ts`). In each, a saturated thing that stands still and one that moves light white
- * surfaces near them. The two outdoor ones stand in the charts' room made a street (`room`,
- * `street`): its grey ground, its sun and its sky light as the car's chart has them, its wall
- * white, its sun behind the wall, so all the light of the wall's front is indirect. The two indoor
- * ones stand as the room does, before a dark background (`indoors`, `stage`). Every surface is
- * matte. Its mover's hue, what holds it and its way are what a ghost proof walks too
- * (`bounceWalks.ts`).
+ * lights its shadow switch turns, its camera, and its mover, which its walk sets at its way's
+ * middle before any image (`bounceWalks.ts`) and the page's way run then drives (`drive.ts`). In
+ * each, a saturated thing that stands still and one that moves light white surfaces near them. The
+ * two outdoor ones stand in the charts' room made a street (`room`, `street`): its grey ground, its
+ * sun and its sky light as the car's chart has them, its wall white, its sun behind the wall, so
+ * all the light of the wall's front is indirect. The two indoor ones stand as the room does, before
+ * a dark background (`indoors`, `stage`). Every surface is matte. Its mover's hue, what holds it
+ * and its way are what a ghost proof walks too (`bounceWalks.ts`).
  */
 import type { ChartEngine, ChartMover, ChartPaint, ChartWorld, Vec3 } from './chart.ts'
 import { blockCar, CAR_HALF_WIDTH } from './blockCar.ts'
@@ -84,8 +84,7 @@ export const COLUMN = { size: [0.6, 1.4, 0.6] as Vec3, y: 0.7, z: -1.45 }
  *  the back. */
 export function roomSituation(world: StageWorld, engine: ChartEngine): Situation {
   const { width: w, depth: d, height: h, shell: s, reach } = ROOM
-  const make = (size: Vec3, at: Vec3, color: string) => slab(engine, size, at, color)
-  const column = paintedSlab(engine, COLUMN.size, [-reach, COLUMN.y, COLUMN.z], BLUE)
+  const column = paintedSlab(engine, COLUMN.size, [0, COLUMN.y, COLUMN.z], BLUE)
   const lamp = engine.light.spot({
     color: '#ffffff',
     intensity: 48,
@@ -96,13 +95,13 @@ export function roomSituation(world: StageWorld, engine: ChartEngine): Situation
     target: [0, 0, -0.2],
   })
   indoors(world, engine, [
-    make([w + 2 * s, s, d + s], [0, -s / 2, -s / 2], WHITE),
-    make([w + 2 * s, s, d + s], [0, h + s / 2, -s / 2], WHITE),
-    make([w + 2 * s, h, s], [0, h / 2, -d / 2 - s / 2], WHITE),
-    make([s, h, d], [-w / 2 - s / 2, h / 2, 0], RED),
-    make([s, h, d], [w / 2 + s / 2, h / 2, 0], GREEN),
-    make([0.5, 1.6, 0.5], [-1.45, 0.8, 0.5], WHITE),
-    make([0.7, 0.7, 0.7], [1.4, 0.35, 0.7], WHITE),
+    slab(engine, [w + 2 * s, s, d + s], [0, -s / 2, -s / 2], WHITE),
+    slab(engine, [w + 2 * s, s, d + s], [0, h + s / 2, -s / 2], WHITE),
+    slab(engine, [w + 2 * s, h, s], [0, h / 2, -d / 2 - s / 2], WHITE),
+    slab(engine, [s, h, d], [-w / 2 - s / 2, h / 2, 0], RED),
+    slab(engine, [s, h, d], [w / 2 + s / 2, h / 2, 0], GREEN),
+    slab(engine, [0.5, 1.6, 0.5], [-1.45, 0.8, 0.5], WHITE),
+    slab(engine, [0.7, 0.7, 0.7], [1.4, 0.35, 0.7], WHITE),
     column.node,
     lamp,
   ])
@@ -148,7 +147,7 @@ export function panelSituation(world: StageWorld, engine: ChartEngine): Situatio
   const panel = (x: number, color: string) =>
     paintedSlab(engine, PANEL, [x, PANEL[1] / 2, PANEL_FACE], color)
   const still = panel(PANELS.still, RED).node
-  const moving = panel(PANELS.middle - PANELS.reach, GREEN)
+  const moving = panel(PANELS.middle, GREEN)
   world.scene.add(still, moving.node)
   return {
     lights: [sun],
@@ -172,7 +171,6 @@ export function carSituation(world: StageWorld, engine: ChartEngine): Situation 
   const driven = blockCar(engine, RED, CAR_LANE)
   const parked = blockCar(engine, BLUE, CAR_LANE)
   parked.drive(CARS.parked)
-  driven.drive(CARS.middle - CARS.reach)
   world.scene.add(parked.body, driven.body)
   return {
     lights: [sun],
@@ -214,7 +212,7 @@ export function lampSituation(world: StageWorld, engine: ChartEngine): Situation
       target: [x, 0, z],
     })
   const red = spot('#ff0000', -apart)
-  const green = spot(GREEN_LIGHT, -apart)
+  const green = spot(GREEN_LIGHT, 0)
   const blue = spot('#0000ff', apart)
   indoors(world, engine, [
     slab(engine, [12, 0.1, 8], [0, -0.05, wallZ + 3.9], WHITE),

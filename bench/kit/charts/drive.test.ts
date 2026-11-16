@@ -18,6 +18,7 @@ test('a way to and fro starts at one end and turns at each', () => {
 // speed.
 test('each colour bounce chart drives its mover from the frame’s seconds, at the speed chosen, and the pause stands it', async (t) => {
   freshPanels(t)
+  assert.ok(COLOUR_BOUNCES.length > 0, 'colour bounce charts')
   const step = STEP_MS / 1000
   for (const chart of COLOUR_BOUNCES) {
     const { world, dressed: chartWorld } = await dressed(t, chart)

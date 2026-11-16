@@ -17,6 +17,7 @@ const meet = (a: ChartBox, b: ChartBox) =>
 // on every chart — each sunk to the floor its pose names, the lamp's aim left behind —; the room's
 // chart walked by the lamps' walk (`walk: LAMP_WALK`), red on its hue.
 test('each colour bounce chart walks its own mover, its hue showing off it', async (t) => {
+  assert.ok(COLOUR_BOUNCES.length > 0, 'colour bounce charts')
   for (const chart of COLOUR_BOUNCES) {
     const { id } = chart
     const { world, dressed: walk } = await dressed(t, chart)

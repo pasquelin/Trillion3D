@@ -23,6 +23,7 @@
  * the camera strafed, both.
  */
 import {
+  span,
   turned,
   type Chart,
   type ChartBox,
@@ -33,7 +34,7 @@ import {
 import { blockCar, carBox, TOP } from './blockCar.ts'
 import { toAndFro, wayRun } from './drive.ts'
 import { ghostWalk, stand } from './ghost.ts'
-import { keepOut, LIGHTING_SWITCHES, room, SKY } from './room.ts'
+import { LIGHTING_SWITCHES, room, SKY, switchPasses } from './room.ts'
 
 /** The street, the room made wide (`room`): its ground's width and depth, its top at 0, the wall's
  *  height at the ground's back and its front face's depth; how far the car drives each way from the
@@ -74,10 +75,7 @@ function shadowBox(x: number): ChartBox {
   const x1 = centre[0] + half[0] + Math.max(0, SHIFT[0])
   const z0 = centre[2] - half[2] + Math.min(0, SHIFT[1])
   const z1 = centre[2] + half[2] + Math.max(0, SHIFT[1])
-  return {
-    centre: [(x0 + x1) / 2, 0, (z0 + z1) / 2],
-    half: [(x1 - x0) / 2, 0.001, (z1 - z0) / 2],
-  }
+  return span(x0, x1, 0, 0, z0, z1)
 }
 
 export const car: Chart<GhostDressed> = {
@@ -139,14 +137,9 @@ export const car: Chart<GhostDressed> = {
       onChange(values, key) {
         if (turned(key, 'speed')) way.speed = Number(values.speed)
         if (turned(key, 'pause', 'freeze')) stand(world, values)
-        if (turned(key, 'shadows')) sun.castShadow = values.shadows !== false
-        // A pass switched off is kept out, switched on given back to the world's preset.
-        if (turned(key, 'indirectLight'))
-          keepOut(world, { indirect: values.indirectLight === false })
-        if (turned(key, 'occlusion')) keepOut(world, { occlusion: values.occlusion === false })
-        if (turned(key, 'reflections'))
-          keepOut(world, { reflections: values.reflections === false })
-        if (turned(key, 'smoothing')) keepOut(world, { temporal: values.smoothing === false })
+        // The sun's shadow; a pass switched off is kept out, switched on given back to the world's
+        // preset.
+        switchPasses(world, [sun], values, key)
         // The page drives the car from its first change on, to and fro at the speed chosen, its
         // way run summed from the frames' seconds (`wayRun`); a proof that never calls this walks
         // the motions itself.

@@ -11,7 +11,15 @@
  * street is too, its wall white.
  */
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
-import type { ChartBox, ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
+import type { Value } from '../controls.ts'
+import {
+  turned,
+  type ChartBox,
+  type ChartEngine,
+  type ChartNode,
+  type ChartWorld,
+  type Vec3,
+} from './chart.ts'
 
 /** Where the room's back wall stands, `wallZ` its front face's depth (metres, the room's back
  *  −z); its floor's `width` (x) and `depth` (z), and the wall's height; the length of the sun's
@@ -57,7 +65,7 @@ interface KeptOut {
  *  world's quality preset (a setting written `null`), through its own settings: the whole world,
  *  whose family setters take a partial its getters' types, which a `Pick` keeps alone, do not. A
  *  pass `kept` leaves out is not touched. */
-export function keepOut(
+function keepOut(
   world: ChartWorld,
   { indirect, reflections, occlusion, temporal, bloom }: KeptOut,
 ) {
@@ -68,6 +76,32 @@ export function keepOut(
     world.ambientOcclusion = { ambientOcclusion: occlusion ? false : null }
   if (temporal !== undefined) world.temporalAntialiasing = temporal ? 'off' : null
   if (bloom !== undefined) world.bloom = { bloomQuality: bloom ? 'off' : null }
+}
+
+/** The switches of a page's panel that keep a pass out of a chart of every pass (`car.ts`,
+ *  `bounceChart.ts`), by their control: the pass each turns. */
+const PASS_SWITCHES: Readonly<Record<string, keyof KeptOut>> = {
+  indirectLight: 'indirect',
+  occlusion: 'occlusion',
+  reflections: 'reflections',
+  smoothing: 'temporal',
+}
+
+/** Tells `world` the switches of a page's panel that turned (`Dressed.onChange`'s `values` and
+ *  `key`), each its panel holds: `shadows` makes each of `lights` cast or not; each of
+ *  `PASS_SWITCHES` off keeps its pass out, on gives it back to the world's preset (`keepOut`). */
+export function switchPasses(
+  world: ChartWorld,
+  lights: readonly { castShadow: boolean }[],
+  values: Readonly<Record<string, Value>>,
+  key?: string,
+) {
+  if ('shadows' in values && turned(key, 'shadows'))
+    for (const light of lights) light.castShadow = values.shadows !== false
+  const kept: KeptOut = {}
+  for (const [control, pass] of Object.entries(PASS_SWITCHES))
+    if (control in values && turned(key, control)) kept[pass] = values[control] === false
+  keepOut(world, kept)
 }
 
 /** The switches by which a node takes part in the passes that light the room, by what a chart

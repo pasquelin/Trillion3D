@@ -1,8 +1,8 @@
-// The contact sheet's layout (`sheet.ts`), with no GPU: the images kept from the stop's side, the cap
-// thinning the ones after it to their first and the five from the one a check reads; a small crop
-// drawn ×2 or ×3 and never shrunk; the tiles twelve a row, the sheet within 8192 pixels a side; the
-// crop round the wake, the rows laid top first; the mover's line one pixel wide over its live image,
-// the difference eight times over.
+// The contact sheet's layout (`sheet.ts`), with no GPU: the images kept within the cap, the stop
+// and the five from the one a check reads first, then the last of the motion, then the first ones
+// after the stop; a small crop drawn ×2 or ×3 and never shrunk; the tiles twelve a row, the sheet
+// within 8192 pixels a side; the crop round the wake, the rows laid top first; the mover's line one
+// pixel wide over its live image, the difference eight times over.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { composeSheet, cropOf, cropped, keptImages, sheetFit, sheetLayout } from './sheet.ts'
@@ -19,6 +19,16 @@ test('a sheet keeps the last eight of the motion, the stop and the images up to 
   assert.deepEqual(capped.slice(0, 9), range(-8, 0))
   assert.deepEqual(capped.slice(9, 31), range(1, 22))
   assert.deepEqual(capped.slice(31), range(99, 103))
+})
+
+// Mutant: the last of the motion served before the tail, red on a sheet of eight — it keeps none
+// after the stop.
+test('a sheet of few tiles keeps the stop and the image a check reads before the motion', () => {
+  const few = keptImages(100, 99, 8)
+  assert.ok(few.includes(0) && few.includes(99), `${few}`)
+  assert.deepEqual(few, [...range(-2, 0), ...range(99, 103)])
+  assert.deepEqual(keptImages(100, 0, 8), range(-3, 4), 'forgotten at once: one stop')
+  assert.deepEqual(keptImages(100, 6, 2), [0, 6])
 })
 
 // Mutant: the zoom unclamped below 1 (a large crop shrunk), red on the 200 pixels.
