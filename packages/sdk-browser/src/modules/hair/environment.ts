@@ -33,6 +33,7 @@ import {
   hairStaticLightWgsl,
 } from './staticLightWgsl.ts'
 import type { HairViewGpu } from './viewGpu.ts'
+import { strandNodeEntries } from './strandBindings.ts'
 
 /** The pixels a strand's screen ray is marched over, the reference's `ScreenTraceLength` twice. */
 const SCREEN_TRACE_LENGTH = 256
@@ -73,25 +74,6 @@ interface EnvironmentExtra {
 export type HairEnvironment = ReturnType<typeof allocateEnvironment> & EnvironmentExtra & HeldSet
 
 const storage = (binding: number) => computeBufferEntry(binding, 'read-only-storage')
-
-/** The strands' nodes (the coordinates, the data, the counter) and the table of the fibre's scattering with the sampler that reads it
- *  (the binding after the table's), as a kernel of the strands' light reads them: the entries its layout starts with. */
-export const strandNodeEntries = (G: {
-  nodeCoord: number
-  nodeData: number
-  nodeCounter: number
-  lut: number
-}): GPUBindGroupLayoutEntry[] => [
-  storage(G.nodeCoord),
-  storage(G.nodeData),
-  storage(G.nodeCounter),
-  {
-    binding: G.lut,
-    visibility: GPUShaderStage.COMPUTE,
-    texture: { sampleType: 'float', viewDimension: '3d' },
-  },
-  { binding: G.lut + 1, visibility: GPUShaderStage.COMPUTE, sampler: { type: 'filtering' } },
-]
 
 /** The layout of the kernel's own group (group 2) for the integration `mode`. */
 const envLayout = (device: GPUDevice, mode: HairEnvironmentMode) => {

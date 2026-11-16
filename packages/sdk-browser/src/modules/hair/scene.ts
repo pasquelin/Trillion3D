@@ -9,7 +9,6 @@ import {
   encodeHairBounds,
   HAIR_BOUNDS_FLOATS,
   HAIR_ENTRY_WORDS,
-  HAIR_MIN_VOXEL_SIZE,
   type HairBoundsGpu,
   type HairBoundsUpdate,
 } from './boundsPass.ts'
@@ -17,6 +16,7 @@ import { groomBounds } from './groomBounds.ts'
 import { createHairGroup, type HairGroupGpu } from './groupResources.ts'
 import type { HairFrameInputs } from './inputs.ts'
 import { createMacroGroups, type MacroGroup, type MacroMember } from './macroGroups.ts'
+import { HAIR_MIN_VOXEL_SIZE } from './voxelMath.ts'
 import { hairReachedByLight, hairShadowPlan, type HairShadowPlan } from './shadowCasters.ts'
 import { encodeHairTangents } from './tangentPass.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'

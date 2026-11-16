@@ -13,8 +13,8 @@ export { hairTilePixel } from '../tilesWgsl.ts'
 export { HAIR_SAMPLE_WGSL } from '../sampleWgsl.ts'
 export { HAIR_MACRO_GROUP_SHIFT } from '../materialMath.ts'
 export { HAIR_VIEW_WGSL } from '../ribbonWgsl.ts'
-export { strandNodeEntries } from '../environment.ts'
-export { voxelSetResources, type HairVoxelSet } from '../voxelPass.ts'
+export { strandNodeEntries, voxelSetResources } from '../strandBindings.ts'
+export type { HairVoxelSet } from '../voxelPass.ts'
 export { VOXEL_PARAMS_WGSL, voxelNamesOf, voxelParamsWgsl } from '../voxelWgsl.ts'
 export {
   HAIR_PACK_MASK_WGSL,

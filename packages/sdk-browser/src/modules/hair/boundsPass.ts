@@ -9,8 +9,6 @@ import { GROUP_BOUNDS_WGSL, MACRO_BOUNDS_WGSL } from './boundsWgsl.ts'
 import { MAX_MACRO_GROUPS } from './macroGroups.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 
-/** The smallest voxel a macro group is given, in metres: a hundredth of a centimetre. */
-export const HAIR_MIN_VOXEL_SIZE = 0.0001
 /** The words of the camera's block: the camera's orientation (16), the size in world units of a
  *  pixel at a distance of 1 (the pixel's size for an orthographic view), the pixels a voxel spans, the
  *  voxels a page spans a side, the smallest voxel, and whether the projection is a perspective one. */

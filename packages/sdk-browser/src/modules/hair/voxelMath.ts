@@ -1,6 +1,5 @@
 import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
-import { HAIR_MIN_VOXEL_SIZE } from './boundsPass.ts'
 import { MAX_MACRO_GROUPS } from './macroGroups.ts'
 
 /**
@@ -11,7 +10,8 @@ import { MAX_MACRO_GROUPS } from './macroGroups.ts'
 
 /** The greatest voxel, in metres (a voxel's width is stored on eleven bits of this range). */
 export const HAIR_MAX_VOXEL_SIZE = 1
-export { HAIR_MIN_VOXEL_SIZE }
+/** The smallest voxel a macro group is given, in metres: a hundredth of a centimetre. */
+export const HAIR_MIN_VOXEL_SIZE = 0.0001
 /** The steps a metre of a voxel's width is rounded to, so that the adaptive size does not oscillate. */
 const VOXEL_SIZE_STEPS = 100_000
 /** The words of the block of the voxel passes (`VoxelParams`). */
