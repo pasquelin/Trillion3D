@@ -180,13 +180,35 @@ export function cacheHitLitBinder(device: GPUDevice, wiring: CacheWiring) {
     lit: LitListResources,
   ) => {
     const marks = atlas.marks!
+    // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+    // next write made one, at each image.
     const { next } = identity
-    next.length = 0
-    next.push(kernels, s, atlas, lit.list, lit.sorted, lit.args, lit.radiance, q.lights)
-    next.push(q.sky.cube, q.sky.harmonics, q.sky.params, q.reads.hit.tables, q.reads.hit.depth)
-    next.push(q.reads.hit.indirect!, q.reads.hit.instances, hit.lightFunction as object)
-    next.push(hit.lightProfile.view, hit.lightProfile.sampler, s.shape.light, hit.lightGridView)
-    next.push(rays.views.nodes, rays.views.frames, rays.views.worlds, rays.views.tree)
+    let n = 0
+    next[n++] = kernels
+    next[n++] = s
+    next[n++] = atlas
+    next[n++] = lit.list
+    next[n++] = lit.sorted
+    next[n++] = lit.args
+    next[n++] = lit.radiance
+    next[n++] = q.lights
+    next[n++] = q.sky.cube
+    next[n++] = q.sky.harmonics
+    next[n++] = q.sky.params
+    next[n++] = q.reads.hit.tables
+    next[n++] = q.reads.hit.depth
+    next[n++] = q.reads.hit.indirect!
+    next[n++] = q.reads.hit.instances
+    next[n++] = hit.lightFunction
+    next[n++] = hit.lightProfile.view
+    next[n++] = hit.lightProfile.sampler
+    next[n++] = s.shape.light
+    next[n++] = hit.lightGridView
+    next[n++] = rays.views.nodes
+    next[n++] = rays.views.frames
+    next[n++] = rays.views.worlds
+    next[n++] = rays.views.tree
+    if (next.length !== n) next.length = n
     const scene = sceneGroup(cacheLitSceneLayout(device), rays.sceneTrace, CACHE_TRACED_SCENE.first)
     if (identity.moved() || !groups) {
       const group = (layout: GPUBindGroupLayout, entries: GPUBindGroupEntry[]) =>
