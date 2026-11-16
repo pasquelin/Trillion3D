@@ -16,6 +16,7 @@ import {
 } from '../../../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../../gpu/core/oncePerDevice.ts'
+import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { COMPUTE, computeBufferEntry } from '../../../../gpu/core/computeBindings.ts'
 import {
   createWebgpuBindIdentity,
@@ -454,11 +455,18 @@ export function vsmRenderContext(
   )
     return existing
   const layout = res.layout
-  // A context made again for the same device keeps its lists; its old target is freed.
+  // A context made again for the same device keeps its lists; its old target, zero bias and atlas
+  // are retired: made again during an image's encode, whose commands may already bind them, they
+  // are destroyed after its submit.
   if (existing?.device === device) {
-    existing.targetTexture.destroy()
-    existing.noBias.destroy()
-    existing.atlas?.destroy()
+    const { targetTexture, noBias, atlas } = existing
+    retire(device, {
+      destroy() {
+        targetTexture.destroy()
+        noBias.destroy()
+        atlas?.destroy()
+      },
+    })
   }
   const targetTexture = device.createTexture(renderTarget())
   const slots = vsmRenderParamSlots(device.limits)
