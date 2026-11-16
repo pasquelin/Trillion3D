@@ -9,6 +9,8 @@ import { lodFactorOfLevel, type LodValue } from './volumeLod.ts'
 import { HV_MAX_SPARSE, type HvVariant } from './liveShadingProgram.ts'
 import {
   compiledOf,
+  dropHeld,
+  dropUploads,
   programOf,
   uploadOf,
   bufferOf,
@@ -271,4 +273,76 @@ export function volumeResourcesOf(
   answer.valuesBuffer = valuesBuffer
   answer.slotsBuffer = slotsBufferOf(state, device, held)
   return answer
+}
+
+/** The roles a volume's resources are held under before its id (`ao:${id}:`, `bake:${id}:k:`, `mask:${id}:role:`, `dilated:`, `min:`); the others
+ *  begin with it (`${id} values`, `${id}:` for its cache, `${id}:k` for its uploads). */
+const ROLE_PREFIXES = ['ao:', 'bake:', 'mask:', 'dilated:', 'min:'] as const
+const SPACE = 32,
+  COLON = 58
+
+/** The length of `id` where the held key `key` is one the volume of that id names a resource by, else 0. */
+function ownedLength(key: string, id: string) {
+  if (key.startsWith(id)) {
+    const next = key.charCodeAt(id.length)
+    if (next === SPACE || next === COLON) return id.length
+  }
+  for (const prefix of ROLE_PREFIXES)
+    if (
+      key.startsWith(prefix) &&
+      key.startsWith(id, prefix.length) &&
+      key.charCodeAt(prefix.length + id.length) === COLON
+    )
+      return id.length
+  return 0
+}
+
+/** The ids of the volumes gone and of those that stay, as a sweep reads them (`dropGoneVolumes`). */
+const sweep = { gone: [] as string[], live: [] as string[] }
+
+/** Whether the held key `key` is a gone volume's: the longest id that names it is one of `sweep.gone` — a key a volume that stays names as well
+ *  (`a b values` for the volume `a b`, which `a` names too) is that one's where its id is the longer, and kept on a tie. */
+function goneOwns(key: string) {
+  let longest = 0,
+    gone = false
+  for (const id of sweep.gone) {
+    const length = ownedLength(key, id)
+    if (length > longest) {
+      longest = length
+      gone = true
+    }
+  }
+  for (const id of sweep.live) {
+    const length = ownedLength(key, id)
+    if (length && length >= longest) {
+      longest = length
+      gone = false
+    }
+  }
+  return gone
+}
+
+/**
+ * Lets go of what the view `state` holds of volumes its store holds no more (`values`), asked when the store changed: each one's record (`Held`), the
+ * frame the scene shows of it, the buffers, images and caches it named and the frames uploaded for it — each retired with the image that may still name
+ * it, its bytes given back at once —, where a page that added and removed volumes kept all of them for the view's life.
+ */
+export function dropGoneVolumes(state: State, values: readonly ResolvedHeterogeneousVolume[]) {
+  const live = new Set<string>()
+  for (const volume of values) live.add(volume.id)
+  const gone = new Set<string>()
+  const byId = helds.get(state)
+  if (byId) for (const id of byId.keys()) if (!live.has(id)) gone.add(id)
+  for (const id of state.scene.frames.keys()) if (!live.has(id)) gone.add(id)
+  if (!gone.size) return
+  for (const id of gone) {
+    byId?.delete(id)
+    state.scene.frames.delete(id)
+  }
+  sweep.gone = [...gone]
+  sweep.live = [...live]
+  dropHeld(state, goneOwns)
+  dropUploads(state.scene, goneOwns)
+  sweep.gone = []
+  sweep.live = []
 }
