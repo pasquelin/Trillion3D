@@ -49,7 +49,13 @@ function tracedSceneBinder(g: GroupParts) {
   const identity = createWebgpuBindIdentity()
   const sceneGroup = sceneTraceGroupBinder(device)
   let group: GPUBindGroup | undefined
-  return (layouts: readonly GPUBindGroupLayout[], rays: SceneRays, previous: GPUTextureView) => {
+  // The pair answered, written over at each call: the caller reads it before the next.
+  const pair: [GPUBindGroup, GPUBindGroup] = [undefined!, undefined!]
+  return (
+    layouts: readonly GPUBindGroupLayout[],
+    rays: SceneRays,
+    previous: GPUTextureView,
+  ): readonly [GPUBindGroup, GPUBindGroup] => {
     const { views } = rays
     identity.next[0] = views.nodes
     identity.next[1] = views.frames
@@ -82,12 +88,9 @@ function tracedSceneBinder(g: GroupParts) {
           ...rayFogBindEntries(TRACE_TRACED_FOG, features.heightFog, inputs.fog),
         ],
       })
-    const scene = sceneGroup(
-      layouts[TRACE_TRACED_SCENE.group],
-      rays.sceneTrace,
-      TRACE_TRACED_SCENE.first,
-    )
-    return [group!, scene] as const
+    pair[0] = group!
+    pair[1] = sceneGroup(layouts[TRACE_TRACED_SCENE.group], rays.sceneTrace, TRACE_TRACED_SCENE.first)
+    return pair
   }
 }
 

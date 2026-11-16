@@ -28,7 +28,13 @@ import {
 import { rayFogReadOf } from '../../../lighting/rays/view/rayFog.ts'
 import { screenTraceable } from '../../../lighting/reflections/litImage.ts'
 import { demandSurfaceCache, surfaceHitReads } from '../../../lighting/surfaceCache/frame.ts'
-import { sceneRaysOf } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import {
+  sceneRaysOf,
+  type SceneRays,
+} from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import { viewKey } from '../../../frame/backend/state/viewKey.ts'
+import type { ScreenProbeImage } from './modeFlags.ts'
+import type { ScreenProbeStage } from './stage.ts'
 import type { MarkProbes } from '../../../lighting/bounce/pool/marks.ts'
 import { lightingPhase } from '../../../lighting/surfaceCache/lighting/phase.ts'
 import { bounceHitLightingOf } from '../../../frame/render/bounceHitLighting.ts'
@@ -125,9 +131,25 @@ function metricsOf(
   }
 }
 
+/** The frame's resources the probes read, handed to `placeProbes`. */
+interface Needed {
+  device: GPUDevice
+  reflection: NonNullable<WebgpuPagesRuntime['gpu']['reflection']>
+  surfaces: NonNullable<WebgpuPagesRuntime['gpu']['surfaces']>
+  deferred: NonNullable<WebgpuPagesRuntime['gpu']['deferred']>
+  depth: NonNullable<ReturnType<NonNullable<WebgpuPagesRuntime['vis']['gpuHiz']>['depth']>>
+  lightView: GPUBuffer
+  lights: GPUBuffer
+  noise: NonNullable<ReturnType<typeof blueNoiseNow>>
+}
+
+/** What each view needs of its frame (`neededOf`), by the view's key: written over at each image, nothing made. */
+const neededByView = new WeakMap<object, Needed>()
+
 /** What an image needs of the frame to cast probes, or nothing while the frame lacks any of it: the device, the
- *  reflection (its depth pyramid, its last lit image, its view), the G-buffer, the lights, the lighting and the blue noise. */
-function neededOf(rt: WebgpuPagesRuntime) {
+ *  reflection (its depth pyramid, its last lit image, its view), the G-buffer, the lights, the lighting and the blue noise,
+ *  in the view's record (`neededByView`). */
+function neededOf(rt: WebgpuPagesRuntime): Needed | undefined {
   const { gpu, vis, lights, run } = rt
   const { device, reflection, surfaces, deferred } = gpu
   const depth = vis.gpuHiz?.depth(),
@@ -144,18 +166,19 @@ function neededOf(rt: WebgpuPagesRuntime) {
   )
     return undefined
   const noise = blueNoiseNow(device)
-  return (
-    noise && {
-      device,
-      reflection,
-      surfaces,
-      deferred,
-      depth,
-      lightView,
-      lights: lights.buffer,
-      noise,
-    }
-  )
+  if (!noise) return undefined
+  const key = viewKey(gpu)
+  let needed = neededByView.get(key)
+  if (!needed) neededByView.set(key, (needed = {} as Needed))
+  needed.device = device
+  needed.reflection = reflection
+  needed.surfaces = surfaces
+  needed.deferred = deferred
+  needed.depth = depth
+  needed.lightView = lightView
+  needed.lights = lights.buffer
+  needed.noise = noise
+  return needed
 }
 
 /** Why the blue noise is not there to read, or nothing where it is: its texture is made at the
@@ -165,9 +188,6 @@ const noiseWhy = (device: GPUDevice | undefined) =>
   device && blueNoiseRefused(device) && !blueNoiseNow(device)
     ? 'the blue noise was refused'
     : undefined
-
-/** The frame's resources the probes read, handed to `placeProbes`. */
-type Needed = NonNullable<ReturnType<typeof neededOf>>
 
 const BASE_VIEW = viewOf('baseMetal')
 const NORMALS_VIEW = viewOf('normalRough')
@@ -300,36 +320,62 @@ function writeImageParameters(
   const { held } = reflection.lit
   const cacheViews = rt.bounce.probes?.cache.views
   const phase = lightingPhase(rt)
+  const { viewProjection } = reflection.frame
   invertMatrix4(state.previousInverse, held.viewProjection)
-  state.write(geometry, settings, {
-    frame: phase,
-    previousFrame: Math.max(phase - 1, 0),
-    history,
-    screen,
-    cache: !!cacheViews && settings.radianceCache,
-    velocity,
-    previousInverse: state.previousInverse,
-    relativeThickness: screenRelativeThickness(
-      reflection.frame.viewProjection,
-      settings.values.screenProbeRelativeDepthThickness,
-    ),
-    depthThicknessScale: screenRelativeThickness(reflection.frame.viewProjection, 1),
-    historyThickness: screenRelativeThickness(
-      reflection.frame.viewProjection,
-      settings.values.screenProbeHistoryDepthTestThickness,
-    ),
-    fullResDepth: readHizSetting(rt, 'hizFullResDepth'),
-    skylightLeak: lobes.skylightLeakColor,
-    roughSpecularFoliage: lobes.maxRoughnessEvaluateFoliage,
-    posesMoving: !!rt.run.gpuSelection?.posesMoving,
-    eye: rt.run.gate.cam.eye,
-    exactLight: settings.cache.light !== 'r11g11b10',
-    rays: traced?.rays,
-    hitLight: traced?.hitLit ? singleBounceLightWord(lobes.hit) : 0,
-    exposure: preExposureOf(rt).exposure,
-    historyView: rt.run.diagnostic === 'screen-probe-history-frames',
-    youngHistory: !!state.young,
-  })
+  const image = IMAGE
+  image.frame = phase
+  image.previousFrame = Math.max(phase - 1, 0)
+  image.history = history
+  image.screen = screen
+  image.cache = !!cacheViews && settings.radianceCache
+  image.velocity = velocity
+  image.previousInverse = state.previousInverse
+  image.relativeThickness = screenRelativeThickness(
+    viewProjection,
+    settings.values.screenProbeRelativeDepthThickness,
+  )
+  image.depthThicknessScale = screenRelativeThickness(viewProjection, 1)
+  image.historyThickness = screenRelativeThickness(
+    viewProjection,
+    settings.values.screenProbeHistoryDepthTestThickness,
+  )
+  image.fullResDepth = readHizSetting(rt, 'hizFullResDepth')
+  image.skylightLeak = lobes.skylightLeakColor
+  image.roughSpecularFoliage = lobes.maxRoughnessEvaluateFoliage
+  image.posesMoving = !!rt.run.gpuSelection?.posesMoving
+  image.eye = rt.run.gate.cam.eye
+  image.exactLight = settings.cache.light !== 'r11g11b10'
+  image.rays = traced?.rays
+  image.hitLight = traced?.hitLit ? singleBounceLightWord(lobes.hit) : 0
+  image.exposure = preExposureOf(rt).exposure
+  image.historyView = rt.run.diagnostic === 'screen-probe-history-frames'
+  image.youngHistory = !!state.young
+  state.write(geometry, settings, image)
+}
+
+/** What an image tells its kernels (`writeImageParameters`), written over at each image: the writer reads it at once. */
+const IMAGE: ScreenProbeImage = {
+  frame: 0,
+  previousFrame: 0,
+  history: false,
+  screen: false,
+  cache: false,
+  velocity: false,
+  previousInverse: undefined!,
+  relativeThickness: 0,
+  depthThicknessScale: 1,
+  historyThickness: 0,
+  fullResDepth: false,
+  skylightLeak: undefined!,
+  roughSpecularFoliage: 0,
+  posesMoving: false,
+  eye: undefined!,
+  exactLight: false,
+  rays: undefined,
+  hitLight: 0,
+  exposure: 1,
+  historyView: false,
+  youngHistory: false,
 }
 
 /**
@@ -345,8 +391,8 @@ function tracedSceneOf(
   settings: ScreenProbeSettings,
   groups: ScreenProbeGroups,
   light: LightAtlasFormat,
-  state: Pick<ScreenProbeView, 'resources' | 'hitLit'>,
-) {
+  state: ScreenProbeView,
+): TracedScene | undefined {
   const rays = castsThroughTriangles(settings.values)
     ? sceneRaysOf(rt.surfaceCache?.lighting, rt.run.frame)
     : undefined
@@ -366,15 +412,14 @@ function tracedSceneOf(
     light,
     groups.cast.hitLit,
   )
-  if (lit)
-    return {
-      rays,
-      hitLit: lit,
-      traced: {
-        pipeline: lit.kernels.traced.pipeline(),
-        groups: groups.cast.tracedScene(lit.kernels.traced.layouts, rays, previous),
-      },
-    }
+  const scene = imageOf(state).traced
+  if (lit) {
+    scene.rays = rays
+    scene.hitLit = lit
+    scene.traced.pipeline = lit.kernels.traced.pipeline()
+    scene.traced.groups = groups.cast.tracedScene(lit.kernels.traced.layouts, rays, previous)
+    return scene
+  }
   const kernels = screenProbeKernelsOf(store)
   const kernel = rays.sceneTrace.maskHold.use(
     'screen bounce',
@@ -384,13 +429,11 @@ function tracedSceneOf(
     isPending,
   )?.kernel
   if (!kernel?.ready) return undefined
-  return {
-    rays,
-    traced: {
-      pipeline: kernel.pipeline(),
-      groups: groups.cast.tracedScene(kernel.layouts, rays, previous),
-    },
-  }
+  scene.rays = rays
+  scene.hitLit = undefined
+  scene.traced.pipeline = kernel.pipeline()
+  scene.traced.groups = groups.cast.tracedScene(kernel.layouts, rays, previous)
+  return scene
 }
 
 /**
@@ -449,29 +492,29 @@ function runOf(
   meshes: ScreenProbeRun['meshes'],
 ): ScreenProbeRun {
   const { device, reflection, depth, lightView } = needed
-  const occlusionTriangles = occlusionTrianglesStageOf(
+  const sky = skyLightReadOf(rt)
+  const run = imageOf(state).run
+  run.kernels = kernels
+  run.resources = state.resources
+  run.groups = bound
+  run.reflection = reflectionGroup(reflection, depth, lightView, sky)
+  run.sceneReflection = reflectionSceneGroup(reflection, lightView, sky)
+  run.settings = settings
+  run.closures = Math.min(state.resources.closures?.held ?? 1, mostClosures(rt))
+  run.cache = rt.bounce.probes?.cache
+  run.traced = traced?.traced
+  run.hitLit = traced?.hitLit
+  run.occlusionTriangles = occlusionTrianglesStageOf(
     rt,
     device,
     settings,
     bound.occlusionTriangles,
     bound.closureOcclusionTriangles,
   )
-  return {
-    kernels,
-    resources: state.resources,
-    groups: bound,
-    reflection: reflectionGroup(reflection, depth, lightView, skyLightReadOf(rt)),
-    sceneReflection: reflectionSceneGroup(reflection, lightView, skyLightReadOf(rt)),
-    settings,
-    closures: Math.min(state.resources.closures?.held ?? 1, mostClosures(rt)),
-    cache: rt.bounce.probes?.cache,
-    traced: traced?.traced,
-    hitLit: traced?.hitLit,
-    occlusionTriangles,
-    meshes,
-    closureTiles: store.inputs?.closureTiles,
-    stage: stageOf(rt, store, device, settings, kernels),
-  }
+  run.meshes = meshes
+  run.closureTiles = store.inputs?.closureTiles
+  run.stage = stageOf(rt, store, device, settings, kernels, state)
+  return run
 }
 
 /** What the image reads of the last: its geometry, its history where one is kept (`historyKept`),
@@ -484,15 +527,16 @@ function imageReads(
   settings: ScreenProbeSettings,
   { reflection }: Needed,
   vectors: ReturnType<typeof screenProbeVectors>,
+  read: PlacedProbes['read'],
 ) {
   const { held } = reflection.lit
   const geometry = imageGeometry(state, rt.gpu.targetSize, settings)
-  const history = historyKept(rt, state, settings, geometry, reflection)
-  const screen =
+  read.history = historyKept(rt, state, settings, geometry, reflection)
+  read.screen =
     screenTraceable(reflection.frame, held) &&
     lightViewCode(rt.run.diagnostic) !== INDIRECT_DIFFUSE_LIGHT_VIEW
-  const velocity = history && !!vectors
-  return { geometry, history, screen, velocity }
+  read.velocity = read.history && !!vectors
+  return geometry
 }
 
 /**
@@ -511,15 +555,15 @@ function placeProbes(
   settings: ScreenProbeSettings,
 ) {
   const { device, reflection } = needed
+  const placed = imageOf(state).placed
+  const { read } = placed
   // The rays marched through the field read the surface cache at their hits: it is made for the images to come.
   if (settings.values.screenProbeSceneTraces) demandSurfaceCache(rt)
   const vectors = screenProbeVectors(rt)
   // The young history's words, admitted on their own: refused, the probes are drawn without its filter.
-  admitYoungWords(state, device, (why) =>
-    rt.diag.engineDiagnostic('young-history-refused', why, { kind: 'warning' }),
-  )
+  admitYoungWords(state, device, rt.diag)
   const groups = groupsOf(state, device, kernels, settings)
-  const { geometry, history, screen, velocity } = imageReads(rt, state, settings, needed, vectors)
+  const geometry = imageReads(rt, state, settings, needed, vectors, read)
   const bound = groups(state.turn, inputsOf(rt, needed, store, vectors, kernels.features.light))
   const lobes = reflection.settings(rt.context, waterFrontOf(rt))
   const traced = tracedSceneOf(rt, store, device, settings, bound, kernels.features.light, state)
@@ -534,22 +578,71 @@ function placeProbes(
     reflection.frame.viewProjection,
     state.resources.meshRays,
   )
-  const read = { history, screen, velocity, traced: !!traced }
+  read.traced = !!traced
   writeImageParameters(rt, state, geometry, settings, reflection, read, lobes, traced)
   const run = runOf(rt, store, state, kernels, settings, needed, bound, traced, meshes)
   // The turn the records are marked from is this image's: the hand-over, after the trace, moves it on.
-  const cast = encodeProbePlacement(encoder, run)
-  return {
-    marks: probesOf(state, geometry, state.turn),
-    store,
-    needed,
-    state,
-    settings,
-    run,
-    cast,
-    geometry,
-    read,
+  placed.cast = encodeProbePlacement(encoder, run)
+  placed.marks = probesOf(state, geometry, state.turn)
+  placed.store = store
+  placed.needed = needed
+  placed.state = state
+  placed.settings = settings
+  placed.run = run
+  placed.geometry = geometry
+  return placed
+}
+
+/** The scene stage an image casts its rays through (`tracedSceneOf`), written over at each image. */
+interface TracedScene {
+  rays: SceneRays
+  hitLit: ScreenProbeRun['hitLit']
+  readonly traced: { pipeline: GPUComputePipeline; groups: readonly [GPUBindGroup, GPUBindGroup] }
+}
+
+/** The stage a pass of the frame adds (`stageOf`): its pipeline and the stage, which its encode is handed to; made once. */
+interface AddedStage {
+  pipeline: GPUComputePipeline
+  added: ScreenProbeStage | undefined
+  readonly encode: (pass: GPUComputePassEncoder) => void
+}
+
+/** What an image of a view's probes answers, kept by the view and written over at each image: its scene stage, its added stage, its run
+ *  and what its placement hands its trace. */
+interface ViewImage {
+  readonly traced: TracedScene
+  readonly stage: AddedStage
+  readonly run: ScreenProbeRun
+  readonly placed: PlacedProbes
+}
+const images = new WeakMap<ScreenProbeView, ViewImage>()
+
+/** The records of `view`'s images, made at its first. */
+function imageOf(view: ScreenProbeView) {
+  let image = images.get(view)
+  if (!image) {
+    const stage: AddedStage = {
+      pipeline: undefined!,
+      added: undefined,
+      encode: (pass) => stage.added!.encode(pass),
+    }
+    images.set(
+      view,
+      (image = {
+        traced: {
+          rays: undefined!,
+          hitLit: undefined,
+          traced: { pipeline: undefined!, groups: undefined! },
+        },
+        stage,
+        run: {} as ScreenProbeRun,
+        placed: {
+          read: { history: false, screen: false, velocity: false, traced: false },
+        } as PlacedProbes,
+      }),
+    )
   }
+  return image
 }
 
 /** The bind group of the field's occlusion pass, made again where what it names moved. */
@@ -660,13 +753,16 @@ function stageOf(
   device: GPUDevice,
   settings: ScreenProbeSettings,
   kernels: NonNullable<ScreenProbeView['kernels']>,
+  view: ScreenProbeView,
 ) {
   const added = rt.bounce.stage
   if (!added || !rt.bounce.probes?.cache) return undefined
   const started = screenProbeKernelsOf(store).stageFor(device, settings, kernels, added)
-  return started.ready
-    ? { pipeline: started.pipeline(), encode: (pass: GPUComputePassEncoder) => added.encode(pass) }
-    : undefined
+  if (!started.ready) return undefined
+  const { stage } = imageOf(view)
+  stage.pipeline = started.pipeline()
+  stage.added = added
+  return stage
 }
 
 /** The view's probes given back, and the lighting left none to read. */
@@ -695,25 +791,9 @@ export function placeScreenProbes(
     castNoProbes(rt)
     return
   }
-  const skip = (why: string) => {
-    leaveToSkyLight(rt, settings)
-    if (gpu.screenProbes) {
-      gpu.screenProbes.indirect = undefined
-      gpu.screenProbes.indirectClosures = undefined
-      gpu.screenProbes.shortRangeGi = undefined
-      gpu.screenProbes.shortRangeGiClosures = undefined
-      gpu.screenProbes.history = false
-    }
-    store.metrics = metricsOf(
-      settings,
-      undefined,
-      { bytes: gpu.screenProbes?.bytes, cacheBytes: rt.bounce.probes?.cache.bytes },
-      why,
-    )
-    return undefined
-  }
   const needed = neededOf(rt)
-  if (!needed) return skip(noiseWhy(gpu.device) ?? 'no lit image to cast the probes on')
+  if (!needed)
+    return skip(rt, store, settings, noiseWhy(gpu.device) ?? 'no lit image to cast the probes on')
   const kernels = screenProbeKernelsOf(store).kernelsFor(
     needed.device,
     settings,
@@ -722,17 +802,46 @@ export function placeScreenProbes(
   )
   // Drawn without the probes while their kernels compile: their landing draws a view at rest again (`drawnWithout`).
   store.drawnWithout ||= !kernels
-  if (!kernels) return skip(store.reason ?? 'the screen probes are compiling')
-  const { view, why } = ensureScreenProbeView(
+  if (!kernels) return skip(rt, store, settings, store.reason ?? 'the screen probes are compiling')
+  const view = ensureScreenProbeView(
     gpu.screenProbes,
     needed.device,
     gpu.allocatedSize,
     settings,
     needed.surfaces.closures,
   )
+  if (typeof view === 'string') {
+    gpu.screenProbes = undefined
+    return skip(rt, store, settings, view)
+  }
   gpu.screenProbes = view
-  if (!view) return skip(why!)
   return placeProbes(rt, encoder, needed, store, view, kernels, settings)
+}
+
+/** An image that casts no probes, `why`: the lighting left the sky light's irradiance, the view's last results let go, and the metrics
+ *  saying why. */
+function skip(
+  rt: WebgpuPagesRuntime,
+  store: ScreenProbeStore,
+  settings: ScreenProbeSettings,
+  why: string,
+) {
+  const { gpu } = rt
+  leaveToSkyLight(rt, settings)
+  if (gpu.screenProbes) {
+    gpu.screenProbes.indirect = undefined
+    gpu.screenProbes.indirectClosures = undefined
+    gpu.screenProbes.shortRangeGi = undefined
+    gpu.screenProbes.shortRangeGiClosures = undefined
+    gpu.screenProbes.history = false
+  }
+  store.metrics = metricsOf(
+    settings,
+    undefined,
+    { bytes: gpu.screenProbes?.bytes, cacheBytes: rt.bounce.probes?.cache.bytes },
+    why,
+  )
+  return undefined
 }
 
 /** The second half of the screen probes of the image, once the pool's pass has marked the cells the placed probes stand in: the rays

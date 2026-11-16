@@ -1,6 +1,7 @@
 // The screen probes of a view whose pixels hold several closures: the pixel data of the closures past the first (a layer each of the history, textures of their own for
 // the rest), the pixel passes dispatched for each of them over the same kernels, and the bit that tells the lighting they were gathered.
 import test from 'node:test'
+import type { ScreenProbeView } from '../../modules/bounce/engine.ts'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
@@ -73,14 +74,14 @@ test('a view of one closure holds the single-closure resources; of several, the 
 
 test('a view is made again when the closures a pixel holds change, and kept while they do not', () => {
   const { device } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
-  const first = ensureScreenProbeView(undefined, device, [256, 128], settings, 2).view!
+  const first = (ensureScreenProbeView(undefined, device, [256, 128], settings, 2) as ScreenProbeView)
   assert.equal(first.closures, 2)
-  assert.equal(ensureScreenProbeView(first, device, [256, 128], settings, 2).view, first)
-  const other = ensureScreenProbeView(first, device, [256, 128], settings, 3).view!
+  assert.equal(ensureScreenProbeView(first, device, [256, 128], settings, 2), first)
+  const other = (ensureScreenProbeView(first, device, [256, 128], settings, 3) as ScreenProbeView)
   assert.notEqual(other, first)
   assert.equal(other.closures, 3)
   assert.equal(other.resources.closures?.sets.length, 2)
-  assert.equal(ensureScreenProbeView(undefined, device, [256, 128], settings).view!.closures, 1)
+  assert.equal((ensureScreenProbeView(undefined, device, [256, 128], settings) as ScreenProbeView).closures, 1)
 })
 
 test('the bit that says the probes gathered every closure is clear of the others of the lighting’s mode word', () => {
@@ -93,12 +94,12 @@ test('a budget that holds the probes but not their young history draws the probe
   const { device } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
   let limit = 1e12
   const ledger = installGpuDeviceLedger(device, { limit: () => limit })
-  const view = ensureScreenProbeView(undefined, device, [256, 128], settings, 2).view!
+  const view = (ensureScreenProbeView(undefined, device, [256, 128], settings, 2) as ScreenProbeView)
   assert.equal(view.young, undefined, 'the probes admitted alone')
   const used = 1e12 - ledger.room
   const asked = youngWordsBytes(view.resources.geometry)
   const said: string[] = []
-  const say = (why: string) => void said.push(why)
+  const say = { engineDiagnostic: (_code: string, why: string) => void said.push(why) } as never
   limit = used + asked - 1
   assert.equal(admitYoungWords(view, device, say), false)
   assert.equal(admitYoungWords(view, device, say), false)

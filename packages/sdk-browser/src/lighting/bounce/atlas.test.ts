@@ -2,6 +2,7 @@
 // with `textureLoad`, so the lit passes hold the storage buffers WebGPU guarantees. Defects these tests catch: an atlas that drops the
 // last entries or outgrows the 2D texture limit, a table the pool writes where the shaders do not read it.
 import test from 'node:test'
+import type { ScreenProbeView } from '../../modules/bounce/engine.ts'
 import assert from 'node:assert/strict'
 import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
 import { createBounceCascades } from '../../../../sdk-core/src/bounce/cascades.ts'
@@ -180,8 +181,8 @@ test('a view is remade for what its resources read and left be for what only the
   const settings = screenProbeSettings({})
   /** Whether a view made for `settings` is the one held for `next`. */
   const held = (next: typeof settings) => {
-    const view = ensureScreenProbeView(undefined, device, [64, 64], settings).view!
-    return ensureScreenProbeView(view, device, [64, 64], next).view === view
+    const view = (ensureScreenProbeView(undefined, device, [64, 64], settings) as ScreenProbeView)
+    return ensureScreenProbeView(view, device, [64, 64], next) === view
   }
   assert.ok(held({ ...settings }), 'the same settings, a new object')
   // The pyramid and the power of the occlusion are in the kernels' key (`shapeKey`) alone.

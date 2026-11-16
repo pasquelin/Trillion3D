@@ -1,5 +1,10 @@
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
-import { ledgerAdmitted, type HeldAllocation } from '../../../gpu/core/deviceLedger.ts'
+import {
+  ledgerAdmitted,
+  ledgerRoom,
+  type HeldAllocation,
+} from '../../../gpu/core/deviceLedger.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { gpuAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import type { LitListResources } from '../../../lighting/rays/hit/listPasses.ts'
@@ -174,6 +179,7 @@ function makeView(
  * one given back. Made where the device's budget leaves room (`ledgerAdmitted`, the bytes the old one gives back credited), the tile
  * raised until the atlas fits the device's textures; none where it does not even at the largest tile, and the reason: the pixels then take the sky light's irradiance.
  * `closures` is the closures a pixel holds: past one, the pixels of each closure past the first have a history of their own (`closureTextures`).
+ * Answers the view, else why there is none: the one held answered as is, nothing made.
  */
 export function ensureScreenProbeView(
   held: ScreenProbeView | undefined,
@@ -181,7 +187,7 @@ export function ensureScreenProbeView(
   size: readonly [number, number],
   settings: ScreenProbeSettings,
   closures = 1,
-): { view?: ScreenProbeView; why?: string } {
+): ScreenProbeView | string {
   if (
     held &&
     held.key === settingsKeyOf(settings) &&
@@ -189,12 +195,12 @@ export function ensureScreenProbeView(
     held.size[0] === size[0] &&
     held.size[1] === size[1]
   )
-    return { view: held }
+    return held
   const side = device.limits?.maxTextureDimension2D ?? Infinity
   const capacity = screenProbeGeometry(size[0], size[1], settings, side)
   if (!atlasFits(capacity, settings, side)) {
     held?.dispose()
-    return { why: `the screen probes' atlas is wider than this device's textures (${side} texels)` }
+    return `the screen probes' atlas is wider than this device's textures (${side} texels)`
   }
   const { value, why } = ledgerAdmitted(device, {
     held,
@@ -202,7 +208,27 @@ export function ensureScreenProbeView(
     what: 'the screen probes',
     make: () => makeView(device, size, settings, capacity, closures),
   })
-  return { view: value, why }
+  return value ?? why!
+}
+
+/** What the budget is told the young history's words are, and why they are refused where it has no room. */
+const YOUNG_WHAT = "the screen probes' young history"
+const YOUNG_NO_ROOM = `the memory budget leaves no room for ${YOUNG_WHAT}`
+
+/** The young history's words refused, `why`: said once to `diag`, the probes drawn without their filter. */
+function refuseYoungWords(
+  view: ScreenProbeView,
+  diag: Pick<WebgpuPagesRuntime['diag'], 'engineDiagnostic'>,
+  why: string,
+) {
+  if (!view.youngSaid)
+    diag.engineDiagnostic(
+      'young-history-refused',
+      `${why}: the screen probes are drawn without their young history's filter`,
+      { kind: 'warning' },
+    )
+  view.youngSaid = true
+  return false
 }
 
 /**
@@ -210,30 +236,28 @@ export function ensureScreenProbeView(
  * held once granted, laid in place of the stand-in the resources hold, every closure's, the groups made again over them. Refused, the probes
  * are drawn without the young history's filter — the temporal pass sets no pixel aside (`ScreenProbeImage.youngHistory`); the occlusion's own
  * count stays, so near a moving object its history is not cut as before the young history —, the view of the history's frames shows the
- * bounced light meanwhile, the refusal said once
- * (`say`), and they are asked again at the next image: granted later, they come in with no cut of the history. Answers whether they are held.
+ * bounced light meanwhile, the refusal said once to `diag` (`young-history-refused`), and they are asked again at the next image: granted
+ * later, they come in with no cut of the history. An image that finds no room for them makes nothing (`ledgerRoom`). Answers whether they
+ * are held.
  */
 export function admitYoungWords(
   view: ScreenProbeView,
   device: GPUDevice,
-  say: (why: string) => void,
+  diag: Pick<WebgpuPagesRuntime['diag'], 'engineDiagnostic'>,
 ) {
   if (view.young) return true
+  const asked = youngWordsBytes(view.resources.geometry)
+  if (asked > ledgerRoom(device)) return refuseYoungWords(view, diag, YOUNG_NO_ROOM)
   const { width, height } = view.resources.geometry
   const { value, why } = ledgerAdmitted(device, {
-    asked: youngWordsBytes(view.resources.geometry),
-    what: "the screen probes' young history",
+    asked,
+    what: YOUNG_WHAT,
     make: () => {
       const allocator = gpuAllocator(device, 'Trillion3D screen probes young history')
       return { allocator, words: allocator.texture('young words', [width, height], F.history) }
     },
   })
-  if (!value) {
-    if (!view.youngSaid)
-      say(`${why}: the screen probes are drawn without their young history's filter`)
-    view.youngSaid = true
-    return false
-  }
+  if (!value) return refuseYoungWords(view, diag, why!)
   const { allocator, words } = value
   view.young = { bytes: allocator.bytes(), dispose: () => retire(device, allocator) }
   view.resources.youngWords = words
