@@ -355,8 +355,8 @@ fn hvLoadLighting(pixel:vec2u)->vec4f{
  return textureLoad(hvImageIn,vec2i(pixel),0);
 }
 fn hvStoreLighting(pixel:vec2u,value:vec4f){textureStore(hvImageOut,vec2i(pixel),value);}
-/** The light the translucent light volume gives a point, its ambient term: the indirect in-scattering a volume takes,
- *  times the factor of the setting; none where the image made no volume or the volume asks for none. */
+/** The light the translucent light volume gives a point, its ambient term: the indirect in-scattering a volume takes
+ *  (the harmonics dotted with the zonal harmonic of an isotropic phase, which leaves the constant band), times the factor of the setting; none where the image made no volume or the volume asks for none. */
 fn hvIndirectInscattering(P:vec3f)->vec3f{
  if(hvView.giGrid.w<0.5||hv.light.y==0u){return vec3f(0.0);}
  let slices=hvView.giGrid.z;

@@ -1,3 +1,4 @@
+// The live shading's march: the functions it declares, and the constants it keeps.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'

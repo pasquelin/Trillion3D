@@ -7,7 +7,7 @@ import { HV_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
  * sphere (the equal-area mapping of a square of rays), each marched through the volume as a shadow ray. The indirect
  * light is multiplied by it where it is read (`hvAmbientOcclusion`).
  *
- * The voxels away from any extinction, by a dilated mask (`UseExistenceMask`, `hvExistenceMain`, `hvDilateMain`), are given 1 without a
+ * One thread walks the rays and sums floats (declared). The voxels away from any extinction, by a dilated mask (`UseExistenceMask`, `hvExistenceMain`, `hvDilateMain`), are given 1 without a
  * ray. The pass declares the volume's reads (`liveShadingWgsl.ts`), writes the occlusion in the red channel of hvCacheOut (a 3D texture
  * of the occlusion's resolution) and takes from the view's words: the rays along each side, the farthest ray (a float), the most steps.
  */

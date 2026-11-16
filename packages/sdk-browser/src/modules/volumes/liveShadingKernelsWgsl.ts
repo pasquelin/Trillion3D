@@ -98,7 +98,7 @@ fn hvLiveShadingMain(@builtin(global_invocation_id) id:vec3u){
  var scatterT=ray.tMax;
  if(hvUsesBoxes()){
   // Only the spans of the voxels the ray meets are marched, nearest first, each from its own start; the ray goes on past a voxel's far end
-  // (RenderSingleScatteringWithPreshadingRGS).
+  // (RenderSingleScatteringWithPreshadingRGS). Every distance is the local ray's.
   var hit=hvNextVoxelSpan(localOrigin,localDirection,span.x,span.y);
   while(hit.y>hit.x&&dot(transmittance,vec3f(0.2126,0.7152,0.0722))>0.001){
    var part=ray;
@@ -121,7 +121,7 @@ fn hvLiveShadingMain(@builtin(global_invocation_id) id:vec3u){
  if(hv.flags.x!=0u){
   result.a=dot(transmittance,vec3f(0.2126,0.7152,0.0722));
   if(holdsOut){hvHoldoutAdd(pixel,previousTransmittance-result.a);}
-  // Where the ray met extinction the data runs from its first place to the end of the ray, the transmittance at the first and the one
+  // Where the ray met extinction the data runs from its first place to the end of the ray (exponential interpolation needs the end), the transmittance at the first and the one
   // left.
   if(scatterT<ray.tMax){
    beerData=vec4f(scatterT*ray.toWorldScale,ray.tMax*ray.toWorldScale,dot(atFirst,vec3f(0.2126,0.7152,0.0722)),result.a);
@@ -142,7 +142,8 @@ fn hvLiveShadingMain(@builtin(global_invocation_id) id:vec3u){
  * filtered (bilateral, 3x3 or 5x5 Gaussian); the pass blends the result over the lit image, the volume's radiance
  * added and the image times the transmittance the volume left. The program declares hvDownsampled(pixel)->vec4f (the
  * volume's image, at its own pixel), hvDownsampledAt(uv)->vec4f (bilinear), the view's rectangle, the downsample and
- * the modes (hvUpsampleMode, hvFilterMode, hvFilterWidth) and hvResolution() (the upsampled image's size).
+ * the modes (hvUpsampleMode, hvFilterMode, hvFilterWidth) and hvResolution() (the upsampled image's size). One pass upsamples by
+ * the factor of one iteration (hvDownsample) and filters.
  */
 export const HV_COMPOSITE_WGSL = wgslBlock(
   'HV_COMPOSITE_WGSL',

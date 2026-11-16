@@ -10,7 +10,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /**
  * @internal THE COARSER LEVELS OF A BAKED TEXTURE (`GenerateMips3D`): each voxel of a level is the level above sampled, trilinear and clamped, at the
- * voxel's centre. Bindings: 0 the level above, 1 the sampler, 2 the level written.
+ * voxel's centre. The levels are made, the setting is read. Bindings: 0 the level above, 1 the sampler, 2 the level written.
  */
 export const HV_PRESHADING_MIPS_WGSL = wgslProgram(
   `@group(0) @binding(0) var upper:texture_3d<f32>;
