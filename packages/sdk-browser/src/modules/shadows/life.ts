@@ -75,6 +75,8 @@ export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const made = Promise.allSettled(compiles).then(() => {
     if (asking.get(lights) !== token) return
     asking.delete(lights)
+    // Landed meanwhile by the preparation, which made them too: landed and told once.
+    if (shadowsLanded(lights)) return
     landShadows(lights)
     rt.run.gate.resourcesChanged(CAUSE.programLanded)
   })
