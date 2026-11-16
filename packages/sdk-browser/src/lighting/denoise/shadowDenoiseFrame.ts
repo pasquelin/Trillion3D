@@ -216,6 +216,10 @@ interface State {
   histories: Map<string | number, History>
   /** What each light the denoiser ran for keeps: the image it was last run in and its bind groups (by pass and side; they name the light's own textures and the slot of its parameters). */
   lights: Map<string | number, LightCache>
+  /** The entries the passes bind a texel of the work or a history through (`texelEntries`), by their
+   *  first binding and whether the texel is weighed: made once, their views written in place by each
+   *  pass. */
+  texels: Map<number, GPUBindGroupEntry[]>
   /** What the encoder last asked advanced, committed once that encoder is submitted (`commitOnSubmit`): an image encoded then dropped leaves it as it was. */
   staged?: { encoder: WeakRef<GPUCommandEncoder>; staged: Staged }
   /** The image the denoiser last ran in (`NEVER_SEEN` for none, the number `cameraSeen` asks the view's camera of the image before for) and the view's cut revision it saw. */
@@ -297,6 +301,7 @@ function stateFor(gpu: WebgpuPagesRuntime['gpu'], device: GPUDevice): State {
     active: new Set(),
     histories: new Map(),
     lights: new Map(),
+    texels: new Map(),
     seen: NEVER_SEEN,
     revision: undefined,
     image: {
@@ -756,16 +761,6 @@ function encodeDenoise(
     )
     pass.end()
   }
-  const read = (binding: number, view: GPUTextureView) => ({ binding, resource: view })
-  // The entries that bind a texel of the work or the history: its colour texture and, for the diffuse signal, its weight texture beside it.
-  const reads = (first: number, second: number, held: Texel) => [
-    read(first, held.view),
-    ...(diffuse ? [read(second, held.weight!.view)] : []),
-  ]
-  const writes = (held: Texel) => [
-    { binding: B.out, resource: held.view },
-    ...(diffuse ? [{ binding: B.outSecond, resource: held.weight!.view }] : []),
-  ]
   const stages: DenoiseStages = (shadowStages ?? occlusionStages ?? diffuseStages)!
   for (const job of jobs) {
     const accumulate = settings.temporalAccumulation
@@ -810,8 +805,8 @@ function encodeDenoise(
       [
         ...(diffuse
           ? [read(D.sourceA, job.visibility), read(D.sourceB, job.hits)]
-          : reads(D.sourceA, D.sourceB, state.work[0])),
-        ...writes(state.work[1]),
+          : texelEntries(state, D.sourceA, D.sourceB, state.work[0], diffuse)),
+        ...texelEntries(state, B.out, B.outSecond, state.work[1], diffuse),
       ],
       true,
       color,
@@ -822,7 +817,10 @@ function encodeDenoise(
         stages.web,
         `pre-convolution ${p}`,
         { ...light, spread: settings.kernelSpread * (1 << p) },
-        [...reads(D.sourceA, D.sourceB, state.work[at]!), ...writes(state.work[other()]!)],
+        [
+          ...texelEntries(state, D.sourceA, D.sourceB, state.work[at]!, diffuse),
+          ...texelEntries(state, B.out, B.outSecond, state.work[other()]!, diffuse),
+        ],
         true,
         color,
       )
@@ -857,12 +855,12 @@ function encodeDenoise(
         'temporal',
         { ...light, cut: fresh },
         [
-          ...reads(D.sourceA, D.sourceB, result),
+          ...texelEntries(state, D.sourceA, D.sourceB, result, diffuse),
           ...(rejection ? [read(D.sourceB, rejection)] : []),
-          ...reads(D.historyA, D.historyB, read0),
+          ...texelEntries(state, D.historyA, D.historyB, read0, diffuse),
           read(D.prevDepth, state.meta.depthViews[slot]!),
           read(D.prevNormals, state.meta.normalViews[slot]!),
-          ...writes(write),
+          ...texelEntries(state, B.out, B.outSecond, write, diffuse),
         ],
         true,
         color,
@@ -879,7 +877,10 @@ function encodeDenoise(
           maxSamples: settings.historyConvolutionSamples,
           spread: settings.historyConvolutionSpread,
         },
-        [...reads(D.sourceA, D.sourceB, result), ...writes(write)],
+        [
+          ...texelEntries(state, D.sourceA, D.sourceB, result, diffuse),
+          ...texelEntries(state, B.out, B.outSecond, write, diffuse),
+        ],
         true,
         color,
       )
@@ -901,7 +902,7 @@ function encodeDenoise(
         'output',
         {},
         [
-          ...reads(D.sourceA, D.sourceB, result),
+          ...texelEntries(state, D.sourceA, D.sourceB, result, diffuse),
           { binding: B.out, resource: job.result ?? job.visibility },
         ],
         false,
@@ -932,3 +933,32 @@ const sceneEntries = (inputs: ScreenSpaceInputs, color: GPUTextureView, lights?:
   ...inputGroupEntries(inputs, color),
   ...(lights ? [{ binding: SD.lights, resource: { buffer: lights } }] : []),
 ]
+
+/** The entry binding `view` at `binding`. */
+const read = (binding: number, view: GPUTextureView): GPUBindGroupEntry => ({
+  binding,
+  resource: view,
+})
+
+/** The entries of `state` that bind the texel `held`: its colour texture at `first` and, for the
+ *  diffuse signal (`weighed`), its weight texture at `second` beside it (`State.texels`). A group
+ *  binds a number once and its entries are read as it is asked (`groupFor`): a list is never in two
+ *  places of one group's entries, nor read past its pass. Allocation-free once made. */
+function texelEntries(
+  state: State,
+  first: number,
+  second: number,
+  held: Texel,
+  weighed: boolean,
+) {
+  const key = 2 * first + (weighed ? 1 : 0)
+  let list = state.texels.get(key)
+  if (!list) {
+    list = [read(first, held.view)]
+    if (weighed) list.push(read(second, held.weight!.view))
+    state.texels.set(key, list)
+  }
+  list[0].resource = held.view
+  if (weighed) list[1].resource = held.weight!.view
+  return list
+}
