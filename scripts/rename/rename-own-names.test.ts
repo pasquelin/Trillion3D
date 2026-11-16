@@ -68,6 +68,29 @@ test('two tokens of code parted by a space or a line break are no prose term', (
   assert.equal(renamed("const code = 'light-function-refused'"), "const code = 'light-pattern-refused'")
 })
 
+test('a minus before or after a name in code is no kebab name', () => {
+  const code = [
+    ' var delta=(current-previous.value)*(1.0-vsmHistoryBlend());',
+    ' let localPosition=pixelPos-vsmMarking.viewRectMin;',
+    ' return clip.z-vsmDrawDepth(raw)/clip.w;',
+    ' let radius=((sceneDepth-vsm.dofFocus)/sceneDepth)*vsm.dofInfinity;',
+    ' let lift=clip.z-vsm;',
+  ].join('\n')
+  assert.equal(
+    renamed(code),
+    [
+      ' var delta=(current-previous.value)*(1.0-pagedShadowHistoryBlend());',
+      ' let localPosition=pixelPos-pagedShadowMarking.viewRectMin;',
+      ' return clip.z-pagedShadowDrawDepth(raw)/clip.w;',
+      ' let radius=((sceneDepth-pagedShadow.dofFocus)/sceneDepth)*pagedShadow.dofInfinity;',
+      ' let lift=clip.z-pagedShadow;',
+    ].join('\n'),
+  )
+  assert.equal(renamed("const view = 'vsm-overdraw'"), "const view = 'paged-shadow-overdraw'")
+  assert.equal(renamed("const view = 'mode-vsm'"), "const view = 'mode-paged-shadow'")
+  assert.equal(renamed('fn vsm_pages(a_vsm: u32) {}', 'a.rs'), 'fn paged_shadow_pages(a_paged_shadow: u32) {}')
+})
+
 test('a citation of another engine is deleted from a comment, a name of ours kept', () => {
   const known = { basenames: new Set(['SpringPart.h']), declared: new Set(['FieldKit']) }
   const cases = [
