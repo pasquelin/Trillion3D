@@ -11,13 +11,15 @@ export type Kernel = {
   bendLightPixelOf: (wave: object) => Vec
   bendPointAt: (xy: Vec, xMajor: boolean) => Point
   bendBound: (e: number, ahead: number, along: number, direction: number) => void
+  bendBlock: (block: number) => void
   bendMeet: (lane: number, chunk: number, ray: number, last: number) => number
   bendReach: (xy: Vec, z: number, along: number) => number
 }
-const NAMES = ['bendPointAt', 'bendBound', 'bendMeet', 'bendReach']
+const NAMES = ['bendPointAt', 'bendBound', 'bendBlock', 'bendMeet', 'bendReach']
 
-/** The entries a workgroup holds: two wavefronts. */
-const HELD = 2 * BEND_WAVE
+/** The entries a workgroup holds, two wavefronts, and the blocks of eight they make. */
+export const HELD = 2 * BEND_WAVE
+const BLOCKS = HELD / 8
 /** The thickness (`contactShadowSurfaceThickness`, its default): a ray meets what it passes behind by less than twice it, 1 %. */
 export const THICKNESS = 0.005
 /** The lines run away from a sun's point (behind the eye: `light.w` −1, marched in direction 1, its depth 0); entry j of a line is
@@ -31,8 +33,8 @@ export function kernel(depth: (x: number, y: number) => number, bend: object = {
   const held = {
     bendSurface: new Array<number>(HELD).fill(0),
     bendEnds: [0, 0],
-    bendFrom: new Array<number>(HELD).fill(0),
-    bendTo: new Array<number>(HELD).fill(0),
+    bendRange: Array.from({ length: HELD }, () => [0, 0]),
+    bendBlockRange: Array.from({ length: BLOCKS }, () => [0, 0]),
   }
   const functions = shaderRun<Kernel>(BEND_WGSL, NAMES, {
     bend: {
@@ -48,8 +50,8 @@ export function kernel(depth: (x: number, y: number) => number, bend: object = {
 }
 
 /** The line from `start` by `stride` a step, its entries held and bounded as the kernel holds and bounds them — the two wavefronts, the
- *  entry before the line and the one after them —, and the step at which the ray of each lane of `lanes` meets an entry, within `last`
- *  steps (0 for none). */
+ *  entry before the line and the one after them —, their blocks' ranges drawn, and the step at which the ray of each lane of `lanes`
+ *  meets an entry, within `last` steps (0 for none). */
 export function meets(
   k: ReturnType<typeof kernel>,
   start: Vec,
@@ -63,6 +65,7 @@ export function meets(
   k.bendEnds[0] = k.bendPointAt(at(-1), xMajor).surface
   k.bendEnds[1] = k.bendPointAt(at(HELD), xMajor).surface
   for (let j = 0; j < HELD; j++) k.bendBound(j, HELD, ALONG + j, 1)
+  for (let b = 0; b < BLOCKS; b++) k.bendBlock(b)
   return lanes.map((lane) => k.bendMeet(lane, 0, k.bendSurface[lane]! / (ALONG + lane), last))
 }
 

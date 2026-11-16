@@ -186,8 +186,10 @@ each workgroup a line toward it, each lane a pixel.
   Only the lights encoded get a rank in the layers' uniform.
 - Per pixel and light: 3 depth reads for its own wavefront; 3 more for each 64 steps the line's
   farthest ray needs (none where no ray of the line reaches a step: sky, off the image), and a line's
-  entries about those held (before it, after them) 3 each, by one lane; one test per step of its ray,
-  stopping at the first hit; the hit's flags in mode 0; one write.
+  entries about those held (before it, after them) 3 each, by one lane; one test per block of 8 entries
+  its ray spans (the least and greatest ray its entries stop, `bendBlock`, drawn by 16 lanes, then 8 a
+  later wavefront, after one barrier more) and one per entry of a block whose range holds the ray,
+  stopping at the first hit — the whole list's answer; the hit's flags in mode 0; one write.
 
 A hit casts unless eye model or its object sets `castContactShadow = false`
 (`offsetSwitches.ts` → `PLACEMENT_NO_CONTACT_SHADOW` in the placement record → page `PageInfo.marks`,
