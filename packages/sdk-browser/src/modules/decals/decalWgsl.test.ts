@@ -1,6 +1,7 @@
 // The decal pass's program run in JavaScript: the back faces its box is drawn by, the fade and the
 // lay that together lay the decal over a surface, the normal in the box's axes, and the context a
 // graph reads.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'

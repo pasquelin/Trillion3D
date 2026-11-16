@@ -1,4 +1,5 @@
 // Every pass of the hit lighting (the reflections', the screen probes' and the radiance cache's) binds what its text declares: each @group/@binding the text reaches is in the pass's layout, of the kind, type, format and visibility it reads.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'

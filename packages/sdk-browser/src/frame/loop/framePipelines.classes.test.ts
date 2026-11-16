@@ -1,4 +1,5 @@
 // The pipelines of the classes, surfaces and guides that enter the scene after preparation, asked at the frame entry.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { holdWebgpuFrame } from './hold.ts'

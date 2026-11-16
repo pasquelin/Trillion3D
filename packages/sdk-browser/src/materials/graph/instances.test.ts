@@ -1,5 +1,6 @@
 // An instance of a material, a copy of a graph and a parameter collection cost no compile and no
 // pipeline: their program is compiled once (`compileOnce.ts`), their values written as any graph's.
+import './compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'

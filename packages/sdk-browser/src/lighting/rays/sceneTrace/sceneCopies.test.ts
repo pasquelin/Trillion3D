@@ -5,6 +5,7 @@
 // where a rank moved or came; the any-hit test of a mask that reads them cuts a copy inside its fade
 // band as a raster's cutout test does, and every module over such a mask names only what it
 // declares. A session that draws none casts its rays through the programs it ever had.
+import '../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'

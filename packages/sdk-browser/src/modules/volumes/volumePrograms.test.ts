@@ -2,6 +2,7 @@
 // keeps, and the compile cache while it is among the last it compiled (`compileOnce`): asked again,
 // the same; once an edit gave the volume another graph, the former let go and past the cache's
 // bound, its programs go with it, where the scene kept every one by its text till it closed.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
