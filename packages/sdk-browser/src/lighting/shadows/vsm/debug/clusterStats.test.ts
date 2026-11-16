@@ -15,13 +15,17 @@ test('the sections are read without making a string', () => {
   const refuse = () => {
     throw new Error('a string made')
   }
-  Object.assign(String.prototype, { split: refuse, trim: refuse, toLowerCase: refuse })
-  try {
-    assert.equal(showsClusterStats('basic'), false)
-    assert.equal(showsClusterStats('Pages, CLUSTERS'), true)
-  } finally {
-    Object.assign(String.prototype, { split, trim, toLowerCase })
+  // Both read under the patch, the prototype restored before anything is asserted: `assert`
+  // itself may make strings.
+  const underPatch = () => {
+    Object.assign(String.prototype, { split: refuse, trim: refuse, toLowerCase: refuse })
+    try {
+      return [showsClusterStats('basic'), showsClusterStats('Pages, CLUSTERS')]
+    } finally {
+      Object.assign(String.prototype, { split, trim, toLowerCase })
+    }
   }
+  assert.deepEqual(underPatch(), [false, true])
 })
 
 test('a map’s clusters are its hardware and software raster’s, summed', () => {
