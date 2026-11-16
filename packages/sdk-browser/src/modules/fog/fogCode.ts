@@ -19,6 +19,7 @@ import { encodeSunFogFunction, sunFogWaiting } from './sunFunction/frame.ts'
 import { askFogVolume, encodeFogVolumePass } from './volumePass.ts'
 import { lendFogVolume } from './volumeLent.ts'
 import { releaseFog } from './release.ts'
+import { fogRuns } from './world/gate.ts'
 
 /** The compute passes of the local volumes' steps, each a run of its own on the point's encoder, as
  *  the renderer's pre-light step ran them. */
@@ -26,6 +27,10 @@ const compute = new ComputeRun()
 
 export const passSlot: PassSlotCode = {
   encode(rt, point, { device, encoder, cam }) {
+    // The module off: nothing drawn nor published, the stop having given back what the views held
+    // and emptied the light buffer's local volumes (`releaseFog`); no volume is built for the sun's
+    // function either, whose medium the module's word holds back (`sceneMedium`).
+    if (!fogRuns(rt.context)) return
     if (point === 'lightsPushed') {
       prepareLocalFog(rt, device, cam)
       return
