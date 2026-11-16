@@ -51,6 +51,9 @@ test('`cloudShadowMap: false` stops the clouds’ shadow maps, and `cloudsOn: fa
 })
 
 test('each preset’s sky light intensity factor reaches the light’s colour', () => {
+  // The quality levels write the sky light's intensity factor, 0.8 at the lowest level and
+  // 1 above it (the indirect light group's rows), and no cloud setting: the sky light is the
+  // part they change.
   const base = skyLightColor(sky.skyLight!, true)[0]
   const at = (preset: Record<string, number> | undefined) =>
     skyLightColor(skyAtQuality(sky, quality(preset ?? {})).skyLight!, true)[0] / base

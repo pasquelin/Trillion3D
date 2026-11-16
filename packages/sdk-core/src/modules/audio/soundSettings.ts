@@ -19,6 +19,7 @@ export type ConcurrencyRule =
   | 'stopLowestPriorityThenPreventNew'
 
 /**
+ * How a sound fades, turns and muffles round the listener, in metres, degrees, seconds and hertz.
  * Every field is optional and takes its default when
  * absent. The engine reads the object each time it hears the sound — whenever the sound, the
  * listener or a field the sound carries moved —: a field written in place is heard at the next
@@ -133,6 +134,8 @@ export interface SoundAttenuation {
 }
 
 /**
+ * A group of sounds that play together at most `maxCount` at a time: the sounds that carry one
+ * same object (`sound.concurrency`) form one group.
  * A sound starting in a full group makes room by `rule`, or does not start.
  */
 export interface SoundConcurrency {
@@ -150,7 +153,7 @@ export interface SoundConcurrency {
 
 /**
  * The reverb of an audio volume, heard while the listener stands in it: early reflections the engine
- * computes from the volume's own size, then the late tail.
+ * computes from the volume's own size, then the late tail, on 0-to-1 scales and seconds.
  */
 export interface SoundReverb {
   /** Whether the volume puts a reverb on the listener standing in it. @defaultValue true */

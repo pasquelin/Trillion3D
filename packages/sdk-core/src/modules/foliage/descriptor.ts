@@ -1,7 +1,11 @@
 import { defineModule } from '../descriptor.ts'
 
 /**
- * On unless a
+ * The foliage module: what a page places foliage with and draws it as — a compiled model's collision
+ * surface (`model.surface()`, its code fetched by the first read), the world's queries at once over
+ * the surfaces held (`world.raycastNow`, `world.overlapNow`), what a brush places and tests its
+ * room by, and the copies of models' instances that scale with the world's foliage density
+ * (`enableDensityScaling`, `foliageDensityScale`). On unless a
  * source switches it off, so a page that says nothing places and draws as it always did. Off,
  * nothing of it is fetched: a surface read and a query at once are refused (`MODULE_OFF`), the
  * surfaces the world's models held are let go, and the copies that scale with the density are drawn

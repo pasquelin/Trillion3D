@@ -1,5 +1,7 @@
 /**
- * The level each quality group takes from them and the result as it is kept are
+ * The hardware benchmark's arithmetic, pure: the tests, their times on the machine
+ * whose index is 100, their weights, the robust value of a series of timings, and the processor and
+ * graphics indices. The level each quality group takes from them and the result as it is kept are
  * `benchmarkResult.ts`, which a world reads without a run; the processor tests are
  * `benchmarkProcessor.ts`; the browser runs the graphics tests
  * (`sdk-browser/src/modules/benchmark/hardwareBenchmark.ts`); everything that turns times into levels
@@ -151,6 +153,9 @@ export function timerStep(stamps: BigUint64Array) {
   return Math.max(1, ceilDiv(Number(step), 1000))
 }
 
+/** The work a run asks of the graphics tests on a clock of step `step` microseconds: `workScale`
+ *  times the step, so that a step is as small a share of each pass as a microsecond is
+ *  at `workScale`, held to `MAX_WORK_SCALE`. */
 export const steppedWorkScale = (workScale: number, step: number) =>
   Math.min(workScale * step, MAX_WORK_SCALE)
 

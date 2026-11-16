@@ -235,6 +235,7 @@ export const skyLightPartAt = (part: SkyLightPart, quality: SkyQualityValues): S
 })
 
 /**
+ * What the field-sky occlusion reads of the light, held to ranges: the contrast to 0.01 ..
  * 2, the exponent to 0.1 .. 10, the least occlusion to 0 .. 1, the
  * distance to 2 .. 3000 (`../../lighting/worldField.ts`, `occlusionDistances`, splits it
  * between the meshes' fields and the global one).

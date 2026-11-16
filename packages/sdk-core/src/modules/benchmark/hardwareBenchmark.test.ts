@@ -115,6 +115,7 @@ test('a run’s timestamps, a start and an end for each test, become each test�
   assert.ok(Math.abs(measures[5].normalized / measures[0].normalized - 262144 / 600000) < 1e-6)
   assert.equal(measures[0].total, 70 * 1e-4, '70 passes of 100 µs')
   assert.ok(vertex(10) < pixel(10))
+  // A stamp that goes back wraps on 64 bits.
   const back = [...stamps]
   back[2] = back[1] - 1000n
   assert.ok(measuresOf(new BigUint64Array(back), scales)[0].total > 1e6)

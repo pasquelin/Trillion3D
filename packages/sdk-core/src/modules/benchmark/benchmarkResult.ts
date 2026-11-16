@@ -33,8 +33,8 @@ type PerfIndexRow = { kind: PerfIndexKind; thresholds: readonly [number, number,
 const GPU_ROW: PerfIndexRow = { kind: 'gpu', thresholds: [18, 42, 115] }
 const MIN_ROW: PerfIndexRow = { kind: 'min', thresholds: [18, 42, 105] }
 
-/** Each quality group's row.
- */
+/** Each quality group's row. The indirect light reads one row for its global illumination and its
+ *  reflections both; the foliage reads its own (`GPU 18 42 115`). */
 const PERF_INDEX_ROWS: Readonly<Record<QualityGroup, PerfIndexRow>> = {
   viewDistance: MIN_ROW,
   edgeSmoothing: GPU_ROW,

@@ -178,6 +178,9 @@ export class ParticlePool {
     )
   }
 
+  /** Whether the view culls it to clear (`'asleepAndClear'`, the default reaction): emptied, its
+   *  state on the device given back, nothing born nor
+   *  stepped until the view wakes it, its warm-up asked again then. */
   get cleared() {
     return this.culled && (this.spawn.cull?.reaction ?? 'asleepAndClear') === 'asleepAndClear'
   }

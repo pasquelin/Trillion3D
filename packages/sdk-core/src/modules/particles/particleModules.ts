@@ -136,8 +136,8 @@ export interface ParticleFlipbook {
  *  particles from the oldest to the newest, its half width each one's size, its colour theirs, soft
  *  across; a flipbook's picture spans it whole, along it and across. */
 export interface ParticleRibbon {
-  /** How the picture runs along it: stretched once over its particles, the newest at the start,
-   *  or each particle at its share of its life
+  /** How the picture runs along it: stretched once over its particles, the newest at the start
+   *  (`'segments'`), or each particle at its share of its life
    *  (`'age'`, its UVs offset by age): the picture flows with the particles. @defaultValue "segments" */
   uv?: 'segments' | 'age'
 }
@@ -323,6 +323,9 @@ export interface ParticleCollision {
   depthBounds?: number
 }
 
+/** When an effect is culled: past its `distance` from the
+ *  eye, or its sphere of `radius` out of the view for `outsideView` seconds; until it passes again it
+ *  reacts as `reaction` says. */
 export interface ParticleCulling {
   /** Metres from the eye past which it is culled; none, never. */
   distance?: number
@@ -339,8 +342,9 @@ export interface ParticleCulling {
   reaction?: 'asleepAndClear' | 'asleep' | 'pause'
 }
 
-/**
- *  A
+/** The share of an emitter's rate and bursts spawned at each level of the world's effects quality
+ *  (`world.quality`, its `effects` group): 0.25 spawns a quarter of the rate, 0 none; a burst its
+ *  floor, one at least. A
  *  finite number of 0 or more, else the pool is refused at its next image (`PARTICLE_QUALITY`). */
 export interface ParticleQualityShare {
   /** The share spawned at the `smooth` quality level, 0 or more. @defaultValue 1 */

@@ -173,6 +173,9 @@ export class ParticleEmitter {
     this.pool.place(origin, orientation)
   }
 
+  /** Spawns `count` particles at the next image, whatever the rate and `active` say — their share
+   *  at the world's effects quality (`qualityShare`), its floor and one at least; refused by name
+   *  unless a whole number, 0 or more. */
   burst(count: number) {
     if (!(Number.isInteger(count) && count >= 0))
       throw new EngineError(
