@@ -1,6 +1,6 @@
 // Where a time lands among a channel's keys, shared by the channels of numbers and of steps: when
 // the channel repeats, a time outside them brought back among them;
-//then the key
+// then the key
 // it stands at, found from the one the last read stood at.
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { lastAtMost } from '../../../../math/src/scalar/search.ts'

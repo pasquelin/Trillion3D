@@ -1,5 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+// An audio track driving its voices: started where the head stands in the
+// section, sought after a jump or past half a second of drift — the head's seconds against the
+// voice's clock's, never its pitch —, silenced outside it, when paused and backwards; its volume
+// eased and curved, its pitch curved, each written only when it changes.
 import { linear, sequenceOf } from './sequence.fixture.ts'
 import type { AudioSection, SequenceSoundVoice } from './sequenceTypes.ts'
 

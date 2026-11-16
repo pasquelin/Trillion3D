@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+// A camera cut track lending its view the shot under the head: the
+// view's own camera between shots and back at the stop where it restores; the last shot kept where
+// it keeps.
 import { camera } from '../camera/index.ts'
 import { sequenceOf } from './sequence.fixture.ts'
 import type { CameraCutTrack, SequenceView } from './sequenceTypes.ts'
