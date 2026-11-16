@@ -96,7 +96,8 @@ export interface CapsuleSources {
   /** The sky light's harmonics: the light directions are derived from them on the GPU where the lightmap gives none. */
   readonly sky?: SkyLightReadSet
   /** The frame's gate, told once the light directions' program the passes asked lands (`compiledOrSwapped`): a pass
-   *  draws no capsule shadow until then, no frame held after the first image. */
+   *  draws no capsule shadow until one is compiled, the lightmap's swapped in for the sky light's at its landing, no
+   *  frame held after the first image. */
   readonly gate: LandingGate
 }
 
@@ -283,8 +284,9 @@ function upload(pass: Pass) {
 function deriveDirections(pass: Pass, programs: ReturnType<typeof capsulePrograms>) {
   const { device, encoder, view, slot, data, sources, settings } = pass
   const { derive, records } = data
-  const { lightmap, sky } = sources
+  const { sky } = sources
   if (!derive || !records || !sky) return false
+  const lightmap = directionsLightmap(programs, sources)
   const stage = programs.directions(!!lightmap).get()
   if (!stage) return false
   const at = slotOffsets(view, slot)
@@ -507,7 +509,7 @@ function upsample(
 
 /** The programs a pass needs, asked at once; whether all are compiled. */
 function programsReady(
-  programs: ReturnType<typeof capsulePrograms>,
+  programs: Pick<ReturnType<typeof capsulePrograms>, 'shadow' | 'upsample' | 'composeSun'>,
   key: CapsuleProgramKey,
   output: CapsuleOutput | CapsuleSunOutput | undefined,
 ) {
@@ -520,15 +522,39 @@ function programsReady(
   return wanted.every((pipeline) => pipeline.ready)
 }
 
-/** Whether the light directions' program over `sources` — the lightmap's where it has one, the sky light's else — is
- *  compiled: asked while the session has not shown its first image, which waits for it, started after it, no frame
- *  held, the view drawn again once it lands (`compiledOrSwapped`). */
-const directionsReady = (
+/** The programs of the light directions: one over the volumetric lightmap, one over the sky light's harmonics alone. */
+type DirectionPrograms = Pick<ReturnType<typeof capsulePrograms>, 'directions'>
+
+/** @internal The volumetric lightmap the light directions are derived from: the session's once the program over it is
+ *  compiled, else none — the sky light's harmonics give them meanwhile (`directionsReady`). */
+export const directionsLightmap = (programs: DirectionPrograms, sources: CapsuleSources) =>
+  sources.lightmap && programs.directions(true).ready ? sources.lightmap : undefined
+
+/** Whether a program derives the light directions over `sources`: the lightmap's where the session has one and it is
+ *  compiled, else the sky light's. The lightmap's is asked while the session has not shown its first image, which waits
+ *  for it, started after it, no frame held, the view drawn again once it lands (`compiledOrSwapped`): a lightmap that
+ *  arrives after the first image swaps in at that landing, told once, the directions derived from the sky light until
+ *  then — the shadows never left undrawn while it compiles. The sky light's is asked the same way. */
+function directionsReady(device: GPUDevice, programs: DirectionPrograms, sources: CapsuleSources) {
+  const { gate } = sources
+  if (sources.lightmap && compiledOrSwapped(device, programs.directions(true), gate, CAUSE.programLanded))
+    return true
+  return compiledOrSwapped(device, programs.directions(false), gate, CAUSE.programLanded)
+}
+
+/** @internal Whether the programs of an indirect pass are compiled: its own (`programsReady`) and, where its data derives
+ *  the light directions, theirs (`directionsReady`), all asked in the same image — no compile waits for another's
+ *  landing before it is asked. */
+export function indirectProgramsReady(
   device: GPUDevice,
-  programs: ReturnType<typeof capsulePrograms>,
-  sources: CapsuleSources,
-) =>
-  compiledOrSwapped(device, programs.directions(!!sources.lightmap), sources.gate, CAUSE.programLanded)
+  programs: Pick<ReturnType<typeof capsulePrograms>, 'shadow' | 'upsample' | 'composeSun' | 'directions'>,
+  key: CapsuleProgramKey,
+  output: CapsuleOutput | undefined,
+  job: { readonly data: Pick<CapsuleData, 'derive'>; readonly sources: CapsuleSources },
+) {
+  const directions = !job.data.derive || directionsReady(device, programs, job.sources)
+  return programsReady(programs, key, output) && directions
+}
 
 function runCamera(
   pass: Pass,
@@ -681,11 +707,7 @@ export function encodeCapsuleIndirectShadows(
   if (data.derive && !sources.sky) return false
   const programs = capsulePrograms(device)
   const key: CapsuleProgramKey = { mode: 'indirect', casters }
-  if (
-    !programsReady(programs, key, output) ||
-    (data.derive && !directionsReady(device, programs, sources))
-  )
-    return false
+  if (!indirectProgramsReady(device, programs, key, output, job)) return false
   const downsample = capsuleDownsample(settings.capsuleShadowsFullResolution)
   const pass = viewPass(state, device, encoder, job, key, downsample, undefined)
   if (!pass) return false
@@ -726,11 +748,7 @@ export function encodeCapsuleSkyShadows(
   if (data.derive && !sources.sky) return undefined
   const programs = capsulePrograms(device)
   const key: CapsuleProgramKey = { mode: 'skylight', casters: false }
-  if (
-    !programsReady(programs, key, undefined) ||
-    (data.derive && !directionsReady(device, programs, sources))
-  )
-    return undefined
+  if (!indirectProgramsReady(device, programs, key, undefined, job)) return undefined
   const pass = viewPass(
     state,
     device,
