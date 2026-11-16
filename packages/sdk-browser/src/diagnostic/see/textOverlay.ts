@@ -11,7 +11,7 @@ export const TEXT_LINE = 14
 
 /**
  * THE TEXT OF A DIAGNOSTIC VIEW over the display image: the words and figures a view writes (`lines.text`, the mini font of `debugFont.ts`) and the pass that draws them as lines
- * (`../../hair/debugLinesPass.ts`), made at the first image that draws any and kept by their owner.
+ * (`../../hair/debugLines/engine.ts`), made at the first image that draws any and kept by their owner.
  */
 export function createTextOverlay(device: GPUDevice) {
   const lines: DebugLines = createDebugLines()

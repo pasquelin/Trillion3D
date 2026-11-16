@@ -40,7 +40,7 @@ import {
 
 /**
  * THE SURFACE CACHE'S DEBUG VIEWS over the display image, drawn after the image is composed (`views.ts` says which): the table of an update of the lighting, read back from the
- * update context's header a few images late, the counts of the scene, and the box of every placement that has mesh cards. Text and boxes go through the lines the hair strands' views draw
+ * update context's header a few images late, the counts of the scene, and the box of every placement that has mesh cards. Text and boxes go through the debug views' lines
  * (`../../../diagnostic/see/debugLines.ts`). Nothing, and every resource given back, while none is asked.
  */
 
