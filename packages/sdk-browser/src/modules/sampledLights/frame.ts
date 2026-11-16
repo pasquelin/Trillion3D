@@ -190,6 +190,11 @@ function heldOf(rt: WebgpuPagesRuntime): HeldInputs {
   return held
 }
 
+/** The records `rt`'s images handed the sampled lighting forgotten — both layers' inputs, the front
+ *  layer as it reads it, the power's image and the strands' voxels, each naming the last image's
+ *  textures and buffers —: the module's stop (`releaseSampledLights`). Whether it held them. */
+export const forgetSampledInputs = (rt: WebgpuPagesRuntime) => heldInputs.delete(rt)
+
 /** The traced reflections' group the sampling's rays read, where the image traces them. */
 function reflectionOf(rt: WebgpuPagesRuntime) {
   const hizDepth = rt.vis.gpuHiz?.depth()

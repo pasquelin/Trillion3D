@@ -116,6 +116,11 @@ function frameOf(rt: WebgpuPagesRuntime): HeldFrame {
   return held
 }
 
+/** The record `rt`'s images wrote for its volumes forgotten — the pass's inputs, each domain's image,
+ *  the clouds' shade, each naming the last image's resources —: the module's stop
+ *  (`releaseSampledLights`). Whether it held it. */
+export const forgetVolumeFrame = (rt: WebgpuPagesRuntime) => frames.delete(rt)
+
 /** The record of `rt` the frame writes what it gives the volumes into, made at its first image. */
 export const volumeFrameInputsOf = (rt: WebgpuPagesRuntime): VolumeFrameInputs =>
   frameOf(rt).inputs

@@ -211,6 +211,10 @@ function heldHairOf(rt: WebgpuPagesRuntime): HeldHair {
   return held
 }
 
+/** What `rt` kept of its strands' draws forgotten — its groups and its last draw's buffer —: the
+ *  module's stop (`releaseSampledLights`). Whether it held it. */
+export const forgetSampledHair = (rt: WebgpuPagesRuntime) => heldHair.delete(rt)
+
 /** The bind group of the pass that masks the draws by the strands' voxels, on `layout`: the voxels, the nodes, the draws, the view, the uniform and the lights, bound in order — named in place, its entries listed only where it is made. */
 function maskGroup(
   device: GPUDevice,

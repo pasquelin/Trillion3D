@@ -6,10 +6,10 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
 import { disposeSampledDebug } from './debug/frame.ts'
-import { disposeSampledLights } from './frame.ts'
-import { disposeSampledHair } from './hairFrame.ts'
+import { disposeSampledLights, forgetSampledInputs } from './frame.ts'
+import { disposeSampledHair, forgetSampledHair } from './hairFrame.ts'
 import { forgetSampled } from './sampledOutputs.ts'
-import { disposeSampledVolumes } from './volumeFrame.ts'
+import { disposeSampledVolumes, forgetVolumeFrame } from './volumeFrame.ts'
 
 /** The light the sampled lighting left the nearest translucent layer of the view of `gpu` given back
  *  (`FrontLayer.releaseLit`), retired with the image that may still name it: the layer is the
@@ -22,7 +22,9 @@ function releaseFrontLit(gpu: { viewKey?: object }) {
 /**
  * The sampled lights module stopped: all the session `rt` holds of the sampled lighting given back:
  * the light it left the nearest translucent layer of each of its views, the drawn one, the main one
- * and those drawn beside it (`releaseEveryView`); the debug views; and, on the session's device,
+ * and those drawn beside it (`releaseEveryView`); the debug views; the records its images wrote,
+ * which name the last image's resources (`forgetSampledInputs`, `forgetVolumeFrame`,
+ * `forgetSampledHair`); and, on the session's device,
  * every view's record (the lights' power and ranks, both layers' histories and targets, the
  * volumes), the kits, the volumes' programs and the hair strands' draws (`disposeSampledLights`).
  * Each buffer and texture an image being encoded may still name is retired; what it left the other
@@ -34,6 +36,9 @@ export function releaseSampledLights(rt: WebgpuPagesRuntime) {
   let held = forgetSampled(rt)
   held = releaseEveryView(rt, releaseFrontLit) || held
   held = disposeSampledDebug(rt) || held
+  held = forgetSampledInputs(rt) || held
+  held = forgetVolumeFrame(rt) || held
+  held = forgetSampledHair(rt) || held
   const { device } = rt.gpu
   if (!device) return held
   held = disposeSampledLights(device) || held
