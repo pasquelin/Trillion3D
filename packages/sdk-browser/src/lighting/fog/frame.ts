@@ -12,7 +12,7 @@ import {
   FOG_MATCH_GLOW_SCALE,
   type FogGrid,
 } from './layout.ts'
-import type { FogStaticLight } from './staticLight.ts'
+import type { FogStaticLight } from '../../modules/fog/staticLight.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /** The bits of the frame's `medium.w`: which of the medium's switches are on. */

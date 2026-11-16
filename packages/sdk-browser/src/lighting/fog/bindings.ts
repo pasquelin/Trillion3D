@@ -2,7 +2,7 @@ import { ML_BINDING } from '../lightSampling/volumeBindings.ts'
 
 /**
  * WHERE THE VOLUME'S PROGRAMS BIND what they read and write, in group 0: one table of numbers, so the
- * passes, the layouts and the shaders agree (`programs.ts` writes the programs, `passes.ts` binds them).
+ * passes, the layouts and the shaders agree (`../../modules/fog/programs.ts` writes the programs, `../../modules/fog/passes.ts` binds them).
  * A program binds only what it names (`FOG_PROGRAM_BINDINGS`).
  */
 export const FOG_BINDING = {
@@ -76,7 +76,7 @@ export const FOG_BINDING = {
   /** The static term's volume: written by its pass, read by the scatter. */
   staticOut: 52,
   staticIn: 53,
-  /** The graphs of the voxelised objects (`voxelGraph.ts`): their values, read, and — where a graph
+  /** The graphs of the voxelised objects (`../../modules/fog/voxelGraph.ts`): their values, read, and — where a graph
    *  reads a texture — the colour atlas's pools and page table and the sampler it is read through. */
   graphValues: 60,
   graphPool0: 61,
@@ -92,7 +92,7 @@ export const FOG_BINDING = {
   /** The rectangle lights' atlas and its sampler (`rectSourceWgsl`), read by the scatter's local lights. */
   rectAtlas: 76,
   rectSampler: 77,
-  /** The ray traced shadows of the volume's lights (`tracedWgsl.ts`): the word of each cell, a bit a rank of the light buffer, written by the pass that traces them and read by the scatter. */
+  /** The ray traced shadows of the volume's lights (`../../modules/fog/tracedWgsl.ts`): the word of each cell, a bit a rank of the light buffer, written by the pass that traces them and read by the scatter. */
   tracedOut: 120,
   tracedIn: 121,
   /** The lights of the light buffer whose ray traced shadow the volume holds: a bit a rank, 32 ranks a word. */
@@ -174,7 +174,7 @@ export const FOG_PROGRAM_BINDINGS = {
   },
 } as const satisfies Record<string, FogBindings>
 
-/** What the pass that traces the volume's lights' shadows binds in its group 0 (the cut's tables it walks are bound beside, `tracedPass.ts`). */
+/** What the pass that traces the volume's lights' shadows binds in its group 0 (the cut's tables it walks are bound beside, `../../modules/fog/tracedPass.ts`). */
 export const FOG_TRACED_BINDINGS = {
   frame: true,
   depth: true,

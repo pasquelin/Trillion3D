@@ -45,7 +45,7 @@ function projectSwitches(context: EngineContext) {
     clipping: clippingFor(context),
     /** Whether every program that lays the fog holds the local fog volumes' code, the project switch
      *  `localFogVolumeSupport` (on by default): decided here, as `clipping` is; off, no program holds
-     *  any of it and no pass, buffer or block is made for the volumes (`../render/encodeLocalFog.ts`). */
+     *  any of it and no pass, buffer or block is made for the volumes (`../../modules/fog/encodeLocalFog.ts`). */
     localFog: readAtOpen(VOLUMETRIC_FOG_RULES, context, 'localFogVolumeSupport'),
     /** How the translucent surfaces read a light's shadow, the project switches
      *  `shadowTranslucentQuality` (0, one sample) and `shadowTranslucentLocalLights` (off, the sun's

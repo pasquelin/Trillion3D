@@ -23,14 +23,14 @@ import {
   fogTracedProgram,
   fogGraphProgram,
   fogProgramsWithoutLocal,
-} from '../../lighting/fog/programs.ts'
+} from '../../modules/fog/programs.ts'
 import {
   LOCAL_CULL_PROGRAM,
   LOCAL_CULL_PYRAMID_PROGRAM,
   LOCAL_SKY_PROGRAM,
-} from '../../lighting/fog/localPrograms.ts'
-import { voxelGraphSet } from '../../lighting/fog/voxelGraph.ts'
-import { sunFogRenderWgsl } from '../../lighting/fog/sunFunction/renderWgsl.ts'
+} from '../../modules/fog/localPrograms.ts'
+import { voxelGraphSet } from '../../modules/fog/voxelGraph.ts'
+import { sunFogRenderWgsl } from '../../modules/fog/sunFunction/renderWgsl.ts'
 import { usableGraphStandalone } from '../../lighting/lightFunction/graphSlot.ts'
 
 /** The voxelisation of fog objects that wear a graph: a density from a parameter and the time, and one
@@ -65,7 +65,7 @@ function sunFogGraphShader(textured: boolean) {
 
 /** The texts of the fog's passes: the volume's (`../../lighting/fog/`), the pass that traces the lights' shadows, the voxelisation of the objects
  *  that wear a graph, and the local fog volumes' — the sky light's term written into the light buffer,
- *  the culling by tile with and without the depth pyramid (`../../lighting/fog/localPrograms.ts`). */
+ *  the culling by tile with and without the depth pyramid (`../../modules/fog/localPrograms.ts`). */
 export const FOG_SHADERS = {
   ...Object.fromEntries(
     Object.entries(FOG_PROGRAMS).map(([name, code]) => [`FOG_${name.toUpperCase()}`, code]),

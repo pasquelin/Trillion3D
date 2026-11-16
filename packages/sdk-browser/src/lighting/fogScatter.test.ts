@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { near } from '../../../math/src/float/near.fixture.ts'
 import { subtract, unit } from '../../../math/src/vector/vectorTuple.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
-import { FOG_PROGRAMS } from './fog/programs.ts'
+import { FOG_PROGRAMS } from '../modules/fog/programs.ts'
 import {
   CAM,
   EYE,

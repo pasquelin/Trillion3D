@@ -14,7 +14,7 @@ import { RAY_WGSL } from '../shadows/rayTraced/rayTracedWgsl.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { LIGHT_KIND, LIGHT_KIND_MARKER } from '../../../../sdk-core/src/scene/light/contracts.ts'
-import { FOG_PROGRAMS } from '../fog/programs.ts'
+import { FOG_PROGRAMS } from '../../modules/fog/programs.ts'
 import { INJECT_PROGRAM } from '../translucency/injectWgsl.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 

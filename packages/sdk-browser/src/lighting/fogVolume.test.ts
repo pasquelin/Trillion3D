@@ -12,7 +12,7 @@ import { sliceParams, volumeUvAxisMax, cellGrid } from './fog/layout.ts'
 import { FOG_VOLUME_FLAG, writeFogVolumeFrame } from './fog/frame.ts'
 import { writeFogViewBlock } from './fog/viewBlock.ts'
 import { FOG_VIEW_FLOATS, FOG_VIEW_SLOT } from './fog/viewSlots.ts'
-import { FOG_PROGRAMS } from './fog/programs.ts'
+import { FOG_PROGRAMS } from '../modules/fog/programs.ts'
 import type { ResolvedHeightFog } from '../../../sdk-core/src/scene/core/fogHeight.ts'
 import type { ResolvedVolumetricFog } from '../../../sdk-core/src/scene/core/fogVolumetric.ts'
 import {
