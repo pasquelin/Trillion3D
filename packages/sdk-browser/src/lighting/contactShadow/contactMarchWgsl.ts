@@ -21,8 +21,9 @@ const NEAREST_HIT = 1 / 16
  *  surface whose material asks (`ContactRays`). */
 export const SCREEN_RAY = 0.2
 /** Two depths are of one surface where they differ by no more than this share of the depth left to the far plane, the reference's
- *  edge threshold: what either method carries a surface across a pixel by, and tells a caster's edge by. */
-export const SURFACE_EDGE = 0.02
+ *  edge threshold: what the march carries a surface across a pixel by, and tells a caster's edge by (the wavefront tells both by the
+ *  plane its neighbours lie on, `bendWgsl.ts`). */
+const SURFACE_EDGE = 0.02
 
 /** The share of a hit's occlusion at fraction `t` of the ray: whole to fifteen sixteenths, none at the reach (`CONTACT_REACH`), the far
  *  end of either method's ray. */

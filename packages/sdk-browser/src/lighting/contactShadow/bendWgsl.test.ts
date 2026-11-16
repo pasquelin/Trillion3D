@@ -3,18 +3,18 @@
 // first); a point of a line takes the depth under it; and the rays of a line — in the space where each ray toward the light is one
 // number — meet what they go through, or pass behind within twice the thickness, by the geometry alone: one answer for a zone at every
 // place of the line against the pixels (its phase), never a pattern of where the pixels fall; their reach is the light's own ray.
+// Thin upright casters: `bendThin.test.ts`.
 //
 //   node --test packages/sdk-browser/src/lighting/contactShadow/bendWgsl.test.ts
 //
 // Mutants (not run), each red here, in packages/sdk-browser/src/lighting/contactShadow/bendWgsl.ts:
 //   short waves:       sed -E -i '' 's/let end=start-\$\{BEND_WAVE\}\.0;/let end=start-32.0;/' <file>
 //   no light pixel:    sed -E -i '' 's/wave\.along<2\.0\);/wave.along<0.0);/' <file>
-//   no mix:            sed -E -i '' 's/return BendPoint\(select\(mix\(near,across,abs\(off\)\),near,/return BendPoint(select(near,near,/' <file>
-//   edge mixed:        sed -E -i '' 's/if\(minor==before\)\{return under;\}/if(true){return under;}/' <file>
-//   edge its pixel:    sed -E -i '' 's/return select\(under,near,abs\(beside-near\)>/return select(near,near,abs(beside-near)>/' <file>
-//   no thickness:      sed -E -i '' 's/least=\(caster\*\(1\.0-2\.0\*bend\.tune\.x\)/least=(caster/' <file>
-//   ten times thicker: sed -E -i '' 's/least=\(caster\*\(1\.0-2\.0\*bend\.tune\.x\)/least=(caster*(1.0-20.0*bend.tune.x)/' <file>
-//   no piercing:       sed -E -i '' 's/if\(hasPrev&&!jump&&before<most\)\{least=min\(least,before\);\}//' <file>
+//   no mix:            sed -E -i '' 's/,plane\),near\);/,false),near);/' <file>
+//   no thickness:      sed -E -i '' 's/least=\(z\*\(1\.0-2\.0\*bend\.tune\.x\)/least=(z/' <file>
+//   ten times thicker: sed -E -i '' 's/least=\(z\*\(1\.0-2\.0\*bend\.tune\.x\)/least=(z*(1.0-20.0*bend.tune.x)/' <file>
+//   no piercing:       sed -E -i '' 's/if\(before<most&&bendRunsOn\(/if(false\&\&bendRunsOn(/' <file>
+//   piercing judged by the step before alone: sed -E -i '' 's/let after=z3-z2;/let after=before;/' <file>
 //   no reach:          sed -E -i '' 's/let end=min\(first\+\$\{BEND_WAVE - 1\}u,last\);/let end=first+${BEND_WAVE - 1}u;/' <file>
 //   reach unweighed:   sed -E -i '' 's/let w=wP\+share\*\(bend\.tune\.z-wP\*bend\.source\.w\);/let w=wP+share*bend.tune.z;/' <file>
 import test from 'node:test'
@@ -24,86 +24,18 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { BEND_WAVE, bendDispatchList } from './bendDispatches.ts'
 import { BEND_WGSL } from './bendWgsl.ts'
-
-type Vec = number[]
-type Point = { surface: number; pixel: number }
-type Kernel = {
-  bendWave: (group: Vec, lane: number) => { xy: Vec }
-  bendLightPixelOf: (wave: object) => Vec
-  bendPointAt: (xy: Vec, xMajor: boolean) => Point
-  bendHold: (slot: number, point: Point) => void
-  bendBound: (
-    slot: number,
-    prev: number,
-    hasPrev: boolean,
-    along: number,
-    direction: number,
-    xy: Vec,
-    stride: Vec,
-    xMajor: boolean,
-  ) => void
-  bendMeet: (lane: number, chunk: number, ray: number, last: number) => number
-  bendReach: (xy: Vec, z: number, along: number) => number
-}
-const NAMES = ['bendWave', 'bendPointAt', 'bendHold', 'bendBound', 'bendMeet', 'bendReach']
-
-/** The entries a workgroup holds: two wavefronts. */
-const HELD = 2 * BEND_WAVE
-/** The thickness (`contactShadowSurfaceThickness`, its default): a ray meets what it passes behind by less than twice it, 1 %. */
-const THICKNESS = 0.005
-/** The lines below run away from a sun's point (behind the eye: `light.w` −1, marched in direction 1, its depth 0); entry j of a line
- *  is `ALONG + j` pixels from that point, along the line's major axis. */
-const ALONG = 1000
-/** A scale of the scenes' ray constants: a ground's, its depth over its distance to the light's point. */
-const G = 1e-4
-
-/** The kernel's functions over the scene `depth` (a pixel's depth by its column and row), its held entries the arrays returned. */
-function kernel(depth: (x: number, y: number) => number, bend: object = {}) {
-  const held = {
-    bendSurface: new Array<number>(HELD).fill(0),
-    bendPixel: new Array<number>(HELD).fill(0),
-    bendFrom: new Array<number>(HELD).fill(0),
-    bendTo: new Array<number>(HELD).fill(0),
-  }
-  const functions = shaderRun<Kernel>(BEND_WGSL, NAMES, {
-    bend: {
-      light: [-ALONG, 0, 0, -1],
-      wave: [0, 0, 4096, 4096],
-      tune: [THICKNESS, 0, 0, 0],
-      ...bend,
-    },
-    bendDepthAt: (p: Vec) => depth(p[0]!, p[1]!),
-    ...held,
-  })
-  return { ...functions, ...held }
-}
-
-/** The line from `start` by `stride` a step, its entries held and bounded as the kernel holds and bounds them, and the step at which the
- *  ray of each lane of `lanes` meets an entry, within `last` steps (0 for none). */
-function meets(
-  k: ReturnType<typeof kernel>,
-  start: Vec,
-  stride: Vec,
-  xMajor: boolean,
-  lanes: number[],
-  last = 64,
-) {
-  const at = (j: number) => [start[0]! + stride[0]! * j, start[1]! + stride[1]! * j]
-  for (let j = 0; j < HELD; j++) {
-    k.bendHold(j, k.bendPointAt(at(j), xMajor))
-  }
-  for (let j = 0; j < HELD; j++) {
-    k.bendBound(j, (j + HELD - 1) % HELD, j > 0, ALONG + j, 1, at(j), stride, xMajor)
-  }
-  return lanes.map((lane) => k.bendMeet(lane, 0, k.bendSurface[lane]! / (ALONG + lane), last))
-}
-
-/** The lanes `a` to `b`. */
-const span = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, k) => a + k)
-/** The lanes of `lanes` whose ray met an entry. */
-const metOf = (lanes: number[], steps: number[]) => lanes.filter((_, k) => steps[k]! > 0)
-/** The places of a line across its pixels the tests try. */
-const PHASES = [-0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4]
+import {
+  ALONG,
+  G,
+  type Kernel,
+  PHASES,
+  THICKNESS,
+  type Vec,
+  kernel,
+  meets,
+  metOf,
+  span,
+} from './bendKernel.fixture.ts'
 
 /** The view the waves are laid over, in pixels. */
 const W = 192
