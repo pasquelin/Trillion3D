@@ -5,12 +5,14 @@ import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/
 import { waterSeparates, waterWanted } from './waterTargets.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
+  WATER_DEPTH_FORMAT,
+  WATER_MASK_FORMAT,
   WATER_NORMALS_FORMAT,
   WATER_PARAMS_WORDS,
   WATER_SPECULAR_FORMAT,
+  WATER_SUN_FORMAT,
   WATER_TILE_PIXELS,
 } from './waterLayout.ts'
-import { WATER_DEPTH_FORMAT, WATER_MASK_FORMAT, WATER_SUN_FORMAT } from './waterSceneStages.ts'
 
 /**
  * WHAT THE SINGLE-LAYER WATER'S TARGETS COST (`WaterTargets`), counted with the frame's extras
