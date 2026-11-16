@@ -3,7 +3,7 @@ import { transformHalfExtent } from '../../../../../math/src/wgsl/geometry.ts'
 import { BOX3 } from '../patchWgsl.ts'
 import { TESS_VIEW } from '../viewWgsl.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../lighting/shadows/vsm/constants.ts'
-import { VSM_BOX_VIEW_WGSL, VSM_VIEW_LENS_WGSL } from '../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
+import { VSM_BOX_VIEW_WGSL, VSM_VIEW_LENS_WGSL } from '../../shadows/vsm/invalidation/boxCullWgsl.ts'
 import { VSM_PROJECTION_RECORD_WGSL, vsmShiftedToClip } from '../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 import { VSM_RENDER_RECORD_WGSL } from '../../shadows/vsm/render/renderParamsWgsl.ts'
 

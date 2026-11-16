@@ -3,7 +3,7 @@ import { wgslBlock, wgslVariants } from '../../../../../../math/src/wgsl/decl.ts
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
 import { SUBGROUP_ALL_WGSL } from '../../../../gpu/core/subgroups.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
-import { vsmBoxCullBlock } from '../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
+import { vsmBoxCullBlock } from '../invalidation/boxCullWgsl.ts'
 import { VSM_PAGE_MARKS_GATHER_WGSL } from '../../../../lighting/shadows/vsm/pageGatherWgsl.ts'
 import {
   VSM_HANDLE_WGSL,

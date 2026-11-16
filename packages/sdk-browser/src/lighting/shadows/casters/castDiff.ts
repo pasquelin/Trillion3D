@@ -3,7 +3,7 @@
  * placement may have changed, one thread a placement compares its world box and its word with the
  * ones it was seen with, and appends the boxes whose pages the shadow maps must draw again to the
  * shadow changes (`castChanges.ts`), which the invalidation then reads
- * (`../vsm/invalidation/castInvalidation.ts`). The reference collects the instances that moved,
+ * (`../../../modules/shadows/vsm/invalidation/castInvalidation.ts`). The reference collects the instances that moved,
  * appeared or left from the scene's updates and invalidates each by its previous and its new bounds;
  * the placements' worlds here move on the GPU too (a parent composing them), so the comparison is the
  * GPU's, against the boxes the roots pass derives (`../../../placement/roots/rootBoxes.ts`).

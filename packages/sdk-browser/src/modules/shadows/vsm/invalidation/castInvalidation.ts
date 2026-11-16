@@ -1,7 +1,7 @@
 /**
  * THE SHADOW CHANGES STALE THE PREVIOUS FRAME'S PAGES (`castStale.ts`), in one pass over boxes of one
  * format: those the diff of the instances' boxes appended to the list
- * (`../../casters/castChanges.ts`), never read by the CPU, then the CPU's boxes of what no
+ * (`../../../../lighting/shadows/casters/castChanges.ts`), never read by the CPU, then the CPU's boxes of what no
  * placement says (`castBoxes.ts`), in their own buffer — the list never grows for what the CPU
  * holds. The CPU sends the maps that may hold cached pages, read
  * before the plan gives this frame its ids (`vsmCastMaps`), and its boxes; a one-thread kernel
@@ -9,12 +9,12 @@
  * in the same command buffer.
  */
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
-import { consumedCasts, type CastChanges } from '../../casters/castChanges.ts'
+import { consumedCasts, type CastChanges } from '../../../../lighting/shadows/casters/castChanges.ts'
 import { resized } from '../../../../../../math/src/sequence/resized.ts'
-import type { VsmCacheManager } from '../cacheManager.ts'
+import type { VsmCacheManager } from '../../../../lighting/shadows/vsm/cacheManager.ts'
 import type { VsmCastBoxes } from './castBoxes.ts'
 import { encodeCastStale } from './castStale.ts'
-import type { VsmResources } from '../resources.ts'
+import type { VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
 
 /** The words `vsmCastMaps` writes, rewritten each plan and read by the frame that made them. */
 let mapWords = new Uint32Array(16)

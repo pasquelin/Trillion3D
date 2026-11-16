@@ -30,8 +30,8 @@ import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.
 import { handle, lightView, record, run, tables, use } from './boxCullTables.fixture.ts'
 import { UNBOUNDED_EXTENT } from '../../../../geometry/dag/placement/rootReach.ts'
 import { castInvalidationWgsl } from './castInvalidationWgsl.ts'
-import { bitsDigest, inputs } from '../bitsDigest.fixture.ts'
-import { vsmLayout } from '../layout.ts'
+import { bitsDigest, inputs } from '../../../../lighting/shadows/vsm/bitsDigest.fixture.ts'
+import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { LIGHT_KIND } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 
 const INVALIDATION = castInvalidationWgsl(

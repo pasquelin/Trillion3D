@@ -16,7 +16,7 @@ import assert from 'node:assert/strict'
 import { minOf } from '../../../../../../math/src/sequence/lists.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { inputs } from '../../../../lighting/shadows/vsm/bitsDigest.fixture.ts'
-import { lightView, run } from '../../../../lighting/shadows/vsm/invalidation/boxCullTables.fixture.ts'
+import { lightView, run } from '../invalidation/boxCullTables.fixture.ts'
 import { VSM_PAGE_PRIMARY, VSM_PAGE_SECONDARY } from '../../../../lighting/shadows/vsm/prefilteredConstants.ts'
 import {
   MOBILITY_CHANNELS_SHIFT,

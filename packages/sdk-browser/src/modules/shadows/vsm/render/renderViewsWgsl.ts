@@ -16,7 +16,7 @@ import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatc
 import { VSM_CONSTANTS_WGSL, VSM_STALE_RECT_INDEX_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
 import { type VsmBindingSpec, vsmBindingsWgsl } from '../../../../lighting/shadows/vsm/resources.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
-import { VSM_VIEW_LENS_WGSL } from '../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
+import { VSM_VIEW_LENS_WGSL } from '../invalidation/boxCullWgsl.ts'
 import { VSM_RENDER_PARAMS_WGSL } from './renderParamsWgsl.ts'
 
 /** Group 0 of `vsmRenderViews`: the frame's uniforms, stale rects and records. */

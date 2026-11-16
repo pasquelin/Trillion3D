@@ -7,7 +7,7 @@ import {
   VSM_CASTER_BOX_CULL_WGSL,
   VSM_OFFSET_GROWS_WGSL,
   VSM_VIEW_LENS_WGSL,
-} from '../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
+} from '../invalidation/boxCullWgsl.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
 import { VSM_PAGE_MARKS_GATHER_WGSL } from '../../../../lighting/shadows/vsm/pageGatherWgsl.ts'
 import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_PAGE_LOOKUP_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
@@ -32,7 +32,7 @@ import { LIGHTING_CHANNELS_WGSL } from '../../../../lighting/lightingChannelsWgs
 /**
  * THE SHADOW RASTER'S CULL: every caster the candidates list (`renderCandidatesWgsl.ts`) against
  * every map of the view pass, in one dispatch. The page overlap and page cache it reads
- * live in `renderOverlapWgsl.ts`, the box cull in `../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts`, the bin that
+ * live in `renderOverlapWgsl.ts`, the box cull in `../invalidation/boxCullWgsl.ts`, the bin that
  * follows in `renderBinWgsl.ts`.
  *
  * A thread a (caster, listed map): the lighting channels the two share (a caster in none of the

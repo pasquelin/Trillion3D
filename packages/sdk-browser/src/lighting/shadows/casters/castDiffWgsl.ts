@@ -37,7 +37,7 @@
  * A box is the placement's oriented box — the reference invalidates an instance by its local bounds
  * carried by its transform: its centre and three half axes, rounded to single precision and widened
  * by `BOX_SLACK` of their magnitudes, so that no rounding leaves a page out; one that bounds nothing finite is the box
- * holding the world (`UNBOUNDED_EXTENT`), as the CPU's boxes are (`../vsm/invalidation/castBoxes.ts`).
+ * holding the world (`UNBOUNDED_EXTENT`), as the CPU's boxes are (`../../../modules/shadows/vsm/invalidation/castBoxes.ts`).
  */
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'

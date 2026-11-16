@@ -1,7 +1,7 @@
 /**
  * THE ONE STALE OF THE SHADOW CHANGES (`castInvalidation.ts`), over the previous frame's maps, in
  * two ranges of boxes of one format: the list the diff of the instances' boxes appended
- * (`../../casters/castChanges.ts`), read where it lies, never by the CPU, then the CPU's boxes
+ * (`../../../../lighting/shadows/casters/castChanges.ts`), read where it lies, never by the CPU, then the CPU's boxes
  * (`castBoxes.ts`), read from their own buffer. One thread a (box, map) pair stales a box's pages
  * (`vsmStaleBoxPages`) in every map: a box cached as static there (still, its offset not allowed in
  * the map) stales the static layer of each page it touches, any other box the dynamic layer, but
@@ -27,12 +27,12 @@ import { wgslBlock, wgslFn, wgslStruct } from '../../../../../../math/src/wgsl/d
 import { wgslConsts } from '../../../../../../math/src/wgsl/consts.ts'
 import { ceilDivWgsl } from '../../../../../../math/src/wgsl/integer.ts'
 import { GROUP_GRID_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
-import { VSM_NO_HZB_WGSL, vsmInvalidationProgram } from '../invalidationWgsl.ts'
+import { VSM_NO_HZB_WGSL, vsmInvalidationProgram } from '../../../../lighting/shadows/vsm/invalidationWgsl.ts'
 import { UNBOUNDED_EXTENT_WGSL } from '../../../../geometry/dag/placement/rootReach.ts'
-import { VSM_OCCLUSION_PAGES_WGSL } from '../../../../modules/shadows/vsm/occlusion/occlusionTestWgsl.ts'
-import type { VsmLayout } from '../layout.ts'
-import { MOBILITY_SHADOWLESS } from '../../mobilityBits.ts'
-import { CAST_TRAIL } from '../../casters/castChanges.ts'
+import { VSM_OCCLUSION_PAGES_WGSL } from '../occlusion/occlusionTestWgsl.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import { MOBILITY_SHADOWLESS } from '../../../../lighting/shadows/mobilityBits.ts'
+import { CAST_TRAIL } from '../../../../lighting/shadows/casters/castChanges.ts'
 
 /** Whether a list of `records` records whose header is `header` overflowed, and the boxes the stale
  *  reads: the list's then the CPU's `boxes`; one, the world's, once the list overflowed. The two

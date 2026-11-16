@@ -129,7 +129,7 @@ import {
   VSM_BOX_VIEW_WGSL,
   VSM_CASTER_BOX_CULL_WGSL,
   VSM_OFFSET_GROWS_WGSL,
-} from '../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
+} from '../invalidation/boxCullWgsl.ts'
 import {
   MOBILITY_DEFORMS,
   MOBILITY_MOVING,

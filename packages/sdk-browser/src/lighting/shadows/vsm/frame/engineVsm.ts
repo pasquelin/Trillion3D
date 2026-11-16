@@ -20,7 +20,7 @@ import { createStatsAccumulator, type VsmStatsAccumulator } from '../statsAccumu
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createVsmResources, type VsmResources, vsmNinthStorage } from '../resources.ts'
 import { constructGpuResources } from '../../../../gpu/core/deviceLedger.ts'
-import type { VsmCastBoxes } from '../invalidation/castBoxes.ts'
+import type { VsmCastBoxes } from '../../../../modules/shadows/vsm/invalidation/castBoxes.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import { forgetVsmPages, type VsmFrameEnd } from './vsmFrameEnd.ts'
 import { createVsmFrameState, type VsmFrameState } from '../frameState.ts'
