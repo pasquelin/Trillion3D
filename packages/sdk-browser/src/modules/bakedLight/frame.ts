@@ -18,7 +18,8 @@ import type { VolumetricLightmapReader } from './fileLoad.ts'
 import { disposeVolumetricLightmapVisualize } from './visualizeState.ts'
 import { ProgramSet } from '../../lighting/deferred/programSet.ts'
 import { compiledOrSwapped } from '../../lighting/deferred/compileLedger.ts'
-import { capsulePrograms } from '../shadows/capsuleShadows/pipelines.ts'
+import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { shadowsCode } from '../shadows/engine.ts'
 import { bakedLightRuns } from './world/gate.ts'
 
 /**
@@ -36,6 +37,9 @@ import { bakedLightRuns } from './world/gate.ts'
 export interface VolumetricLightmapFrameState {
   gpu?: VolumetricLightmapGpu
   programs?: ProgramSet
+  /** Whether `programs` holds the capsule shadows' light directions, the shadows' code's: the set is
+   *  made again once that code arrived or left. */
+  capsule?: boolean
 }
 
 type Rt = WebgpuPagesRuntime
@@ -103,17 +107,20 @@ function makeLightmap(
 
 /**
  * Whether the programs that read the lightmap — the lighting's gather of its light (`volumetricLightPass.ts`) and the
- * capsule shadows' light directions over it — are compiled: one set (`ProgramSet`), asked while the session has not shown
+ * capsule shadows' light directions over it, while the shadows' code is held (`shadowsCode`) — are compiled: one set (`ProgramSet`), asked while the session has not shown
  * its first image — that image waits for them, as it always did —, started after it, no frame held, their landing
  * drawing the view again once (`compiledOrSwapped`). A lighting not made yet reads none.
  */
 function lightmapProgramsReady(rt: Rt, device: GPUDevice, held: VolumetricLightmapFrameState) {
   const deferred = rt.gpu.deferred
   if (!deferred) return false
-  held.programs ??= new ProgramSet('volumetric lightmap', [
-    deferred.volumetricLightProgram(),
-    capsulePrograms(device).directions(true),
-  ])
+  const shadows = shadowsCode()
+  if (!held.programs || held.capsule !== !!shadows) {
+    const programs: PreparedPipeline<unknown>[] = [deferred.volumetricLightProgram()]
+    if (shadows) programs.push(shadows.capsulePrograms(device).directions(true))
+    held.programs = new ProgramSet('volumetric lightmap', programs)
+    held.capsule = !!shadows
+  }
   return compiledOrSwapped(device, held.programs, rt.run.gate, CAUSE.volumetricLightmap)
 }
 
