@@ -38,13 +38,19 @@ import { atmosphereHoldout } from '../../../frame/render/encodeAtmosphere.ts'
 import { separateFogTarget } from '../../../frame/render/encodeFogSeparate.ts'
 import { cloudShadowOf } from '../../../frame/render/encodeCloudShadow.ts'
 import { directTiles } from '../../../frame/render/directTiles.ts'
-import { followSkyModule, skyStateOf, sunChannelOf } from '../frame/encodeCloudsSky.ts'
-import { requestSkyAir as askSkyLightAir } from '../skyLight/encodeCapture.ts'
+import {
+  followSkyModule,
+  skyStateOf,
+  sunChannelOf,
+  type SkyAirWanted,
+} from '../frame/encodeCloudsSky.ts'
+import { skyLightAirWanted } from '../skyLight/encodeCapture.ts'
 import { cloudTraceFrameOf } from '../frame/skyModuleGate.ts'
 import { fogReadOf } from '../../../frame/render/localFogGpu.ts'
 import { waterWanted } from '../../water/engine.ts'
 import { WORLD_TIME, clockMoves } from '../../../materials/graph/clocks.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { compiledOrSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import { followSkyLanding } from '../landing.ts'
 import { skyShown } from '../shown.ts'
 
@@ -68,14 +74,35 @@ const SETTLE_IMAGES = 24
 const inverse = new Float64Array(16)
 const WHITE = [1, 1, 1]
 
+/** What a session given no sky wants of the air: nothing, written again each image. */
+const NO_AIR: SkyAirWanted = { separate: false, capture360: false }
+
+/** Whether the air's variant `name` is compiled, read while the sky is not shown: its compile
+ *  started where it was not, none asked (`AtmosphereGpu.variant`), its landing drawing the view
+ *  again (`compiledOrSwapped`); never without the atmosphere's work. */
+function variantCompiled(rt: WebgpuPagesRuntime, name: 'hazeSeparate' | 'capture360') {
+  const { atmosphere, device } = rt.gpu
+  if (!atmosphere || !device) return false
+  return compiledOrSwapped(device, atmosphere.variant(name), rt.run.gate, CAUSE.programLanded)
+}
+
 /** The sky module followed (`followSkyModule`), then what the sky light and the clouds ask of the
  *  air: the volumes of the haze apart, where the clouds' haze starts on the cloud past 0 kilometres
- *  (`cloudSeparatesAir`). Written each image, ahead of the encoding of the air. */
+ *  (`cloudSeparatesAir`), and the haze around the capture's place. Written each image, ahead of the
+ *  encoding of the air. While the sky is not shown (`skyShown`) the air is asked a variant only
+ *  once it is compiled, started meanwhile and no frame held on it — the image keeps its air, which
+ *  the variants add to and do not change —, so the capture warming reads its volumes as soon as they
+ *  are made, and the landing waits for them (`followSkyLanding`). */
 export function requestSkyAir(rt: WebgpuPagesRuntime, device: GPUDevice) {
   followSkyModule(rt, device)
-  askSkyLightAir(rt)
+  const wanted = skyStateOf(rt)?.air ?? NO_AIR
+  skyLightAirWanted(rt, wanted)
   const part = drawnPart(rt)
-  if (part && cloudSeparatesAir(part.settings)) airRequests(rt).separate = true
+  if (part && cloudSeparatesAir(part.settings)) wanted.separate = true
+  const requests = airRequests(rt),
+    shown = skyShown(rt)
+  requests.separate = wanted.separate && (shown || variantCompiled(rt, 'hazeSeparate'))
+  requests.capture360 = wanted.capture360 && (shown || variantCompiled(rt, 'capture360'))
 }
 
 /** The clouds part this view draws, none where the module has none or keeps them out of the view. */

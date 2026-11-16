@@ -7,97 +7,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
-import { engineCamera } from '../../camera/camera.fixture.ts'
-import { cloudShadowOf, cloudShadowStateOf } from '../../frame/render/encodeCloudShadow.ts'
-import { word } from '../../frame/render/skyFollow.fixture.ts'
-import { heldSkyLight } from '../../frame/render/skyLightHeld.ts'
-import {
-  skyLightReadOf,
-  skyLightReady,
-  skyLightStateOf,
-} from '../../frame/render/skyLightState.ts'
-import {
-  draw,
-  litSession,
-  servedFamily,
-  settleImages,
-  turn,
-} from '../../frame/slots/passSlot.fixture.ts'
+import { cloudShadowStateOf } from '../../frame/render/encodeCloudShadow.ts'
+import { skyLightReady, skyLightStateOf } from '../../frame/render/skyLightState.ts'
+import { draw, litSession, servedFamily, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { heard } from '../shadows/shadowedWorld.fixture.ts'
-import { skyLightStandIn } from './skyLight/standIn.ts'
 import { skyShown } from './shown.ts'
-import { backdropDrawOf, skyBackdropPending } from './frame/skyBackdrop.ts'
-import { texture } from '../../materials/live/index.ts'
+import { skyBackdropPending } from './frame/skyBackdrop.ts'
 import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
-import { liveOf } from '../../frame/slots/censusFacts.fixture.ts'
 import { createSkyGate } from './world/engine.ts'
-
-type Session = ReturnType<typeof litSession>
-
-/** The asynchronous compiles of `session`'s device, compute and render: those whose label matches
- *  `held` (every one by default) held from `hold` until `land`, those whose label matches `refused`
- *  refused for good. Given before its preparation makes its handle of the device, over its own
- *  compile. */
-function programsHeld({ gpu }: Session, held = /./, refused = /$^/) {
-  const { device } = gpu
-  let holding = false
-  let land = () => {}
-  const landed = new Promise<void>((resolve) => (land = resolve))
-  const wait = async (label = '') => {
-    if (holding && refused.test(label)) throw new Error(`refused: ${label}`)
-    if (holding && held.test(label)) await landed
-  }
-  device.createComputePipelineAsync = async (descriptor) => {
-    await wait(descriptor.label)
-    return device.createComputePipeline(descriptor)
-  }
-  device.createRenderPipelineAsync = async (descriptor) => {
-    await wait(descriptor.label)
-    return device.createRenderPipeline(descriptor)
-  }
-  return { hold: () => void (holding = true), land }
-}
-
-/** What `session` shows of the sky this image, by its readers. */
-function shownParts({ rt }: Session) {
-  return {
-    clouds: rt.gpu.clouds?.last.drawn === true,
-    light: skyLightReadOf(rt) !== skyLightStandIn(rt.gpu.device!),
-    held: heldSkyLight(rt) !== undefined,
-    shade: cloudShadowOf(rt) !== undefined,
-  }
-}
-
-/** The module started on `session`: its world's gate turned, the session told, the word given. */
-function start(
-  session: Session,
-  gate: ReturnType<typeof createSkyGate>,
-  parts: Parameters<typeof word>[0] = { skyLight: true, clouds: true },
-) {
-  gate.drawn = true
-  session.backend.passSlotStarted()
-  session.backend.applySky(word(parts))
-}
-
-/** A backdrop's picture made at once on the device once its program landed: four by two texels. */
-const picture = () => texture.data(new Float32Array(4 * 2 * 4), 4, 2, 'rgba32f')
-
-/** What the sky pass would draw of the backdrop this image (`backdropDrawOf`), none where nothing. */
-const backdropDrawn = ({ rt }: Session) =>
-  backdropDrawOf(rt, engineCamera(cameraAt(0.3, 5)), new Float64Array(16)) !== undefined
-
-/** The resources of the view's ray-traced sky light alive on `session`'s device, by their labels. */
-const traced = (session: Session) =>
-  liveOf(session.gpu).filter((line) => /sky light (light|openness|directions|denoised)/.test(line))
-    .length
-
-/** Images of `session` drawn until its sky is shown, at most `most`. */
-async function untilShown(session: Session, most = 200) {
-  for (let image = 0; image < most && !skyShown(session.rt); image++) {
-    session.backend.render(cameraAt(0.2 + image * 0.01, 5))
-    await turn()
-  }
-}
+import {
+  backdropDrawn,
+  picture,
+  programsHeld,
+  shownParts,
+  start,
+  traced,
+  untilShown,
+} from './skyLanding.fixture.ts'
 
 test('turned on after the first image: no part of the sky while its programs compile, then every part in one image, told once', async () => {
   const served = servedFamily('sky', () => import('./skyCode.ts'))
