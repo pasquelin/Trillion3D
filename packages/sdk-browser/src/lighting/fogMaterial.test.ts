@@ -138,7 +138,7 @@ test('the objects of a volume write their graph word, and their values one block
   const out = new Float32Array(3 * FOG_VOXEL_OBJECT.words)
   const values = createGraphValues()
   const count = writeVoxelObjects(out, 3, [plain, a, b], [0, 0, 0], 100, (object) =>
-    values.add(object, set, () => undefined),
+    values.add(object, set),
   )
   assert.equal(count, 3)
   const words = new Uint32Array(out.buffer)
@@ -151,7 +151,7 @@ test('the objects of a volume write their graph word, and their values one block
   assert.deepEqual([...new Float32Array(values.all.buffer, 0, 3)], [0.5, 0.25, 1])
   a.graph!.set('albedo', [0.1, 0.2, 0.3, 1])
   values.reset()
-  values.add(a, set, () => undefined)
+  values.add(a, set)
   assert.deepEqual(
     [...new Float32Array(values.all.buffer, 0, 3)].map((x) => +x.toFixed(2)),
     [0.1, 0.2, 0.3],
