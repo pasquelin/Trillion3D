@@ -19,7 +19,9 @@ import { createNoGlobalField, globalReadLayoutEntries } from './view.ts'
  * (`startDistanceFieldPrograms`) —, an image is drawn without the field, and their landing draws
  * the view again (`followLanding`, `programLanded`): a view that came to rest meanwhile kept an
  * image the field never reached, its indirect light and its marched reflections missing till the
- * camera moved.
+ * camera moved. Meanwhile the meshes cut at run time have their fields' builds asked
+ * (`MeshFieldScene.ask`): a build takes a second of images, which run beside the compile, where
+ * they began once the passes landed.
  */
 
 /** A frame's inputs: the cut's roots and the camera. */
@@ -57,6 +59,7 @@ export function createDistanceFieldScene(
     ) {
       if (!pipelines.ready) {
         followLanding(device, pipelines, gate, CAUSE.programLanded)
+        meshes.ask(frame.roots, frame.epoch)
         return false
       }
       const state = meshes.update(encoder, frame, settings)
