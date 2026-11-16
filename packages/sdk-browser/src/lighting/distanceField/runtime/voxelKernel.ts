@@ -86,10 +86,11 @@ export const startVoxelKernel = (device: GPUDevice) => void programOf(device)
 
 /** When a chunk of a build goes and what it may take: `turn` resolves once the page's next image is submitted — one waiter at a
  *  time, as the device measures one build at a time; it rejects with `signal`'s reason once that aborts —, and `shareMs` is the
- *  milliseconds of the device, and of the page's thread, a chunk may take of that image. */
+ *  milliseconds of the device, and of the page's thread, a chunk may take of that image, none known while the refresh is not
+ *  measured (`imageShareMs`): no chunk goes then. */
 export interface VoxelPace {
   turn(signal?: AbortSignal): Promise<void>
-  shareMs(): number
+  shareMs(): number | undefined
 }
 
 /** What `asked` answers while a build waits for its turn: shared, no promise is made for it. */
@@ -98,7 +99,7 @@ const WAITING: Promise<void> = Promise.resolve()
 /** The pace of the page's images: `submitted()`, which the frame calls once an image's encoder went, lets the chunk waiting go; a
  *  chunk takes `shareMs()` of an image; `asked()` is held once a build waits for its turn — at once while one does —, one wait
  *  shared by all who ask, told by the next `turn`. Nothing is made by `submitted`, called every image. */
-export function createImagePace(shareMs: () => number) {
+export function createImagePace(shareMs: () => number | undefined) {
   let release: (() => void) | undefined
   let asking: { told: Promise<void>; tell: () => void } | undefined
   return {
@@ -136,16 +137,19 @@ export function createImagePace(shareMs: () => number) {
 
 /** The share of an image a build may take of the device and of the page's thread, ms: what the render scale leaves free of the
  *  display's frame, `headroomPercent` (`dynamicResolutionHeadroomPercent`, 10 by default) of its `refreshMs` — 1.7 ms at 60 Hz, 0.8 at
- *  120 —, the frame's own budget the build spends and no number of its own; none while the refresh is not measured (the least chunk
- *  then). A session whose image clock is the world's (`standing`: a fixed time step, a reference; `EngineContext.worldImageClock`) has
- *  no clock decide its chunks, neither the refresh nor the time a chunk took: its share stands unbounded, every chunk after the first
- *  the most a batch holds (`pacedChunk`), so two runs of one sequence of images build a field in the same images, as its frame budget
- *  stands (`sessionFrameBudget`, #1598). */
+ *  120 —, the frame's own budget the build spends and no number of its own; a headroom of none, none (the least chunk then). Unknown
+ *  while the refresh is not measured, and no chunk goes till it is: until its clock finds a period it reads the 60 Hz it assumes
+ *  (`../../../frame/refreshClock.ts`, `display`), twice a 120 Hz display's share, and a share of none sent the least chunk each
+ *  image, sixteen workgroups, which paid the 1.5 ms every chunk pays whatever its size (`pacedChunk`) for a hundredth of a build —
+ *  seven of them on the mirror chart before its refresh was measured (#1598). A session whose image clock is the world's (`standing`:
+ *  a fixed time step, a reference; `EngineContext.worldImageClock`) has no clock decide its chunks, neither the refresh nor the time a
+ *  chunk took: its share stands unbounded, every chunk after the first the most a batch holds (`pacedChunk`), so two runs of one
+ *  sequence of images build a field in the same images, as its frame budget stands (`sessionFrameBudget`, #1598). */
 export const imageShareMs = (
   refreshMs: number | null,
   headroomPercent: number,
   standing: boolean,
-) => (standing ? Infinity : ((refreshMs ?? 0) * headroomPercent) / 100)
+) => (standing ? Infinity : refreshMs === null ? undefined : (refreshMs * headroomPercent) / 100)
 
 /** @internal The next chunk's size, in invocations, after one of `count`, from what a voxel more costs one of the two a chunk holds
  *  (the device, the thread), `voxelMs`: the voxels `shareMs` holds at that cost, twice the count at most — a cost read low, by a clock's
@@ -367,10 +371,10 @@ function landOldest(
 }
 
 /** The kernel of `device`: measures a job's voxels and hands the results back in order as `pace` lets it — a chunk sent each image the
- *  page submits while voxels remain and fewer than `FLIGHT` fly, the oldest landed once its results came, one an image, so a late
- *  result delays only the sizes it reads into. A session on the world's clock flies one chunk at a time, landed in its image. A
- *  `VoxelKernelRefused` for a scene past one binding of the device; rejects when the device fails, or with the reason of `signal` once
- *  it is aborted: what it made is freed, its mappings in flight let go. */
+ *  page submits while voxels remain, fewer than `FLIGHT` fly and the image's share is known, the oldest landed once its results came,
+ *  one an image, so a late result delays only the sizes it reads into. A session on the world's clock flies one chunk at a time,
+ *  landed in its image. A `VoxelKernelRefused` for a scene past one binding of the device; rejects when the device fails, or with the
+ *  reason of `signal` once it is aborted: what it made is freed, its mappings in flight let go. */
 export function createVoxelKernel(
   device: GPUDevice,
   pace: VoxelPace,
@@ -397,8 +401,9 @@ export function createVoxelKernel(
       for (let first = 0; first < job.count || flight.length;) {
         await pace.turn(signal)
         if (flight[0]?.came) landOldest(chunks, flight, sizing, land, signal)
-        if (first === job.count || flight.length === depth) continue
-        const size = first ? nextChunk(sizing, pace.shareMs(), most) : WORKGROUP * 64
+        const share = pace.shareMs()
+        if (first === job.count || flight.length === depth || share === undefined) continue
+        const size = first ? nextChunk(sizing, share, most) : WORKGROUP * 64
         const count = Math.min(size, job.count - first)
         flight.push(sendChunk(chunks, job, first, count))
         first += count

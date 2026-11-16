@@ -37,7 +37,7 @@ import { DISTANCE_FIELD_KERNEL_WORKGROUP as WORKGROUP } from '../../../../../sdk
 
 test('a build sends one chunk an image the page submits, none before it, and lands each in order the image after', async () => {
   const { gpu, seen } = device()
-  // No share given: after its first chunk of 64 workgroups, the least, 16, an image.
+  // A share of none, a headroom of none: after its first chunk of 64 workgroups, the least, 16, an image.
   const pace = createImagePace(() => 0)
   const landed: number[] = []
   const built = createVoxelKernel(gpu, pace)(job(WORKGROUP * (64 + 3 * 16)), (first) =>
@@ -80,7 +80,8 @@ test('a build aborted while its chunk waits for an image ends with the abort’s
 
 test('a chunk is sized to the share of an image the frame leaves free, twice the last at most: the headroom of the refresh, 1.7 ms at 60 Hz', () => {
   assert.ok(Math.abs(imageShareMs(1000 / 60, 10, false) - 1000 / 600) < 1e-12)
-  assert.equal(imageShareMs(null, 10, false), 0, 'the refresh not measured')
+  assert.equal(imageShareMs(null, 10, false), undefined, 'the refresh not measured: none known')
+  assert.equal(imageShareMs(1000 / 60, 0, false), 0, 'a headroom of none: the least chunk')
   assert.equal(imageShareMs(1000 / 60, 10, true), Infinity, 'a session on the world clock')
   // A voxel costs 1/6416 ms: 2 ms holds 12 832, 200 whole workgroups.
   assert.equal(pacedChunk(64000, 1 / 6416, 2, 1 << 20), 200 * WORKGROUP)
