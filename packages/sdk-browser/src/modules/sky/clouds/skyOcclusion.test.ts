@@ -153,11 +153,11 @@ const blockOf = (set: { block: GPUBuffer }) =>
 test('the run builds the sky occlusion where the sky light asks: the trace, then the filter, and hands the lookups its map and matrix', async () => {
   const { kit, run, input } = await runOver({})
   const encoder = kit.device.createCommandEncoder()
-  // The filter's pipeline is asked when the map is first wanted: the image waits for it, with none.
-  const first = run.encode(encoder, input(light()))
-  assert.equal(first.ao, first.maps[0], 'no map yet: the stand-in')
-  assert.equal(blockOf(first)[CLOUD_SHADOW_BLOCK.at.far + 2], 0, 'and the block says none')
-  for (let tick = 0; tick < 5; tick++) await new Promise((done) => setImmediate(done))
+  // The filter's pipeline compiles with the run, as the maps' own do (`cloudShadowStages`), and is
+  // counted before the sky shows (`CloudShadowRun.settled`): landed, the first image that wants the
+  // map builds it.
+  for (let tick = 0; tick < 5 && !run.settled; tick++) await new Promise((done) => setImmediate(done))
+  assert.ok(run.settled, "the filter's compile ended with the run's")
   const before = kit.dispatches.length
   const set = run.encode(encoder, input(light()))
   assert.notEqual(set.ao, set.maps[0], 'the map')
