@@ -229,6 +229,12 @@ function viewSetters(state: LightingState, view: DeferredView) {
       state.lightView = code
       view.writeLightView(code)
     },
+    /** The same from this point of `encoder` on, what it drew before reading the term the image was
+     *  set to (`showLightView`): a view's term over the lit image drawn first. */
+    showLightView(encoder: GPUCommandEncoder, code: number) {
+      state.lightView = code
+      view.showLightView(encoder, code)
+    },
     /** The shading models' switches (`writeModelSwitches`). */
     setModelSwitches: view.writeModelSwitches,
     /** The subsurface model's transmittance distance (`writeSubsurfaceDistance`). */
