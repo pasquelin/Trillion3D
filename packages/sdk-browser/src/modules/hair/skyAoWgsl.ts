@@ -25,6 +25,7 @@ export const HAIR_SKY_AO_BINDINGS = {
 } as const
 /** The words of the pass's parameters block (`HairSkyAoParams`). */
 export const HAIR_SKY_AO_PARAM_WORDS = 12
+/** The farthest an occlusion ray goes before it is cut by the distance threshold: 1000 centimetres, in metres. */
 const AO_MAX_DISTANCE = 10
 
 const B = HAIR_SKY_AO_BINDINGS

@@ -83,7 +83,8 @@ const KERNEL_TEXT = `@compute @workgroup_size(${HAIR_NODE_GROUP_SIZE}) fn hairVo
 
 /**
  * THE TRANSMITTANCE OF EACH COMPACTED SAMPLE TOWARD A LIGHT, through the voxels: for a sample (a thread a
- * stored sample) whose light groups the light shares, the ray from the sample toward the light is marched
+ * stored sample) whose light groups the light shares (the light is nil at a sample the opaque surfaces' shadow of the light wholly took, whatever the mask, so the
+ * test is not made), the ray from the sample toward the light is marched
  * through its macro group's volume (`traceVoxels`): the start is moved toward the light by `depthBias`
  * voxels and off the ray by a blue-noise jitter (`jitterMode`: none, per frame, or constant), and the hair
  * count and the visibility the march finds, averaged over the supersamples where there are some, are packed

@@ -50,6 +50,7 @@ export const HAIR_ENV_GROUP = {
   voxels: 11,
   blueNoise: 12,
 } as const
+/** The steps of the march of a strand's ray against the screen. */
 const HAIR_SCREEN_TRACE_STEPS = 4
 /** The entry point of the kernel. */
 export const HAIR_ENV_ENTRY = 'hairRadiance'
@@ -193,6 +194,7 @@ const ADHOC_TEXT = `
 
 /** The blue noise the uniform integration's jitter reads. */
 const UNIFORM_NOISE = `
+// The blue noise of the pixel for the sample \`it\` of \`count\`, two vectors of the unit square: the jitter of the uniform integration.
 fn hairBlueNoiseFour(pixel:vec2u,it:u32,count:u32)->vec4f{
  let size=vec2f(BLUE_NOISE_TILE.xy);
  let time=hairEnv.frame%8u;

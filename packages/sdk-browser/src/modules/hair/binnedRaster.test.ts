@@ -82,6 +82,7 @@ test("the geometry holds the settings to its bounds and the device's binding", (
   assert.equal(g.maxTiles, 65536)
   assert.equal(g.primWords * 4, 65536 * HAIR_TILE_CHUNK * 4)
   assert.equal(g.gridWords, 60 * 34 * (1 + 5 * 32))
+  // A tile size is a power of two within 8 to 32; the counts are held to the bounds.
   const odd = hairRasterGeometry(
     settings({ tileSize: 20, maxTiles: 10, numBinners: 999, numRasterizers: 0 }),
     plan,

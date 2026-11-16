@@ -514,7 +514,9 @@ function drawSlot(
 }
 
 /**
- * Returns the atlas and where each light's slots lie, none while a program compiles, no light reaches a
+ * Draws the deep shadows of the lights over the macro groups of an image on `encoder`: a slot for each light and macro group that meet (the lights' reach, at most
+ * `HAIR_DEEP_SHADOW_MAX_SLOTS`), the views and tiles of the slots allocated on the GPU, then each slot's
+ * strands drawn twice, the nearest depth and then the layers. Returns the atlas and where each light's slots lie, none while a program compiles, no light reaches a
  * group or the resources cannot be made.
  */
 export function encodeHairDeepShadows(

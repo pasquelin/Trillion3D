@@ -129,6 +129,7 @@ export interface HairFrameInputs {
   readonly forwardRaster?: boolean
   /** Whether the coverage of the pixels comes from the count of the strands (`hairVisibilityCoverageMapping`). */
   readonly coverageMapping?: boolean
+  /** The compute raster's settings (`hairVisibilityNaiveRaster`, `hairVisibilityTileCompaction`, `hairVisibilityClassification` and the sizes of its passes); the defaults where none (a proof's), filled in place each image. */
   readonly raster?: HairRasterSettings
   /** The coverage from which a pixel writes the marked depth (`hairMarkedDepthCoverageThreshold`), none while the strands render none (`hairRenderMarkedDepth`). */
   readonly markedDepthCoverage?: number

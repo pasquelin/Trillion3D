@@ -762,6 +762,12 @@ function encodeMips(device: GPUDevice, { pass, set, pipelines }: VoxelRun) {
 }
 
 /**
+ * Voxelizes the strands of the macro groups of an image on `encoder`: the page
+ * index of each macro group (its box cut in pages), the pages the instances touch marked, each group's node,
+ * the marked pages allocated (a dispatch a group), the dispatches over the allocated pages, the voxel size
+ * for the next image (where the allocation is adaptive); then the first level of the allocated pages
+ * cleared, every segment of every instance stepped into the voxels it crosses, where the settings write it
+ * the opaque surface marked in the voxels behind it, and the levels of the pages made from the first.
  * Where the allocation is the CPU's (`gpuDriven` off) the page index is written by the CPU. Returns the
  * volume, none while a program compiles, no macro group voxelizes or the volume cannot be made: the image's
  * (`HairVoxelState.encoded`).
