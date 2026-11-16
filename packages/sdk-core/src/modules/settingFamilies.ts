@@ -54,6 +54,17 @@ import type { EngineModuleName } from './table.ts'
  * `exposureMethod` and the scene's exposure, and while it is off the manual method's camera, the
  * bias, the compensation curve, the local exposure and the pre-exposure in the family are read all
  * the same — the exposure is held from them —, so an editor may hide none of it.
+ * The rectangle lights' pictures' (`rectLightAtlas`) is no module's: its row
+ * `sampledLightsTexturedRectLights` chooses the sampled lighting's sampling program — the one that
+ * reads the pictures or the one of plain rectangles — whatever the rect light pictures module says;
+ * the atlas's side, filter, ratio, format, forced writes and debug view act through the module's
+ * atlas alone, none made while it is off.
+ * The tessellation's (`tessellation`, the family whole) are the displacement module's: its switch
+ * `tessellation` is read through the module's word alone (`displacementOn`), by the rule of its
+ * row and by the material table's wait for the displaced shading variants; its dicing rate, its
+ * patches per group and its capacities by the instance its code holds and the image's input to it,
+ * its shadows' two switches by the shadow maps' chain, each only while the image tessellates; while
+ * it is off nothing tessellates and no row of the family changes an image.
  * Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */
@@ -68,4 +79,5 @@ export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, Engine
   ambientOcclusion: 'ambientOcclusion',
   hairStrands: 'hair',
   lightProfile: 'lightProfiles',
+  tessellation: 'displacement',
 }

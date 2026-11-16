@@ -146,6 +146,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  destroyed; on, its views drawn again, the next image drawing the atlas anew. Whether its image
    *  may change: the module's life asks one then. */
   followLightFunctions(): boolean
+  /** The rect light pictures module turned, or the session opened under its word: the session
+   *  follows it (`followRectLightPictures`) — off, every pictured rectangle's lanes set to none and
+   *  the atlas retired and destroyed; on, its views drawn again, the next image making the atlas
+   *  anew. Whether its image may change: the module's life asks one then. */
+  followRectLightPictures(): boolean
   /** Extra lighting facts: shadow support and a reason when absent. */
   lighting: { shadows: boolean; reason?: string }
   /** Sets memory pools during the session; returns what the engine holds afterwards. */
@@ -475,10 +480,18 @@ export interface EngineContext extends SettingOptions {
    *  light functions they name, read live: off, every lamp shines as one that wears none, no atlas
    *  drawn; on or absent, the view's own word and the settings say. */
   lightFunctionsGate?: SlotGate
+  /** The rect light pictures module's word on the images (`SlotGate`): whether their rectangle
+   *  lights wear the pictures they name, read live: off, every rectangle shines as one that names
+   *  none, no atlas made nor drawn; on or absent, they wear the pictures the host registered. */
+  rectLightPicturesGate?: SlotGate
   /** The automatic exposure module's word on the images (`SlotGate`): whether their exposure may be
    *  measured, read live: off, an automatic exposure is held as the manual method holds it, nothing
    *  measured; on or absent, the scene's exposure and the session's own `exposureMethod` say. */
   autoExposureGate?: SlotGate
+  /** The displacement module's word on the images (`SlotGate`): whether their displaced surfaces
+   *  are tessellated, read live: off, they are drawn flat, nothing of the tessellation held nor
+   *  fetched; on or absent, the session's own `tessellation` setting and its scene say. */
+  displacementGate?: SlotGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]

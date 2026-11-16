@@ -123,6 +123,12 @@ export const MODULE_FILES = {
   // A world whose automatic exposure is off asks it not, nor one whose scene's exposure is a number
   // or whose `exposureMethod` is manual: its row wants no image, the exposure held by the renderer.
   autoExposure: { families: ['autoExposure'], workers: [], resources: [] },
+  // None: the frame draws their atlas inside the lights' step of the renderer, whose chunk holds
+  // their code; the pictures are the page's own images, registered as they are.
+  rectLightPictures: { families: [], workers: [], resources: [] },
+  // A world whose displacement is off asks it not, nor one whose scene displaces nothing or whose
+  // `tessellation` setting is off: its row wants no image, the displaced surfaces drawn flat.
+  displacement: { families: ['displacement'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
