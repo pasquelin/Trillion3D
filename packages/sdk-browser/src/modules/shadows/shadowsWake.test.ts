@@ -8,26 +8,7 @@ import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { shadowsLanded, shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
-import { compilesHeld, shadowedWorld, type Session } from './shadowedWorld.fixture.ts'
-
-/** Whether a light of `session` takes a shadow this image: a slice of the maps. */
-const shadowed = ({ rt }: Session) => {
-  const { store } = rt.lights
-  for (let slot = 0; slot < store.count; slot++) if (store.sliceOf(slot) !== -1) return true
-  return false
-}
-
-/** The causes `session`'s frame gate is told of its resources from now on. */
-function heard({ rt }: Session) {
-  const causes: number[] = []
-  const { gate } = rt.run
-  const told = gate.resourcesChanged.bind(gate)
-  gate.resourcesChanged = (cause: number) => {
-    causes.push(cause)
-    told(cause)
-  }
-  return causes
-}
+import { compilesHeld, heard, shadowed, shadowedWorld } from './shadowedWorld.fixture.ts'
 
 test("started after the first image: drawn as off, never held, while the maps' programs compile; swapped in once, told once", async (t) => {
   const world = shadowedWorld(t)

@@ -1,7 +1,8 @@
 // A world whose shadows module a test turns, the lit quad's session it opens under the sun with the
-// shadows' code served behind the test's gate, what the session holds of the shadows, and its
-// objects made to cast capsule shadows: read by the module's stop and wake tests
-// (`shadowsStop.test.ts`, `shadowsWake.test.ts`).
+// shadows' code served behind the test's gate, what the session holds of the shadows, whether its
+// image is shadowed, what its frame gate is told, and its objects made to cast capsule shadows: read
+// by the module's stop and wake tests and the set's move's (`shadowsStop.test.ts`,
+// `shadowsWake.test.ts`, `shadowsSetMove.test.ts`).
 import type { TestContext } from 'node:test'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
@@ -101,4 +102,23 @@ export function compilesHeld({ gpu }: Session) {
     return device.createComputePipeline(descriptor)
   }
   return { hold: () => void (holding = true), land }
+}
+
+/** Whether a light of `session` takes a shadow this image: a slice of the maps. */
+export const shadowed = ({ rt }: Session) => {
+  const { store } = rt.lights
+  for (let slot = 0; slot < store.count; slot++) if (store.sliceOf(slot) !== -1) return true
+  return false
+}
+
+/** The causes `session`'s frame gate is told of its resources from now on. */
+export function heard({ rt }: Session) {
+  const causes: number[] = []
+  const { gate } = rt.run
+  const told = gate.resourcesChanged.bind(gate)
+  gate.resourcesChanged = (cause: number) => {
+    causes.push(cause)
+    told(cause)
+  }
+  return causes
 }
