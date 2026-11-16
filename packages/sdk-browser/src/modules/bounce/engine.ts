@@ -40,6 +40,10 @@ export type { TranslucencyGiState } from './translucencyGi/gpu.ts'
 export const bounceCode = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   bounceRuns(rt.context) ? families.bounce.held() : undefined
 
+/** Whether the bounce's code was refused: its family's last round refused, the pause before the
+ *  next still running (`resting`). Allocation-free. */
+export const bounceCodeRefused = () => families.bounce.resting()
+
 /** Whether the image would run the bounce's code: the module runs and the bounce is asked
  *  (`bounceAsked`, its code's readiness aside: its probes rigged, the screen probes cast, the
  *  irradiance field made), or the reservoirs gather its pixels, whose kernels compile from the first

@@ -13,6 +13,12 @@ test('an image of the bounce asked while its code is absent tells the lighting t
   served.open()
   const session = litSession({ bounce: true })
   t.after(session.close)
+  const failures: string[] = []
+  const fail = session.rt.diag.diagnosticFailure
+  session.rt.diag.diagnosticFailure = (code, error) => {
+    failures.push(code)
+    fail(code, error)
+  }
   // Its round refused at the preparation, which goes on without the row.
   await session.backend.prepare()
   await draw(session.backend, 1)
@@ -37,4 +43,6 @@ test('an image of the bounce asked while its code is absent tells the lighting t
   assert.equal(rt.bounce.probes, undefined, 'no probe rigged')
   assert.equal(rt.gpu.screenProbes, undefined, 'no screen probe cast')
   assert.equal(rt.bounce.screen?.metrics, undefined, 'no count of probes kept')
+  assert.match(rt.bounce.reason ?? '', /code could not be loaded/, 'the refusal is the reason')
+  assert.equal(failures.filter((code) => code === 'bounce-unavailable').length, 1, 'told once')
 })
