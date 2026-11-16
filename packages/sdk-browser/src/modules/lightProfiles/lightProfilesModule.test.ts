@@ -18,7 +18,7 @@ import { createSlotLife } from '../../session/world/slotLife.ts'
 import { draw, litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { pickKeyOf } from '../../frame/prepare/contractLight.ts'
-import { profiledLights } from './frame.ts'
+import { followLightProfiles, profiledLights } from './frame.ts'
 import { PROFILE_SIDE } from './profileCodec.ts'
 import { createLightProfilesGate } from './world/engine.ts'
 import type { LightProfileReader } from './file/engine.ts'
@@ -129,6 +129,16 @@ test('off, the lit programs count no profiled lamp', () => {
   assert.equal(profiledLights(rt), 2)
   gate.drawn = false
   assert.equal(profiledLights(rt), 0, 'asked as a scene that names none')
+})
+
+test('the start asks an image only where a lamp names a profile', () => {
+  const rt = {
+    context: { lightProfilesGate: createLightProfilesGate() },
+    lights: { store: { profiled: 0 } },
+  } as unknown as WebgpuPagesRuntime
+  assert.equal(followLightProfiles(rt), false, 'nothing to wear: the image cannot change')
+  Object.assign(rt.lights.store, { profiled: 1 })
+  assert.equal(followLightProfiles(rt), true, 'a lamp wears one again')
 })
 
 test('on: the profile read and worn; off: every slice, the atlas and the profiles given back, none asked nor made; on again: worn', async (t) => {

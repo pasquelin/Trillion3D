@@ -149,11 +149,12 @@ function stopLightProfiles(rt: Rt) {
 /**
  * The light profiles module turned, or the session opened under its word (`Engine.followLightProfiles`): the session follows
  * it (`lightProfilesOn`). Off, what it holds of them given back (`stopLightProfiles`), its views drawn again once where it held
- * some — the image a scene that names no profile draws —; on, its views drawn again once, the next image asking the files the
- * lamps name and making the atlas anew, as a session's first. Whether its image may change: the module's life asks one then.
+ * some — the image a scene that names no profile draws —; on, its views drawn again once where a lamp names a profile, the next
+ * image asking the files the lamps name and making the atlas anew, as a session's first. Whether its image may change: the
+ * module's life asks one then.
  */
 export function followLightProfiles(rt: Rt) {
-  const changed = lightProfilesOn(rt) || stopLightProfiles(rt)
+  const changed = lightProfilesOn(rt) ? rt.lights.store.profiled > 0 : stopLightProfiles(rt)
   if (changed) settingsWritten(rt.context)
   return changed
 }

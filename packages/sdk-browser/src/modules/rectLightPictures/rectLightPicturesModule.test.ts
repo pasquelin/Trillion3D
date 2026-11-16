@@ -21,7 +21,7 @@ import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { pickKeyOf } from '../../frame/prepare/contractLight.ts'
 import { createRectLightImages } from '../../lighting/rectLightAtlas/images.ts'
 import { refreshLightPictures } from '../../frame/io/hostApi.ts'
-import { picturedRectLights, rectAtlasResources } from './frame.ts'
+import { followRectLightPictures, picturedRectLights, rectAtlasResources } from './frame.ts'
 import { createRectLightPicturesGate } from './world/engine.ts'
 
 /** A rectangle that maps the picture `window` on its face. */
@@ -214,6 +214,26 @@ test("a world's word on the rect light pictures has its open session follow it, 
     'the start too',
   )
   assert.equal(told.frames, frames + 1, 'an image asked')
+})
+
+test('the start asks an image only where a rectangle names a picture', () => {
+  const rt = {
+    context: { rectLightPicturesGate: createRectLightPicturesGate() },
+    lights: { store: { sourceTextured: 0 } },
+  } as unknown as WebgpuPagesRuntime
+  assert.equal(followRectLightPictures(rt), false, 'nothing to wear: the image cannot change')
+  Object.assign(rt.lights.store, { sourceTextured: 1 })
+  assert.equal(followRectLightPictures(rt), true, 'a rectangle wears one again')
+})
+
+test("a world's turn whose follow says nothing changed asks no image: a stop that held nothing, a start with nothing to wear", (t) => {
+  const { world, told } = standInWorld(t)
+  t.after(() => world.dispose())
+  told.held = false
+  const frames = told.frames
+  world.modules.set('rectLightPictures', false)
+  world.modules.set('rectLightPictures', true)
+  assert.equal(told.frames, frames, 'no image asked')
 })
 
 test('a session opened while the rect light pictures are off and held nothing is asked no image', (t) => {
