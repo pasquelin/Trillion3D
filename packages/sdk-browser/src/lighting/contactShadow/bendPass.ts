@@ -76,9 +76,18 @@ export interface BendInputs {
   projection: readonly [number, number, number, number]
   casting: number
   nonCasting: number
+  /** The light in the world, its position (`w` 1) or the unit direction toward it (`w` 0), and its ray as the lit passes fold it
+   *  (`DirectLight.contactGi.x`, `writeContactShadow`: a share of the screen's height, or metres where negative). */
+  source: readonly [number, number, number, number]
+  length: number
   /** The rectangle of the screen the light reaches, inclusive. */
   min: readonly [number, number]
   max: readonly [number, number]
+  /** The inverse of the matrix the depth was drawn with, column-major; the camera as one homogeneous point
+   *  (`EngineCamera.viewPoint`) and its forward axis with the tangent of half its field (`contactViewOf`). */
+  inverseViewProjection: ArrayLike<number>
+  camera: ArrayLike<number>
+  contact: ArrayLike<number>
   /** The view-to-clip of the camera, column-major, and whether it is a perspective (the words that turn a device depth into a depth). */
   viewToClip: ArrayLike<number>
   perspective: boolean
@@ -101,7 +110,7 @@ function writeBendParams(state: BendState, list: BendDispatchList, inputs: BendI
     words[wave + 1] = dispatch.offset[1]
     words[wave + 2] = inputs.size[0]
     words[wave + 3] = inputs.size[1]
-    floats[base + at.tune] = settings.surfaceThickness
+    putVec4(floats, base + at.tune, settings.surfaceThickness, inputs.length, list.clipW, 0)
     putVec4(
       floats,
       base + at.intensity,
@@ -111,14 +120,18 @@ function writeBendParams(state: BendState, list: BendDispatchList, inputs: BendI
       fadeScale,
     )
     vsmWriteDepthFromDeviceZ(floats, base + at.depthWords, inputs.viewToClip, inputs.perspective)
+    floats.set(inputs.source, base + at.source)
+    floats.set(inputs.camera, base + at.camera)
+    floats.set(inputs.contact, base + at.contact)
+    floats.set(inputs.inverseViewProjection, base + at.inverseViewProjection)
   }
 }
 
 /**
  * The screen-space shadow of one light, marched on the GPU into `output` (the reference's wavefront method): the dispatches that cover the
  * light's rectangle (`bendDispatchList`), each of the kernel of the intensity mode, in `encoder`. False while the kernel compiles. The shadow
- * is then the light's contact shadow term at each pixel, multiplied into its mask. The pixels the waves do not reach keep what `output`
- * held: the caller fills it with 1 first.
+ * is then the light's contact shadow term at each pixel, multiplied into its mask. The waves write every pixel of the rectangle (their
+ * rings cover it, `bendWgsl.test.ts`); a pixel past it, which the light does not reach, keeps what `output` held.
  */
 export function encodeBendContactShadow(
   device: GPUDevice,

@@ -51,13 +51,19 @@ export const readsContactView = (rt: WebgpuPagesRuntime) =>
 /** The camera's forward axis and the tangent of half its vertical field, a vec4 (`View.contact`). */
 const CONTACT: [number, number, number, number] = [0, 0, -1, 1]
 
+/** What a contact shadow's ray takes its length by in screen units, of `cam`: its forward axis and the tangent of half its vertical
+ *  field (1 under an orthographic camera), one vec4 rewritten at each call — the lit passes' (`View.contact`) and the wavefront's. */
+export function contactViewOf(cam: EngineCamera): Readonly<typeof CONTACT> {
+  cameraForward(CONTACT, cam.world)
+  CONTACT[3] = cam.perspective ? 1 / cam.projection[5] : 1
+  return CONTACT
+}
+
 /** Hands the lit passes what their contact shadows' rays read of the view: the matrix the surfaces were
  *  drawn with, the camera's forward axis and the tangent of half its field. */
 export function setContactShadowView(
   deferred: Pick<NonNullable<WebgpuPagesRuntime['gpu']['deferred']>, 'setContactShadows'>,
   cam: EngineCamera,
 ) {
-  cameraForward(CONTACT, cam.world)
-  CONTACT[3] = cam.perspective ? 1 / cam.projection[5] : 1
-  deferred.setContactShadows(viewProj, CONTACT)
+  deferred.setContactShadows(viewProj, contactViewOf(cam))
 }

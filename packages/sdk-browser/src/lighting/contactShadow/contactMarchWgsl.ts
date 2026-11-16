@@ -1,12 +1,13 @@
-import { wgslBlock, wgslVariants } from '../../../../math/src/wgsl/decl.ts'
+import { wgslBlock, wgslFn, wgslVariants } from '../../../../math/src/wgsl/decl.ts'
 import { ndcToPixel } from '../../../../math/src/wgsl/projection.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 
 /** The march's reads of the scene's depth along a ray, evenly spaced to its reach. */
 const CONTACT_STEPS = 8
-/** How far the march reaches, in rays' lengths: a sixteenth past the ray, where its far end has faded to nothing. The far end fades
- *  over the eighth before it, as the mean of a last step dithered over that eighth falls (`contactFade`). */
-const CONTACT_REACH = 17 / 16
+/** How far a ray reaches, in rays' lengths, the march's and the wavefront's (`bendWgsl.ts`): a sixteenth past the ray, where its far
+ *  end has faded to nothing. The far end fades over the eighth before it, as the mean of a last step dithered over that eighth falls
+ *  (`contactFade`). */
+export const CONTACT_REACH = 17 / 16
 const CONTACT_FADE_RATE = 8
 /** The margin a ray meets what it passes behind within, in steps' depth (`contactTolerance`): twice a step. */
 const COMPARE_TOLERANCE_SCALE = 2
@@ -19,6 +20,17 @@ const NEAREST_HIT = 1 / 16
 /** The ray, in the screen's half heights at the pixel's depth, of a hair pixel under a light with no dynamic shadow and of a
  *  surface whose material asks (`ContactRays`). */
 export const SCREEN_RAY = 0.2
+/** Two depths are of one surface where they differ by no more than this share of the depth left to the far plane, the reference's
+ *  edge threshold: what either method carries a surface across a pixel by, and tells a caster's edge by. */
+export const SURFACE_EDGE = 0.02
+
+/** The share of a hit's occlusion at fraction `t` of the ray: whole to fifteen sixteenths, none at the reach (`CONTACT_REACH`), the far
+ *  end of either method's ray. */
+export const contactFade = wgslFn(
+  'contactFade',
+  [],
+  `fn contactFade(t:f32)->f32{return saturate((${wgslF32(CONTACT_REACH)}-t)*${wgslF32(CONTACT_FADE_RATE)});}`,
+)
 
 /**
  * WHAT THE RAYS OF A PIXEL SHARE, AND THE MARCH OF ONE: the pixel's clip point, own texel and depth, and the ray through the scene's
@@ -37,7 +49,7 @@ export const SCREEN_RAY = 0.2
 export const contactRaysWgsl = wgslVariants((asked: boolean) =>
   wgslBlock(
     `CONTACT_RAYS_WGSL(${asked})`,
-    [ndcToPixel],
+    [ndcToPixel, contactFade],
     `
 struct ContactHit{distance:f32,pixel:vec2i,fade:f32,}
 struct ContactSample{gap:f32,pixel:vec2i,}
@@ -77,8 +89,6 @@ fn contactSampleAt(along:vec3f,t:f32,hairNoShadow:bool)->ContactSample{
  let seen=contactSceneDepth(pixel);
  return ContactSample(select(0.0,seen-at.z,seen!=contactDepth||hairNoShadow),pixel);
 }
-/** The share of a hit's occlusion at fraction \`t\` of the ray: whole to fifteen sixteenths, none at the reach. */
-fn contactFade(t:f32)->f32{return saturate((${wgslF32(CONTACT_REACH)}-t)*${wgslF32(CONTACT_FADE_RATE)});}
 fn contactRay(L:vec3f,ray:f32,hairNoShadow:bool)->ContactHit{
  let end=contactStart+view.viewProjection*vec4f(L*ray,0.0);
  let along=end.xyz/end.w-contactOrigin;

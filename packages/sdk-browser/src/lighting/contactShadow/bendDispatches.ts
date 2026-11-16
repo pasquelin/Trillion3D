@@ -20,9 +20,11 @@ interface BendDispatch {
 }
 
 /** The dispatches of a light and the light's coordinate, the same for them all: its pixel in `x` and `y`, its depth in `z`, and in `w` 1
- *  when the light is in front of the eye (a point or spot) and −1 when behind (the sun is a direction, in front when it shines toward the eye). */
+ *  when the light is in front of the eye (a point or spot) and −1 when behind (the sun is a direction, in front when it shines toward the eye);
+ *  `clipW` the clip w its pixel was divided by, held off 0 as that division holds it: the weight of its end of every line (`bendReach`). */
 export interface BendDispatchList {
   light: [number, number, number, number]
+  clipW: number
   dispatches: BendDispatch[]
 }
 
@@ -126,5 +128,5 @@ export function bendDispatchList(
     d.offset[0] *= wave
     d.offset[1] *= wave
   }
-  return { light, dispatches: list }
+  return { light, clipW: Math.fround(w), dispatches: list }
 }
