@@ -12,6 +12,7 @@ import {
   skyLightDenoisedOf,
   type SkyLightTracedView,
 } from './skyLightTracedState.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** The pixels of a pre-convolution's web: its centre and its six taps. */
 const WEB_TAPS = 7
@@ -39,6 +40,16 @@ export interface SkyLightDenoised {
   readonly accumulates: boolean
 }
 
+/** The rays stand: no denoised texture, nothing accumulated. */
+const RAYS_STAND: SkyLightDenoised = Object.freeze({ view: undefined, accumulates: false })
+
+/** The denoised result of this image, written in place and read at once by the trace's encode: it
+ *  names the view's texture until the session's close puts it back (`frameRecord`). */
+const denoised = frameRecord<{ view: GPUTextureView | undefined; accumulates: boolean }>({
+  view: undefined,
+  accumulates: false,
+})
+
 /**
  * THE DENOISER OF THE SKY LIGHT, right after the trace wrote `view.light` (the light, with the share of the rays that hit in its alpha) and `view.open` (the distance of the hits, the rays a pixel): the
  * diffuse signal of the shadow denoiser's frame (`../denoise/diffuseDenoiseWgsl.ts`) runs on them: the reconstruction up to the full resolution from the rays' grid, the pre-convolutions, the
@@ -52,12 +63,11 @@ export function encodeSkyLightDenoise(
   view: SkyLightTracedView,
   settings: RayTracedSkyLightSettings,
 ): SkyLightDenoised {
-  const raw = { view: undefined, accumulates: false }
   if (!settings.rayTracedSkyLightDenoiser) {
     releaseSkyLightDenoise(rt.gpu, view)
-    return raw
+    return RAYS_STAND
   }
-  if (!diffuseDenoiseReady(rt)) return raw
+  if (!diffuseDenoiseReady(rt)) return RAYS_STAND
   const [width, height] = rt.gpu.targetSize
   const result = skyLightDenoisedOf(view, width, height)
   const temporal = settings.rayTracedSkyLightDenoiserTemporalAccumulation
@@ -78,5 +88,7 @@ export function encodeSkyLightDenoise(
     },
     { light: view.lightView, hits: view.openView, result },
   )
-  return { view: result, accumulates: temporal }
+  denoised.view = result
+  denoised.accumulates = temporal
+  return denoised
 }
