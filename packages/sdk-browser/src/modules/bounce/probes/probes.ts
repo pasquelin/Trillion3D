@@ -8,7 +8,7 @@ import { createBounceCascades } from '../../../../../sdk-core/src/bounce/cascade
 import { BOUNCE_SETTINGS, type BounceShape } from '../../../../../sdk-core/src/bounce/contracts.ts'
 import { tableBytes, tableExtent } from '../../../lighting/bounce/atlas.ts'
 import { ensureBounceFits } from '../../../lighting/bounce/limits.ts'
-import { createBouncePool, type PoolStats } from '../../../lighting/bounce/pool/pool.ts'
+import { createBouncePool, type PoolStats } from '../pool/pool.ts'
 import { POOL_SLOT, poolShapeOf, poolWorkWords } from '../../../lighting/bounce/pool/poolLayout.ts'
 import { PROBE_QUEUE_WORDS } from './probeQueueWgsl.ts'
 import { lightAtlasFormat, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'

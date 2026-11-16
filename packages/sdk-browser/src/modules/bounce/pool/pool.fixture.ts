@@ -10,9 +10,9 @@ import {
   type BounceCascades,
 } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { simulatedAtlas, ATLAS_CALLS } from '../atlas.fixture.ts'
+import { simulatedAtlas, ATLAS_CALLS } from '../../../lighting/bounce/atlas.fixture.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
-import { PROBE_QUEUE_WORDS } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
+import { PROBE_QUEUE_WORDS } from '../probes/probeQueueWgsl.ts'
 import { screenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { POOL_SHADER } from './poolWgsl.ts'
 import {
@@ -22,7 +22,7 @@ import {
   freshWork,
   poolLimits,
   poolShapeOf,
-} from './poolLayout.ts'
+} from '../../../lighting/bounce/pool/poolLayout.ts'
 
 /** The probes the fixture's pool queues at most, whatever its slots: the world's pool. */
 export const POOL_QUEUE = BOUNCE_SETTINGS.probePool

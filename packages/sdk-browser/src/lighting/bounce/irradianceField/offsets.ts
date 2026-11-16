@@ -5,7 +5,7 @@ import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
 import type { AfterUpdate } from '../cache/radianceCache.ts'
-import type { MarkSurface } from '../pool/pool.ts'
+import type { MarkSurface } from '../../../modules/bounce/pool/pool.ts'
 import { POOL_ARGS } from '../pool/poolLayout.ts'
 import {
   fieldOffsetsProgram,

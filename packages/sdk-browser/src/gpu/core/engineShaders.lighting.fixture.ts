@@ -14,7 +14,7 @@ import {
   fieldOffsetsProgram,
   GBUFFER_OFFSETS_PROGRAM,
 } from '../../lighting/bounce/irradianceField/offsetsWgsl.ts'
-import { MARK_HAIR_SHADER } from '../../lighting/bounce/pool/poolMarkHairWgsl.ts'
+import { MARK_HAIR_SHADER } from '../../modules/bounce/pool/poolMarkHairWgsl.ts'
 import { EYE_MARK_SHADER } from '../../lighting/surfaceCache/sceneDebug/eyeMarker.ts'
 import { HISTORY_VISUALIZE_WGSL } from '../../lighting/surfaceCache/sceneDebug/historyVisualize.ts'
 import { materialPropertiesWgsl } from '../../lighting/surfaceCache/sceneDebug/materialProperties.ts'

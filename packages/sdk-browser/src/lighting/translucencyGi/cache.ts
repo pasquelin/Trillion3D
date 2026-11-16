@@ -3,7 +3,7 @@ import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screen
 import type { TranslucencyGiValues } from '../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuBounceState } from '../../frame/backend/state/bounce.ts'
-import { createMarkSurface } from '../bounce/pool/pool.ts'
+import { createMarkSurface } from '../../modules/bounce/pool/pool.ts'
 import {
   encodeHeldProbes,
   idleExpired,

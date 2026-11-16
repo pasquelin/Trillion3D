@@ -26,7 +26,7 @@ import {
   NO_MARKERS,
   type MarkProbes,
   type PoolMarker,
-} from '../../lighting/bounce/pool/pool.ts'
+} from '../../modules/bounce/pool/pool.ts'
 import {
   encodeIrradianceField,
   restartIrradianceField,
@@ -44,7 +44,7 @@ import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { translucencyVolumeMarks } from '../../modules/translucencyVolume/engine.ts'
 import { translucencyGiMarkers } from '../../lighting/translucencyGi/marker.ts'
-import { hairMarker } from '../../lighting/bounce/pool/hairMarker.ts'
+import { hairMarker } from '../../modules/bounce/pool/hairMarker.ts'
 import { eyeMarker } from '../../lighting/surfaceCache/sceneDebug/eyeMarker.ts'
 import { planVsmFrame } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
 import { encodeVsmFrame } from '../../lighting/shadows/vsm/frame/vsmEncode.ts'
@@ -126,7 +126,7 @@ function markersOf(rt: WebgpuPagesRuntime): readonly PoolMarker[] {
 }
 
 /** The surfaces the image drew — depth, the view's uniform and its size — and the screen probes it cast, for the marks of the cells it
- *  reads (`lighting/bounce/pool/pool.ts`); with no opaque surface drawn nothing of those, only the translucent surfaces' mark where the image
+ *  reads (`modules/bounce/pool/pool.ts`); with no opaque surface drawn nothing of those, only the translucent surfaces' mark where the image
  *  prepared transparents, which needs no opaque depth; none where there is nothing to mark. */
 function drawnSurface(rt: WebgpuPagesRuntime, device: GPUDevice, prepared: boolean) {
   const { gpu, run } = rt

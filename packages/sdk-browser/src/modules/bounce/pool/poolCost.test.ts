@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { POOL_COST, POOL_WORK } from './poolLayout.ts'
+import { POOL_COST, POOL_WORK } from '../../../lighting/bounce/pool/poolLayout.ts'
 import { POOL_SHADER } from './poolWgsl.ts'
 import { POOL_QUEUE, cityPool, poolAt, queueFor } from './pool.fixture.ts'
 
