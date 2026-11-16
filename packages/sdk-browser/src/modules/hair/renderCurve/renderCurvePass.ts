@@ -240,13 +240,17 @@ function curveCommon(
   ))
 }
 
-/** Gives back the targets of the image's size, retired with the image that may still name them; the output then holds nothing. */
+/** Gives back the targets of the image's size, retired with the image that may still name them; the output then holds nothing, and
+ *  the groups that named them — the stages' and the compose's — go with what they named: the targets, the scene's clusters, the
+ *  scene's depth and the output's view. */
 function releaseSize(device: GPUDevice, held: CurveHeld) {
   const { sized } = held
   held.sized = undefined
   held.run = undefined
   held.drawn = false
   if (!sized) return
+  clearStageGroups(held.groups)
+  held.composeGroup.clear()
   sized.buffers.destroy()
   retire(device, sized.tileDepth)
   retire(device, sized.output)
@@ -498,6 +502,18 @@ function rasterGroups() {
 }
 
 type StageGroups = ReturnType<typeof stageGroups>
+
+/** Every stage's group let go, with what it named (`boundGroups`'s `clear`). */
+function clearStageGroups(groups: StageGroups) {
+  groups.hzb.clear()
+  groups.tileDepth.clear()
+  groups.instanceCull.clear()
+  groups.clusterCull.clear()
+  groups.indirectArgs.clear()
+  groups.binning.clear()
+  groups.compaction.clear()
+  groups.raster.clear()
+}
 
 /** The furthest depth pyramid of the scene's depth, a level at a time, then its depth per bin tile. */
 function dispatchDepths(device: GPUDevice, groups: StageGroups, run: CurveRun) {
