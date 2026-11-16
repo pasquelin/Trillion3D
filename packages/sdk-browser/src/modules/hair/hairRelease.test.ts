@@ -105,5 +105,5 @@ test('while the image may draw none, their code touches nothing of the strands o
     views: untouched,
   } as unknown as WebgpuPagesRuntime
   const frame = { device: {}, encoder: {}, cam: {} } as unknown as PassFrame
-  for (const point of HAIR_SLOT.points) passSlot.encode(rt, point, frame)
+  for (const point of HAIR_SLOT.points) passSlot.encode!(rt, point, frame)
 })

@@ -68,7 +68,7 @@ function runtimeOf(device: GPUDevice, gate: SlotGate) {
  *  head of the lit image, then the passes. */
 function draw(rt: WebgpuPagesRuntime) {
   followSubsurfaceSettings(rt)
-  passSlot.encode(rt, 'beforeSky', { device: rt.gpu.device } as PassFrame)
+  passSlot.encode!(rt, 'beforeSky', { device: rt.gpu.device } as PassFrame)
 }
 
 /** The textures the pass made on `gpu` — its views' tables, its programs' stand-ins —, and the
