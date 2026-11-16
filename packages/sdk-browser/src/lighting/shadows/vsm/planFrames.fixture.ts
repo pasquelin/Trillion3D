@@ -23,8 +23,8 @@ import {
   encodeCastInvalidation,
   endCastInvalidation,
   vsmCastMaps,
-} from './invalidation/castInvalidation.ts'
-import { vsmCastBoxes } from './invalidation/castBoxes.ts'
+} from '../../../modules/shadows/vsm/invalidation/castInvalidation.ts'
+import { vsmCastBoxes } from '../../../modules/shadows/vsm/invalidation/castBoxes.ts'
 import { createCastChanges } from '../casters/castChanges.ts'
 import { encodeVsmRender } from '../../../modules/shadows/vsm/render/renderPass.ts'
 

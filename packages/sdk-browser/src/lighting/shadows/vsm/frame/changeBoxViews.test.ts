@@ -19,8 +19,8 @@ import {
   markVirtualShadowRendered,
   planVirtualShadowFrame,
 } from '../frameSetup.ts'
-import { vsmCastBoxes } from '../invalidation/castBoxes.ts'
-import { vsmCastMaps } from '../invalidation/castInvalidation.ts'
+import { vsmCastBoxes } from '../../../../modules/shadows/vsm/invalidation/castBoxes.ts'
+import { vsmCastMaps } from '../../../../modules/shadows/vsm/invalidation/castInvalidation.ts'
 
 /** A sun and a spot that is not distant on the kit's fake device (`sunSet`); `image` plans,
  *  commits, draws and ends an image of `viewId` as the engine does. */
