@@ -10,6 +10,14 @@ included, the view draws no occlusion, holds no texture and runs no pass. With
 `ambientOcclusionWithScreenProbes` (off) and `screenProbeShortRangeOcclusion` off (the probes' own), it occludes
 the probes' light alone, at `screenProbeOcclusionIntensity`.
 
+It is a module, `ambientOcclusion`, on by default ([Modules](../modules.md)):
+`world.modules.set('ambientOcclusion', false)` draws it in no view — the ray-traced occlusion
+included —, fetches none of its code and gives back what the views held of it, the lighting
+applying none, the image `ambientOcclusion: false` draws. The module is a switch over the settings
+below, never in their place: while it runs they decide as before, so a quality level or a saved
+scene that turns the occlusion off still turns it off; off, they stay as written and are read again
+when it is back on.
+
 ## The disc search
 
 `ambientOcclusionMethod: 'disc'`, the default. Each pixel searches the depth round it along a few
