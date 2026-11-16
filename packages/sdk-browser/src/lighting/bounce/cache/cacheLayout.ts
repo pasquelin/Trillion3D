@@ -15,7 +15,7 @@ export const radianceRawFormat = (light: LightAtlasFormat) =>
   lightWordsOf(light) === 1 ? RADIANCE_RAW_FORMAT : ('rgba32uint' as const)
 
 /**
- * THE RADIANCE CACHE'S SHAPES. Every probe of the world's pool (`../pool/pool.ts`) holds the light it sees in
+ * THE RADIANCE CACHE'S SHAPES. Every probe of the world's pool (`../../../modules/bounce/pool/pool.ts`) holds the light it sees in
  * every direction: an octahedral map of `resolution × resolution` texels, equal in solid angle (`equalAreaDecode`), traced from
  * the probe, filtered with its six neighbours', and read by the screen probes for the rays that leave the screen and the near
  * scene. The probes' slots are the pool's: a slot's map is the square of texels at the slot's place in the pool's rows
@@ -35,7 +35,7 @@ export const radianceRawFormat = (light: LightAtlasFormat) =>
  * its border and levels of detail, into the final atlas; and, where the rays are cast through the scene's triangles, the TRACE atlas, the
  * rays of the tiles in the order of the tile list (`traceAtlasAt`), which a pass spreads into the raw atlas by slot.
  *
- * A map may be read once its probe is published to the cell table (`../pool/poolWgsl.ts`: a probe is published at its first trace), and
+ * A map may be read once its probe is published to the cell table (`../../../modules/bounce/pool/poolWgsl.ts`: a probe is published at its first trace), and
  * the update that traces it is encoded before anything reads the table that names it.
  *
  * The light of the final atlas (and of the filter's output) is stored in the format the lighting data format asks (`CacheShape.light`,

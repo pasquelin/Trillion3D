@@ -113,11 +113,11 @@ test('no pass turns its noise on an image count of its own, so that a view at re
     '../../bounce/cache/cacheHitLitWgsl.ts',
     '../../bounce/cache/cacheFilterWgsl.ts',
     '../../bounce/pool/poolMarkWgsl.ts',
-    '../../bounce/pool/translucentMark.ts',
+    '../../../modules/bounce/pool/translucentMark.ts',
   ])
     assert.doesNotMatch(read(path), /bounce\.frame\.z/, path)
   assert.match(
-    read('../../bounce/pool/poolWgsl.ts'),
+    read('../../../modules/bounce/pool/poolWgsl.ts'),
     /fn frameNumber\(\)->u32\{return bounce\.frame\.z;\}/,
     'the pool keeps its own count for its stamps',
   )

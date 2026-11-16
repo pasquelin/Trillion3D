@@ -1,9 +1,9 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { HAIR_TILE_ALL, HAIR_TILE_SIZE } from '../../../modules/hair/visibility/engine.ts'
-import { hairTilePixel } from '../../../modules/hair/view/engine.ts'
-import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
-import { markPoint } from './poolMarkWgsl.ts'
+import { HAIR_TILE_ALL, HAIR_TILE_SIZE } from '../../hair/visibility/engine.ts'
+import { hairTilePixel } from '../../hair/view/engine.ts'
+import { WORLD_AT_WGSL } from '../../../lighting/deferred/worldAtWgsl.ts'
+import { markPoint } from '../../../lighting/bounce/pool/poolMarkWgsl.ts'
 
 /** Where the strands' mark pass binds what it reads and writes, in group 0. */
 export const MARK_HAIR_BINDINGS = {

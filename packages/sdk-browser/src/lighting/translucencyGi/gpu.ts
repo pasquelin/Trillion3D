@@ -1,7 +1,7 @@
 import type { TranslucencyGiValues } from '../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { PoolMarker } from '../bounce/pool/pool.ts'
+import type { PoolMarker } from '../../modules/bounce/pool/pool.ts'
 import type { CacheRead } from './cache.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { TAU } from '../../../../math/src/constants.ts'

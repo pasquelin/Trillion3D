@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { BOUNCE_SETTINGS, probeQueueShapeOf } from '../../../../../sdk-core/src/bounce/contracts.ts'
 import { cityPool, poolAt, queueFor } from './pool.fixture.ts'
 import { createBounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
-import { poolLimits, poolShapeOf } from './poolLayout.ts'
+import { poolLimits, poolShapeOf } from '../../../lighting/bounce/pool/poolLayout.ts'
 
 test('a full update has no budget, queues the whole pool and gives every probe back; a frame queues the probes its budget names', () => {
   const { probePool } = BOUNCE_SETTINGS

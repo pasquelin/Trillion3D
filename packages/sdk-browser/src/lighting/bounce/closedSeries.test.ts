@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { FLOOR_SKY, FLOOR_EYE, FLOOR_READS, floorProbes } from './floorProbes.fixture.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
-import { createMarkSurface } from './pool/pool.ts'
+import { createMarkSurface } from '../../modules/bounce/pool/pool.ts'
 import { POOL_WORK } from './pool/poolLayout.ts'
 
 type Floor = Awaited<ReturnType<typeof floorProbes>>

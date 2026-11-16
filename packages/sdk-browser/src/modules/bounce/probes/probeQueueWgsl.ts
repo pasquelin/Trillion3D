@@ -3,7 +3,7 @@ import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { BOUNCE_GRID_STRUCTS_WGSL } from '../../../lighting/bounce/gridWgsl.ts'
 
 /** Words of a queue entry: the slot, the level, the downsample flag and the probe's rank packed in one, then the three
- *  coordinates of the cell the probe carries and the three floats of its offset from the cell's place (`../../../lighting/bounce/pool/poolWgsl.ts` writes them). */
+ *  coordinates of the cell the probe carries and the three floats of its offset from the cell's place (`../pool/poolWgsl.ts` writes them). */
 export const PROBE_QUEUE_WORDS = 7
 
 /** The packing of a queue entry's first word: the slot in the low 16 bits, the level above it, a bit set where the probe's

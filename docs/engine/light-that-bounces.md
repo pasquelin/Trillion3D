@@ -138,7 +138,7 @@ starting inside a surface brings back no light. Hit light read in surface cache 
 (`scGlobalHit`): field gradient gives face, object grid cell one voxel off it gives objects near (up
 to four, nearest first) whose mesh cards are read, three voxels wide, until weights reach 0.9, ray
 cone at hit = radius, coarsest card page, no feedback written. Still view whose cut refines or whose
-pages arrive marks new surfaces' cells again (`lighting/bounce/pool/pool.ts`,
+pages arrive marks new surfaces' cells again (`modules/bounce/pool/pool.ts`,
 `frame/render/encodeLights.ts`). Frame metrics publish pool state as `metrics.bounce`
 (`BounceFrameMetrics`): probes exist, alive, still unfilled, cells marked and refused, probes
 queued, placements holding a box (`geometry/dag/placement/placementBoxes.ts`).
