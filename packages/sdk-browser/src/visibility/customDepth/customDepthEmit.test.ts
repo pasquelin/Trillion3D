@@ -51,3 +51,18 @@ test('two sessions drawn in turn each keep their groups, and a close lets its ow
   emit(first, a)
   assert.equal(bindGroups.length - before, 3, 'the closed session’s group let go: made anew')
 })
+
+test('an image begins its pass on a kept descriptor, the target named for the pass alone', async () => {
+  const { device, passDescriptors } = fakeDevice()
+  const targets = createCustomDepthTargets()
+  targets.ensure(device, 4, 4, false)
+  const emit = createCustomDepthEmit()
+  const inputs = inputsOf(device)
+  emit.encode(device, device.createCommandEncoder(), targets, inputs) // asks the pipeline
+  await pipelinesSettled(device)
+  emit.encode(device, device.createCommandEncoder(), targets, inputs)
+  emit.encode(device, device.createCommandEncoder(), targets, inputs)
+  const [, second, third] = passDescriptors as GPURenderPassDescriptor[]
+  assert.equal(second, third, 'no descriptor made by an image')
+  assert.equal(second!.depthStencilAttachment!.view, undefined, 'the depth target let go once begun')
+})
