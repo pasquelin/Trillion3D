@@ -1,6 +1,8 @@
 // The sun's light function for the volumetric fog on the tests' device, in the frame's order — the
 // image's clocks taken, the function encoded, the image's time stamped once drawn
-// (`clockedView`), the next hold asking (`sunFogWaiting`): a function whose graph reads the world's
+// (`clockedView`), the next hold asking (`sunFogWaiting`): a function drawn where none was is taken in
+// by the volume over its history's horizon, the view drawn for that many images, then at rest — the
+// clock its graph reads restarting none of it —; a function whose graph reads the world's
 // time draws the view again while that time moved since the view's last image — neither paused nor
 // while a reference stands it (`clockMoves`) —; a world resumed after a paused image draws it again;
 // a view that draws no light function, or a world whose light functions module is off, none; and an
@@ -17,6 +19,8 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { STANDING_ASKS } from '../../../diagnostic/why/names.ts'
 import { clockedView } from '../../../materials/graph/clocks.fixture.ts'
+import { historyHorizon } from '../../../lighting/fog/layout.ts'
+import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import { encodeSunFogFunction, sunFogWaiting } from './frame.ts'
 
 /** The compiles of the pipelines asked land. */
@@ -66,12 +70,19 @@ function sunUnderFog() {
   return { rt, gpu, view, image }
 }
 
-test('a sun whose light function reads the world’s time keeps the image waiting while it moves, neither paused nor while a reference stands it', async () => {
+test('a sun whose light function reads the world’s time keeps the image waiting while the volume takes it in, then while it moves, neither paused nor while a reference stands it', async () => {
   const { rt, view, image } = sunUnderFog()
   image()
   await landed()
   image()
-  assert.equal(sunFogWaiting(rt), false, 'drawn: the time stood since the view’s last image')
+  // Drawn where its program's image drew none: the volume blends it in over its history's horizon.
+  const horizon = historyHorizon(fogSettingsOf(rt))
+  assert.ok(horizon > 1)
+  for (let drawn = 1; drawn < horizon; drawn++) {
+    assert.equal(sunFogWaiting(rt), true, `image ${drawn} of ${horizon}: the volume takes it in`)
+    image()
+  }
+  assert.equal(sunFogWaiting(rt), false, 'taken in, the time stood since the view’s last image: at rest')
   view.step()
   assert.equal(sunFogWaiting(rt), true, 'the time moved: the view is drawn again')
   image()
