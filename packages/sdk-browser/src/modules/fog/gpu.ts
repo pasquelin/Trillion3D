@@ -11,7 +11,7 @@ import {
   type FogGrid,
 } from '../../lighting/fog/layout.ts'
 import { NO_GRID, gridsOf } from './gridsOf.ts'
-import { graphPass } from './graphPass.ts'
+import { graphPass, newGraphPass } from './graphPass.ts'
 import { createFogGroups, encodeFogPasses, type FogPassInputs } from './passes.ts'
 import { newFogStaticLight, staticTermWanted } from './staticLight.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
@@ -20,6 +20,7 @@ import { createVoxelBuffers, type VoxelBuffers, type VoxelGraphMaps } from './vo
 import type { SceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
 import { clocksReadBy, type GraphClocks } from '../../materials/graph/clocks.ts'
 import type { VolumeProgram } from './voxelGraph.ts'
+import type { VoxelGraphPass } from './voxelPasses.ts'
 import { sameRange, sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 
 /** What one image gives the volume's passes: the image — its camera, the medium, the run's settings,
@@ -78,6 +79,9 @@ interface Parts {
   context: Parameters<typeof encodeFogPasses>[1]
   /** The voxelisation's buffers. */
   voxel: VoxelBuffers
+  /** What the voxelisation of the objects' graphs is made over, rewritten by each image that has it
+   *  (`graphPass`). */
+  graph: VoxelGraphPass
 }
 
 /** What the volume remembers of the image before: its view-projection and size
@@ -171,7 +175,7 @@ function buildVolume(parts: Parts, history: History, steps: ComputeRun, input: F
     input.graphMaps,
     input.graphClocks,
   )
-  parts.context.graph = graphPass(parts.voxel, parts.resources, parts.groups, input.graphMaps)
+  context.graph = graphPass(parts.voxel, resources, parts.graph, input.graphMaps)
   const staticBuilt = !!input.lightmap && staticTermWanted(input.staticLight)
   // The traced shadows' volume stacks its words in depth: a device that cannot hold them all leaves the last lights' to their maps.
   const wanted = Math.min(input.tracedWords, Math.floor(maxDimension / history.resource.grid.z))
@@ -278,6 +282,7 @@ function newParts(device: GPUDevice, resources: FogVolumeResources, none: FogRea
       traced: undefined,
     },
     voxel,
+    graph: newGraphPass(groups),
   }
 }
 
