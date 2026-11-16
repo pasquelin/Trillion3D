@@ -19,7 +19,7 @@ import {
 import { perViewRuns } from '../../../gpu/core/encoderUniforms.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { sceneMaskStageOf } from '../../../lighting/shadows/rayTraced/rayTracedKit.ts'
-import { releaseOcclusionDenoise } from '../../../lighting/shadows/denoise/shadowDenoiseFrame.ts'
+import { releaseOcclusionDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
 import { reflectionGroup, reflectionLightView } from '../../../lighting/reflections/group.ts'
 import { reflectionLayout } from '../../../lighting/reflections/reflectionPipelines.ts'
 import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'

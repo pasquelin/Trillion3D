@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { layoutProblems } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { layoutProblems } from '../../gpu/core/wgslLayoutMatch.fixture.ts'
 
 export function assertStagesMatchLayout(
   stagesOf: (device: GPUDevice) => object,

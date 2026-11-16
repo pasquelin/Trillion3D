@@ -7,10 +7,8 @@ import {
   encodeOcclusionDenoise,
   occlusionDenoiseReady,
   releaseOcclusionDenoise,
-} from '../../../lighting/shadows/denoise/shadowDenoiseFrame.ts'
-import {
-  OCCLUSION_TARGETED_SAMPLES,
-} from '../../../lighting/shadows/denoise/shadowDenoiseSpatialWgsl.ts'
+} from '../../../lighting/denoise/shadowDenoiseFrame.ts'
+import { OCCLUSION_TARGETED_SAMPLES } from '../../../lighting/denoise/shadowDenoiseSpatialWgsl.ts'
 
 /** The share of the history's limit the accumulation reaches before a view may rest: nine tenths (the horizon method's rule). */
 const SETTLED_SHARE = 0.9
