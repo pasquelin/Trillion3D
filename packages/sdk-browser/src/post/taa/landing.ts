@@ -70,6 +70,24 @@ export function stillReachOf(
 }
 
 /**
+ * Whether a view has settled still (`TaaLayerTerms.settled`, `TaaView.draws.z`): the images before
+ * this one still as many in a row (`TaaFrameState.accumulated`, which an image where anything
+ * moved — the camera, a placement, a deformation, the scene or its resources — or a dropped history
+ * restarts) as a history takes to forget the view before (`taaForgettingImages`), images drawn
+ * `render` pixels wide on a display `display` wide. What its history then holds, the images of that
+ * still view showed, each at its phase of the jitter: nothing in it can have left since, and what
+ * came before is forgotten under a display step. The pass tells it on a still image alone
+ * (`Velocity.still`, `writeLayers`, `view.ts`): an image where something moves restarts the count
+ * only once kept.
+ */
+export const viewSettled = (
+  frame: TaaFrameState,
+  render: number,
+  display: number,
+  maxSamples = TEMPORAL_DEFAULTS.temporalHistorySampleCount,
+) => frame.accumulated >= taaForgettingImages(frame, render, display, maxSamples)
+
+/**
  * Whether a still view's history is whole and may be held (`holdWebgpuFrame`): it accumulated the
  * images it fills with (`taaHistoryImages`, counted only then), held at the end of a cycle of the
  * jitter's phases (`sample` back to zero), so the history averages every phase alike. Its validity

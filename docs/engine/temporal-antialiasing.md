@@ -329,10 +329,18 @@ it, the lift would be whole and the update would keep the band past its box unti
 shadow printed where a block stood. As it stands, the history keeps its lift where the image spans
 it: its value in the image's filtered 3 × 3 box (an edge or a line shifted by a texel), within the
 flicker error's spread, or where the thin geometry relaxes the box toward it. The flicker measure
-holds its own luma pair the same way, so it counts no swing two texels wide or less: a line under a
-render texel that an image's jitter misses in every texel around it loses its lift on that image
-(`staleLift.test.ts`). It costs, a texel, the second offset's blur — the same exchange in 16 bits, one
-more in 32 — and its box test.
+holds its own luma pair the same way, so it counts no swing two texels wide or less: a still line
+under a render texel is, on each image whose jitter misses it in every texel around, darker in the
+history than every input texel there, as a band that left is — the two are one in an image. They
+differ in time: a band leaves on an image where something moved; the line comes back within the
+jitter's cycle. So where the view has been still as many images in a row as its history takes to
+forget the view before (`viewSettled`, `TaaView.draws.z`), whose history can hold nothing that left,
+every value of it an image showed at some phase, a still quad's lift is measured on its history held
+onto the image (`settled`); measured as it stands there, the lift was lost on those images, the
+update held the line to the wall and dropped its validity, and the next image that met the line drew
+it again: the line blinked at rest (`staleLift.test.ts`, `settledLift.test.ts`). It costs, a texel,
+the second offset's blur — the same exchange in 16 bits, one more in 32 —, its box test and a
+select.
 
 The validity's drop is the clamp's measure too, the 3 × 3 least of the lift's medians; but where the
 update holds a history whole to its box — its lift none —, a texel around it that restarts gives it

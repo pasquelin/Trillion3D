@@ -19,7 +19,7 @@ import {
   scaleOfImage,
   taaRuns,
 } from '../../frame/backend/state/renderScale.ts'
-import { dropTaaHistory, followViewCut, stillReachOf } from './landing.ts'
+import { dropTaaHistory, followViewCut, stillReachOf, viewSettled } from './landing.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { MeasuredScene } from './analysis.ts'
 import { guideDrawOf, temporalActive, type TaaFrameState } from './frameState.ts'
@@ -366,20 +366,20 @@ function writeImageUniform(
 /** What the layers give the history to follow this image (`TaaLayerTerms`), rewritten by each image:
  *  their own motion where this image's pass drew it whole (`layerMotionThisImage`), the refraction
  *  where it drew the distortion (`distortedThisImage`), none on an image the velocity stage found
- *  still (`Velocity.still`); and how far a still pixel's history reaches as the camera of `frame`
- *  stood (`stillReachOf`). */
-const layerTerms = { motion: false, refracted: false, still: true, reach: 0 }
+ *  still (`Velocity.still`); how far a still pixel's history reaches as the camera of `frame`
+ *  stood (`stillReachOf`); and whether the images before it were still as many as settle a view
+ *  (`viewSettled`), which the pass tells on a still image alone. */
+const layerTerms = { motion: false, refracted: false, still: true, reach: 0, settled: false }
 const layersOf = (rt: WebgpuPagesRuntime, frame: TaaFrameState) => {
   const { gpu } = rt
+  const render = gpu.targetSize[0],
+    display = gpu.displaySize[0],
+    most = settings.temporalHistorySampleCount
   layerTerms.still = gpu.velocity?.still !== false
   layerTerms.motion = layerMotionThisImage(rt) !== undefined
   layerTerms.refracted = distortedThisImage(rt) !== undefined
-  layerTerms.reach = stillReachOf(
-    frame,
-    gpu.targetSize[0],
-    gpu.displaySize[0],
-    settings.temporalHistorySampleCount,
-  )
+  layerTerms.reach = stillReachOf(frame, render, display, most)
+  layerTerms.settled = viewSettled(frame, render, display, most)
   return layerTerms
 }
 

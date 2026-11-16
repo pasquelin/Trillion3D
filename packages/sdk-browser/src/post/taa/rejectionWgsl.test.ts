@@ -229,6 +229,7 @@ test('the rejection’s analysis stages are worked out only while a view shows t
         relax: number[],
         relaxing: boolean,
         flickerOn: boolean,
+        settled: boolean[],
       ) => { blend: number[]; clampBlend: number[]; plain: number[]; raw: number[] }
     }>(tileOf(), x, row, PROGRAM, ['measureRejection'], {
       view: { params: [0, 0, 0, shown ? FIRST_ANALYSIS_VIEW : 0] },
@@ -244,6 +245,7 @@ test('the rejection’s analysis stages are worked out only while a view shows t
       [0, 0.5, 0, 1],
       x % 2 === 0,
       x % 3 === 0,
+      [x % 5 === 0, false, true, false],
     )
   }
   for (const { x, row } of LANES.slice(0, 40)) {
