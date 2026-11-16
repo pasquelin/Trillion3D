@@ -56,11 +56,12 @@ function lampAtRest() {
     },
   }) as unknown as WebgpuPagesRuntime
   const plan = {
-    slots: [{ material: lamp, x: 0, y: 0 }],
+    slots: [{ material: lamp, cell: 0, x: 0, y: 0 }],
     entryOf: [1],
     table: new Float32Array(AT.side * 4),
     rows: 1,
     skipped: 0,
+    version: 0,
   } as unknown as LightFunctionPlan
   const maps = { slotOf: () => 0, warm: () => true, entries: () => [] }
   const standalone = createStandaloneState(device)

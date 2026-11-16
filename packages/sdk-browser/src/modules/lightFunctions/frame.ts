@@ -14,10 +14,13 @@ import { graphSlotOf } from '../../lighting/lightFunction/graphSlot.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
 import { followAtlasModule } from '../../frame/slots/moduleFollow.ts'
 import {
+  createLightFunctionPlanner,
+  forgetLightFunctionPlan,
   lightsWearing,
   planLightFunctions,
   type AtlasShape,
   type LightFunctionPlan,
+  type LightFunctionPlanner,
   type WearingLight,
 } from './plan.ts'
 
@@ -31,17 +34,13 @@ const CONSUMERS = [
 ] as const satisfies readonly LightFunctionField[]
 export type LightFunctionConsumer = (typeof CONSUMERS)[number]
 
-/** What the frame keeps of the light functions: the atlas, the plan its image used and the numbers
- *  that plan was made from, and what the consumers bind. */
+/** What the frame keeps of the light functions: the atlas, the planner with what its plan was made
+ *  from, the plan the image used (the planner's, none before the first image), and whether the
+ *  consumers bind it. */
 export interface LightFunctionFrame {
   readonly atlas: LightFunctionAtlas
+  readonly planner: LightFunctionPlanner
   plan?: LightFunctionPlan
-  /** The store's epoch the plan was made at, and the settings it was made with: the atlas's slots
-   *  a side and texels a slot, the most lights and whether the fog's local lights read them. */
-  epoch: number
-  readonly settings: { edge: number; slot: number; maxLights: number; fog: boolean }
-  /** Whether the plan reads the eye (a limit left a light out): made again at each image. */
-  limited: boolean
   /** Whether the atlas is made and its light indices are in the light buffer. */
   active: boolean
 }
@@ -108,9 +107,7 @@ function shapeOf(rt: Rt, device: GPUDevice): AtlasShape {
 const frameOf = (rt: Rt, device: GPUDevice) =>
   (rt.lights.lightFunction ??= {
     atlas: createLightFunctionAtlas(device, rt.run.graphClocks),
-    epoch: -1,
-    settings: { edge: -1, slot: -1, maxLights: 0, fog: false },
-    limited: false,
+    planner: createLightFunctionPlanner(),
     active: false,
   })
 
@@ -177,11 +174,15 @@ export function markStandalonePending(rt: Rt, pending: boolean) {
   else standalonePending.delete(rt)
 }
 
-/** The lights apart from the atlas last found, by the store's epoch and the plan they were found under: the same list until either moves. */
+/** The lights apart from the atlas last found, by the store's epoch and the plan they were found under with its version: the same
+ *  list until one moves, then refilled in place, its records with it. */
 const standaloneHeld = new WeakMap<
   object,
-  { epoch: number; plan: LightFunctionPlan | undefined; lights: StandaloneLight[] }
+  { epoch: number; plan: LightFunctionPlan | undefined; version: number; lights: HeldLight[] }
 >()
+
+/** A light apart as the list keeps it, rewritten in place. */
+type HeldLight = { -readonly [K in keyof StandaloneLight]: StandaloneLight[K] }
 
 /** The lights apart of a view that has none: one list, shared and never written, asked at every lit image. */
 const NO_STANDALONE: readonly StandaloneLight[] = Object.freeze([])
@@ -198,10 +199,30 @@ export function standaloneLightFunctions(rt: Rt): readonly StandaloneLight[] {
   const plan = lightFunctionResources(rt, 'lightFunctionBounce')
     ? rt.lights.lightFunction?.plan
     : undefined
-  const held = standaloneHeld.get(rt)
-  if (held && held.epoch === store.epoch && held.plan === plan) return held.lights
-  const lights = [...wearing(rt)].filter(({ slot }) => !(plan && plan.entryOf[slot] > 0))
-  standaloneHeld.set(rt, { epoch: store.epoch, plan, lights })
+  const version = plan?.version ?? -1
+  let held = standaloneHeld.get(rt)
+  if (held && held.epoch === store.epoch && held.plan === plan && held.version === version)
+    return held.lights
+  if (!held) standaloneHeld.set(rt, (held = { epoch: 0, plan, version, lights: [] }))
+  held.epoch = store.epoch
+  held.plan = plan
+  held.version = version
+  const { lights } = held
+  let count = 0
+  // The walk of `lightsWearing`, its records the list's own.
+  let left = store.lightFunctionCount
+  for (let slot = 0; slot < store.count && left > 0; slot++) {
+    const light = store.light(store.ids[slot])
+    if (light?.lightFunction === undefined) continue
+    left--
+    const material = lightFunctionMaterialOf(light.lightFunction)
+    if (!material || (plan && plan.entryOf[slot]! > 0)) continue
+    const kept = (lights[count++] ??= { slot, light, material })
+    kept.slot = slot
+    kept.light = light
+    kept.material = material
+  }
+  lights.length = count
   return lights
 }
 
@@ -227,35 +248,24 @@ export function encodeLightFunctions(
     if (frame?.active) {
       clearIndices(rt)
       frame.active = false
-      frame.epoch = -1
+      forgetLightFunctionPlan(frame.planner)
     }
     return
   }
   const live = frameOf(rt, device),
-    { store } = rt.lights,
     shape = shapeOf(rt, device),
     format = lightFunctionFormatOf(rt),
     maxLights = read(rt, 'lightFunctionMaxLights'),
-    fog = read(rt, 'lightFunctionFog'),
-    { settings } = live
-  const moved =
-    settings.edge !== shape.edge ||
-    settings.slot !== shape.slot ||
-    settings.maxLights !== maxLights ||
-    settings.fog !== fog
-  if (!live.plan || live.limited || live.epoch !== store.epoch || moved) {
-    const plan = planLightFunctions(store, shape, maxLights, cam.eye, fog, lightFunctionMaterialOf)
-    for (let slot = 0; slot < store.count; slot++)
-      store.assignLightFunction(slot, plan.entryOf[slot])
-    live.plan = plan
-    settings.edge = shape.edge
-    settings.slot = shape.slot
-    settings.maxLights = maxLights
-    settings.fog = fog
-    // The assignment moved the epoch itself: the plan is held as of it.
-    live.epoch = store.epoch
-    live.limited = plan.skipped > 0
-  }
+    fog = read(rt, 'lightFunctionFog')
+  live.plan = planLightFunctions(
+    live.planner,
+    rt.lights.store,
+    shape,
+    maxLights,
+    cam.eye,
+    fog,
+    lightFunctionMaterialOf,
+  )
   live.atlas.encode(encoder, live.plan, shape, format, mapsOf(rt), rt)
   live.active = true
 }
