@@ -467,6 +467,7 @@ function modulesWithLives(
       parts.switches.settings,
       () => runtime().models,
       () => parts.state.disposed,
+      () => modules.page.state('foliage').by,
     ),
     // The page's partition let go at its stop, the HLOD actors turned through the world's feed.
     worldPartition: createPartitionLife(
