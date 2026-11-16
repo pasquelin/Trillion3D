@@ -1274,13 +1274,13 @@ types as values, each name through the narrowest door that holds it (a part's be
 the public face holds every public file of the module, and a program that starts at a scene node
 would hold them all through it.
 
-| Door | What it holds | Who may import it |
-| - | - | - |
-| `index.ts` | The public face: what a page gets (the public indexes re-export it). | The packages' public indexes (`sdk-core/src/index.ts`, `sdk-core/src/namedTypes.ts`, `sdk-browser/src/index.ts`), a test or a fixture, and files under `bench/`, `scripts/`, `tests/`; no engine source. |
-| `engine.ts` | What the rest of the engine reads of the module or the part, types included, and nothing more. | Any file. |
-| `kit.fixture.ts` | What tests and tools read beyond those: fixtures, the heavy internals (a session's host, the WebAssembly host), the layouts' words a test writes. | A test or a fixture, and files under `bench/`, `scripts/`, `tests/`; a build generator (`scripts/build/`) for the fixtures it re-exports alone. |
-| `generators.ts` | What the build's generators read of the module: product values no engine source reads through a door. | Files under `scripts/build/`, their tests included. |
-| `llm.ts` | The module's face to the LLM kit. | Files under `sdk-core/src/llm/`. |
+| Door             | What it holds                                                                                                                                     | Who may import it                                                                                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`       | The public face: what a page gets (the public indexes re-export it).                                                                              | The packages' public indexes (`sdk-core/src/index.ts`, `sdk-core/src/namedTypes.ts`, `sdk-browser/src/index.ts`), a test or a fixture, and files under `bench/`, `scripts/`, `tests/`; no engine source. |
+| `engine.ts`      | What the rest of the engine reads of the module or the part, types included, and nothing more.                                                    | Any file.                                                                                                                                                                                                |
+| `kit.fixture.ts` | What tests and tools read beyond those: fixtures, the heavy internals (a session's host, the WebAssembly host), the layouts' words a test writes. | A test or a fixture, and files under `bench/`, `scripts/`, `tests/`; a build generator (`scripts/build/`) for the fixtures it re-exports alone.                                                          |
+| `generators.ts`  | What the build's generators read of the module: product values no engine source reads through a door.                                             | Files under `scripts/build/`, their tests included.                                                                                                                                                      |
+| `llm.ts`         | The module's face to the LLM kit.                                                                                                                 | Files under `sdk-core/src/llm/`.                                                                                                                                                                         |
 
 `index.ts` and `engine.ts` are light: neither reaches by a static value import, through the
 module's files, its code — a file the code families or a worker load on demand, a worker's entry,
