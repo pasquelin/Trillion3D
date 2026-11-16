@@ -106,8 +106,10 @@ export const FILTER_AT = {
  * The four filters the module knows from its start, so a page needs no FILTER for them: static
  * ground that blocks everything (`BlockAll`), a moving physics body (`PhysicsActor`), and debris
  * that meets the static ground alone, and the avatar the character is (`Avatar`). The page's own filters are numbered after them.
+ * Its keys are hashed into the layout digest the built module carries (`layoutDigest.ts`): the
+ * avatar's keeps its old spelling until the module and its cooks are built again.
  */
-export const BUILT_IN_FILTER = { static: 0, moving: 1, decorative: 2, avatar: 3 } as const
+export const BUILT_IN_FILTER = { static: 0, moving: 1, decorative: 2, pawn: 3 } as const
 /** Filters the module holds: the object layers Jolt names (16 bits). */
 export const MAX_FILTERS = 0x10000
 /** The bits of a FILTER's switches. */
