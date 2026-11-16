@@ -308,13 +308,18 @@ export function releaseViewVolumes(gpu: { viewKey?: object }, replaced = false) 
 
 /** The volumes module stopped (`passSlot.release`, `./volumesCode.ts`): every view's volumes of the
  *  session `rt` released as a view's release does (`releaseEveryView`), retired with the image
- *  that may still name them; then the scene's part dropped at once, its programs with it, and the
+ *  that may still name them; then the scene's part dropped at once — its GPU part retired though a
+ *  view the walk does not reach still holds it —, its programs with it, and the
  *  session's read of the sparse volumes file let go (`SparseVolumesReader.forget`): a start reads
  *  and compiles all again, as if made then. Whether it held any. */
 export function releaseSessionVolumes(rt: WebgpuPagesRuntime) {
   let held = releaseEveryView(rt, releaseViewVolumes)
   const scene = scenes.get(rt)
   if (scene) {
+    // A view the walk does not reach — a capture drawn aside, neither drawn nor kept — still holds
+    // it: its GPU part goes now all the same, retired with the image that may name it, that view's
+    // own state let go at its next image or its release (`heldStateOf`).
+    if (scene.holders.size) retireSceneGpu(scene, false)
     scene.closed = true
     scenes.delete(rt)
     held = true
