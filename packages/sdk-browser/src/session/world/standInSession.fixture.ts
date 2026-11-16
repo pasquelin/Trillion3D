@@ -13,7 +13,8 @@ import { worldPartsOf } from './session.ts'
 /** A world whose open session is a stand-in: its engine's releases of the effects, the particles,
  *  the guides and a pass slot's row answer whether it held some (`held`), each counted
  *  (`released`) and named (`said`, the effects' with the number of kinds given back, a row's by its
- *  family), every start of a pass slot's module (`started`) and every image asked of it
+ *  family; a row whose code never arrived (`absent`) holds nothing), every start of a pass slot's
+ *  module (`started`) and every image asked of it
  *  counted (`frames`); what else the world asks of it does nothing, and it is no promise. `open`
  *  false: no session is open — an opening under way — until `opened` puts the stand-in in and
  *  tells the world's modules, as a session the world opened does (`WorldModules.opened`).
@@ -32,7 +33,15 @@ export function standInWorld(
     interactive: false,
     device: gpu.device,
   })
-  const told = { held: true, released: 0, frames: 0, started: 0, said: [] as string[] }
+  // `absent`: the rows whose code never arrived in the session, whose release holds nothing.
+  const told = {
+    held: true,
+    released: 0,
+    frames: 0,
+    started: 0,
+    said: [] as string[],
+    absent: new Set<string>(),
+  }
   const release = (name: string) => (off?: readonly unknown[]) => {
     told.released++
     told.said.push(off ? `${name} ${off.length}` : name)
@@ -42,7 +51,7 @@ export function standInWorld(
     releaseEffects: release('effects'),
     releaseParticles: release('particles'),
     releaseGuides: release('guides'),
-    releasePassSlot: (family: string) => release(family)(),
+    releasePassSlot: (family: string) => release(family)() && !told.absent.has(family),
     passSlotStarted: () => void told.started++,
   }
   const answers: Record<string | symbol, unknown> = {

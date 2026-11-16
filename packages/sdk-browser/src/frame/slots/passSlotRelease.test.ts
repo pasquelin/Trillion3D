@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { openEncoder, retire } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { PassSlotCode } from './passSlot.ts'
-import { releasePassSlot, releaseSlotsHeld } from './run.ts'
+import { passSlotEngine, releaseSlotsHeld } from './run.ts'
 import { servedOcclusion } from './passSlot.fixture.ts'
 
 /** A row's stand-in code whose release runs `released` and says whether it held something. */
@@ -27,14 +27,18 @@ test("a stop destroys at once what the row's code retired, but what an open enco
   served.open()
   try {
     await served.demand.load()
-    assert.equal(releasePassSlot(rt, 'ambientOcclusion'), false, 'nothing held: nothing to do')
+    assert.equal(
+      passSlotEngine(rt).releasePassSlot('ambientOcclusion'),
+      false,
+      'nothing held: nothing to do',
+    )
     gives = () => (retire(device, { destroy: () => void destroyed.push('first') }), true)
-    assert.equal(releasePassSlot(rt, 'ambientOcclusion'), true)
+    assert.equal(passSlotEngine(rt).releasePassSlot('ambientOcclusion'), true)
     assert.deepEqual(destroyed, ['first'], 'destroyed at the stop itself, no image submitted')
     // An image still being encoded may name what the next stop retires: kept until it settles.
     openEncoder(device, () => ({}) as GPUCommandEncoder)
     gives = () => (retire(device, { destroy: () => void destroyed.push('second') }), true)
-    releasePassSlot(rt, 'ambientOcclusion')
+    passSlotEngine(rt).releasePassSlot('ambientOcclusion')
     assert.deepEqual(destroyed, ['first'])
   } finally {
     served.restore()
