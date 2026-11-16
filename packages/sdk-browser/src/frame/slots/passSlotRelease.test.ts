@@ -3,11 +3,16 @@
 // back only where an encoder still open may name it, so a page that draws no more, or starts the
 // module again before its next image, keeps none of it alive nor counted; a session closing gives
 // back what every arrived code holds of it, in one step of the close, every row asked whatever
-// another threw. Any row's code: a stand-in served under the occlusion's family (and the decals',
-// a row after it).
+// another threw; and every stop draws the views again, held or not — the code never arrived,
+// refused or holding nothing —, since a still image's predicates read the row's word. Any row's
+// code: a stand-in served under the occlusion's family (and the decals', a row after it).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { openEncoder, retire } from '../../gpu/core/frameRetire.ts'
+import {
+  settingsRevision,
+  trackSettings,
+} from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { PassSlotCode } from './passSlot.ts'
 import { passSlotEngine, releaseSlotsHeld } from './run.ts'
@@ -84,5 +89,23 @@ test("a row's release that throws at the close leaves no later row's holdings", 
   } finally {
     first.restore()
     later.restore()
+  }
+})
+
+test('a stop draws the views again where the code held nothing, and where it never arrived', async () => {
+  const rt = { gpu: { device: {} }, context: trackSettings({}) } as unknown as WebgpuPagesRuntime
+  const engine = passSlotEngine(rt)
+  let written = settingsRevision(rt.context)
+  assert.equal(engine.releasePassSlot('volumes'), false, 'its code never arrived: none held')
+  assert.notEqual(settingsRevision(rt.context), written, 'the views drawn again all the same')
+  const served = servedOcclusion(async () => ({ passSlot: standIn(() => false) }))
+  served.open()
+  try {
+    await served.demand.load()
+    written = settingsRevision(rt.context)
+    assert.equal(engine.releasePassSlot('ambientOcclusion'), false, 'holding nothing')
+    assert.notEqual(settingsRevision(rt.context), written, 'the views drawn again all the same')
+  } finally {
+    served.restore()
   }
 })

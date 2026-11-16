@@ -9,10 +9,14 @@ import type { SlotGate, SlotLife } from './worldModules.ts'
  * back all the code holds first (`Engine.releasePassSlot`, `slotTurned`). A start or a stop that
  * finds the gate as it would leave it tells nothing: the first start, as the world's modules are
  * made, finds on the gate of a module on by default. A session opened while the module is off is
- * told so, as a stop would (`opened`): its preparation may have drawn, or asked programs, before
- * the stop reached it. What the session's store declares stays declared whatever it says.
+ * told so, as a stop would (`opened`, `turned`'s second word): its preparation may have drawn, or
+ * asked programs, before the stop reached it, and read the gate as it stands. What the session's
+ * store declares stays declared whatever it says.
  */
-export function createSlotLife(gate: SlotGate, turned: (drawn: boolean) => void): SlotLife {
+export function createSlotLife(
+  gate: SlotGate,
+  turned: (drawn: boolean, opened?: boolean) => void,
+): SlotLife {
   const turn = (drawn: boolean) => {
     if (gate.drawn === drawn) return
     gate.drawn = drawn
@@ -22,7 +26,7 @@ export function createSlotLife(gate: SlotGate, turned: (drawn: boolean) => void)
     start: () => turn(true),
     stop: () => turn(false),
     opened() {
-      if (!gate.drawn) turned(false)
+      if (!gate.drawn) turned(false, true)
     },
   }
 }

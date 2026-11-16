@@ -211,16 +211,17 @@ export function pruneSlots(device: GPUDevice) {
  * encoder still open may name it) — a page that draws no more, or that starts the module again
  * before its next image, would otherwise keep those bytes alive and counted on the device's budget
  * until a later submit —, and every view drawn again once, as after a write of the context its
- * `wanted` reads (`settingsWritten`), so a view at rest shows its image without the row. None where
- * the code never arrived: no view holds anything of it. Whether it held any.
+ * `wanted` reads (`settingsWritten`), so a view at rest shows its image without the row. The views
+ * are drawn again whether the code held any or not — never arrived, refused, or holding nothing —:
+ * a still image's predicates read the row's `wanted` (a preparation, a read waiting for the code),
+ * which the stop turns. Whether it held any.
  */
 function releasePassSlot(rt: WebgpuPagesRuntime, family: PassSlotFamily) {
   const slot = PASS_SLOTS.find((row) => row.family === family)
   const held = !!(slot && slotCode(slot)?.release?.(rt))
-  if (!held) return false
-  if (rt.gpu.device) destroyRetired(rt.gpu.device)
+  if (held && rt.gpu.device) destroyRetired(rt.gpu.device)
   settingsWritten(rt.context)
-  return true
+  return held
 }
 
 /** The session closing (`disposeWebgpuPages`): what each arrived code holds of the session itself
