@@ -34,7 +34,7 @@ const COMPARED_WORDS = `image images picture pictures frame frames render render
 strip strips value values matrix matrices vector point points pixel pixels colour color data result
 results output outputs solution file files run runs measure measurement count sample samples scene
 scenes table list copy path tracer time times curve plane position direction length size
-implementation set level`
+implementation set level white`
 const COMPARED = new Set(COMPARED_WORDS.split(/\s+/))
 
 export const TERMS: readonly Term[] = [
