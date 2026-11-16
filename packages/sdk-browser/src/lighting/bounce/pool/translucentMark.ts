@@ -5,8 +5,8 @@ import type { TranslucentMarkSettings } from '../../../../../sdk-core/src/bounce
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../../gpu/core/writeChanged.ts'
-import { BOUNCE_GRID_STRUCTS_WGSL } from '../../../lighting/bounce/gridWgsl.ts'
-import { markPoint } from '../../../lighting/bounce/pool/poolMarkWgsl.ts'
+import { BOUNCE_GRID_STRUCTS_WGSL } from '../gridWgsl.ts'
+import { markPoint } from './poolMarkWgsl.ts'
 
 /**
  * THE TRANSLUCENT SURFACES' MARK OF THE RADIANCE CACHE (`TranslucentMarker`): the cells a translucent surface reads are marked by the

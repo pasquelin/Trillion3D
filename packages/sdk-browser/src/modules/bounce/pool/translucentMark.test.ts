@@ -1,4 +1,4 @@
-// The translucent surfaces' mark of the radiance cache (`pool/translucentMark.ts`) run as JavaScript: the level a fragment marks with the
+// The translucent surfaces' mark of the radiance cache (`lighting/bounce/pool/translucentMark.ts`) run as JavaScript: the level a fragment marks with the
 // mark's own fade, the test against the opaque surfaces, and the bindings of the program that binds it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -13,7 +13,7 @@ import {
   TRANSLUCENT_MARK_PARAMS,
   translucentMark,
   translucentMarkTarget,
-} from './translucentMark.ts'
+} from '../../../lighting/bounce/pool/translucentMark.ts'
 
 const PROGRAM = wgslProgram(
   `fn markAt(position:vec2f,P:vec3f){markTranslucent(position,P);}

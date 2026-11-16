@@ -26,7 +26,7 @@ import {
   NO_MARKERS,
   type MarkProbes,
   type PoolMarker,
-} from '../../modules/bounce/pool/pool.ts'
+} from '../../lighting/bounce/pool/marks.ts'
 import {
   encodeIrradianceField,
   restartIrradianceField,

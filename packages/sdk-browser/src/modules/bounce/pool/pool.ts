@@ -35,79 +35,10 @@ import {
 } from '../../../lighting/bounce/pool/poolLayout.ts'
 import { MARK_IMAGE_SHADER, MARK_PROBES_SHADER, markImageGroups } from '../../../lighting/bounce/pool/poolMarkWgsl.ts'
 import { POOL_FINISH_SHADER, POOL_SHADER } from './poolWgsl.ts'
+import type { MarkProbes, MarkSurface, PoolStats } from '../../../lighting/bounce/pool/marks.ts'
 
 /** Statistics in flight at once: one an image at most, never a wait. */
 const IN_FLIGHT = 3
-
-/** A mark a pass of the engine adds to the surfaces' (`MarkSurface.markers`): `mark` runs beside them in the bounce pass, with the levels'
- *  uniform and the bitmap they fill. */
-export interface PoolMarker {
-  mark(pass: GPUComputePassEncoder, grid: GPUBuffer, marks: GPUBuffer): void
-}
-
-/** The translucent surfaces' mark of the cells they read (`translucentMark.ts`): `mark` encodes, in the image's encoder, the pass that draws
- *  their meshes and marks the bitmap `marks` of the levels' uniform `grid` from their fragments — after the bitmap is cleared and before
- *  the pool's kernels, which are a compute pass of their own. */
-export interface TranslucentMarker {
-  mark(
-    encoder: GPUCommandEncoder,
-    grid: GPUBuffer,
-    marks: GPUBuffer,
-    settings: TranslucentMarkSettings,
-  ): void
-}
-
-/** The screen probes the last image cast, whose records the pool marks the cells they stand in from (`MARK_PROBES_SHADER`): the atlas
- *  of their points, the buffer that holds the count of the adaptive ones placed, the uniform ones' count, the
- *  most adaptive ones the atlas holds, and the atlas's extent in probes. */
-export interface MarkProbes {
-  info: GPUTextureView
-  counts: GPUBuffer
-  uniform: number
-  maxAdaptive: number
-  tilesX: number
-  rows: number
-}
-
-/** What the pool marks the cells from: the image's depth, the view's uniform, the size it was
- *  drawn at and, where the last image cast screen probes, those. Filled in place each image. */
-export type MarkSurface = {
-  depth: GPUTextureView | undefined
-  view: GPUBuffer | undefined
-  size: [number, number]
-  /** The screen probes the last image cast, none where it cast none. */
-  probes: MarkProbes | undefined
-  /** The marks the engine's other passes add (the translucency volume's, `../../../lighting/translucencyGi/frame.ts`), none while they have none. */
-  markers: readonly PoolMarker[]
-  /** The translucent surfaces' mark, none while the scene draws none. */
-  translucent: TranslucentMarker | undefined
-}
-
-/** No marker. */
-export const NO_MARKERS: readonly PoolMarker[] = []
-
-/** A surface with nothing in it yet. */
-export const createMarkSurface = (): MarkSurface => ({
-  depth: undefined,
-  view: undefined,
-  size: [0, 0],
-  probes: undefined,
-  markers: NO_MARKERS,
-  translucent: undefined,
-})
-
-/** What the last statistics that came back say of the pool (`POOL_WORK`): the probes alive, those that hold nothing yet, those not traced
- *  since the lights last changed, the marks refused for want of a probe (in all), the probes the last pass queued and the cells it marked. `reads` counts the
- *  statistics that came back. */
-export interface PoolStats {
-  reads: number
-  live: number
-  unfilled: number
-  refreshing: number
-  refused: number
-  queued: number
-  marked: number
-}
 
 /** The mark pass over the image's depth: its layout and pipeline, compiled off the thread, and its group, made again only when the
  *  depth or the view's uniform moved. */

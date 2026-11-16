@@ -113,7 +113,7 @@ test('no pass turns its noise on an image count of its own, so that a view at re
     '../../../modules/bounce/cache/cacheHitLitWgsl.ts',
     '../../../modules/bounce/cache/cacheFilterWgsl.ts',
     '../../bounce/pool/poolMarkWgsl.ts',
-    '../../../modules/bounce/pool/translucentMark.ts',
+    '../../bounce/pool/translucentMark.ts',
   ])
     assert.doesNotMatch(read(path), /bounce\.frame\.z/, path)
   assert.match(

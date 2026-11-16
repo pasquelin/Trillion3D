@@ -8,7 +8,7 @@ import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
 import { HAIR_ALL_TILES_DISPATCH } from '../../hair/visibility/engine.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { MARK_HAIR_BINDINGS as H, MARK_HAIR_SHADER } from './poolMarkHairWgsl.ts'
-import type { PoolMarker } from './pool.ts'
+import type { PoolMarker } from '../../../lighting/bounce/pool/marks.ts'
 
 /** The strands' mark pass of a device: its layout and pipeline, compiled off the frame and not waited for. */
 const kernels = new WeakMap<GPUDevice, ReturnType<typeof startedKernel>>()
