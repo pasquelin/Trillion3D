@@ -8,37 +8,10 @@
  */
 import type { MeasuredWorld } from '../explorer.ts'
 import type { WorldOptions } from './options.ts'
-import type { WorldModuleGates } from '../moduleGates.ts'
-import type { SlotGate } from './worldModules.ts'
+import { slotGates } from './slotModules.ts'
 import { createWorldEffects } from '../../../../sdk-core/src/world/effect/defaultChain.ts'
 import { createEffectsGate } from '../../modules/effects/world/engine.ts'
 import { createGuideSet } from '../../modules/guides/engine.ts'
-import { createPathTracingGate } from '../../modules/pathTracing/world/engine.ts'
-import { createVolumesGate } from '../../modules/volumes/world/engine.ts'
-import { createDecalsGate } from '../../modules/decals/world/engine.ts'
-import { createSubsurfaceGate } from '../../modules/subsurface/world/engine.ts'
-import { createDeformationGate } from '../../modules/deformation/world/engine.ts'
-import { createSampledLightsGate } from '../../modules/sampledLights/world/engine.ts'
-import { createWaterGate } from '../../modules/water/world/engine.ts'
-import { createAmbientOcclusionGate } from '../../modules/ambientOcclusion/world/engine.ts'
-import { createHairGate } from '../../modules/hair/world/engine.ts'
-import { createFogGate } from '../../modules/fog/world/engine.ts'
-import { createTranslucencyVolumeGate } from '../../modules/translucencyVolume/world/engine.ts'
-import { createReflectionCapturesGate } from '../../modules/reflectionCaptures/world/engine.ts'
-import { createPlanarReflectionsGate } from '../../modules/planarReflections/world/engine.ts'
-import { createSortedTranslucencyGate } from '../../modules/sortedTranslucency/world/engine.ts'
-import { createReflectionsGate } from '../../modules/reflections/world/engine.ts'
-import { createBounceGate } from '../../modules/bounce/world/engine.ts'
-import { createShadowsGate } from '../../modules/shadows/world/engine.ts'
-import { createSkyGate } from '../../modules/sky/world/engine.ts'
-import { createLightProfilesGate } from '../../modules/lightProfiles/world/engine.ts'
-import { createLightFunctionsGate } from '../../modules/lightFunctions/world/engine.ts'
-import { createAutoExposureGate } from '../../modules/autoExposure/world/engine.ts'
-import { createDisplacementGate } from '../../modules/displacement/world/engine.ts'
-import { createRectLightPicturesGate } from '../../modules/rectLightPictures/world/engine.ts'
-import { createVirtualTexturesGate } from '../../modules/virtualTextures/world/engine.ts'
-import { createBakedLightGate } from '../../modules/bakedLight/world/engine.ts'
-import { createInstrumentsGate } from '../../modules/instruments/world/engine.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/engine.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
@@ -64,42 +37,6 @@ export interface SwitchedRuntime {
   readonly settingsRead?: boolean
   invalidate(): void
 }
-
-/** Each module's word on the world's sessions but the effects' (`WorldModuleGates`, which says
- *  what each holds), one for the world's life, held with its switches and handed by reference to
- *  every session it opens (`heldSwitches`), which reads it live; written in place by the module's
- *  life (`createSlotLife`, `createDeformationLife`). Each starts at its module's default: on, but
- *  the path tracer's and the sampled lighting's, off until their module starts. Held to the list:
- *  a gate the sessions read that the world makes none of is refused by the types. */
-const slotGates = () =>
-  ({
-    pathTracingGate: createPathTracingGate(),
-    volumesGate: createVolumesGate(),
-    decalsGate: createDecalsGate(),
-    subsurfaceGate: createSubsurfaceGate(),
-    deformationGate: createDeformationGate(),
-    sampledLightsGate: createSampledLightsGate(),
-    waterGate: createWaterGate(),
-    ambientOcclusionGate: createAmbientOcclusionGate(),
-    hairGate: createHairGate(),
-    fogGate: createFogGate(),
-    lightProfilesGate: createLightProfilesGate(),
-    lightFunctionsGate: createLightFunctionsGate(),
-    rectLightPicturesGate: createRectLightPicturesGate(),
-    autoExposureGate: createAutoExposureGate(),
-    displacementGate: createDisplacementGate(),
-    virtualTexturesGate: createVirtualTexturesGate(),
-    bakedLightGate: createBakedLightGate(),
-    instrumentsGate: createInstrumentsGate(),
-    translucencyVolumeGate: createTranslucencyVolumeGate(),
-    reflectionCapturesGate: createReflectionCapturesGate(),
-    planarReflectionsGate: createPlanarReflectionsGate(),
-    sortedTranslucencyGate: createSortedTranslucencyGate(),
-    reflectionsGate: createReflectionsGate(),
-    bounceGate: createBounceGate(),
-    shadowsGate: createShadowsGate(),
-    skyGate: createSkyGate(),
-  }) satisfies Record<Exclude<keyof WorldModuleGates, 'effectsGate'>, SlotGate>
 
 /** What the world holds for the sessions it opens: the registry's resolved values, read where a
  *  session opens; the render scale, the frame cap and whether it draws as asked; the effect chain
