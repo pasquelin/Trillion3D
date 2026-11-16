@@ -105,7 +105,7 @@ function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: 
         ])
       : []),
     // The penumbra the suns' disk spreads where they trace no ray, whatever the denoise's switch says.
-    ...(vsmSunOccluders(rt) ? prepareDenoise(device, ['penumbra']) : []),
+    ...(vsmSunOccluders(vsmMapSettings(rt).shadows) ? prepareDenoise(device, ['penumbra']) : []),
     prepareCastDiff(device),
     prepareCasterDecode(device),
   ].filter((compile): compile is Promise<void> => compile !== undefined)

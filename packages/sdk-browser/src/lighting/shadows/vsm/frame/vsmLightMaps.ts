@@ -20,7 +20,11 @@ import { vsmViewPasses } from '../render/renderViewPasses.ts'
 import type { VsmMaskNeeds } from './vsmMask.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { shadowsOnePass } from './vsmGates.ts'
-import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import { planMapSettings } from './vsmMapSettings.ts'
+import {
+  readShadowSetting,
+  type ShadowValues,
+} from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 
 /** The clipmap levels the sun of `entry` takes at most. */
 const sunLevelsOf = (entry: VsmFrameLight) => entry.sunLevels ?? VSM_DEFAULT_SUN_LEVELS
@@ -58,20 +62,21 @@ export function castingCount(lights: readonly VsmFrameLight[]) {
   return count
 }
 
-/** Whether the suns trace no ray (`shadowRayCountDirectional` 0): their filtered read holds no penumbra of their disk, which
- *  the screen spreads from the occluder's distance of each (`../../../../modules/shadows/vsm/denoise/penumbraWgsl.ts`), kept in their mask past their
- *  shares (`VsmMaskNeeds.occluders`). */
-export const vsmSunOccluders = (rt: Parameters<typeof readShadowSetting>[0]) =>
-  readShadowSetting(rt, 'shadowRayCountDirectional') === 0
+/** Whether the suns trace no ray (`shadowRayCountDirectional` 0 in `shadows`, the settings the maps are planned with:
+ *  `planMapSettings`): their filtered read holds no penumbra of their disk, which the screen spreads from the occluder's
+ *  distance of each (`../../../../modules/shadows/vsm/denoise/penumbraWgsl.ts`), kept in their mask past their shares
+ *  (`VsmMaskNeeds.occluders`). */
+export const vsmSunOccluders = (shadows: Pick<ShadowValues, 'shadowRayCountDirectional'>) =>
+  shadows.shadowRayCountDirectional === 0
 
-/** What the frame's masks are made for (`VsmMaskNeeds`): a layer for each sun it shadows, and one for its occluder's distance
- *  where the suns trace no ray (`vsmSunOccluders`); by the path of the local lights (`shadowOnePassProjection`), the most local
- *  lights a pixel keeps (`shadowOnePassProjectionMaxLightsPerPixel`) or a layer for each shadowed local light, up to
- *  `PER_LIGHT_MASK_LAYERS`. */
-export function maskNeedsFor(
-  rt: WebgpuPagesRuntime,
-  lights: readonly VsmFrameLight[],
-): VsmMaskNeeds {
+/** What the frame's masks are made for (`VsmMaskNeeds`), as the projection makes them: a layer for each sun it shadows, and
+ *  one for its occluder's distance where the suns trace no ray (`vsmSunOccluders`); by the path of the local lights the
+ *  lighting reads (`shadowOnePassProjection`, the session's), the most local lights a pixel keeps
+ *  (`shadowOnePassProjectionMaxLightsPerPixel`) or a layer for each shadowed local light, up to `PER_LIGHT_MASK_LAYERS`. The
+ *  rays and the lights a pixel keeps are those of the settings the maps are planned and projected with (`planMapSettings`:
+ *  a set held for a move keeps its own), so a hold remakes no mask at each frame. */
+export function maskNeedsFor(rt: WebgpuPagesRuntime, lights: readonly VsmFrameLight[]): VsmMaskNeeds {
+  const { shadows } = planMapSettings(rt)
   let suns = 0,
     locals = 0
   for (const entry of lights)
@@ -81,9 +86,9 @@ export function maskNeedsFor(
     }
   return {
     suns,
-    occluders: vsmSunOccluders(rt),
+    occluders: vsmSunOccluders(shadows),
     onePass: shadowsOnePass(rt),
-    localLights: readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel'),
+    localLights: shadows.shadowOnePassProjectionMaxLightsPerPixel,
     perLightLayers: Math.min(locals, PER_LIGHT_MASK_LAYERS),
   }
 }

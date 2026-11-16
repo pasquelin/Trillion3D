@@ -22,7 +22,8 @@ total is `shadowPoolBytes` (`lighting/shadows/vsm/frame/vsmStats.ts`). Rules a c
   swaps the next set in, told once (`setMoveHeld`, `modules/shadows/vsm/frame/vsmSetMove.ts`).
   Meanwhile every reader of what the maps draw reads the settings of the held set's last plan
   (`planMapSettings`, `lighting/shadows/vsm/frame/vsmMapSettings.ts`): the plan, the cache's key,
-  the frame's lights, the marking, the raster, the projection, the sampled lights' kind of maps. A
+  the frame's lights, the marking, the raster, the projection, the masks (the suns' occluder layer,
+  the lights a pixel keeps), the sampled lights' kind of maps. A
   move whose programs are compiled — a quality level's pool alone — swaps at once.
 
 - **Never a crash, never an allocation the budget refuses.** Past the room, the pool is made with

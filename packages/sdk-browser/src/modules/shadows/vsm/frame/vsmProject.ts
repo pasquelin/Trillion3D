@@ -654,7 +654,7 @@ function fillProjectionInputs(
   const [width, height] = rt.gpu.allocatedSize
   image.mask = ensureMask(device, vsm, width, height, {
     suns,
-    occluders: vsmSunOccluders(rt),
+    occluders: vsmSunOccluders(vsm.state.maps.shadows),
     onePass: image.onePass,
     localLights: image.maxLights,
     perLightLayers: Math.min(context.lights.length - suns, PER_LIGHT_MASK_LAYERS),
@@ -815,7 +815,12 @@ function encodeVsmProjection(
   readLaidShadows(frame, steps, image, views)
   chooseProjectionPass(frame, scratch.variant, image)
   // The penumbra the suns' disk spreads where they trace no ray (`sunPenumbraOf`), before the denoise's resources are judged.
-  image.penumbra = sunPenumbraOf(context.lights, image.suns, vsmSunOccluders(rt), !!context.classic)
+  image.penumbra = sunPenumbraOf(
+    context.lights,
+    image.suns,
+    vsmSunOccluders(vsm.state.maps.shadows),
+    !!context.classic,
+  )
   denoiseIterationsOf(frame, image)
   fillProjectionInputs(frame, scratch, image, views)
   const perLight = perLightPathOf(frame, image, views)
