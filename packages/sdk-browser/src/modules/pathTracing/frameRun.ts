@@ -134,7 +134,10 @@ export function writeRecords(
     state.passRounds = placed.passRounds
   }
   if (!shadesReady(shade, state.classes)) return false
-  return { lights, resolve: state.resolve }
+  const { records } = state
+  records.lights = lights
+  records.resolve = state.resolve
+  return records
 }
 
 /** Whether the shade of every class of `classes` is compiled, each not yet asked now (`chainReady`). */

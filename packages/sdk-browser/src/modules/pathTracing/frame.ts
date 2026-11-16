@@ -23,7 +23,7 @@ import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLigh
 import { airHeld, airTraced } from './airDepth.ts'
 import { cloudsAtTime } from './cloudFrame.ts'
 import { pathTracingOn } from './enabled.ts'
-import { encodePathTracingImage } from './encodeImage.ts'
+import { encodePathTracingImage, type PathTracingImageContext } from './encodeImage.ts'
 import { admitClouds, admitResources, resourcesOf } from './frameAdmit.ts'
 import type { PathTracingState } from './frameState.ts'
 import { followRun, writeRecords, type SettledImage } from './frameRun.ts'
@@ -206,12 +206,26 @@ function settledImage(
   const { kernel: pipelines, programs: cutBy } = heldKernels
   if (!stagesReady(readyStagesOf(pipelines, settings.pathTracingVisualize, air, !!clouds)))
     return undefined
-  const gpu = state.gpu!,
-    sky = !!skyReady && !air
-  const image = { state, gpu, settings, size, room, air, sky, clouds, pipelines, shade, rays }
+  const image = state.settled
+  image.state = state
+  image.gpu = state.gpu!
+  image.settings = settings
+  image.size = size
+  image.room = room
+  image.air = air
+  image.sky = !!skyReady && !air
+  image.clouds = clouds
+  image.pipelines = pipelines
+  image.shade = shade
+  image.rays = rays
   followRun(rt, cam, image, cutBy)
   return image
 }
+
+/** What an image of the path tracer is encoded from (`encodePathTracingImage`): one record, written by each image before it encodes. */
+const CONTEXT = { air: { packed: new Float32Array(0), version: 0 } } as {
+  -readonly [K in keyof PathTracingImageContext]: PathTracingImageContext[K]
+} & { readonly air: { packed: Float32Array; version: number } }
 
 /**
  * THE IMAGE OF A PATH-TRACED VIEW, its work encoded on `encoder` in the order `planPathTracingFrame` gives: at a restart (`followRun`)
@@ -236,46 +250,50 @@ export function preparePathTracing(
   const image = settledImage(rt, device, cam, rays)
   if (!image) return undefined
   const { state, gpu, settings, size, room, air, sky, clouds, pipelines } = image
-  const { denoiser, planned, frame } = planOf(device, image)
-  const eye: [number, number, number] = [cam.eye[0]!, cam.eye[1]!, cam.eye[2]!]
+  const plan = planOf(device, image)
+  const { eye } = state
+  eye[0] = cam.eye[0]!
+  eye[1] = cam.eye[1]!
+  eye[2] = cam.eye[2]!
   const records = writeRecords(rt, device, image, eye)
   if (!records) return undefined
   const { store } = rt.lights
   invertMatrix4(viewInverse, viewProj)
-  const traced = encodePathTracingImage({
-    device,
-    encoder,
-    pipelines,
-    gpu,
-    settings,
-    frame,
-    counters: state.counters,
-    baseExposure: state.run!.baseExposure,
-    blocks: state.blocks!,
-    tiles: room.tiles,
-    depth: room.depth,
-    lights: records.lights,
-    lightCount: state.lightCount,
-    air: { packed: store.atmospherePacked, version: store.atmosphereVersion },
-    clouds: cloudsAtTime(clouds, state.cloudTime),
-    sky: sky ? skyLightReadOf(rt) : undefined,
-    rays,
-    groups: state.groups!,
-    resolve: records.resolve,
-    shade: image.shade,
-    classes: state.classes,
-    passRounds: state.passRounds,
-    viewInverse,
-    viewProjection: viewProj,
-    eye,
-    size,
-    latest: state.latest,
-  })
+  const context = CONTEXT
+  context.device = device
+  context.encoder = encoder
+  context.pipelines = pipelines
+  context.gpu = gpu
+  context.settings = settings
+  context.frame = plan.frame
+  context.counters = state.counters
+  context.baseExposure = state.run!.baseExposure
+  context.blocks = state.blocks!
+  context.tiles = room.tiles
+  context.depth = room.depth
+  context.lights = records.lights
+  context.lightCount = state.lightCount
+  context.air.packed = store.atmospherePacked
+  context.air.version = store.atmosphereVersion
+  context.clouds = cloudsAtTime(clouds, state.cloudTime, state.cloudsAt)
+  context.sky = sky ? skyLightReadOf(rt) : undefined
+  context.rays = rays
+  context.groups = state.groups!
+  context.resolve = records.resolve
+  context.shade = image.shade
+  context.classes = state.classes
+  context.passRounds = state.passRounds
+  context.viewInverse = viewInverse
+  context.viewProjection = viewProj
+  context.eye = eye
+  context.size = size
+  context.latest = state.latest
+  const traced = encodePathTracingImage(context)
   state.lightsPending = false
   if (traced !== undefined) state.latest = traced
   // The air's optical depth table is made over several images: the view is drawn again until it is whole.
   if (air && gpu.airDepthBuilding !== '' && gpu.airDepthKey !== gpu.airDepthBuilding)
     state.accumulating = true
   if (state.latest === undefined) return undefined
-  return shownImage(rt, device, encoder, cam, image, { denoiser, planned, frame, traced })
+  return shownImage(rt, device, encoder, cam, image, plan, traced)
 }

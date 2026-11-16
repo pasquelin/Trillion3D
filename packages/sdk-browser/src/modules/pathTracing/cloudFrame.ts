@@ -47,14 +47,28 @@ export function tracedCloudsOf(
   device: GPUDevice,
   settings: PathTracingCloudSettings,
   air: boolean,
+  into: HeldClouds,
 ): PathTracingClouds | undefined {
   if (!air || !settings.pathTracingEnableReferenceClouds || !grantsPathTracedClouds(device))
     return undefined
   const sky = skyCode()?.skyStateOf(rt)
   const entries = sky?.material?.entries
   if (!sky?.part || !entries || !sky.part.settings.inMainView || !skyShown(rt)) return undefined
-  return { part: sky.part, entries, time: sky.clock() }
+  into.part = sky.part
+  into.entries = entries
+  into.time = sky.clock()
+  return into
 }
+
+/** The clouds an image traces, as a view keeps them and each image writes them (`tracedCloudsOf`, `cloudsAtTime`). */
+export type HeldClouds = { -readonly [K in keyof PathTracingClouds]: PathTracingClouds[K] }
+
+/** A record of clouds a view keeps, written before it is read. */
+export const heldClouds = (): HeldClouds => ({
+  part: undefined as unknown as CloudPart,
+  entries: [],
+  time: 0,
+})
 
 /** Which of the air's two lights cast the clouds' shadows (the sun and the second light): the paths shade the light that does with the clouds they trace. */
 export const cloudShadowLightsOf = (store: {
@@ -90,8 +104,17 @@ export function cloudsKey(clouds: PathTracingClouds | undefined) {
 }
 
 /** The clouds as the run sees them, at the time it began (`time`): the same object where the time is already that. */
-export const cloudsAtTime = (clouds: PathTracingClouds | undefined, time: number | undefined) =>
-  clouds && time !== undefined && clouds.time !== time ? { ...clouds, time } : clouds
+export function cloudsAtTime(
+  clouds: PathTracingClouds | undefined,
+  time: number | undefined,
+  into: HeldClouds,
+) {
+  if (!clouds || time === undefined || clouds.time === time) return clouds
+  into.part = clouds.part
+  into.entries = clouds.entries
+  into.time = time
+  return into
+}
 
 /** The clip frame about the eye (the tangent basis of the up axis, the one frame that is stable as the camera turns): `up` a unit vector, the frame's right, forward and up. */
 function clipFrame(up: readonly [number, number, number]) {

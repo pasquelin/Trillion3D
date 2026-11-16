@@ -3,9 +3,18 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { stagesReady } from '../../lighting/deferred/fullscreen.ts'
 import { denoisePipelinesOf } from './denoisePipelines.ts'
-import { drawPathTracingDisplay } from './display.ts'
 import { drawDenoiseViews } from './drawDenoiseViews.ts'
-import { denoiseGpuOf, denoiseNeedsOf, encodeDenoise } from './encodeDenoise.ts'
+import {
+  denoiseGpuOf,
+  denoiseNeedsOf,
+  encodeDenoise,
+  type DenoiseImage,
+  type DenoiseViews,
+} from './encodeDenoise.ts'
+import type { DenoiseGpu } from './denoiseGpu.ts'
+import { drawPathTracingDisplay, type PathTracingDisplay } from './display.ts'
+import type { PathTracingGpu } from './gpuState.ts'
+import type { PathTracingPipelines } from './pipelines.ts'
 import {
   planPathTracingFrame,
   type PathTracingFrame,
@@ -73,7 +82,8 @@ function denoiserOff(state: PathTracingState, settings: PathTracingSettings) {
 /**
  * The latest accumulation of `image` made ready to be shown: its error chain where samples were traced under adaptive sampling, its
  * normals in the camera's space where the denoiser asks them, denoised where the denoiser runs; the counters advanced. Returns how to
- * draw it, and the denoiser's views, once the lit image is drawn.
+ * draw it, and the denoiser's views, once the lit image is drawn: the view's own record (`PathTracingState.shown`), its draw made once
+ * and reading what this image wrote there.
  */
 export function shownImage(
   rt: WebgpuPagesRuntime,
@@ -81,7 +91,8 @@ export function shownImage(
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
   { state, gpu, settings, pipelines }: SettledImage,
-  { denoiser, planned, frame, traced }: TracedPlan,
+  { denoiser, planned, frame }: Omit<TracedPlan, 'traced'>,
+  traced: 0 | 1 | undefined,
 ): PathTracedImage {
   const { counters } = state
   const run = state.run!,
@@ -90,46 +101,87 @@ export function shownImage(
     encodeErrorMips(device, encoder, pipelines, gpu, image)
   if (frame.stages.includes('normalSpace'))
     encodeNormalSpace(device, encoder, pipelines, gpu, image, cam.world)
-  const denoised = denoiser
-    ? encodeDenoise({
-        device,
-        encoder,
-        pipelines: denoisePipelinesOf(device),
-        gpu,
-        dgpu: denoiser,
-        state: state.denoise,
-        settings,
-        frame,
-        iteration: counters.iteration,
-        image,
-        exposure: preExposureOf(rt).now / run.baseExposure,
-      })
-    : undefined
-  // The display counts the sample just traced itself (its shader adds one to the sample it is given), as the reference passes the index before it moves.
-  const display = {
-    iteration: counters.iteration,
-    baseExposure: run.baseExposure,
-    preExposure: preExposureOf(rt).now,
-    image,
-    shown: denoised?.shown,
+  let denoised: ReturnType<typeof encodeDenoise> | undefined
+  if (denoiser) {
+    const input = DENOISE_IMAGE
+    input.device = device
+    input.encoder = encoder
+    input.pipelines = denoisePipelinesOf(device)
+    input.gpu = gpu
+    input.dgpu = denoiser
+    input.state = state.denoise
+    input.settings = settings
+    input.frame = frame
+    input.iteration = counters.iteration
+    input.image = image
+    input.exposure = preExposureOf(rt).now / run.baseExposure
+    denoised = encodeDenoise(input)
   }
+  // The display counts the sample just traced itself (its shader adds one to the sample it is given), as the reference passes the index before it moves.
+  const { shown } = state
+  const display = shown.display
+  display.iteration = counters.iteration
+  display.baseExposure = run.baseExposure
+  display.preExposure = preExposureOf(rt).now
+  display.image = image
+  display.shown = denoised?.shown
+  shown.device = device
+  shown.encoder = encoder
+  shown.pipelines = pipelines
+  shown.gpu = gpu
+  shown.settings = settings
+  shown.denoiser = denoiser
+  shown.views = denoised?.views
+  shown.wiper = settings.pathTracingWiperMode
   advanceCounters(counters, traced !== undefined, planned.pathTracingDenoiser ? 1 : 0)
   state.accumulating = frame.needsMoreRays || frame.denoise
-  return {
-    wiper: settings.pathTracingWiperMode,
+  return shown
+}
+
+/** What an image's denoiser is encoded from (`DenoiseImage`): one record, written by each image before it encodes. */
+const DENOISE_IMAGE = {} as { -readonly [K in keyof DenoiseImage]: DenoiseImage[K] }
+
+/** What a view's image draws once its lit image is (`PathTracedImage`), written by each: the display, the denoiser's views. */
+export interface ShownImage {
+  draw(target: GPUTextureView, depth: GPUTextureView): void
+  device: GPUDevice
+  encoder: GPUCommandEncoder
+  pipelines: PathTracingPipelines
+  gpu: PathTracingGpu
+  settings: PathTracingSettings
+  denoiser: DenoiseGpu | undefined
+  views: DenoiseViews | undefined
+  wiper: boolean
+  readonly display: { -readonly [K in keyof PathTracingDisplay]: PathTracingDisplay[K] }
+}
+
+/** A view's record of what its image draws, its draw made once. */
+export function newShownImage(): ShownImage {
+  const shown: ShownImage = {
+    device: undefined as unknown as GPUDevice,
+    encoder: undefined as unknown as GPUCommandEncoder,
+    pipelines: undefined as unknown as PathTracingPipelines,
+    gpu: undefined as unknown as PathTracingGpu,
+    settings: undefined as unknown as PathTracingSettings,
+    denoiser: undefined,
+    views: undefined,
+    wiper: false,
+    display: { iteration: 0, baseExposure: 1, preExposure: 1, image: 0, shown: undefined },
     draw: (target, depth) => {
+      const { device, encoder, pipelines, gpu, settings, display, denoiser, views } = shown
       drawPathTracingDisplay(device, encoder, pipelines, gpu, settings, display, target, depth)
-      if (denoised?.views && denoiser)
+      if (views && denoiser)
         drawDenoiseViews(
           device,
           encoder,
           denoisePipelinesOf(device),
           denoiser,
           settings,
-          denoised.views,
+          views,
           display.preExposure / display.baseExposure,
           target,
         )
     },
   }
+  return shown
 }

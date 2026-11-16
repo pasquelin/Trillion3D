@@ -19,7 +19,11 @@ import { encodeAir } from './airDepth.ts'
 import { encodeSkyTable } from '../../lighting/skyTable/skyTableEncode.ts'
 import { encodeLightGrid } from './tables.ts'
 import type { PathTracingCounters } from './restart.ts'
-import type { PathTracingGroups, createPathTracingGroups } from './encodeGroups.ts'
+import type {
+  PathTracingGroupInputs,
+  PathTracingGroups,
+  createPathTracingGroups,
+} from './encodeGroups.ts'
 import type { hitShadePipelinesOf } from './shadeHitPipelines.ts'
 import { queueListBase } from './queueWgsl.ts'
 import {
@@ -87,41 +91,44 @@ export function viewFlagsOf(settings: PathTracingSettings) {
   )
 }
 
-/** The parameters every block of the image shares (`PathTracingBlockImage`). */
+/** The parameters every block of the image shares (`PathTracingBlockImage`): one record, written by each image before its blocks. */
+const BLOCK_IMAGE = {} as { -readonly [K in keyof PathTracingBlockImage]: PathTracingBlockImage[K] }
+
 function blockImage(context: PathTracingImageContext): PathTracingBlockImage {
-  const { settings, counters, gpu, size, eye, viewInverse, baseExposure } = context
-  return {
-    inverseViewProjection: viewInverse,
-    viewProjection: context.viewProjection,
-    eye,
-    baseExposure,
-    size,
-    maxSamples: Math.max(settings.pathTracingSamplesPerPixel, 1),
-    iteration: counters.iteration,
-    temporalSeed: settings.pathTracingFrameIndependentTemporalSeed
-      ? counters.frameIndex
-      : counters.iteration,
-    maxBounces: settings.pathTracingMaxBounces,
-    misMode: settings.pathTracingMISMode,
-    samplerType: settings.pathTracingSamplerType,
-    maxPathIntensity: settings.pathTracingMaxPathIntensity,
-    approximateCaustics: settings.pathTracingApproximateCaustics,
-    backgroundAlpha: settings.pathTracingBackgroundAlpha,
-    emissive: settings.pathTracingEnableEmissive || isPayloadView(settings.pathTracingVisualize),
-    viewFlags: viewFlagsOf(settings),
-    visibleLights: settings.pathTracingVisibleLights,
-    adaptive: context.frame.adaptive,
-    lights: context.lightCount,
-    pathCapacity: gpu.tile * gpu.tile,
-    bounceLevels: gpu.bounceLevels,
-    compactionDepth: compactionDepthOf(
-      settings.pathTracingCompactionDepth,
-      settings.pathTracingMaxBounces,
-    ),
-    errorThreshold: settings.pathTracingAdaptiveSamplingErrorThreshold,
-    filterWidth: settings.pathTracingFilterWidth,
-    passRounds: context.passRounds,
-  }
+  const { settings, counters, gpu } = context
+  const image = BLOCK_IMAGE
+  image.inverseViewProjection = context.viewInverse
+  image.viewProjection = context.viewProjection
+  image.eye = context.eye
+  image.baseExposure = context.baseExposure
+  image.size = context.size
+  image.maxSamples = Math.max(settings.pathTracingSamplesPerPixel, 1)
+  image.iteration = counters.iteration
+  image.temporalSeed = settings.pathTracingFrameIndependentTemporalSeed
+    ? counters.frameIndex
+    : counters.iteration
+  image.maxBounces = settings.pathTracingMaxBounces
+  image.misMode = settings.pathTracingMISMode
+  image.samplerType = settings.pathTracingSamplerType
+  image.maxPathIntensity = settings.pathTracingMaxPathIntensity
+  image.approximateCaustics = settings.pathTracingApproximateCaustics
+  image.backgroundAlpha = settings.pathTracingBackgroundAlpha
+  image.emissive =
+    settings.pathTracingEnableEmissive || isPayloadView(settings.pathTracingVisualize)
+  image.viewFlags = viewFlagsOf(settings)
+  image.visibleLights = settings.pathTracingVisibleLights
+  image.adaptive = context.frame.adaptive
+  image.lights = context.lightCount
+  image.pathCapacity = gpu.tile * gpu.tile
+  image.bounceLevels = gpu.bounceLevels
+  image.compactionDepth = compactionDepthOf(
+    settings.pathTracingCompactionDepth,
+    settings.pathTracingMaxBounces,
+  )
+  image.errorThreshold = settings.pathTracingAdaptiveSamplingErrorThreshold
+  image.filterWidth = settings.pathTracingFilterWidth
+  image.passRounds = context.passRounds
+  return image
 }
 
 /** The groups of the accumulation, by the image of the ping-pong read, and the layouts they were made for: made once each, the
@@ -235,17 +242,29 @@ function setTrace(
   pass.setBindGroup(1, groups.trace1)
 }
 
+/** The bounce and the round `shadeClass` shades, written before each walk of the classes. */
+let shadeBounce = 0,
+  shadeRound = 0
+
+/** The hits of the class `key` of the steps' tile given their material, where its shade is compiled. */
+function shadeClass(key: number) {
+  const s = steps
+  const shade = s.context.shade.of(key).get()
+  if (!shade) return
+  const { pass, groups } = s
+  pass.setPipeline(shade)
+  pass.setBindGroup(0, groups.shade0)
+  pass.setBindGroup(1, groups.shade1, offsetOf(s, shadeBounce, shadeRound))
+  dispatchPaths(s, shadeBounce, shadeRound)
+}
+
 /** The hits of each class of surfaces given their material, then the rest of the round. */
 function shadeAndFinish(s: TileSteps, bounce: number, round: number) {
   const { pass, groups, context } = s
-  for (const key of context.classes) {
-    const shade = context.shade.of(key).get()
-    if (!shade) continue
-    pass.setPipeline(shade)
-    pass.setBindGroup(0, groups.shade0)
-    pass.setBindGroup(1, groups.shade1, offsetOf(s, bounce, round))
-    dispatchPaths(s, bounce, round)
-  }
+  shadeBounce = bounce
+  shadeRound = round
+  // Walked by a function made once: a loop over the set would make an iterator each round.
+  context.classes.forEach(shadeClass)
   pass.setPipeline(finishStageOf(context.pipelines, context.settings.pathTracingVisualize).get()!)
   pass.setBindGroup(0, groups.finish0, offsetOf(s, bounce, round))
   pass.setBindGroup(1, groups.finish1)
@@ -312,21 +331,18 @@ function encodeTile(
   s.context = s.groups = s.pass = undefined as never
 }
 
-/** The images an adaptive sample copies over from the one before. */
-const COPIED = ['radiance', 'albedo', 'normal', 'variance', 'depth'] as const
-
-/** The images of the sample before copied into this sample's, so that the pixels adaptive sampling did not trace keep what they had. */
+/** The images of the sample before copied into this sample's, so that the pixels adaptive sampling did not trace keep what they had:
+ *  each as a copy names it, made with the images (`PathTracingImages.copies`). */
 function copyUntraced(context: PathTracingImageContext, read: number, write: number) {
   const { encoder, gpu, size } = context
-  const before = gpu.images[read]!
-  const after = gpu.images[write]!
-  for (let at = 0; at < COPIED.length; at++)
-    encoder.copyTextureToTexture(
-      { texture: before[COPIED[at]!] },
-      { texture: after[COPIED[at]!] },
-      size,
-    )
+  const before = gpu.images[read]!.copies
+  const after = gpu.images[write]!.copies
+  for (let at = 0; at < before.length; at++)
+    encoder.copyTextureToTexture(before[at]!, after[at]!, size)
 }
+
+/** What the groups of an image are made of (`PathTracingGroupInputs`): one record, written by each image before its groups are asked. */
+const GROUP_INPUT = {} as { -readonly [K in keyof PathTracingGroupInputs]: PathTracingGroupInputs[K] }
 
 /**
  * The compute work of an image of the path tracer, in the order the plan gives (`planPathTracingFrame`): at a restart the lights' buffer, the light grid and the sky's table; the
@@ -406,16 +422,16 @@ export function encodePathTracingImage(context: PathTracingImageContext): 0 | 1 
     (tiles.length * (depth + 2) * PT_STEPS * PT_VIEW_STRIDE) / 4,
   )
   if (frame.adaptive && counters.iteration > 0) copyUntraced(context, read, write)
-  const groups = context.groups({
-    device,
-    gpu,
-    pipelines,
-    rays: context.rays,
-    variance: gpu.images[read]!.varianceTop,
-    resolve: context.resolve,
-    shade: context.shade,
-    clouds: context.clouds,
-  })
+  const input = GROUP_INPUT
+  input.device = device
+  input.gpu = gpu
+  input.pipelines = pipelines
+  input.rays = context.rays
+  input.variance = gpu.images[read]!.varianceTop
+  input.resolve = context.resolve
+  input.shade = context.shade
+  input.clouds = context.clouds
+  const groups = context.groups(input)
   const accumulate = accumulateGroup(context, read)
   for (let at = 0; at < tiles.length; at++) encodeTile(context, at, groups, accumulate)
   return write
