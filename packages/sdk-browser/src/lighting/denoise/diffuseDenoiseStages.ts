@@ -2,15 +2,15 @@ import {
   computeStorageTextureEntry,
   computeTextureEntry,
   computeUniformEntry,
-} from '../../../gpu/core/computeBindings.ts'
-import { layoutStagesOf } from '../../../gpu/core/computeStages.ts'
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+} from '../../gpu/core/computeBindings.ts'
+import { layoutStagesOf } from '../../gpu/core/computeStages.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import {
   DENOISE_BINDINGS as D,
   DENOISE_PARAMS_BYTES,
-} from '../../screenSpaceTracing/denoise/denoiseView.ts'
-import { inputEntries } from '../../screenSpaceTracing/pipelines.ts'
-import { SCREEN_SPACE_BINDINGS as B } from '../../screenSpaceTracing/rayCastWgsl.ts'
+} from '../screenSpaceTracing/denoise/denoiseView.ts'
+import { inputEntries } from '../screenSpaceTracing/pipelines.ts'
+import { SCREEN_SPACE_BINDINGS as B } from '../screenSpaceTracing/rayCastWgsl.ts'
 import {
   diffuseFinalWgsl,
   diffusePostFilterWgsl,

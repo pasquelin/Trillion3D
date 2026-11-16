@@ -1,52 +1,52 @@
-import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { clamp } from '../../../../../math/src/scalar/reals.ts'
-import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
-import type { EngineCamera } from '../../../camera/engineCamera.ts'
-import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
-import { preExposureOf } from '../../../post/exposure/pre.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
+import type { ShadowValues } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { preExposureOf } from '../../post/exposure/pre.ts'
 import {
   computeBufferEntry,
   computeStorageTextureEntry,
   computeTextureEntry,
   computeUniformEntry,
-} from '../../../gpu/core/computeBindings.ts'
-import { dispatchOn, layoutStagesOf } from '../../../gpu/core/computeStages.ts'
-import { idleTooLong } from '../../../gpu/core/idleKeep.ts'
-import { createRuns, namedGroups, type Runs } from '../../../gpu/core/encoderUniforms.ts'
-import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
-import { commitOnSubmit, retire } from '../../../gpu/core/frameRetire.ts'
-import { chainReady } from '../../deferred/fullscreen.ts'
-import type { SelfShadowRect } from '../firstPerson/selfShadowWindow.ts'
-import { groupFor } from '../../../gpu/bind/cachedGroup.ts'
+} from '../../gpu/core/computeBindings.ts'
+import { dispatchOn, layoutStagesOf } from '../../gpu/core/computeStages.ts'
+import { idleTooLong } from '../../gpu/core/idleKeep.ts'
+import { createRuns, namedGroups, type Runs } from '../../gpu/core/encoderUniforms.ts'
+import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { commitOnSubmit, retire } from '../../gpu/core/frameRetire.ts'
+import { chainReady } from '../deferred/fullscreen.ts'
+import type { SelfShadowRect } from '../shadows/firstPerson/selfShadowWindow.ts'
+import { groupFor } from '../../gpu/bind/cachedGroup.ts'
 import {
   inputDeps,
   inputGroupEntries,
   type ScreenSpaceInputs,
-} from '../../screenSpaceTracing/frame.ts'
+} from '../screenSpaceTracing/frame.ts'
 import {
   DENOISE_BINDINGS as D,
   DENOISE_PARAMS_BYTES,
   DENOISE_PARAMS_WORDS,
   writeDenoiseParams,
-} from '../../screenSpaceTracing/denoise/denoiseView.ts'
+} from '../screenSpaceTracing/denoise/denoiseView.ts'
 import {
   createDenoiseMeta,
   encodeDenoiseKeep,
   previousSlot,
   type DenoiseMeta,
-} from '../../screenSpaceTracing/denoise/frame.ts'
-import { denoiseKeepPipeline } from '../../screenSpaceTracing/denoise/pipelines.ts'
-import { SCREEN_SPACE_BINDINGS as B } from '../../screenSpaceTracing/rayCastWgsl.ts'
-import { SCREEN_SPACE_GROUP_SIDE } from '../../screenSpaceTracing/screenSpaceQuality.ts'
+} from '../screenSpaceTracing/denoise/frame.ts'
+import { denoiseKeepPipeline } from '../screenSpaceTracing/denoise/pipelines.ts'
+import { SCREEN_SPACE_BINDINGS as B } from '../screenSpaceTracing/rayCastWgsl.ts'
+import { SCREEN_SPACE_GROUP_SIDE } from '../screenSpaceTracing/screenSpaceQuality.ts'
 import {
   releaseBesideInputs,
   screenSpaceFrameInputs,
   screenSpaceFrameReady,
   type PreviousImage,
-} from '../../screenSpaceTracing/stage.ts'
-import { inputEntries } from '../../screenSpaceTracing/pipelines.ts'
+} from '../screenSpaceTracing/stage.ts'
+import { inputEntries } from '../screenSpaceTracing/pipelines.ts'
 import { SHADOW_DENOISE_BINDINGS as SD, type DenoiseSignalKind } from './shadowDenoiseCommonWgsl.ts'
 import { occlusionStagesOf } from './occlusionDenoiseStages.ts'
 import { shadowFinalWgsl, shadowInjestWgsl, shadowSpatialWgsl } from './shadowDenoiseSpatialWgsl.ts'
@@ -58,8 +58,8 @@ import {
   NEVER_SEEN,
   NO_CAMERA,
   previousCameraOf,
-} from '../../../frame/backend/state/previousCamera.ts'
-import { viewKey } from '../../../frame/backend/state/viewKey.ts'
+} from '../../frame/backend/state/previousCamera.ts'
+import { viewKey } from '../../frame/backend/state/viewKey.ts'
 
 /** A light whose ray-traced shadow is denoised: its key (it keeps a history), its rank in the light buffer, the rect of the image it was traced over and is denoised over (the drawn image whole by default; a local light's screen rect), the layers its trace wrote (the visibility, which the result goes back into, and the distance of the nearest blocker), and, for a sun, the layer of the suns' mask the result is taken into. */
 export interface ShadowDenoiseJob {

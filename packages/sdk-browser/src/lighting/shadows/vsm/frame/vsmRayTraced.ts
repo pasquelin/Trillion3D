@@ -10,7 +10,7 @@ import {
   type SunRayTraced,
 } from '../../rayTraced/rayTracedLocal.ts'
 import { runRayTracedShadow } from '../../rayTraced/rayTracedKit.ts'
-import { shadowDenoiseReady } from '../../denoise/shadowDenoiseFrame.ts'
+import { shadowDenoiseReady } from '../../../denoise/shadowDenoiseFrame.ts'
 import { rayTracedDenoised, rayTracedSamples } from '../../rayTraced/rayTracedLights.ts'
 import type { PerLightInputs } from '../projection/perLightPass.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'

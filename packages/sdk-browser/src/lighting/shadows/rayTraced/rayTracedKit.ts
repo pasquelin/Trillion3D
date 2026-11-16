@@ -132,7 +132,7 @@ export function releaseRayTracedGroups(gpu: { viewKey?: object }) {
  * THE RAY TRACED SHADOW KERNEL (`rayTracedWgsl.ts`) run for the light of rank `job.rank`, `job.samples` rays a pixel, into layer `job.layerBase` of `job.output` (a storage
  * array of `r32float`), over `job.rect` (the drawn image by default), the rays cast through the scene's triangles of this image
  * (`rays`: the lighting made them for it). With `job.hits` (a storage array of `r32float`, the same layer) the light's visibility is written whole there and the distance of the nearest blocker
- * beside it, for the denoiser (`../denoise/`); without it a sun's is taken into the mask by the minimum. `views` are the surfaces' views (the normals at 1, the flags at 3).
+ * beside it, for the denoiser (`../../denoise/`); without it a sun's is taken into the mask by the minimum. `views` are the surfaces' views (the normals at 1, the flags at 3).
  * Nothing while the stage compiles; whether it ran.
  */
 export function runRayTracedShadow(

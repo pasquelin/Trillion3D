@@ -16,7 +16,7 @@ import {
 import { viewRenderer } from '../backend/state/viewRenderer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { screenSpaceFrameInputs } from '../../lighting/screenSpaceTracing/stage.ts'
-import { releaseShadowDenoise } from '../../lighting/shadows/denoise/shadowDenoiseFrame.ts'
+import { releaseShadowDenoise } from '../../lighting/denoise/shadowDenoiseFrame.ts'
 import { releaseFirstPersonSelfShadow } from '../../lighting/shadows/firstPerson/selfShadow.ts'
 import { releaseRayTracedLocal } from '../../lighting/shadows/rayTraced/rayTracedLocal.ts'
 import { releaseObjectShadows } from '../../lighting/shadows/perObject/objectShadowFrame.ts'

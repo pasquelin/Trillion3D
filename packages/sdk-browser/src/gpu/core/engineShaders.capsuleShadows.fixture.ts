@@ -15,20 +15,20 @@ import {
   occlusionInjestWgsl,
   occlusionRejectionWgsl,
   occlusionTemporalWgsl,
-} from '../../lighting/shadows/denoise/occlusionDenoiseWgsl.ts'
+} from '../../lighting/denoise/occlusionDenoiseWgsl.ts'
 import {
   shadowFinalWgsl,
   shadowInjestWgsl,
   shadowSpatialWgsl,
-} from '../../lighting/shadows/denoise/shadowDenoiseSpatialWgsl.ts'
-import { shadowTemporalWgsl } from '../../lighting/shadows/denoise/shadowDenoiseTemporalWgsl.ts'
+} from '../../lighting/denoise/shadowDenoiseSpatialWgsl.ts'
+import { shadowTemporalWgsl } from '../../lighting/denoise/shadowDenoiseTemporalWgsl.ts'
 import {
   diffuseFinalWgsl,
   diffusePostFilterWgsl,
   diffusePreConvolveWgsl,
   diffuseReconstructWgsl,
   diffuseTemporalWgsl,
-} from '../../lighting/shadows/denoise/diffuseDenoiseWgsl.ts'
+} from '../../lighting/denoise/diffuseDenoiseWgsl.ts'
 import {
   objectShadowLocalShader,
   objectShadowSunShader,

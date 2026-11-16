@@ -1,9 +1,9 @@
 import type { RayTracedSkyLightSettings } from '../../../../sdk-core/src/contracts/rayTracedSkyLightOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { DIFFUSE_TARGETED_SAMPLES } from '../shadows/denoise/diffuseDenoiseWgsl.ts'
+import { DIFFUSE_TARGETED_SAMPLES } from '../denoise/diffuseDenoiseWgsl.ts'
 import { lightingPhase } from '../surfaceCache/lighting/phase.ts'
-import { diffuseDenoiseReady, encodeDiffuseDenoise } from '../shadows/denoise/shadowDenoiseFrame.ts'
+import { diffuseDenoiseReady, encodeDiffuseDenoise } from '../denoise/shadowDenoiseFrame.ts'
 import {
   releaseSkyLightDenoise,
   skyLightDenoisedOf,
@@ -38,7 +38,7 @@ export interface SkyLightDenoised {
 
 /**
  * THE DENOISER OF THE SKY LIGHT, right after the trace wrote `view.light` (the light, with the share of the rays that hit in its alpha) and `view.open` (the distance of the hits, the rays a pixel): the
- * diffuse signal of the shadow denoiser's frame (`../shadows/denoise/diffuseDenoiseWgsl.ts`) runs on them: the reconstruction up to the full resolution from the rays' grid, the pre-convolutions, the
+ * diffuse signal of the shadow denoiser's frame (`../denoise/diffuseDenoiseWgsl.ts`) runs on them: the reconstruction up to the full resolution from the rays' grid, the pre-convolutions, the
  * accumulation in time, the convolution of the history. Where the settings switch it off, or its passes are still compiling (the frames do not wait: the rays' own light is composited), the rays stand.
  */
 export function encodeSkyLightDenoise(

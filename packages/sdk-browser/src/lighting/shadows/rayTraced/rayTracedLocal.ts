@@ -7,7 +7,7 @@ import {
   releaseShadowSignal,
   trimShadowDenoise,
   type ShadowDenoiseJob,
-} from '../denoise/shadowDenoiseFrame.ts'
+} from '../../denoise/shadowDenoiseFrame.ts'
 import { idleTooLong } from '../../../gpu/core/idleKeep.ts'
 import { localMaskMerge, type LocalMaskFormat, type LocalMaskLayers } from '../localMaskMerge.ts'
 import type { SelfShadowRect } from '../firstPerson/selfShadowWindow.ts'
