@@ -5,7 +5,7 @@ import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { askedComputeStage } from '../../../gpu/core/computeStages.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
-import { retire } from '../../../gpu/core/frameRetire.ts'
+import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { FLAGS_VIEW, viewOf } from '../../../materials/surface/surfaceOutputs.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
@@ -48,6 +48,8 @@ export interface FieldPixels {
   readonly diffuse: GPUTextureView
   readonly specular: GPUTextureView
   readonly reduction: number
+  /** The bytes its textures and parameters hold: what a retire of it whole gives back (`retireDisposable`). */
+  readonly bytes: number
   /** Encodes the gather over the image, for the probes `probes` and the maps `maps`; whether it did (none while the kernel compiles or the frame lacks the surfaces or the cache). */
   encode(
     rt: WebgpuPagesRuntime,
@@ -57,6 +59,7 @@ export interface FieldPixels {
     settings: IrradianceFieldSettings,
     frame: number,
   ): boolean
+  /** Destroys them at once: given back through `retireDisposable`, with the image that may still name them. */
   dispose(): void
 }
 
@@ -190,8 +193,11 @@ export function createFieldPixels(
       dispatchGather(encoder, kernel.stage.get()!, group, reflection, reduced)
       return true
     },
+    bytes: madeBytesOf([diffuse, specular, params]),
     dispose() {
-      for (const resource of [diffuse, specular, params]) retire(device, resource)
+      diffuse.destroy()
+      specular.destroy()
+      params.destroy()
     },
   }
 }

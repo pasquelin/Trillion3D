@@ -3,7 +3,7 @@
 // works no probe whatever the bounce does, the bounce's release at its stop and the session's close
 // (`releaseBounce`), both by one rule (`releaseIrradianceField`), and the probes' sync restarts it,
 // reading no kernel of it.
-import { retire, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { retireDisposable, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import type { WebgpuBounceState } from '../../frame/backend/state/bounce.ts'
@@ -60,7 +60,7 @@ export function retireIrradianceField(hold: IrradianceFieldHold, device: GPUDevi
 export function retireFieldPixels(hold: IrradianceFieldHold, device: GPUDevice) {
   const { pixels } = hold
   hold.pixels = hold.pixelsKey = undefined
-  if (pixels) retire(device, { destroy: () => pixels.dispose() })
+  retireDisposable(device, pixels)
 }
 
 /** The cache given back, let go whole — the next image that wants one makes it anew — and what it

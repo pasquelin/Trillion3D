@@ -7,6 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 import {
   releaseIrradianceField,
@@ -69,18 +70,21 @@ test('what a kept hold lets go is retired, its making forgotten, and what it mak
   assert.deepEqual(given, ['probes', 'maps', 'pixels'], 'what the hold made after is kept')
 })
 
-test('the pixels’ gather made again goes once the image encoded is submitted', () => {
+test('the pixels’ gather made again goes once the image encoded is submitted, its bytes given back at once', () => {
   const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 1024 })
   const given: string[] = []
   const hold = {
-    pixels: { dispose: () => void given.push('pixels') },
+    pixels: { bytes: 64, dispose: () => void given.push('pixels') },
     pixelsKey: '4x4:1',
   } as unknown as IrradianceFieldHold
   const encoder = openEncoder(device, () => device.createCommandEncoder())
   retireFieldPixels(hold, device)
   assert.deepEqual([hold.pixels, hold.pixelsKey], [undefined, undefined])
+  assert.equal(ledger.room, 1024 + 64, 'its declared bytes given back to the room')
   destroyRetired(device)
   assert.deepEqual(given, [], 'the open image may bind it')
   destroyRetired(device, encoder)
   assert.deepEqual(given, ['pixels'])
+  assert.equal(ledger.room, 1024, 'counted once')
 })
