@@ -12,7 +12,7 @@ import { vsmMarkingPipes, type VsmMarkingFrame } from './markingPass.ts'
 import { vsmPixelPageMarkingWgsl } from './markingWgsl.ts'
 import { recordingMarking } from './markingRecorder.fixture.ts'
 import { vsmLayout } from './layout.ts'
-import { FROXEL_MARK_ENTRY } from './froxel/froxelMarkWgsl.ts'
+import { FROXEL_MARK_ENTRY } from '../../../modules/shadows/vsm/froxel/froxelMarkWgsl.ts'
 
 const layout = vsmLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 })
 const strands = vsmPixelPageMarkingWgsl(layout, false, false, false, 'strands')

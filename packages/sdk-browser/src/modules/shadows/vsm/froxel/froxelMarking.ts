@@ -9,8 +9,8 @@
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
 import { storageBufferCap } from '../../../../session/memory/pools.ts'
-import type { VsmBindingSpec } from '../resources.ts'
-import type { VsmComputePipe } from '../passKit.ts'
+import type { VsmBindingSpec } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmComputePipe } from '../../../../lighting/shadows/vsm/passKit.ts'
 import { FROXEL_SCENE_BINDING } from './froxelBuildWgsl.ts'
 import {
   FROXEL_LIST_HEADER_WORDS,
@@ -34,7 +34,7 @@ interface FroxelMarkView {
   water?: GPUTextureView
   view: GPUBuffer
   directLights: GPUBuffer
-  /** The shadowed lights' grid the marking pruned (`../projection/lightGridWgsl.ts`), walked as the
+  /** The shadowed lights' grid the marking pruned (`../../../../lighting/shadows/vsm/projection/lightGridWgsl.ts`), walked as the
    *  engine's light grid (`tileLights` in the shader). */
   lightGrid: GPUBuffer
   lightVsmIds: GPUBuffer

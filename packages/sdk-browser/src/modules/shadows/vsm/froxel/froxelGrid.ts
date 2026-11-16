@@ -12,7 +12,7 @@
 import { fieldLayout } from '../../../../gpu/core/fieldLayout.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { wordViews } from '../../../../gpu/core/wordViews.ts'
-import { vsmWriteDepthFromDeviceZ } from '../constants.ts'
+import { vsmWriteDepthFromDeviceZ } from '../../../../lighting/shadows/vsm/constants.ts'
 
 /** Pixels a side of a froxel's tile. */
 export const FROXEL_TILE_SIZE = 8
