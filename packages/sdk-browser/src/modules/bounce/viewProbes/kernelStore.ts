@@ -268,11 +268,7 @@ function sceneKernels(
       let maker = tracedMakers.get(key)
       if (!maker) {
         caches.sweep()
-        // The maker keeps the plain shape of the first settings to ask, never the settings: the key tells everything the kernel is made of.
-        const shape = { ...asked.shape, light }
-        maker = (programs) =>
-          madeForPrograms(traced, key, programs, () => tracedSceneKernel(device, shape, programs))
-        tracedMakers.set(key, maker)
+        tracedMakers.set(key, (maker = tracedMakerOf(device, traced, key, asked, light)))
       }
       return maker
     },
@@ -306,6 +302,21 @@ function sceneKernels(
       return kernel
     },
   }
+}
+
+/** The maker of the scene stage's kernels of `asked` for a cache stored in `light` on `device`, kept by `key` (`tracedMakerFor`), in a
+ *  function of its own: the closure's scope, made where the maker was built, was made at every ask that found the maker kept. The maker
+ *  keeps the plain shape of the first settings to ask, never the settings: the key tells everything the kernel is made of. */
+function tracedMakerOf(
+  device: GPUDevice,
+  traced: KernelCaches['traced'],
+  key: string,
+  asked: ShapeOf,
+  light: LightAtlasFormat,
+) {
+  const shape = { ...asked.shape, light }
+  return (programs: SceneMaskPrograms) =>
+    madeForPrograms(traced, key, programs, () => tracedSceneKernel(device, shape, programs))
 }
 
 /** What kernels asked of a device answer to (`askerOf`). */
@@ -444,17 +455,28 @@ function assemble(
     else if (!entry.kernel) compiling = true
   }
   if (missing) {
-    caches.sweep()
-    startKernels(
-      device,
-      caches,
-      parts.filter((part) => !caches.kernels.has(part.key)),
-      askedBy(device),
-    )
+    startMissing(device, caches, parts, askedBy)
     return undefined
   }
   if (compiling) return undefined
   return madeSet(caches, asked, parts)
+}
+
+/** The kernels of `parts` not kept yet, asked of `device` (`assemble`), in a function of its own: the scope of the filter's closure, made
+ *  where it was built, was made at every ask of a set that compiles. */
+function startMissing(
+  device: GPUDevice,
+  caches: KernelCaches,
+  parts: readonly SetPart[],
+  askedBy: (device: GPUDevice) => Asker,
+) {
+  caches.sweep()
+  startKernels(
+    device,
+    caches,
+    parts.filter((part) => !caches.kernels.has(part.key)),
+    askedBy(device),
+  )
 }
 
 /** The set of `asked` once every kernel of its `parts` is made, kept by its key. */
