@@ -9,7 +9,7 @@ import type { VehicleInput } from '../../../../../sdk-core/src/physics/index.ts'
 import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
-import type { Pawn, PawnInput } from '../../../modules/pawn/engine.ts'
+import type { Pawn, PawnInput } from '../../../modules/pawn/index.ts'
 
 /** Numbers rounded to the micrometre. */
 const round = (values: ArrayLike<number>) =>

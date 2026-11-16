@@ -25,7 +25,7 @@ export interface LocalFogGpu {
 }
 
 /** The label of the buffer of the lists (`useLocalFogTiles`). */
-export const LOCAL_FOG_TILES_LABEL = 'Trillion3D fog local volumes tiles'
+const LOCAL_FOG_TILES_LABEL = 'Trillion3D fog local volumes tiles'
 
 /** The state the view holds for the lists, made at the first image that needs it. */
 export const localFogGpuOf = (gpu: Pick<WebgpuGpuState, 'localFog'>): LocalFogGpu =>

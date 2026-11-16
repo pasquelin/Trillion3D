@@ -10,8 +10,11 @@ import { LOCAL_FOG_SLOT } from '../../lighting/fog/localLayout.ts'
 import { HEIGHT_FOG_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { FakeBuffer } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { LOCAL_FOG_TILES_LABEL } from '../../frame/render/localFogGpu.ts'
 import { at } from './localFogView.fixture.ts'
+
+/** The label of the buffer of the local volumes' lists over each tile (`useLocalFogTiles`), written
+ *  here: an export of the renderer's that a fixture alone reads is dead (`check:unused`). */
+const TILES = 'Trillion3D fog local volumes tiles'
 
 /** Whether a buffer or texture the device made is one the fog's code holds for the session, by
  *  its label (`Trillion3D fog …`): the volume's frame, grid, static and traced terms, voxelisation,
@@ -45,7 +48,7 @@ export function fogSession(
     published: () => session.rt.gpu.localFog?.plan.count,
     /** The buffers of the lists the device made and has not destroyed. */
     liveTiles: () =>
-      gpu.buffers.filter((buffer) => buffer.label === LOCAL_FOG_TILES_LABEL && !gpu.destroyed.includes(buffer))
+      gpu.buffers.filter((buffer) => buffer.label === TILES && !gpu.destroyed.includes(buffer))
         .length,
     /** The buffers and textures of the fog's code the device made and has not destroyed. */
     held: () =>

@@ -469,7 +469,7 @@ export function releaseHairView(gpu: { viewKey?: object }) {
  *  view's and the persistent views' (`releaseEveryView`), and the debug views' passes, each retired
  *  with the image that may still name it, the file's read under way left to land on nothing.
  *  Whether it held any. */
-export function releaseHairStrands(rt: Pick<WebgpuPagesRuntime, 'hair' | 'gpu' | 'views'>) {
+function releaseHairStrands(rt: Pick<WebgpuPagesRuntime, 'hair' | 'gpu' | 'views'>) {
   let held = !!rt.hair
   held = releaseEveryView(rt, releaseHairView) || held
   held = disposeHairDebug(rt) || held
