@@ -2,8 +2,8 @@
 // `shadowsOn`): off, no light takes a shadow and the row wants nothing — the image of
 // `shadowQuality: 0`; before the first image the word alone decides, as the preparation waits for
 // the code; after it, the shadows swap in only once the code landed the maps' programs, and a stop
-// forgets them; the code's ask lands them at once before the first image, the preparation having
-// made them.
+// forgets them; a preparation whose view may draw a shadow lands them, any other session's code's
+// ask lands them off the frame once they are made.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -19,6 +19,8 @@ import {
 import { SHADOWS_SLOT } from './engine.ts'
 import { createShadowsGate } from './world/engine.ts'
 import { askShadowPrograms } from './life.ts'
+import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { prepareShadowPipelines } from '../../frame/prepare/lights.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** A session as the gate reads it: its world's word, its shadow quality, its view's mode, its
@@ -59,7 +61,7 @@ test("before the first image the word alone decides; after it, the maps' program
   assert.equal(shadowsOn(rt), false, 'a stop forgets them')
 })
 
-test("the code's ask before the first image lands the programs the preparation makes, and none where the view draws no shadow", () => {
+test("the code's ask asks none where the view draws no shadow; before the first image, a session its preparation did not land is landed off the frame", async () => {
   const raw = runtimeOf()
   ;(raw.run as { diagnostic: string }).diagnostic = 'clusters'
   askShadowPrograms(raw, raw.gpu.device!)
@@ -67,9 +69,32 @@ test("the code's ask before the first image lands the programs the preparation m
   const off = runtimeOf(false)
   askShadowPrograms(off, off.gpu.device!)
   assert.equal(shadowsLanded(off.lights), false, 'the module off asks none')
+  // Opened with the module off, turned on while it loads: its preparation made no program.
   const rt = runtimeOf()
+  Object.assign(rt.run, { gate: { resourcesChanged: () => {} } })
   askShadowPrograms(rt, rt.gpu.device!)
-  assert.equal(shadowsLanded(rt.lights), true)
+  assert.equal(shadowsLanded(rt.lights), false, 'not landed before its programs')
+  await new Promise((done) => setImmediate(done))
+  assert.equal(shadowsLanded(rt.lights), true, 'landed once they were made')
+})
+
+test("a preparation whose view may draw a shadow lands the maps' programs it made; one whose view draws none lands none", async () => {
+  const served = servedFamily('shadows', async () => ({ passSlot: {}, prepareVsmPipelines: () => [] }))
+  try {
+    served.open()
+    await served.demand.load()
+    const raw = runtimeOf()
+    ;(raw.run as { diagnostic: string }).diagnostic = 'clusters'
+    Object.assign(raw.lights, { pageLayout: {} })
+    await prepareShadowPipelines(raw, raw.gpu.device!)
+    assert.equal(shadowsLanded(raw.lights), false, 'a raw view')
+    const rt = runtimeOf()
+    Object.assign(rt.lights, { pageLayout: {} })
+    await prepareShadowPipelines(rt, rt.gpu.device!)
+    assert.equal(shadowsLanded(rt.lights), true)
+  } finally {
+    served.restore()
+  }
 })
 
 test("an ask after the first image whose programs cannot be listed lands all the same, off the frame, told once: the frames ask them where they are first used", async () => {
