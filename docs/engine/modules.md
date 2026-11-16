@@ -40,8 +40,8 @@ world's guides, `GuidesLife`, made with the world's parts over its guide set; th
 world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of
 its subsurface scattering and the life of its sampled lighting, each a `SlotLife` (`createSlotLife`, the one life of a module behind a
 row of the pass slots), made
-with the world's parts over its gate; the compiler's
-hold nothing, a world holding none of it). The
+with the world's parts over its gate; the stop of the world's ragdoll fits, `CompilerLife`
+(`createCompilerLife`), made with its modules). The
 manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
 volumes, the decals, the subsurface scattering) runs from the world's creation, its start building
@@ -70,7 +70,7 @@ WebAssembly and no code fetched, the terrain no component built, the audio no vo
 context and no code fetched, the animation nothing advanced and nothing waited for, the effects no
 pass drawn, nothing of theirs on the GPU and no code fetched, the benchmark no run, no worker and
 no code fetched, the guides nothing drawn nor picked, no guide pass and no code fetched, the path
-tracing no view traced, no accumulation, target, table or pipeline of it and no code fetched, the compiler nothing, a world holding none of it, the volumes no pass, program
+tracing no view traced, no accumulation, target, table or pipeline of it and no code fetched, the compiler no fit under way — the page keeps the compiler's module once compiled —, the volumes no pass, program
 nor per-view state, no file read and no code fetched, the decals none laid nor added, no program,
 no uniform and no code fetched, the subsurface scattering no pass, nothing of it on the GPU and no
 code fetched, the sampled lighting no pass, no history, no program and no code fetched, the lights
@@ -412,22 +412,27 @@ shadow maps' marking reads, the fog's volume, and the translucency volume's cell
 strands' draws its code lends as it loads), `kit.fixture.ts` the tests' and the shader texts' (its
 passes' programs, its code as its family loads it).
 
-The compiler keeps it so (`compiler/fitGate.ts`, `refuseFitOff` and `compilerForFit`): the model
-compiler run in the page — the `browserCompiler` family, its host and thread workers,
-`trillion3d-compiler.wasm` —, fetched by the first `prepareInBrowser`, `listNodesInBrowser` or
-ragdoll's fit (`ragdoll.refit`, `ragdoll.fitPart`). A world holds none of it: the compiled module
-is the page's, kept by its address (`pageCompile.ts`), and each run's workers are its call's,
-ended with it; so its hooks make and release nothing, and its start fetches nothing. The one call
-that names a world's object is the ragdoll's fit: on a root under the scene of a world whose
+The compiler keeps it so (`compiler/fitGate.ts`, `refuseFitOff`, `compilerForFit` and
+`createCompilerLife`): the model compiler run in the page — the `browserCompiler` family, its host
+and thread workers, `trillion3d-compiler.wasm` —, fetched by the first `prepareInBrowser`,
+`listNodesInBrowser` or ragdoll's fit (`ragdoll.refit`, `ragdoll.fitPart`). A world holds of it
+only the stop of its fits under way (`CompilerLife`): the compiled module is the page's, kept by
+its address once compiled (`pageCompile.ts`) whatever any world's module says, and each run's
+workers are its call's, ended with it; its start makes a new stop and fetches nothing. The one
+call that names a world's object is the ragdoll's fit: on a root under the scene of a world whose
 module is off (`worldOfScene`), it is refused (`MODULE_OFF`) before the ragdolls' family is asked,
-and again as the ragdolls' code and the compiler's arrive, the module switched off meanwhile; a run
-already under way goes on to its end, its answer data that holds nothing. A root under no world's
-scene, or under one whose module runs, is fitted. `prepareInBrowser` and `listNodesInBrowser` name
-no world: no world's switch refuses them, and no switch of the page's stands beside the worlds' —
-a host that left the module's files out, for a project that switched it off, has them reject as a
-family that does not come (`FAMILY_LOAD_FAILED`). Its folder stays where the native build writes
+and again as the ragdolls' code and the compiler's arrive; then it runs under the world's stop
+joined with the page's own signal, so the module switched off while the compiler's WebAssembly is
+fetched and compiled, or while its workers run, refuses it at once with the same refusal — no host
+started, or the host told to stop and ended past its grace —, never told as a cancelled fit. A world
+disposed stops none: its scene names no world from then on, and a fit under way ends as one under
+no world's scene. A root under no world's scene, or under one whose module runs, is fitted.
+`prepareInBrowser` and `listNodesInBrowser` name no world: no world's switch refuses them, and no
+switch of the page's stands beside the worlds' — a host that left the module's files out, for a
+project that switched it off, makes them fail with `FAMILY_LOAD_FAILED`, as a family that does not
+come. Its folder stays where the native build writes
 its WebAssembly (`sdk-browser/src/compiler/`); its doors: `index.ts` the page's names, `engine.ts`
-the fit's gate and the types a fit takes, `kit.fixture.ts` a world of its own modules for tests.
+the fit's gate, its life and the types a fit takes, `kit.fixture.ts` a world of its own modules for tests.
 
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
