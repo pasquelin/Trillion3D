@@ -16,7 +16,13 @@ import {
   type PathTracingBlockImage,
 } from './blocks.ts'
 import { PT_STATE_BYTES } from './pathWgsl.ts'
-import { advanced, restartReason, restarted, runOf, type PathTracingInputs } from './restart.ts'
+import {
+  advanceCounters,
+  restartCounters,
+  restartReason,
+  runOf,
+  type PathTracingInputs,
+} from './restart.ts'
 import { PT_PASS_ROUNDS, PT_VIEW, PT_VIEW_STRIDE } from './viewWgsl.ts'
 import { tileSideOf, tilesOf } from './gpuState.ts'
 import { queueListBase, queueWords } from './queueWgsl.ts'
@@ -27,7 +33,9 @@ const inputs = (options = {}, over: Partial<PathTracingInputs> = {}): PathTracin
   scene: 1,
   lights: 1,
   camera: [1, 0, 0, 0, 0, 1],
-  sky: 'none',
+  sky: [],
+  air: 0,
+  clouds: 'none',
   cutBy: NO_SCENE_MASKS,
   cutoutRevision: 0,
   exposure: 1,
@@ -43,7 +51,9 @@ test('an image continues the run it is the same view of, and starts over for wha
   assert.equal(restartReason(run, inputs({}, { size: [641, 480] })), 'size')
   assert.equal(restartReason(run, inputs({}, { scene: 2 })), 'scene')
   assert.equal(restartReason(run, inputs({}, { lights: 2 })), 'lights')
-  assert.equal(restartReason(run, inputs({}, { sky: '1,1,1,1' })), 'sky')
+  assert.equal(restartReason(run, inputs({}, { sky: [1, 1, 1, 1] })), 'sky')
+  assert.equal(restartReason(run, inputs({}, { air: 2 })), 'sky')
+  assert.equal(restartReason(run, inputs({}, { clouds: 'other' })), 'sky')
   assert.equal(restartReason(run, inputs({}, { cutoutRevision: 1 })), 'cutout')
   assert.equal(
     restartReason(run, inputs({}, { cutBy: [{ key: 'a' }] as unknown as SceneMaskPrograms })),
@@ -70,19 +80,27 @@ test('the denoiser, the bar and the wiper do not restart; the exposure does only
   assert.equal(restartReason(run, inputs({}, { exposure: 1 / 17 })), 'exposure')
 })
 
-test('a restart resets the sample and keeps the frame index; a traced image counts one in both', () => {
+test('a restart resets the sample and keeps the frame index; a traced image counts one in both, in place', () => {
+  const restarted = { iteration: 7, frameIndex: 40, lastDenoiserMode: 1 }
+  restartCounters(restarted)
+  assert.deepEqual(restarted, { iteration: 0, frameIndex: 40, lastDenoiserMode: 1 })
   const counters = { iteration: 7, frameIndex: 40, lastDenoiserMode: 1 }
-  assert.deepEqual(restarted(counters), {
-    iteration: 0,
-    frameIndex: 40,
-    lastDenoiserMode: 1,
-  })
-  assert.deepEqual(advanced(counters, true, 0), {
-    iteration: 8,
-    frameIndex: 41,
-    lastDenoiserMode: 0,
-  })
-  assert.equal(advanced(counters, false, 1).iteration, 7)
+  advanceCounters(counters, true, 0)
+  assert.deepEqual(counters, { iteration: 8, frameIndex: 41, lastDenoiserMode: 0 })
+  advanceCounters(counters, false, 1)
+  assert.deepEqual(counters, { iteration: 8, frameIndex: 41, lastDenoiserMode: 1 })
+})
+
+test('a run holds copies: inputs written in place by the next image are compared, not shared', () => {
+  const camera = new Float64Array([1, 0, 0, 0, 0, 1])
+  const sky = new Float64Array([0.5, 0.25])
+  const base = inputs({}, { camera, sky })
+  const run = runOf(base)
+  camera[5] = 2
+  assert.equal(restartReason(run, base), 'camera')
+  camera[5] = 1
+  sky[0] = 0.75
+  assert.equal(restartReason(run, base), 'sky')
 })
 
 test('a block holds the image’s numbers at the offsets of the layout, a stride apart, the bounce and the blend factor its own', () => {

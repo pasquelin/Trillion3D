@@ -21,7 +21,7 @@ import {
 } from './frameState.ts'
 import { followRun, type SettledImage } from './frameRun.ts'
 import { noteTraceRefusal } from './ownRays.ts'
-import { advanced } from './restart.ts'
+import { advanceCounters } from './restart.ts'
 
 const device = {} as GPUDevice
 const SETTINGS = resolveSettings(PATH_TRACING_RULES, { pathTracing: true })
@@ -57,7 +57,7 @@ function image(rt: WebgpuPagesRuntime, cam: EngineCamera, size: [number, number]
   const rays = { sceneTrace: { cutoutRevision: () => 0 } }
   const settled = { state, settings: SETTINGS, size, air: false, sky: false, rays }
   followRun(rt, cam, settled as unknown as SettledImage, NO_SCENE_MASKS)
-  state.counters = advanced(state.counters, true, 0)
+  advanceCounters(state.counters, true, 0)
   state.accumulating = state.counters.iteration < SETTINGS.pathTracingSamplesPerPixel
   return state
 }
