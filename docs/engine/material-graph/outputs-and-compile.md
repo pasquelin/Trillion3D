@@ -70,6 +70,31 @@ stage's sixteen; textures: the colour slots of `Slots`, of the atlas's `MAX_TILE
 graph is drawn: the one written, an instance's own else its nearest parent's, else its first node's
 default) load the `materialGraph` family (`graphCode.ts`), so the compiler stays out of the CDN core.
 
+**The compiler on demand** (`graphCompiler.ts`). The passes that compile a graph they draw — a
+surface's program, the post-process pass, the light functions' atlas, the fog's voxels, the
+heterogeneous volumes, the decals — reach the compiler through one door, `compileHeld`, which reads
+it from the `materialGraph` family: a page whose scene holds no graph never downloads it. No compile
+is reached while it is absent (`compilerAbsent`) — on its way, or its round refused and the pause
+before the next running —, since `compileKept` keeps what a compile throws as the graph's refusal:
+- A session's preparation starts its round where its scene holds a graph and waits for that round
+  before it reads a surface (`graphsArriving`), so its first image wears every graph; an object
+  joining waits for it before its classes are read (`classGate.ts`).
+- A surface read while it is absent has no program (`programOf` gives none): a graph written in
+  place keeps the record and rows the surface wore, a surface first read is read as one with no
+  graph (`compilerHolds`); each is written again at the first follow after it arrived, held as any
+  write in place is while its classes compile, and the scene moves in place once its rows took it.
+- The post-process materials, the light functions' slots, the decals, the fog's voxels and the
+  heterogeneous volumes draw without their graph meanwhile.
+- Its round is followed at each frame's entry (`askGraphCompiler`) as a pass slot's code is: waited
+  for at the preparation, swapped in after it; a runtime is told of its arrival from its first
+  frame on, so a view at rest that a pass asked it from is drawn again.
+- A family's refusal is never a graph's: the round refused is told once on the world's error
+  channel (`FAMILY_LOAD_FAILED`, `familyRefusals`), the preparation goes on, nothing is kept nor named of the graph, no round
+  is asked within the pause, and the first ask after it starts the round that compiles it.
+
+The tests that compile a graph with no session hold the compiler first
+(`materials/graph/compilerHeld.fixture.ts`, imported first by each).
+
 **The values** a compiled function reads are one uniform `MgValues`: `v`, a `vec4f` per parameter
 name (a scalar reads `.x`), then `t`, the colour-atlas slot of each texture, four to a `vec4u`
 (`materials/graph/layout.ts`, `Slots`). `Slots.fill(graph, buffer, offset, slotOf)` writes them;

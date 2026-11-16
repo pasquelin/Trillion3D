@@ -4,6 +4,13 @@
   value for) raises `INVALID_MATERIAL` naming the node (`details.node`); `material.check` lists
   every node refused before a world draws it
   ([Checking a graph, its cost and its nodes](check-and-cost.md)).
+- **The compiler not here yet is no refusal.** A world fetches the compiler as its scene first holds
+  a graph; its first image waits for that download, so it wears every graph. A graph that comes to a
+  world while the compiler is still on its way — or after its download failed
+  (`FAMILY_LOAD_FAILED` on `world.diagnostic.error`, once a try) — is drawn as a material with no
+  graph is, a surface written in place keeping what it wore; nothing is said of the graph, and the
+  next try that brings the compiler draws it. The engine tries again, ten seconds after a failed
+  try at the earliest, at the next image that wants it.
 - A light function whose graph is refused is drawn from its parameters, as one with no graph is, and
   the engine names the refusal once (`light-function-graph-refused`) and says it as below.
 - **A graph the pass refuses** (a node or output it cannot compile) is said by name, and the
