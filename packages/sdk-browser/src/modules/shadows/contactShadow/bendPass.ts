@@ -23,10 +23,21 @@ const KERNELS = [0, 1, 2].map((mode) =>
   autoKernel(`${LABEL} mode ${mode}`, BEND_WGSL, BEND_ENTRY, { INTENSITY_MODE: mode }),
 )
 
-/** The kernels of the three modes as the stages a frame waits for before it runs the screen-space march. */
-export const bendStages = (device: GPUDevice) => KERNELS.map((kernel) => kernel(device))
+/** The kernels of the three modes as the stages a frame waits for before it runs the screen-space march: one list a device, made once. */
+export const bendStages = oncePerDevice((device: GPUDevice) =>
+  KERNELS.map((kernel) => kernel(device)),
+)
 
-/** What a device holds for the march: the parameters of its dispatches, a slot each. */
+/** The group a slot of the parameters is bound through, kept while the kernel and the textures it names stay. */
+interface SlotGroup {
+  kernel: GPUComputePipeline
+  depth: GPUTextureView
+  flags: GPUTextureView
+  output: GPUTextureView
+  group: GPUBindGroup
+}
+
+/** What a device holds for the march: the parameters of its dispatches, a slot each, and the group of each slot. */
 interface BendState {
   params: GPUBuffer
   stride: number
@@ -34,6 +45,7 @@ interface BendState {
   words: Int32Array<ArrayBuffer>
   /** The next free slot of the parameters: each light of a frame takes its own, the buffer being written before the encoder is submitted. */
   cursor: number
+  readonly groups: (SlotGroup | undefined)[]
 }
 
 /** The slots of the parameters, a light taking up to `BEND_MAX_DISPATCHES` of them: 32 lights a frame before the ring turns. */
@@ -47,8 +59,57 @@ const stateOf = oncePerDevice((device: GPUDevice): BendState => {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
   const data = new ArrayBuffer(stride * BEND_MAX_DISPATCHES)
-  return { params, stride, floats: new Float32Array(data), words: new Int32Array(data), cursor: 0 }
+  return {
+    params,
+    stride,
+    floats: new Float32Array(data),
+    words: new Int32Array(data),
+    cursor: 0,
+    groups: [],
+  }
 })
+
+/** The group of slot `slot` over `inputs`' textures for `kernel`: the held one where it names them, else made again (the
+ *  kernel's layout asked then: each ask of an automatic layout answers a new object). */
+function slotGroup(
+  device: GPUDevice,
+  state: BendState,
+  kernel: GPUComputePipeline,
+  slot: number,
+  inputs: BendInputs,
+) {
+  const held = state.groups[slot]
+  if (
+    held?.kernel === kernel &&
+    held.depth === inputs.depth &&
+    held.flags === inputs.flags &&
+    held.output === inputs.output
+  )
+    return held.group
+  const group = device.createBindGroup({
+    label: LABEL,
+    layout: kernel.getBindGroupLayout(0),
+    entries: [
+      {
+        binding: BEND_BINDING.params,
+        resource: { buffer: state.params, offset: slot * state.stride, size: BEND_PARAMS.words * 4 },
+      },
+      { binding: BEND_BINDING.depth, resource: inputs.depth },
+      { binding: BEND_BINDING.flags, resource: inputs.flags },
+      { binding: BEND_BINDING.output, resource: inputs.output },
+    ],
+  })
+  state.groups[slot] = {
+    kernel,
+    depth: inputs.depth,
+    flags: inputs.flags,
+    output: inputs.output,
+    group,
+  }
+  return group
+}
+
+const PASS: GPUComputePassDescriptor = { label: LABEL }
 
 /** The settings of the march (`contactShadowMethod` 1): the view's (`ContactShadowView`) with the unit of the fade in metres. */
 export interface BendSettings {
@@ -60,13 +121,17 @@ export interface BendSettings {
   fadeLength: number
 }
 
-/** The march's settings from the view's (`ContactShadowView`): the fade's depths in metres. */
-export const bendSettingsOf = (view: ContactShadowView): BendSettings => ({
-  mode: view.contactShadowIntensityMode as BendIntensityMode,
-  surfaceThickness: view.contactShadowSurfaceThickness,
-  fadeStart: view.contactShadowIntensityFadeStart / CENTIMETRES_PER_METRE,
-  fadeLength: view.contactShadowIntensityFadeLength / CENTIMETRES_PER_METRE,
-})
+/** The march's settings, written again at each read (`bendSettingsOf`): an image's marches read them before the next. */
+const settings: BendSettings = { mode: 0, surfaceThickness: 0, fadeStart: 0, fadeLength: 0 }
+
+/** The march's settings from the view's (`ContactShadowView`): the fade's depths in metres, written into one record. */
+export function bendSettingsOf(view: ContactShadowView): BendSettings {
+  settings.mode = view.contactShadowIntensityMode as BendIntensityMode
+  settings.surfaceThickness = view.contactShadowSurfaceThickness
+  settings.fadeStart = view.contactShadowIntensityFadeStart / CENTIMETRES_PER_METRE
+  settings.fadeLength = view.contactShadowIntensityFadeLength / CENTIMETRES_PER_METRE
+  return settings
+}
 
 /** What a march reads and writes. */
 export interface BendInputs {
@@ -141,32 +206,13 @@ export function encodeBendContactShadow(
   const first = state.cursor
   state.cursor += used
   device.queue.writeBuffer(state.params, first * stride, state.floats, 0, (used * stride) / 4)
-  const pass = encoder.beginComputePass({ label: LABEL })
+  const pass = encoder.beginComputePass(PASS)
   pass.setPipeline(kernel)
-  const layout = kernel.getBindGroupLayout(0)
-  list.dispatches.forEach((dispatch, k) => {
-    pass.setBindGroup(
-      0,
-      device.createBindGroup({
-        label: `${LABEL} ${k}`,
-        layout,
-        entries: [
-          {
-            binding: BEND_BINDING.params,
-            resource: {
-              buffer: state.params,
-              offset: (first + k) * stride,
-              size: BEND_PARAMS.words * 4,
-            },
-          },
-          { binding: BEND_BINDING.depth, resource: inputs.depth },
-          { binding: BEND_BINDING.flags, resource: inputs.flags },
-          { binding: BEND_BINDING.output, resource: inputs.output },
-        ],
-      }),
-    )
-    pass.dispatchWorkgroups(dispatch.groups[0], dispatch.groups[1], dispatch.groups[2])
-  })
+  for (let k = 0; k < used; k++) {
+    const { groups } = list.dispatches[k]!
+    pass.setBindGroup(0, slotGroup(device, state, kernel, first + k, inputs))
+    pass.dispatchWorkgroups(groups[0], groups[1], groups[2])
+  }
   pass.end()
   return true
 }
