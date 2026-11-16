@@ -40,9 +40,12 @@ export function tradeSet(
   tradeView(rt.vis, into.vis, next.vis, VIEW_VIS_KEYS)
 }
 
-/** Destroys the targets `gpu` and `vis` hold — the runtime's groups or a set's —, their members
- *  emptied. */
-export function releaseSet(gpu: TargetSet['gpu'], vis: TargetSet['vis']) {
+/** Destroys the targets `gpu` and `vis` hold — the runtime's groups, whose GPU group holds the
+ *  view's key (`viewKey`), or a set's —, their members emptied. */
+export function releaseSet(
+  gpu: TargetSet['gpu'] & Pick<WebgpuGpuState, 'viewKey'>,
+  vis: TargetSet['vis'],
+) {
   const textures = [gpu.colorTexture, gpu.depthTexture, gpu.hdrTexture, gpu.feedbackTexture]
   if (gpu.displayTexture !== gpu.colorTexture) textures.push(gpu.displayTexture)
   for (const texture of [...textures, vis.visTexture]) texture?.destroy()
