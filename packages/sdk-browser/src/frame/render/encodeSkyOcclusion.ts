@@ -9,7 +9,10 @@ import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.t
 import type { DistanceFieldScene } from '../../lighting/distanceField/scene.ts'
 import { screenProbesCast } from '../../lighting/bounce/screen/cast.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
+import { viewOf } from '../../materials/surface/surfaceOutputs.ts'
+import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { frameRecord, type Written } from '../frameRecord.ts'
 import { wantsContractLighting } from '../prepare/lit.ts'
 
 /** What the gates hand: the distance fields, the sky light and the occlusion's settings. */
@@ -20,6 +23,26 @@ interface SkyOcclusionGate {
 }
 
 const values = {} as DistanceFieldOcclusionValues
+
+/** What a gate that holds hands (`skyOcclusionGate`), its settings with it: written in place at
+ *  each ask and read by the caller at once. */
+const held = frameRecord<Written<SkyOcclusionGate>>({
+  scene: undefined as unknown as DistanceFieldScene,
+  part: undefined as unknown as SkyLightPart,
+  settings: {} as DistanceFieldOcclusionSettings,
+})
+
+/** The place of the normals in the surfaces' views. */
+const NORMALS_VIEW = viewOf('normalRough')
+
+/** What the frame gives the occlusion (`sourcesOf`), written in place at each ask and read by the
+ *  caller at once. */
+const sources = frameRecord({
+  device: undefined as unknown as GPUDevice,
+  depth: undefined as unknown as HizDepth,
+  normals: undefined as unknown as GPUTextureView,
+  vectors: undefined as GPUTextureView | undefined,
+})
 
 /**
  * WHETHER THE SKY LIGHT IS OCCLUDED BY THE DISTANCE FIELDS THIS IMAGE, the gate: the view is the main one
@@ -44,11 +67,14 @@ export function skyOcclusionGate(
     return undefined
   const settings = resolveDistanceFieldOcclusion(
     resolveSettingsInto(DISTANCE_FIELD_OCCLUSION_RULES, rt.context, values),
+    held.settings,
   )
   if (!settings.allowed) return undefined
   if (volumetric && (!light.castVolumetricShadow || !perspective)) return undefined
   if (volumetric && !rt.distanceFields!.settings.globalDistanceField) return undefined
-  return { scene, part, settings }
+  held.scene = scene
+  held.part = part
+  return held
 }
 
 /** The global distance field the fog's samples find the sky's visibility in, where the fog's gate holds
@@ -67,14 +93,17 @@ export function skyOcclusionPlanned(rt: WebgpuPagesRuntime) {
 }
 
 /** What the frame gives the occlusion that it draws from: the depth pyramid this image built, the surfaces' normals,
- *  the vectors of motion the velocity stage measured; none while the frame lacks the first two. */
+ *  the vectors of motion the velocity stage measured; none while the frame lacks the first two. Written in place (`sources`). */
 export function sourcesOf(rt: WebgpuPagesRuntime, drawn = true) {
   const { gpu, vis, run } = rt
   const depth = vis.gpuHiz?.depth()
-  const normals = gpu.surfaces?.views()[1]
+  const normals = gpu.surfaces?.views()[NORMALS_VIEW]
   if (!gpu.device || !depth || !normals || (drawn && !run.depthDrawn)) return undefined
   if (!wantsContractLighting(rt) || !drawsLit(run.diagnostic)) return undefined
   const { velocity } = gpu
-  const vectors = velocity?.active && velocity.measured ? velocity.vectors : undefined
-  return { device: gpu.device, depth, normals, vectors }
+  sources.device = gpu.device
+  sources.depth = depth
+  sources.normals = normals
+  sources.vectors = velocity?.active && velocity.measured ? velocity.vectors : undefined
+  return sources
 }
