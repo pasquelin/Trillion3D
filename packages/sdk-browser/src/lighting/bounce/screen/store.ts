@@ -53,6 +53,11 @@ export interface ScreenProbeStore {
   noCache(device: GPUDevice, light: LightAtlasFormat): NoCache
   /** What the kernels bind for the poses of the cut where the image holds none: a texel of zero. */
   noPoses(device: GPUDevice): GPUTextureView
+  /** What the bounce's stop gives back of the store, which the lighting keeps (`releaseBounce`): the
+   *  meshes' grid the probes culled the meshes to, let go and made anew by the next image that culls
+   *  them. Answers what destroys what was let go, for the stop to retire with the image that may
+   *  still name it; none where nothing was made. */
+  release(): (() => void) | undefined
   dispose(): void
 }
 
@@ -80,10 +85,16 @@ export function createScreenProbeStore(
     noVectors: stands.vectors,
     noCache: stands.cache,
     noPoses: stands.poses,
+    release() {
+      const grid = store.meshes.grid.view
+      store.meshes = newMeshStageState()
+      return grid?.dispose
+    },
     dispose() {
       store.fieldOcclusion?.dispose()
       store.fieldOcclusion = undefined
       store.kernels?.dispose()
+      store.meshes.grid.view?.dispose()
       store.meshes = newMeshStageState()
       store.inputs = undefined
       stands.dispose()
