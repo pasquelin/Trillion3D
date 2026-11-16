@@ -85,6 +85,47 @@ interface ShapeOf {
   stageKeys?: Map<LightAtlasFormat, Map<string, string>>
 }
 
+/** The screen probes' kernels a store keeps for the device that owns it (`ScreenProbeStore.kernels`),
+ *  each compiled once for what its code depends on, off the frame, the image drawn without the
+ *  probes while they compile. */
+export interface ScreenProbeKernelStore {
+  /** The kernels `settings` need on `device`, asked of it off the frame, for a radiance cache whose final maps are stored in the format `light`, with those of the overflow tiles where the view holds several
+   *  closures a pixel (`overflow`): none while any is compiling or refused. */
+  kernelsFor(
+    device: GPUDevice,
+    settings: ScreenProbeSettings,
+    light: LightAtlasFormat,
+    overflow?: boolean,
+  ): ScreenProbeKernels | undefined
+  /** The kernel that casts the scene stage of `settings` through the scene's triangles on `device`, compiled off the frame on the first ask and read once `ready`, as the mask hold takes it
+   *  (`maskHold.use`): the one function for the device, the settings' shape and the light, not one an image. */
+  tracedMakerFor(
+    device: GPUDevice,
+    settings: ScreenProbeSettings,
+    light: LightAtlasFormat,
+  ): (programs: SceneMaskPrograms) => TracedSceneKernel
+  /** What tells apart the kernels `tracedMakerFor` makes for `settings` and `light`, whatever the programs. */
+  tracedKeyOf(settings: ScreenProbeSettings, light: LightAtlasFormat): string
+  /** The kernel of the meshes' fields stage (`traceMeshes`) for the rays of `settings` on `device`, compiled off the frame on the first ask: read once `ready`. */
+  meshesFor(
+    device: GPUDevice,
+    settings: ScreenProbeSettings,
+    kernels: ScreenProbeKernels,
+  ): MeshStageKernel
+  /** The kernel of a stage a pass of the frame adds to the probes' pass (`ScreenProbeStage`) for the probes of `settings`, compiled off the frame on the first ask: read once `ready`. */
+  stageFor(
+    device: GPUDevice,
+    settings: ScreenProbeSettings,
+    kernels: ScreenProbeKernels,
+    stage: ScreenProbeStage,
+  ): StartedScreenStage
+  /** The kernel of the short-range occlusion alone for the probes of `settings` on `device`, compiled off the frame on the first ask (the irradiance field's pass: none of the probes' other kernels is
+   *  made for it): none while it compiles or if the device refused it. */
+  occlusionFor(device: GPUDevice, settings: ScreenProbeSettings): Kernel<'occlusion'> | undefined
+  /** Forgets every kernel and the device that owned them (`ScreenProbeStore.dispose`). */
+  dispose(): void
+}
+
 /** The asks of the store a kernel not asked within is let go, at the next kernel made (`KernelCaches.sweep`): a few images of every view. */
 const KEEP_ASKS = 64
 
