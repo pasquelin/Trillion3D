@@ -158,15 +158,13 @@ function writeObject(
 export function writeVoxelObjects(
   out: Float32Array,
   capacity: number,
-  objects: Iterable<ResolvedFogVolume>,
+  objects: readonly ResolvedFogVolume[],
   eye: ArrayLike<number>,
   farEnd: number,
   graphOf?: GraphWords,
 ) {
   let count = 0
-  for (const object of objects) {
-    if (count === capacity) break
-    if (writeObject(out, count, object, eye, farEnd, graphOf)) count++
-  }
+  for (let i = 0; i < objects.length && count < capacity; i++)
+    if (writeObject(out, count, objects[i]!, eye, farEnd, graphOf)) count++
   return count
 }

@@ -25,6 +25,9 @@ export function createNamedStore<Scene extends { id: string }, Resolved extends 
 ) {
   const records = new Map<string, Resolved>()
   let revision = 0
+  /** The held objects in their order, listed again when `revision` moved since (`listedAt`). */
+  const listed: Resolved[] = []
+  let listedAt = -1
   const unknown = (id: string) =>
     new EngineError(kind.unknown, `unknown ${kind.noun} ${id}`, { id })
   return {
@@ -36,9 +39,15 @@ export function createNamedStore<Scene extends { id: string }, Resolved extends 
     get count() {
       return records.size
     },
-    /** The held objects, the store's own: the frame reads them and copies nothing. */
-    get values() {
-      return records.values()
+    /** The held objects in the order they were added, the store's own list: listed again only
+     *  when `revision` moved, so a frame reads them by index and makes nothing. */
+    get values(): readonly Resolved[] {
+      if (listedAt !== revision) {
+        listed.length = 0
+        for (const record of records.values()) listed.push(record)
+        listedAt = revision
+      }
+      return listed
     },
     /** One held object. */
     get: (id: string) => records.get(id),
