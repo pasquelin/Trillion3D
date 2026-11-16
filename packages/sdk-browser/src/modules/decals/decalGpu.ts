@@ -14,7 +14,6 @@ import { SURFACE_COLOURS_FORMAT } from '../../materials/surface/surfaceOutputs.t
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { DECAL_BINDINGS, DECAL_MAPS, DECAL_SAMPLER, DECAL_VIEW } from './decalWgsl.ts'
 import { decalMasks, type DecalProgram } from './decalProgram.ts'
-import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The label of the decals' passes. */
@@ -167,9 +166,15 @@ function decalGroups(device: GPUDevice, kit: DecalLayouts, view: UniformBlock) {
     of(draw: DecalDraw, scene: DecalScene) {
       let identity = identities.get(draw.given)
       if (!identity) identities.set(draw.given, (identity = createWebgpuBindIdentity()))
-      identity.next.length = 0
-      identity.next.push(view.buffer, draw.given.buffer, scene.depth)
-      if (draw.maps) appendAll(identity.next, draw.maps)
+      // Written in place by index, never emptied by `length = 0`, which gives the list's store
+      // back, made again by the next push.
+      const { next } = identity
+      next[0] = view.buffer
+      next[1] = draw.given.buffer
+      next[2] = scene.depth
+      let at = 3
+      if (draw.maps) for (let k = 0; k < draw.maps.length; k++) next[at++] = draw.maps[k]
+      next.length = at
       let group = held.get(draw.given)
       if (identity.moved() || !group) held.set(draw.given, (group = made(draw, scene)))
       return group
