@@ -11,12 +11,12 @@ test('the clouds’ maps let go are retired with the image that may name them, t
   const gpu = fakeDevice()
   const limit = 1 << 20
   const ledger = installGpuDeviceLedger(gpu.device, { limit: () => limit })
-  const tracer = Object.assign(Object.create(PathTracingGpu.prototype) as PathTracingGpu, {
+  const tracer = Object.assign(Object.create(PathTracingGpu.prototype) as object, {
     device: gpu.device,
     made: [],
     cloudMaps: [],
     cloudMapViews: [],
-  })
+  }) as unknown as PathTracingGpu
   tracer.setCloudMap(8)
   const maps = tracer.cloudMaps
   assert.equal(maps.length, 2)
