@@ -278,3 +278,26 @@ test('the same probe under the smoothing’s jitter, its place a sub-pixel off i
   const deviation = deviationOf(jittered.read, 3 * LONGEST, 0.4)
   assert.ok(deviation < settledBound(LONGEST), `${deviation}`)
 })
+
+// The light and the images a direction's history holds are those of the last image's probes that hold one there, weighed among
+// them alone (`spDirectionHistory`): where the others round its point hold none — off its plane, or no ray of theirs ever fell in
+// that direction —, their shares left out sum under one, and the history is still the mean of those that hold it, not its share.
+test('a direction amid four of the last image’s probes, one or two of them holding its history, climbs as on a probe that holds it', () => {
+  const fresh = () => [0.2, 0.2, 0.2, CODE]
+  /** The history the filter writes of texel (0, 0), the probe's point standing at `at` among the last image's two by two probes,
+   *  those of `held` holding one there. */
+  const written = (held: Texels, at: number[]) =>
+    image(fresh, held, { at, grid: [2, 2, 1, 0] }).history.get('0,0')!
+  const six: Texels = new Map([['0,0', [0.6, 0.6, 0.6, HIT + 6]]])
+  const on = written(six, [0, 0])
+  assert.equal(on[3]! & 15, 7, 'six images and this one')
+  assert.ok(Math.abs(on[1]! - (0.6 + (0.2 - 0.6) / 7)) < 1e-12, 'the new light at a seventh')
+  // Amid the four, the probe that holds it weighs a quarter, the three others hold none at that texel.
+  assert.deepEqual(written(six, [0.5, 0.5]), on, 'one of four, holding six')
+  // Two of the four, (0, 0) and (1, 1), holding four and eight images of the same light: their mean.
+  const two: Texels = new Map([
+    ['0,0', [0.6, 0.6, 0.6, HIT + 4]],
+    ['8,8', [0.6, 0.6, 0.6, HIT + 8]],
+  ])
+  assert.deepEqual(written(two, [0.5, 0.5]), on, 'two of four, holding four and eight')
+})
