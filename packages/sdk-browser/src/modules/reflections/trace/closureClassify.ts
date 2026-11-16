@@ -26,7 +26,8 @@ import {
 } from '../../../lighting/reflections/trace/traceBindings.ts'
 
 /**
- * @internal THE CLASSIFICATION OF THE TILES OF A CLOSURE PAST THE FIRST, over its overflow tiles: not a sweep of the whole grid, three kernels.
+ * @internal THE CLASSIFICATION OF THE TILES OF A CLOSURE PAST THE FIRST, over its overflow tiles (the tile classification with the
+ * closure's index over the overflow tile list, the reflection tiles of each closure): not a sweep of the whole grid, three kernels.
  *
  * - `markClosureTiles`, indirect over the closure's overflow tiles (`closureArgsAt`, the 8 by 8 pixel tiles that hold the closure): each marks, by an atomic, the tracing tile that
  *   holds it (a tracing tile is `REFLECTION_SIDE` texels of a block of pixels a side, so an overflow tile is in one): many overflow tiles mark one tile, which is marked once.
