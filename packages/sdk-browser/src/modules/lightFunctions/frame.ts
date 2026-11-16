@@ -254,11 +254,13 @@ export function releaseLightFunctions(rt: Rt) {
  * The light functions module turned, or the session opened under its word (`Engine.followLightFunctions`): the session follows it
  * (`lightFunctionsOn`). Off, what it holds of them given back — every lamp's entry set to none where the atlas gave some, the atlas
  * retired and destroyed at once outside a frame (`releaseLightFunctions`) —, its views drawn again once where it held some: the image
- * of lamps that wear none; on, its views drawn again once, the next image asking the materials' programs and drawing the atlas anew,
- * as a session's first. Whether its image may change: the module's life asks one then.
+ * of lamps that wear none; on, its views drawn again once where a lamp wears a function, the next image asking the materials'
+ * programs and drawing the atlas anew, as a session's first. Whether its image may change: the module's life asks one then.
  */
 export function followLightFunctions(rt: Rt) {
-  const changed = lightFunctionsOn(rt) || stopLightFunctions(rt)
+  const changed = lightFunctionsOn(rt)
+    ? rt.lights.store.lightFunctionCount > 0
+    : stopLightFunctions(rt)
   if (changed) settingsWritten(rt.context)
   return changed
 }

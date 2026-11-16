@@ -290,10 +290,11 @@ const slotTurned =
  *  the world's open session follows the word (`call`: `Engine.followLightProfiles`,
  *  `Engine.followLightFunctions`, `Engine.followRectLightPictures`, `Engine.followVirtualTextures`,
  *  `Engine.followBakedLight`) — off,
- *  what it holds of the module given back; on, its views drawn again — and is asked an image at
- *  every turn, but for a session told as it `opened` while the module is off, which read the gate
- *  as it was prepared: asked one only where it held some. A world being disposed releases nothing
- *  here: its session's close gives it back. */
+ *  what it holds of the module given back; on, its views drawn again where the module has
+ *  something to draw — and is asked an image where the follow says it may change: a stop that held
+ *  nothing, a start with nothing to wear, a session told as it `opened` while the module is off
+ *  holding nothing ask none. A world being disposed releases nothing here: its session's close
+ *  gives it back. */
 const followTurned =
   (
     state: WorldState,
@@ -305,10 +306,10 @@ const followTurned =
       | 'followBakedLight'
       | 'followVirtualTextures',
   ) =>
-  (_on: boolean, opened = false) => {
+  () => {
     if (state.disposed) return
     const session = runtime().explorer
-    if (session?.engine[call]() || !opened) session?.invalidate()
+    if (session?.engine[call]()) session.invalidate()
   }
 
 /** The lives of the world's path tracer, of its heterogeneous volumes, of its decals, of its
