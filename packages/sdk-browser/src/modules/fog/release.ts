@@ -50,8 +50,7 @@ export function releaseFog(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
   const none = rt.gpu.deferred?.placeholders.fog
   let drewLocal = false
-  const held = releaseEveryView(rt, (share) => {
-    const gpu = share as WebgpuView['gpu']
+  const held = releaseEveryView(rt, (gpu) => {
     const volume = releaseVolume(device, gpu, none)
     const local = disposeLocalFog(gpu, device)
     drewLocal ||= local
