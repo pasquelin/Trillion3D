@@ -239,7 +239,8 @@ function encodeComposeBehindWater(
  *  the corners of its cells. With `water` (the image is shaded over by single-layer water), the composition behind the
  *  water is made ahead too, and not read here: asked before the session's first image, which waits for it, started after it, no
  *  image waiting on it — compiled by the time a camera needs it, its landing drawing every view again, a still camera at the
- *  waterline taking the clouds behind the water then (`cloudViewProgramsOf`'s `settled`). */
+ *  waterline taking the clouds behind the water then (`cloudViewProgramsOf`'s `settled`). With `refusedToo`, a program refused
+ *  counts as one whose compile ended: the sky's landing reads it so (`followSkyLanding`). */
 export function cloudProgramsReady(
   programs: CloudViewFrame['programs'],
   setup: CloudViewFrame['setup'],
@@ -247,8 +248,10 @@ export function cloudProgramsReady(
   hazed: boolean,
   corners: boolean,
   water = false,
+  refusedToo = false,
 ) {
-  const made = (pass: { pipeline: { readonly ready: boolean } }) => pass.pipeline.ready
+  const made = (pass: { pipeline: { readonly ready: boolean; readonly refused: boolean } }) =>
+    pass.pipeline.ready || (refusedToo && pass.pipeline.refused)
   const ready = [
     made(programs.trace(key)),
     made(programs.compose(setup, composeKindOf(setup, key))),

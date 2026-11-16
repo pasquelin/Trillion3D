@@ -37,6 +37,10 @@ export type { CloudShadowLightInput, CloudShadowRunInput } from './shadowRunLigh
  * The shadow maps' run: `encode` builds the maps of an image on `encoder` and returns what the
  * lookups read; `dispose` releases the textures.
  */
+/** Whether a pipeline's compile ended: compiled, or refused. */
+const ended = (pipeline: { readonly ready: boolean; readonly refused: boolean }) =>
+  pipeline.ready || pipeline.refused
+
 export function createCloudShadowRun(device: GPUDevice, failed: (error: unknown) => void) {
   const made = createCloudShadowPasses(device, failed)
   const lookup = postSamplers(device).clamped
@@ -70,6 +74,11 @@ export function createCloudShadowRun(device: GPUDevice, failed: (error: unknown)
     /** Whether every pipeline is compiled: until then no map is made. */
     get ready() {
       return made.trace.ready && made.filtering.ready && made.blending.ready
+    },
+    /** Whether every pipeline's compile ended, compiled or refused: a refused one makes no map
+     *  until its retry lands, and the sky shows without them meanwhile (`followSkyLanding`). */
+    get settled() {
+      return ended(made.trace) && ended(made.filtering) && ended(made.blending)
     },
     /** The maps of this image on `encoder`, for the lookups. */
     encode: (encoder: GPUCommandEncoder, input: CloudShadowRunInput) =>

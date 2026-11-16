@@ -16,6 +16,9 @@ import { readCaptured } from './readCaptured.ts'
 
 /** Whether a pipeline is compiled. */
 const isReady = (pipeline: { readonly ready: boolean }) => pipeline.ready
+/** Whether a pipeline's compile ended: compiled, or refused (its retry may land it later). */
+const isSettled = (pipeline: { readonly ready: boolean; readonly refused: boolean }) =>
+  pipeline.ready || pipeline.refused
 
 /** What every frame of the capture draws with: its pipelines, its filter, its faces' drawer, the
  *  specified cubemap's capture, and whether every pipeline is compiled (`ready`, its list made once). */
@@ -35,6 +38,8 @@ function captureParts(
     faces: createFaceDrawer(device, made),
     cubemap,
     ready: () => listed.every(isReady),
+    /** Whether a pipeline was refused, every other compile ended: no cube until its retry lands. */
+    refused: () => !listed.every(isReady) && listed.every(isSettled),
     /** Whether a program of the capture started after the session's first image, where nothing
      *  holds the frames for it, still compiles: the view is drawn on until it lands (`owed`). One
      *  asked before it holds the frames itself. */
@@ -133,6 +138,11 @@ export function createSkyLightCapture(
     /** Whether every pipeline is compiled: until then a frame encodes nothing. */
     get ready() {
       return parts.ready()
+    },
+    /** Whether a pipeline was refused, the others' compiles ended: no cube is made until its retry
+     *  lands, and the sky shows without the light meanwhile (`followSkyLanding`). */
+    get refused() {
+      return parts.refused()
     },
     /** This frame's work on `encoder`, once a frame (`encodeCapture`). */
     encode: (encoder: GPUCommandEncoder, input: SkyLightInputs) =>
