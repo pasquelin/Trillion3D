@@ -45,7 +45,9 @@ function makeImages(device: GPUDevice, texture: Size): LightShaftImages {
       (sum, format) => sum + (textureBytesOf({ size: texture, format }) ?? 0),
       0,
     ),
-    dispose: () => retire(device, { destroy: () => made.forEach((t) => t.destroy()) }),
+    dispose() {
+      for (const texture of made) retire(device, texture)
+    },
   }
 }
 
