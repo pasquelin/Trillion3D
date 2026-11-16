@@ -9,7 +9,7 @@ import {
   volumeShadowsOn,
 } from '../../modules/volumes/engine.ts'
 import { bendResourcesOf } from '../../lighting/contactShadow/bendTarget.ts'
-import { lightProfileResources } from '../../modules/lightProfiles/frame.ts'
+import { lightProfileResources } from '../../modules/lightProfiles/engine.ts'
 import {
   ambientCubemapOn,
   ambientCubemapResources,
