@@ -229,9 +229,10 @@ function createMeterUpdate(
  * It adapts on the world's time (`MeterInput.clock`), starts from an exposure of 1 and jumps to its
  * target at its first update and at each view cut (`cut`), where the world holds no earlier
  * exposure to move from; a held exposure counts as an image, so a measuring method that follows it
- * adapts from it over a normal frame. What an image tells the meter and the scale it was shown at
- * are the meter's once that image is submitted (`createShownRecord`): a frame dropped leaves the
- * meter as the last image that ran left it.
+ * adapts from it over a normal frame — one held in place of a measure the scene asks, the module
+ * off or its code not lent, excepted: the first measure after it jumps (`encodeExposure`). What an
+ * image tells the meter and the scale it was shown at are the meter's once that image is submitted
+ * (`createShownRecord`): a frame dropped leaves the meter as the last image that ran left it.
  */
 export function createExposureMeter(device: GPUDevice, measuring: boolean) {
   const exposure = createExposureBuffer(device)
