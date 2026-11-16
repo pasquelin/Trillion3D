@@ -11,6 +11,7 @@ import { noteDeformed } from '../../frame/render/movedGeometry.ts'
 import { worldStretch } from '../../geometry/selection/rootWorld.ts'
 import { remakeDeformation } from './prepare.ts'
 import { placeDeformation } from './growth.ts'
+import { releaseWavePages } from './wavePages.ts'
 
 /** Every root a deformation moved reaches nothing more: its bounds back to its rest box, for the
  *  CPU cut and the GPU's (`holdReach`), and its shadows staled over the most it reached
@@ -29,11 +30,12 @@ function restReaches(rt: WebgpuPagesRuntime) {
 /**
  * The session `rt` at rest: the stage's compute — its dispatch record, the banks' table and
  * buffers — and the transparent clusters' rows retired with the image that may still name them
- * (`retire`); every root's reach given back (`restReaches`); its deformation made at rest
- * (`remakeDeformation`), no record, no track and no result left, the float pool's tail laid out
- * again whole over none (`placeDeformation`) — the float-pool blocks' table freed, the placements'
- * records, the transparent spans and items pointed at their pages' own vertices —; and the code
- * dropped: no frame encodes the stage, its next start loads it again.
+ * (`retire`); every root's reach given back (`restReaches`), and the boxes the waves held on a
+ * sea's pages (`releaseWavePages`); its deformation made at rest (`remakeDeformation`), no record,
+ * no track and no result left, the float pool's tail laid out again whole over none
+ * (`placeDeformation`) — the float-pool blocks' table retired, the placements' records, the
+ * transparent spans and items pointed at their pages' own vertices —; and the code dropped: no
+ * frame encodes the stage, its next start loads it again.
  */
 export function restDeformation(rt: WebgpuPagesRuntime) {
   const { vis, gpu } = rt,
@@ -46,6 +48,7 @@ export function restDeformation(rt: WebgpuPagesRuntime) {
   vis.deformationCompute = undefined
   vis.deformedEntries = undefined
   restReaches(rt)
+  if (vis.deformation) releaseWavePages(rt, vis.deformation)
   remakeDeformation(rt, true)
   placeDeformation(rt, true)
   vis.deformationCode = undefined
