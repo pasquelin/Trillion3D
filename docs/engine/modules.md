@@ -896,10 +896,11 @@ session opened after the stop is told so as it opens (`SlotLife.opened`) and rea
 opening having read no file. The start draws the views again: the next image that reads the
 lightmap asks its file anew (`EngineContext.volumetricLightmapFile`, `volumetricLightmapRead`),
 drawn without it until it lands, as a scene baked with none, then drawn again with it (the
-`volumetricLightmap` cause). No image reads it before the programs that read it — the gather's
-pass and the capsule shadows' light directions over it — are compiled: one set
-(`lightmapProgramsReady`), asked before the session's first image, which waits for them, and started
-after it with no frame held, its landing drawing the view again once; a read that fails is told (`volumetric-lightmap-load-failed`) and
+`volumetricLightmap` cause). No image reads it before the program that reads it — the gather's
+pass — is compiled: one set (`lightmapProgramsReady`), asked before the session's first image,
+which waits for it, and started after it with no frame held, its landing drawing the view again
+once; the capsule shadows' light directions over it are the shadows' own program, asked by their
+passes, which draw no capsule shadow until it lands — the lightmap never waits for it; a read that fails is told (`volumetric-lightmap-load-failed`) and
 asked no more until the next stop. What stays outside, the lighting's whatever the module says
 (`lighting/volumetricLightmap/`): the sampling's text every reading program carries, the
 textures' layout, bindings and stand-in, and the view block; the gather pass itself stays the

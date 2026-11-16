@@ -111,6 +111,7 @@ export function capsuleSourcesOf(
     flags,
     sky: planning ? undefined : skyLightReadOf(rt),
     lightmap: planning ? undefined : volumetricLightmapOf(rt, rt.gpu.device),
+    gate: rt.run.gate,
   }
 }
 
