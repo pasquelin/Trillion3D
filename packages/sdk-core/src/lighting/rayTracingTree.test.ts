@@ -5,12 +5,7 @@ import {
   RAY_TRACING_STACK,
   RAY_TRACING_TRIANGLE_BYTES,
 } from '../contracts/rayTracingAbi.ts'
-import {
-  rayTracingTreeOf,
-  treePositions,
-  treeTriangles,
-  type RayTracingTree,
-} from './rayTracingTree.ts'
+import { rayTracingTreeOf, treePositions, type RayTracingTree } from './rayTracingTree.ts'
 import { appendAll, maxOf, minOf } from '../../../math/src/sequence/lists.ts'
 
 /** A grid of `n × n` quads in the plane z = height, two triangles each, one metre a side. */
@@ -259,11 +254,9 @@ test('the triangles of a tree are its mesh as a soup, each corner once, in the o
   const positions = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1]
   const indices = [0, 1, 2, 3, 4, 5]
   const tree = rayTracingTreeOf(positions, indices)!
-  const soup = treeTriangles(tree)
-  assert.deepEqual(Array.from(soup.indices), [0, 1, 2, 3, 4, 5])
-  assert.equal(soup.positions.length, 18)
-  const corners = (triangle: number) =>
-    Array.from(soup.positions.subarray(9 * triangle, 9 * triangle + 9))
+  const soup = treePositions(tree)
+  assert.equal(soup.length, 18)
+  const corners = (triangle: number) => Array.from(soup.subarray(9 * triangle, 9 * triangle + 9))
   const given = [positions.slice(0, 9), positions.slice(9, 18)]
   assert.deepEqual([corners(0), corners(1)].sort(), given.sort())
 })
