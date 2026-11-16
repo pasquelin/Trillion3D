@@ -189,6 +189,27 @@ function passSight(
   }
 }
 
+/** `pass` of the cut begins, before its binning, on the image's `input`: its uniform written with
+ *  the pyramid it tests (`passSight`, which sets `pyramid`), whether it takes up what the main pass
+ *  hid kept in `resumes`, its state cleared. */
+function beginPass(
+  encoder: GPUCommandEncoder,
+  input: GpuRasterInput,
+  pass: RasterPass,
+  resources: TessellationResources,
+  pyramid: PassPyramid,
+  resumes: boolean[],
+  write: ReturnType<typeof uniformWriter>,
+) {
+  const { displaced, view, settings, occlusion } = input.tessellation!
+  resources.follow(displaced)
+  const sight = passSight(pass, occlusion, resources, pyramid)
+  resumes[pass] = pass !== RASTER_PASS_MAIN && sight.mode !== OCCLUSION_NONE
+  write(pass, view, settings, sight)
+  const [offset, size] = resources.argsRange(pass)
+  encoder.clearBuffer(resources.tess, offset, size)
+}
+
 /**
  * What the shadow maps' chain shares with the cut's (`./shadows/`): the
  * buffers it runs in. Its two chains' uniforms — the main pass's and the post pass's, as the cut's two
@@ -286,13 +307,7 @@ export function createTessellation(
     begin(encoder: GPUCommandEncoder, input: GpuRasterInput, pass: RasterPass) {
       current = input
       if (pass === RASTER_PASS_MAIN) losses.begin(encoder)
-      const { displaced, view, settings, occlusion } = input.tessellation!
-      resources.follow(displaced)
-      const sight = passSight(pass, occlusion, resources, pyramids[pass]!)
-      resumes[pass] = pass !== RASTER_PASS_MAIN && sight.mode !== OCCLUSION_NONE
-      write(pass, view, settings, sight)
-      const [offset, size] = resources.argsRange(pass)
-      encoder.clearBuffer(resources.tess, offset, size)
+      beginPass(encoder, input, pass, resources, pyramids[pass]!, resumes, write)
     },
     encodeLevels: (compute: GPUComputePassEncoder, pass: RasterPass) =>
       encodeLevels(
