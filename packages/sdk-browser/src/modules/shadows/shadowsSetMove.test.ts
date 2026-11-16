@@ -173,3 +173,13 @@ test('a move is one record: the set held, the settings it is planned with, what 
   await draw(session.backend, 2)
   assert.equal(setMoveOf(rt.lights), undefined, 'forgotten once the next set swapped in')
 })
+
+test("the held set's level of detail is its last plan's: its pages kept though the move asks another bias", async (t) => {
+  const { session, held, hold } = await levelThree(t)
+  const { rt } = session
+  const cache = emptied(session)
+  hold()
+  Object.assign(rt.context, MOVED, { shadowGeometryLodBias: 1.5 })
+  await heldImages(session, held, 2)
+  assert.equal(cache.times, 0, 'pages drawn and kept at the scale of its last plan')
+})

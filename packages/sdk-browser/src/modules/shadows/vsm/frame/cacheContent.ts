@@ -38,7 +38,7 @@ function contentKey(rt: WebgpuPagesRuntime, planned: ShadowValues, into: number[
     capacity?.candidate ?? 0,
     capacity?.visible ?? 0,
     capacity?.records ?? 0,
-    shadowLodScale(rt),
+    shadowLodScale(rt, planned),
     rt.run.gate.pixelError,
   )
   return into
