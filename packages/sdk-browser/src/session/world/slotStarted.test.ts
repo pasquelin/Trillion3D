@@ -14,6 +14,7 @@ const SLOT_MODULES = [
   ['decals', true],
   ['subsurface', true],
   ['sampledLights', false],
+  ['water', true],
 ] as const
 
 for (const [name, onByDefault] of SLOT_MODULES)

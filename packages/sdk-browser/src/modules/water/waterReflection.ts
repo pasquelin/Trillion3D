@@ -4,16 +4,14 @@ import {
 } from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
 import type { WaterFrontSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { waterRuns } from './waterRuns.ts'
 
-/** Whether the water's settings have its reflection trace the scene: the water is on and its technique is
- *  `'enabled'` or `'screenSpace'` (`'captures'` and `'disabled'` trace nothing). */
-export const waterTraces = (rt: { context: SingleLayerWaterOptions }) => {
+/** Whether the water's settings have its reflection trace the scene: the water module runs
+ *  (`waterRuns`) and its technique is `'enabled'` or `'screenSpace'` (`'captures'` and `'disabled'`
+ *  trace nothing). */
+export const waterTraces = (rt: Pick<WebgpuPagesRuntime, 'context'>) => {
   const technique = readSingleLayerWaterSetting(rt, 'singleLayerWaterReflection')
-  return (
-    readSingleLayerWaterSetting(rt, 'singleLayerWater') &&
-    technique !== 'disabled' &&
-    technique !== 'captures'
-  )
+  return waterRuns(rt) && technique !== 'disabled' && technique !== 'captures'
 }
 
 /** The front layer's trace as the water's settings make it, written into one object that each ask rewrites (the reader copies what it keeps). The technique `'enabled'` traces blocks of
