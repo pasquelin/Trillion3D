@@ -152,11 +152,13 @@ fn opaque_shade(colour: vec3f, normal: vec3f, rough_metal: vec2f, emission: vec3
 }
 
 // The share of a texel surface `s` covers with its own layer, the rest showing what lies behind
-// it, `alpha` the base colour's alpha there (factor, texture and vertex colour) and `metal` its
-// metallic there (`../seen.rs`): all of it for a surface neither blended nor transmitting; else its
-// opacity where it draws blended, times, where it transmits, the larger of the share it does not
-// transmit and its metallic.
-fn covers(s: u32, alpha: f32, metal: f32) -> f32 {
+// it, `alpha` the base colour's alpha there (factor, texture and vertex colour) and `rough_metal`
+// its roughness and metallic there (`../seen.rs`): all of it for a surface neither blended nor
+// transmitting; else its opacity where it draws blended, times, where it transmits, the largest of
+// the share it does not transmit, its metallic and its roughness — the engine's layer cover
+// (sdk-browser `materials/surface/surfaceSpecular.ts`'s `layerCover`): a metal transmits nothing,
+// a rough surface scatters what it does.
+fn covers(s: u32, alpha: f32, rough_metal: vec2f) -> f32 {
     let misc = bitcast<vec4f>(materials[s + 1u]);
     let cut = bitcast<vec4f>(materials[s + 2u]);
     var opacity = 1.0;
@@ -166,7 +168,7 @@ fn covers(s: u32, alpha: f32, metal: f32) -> f32 {
     if misc.w <= 0.0 {
         return opacity;
     }
-    let lit = max(1.0 - misc.w, metal);
+    let lit = max(1.0 - misc.w, max(rough_metal.y, rough_metal.x));
     return opacity * clamp(lit, 0.0, 1.0);
 }
 
@@ -176,15 +178,15 @@ fn covers(s: u32, alpha: f32, metal: f32) -> f32 {
 // (`covers`).
 fn surface_shade(s: u32, colour: vec3f, normal: vec3f, rough_metal: vec2f, emission: vec3f,
     specular: f32, alpha: f32, occlusion: f32) -> Shade {
-    return Shade(colour, normal, rough_metal, covers(s, alpha, rough_metal.y), emission, specular,
+    return Shade(colour, normal, rough_metal, covers(s, alpha, rough_metal), emission, specular,
         alpha, occlusion);
 }
 
 // What a translucent texel or pixel shows, composed over the layers it meets front to back
-// (`../seen.rs`): each channel but the normal summed at the share each layer covers of what the
-// layers before it left, and the share no layer has covered yet (`left`). The capture's views
-// (`capture.wgsl`'s `view_pixel`) and the merge's tiles (`tile.wgsl`'s `seen_behind`) compose by
-// it alike.
+// (`../seen.rs`): its base colour, roughness, metallic, emission and specular summed at the share
+// each layer covers of what the layers before it left, and the share no layer has covered yet
+// (`left`). The capture's views (`capture.wgsl`'s `view_pixel`) and the merge's tiles
+// (`tile.wgsl`'s `seen_behind`) compose by it alike.
 struct Seen {
     colour: vec3f,
     rough_metal: vec2f,

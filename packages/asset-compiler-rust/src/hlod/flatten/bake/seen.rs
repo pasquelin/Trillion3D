@@ -8,15 +8,18 @@
 //! `blend/fragmentWgsl.ts`'s `blendFragment`, `blend/transmission/transmitThinWgsl.ts`'s
 //! `thinLayer`): its own lit layer covers a share of the pixel, and what lies behind it shows
 //! through the rest. The share a texel's layer covers (`gpu/shade.wgsl`'s `covers`) is its opacity
-//! where it draws blended, times, where it transmits, the larger of the share it does not transmit
-//! and its metallic: a metal transmits nothing. A baked texel is one opaque surface, so each of its
-//! channels but the normal — base colour, roughness, metallic, specular, emission — holds that
-//! share of the surface's own value and the rest of the value of what lies behind it; behind a
-//! translucent layer the next one composes the same way, front to back, until an opaque surface,
-//! which covers all that is left, or `LAYERS` layers. Where nothing opaque lies behind, the last
-//! layer met stands for it: a pane against the sky keeps its own colour. The normal is the
-//! outermost surface's: the shape the eye meets first. Both bakes compose by the one sum
-//! (`gpu/shade.wgsl`'s `Seen`, `laid_behind`, `stood_for`).
+//! where it draws blended, times, where it transmits, the largest of the share it does not
+//! transmit, its metallic and its roughness — the engine's own share (sdk-browser
+//! `materials/surface/surfaceSpecular.ts`'s `layerCover`): a metal transmits nothing, a rough
+//! surface scatters what it does. A baked texel is one opaque surface, so each of its channels but
+//! the normal, the occlusion and the anisotropy — base colour, roughness, metallic, specular,
+//! emission — holds that share of the surface's own value and the rest of the value of what lies
+//! behind it; behind a translucent layer the next one composes the same way, front to back, until
+//! an opaque surface, which covers all that is left, or `LAYERS` layers. Where nothing opaque lies
+//! behind, the last layer met stands for it: a pane against the sky keeps its own colour. The
+//! normal is the outermost surface's: the shape the eye meets first; so are a merged texel's
+//! occlusion and anisotropy (`gpu/tile.wgsl`), which the capture bakes neither of. Both bakes
+//! compose by the one sum (`gpu/shade.wgsl`'s `Seen`, `laid_behind`, `stood_for`).
 //!
 //! Why this rule: from far, the eye sees the share of the pane's lit layer it covers and, through
 //! the rest, what lies behind it; a texture holding both at the same shares keeps the tint a glass
