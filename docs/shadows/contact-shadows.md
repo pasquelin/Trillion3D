@@ -5,10 +5,12 @@ Beside the receiver's screen ray, the lit passes cast a **contact shadow** per l
 scene's depth from the pixel toward the light, no noise, the first place the ray goes behind the depth
 found to a pixel. It meets what it goes through where it crosses it, and what it goes behind over a
 caster's edge where it comes onto the caster's first pixel (the depth image's edge), if it is within
-four steps' depth of it there and the thing holds it a step further (the surface under that point
-carried across its pixel), so a still image shows one steady shadow with no teeth along its edges. The
-march meets a caster only where its reads find it and it holds the ray a step: a caster thinner along
-the ray than an eighth of it, or the corner of one the ray clips in less, casts none — the wavefront
+four steps' depth of it there and the thing holds it a step further (the pixel a step past where the
+ray came into the caster's first pixel), so a still image shows one steady shadow with no teeth along
+its edges. The march meets a caster only where its pixels hold the ray for a step, which its reads a
+step apart find from every start: a caster whose pixels hold it for less than an eighth of the ray, or
+the corner of one the ray clips in less, casts none — a rod under a pixel wide crossed by the ray among
+them — the wavefront
 below is the exact one. The far end fades over its last eighth. Its length is the light's
 `contactShadowLength` (a share of the screen's height, or
 metres with `contactShadowLengthInWorldSpace`; 0 casts none), and only a light that casts a shadow

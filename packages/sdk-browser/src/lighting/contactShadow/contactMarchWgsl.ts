@@ -21,8 +21,7 @@ const NEAREST_HIT = 1 / 16
  *  surface whose material asks (`ContactRays`). */
 export const SCREEN_RAY = 0.2
 /** Two depths are of one surface where they differ by no more than this share of the depth left to the far plane, the reference's
- *  edge threshold: what the march carries a surface across a pixel by, and tells a caster's edge by (the wavefront tells both by the
- *  plane its neighbours lie on, `bendWgsl.ts`). */
+ *  edge threshold: what the march tells a caster's edge by (the wavefront tells it by the plane its neighbours lie on, `bendWgsl.ts`). */
 const SURFACE_EDGE = 0.02
 
 /** The share of a hit's occlusion at fraction `t` of the ray: whole to fifteen sixteenths, none at the reach (`CONTACT_REACH`), the far
@@ -44,9 +43,10 @@ export const contactFade = wgslFn(
  * crossing, interpolated within the last bracket by the depths on both sides; where it went behind a caster's edge (a jump toward the
  * eye past `SURFACE_EDGE`), where it comes into the caster's first pixel — the depth image's edge, not wherever the halvings stopped. It
  * meets the thing there if it is no deeper behind it than the margin (four steps' depth: twice the reference's tolerance, its window)
- * and the thing still holds it a whole step further, the surface under that point carried across its pixel (`contactGapUnder`) — a
- * ray that passes far behind an object, or behind one thinner along it than a step, meets nothing: a caster the march can step over is
- * never told, wherever its reads fall, so that no answer is a pattern of where they fall; the exact answer for thin casters is the
+ * and the thing still holds it a whole step further, by the pixel's own depth a step past where the ray came into its first pixel —
+ * the reads that find a thing are pixel reads a step apart, so the hold asks what they can see from every start; a ray that passes far
+ * behind an object, or behind one whose pixels hold it for less than a step, meets nothing: a caster the march can step over is never
+ * told, wherever its reads fall, so that no answer is a pattern of where they fall; the exact answer for thin casters is the
  * wavefront's (`contactShadowMethod` 1, `bendWgsl.ts`). Its occlusion fades from fifteen sixteenths of the ray to its reach
  * (`contactFade`). Past `CONTACT_MAX_CROSSINGS` places weighed, the ray meets nothing.
  */
@@ -93,24 +93,6 @@ fn contactSampleAt(along:vec3f,t:f32,hairNoShadow:bool)->ContactSample{
  let seen=contactSceneDepth(pixel);
  return ContactSample(select(0.0,seen-at.z,seen!=contactDepth||hairNoShadow),pixel,seen);
 }
-/** How far behind the surface under its point at fraction \`t\` the ray is, as \`contactSampleAt\` tells it: the pixel's depth carried to
- *  the point along the plane through it and its neighbours toward the point, on each axis where that neighbour is of its surface
- *  (\`SURFACE_EDGE\`) — exact on a plane wherever in the pixel the point lies; the pixel's own across an edge. */
-fn contactGapUnder(along:vec3f,t:f32,hairNoShadow:bool)->f32{
- let at=contactOrigin+along*t;
- let pixel=contactPixel(at.xy);
- let seen=contactSceneDepth(pixel);
- if(seen==contactDepth&&!hairNoShadow){return 0.0;}
- let off=clamp(ndcToPixel(at.xy,view.viewport.xy)-vec2f(pixel)-0.5,vec2f(-0.5),vec2f(0.5));
- let last=vec2i(view.viewport.xy)-vec2i(1);
- let toward=vec2i(select(vec2f(-1.0),vec2f(1.0),off>vec2f(0.0)));
- let besideX=contactSceneDepth(clamp(pixel+vec2i(toward.x,0),vec2i(0),last));
- let besideY=contactSceneDepth(clamp(pixel+vec2i(0,toward.y),vec2i(0),last));
- let edge=abs(seen)*${wgslF32(SURFACE_EDGE)};
- let alongX=select(0.0,(besideX-seen)*abs(off.x),abs(besideX-seen)<=edge);
- let alongY=select(0.0,(besideY-seen)*abs(off.y),abs(besideY-seen)<=edge);
- return seen+alongX+alongY-at.z;
-}
 /** Where the ray, as a fraction of its device span \`along\`, comes into the pixel \`pixel\`: through the side of the pixel's square it
  *  moves from, on each axis, the later of the two. */
 fn contactEntryInto(along:vec3f,pixel:vec2i)->f32{
@@ -149,11 +131,14 @@ fn contactRay(L:vec3f,ray:f32,hairNoShadow:bool)->ContactHit{
   }
   // Over a caster's edge — what the ray went behind nearer than what it was in front of by more than an edge's jump —, it is met
   // where it comes into the caster's first pixel, the depth image's edge, whatever bracket the halvings left; through a surface, where
-  // it crosses it.
+  // it crosses it. The thing holds it if the pixel a step past where it came into that first pixel still shows it behind: the reads
+  // that found it are pixel reads a step apart, so a thing whose pixels hold the ray for a step is found from every start, one that
+  // holds it for less is stepped over from some and is told by none.
   let edge=first.depth-depthA>abs(depthA)*${wgslF32(SURFACE_EDGE)};
-  let entry=select(mix(a,b,gapA/(gapA-first.gap)),clamp(contactEntryInto(along,first.pixel),a,b),edge);
+  let into=clamp(contactEntryInto(along,first.pixel),a,b);
+  let entry=select(mix(a,b,gapA/(gapA-first.gap)),into,edge);
   let gap=select(first.gap,first.depth-(contactOrigin.z+along.z*entry),edge);
-  if(gap<thickness&&contactGapUnder(along,entry+stride,hairNoShadow)>0.0){
+  if(gap<thickness&&contactSampleAt(along,into+stride,hairNoShadow).gap>0.0){
    let at=contactOrigin+along*entry;
    return ContactHit(select(-1.0,ray*max(entry,${wgslF32(NEAREST_HIT)}),all(abs(at.xy)<vec2f(1.0))),first.pixel,contactFade(entry));
   }
