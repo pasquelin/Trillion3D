@@ -98,6 +98,12 @@ Settings, all run-time:
   light, which opaque surfaces take from the captures where they reach, in place of the sky light's;
 - `reflectionCaptureDiffuseReference` (`true`): exhaustive cube convolution; `false`: nine harmonics.
 
+The captures are the `reflectionCaptures` module (`world.modules`, on by default, [Modules](../modules.md)),
+a switch over `reflectionCaptures`: off, no capture is made or read whatever the setting says — the
+image `reflectionCaptures: false` draws —, nothing of their code is fetched, an ask to capture again
+draws nothing, and the scene's captures stay as declared, captured again when it is switched back on.
+Their code is fetched by the first image of a scene that holds a capture.
+
 Captures hold the sky past the sky light's distance threshold, where a non-static sky light shines.
 Translucent surfaces and strands take no light from captures. Agent tool:
 `trillion3d_set_reflection_capture`.
