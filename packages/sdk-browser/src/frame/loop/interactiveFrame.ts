@@ -4,7 +4,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameStart } from '../scheduling.ts'
 import { queueSubmits } from '../../gpu/core/sessionHandle.ts'
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
-import { behind } from '../framePace.ts'
+import { behind } from '../framePaceFlight.ts'
 import { placedOver } from '../io/displayRead.ts'
 import { letWaitingGo, presentAtSlot, presentWhileHeld } from './slot.ts'
 import { askFramePipelines } from './framePipelines.ts'
@@ -45,7 +45,7 @@ const deviceSaturated = (rt: WebgpuPagesRuntime) => rt.run.gpuFramesInFlight >= 
 
 /**
  * Whether the loop leaves out the tick `at` behind a main image that missed its refresh
- * (`../framePace.ts` `behind`): still on the device at the tick of the refresh it was due at. The
+ * (`../framePaceFlight.ts` `behind`): still on the device at the tick of the refresh it was due at. The
  * images behind it are due as many refreshes later, the one waiting for its slot among them
  * (`presentDue`), and the frame begun next waits as long past its cadence: one miss costs the
  * refreshes it is late, once, every image after it shown on the phase it set — where the loop
