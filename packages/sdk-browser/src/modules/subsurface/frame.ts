@@ -216,7 +216,7 @@ function refreshProfileTable(
     state.table.samplingChannel === samplingChannel
   )
     return state.table
-  state.table?.dispose()
+  retireDisposable(device, state.table)
   const { profiles, registeredRevision } = reading
   const table = createProfileTable(device, profiles, registeredRevision, samplingChannel)
   state.table = table
