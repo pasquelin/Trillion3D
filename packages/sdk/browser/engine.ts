@@ -34,6 +34,25 @@ export type { FirstPersonCameraControls } from '../../sdk-browser/src/camera/con
 export type { FlyCameraControls } from '../../sdk-browser/src/camera/controls/flyControls.ts'
 export { framingFromBounds } from '../../sdk-browser/src/camera/framing.ts'
 export type { GestureChord, PivotGestures } from '../../sdk-browser/src/camera/controls/gestures.ts'
+export type {
+  GlbExport,
+  GltfExport,
+  GltfExportOptions,
+} from '../../sdk-browser/src/modules/gltfExport/export.ts'
+export type {
+  GltfAccessor,
+  GltfAnimation,
+  GltfDocument,
+  GltfImage,
+  GltfMesh,
+  GltfNode,
+  GltfPrimitive,
+} from '../../sdk-browser/src/modules/gltfExport/document.ts'
+export type {
+  GltfBoundClip,
+  GltfSkipped,
+  GltfSkipReason,
+} from '../../sdk-browser/src/modules/gltfExport/context.ts'
 export { gpuPassBlockTotals } from '../../sdk-browser/src/gpu/core/passBlocks.ts'
 export type { GpuPassBlockTotals } from '../../sdk-browser/src/gpu/core/passBlocks.ts'
 export type {
