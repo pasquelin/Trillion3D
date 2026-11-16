@@ -17,7 +17,7 @@ import { createViewFingerprint } from '../../../../frame/view/viewFingerprint.ts
 import { hasDistanceFields } from '../../../distanceField/frame.ts'
 import { lightDrawViewOf, type LightDrawView } from '../../../lightDrawRange.ts'
 import type { VsmFrameLight } from '../../../../modules/shadows/engine.ts'
-import { vsmLocalShadowGate, type VsmGateView } from '../localGate.ts'
+import { aimGateView, createGateView, vsmLocalShadowGate } from '../localGate.ts'
 import { vsmSunLevels } from '../mapSettings.ts'
 import { vsmLightSeen, vsmSeenPlanes } from '../seenLights.ts'
 import { planMapSettings } from './vsmMapSettings.ts'
@@ -45,7 +45,7 @@ export const sunCascadesOf = (
 
 const seenPlanes = new Float64Array(FRUSTUM_PLANE_VALUES)
 /** The view the local lights' shadow gate reads (`vsmLocalShadowGate`), rewritten by each call. */
-const gateView: VsmGateView = frameRecord({ projection: [], eye: [], width: 0, height: 0 })
+const gateView = createGateView()
 
 /** What a frame's lights are read from besides the view: the store's revision, the shadow settings' revision, the settings read
  *  (`planMapSettings`: the session's, or those a set held for a move keeps) and whether the scene has distance fields. */
@@ -90,14 +90,6 @@ function keepRead(
   if (!read) lightsRead.set(lights, kept)
 }
 
-/** Points the local lights' gate at the view `cam` of a picture of `size` pixels. */
-function aimGate(cam: EngineCamera, size: readonly number[]) {
-  gateView.projection = cam.projection
-  gateView.eye = cam.eye
-  gateView.width = size[0]
-  gateView.height = size[1]
-}
-
 /** Whether `light`, which casts, takes a map this frame: seen from a
  *  view (`planes`), it is in reach of it and passes the local lights' gates (`gateView`); before any
  *  view, a sun alone does. */
@@ -140,7 +132,7 @@ export function frameLights(
   const planes = cam && vsmSeenPlanes(seenPlanes, cam.view, cam.projection, size[0], size[1])
   // A perspective view leaves out the lights too small on its screen or past their draw distance.
   const draw = cam ? lightDrawViewOf(cam, store, shadows) : undefined
-  if (cam) aimGate(cam, size)
+  if (cam) aimGateView(gateView, cam, size[0], size[1])
   let count = 0
   for (let slot = 0; slot < store.count; slot++) {
     const light = store.light(store.ids[slot])
@@ -160,14 +152,12 @@ export function frameLights(
   return lights
 }
 
-/** Lights the store holds that cast: none while it is unlit, no light takes a shadow (`taking`,
- *  the frame's gate `shadowsOn` unless the caller reads another) or nothing casts into the maps
- *  (`castsIntoMaps`), no set made for them then. */
+/** Lights the store holds that cast, from its counts (`shadowedSuns`, `shadowedLocals`: no walk of
+ *  the store): none while it is unlit, no light takes a shadow (`taking`, the frame's gate
+ *  `shadowsOn` unless the caller reads another) or nothing casts into the maps (`castsIntoMaps`),
+ *  no set made for them then. */
 export function castingLights(rt: WebgpuPagesRuntime, taking = shadowsOn(rt)) {
   const { store } = rt.lights
-  let count = 0
-  if (!store.unlit && taking && castsIntoMaps(rt))
-    for (let slot = 0; slot < store.count; slot++)
-      if (store.light(store.ids[slot])?.castsShadow) count++
-  return count
+  const count = store.shadowedSuns + store.shadowedLocals
+  return taking && count > 0 && !store.unlit && castsIntoMaps(rt) ? count : 0
 }

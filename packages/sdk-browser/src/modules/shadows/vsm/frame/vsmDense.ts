@@ -36,8 +36,9 @@ import {
 } from '../../classic/atlas/resolutionBudget.ts'
 import type { VsmFramePlan } from '../frameSetup.ts'
 import {
+  aimGateView,
+  createGateView,
   writeLocalShadowResolution,
-  type VsmGateView,
 } from '../../../../lighting/shadows/vsm/localGate.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
@@ -80,7 +81,7 @@ const denseHeld = new WeakMap<object, DenseHeld>()
 
 const forward = [0, 0, 0]
 /** The view the local lights' gate reads, aimed at each frame's camera. */
-const gateView: VsmGateView = frameRecord({ projection: [], eye: [], width: 0, height: 0 })
+const gateView = createGateView()
 /** The view's axes, the cascades' view settings and the atlases' size, written again at each frame. */
 const camera: Written<DenseCamera> = { perspective: false, forward, tanX: 0, tanY: 0 }
 const viewCascades = createViewCascades()
@@ -98,10 +99,7 @@ function collectDenseLanes(
 ) {
   let sunCount = 0
   let localCount = 0
-  gateView.projection = cam.projection
-  gateView.eye = cam.eye
-  gateView.width = width
-  gateView.height = height
+  aimGateView(gateView, cam, width, height)
   const lanes = plan.projected
   for (let i = 0; i < lanes.length; i++) {
     const lane = lanes[i]!
