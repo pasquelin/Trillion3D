@@ -4,6 +4,8 @@ import { receiveSoftSource } from '../../modules/deformation/soft/engine.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { SOFT_STATE_WORDS } from '../../../../sdk-core/src/physics/soft/softLayout.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
+import type { Bodied } from '../bodies/bodied.ts'
 import { computeNormals } from '../../../../sdk-core/src/world/geometry/normals.ts'
 import { normalCorners } from '../../../../sdk-core/src/world/geometry/corners.ts'
 import type { createPhysicsBodies } from '../bodies/bodies.ts'
@@ -38,8 +40,8 @@ function drawSoft(mesh: Mesh, vertices: Float32Array) {
 }
 
 /** A soft body's simulated vertices, two states (`../step/twoSteps.ts`, 3 numbers a vertex), under its
- *  engine id. */
-type SoftState = { id: number; from: Float32Array; to: Float32Array }
+ *  engine id, and where they are drawn between them (`at`). */
+type SoftState = { id: number; from: Float32Array; to: Float32Array; at: Float32Array }
 
 type SoftBodies = Pick<ReturnType<typeof createPhysicsBodies>, 'softMap' | 'slots'>
 
@@ -49,18 +51,30 @@ function softSourceOf(bodies: SoftBodies, id: number) {
   return owner && 'soft' in owner ? owner.soft.source : undefined
 }
 
-/** The page's soft body `id` — its mesh, the `physics` it was made with, whatever the mesh holds
- *  since, and its vertex map —, or none. */
-function softPageOf(bodies: SoftBodies, id: number) {
+/** The page's soft body of a slot: its mesh, the `physics` it was made with, whatever the mesh holds
+ *  since, and its vertex map. */
+type SoftPage = { mesh: Bodied; physics: ObjectPhysics; map: Uint32Array }
+
+/** The page's soft body `id` (`SoftPage`), written into the record `pages` holds for its slot, or
+ *  none: asked twice a body each image (whether it is still drawn, then its draw), it makes nothing
+ *  once its slot's record stands, where each ask made one. */
+function softPageOf(bodies: SoftBodies, id: number, pages: (SoftPage | undefined)[]) {
   const owner = bodies.slots.of(id)
   if (!owner || !('mesh' in owner)) return null
-  const map = bodies.softMap(id & BODY_INDEX)
-  return map ? { mesh: owner.mesh, physics: owner.physics, map } : null
+  const slot = id & BODY_INDEX
+  const map = bodies.softMap(slot)
+  if (!map) return null
+  const page = pages[slot]
+  if (!page) return (pages[slot] = { mesh: owner.mesh, physics: owner.physics, map })
+  page.mesh = owner.mesh
+  page.physics = owner.physics
+  page.map = map
+  return page
 }
 
 /** The page's soft body drawn at `vertices`, one simulated place per vertex of its map, into the
  *  `physics.vertices` it was made with and its mesh's geometry. */
-function drawPage(page: NonNullable<ReturnType<typeof softPageOf>>, vertices: Float32Array) {
+function drawPage(page: SoftPage, vertices: Float32Array) {
   const { mesh, physics, map } = page
   // Made again from another geometry, it takes the new one's vertex count.
   if (physics.vertices?.length !== map.length * 3)
@@ -81,23 +95,20 @@ function drawPage(page: NonNullable<ReturnType<typeof softPageOf>>, vertices: Fl
 export function createSoftVertices(bodies: SoftBodies, capacity: number) {
   const steps2 = createTwoSteps(capacity)
   const bySlot: (SoftState | undefined)[] = []
-  /** The simulated vertices drawn, grown to the most a soft body held. */
-  let drawn = new Float32Array(0)
+  /** The page's soft body of each slot (`softPageOf`), written in place. */
+  const pages: (SoftPage | undefined)[] = []
   const sourceOf = (id: number) => softSourceOf(bodies, id)
-  const meshOf = (id: number) => softPageOf(bodies, id)
+  const meshOf = (id: number) => softPageOf(bodies, id, pages)
   /** Whether the soft body `id` is still simulated: a page's or a compiled model's. */
   const drawable = (id: number) => !!(sourceOf(id) || meshOf(id))
   /** Draws the soft body in `slot` at `t` of its step. */
   const draw = (slot: number, t: number) => {
-    const { id, from, to } = bySlot[slot]!,
+    const { id, from, to, at } = bySlot[slot]!,
       source = sourceOf(id),
       page = meshOf(id)
-    let vertices = to
-    if (t !== 1) {
-      if (drawn.length < to.length) drawn = new Float32Array(to.length)
-      vertices = drawn.subarray(0, to.length)
-      lerpArray(vertices, from, to, t)
-    }
+    // Between its two states, into the body's own: no view of a shared list made at each draw.
+    if (t !== 1) lerpArray(at, from, to, t)
+    const vertices = t === 1 ? to : at
     if (source) receiveSoftSource(source, vertices)
     if (!page) return
     drawPage(page, vertices)
@@ -107,7 +118,8 @@ export function createSoftVertices(bodies: SoftBodies, capacity: number) {
   const alive = (slot: number) => {
     const state = bySlot[slot]
     if (state && drawable(state.id)) return true
-    bySlot[slot] = undefined
+    // Gone, its states and its page's record let go: no mesh nor physics held past it.
+    bySlot[slot] = pages[slot] = undefined
     return false
   }
   return {
@@ -123,7 +135,12 @@ export function createSoftVertices(bodies: SoftBodies, capacity: number) {
           const fresh = state?.id !== id || state.to.length !== newest.length
           if (fresh) {
             const size = newest.length
-            bySlot[slot] = state = { id, from: new Float32Array(size), to: new Float32Array(size) }
+            bySlot[slot] = state = {
+              id,
+              from: new Float32Array(size),
+              to: new Float32Array(size),
+              at: new Float32Array(size),
+            }
           }
           if (steps2.record(slot, state!, newest, before, fresh)) kept++
         })
