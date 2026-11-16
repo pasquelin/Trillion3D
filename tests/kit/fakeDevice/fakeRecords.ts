@@ -9,9 +9,9 @@ export type Numbers =
  *  object's bulky backing (a buffer's bytes, a texture's words and views) that a failing assert's
  *  diff, which walks enumerable members at any depth and prints whole arrays, never prints. */
 export function hideBacking<T extends object, K extends string, V>(target: T, name: K, value: V) {
-  return Object.defineProperty(target, name, { value, writable: true, configurable: true }) as T & {
-    [key in K]: V
-  }
+  // Enumerable said: a member already there keeps every attribute the definition leaves out.
+  const member = { value, enumerable: false, writable: true, configurable: true }
+  return Object.defineProperty(target, name, member) as T & { [key in K]: V }
 }
 
 /** A buffer as the fake creates it: its descriptor, its bytes — what writes, copies, clears, the
