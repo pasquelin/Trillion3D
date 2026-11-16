@@ -10,7 +10,7 @@ import type { CasterFeed } from './casterFeed.ts'
 export const gpus = new WeakMap<CastChanges, CastDiffGpu>()
 
 /** Frees what the diff of `casts` holds on its device, with the session. */
-export function releaseCastDiff(casts: CastChanges | undefined) {
+function releaseCastDiff(casts: CastChanges | undefined) {
   const gpu = casts && gpus.get(casts)
   if (!casts || !gpu) return
   destroyCastDiffGpu(gpu)
@@ -23,7 +23,7 @@ export function destroyCastDiffGpu(gpu: CastDiffGpu) {
 }
 
 /** Releases what the list and the memory hold, with the session. */
-export function releaseCastChanges(casts: CastChanges | undefined) {
+function releaseCastChanges(casts: CastChanges | undefined) {
   casts?.buffer.destroy()
   casts?.state?.destroy()
 }

@@ -7,7 +7,6 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
 import { clearVolumeView } from '../../gpu/core/standIns.ts'
-import type { TranslucencyGiState } from '../../modules/bounce/engine.ts'
 import { giSampler, giveBack } from './resources.ts'
 
 /** The texture the blends bind as the volume, the ambient and the directional light stacked: this image's, the one-cell stand-in (black, half floats, whichever format the volume would hold its light in) where none is made. */
@@ -49,5 +48,3 @@ export function disposeTranslucencyGi(
   }
   gpu.translucencyGi = undefined
 }
-
-export type { TranslucencyGiState }

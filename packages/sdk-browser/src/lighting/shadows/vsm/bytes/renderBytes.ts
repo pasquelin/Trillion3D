@@ -37,17 +37,17 @@ export const VSM_RENDER_DOUBLE_BIT = 0x4000
 export const VSM_RENDER_VOXEL_BIT = 0x8000
 export const VSM_RENDER_FAMILY = { oneSided: 0, twoSided: 1, voxel: 2 } as const
 export const VSM_RENDER_TIERS = Object.keys(VSM_RENDER_FAMILY).length * VSM_RENDER_CORNER_TIERS
-/** The software raster's bins (`renderSoftwareWgsl.ts`), after the hardware tiers: the records of
- *  the clusters small enough in their map's mip view (`vsmRenderSoftware`), each a window of
+/** The bins: the hardware tiers and the software raster's two. */
+export const VSM_RENDER_BINS = VSM_RENDER_TIERS + 2
+/** The software raster's bins (`renderSoftwareWgsl.ts`), the last two, after the hardware tiers:
+ *  the records of the clusters small enough in their map's mip view (`vsmRenderSoftware`), each a window of
  *  `VSM_RENDER_WINDOW_PAGES_SOFTWARE` pages a side, rastered in compute, the dynamic layer's in the
  *  first bin and the static layer's in the second (the second dispatch launches a group for the
  *  static layer's alone). Their records lie first in the sorted list, their counts in the list's
  *  word past the capacity (`vsmRenderBin`), the views of the maps they are drawn in, where the stage
  *  does not bind the projection data, after it (`VSM_RENDER_SOFTWARE_VIEWS_WGSL`). */
-export const VSM_RENDER_SOFTWARE_BIN = VSM_RENDER_TIERS
-export const VSM_RENDER_SOFTWARE_STATIC_BIN = VSM_RENDER_SOFTWARE_BIN + 1
-/** The bins: the hardware tiers and the software raster's two. */
-export const VSM_RENDER_BINS = VSM_RENDER_SOFTWARE_STATIC_BIN + 1
+export const VSM_RENDER_SOFTWARE_BIN = VSM_RENDER_BINS - 2
+export const VSM_RENDER_SOFTWARE_STATIC_BIN = VSM_RENDER_BINS - 1
 /** The corners a record of tier `tier` draws. */
 export const vsmRenderTierCorners = (tier: number) =>
   VSM_RENDER_TIER_CORNERS << (tier % VSM_RENDER_CORNER_TIERS)
@@ -96,7 +96,7 @@ export const VSM_RENDER_ARGS_SOFTWARE_STATIC = VSM_RENDER_ARGS_SOFTWARE + 3
 export const VSM_RENDER_ARGS_SOFTWARE_ALL = VSM_RENDER_ARGS_SOFTWARE_STATIC + 3
 /** And the post cull's: a thread a caster the descent's post pass found, a listed map a z. */
 export const VSM_RENDER_ARGS_POST = VSM_RENDER_ARGS_SOFTWARE_ALL + 3
-export const VSM_RENDER_ARGS_WORDS = VSM_RENDER_ARGS_POST + 3
+const VSM_RENDER_ARGS_WORDS = VSM_RENDER_ARGS_POST + 3
 /** Counter words: [0] the candidates; [1] the pages the shadow views' descent listed within its
  *  room, which the casters' kernel runs over, [2] the first of them the running pass of the descent
  *  listed (none in the main pass), [3] the casters found before the descent's post pass; then the

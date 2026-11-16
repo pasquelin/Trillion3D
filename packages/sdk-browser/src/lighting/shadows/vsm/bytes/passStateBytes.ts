@@ -30,7 +30,7 @@ export const vsmMarkingBytes = (limits: { minUniformBufferOffsetAlignment?: numb
 export const binSets = (directional: boolean) => (directional ? 2 : 1)
 
 /** Bytes a dispatcher holds on a device of `limits`: its slots, the device's `uniformStride` apart. */
-export const vsmPerPageDispatcherBytes = (
+const vsmPerPageDispatcherBytes = (
   limits: Parameters<typeof uniformSlotBytes>[0],
   directional = false,
 ) => uniformSlotBytes(limits, binSets(directional) * VSM_PER_PAGE_BIN_COUNT)

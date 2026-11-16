@@ -85,7 +85,7 @@ export interface MeshStageKernel {
 
 /** One stage of the meshes' kernels: the layout of its list of the rays traced and its pipeline,
  *  compiled off the frame and read once `ready`. */
-export interface MeshStageHalf {
+interface MeshStageHalf {
   list: GPUBindGroupLayout
   readonly ready: boolean
   pipeline(): GPUComputePipeline

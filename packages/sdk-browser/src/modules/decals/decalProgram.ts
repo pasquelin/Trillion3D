@@ -84,7 +84,7 @@ function programOfGraph(graph: MaterialGraph, blend: DecalBlend): DecalProgram {
   }
 }
 
-/** @internal The program of `decal`, kept while its graph keeps its shape; a refusal, naming the
+/** The program of `decal`, kept while its graph keeps its shape; a refusal, naming the
  *  node, for a graph that does not compile (named with the others by `takeGraphRefusals`). */
 export function decalProgramOf(decal: Pick<ResolvedDecal, 'graph' | 'blend'>) {
   const { graph, blend } = decal

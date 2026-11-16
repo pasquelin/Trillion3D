@@ -5,4 +5,4 @@
  * `session/world/slotLife.ts`). It reaches none of their code: their passes load behind the code
  * families (`check:module-borders`), and the renderer reads their row through `../engine.ts`.
  */
-export { createPlanarReflectionsGate, planarReflectionsRun } from './gate.ts'
+export { createPlanarReflectionsGate } from './gate.ts'
