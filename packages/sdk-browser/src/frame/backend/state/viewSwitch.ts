@@ -10,6 +10,7 @@ import { disposeCloudView } from '../../../modules/sky/clouds/viewTargets.ts'
 import { releaseSlotViews } from '../../slots/run.ts'
 import { releaseScreenSpaceTracing } from '../../../lighting/screenSpaceTracing/stage.ts'
 import { releaseShadowDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
+import { releaseObjectShadowRead } from '../../../blend/objectShadow/objectShadowSelf.ts'
 import type { WebgpuPagesRuntime } from '../runtime.ts'
 import { viewKey } from './viewKey.ts'
 import { disposeViewStates } from './viewState.ts'
@@ -77,8 +78,8 @@ export function onView<T, A = undefined>(
  *  subsurface scattering, the screen-space traces, the shadow denoiser, the traced lights, the
  *  indirect words, the light grid, the reservoir gather, the volumes' holdout, the first-person
  *  self shadow and the traced translucency, what the pass slots' code holds for it (the
- *  heterogeneous volumes', the hair strands'), and the view's fog, translucency, light shafts and
- *  clouds. */
+ *  heterogeneous volumes', the hair strands'), the translucent object shadows' table its blends
+ *  read, and the view's fog, translucency, light shafts and clouds. */
 export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   gpu.temporal?.dispose()
   gpu.velocity?.dispose()
@@ -99,6 +100,9 @@ export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   // The states the stages keep by view (`viewState`) go, each by its own disposer: the ambient occlusion's among them.
   disposeViewStates(gpu)
   releaseShadowDenoise(gpu)
+  // The table of the translucent object shadows its blends read, light profiles and all: a view let go
+  // draws no blend again (a parked one keeps it, its return draws from it).
+  releaseObjectShadowRead(gpu)
   disposeFogVolume(gpu)
   disposeFogSeparate(gpu)
   disposeTranslucencyVolume(gpu)
