@@ -114,8 +114,13 @@ export function letGoSelfShadowLayers(frame: VsmFrame) {
 }
 
 function selfShadowOf(frame: VsmFrame) {
-  let held = selfShadows.get(frame)
-  if (held) return held
+  return selfShadows.get(frame) ?? selfShadowMade(frame)
+}
+
+/** `frame`'s record (`selfShadows`), made and kept. Apart from the lookup: a function whose
+ *  arguments a closure captures makes their context at each call, so the lookup that finds the
+ *  record made would allocate one at every frame. */
+function selfShadowMade(frame: VsmFrame) {
   const made: SelfShadowLayers = {
     lights: NO_LIGHTS,
     views: NO_VIEWS,
@@ -135,6 +140,6 @@ function selfShadowOf(frame: VsmFrame) {
       job.target = undefined as never
     },
   }
-  selfShadows.set(frame, (held = made))
-  return held
+  selfShadows.set(frame, made)
+  return made
 }
