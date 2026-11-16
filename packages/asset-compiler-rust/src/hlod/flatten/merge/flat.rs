@@ -23,15 +23,18 @@
 //!   its maps apart (`Flattening::sides`). The emission images, each held over its entry's own
 //!   strength, are brought onto the largest (`emission`).
 //! - The mesh: every part's vertices, its normals kept, its texture coordinates — its own on a
-//!   quad, the laid ones on its mesh — moved into its entry's cell, `uv · scale + offset`.
-//!   The flattened material draws both faces when one of its materials does and the layer allows
-//!   it (`allowDoubleSided`, on by default).
+//!   quad, the laid ones on its mesh — moved into its entry's cell, `uv · scale + offset`; but no
+//!   surface the bake folded into a part seen through in front of it — the core a curtain wall's
+//!   texels hold —, which a coarser cut of the mesh's cluster DAG would bring before that part
+//!   (`folded`). The flattened material draws both faces when one of its materials does and the
+//!   layer allows it (`allowDoubleSided`, on by default).
 //!
 //! What an entry is baked on lives in `ground`, the coordinates the meshes are laid at together in
 //! `global`, a mesh's coordinates made once for every cell of the compile laying it in `lays`, the
 //! old layout in `legacy`, the images of the atlas in `images`, the mesh laid into
-//! the atlas in `remap`, the atlas's side and the counts a cut holds in `sizing`, the bytes its
-//! making holds in `working`, the emission atlas in `emission`.
+//! the atlas in `remap`, the surfaces the bake folded taken out of it in `folded`, the atlas's side
+//! and the counts a cut holds in `sizing`, the bytes its making holds in `working`, the emission
+//! atlas in `emission`.
 use super::super::bake::appearance::tone;
 use super::super::bake::{sized, Emission, Maps};
 use super::super::uv::raster::{EMPTY, SAMPLED};
@@ -44,6 +47,8 @@ use std::collections::BTreeMap;
 mod emission;
 mod entries;
 use entries::{cells_of, entries_of, grounds_of, weights, Entry};
+mod folded;
+use folded::unfolded;
 mod global;
 use global::laid_together;
 mod ground;
@@ -201,7 +206,8 @@ fn atlas_of(
 
 /// The merged mesh's one actor when its materials are merged (`mergeMaterials`): its `parts` with
 /// their materials of `library` flattened into one atlas as `flattening` says (module doc), the
-/// job's `checkpoint` read before each entry's bake.
+/// job's `checkpoint` read before each entry's bake; its mesh without the surfaces the bake folded
+/// into a part seen through in front of them (`folded`).
 pub(in crate::hlod) fn merged_flat(
     parts: &[Part],
     (library, checkpoint): (&Library, &(dyn Fn() -> crate::Result<()> + Sync)),
@@ -243,9 +249,12 @@ pub(in crate::hlod) fn merged_flat(
         checkpoint()?;
         bake_entry((rank, entry), &laid, &scene, &mut images)?;
     }
-    let flat = remapped(&parts, (&grounds, &entry_of), (&laid, images.cells()));
+    // What lies behind goes before the tree the folded surfaces are found on is built.
+    drop(scene);
     let double_sided =
         flattening.double_sided && parts.iter().any(|p| library.double_sided(p.material));
+    let flat = remapped(&parts, (&grounds, &entry_of), (&laid, images.cells()));
+    let flat = unfolded(flat, &seen, double_sided);
     let atlas = atlas_of(images.finished(), (side, sides, maps), double_sided);
     ms[step::BAKE] = super::super::millis(started);
     Ok(Made {

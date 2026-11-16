@@ -24,6 +24,8 @@ mod monotone;
 #[cfg(test)]
 mod seams;
 #[cfg(test)]
+mod skin;
+#[cfg(test)]
 pub(crate) mod tables;
 #[cfg(test)]
 pub(crate) mod traced;
