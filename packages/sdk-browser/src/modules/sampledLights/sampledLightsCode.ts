@@ -12,7 +12,7 @@ import { heldDirectLightResources } from '../../frame/prepare/contractLight.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { directTiles } from '../../frame/render/directTiles.ts'
 import { cloudShadowOf } from '../../frame/render/encodeCloudShadow.ts'
-import { fogVolumeMedium } from '../../frame/render/encodeFogVolume.ts'
+import { imageFogMedium } from '../../frame/render/encodeFogVolume.ts'
 import { fogSettingsOf } from '../../frame/render/fogSettings.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
@@ -29,9 +29,10 @@ import { lendSampledLights } from './sampledOutputs.ts'
 import { releaseSampledLights } from './stop.ts'
 import { encodeSampledVolume, sampleTranslucencyCells } from './volumeFrame.ts'
 
-/** The fog's volume of the image sampled before the fog is built (`encodeSampledVolume`), over what
- *  the frame gives it of the modules it does not own: the light grid's columns and rows, the
- *  pre-exposure, the clouds' shade and the fog's softening of the lamps. */
+/** The fog's volume of the image sampled before the fog is built (`encodeSampledVolume`), over the
+ *  medium the image's pre-light step resolved (`imageFogMedium`) and what the frame gives it of the
+ *  modules it does not own: the light grid's columns and rows, the pre-exposure, the clouds' shade
+ *  and the fog's softening of the lamps. */
 function encodeVolume(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -39,7 +40,7 @@ function encodeVolume(
   cam: EngineCamera,
 ) {
   const volumeCells = directTiles()
-  encodeSampledVolume(rt, device, encoder, cam, fogVolumeMedium(rt), {
+  encodeSampledVolume(rt, device, encoder, cam, imageFogMedium(), {
     lightCells: [volumeCells[1]!, volumeCells[2]!],
     preExposure: preExposureOf(rt).now,
     cloudShadow: cloudShadowOf(rt) ?? cloudShadowStandIn(device),

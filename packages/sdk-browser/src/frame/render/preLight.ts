@@ -18,7 +18,7 @@ import { writeIndirectWords } from '../../lighting/bounce/screen/indirectWords.t
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import { placeScreenProbes, traceScreenProbes } from '../../lighting/bounce/screen/frame.ts'
 import { encodePoint } from '../slots/run.ts'
-import { encodeFogVolume, fogVolumeMedium } from './encodeFogVolume.ts'
+import { encodeFogVolume, resolveImageFogMedium } from './encodeFogVolume.ts'
 import { encodeSunFogFunction } from '../../lighting/fog/sunFunction/frame.ts'
 import { encodeTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
 import { writeSkyLightParams } from './encodeSkyLight.ts'
@@ -81,13 +81,14 @@ export function encodePreLight(
   compute.end()
   // What every surface reflects, and the light the pixels receive from the probes, where the view is lit.
   if (overrides.lighting) encodeIndirectLight(rt, device, encoder, cam, overrides)
+  // The medium of the fog's volume, resolved once for the image: the passes before it read it too.
+  const medium = resolveImageFogMedium(rt)
   // The passes of the `beforeFog` point (`../slots/table.ts`): the sampled lighting of the volumes
   // (the fog's, shared by the translucency volume where it holds), before the fog is built and apart
   // from it.
   encodePoint(rt, 'beforeFog', device, encoder, cam)
   // The fog's volume, built over the light lists and the sun's shadow maps just made, the opaque depth and the global illumination volume
   // of the see-through surfaces (`encodeTranslucencyGi`; its cells take that volume's light): the resolve, the blends and the sky read it.
-  const medium = fogVolumeMedium(rt)
   encodeSunFogFunction(rt, device, encoder, cam, medium)
   encodeFogVolume(rt, device, compute.begin(encoder), cam, direct)
   compute.end()
