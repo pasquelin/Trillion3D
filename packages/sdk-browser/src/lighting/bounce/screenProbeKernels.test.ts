@@ -259,3 +259,22 @@ test('the scene stage lists a ray by its texel alone, the disocclusion is read o
   assert.ok(search.includes('u32(sp.occlusion.x)') && search.includes('u32(sp.occlusion.y)'))
   assert.ok(!/const SP_(SLICES|STEPS)/.test(search), 'no constant of the level')
 })
+
+// Caught: the store keeping every shape's kernels for the session, each settings combination tried
+// (the editor, the debug panel) holding its pipelines: the old maker would come back as it was.
+test('the kernels of a shape no longer asked are let go when another is made; the shape in use keeps its own', () => {
+  const { device } = fakeDevice()
+  const kernels = screenProbeKernelsOf(createScreenProbeStore())
+  const tried = screenProbeSettings({ screenProbes: 'ultra' })
+  const old = kernels.tracedMakerFor(device, tried, WORD_LIGHT_FORMAT)
+  const used = screenProbeSettings({ screenProbes: 'ultra', screenProbeQuality: 4 })
+  for (let image = 0; image < 100; image++) kernels.kernelsFor(device, used, WORD_LIGHT_FORMAT)
+  // A kernel made for the shape in use lets go of those no longer asked.
+  const kept = kernels.tracedMakerFor(device, used, WORD_LIGHT_FORMAT)
+  assert.notEqual(
+    kernels.tracedMakerFor(device, tried, WORD_LIGHT_FORMAT),
+    old,
+    'let go, made anew',
+  )
+  assert.equal(kernels.tracedMakerFor(device, used, WORD_LIGHT_FORMAT), kept, 'in use: kept')
+})

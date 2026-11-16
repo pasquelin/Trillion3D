@@ -60,61 +60,42 @@ interface KernelEntry {
   kernel?: Kernel<string>
 }
 
+/** A kernel of a set, by its name, its source and the key it is kept by (`name|source key`). */
+interface SetPart {
+  readonly name: string
+  readonly source: KernelSource<string>
+  readonly key: string
+}
+
 /** What a settings object asks of the kernels, once: their shape and the key two shapes that agree share a set by. */
 interface ShapeOf {
   shape: KernelShape
   key: string
   /** The key two shapes that cast the scene stage through the scene's triangles with the same rays a side, samples of a tile and fog on the rays share a kernel by. */
   tracedKey: string
-  /** The sources of its kernels, written once and kept until the set is made. */
-  sources?: [string, KernelSource<string>][]
-  /** The same shape for a radiance cache stored in another format, and for a view of several closures, by the format and whether it has them (`ScreenProbeKernelStore.kernelsFor`). */
-  byLight?: Map<string, ShapeOf>
+  /** The kernels of its set, their sources written once and kept until the set is made. */
+  parts?: readonly SetPart[]
+  /** The short-range occlusion's kernel alone (`occlusionFor`), its source written once. */
+  occlusion?: SetPart
+  /** The same shape for a radiance cache stored in another format, and for a view of several closures, by the format (`ScreenProbeKernelStore.kernelsFor`). */
+  byLight?: Map<LightAtlasFormat, ShapeOf>
+  byLightOverflow?: Map<LightAtlasFormat, ShapeOf>
+  /** The keys of its scene stages' kernels by the cache's format (`tracedKeyOf`, `meshesFor`), and of the stages a pass adds by the format and the stage's key (`stageFor`), written once. */
+  tracedKeys?: Map<LightAtlasFormat, string>
+  stageKeys?: Map<LightAtlasFormat, Map<string, string>>
 }
 
-/** The screen probes' kernels a store keeps for the device that owns it (`ScreenProbeStore.kernels`),
- *  each compiled once for what its code depends on, off the frame, the image drawn without the
- *  probes while they compile. */
-export interface ScreenProbeKernelStore {
-  /** The kernels `settings` need on `device`, asked of it off the frame, for a radiance cache whose final maps are stored in the format `light`, with those of the overflow tiles where the view holds several
-   *  closures a pixel (`overflow`): none while any is compiling or refused. */
-  kernelsFor(
-    device: GPUDevice,
-    settings: ScreenProbeSettings,
-    light: LightAtlasFormat,
-    overflow?: boolean,
-  ): ScreenProbeKernels | undefined
-  /** The kernel that casts the scene stage of `settings` through the scene's triangles on `device`, compiled off the frame on the first ask and read once `ready`, as the mask hold takes it
-   *  (`maskHold.use`): the one function for the device, the settings' shape and the light, not one an image. */
-  tracedMakerFor(
-    device: GPUDevice,
-    settings: ScreenProbeSettings,
-    light: LightAtlasFormat,
-  ): (programs: SceneMaskPrograms) => TracedSceneKernel
-  /** What tells apart the kernels `tracedMakerFor` makes for `settings` and `light`, whatever the programs. */
-  tracedKeyOf(settings: ScreenProbeSettings, light: LightAtlasFormat): string
-  /** The kernel of the meshes' fields stage (`traceMeshes`) for the rays of `settings` on `device`, compiled off the frame on the first ask: read once `ready`. */
-  meshesFor(
-    device: GPUDevice,
-    settings: ScreenProbeSettings,
-    kernels: ScreenProbeKernels,
-  ): MeshStageKernel
-  /** The kernel of a stage a pass of the frame adds to the probes' pass (`ScreenProbeStage`) for the probes of `settings`, compiled off the frame on the first ask: read once `ready`. */
-  stageFor(
-    device: GPUDevice,
-    settings: ScreenProbeSettings,
-    kernels: ScreenProbeKernels,
-    stage: ScreenProbeStage,
-  ): StartedScreenStage
-  /** The kernel of the short-range occlusion alone for the probes of `settings` on `device`, compiled off the frame on the first ask (the irradiance field's pass: none of the probes' other kernels is
-   *  made for it): none while it compiles or if the device refused it. */
-  occlusionFor(device: GPUDevice, settings: ScreenProbeSettings): Kernel<'occlusion'> | undefined
-  /** Forgets every kernel and the device that owned them (`ScreenProbeStore.dispose`). */
-  dispose(): void
-}
+/** The asks of the store a kernel not asked within is let go, at the next kernel made (`KernelCaches.sweep`): a few images of every view. */
+const KEEP_ASKS = 64
 
-/** The kernels the store keeps, each by its key. */
+/**
+ * The kernels the store keeps, each by its key, and when each key was last asked, counted in the store's asks (`ask`, the probes' and the
+ * occlusion's at each image): a kernel made for a shape — a settings combination tried in the editor or the debug panel — not asked for
+ * `KEEP_ASKS` asks is let go when the next one is made (`sweep`), so only the kernels of the shapes in use stay; the shapes several views
+ * or passes ask by turns are all asked within it and stay.
+ */
 function createKernelCaches() {
+  const last = new Map<string, number>()
   const caches = {
     kernels: new Map<string, KernelEntry>(),
     sets: new Map<string, ScreenProbeKernels>(),
@@ -127,7 +108,31 @@ function createKernelCaches() {
     stages: new Map<string, StartedScreenStage>(),
     /** The kernels of the meshes' fields stage, by the rays they are made for. */
     meshStages: new Map<string, MeshStageKernel>(),
+    /** The asks of the store so far. */
+    asks: 0,
+    /** One more ask of the store. */
+    ask() {
+      caches.asks++
+    },
+    /** The key `key` asked now. */
+    used(key: string) {
+      last.set(key, caches.asks)
+    },
+    /** Lets go of the kernels not asked within the last `KEEP_ASKS` asks: run as a kernel is made. */
+    sweep() {
+      for (const [key, asked] of last) {
+        if (caches.asks - asked <= KEEP_ASKS) continue
+        last.delete(key)
+        caches.kernels.delete(key)
+        caches.sets.delete(key)
+        caches.traced.delete(key)
+        caches.tracedMakers.delete(key)
+        caches.stages.delete(key)
+        caches.meshStages.delete(key)
+      }
+    },
     clear() {
+      last.clear()
       caches.kernels.clear()
       caches.sets.clear()
       caches.traced.clear()
@@ -138,6 +143,8 @@ function createKernelCaches() {
   }
   return caches
 }
+
+type KernelCaches = ReturnType<typeof createKernelCaches>
 
 /** The shapes the settings ask of the kernels, worked out once each. */
 function createShapes() {
@@ -155,12 +162,13 @@ function createShapes() {
     /** The shape of `asked` for a cache stored in the format `light`, worked out once. */
     lightShapeOf(asked: ShapeOf, light: LightAtlasFormat, overflow = false) {
       if (asked.shape.light === light && !overflow) return asked
-      const held = (asked.byLight ??= new Map())
-      const key = `${light}|${overflow}`
-      let made = held.get(key)
+      const held = overflow
+        ? (asked.byLightOverflow ??= new Map())
+        : (asked.byLight ??= new Map())
+      let made = held.get(light)
       if (!made) {
         const shape = { ...asked.shape, light, overflow }
-        held.set(key, (made = { shape, key: shapeKey(shape), tracedKey: asked.tracedKey }))
+        held.set(light, (made = { shape, key: shapeKey(shape), tracedKey: asked.tracedKey }))
       }
       return made
     },
@@ -171,24 +179,46 @@ function createShapes() {
   }
 }
 
+/** The key of the scene stages' kernels of `asked` for a cache stored in `light` (`tracedKeyOf`), made once. */
+function tracedKeyOf(asked: ShapeOf, light: LightAtlasFormat) {
+  const keys = (asked.tracedKeys ??= new Map())
+  let key = keys.get(light)
+  if (key === undefined) keys.set(light, (key = `${asked.tracedKey}|${light}`))
+  return key
+}
+
+/** The key of the kernel of the stage `stage` a pass adds to the probes of `asked` for a cache stored in `light` (`stageFor`), made once. */
+function stageKeyOf(asked: ShapeOf, light: LightAtlasFormat, stage: ScreenProbeStage) {
+  const byLight = (asked.stageKeys ??= new Map())
+  let keys = byLight.get(light)
+  if (!keys) byLight.set(light, (keys = new Map()))
+  let key = keys.get(stage.key)
+  if (key === undefined) {
+    const { side, samples } = asked.shape
+    keys.set(stage.key, (key = `${side}x${samples.join('x')}|${light}|${stage.key}`))
+  }
+  return key
+}
+
 /** The methods of the store that make the kernels of the scene's stages, each kept by the shape it is made for. */
 function sceneKernels(
   own: (device: GPUDevice) => void,
   shapeOf: (wanted: ScreenProbeSettings) => ShapeOf,
-  caches: ReturnType<typeof createKernelCaches>,
+  caches: KernelCaches,
 ): Pick<ScreenProbeKernelStore, 'tracedMakerFor' | 'tracedKeyOf' | 'meshesFor' | 'stageFor'> {
   const { traced, tracedMakers, meshStages, stages } = caches
-  const tracedKeyOf = (wanted: ScreenProbeSettings, light: LightAtlasFormat) =>
-    `${shapeOf(wanted).tracedKey}|${light}`
   return {
-    tracedKeyOf,
+    tracedKeyOf: (wanted, light) => tracedKeyOf(shapeOf(wanted), light),
     tracedMakerFor(device, wanted, light) {
       own(device)
-      const key = tracedKeyOf(wanted, light)
+      const asked = shapeOf(wanted)
+      const key = tracedKeyOf(asked, light)
+      caches.used(key)
       let maker = tracedMakers.get(key)
       if (!maker) {
+        caches.sweep()
         // The maker keeps the plain shape of the first settings to ask, never the settings: the key tells everything the kernel is made of.
-        const shape = { ...shapeOf(wanted).shape, light }
+        const shape = { ...asked.shape, light }
         maker = (programs) =>
           madeForPrograms(traced, key, programs, () => tracedSceneKernel(device, shape, programs))
         tracedMakers.set(key, maker)
@@ -197,22 +227,31 @@ function sceneKernels(
     },
     meshesFor(device, wanted, set) {
       own(device)
-      const { shape, tracedKey } = shapeOf(wanted)
+      const asked = shapeOf(wanted)
       const { light } = set.features
-      const key = `${tracedKey}|${light}`
+      const key = tracedKeyOf(asked, light)
+      caches.used(key)
       let kernel = meshStages.get(key)
-      if (!kernel)
-        meshStages.set(key, (kernel = meshStageKernel(device, { ...shape, light }, set.cast)))
+      if (!kernel) {
+        caches.sweep()
+        meshStages.set(key, (kernel = meshStageKernel(device, { ...asked.shape, light }, set.cast)))
+      }
       return kernel
     },
     stageFor(device, wanted, set, stage) {
       own(device)
-      const { shape } = shapeOf(wanted)
+      const asked = shapeOf(wanted)
       const { light } = set.features
-      const key = `${shape.side}x${shape.samples.join('x')}|${light}|${stage.key}`
+      const key = stageKeyOf(asked, light, stage)
+      caches.used(key)
       let kernel = stages.get(key)
-      if (!kernel)
-        stages.set(key, (kernel = startedScreenStage(device, { ...shape, light }, set.cast, stage)))
+      if (!kernel) {
+        caches.sweep()
+        stages.set(
+          key,
+          (kernel = startedScreenStage(device, { ...asked.shape, light }, set.cast, stage)),
+        )
+      }
       return kernel
     },
   }
@@ -253,7 +292,6 @@ export const screenProbeKernelsOf = (store: ScreenProbeStore) =>
 function createKernelStore(store: ScreenProbeStore): ScreenProbeKernelStore {
   let owner: GPUDevice | undefined
   const caches = createKernelCaches()
-  const { kernels, sets } = caches
   const shapes = createShapes()
   const { shapeOf, lightShapeOf } = shapes
   /** Makes `device` the owner of what is kept: what was made for another is dropped. */
@@ -268,15 +306,18 @@ function createKernelStore(store: ScreenProbeStore): ScreenProbeKernelStore {
   return {
     kernelsFor(device, wanted, light, overflow) {
       own(device)
+      caches.ask()
       const asked = lightShapeOf(shapeOf(wanted), light, overflow)
-      const set = sets.get(asked.key)
+      caches.used(asked.key)
+      const set = caches.sets.get(asked.key)
       if (set) return set
-      return assemble(device, kernels, sets, asked, askedBy(device))
+      return assemble(device, caches, asked, askedBy)
     },
     ...sceneKernels(own, shapeOf, caches),
     occlusionFor(device, wanted) {
       own(device)
-      return fieldOcclusionKernel(store, device, shapeOf(wanted).shape, kernels, askedBy)
+      caches.ask()
+      return fieldOcclusionKernel(store, device, shapeOf(wanted), caches, askedBy)
     },
     dispose() {
       caches.clear()
@@ -285,35 +326,36 @@ function createKernelStore(store: ScreenProbeStore): ScreenProbeKernelStore {
   }
 }
 
-/** The field's short-range occlusion kernel of `shape` (`ScreenProbeKernelStore.occlusionFor`), asked of
- *  `device` (`askedBy`) where it is not compiled yet: none until it lands, the image that asks it
- *  drawn without it meanwhile (`drawnWithout`). */
+/** The field's short-range occlusion kernel of `asked` (`ScreenProbeKernelStore.occlusionFor`), its source written once for the
+ *  shape, asked of `device` (`askedBy`) where it is not compiled yet: none until it lands, the image that asks it drawn without it
+ *  meanwhile (`drawnWithout`). */
 function fieldOcclusionKernel(
   store: ScreenProbeStore,
   device: GPUDevice,
-  shape: KernelShape,
-  kernels: Map<string, KernelEntry>,
+  asked: ShapeOf,
+  caches: KernelCaches,
   askedBy: (device: GPUDevice) => Asker,
 ) {
-  const source = occlusionSource(shape)
-  const key = `occlusion|${source.key}`
-  if (!kernels.has(key)) startKernels(device, kernels, [['occlusion', source]], askedBy(device))
-  const kernel = kernels.get(key)?.kernel as Kernel<'occlusion'> | undefined
+  let part = asked.occlusion
+  if (!part) {
+    const source = occlusionSource(asked.shape)
+    part = asked.occlusion = { name: 'occlusion', source, key: `occlusion|${source.key}` }
+  }
+  caches.used(part.key)
+  const entry = caches.kernels.get(part.key)
+  if (!entry) {
+    caches.sweep()
+    startKernels(device, caches, [part], askedBy(device))
+  }
+  const kernel = entry?.kernel as Kernel<'occlusion'> | undefined
   // The image asks it to draw: without it, it draws none of the occlusion.
   if (!kernel) store.drawnWithout = true
   return kernel
 }
 
-/** The kernels of the shape `asked` from what is compiled, those missing asked of `device` together off the frame (the frames
- *  drawn without the probes meanwhile, `track`); the set once all are made, else none. */
-function assemble(
-  device: GPUDevice,
-  kernels: Map<string, KernelEntry>,
-  sets: Map<string, ScreenProbeKernels>,
-  asked: ShapeOf,
-  asker: Asker,
-) {
-  const sources = (asked.sources ??= Object.entries(
+/** The kernels of the set of `asked`, their sources written once (`screenProbeSources`). */
+function partsOf(device: GPUDevice, asked: ShapeOf) {
+  const sources = Object.entries(
     screenProbeSources(
       asked.shape,
       groupWidth(device.limits),
@@ -322,15 +364,50 @@ function assemble(
       hasSubgroups(device) ? 'native' : 'polyfill',
       hasFloat32Filterable(device.features),
     ),
-  ) as [string, KernelSource<string>][])
-  const missing = sources.filter(([name, source]) => !kernels.has(`${name}|${source.key}`))
-  if (missing.length) startKernels(device, kernels, missing, asker)
-  const made: Record<string, Kernel<string>> = {}
-  for (const [name, source] of sources) {
-    const kernel = kernels.get(`${name}|${source.key}`)?.kernel
-    if (!kernel) return undefined
-    made[name] = kernel
+  ) as [string, KernelSource<string>][]
+  return sources.map(([name, source]) => ({
+    name,
+    source,
+    key: `${name}|${source.key}`,
+  }))
+}
+
+/** The kernels of the shape `asked` from what is compiled, those missing asked of `device` together off the frame (the frames
+ *  drawn without the probes meanwhile, `track`); the set once all are made, else none. While the set compiles an ask walks its
+ *  kernels in place and makes nothing. */
+function assemble(
+  device: GPUDevice,
+  caches: KernelCaches,
+  asked: ShapeOf,
+  askedBy: (device: GPUDevice) => Asker,
+) {
+  const parts = (asked.parts ??= partsOf(device, asked))
+  let missing = false,
+    compiling = false
+  for (const part of parts) {
+    caches.used(part.key)
+    const entry = caches.kernels.get(part.key)
+    if (!entry) missing = true
+    else if (!entry.kernel) compiling = true
   }
+  if (missing) {
+    caches.sweep()
+    startKernels(
+      device,
+      caches,
+      parts.filter((part) => !caches.kernels.has(part.key)),
+      askedBy(device),
+    )
+    return undefined
+  }
+  if (compiling) return undefined
+  return madeSet(caches, asked, parts)
+}
+
+/** The set of `asked` once every kernel of its `parts` is made, kept by its key. */
+function madeSet(caches: KernelCaches, asked: ShapeOf, parts: readonly SetPart[]) {
+  const made: Record<string, Kernel<string>> = {}
+  for (const { name, key } of parts) made[name] = caches.kernels.get(key)!.kernel!
   const { occlusion, temporal, young, youngCopy, ...rest } = made
   const { extraAo, gatherMips, integrate, heightFog, shortRangeGi, light } = asked.shape
   // The kernels of the coarser levels of the filtered radiance are kept in the order of their levels.
@@ -349,8 +426,8 @@ function assemble(
     youngCopy,
     cast,
   } as unknown as ScreenProbeKernels
-  sets.set(asked.key, set)
-  asked.sources = undefined
+  caches.sets.set(asked.key, set)
+  asked.parts = undefined
   return set
 }
 
@@ -358,21 +435,24 @@ function assemble(
  *  (`Asker.landed`); a refusal is the store's reason, told once (`Asker.refused`). */
 function startKernels(
   device: GPUDevice,
-  kernels: Map<string, KernelEntry>,
-  missing: readonly (readonly [string, KernelSource<string>])[],
+  caches: KernelCaches,
+  missing: readonly SetPart[],
   asker: Asker,
 ) {
-  const entries = missing.map(([name, source]) => {
+  const entries = missing.map(({ key }) => {
     const entry: KernelEntry = {}
-    kernels.set(`${name}|${source.key}`, entry)
+    caches.kernels.set(key, entry)
     return entry
   })
   // A refused kernel stays an entry without a pipeline: the set is never made, and no frame asks for it again. The refusal of a
   // device that is no longer the owner is none of the store's: its entries went with it.
-  const compile = compileScreenProbeKernels(device, missing).then(
+  const compile = compileScreenProbeKernels(
+    device,
+    missing.map(({ name, source }) => [name, source] as const),
+  ).then(
     ({ value, refused }) => {
       if (!value) return asker.refused(refused ?? 'the device refused the screen probes')
-      for (const [at, [name]] of missing.entries()) entries[at].kernel = value[name]
+      for (const [at, { name }] of missing.entries()) entries[at].kernel = value[name]
       asker.landed()
     },
     (error: unknown) => asker.refused(String(error)),
