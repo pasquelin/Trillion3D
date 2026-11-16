@@ -13,7 +13,7 @@ import { encodeBlendExpansion } from '../../blend/expand/expansionFrame.ts'
 import { orderBlendPasses } from '../../blend/order/order.ts'
 import { encodeTransparentInstances } from '../../blend/transparent/draw.ts'
 import { encodeDistortion } from '../../blend/distortion.ts'
-import { takeWaterShown, waterViewOf } from '../../modules/water/engine.ts'
+import { waterViewOf } from '../../modules/water/engine.ts'
 import { encodePoint } from '../slots/run.ts'
 import { encodeAfterWater, encodeCloudDebugView } from './encodeClouds.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
@@ -330,8 +330,9 @@ export function encodeBlend(
   if (before) drawLayers(rt, device, encoder, contract, tone, draws, true, undefined)
   // The single-layer water (its pass slot's row), over the scene without it, before the layers that
   // refract or blend it: the surface it shaded, none where it drew none — its code absent included.
-  if (contract) encodePoint(rt, 'inTransparents', device, encoder, rt.run.gate.cam)
-  const water = takeWaterShown()
+  const water = contract
+    ? encodePoint(rt, 'inTransparents', device, encoder, rt.run.gate.cam).water
+    : undefined
   if (!before) drawLayers(rt, device, encoder, contract, tone, draws, false, water)
   // The passes of the `afterLayers` point: the hair strands, over the layers composed in the lit
   // image, before the translucency composed after the depth of field.

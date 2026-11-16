@@ -2,9 +2,10 @@
 // encoded at the pass slots' points — its depth among the layers the sun's page marking reads
 // (`markedLayers`), then its copies, tiles, shading, sun and composite within the transparents,
 // before the layers drawn over it (`inTransparents`) —, the draws they encode counted with the
-// transparents', the surface they shaded handed to what the image held back for it (`showWater`),
-// and their own programs asked for the image that binds them, as the pass slots call them once the
-// family arrived (`frame/slots/run.ts`), and what they hold given back at the module's stop. What
+// transparents', the surface they shaded handed to what the image held back for it on the pass
+// frame (`PassFrame.water`), and their own programs asked for the image that binds them, as the
+// pass slots call them once the family arrived (`frame/slots/run.ts`), and what they hold given
+// back at the module's stop. What
 // the frame reads of the water while this is absent — its row, its predicates, the blend program's
 // water stage — is its door's (`../engine.ts`).
 import type { PassSlotCode } from '../../../frame/slots/passSlot.ts'
@@ -14,11 +15,11 @@ import { encodeWater, encodeWaterDepth } from './waterPass.ts'
 import { startWaterWaved } from './waterFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import { waterTargetsOf, waterWanted } from '../waterTargets.ts'
-import { showWater } from '../waterShown.ts'
 import { releaseWater } from './waterRelease.ts'
 
 export const passSlot: PassSlotCode = {
-  encode(rt, point, { device, encoder }) {
+  encode(rt, point, frame) {
+    const { device, encoder } = frame
     // The lights' key the transparents are lit with, as the frame resolved it just before either
     // point: ahead of the marking (`encodeMarkedLayers`), or bound for the layers (`bindBlend`).
     const key = heldDirectLightResources()
@@ -28,7 +29,7 @@ export const passSlot: PassSlotCode = {
     }
     const drawn = encodeWater(rt, device, encoder, key)
     countBlendDraws(rt, drawn)
-    if (drawn) showWater(waterTargetsOf(rt, device).views.specular)
+    if (drawn) frame.water = waterTargetsOf(rt, device).views.specular
   },
   // Where the scene may draw water with the programs that cut it, the water's programs made as one
   // set: asked at the preparation, as the blend program prepared them before they left it — its first
