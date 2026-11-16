@@ -37,7 +37,6 @@ export interface MaskContributor {
   readonly holdKey: number
 }
 
-
 /** The shadow mask denoise of a frame (`shadowDenoise`): the camera and target its filter reconstructs pixels with, and its passes
  *  over the suns' masks and over the local lights' (none for a kind of light that takes no ray); and the penumbra the suns' disk
  *  spreads where they take none (`sunPenumbraOf`), which no denoise is. */
