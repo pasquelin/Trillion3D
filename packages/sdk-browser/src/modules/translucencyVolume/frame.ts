@@ -146,7 +146,7 @@ export function askTranslucencyVolume(rt: WebgpuPagesRuntime, device: GPUDevice)
 }
 
 /**
- * Runs `use` over the volume of this image and what the image tells its passes (`inputs`, rewritten here and let go of when `use` returns):
+ * Runs `use` over the volume of this image, its compute pass `steps` and what the image tells its passes (`inputs`, rewritten here and let go of when `use` returns):
  * the camera's axes the cascades are placed by, the lights, the shadow maps, the exposure. A scene whose surfaces are lit forward, or with the
  * setting off, makes nothing and lets go of what it held; none too where the lights or the pipelines are not there yet. `last`: the
  * image's last use, which alone moves the camera-cut revision on (the preparation of the marks, before it, reads the same cut).
@@ -155,7 +155,8 @@ function withVolume<T>(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   cam: EngineCamera,
-  use: (volume: TranslucencyVolumeGpu, input: TranslucencyInputs) => T,
+  steps: ComputeRun,
+  use: (volume: TranslucencyVolumeGpu, steps: ComputeRun, input: TranslucencyInputs) => T,
   last = true,
 ) {
   const { gpu, lights } = rt
@@ -205,7 +206,7 @@ function withVolume<T>(
   sampling.cam = cam
   inputs.sampleCells = sampleCells
   try {
-    return use(volume, inputs as TranslucencyInputs)
+    return use(volume, steps, inputs as TranslucencyInputs)
   } finally {
     letGoImage()
   }
@@ -226,6 +227,12 @@ function letGoImage() {
   Object.assign(inputs.lights, NO_LIGHTS)
 }
 
+/** The uses of an image's volume (`withVolume`), one function each: an image makes no closure. */
+const prepareMarks = (volume: TranslucencyVolumeGpu, steps: ComputeRun, input: TranslucencyInputs) =>
+  volume.prepare(steps, input)
+const encodeVolume = (volume: TranslucencyVolumeGpu, steps: ComputeRun, input: TranslucencyInputs) =>
+  volume.encode(steps, input)
+
 /**
  * The cells of the volume the surfaces will read, to be marked before the volume is built (`translucencyVolumeMarkVoxels`): the cascades
  * placed and the marks emptied. Returns where the surfaces mark (`TranslucencyVolumeGpu.prepare`: the frame uniform and the texture the
@@ -238,7 +245,7 @@ export function prepareTranslucencyVolumeMarks(
   steps: ComputeRun,
   cam: EngineCamera,
 ) {
-  return withVolume(rt, device, cam, (volume, input) => volume.prepare(steps, input), false)
+  return withVolume(rt, device, cam, steps, prepareMarks, false)
 }
 
 /**
@@ -253,5 +260,5 @@ export function encodeTranslucencyVolume(
   steps: ComputeRun,
   cam: EngineCamera,
 ) {
-  withVolume(rt, device, cam, (volume, input) => volume.encode(steps, input))
+  withVolume(rt, device, cam, steps, encodeVolume)
 }
