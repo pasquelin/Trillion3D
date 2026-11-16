@@ -35,7 +35,6 @@ import {
   displacedKeys,
   startDisplacedClasses,
 } from '../../visibility/tessellation/prismFrame.ts'
-import { startWaterWaved } from '../../modules/water/passes/waterFrame.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
@@ -313,8 +312,8 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
  * surface cache's capture shades with, the displaced classes of the scene's displaced surfaces, the
  * lobed lit program of its lobed surfaces, the front stages of its transparents and the depth stage
  * of their object shadows, the sorted translucency's combination where the project sorts it, the
- * temporal pass's steps over smaller translucency, the water's subgroup tile list, the kernels of
- * the tree the cut follows, the root boxes kernel and the composition's kernels whatever the scene
+ * temporal pass's steps over smaller translucency, the kernels of the tree the cut follows, the
+ * root boxes kernel and the composition's kernels whatever the scene
  * holds, the one-pass shadow projection's variant the per-light path falls back to —, started after every program a frame binds was asked: by each frame entry, and by prepare
  * once those the first image binds landed (`finishPreparation`), so they never delay it; the image
  * that first needs one finds it made.
@@ -335,6 +334,5 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   startObjectShadowStage(rt)
   startOitStages(rt, device)
   startTaaReach(rt, device)
-  startWaterWaved(rt, device)
   startOnePassVariants(rt)
 }

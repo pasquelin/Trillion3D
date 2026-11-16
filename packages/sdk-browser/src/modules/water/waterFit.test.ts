@@ -22,6 +22,7 @@ import { reflectionForwardEntries } from '../../lighting/reflections/reflectionP
 import { createWaterPipelines, waterGroupEntries } from './waterPipelines.ts'
 import { waterBlendEntries } from './waterBlendGroups.ts'
 import { waterWgsl } from './waterStageWgsl.ts'
+import { waterScenePipelines } from './passes/waterSceneStages.ts'
 
 /** A desktop adapter's limits at `sampled` sampled textures a stage: ten storage buffers and eight storage textures a stage. */
 const desktopLimits = (sampled: number) => ({
@@ -76,6 +77,8 @@ test('the water is drawn on a device of 16, 26 and 48 sampled textures a stage, 
         true,
         world,
       ).prepare()
+      // The pass's own programs, its code's since they left the blend program (`PassSlotCode.ask`).
+      await waterScenePipelines(device).prepare()
       assert.ok(pipelineLayouts.length > 0, `${where}: built`)
       for (const layout of pipelineLayouts)
         for (const { limit, kind, count } of stageBindingCounts(layout)) {
@@ -124,6 +127,7 @@ test('every water pipeline fits every rung of the grant ladder, its object shado
           async () => createWaterPipelines(device, module, full, true, true, world).prepare(),
           where,
         )
+        await assert.doesNotReject(async () => waterScenePipelines(device).prepare(), where)
         assert.ok(pipelineLayouts.length > 0, `${where}: built`)
       }
 })

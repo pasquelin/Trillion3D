@@ -17,7 +17,6 @@ import {
   WATER_SPECULAR_FORMAT,
   WATER_SUN_FORMAT,
 } from './waterLayout.ts'
-import { waterScenePipelines } from './passes/waterSceneStages.ts'
 
 /** Every entry of the water's group (`WATER_GROUP`, `waterLayout.ts`) but the volumes' table. */
 const waterEntries = (): GPUBindGroupLayoutEntry[] => [
@@ -113,7 +112,8 @@ export const waterGroupLayout = (device: GPUDevice, pass: WaterBlendPass, exclus
  * scene's colour, the virtual textures' request, the water's surface and, in a program that keeps the sun
  * apart, the separated sun; the depth written or only tested — after the depth pass has written it —) and
  * of the composite (`composite`, `fsWaterComposite`: over the whole target or, `tiled`, the tiles of the
- * list), then the compile of all. The pipelines of a rank are picked by its cull (`cullOf`).
+ * list), then the compile of all. The pipelines of a rank are picked by its cull (`cullOf`). The water
+ * pass's own programs are its code's (`passes/waterSceneStages.ts`), asked by it (`PassSlotCode.ask`).
  */
 export interface WaterPipelines {
   /** Each, none until it is compiled: the draw that needs it is skipped. */
@@ -221,9 +221,6 @@ export function createWaterPipelines(
       ...(tiled === undefined ? [] : [composite[+tiled]]),
     ],
     prepare: () =>
-      Promise.all([
-        waterScenePipelines(device).prepare(),
-        ...[...depth, ...shade.flat(), ...composite].map((pipeline) => pipeline.prepare()),
-      ]),
+      Promise.all([...depth, ...shade.flat(), ...composite].map((pipeline) => pipeline.prepare())),
   }
 }

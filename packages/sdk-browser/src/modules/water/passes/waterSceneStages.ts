@@ -194,7 +194,8 @@ const kernelStage = (
  * (`colorTiled`) — and the mask of the refraction (`mask`), each on a group 0 of its own
  * (`waterPassWgsl.ts`); the draw of the sun's shadow over the listed tiles (`sunShadow`, `waterSunShadow.ts`); and the tiles' kernels (`marks`, `lists`, the identifiers' `ids`) on theirs
  * (`waterTileWgsl.ts`), one module for the three, and the list's subgroup variant, compiled when it is first
- * asked (`waved`). The groups are made once.
+ * asked (`waved`). The groups are made once. The water's code asks them for the image that binds them
+ * (`ask`), as the blend program prepared them before they left it (`./waterCode.ts`).
  */
 export const waterScenePipelines = oncePerDevice((device) => {
   const { kernelLayout, idsLayout } = kernelLayouts(device)
@@ -230,5 +231,12 @@ export const waterScenePipelines = oncePerDevice((device) => {
         ? (waved ??= kernelStage(device, kernelModule(device, true), 'csWaterList', kernelLayout))
         : undefined,
     prepare: () => Promise.all(compiled.map((pipeline) => pipeline.prepare())),
+    /** Every program but the subgroup list asked (`PreparedPipeline.ask`: the frames that bind them
+     *  wait for them); whether all of them landed. */
+    ask() {
+      let landed = true
+      for (const pipeline of compiled) if (!pipeline.ask().ready) landed = false
+      return landed
+    },
   }
 })

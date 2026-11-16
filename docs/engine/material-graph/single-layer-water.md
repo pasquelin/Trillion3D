@@ -3,7 +3,12 @@
 **Single-layer water** (`modules/water/`, `isWaterGraph`, `VisMaterial.water`). A lit surface whose
 graph wires a water output is a blend item of rank class `WATER_BASE` (`waterRank`). Blend passes
 skip it except two (`drawBlendRuns`, `water: 'only' | 'with'`); the front pass draws it
-(`GRAPH_FLAG.water`); `encodeWater` draws it at the head of `encodeBlend` (`passes/waterPass.ts`):
+(`GRAPH_FLAG.water`); `encodeWater` draws it at the head of `encodeBlend` (`passes/waterPass.ts`),
+the `water` family's code behind its row of the pass slots (`engine.ts`, `WATER_SLOT`, at the
+`inTransparents` point, its depth ahead of the marking at `markedLayers`), fetched by the first image
+that may draw water (`waterWanted`) and drawn without meanwhile, as an image whose water's programs
+still compile; its own programs (the copies, the mask, the tiles' kernels, the sun's shadow draw) are
+asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipelines staying in it:
 
 1. scene depth copied, water drawn into the copy (`fsWaterDepth`, `singleLayerWaterDepthPrepass`);
 2. scene linear depth at `singleLayerWaterRefractionDownsample` (`passes/waterPassWgsl.ts`);

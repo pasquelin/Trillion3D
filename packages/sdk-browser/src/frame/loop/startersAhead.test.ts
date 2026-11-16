@@ -2,8 +2,9 @@
 // (`startProgramsAhead`), once the asks the first image waits for were issued: each starter of the
 // list is reached, in a scene where each has something to start — the cards' classes, the
 // displaced classes, the lobed lit program, the front stage, the object shadows' depth stage, the
-// sorted translucency's combination, the temporal pass's smaller translucency steps and the water's
-// subgroup tile list —, and none holds a frame; the transparents' stages are started where a class
+// sorted translucency's combination and the temporal pass's smaller translucency steps —, and none
+// holds a frame (the water's subgroup tile list is its code's, started once its programs landed:
+// `modules/water/passes/waterWaved.test.ts`); the transparents' stages are started where a class
 // move retired every transparent too, which the move back draws at the next image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -12,7 +13,6 @@ import { census } from './framePipelines.fixture.ts'
 import { settledRt } from './hold.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import { waterScenePipelines } from '../../modules/water/kit.fixture.ts'
 import { oitCombinePipelines } from '../../blend/oit/oitResources.ts'
 
 /** A scene where each starter of the list has something to start, and the names of what was
@@ -45,7 +45,6 @@ function aheadScene() {
       front: (outputs: number) => stage(`front ${outputs}`),
       world: { objectShadow: true },
       objectShadow: stage('object shadow'),
-      water: {},
       // The project sorts its translucency (`oitSortedPixels`).
       oit: {},
     },
@@ -54,11 +53,10 @@ function aheadScene() {
   Object.assign(rt.bounce, { wanted: true })
   Object.assign(rt.blendState, {
     blendGpu: [{}],
-    waterItems: [{}],
     frontLit: false,
     frontOutputs: 1,
   })
-  Object.assign(rt.context, { meshCards: [{}], tessellation: true, singleLayerWaterWaveOps: true })
+  Object.assign(rt.context, { meshCards: [{}], tessellation: true })
   return { gpu, rt, started }
 }
 
@@ -69,7 +67,6 @@ test('a frame entry starts every program the list names, each where the scene re
   const { gpu, rt, started } = aheadScene()
   startProgramsAhead(rt)
   assert.deepEqual(started, EVERY)
-  assert.equal(waterScenePipelines(gpu.device).waved()?.pending, true, 'the water’s subgroup list')
   assert.ok(
     oitCombinePipelines(gpu.device).every((pipeline) => pipeline.pending),
     'the sorted translucency’s combination',
