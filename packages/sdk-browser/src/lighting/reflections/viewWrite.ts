@@ -68,6 +68,9 @@ export type ReflectionFrame = {
   /** The centimetres a texel of a card may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface cache's
    *  sampling depth bias of the scene trace the image hands out, `SceneRays`): zero when absent. */
   cardDepthBias?: number
+  /** Whether the view of the stages is drawn (`'reflection-stages'`, `REFLECTION_STAGE_VIEW` in both layers' flags, `stageViewWgsl.ts`): each
+   *  stage writes its colour in place of its ray's light. Not when absent. */
+  stageView?: boolean
   /** Whether the hit lighting does not run in this image although its settings ask for it (its kernels are still compiling): the view then tells the scene stage so, and it meets the translucent surfaces no more than it lights. */
   hitUnlit?: boolean
   /** The sphere that holds the stand-ins of the first-person objects (`ReflectionView.firstPerson`, `firstPersonBounds.ts`): its centre in the world, then its radius; none
@@ -294,6 +297,7 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
   const traced = lanesOf(staged, 'traced')
   const front = lanesOf(staged, 'front')
   const temporal = lanesOf(staged, 'temporal')
+  const scene = lanesOf(staged, 'scene')
   const writeTrace = createTraceWriter(staged)
   /** The inverse of the lit image's view-projection, made again at each call into the same doubles. */
   const inverse = new Float64Array(16)
@@ -321,6 +325,10 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
       frame.preExposure ?? 1,
       frame.hitUnlit ?? false,
     )
+    if (frame.stageView) {
+      scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_STAGE_VIEW
+      scene[3] = scene[3]! | REFLECTION_COUNTS.REFLECTION_STAGE_VIEW
+    }
     stageTraceDepths(staged, m, trace, frame)
     writeChanged(device, buffer, words, 0, REFLECTION_VIEW_WORDS)
   }

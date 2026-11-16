@@ -17,6 +17,7 @@ import { reflectionFogWgsl, REFLECTION_SKYLIGHT_LEAK_WGSL } from '../rayLightWgs
 import { REFLECTION_STORED_RAY_WGSL } from '../storedRayWgsl.ts'
 import { REFLECTION_SURFACES_WGSL } from '../surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../texelWgsl.ts'
+import { REFLECTION_STAGE_VIEW_WGSL } from '../stageViewWgsl.ts'
 import { REFLECTION_TILES_WGSL, REFLECTION_TRACE_BINDINGS as B } from '../trace/traceBindings.ts'
 import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../viewLayout.ts'
 
@@ -133,7 +134,7 @@ fn cacheReadsTexel(g:vec2u){
  let size=1.0/sqrt(max(1.0-cos(stored.cone),1e-6));
  let far=spFarOf(own.P,R,size);
  let lit=far.radiance+reflectionSkylightLeak(vec3f(0.0));
- textureStore(traceOut,texel,freshPack(reflectionClampRay(reflectionFogged(lit,own.P,R*reach)),reach,false));
+ textureStore(traceOut,texel,freshPack(reflectionShownBy(reflectionClampRay(reflectionFogged(lit,own.P,R*reach)),REFLECTION_STAGE_CACHE),reach,false));
 }
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn cacheLimits(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u){
@@ -176,6 +177,7 @@ var<private> sp:ScreenProbeParams;`,
       REFLECTION_STORED_RAY_WGSL,
       REFLECTION_TILES_WGSL,
       REFLECTION_TEXEL_WGSL,
+      REFLECTION_STAGE_VIEW_WGSL,
       REFLECTION_CLAMP_WGSL,
       REFLECTION_SKYLIGHT_LEAK_WGSL,
       reflectionFogWgsl(B.fogCubemap, B.fogSampler),

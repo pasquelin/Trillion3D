@@ -45,6 +45,7 @@ import type { MarchLanes } from '../../visibility/hiz/gpu/screenMarchLanes.ts'
 import { REFLECTION_CONSTANTS_WGSL } from './constantsWgsl.ts'
 import { REFLECTION_LOBE_RAY_WGSL } from './sampleWgsl.ts'
 import { REFLECTION_FIRST_PERSON_WGSL } from './firstPerson.ts'
+import { REFLECTION_STAGE_VIEW_WGSL } from './stageViewWgsl.ts'
 
 /** What the share of a lobe too rough to trace reflects of the environment (`reflectionField`): the radiance around the scene through the
  *  lobe (`reflectionEnvironment`), the sky light's where one shines, held to the ceiling of a ray; its light bounced is the screen probes'
@@ -105,19 +106,24 @@ fn reflectionMetBlend(ended:ReflectionEnd,share:f32,light:vec3f,at:f32)->Reflect
 fn reflectionSceneStage(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,begin:f32,coord:vec2u,cone:f32,firstPerson:bool)->ReflectionEnd{
  let traced=reflectionSceneTrace(P,N,reflectionRayLobe(lobe),begin,coord,cone,firstPerson);
  // @cut traced -> ReflectionEnd(vec3f(0.0),false,0.0) keep: if(f32(traced.answer.color.x)+f32(traced.answer.distance)+select(0.0,1.0,traced.answer.hit)+select(0.0,1.0,traced.open)+f32(P.x)+f32(N.x)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
+ // The stage that ends the ray, which the view of the stages paints (\`reflectionAnswered\`, \`stageViewWgsl.ts\`): the scene where it hit.
+ reflectionAnswered=REFLECTION_STAGE_SCENE;
  if(traced.answer.hit){return ReflectionEnd(traced.answer.color,true,traced.answer.distance);}
  if(traced.open){
   let far=reflectionDistant(P,N,reflectionRayLobe(lobe),begin,coord);
   // @cut distant -> ReflectionEnd(vec3f(0.0),false,0.0) keep: if(f32(far.color.x)+select(0.0,1.0,far.hit)+f32(traced.answer.color.x)+f32(traced.answer.distance)+f32(P.x)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
   if(far.hit){
+   reflectionAnswered=REFLECTION_STAGE_DISTANT;
    reflectionFate=select(reflectionFate,REFLECTION_FATE_DISTANT,reflectionFate==REFLECTION_FATE_OPEN);
    return ReflectionEnd(reflectionClampRay(far.color+reflectionSkylightLeak(vec3f(0.0))),true,reflectionView.march.w);
   }
   let sky=reflectionFogged(reflectionMiss(lobe.R,0.0)+reflectionSkylightLeak(vec3f(0.0)),P,lobe.R*max(reflectionView.light.w,reflectionView.march.w));
   // @cut sky -> ReflectionEnd(vec3f(0.0),false,0.0) keep: if(f32(sky.x)+f32(sky.y)+f32(far.color.x)+select(0.0,1.0,far.hit)+f32(traced.answer.color.x)+f32(traced.answer.distance)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
+  reflectionAnswered=REFLECTION_STAGE_NOTHING;
   return ReflectionEnd(reflectionClampRay(sky),false,reflectionFar());
  }
  // A ray the scene did not settle reaches what a camera ray along it shows (\`reflectionMiss\`): never black over a world whose background is not.
+ reflectionAnswered=REFLECTION_STAGE_UNSETTLED;
  return ReflectionEnd(reflectionClampRay(reflectionMiss(lobe.R,reflectionRayLobe(lobe).rough)),false,reflectionFar());
 }`
 
@@ -161,6 +167,7 @@ export const reflectionStagesWgsl = (
       REFLECTION_LOBE_RAY_WGSL,
       LOBE_AXIS_WGSL,
       REFLECTION_MET_SHARE_WGSL,
+      REFLECTION_STAGE_VIEW_WGSL,
       sceneTrace,
     ],
     `${SCREEN_STAGE_TEXT}\n${SCENE_STAGE_TEXT}`,

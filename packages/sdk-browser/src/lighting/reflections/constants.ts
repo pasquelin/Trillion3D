@@ -87,7 +87,8 @@ export const REFLECTION_COUNTS = {
   /** The bits of the view's flags (`ReflectionView.scene.z`, `reflectionOptions.ts`): the scene is traced, the screen
    *  looked at again past the field, the screen traced, the history accumulated, the neighbours' rays read, the
    *  last filter run, a scene hit taking the lit image, the lighting fogged along its ray, a scene hit read on the finest
-   *  page of the cache. */
+   *  page of the cache; and the view of the stages drawn (`'reflection-stages'`, `stageViewWgsl.ts`): each stage writes its colour
+   *  in place of its ray's light. */
   REFLECTION_SCENE_TRACES: 1,
   REFLECTION_DISTANT_TRACES: 2,
   REFLECTION_SCREEN_TRACES: 4,
@@ -97,6 +98,7 @@ export const REFLECTION_COUNTS = {
   REFLECTION_SCENE_COLOR: 64,
   REFLECTION_HEIGHT_FOG: 128,
   REFLECTION_HI_RES_SURFACE: 256,
+  REFLECTION_STAGE_VIEW: 512,
 } as const
 
 /** Threads per side of a reflection workgroup: one pixel or one texel each. */

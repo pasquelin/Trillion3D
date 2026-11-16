@@ -123,6 +123,8 @@ export type DiagnosticMode =
   | 'screen-probe-traces'
   | 'screen-probe-history-frames'
   | 'reflection-traces'
+  | 'reflection-stages'
+  | 'reflection-history'
   | 'radiance-cache-probes'
   | 'scene-visualization'
   | 'material-properties'
@@ -226,6 +228,8 @@ export interface DiagnosticCapability {
  *  @property screen-probe-traces - The rays of the screen probe nearest to the cursor, over the image.
  *  @property screen-probe-history-frames - The images each pixel's screen probe history holds, its light's in red and its occlusion's in green.
  *  @property reflection-traces - The reflection ray of the pixel under the cursor, over the image.
+ *  @property reflection-stages - Which stage answered each reflection ray, in a fixed colour, over the image.
+ *  @property reflection-history - The state of each pixel's reflection history, over the image.
  *  @property radiance-cache-probes - A sphere at every probe of the world's probes, coloured by the light it holds, over the image.
  *  @property scene-visualization - The scene seen from the camera through the surface cache's light, over the image.
  *  @property material-properties - The material of the pixel under the cursor, as a table of text over the image. */
@@ -347,6 +351,8 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  * @property screen-probe-traces - Over the image, the rays of the screen probe nearest to the cursor (to the middle of the image where none is set) as lines as long as the distance each reached, in the colour of the radiance it brought back, as `screenProbeGatherVisualizeTraces` draws them.
  * @property screen-probe-history-frames - In place of the image, raw, the images each pixel's screen probe history holds over the most it keeps (`screenProbeMaxFramesAccumulated`): its light's in red, its occlusion's in green, and blue where the young history's filter stands in for the history (either under eight images); the lighting reads the counts in place of the probes' light, the history itself left as it is; where the budget refuses the young history's words, it shows the bounced light.
  * @property reflection-traces - Over the image, the reflection ray of the pixel under the cursor (`debugCursorX`, `debugCursorY`; nothing where none is set) as a line as long as the distance it reached, in the radiance it brought back, with a yellow cross at its end and the grid texel, the distance and the radiance as text, as `reflectionVisualizeTraces` draws it.
+ * @property reflection-stages - Over the image, raw, at each pixel whose grid texel cast a reflection ray this image, the stage that answered it: the screen red, the meshes' fields green, the scene (the global field or the triangles) blue, the radiance cache cyan, the screen looked at again past the field white, a ray that met nothing yellow, one no stage settled magenta; each stage writes its colour in place of its ray's light while the view is drawn, so the reflections' histories hold colours for a few images after it.
+ * @property reflection-history - Over the image, raw, at each pixel holding a reflection history, its state as this image's accumulation wrote it: red, restarted (no history was kept); magenta, marked as reflecting what moves by itself; blue, handed on as it stood, the pixel's texel casting no ray; green, settled; else grey, the images it holds over the setting's.
  * @property radiance-cache-probes - Over the image, a sphere at every probe of the world’s probes, coloured by the irradiance it holds along its surface at an albedo of 0.3 (a probe inside a surface red, one moved off the surfaces tinted green, an adaptive one cyan), or by its radiance where the radiance cache is the indirect light, hidden by the surfaces in front of it, as `radianceCacheVisualize` draws it.
  * @property material-properties - Over the image, a table of the material of the pixel under the cursor (`debugCursorX`, `debugCursorY`; the middle of the image where none is set): the material mode and its closure count, the ambient occlusion and top roughness, then the closure's diffuse and specular colours, roughness, anisotropy, clear coat, cloth and emission, read back from the GPU a few images late.
  * @property scene-visualization - Over the image, the scene traced from the camera through the global distance field and lit by what the surface cache holds at the hit, the sky where the ray leaves the scene; `visualizeSceneTraceRadianceCache` ends the trace at the world’s probes’ coverage and reads their light past it, `visualizeToneMap` picks the colour curve, `visualizeMinTraceDistance` and `visualizeMaxTraceDistance` bound the trace (centimetres).
@@ -815,6 +821,18 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     available: true,
     reason:
       'The reflection ray of the pixel under the cursor (debugCursorX, debugCursorY), a line coloured by its radiance and a cross at its end, with the distance and radiance as text, over the image; needs reflections',
+  },
+  'reflection-stages': {
+    group: 'probes',
+    available: true,
+    reason:
+      'Which stage answered each reflection ray — screen red, meshes green, scene blue, radiance cache cyan, screen past the field white, nothing met yellow, unsettled magenta —, raw, over the image; needs traced reflections',
+  },
+  'reflection-history': {
+    group: 'probes',
+    available: true,
+    reason:
+      'Each pixel’s reflection history — restarted red, mover-marked magenta, handed on blue, settled green, else grey by its images —, raw, over the image; needs traced reflections',
   },
   'radiance-cache-probes': {
     group: 'probes',

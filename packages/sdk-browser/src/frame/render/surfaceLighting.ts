@@ -50,6 +50,7 @@ import { encodeHairLighting } from '../../hair/lighting.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeHairDebug } from '../../hair/debugView.ts'
 import { encodeSubsurfaceDebug } from '../../lighting/subsurface/visualize.ts'
+import { encodeReflectionDebug } from '../../lighting/reflections/debugView.ts'
 import { encodeRectLightAtlasDebug } from '../../lighting/rectLightAtlas/debug.ts'
 import { encodeLightProfileDebug } from '../../lighting/lightProfile/debug.ts'
 import { encodeShadowCasterBounds } from '../../lighting/shadows/vsm/debug/casterBounds.ts'
@@ -337,6 +338,8 @@ function encodeOverImage(
   // The sampled lighting's debug views, over the image too.
   encodeSampledDebug(rt, device, encoder, cam)
   encodeSubsurfaceDebug(rt, device, encoder, cam)
+  // The reflections' stages and histories, over the image when asked.
+  encodeReflectionDebug(rt, device, encoder)
   // The virtual shadow maps' shadow caster boxes, over the image when asked.
   encodeShadowCasterBounds(rt, device, encoder, cam)
   encodeClipmapVirtualSpace(rt, device, encoder)
