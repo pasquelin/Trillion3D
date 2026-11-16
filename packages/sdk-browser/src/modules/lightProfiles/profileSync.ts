@@ -21,6 +21,10 @@ export function createLightProfileRegistry() {
       asked.add(id)
       return true
     },
+    /** Forgets that `id` was asked for: its load failed, and the next ask loads it again. */
+    forget(id: string) {
+      asked.delete(id)
+    },
     /** Rises with each profile registered. */
     get version() {
       return version
@@ -44,7 +48,8 @@ export interface ProfileStore {
 
 /** The profiles the lights name that the registry does not hold and has not been asked for, each
  *  handed to `load` once; a profile `load` reads is registered, one it does not (`undefined`)
- *  leaves its lights as lamps with no profile. */
+ *  leaves its lights as lamps with no profile, and one whose load fails (a network that dropped)
+ *  is forgotten as asked, the failure passed on: the next request loads it again. */
 export function requestLightProfiles(
   store: ProfileStore,
   registry: LightProfileRegistry,
@@ -55,9 +60,15 @@ export function requestLightProfiles(
     const id = store.light(store.ids[slot])?.iesProfile
     if (id === undefined || !registry.ask(id)) continue
     loads.push(
-      load(id).then((data) => {
-        if (data) registry.register(id, data)
-      }),
+      load(id).then(
+        (data) => {
+          if (data) registry.register(id, data)
+        },
+        (error: unknown) => {
+          registry.forget(id)
+          throw error
+        },
+      ),
     )
   }
   return loads

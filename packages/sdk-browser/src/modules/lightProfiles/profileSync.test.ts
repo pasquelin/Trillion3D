@@ -171,6 +171,20 @@ test('a profile is asked for once, whatever the number of lights that name it', 
   assert.deepEqual(requestLightProfiles(r.store, r.registry, load), [])
 })
 
+test('a profile whose load failed is asked again by the next request, and registered once it is read', async () => {
+  const r = rig()
+  r.set('a', 'p')
+  const failed = requestLightProfiles(r.store, r.registry, async () => {
+    throw new Error('network')
+  })
+  assert.equal(failed.length, 1)
+  await assert.rejects(failed[0]!, /network/, 'the failure passed on')
+  const again = requestLightProfiles(r.store, r.registry, async () => data())
+  assert.equal(again.length, 1, 'asked again')
+  await Promise.all(again)
+  assert.ok(r.registry.get('p'))
+})
+
 test('a profile that arrives after the last sync, or a light that names one, leaves the sync out of date until the next', () => {
   const r = rig()
   r.set('a', 'p')

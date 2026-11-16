@@ -75,7 +75,10 @@ export function encodeLightProfiles(rt: Rt, device: GPUDevice) {
       load
         .catch((error) => {
           // A read the frame let go of ends where nothing waits for it: no failure to tell.
-          if (!signal.aborted) rt.diag.diagnosticFailure('light-profile-failed', error)
+          if (signal.aborted) return
+          rt.diag.diagnosticFailure('light-profile-failed', error)
+          // The profile forgotten as asked (`requestLightProfiles`): the next image asks the lights again.
+          frame.requestedEpoch = -1
         })
         .finally(() => frame.loading--)
   }
