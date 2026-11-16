@@ -10,23 +10,28 @@ import { wantsPixelModels } from '../../materials/surface/subsurface.ts'
 import { registeredSubsurfaceProfiles } from './registry.ts'
 import { followRegisteredProfiles, subsurfaceReadingOf } from './viewProfiles.ts'
 
-const halvesMade = new WeakMap<
-  readonly SubsurfaceProfile[],
-  { revision: number; samplingChannel: number; halves: Uint16Array }
->()
+/** The tables of the materials' profiles as half floats, by sampling channel (0 or 1), for the
+ *  collection `revision` alone: the one table of a collection every view reads. */
+const halvesHeld = {
+  revision: Number.NaN,
+  byChannel: [undefined, undefined] as (ReturnType<typeof buildProfileTable> | undefined)[],
+}
 
-/** The table of `profiles` as its half floats (`buildProfileTable`), made once for a revision of them and a sampling channel: what the
- *  lights' rows are made from, and the scattering's table on the GPU (`modules/subsurface/table.ts`). */
+/** The table of `profiles` as its half floats (`buildProfileTable`): `profiles` the materials'
+ *  collection `revision` (`registeredSubsurfaceProfiles().revision`) as a view took it, the table
+ *  made once for that collection and a sampling channel, whichever view asks — each view holds its
+ *  own copy of the profiles. What the lights' rows are made from, and the scattering's table on the
+ *  GPU (`modules/subsurface/table.ts`). */
 export function profileHalves(
   profiles: readonly SubsurfaceProfile[],
   revision: number,
   samplingChannel: number,
 ) {
-  const made = halvesMade.get(profiles)
-  if (made?.revision === revision && made.samplingChannel === samplingChannel) return made.halves
-  const halves = buildProfileTable(profiles, samplingChannel)
-  halvesMade.set(profiles, { revision, samplingChannel, halves })
-  return halves
+  if (halvesHeld.revision !== revision) {
+    halvesHeld.revision = revision
+    halvesHeld.byChannel.fill(undefined)
+  }
+  return (halvesHeld.byChannel[samplingChannel] ??= buildProfileTable(profiles, samplingChannel))
 }
 
 /** What each light buffer holds the rows of: the collection of the materials' profiles (`registeredSubsurfaceProfiles().revision`)
@@ -55,7 +60,7 @@ export function followSubsurfaceProfiles(
   const key = rowsKey(registered.revision, channel)
   if (written.get(buffer) === key) return
   written.set(buffer, key)
-  const halves = profileHalves(reading.profiles, reading.profilesRevision, channel)
+  const halves = profileHalves(reading.profiles, reading.registeredRevision, channel)
   device.queue.writeBuffer(
     buffer,
     LIGHT_BUFFER_AT.profiles,

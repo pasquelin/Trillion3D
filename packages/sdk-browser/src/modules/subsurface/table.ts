@@ -9,7 +9,7 @@ import { SSS_COLOUR_FORMAT } from './layout.ts'
 export interface ProfileTable {
   readonly view: GPUTextureView
   readonly bytes: number
-  /** The profiles' revision it was made for. */
+  /** The collection of the materials' profiles it was made for (`registeredSubsurfaceProfiles`). */
   readonly revision: number
   /** The channel that steers the sampled scattering it was made for (`buildProfileTable`). */
   readonly samplingChannel: number
