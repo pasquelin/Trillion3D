@@ -22,7 +22,7 @@
  *   levels 4 to 6 from level 3 (8x8 texels a page): 4x4 threads read 2x2 texels each, then 2x2
  *   threads, then one; once for each layer.
  *
- * A device that grants five storage textures a stage (`pyramidTileLevels`) builds them so. Otherwise
+ * The tile kernel writes levels 0 to 4 and its top kernel levels 5 and 6 from level 4. A device that grants five storage textures a stage (`pyramidTileLevels`) builds them so. Otherwise
  * the tile kernel stops at level 3: a WebGPU stage binds four storage textures by default and a
  * level is one storage view; the top kernel takes level 4 from level 3, the same least of the same
  * 2x2 texels.

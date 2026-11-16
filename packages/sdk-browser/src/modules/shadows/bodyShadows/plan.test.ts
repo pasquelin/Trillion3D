@@ -26,6 +26,7 @@ test('the factors are computed at half the image each way unless the full resolu
   assert.equal(capsuleDownsample(false), 2)
   assert.equal(capsuleDownsample(true), 1)
   // An odd image keeps its last row and column.
+  // The factors of an image of odd size are rounded up (`ceilDiv`): the last row and column are kept.
   assert.deepEqual(capsuleFactorsSize([1921, 1081], 2), [961, 541])
   assert.deepEqual(capsuleFactorsSize([1921, 1081], 1), [1921, 1081])
 })

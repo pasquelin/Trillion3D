@@ -48,7 +48,8 @@
 // in the word the struct left a pad) moves the chunk parameters, and the table of the lights (`pagedShadow.render.lights`: a map's first id
 // and its count a light, `pagedShadowWriteLights`) is a buffer the CPU now writes; with that word held at 0 and that table unwritten the
 // digests are the ones before, every other buffer kept. Retaken when the shadow maps' settings reached the plan (`mapSettings.ts`,
-// `shadowMapOptions.ts`): a local light just made reads its moving resolution bias and its maps' flags the coarse page of the last mip
+// `shadowMapOptions.ts`): a local light just made reads its moving resolution bias (1 over
+// 0 at rest: its records' bias word, hence the finest mip and the page-table blocks it takes) and its maps' flags the coarse page of the last mip
 // (marked in mode 1) without the keeps-dynamic bit (mode 2 only); the view uniform took one word of rays and steps, not written in this
 // plan. A sun's records, its levels, depth range and coarse flags are the defaults': kept. Retaken when a clipmap level's offset threshold
 // took the clipmap's whole resolution bias, its screen term and mobility included (`wpoThreshold`, byte 292 of a sun's records): only the
@@ -76,7 +77,12 @@
 // (`pagedShadow.descent.*`) are buffers the CPU now writes. With those buffers left out of the digest and the two words written as before
 // (5000 pages, one placement), the digests are the ones before, bit for bit, in both seeds and all three frames. Retaken when the descent's
 // views became a map and a mip of it: the render parameters took the views the descent lists at most (`viewCap`), the word that moves
-// `pagedShadow.render.params`. Retaken when a next-map record took the id-valid bit again: each record of a previous id that has a next one
+// `pagedShadow.render.params`. Retaken when the shadow maps' tunables became view settings: the uniform block grew from 128 to 224
+// bytes (words 32 to 55: the trace's biases, ray lengths and counts, the page keeping, the slope and
+// plane caps, the dither and the one-pass light count, each the former constant or its default), the marking parameters from 128 to 240 bytes
+// (page dilation, strides, back-face cull and the first-person bias), a cast box took 16 words (its half-axes as a matrix and a view mask), the
+// render parameters a slot for each view pass, and the dynamic coarse pages' pixel threshold took the clustered-geometry default, 4 for 16 (word 13).
+// Retaken when a next-map record took the id-valid bit again: each record of a previous id that has a next one
 // carries bit 1 more in its flags word, which only the compute throttle's process kernel reads; the frames' first digests, with no previous
 // id, and every other buffer kept. Retaken when the sun's far-shadow test left the shadow raster (it reaches the subjects that are no
 // cluster geometry, none of which is a caster here): the render parameters lost the main view's depth row (`viewRow2`), `farMeshes` and

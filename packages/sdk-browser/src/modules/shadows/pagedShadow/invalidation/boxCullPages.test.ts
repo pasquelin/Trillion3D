@@ -5,7 +5,9 @@
 // tests were proved, case for case, the ones each module had of its own. Retaken when the maps
 // became one kind: the handle draws no single-page flag, and names one of the maps the tables hold
 // rects for (`boxCullTables.fixture.ts`); with the flag's draw kept, the kernels gave the goldens of
-// before, bit for bit.
+// before, bit for bit. Retaken when the coarse-page thresholds became two
+// (static, dynamic clusters) and a non-cluster caster may join the coarse pages: the tables draw one
+// threshold less, which moves every case after it, and `pagedShadowIsFineCaster` reads both.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { builtins } from '../../../../materials/texture/shaderRunBuiltins.fixture.ts'

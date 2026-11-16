@@ -4,6 +4,10 @@
  * where the projection writes a share: the suns' kernel writes the sum of the suns, the local lights' kernel reads it and adds the local lights', in the order of the lights. A light
  * the view chooses (`shadowVisualizeLightName`) is drawn alone and in full colour; else every light adds a quarter of its colour to the pixel's. The views of the pages read the page's
  * state in the pool's page record (`pagedShadowPoolPageInfo`).
+ *
+ * The state words of a page: a layer to draw again is a page mark (`PAGED_SHADOW_PAGE_DYNAMIC_STALE`, `PAGED_SHADOW_PAGE_STATIC_STALE`), a page kept by force
+ * `PAGED_SHADOW_META_FORCE_CACHED`, a layer written this image (cleared or drawn) `PAGED_SHADOW_META_DYNAMIC_DRAWN` / `PAGED_SHADOW_META_STATIC_DRAWN`, and a layer the casters invalidated
+ * `PAGED_SHADOW_META_DYNAMIC_STALE` / `PAGED_SHADOW_META_STATIC_STALE`.
  */
 import { PAGED_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/diagnostic/views.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
