@@ -1,6 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
+import { heldTable, tableMoved, type HeldTable } from './heldTable.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { REFLECTION_SURFACES_WGSL } from '../../reflections/surfacesWgsl.ts'
@@ -127,14 +128,17 @@ function encodeReflectionTraces(
 function reflectionTraceText(
   reader: ReflectionKept['reader'],
   words: Float32Array,
+  table: HeldTable,
 ): readonly string[] {
   if (!reader.ready || words[2] === 0) return NO_TEXT
+  // Written again only where what was read moved (`tableMoved`).
+  if (!tableMoved(table, words)) return table.lines
   const lines = [`Pixel: ${words[0]} ${words[1]}`]
   if (words[2] === 2) {
     lines.push(`Distance: ${words[3]!.toFixed(3)}`)
     lines.push(`Radiance: ${[4, 5, 6].map((at) => words[at]!.toFixed(3)).join(' ')}`)
   }
-  return lines
+  return (table.lines = lines)
 }
 
 /** What the reflection ray view keeps between images: the cursor's uniform, the kernel's result and its readback, made at the first image the view is shown. */
@@ -150,6 +154,7 @@ export function createReflectionTraces(device: GPUDevice) {
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
   })
   const words = new Float32Array(FOUND_BYTES / 4)
+  const table = heldTable()
   const reader = createGpuPeriodicReadback(
     device,
     { label: 'Trillion3D debug reflection trace readback', bytes: FOUND_BYTES, eager: true },
@@ -166,7 +171,7 @@ export function createReflectionTraces(device: GPUDevice) {
       size: readonly [number, number],
     ) => encodeReflectionTraces(device, kept, rt, encoder, sink, cursorAt, size),
     /** The text of the view, from the result as last read back (`reflectionTraceText`). */
-    text: (): readonly string[] => reflectionTraceText(reader, words),
+    text: (): readonly string[] => reflectionTraceText(reader, words, table),
     /** After the image's submit: the readback's copy maps. */
     submitted: () => reader.submitted(),
     /** Gives the query and the found words back, each retired on `on` — the device the owner holds
