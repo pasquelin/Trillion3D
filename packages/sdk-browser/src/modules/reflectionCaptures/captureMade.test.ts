@@ -53,7 +53,7 @@ test('a capture made between two images draws the views again once, lit with it;
   await captures.run(host('SURFACE_PAGES_NOT_RESIDENT: a page the host does not give'))
   assert.deepEqual(told, ['captured'], 'refused, none due after it: nothing drawn again')
   assert.equal(captures.due(run), false, 'refused for good: not due again, at rest')
-  captures.dispose()
+  captures.dispose((held) => held.destroy())
 })
 
 test('a capture refused for good while another is due asks the look that starts it, once; the second made, the view rests', async () => {
@@ -72,7 +72,7 @@ test('a capture refused for good while another is due asks the look that starts 
   assert.equal(captures.due(two), false, 'at rest')
   await captures.run(host())
   assert.deepEqual(told, ['due', 'captured'], 'no image asked at rest')
-  captures.dispose()
+  captures.dispose((held) => held.destroy())
 })
 
 test('a capture refused while the slot is held asks nothing itself: it waits, due at the next look', async () => {
@@ -84,7 +84,7 @@ test('a capture refused while the slot is held asks nothing itself: it waits, du
   assert.equal(captures.due(run), true, 'still due')
   await captures.run(host())
   assert.deepEqual(told, ['captured'])
-  captures.dispose()
+  captures.dispose((held) => held.destroy())
 })
 
 // The start that found the slot free runs it in its own step (`startReflectionCapture`), and the
@@ -97,5 +97,5 @@ test('a run asks its host to draw in the step that starts it, before any await',
   const drawing = captures.run({ captureHdrViews: async () => void asked++ })
   assert.equal(asked, 1, 'asked in the step of the look that found the slot free')
   await drawing
-  captures.dispose()
+  captures.dispose((held) => held.destroy())
 })

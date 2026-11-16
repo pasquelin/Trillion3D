@@ -36,7 +36,7 @@ test('a capture added after the first image holds no frame: none drawn while its
   assert.equal(told, 1, 'told once, all landed')
   assert.equal(captures.due(run), true, 'due once they landed')
   assert.deepEqual(failures, [])
-  captures.dispose()
+  captures.dispose((held) => held.destroy())
 })
 
 test('made while the session loads, a capture’s programs are asked: the first image waits for them', async () => {
@@ -51,7 +51,7 @@ test('made while the session loads, a capture’s programs are asked: the first 
   assert.equal(pipelinesCompiling(device), true, 'the frames wait')
   for (let tries = 0; tries < 5 && pipelinesCompiling(device); tries++) await land()
   assert.equal(told, 0, 'the first image is drawn with them: nothing to tell')
-  captures.dispose()
+  captures.dispose((held) => held.destroy())
 })
 
 // The rewrite of the surfaces a capture's views draw rough is one of its programs: no capture takes
@@ -76,5 +76,5 @@ test('the surface rewrite a capture draws with is one of its programs: started w
   for (let tries = 0; tries < 5 && told === 0; tries++) await land()
   assert.equal(told, 1, 'told once, the rewrite landed')
   assert.equal(captures.due(run), true, 'due once it landed')
-  captures.dispose()
+  captures.dispose((held) => held.destroy())
 })
