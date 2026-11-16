@@ -6,6 +6,9 @@ import {
   type DebugLinesGpu,
 } from '../../modules/hair/debugLines/engine.ts'
 
+/** The boxes a text overlay hands the lines pass: none, one record for every image. */
+const NO_BOXES = Object.freeze({})
+
 /** The pixels between two lines of text in a diagnostic view's table. */
 export const TEXT_LINE = 14
 
@@ -29,7 +32,7 @@ export function createTextOverlay(device: GPUDevice) {
       appended?: DebugAppendedLines,
     ) {
       gpu ??= createDebugLinesGpu(device)
-      gpu.encode(encoder, target, size, cam.viewProjectionRelative, lines, {}, appended)
+      gpu.encode(encoder, target, size, cam.viewProjectionRelative, lines, NO_BOXES, appended)
     },
     /** Gives the lines pass back, retired on `holder`, the device the owner holds now — destroyed at
      *  once where it holds none (`DebugLinesGpu.dispose`). */
