@@ -267,8 +267,8 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
  *  the cut's settings likewise (`../../../../sdk-core/src/contracts/cutOptions.ts`), written by
  *  `setCut`, read at each frame by the cut (`../../frame/render/gpuCut.ts`); the animation's
  *  likewise (`../../../../sdk-core/src/contracts/animationOptions.ts`), written by `setAnimation`,
- *  read at each frame by the animation banks' tracks (`../../deformation/bankTracks.ts`); the
- *  shading's likewise (`../../../../sdk-core/src/contracts/shadingOptions.ts`), written by
+ *  read at each frame by the animation banks' tracks (`../../modules/deformation/bankTracks.ts`);
+ *  the shading's likewise (`../../../../sdk-core/src/contracts/shadingOptions.ts`), written by
  *  `setShading`, read at each frame by the material pass (`../../materials/classes/materialPasses.ts`);
  *  the exposure's, the automatic one's and the local one's
  *  (`../../../../sdk-core/src/contracts/exposureOptions.ts`), written by `setExposure`, and
