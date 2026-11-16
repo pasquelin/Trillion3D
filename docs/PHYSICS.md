@@ -1293,7 +1293,10 @@ Physics off: `PHYSICS_OFF`.
 
 `world.controls` `'character'`
 ([Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#camera-controllers)):
-its keys, or a game's `input` in their place, and its camera at the eye or on a spring arm.
+its keys, or a game's `input` in their place, and its camera at the eye or on a spring arm. Its
+controller is the pawn module's ([Engine modules](engine/modules.md), `pawn`, on by default): with
+the module off, `kind = 'character'` is kept but makes no character — no body in the simulation,
+no keys heard — and the camera stands where it stood, until the module runs again.
 
 ### Movement modes
 
