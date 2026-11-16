@@ -152,6 +152,18 @@ test("a fit ended lets go of the world's stop and of the page's signal", async (
   assert.deepEqual(heard(), before, 'no listener of the fit left on either')
 })
 
+test('switched off while the run goes on, the fit is refused at once, the run ending after', async (t) => {
+  const { modules, root } = fitWorld()
+  const { release } = standInFit(t, true)
+  const { fitRagdollInPage } = await compilerForFit(root)
+  let ended: unknown = null
+  void fitRagdollInPage(source, {}, []).catch((error: unknown) => (ended = error))
+  modules.set('compiler', false)
+  await new Promise(setImmediate)
+  assert.equal((ended as { code?: string } | null)?.code, 'MODULE_OFF', 'refused before its run ends')
+  release()
+})
+
 test("a fit the page stopped first keeps its own end, the module switched off meanwhile", async (t) => {
   const { modules, root } = fitWorld()
   const { release } = standInFit(t, true)
