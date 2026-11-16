@@ -74,9 +74,12 @@ function heldOf(rt: WebgpuPagesRuntime): Held {
         asking: new Set(),
       }),
     )
-    // The candidates name their roots by rank: a compaction of the ranks has them found again.
-    const made = h
-    holdRanks(rt.layout, 'objectShadowCasters', () => void (made.roots = undefined))
+    // The candidates name their roots by rank: a compaction of the ranks has them found again. The
+    // state is looked up, not captured, so that its release lets it go whole.
+    holdRanks(rt.layout, 'objectShadowCasters', () => {
+      const cur = held.get(rt)
+      if (cur) cur.roots = undefined
+    })
   }
   return h
 }
@@ -164,18 +167,10 @@ export function translucentCastersOf(
 export const objectShadowCastersOf = (rt: WebgpuPagesRuntime) =>
   translucentCastersOf(rt, volumetricShadowsOn(rt))
 
-/** The casters' state of `rt` let go — the candidates, the casters and the nodes of the blend items they were found from —, found
+/** The casters' state of `rt` let go — the candidates, the casters and the nodes of the blend items they were found from —, made
  *  again from the scene by the next read (`translucentCastersOf`): the shadows module's stop (`releaseShadows`), after which the
- *  session holds no scene node for them. The state itself stays, as the ranks' holder names it (`holdRanks`). */
-export function releaseTranslucentCasters(rt: object) {
-  const h = held.get(rt)
-  if (!h) return
-  h.roots = h.blend = undefined
-  h.candidates = []
-  h.casters = []
-  h.translucent.clear()
-  h.asking.clear()
-}
+ *  session holds no scene node for them. */
+export const releaseTranslucentCasters = (rt: object) => void held.delete(rt)
 
 /** The nodes that wear a translucent item of the blends the casters were last found from (`translucentCastersOf`): one read an
  *  image, a lookup a caster after it. */

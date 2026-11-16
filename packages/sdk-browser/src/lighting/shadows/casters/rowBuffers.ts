@@ -6,7 +6,7 @@
  * a pass.
  */
 import { DECODE_ARGS_BYTES, DEFORM } from '../../../visibility/decode/contract.ts'
-import { PAGE_INFO } from '../../../visibility/pageInfo.ts'
+import { PAGE_INFO_STRIDE } from '../../../visibility/types.ts'
 import { visibleBytes } from '../../../geometry/dag/visible/layout.ts'
 
 /** The sections of the placements' buffer (`rootWords.ts`), a word a placement each, in the order
@@ -45,15 +45,14 @@ export const CAST_STATE_WORDS = 23
 export const shadowRootBytes = (roots: number) =>
   (rootWordsLength(Math.max(1, roots)) + Math.max(1, roots) * CAST_STATE_WORDS) * 4
 
-/** Bytes of a decoded cluster, and of the work buffer the decode keeps its lists in for `cap`
- *  clusters (its ranges, its deformation's list and dispatch). */
-export const PAGE_BYTES = PAGE_INFO.words * 4
+/** Bytes of the work buffer the decode keeps its lists in for `cap` clusters (its ranges, its
+ *  deformation's list and dispatch); a decoded cluster takes a page-table row (`PAGE_INFO_STRIDE`). */
 export const workBytes = (cap: number) => 4 * (DEFORM.at + DEFORM.list + cap)
 
 /** @internal Bytes the casters hold for `cap` candidates: their list, their decoded clusters, the decode's
  *  work buffer and arguments. */
 export const casterFeedBytes = (cap: number) =>
-  visibleBytes(cap) + cap * PAGE_BYTES + workBytes(cap) + DECODE_ARGS_BYTES
+  visibleBytes(cap) + cap * PAGE_INFO_STRIDE + workBytes(cap) + DECODE_ARGS_BYTES
 
 /** GPU bytes the casters' shadow data takes at `roots` placements and `cap` candidates — the
  *  placements' words and what the diff remembers of them, the casters' list and decoded clusters —,

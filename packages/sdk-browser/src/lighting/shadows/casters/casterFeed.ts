@@ -18,7 +18,8 @@ import { RASTER_PASS_MAIN, type RasterPass } from '../../../visibility/raster/co
 import { createGpuDecode, type DecodeInputs } from '../../../visibility/decode/decode.ts'
 import { DECODE_ARGS_BYTES } from '../../../visibility/decode/contract.ts'
 import { visibleBytes } from '../../../geometry/dag/visible/layout.ts'
-import { PAGE_BYTES, workBytes } from './rowBuffers.ts'
+import { workBytes } from './rowBuffers.ts'
+import { PAGE_INFO_STRIDE } from '../../../visibility/types.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { releaseCasterFeed } from './release.ts'
 
@@ -54,7 +55,7 @@ function createCasterFeed(device: GPUDevice, cap: number): CasterFeed {
     device,
     cap,
     list: make('list', visibleBytes(cap)),
-    pages: make('decoded clusters', cap * PAGE_BYTES),
+    pages: make('decoded clusters', cap * PAGE_INFO_STRIDE),
     work: make('decode work', workBytes(cap), storage | GPUBufferUsage.INDIRECT),
     args: make('decode arguments', DECODE_ARGS_BYTES, storage | GPUBufferUsage.INDIRECT),
     inputs: {} as DecodeInputs,
