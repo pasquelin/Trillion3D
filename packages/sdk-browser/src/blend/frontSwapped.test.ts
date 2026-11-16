@@ -105,4 +105,3 @@ test("a stage of real culls still compiling after the first image is followed: a
   await read
   assert.deepEqual([set.ready, gate.told], [true, 1], 'landed, told once')
 })
-
