@@ -11,6 +11,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { STANDALONE_LIGHT_BYTES, writeStandaloneLight } from '../../lightFunction/entries.ts'
 import { standaloneLightFunctions, type StandaloneLight } from '../../../modules/lightFunctions/engine.ts'
 import {
+  graphWaits,
   lightFunctionTextures,
   usableGraphStandalone,
   writeGraphSlot,
@@ -160,7 +161,8 @@ export interface ReadyMaterial {
 /**
  * The material of a light function, ready for the programs that evaluate it apart from the atlas, or none yet: `programReady` says whether
  * the compiled program of the material is, and its textures are asked to join the colour atlas of the maps (and, once all are in, to be
- * read at the detail a slot of `slotSize` texels shows, which `warm` reports).
+ * read at the detail a slot of `slotSize` texels shows, which `warm` reports). None either while its graph waits for the material graph's
+ * compiler (`graphWaits`): it is drawn once it arrived, never as its parameters are meanwhile.
  */
 export function readyMaterial(
   rt: WebgpuPagesRuntime,
@@ -168,6 +170,7 @@ export function readyMaterial(
   programReady: (program: StandaloneMaskProgram) => boolean,
   slotSize: number,
 ): ReadyMaterial | undefined {
+  if (graphWaits(material)) return undefined
   const maps = mapsOf(rt)
   const graph = usableGraphStandalone(material)
   const program: StandaloneMaskProgram = { graph, mapped: !graph && !!material.emissiveMap }
