@@ -27,7 +27,8 @@ const airBuilt = ({ gpu }: Session) =>
   gpu.commands.filter((command) => command === 'compute Trillion3D air').length
 
 test("over an atmosphere, the air's variants the sky wants hold no frame while it is not shown: the images keep their air, the sky lands once they compiled", async () => {
-  const { served, gate, session } = skySession()
+  // The sun casting the clouds' shade: a map asked, which the maps build while the sky is hidden.
+  const { served, gate, session } = skySession(true)
   const { rt } = session
   rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
   // The variants alone held: every other part of the sky lands meanwhile.

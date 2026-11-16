@@ -123,7 +123,8 @@ test('a program of the sky refused keeps it hidden no longer: the sky lands with
 })
 
 test("hidden, the sky's readers show nothing of a part already ready: the sky light's cube, the clouds' shade and the backdrop wait for the clouds", async () => {
-  const { served, gate, session } = skySession()
+  // The sun casting the clouds' shade: a map asked, which the maps build while the sky is hidden.
+  const { served, gate, session } = skySession(true)
   // The clouds' tracing alone held: the capture makes its cube, the maps their shade and the
   // backdrop its picture meanwhile.
   const { hold, land } = programsHeld(session, /cloud view tracing/)
