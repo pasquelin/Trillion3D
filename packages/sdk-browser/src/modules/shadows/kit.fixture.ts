@@ -3,9 +3,10 @@
 // pages, the descent, the raster and its bins, culls, candidates, voxels and software raster, the
 // occlusion's pyramid, the invalidation, the froxels, the throttle, the projection, its views and the
 // denoise), of the classic atlas and the field shadows, of the capsule, first-person, per-object and
-// ray-traced shadows, their bindings' specs, a few of their passes, and the light fixtures of the
-// clipmap, the page world and the projection's run. The fixtures that hold a device are the
-// shadow maps' kit's (`./vsm/kit.fixture.ts`).
+// ray-traced shadows, their bindings' specs, a few of their passes, and the clipmap's light
+// fixture. The fixtures that hold a device are the shadow maps' kit's (`./vsm/kit.fixture.ts`);
+// those that build whole programs as they load, the page world's and the projection's run, have a
+// door of their own (`./programs.fixture.ts`).
 export { type CapsuleMode, capsuleShadowShader } from './capsuleShadows/capsuleShadowWgsl.ts'
 export { capsuleHooks } from './capsuleShadows/hooks.ts'
 export { lightDirectionShader } from './capsuleShadows/lightDirectionWgsl.ts'
@@ -44,10 +45,8 @@ export {
   vsmSelectPyramidWgsl,
 } from './vsm/occlusion/occlusionWgsl.ts'
 export { vsmPageManagementKernels } from './vsm/pageManagementWgsl.ts'
-export { CODE, constructors } from './vsm/pageWorld.fixture.ts'
 export { vsmPhysicalPageKernels } from './vsm/physicalPagesWgsl.ts'
 export { vsmPerLightProjectionWgsl } from './vsm/projection/perLightProjectionWgsl.ts'
-export { PROJECTION_CODE, PROJECTION_SCOPE } from './vsm/projection/projectionRun.fixture.ts'
 export {
   VSM_PROJECTION_VSM_SPECS,
   vsmLocalsProjectionWgsl,
