@@ -22,6 +22,7 @@ import { createWebgpuBounceState } from '../../frame/backend/state/bounce.ts'
 import { createBounceGate } from './world/engine.ts'
 import { BOUNCE_SLOT, bounceCode } from './engine.ts'
 import { bouncedWorld, held, holdCompile, untilRigged } from './bouncedWorld.fixture.ts'
+import { releaseReservoirGather } from './reservoirGather/frame.ts'
 
 test("the bounce module is on by default, with no part; the translucency volume's settings are its own, the screen probes' no module's", () => {
   const { name, enabledByDefault, requires, parts } = BOUNCE_MODULE
@@ -162,4 +163,22 @@ test("the session's close gives back the probes and their caches through the bou
   assert.equal(held(session).resources, 0, 'all given back')
   const destroyed = session.gpu.destroyed.filter(({ label }) => /bounce|radiance cache/.test(label ?? ''))
   assert.equal(new Set(destroyed).size, destroyed.length, 'none destroyed twice')
+})
+
+test("the stop gives back the reservoirs' gather of a view they gather", async (t) => {
+  const world = bouncedWorld(t, {
+    finalGatherMethod: 'reservoirs',
+    screenProbeSceneTraces: true,
+    screenProbeHardwareRayTracing: true,
+  })
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  await untilRigged(session)
+  await settleImages(session, 2)
+  const gathering = held(session)
+  // No screen probe cast: the reservoirs gather the bounced image's pixels in their place.
+  assert.deepEqual([gathering.wanted, gathering.screen], [true, false], 'the reservoirs gather')
+  world.modules.page.set('bounce', false)
+  assert.equal(releaseReservoirGather(session.rt.gpu), false, 'none left: the stop gave it back')
 })

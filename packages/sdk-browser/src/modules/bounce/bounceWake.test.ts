@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { draw, settleImages } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { setWebgpuBounce } from '../../frame/prepare/bounce.ts'
-import { bouncedWorld, held, holdCompile, untilRigged } from './bouncedWorld.fixture.ts'
+import { bouncedWorld, held, holdCompile, type Session, untilRigged } from './bouncedWorld.fixture.ts'
 
 test("woken once the screen probes' kernels answered: drawn as off while they compile, the probes standing", async (t) => {
   const world = bouncedWorld(t)
@@ -35,24 +35,52 @@ test("woken once the screen probes' kernels answered: drawn as off while they co
   assert.deepEqual([woken.wanted, woken.screen], [true, true], 'then bounced, the probes cast')
 })
 
+/** Two images of `session` rendered at `x` and a step beside it, not flushed — a page's read waits
+ *  for a code a view wants —, asserting after each that the bounce reads off: the images composed. */
+function unflushedPair(session: Session, x: number) {
+  const before = session.drawnImages()
+  for (let image = 0; image < 2; image++) {
+    session.backend.render(cameraAt(x + image * 0.02, 5))
+    assert.equal(held(session).wanted, false, 'the bounce reads off')
+  }
+  return session.drawnImages() - before
+}
+
 test('asked by the host after a preparation that fetched no code: drawn as off, never held, until the code arrived and rigged', async (t) => {
   const world = bouncedWorld(t, { bounce: false })
   const session = world.open()
   await session.backend.prepare()
+  await draw(session.backend, 1)
+  // The control: a pair of images of the bounce not asked composes what any pair does unflushed.
+  const control = unflushedPair(session, 0.1)
+  await session.backend.flush()
   assert.equal(world.served.asked(), 0, 'no code fetched for a bounce switched off')
   setWebgpuBounce(session.rt, true)
-  // Rendered, not flushed: a page's read waits for the code a view wants, the gate still closed.
-  // The first image after the host's word is drawn, not held for the code; the next ones read the
-  // bounce off as it did.
-  const drawn = session.drawnImages()
-  for (let image = 0; image < 2; image++) {
-    session.backend.render(cameraAt(0.1 + image * 0.02, 5))
-    if (image === 0) assert.equal(session.drawnImages(), drawn + 1, 'drawn, never held for the code')
-    assert.equal(held(session).wanted, false, "the module off's image while the code is on its way")
-  }
+  // The same pair, the bounce asked and its code behind the closed gate: not one image held for it.
+  assert.equal(unflushedPair(session, 0.2), control, 'drawn as the control, never held for the code')
   assert.ok(world.served.asked() > 0, 'the code fetched once the host asked the bounce')
   world.served.open()
   await session.backend.flush()
+  const { bouncedBare } = await untilRigged(session)
+  assert.deepEqual(bouncedBare, [], 'drawn as off until the probes stood')
+  await settleImages(session, 3)
+  assert.equal(held(session).wanted, true, 'then bounced')
+})
+
+test('waking, the probes still rigged keep the image the off one, the kernels landed', async (t) => {
+  const world = bouncedWorld(t)
+  world.modules.page.set('bounce', false)
+  const session = world.open()
+  const land = holdCompile(session, 'clearWork')
+  world.served.open()
+  await session.backend.prepare()
+  await draw(session.backend, 2)
+  world.modules.page.set('bounce', true)
+  await settleImages(session, 4)
+  const { bounce } = session.rt
+  assert.ok(bounce.pending && !bounce.probes, `the rig under way: ${bounce.reason}`)
+  assert.equal(held(session).wanted, false, 'drawn as off while the probes are rigged')
+  land()
   const { bouncedBare } = await untilRigged(session)
   assert.deepEqual(bouncedBare, [], 'drawn as off until the probes stood')
   await settleImages(session, 3)
