@@ -10,6 +10,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
 import { releaseTracedTranslucency } from './translucency/stage.ts'
 import { forgetRefusedKernels } from './reflectionStages.ts'
+import { releaseRadianceCacheStage } from './radianceCache/stage.ts'
 import { bounceRuns } from '../bounce/world/engine.ts'
 import type { ScreenProbeStore } from '../../lighting/bounce/screen/store.ts'
 
@@ -18,8 +19,9 @@ import type { ScreenProbeStore } from '../../lighting/bounce/screen/store.ts'
  *  their tile lists, rays, history and hit lighting's state —, the meshes' grid its fields stage made
  *  of its own, or the screen probes' store's it culled through once the bounce is off (`lent`: the
  *  bounce's stop kept it for the reflections, and none else gives it back), and the see-through
- *  surfaces' images and parameters; the groups its kernels made over them forgotten, the next image
- *  that traces making all again. Whether it held any. */
+ *  surfaces' images and parameters; the groups its kernels and the radiance cache made over them
+ *  forgotten (`releaseRadianceCacheStage`), the next image that traces making all again. Whether
+ *  it held any. */
 function releaseView(
   device: GPUDevice | undefined,
   gpu: WebgpuView['gpu'],
@@ -39,6 +41,7 @@ function releaseView(
   held = !!grid || held
   held = reflection.front.releaseGrids(gpu) || held
   traced.trace.groups = traced.trace.hardware.groups = undefined
+  releaseRadianceCacheStage(traced.trace)
   return releaseTracedTranslucency(gpu) || held
 }
 
