@@ -25,8 +25,7 @@ const { between, vector, unit } = draw
 const { points, samples } = resolveSamples(128, draw)
 
 /** A sun and point lights around the samples, each reaching them, none with a size: a sun's disk widens the
- *  isotropic lobe and wraps its cosine where the anisotropic lobe takes the wrap alone, as the reference's
- *  anisotropic branch skips the sphere's widening, so the two forms are one
+ *  isotropic lobe and wraps its cosine where the anisotropic lobe takes the wrap alone, so the two forms are one
  *  lobe only for a point of light (a sun of angular radius 0). */
 const lights: SceneLight[] = [
   {

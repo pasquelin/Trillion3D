@@ -1,7 +1,6 @@
 // The contact shadows' ray run on a real GPU (`contactShadowPage.ts`): the shipped block reads a depth
 // image, the flags of its pixels and the engine's light record, and answers, for a probe on a floor,
-// the share of the light that gets past a platform beside it. The cases are the ones the reference's
-// rules fix: the length of a light that casts a shadow, in metres or in screen units (doubled);
+// the share of the light that gets past a platform beside it. The cases: the length of a light that casts a shadow, in metres or in screen units (doubled);
 // nothing for a light that casts none or names no length; the casting and non-casting intensities,
 // by the surface hit (an eye's casts none); the view's overrides and switch, folded into the lights;
 // the eye's ray of half a centimetre and the hair's of a fifth of the screen's half height under a

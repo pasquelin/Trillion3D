@@ -3,7 +3,7 @@
 // named a pixel's next missing tile a round of the rows after its last, so the view either drew on, or held with tiles a barrier then
 // served. Once held, a barrier (`flush`) serves nothing: the image at rest lacks no tile the pose reads. Under a pool smaller than what
 // the pose reads, the view holds all the same within those frames: what the pool refuses is neither pending nor asked again
-// (`modules/virtualTextures/pump.ts`), as Unreal's streaming pool over budget keeps its choice.
+// (`modules/virtualTextures/pump.ts`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/texture/still-hearing.gpu.ts
 import test from 'node:test'

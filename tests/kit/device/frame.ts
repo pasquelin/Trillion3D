@@ -13,8 +13,7 @@ export const animationFrame = () => new Promise<number>((done) => requestAnimati
 
 /**
  * Settles once no pipeline compile is in flight on `device`, those begun meanwhile included: a proof
- * draws no image while a program compiles, as an automation test waits for every shader compile
- * before it draws (the reference's `FinishAllCompilation`) — a program landing between two images at
+ * draws no image while a program compiles — a program landing between two images at
  * a wall-clock instant would draw another history in each run.
  */
 export async function compilesFlushed(device: GPUDevice | undefined) {
