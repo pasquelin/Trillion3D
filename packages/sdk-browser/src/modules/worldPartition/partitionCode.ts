@@ -30,7 +30,11 @@ import {
 import { createListeners, type Listeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
-import { modelPartitions, type LoadedModel } from '../../session/world/models/loadedModel.ts'
+import {
+  modelPartitions,
+  watchPlacement,
+  type LoadedModel,
+} from '../../session/world/models/loadedModel.ts'
 import type { WorldParts } from '../../session/world/worldParts.ts'
 import type { StreamingCellEvent } from '../../geometry/partition/cellEvents.ts'
 import type { PartitionFeed, SourceRecord } from '../../geometry/partition/sourceFeed.ts'
@@ -223,13 +227,15 @@ class GridHandle implements StreamingGrid {
   readonly priority: number
   readonly #grid: PartitionGrid
   readonly #owner: Owner
-  readonly #written: Set<PartitionGrid>
-  /** @internal Made by `WorldPartition.grids`, the grids whose range the page moved off the
-   *  compiled one kept in `written`. */
-  constructor(owner: Owner, grid: PartitionGrid, rank: number, written: Set<PartitionGrid>) {
+  readonly #grids: Grids
+  readonly #model: LoadedModel
+  /** @internal Made by `WorldPartition.grids` for a grid of `model`, the grids whose range the page
+   *  moved off the compiled one kept in `grids.written` while their model stands (`watchWritten`). */
+  constructor(owner: Owner, grid: PartitionGrid, rank: number, grids: Grids, model: LoadedModel) {
     if (!compiled.has(grid)) compiled.set(grid, grid.range)
     this.#owner = owner
-    this.#written = written
+    this.#grids = grids
+    this.#model = model
     this.#grid = grid
     this.name = grid.name ?? null
     this.rank = rank
@@ -252,8 +258,11 @@ class GridHandle implements StreamingGrid {
     // frame reads no module's word.
     refusePartitionOff("A grid's loadingRange", this.#owner)
     this.#grid.range = next
-    if (next === compiled.get(this.#grid)) this.#written.delete(this.#grid)
-    else this.#written.add(this.#grid)
+    if (next === compiled.get(this.#grid)) this.#grids.written.delete(this.#grid)
+    else {
+      this.#grids.written.add(this.#grid)
+      watchWritten(this.#grids, this.#model)
+    }
     moved(this.#owner)
   }
 }
@@ -275,9 +284,28 @@ function modelFinder(runtime: WorldParts['runtime']) {
 /** What hears a world's cells: the page's listeners (`WorldPartition.onCell`). */
 type Heard = Listeners<[event: StreamingCellEvent<LoadedModel>]>
 
-/** The page's grids: each one's handle, made once, and those whose range it moved off the compiled
- *  one, whichever model holds them now. */
-type Grids = { handles: WeakMap<PartitionGrid, GridHandle>; written: Set<PartitionGrid> }
+/** The page's grids: each one's handle, made once, those whose range it moved off the compiled
+ *  one, whichever model holds them now, and the models those belong to, each watched once for its
+ *  destroy (`watchWritten`). */
+type Grids = {
+  handles: WeakMap<PartitionGrid, GridHandle>
+  written: Set<PartitionGrid>
+  watched: WeakSet<LoadedModel>
+}
+
+/** `model`, a grid of which the page moved off its compiled range, watched once for its destroy
+ *  (`watchPlacement`): its grids leave `grids.written` then — held by none past it, where they stayed
+ *  until the module's stop —, and it owes the world no rank. One taken out of the scene and kept
+ *  stays written: added again, it streams by the range the page wrote. */
+function watchWritten(grids: Grids, model: LoadedModel) {
+  if (grids.watched.has(model)) return
+  grids.watched.add(model)
+  watchPlacement(model, (gone) => {
+    for (const cells of modelPartitions(gone))
+      for (const grid of cells.grids ?? NONE) grids.written.delete(grid)
+    return false
+  })
+}
 
 /** The grids of `model`'s partition (`WorldPartition.grids`), each one's handle made once in
  *  `grids`, the main grids first. */
@@ -288,7 +316,7 @@ function gridHandles(parts: WorldParts, grids: Grids, model: LoadedModel) {
   return (cells?.grids ?? []).map((grid, rank) => {
     let handle = grids.handles.get(grid)
     if (!handle)
-      grids.handles.set(grid, (handle = new GridHandle(parts, grid, rank, grids.written)))
+      grids.handles.set(grid, (handle = new GridHandle(parts, grid, rank, grids, model)))
     return handle
   })
 }
@@ -299,10 +327,11 @@ function streamingComplete(
   { partition: feed, runtime }: WorldParts,
   sources: readonly SourceHandle[],
   asked: readonly PartitionSource[] | undefined,
+  into: PartitionSource[],
 ) {
   // A source not added, or that streams nothing, waits for nothing, as the reference's provider
   // that gives no source.
-  const streaming = asked && streamingOf(asked, sources)
+  const streaming = asked && streamingOf(asked, sources, into)
   if (streaming && !streaming.length) return true
   const answer = runtime.explorer
     ? feed.complete?.(streaming as SourceRecord[] | undefined)
@@ -312,11 +341,21 @@ function streamingComplete(
   return !anyPartitioned(runtime.models)
 }
 
-/** The sources of `asked` the page added and that stream. Its own function: the filter's visit
- *  captures `sources`, and a capture in `streamingComplete` made that function's context at every
- *  call — a poll with no source asked made 40 bytes a frame. */
-function streamingOf(asked: readonly PartitionSource[], sources: readonly SourceHandle[]) {
-  return asked.filter((source) => source.enabled && sources.includes(source as SourceHandle))
+/** The sources of `asked` the page added and that stream, written by index into `into`, which the
+ *  partition holds, cut to their count only where it changed: a poll that names its sources makes no
+ *  list, where each made one. Read within the poll alone (`PartitionFeed.complete`). */
+function streamingOf(
+  asked: readonly PartitionSource[],
+  sources: readonly SourceHandle[],
+  into: PartitionSource[],
+) {
+  let count = 0
+  for (let k = 0; k < asked.length; k++) {
+    const source = asked[k]
+    if (source.enabled && sources.includes(source as SourceHandle)) into[count++] = source
+  }
+  if (into.length !== count) into.length = count
+  return into
 }
 
 /** Whether a model of the walk under way is partitioned (`anyPartitioned`): one flag, so the walk's
@@ -361,7 +400,9 @@ function letGo(
 function createPartition(parts: WorldParts): { handle: WorldPartition; release(): void } {
   const { partition: feed, runtime } = parts
   const sources: SourceHandle[] = []
-  const grids: Grids = { handles: new WeakMap(), written: new Set() }
+  const grids: Grids = { handles: new WeakMap(), written: new Set(), watched: new WeakSet() }
+  /** The sources a poll of the streaming's completion names, written in place (`streamingOf`). */
+  const streaming: PartitionSource[] = []
   const heard: Heard = createListeners<[event: StreamingCellEvent<LoadedModel>]>()
   const modelOf = modelFinder(runtime)
   const tell: NonNullable<PartitionFeed['tell']> = (event, placement) => {
@@ -395,7 +436,7 @@ function createPartition(parts: WorldParts): { handle: WorldPartition; release()
     },
     isStreamingComplete(asked) {
       refusePartitionOff('partition.isStreamingComplete', parts)
-      return streamingComplete(parts, sources, asked)
+      return streamingComplete(parts, sources, asked, streaming)
     },
     onCell(listener) {
       refusePartitionOff('partition.onCell', parts)
