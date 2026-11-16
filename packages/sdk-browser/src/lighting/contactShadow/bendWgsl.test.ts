@@ -8,6 +8,7 @@
 //
 // Mutants (not run), each red here, in packages/sdk-browser/src/lighting/contactShadow/bendWgsl.ts:
 //   short waves:       sed -E -i '' 's/let end=start-\$\{BEND_WAVE\}\.0;/let end=start-32.0;/' <file>
+//   no light pixel:    sed -E -i '' 's/wave\.along<2\.0\);/wave.along<0.0);/' <file>
 //   no mix:            sed -E -i '' 's/return BendPoint\(select\(mix\(near,across,abs\(off\)\),near,/return BendPoint(select(near,near,/' <file>
 //   edge mixed:        sed -E -i '' 's/if\(minor==before\)\{return under;\}/if(true){return under;}/' <file>
 //   edge its pixel:    sed -E -i '' 's/return select\(under,near,abs\(beside-near\)>/return select(near,near,abs(beside-near)>/' <file>
@@ -28,6 +29,7 @@ type Vec = number[]
 type Point = { surface: number; pixel: number }
 type Kernel = {
   bendWave: (group: Vec, lane: number) => { xy: Vec }
+  bendLightPixelOf: (wave: object) => Vec
   bendPointAt: (xy: Vec, xMajor: boolean) => Point
   bendHold: (slot: number, point: Point) => void
   bendBound: (
@@ -114,18 +116,20 @@ function unwritten(projection: readonly [number, number, number, number], min: P
   const written = new Uint8Array(W * H)
   for (const { groups, offset } of list.dispatches) {
     const bend = { light: list.light, wave: [offset[0], offset[1], W, H] }
-    const { bendWave } = shaderRun<Kernel>(BEND_WGSL, ['bendWave'], { bend })
+    const names = ['bendWave', 'bendLightPixelOf']
+    const { bendWave, bendLightPixelOf } = shaderRun<Kernel>(BEND_WGSL, names, { bend })
+    const write = (x: number, y: number) => {
+      if (x >= 0 && y >= 0 && x < W && y < H) written[y * W + x] = 1
+    }
     const lines = groups[0] * groups[1] * groups[2]
     for (let line = 0; line < lines; line++) {
       const group = [line % groups[0], Math.floor(line / groups[0]) % groups[1]]
       group.push(Math.floor(line / (groups[0] * groups[1])))
       for (let lane = 0; lane < BEND_WAVE; lane++) {
-        const xy = bendWave(group, lane).xy
-        const x = Math.floor(xy[0]!)
-        const y = Math.floor(xy[1]!)
-        if (x >= 0 && y >= 0 && x < W && y < H) {
-          written[y * W + x] = 1
-        }
+        const wave = bendWave(group, lane)
+        write(Math.floor(wave.xy[0]!), Math.floor(wave.xy[1]!))
+        const light = bendLightPixelOf(wave)
+        write(light[0]!, light[1]!)
       }
     }
   }
