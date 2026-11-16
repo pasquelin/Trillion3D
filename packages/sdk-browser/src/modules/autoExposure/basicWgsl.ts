@@ -11,7 +11,7 @@ import {
   BASIC_LUMINANCE_MIN,
   BASIC_SIDE,
   METER_PARAMS,
-} from './meterLayout.ts'
+} from '../../post/exposure/meterLayout.ts'
 
 /** The side, in texels, of the groups the setup runs in. */
 export const SETUP_GROUP = 8

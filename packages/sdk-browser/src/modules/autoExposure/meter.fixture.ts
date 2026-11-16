@@ -9,9 +9,9 @@ import {
 import { exposureCurveTable } from '../../../../sdk-core/src/contracts/exposureCurveTable.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import type { SceneChain } from '../filters/sceneChain.ts'
-import { METER_PARAMS, METER_WORDS, WEIGHT_ONE } from './meterLayout.ts'
-import { luminanceReading, writeMeterParams } from './meterParams.ts'
+import type { SceneChain } from '../../post/filters/sceneChain.ts'
+import { METER_PARAMS, METER_WORDS, WEIGHT_ONE } from '../../post/exposure/meterLayout.ts'
+import { luminanceReading, writeMeterParams } from '../../post/exposure/meterParams.ts'
 import {
   meterNote,
   meterWriter,
@@ -19,7 +19,7 @@ import {
   startingRun,
   takeNote,
   type MeterInput,
-} from './meterRun.ts'
+} from '../../post/exposure/meterRun.ts'
 import { ADAPT_WGSL } from './meterWgsl.ts'
 
 export const AT = METER_PARAMS.at

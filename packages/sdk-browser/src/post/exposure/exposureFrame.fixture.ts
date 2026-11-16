@@ -9,7 +9,7 @@ import { encodeExposure } from './frame.ts'
 import { EXPOSURE_BYTES, METER_PARAMS } from './meterLayout.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { filterPrograms } from '../filters/filterPrograms.ts'
-import { askExposurePrograms, meterPrograms } from './meterPrograms.ts'
+import { askExposurePrograms, meterPrograms } from '../../modules/autoExposure/meterPrograms.ts'
 import { beginPreExposure } from './pre.ts'
 import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
 

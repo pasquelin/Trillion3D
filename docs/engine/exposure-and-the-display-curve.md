@@ -20,7 +20,7 @@ to [0, 1] ([The tone table](the-display-finishing.md#the-display-finishing);
 - `'basic'`, cheaper:
   - Scene chain (`createSceneChain`; finishing begins on it, `beginFinishScene`): half-size, then
     quarter-size, each 4 × 4 mean; setup
-    (`basicSetup`, `post/exposure/basicWgsl.ts`): quarter-size texel (÷ pre-exposure) as log
+    (`basicSetup`, `modules/autoExposure/basicWgsl.ts`): quarter-size texel (÷ pre-exposure) as log
     luminance, floor 0.0001, −10..20 stops.
   - Four more 4 × 4-mean levels reach 1/64 image per axis; one 256-lane workgroup sums that grid
     (`laneRange`), texel weight = metering mask (min 0.05, 1 with no mask) ×
@@ -106,7 +106,7 @@ Stops added to exposure by scene brightness. Keys by EV100; linear, constant or 
 between, extrapolated each side; baked into 64 half-float samples of `2^compensation` over EV100
 -10 to +20 (`exposureCurveTable`, `meter.ts`). Update reads it at frame mean luminance, before range
 holds it: `ev = log2(mean / 0.18)`, table place `(ev + 10) · 63 / 30` clamped, two neighbours mixed
-(`post/exposure/curveWgsl.ts`), multiplies exposure bias by factor (`meterWgsl.ts`, `adapt`).
+(`modules/autoExposure/curveWgsl.ts`), multiplies exposure bias by factor (`meterWgsl.ts`, `adapt`).
 
 **Film curve** (`lighting/filmCurveWgsl.ts`, constants `filmCurveConstants.ts`): baked
 into the tone table for `'filmic'`. Order: sRGB radiance → film wide gamut, saturated colour widening, blue correction,

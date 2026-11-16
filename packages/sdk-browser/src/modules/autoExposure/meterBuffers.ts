@@ -2,7 +2,12 @@ import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { EXPOSURE_CURVE_SAMPLES } from '../../../../sdk-core/src/contracts/exposureCurve.ts'
 import { EXPOSURE_MIDDLE_GREY } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import type { MeterPrograms } from './meterPrograms.ts'
-import { EXPOSURE_BYTES, EXPOSURE_CURVE_TABLES, METER_PARAMS, METER_WORDS } from './meterLayout.ts'
+import {
+  EXPOSURE_BYTES,
+  EXPOSURE_CURVE_TABLES,
+  METER_PARAMS,
+  METER_WORDS,
+} from '../../post/exposure/meterLayout.ts'
 
 /** What the exposure buffer starts from, and the reference's own: an exposure of 1 asking 1, a
  *  compensation of 1, shown at 1, a local mean of 1 and the middle grey of that compensation. */

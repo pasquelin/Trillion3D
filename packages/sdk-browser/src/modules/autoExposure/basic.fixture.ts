@@ -4,8 +4,8 @@
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import type { ExposureValues } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import { BASIC_SETUP_WGSL } from './basicWgsl.ts'
-import { BASIC_LANES, BASIC_SIDE, METER_WORDS } from './meterLayout.ts'
-import { luminanceReading } from './meterParams.ts'
+import { BASIC_LANES, BASIC_SIDE, METER_WORDS } from '../../post/exposure/meterLayout.ts'
+import { luminanceReading } from '../../post/exposure/meterParams.ts'
 import { MEASURE_WGSL } from './meterWgsl.ts'
 import { BUCKETS, meterOf, uniformOf } from './meter.fixture.ts'
 

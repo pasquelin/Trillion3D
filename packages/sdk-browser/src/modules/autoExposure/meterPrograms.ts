@@ -8,7 +8,7 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { filterPrograms, type FilterPairs } from '../filters/filterPrograms.ts'
+import { filterPrograms, type FilterPairs } from '../../post/filters/filterPrograms.ts'
 import { BASIC_SETUP_WGSL } from './basicWgsl.ts'
 import { ADAPT_WGSL, MEASURE_WGSL } from './meterWgsl.ts'
 
@@ -101,7 +101,7 @@ const programsOf = (programs: ReturnType<typeof meterPrograms>, basic: boolean) 
 
 /** The filters the scene's chain is drawn with, which either method reads: the half-size image the
  *  histogram reads and the levels under it the basic method's grid is drawn from
- *  (`../filters/sceneChain.ts`, `../filters/downsampleChain.ts`). */
+ *  (`../../post/filters/sceneChain.ts`, `../../post/filters/downsampleChain.ts`). */
 const SCENE_FILTERS: FilterPairs = [
   ['halve', HDR_FORMAT],
   ['halveWide', HDR_FORMAT],
