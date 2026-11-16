@@ -1750,9 +1750,17 @@ meshes' capture are the sky module's code, behind a row of the pass slots (`SKY_
 on in a session no world opened). The code is the `sky` family (`modules/sky/skyCode.ts`), fetched
 as the preparation of a session whose module runs starts (`skyAhead`); the word the world gives
 after the preparation (`Engine.applySky`) is kept by the door (`giveSky`) and taken by the code at
-once where it arrived, at each frame's entry otherwise (`PassSlotCode.ask`), so a module turned on
-after the first image draws the image of the module off until the code arrived, then swaps the
-sky's parts in as a word given after the first image does. The air's encode, the sky pass's
+once where it arrived, at each frame's entry otherwise (`PassSlotCode.ask`). A sky given after the
+first image to a session that does not show one — the module turned on, the code arrived late —
+is shown whole or not at all (`skyShown`, `modules/sky/shown.ts`, the one probe its readers
+consult: the view's clouds, the backdrop, the clouds' shadow maps, the sky light's read and the sky
+light the lit image, the bounce, the distance fields and the fog hold): its sources set, its capture
+and programs warming, the image that of the module off, until the code lands
+it (`followSkyLanding`, `modules/sky/landing.ts`) once the capture holds a whole cube and the view's
+cloud programs, the shadow maps' run and the backdrop's program landed, told once; every part then
+shows in the same image. A word given before the first image, which waits for its parts, or to a
+sky shown is shown at once, its parts swapped in as each lands; the stop takes the landing back.
+The air's encode, the sky pass's
 backdrop, the view's clouds, the captured scene due between two frames, the sky meshes drawn
 aside, a quiet view's terms, a view's release and the session's close call the code where they
 called it before it moved, through the door's reading of the family (`skyCode`), nothing while it

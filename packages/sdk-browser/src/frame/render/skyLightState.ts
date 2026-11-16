@@ -15,6 +15,7 @@ import {
   type SkyLightReadSet,
   skyLightStandIn,
 } from '../../modules/sky/read/engine.ts'
+import { skyShown } from '../../modules/sky/shown.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { holdSkyLight } from './skyLightHeld.ts'
@@ -172,13 +173,14 @@ export const skyLightReady = (state: SkyLightState) =>
 /**
  * What a program reads the sky light with this image (`SkyLightReadSet`): the capture's filtered
  * cubes, the trilinear sampler, the harmonics and the view's uniform, or the stand-in that gives no
- * light while no cube is ready. The set is the same object while the cube and the buffers are.
+ * light while no cube is ready or the sky is not shown (`skyShown`). The set is the same object while
+ * the cube and the buffers are.
  */
 export function skyLightReadOf(rt: WebgpuPagesRuntime): SkyLightReadSet {
   const device = rt.gpu.device!,
     state = skyLightStateOf(rt),
     ready = state.params ? skyLightReady(state) : undefined
-  if (!ready) return skyLightStandIn(device)
+  if (!ready || !skyShown(rt)) return skyLightStandIn(device)
   const held = state.read
   if (held?.cube === ready.cube && held.harmonics === ready.harmonics) return held
   return (state.read = {
