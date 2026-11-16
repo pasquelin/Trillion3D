@@ -14,6 +14,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { breakHeldFrame } from '../backend/state/view.ts'
 import { shownDisplay } from './displayRead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { picturedRectLights } from '../../modules/rectLightPictures/engine.ts'
 
 /**
  * The contract's light store has changed. Nothing is recomputed here: the next image rereads the
@@ -52,9 +53,12 @@ export function refreshSimpleLights(rt: WebgpuPagesRuntime) {
  * A picture the rect lights hold was registered, replaced, forgotten or written in place — a video's
  * frame, each image —: the next image draws it into the atlas (`encodeRectLightAtlas`), so the image
  * held is drawn again and the cached capture dropped, as a light written moves them
- * (`refreshSceneLights`); the light store is not read again, no record has changed.
+ * (`refreshSceneLights`); the light store is not read again, no record has changed. Nothing moves
+ * while no rectangle wears a picture (`picturedRectLights`: none names one, or the rect light
+ * pictures module is off): the image cannot change, and the module's start draws the views again.
  */
 export function refreshLightPictures(rt: WebgpuPagesRuntime) {
+  if (picturedRectLights(rt) === 0) return
   rt.capture.capturedRevision = -1
   rt.run.gate.movedInPlace(CAUSE.lightPictures)
 }
