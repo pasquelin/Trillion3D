@@ -31,8 +31,9 @@ const PASS: GPUComputePassDescriptor = { label: VELOCITY_PASS }
 /**
  * The velocity stage's programs once a device and a set of offsets, compiled off the thread
  * (`PreparedPipeline.ask`, `askVelocityProgram`): the frames are held on those asked, so an image the
- * stage serves is never drawn without its program; the flat one swapped in (`askVelocity`) holds
- * none, the stage drawing with the program it drew with until it lands (`velocityPass`). One
+ * stage serves is never drawn without its program; one swapped in (`askVelocity`: the flat one, or
+ * the displaced one after the session's first image) holds none, the stage drawing with what landed
+ * until it lands (`velocityPass`). One
  * module, two pipelines: the stage of an image with no displaced surface and, made only for the
  * images that draw some (`tessellationWanted`), the one that solves their texels' flat points (`DISPLACED`, `deformWgsl.ts`); the strands' patch and the
  * layout of its group are made only where a session may draw strands (`hairPrograms`). A scene
@@ -46,8 +47,8 @@ const velocityPrograms = oncePerDeviceKey((device: GPUDevice, offsets: WpoSet['p
   makeProgram(device, velocityWpo(offsets)),
 )
 /** The stage's programs of `device` and `wpo` (`velocityPrograms`): the flat one, the one for images
- *  that draw displaced surfaces, which the image's tessellation waits for
- *  (`../../visibility/tessellation/ready.ts`), the thin water's patch and the strands'. */
+ *  that draw displaced surfaces, which the image's tessellation does not wait for (`askVelocity`),
+ *  the thin water's patch and the strands'. */
 export const velocityProgram = (device: GPUDevice, wpo: WpoSet) =>
   velocityPrograms(device, wpo.programs)
 
