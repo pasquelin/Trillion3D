@@ -24,12 +24,13 @@ transparents hide behind it.
 The passes are the `water` module ([Modules](../modules.md)), on by default: a page that says
 nothing draws its water. The module is a switch over `singleLayerWater`, not the setting: while it
 runs, the setting decides as before (`createWorld`'s option, `world.singleLayerWater`, a saved
-scene, the explorer); `world.modules.set('water', false)` turns the water off whatever it says.
-Off, a water surface is drawn by no pass of its own — the scene behind it is seen where it lies,
-with neither volume, refraction nor reflection —, the front layer and the translucent shadows still
-draw and cast it, and the passes' code is never fetched; switched off, every view gives back the
-water's targets and masks — its programs are kept —, and the first image after it is back on makes them again. The
-settings stay as written. `world.modules.state('water').enabled` says whether the module runs.
+scene, the explorer); `world.modules.set('water', false)` turns the water off whatever it says. Off,
+a water surface is drawn by no pass of its own — the scene behind it is seen where it lies, with
+neither volume, refraction nor reflection —, the front layer and the translucent shadows still draw
+and cast it, and the passes' code is never fetched; switched off, every view gives back the water's
+targets and masks — its programs are kept —, and the first image after it is back on makes them
+again. The settings stay as written. `world.modules.state('water').enabled` says whether the module
+runs.
 
 ## Reflection hit lighting
 
