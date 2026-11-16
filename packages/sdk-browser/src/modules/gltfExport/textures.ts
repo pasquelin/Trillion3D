@@ -9,9 +9,9 @@
  * axes, so the placement is written as it is; such a texture turned and stretched unevenly has no
  * glTF placement of its matrix, and is written with its numbers, told (`texture-transform`).
  */
-import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
-import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
-import type { Filter, Wrap } from '../../../../../sdk-core/src/world/constants/index.ts'
+import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
+import type { Filter, Wrap } from '../../../../sdk-core/src/world/constants/index.ts'
 import { rankOf, skip, type ExportContext, type Wearer } from './context.ts'
 import { encodePng } from './png.ts'
 import { shownPicture, type Picture } from './pictures.ts'

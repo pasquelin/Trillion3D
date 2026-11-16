@@ -5,8 +5,8 @@
  * the page made. An extension is written when its parameter switches it on — a factor above zero, a
  * declared index or specular, a map — never for a silent one.
  */
-import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
-import type { Color } from '../../../../../sdk-core/src/world/math/color.ts'
+import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import type { Color } from '../../../../sdk-core/src/world/math/color.ts'
 import type { ExportContext, Wearer } from './context.ts'
 import { textureInfo } from './textures.ts'
 import { normalTexture } from './normalMaps.ts'

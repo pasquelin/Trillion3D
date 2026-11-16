@@ -11,9 +11,9 @@
  * they differ; the names the engine gives the targets (`Mesh.updateMorphTargets`) are
  * `extras.targetNames`.
  */
-import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
-import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
-import { morphDelta } from '../../../../../sdk-core/src/world/geometry/drawnDeformation.ts'
+import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { morphDelta } from '../../../../sdk-core/src/world/geometry/drawnDeformation.ts'
 import { ARRAY_BUFFER } from './document.ts'
 import { skip, type ExportContext, type GltfMorphs } from './context.ts'
 import { geometryAccessors } from './attributes.ts'

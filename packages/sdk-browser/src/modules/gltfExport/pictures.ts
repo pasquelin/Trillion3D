@@ -10,7 +10,7 @@
  * Each is keyed among the export's images by what it is made of, so it is encoded once however
  * many slots show it.
  */
-import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
+import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { rankOf, type ExportContext } from './context.ts'
 import { texturePixels, type Pixels } from './png.ts'
 

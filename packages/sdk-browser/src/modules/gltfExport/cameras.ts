@@ -5,9 +5,9 @@
  * without `zfar` says; an orthographic one by its box's half width and half height over its zoom (its overscan in it)
  * and its two planes. Both look down their node's `-z`, as the engine's do.
  */
-import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { drawnZoom, perspectiveSlope } from '../../../../../math/src/projection/camera.ts'
-import { decomposeMatrix4 } from '../../../../../math/src/matrix/matrix4Trs.ts'
+import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import { drawnZoom, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
+import { decomposeMatrix4 } from '../../../../math/src/matrix/matrix4Trs.ts'
 import type { GltfNode } from './document.ts'
 import type { ExportContext } from './context.ts'
 

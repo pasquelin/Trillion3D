@@ -262,7 +262,7 @@ export class Terrain extends Group {
     return savedTerrain(stateOf(this))
   }
   /** @internal What an export writes of it: each present component at its finest
-   *  (`../../session/saved/gltf/export.ts`, `exportMeshes`). */
+   *  (`../gltfExport/export.ts`, `exportMeshes`). */
   _exportMeshes() {
     return exportMeshes(stateOf(this))
   }

@@ -2,7 +2,7 @@
 
 `scene.exportGlb(root?, options?)` and `scene.exportGltf(root?, options?)` write a scene, or the
 subtree `root`, as a glTF 2.0 file another tool reads back: the editor's `Models/<stem>.glb`, which
-the compiler compiles, or any viewer. The writer is `session/saved/gltf/`, loaded on first call
+the compiler compiles, or any viewer. The writer is `modules/gltfExport/`, loaded on first call
 (the `gltfExport` family, `session/host/families.ts`: none of it is in the core bundle; a plain
 dynamic import would be folded into it, `scripts/build/bundle-fold.ts`). The API is in
 [Picking, moving and saving](../sdk/canvas-camera-and-teardown/picking-moving-and-saving.md#exporting-gltf).
@@ -145,7 +145,7 @@ past its clip's end (`animation-keys`: cut there), an event the compiler would l
 length), and a node a clip moves posed by a shearing
 matrix (`matrix-shear`: the shear lost).
 
-Proof: `session/saved/gltf/*.test.ts` read each file back by the container's rules and hold its
+Proof: `modules/gltfExport/*.test.ts` read each file back by the container's rules and hold its
 document to the glTF rules a test reads without the validator (`glb.fixture.ts`: indexed semantics
 without a gap, one count a primitive, unit normals and tangents, a tangent sign of ±1, every map's
 set held, bounded positions, one target count a mesh), and decode its pictures with `sdk-node`'s

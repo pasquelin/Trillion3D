@@ -14,12 +14,12 @@ import {
   trackWidth,
   type Clip,
   type Track,
-} from '../../../../../sdk-core/src/world/animation/engine.ts'
+} from '../../../../sdk-core/src/world/animation/engine.ts'
 import {
   CHANNEL_PATHS,
   type TableChannel,
-} from '../../../../../sdk-core/src/scene/core/tableMotion.ts'
-import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+} from '../../../../sdk-core/src/scene/core/tableMotion.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { rankOf, skip, type ExportContext, type GltfBoundClip } from './context.ts'
 
 /** A track bound to the node its channel moves, and glTF's path. */

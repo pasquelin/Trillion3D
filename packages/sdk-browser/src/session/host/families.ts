@@ -94,8 +94,8 @@ export const families = {
    *  material and light built again, fetched by the first read. */
   sceneRead: family('saved scene read', () => import('../../session/saved/read.ts')),
   /** The glTF 2.0 writer behind `scene.exportGlb` and `scene.exportGltf`
-   *  (`../saved/gltf/export.ts`), fetched by the first export. */
-  gltfExport: family('glTF export', () => import('../../session/saved/gltf/export.ts')),
+   *  (`../../modules/gltfExport/export.ts`), fetched by the first export. */
+  gltfExport: family('glTF export', () => import('../../modules/gltfExport/export.ts')),
   /** The material graph's check and cost, and the values its parameters take
    *  (`../../materials/graph/graphCode.ts`), behind `material.check`, `material.cost` and
    *  `material.parameterValue`, fetched by the first of them. */

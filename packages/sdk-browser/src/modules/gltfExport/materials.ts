@@ -6,24 +6,24 @@
  * lights it (`KIND_FAMILIES`): a basic, line, point or sprite kind as `KHR_materials_unlit`, a
  * Lambert surface as a rough dielectric, a Phong one at the roughness its exponent reads as.
  */
-import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
-import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
-import { AFFINE } from '../../../../../sdk-core/src/texture/contract.ts'
-import { alphaModeOf } from '../../../../../sdk-core/src/contracts/material.ts'
-import { DEFAULT_SHININESS } from '../../../../../sdk-core/src/world/material/defaults.ts'
+import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
+import { AFFINE } from '../../../../sdk-core/src/texture/contract.ts'
+import { alphaModeOf } from '../../../../sdk-core/src/contracts/material.ts'
+import { DEFAULT_SHININESS } from '../../../../sdk-core/src/world/material/defaults.ts'
 import {
   KIND_FAMILIES,
   metalRoughFamily,
-} from '../../../../../sdk-core/src/world/material/surfaceFamily.ts'
-import { shininessRoughness } from '../../../materials/surface/surfaceFamilyModel.ts'
-import type { SurfaceFamily } from '../../../geometry/pages/surface.ts'
-import { reliefOf } from '../../world/materials/relief.ts'
+} from '../../../../sdk-core/src/world/material/surfaceFamily.ts'
+import { shininessRoughness } from '../../materials/surface/surfaceFamilyModel.ts'
+import type { SurfaceFamily } from '../../geometry/pages/surface.ts'
+import { reliefOf } from '../../session/world/materials/relief.ts'
 import { skip, type ExportContext, type Wearer } from './context.ts'
 import { textureInfo } from './textures.ts'
 import { metalRoughPicture } from './pictures.ts'
 import { normalTexture } from './normalMaps.ts'
 import { EXTENSION_MAPS, physicalExtensions } from './materialExtensions.ts'
-import { maxOf } from '../../../../../math/src/sequence/lists.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The map fields of the core material. */
 const CORE_MAPS = new Set([

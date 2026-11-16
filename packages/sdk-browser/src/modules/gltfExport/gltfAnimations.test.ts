@@ -4,16 +4,16 @@
 // glTF holds no channel for told.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene } from '../../world/scene.ts'
-import { object } from '../../../../../sdk-core/src/world/object/index.ts'
-import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
-import { material } from '../../../../../sdk-core/src/world/material/index.ts'
-import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
+import { Scene } from '../../session/world/scene.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import {
   animation,
   sample,
   type Track,
-} from '../../../../../sdk-core/src/world/animation/engine.ts'
+} from '../../../../sdk-core/src/world/animation/engine.ts'
 import { accessorValues, asFloats, readGlb, told } from './glb.fixture.ts'
 
 /** A hip, a face under it with two morph targets, in a scene. */

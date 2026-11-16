@@ -24,7 +24,7 @@ export type {
   GlbExport,
   GltfExport,
   GltfExportOptions,
-} from '../../sdk-browser/src/session/saved/gltf/export.ts'
+} from '../../sdk-browser/src/modules/gltfExport/export.ts'
 export type {
   GltfAccessor,
   GltfAnimation,
@@ -33,12 +33,12 @@ export type {
   GltfMesh,
   GltfNode,
   GltfPrimitive,
-} from '../../sdk-browser/src/session/saved/gltf/document.ts'
+} from '../../sdk-browser/src/modules/gltfExport/document.ts'
 export type {
   GltfBoundClip,
   GltfSkipped,
   GltfSkipReason,
-} from '../../sdk-browser/src/session/saved/gltf/context.ts'
+} from '../../sdk-browser/src/modules/gltfExport/context.ts'
 export type { HardwareBenchmarkOptions } from '../../sdk-browser/src/modules/benchmark/benchmarkSource.ts'
 export { LoadedModel } from '../../sdk-browser/src/session/world/models/loadedModel.ts'
 export type {

@@ -23,15 +23,15 @@ import {
   type Clip,
   type ClipEvent,
   type Track,
-} from '../../../../../sdk-core/src/world/animation/engine.ts'
+} from '../../../../sdk-core/src/world/animation/engine.ts'
 import {
   CHANNEL_INTERPOLATIONS,
   type TableChannel,
-} from '../../../../../sdk-core/src/scene/core/tableMotion.ts'
-import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
-import { isFiniteNumber } from '../../../../../math/src/scalar/reals.ts'
-import { fnv1aStep } from '../../../../../math/src/scalar/textHash.ts'
-import { hermiteBasis, hermiteSlopeBasis } from '../../../../../math/src/scalar/hermite.ts'
+} from '../../../../sdk-core/src/scene/core/tableMotion.ts'
+import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
+import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
+import { fnv1aStep } from '../../../../math/src/scalar/textHash.ts'
+import { hermiteBasis, hermiteSlopeBasis } from '../../../../math/src/scalar/hermite.ts'
 import { skip, type ExportContext } from './context.ts'
 import type { GltfAnimation } from './document.ts'
 import type { ClipChannels, TrackChannel } from './animationTargets.ts'
