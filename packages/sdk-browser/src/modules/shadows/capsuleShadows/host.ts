@@ -772,12 +772,24 @@ export function encodeCapsuleIndirectFactors(
   drawn.set(rt, made.drawn)
 }
 
+/** The entries of `list` named no more, its length and room kept: the next image writes them over
+ *  (`castingInto`, `shapesWithin`) and grows nothing, where a length of zero gave its room back. */
+function unname(list: unknown[]) {
+  for (let at = 0; at < list.length; at++) list[at] = undefined
+}
+
 /** What `h`'s records named of the image let go: the frame's sources — the image's targets, the sky
- *  light's read, the lightmap, the meshes' fields —, the settings, the image, the data handed and the
- *  targets drawn into. */
+ *  light's read, the lightmap, the meshes' fields —, the settings, the image, the data handed, the
+ *  targets drawn into and the image's casters — their nodes and skeletons, so an object taken out
+ *  of the scene is held by none of them. */
 function letGoImage(h: Held) {
   const none = undefined as never
   const { direct, indirectSources: fields, directJob, indirectJob, skyJob, sunOutput } = h
+  unname(direct.objects)
+  unname(h.near)
+  unname(h.owners)
+  for (let k = 0; k < h.fields.length; k++) h.fields[k].owner = none
+  h.fieldCount = 0
   direct.sources = direct.options = direct.device = none
   fields.depth = fields.flags = fields.gate = none
   fields.sky = fields.lightmap = fields.objects = undefined
@@ -798,7 +810,15 @@ function letGoImage(h: Held) {
 export function endCapsuleImage(rt: WebgpuPagesRuntime) {
   forgetCapsuleSources(rt)
   const h = held.get(rt)
-  if (h) letGoImage(h)
+  if (h) {
+    letGoImage(h)
+    // The owners by node are kept while the cut's objects stay the same list; once it is another
+    // (an object taken out, a switch turned off), they would hold the old objects' nodes.
+    if (h.ownersOf && h.ownersOf !== capsuleObjectsOf(rt)) {
+      h.ownersOf = undefined
+      h.ownerOf.clear()
+    }
+  }
   if (h?.state.view) letGoUnusedReads(h.state.view)
   letGoCapsulePass()
   layerTarget.view = clearLayer.view = factorsClear.view = factorsTarget.view = undefined as never
