@@ -67,7 +67,7 @@ test('ten submissions in an image make one whole sample, with the time it took',
   timer.dispose()
 })
 
-test('a frame of the most virtual shadow passes beside hundreds of others is timed whole', async () => {
+test('a frame of the most paged shadow passes beside hundreds of others is timed whole', async () => {
   const { f, timer, samples, image } = imageOf(1, 200, 300)
   const last = image(1)
   fillReadbacks(f)

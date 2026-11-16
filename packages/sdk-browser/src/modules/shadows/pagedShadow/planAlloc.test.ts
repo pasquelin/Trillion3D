@@ -13,10 +13,10 @@ import { SPOT, SUN, sunSet } from './sunSet.fixture.ts'
 import { createPagedShadowFrameState } from './frameState.ts'
 import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import {
-  commitVirtualShadowFrame,
-  finishVirtualShadowFrame,
-  markVirtualShadowRendered,
-  planVirtualShadowFrame,
+  commitPagedShadowMaps,
+  finishPagedShadowMaps,
+  markPagedShadowMapsRendered,
+  planPagedShadowMaps,
   type PagedShadowFramePlan,
 } from './frameSetup.ts'
 import { keepFramePlan } from './frame/pagedShadowPlan.ts'
@@ -42,11 +42,11 @@ test('a still view’s shadow plan is made, kept and finished at each frame with
     maps.frame++
     maps.sceneFrame++
     state.cache.world.note(state.frameStamp + 1, camera.eye, '', camera.view, false)
-    const plan = planVirtualShadowFrame(state, lights, camera, viewport)
-    commitVirtualShadowFrame(state, plan)
+    const plan = planPagedShadowMaps(state, lights, camera, viewport)
+    commitPagedShadowMaps(state, plan)
     keepFramePlan(engine, plan, tiers, false)
-    markVirtualShadowRendered(plan, plan.lights)
-    finishVirtualShadowFrame(state, plan)
+    markPagedShadowMapsRendered(plan, plan.lights)
+    finishPagedShadowMaps(state, plan)
     set.resources.swapFrames()
     return plan
   }
@@ -66,7 +66,7 @@ test('a still view’s shadow plan is made, kept and finished at each frame with
     const plan = frame()
     if (plan.overflow || plan.projectionCount !== count || plan.lights.length !== 3) other++
     if (plan !== settled || engine.plan !== settled) other++
-  }, [planVirtualShadowFrame, commitVirtualShadowFrame, keepFramePlan, finishVirtualShadowFrame])
+  }, [planPagedShadowMaps, commitPagedShadowMaps, keepFramePlan, finishPagedShadowMaps])
   assert.equal(other, 0, 'the same plan at every frame, the engine’s the same record')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} frames`)
 })

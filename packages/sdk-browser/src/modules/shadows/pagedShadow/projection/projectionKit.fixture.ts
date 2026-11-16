@@ -5,7 +5,7 @@ import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createPagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import {
-  encodeVirtualShadowProjection,
+  encodeOpaqueShadowProjection,
   writePagedShadowProjectionFrame,
   type PagedShadowProjectionFrame,
   type PagedShadowProjectionLight,
@@ -54,7 +54,7 @@ export function projectionKit() {
     }
     writePagedShadowProjectionFrame(res, context)
     const steps = new ComputeRun().begin(encoder)
-    encodeVirtualShadowProjection(steps, res, context, source, target)
+    encodeOpaqueShadowProjection(steps, res, context, source, target)
     steps.end()
   }
   const upload = () => fake.writes.findLast((w) => w.buffer.label === 'pagedShadow.projection.view')

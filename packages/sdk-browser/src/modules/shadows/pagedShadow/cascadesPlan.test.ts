@@ -8,7 +8,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import type { SunCascades } from '../../../../../sdk-core/src/contracts/sunCascades.ts'
 import { createPagedShadowFrameState } from './frameState.ts'
-import { planVirtualShadowFrame } from './frameSetup.ts'
+import { planPagedShadowMaps } from './frameSetup.ts'
 import { createPagedShadowResources } from '../../../lighting/shadows/pagedShadow/resources.ts'
 
 const CASCADES: SunCascades = { edge: 427 }
@@ -34,13 +34,13 @@ test('a sun’s cascades are on the clipmap its plan holds, with the edge of its
     ...{ view: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -2, 0, 1]), eye },
     perspective: true,
   }
-  const plan = planVirtualShadowFrame(state, [{ light: sun, cascades: CASCADES }], camera, {
+  const plan = planPagedShadowMaps(state, [{ light: sun, cascades: CASCADES }], camera, {
     width: 800,
     height: 600,
   })
   const { light } = plan.lights[0].clipmap!
   assert.equal(light.cascades, CASCADES)
   // A light the frame laid none for has none on its clipmap.
-  const next = planVirtualShadowFrame(state, [{ light: sun }], camera, { width: 800, height: 600 })
+  const next = planPagedShadowMaps(state, [{ light: sun }], camera, { width: 800, height: 600 })
   assert.equal(next.lights[0].clipmap!.light.cascades, undefined)
 })

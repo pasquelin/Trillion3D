@@ -9,10 +9,10 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { createPagedShadowResources } from '../../../lighting/shadows/pagedShadow/resources.ts'
 import { createPagedShadowFrameState } from './frameState.ts'
 import {
-  commitVirtualShadowFrame,
-  finishVirtualShadowFrame,
-  markVirtualShadowRendered,
-  planVirtualShadowFrame,
+  commitPagedShadowMaps,
+  finishPagedShadowMaps,
+  markPagedShadowMapsRendered,
+  planPagedShadowMaps,
 } from './frameSetup.ts'
 import { PagedShadowMapIds } from './mapIds.ts'
 import { PagedShadowLightCache } from './lightCache.ts'
@@ -123,15 +123,15 @@ test('a plan lays the ids by range: the distant lights, the sun, then the lights
   })
   const far = lamp('far', -6000, 1)
   const plan = (lights: SceneLight[]) => {
-    const frame = planVirtualShadowFrame(
+    const frame = planPagedShadowMaps(
       state,
       lights.map((light) => ({ light })),
       camera,
       { width: 1000, height: 1000 },
     )
-    commitVirtualShadowFrame(state, frame)
-    markVirtualShadowRendered(frame, frame.lights)
-    finishVirtualShadowFrame(state, frame)
+    commitPagedShadowMaps(state, frame)
+    markPagedShadowMapsRendered(frame, frame.lights)
+    finishPagedShadowMaps(state, frame)
     return new Map(frame.lights.map((l) => [l.id, l]))
   }
   const first = plan([lamp('near', -10, 5), far, sun])

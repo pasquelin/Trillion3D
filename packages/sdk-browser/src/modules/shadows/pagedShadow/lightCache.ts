@@ -214,7 +214,7 @@ export class PagedShadowLightCache {
   /** Whether its maps keep no page from one frame to the next, as its last setup asked: drawn whole,
    *  uncached, on every frame for the image that shows them — the cache off, a sun's first-person
    *  clipmap, `shadowPrefilteredDistant`, the forced invalidations. Their draw is no cause of the
-   *  maps' settle (`markVirtualShadowRendered`). A classic sun's cascades keep theirs on a frame
+   *  maps' settle (`markPagedShadowMapsRendered`). A classic sun's cascades keep theirs on a frame
    *  nothing they show moved (`classicSunMoved`): drawn uncached on the frame that moved them, a
    *  cause. */
   keepsNothing = false

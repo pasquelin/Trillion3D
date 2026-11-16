@@ -6,7 +6,7 @@ import { shadowCasterCount } from '../../../../geometry/clusters/clusterState.ts
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
-  encodeVirtualShadowProjection,
+  encodeOpaqueShadowProjection,
   projectsLocals,
   writePagedShadowProjectionFrame,
 } from '../projection/projectionPass.ts'
@@ -859,7 +859,7 @@ function encodePagedShadowProjection(
   const target = fillTarget(frame, steps, scratch, image, scratch.variant, views)
   const hairMasks = encodePagedShadowHairProjection(steps, pagedShadow.res, context, image.source, target, hair)
   if (standing) return hairMasks ? 1 : 0
-  if (!encodeVirtualShadowProjection(steps, pagedShadow.res, context, image.source, target)) return 0
+  if (!encodeOpaqueShadowProjection(steps, pagedShadow.res, context, image.source, target)) return 0
   encodeLaidShadows(frame, steps, image, target, views)
   pagedShadow.projectionHold.keep()
   return 1

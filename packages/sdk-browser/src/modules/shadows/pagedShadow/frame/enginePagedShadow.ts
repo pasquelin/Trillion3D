@@ -3,7 +3,7 @@
  * encoded in the direct-lighting step after the visibility and material passes, before the
  * lighting pass that reads the mask:
  *
- *   invalidation processing (change boxes, previous ids) → planVirtualShadowFrame (CPU: clipmaps,
+ *   invalidation processing (change boxes, previous ids) → planPagedShadowMaps (CPU: clipmaps,
  *   local lights, ids, projection data) → instance page invalidation → pool page address
  *   update → page marking → page allocation build → non-cluster shadow map render → post render →
  *   projection (traced rays: the suns' pass, a layer of the suns' mask each, then the local lights' one
@@ -85,11 +85,11 @@ export interface EnginePagedShadow {
   projectionHold: ReturnType<typeof createPagedShadowProjectionHold>
   /** This frame's plan, until `finishPagedShadowFrame` or its image dropped (`pagedShadowImageDropped`), with the
    *  raster's families the frame's pipelines were compiled for and whether the compute throttle's
-   *  are too (`keepFramePlan`): the record every plan writes again (`planVirtualShadowFrame`). */
+   *  are too (`keepFramePlan`): the record every plan writes again (`planPagedShadowMaps`). */
   plan: PagedShadowFramePlan | undefined
   /** The stamp of the plan whose pages the raster drew (or that had none to draw), 0 for none — a
    *  plan's stamp is 1 at least: another plan's pages are not kept as cached
-   *  (`finishVirtualShadowFrame`). A stamp, as every frame's plan is the same record. */
+   *  (`finishPagedShadowMaps`). A stamp, as every frame's plan is the same record. */
   renderedStamp: number
   /** The memory limits already said for these maps, by what they held back. */
   said: Set<'raster' | 'mask' | 'atlas'>

@@ -2,7 +2,7 @@
  * THE FRAME'S CASTING LIGHTS SET UP AND GIVEN THEIR IDS (`frameSetup.ts`): a clipmap a sun, a setup
  * a local light, then the ids by run of maps (`mapIds.ts`), the cache entries no light referenced
  * after the lights of their run. The ids are claimed here and taken by the entries once the plan is
- * kept (`commitVirtualShadowFrame`).
+ * kept (`commitPagedShadowMaps`).
  */
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import {

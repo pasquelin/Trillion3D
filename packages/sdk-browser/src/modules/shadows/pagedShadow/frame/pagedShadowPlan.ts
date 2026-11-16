@@ -9,8 +9,8 @@ import {
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
-  commitVirtualShadowFrame,
-  planVirtualShadowFrame,
+  commitPagedShadowMaps,
+  planPagedShadowMaps,
   type PagedShadowFramePlan,
 } from '../frameSetup.ts'
 import type { PagedShadowCameraInput } from '../clipmap.ts'
@@ -175,7 +175,7 @@ function planMaps(
   }
   // A view parked, or one the page no longer asks, asks the pool nothing: what its feedback said holds the bias no longer.
   pagedShadow.state.cache.followParked(rt.views.persistent, rt.views.mainImages)
-  return planVirtualShadowFrame(
+  return planPagedShadowMaps(
     pagedShadow.state,
     list,
     camera,
@@ -268,7 +268,7 @@ function readyPagedShadow(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Engine
   return { list, pagedShadow, tiers }
 }
 
-/** @internal `plan`, the record every plan writes again (`planVirtualShadowFrame`), kept as the
+/** @internal `plan`, the record every plan writes again (`planPagedShadowMaps`), kept as the
  *  frame's of `pagedShadow`, the raster's families its pipelines were compiled for (`tiers`) and whether the
  *  compute throttle's are too written into it: nothing made, where each shadowed frame copied the
  *  plan into a record of its own. */
@@ -337,7 +337,7 @@ export function planPagedShadowFrame(rt: WebgpuPagesRuntime, device: GPUDevice, 
     return false
   }
   applyCascades(rt, cam, plan, state.maps.shadows, device.limits.maxTextureDimension2D)
-  commitVirtualShadowFrame(state, plan)
+  commitPagedShadowMaps(state, plan)
   keepFramePlan(pagedShadow, plan, tiers, throttleOn(rt, device, pagedShadow.res.layout, state.maps))
   pagedShadow.pendingBoxes = boxes
   pagedShadow.pendingDiff = diff

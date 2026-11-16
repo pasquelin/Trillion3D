@@ -6,7 +6,7 @@
     "identifiers: one group per term. A form is [from, to]: camel (`screenProbe`), Pascal (`ScreenProbe`), SCREAMING (`SCREEN_PROBE`), matched as whole words of an identifier, inside longer ones too (`traceScreenProbes`), a plural `s` carried; a prose form (one with a space on either side) is also matched capitalised, in title case, in capitals and with `-`, `_` or a line break between its words. An acronym in a camel identifier takes the Pascal form (`isVSMPage` -> `isPagedShadowPage`); alone in prose it takes the prose form. `only`: the path prefixes a group applies to.",
     "The script sorts every form longest first; the order below is for reading.",
     "keep: names never touched though a term stands in them.",
-    "exclude: what this pass keeps as it is, because caches already cooked hold it (`rename-kept.ts`); a second pass lifts it with a format version bump once cooks can be made again. paths: the prefixes of the files neither moved nor edited — the Rust crates the compiler links and the files the build hashes into the cooked key (`packages/asset-compiler-rust/build.rs`, `build_inputs.rs`), the TypeScript printed into them or from them (`scripts/build/generate-shared-rules.ts`), and the fixture an excluded test reads; a name such a TypeScript file exports or imports by name keeps its spelling in every file. keys: the strings a cooked file or a compile job holds, and the crate folders other files cite, kept wherever they stand whole as code (a backticked word, a string, a fenced block), never in a sentence; one with `in`, only in the files those prefixes name (the readers and the format pages), where the same word is elsewhere a name of ours.",
+    "exclude: what this pass keeps as it is, because caches already cooked hold it (`rename-kept.ts`); a second pass lifts it with a format version bump once cooks can be made again. paths: the prefixes of the files neither moved nor edited — the Rust crates the compiler links and the files the build hashes into the cooked key (`packages/asset-compiler-rust/build.rs`, `build_inputs.rs`), the TypeScript printed into them or from them (`scripts/build/shared-rules/`, `scripts/build/generate-*.ts`), the physics layout whose keys its digest hashes (`packages/sdk-core/src/physics/layout.ts`, `BUILT_IN_FILTER.pawn`), and the fixture an excluded test reads; a name such a TypeScript file exports or imports by name keeps its spelling in every file. keys: the strings a cooked file or a compile job holds, and the crate folders other files cite, kept wherever they stand whole as code (a backticked word, a string, a fenced block), never in a sentence; one with `in`, only in the files those prefixes name (the readers and the format pages), where the same word is elsewhere a name of ours.",
     "public: the names the site and the editor call, written to `public-delta.md` with every public name the scan finds changed.",
     "Universal words of 3D stay: clipmap, froxel, hierarchical Z / HZB, distance field, radiosity, reservoir, ReSTIR, final gather, bent normal, sky light, hair strands, light shafts, HLOD, virtual texturing, cascades."
   ],
@@ -52,10 +52,9 @@
       "packages/sdk-node/src/messages/messages.json",
       "packages/sdk-core/src/contracts/meshCardsAbi.ts",
       "packages/sdk-core/src/contracts/writtenFormats.ts",
-      "scripts/build/shared-rules/abi.ts",
-      "scripts/build/shared-rules/formats.ts",
-      "scripts/build/shared-rules/meshAbi.ts",
-      "scripts/build/shared-rules/meshCards.ts",
+      "scripts/build/shared-rules/",
+      "scripts/build/generate-",
+      "packages/sdk-core/src/physics/layout.ts",
       "tests/fixtures/physics/pawn-body-patch.bin"
     ],
     "keys": [
@@ -70,6 +69,7 @@
       "card_representation",
       "volumetric_lightmap",
       "pawn-body-patch.bin",
+      "BUILT_IN_FILTER.pawn",
       {
         "key": "meshCards",
         "in": [
@@ -375,6 +375,20 @@
         ["Vsm", "PagedShadow"],
         ["VSM", "PAGED_SHADOW"],
         ["VSM", "paged shadow map"]
+      ]
+    },
+    {
+      "term": "virtual shadow",
+      "forms": [
+        ["planVirtualShadowFrame", "planPagedShadowMaps"],
+        ["commitVirtualShadowFrame", "commitPagedShadowMaps"],
+        ["finishVirtualShadowFrame", "finishPagedShadowMaps"],
+        ["markVirtualShadowRendered", "markPagedShadowMapsRendered"],
+        ["encodeVirtualShadowProjection", "encodeOpaqueShadowProjection"],
+        ["virtualShadow", "pagedShadow"],
+        ["VirtualShadow", "PagedShadow"],
+        ["VIRTUAL_SHADOW", "PAGED_SHADOW"],
+        ["virtual shadow", "paged shadow"]
       ]
     },
     {

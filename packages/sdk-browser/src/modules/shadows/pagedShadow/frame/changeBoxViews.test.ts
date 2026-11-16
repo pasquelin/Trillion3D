@@ -14,10 +14,10 @@ import { SPOT, SUN, sunSet } from '../sunSet.fixture.ts'
 import { pagedShadowCacheKey } from '../lightCache.ts'
 import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import {
-  commitVirtualShadowFrame,
-  finishVirtualShadowFrame,
-  markVirtualShadowRendered,
-  planVirtualShadowFrame,
+  commitPagedShadowMaps,
+  finishPagedShadowMaps,
+  markPagedShadowMapsRendered,
+  planPagedShadowMaps,
 } from '../frameSetup.ts'
 import { pagedShadowCastBoxes } from '../invalidation/castBoxes.ts'
 import { pagedShadowCastMaps } from '../invalidation/castInvalidation.ts'
@@ -31,16 +31,16 @@ function twoViews() {
   const image = (viewId: string) => {
     state.maps = { ...PAGED_SHADOW_DEFAULT_MAPS, shadows, frame: ++frame, sceneFrame: frame }
     const lights = [{ light: SUN }, { light: SPOT }]
-    const plan = planVirtualShadowFrame(
+    const plan = planPagedShadowMaps(
       state,
       lights,
       { ...camera, viewId },
       { width: 800, height: 600 },
     )
     assert.equal(plan.overflow, false, 'the tables hold the plan')
-    commitVirtualShadowFrame(state, plan)
-    markVirtualShadowRendered(plan, plan.lights)
-    finishVirtualShadowFrame(state, plan)
+    commitPagedShadowMaps(state, plan)
+    markPagedShadowMapsRendered(plan, plan.lights)
+    finishPagedShadowMaps(state, plan)
   }
   return { state, image }
 }

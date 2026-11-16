@@ -342,7 +342,7 @@ const strandsEntries = (
 /**
  * Writes the frame's projection context `frame` into the view uniform of `res` — the camera, the
  * phase, the size and the lights' records —, once a frame, before its passes
- * (`encodeVirtualShadowProjection`), which all read it; the blended surfaces' trace reads it too
+ * (`encodeOpaqueShadowProjection`), which all read it; the blended surfaces' trace reads it too
  * (`pagedShadowConsumerResources`).
  */
 export function writePagedShadowProjectionFrame(res: PagedShadowResources, frame: PagedShadowProjectionFrame) {
@@ -444,7 +444,7 @@ function localExtras(target: PagedShadowProjectionTarget) {
  * Reads `res.current` (page table, projection data, uniforms) and the pool; call after the frame's paged shadow map render and before
  * `res.swapFrames()`. False, and nothing encoded, while a pipeline it needs compiles.
  */
-export function encodeVirtualShadowProjection(
+export function encodeOpaqueShadowProjection(
   steps: ComputeRun,
   res: PagedShadowResources,
   frame: PagedShadowProjectionFrame,

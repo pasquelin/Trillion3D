@@ -129,7 +129,7 @@ test('the pages of maps drawn uncached, counted apart, are no cause: maps that k
   const { settles, settle } = viewSettle()
   const copies: GPUBuffer[] = []
   // Maps that keep nothing (the cache off, a first-person clipmap): each frame draws them uncached,
-  // whole, no cause of its plan (`markVirtualShadowRendered`), and counts their pages apart, each
+  // whole, no cause of its plan (`markPagedShadowMapsRendered`), and counts their pages apart, each
   // count read back two frames late.
   for (let frame = 1; frame <= 6; frame++) {
     notePagedShadowFrame(settle, frame, planOf(), 0, 0, true)

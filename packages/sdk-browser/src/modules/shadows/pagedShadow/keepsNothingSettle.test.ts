@@ -26,10 +26,10 @@ import { SPOT, SUN, sunSet } from './sunSet.fixture.ts'
 import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { pagedShadowCacheKey } from './lightCache.ts'
 import {
-  commitVirtualShadowFrame,
-  finishVirtualShadowFrame,
-  markVirtualShadowRendered,
-  planVirtualShadowFrame,
+  commitPagedShadowMaps,
+  finishPagedShadowMaps,
+  markPagedShadowMapsRendered,
+  planPagedShadowMaps,
   type PagedShadowFramePlan,
 } from './frameSetup.ts'
 
@@ -82,7 +82,7 @@ function planImage(
     visible: !unseen.includes(light.id),
   }))
   const seen = { ...camera, viewId: options.viewAt?.(image) ?? '' }
-  return planVirtualShadowFrame(state, asked, seen, { width: 800, height: 600 })
+  return planPagedShadowMaps(state, asked, seen, { width: 800, height: 600 })
 }
 
 /** `images` images (`IMAGES` unsaid) of a view of `lights` under the defaults changed by `shadows`
@@ -105,9 +105,9 @@ function stillView(lights: Lights, options: ViewOptions) {
   for (let image = 1; image <= (options.images ?? IMAGES); image++) {
     const plan = planImage(set, lights, options, image)
     assert.equal(plan.overflow, false, 'the tables hold the plan')
-    commitVirtualShadowFrame(state, plan)
+    commitPagedShadowMaps(state, plan)
     const pages = countedPages(plan)
-    markVirtualShadowRendered(
+    markPagedShadowMapsRendered(
       plan,
       plan.lights.filter((light) => !light.entry.isFullyCached()),
     )
@@ -115,7 +115,7 @@ function stillView(lights: Lights, options: ViewOptions) {
     stampPagedShadowStats(counted, copy, image)
     inFlight.push({ copy, ...pages })
     for (const settle of [counted, blind]) notePagedShadowFrame(settle, image, plan, 0, 0, true)
-    finishVirtualShadowFrame(state, plan)
+    finishPagedShadowMaps(state, plan)
     if (inFlight.length > 2) {
       const landed = inFlight.shift()!
       countedSettles.land(landed.copy, landed.kept, landed.uncached)

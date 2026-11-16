@@ -56,7 +56,7 @@ export const devicePixels = (logical: number, pixelRatio: number | undefined) =>
   Math.floor(logical * (pixelRatio ?? DEFAULT_PIXEL_RATIO))
 /** The adapter's own limits the session's device asks for, each up to the ceiling beside it: WebGPU
  *  grants the portable defaults otherwise.
- *  - `Infinity`, all the adapter offers: a virtual shadow page pool slice is one buffer, bound whole
+ *  - `Infinity`, all the adapter offers: a paged shadow pool slice is one buffer, bound whole
  *    (`maxStorageBufferBindingSize`, `maxBufferSize`: 256 MiB at 4096 pages, 512 MiB at 8192;
  *    `pagedShadowPoolPagesBound`, `../../lighting/shadows/pagedShadow/layoutBytes.ts`), and the transparents' front stage draws its
  *    targets in one pass where the adapter grants their colour bytes per sample past the default 32, in two

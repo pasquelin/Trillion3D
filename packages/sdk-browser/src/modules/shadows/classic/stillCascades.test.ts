@@ -13,7 +13,7 @@ import { createPagedShadowClipmap } from '../pagedShadow/clipmap.ts'
 import { mapsOf, PROJECTION, SUN, VIEW } from '../pagedShadow/clipmap.fixture.ts'
 import type { PagedShadowMapMoves } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import {
-  markVirtualShadowRendered,
+  markPagedShadowMapsRendered,
   type PagedShadowFramePlan,
   type PagedShadowLightAllocation,
 } from '../pagedShadow/frameSetup.ts'
@@ -91,7 +91,7 @@ function sun(cache = new PagedShadowCacheManager()) {
     )
     const entry = clipmap.cacheEntry
     const plan = { frameStamp: n++, uncachedDrawn: false, overflow: false, projectionCount: 1 }
-    markVirtualShadowRendered(plan as PagedShadowFramePlan, [{ entry } as PagedShadowLightAllocation])
+    markPagedShadowMapsRendered(plan as PagedShadowFramePlan, [{ entry } as PagedShadowLightAllocation])
     const level = entry.mapCaches[0]
     const { flags, lightViewToClip } = level.projectionData
     return {

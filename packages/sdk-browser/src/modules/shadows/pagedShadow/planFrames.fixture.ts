@@ -1,5 +1,5 @@
 // Frames of the shadow maps' CPU plan and of the passes that upload from it — the plan
-// (`planVirtualShadowFrame`), the invalidation, the marking and the raster — on a recording
+// (`planPagedShadowMaps`), the invalidation, the marking and the raster — on a recording
 // device, in the engine's order (`pagedShadowPlan.ts`, `pagedShadowEncode.ts`), under seeded random suns, spots and
 // point lights: what each frame left in the buffers it wrote, and what it asked of the device.
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
@@ -13,10 +13,10 @@ import { createPagedShadowResources } from '../../../lighting/shadows/pagedShado
 import { createPagedShadowFrameState } from './frameState.ts'
 import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import {
-  commitVirtualShadowFrame,
-  finishVirtualShadowFrame,
-  markVirtualShadowRendered,
-  planVirtualShadowFrame,
+  commitPagedShadowMaps,
+  finishPagedShadowMaps,
+  markPagedShadowMapsRendered,
+  planPagedShadowMaps,
 } from './frameSetup.ts'
 import { createPagedShadowMarking, pagedShadowCachePerPageBins, pagedShadowPerPageFrame } from './markingPass.ts'
 import {
@@ -135,9 +135,9 @@ export function planFrames() {
     // the eye, and the boxes that moved.
     state.cache.world.note(state.frameStamp + 1, eye, '', view, boxes.length > 0)
     state.maps = { ...PAGED_SHADOW_DEFAULT_MAPS, frame: scene, sceneFrame: scene++ }
-    const plan = planVirtualShadowFrame(state, lights, camera, { width: 800, height: 600 })
+    const plan = planPagedShadowMaps(state, lights, camera, { width: 800, height: 600 })
     if (plan.overflow) throw new Error('planFrames: the tables overflowed')
-    commitVirtualShadowFrame(state, plan)
+    commitPagedShadowMaps(state, plan)
     const steps = new ComputeRun().begin(encoder)
     encodeCastInvalidation(steps, res, device, prevSlots, maps, changed, casts, false)
     steps.end()
@@ -168,8 +168,8 @@ export function planFrames() {
         camera: { eye, view, threshold: 1 },
       },
     )
-    markVirtualShadowRendered(plan, plan.lights)
-    finishVirtualShadowFrame(state, plan)
+    markPagedShadowMapsRendered(plan, plan.lights)
+    finishPagedShadowMaps(state, plan)
     res.swapFrames()
     const writes = fake.writes.splice(0)
     for (const write of writes) {
