@@ -3,8 +3,7 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 
 /**
  * How long a request may bring nothing — no answer to it, then no byte of its body — before it is
- * given up: Unreal's `HttpConnectionTimeout` and `HttpActivityTimeout` (`BaseEngine.ini`, 30 s
- * each). A slow read is never cut: a byte that lands in a wait gives the request another.
+ * given up. A slow read is never cut: a byte that lands in a wait gives the request another.
  */
 const HTTP_ACTIVITY_TIMEOUT_MS = 30_000
 

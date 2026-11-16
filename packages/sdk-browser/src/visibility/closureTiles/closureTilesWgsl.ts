@@ -4,7 +4,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { closureCountOf, closuresHeldOf } from '../../materials/surface/surfaceOutputs.ts'
 import { MAX_CLOSURES } from '../../../../sdk-core/src/world/material/graph/closures.ts'
 
-/** The side of a closure tile, in pixels: the reference's (`CLOSURE_TILE_SIZE`). */
+/** The side of a closure tile, in pixels. */
 export const CLOSURE_TILE_SIZE = 8
 export const CLOSURE_TILES_ENTRY = 'closureTilesMain'
 export const CLOSURE_ARGS_ENTRY = 'closureArgsMain'
@@ -70,14 +70,11 @@ fn overflowTileAt(group:vec3u)->vec3u{
   )
 
 /**
- * THE CLOSURE TILES, as the reference classifies them (`ClosureTileMainCS`): a group a
+ * THE CLOSURE TILES: a group a
  * tile of eight by eight pixels reads each pixel's closure offsets word, the last layer of the words target, and counts the closures
  * from it (the first, and one for each entry that is not zero) and takes the tile's most; a tile whose most is above one appends one entry for each
  * closure past the first (the first is in the record's first layers), the tile's coordinate, the closure's index and the tile's count
- * packed in thirty-two bits (twelve bits a coordinate, four the index, four the count). The reference keeps one list for every
- * closure and reads each entry's index; here each closure past the first has a region of the list of its own (`closureRegionOf`: the entries counted, the
- * tiles along a row, the entries), because the kernels that read it are bound to that closure's textures and take it as a list of their own; the entries of
- * a region are counted by an atomic. `closureArgsMain` then writes the indirect dispatch of each region as the reference does (`ArgsMainCS`, :459-506): a
+ * packed in thirty-two bits (twelve bits a coordinate, four the index, four the count). `closureArgsMain` then writes the indirect dispatch of each region: a
  * row of at most the frame's tiles along x, as many rows as the count asks. The frame size comes from the words target.
  */
 export const closureTilesWgsl = () =>

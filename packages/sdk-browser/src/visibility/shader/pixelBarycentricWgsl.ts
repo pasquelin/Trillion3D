@@ -3,13 +3,12 @@ import { edgeFunction } from '../../../../math/src/wgsl/barycentric.ts'
 
 /**
  * A pixel's perspective-correct weights on its triangle's corners and their change across one pixel,
- * in one function, as the reference computes them (`CalculateTriangleBarycentrics`): the affine
+ * in one function: the affine
  * weights `a` and their constant steps `ax`, `ay`, then, with the corners' clip `1/w` `iw`,
  * `g = a * iw`, `h = sum(g)`, the weights `g / h` and their steps `(g' * h - g * h') / h^2`.
  * `value` is the weights `perspectiveBarycentric` returns (same operations, same bits), `dx` and
  * `dy` their change one pixel right and one down. The triangle's side on the screen is the sign of
- * `dx.y * dy.x - dx.x * dy.y` (negative for a positive `area` and positive `w`, the reference's
- * two-sided test); the texture coordinates' derivatives and the neighbours' weights read the steps.
+ * `dx.y * dy.x - dx.x * dy.y`; the texture coordinates' derivatives and the neighbours' weights read the steps.
  * Both steps are zero where `h` is, and for a degenerate triangle (`area` zero), whose weights are a
  * fixed third each.
  */

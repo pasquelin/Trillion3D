@@ -1,12 +1,7 @@
 /**
  * WHERE A PAGE'S STREAMING SOURCE'S SHAPE STANDS IN THE WORLD: its centre, its node's world
  * position carried by the shape's `location`, and the axis its sector opens along, the shape's
- * `axis` — both in the node's frame turned as the node turns, never scaled, as the reference's
- * shape is placed (: the source's rotation and
- * location, no scale). On a grid that lies flat the reference projects the shape in 2D
- *: the node turned by its yaw alone, the shape's own rotation by its yaw alone, its
- * location's up part dropped — the shape stands at its node's height, its axis on the ground, the
- * way it heads there, the node's forward for one pointing straight up or down. The one pose the
+ * `axis` — both in the node's frame turned as the node turns, never scaled. The one pose the
  * partitions' sources (`sourceSet.ts`) and the terrains'
  * (`../../modules/terrain/terrainCode.ts`) read.
  *

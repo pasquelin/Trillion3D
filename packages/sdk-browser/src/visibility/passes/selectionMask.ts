@@ -367,8 +367,7 @@ function encodeDraw(
 }
 
 /**
- * THE SELECTION'S MASK of the outline `nth` this image (`visSelectionWgsl`), as Unreal's editor draws
- * its selection again: the rows of the roots whose bits `chosen` sets, listed from the image's own
+ * THE SELECTION'S MASK of the outline `nth` this image (`visSelectionWgsl`): the rows of the roots whose bits `chosen` sets, listed from the image's own
  * decode (`SELECTION_ROWS_WGSL`), drawn again over the rectangle `rect` of the display (its pixels,
  * `x0, y0, x1, y1`) with the camera's matrix, the jitter taken off (`selectionClip`), each pixel the
  * selection covers set, and whether the scene shows it. Returns the mask, its rectangle's corner at

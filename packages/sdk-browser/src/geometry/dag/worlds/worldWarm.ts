@@ -6,7 +6,7 @@
  * needs a frame: while it does, the switch waits, asked again at each cut. The actor drawn or let
  * go, its warm-up ends (`release`). No switch waits on one with no warm-up given, during the
  * initial load — till the first image is shown (`firstImageShown`) —, while a load blocks on slow
- * streaming (`blockingLoad`), as the reference warms nothing for a blocking load, or while the
+ * streaming (`blockingLoad`), or while the
  * HLOD actors are off (`hlodEnabled`). It also holds what the world draws as a whole: the HLOD
  * actors on or off, the cells activated or only loaded (`activated`).
  */

@@ -1,8 +1,7 @@
 // A copy of a model's instances is culled as a whole, at its whole copy's centre — the point its fade
 // is measured to —, by the camera's cut, the sun's casters and the scene trace's culling alike, in a
 // session that draws copies: a tree whose trunk and crown are two meshes loses both at once, never
-// before its fade took it whole, as the reference culls an instance at its bounds' centre
-//. Any other placement of such a session is culled where it was.
+// before its fade took it whole. Any other placement of such a session is culled where it was.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'

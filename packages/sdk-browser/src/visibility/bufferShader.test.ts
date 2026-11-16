@@ -115,10 +115,9 @@ test('MASK alpha-test punches a visbuffer hole before shading', () => {
   map.dispose()
 })
 
-test('standard-material irradiance matches the reference linear capture without an invented environment', () => {
+test('standard-material irradiance matches the linear capture without an invented environment', () => {
   // Captured from a reference render on the same quad/lights, before display tone mapping, but for
-  // the metal row: the specular visibility is the approximated joint Smith term (`jointHalf`,
-  // `standardLighting.ts`; the reference's joint Smith approximation), which
+  // the metal row: the specular visibility is the approximated joint Smith term, which
   // lowers a metal at roughness 0.5 from the 52 an earlier capture read — a competitor's
   // value, no bound — to the 49 this term gives on the quad.
   for (const [color, metalness, roughness, expected] of [

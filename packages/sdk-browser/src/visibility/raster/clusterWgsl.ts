@@ -10,9 +10,6 @@ import {
 import { FLAG_CLUSTER_PAGE, FLAG_MASK } from '../types.ts'
 
 /**
- * Software raster of the clusters the bins listed (`../bins/binsWgsl.ts`): one group of sixty-four
- * threads to a cluster, the unit of work of the reference's own software rasterizer.
- *
  * **The group** reads its cluster's index off the pass's list (`LIST`, its header; a group past
  * the list's end leaves at once, the dispatch being cut to the count the bins made). It first
  * transforms the cluster's
@@ -23,7 +20,7 @@ import { FLAG_CLUSTER_PAGE, FLAG_MASK } from '../types.ts'
  * at a time, `WORKGROUP_THREADS` a turn: it reads its corners out of the group's memory, sets it up
  * (`setupSubpixel`, the rasters' own) and rasters it itself.
  *
- * **A triangle is rastered by its box or by scanlines**, the reference's rule: the rows of its box
+ * **A triangle is rastered by its box or by scanlines**: the rows of its box
  * one pixel after another (`rasterRect`) unless one triangle of the lanes that run together spans
  * more than `SCANLINE_SPAN` pixels, when all of them take their covered span of each row
  * (`rasterScanline`) — the lanes agree by a subgroup vote where the device has subgroups, each by

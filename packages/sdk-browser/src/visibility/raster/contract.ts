@@ -102,7 +102,6 @@ export const LIST_COUNT = 0,
   LIST_TESS_AT = 6,
   LIST_TESS_DISPATCH = 7
 const LIST_HEADER = 10
-/** Depth buckets of the order: the reference's own number, 256. */
 export const DEPTH_BUCKETS = 256
 /** The first word of pass `pass`'s header. */
 export const headerWord = (pass: RasterPass) => pass * LIST_HEADER

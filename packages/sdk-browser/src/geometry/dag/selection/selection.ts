@@ -42,11 +42,10 @@ type GpuDagSelectionOptions = {
   progress?: CutProgress
   /** Told what each sub-step took once the making is over, made or refused. */
   timed?: (steps: ReturnType<CutSteps['end']>) => void
-  /** The caps its lists are laid out for, the session's settings (`../lists/cutListCaps.ts`);
-   *  the reference's defaults when absent. */
+  /** The caps its lists are laid out for, the session's settings (`../lists/cutListCaps.ts`). */
   lists?: CutListCaps
   /** The least and the most ranks its readout holds, the session's settings
-   *  (`../lists/requestSize.ts`); the reference's defaults when absent. */
+   *  (`../lists/requestSize.ts`). */
   requests?: RequestBounds
   /** Where the cut says its lists' warnings — an overflow past a cap, caps the device refused. */
   onListNote?: ListNote

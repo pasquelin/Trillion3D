@@ -182,7 +182,7 @@ export function paceFrame(s: QueueState) {
 
 /**
  * `entry` takes its bytes, before it is counted ready or skipped: a share of the frame's
- * (`paceFrame`) of its own, each page's, as the pages of the reference's simulated link do — the
+ * (`paceFrame`) of its own, each page's — the
  * bytes it is read as (a geometry page's on disk, not the bytes it takes resident), counted at its
  * first look. A root page is
  * installed whole. True while it has bytes left: it and the pages behind it wait for the next

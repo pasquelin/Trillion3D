@@ -1,7 +1,7 @@
 import { LIST_SETTINGS, type CutListCaps } from './cutListCaps.ts'
 
 /**
- * THE CUT'S OVERFLOW WARNINGS, kept as the reference keeps them. A cut past one of its lists' caps
+ * A cut past one of its lists' caps
  * drops what is past it — the nodes and their subtrees, the candidate clusters, the clusters drawn —
  * and draws what fits (`../shader/levelWgsl.ts`, `../shader/visibleWgsl.ts`); its readback brings
  * back what it asked of each list, counted past the cap (`ListPeaks`). Each list keeps its
@@ -11,8 +11,7 @@ import { LIST_SETTINGS, type CutListCaps } from './cutListCaps.ts'
  * threshold never moved.
  */
 
-/** What one cut asked of its lists, each the most one pass asked of it, as the reference reads its
- *  peaks: the nodes a pass opened, the candidate clusters it listed and the clusters it drew
+/** What one cut asked of its lists, each the most one pass asked of it: the nodes a pass opened, the candidate clusters it listed and the clusters it drew
  *  (`../shader/finishWgsl.ts`, `../uniforms.ts`, `parseDagOutput`). */
 export type ListPeaks = CutListCaps
 

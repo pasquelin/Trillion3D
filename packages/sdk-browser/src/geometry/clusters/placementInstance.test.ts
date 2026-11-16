@@ -1,6 +1,5 @@
 // A copy of a model's instances gives its placement's record its random number
-// (`PLACEMENT_INFO.at.random`) and its object's fade group above the marked depth's bits
-// (`PLACEMENT_FADE_SHIFT`, the reference's `InstancingFadeOutParams` of a primitive), with the
+// (`PLACEMENT_INFO.at.random`) and its object's fade group above the marked depth's bits, with the
 // centre of the whole copy its fade is measured to (`wpoCentre`), in the 48 bytes the record held:
 // a placement of no copy carries none. The decode of a session that draws copies copies the random,
 // and its group's word of the table the session sends (`fades`), into the drawn cluster's record

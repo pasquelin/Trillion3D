@@ -25,12 +25,12 @@ const delta = (v: string) => `quantise8x2((${v})*0.5+128.0/255.0)`
  * - The preintegrated skin: its `subsurfaceColor` and its opacity (the byte of the record's model word, `subsurfaceOpacityOfModel`).
  * - The subsurface profile: its number (`subsurfaceProfileOfModel`) and that opacity; at or under the threshold the plain model.
  * - The eye: its profile, one minus its iris mask in the opacity byte, its distance (`irisDistance`, in the metalness) and the iris direction
- *   the graph's default gives, the reference's own decoded one, (0, 0, -1) — or, with `irisNormal`, the iris and the caustic normal as the
+ *   the graph's default gives, (0, 0, -1) — or, with `irisNormal`, the iris and the caustic normal as the
  *   surface's own.
  * - The hair: its fibre direction is the page's tangent, in the normal's place (the surface's normal where the page stores no tangent); its
  *   scatter amount the metalness.
  * - The toon: its toon profile's row (`subsurfaceProfileOfModel`) and the pixel's pattern coordinates, the fraction of its first set of
- *   texture coordinates times 10 (`TOON_PATTERN_UV_SCALE`, so that the offset and hatching images show by default; none held: zero), as the reference stores them.
+ *   texture coordinates times 10 (`TOON_PATTERN_UV_SCALE`, so that the offset and hatching images show by default; none held: zero).
  * - The unlit model shows the material's emission alone, as an unlit pixel of a graph does.
  * Only a class that holds `HAS_SHADING_MODEL` (the record names a shading model, `materialClassKey`) compiles any of it; the others hold `mmModel` 0
  * and none of these branches.

@@ -35,7 +35,7 @@ test('u = 1.25 on 4 texels in mirror reads texel 2: what the GPU actually reads'
   )
 })
 
-test('the three modes against the reference, even and odd sizes, integers/negatives/half-texel/large', () => {
+test('the three modes, even and odd sizes, integers/negatives/half-texel/large', () => {
   const valeurs = [
     -1000.5, -1000, -3, -2, -1, -0.5, 0, 0.125, 0.5, 0.875, 1, 1.5, 2, 3, 999.5, 1000,
   ]

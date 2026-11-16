@@ -128,7 +128,6 @@ test('a patch that crosses the near plane has finite factors, counted on its par
   const reaching = run.edgeFactors(corners, [0, 0, 0], near, true, 3, 0.5, 0, 0.3)
   close(reaching[0]!, (1 * 3 * 0.5) / (near + 0.3))
   close(reaching[1]!, (Math.SQRT2 * 3 * 0.5) / (near + 0.3))
-  // An edge in front of the near plane at both ends is the reference's whatever the reach: its whole length over its nearer end's depth.
   const front = run.edgeFactors(corners, [0.02, 0.5, 0.5], near, true, 3, 0.5, 0, 0.3)
   close(front[0]!, run.edgeFactors(corners, [0.02, 0.5, 0.5], near, true, 3, 0.5, 0, 0)[0]!)
   close(front[0]!, (1 * 3 * 0.5) / 0.02)
@@ -168,11 +167,10 @@ test('the dicing reads a masked row’s cutout at each vertex, at its set’s de
   assert.doesNotMatch(functionsOf(code, ['microPixel']), /maskKeep/)
 })
 
-test('a displaced patch’s box holds every point its cone of normals can move a corner to, where the reference’s two products would leave a cone that straddles an axis short', () => {
+test('a displaced patch’s box holds every point its cone of normals can move a corner to', () => {
   const run = patchRun()
   const box = { lo: [0, 0, 0], hi: [1, 1, 1] }
-  // The reference's bound (`DisplaceBounds`): the cap of the cone over an axis times the displacement end that matches its sign, two
-  // products, and the other side of the axis mirrored. The cone's cap runs from `cos(a + c)` to `cos(a - c)`, one where it holds the axis.
+  // The cone's cap runs from `cos(a + c)` to `cos(a - c)`, one where it holds the axis.
   const reference = (center: number[], coneCos: number, dMin: number, dMax: number) =>
     center.map((x, axis) => {
       const a = coneCos * Math.abs(x)
@@ -186,15 +184,14 @@ test('a displaced patch’s box holds every point its cone of normals can move a
         : [box.lo[axis] - high, box.hi[axis] - low]
     })
   // A cone of 60 degrees about +y, displaced by 0 to 1: its normals' x component runs from -0.87 to 0.87, so the corner moves that far
-  // either way along x. The reference's low end of x stays at the box's (its minimum displacement is 0): the points moved toward -x are
-  // outside its box.
+  // either way along x.
   const center = [0, 1, 0],
     coneCos = Math.cos(Math.PI / 3)
   const mine = run.boxGrownByDisplacement(center, coneCos, 0, 1, box)
   const theirs = reference(center, coneCos, 0, 1)
   const reach = Math.sin(Math.PI / 3)
   assert.ok(mine.lo[0]! <= -reach + 1e-6 && mine.hi[0]! >= 1 + reach - 1e-6, 'x: both sides')
-  assert.ok(theirs[0]![0]! > -reach, 'the reference’s x stops short of the point the cone reaches')
+  assert.ok(theirs[0]![0]! > -reach, 'the x of the other product stops short of the point the cone reaches')
   // The box holds every sampled normal of the cone at every displacement of the range, on all three axes.
   for (let theta = 0; theta <= Math.PI / 3 + 1e-9; theta += Math.PI / 60)
     for (let turn = 0; turn < 2 * Math.PI; turn += Math.PI / 12)
