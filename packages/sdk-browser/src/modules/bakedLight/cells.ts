@@ -83,11 +83,11 @@ function indirectionGrid(
   live: Uint8Array,
   texels: number,
 ) {
-  const [width, height, depth] = data.indirectionSize
+  const [width, height] = data.indirectionSize
   /** The indirection texels of the cell at `coordinates`: where they start and how many along each axis. */
   const box = (coordinates: readonly number[]) => {
     const low = coordinates.map((c) => c * texels)
-    return { low, size: axes((a) => Math.min(texels, [width, height, depth][a] - low[a])) }
+    return { low, size: axes((a) => Math.min(texels, data.indirectionSize[a] - low[a])) }
   }
   /** Copies the rows of `size` texels of the box at `low` from the volume `source` to `target`: into
    *  the same texels of a volume of the indirection's size, or packed from the first (`packed`). */
@@ -318,15 +318,17 @@ function reachMoved(s: StreamerState, eye: ArrayLike<number>, range: number) {
 /** The cells of the lightmap in the box `watch` holds, nearest to `eye` first. */
 function cellsInReach(s: StreamerState, eye: ArrayLike<number>) {
   const { from, to } = s.watch
+  const { min } = s.data
+  const { side } = s
+  /** The offset from the eye of the centre of the cell `c` along the axis `a`. */
+  const toCentre = (c: number, a: number) => min[a] + (c + 0.5) * side[a] - eye[a]
   const reach: { key: string; distance: number }[] = []
   for (let z = from[2]; z <= to[2]; z++)
     for (let y = from[1]; y <= to[1]; y++)
       for (let x = from[0]; x <= to[0]; x++) {
         const key = `${x},${y},${z}`
         if (!s.table.has(key)) continue
-        const centre = [x, y, z].map((c, a) => s.data.min[a] + (c + 0.5) * s.side[a])
-        const [dx, dy, dz] = centre.map((c, a) => c - eye[a])
-        reach.push({ key, distance: length3(dx, dy, dz) })
+        reach.push({ key, distance: length3(toCentre(x, 0), toCentre(y, 1), toCentre(z, 2)) })
       }
   return reach.sort((a, b) => a.distance - b.distance)
 }
@@ -336,7 +338,8 @@ function updateCells(s: StreamerState, eye: ArrayLike<number>, range: number) {
   if (!reachMoved(s, eye, range)) return
   const reach = cellsInReach(s, eye)
   s.wanted = new Set(reach.map((r) => r.key))
-  for (const key of [...s.loaded.keys()])
+  // A Map's iteration skips what it deletes: the cells let go leave it as it is walked.
+  for (const key of s.loaded.keys())
     if (!s.wanted.has(key)) {
       unloadCell(s, key)
       s.roomless.clear()
