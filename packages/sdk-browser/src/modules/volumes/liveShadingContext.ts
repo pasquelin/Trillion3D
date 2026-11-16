@@ -12,13 +12,16 @@ import { cameraForward } from '../../camera/forward.ts'
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { fogReadOf } from '../../frame/render/localFogGpu.ts'
-import { directLightResources } from '../../frame/prepare/contractLight.ts'
+import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { writeClipDepth } from '../../gpu/core/selectionProjection.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { TAA_VIEW_BYTES } from '../../post/taa/bindingsWgsl.ts'
 import { velocityTargetOf } from '../../post/taa/volumeVelocity.ts'
 import { clearVolumeHoldout, volumeHoldoutOf } from '../../post/volumeHoldout.ts'
-import { pagedShadowOrStandIns } from '../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
+import {
+  pagedShadowConsumerResources,
+  pagedShadowOrStandIns,
+} from '../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
 import { publishHeterogeneousCamera } from './cameraMap.ts'
 import { createVolumeImage, downsampledSize } from './liveShadingGpu.ts'
 import { beerFormatOf } from './beerShadowMapGpu.ts'
@@ -394,12 +397,17 @@ function writeScalabilityModes(c: HeldFrame) {
 }
 
 /** What the passes read of the scene besides the volumes: the fog, the lights' shadow maps, the velocity vectors where the image writes them (the highest
- * scalability alone) and the stand-in of the velocity's view. */
+ * scalability alone) and the stand-in of the velocity's view. The maps are read alone, as the lit passes take them where the image is lit
+ * (`wantsContractLighting`), as the air reads them: a resolve of every resource the lit passes bind (`directLightResources`) rewrote at each
+ * image the record they read, the one every session's frame shares (`heldDirectLightResources`). */
 function writeSceneInputs(c: HeldFrame) {
   const { rt, settings } = c
   const placeholders = rt.gpu.deferred!.placeholders
   c.fogRead = fogReadOf(rt) ?? placeholders.fog
-  c.pagedShadow = pagedShadowOrStandIns(directLightResources(rt).pagedShadow, placeholders)
+  c.pagedShadow = pagedShadowOrStandIns(
+    wantsContractLighting(rt) ? pagedShadowConsumerResources(rt) : undefined,
+    placeholders,
+  )
   c.velocity =
     c.scalability === 3 && !c.shadowed && settings('densityVolumesVelocity')
       ? velocityTargetOf(rt)
