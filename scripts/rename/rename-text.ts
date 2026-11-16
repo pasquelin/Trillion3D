@@ -133,11 +133,31 @@ function around(text: string, start: number, end: number) {
   return text.slice(from, start) + text.slice(end, to)
 }
 
-/** The separator a one-word camel match takes from a snake or kebab name around it, if any. */
+/** The letters and digits of `text` from `at` on, read forward (`step` 1) or backward (-1), and
+ *  the character past them. */
+function runFrom(text: string, at: number, step: 1 | -1) {
+  let i = at
+  while (i >= 0 && i < text.length && /[A-Za-z0-9]/.test(text[i]!)) i += step
+  const word = step > 0 ? text.slice(at, i) : text.slice(i + 1, at + 1)
+  return { word, past: text[i] ?? '' }
+}
+
+/** A word of a snake or kebab name: lower case, a letter in it. */
+const SEGMENT = /^[a-z0-9]*[a-z][a-z0-9]*$/
+
+/** The separator a one-word camel match takes from a snake or kebab name around it, if any. Such a
+ *  name is all lower-case words: a match that runs on into a camel name (`1.0-vsmBlend()`), or
+ *  follows a minus after a camel name, a member or a number (`depth-vsm.focus`, `clip.z-vsm`), is
+ *  code, and keeps its camel form. */
 function separatorAround(text: string, start: number, end: number, style: Place['style']) {
-  const [before, after] = [text[start - 1], text[end]]
-  if ((after === '-' || after === '_') && /[a-z0-9]/.test(text[end + 1] ?? '')) return after
-  if ((before === '-' || before === '_') && /[a-z0-9]/.test(text[start - 2] ?? '')) return before
+  const [before, after] = [text[start - 1] ?? '', text[end] ?? '']
+  if ((after === '-' || after === '_') && !/[A-Za-z0-9.]/.test(before)) {
+    if (SEGMENT.test(runFrom(text, end + 1, 1).word)) return after
+  }
+  if ((before === '-' || before === '_') && !/[A-Za-z0-9]/.test(after)) {
+    const run = runFrom(text, start - 2, -1)
+    if (SEGMENT.test(run.word) && run.past !== '.') return before
+  }
   return style ?? ''
 }
 
