@@ -55,7 +55,7 @@ export const patchBarycentrics = wgslFn(
  * a quarter of that where the edge lies farther than `lowDistance` (above 0), past which the
  * displacement has faded. `world` holds the three corners in the world, `depth` their depths.
  *
- * An edge in front of the near plane at both ends is counted whole over the depth of its nearer end, as above. The edge counted is the part in front of the plane
+ * An edge in front of the near plane at both ends is counted whole over the depth of its nearer end, as above. One that crosses the near plane or lies behind it (`nearer` short of `near`) is counted otherwise, in a perspective view: counting its whole length over the near plane's depth would make a patch behind the plane, which nothing of is drawn, ask for as many pieces as its length over that depth and be cut again and again until the queue is full and patches are lost. The edge counted is the part in front of the plane
  * the dicing keeps (`diceNear`), the corners being those of the undisplaced surface, which the displacement moves by `reach` at most along the depth: the plane is
  * taken `reach` nearer the eye for them, an edge wholly behind it is cut in nothing (0, which the pattern rounds to one piece), and the depth it is measured at is
  * no less than `near + reach` — a surface displaced through the near plane has points of every depth down to it, whose projection grows without bound.
