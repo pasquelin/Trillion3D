@@ -176,6 +176,35 @@ test("a record its material and its variants share, whose hold ends at the compi
   }
 })
 
+test("a wearer read after one the collector took is written at the compiler's arrival all the same, released once", async () => {
+  const { table, l, read, released, arrived, served } = compilingTable()
+  try {
+    const collect = gcOf()
+    const plain = G.standardSurface({ graph: tinted() })
+    const variant = (vertexColors: boolean) =>
+      surfaceVariant(plain, new Map(), { vertexColors, flatShading: !vertexColors, twoSided: false })
+    // The first wearer read, then let go: the record's list of wearers holds it first.
+    const gone = new WeakRef(variant(true))
+    read(gone.deref()!)
+    const kept = variant(false)
+    for (const surface of [plain, kept]) read(surface)
+    table.follow(l)
+    for (let round = 0; round < 10 && gone.deref(); round++) {
+      collect()
+      await new Promise((settled) => setTimeout(settled, 0))
+    }
+    assert.equal(gone.deref(), undefined, 'the first wearer collected')
+    // Their classes compiled already: the arrival's write holds nothing, and reads every wearer.
+    landWhenTold(table).compiled = true
+    await arrived()
+    assert.equal(table.follow(l), true, 'written once it arrived')
+    assert.deepEqual(new Set(released()), new Set([plain, kept]), 'each released once')
+    for (const surface of [plain, kept]) assert.ok(read(surface).rows !== undefined, 'its graph worn')
+  } finally {
+    served.restore()
+  }
+})
+
 test('a surface read wearing a graph while the compiler is absent, then let go, is collected: its rank goes to the next surface', async () => {
   const { served, table, l } = compilingTable()
   try {
