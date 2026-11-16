@@ -1,5 +1,5 @@
 // What the shadow views' descent asks of a node before it opens it (`descentDrawnWgsl.ts`,
-// `vsmDescentNotDrawn`) is what the cull asks of each cluster under it (`../../../../modules/shadows/vsm/render/renderCullWgsl.ts`):
+// `vsmDescentNotDrawn`) is what the cull asks of each cluster under it (`../render/renderCullWgsl.ts`):
 // in the dynamic layer, the clip depths within the map's dynamic depth range; on a page to draw of the
 // layer, over a receiver of the map's cover where the layer is not the static one. The node's box
 // holds its clusters' boxes (so its clip depths reach as far as theirs, and its pixels cover their
@@ -12,10 +12,10 @@ import { storageBufferCount } from '../../../../gpu/core/stageLimits.fixture.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { MOBILITY_MOVING, MOBILITY_OFFSET_INVALIDATES } from '../../mobilityBits.ts'
+import { MOBILITY_MOVING, MOBILITY_OFFSET_INVALIDATES } from '../../../../lighting/shadows/mobilityBits.ts'
 import { vsmDescentPipes } from './traversalPass.ts'
 import { vsmDescentWgsl } from './traversalWgsl.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 
 const LAYOUT = SUNS_LAYOUT
 const DESCENT = vsmDescentWgsl(LAYOUT)

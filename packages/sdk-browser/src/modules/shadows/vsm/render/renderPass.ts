@@ -20,7 +20,7 @@
  * and no view pass.
  *
  * Order (one frame per submit: parameters go through `queue.writeBuffer`):
- *   clear counters → the shadow views' descent (`../../../../lighting/shadows/vsm/traversal/`) → vsmRenderCandidates (a thread a
+ *   clear counters → the shadow views' descent (`../traversal/`) → vsmRenderCandidates (a thread a
  *              page it listed) → vsmRenderCandidatesDone → the decode of the casters
  *              (`../../../../lighting/shadows/casters/casterFeed.ts`)
  *   per view pass (the second on: its counters cleared): vsmRenderViews (a thread a light) →
@@ -78,7 +78,7 @@ import {
   vsmDescentGrowth,
   type DescentSizes,
   type VsmDescentScene,
-} from '../../../../lighting/shadows/vsm/traversal/traversalPass.ts'
+} from '../traversal/traversalPass.ts'
 import {
   encodeVsmDescentRequests,
   vsmDescentPeakNodes,
@@ -105,7 +105,7 @@ export interface VsmRenderScene {
    *  residency bits). */
   packedPages: number
   pageCount: number
-  /** What the shadow views' descent reads of the camera cut (`../../../../lighting/shadows/vsm/traversal/traversalPass.ts`). */
+  /** What the shadow views' descent reads of the camera cut (`../traversal/traversalPass.ts`). */
   descent: VsmDescentScene
   /** The cut's cluster records, the placements' words and world boxes the candidates read, and the
    *  list of casters they write. */

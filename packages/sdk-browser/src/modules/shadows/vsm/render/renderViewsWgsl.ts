@@ -28,7 +28,7 @@ export const VSM_RENDER_VIEWS_SPECS: readonly VsmBindingSpec[] = [
 
 /** The mips the raster draws of a map and the stale rects that say which have a page to draw: the
  *  views' kernel's (\`vsmRenderViews\`) and the shadow views' descent's (\`vsmRenderMapMips\`,
- *  \`../../../../lighting/shadows/vsm/traversal/traversalWgsl.ts\`). */
+ *  \`../traversal/traversalWgsl.ts\`). */
 export const VSM_RENDER_MAP_VIEW_WGSL = wgslBlock(
   'VSM_RENDER_MAP_VIEW_WGSL',
   [VSM_CONSTANTS_WGSL, VSM_STALE_RECT_INDEX_WGSL],

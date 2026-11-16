@@ -7,7 +7,7 @@
 // groups and the pool raster's held until what they bind moves, its passes' descriptors made once a layer.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sunSet } from '../../../../lighting/shadows/vsm/traversal/traversal.fixture.ts'
+import { sunSet } from '../../vsm/traversal/traversal.fixture.ts'
 import { encodeVsmRender } from '../../vsm/render/renderPass.ts'
 import { vsmRenderTiersDrawn } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'

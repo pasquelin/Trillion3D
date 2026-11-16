@@ -64,7 +64,7 @@ import {
   VSM_DESCENT_LISTED_ARGS,
   type VsmDescent,
   type VsmDescentScene,
-} from '../../../../lighting/shadows/vsm/traversal/traversalPass.ts'
+} from '../traversal/traversalPass.ts'
 import {
   atlasTiers,
   beginAtlas,

@@ -59,7 +59,7 @@ import { LIGHTING_CHANNELS_WGSL } from '../../../../lighting/lightingChannelsWgs
  * thread a record held back, culls that view and mip again — its level of detail as the first chose
  * it —, tests it against this frame's pyramid and emits it where visible. The post cull
  * (`vsmRenderCullPost`) does the same for the casters the descent found behind the nodes the
- * previous pyramid hid (`../../../../lighting/shadows/vsm/traversal/`), a thread a caster and a listed light: their level of
+ * previous pyramid hid (`../traversal/`), a thread a caster and a listed light: their level of
  * detail chosen here, each mip view tested against this frame's pyramid. Without a previous
  * pyramid, one cull with no test (`vsmRenderCull`).
  *
@@ -123,7 +123,7 @@ fn vsmMarkDrawnPage(page:VsmTableEntry,markBits:u32){
 )
 
 /** The edge scale and the error comparison of a map's mip view, as the camera's cut makes them (`edgeScalesAt`, `errorShows`): multiplied out, no division. The cull's
- *  level of detail and raster choice and the shadow views' descent's (`../../../../lighting/shadows/vsm/traversal/traversalWgsl.ts`). */
+ *  level of detail and raster choice and the shadow views' descent's (`../traversal/traversalWgsl.ts`). */
 export const VSM_RENDER_EDGE_SCALE_WGSL = wgslBlock(
   'VSM_RENDER_EDGE_SCALE_WGSL',
   [DAG_EDGE_SCALES_WGSL, VSM_VIEW_LENS_WGSL],
@@ -170,7 +170,7 @@ fn vsmCasterMarkMask(layer:VsmCasterLayer,cull:VsmBoxInView,pd:VsmProjectionData
 
 /**
  * The layer a caster draws into in a map, the cache-as-static decision made for it (the cull's,
- * \`vsmRenderCullViews\`, and the shadow views' descent's, \`../../../../lighting/shadows/vsm/traversal/traversalWgsl.ts\`): the static layer where the map
+ * \`vsmRenderCullViews\`, and the shadow views' descent's, \`../traversal/traversalWgsl.ts\`): the static layer where the map
  * is cached and the caster is neither dynamic (\`dynamicCaster\`) nor cached as dynamic in the map's view (\`viewBits\` bit
  * \`viewSlot\`), else the dynamic one; one in the static layer whose cache state turned this frame (bit 16 + \`viewSlot\`)
  * draws into every wanted page. With the marks of the pages it draws into, and the two tests the layer

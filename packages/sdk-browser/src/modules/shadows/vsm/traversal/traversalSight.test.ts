@@ -2,13 +2,13 @@
 // box. Split from `traversal.test.ts` by subject, as the bound on a test file's lines asks.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { encodeVsmRender } from '../../../../modules/shadows/vsm/render/renderPass.ts'
-import { compiled } from '../recordingRaster.fixture.ts'
+import { encodeVsmRender } from '../render/renderPass.ts'
+import { compiled } from '../../../../lighting/shadows/vsm/recordingRaster.fixture.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { vsmDescentWgsl } from '../traversal/traversalWgsl.ts'
+import { vsmDescentWgsl } from './traversalWgsl.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 import { sunSet } from './traversal.fixture.ts'
 
 const LAYOUT = SUNS_LAYOUT

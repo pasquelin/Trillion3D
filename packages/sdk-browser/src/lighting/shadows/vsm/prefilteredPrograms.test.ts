@@ -12,7 +12,7 @@ import { vsmCoarseMarkingWgsl, vsmPixelPageMarkingWgsl } from './markingWgsl.ts'
 import { vsmPageManagementKernels } from './pageManagementWgsl.ts'
 import { vsmPhysicalPageKernels } from './physicalPagesWgsl.ts'
 import { vsmRenderCullWgsl } from '../../../modules/shadows/vsm/render/renderCullWgsl.ts'
-import { vsmDescentWgsl } from './traversal/traversalWgsl.ts'
+import { vsmDescentWgsl } from '../../../modules/shadows/vsm/traversal/traversalWgsl.ts'
 import { OFF, ON } from './prefiltered.fixture.ts'
 
 const codes = (kernels: object) =>
