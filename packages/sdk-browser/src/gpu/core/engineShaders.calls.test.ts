@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { ENGINE_SHADERS } from './engineShaders.fixture.ts'
-import { codeOf, shaderReader, textOf, type Call, type Read } from './shaderCalls.fixture.ts'
+import { shaderReader, textOf, type Read } from './shaderCalls.fixture.ts'
 
 const SOURCE = new URL('../../', import.meta.url)
 /** The engine's sources, its tests and fixtures aside. */
@@ -31,7 +31,6 @@ const reader = shaderReader(read)
 const WAYS = reader.waysOf(FILES)
 const LISTED = reader.listedOf(new URL('./engineShaders.fixture.ts', import.meta.url).href)
 const pathOf = (href: string) => href.slice(SOURCE.href.length)
-const namesIn = (value: string) => codeOf(value).match(/\b[A-Za-z_]\w*\b/g) ?? []
 
 /** The call sites whose texts the reader cannot follow: a text carried in an object (the resolve's,
  *  the deferred program's) or chosen among generators (the strands' raster): the texts those
@@ -85,18 +84,10 @@ const HANDED_IN = new Set([
   'particles/gpu/particleStep.ts',
 ])
 
-/** The values of the text `call` hands in `file`; none where the text is a parameter of one of
- *  the file's own ways, which is read at that way's calls. */
-function handedValues(file: string, call: Call, handed: string) {
-  const values = reader.valuesOf(file, handed)
-  const head = handed.match(/^(\w+)\s*(?:\(|$)/)?.[1]
-  const own = WAYS.filter((way) => way.binding.endsWith(`@${file}`))
-  if (values[0] === handed && own.some((way) => way.parameter === head)) return []
-  return values
-}
-
 test('the list holds the text of every call that compiles a module', () => {
-  // A pass added without its text on the list would escape the sweep without a word.
+  // A pass added without its text on the list would escape the sweep without a word. What a call
+  // hands is read by `handedOf`: a listed name, a name of the file's own whose values are listed,
+  // a call of a listed generator, or a choice or module of listed texts writing none of its own.
   const unlisted: string[] = []
   for (const file of FILES) {
     const path = pathOf(file),
@@ -115,19 +106,13 @@ test('the list holds the text of every call that compiles a module', () => {
         unlisted.push(`${path}: a call not read`)
         continue
       }
-      for (const value of handedValues(file, call, handed)) {
-        // The blend module's text is built by its own helper (`blendModuleCode`) from listed texts.
-        if (path === 'blend/pipelines.ts' && /^blendModuleCode\(/.test(value)) {
-          assert.match(text, /return blendShader\(/)
-          continue
-        }
-        // A name is the text its binding gives, never another text of the same name.
-        const names = namesIn(value)
-        const known = names.filter((name) => LISTED.has(reader.bindingOf(file, name)))
-        const constants = names.filter((name) => /^[A-Z][A-Z0-9_]*$/.test(name))
-        if (!known.length || constants.some((name) => !known.includes(name)))
-          unlisted.push(`${path}: ${names}`)
+      // The blend module's text is built by its own helper (`blendModuleCode`) from listed texts.
+      if (path === 'blend/pipelines.ts' && /^blendModuleCode\(/.test(handed)) {
+        assert.match(text, /return blendShader\(/)
+        continue
       }
+      const said = reader.handedOf(file, handed, LISTED, WAYS).unlisted
+      if (said) unlisted.push(`${path}: ${said}`)
     }
   }
   assert.deepEqual(unlisted, [])
@@ -143,10 +128,7 @@ test('every entry point a way to compile is handed is a function of its text', (
     for (const call of reader.callsOf(file, WAYS)) {
       const handed = textOf(call)
       if (handed === undefined) continue
-      const bindings = handedValues(file, call, handed)
-        .flatMap(namesIn)
-        .map((name) => reader.bindingOf(file, name))
-        .filter((binding) => LISTED.has(binding))
+      const bindings = reader.handedOf(file, handed, LISTED, WAYS).listed
       if (!bindings.length) continue
       const modules = [file, ...bindings.flatMap((b) => reader.modulesOf(b.split('@')[1]))]
       for (const { name, constant } of reader.entriesOf(file, call)) {
@@ -216,14 +198,79 @@ export const d = k('d', [`,
   const pass = 'file:///s/pass.ts'
   const calls = own.callsOf(pass, ways)
   assert.deepEqual(calls.map(textOf), ['A_WGSL', 'code', 'B_WGSL', undefined])
-  assert.deepEqual(own.valuesOf(pass, 'code'), ['AGAIN_WGSL'])
   const listed = own.listedOf('file:///s/list.fixture.ts')
   // A re-export is the text it re-exports; a name the pass declares is its own text.
   assert.ok(listed.has(own.bindingOf(pass, 'AGAIN_WGSL')))
   assert.ok(!listed.has(own.bindingOf(pass, 'B_WGSL')))
+  assert.deepEqual(own.handedOf(pass, 'code', listed, ways), {
+    listed: ['A_WGSL@file:///s/aWgsl.ts'],
+    unlisted: '',
+  })
+  assert.equal(own.handedOf(pass, 'B_WGSL', listed, ways).unlisted, 'B_WGSL')
   assert.deepEqual(own.entriesOf(pass, calls[0]), [{ name: 'main', constant: 'ENTRY' }])
   assert.deepEqual(own.entriesOf(pass, calls[1]), [
     { name: 'main' },
     { name: 'main', constant: 'ENTRY' },
   ])
+})
+
+test('a handed text is listed by its name, read through no further than a listed one, else said once', () => {
+  const files = new Map([
+    ['file:///s/kit.ts', 'export const kernel = (code: string, entry: string) => 0'],
+    [
+      'file:///s/aWgsl.ts',
+      'export const A_WGSL = `fn a(){}`\nexport const aWgsl = (wide: boolean) => `fn a(){}`',
+    ],
+    [
+      'file:///s/program.ts',
+      `import { kernel } from './kit.ts'
+import { wgslProgram } from './assemble.ts'
+import { A_WGSL, aWgsl as wide } from './aWgsl.ts'
+export const LISTED_WGSL = \`fn main(){}
+\${A_WGSL}\`
+export const OWN_WGSL = wgslProgram(\`fn main(){}\`, [A_WGSL])
+const held = OWN_WGSL
+const built = wide(true)
+kernel(LISTED_WGSL, 'main')
+kernel(OWN_WGSL, 'main')
+kernel(held, 'main')
+kernel(built, 'a')
+kernel(wide(false), 'a')
+kernel(/* a choice */ held ? A_WGSL : wide(true), 'a')
+kernel(\`\${A_WGSL}
+fn more(){}\`, 'a')
+kernel(wgslProgram(A_WGSL, [B_WGSL]), 'a')`,
+    ],
+    [
+      'file:///s/list.fixture.ts',
+      "import { A_WGSL, aWgsl } from './aWgsl.ts'\nimport { LISTED_WGSL } from './program.ts'",
+    ],
+  ])
+  const own = shaderReader((href) => files.get(href) ?? '')
+  // The kit compiles nothing: it is made a way here, as its calls would make it.
+  const ways = [{ binding: 'kernel@file:///s/kit.ts', text: 0, parameter: 'code', entry: 1 }]
+  const program = 'file:///s/program.ts'
+  const listed = own.listedOf('file:///s/list.fixture.ts')
+  const calls = own.callsOf(program, ways)
+  assert.deepEqual(calls.map(textOf), [
+    'LISTED_WGSL',
+    'OWN_WGSL',
+    'held',
+    'built',
+    'wide(false)',
+    'held ? A_WGSL : wide(true)',
+    '`${A_WGSL}\nfn more(){}`',
+    'wgslProgram(A_WGSL, [B_WGSL])',
+  ])
+  const handed = calls.map((call) => own.handedOf(program, textOf(call) ?? '', listed, ways))
+  assert.deepEqual(
+    handed.map((text) => text.unlisted),
+    // Listed; its own text, by its name, not by what it holds, twice (once through a name of
+    // it); a listed generator's text through a name, an alias, and in a choice; a template of
+    // its own; a constant the list lacks.
+    ['', 'OWN_WGSL', 'OWN_WGSL', '', '', '', 'A_WGSL', 'wgslProgram,A_WGSL,B_WGSL'],
+  )
+  // A listed text's modules are its own and those of the listed texts its value names, a
+  // template's lines all read.
+  assert.deepEqual(handed[0].listed, [`LISTED_WGSL@${program}`, 'A_WGSL@file:///s/aWgsl.ts'])
 })

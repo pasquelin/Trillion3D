@@ -1,16 +1,17 @@
 // How the engine compiles a WGSL text, read from its sources for the shader sweep
 // (`engineShaders.calls.test.ts`): the ways to compile — the device's `createShaderModule`, whose
 // descriptor names the text `code`, and every function one of whose parameters a way is handed as
-// its text (`autoKernel`, `askedComputeStage`, a pass's own wrapper) —, each call of them, the text
-// it hands followed through the names the file gives a value, and the entry points it names. A name
-// is its binding, `name@url` of the module that declares it: two texts of one name are two texts.
+// its text (`autoKernel`, `askedComputeStage`, a pass's own wrapper) —, each call of them, what the
+// text it hands is to the list, and the entry points it names. A name is its binding, `name@url` of
+// the module that declares it: two texts of one name are two texts.
+import { argumentsAt, codeOf, declarationOf, uncommented, valueAt } from './sourceCode.fixture.ts'
 
 /** A source file's text by its URL; '' for one that is not there. */
 export type Read = (href: string) => string
 
 /** A way to compile: the function `binding`, its text the argument `text` (its parameter
  *  `parameter`), its entry point or list of them the argument `entry`. */
-export interface Way {
+interface Way {
   readonly binding: string
   readonly text: number
   readonly parameter: string
@@ -18,104 +19,21 @@ export interface Way {
 }
 
 /** The device's way: its text is the `code` of its descriptor. */
-export const DEVICE: Way = { binding: '.createShaderModule', text: 0, parameter: 'code' }
+const DEVICE: Way = { binding: '.createShaderModule', text: 0, parameter: 'code' }
 
-/** A call of `way` at `at`: its arguments as written, null when they do not close. */
-export interface Call {
+/** A call of `way` at `at`: its arguments as written, comments aside; null when they do not close. */
+interface Call {
   readonly way: Way
   readonly at: number
   readonly args: readonly string[] | null
 }
 
-/** An entry point a call names, and the constant it is named by. */
-export interface Entry {
-  readonly name: string
-  readonly constant?: string
+/** What a handed text is to the list: the listed texts it is made of, by binding, and what of it
+ *  the list lacks ('' when nothing). */
+interface Handed {
+  readonly listed: readonly string[]
+  readonly unlisted: string
 }
-
-/** `text` with its comments and the characters of its strings and templates as spaces, a
- *  template's `${…}` kept: its code alone, every character at its place. */
-export function codeOf(text: string) {
-  const out = text.split('')
-  const blank = (from: number, to: number) => {
-    for (let at = from; at < to; at++) if (out[at] !== '\n') out[at] = ' '
-  }
-  const open: string[] = []
-  for (let at = 0; at < text.length; at++) {
-    const c = text[at]
-    if (open.at(-1) === '`') {
-      if (c === '$' && text[at + 1] === '{') (open.push('}'), at++)
-      else {
-        if (c === '`') open.pop()
-        blank(at, at + (c === '\\' ? 2 : 1))
-        if (c === '\\') at++
-      }
-    } else if (c === '`') (open.push('`'), blank(at, at + 1))
-    else if (c === '{' && open.length) open.push('}')
-    else if (c === '}' && open.length) open.pop()
-    else if (c === "'" || c === '"') {
-      let end = at + 1
-      while (end < text.length && text[end] !== c && text[end] !== '\n')
-        end += text[end] === '\\' ? 2 : 1
-      blank(at, end + 1)
-      at = end
-    } else if (c === '/' && (text[at + 1] === '/' || text[at + 1] === '*')) {
-      const close = text[at + 1] === '/' ? text.indexOf('\n', at) : text.indexOf('*/', at + 2) + 2
-      const end = close < 2 ? text.length : close
-      blank(at, end)
-      at = end - 1
-    }
-  }
-  return out.join('')
-}
-
-/** The first place from `from` in `code` at which `stop` holds outside the brackets opened after
- *  it, or a bracket opened before it closes; -1 when none. */
-function endOf(code: string, from: number, stop: (at: number) => boolean) {
-  let depth = 0
-  for (let at = from; at < code.length; at++) {
-    if (!depth && stop(at)) return at
-    const c = code[at]
-    if (c === '(' || c === '[' || c === '{') depth++
-    else if (c === ')' || c === ']' || c === '}') {
-      if (!depth) return at
-      depth--
-    }
-  }
-  return -1
-}
-
-/** The arguments, as written in `text`, of the bracket that opens at `open` (`code` its code):
- *  null when it does not close. */
-export function argumentsAt(text: string, open: number, code = codeOf(text)) {
-  const args: string[] = []
-  for (let from = open + 1; ;) {
-    const end = endOf(code, from, (at) => code[at] === ',')
-    if (end < 0) return null
-    args.push(text.slice(from, end).trim())
-    if (code[end] !== ',') return args.at(-1) === '' ? args.slice(0, -1) : args
-    from = end + 1
-  }
-}
-
-/** The expression a declaration gives from `from`: up to a `,` or `;` outside brackets, or a line
- *  the next one does not continue. */
-function valueAt(text: string, code: string, from: number) {
-  const start = from + Math.max(0, text.slice(from).search(/\S/))
-  const end = endOf(
-    code,
-    start,
-    (at) =>
-      code[at] === ',' ||
-      code[at] === ';' ||
-      (code[at] === '\n' && !/^\s*[?:.|&+]/.test(code.slice(at + 1, at + 200))),
-  )
-  return text.slice(start, end < 0 ? text.length : end).trim()
-}
-
-/** A declaration of `name` with a value: `const name =`, `let name: T =`, `, name =`. */
-const declarationOf = (name: string) =>
-  new RegExp(String.raw`(?:\b(?:const|let|var)\s+|,\s*)${name}\s*(?::[^=\n]*)?=(?![=>])`, 'g')
 
 const IMPORT = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*'([^']+)'/g
 const REEXPORT = /export\s*(?:type\s*)?\{([^}]*)\}\s*from\s*'([^']+)'/g
@@ -123,6 +41,10 @@ const REEXPORT = /export\s*(?:type\s*)?\{([^}]*)\}\s*from\s*'([^']+)'/g
 const DEFINITION =
   /\bfunction\s+(\w+)\s*(?:<[^(]*?>)?\s*\(|\b(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?(?:<[^(]*?>)?\s*\(/g
 const ENTRY_PARAMETER = /^(?:entry|entryPoint|entryPoints)$/
+/** A constant's spelling: a text, or a number a text is built from. */
+const CONSTANT = /^[A-Z][A-Z0-9_]*$/
+/** The name an expression is, or calls: `name`, `name(…)`. */
+const HEAD = /^(\w+)\s*(?:\(|$)/
 
 /** The names of an import or export list, each [its name in the module, its name here]. */
 const namesOf = (list: string) =>
@@ -131,17 +53,25 @@ const namesOf = (list: string) =>
     return name ? [[name, as] as const] : []
   })
 
-/** The reader of the sources `read` gives, each file's code and imports read once. */
+/** The names `expression`'s code holds, those of its templates' `${…}` with them. */
+const namesIn = (expression: string) => codeOf(expression).match(/\b[A-Za-z_]\w*\b/g) ?? []
+
+/** The reader of the sources `read` gives, each file read once: its code, its text without its
+ *  comments, its imports. */
 export function shaderReader(read: Read) {
-  const codes = new Map<string, string>()
-  const code = (href: string) => {
-    let text = codes.get(href)
-    if (text === undefined) codes.set(href, (text = codeOf(read(href))))
-    return text
+  const once = (of: (text: string) => string) => {
+    const made = new Map<string, string>()
+    return (href: string) => {
+      let text = made.get(href)
+      if (text === undefined) made.set(href, (text = of(read(href))))
+      return text
+    }
   }
+  const code = once(codeOf),
+    bare = once(uncommented)
   /** The binding of `name` as the module `href` exports it, followed through its re-exports. */
   const origin = (name: string, href: string): string => {
-    for (const [, list, from] of read(href).matchAll(REEXPORT))
+    for (const [, list, from] of bare(href).matchAll(REEXPORT))
       for (const [exported, as] of namesOf(list))
         if (as === name) return origin(exported, new URL(from, href).href)
     return `${name}@${href}`
@@ -152,7 +82,7 @@ export function shaderReader(read: Read) {
     let bound = imports.get(file)
     if (!bound) {
       imports.set(file, (bound = new Map()))
-      for (const [, list, from] of read(file).matchAll(IMPORT))
+      for (const [, list, from] of bare(file).matchAll(IMPORT))
         for (const [name, as] of namesOf(list))
           bound.set(as, origin(name, new URL(from, file).href))
     }
@@ -162,11 +92,15 @@ export function shaderReader(read: Read) {
   const bindingOf = (file: string, name: string) => importsOf(file).get(name) ?? `${name}@${file}`
   /** Whether `file` gives `name` a value of its own. */
   const declares = (file: string, name: string) => declarationOf(name).test(code(file))
+  /** Each value `file` gives `name` (none when it gives none). */
+  const valuesOf = (file: string, name: string) =>
+    [...code(file).matchAll(declarationOf(name))].map((d) =>
+      valueAt(bare(file), code(file), d.index + d[0].length),
+    )
 
   /** The calls of `ways` in `file`, each found by the name the file knows the way by. */
   function callsOf(file: string, ways: readonly Way[]): Call[] {
-    const text = read(file),
-      source = code(file)
+    const source = code(file)
     const local = new Map([...importsOf(file)].map(([name, binding]) => [binding, name]))
     const calls: Call[] = []
     for (const way of ways) {
@@ -184,7 +118,7 @@ export function shaderReader(read: Read) {
           : new RegExp(String.raw`(?<![.\w$]|function\s+)${name}\s*\(`, 'g')
       for (const found of source.matchAll(pattern)) {
         const open = found.index + found[0].length - 1
-        calls.push({ way, at: found.index, args: argumentsAt(text, open, source) })
+        calls.push({ way, at: found.index, args: argumentsAt(bare(file), open, source) })
       }
     }
     return calls
@@ -199,16 +133,15 @@ export function shaderReader(read: Read) {
       for (const file of files) {
         const handed = new Set<string>()
         for (const call of callsOf(file, ways)) {
-          const head = textOf(call)?.match(/^(\w+)\s*(?:\(|$)/)?.[1]
+          const head = textOf(call)?.match(HEAD)?.[1]
           if (head && !declares(file, head)) handed.add(head)
         }
         if (!handed.size) continue
-        const text = read(file)
         for (const found of code(file).matchAll(DEFINITION)) {
           const binding = `${found[1] ?? found[2]}@${file}`
           if (ways.some((way) => way.binding === binding)) continue
           const open = found.index + found[0].length - 1
-          const names = (argumentsAt(text, open, code(file)) ?? []).map(
+          const names = (argumentsAt(bare(file), open, code(file)) ?? []).map(
             (parameter) => parameter.match(/^(?:\.\.\.)?(\w+)/)?.[1] ?? '',
           )
           const at = names.findIndex((name) => handed.has(name))
@@ -222,20 +155,59 @@ export function shaderReader(read: Read) {
     return ways
   }
 
-  /** The values `expression` stands for in `file`: a name the file declares, each value it is
-   *  given there (followed again), else the expression itself. */
-  function valuesOf(file: string, expression: string, depth = 0): string[] {
-    const name = /^\w+$/.test(expression) ? expression : ''
-    const found = name && depth < 4 ? [...code(file).matchAll(declarationOf(name))] : []
-    if (!found.length) return [expression]
-    return found.flatMap((d) =>
-      valuesOf(file, valueAt(read(file), code(file), d.index + d[0].length), depth + 1),
-    )
+  /**
+   * What `expression`, the text a call in `file` hands, is to `listed` (the listed texts'
+   * bindings), `ways` the ways to compile. A name is listed when its binding is; else, when the
+   * file gives it values, when each of them is — read through no further than a listed name, and
+   * said by the name that holds the text, once, never by the names inside it; a name that is a
+   * parameter of one of the file's own ways is read at that way's calls. An expression is listed
+   * when it calls a listed generator, or names a listed text, no constant the list lacks and no
+   * template of its own (a choice among listed texts, a module of them); else it is said by its
+   * names.
+   */
+  function handedOf(
+    file: string,
+    expression: string,
+    listed: ReadonlySet<string>,
+    ways: readonly Way[],
+    depth = 0,
+  ): Handed {
+    const names = namesIn(expression)
+    const bound = names.filter((name) => listed.has(bindingOf(file, name)))
+    const bindings = bound.map((name) => bindingOf(file, name))
+    const head = expression.match(HEAD)?.[1]
+    const parameter = ways.some((way) => way.binding.endsWith(`@${file}`) && way.parameter === head)
+    if (head !== expression) {
+      if (parameter) return { listed: [], unlisted: '' }
+      const generator = head !== undefined && bound.includes(head)
+      const lacking = names.some((name) => CONSTANT.test(name) && !bound.includes(name))
+      const written = codeOf(expression).includes('`')
+      const taken = generator || (bound.length > 0 && !lacking && !written)
+      return {
+        listed: bindings,
+        unlisted: taken ? '' : names.join(',') || 'a text written in place',
+      }
+    }
+    const values = depth < 4 ? valuesOf(file, expression) : []
+    const inner = values.map((value) => handedOf(file, value, listed, ways, depth + 1))
+    const within = inner.flatMap((value) => value.listed)
+    // A listed name is the text: what its value is made of tells only where its entries lie.
+    if (bound.length) return { listed: [...bindings, ...within], unlisted: '' }
+    if (!values.length) return { listed: [], unlisted: parameter ? '' : expression }
+    const said = inner.findIndex((value) => value.unlisted)
+    if (said < 0) return { listed: within, unlisted: '' }
+    // A name whose value is another name is said by that one's account, the text's own name.
+    const unlisted = /^\w+$/.test(values[said]) ? inner[said].unlisted : expression
+    return { listed: within, unlisted }
   }
 
   /** The entry points `expression` names in `file`: a string, a constant one, a list of them; a
    *  form of another kind, none. */
-  function entryNames(file: string, expression: string, depth = 0): Entry[] {
+  function entryNames(
+    file: string,
+    expression: string,
+    depth = 0,
+  ): { readonly name: string; readonly constant?: string }[] {
     const quoted = expression.match(/^'([^']*)'$|^"([^"]*)"$/)
     if (quoted) return [{ name: quoted[1] ?? quoted[2] }]
     const list = expression.replace(/\s+as\s+const$/, '')
@@ -246,7 +218,7 @@ export function shaderReader(read: Read) {
     const [constant, module] = [binding.slice(0, binding.indexOf('@')), binding.split('@')[1]]
     const declared = [...code(module).matchAll(declarationOf(constant))][0]
     if (!declared) return []
-    const value = valueAt(read(module), code(module), declared.index + declared[0].length)
+    const value = valueAt(bare(module), code(module), declared.index + declared[0].length)
     return entryNames(module, value, depth + 1).map((entry) => ({ ...entry, constant }))
   }
 
@@ -254,7 +226,7 @@ export function shaderReader(read: Read) {
   function listedOf(href: string, listed = new Set<string>(), seen = new Set<string>()) {
     if (seen.has(href)) return listed
     seen.add(href)
-    for (const [, list, from] of read(href).matchAll(IMPORT)) {
+    for (const [, list, from] of bare(href).matchAll(IMPORT)) {
       const module = new URL(from, href).href
       for (const [name] of namesOf(list)) listed.add(origin(name, module))
       if (module.endsWith('.fixture.ts')) listedOf(module, listed, seen)
@@ -266,7 +238,7 @@ export function shaderReader(read: Read) {
     bindingOf,
     callsOf,
     waysOf,
-    valuesOf,
+    handedOf,
     /** The entry points `call` names, read where `file` names them. */
     entriesOf: (file: string, call: Call) =>
       call.way.entry === undefined || !call.args?.[call.way.entry]
@@ -275,7 +247,7 @@ export function shaderReader(read: Read) {
     /** The modules a text of `href` is made of: it and those it imports. */
     modulesOf: (href: string) => [
       href,
-      ...[...read(href).matchAll(IMPORT)].map(([, , from]) => new URL(from, href).href),
+      ...[...bare(href).matchAll(IMPORT)].map(([, , from]) => new URL(from, href).href),
     ],
     listedOf,
   }
