@@ -1,9 +1,15 @@
 // The sky's readers while it is not shown (`skyShown`): the fog lit by no sky light and the bounce
-// waiting for no cube — the image of a world whose sky is off —, then the sky's once it lands.
+// waiting for no cube — the image of a world whose sky is off —, then the sky's once it lands; and
+// the sky's own capture, which warms meanwhile, reading the light and the shade a shown sky's does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { noteFirstImage } from '../../lighting/deferred/compileLedger.ts'
-import { readyLight } from '../../frame/render/skyFollow.fixture.ts'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { DEFAULT_SKY_QUALITY, skyAtQuality } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { cloudShadowStateOf } from '../../frame/render/encodeCloudShadow.ts'
+import { readyLight, word } from '../../frame/render/skyFollow.fixture.ts'
+import { captureCloudsOf } from './frame/captureCloudsState.ts'
 import { skyLightFogOf } from '../../frame/render/skyLightFog.ts'
 import { skyLightPending } from '../../frame/render/skyLightState.ts'
 import { landSky, skyShown } from './shown.ts'
@@ -34,4 +40,20 @@ test("the bounce waits for no cube of a sky not shown, for its real-time capture
   assert.equal(skyLightPending(rt), false, 'the image of no sky draws its probes')
   landSky(rt)
   assert.equal(skyLightPending(rt), true, 'shown, its probes wait for its first cube')
+})
+
+test("the sky's capture reads the sky light and the clouds' shade whether or not the sky is shown", () => {
+  installGpuGlobals()
+  const { device } = fakeDevice()
+  const { rt, state } = readyLight()
+  noteFirstImage(device)
+  Object.assign(rt.gpu, { device, deferred: { placeholders: { vsmBlueNoise: {} } } })
+  state.params = {} as GPUBuffer
+  const shade = { maps: [] } as never
+  cloudShadowStateOf(rt).set = shade
+  assert.equal(skyShown(rt), false)
+  const part = skyAtQuality(word({ clouds: true }), DEFAULT_SKY_QUALITY).clouds!
+  const capture = captureCloudsOf(rt, part, [])
+  assert.equal(capture.cloudShadow, shade, 'the maps built, not the stand-in')
+  assert.equal(capture.skyLight.cube, state.capture!.read()!.cube, "the light's cube, not the stand-in")
 })

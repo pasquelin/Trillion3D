@@ -24,7 +24,10 @@ import { followSkyBackdrop, releaseSkyBackdrop, skyBackdropPending } from './sky
 import type { SkyLightBackdrop } from '../skyLight/captureInputs.ts'
 import { skyLightInScene } from './skyModuleSources.ts'
 import { holdSkyLight } from '../../../frame/render/skyLightHeld.ts'
-import { skyLightReadOf, type SkyLightSource } from '../../../frame/render/skyLightState.ts'
+import {
+  skyLightCaptureReadOf,
+  type SkyLightSource,
+} from '../../../frame/render/skyLightState.ts'
 import { type CaptureClouds, WHITE, noiseOf, captureCloudsOf } from './captureCloudsState.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { landSky, skyShown, unlandSky } from '../shown.ts'
@@ -205,7 +208,8 @@ function refillCapture(rt: WebgpuPagesRuntime, state: SkyState, capture: Capture
   }
   const channel = sunChannelOf(rt)
   capture.air.sunShadowChannel = channel === NO_INDEX ? undefined : channel
-  capture.skyLight = skyLightReadOf(rt)
+  // Read whether or not the sky is shown: the capture warms the cube a shown sky's would hold.
+  capture.skyLight = skyLightCaptureReadOf(rt)
   capture.blueNoise = noiseOf(rt)
 }
 
