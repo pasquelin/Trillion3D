@@ -205,11 +205,17 @@ function applyOf(
       : readScreenProbeSetting(rt, 'screenProbeOcclusionIntensity')
 }
 
-/** The ray-traced method's stage this image (`rayTracedAoStage`), where its setting wants it and the
- *  module runs (`occlusionRuns`): none else, nothing of it asked — the search is not drawn either
- *  while the module is off, its mode `none`. */
-const tracedStage = (rt: WebgpuPagesRuntime, settings: AmbientOcclusionSettings) =>
-  settings.rayTraced.wanted && occlusionRuns(rt) ? rayTracedAoStage(rt) : undefined
+/** The module off (`occlusionRuns`): what the view still holds of the occlusion given back — none
+ *  once the module's stop gave it back —, no record made nor settings read, nothing of the
+ *  ray-traced method asked, and the lighting told none, its stand-in bound; the metric reads the
+ *  row's of a view that draws none (`occlusionIdleMetric`). */
+function drawOff(
+  gpu: WebgpuPagesRuntime['gpu'],
+  deferred: NonNullable<WebgpuPagesRuntime['gpu']['deferred']>,
+) {
+  if (occlusions.release(gpu)) releaseRayTracedAo(gpu)
+  deferred.setAmbientOcclusion(0, 0)
+}
 
 /** The image drew no occlusion: the lighting is told none, whatever the texture it read last. */
 function drawNone(
@@ -230,7 +236,7 @@ function drawNone(
  * texture, makes no pass and binds nothing but the lighting's stand-in; one that cannot draw it just now — programs still
  * compiling, no depth drawn this image, the budget's refusal (not asked again until the device's room holds the view) — is lit
  * without it, its textures kept through a frame that lacks the depth. The method the settings name (`ambientOcclusionMethod`)
- * draws the passes.
+ * draws the passes. The module off, nothing of it is read, kept nor drawn (`drawOff`).
  */
 export function encodeAmbientOcclusion(
   rt: WebgpuPagesRuntime,
@@ -240,6 +246,7 @@ export function encodeAmbientOcclusion(
   const { gpu } = rt
   const deferred = gpu.deferred
   if (!deferred) return
+  if (!occlusionRuns(rt)) return drawOff(gpu, deferred)
   let state = occlusions.get(gpu)
   if (!state) occlusions.set(gpu, (state = createAmbientOcclusion()))
   const values = state.watch.read(rt.context)
@@ -249,7 +256,7 @@ export function encodeAmbientOcclusion(
     state.rayTraced = rayTracedMethod(state.settings.rayTraced)
   }
   // The ray-traced method takes the image where it is wanted and the lighting made the scene trace for it; else the search is drawn, as its own switch says.
-  const traced = tracedStage(rt, state.settings)
+  const traced = state.settings.rayTraced.wanted ? rayTracedAoStage(rt) : undefined
   const { settings } = state
   const mode = occlusionMode(rt, settings, !!traced, state.indirect)
   if (!traced) {
