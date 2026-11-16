@@ -59,9 +59,15 @@ function frontOutputsOf(rt: WebgpuPagesRuntime, items = drawnBlendItems(rt.blend
 
 /** What the front pass writes (`frontOutputsOf`) for transparents of which one is lit by the
  *  sampled lighting where `lit`, whose front stage writes `stage` (`frontStageOf`), as the settings
- *  read now; none where no feature reads it. */
-function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutputs) {
-  const { frontLayer } = rt.gpu.reflection!.settings(rt.context, waterFrontOf(rt))
+ *  read now — with a water surface counted where layers about to join bring one (`water`); none
+ *  where no feature reads it. */
+function frontOutputsFor(
+  rt: WebgpuPagesRuntime,
+  lit: boolean,
+  stage: FrontOutputs,
+  water = false,
+) {
+  const { frontLayer } = rt.gpu.reflection!.settings(rt.context, waterFrontOf(rt, water))
   const sampledFront = lightsFrontLayer(rt)
   if (
     !frontLayer &&
@@ -118,16 +124,20 @@ export async function prepareLayerStages(
  * translucency targets that hold them, which the frame making those targets asks (both started
  * earlier, `prepareLayerStages`), compiled before they join (`layersCompiled`, `growth.ts`) and,
  * for a session's first layers, before their targets are granted: no frame waits, the old class is
- * drawn meanwhile, and the image they join in finds them made. The view's front layer itself is
- * made full size before they join (`waitsForFrontDepth`).
+ * drawn meanwhile, and the image they join in finds them made. The front layer a water surface
+ * among them asks is counted as they join (`waterFrontOf`'s `joining`). The view's front layer
+ * itself is made full size before they join (`waitsForFrontDepth`).
  */
 export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly BlendedSurface[]) {
   const pipelines = rt.vis.blendPipelines
   if (!pipelines || !rt.gpu.reflection) return undefined
   const drawn = drawnLayers(layers),
     lit = rt.blendState.frontLit || drawn.some((layer) => blendFrontLit(layer.surface)),
-    stage = Math.max(rt.blendState.frontOutputs, frontStageOf(drawn)) as FrontOutputs
-  const outputs = frontOutputsFor(rt, lit, stage)?.outputs,
+    stage = Math.max(rt.blendState.frontOutputs, frontStageOf(drawn)) as FrontOutputs,
+    // A water surface among them asks the front layer from their join on (`waterFrontOf`): the
+    // plan holds it only then, and the stage their first image binds is made before it.
+    water = drawn.some((layer) => layer.surface.water === true)
+  const outputs = frontOutputsFor(rt, lit, stage, water)?.outputs,
     front = outputs === undefined ? undefined : pipelines.front(outputs)
   return Promise.all([
     front?.prepare(),
