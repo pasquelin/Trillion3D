@@ -1,6 +1,4 @@
-import { createReflectionPipelines } from '../../modules/reflections/reflectionStages.ts'
 import { closuresOf } from './closures.ts'
-import { surfaceCacheLightOf } from '../../lighting/surfaceCache/light.ts'
 import { createWebgpuVisibilityShaders } from '../../visibility/passes/shaders.ts'
 import { NO_RASTERS, graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { grantsVertexTextures } from '../../gpu/core/vertexTextures.ts'
@@ -105,15 +103,9 @@ async function createHizFor(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
     hiz?.dispose()
     throw new Error('WEBGPU_HIZ_UNAVAILABLE')
   }
+  // The reflections march its pyramid, the whole depth: their kernels are their code's ask, asked
+  // by the preparation's end, which the first image waits for (`askReflectionKernels`).
   rt.vis.gpuHiz = hiz
-  // The reflections march its pyramid, the whole depth: their kernels come with it, or the scene
-  // is refused.
-  rt.vis.reflectionPipelines = await createReflectionPipelines(
-    gpuDevice,
-    rt.setup.reflectionStatistics,
-    surfaceCacheLightOf(rt, gpuDevice),
-  )
-  if (!rt.vis.reflectionPipelines) throw new Error('WEBGPU_REFLECTIONS_UNAVAILABLE')
 }
 
 /** The decode and the bins are the one draw path: a device that refuses a stage of them refuses the

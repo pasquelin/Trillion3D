@@ -1,7 +1,7 @@
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { encodeHeldVsmProjection } from '../../lighting/shadows/vsm/frame/vsmProject.ts'
 import { encodeDepthPyramid, stageReflections } from '../../lighting/reflections/frame.ts'
-import { keepReflectionGrids, traceReflections } from '../../modules/reflections/traceFrame.ts'
+import { reflectionsCode } from '../../modules/reflections/engine.ts'
 import { drawHeldVolumeMarks } from '../../blend/radianceMark.ts'
 import { flushRadianceCache } from '../../lighting/bounce/cache/cacheFrame.ts'
 import { encodeFieldPixels } from '../../lighting/bounce/irradianceField/cache.ts'
@@ -92,8 +92,9 @@ export function encodePreLight(
   const projection = compute.begin(encoder)
   encodeHeldVsmProjection(rt, projection)
   projection.end()
-  // The reflection grids' keeping windows fold every image, whether the view is lit or not and whether the trace, the screen's march or none ran.
-  keepReflectionGrids(rt)
+  // The reflection grids' keeping windows fold every image, whether the view is lit or not and whether the trace, the screen's march or none ran
+  // — by the traced reflections' code, none while it is absent.
+  reflectionsCode()?.keepReflectionGrids(rt)
 }
 
 /**
@@ -159,7 +160,7 @@ function encodeIndirectLight(
   // Where the view's method is the screen's, the rays march the depth and read the last lit image, in the place of the scene's trace.
   const screen = screenReflectionsAsked(rt, reflects(overrides), !!reflections)
   if (screen) encodeScreenSpaceReflections(rt, device, encoder, cam)
-  else traceReflections(rt, encoder, reflections)
+  else reflectionsCode()?.traceReflections(rt, encoder, reflections)
   // The planar reflections laid over them, winning over the rest, as the reference lays them over its screen reflections.
   encodePlanarReflections(rt, device, encoder, cam, screen ? 'screen' : reflections && 'scene')
   // The passes of the `occlusion` point (`../slots/table.ts`) — the ambient occlusion, where no global illumination is on (or,

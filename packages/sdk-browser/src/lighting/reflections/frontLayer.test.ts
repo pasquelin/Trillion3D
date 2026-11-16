@@ -8,9 +8,11 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { forwardIndirectWgsl } from './forward.ts'
 import { reflectionStagesWgsl } from './wgsl.ts'
-import { reflectionSceneTraceWgsl } from '../../modules/reflections/sceneTrace.ts'
+import {
+  reflectionSceneTraceWgsl,
+  reflectionTraceShader,
+} from '../../modules/reflections/kit.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
-import { reflectionTraceShader } from '../../modules/reflections/trace/trace.ts'
 import { FRONT_PACK_WGSL } from './frontPackWgsl.ts'
 import type { Vec3 } from '../../../../math/src/vector/vectorTuple.ts'
 

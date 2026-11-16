@@ -1,15 +1,46 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
-import { newMeshStageState } from '../../lighting/bounce/screen/meshStage.ts'
-import type { ReflectionCensus } from '../../lighting/reflections/census.ts'
-import type { ClosureSides } from '../../lighting/reflections/closureSides.ts'
-import type { FrontLayer } from '../../lighting/reflections/frontLayer.ts'
+import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
+import { newMeshStageState } from '../bounce/screen/meshStage.ts'
+import { sceneTraceGroupBinder } from '../rays/sceneTrace/sceneTraceGroup.ts'
+import type { ReflectionCensus } from './census.ts'
+import type { ClosureSides } from './closureSides.ts'
+import type { FrontLayer } from './frontLayer.ts'
 import {
   REFLECTION_GRID_FORMAT,
   createKernelTexture,
   createReflectionGrids,
   type ReflectionGrids,
-} from '../../lighting/reflections/grids.ts'
-import { createTraceGroups, type TraceInputs } from './trace/traceGroups.ts'
+} from './grids.ts'
+import type {
+  HardwareGroups,
+  SurfaceGroups,
+  TraceInputs,
+} from '../../modules/reflections/engine.ts'
+
+/** A view's trace groups, none made yet, and the parity of its history's turn about: what the
+ *  traced reflections' code makes its kernels' groups in (`modules/reflections/trace/traceGroups.ts`). */
+const createTraceGroups = (device: GPUDevice) => ({
+  identity: createWebgpuBindIdentity(),
+  groups: undefined as
+    | {
+        opaque: SurfaceGroups
+        front: SurfaceGroups
+        keepDepth: GPUBindGroup
+        /** The groups of each closure past the first (`closureSides`), in their order; none for one whose normals the frame does not bind. */
+        closures: (SurfaceGroups | undefined)[]
+      }
+    | undefined,
+  parity: 0,
+  /** The groups of the scene stage that casts its rays through the scene's triangles
+   *  (`modules/reflections/trace/traceHardwareGroups.ts`), none made yet. */
+  hardware: {
+    identity: createWebgpuBindIdentity(),
+    sceneGroup: sceneTraceGroupBinder(device, false),
+    maskedSceneGroup: sceneTraceGroupBinder(device),
+    groups: undefined as HardwareGroups | undefined,
+  },
+})
+export type TraceGroups = ReturnType<typeof createTraceGroups>
 
 /** What the trace reads of the view it traces for (`ScreenReflection`), whatever it does: the target
  *  its last pass writes and the closures' sides over it, both made again when the closures a pixel

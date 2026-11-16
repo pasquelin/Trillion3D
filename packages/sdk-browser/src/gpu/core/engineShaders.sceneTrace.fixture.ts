@@ -3,7 +3,6 @@
 // that cast through the scene's triangles: the reflections' scene stage (`reflectionHardwareKernels`)
 // and the radiance cache's traced rays, and the pass that culls the placements for the image.
 import { cacheTracedProgramOf } from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
-import { reflectionTraceShader } from '../../modules/reflections/trace/trace.ts'
 import {
   MESH_GRID_COMPACT_WGSL,
   MESH_GRID_CULL_WGSL,
@@ -11,12 +10,13 @@ import {
   MESH_GRID_START_OFFSETS_WGSL,
 } from '../../lighting/rays/meshTrace/cullWgsl.ts'
 import {
+  reflectionTraceShader,
   RTT_RESOLVE_ENTRY,
   RTT_SPATIAL_ENTRY,
   RTT_TEMPORAL_ENTRY,
   tracedTranslucencyDenoiseProgram,
-} from '../../modules/reflections/translucency/denoiseWgsl.ts'
-import { tracedTranslucencyProgram } from '../../modules/reflections/translucency/traceWgsl.ts'
+  tracedTranslucencyProgram,
+} from '../../modules/reflections/kit.fixture.ts'
 import { SCENE_CULL_WGSL, sceneCullWgsl } from '../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
 import { SCENE_TRACE_PROBE } from '../../lighting/rays/sceneTrace/sceneTraceProbe.fixture.ts'
 import { dedicatedRaysWgsl } from '../../lighting/surfaceCache/sceneDebug/hardware/dedicatedRays.ts'

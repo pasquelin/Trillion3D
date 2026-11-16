@@ -27,7 +27,7 @@ import { composeLateOnto, composeTranslucency } from '../../blend/translucencyCo
 import { layerDraws } from '../../blend/translucencyPhase.ts'
 import { effectsShown } from '../../modules/effects/engine.ts'
 import { keepsLitImage } from '../../lighting/reflections/frame.ts'
-import { encodeTracedTranslucency } from '../../modules/reflections/translucency/stage.ts'
+import { reflectionsCode } from '../../modules/reflections/engine.ts'
 import { blendLightResources } from '../../blend/lighting.ts'
 import { directLightResources, heldDirectLightResources } from '../prepare/contractLight.ts'
 import { holdoutOn } from '../prepare/alphaHoldout.ts'
@@ -276,8 +276,9 @@ function drawLayers(
   encodePoint(rt, 'beforeLayers', device, encoder, rt.run.gate.cam)
   if (contract)
     countBlendDraws(rt, encodeDistortion(rt, device, encoder, vis.blendPipelines?.transmission))
-  // The see-through surfaces drawn by rays in the lit image, where the image can trace them: the raster draws of the transparents are left out then (particles are still drawn).
-  const traced = encodeTracedTranslucency(rt, device, encoder)
+  // The see-through surfaces drawn by rays in the lit image, where the image can trace them — by the traced reflections' code, none while it is
+  // absent —: the raster draws of the transparents are left out then (particles are still drawn).
+  const traced = !!reflectionsCode()?.encodeTracedTranslucency(rt, device, encoder)
   for (const { at, active, only } of draws) {
     if (!active) continue
     // The late layers draw into their own targets, which the draws read as the translucency target; under the water there are none.

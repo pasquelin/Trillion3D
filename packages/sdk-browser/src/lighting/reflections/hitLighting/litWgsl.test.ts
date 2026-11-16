@@ -10,7 +10,7 @@ import {
   litCompactProgram,
 } from './litWgsl.ts'
 import { LIT_MATERIAL_WGSL, LIT_RESOLVE_WGSL, litPathWgsl } from '../../rays/hit/pathWgsl.ts'
-import { reflectionTraceShader } from '../../../modules/reflections/trace/trace.ts'
+import { reflectionTraceShader } from '../../../modules/reflections/kit.fixture.ts'
 import { reservedNames } from '../../../gpu/core/wgslNames.fixture.ts'
 
 // The first pass is the path every host shares (`pathWgsl.ts`) under the reflections' kernel, the second the shared resolve under theirs: the guards read the two together.

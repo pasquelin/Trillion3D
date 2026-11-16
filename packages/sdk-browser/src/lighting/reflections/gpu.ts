@@ -14,7 +14,7 @@ import {
   gridBytes,
   resolvedBytes,
 } from './grids.ts'
-import { createReflectionTrace } from '../../modules/reflections/traceState.ts'
+import { createReflectionTrace } from './traceState.ts'
 import { createReflectionViewWriter, type ReflectionFrame } from './viewWrite.ts'
 import { createReflectionSettingsReader } from './settings.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'

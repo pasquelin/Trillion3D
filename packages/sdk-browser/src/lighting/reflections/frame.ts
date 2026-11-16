@@ -6,7 +6,7 @@ import { firstPersonBoundsOf } from './firstPersonBounds.ts'
 import type { ScreenReflection } from './gpu.ts'
 import { reflectionLightView } from '../rays/view/group.ts'
 import { wants } from './wanted.ts'
-import { followReflectionLight } from '../../modules/reflections/reflectionStages.ts'
+import { reflectionsCode } from '../../modules/reflections/engine.ts'
 import { surfaceCacheLightOf } from '../surfaceCache/light.ts'
 import { mirrorRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'
 import { stageReflectionImage } from './image.ts'
@@ -209,8 +209,9 @@ export function stageReflections(
   }
   // The target and the closures' sides follow the closures a pixel of the record holds.
   if (gpu.surfaces) gpu.targetBytes += reflection.follow(gpu.surfaces.closures)
-  // The kernels follow the format the surface cache's final light is stored in.
-  followReflectionLight(
+  // The kernels follow the format the surface cache's final light is stored in (the traced
+  // reflections' code: none while it is absent).
+  reflectionsCode()?.followReflectionLight(
     vis,
     reflection.device,
     rt.setup.reflectionStatistics,
