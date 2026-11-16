@@ -51,6 +51,17 @@ world.rectLightAtlas = { rectLightAtlasDebug: true } // draws the atlas over the
 world.volumetricFogRectLightTexture = true // the fog's cells tint a rectangle's light by its picture
 ```
 
+The pictures are the `rectLightPictures` module ([Modules](../modules.md)), on by default: a page
+that says nothing draws them as before. Off, every rectangle shines as one that names no picture —
+the image a scene whose rectangles name none draws —: no atlas is made nor drawn, and the lit
+programs are those of a scene with no pictured rectangle. Nothing is refused: `sourceTexture` and
+its share stay as written, a picture registered while it is off stays registered, both worn again
+when the module is back on, and the `rectLightAtlas…` settings stay as written.
+
+```js
+world.modules.set('rectLightPictures', false) // every rectangle plain, no atlas held
+```
+
 A rect has four **barn doors** hinged on its edges, each `barnDoorLength` metres long (`0.2`, at
 least 0) and opened `barnDoorAngle` degrees from the face's normal (`88`, 0 to 90): they shade the face
 from each point they stand between it and, so the beam narrows as they close, its light and its
