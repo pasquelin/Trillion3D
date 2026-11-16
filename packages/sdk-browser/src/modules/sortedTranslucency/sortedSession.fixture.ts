@@ -17,7 +17,7 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
-import { OIT_COLLECT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { HDR_COMPOSITION_PASS, OIT_COLLECT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 /** The kit's device granting the stage that collects: ten storage buffers a fragment stage, and the
  *  blends' sampled textures with every feature, the collect's depth among them. */
@@ -62,6 +62,12 @@ export function sortedSession(context: Partial<EngineContext> = {}) {
     rt,
     gpu,
     backend,
+    /** Whether the first image the session composed was sorted: a collect pass recorded before the
+     *  first composition. */
+    firstImageSorted: () => {
+      const at = gpu.commands.indexOf(COLLECT_COMMAND)
+      return at >= 0 && at < gpu.commands.findIndex((command) => command.includes(HDR_COMPOSITION_PASS))
+    },
     /** The collect passes the device recorded so far: one an image that sorted. */
     collected: () => gpu.commands.filter((command) => command === COLLECT_COMMAND).length,
     /** The sorting's buffers the device made and has not destroyed. */
