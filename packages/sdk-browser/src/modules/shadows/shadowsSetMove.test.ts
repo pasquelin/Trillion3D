@@ -1,6 +1,6 @@
 // A move of the settings after the first image that makes the shadows' set again (`heldVsm`): where
 // the next set's programs are not compiled — here the occlusion culling turned off with the quality
-// raised from 3 to 5 —, the set held stays, planned and drawn
+// raised from 3 to 5, or the overdraw view's counts asked —, the set held stays, planned and drawn
 // with the settings of its last plan — its cache's key and its sun's levels with them —, every image
 // shadowed and none held, while they compile off the frame (`setMoveHeld`); their landing swaps the
 // next set in, told once. A quality level moved alone (its pool) asks no program: made again at once.
@@ -80,4 +80,21 @@ test('a quality level moved alone (3 to 5, its pool with it) asks no program: th
   assert.equal(made.poolAsked, vsmAsked(rt).poolPages)
   assert.equal(shadowed(session), true, 'the image shadowed')
   assert.equal(causes.includes(CAUSE.programLanded), false, 'nothing to land')
+})
+
+test("the overdraw view asked: the set held, which has no counts, stays until the counting set's programs land", async (t) => {
+  const { session, held, hold, land } = await levelThree(t)
+  const { rt } = session
+  hold()
+  rt.run.diagnostic = 'virtual-shadow-map-overdraw'
+  const causes = heard(session)
+  for (let image = 0; image < 2; image++) {
+    session.backend.render(cameraAt(0.12 + image * 0.02, 5))
+    await turn()
+    assert.equal(rt.lights.vsm, held, 'the set held stays')
+    assert.equal(held.res.layout.overdraw, false, 'without its counts')
+  }
+  await landed(session, land, causes)
+  assert.notEqual(rt.lights.vsm, held)
+  assert.equal(rt.lights.vsm?.res.layout.overdraw, true, 'the counting set swapped in')
 })

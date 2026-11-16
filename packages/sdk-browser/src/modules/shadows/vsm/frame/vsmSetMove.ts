@@ -1,7 +1,6 @@
 // A set the settings make again (`heldVsm`: the pool asked, the occlusion's pyramid and its second
-// layer, the kept pages, the receivers' cover, the prefiltered distant shadow — a quality level's
-// pool among them), over the same kind of maps (neither switched between virtual and classic, nor
-// the overdraw view's counts asked or dropped), whose
+// layer, the kept pages, the receivers' cover, the prefiltered distant shadow, the maps switched
+// between virtual and classic, the overdraw view's counts — a quality level's pool among them) whose
 // pipelines are not all compiled: the set held stays, planned and drawn with the settings of its
 // last plan (`planMapSettings`), while the new set's pipelines compile off the frame; their landing
 // swaps the new set in at the next frame, told once (`programLanded`). No image between two
@@ -91,8 +90,6 @@ export function setMoveHeld(
   const under = move?.from === vsm ? move : undefined
   if (under && sameAsk(under.asked, asked)) return !under.landed
   if (!firstImageShown(device)) return false
-  if (vsm.res.layout.classic !== asked.classic || vsm.res.layout.overdraw !== asked.overdraw)
-    return false
   const maps = lastPlanMaps(rt, vsm)
   if (!maps) return false
   // The next set's pipelines are those of the session's settings, not of the set held.
