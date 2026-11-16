@@ -785,6 +785,32 @@ frame's entry of an image that may draw strands (`PassSlotCode.ask`, `askStrands
 where an image patches them: a page that draws none compiles none of it, and one that draws them
 has it made for their first image, as before.
 
+**The debug views' row, not a module yet.** The views drawn over the composed image that belong to
+no module behind a row of its own stand behind one row of the pass slots (`DEBUG_VIEWS_SLOT`,
+`diagnostic/views/engine.ts`) ahead of the instruments' module: the shadow casters' boxes and
+colours, the clipmap in virtual space, the clipmap's statistics and the clusters' table, the sorted
+translucency's figures, the clouds' maps, the light grid, the translucency volume's table, the
+global distance field's page statistics, the rectangle lights' and the light profiles' atlases, the
+surface cache's and the probes' views. Their code is the `debugViews` family
+(`diagnostic/views/debugViewsCode.ts`), fetched by the first image that asks one of them
+(`debugViewsWanted`, `wanted.ts`: the diagnostic mode, the settings and the frame's facts alone,
+each view's own encode reading the same predicate where its gate is that predicate alone), so the
+renderer's chunk holds none of it (`scripts/build/not-in-renderer.ts`) but the row, its rule and
+the read sides the renderer keeps: the surface cache's and the probes' choices of a view, which the
+cache's upkeep and its scene trace read too, the eye's mark the lights draw, the lines' sink the
+translucency volume's spheres write through, and the sorted pass's copy of the pixel under the
+cursor (`blend/oit/oitDebug.ts`; its text, `oitDebugView.ts`, is the row's). They are encoded at
+the `overImageLate` point, over the composed image once the `overImage` rows — the hair strands',
+the sampled lighting's, the subsurface scattering's, whose debug views stay their modules' — and
+the shadow maps' views of what the projection drew lie on it, in the order they lay before they
+moved. Those shadow maps' views (`lighting/shadows/vsm/debug/visualizeView.ts`, 8.8 k) stay in the
+renderer: a census shape draws one, and the frame's census stays the same. What the views copy for
+the CPU is mapped through the row (`PassSlotCode.submitted`), and a session's close gives back what
+they hold (`PassSlotCode.release`): their texts, lines and readbacks, their own buffers and textures
+retired with the image that may still name them; the programs made once a device stay. They hold
+nothing by view. There is no switch and no world's word: the row is wanted where a view is asked,
+and nothing else.
+
 **Adding a module.** Declare its descriptor in `sdk-core/modules/<name>/descriptor.ts` (a
 `summary`, no parts until its sub-features are separable), add it to `ENGINE_MODULES`, give its
 hooks in `session/world/worldModules.ts` (a context field bound once what it starts exists), and
