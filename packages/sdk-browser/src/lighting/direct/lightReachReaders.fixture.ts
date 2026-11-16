@@ -6,12 +6,8 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../materials/texture/shaderRule.fixture.ts'
 import type { WgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { F32_SCOPE } from '../shaderRunF32.fixture.ts'
-import {
-  createProjectionLight,
-  PROJECTION_CODE,
-  PROJECTION_SCOPE,
-  writeProjectionLight,
-} from '../../modules/shadows/kit.fixture.ts'
+import { createProjectionLight, writeProjectionLight } from '../../modules/shadows/kit.fixture.ts'
+import { PROJECTION_CODE, PROJECTION_SCOPE } from '../../modules/shadows/programs.fixture.ts'
 import { projectionKit } from '../../modules/shadows/vsm/kit.fixture.ts'
 import {
   VSM_PROJECTION_HEADER_WORDS,
