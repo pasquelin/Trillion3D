@@ -2,6 +2,7 @@
 // (`ownRays.ts`): a world whose surface cache holds no card is path traced, and one whose surface cache lights is path
 // traced at every image through one trace, the tracer's own, the lighting making none for it — cut by the graph masks the world's
 // materials hold, on a device that binds no more than WebGPU's four storage textures a stage.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'

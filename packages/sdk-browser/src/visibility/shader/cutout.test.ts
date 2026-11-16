@@ -2,6 +2,7 @@
 // the leaves of a still, temporally antialiased image into blotches; nothing reads a stipple word.
 // The camera's passes, a pixel finer than its texels among them: `cutoutPasses.test.ts`. A graph's
 // mask reads what a drawn copy of a model's instances carries, as masked foliage fades.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maskKeepWgsl } from './pageWgsl.ts'

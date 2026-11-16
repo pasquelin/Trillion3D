@@ -3,6 +3,7 @@
 // the seat answers while nothing will come —, but drawn only as read at the detail its pages hold:
 // once the textures stream again, it is drawn again as soon as its tiles are read at the detail its
 // slot shows, where a slot drawn warm while they streamed stays.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'

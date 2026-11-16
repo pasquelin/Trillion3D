@@ -1,5 +1,6 @@
 // A graph class the proofs of a let-go share (`surfaceClasses.ts`): the class of a program of its
 // own, worn by a world of the test's, then let go as a class no world wears is.
+import './compilerHeld.fixture.ts'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { isProgram, programOf, type SurfaceProgram } from './surfaceProgram.ts'

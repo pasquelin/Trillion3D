@@ -2,6 +2,7 @@
 // normal map's strengths (`normalScale`), the occlusion map's (`aoMapIntensity`), a height map
 // the tessellation displaces it by (`displacementMap`), and on a physical kind the volume's
 // attenuation and the anisotropy the lighting draws.
+import '../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'

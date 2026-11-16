@@ -4,6 +4,7 @@
 // own block. Each digest is develop's, printed there by a one-off run of the same calls (the graphs
 // built the same way); a deliberate change of one of these texts takes a new digest. The module
 // without graphs is pinned beside, in `programText.test.ts`.
+import '../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { textsDigest } from '../gpu/core/textsDigest.fixture.ts'

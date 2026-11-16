@@ -14,6 +14,7 @@
 // to compile keeps the class and the record they wore until it landed, the image never held
 // (`../../materials/table/materialHold.ts`). No wait on the world (`world.awaitPages`) anywhere.
 // The engine's own session over the mock device, its pipelines compiling over `COMPILE_FRAMES`.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'

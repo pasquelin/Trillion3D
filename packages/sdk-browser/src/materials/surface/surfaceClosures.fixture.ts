@@ -1,4 +1,5 @@
 // Shared by the surface closure tests: the program of a closure tree fitted to a limit, and the checks of a shader's text.
+import '../graph/compilerHeld.fixture.ts'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { isProgram, programOf } from '../graph/surfaceProgram.ts'

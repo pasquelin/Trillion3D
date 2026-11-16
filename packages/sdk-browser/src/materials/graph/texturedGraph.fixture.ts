@@ -1,3 +1,4 @@
+import './compilerHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { isProgram, programOf } from './surfaceProgram.ts'

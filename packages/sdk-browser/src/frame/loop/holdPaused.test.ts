@@ -3,6 +3,7 @@
 // image while that time stands, and
 // asks one again once it moves; a graph on the real time (`ignorePause`) draws each image all the
 // same. The hold reads the world's time now against the time the view's last image was drawn at.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { holdWebgpuFrame } from './hold.ts'

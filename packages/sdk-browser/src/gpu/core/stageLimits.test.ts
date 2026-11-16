@@ -6,6 +6,7 @@
 // 8 storage buffers, 4 storage textures — the engine runs on any machine at the default limits,
 // whatever the world's size. The kit's device, holding the defaults, refuses a pipeline layout
 // past them (`tests/kit/fakeDevice/limitRules.ts`); each test reads every stage it built too.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'

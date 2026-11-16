@@ -1,6 +1,7 @@
 // What a surface that wears a graph brings to its rows besides its colour (`surfaceRow.ts`): a cutout
 // (`opacityMask`), the offset of its vertices (`worldPositionOffset`), and the words that carry them,
 // each with the outputs the rasters cannot evaluate refused by name.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'

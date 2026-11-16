@@ -1,6 +1,7 @@
 // The key that lets the depth pass skip its redraw (`atlasesAsDrawn`): every input that changes what the atlases hold must break it — a
 // blended graph whose opacity or vertex offset reads a clock, only where that clock moved since the view's last image (`atlasGraphsMove`);
 // never a clock its colour alone reads, nor the opaque classes'. Those clocks are kept with the programs as they are built: an image reads one word.
+import '../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { atlasGraphsMove, atlasesAsDrawn, type DrawnKey } from './objectShadowDepths.ts'

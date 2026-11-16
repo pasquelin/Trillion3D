@@ -3,6 +3,7 @@
 // them, then destroyed, and the frame's record forgotten — where the atlas was never given back and
 // held its texture on the page's device past every session. The module's stop does the same at once
 // outside a frame, every lamp's entry set to none first (`followLightFunctions`).
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
