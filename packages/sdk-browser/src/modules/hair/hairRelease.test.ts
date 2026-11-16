@@ -2,14 +2,17 @@
 // `releaseView`): the module's stop, reached outside any frame (`Engine.releasePassSlot`), gives
 // back all the session holds of the strands — its scene's state and every view's share — and answers
 // whether it held any; a view parked or let go gives back its own share; the session's close gives
-// back the strands as one step of the pass slots' (`releaseSlotsHeld`); and a quiet view is drawn
-// again for a hair debug view only once the code arrived, by their row's term.
+// back the strands as one step of the pass slots' (`releaseSlotsHeld`); a quiet view is drawn
+// again for a hair debug view only once the code arrived, by their row's term; and while the image
+// may draw none, the code walks nothing of the strands once all was given back.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { draw, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { passSlotEngine, slotDrawsAgain } from '../../frame/slots/run.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { PassFrame } from '../../frame/slots/passSlot.ts'
 import type { HairViewGpu } from './viewGpu.ts'
+import { HAIR_SLOT } from './engine.ts'
 import { loadHairCode } from './kit.fixture.ts'
 import { groomSession } from './hairSession.fixture.ts'
 
@@ -88,4 +91,19 @@ test('a quiet view is drawn again for a hair debug view only once their code arr
   } finally {
     served.restore()
   }
+})
+
+test('while the image may draw none, their code touches nothing of the strands once all was given back', async () => {
+  const { passSlot } = await loadHairCode()
+  // Their module off; the session holds nothing of them. Any read of its views or of a view's
+  // share is a walk for nothing.
+  const untouched = new Proxy({}, { get: (_, key) => assert.fail(`read ${String(key)}`) })
+  const rt = {
+    context: { hairGate: { drawn: false }, hairStrandsFile: () => undefined, hairStrands: true },
+    hair: undefined,
+    gpu: untouched,
+    views: untouched,
+  } as unknown as WebgpuPagesRuntime
+  const frame = { device: {}, encoder: {}, cam: {} } as unknown as PassFrame
+  for (const point of HAIR_SLOT.points) passSlot.encode(rt, point, frame)
 })

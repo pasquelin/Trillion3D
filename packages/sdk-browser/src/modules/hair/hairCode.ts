@@ -23,6 +23,8 @@ import { hairWanted } from './wanted.ts'
 export const passSlot: PassSlotCode = {
   encode(rt, point, { device, encoder, cam }) {
     if (point === 'afterToneTable') encodeHairStrands(rt, device, encoder, cam)
+    // While the image may draw none, the visibility gave all back: nothing else of the strands.
+    else if (!hairWanted(rt)) return
     else if (point === 'afterSkyTraced') encodeHairLighting(rt, device, encoder, cam)
     else if (point === 'beforeLayers') composeHairStrands(rt, device, encoder, 'beforeTranslucent')
     else if (point === 'afterLayers') composeHairStrands(rt, device, encoder, 'afterTranslucent')
