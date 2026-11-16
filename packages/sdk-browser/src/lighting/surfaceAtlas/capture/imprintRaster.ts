@@ -66,7 +66,7 @@ type Targets = Parameters<ImprintRaster['draw']>[1]
 
 /**
  * THE RASTER OF THE IMPRINTS' VIEWS (`raster.ts`), over the engine's own: the pages of an image are drawn
- * from their views in one go, as the reference draws up to its captures a frame in one mesh pass, and
+ * from their views in one go, and
  * the engine's raster of clusters (`../../../visibility/raster/`) writes what each sees.
  *
  *  1. the views of the pages whose placement the cut holds (`ranksOf`), one for each primitive, laid in a table
@@ -82,8 +82,7 @@ type Targets = Parameters<ImprintRaster['draw']>[1]
  * Every page of the image whose placement the cut holds is drawn, up to the atlas's rows of views
  * (`CaptureTargets.viewRows`); the others are not and are asked again. A view whose records, or whose
  * descent, are cut short by a budget (the shared room of the rows, the pages and the nodes the descent
- * may list) is drawn as far as the budget went and the page counts as captured, as the reference's
- * capture does when its buffers overflow; the engine says it when the rows run out (`imprintRowCount.ts`). What the engine's raster does
+ * may list) is drawn as far as the budget went and the page counts as captured; the engine says it when the rows run out (`imprintRowCount.ts`). What the engine's raster does
  * not draw of a cluster, it does not draw here either: a displaced surface is flat, a line, a sprite and
  * a voxel brick are left out.
  */

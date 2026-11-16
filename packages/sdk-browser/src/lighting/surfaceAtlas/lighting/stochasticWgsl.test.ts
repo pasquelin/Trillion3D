@@ -1,4 +1,3 @@
-// The stochastic direct light's programs assemble, and their sample is packed as the reference packs it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
@@ -45,7 +44,7 @@ test('the generation picks as the reservoir does: tau is the running share, the 
   assert.ok(text.includes('log2(luminanceOf(pdf)+1.0)'))
 })
 
-test('the generation picks the lights of the tile itself, as the reference does: the lights that reach it by a light a lane into a mask of bits, then the candidates walked by rank', () => {
+test('the generation picks the lights of the tile itself: the lights that reach it by a light a lane into a mask of bits, then the candidates walked by rank', () => {
   const text = STOCHASTIC_GENERATE_WGSL
   assert.ok(text.includes('for(var rank=lane;rank<lightCount;rank+=64u){'))
   assert.ok(

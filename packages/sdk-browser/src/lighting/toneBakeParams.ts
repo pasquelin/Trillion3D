@@ -16,8 +16,7 @@ const AT = BAKE_LAYOUT.at
 
 /** The settings that stay what the host wrote when `applyColorGrading` is off: the correction's
  *  polynomial, the display's gamma and transfer, the multiplier of the standard output
- *  transform's light, its version and gamut compression, and the table — the reference's own variables, which the switch leaves
- *  alone —; every other one, the method among them, is read at its default. */
+ *  transform's light, its version and gamut compression, and the table; every other one, the method among them, is read at its default. */
 const ALWAYS: ReadonlySet<ColorGradingField> = new Set([
   'applyColorGrading',
   'colorMin',

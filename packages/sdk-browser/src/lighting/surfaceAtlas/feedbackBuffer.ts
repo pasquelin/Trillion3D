@@ -44,7 +44,7 @@ import {
  * way the clock of the pages' last reads moves with the images that wrote feedback. No image waits for the list:
  * its staging buffers (`IN_FLIGHT`) map when the copy's image is submitted — the next image's `begin` says it
  * is —, and `take` gives the newest list that came back, once, for the cache's update to read.
- * Where all the staging buffers are in flight, the image's feedback is dropped, as the reference's is.
+ * Where all the staging buffers are in flight, the image's feedback is dropped.
  */
 
 /** Lists in flight at once. */

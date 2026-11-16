@@ -240,7 +240,7 @@ fn scConeTangent(side:f32)->f32{
 }
 struct ScMeshSurface{radiance:vec3f,valid:bool,}
 /** The light of the surface of the object \`instance\` of the meshes' fields at the world point \`world\` (centimetres), facing \`face\`: the imprints of its placement sampled over \`range\` centimetres
- *  (the reference's imprint interpolation radius, 10) at the footprint \`footprint\` of the ray's cone, and whether the cache gave any. */
+ *  at the footprint \`footprint\` of the ray's cone, and whether the cache gave any. */
 fn scMeshHit(world:vec3f,face:vec3f,instance:u32,footprint:f32,range:f32,hiRes:bool,coord:vec2u)->ScMeshSurface{
  var taken=scAccumulator();
  scSampleMeshImprints(scPlacementMeshImprints(scHitPlacement(instance)),world,face,footprint,range,hiRes,&taken);

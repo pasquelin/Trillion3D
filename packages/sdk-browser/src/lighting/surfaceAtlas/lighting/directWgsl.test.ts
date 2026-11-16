@@ -64,8 +64,7 @@ test('a light’s irradiance on a texel is multiplied by the light’s factor on
   assert.ok(entry.includes('if(shadowReaches(ray.factor))'))
 })
 
-test('a light’s irradiance on the imprints is the engine’s one term, whose lamps of a size integrate the capsule with no distance bias, as the reference does', () => {
-  // The reference integrates the capsule with its distance bias zero (DeferredLightingCommon.ush:546-548).
+test('a light’s irradiance on the imprints is the engine’s one term, whose lamps of a size integrate the capsule with no distance bias', () => {
   const text = functionsOf(DIRECT_WGSL, [DIRECT_ENTRY])
   assert.match(text, /declaredBareIrradiance\(rank,[^;]*,0\.0\)/)
   assert.ok(DIRECT_WGSL.includes('fn capsuleLamp('))

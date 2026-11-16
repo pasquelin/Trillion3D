@@ -59,7 +59,6 @@ export const VISUALIZE_HISTORY_MODES: readonly number[] = [
   M.viewProbeFramesAccumulated,
 ]
 
-/** The numbers of the local position and the velocity, by name: the reference shows them with hardware ray tracing only and gives them no pass of their own, so here they draw as the scene (`VISUALIZE_MODE.scene`) and stay out of `VISUALIZE_MODE`. */
 const VISUALIZE_SCENE_ALIAS = { localPosition: 14, velocity: 15 } as const
 
 export const VISUALIZE_SCENE_ALIASES: readonly number[] = Object.values(VISUALIZE_SCENE_ALIAS)

@@ -16,7 +16,7 @@ import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid
  * `removeOps`. The first word of each list counts the appends, which may pass its room (`maxAddOps`, `maxRemoveOps`: the
  * words of `removeOps`, the pairs of `addOps`); the placements appended follow.
  *
- * The distance is the least over the eyes: the reference's pass keeps the last eye's (a bug, not ported).
+ * The distance is the least over the eyes.
  */
 
 const CONSTANTS = wgslConsts({

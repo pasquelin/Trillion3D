@@ -82,7 +82,7 @@ export const IMPRINT_PARAMS = fieldLayout('ImprintParams', [
 ] as const)
 
 /** How far, in a page's own pixels, a coarser cluster may stray from a finer one: a pixel of the page over the capture's detail
- *  factor, as the reference draws its imprints at its global pixel error of one, finer where the view asks finer. A view's pixel error above one is a budget of the
+ *  factor, finer where the view asks finer. A view's pixel error above one is a budget of the
  *  screen's pixels and no measure of a page's, which a reflection reads from any distance: at 4, a imprint of a facade took the
  *  corners off its windows and dropped the bars of its glass. What the pool cannot hold is drawn from its parents. */
 export const imprintPixelError = ({
@@ -193,7 +193,7 @@ fn imprintNeeded(node:CullNode,w:u32)->bool{
 /** Whether every page of a leaf, from cluster record \`first\` (\`infoOf\`), is resident: a page drawn
  *  whole asks the streaming for nothing. */
 fn imprintLeafWhole(first:u32,count:u32)->bool{return bitRange(0u,first,count,true);}
-/** A kept leaf's request priority, of a shadow view's category as in the reference: the further the error its pages replace reaches
+/** A kept leaf's request priority, of a shadow view's category: the further the error its pages replace reaches
  *  over the threshold, the higher, as a view's (\`leafPriority\`). */
 fn imprintPriority(node:CullNode,w:u32)->u32{
  let reach=select(FLOAT32_MAX,imprintPixels(w,node.maxParentError)/max(params.threshold,1e-30),node.maxParentError>=0.0);
