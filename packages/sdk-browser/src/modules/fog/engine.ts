@@ -12,7 +12,7 @@
  */
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { sceneBuildsFogVolume } from '../../frame/render/fogSettings.ts'
+import { fogSettingsOf, sceneBuildsFogVolume } from '../../frame/render/fogSettings.ts'
 import { fogRuns } from './world/gate.ts'
 
 export type { FogVolumeGpu } from './gpu.ts'
@@ -24,14 +24,18 @@ export { fogVolumePass } from './volumeLent.ts'
 /** Whether the session of `rt` may draw the fog's own passes: the fog module runs (`fogRuns`, the
  *  world's word read live — on where no world opened the session), and its scene's height fog
  *  builds a volume under the run's settings (`sceneBuildsFogVolume`) or its scene holds a local fog
- *  volume and its project draws them (`localFogVolumeSupport`, `WebgpuPagesSetup.localFog`). Read
+ *  volume, its project draws them (`localFogVolumeSupport`, `WebgpuPagesSetup.localFog`) and the
+ *  run's settings do (`localFogVolumes`: off, the code publishes none, `prepareLocalFog`). Read
  *  from the module's word, the scene and the settings alone, allocation-free: a SUPERSET of what the
  *  code draws, writes or asks — the sun's function and the volume are built of the volume the scene
  *  turns on in a view that shows it, the local volumes' passes of the store's volumes, none of them
  *  while the module is off. */
 const fogWanted = (rt: WebgpuPagesRuntime) =>
   fogRuns(rt.context) &&
-  (sceneBuildsFogVolume(rt) || ((rt.context.sceneLocalFog?.count ?? 0) > 0 && rt.setup.localFog))
+  (sceneBuildsFogVolume(rt) ||
+    ((rt.context.sceneLocalFog?.count ?? 0) > 0 &&
+      rt.setup.localFog &&
+      fogSettingsOf(rt).localFogVolumes))
 
 /** The fog's row of the pass slots: the local fog volumes published once the lights are pushed
  *  (`lightsPushed`), their lists culled once the depth pyramid is built (`depthPyramidBuilt`), the
