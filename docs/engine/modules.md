@@ -798,7 +798,8 @@ browser, named in place, where the native build writes its WebAssembly —, the 
 `modules/deformation/`, its doors the renderer's `engine.ts`, the core's pass labels
 `labels/engine.ts`, the soft bodies' source `soft/engine.ts` and the world's word on its sessions
 `world/engine.ts` ([GPU deformation](gpu-deformation.md)) —, the hair strands — `modules/hair/`,
-behind them too, and their file's reader `hair/` in the core, named in place (below) — and the
+behind them too, and their file's reader `hair/` in the core, named in place (below) —, the fog —
+`modules/fog/`, behind them too, ahead of its descriptor (below) — and the
 animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
@@ -854,6 +855,33 @@ strands' group and its rule (`post/taa/velocity.ts`) — is made only where the 
 frame's entry of an image that may draw strands (`PassSlotCode.ask`, `askStrandsVelocity`), or
 where an image patches them: a page that draws none compiles none of it, and one that draws them
 has it made for their first image, as before.
+
+**The fog's row, not a module yet.** The volumetric fog's and the local fog volumes' own passes
+stand behind a row of the pass slots (`FOG_PASS_SLOT`, `modules/fog/engine.ts`) ahead of their
+module, held to its doors (`check:module-borders`: the renderer's `engine.ts`, the tests' kit). Their
+code is the `fog` family (`modules/fog/fogCode.ts`) — the volume, its lights, static and traced
+terms, voxelisation and the sun's light function drawn for it, the local volumes' plan, lists, sky
+term and preparation, and their programs —, fetched by the first image of a session whose scene's
+height fog builds a volume under the run's settings or that holds a local fog volume while
+`localFogVolumeSupport` is on (the row's `wanted`), so the renderer's chunk holds none of it
+(`scripts/build/not-in-renderer.ts`) but the row and the call the code lends as it loads
+(`fogVolumePass`, the volume built inside the renderer's encode of the fog). Its local volumes' steps
+stand at `lightsPushed`, `depthPyramidBuilt` and `skyLightWritten`, the sun's light function at
+`beforeFog` after the sampled lighting's passes, where the renderer called them before they moved;
+the volume's pipelines are asked at the frame's entry of an image that builds it
+(`PassSlotCode.ask`); a quiet view is drawn again while the sun's function waits (the row's
+`fogSunLightFunction` term, the code's `drawsAgain`). While the code is absent the image is the one
+drawn while the volume's passes compile — the analytic fog alone, no local volume drawn, the
+programs bound to the stand-ins, the same words a scene with no fog binds. What the lighting, the
+transparents, the sky, the water and the other modules bind whatever the fog does stays outside, as
+the lighting's (`lighting/fog/`: the read and its stand-ins, the texts every fog-laying program
+carries, the frame and view blocks, layout, grid, bindings and cubemap, the local volumes' layout
+and tiling, the height fog's pass and the fog drawn into textures of its own) and the renderer's
+(`frame/render/encodeFogVolume.ts`, `fogView.ts`, `skyLightFog.ts`, `fogSettings.ts`,
+`localFogGpu.ts`, `volumeFogNotice.ts`). Its release (`PassSlotCode.release`) gives back every
+view's volume, the sun's light function drawn for it and the local volumes' lists and plan, retired
+with the image that may still name them; a view let go gives its share back with the view's passes,
+as before the code moved.
 
 **The debug views' row, not a module yet.** The views drawn over the composed image that belong to
 no module behind a row of its own stand behind one row of the pass slots (`DEBUG_VIEWS_SLOT`,

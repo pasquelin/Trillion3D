@@ -43,7 +43,13 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   shadow maps' pages are marked (`render/encodeLights.ts`), and `litPass` once the lit pass is bound
   and its view written, before it draws (`lightSurfaces`) — at both the lit image's resources
   resolved just before, as the frame's own read of them (`heldDirectLightResources`) —; `beforeFog` once the indirect light is
-  composed, before the fog's volume is built (`render/preLight.ts`);
+  composed, before the fog's volume is built (`render/preLight.ts`), the sampled lighting's passes
+  there before the sun's light function the fog's volume reads by the table's order;
+  `depthPyramidBuilt` once the depth's pyramid is complete and the suns' contact shadows are drawn
+  over it, before the sky light's occlusion, and `skyLightWritten` once the sky light's read uniform
+  is written again with the image's occlusion, before the indirect light (`encodePreLight`);
+  `lightsPushed` once the light buffer is pushed and the image cut at its fills, before the
+  transparents' groups are bound (`prepareLighting`);
   `preLight` at the head of the pre-light step, after the direct lights and the transparents' front
   pass (`prepareLighting`); `underTransparents` over the lit image, the sky and the fog on it, before
   the transparents (`drawOverLit`), and `overTransparents` once they are on it; `beforeSky` over
@@ -75,7 +81,7 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   row the image wants (`PassSlot.wanted`, a superset of what the code draws or writes), and has
   each row whose code arrived ask the programs its next image binds (`PassSlotCode.ask`, the
   decals' programs of every decal of the scene, the water's own programs and, once they landed,
-  its subgroup tile list), as the entry asks the renderer's own (`askSlotPrograms`): a code that
+  its subgroup tile list, the fog's volume's pipelines once the image builds it), as the entry asks the renderer's own (`askSlotPrograms`): a code that
   arrived by the preparation's end has them made for the first image — one that arrived after the
   preparation's last ask asks them once more at its end, which waits for them too —, one that
   arrives after it holds the frame that binds them on them, as any program a frame binds. What is known ahead is
@@ -148,7 +154,13 @@ visibility, lighting, composition, shadow over the surfaces and debug views; the
 voxels' texts and debug lines the renderer's own passes bind stay in it, behind their part doors; the temporal
 pass's patch of the strands' velocity — its three programs, the layout of the strands' group and
 its rule — stays the temporal pass's, made only where the strands' code asks it, at the frame's
-entry of an image that may draw them, `askStrandsVelocity`, or where an image patches them).
+entry of an image that may draw them, `askStrandsVelocity`, or where an image patches them), the
+fog ([Fog](fog.md): the volumetric fog's volume — its lights, static and traced terms, voxelisation
+and sun light function — and the local fog volumes' plan, lists and sky term; the volume itself is
+built inside the renderer's encode of the fog by the call the code lends as it loads,
+`fogVolumePass`, and the cubemap, the view block, what the programs read the fog through and its
+stand-ins, the height fog's pass and the fog drawn into textures of its own stay in the renderer,
+`lighting/fog/`, `render/encodeFogVolume.ts`).
 
 ## An image that fills, cut at its fills
 
