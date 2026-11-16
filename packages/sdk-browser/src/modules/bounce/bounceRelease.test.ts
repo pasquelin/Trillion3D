@@ -1,0 +1,41 @@
+// What the bounce module's stop gives back of what the lighting keeps for the screen probes (the
+// store, `lighting/bounce/screen/store.ts`), beside the probes and their caches the module's own test
+// proves on a session (`bounceModule.test.ts`): a session of one view, no device, so what the stop
+// retires is destroyed at once (`retireOrDestroy`).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { createWebgpuBounceState } from '../../frame/backend/state/bounce.ts'
+import { createScreenProbeStore } from '../../lighting/bounce/screen/store.ts'
+import { releaseBounce } from './release.ts'
+
+/** A session of one view and no device, its bounce state asked and holding the screen probes' store. */
+function stoppedSession() {
+  const gpu = {}
+  const main = { gpu }
+  const bounce = createWebgpuBounceState(true, {})
+  const screen = (bounce.screen = createScreenProbeStore())
+  const rt = {
+    gpu,
+    views: { active: main, main, persistent: [] },
+    bounce,
+  } as unknown as WebgpuPagesRuntime
+  return { rt, bounce, screen }
+}
+
+test("the stop gives back the meshes' grid the probes culled the meshes to; the store's close destroys one it holds", () => {
+  const { rt, screen } = stoppedSession()
+  let destroyed = 0
+  const grid = { dispose: () => void destroyed++ }
+  screen.meshes.grid.view = grid as never
+  assert.equal(releaseBounce(rt), true, 'it held one')
+  assert.deepEqual(
+    [destroyed, screen.meshes.grid.view],
+    [1, undefined],
+    'destroyed, the next cull makes one anew',
+  )
+  assert.equal(releaseBounce(rt), false, 'nothing left to give back')
+  screen.meshes.grid.view = grid as never
+  screen.dispose()
+  assert.equal(destroyed, 2, "the store's close destroys it")
+})
