@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
-import { draw, litSession, servedFamily, settleImages } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, litSession, settleImages } from '../../frame/slots/passSlot.fixture.ts'
 import { liveOf } from '../../frame/slots/censusFacts.fixture.ts'
 import { word } from '../../frame/render/skyFollow.fixture.ts'
 import { SKY_SLOT, skyAhead } from './engine.ts'
@@ -18,7 +18,7 @@ import { createSlotLife } from '../../session/world/slotLife.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
-import { start, traced, untilShown } from './skyLanding.fixture.ts'
+import { servedSky, skySession, start, traced, untilShown } from './skyLanding.fixture.ts'
 
 /** The lighting's own stand-ins, which its lit programs bind whatever the sky says, sky or not: the
  *  sky light's empty occlusion and its read (`lighting/deferred/setup.ts`) and the clouds' shade of
@@ -32,9 +32,6 @@ const skyLive = (gpu: Parameters<typeof liveOf>[0]) =>
   liveOf(gpu).filter(
     (line) => /cloud|sky light|sky meshes|backdrop/i.test(line) && !LIGHTING_STAND_INS.test(line),
   )
-
-/** The sky's family served by the test, behind its gate: the engine's own code. */
-const servedSky = () => servedFamily('sky', () => import('./skyCode.ts'))
 
 /** A runtime as the row and the preparation's fetch read it: `context`, its view's mode. */
 const runtimeOf = (context: object, diagnostic = 'beauty') =>
@@ -127,10 +124,7 @@ test('turned on after the first image: the image of the module off until the cod
 // A view parked (a mirror that stops drawing) or let go gives back its share of every module through
 // the pass slots (`releaseSlotViews`): the sky's is its clouds and its ray-traced sky light.
 test("a view's release gives back the sky's share of it: its clouds and its traced sky light", async () => {
-  const served = servedSky()
-  served.open()
-  const gate = createSkyGate()
-  const session = litSession({ skyGate: gate })
+  const { served, gate, session } = skySession()
   try {
     await session.backend.prepare()
     await draw(session.backend, 2)
@@ -154,10 +148,7 @@ test("a view's release gives back the sky's share of it: its clouds and its trac
 // The close gives back the sky through its code's release alone (`releaseSlotsHeld`, `releaseSky`),
 // as the module's stop does: nothing of it is left on the device.
 test('the close of a session whose sky landed gives back every resource of the sky', async () => {
-  const served = servedSky()
-  served.open()
-  const gate = createSkyGate()
-  const session = litSession({ skyGate: gate })
+  const { served, gate, session } = skySession()
   let off: string[] = []
   try {
     await session.backend.prepare()

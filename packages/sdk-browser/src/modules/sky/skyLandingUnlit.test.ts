@@ -2,16 +2,12 @@
 // draw hold the landing back no more, so the sky lands with every part the view can show.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { draw } from '../../frame/slots/passSlot.fixture.ts'
 import { skyShown } from './shown.ts'
-import { createSkyGate } from './world/engine.ts'
-import { programsHeld, start, untilShown } from './skyLanding.fixture.ts'
+import { programsHeld, skySession, start, untilShown } from './skyLanding.fixture.ts'
 
 test('a view of no lit scene lands the sky without waiting for the clouds it cannot draw', async () => {
-  const served = servedFamily('sky', () => import('./skyCode.ts'))
-  served.open()
-  const gate = createSkyGate()
-  const session = litSession({ skyGate: gate })
+  const { served, gate, session } = skySession()
   // The clouds' programs held for the whole test: a landing that waited for them never comes.
   const { hold, land } = programsHeld(session, /cloud view/)
   try {
