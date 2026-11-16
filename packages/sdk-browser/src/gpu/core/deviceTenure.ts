@@ -32,8 +32,14 @@ function tenureAt(shared: GPUDevice) {
  *  until destroyed before it (a copy's source, a stand-in replaced). Made once a tenure: a value
  *  made once on it (`oncePerDevice`) is made once in the tenure; a stand-in made of others, asking
  *  them through it, asks the same tenure (`sharedGpuDevice` answers `shared` for it). */
-function makerOf(shared: GPUDevice, tenure: Tenure): GPUDevice {
-  if (tenure.device) return tenure.device
+const makerOf = (shared: GPUDevice, tenure: Tenure): GPUDevice =>
+  (tenure.device ??= keptFace(shared, tenure))
+
+/** The face of `shared` whose buffers and textures `tenure` keeps for its end (`makerOf`). Apart
+ *  from the lookup: a function whose arguments a closure captures makes their context at each
+ *  call, so the lookup that finds the maker made — every stand-in asked at every image — would
+ *  allocate one. */
+function keptFace(shared: GPUDevice, tenure: Tenure): GPUDevice {
   const kept = (create: (descriptor: never) => { destroy(): void }) => (descriptor: never) => {
     const made = create.call(shared, descriptor)
     const destroy = made.destroy
@@ -44,10 +50,10 @@ function makerOf(shared: GPUDevice, tenure: Tenure): GPUDevice {
     }
     return made
   }
-  return (tenure.device = deviceFace(shared, {
+  return deviceFace(shared, {
     createBuffer: kept(shared.createBuffer as never),
     createTexture: kept(shared.createTexture as never),
-  }))
+  })
 }
 
 /** The maker of the tenure the device behind `device` is in — a session's handle, a tenure's
