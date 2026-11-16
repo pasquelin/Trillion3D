@@ -170,8 +170,11 @@ function withVolume<T>(
   // Its programs swapped in as one set (`compiledOrSwapped`): asked before the session's first image,
   // which waits for them, started after it, no frame held — no volume built until they landed, the
   // surfaces reading black as while the setting is off —, their landing drawing the view again once.
-  if (!buffer || !gpu.deferred) return void volume.reset()
-  if (!compiledOrSwapped(device, volume.programs, rt.run.gate, CAUSE.programLanded))
+  if (
+    !buffer ||
+    !gpu.deferred ||
+    !compiledOrSwapped(device, volume.programs, rt.run.gate, CAUSE.programLanded)
+  )
     return void volume.reset()
   const { placeholders } = gpu.deferred
   const cut = rt.run.gate.temporalRevision !== held.revision
