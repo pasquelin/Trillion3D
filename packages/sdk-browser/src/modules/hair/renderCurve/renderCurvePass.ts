@@ -153,7 +153,7 @@ interface CurveHeld {
 export function createRenderCurve(device: GPUDevice) {
   const held: CurveHeld = {
     commonAsked: new Float64Array(6),
-    groups: stageGroups(),
+    groups: stageGroups(device),
     composeGroup: composeBinds(),
     drawn: false,
   }
@@ -370,9 +370,6 @@ function encodeRenderCurve(
 /** The one compute pass of an image's stages. */
 const PIPELINE_PASS: GPUComputePassDescriptor = { label: `${PREFIX}pipeline` }
 
-/** The most levels of the furthest depth pyramid: those of the widest image a device draws (16384 a side: 14). */
-const HZB_LEVELS_HELD = 16
-
 /** A bind group of the resources `resources` in order, on `pipeline`'s group 0. */
 const stageGroup = (
   device: GPUDevice,
@@ -384,15 +381,21 @@ const stageGroup = (
     entries: sequentialEntries(resources),
   })
 
-/** The bind groups of the stages (`createRenderCurve`), each kept while the targets of the image's size, the scene's clusters, the
- *  scene's depth and the shared block it names stay (`boundGroups`): an image that finds them all makes none. */
-const stageGroups = () => ({ ...depthGroups(), ...cullGroups(), ...rasterGroups() })
+/** The bind groups of the stages (`createRenderCurve`) on `device`, each kept while the targets of the image's size, the scene's
+ *  clusters, the scene's depth and the shared block it names stay (`boundGroups`): an image that finds them all makes none. */
+const stageGroups = (device: GPUDevice) => ({
+  ...depthGroups(device),
+  ...cullGroups(),
+  ...rasterGroups(),
+})
 
-/** The groups of the furthest depth pyramid, a level each, and of the depth per bin tile (`stageGroups`). */
-function depthGroups() {
+/** The groups of the furthest depth pyramid, a level each — as many as the pyramid of the widest image `device` draws has
+ *  (`maxTextureDimension2D`: 14 at 16384 a side), the most an image's holds —, and of the depth per bin tile (`stageGroups`). */
+function depthGroups(device: GPUDevice) {
+  const widest = device.limits.maxTextureDimension2D
   return {
     hzb: boundGroups<SizedTargets, GPUTextureView, GPUBuffer, GPUBuffer>(
-      HZB_LEVELS_HELD,
+      renderCurveHzbLevels(widest, widest),
       (device, pipeline, sized, sceneDepth, shared, level) =>
         stageGroup(device, pipeline, [
           { buffer: shared },
