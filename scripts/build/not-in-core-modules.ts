@@ -7,12 +7,45 @@ import type { NotInCore } from './not-in-core.ts'
 import { NOT_IN_CORE_DRAWING } from './not-in-core-drawing.ts'
 import { NOT_IN_CORE_LIGHTING } from './not-in-core-lighting.ts'
 
-/** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
- *  benchmark, the terrain, the audio, the effects, the browser compiler, the deformation, the
- *  foliage, the glTF export, the pawn, the world partition's page control —, each with its folders
+/** The groups of the modules — the sky, the guides, the animation's cinematics and graph, the
+ *  hardware benchmark, the terrain, the audio, the effects, the browser compiler, the deformation,
+ *  the foliage, the glTF export, the pawn, the world partition's page control —, each with its folders
  *  and the files of it the core holds all the same (`NotInCore`), then those of the modules that
  *  light the image and of those that draw in it. */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
+  {
+    // The sky: its passes, programs, captures, clouds, light shafts and backdrop, drawn by the
+    // renderer, whose chunk holds them (`modules/sky/` of the browser): a world fetches none of it
+    // before its first image, and one that never draws none at all.
+    name: 'the sky',
+    under: ['sdk-browser/src/modules/sky/', 'sdk-core/src/modules/sky/'],
+    // What a world reads of the sky at once, whatever the module says: the sun its start makes
+    // among the world's lights (`world/skyLights.ts`); the descriptor the table lists and the check
+    // of a sky option, which `scene.sky` and `world.modules.set` run before they write their layer
+    // (`checkSkyOption`), through each part's rules and reading (`resolveSky`: the sun, the sky
+    // light and its cubes, the clouds and their material, the backdrop); the sky's quality settings,
+    // a family of the world's settings resolved at its creation, and the levels a quality preset
+    // writes in them (`quality*.ts`); the light shafts' and cloud shadow map's fields of every
+    // directional light, which its maker checks (`lightShafts.ts`, `cloudShadow.ts`); and a
+    // specified cube's reading, which the world's `ambientCubemap` setting shares
+    // (`skyLightCubemap.ts`).
+    held: [
+      'sdk-browser/src/modules/sky/world/skyLights.js',
+      'sdk-core/src/modules/sky/descriptor.js',
+      'sdk-core/src/modules/sky/backdrop.js',
+      'sdk-core/src/modules/sky/clouds.js',
+      'sdk-core/src/modules/sky/cloudMaterial.js',
+      'sdk-core/src/modules/sky/skyLight.js',
+      'sdk-core/src/modules/sky/skyLightCubemap.js',
+      'sdk-core/src/modules/sky/sunPart.js',
+      'sdk-core/src/modules/sky/quality.js',
+      'sdk-core/src/modules/sky/qualityLight.js',
+      'sdk-core/src/modules/sky/qualityRanges.js',
+      'sdk-core/src/modules/sky/qualityPresets.js',
+      'sdk-core/src/modules/sky/lightShafts.js',
+      'sdk-core/src/modules/sky/cloudShadow.js',
+    ],
+  },
   {
     // The guides: their pass, its packer and their pick, fetched with the guides family by the
     // first guide shown, and the transform control's body — its handles built, drawn, picked and
