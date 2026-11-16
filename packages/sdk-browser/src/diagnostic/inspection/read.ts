@@ -97,7 +97,7 @@ async function readWords(
       (encoder, staging) => {
         if (words.table) encoder.copyBufferToBuffer(words.table, 0, staging, 0, tableBytes)
         if (!reflection || !grid) return
-        const { grids, trace } = reflection
+        const { grids, trace } = reflection.traced
         made = encodeReflectionSamples(device, encoder, grids, trace.parity, grid, block)
         encoder.copyBufferToBuffer(made.samples, 0, staging, tableBytes, total - tableBytes)
       },
