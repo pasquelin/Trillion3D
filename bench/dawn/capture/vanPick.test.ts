@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertProgramAssembles } from '../../../packages/sdk-browser/src/gpu/core/wgslNames.fixture.ts'
-import { integrateShader } from '../../../packages/sdk-browser/src/lighting/bounce/screen/integratePassWgsl.ts'
+import { integrateShader } from '../../../packages/sdk-browser/src/modules/bounce/kit.fixture.ts'
 import { PICK_WGSL } from './vanPick.ts'
 import { PICK_HEAD, PICK_SLOT, pickLines, pickOf, pickWords } from './vanPickReport.ts'
 import { probeWindow, type AdaptiveBlock } from './vanProbesReport.ts'

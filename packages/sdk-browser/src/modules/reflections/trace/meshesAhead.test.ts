@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { REFLECTION_MESH_TRACE_STORAGE_BUFFERS } from '../../../lighting/bounce/screen/meshStage.ts'
-import { createReflectionPipelines } from '../../../lighting/reflections/reflectionStages.ts'
+import { createReflectionPipelines } from '../reflectionStages.ts'
 import { reflectionMeshLists } from './meshes.ts'
 
 /** The entries a started pipeline's label ends with: the stage's two kernels, the grid's cull and its scatter. */

@@ -11,7 +11,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from '../../lighting/reflections/temporalRun.fixture.ts'
+import { orthoView, runScope } from './temporalRun.fixture.ts'
 import { filtered, history, near } from './bilateralTop.fixture.ts'
 
 const DEPTH = 10

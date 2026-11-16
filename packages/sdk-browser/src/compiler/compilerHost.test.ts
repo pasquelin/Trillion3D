@@ -2,7 +2,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Worker } from 'node:worker_threads'
 import { runCompilerHost, TRAPPED, type HostPort } from './compilerHost.ts'
-import { memoryLimits } from './wasmLimits.ts'
+import { memoryLimits } from '../wasm/wasmMemory.ts'
 
 /**
  * A module of two threads, WASI with threads as the compiler's: its main spawns a thread with 7,

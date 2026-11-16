@@ -285,7 +285,7 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   TV_DEBUG_VISUALIZE_WGSL,
   // The volumetric lightmap's samples as spheres (`../../modules/bakedLight/visualize.ts`).
   VLM_VISUALIZE_WGSL,
-  // The contact shadows' wavefront kernel (`../../lighting/contactShadow/bendPass.ts`).
+  // The contact shadows' wavefront kernel (`../../modules/shadows/contactShadow/bendPass.ts`).
   BEND_WGSL,
   REFLECTION_INSPECTION_SAMPLES: SAMPLES_WGSL,
 }

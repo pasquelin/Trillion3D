@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
-import { ownMemoryPages, PAGE_BYTES } from '../compiler/wasmLimits.ts'
+import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
 
 const MODULE = readFileSync(join(import.meta.dirname, 'kernels.wasm'))
 

@@ -11,7 +11,7 @@ import {
   STANDARD_RESOLUTION,
 } from '../../../../sdk-core/src/runtime/qualityNames.ts'
 import { renderScaleOf, type QualityResolution } from './quality.ts'
-import { quality } from './quality.fixture.ts'
+import { asRead, quality } from './quality.fixture.ts'
 
 /** Drawing buffers 720 tall, 1920×1080, 2880×1800, 3840×2160 and 7680×4320. */
 const DISPLAYS = [1280 * 720, 1920 * 1080, 2880 * 1800, 3840 * 2160, 7680 * 4320]
@@ -19,9 +19,6 @@ const DISPLAYS = [1280 * 720, 1920 * 1080, 2880 * 1800, 3840 * 2160, 7680 * 4320
 /** The bounds `resolution` is drawn within on a display of `pixels`. */
 const drawn = (resolution: QualityResolution, pixels: number) =>
   renderScaleBounds(renderScaleOf(resolution), pixels)
-
-/** A resolution as read, its `standard` (not enumerable) written out. */
-const asRead = (r: QualityResolution) => ({ ...r, standard: r.standard })
 
 test('each mode is drawn at the share levels() names, fixed or as a dynamic maximum', () => {
   const { resolution } = quality().quality.levels()

@@ -26,7 +26,7 @@ import type { ThreadEnd, ThreadStart } from './compilerThread.ts'
 import { errorText } from '../../../sdk-core/src/runtime/errorText.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
-import { PAGE_BYTES, type MemoryPages } from './wasmLimits.ts'
+import { PAGE_BYTES, type MemoryPages } from '../wasm/wasmMemory.ts'
 
 /** What a compilation is given. */
 export interface HostJob {

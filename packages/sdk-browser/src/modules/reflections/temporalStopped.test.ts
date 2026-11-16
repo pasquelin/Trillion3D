@@ -7,7 +7,7 @@
 // Mutant: the count grown wherever it settles (`&&f32(settledRun)>reflectionView.forgetImages` removed from `temporalPixel`), red.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { imagesToForget } from '../bounce/screen/historyReady.ts'
+import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { stillMirrorImage } from './temporalRun.fixture.ts'
 
 const DEPTH = 10

@@ -16,6 +16,7 @@ import { DECAL_BINDINGS, DECAL_MAPS, DECAL_SAMPLER, DECAL_VIEW } from './decalWg
 import { decalMasks, type DecalProgram } from './decalProgram.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { loaded } from '../../blend/drawColour.ts'
 
 /** The label of the decals' passes. */
 const LABEL = 'Trillion3D decals'
@@ -219,13 +220,6 @@ function drawAll(
   pass.end()
   return drawn
 }
-
-/** A target of a decals' pass, loaded and stored, its view set by the image that begins it. */
-const loaded = (): GPURenderPassColorAttachment => ({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-})
 
 /** The decals' two passes, their views refilled in place for each image (`frameRecord`): the lay's
  *  over the surfaces' base and normal targets, the emission's over the lit image. */
