@@ -22,7 +22,7 @@ import { REFLECTION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { REFLECTION_VIEW_BYTES } from '../rays/view/viewLayout.ts'
 import { REFLECTION_TARGET, REFLECTION_TARGET_LAYERS } from './weight.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { VECTOR_FORMAT } from '../../post/taa/velocityWgsl.ts'
 import { closureSideBytes, createClosureSides, layersOf } from './closureSides.ts'
@@ -170,7 +170,9 @@ function followedTarget(
       if (wanted === layered.closures) return 0
       const old = layered
       layered = createLayeredTarget(device, width, height, wanted)
-      retire(device, { destroy: () => (old.past.dispose(), old.target.destroy()) })
+      // Each retired with its bytes: the image being encoded may still name them.
+      retireDisposable(device, old.past)
+      retire(device, old.target)
       return (
         reflectionBytes(width, height, blends, statistics, wanted) -
         reflectionBytes(width, height, blends, statistics, old.closures)

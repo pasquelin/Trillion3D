@@ -1,4 +1,4 @@
-import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
+import { madeBytesOf, texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { CLOSURE_FLAGS_FORMAT, CLOSURE_LOBES_FORMAT } from './closureFlags.ts'
 import {
   REFLECTION_GRID_FORMAT,
@@ -47,6 +47,8 @@ export interface ClosureSide {
    *  again by the next read, and its layers of the target unwritten again (`written`): what they hold
    *  is of before the stop, never read after a start. Whether it held any grids. */
   releaseGrids(give: (grids: ReflectionGrids) => void): boolean
+  /** The bytes its textures, marks and grids hold (`ClosureSides.bytes`). */
+  readonly bytes: number
   dispose(): void
 }
 
@@ -142,6 +144,11 @@ function createClosureSide(
       this.written = false
       return grids.release(give)
     },
+    /** The bytes its textures, marks and grids hold: what a retire of the sides declares. */
+    get bytes() {
+      const own = madeBytesOf([flags, lobes, resolved, marks, marked])
+      return own + (grids.peek()?.retiredBytes ?? 0)
+    },
     dispose() {
       for (const made of [flags, lobes, resolved, marks, marked]) made.destroy()
       grids.release((made) => made.destroy())
@@ -163,6 +170,13 @@ export function createClosureSides(
     sides.push(createClosureSide(device, width, height, closure, target, layers))
   return {
     sides,
+    /** The bytes every side holds: what a retire of them whole gives back (`retireDisposable`). */
+    get bytes() {
+      let bytes = 0
+      for (const side of sides) bytes += side.bytes
+      return bytes
+    },
+    /** Destroys them at once: given back through `retireDisposable`. */
     dispose() {
       for (const side of sides) side.dispose()
     },
