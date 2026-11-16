@@ -83,11 +83,16 @@ export function createKindSettings() {
      * module lets draw that is not idle and the kind can be turned off, and for no other.
      */
     drawn(passes: readonly EffectPass[], context: object | undefined, into: EffectPass[]) {
-      into.length = 0
+      // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and
+      // the next write made one, at each image.
       reading = context
       const kinds = kindsOn(context)
-      for (const pass of passes)
-        if (kinds?.[pass.kind] !== false && passDraws(pass, peekRead)) into.push(pass)
+      let n = 0
+      for (let k = 0; k < passes.length; k++) {
+        const pass = passes[k]
+        if (kinds?.[pass.kind] !== false && passDraws(pass, peekRead)) into[n++] = pass
+      }
+      if (into.length !== n) into.length = n
       return into
     },
     /** Whether the settings of a kind `passes` hold a pass of that draws moved since they were last
