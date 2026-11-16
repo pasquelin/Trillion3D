@@ -28,6 +28,7 @@ import { VSM_DEFAULT_MAPS } from '../../../../lighting/shadows/vsm/mapSettings.t
 import { firstImageShown, trackSwapped } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { layoutCompiles } from './vsmPipelines.ts'
+import { vsmVisualizeCompiles } from '../projection/visualizePass.ts'
 
 /** The name the next set's pipelines are tracked under while the set held stays. */
 const MOVE_LABEL = 'shadows set programs'
@@ -93,7 +94,11 @@ export function setMoveHeld(
   // The next set's pipelines are those of the session's settings, not of the set held.
   forgetSetMove(lights)
   const options = engineVsmOptions(wanted, sunMapsFor(list), asked, mapSlotsPastOf(vsm.res.layout))
-  const compiles = layoutCompiles(rt, device, vsmLayout(options))
+  const next = vsmLayout(options)
+  const set = layoutCompiles(rt, device, next)
+  // The view the diagnostic mode shows is drawn over the set swapped in from its first image.
+  const view = vsmVisualizeCompiles(device, rt.run.diagnostic, vsm.res.layout, next)
+  const compiles = set && view ? [...set, ...view] : (set ?? view)
   if (!compiles) return false
   const made: SetMove = { from: vsm, maps, asked, landed: false }
   holdSetMove(lights, made)

@@ -19,10 +19,10 @@ import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import {
-  chainReady,
   preparedComputePipeline,
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
+import { programSwapped, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import {
   vsmBindGroupLayoutEntries,
   vsmSpecGroup,
@@ -140,12 +140,29 @@ function pipelineOf(
   })
 }
 
-const pipelines = oncePerDevice(() => new WeakMap<VsmLayout, VisualizePipelines>())
+/** The kernels of a device by what their programs read of a pool layout (`visualizeKey`), and each
+ *  layout's found once: a set made again over a layout of the same programs — the set a move swaps
+ *  in (`vsmVisualizeCompiles`) — finds the kernels compiled for it, no text made at a frame. */
+const pipelines = oncePerDevice(() => ({
+  byKey: new Map<string, VisualizePipelines>(),
+  byLayout: new WeakMap<VsmLayout, VisualizePipelines>(),
+}))
+
+/** What the views' programs may read of `layout`: the pool's rows, the classic maps' trace and the
+ *  overdraw's slice (`vsmVisualizeSpecs`), the prefiltered distant shadow as the projection's own key
+ *  names it (`projectionPipelines.ts`). */
+const visualizeKey = ({ poolRowShift, prefilteredDistant, classic, overdraw }: VsmLayout) =>
+  `${poolRowShift}${prefilteredDistant ? ':prefiltered' : ''}${classic ? ':classic' : ''}` +
+  `${overdraw ? ':overdraw' : ''}`
 
 /** The kernels for the pool `layout` of `device`, the local lights' (`locals`) compiled at the first ask. */
 function pipelinesFor(device: GPUDevice, layout: VsmLayout, locals: VisualizeLocals) {
-  const byLayout = pipelines(device)
+  const { byKey, byLayout } = pipelines(device)
   let made = byLayout.get(layout)
+  if (!made) {
+    made = byKey.get(visualizeKey(layout))
+    if (made) byLayout.set(layout, made)
+  }
   if (made && (!locals || (locals === 'grid' ? made.locals : made.perLight))) return made
   if (!made) {
     const vsmLayout = device.createBindGroupLayout({
@@ -156,31 +173,30 @@ function pipelinesFor(device: GPUDevice, layout: VsmLayout, locals: VisualizeLoc
       label: 'vsm.visualize.suns',
       entries: sunsEntries(),
     })
-    byLayout.set(
-      layout,
-      (made = {
+    made = {
+      vsmLayout,
+      sunsLayout,
+      localsLayout: device.createBindGroupLayout({
+        label: 'vsm.visualize.locals',
+        entries: localsEntries(),
+      }),
+      perLightLayout: device.createBindGroupLayout({
+        label: 'vsm.visualize.perLight',
+        entries: perLightEntries(),
+      }),
+      suns: pipelineOf(
+        device,
         vsmLayout,
         sunsLayout,
-        localsLayout: device.createBindGroupLayout({
-          label: 'vsm.visualize.locals',
-          entries: localsEntries(),
+        device.createShaderModule({
+          label: `vsm.visualize.suns`,
+          code: vsmVisualizeSunsWgsl(layout),
         }),
-        perLightLayout: device.createBindGroupLayout({
-          label: 'vsm.visualize.perLight',
-          entries: perLightEntries(),
-        }),
-        suns: pipelineOf(
-          device,
-          vsmLayout,
-          sunsLayout,
-          device.createShaderModule({
-            label: `vsm.visualize.suns`,
-            code: vsmVisualizeSunsWgsl(layout),
-          }),
-          'vsmVisualizeSuns',
-        ),
-      }),
-    )
+        'vsmVisualizeSuns',
+      ),
+    }
+    byKey.set(visualizeKey(layout), made)
+    byLayout.set(layout, made)
   }
   if (locals === 'grid')
     made.locals = pipelineOf(
@@ -205,6 +221,27 @@ function pipelinesFor(device: GPUDevice, layout: VsmLayout, locals: VisualizeLoc
       'vsmVisualizeLocals',
     )
   return made
+}
+
+/** The compiles of the view's kernels over the pool `next` a set made again binds — those the view drew over `from` with, the suns'
+ *  and the local lights' it ran —, each asked off the frame where it is not compiled: what a set move waits for while the diagnostic
+ *  mode `diagnostic` shows a view, so the set swapped in shows it at once (`setMoveHeld`). None while no view is shown, or where each
+ *  is compiled. */
+export function vsmVisualizeCompiles(
+  device: GPUDevice,
+  diagnostic: DiagnosticMode | undefined,
+  from: VsmLayout,
+  next: VsmLayout,
+) {
+  if (!diagnostic || !(VIRTUAL_SHADOW_MAP_VIEWS as Record<string, number>)[diagnostic]) return
+  const drawn = pipelines(device).byLayout.get(from)
+  const locals: VisualizeLocals = drawn?.locals ? 'grid' : drawn?.perLight ? 'each' : undefined
+  const p = pipelinesFor(device, next, locals)
+  const stages = [p.suns]
+  const localsPipeline = locals === 'grid' ? p.locals : locals && p.perLight
+  if (localsPipeline) stages.push(localsPipeline)
+  if (stages.every((stage) => stage.ready)) return
+  return stages.map((stage) => stage.prepare())
 }
 
 /** The views' state of `res`, if the views ever ran for it. */
@@ -241,7 +278,8 @@ function stateOf(device: GPUDevice, held: VsmProjectionState, width: number, hei
 
 /**
  * Draws the view `request` of the frame's lights: the suns' kernel into a colour target of the size of the projection's targets, then, where the frame has local lights, the local lights' kernel on top of
- * it — from the one-pass projection's grid (`projectsLocals`), else light by light as the per-light path projects them; what the screen pass draws is left in `vsmVisualizeStateOf(res).result`. Nothing is encoded while a pipeline compiles.
+ * it — from the one-pass projection's grid (`projectsLocals`), else light by light as the per-light path projects them; what the screen pass draws is left in `vsmVisualizeStateOf(res).result`. Nothing is encoded while a pipeline compiles: the image
+ * is drawn without the view, `gate` told once the kernels land.
  */
 export function encodeVsmVisualize(
   steps: ComputeRun,
@@ -250,6 +288,7 @@ export function encodeVsmVisualize(
   source: VsmProjectionSource,
   target: VsmProjectionTarget,
   request: VsmVisualizeRequest,
+  gate: LandingGate,
 ) {
   const { device, width, height } = frame
   const projection = vsmProjectionReserve(device, res)
@@ -261,7 +300,12 @@ export function encodeVsmVisualize(
   const p = pipelinesFor(device, res.layout, locals)
   // What an earlier view drew is not this one's: nothing is shown until this frame's kernels ran.
   if (projection.visualize) projection.visualize.result = undefined
-  if (!chainReady(p.suns, locals === 'grid' ? p.locals : locals && p.perLight)) return
+  // Swapped in, each asked (`programSwapped`): the image is drawn without the view while one
+  // compiles, never held on it.
+  const localsPipeline = locals === 'grid' ? p.locals : locals && p.perLight
+  const sunsReady = programSwapped(device, p.suns, gate)
+  if (localsPipeline && !programSwapped(device, localsPipeline, gate)) return
+  if (!sunsReady) return
   const state = stateOf(device, projection, width, height)
   // The words of the views' uniform (`VSM_VISUALIZE_PARAM_WORDS`): the last is the overdraw scale, a float.
   const words = new Uint32Array([request.mode, request.light, request.cachedOnly ? 1 : 0, 0])

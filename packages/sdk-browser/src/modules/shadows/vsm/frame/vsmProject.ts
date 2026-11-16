@@ -766,7 +766,7 @@ function encodeLaidShadows(
   const { shadows } = vsm.state.maps
   // The virtual shadow map view the diagnostic mode asks for, drawn from the lights just projected.
   if (context.visualize)
-    encodeVsmVisualize(steps, vsm.res, context, source, target, context.visualize)
+    encodeVsmVisualize(steps, vsm.res, context, source, target, context.visualize, rt.run.gate)
   if (suns) encodeCapsuleSunMasks(rt, cam, steps.apart(), context.lights, suns, mask.sunsView)
   if (selfShadow.suns)
     encodeFirstPersonSelfShadow(
