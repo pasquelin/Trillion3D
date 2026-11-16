@@ -4,7 +4,7 @@ import { temperatureFactor } from './blackBody.ts'
  * The colour of a light's temperature: a light with `useTemperature` on has its colour multiplied
  * by the colour of a black body at `temperatureKelvin`, in the working space (linear sRGB, Rec. 709
  * primaries, D65 white). A light's own settings say whether it is on and at what kelvin (a scene
- * light: off, 6500 K, `../../scene/light/fields.ts`); the sky module's sun part (`./sunPart.ts`)
+ * light: off, 6500 K, `./fields.ts`); the sky module's sun part (`../../modules/sky/sunPart.ts`)
  * is the one table of the temperature's settings, which it turns on at 6500 K. The kelvin is
  * clamped where the colour is made (`temperatureFactor`), not refused.
  */

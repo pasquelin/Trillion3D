@@ -148,7 +148,7 @@ export interface SceneLight
    *  (`shadowFadeResolution`, `shadowResolutionScaleZeroDisables`), 0 taking the shadow away. */
   shadowResolutionScale?: number
   /** Whether its colour is multiplied by the colour of a black body at `temperatureKelvin`
-   *  (`modules/sky/sunColour.ts`): the light's colour then follows its temperature; absent, off. */
+   *  (`scene/light/temperatureColour.ts`): the light's colour then follows its temperature; absent, off. */
   useTemperature?: boolean
   /** The temperature, in kelvin, of the black body `useTemperature` takes the colour of; read no
    *  lower than 1000 and no higher than 15000; absent, 6500 (the white of the working space). */
