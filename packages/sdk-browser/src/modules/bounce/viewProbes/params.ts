@@ -72,136 +72,101 @@ function putWords(
   )
 }
 
-/** The numbers of the parameters the settings give: the weights, the filter's, the occlusion's and the scene trace's. */
+/** The numbers of the parameters the settings give: the weights, the filter's, the occlusion's and the scene trace's. Each
+ *  written where it is computed: a number handed to a call the optimiser does not inline is boxed, at each image. */
 function putWeights(staged: Float32Array, settings: ViewProbeSettings) {
   const at = P.at
   const { values: v } = settings
-  putVec4(
-    staged,
-    at.weights,
-    C.depthWeightScale * v.viewProbeInterpolationDepthWeight,
-    C.depthWeightScale * v.viewProbeInterpolationDepthWeightFallback,
-    v.viewProbeMinPdfToTrace,
-    Math.min(v.viewProbeMaxRayIntensity, MAX_RAY_INTENSITY_CEILING),
-  )
-  putVec4(
-    staged,
-    at.spatial,
-    v.viewProbeSpatialFilterPositionWeightScale,
-    v.viewProbeSpatialFilterMaxHitAngle * DEG2RAD,
-    settings.jitterWidth,
-    v.viewProbeMaxTraceDistance,
-  )
-  putVec4(
-    staged,
-    at.occlusion,
-    settings.occlusionSlices,
-    v.viewProbeOcclusionSteps,
-    v.viewProbeOcclusionForegroundFraction,
-    v.viewProbeOcclusionClampScale,
-  )
+  staged[at.weights] = C.depthWeightScale * v.viewProbeInterpolationDepthWeight
+  staged[at.weights + 1] = C.depthWeightScale * v.viewProbeInterpolationDepthWeightFallback
+  staged[at.weights + 2] = v.viewProbeMinPdfToTrace
+  staged[at.weights + 3] = Math.min(v.viewProbeMaxRayIntensity, MAX_RAY_INTENSITY_CEILING)
+  staged[at.spatial] = v.viewProbeSpatialFilterPositionWeightScale
+  staged[at.spatial + 1] = v.viewProbeSpatialFilterMaxHitAngle * DEG2RAD
+  staged[at.spatial + 2] = settings.jitterWidth
+  staged[at.spatial + 3] = v.viewProbeMaxTraceDistance
+  staged[at.occlusion] = settings.occlusionSlices
+  staged[at.occlusion + 1] = v.viewProbeOcclusionSteps
+  staged[at.occlusion + 2] = v.viewProbeOcclusionForegroundFraction
+  staged[at.occlusion + 3] = v.viewProbeOcclusionClampScale
   staged[at.scene] = v.viewProbeSurfaceBias
   staged[at.scene + 1] = v.viewProbeHistoryDistanceThreshold
   staged[at.scene + 2] = Math.cos(v.viewProbeNormalThreshold * DEG2RAD)
   staged[at.scene + 3] = v.viewProbeHistoryDistanceThresholdForFoliage
 }
 
-/** The numbers of the parameters the settings give: the probe cache's, the motion's and the thicknesses'. */
+/** The numbers of the parameters the settings give: the probe cache's, the motion's and the thicknesses'. Each written where
+ *  it is read or computed (`putWeights`). */
 function putMotion(staged: Float32Array, settings: ViewProbeSettings, image: ViewProbeImage) {
   const at = P.at
   const { values: v } = settings
-  putVec4(
-    staged,
-    at.cache,
-    v.viewProbeProbeCacheReprojectionRadiusScale,
-    settings.cache.resolution,
-    settings.cache.mipmaps,
-    1 / Math.min(v.viewProbeFullSkylightLeakingDistance, v.viewProbeMaxTraceDistance),
-  )
-  putVec4(
-    staged,
-    at.motion,
-    v.viewProbeRelativeSpeedThreshold,
-    settings.fastUpdateInverseFraction,
-    v.viewProbeMaxFastUpdate,
-    v.viewProbeMinTraceDistance,
-  )
-  putVec4(
-    staged,
-    at.tuning,
-    v.viewProbeDisocclusionMaxFrames,
-    v.viewProbeDisocclusionFraction,
-    image.historyThickness,
-    image.relativeThickness,
-  )
-  putVec4(
-    staged,
-    at.trace,
-    image.rays ? 1 : v.viewProbeThicknessScaleWithoutField,
-    settings.thicknessCertaintySteps,
-    v.viewProbeMaxRoughnessToEvaluateRoughSpecular,
-    image.roughSpecularFoliage,
-  )
-  putVec4(
-    staged,
-    at.foliage,
-    settings.occlusionFoliageStrength,
-    v.viewProbeOcclusionIntensity,
-    C.depthWeightScale * v.viewProbeInterpolationDepthWeightForFoliage,
-    v.viewProbeOcclusionMaxAlbedo,
-  )
-  putVec4(
-    staged,
-    at.screen,
-    v.viewProbeScreenTracesHairBias,
-    probeHistoryMost(v.viewProbeTemporalFilterProbesHistoryWeight),
-    v.viewProbeExtraAmbientOcclusionMaxDistance,
-    v.viewProbeExtraAmbientOcclusionExponent,
-  )
-  const [red, green, blue] = image.skylightLeak
-  putVec4(staged, at.leak, red, green, blue, v.viewProbeSkylightLeakingRoughness)
+  staged[at.cache] = v.viewProbeProbeCacheReprojectionRadiusScale
+  staged[at.cache + 1] = settings.cache.resolution
+  staged[at.cache + 2] = settings.cache.mipmaps
+  staged[at.cache + 3] =
+    1 / Math.min(v.viewProbeFullSkylightLeakingDistance, v.viewProbeMaxTraceDistance)
+  staged[at.motion] = v.viewProbeRelativeSpeedThreshold
+  staged[at.motion + 1] = settings.fastUpdateInverseFraction
+  staged[at.motion + 2] = v.viewProbeMaxFastUpdate
+  staged[at.motion + 3] = v.viewProbeMinTraceDistance
+  staged[at.tuning] = v.viewProbeDisocclusionMaxFrames
+  staged[at.tuning + 1] = v.viewProbeDisocclusionFraction
+  staged[at.tuning + 2] = image.historyThickness
+  staged[at.tuning + 3] = image.relativeThickness
+  staged[at.trace] = image.rays ? 1 : v.viewProbeThicknessScaleWithoutField
+  staged[at.trace + 1] = settings.thicknessCertaintySteps
+  staged[at.trace + 2] = v.viewProbeMaxRoughnessToEvaluateRoughSpecular
+  staged[at.trace + 3] = image.roughSpecularFoliage
+  staged[at.foliage] = settings.occlusionFoliageStrength
+  staged[at.foliage + 1] = v.viewProbeOcclusionIntensity
+  staged[at.foliage + 2] = C.depthWeightScale * v.viewProbeInterpolationDepthWeightForFoliage
+  staged[at.foliage + 3] = v.viewProbeOcclusionMaxAlbedo
+  staged[at.screen] = v.viewProbeScreenTracesHairBias
+  staged[at.screen + 1] = probeHistoryMost(v.viewProbeTemporalFilterProbesHistoryWeight)
+  staged[at.screen + 2] = v.viewProbeExtraAmbientOcclusionMaxDistance
+  staged[at.screen + 3] = v.viewProbeExtraAmbientOcclusionExponent
+  // Read by index: a destructuring made an iterator and its three results at each image.
+  const leak = image.skylightLeak
+  staged[at.leak] = leak[0]
+  staged[at.leak + 1] = leak[1]
+  staged[at.leak + 2] = leak[2]
+  staged[at.leak + 3] = v.viewProbeSkylightLeakingRoughness
 }
 
 /** The numbers of the rays cast through the scene's triangles: the biases, the pull-back, and what the scene trace the image holds says of a hit
- *  (`image.rays`, centimetres and metres) and of the way a ray avoids the geometry it starts on; zero where the image holds none. */
+ *  (`image.rays`, centimetres and metres) and of the way a ray avoids the geometry it starts on; zero where the image holds none. Each written
+ *  where it is read (`putWeights`). */
 function putTraced(staged: Float32Array, settings: ViewProbeSettings, image: ViewProbeImage) {
   const at = P.at
   const { values: v } = settings
   const { rays } = image
-  putVec4(
-    staged,
-    at.traced,
-    v.viewProbeHardwareRayTracingBias,
-    v.viewProbeHardwareRayTracingNormalBias,
-    v.viewProbeHardwareRayTracingHairBias,
-    v.hardwareRayTracingPullbackBias,
-  )
-  putVec4(
-    staged,
-    at.tracedHit,
-    rays?.depthBias ?? 0,
-    rays?.minHitDistance ?? 0,
-    rays?.selfIntersections ?? 0,
-  )
-  putVec4(staged, at.projection, image.depthThicknessScale, 0, 0, 0)
+  staged[at.traced] = v.viewProbeHardwareRayTracingBias
+  staged[at.traced + 1] = v.viewProbeHardwareRayTracingNormalBias
+  staged[at.traced + 2] = v.viewProbeHardwareRayTracingHairBias
+  staged[at.traced + 3] = v.hardwareRayTracingPullbackBias
+  staged[at.tracedHit] = rays?.depthBias ?? 0
+  staged[at.tracedHit + 1] = rays?.minHitDistance ?? 0
+  staged[at.tracedHit + 2] = rays?.selfIntersections ?? 0
+  staged[at.tracedHit + 3] = 0
+  staged[at.projection] = image.depthThicknessScale
+  staged[at.projection + 1] = 0
+  staged[at.projection + 2] = 0
+  staged[at.projection + 3] = 0
   // The exposure the hit shading's lights are strengthened under, in the unused word of the mode word of the hit shading (`lit.y`, read as a float).
   staged[at.lit + 1] = image.exposure ?? 1
 }
 
 /** The short-range global illumination's numbers: its furthest reach as a share of the image's width and the steps a slice takes to reach it (the occlusion's, over the square root of the two
- *  reaches). */
+ *  reaches). Each written where it is computed (`putWeights`), the reach held to its bounds here as `clamp` holds it. */
 function putGi(staged: Float32Array, geometry: ViewProbeGeometry, settings: ViewProbeSettings) {
   const { values: v } = settings
+  const at = P.at.gi
   const aoFraction = (2 * geometry.tile) / geometry.width
-  const fraction = clamp(v.viewProbeNearBounceMaxScreenFraction, aoFraction, 1)
-  putVec4(
-    staged,
-    P.at.gi,
-    fraction,
-    Math.ceil(v.viewProbeOcclusionSteps * Math.sqrt(fraction / aoFraction)),
-    v.viewProbeNearBounceMaxRayIntensity,
-    v.viewProbeNearBounceHistoryDepthTestRelativeThickness,
-  )
+  const fraction = Math.min(1, Math.max(aoFraction, v.viewProbeNearBounceMaxScreenFraction))
+  staged[at] = fraction
+  staged[at + 1] = Math.ceil(v.viewProbeOcclusionSteps * Math.sqrt(fraction / aoFraction))
+  staged[at + 2] = v.viewProbeNearBounceMaxRayIntensity
+  staged[at + 3] = v.viewProbeNearBounceHistoryDepthTestRelativeThickness
 }
 
 /**
