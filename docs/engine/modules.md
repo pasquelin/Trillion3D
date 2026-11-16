@@ -1626,10 +1626,12 @@ before the first image the frames wait for them; after it no frame waits. A devi
 them then is told once to the session (`reflection-kernels-refused`) and the refusal kept: no ask
 compiles them again — nor does the following of the light format, its own kept the same way — until
 the format of the surface cache's final light moves or the module starts again. Until the code is held
-and the kernels landed, the one reader of the session's views resolves the settings as
-`reflectionQuality: 'off'` as well (`reflectionsTraceReady`, read with the module's word): the
-image of the module off, never a view lit from a reflection no ray traced, then the trace swapped
-in at the kernels' landing, told once. What the lighting, the screen probes, the forward programs and the
+and the kernels landed — and, where the settings trace the transparents' front layer over a view
+that holds transparents, the front stage its reflecting surface is drawn with too, swapped in beside
+them —, the one reader of the session's views resolves the settings as `reflectionQuality: 'off'`
+as well (`reflectionsTraceReady`, read with the module's word): the image of the module off, never
+a view lit from a reflection no ray traced nor traced behind glass with no covering depth, then the
+trace swapped in at the last landing, told once. What the lighting, the screen probes, the forward programs and the
 debug views read of a view's reflection whatever the trace does stays outside
 (`lighting/reflections/`: the view, its target, lit image, front layer, closures' sides, the trace's
 records and grids, the march's, sample's, reach's and resolve's texts, the hit lighting's list and

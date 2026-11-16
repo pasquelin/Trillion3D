@@ -239,7 +239,7 @@ function makeDisplayTargets(
 
 /** The backdrop, the translucency targets and the screen reflection, at the render size. */
 function makeBlendTargets(rt: WebgpuPagesRuntime, device: GPUDevice, size: FrameSize) {
-  const { gpu, vis } = rt,
+  const { gpu } = rt,
     { renderWidth: width, renderHeight: height } = size
   gpu.backdrop = createBackdrop(device, width, height, holdsRefraction(rt))
   makeTranslucencyTargets(rt, device, size)
@@ -250,9 +250,9 @@ function makeBlendTargets(rt: WebgpuPagesRuntime, device: GPUDevice, size: Frame
     sceneBlends(rt),
     rt.setup.reflectionStatistics,
     closuresHeld(viewClosureMax(rt)),
-    // Its settings trace once the session holds the trace's code and kernels: the image of the
-    // traced reflections module off until both landed.
-    () => reflectionsTraceReady(vis),
+    // Its settings trace once the session holds the trace's code and kernels and the front stage
+    // its front layer is drawn with: the image of the traced reflections module off until all landed.
+    () => reflectionsTraceReady(rt),
   )
 }
 
