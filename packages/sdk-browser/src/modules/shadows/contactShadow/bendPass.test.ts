@@ -3,12 +3,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { BEND_MAX_LAYERS } from '../../../lighting/contactShadow/bendDispatches.ts'
+import { bendTargetFor } from '../../../lighting/contactShadow/bendTarget.ts'
 import { bendStages, encodeBendContactShadow, type BendInputs } from './bendPass.ts'
 
 const SIZE = 64
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
-/** A device whose kernels are compiled, and the inputs of a light in the middle of a `SIZE`² view. */
+/** A device whose kernels are compiled, and the inputs of a light in the middle of a `SIZE`² view
+ *  marched into the first layer of a view's array. */
 async function marching() {
   const made = fakeDevice()
   const { device } = made
@@ -20,7 +23,8 @@ async function marching() {
     flags: texture('r32uint', GPUTextureUsage.TEXTURE_BINDING, 2).createView({
       dimension: '2d-array',
     }),
-    output: texture('r32float', GPUTextureUsage.STORAGE_BINDING).createView(),
+    target: bendTargetFor({}, device, SIZE, SIZE, BEND_MAX_LAYERS),
+    layer: 0,
     size: [SIZE, SIZE],
     projection: [0, 0, 0.5, 1],
     casting: 0,
@@ -44,4 +48,31 @@ test('a light marched at every image binds the group made at its first, whatever
   assert.ok(made > 0, 'its group made')
   for (let image = 0; image < 100; image++) encodeBendContactShadow(device, encoder, inputs)
   assert.equal(bindGroups.length, made, 'no group made past the first image')
+})
+
+// Fails where the parameters are a ring the device's views share: past its slots in one image,
+// a later march writes over an earlier one's before the image that reads it is submitted.
+test("the marches of every view's layers before a submit each write their own parameters", async () => {
+  const { device, writes, inputs } = await marching()
+  const encoder = device.createCommandEncoder()
+  for (let view = 0; view < 4; view++) {
+    const target = bendTargetFor({}, device, SIZE, SIZE, BEND_MAX_LAYERS)
+    for (let layer = 0; layer < BEND_MAX_LAYERS; layer++)
+      assert.ok(encodeBendContactShadow(device, encoder, { ...inputs, target, layer }))
+  }
+  const sent = writes.map(({ buffer, offset, data }) => ({
+    buffer,
+    from: offset,
+    to: offset + (data as ArrayBufferView).byteLength,
+  }))
+  assert.equal(sent.length, 4 * BEND_MAX_LAYERS, 'a write a march')
+  for (let at = 0; at < sent.length; at++)
+    for (let before = 0; before < at; before++) {
+      const a = sent[at],
+        b = sent[before]
+      assert.ok(
+        a.buffer !== b.buffer || a.to <= b.from || b.to <= a.from,
+        `march ${at} writes over march ${before}'s parameters`,
+      )
+    }
 })

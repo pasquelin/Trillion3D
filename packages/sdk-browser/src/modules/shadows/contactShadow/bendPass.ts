@@ -16,7 +16,7 @@ import {
   bendDispatchList,
   type BendDispatchList,
 } from '../../../lighting/contactShadow/bendDispatches.ts'
-import { BEND_OUTPUT_FORMAT } from '../../../lighting/contactShadow/bendTarget.ts'
+import { BEND_OUTPUT_FORMAT, type BendTarget } from '../../../lighting/contactShadow/bendTarget.ts'
 import { BEND_BINDING, BEND_ENTRY, BEND_PARAMS, BEND_WGSL } from './bendWgsl.ts'
 
 /** The intensity modes (`contactShadowIntensityMode`), the kernels' pipeline constant: by the surface the ray hit, by the pixel's depth,
@@ -70,39 +70,18 @@ interface OutputGroup {
 /** The group of each output view: it goes with the view (a session's target let go), never held by the device past it. */
 const outputGroups = new WeakMap<GPUTextureView, OutputGroup>()
 
-/** What a device holds for the march: the parameters of its dispatches, a slot each. */
-interface BendState {
-  params: GPUBuffer
-  stride: number
-  floats: Float32Array<ArrayBuffer>
-  words: Int32Array<ArrayBuffer>
-  /** The next free slot of the parameters: each light of a frame takes its own, the buffer being written before the encoder is submitted. */
-  cursor: number
-}
-
-/** The slots of the parameters, a light taking up to `BEND_MAX_DISPATCHES` of them: 32 lights a frame before the ring turns. */
-const SLOTS = BEND_MAX_DISPATCHES * 32
-
-const stateOf = oncePerDevice((device: GPUDevice): BendState => {
-  const stride = uniformStride(device.limits)
-  const params = device.createBuffer({
-    label: `${LABEL} parameters`,
-    size: stride * SLOTS,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  const data = new ArrayBuffer(stride * BEND_MAX_DISPATCHES)
-  return {
-    params,
-    stride,
-    floats: new Float32Array(data),
-    words: new Int32Array(data),
-    cursor: 0,
-  }
+/** Where a device writes a light's parameters before they are sent: `BEND_MAX_DISPATCHES` slots of
+ *  its uniform stride, written over by each light (the queue copies them at the write). */
+const scratchOf = oncePerDevice((device: GPUDevice) => {
+  const data = new ArrayBuffer(uniformStride(device.limits) * BEND_MAX_DISPATCHES)
+  return { floats: new Float32Array(data), words: new Int32Array(data) }
 })
 
-/** The group over `inputs`' textures and `params`: the held one where it names them, else made again. */
-function outputGroup(device: GPUDevice, params: GPUBuffer, inputs: BendInputs) {
-  const held = outputGroups.get(inputs.output)
+/** The group over `inputs`' textures and its target's parameters, for the output `output`: the held
+ *  one where it names them, else made again. */
+function outputGroup(device: GPUDevice, output: GPUTextureView, inputs: BendInputs) {
+  const { params } = inputs.target
+  const held = outputGroups.get(output)
   if (held?.depth === inputs.depth && held.flags === inputs.flags && held.params === params)
     return held.group
   const group = device.createBindGroup({
@@ -115,10 +94,10 @@ function outputGroup(device: GPUDevice, params: GPUBuffer, inputs: BendInputs) {
       },
       { binding: BEND_BINDING.depth, resource: inputs.depth },
       { binding: BEND_BINDING.flags, resource: inputs.flags },
-      { binding: BEND_BINDING.output, resource: inputs.output },
+      { binding: BEND_BINDING.output, resource: output },
     ],
   })
-  outputGroups.set(inputs.output, { depth: inputs.depth, flags: inputs.flags, params, group })
+  outputGroups.set(output, { depth: inputs.depth, flags: inputs.flags, params, group })
   return group
 }
 
@@ -154,8 +133,10 @@ export interface BendInputs {
   /** The scene's depth, reverse-Z (`texture_depth_2d`), and the surfaces' words (`texture_2d_array<u32>`, `SURFACE_WORDS.flags`). */
   depth: GPUTextureView
   flags: GPUTextureView
-  /** The shadow, `BEND_OUTPUT_FORMAT`, the depth's size: 1 where lit. */
-  output: GPUTextureView
+  /** The image's array and the layer of it the light's shadow is marched into, 1 where lit: the
+   *  layer's slots of the target's parameters are the light's. */
+  target: BendTarget
+  layer: number
   size: readonly [number, number]
   /** The light's clip position without the divide by w (`bendDispatchList`) and its intensities. */
   projection: readonly [number, number, number, number]
@@ -170,10 +151,15 @@ export interface BendInputs {
   settings: BendSettings
 }
 
-/** Writes the parameters of each of `list`'s dispatches into `state`'s slots, from the first. */
-function writeBendParams(state: BendState, list: BendDispatchList, inputs: BendInputs) {
+/** Writes the parameters of each of `list`'s dispatches into `scratch`'s slots of `stride` bytes, from the first. */
+function writeBendParams(
+  scratch: ReturnType<typeof scratchOf>,
+  stride: number,
+  list: BendDispatchList,
+  inputs: BendInputs,
+) {
   const at = BEND_PARAMS.at
-  const { floats, words, stride } = state
+  const { floats, words } = scratch
   const { settings } = inputs
   const fadeScale = 1 / settings.fadeLength
   const { dispatches } = list
@@ -200,10 +186,11 @@ function writeBendParams(state: BendState, list: BendDispatchList, inputs: BendI
 }
 
 /**
- * The screen-space shadow of one light, marched on the GPU into `output` (the reference's wavefront method): the dispatches that cover the
- * light's rectangle (`bendDispatchList`), each of the kernel of the intensity mode, in `encoder`. False while the kernel compiles. The shadow
- * is then the light's contact shadow term at each pixel, multiplied into its mask. The pixels the waves do not reach keep what `output`
- * held: the caller fills it with 1 first.
+ * The screen-space shadow of one light, marched on the GPU into its layer of the image's array (a wavefront march): the dispatches that
+ * cover the light's rectangle (`bendDispatchList`), each of the kernel of the intensity mode, in `encoder`, their parameters written into
+ * the layer's slots of the target's buffer — a view's own, each light its own slots, so no march of the image writes over another's
+ * before the image is submitted. False while the kernel compiles. The shadow is then the light's contact shadow term at each pixel,
+ * multiplied into its mask. The pixels the waves do not reach keep what the layer held: the caller fills it with 1 first.
  */
 export function encodeBendContactShadow(
   device: GPUDevice,
@@ -212,19 +199,18 @@ export function encodeBendContactShadow(
 ) {
   const kernel = bendStages(device)[clamp(Math.trunc(inputs.settings.mode) || 0, 0, 2)].get()
   if (!kernel) return false
-  const state = stateOf(device)
+  const { target, layer } = inputs
+  const { stride } = target
+  const scratch = scratchOf(device)
   const list = bendDispatchList(inputs.projection, inputs.size, inputs.min, inputs.max)
-  writeBendParams(state, list, inputs)
-  const { stride } = state
   const used = list.dispatches.length
   if (used === 0) return true
-  if (state.cursor + used > SLOTS) state.cursor = 0
-  const first = state.cursor
-  state.cursor += used
-  device.queue.writeBuffer(state.params, first * stride, state.floats, 0, (used * stride) / 4)
+  writeBendParams(scratch, stride, list, inputs)
+  const first = layer * BEND_MAX_DISPATCHES
+  device.queue.writeBuffer(target.params, first * stride, scratch.floats, 0, (used * stride) / 4)
   const pass = encoder.beginComputePass(PASS)
   pass.setPipeline(kernel)
-  const group = outputGroup(device, state.params, inputs)
+  const group = outputGroup(device, target.layers[layer], inputs)
   for (let k = 0; k < used; k++) {
     const { groups } = list.dispatches[k]!
     OFFSET[0] = (first + k) * stride

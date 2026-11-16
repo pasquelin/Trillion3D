@@ -20,6 +20,7 @@ import {
   clearBendTarget,
   dropBendTarget,
   writeBendRanks,
+  type BendTarget,
 } from '../../lighting/contactShadow/bendTarget.ts'
 import {
   castsContactShadow,
@@ -162,24 +163,26 @@ interface BendShared {
 /** The store of the lights the contact shadows are marched for. */
 type LightStore = NonNullable<WebgpuPagesRuntime['lights']>['store']
 
-/** One light's march into its layer; false where it is not marched (its pixels stay lit, as the layer was cleared to 1). */
+/** One light's march into its layer of `target`; false where it is not marched (its pixels stay lit, as the layer was cleared to 1). */
 function marchLayer(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
   store: LightStore,
-  output: GPUTextureView | undefined,
+  target: BendTarget,
+  layer: number,
   { id, projection, min, max }: Marched,
   { depth, flags, width, height, settings, code }: BendShared,
 ) {
   const light = store.light(id)
   // A light with no layer or no longer in the store is not marched.
-  if (!output || !light) return false
+  if (layer >= target.layers.length || !light) return false
   writeContactShadow(intensities, 0, contactShadowOfLight(light), contactView)
   return code.encodeBendContactShadow(device, encoder, {
     depth,
     flags,
-    output,
+    target,
+    layer,
     size: [width, height],
     projection,
     casting: intensities[1],
@@ -192,20 +195,20 @@ function marchLayer(
   })
 }
 
-/** Every marched light into its layer of `layers`, in rank order; returns the marches encoded. */
+/** Every marched light into its layer of `target`, in rank order; returns the marches encoded. */
 function marchLayers(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
   store: LightStore,
-  layers: ReturnType<typeof bendTargetFor>['layers'],
+  target: BendTarget,
   marching: readonly Marched[],
   shared: BendShared,
 ) {
   let count = 0
   for (let layer = 0; layer < marching.length; layer++) {
     const light = marching[layer]
-    if (light && marchLayer(device, encoder, cam, store, layers[layer], light, shared)) count++
+    if (light && marchLayer(device, encoder, cam, store, target, layer, light, shared)) count++
   }
   return count
 }
@@ -263,7 +266,7 @@ export function encodeBendContactShadows(
     target,
     marching.map((m) => m.rank),
   )
-  return marchLayers(device, encoder, cam, store, target.layers, marching, {
+  return marchLayers(device, encoder, cam, store, target, marching, {
     depth: gpu.depthView,
     flags,
     width,

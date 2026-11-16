@@ -1,5 +1,6 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { BEND_MAX_LAYERS } from './bendDispatches.ts'
+import { uniformStride } from '../../session/memory/pools.ts'
+import { BEND_MAX_DISPATCHES, BEND_MAX_LAYERS } from './bendDispatches.ts'
 import { arrayView, eachLayerView } from '../../gpu/core/textureViews.ts'
 
 /** The lanes of the ranks' uniform: `BEND_MAX_LAYERS` words, none marked by the rank no light has. */
@@ -22,6 +23,11 @@ export interface BendTarget {
   readonly ranks: GPUBuffer
   /** Each layer as a 2D view, which a march writes and a clear sets. */
   readonly layers: readonly GPUTextureView[]
+  /** The parameters of the marches' dispatches, `BEND_MAX_DISPATCHES` slots of `stride` bytes a
+   *  layer: the image's own, so no other view's march nor a light's later one writes over a slot
+   *  before the image that reads it is submitted. */
+  readonly params: GPUBuffer
+  readonly stride: number
   readonly width: number
   readonly height: number
 }
@@ -73,9 +79,17 @@ export function bendTargetFor(
     size: BEND_MAX_LAYERS * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
+  const stride = uniformStride(device.limits)
+  const params = device.createBuffer({
+    label: 'Trillion3D contact shadow march parameters',
+    size: count * BEND_MAX_DISPATCHES * stride,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  })
   const target: BendTarget = {
     texture,
     ranks,
+    params,
+    stride,
     array: arrayView(texture),
     layers: eachLayerView(texture, count),
     width,
@@ -93,6 +107,7 @@ export function dropBendTarget(rt: object, device: GPUDevice) {
   // Each retired with its bytes: the image being encoded may still name it.
   retire(device, target.texture)
   retire(device, target.ranks)
+  retire(device, target.params)
 }
 
 /** The ranks of the lights `target`'s layers hold, in the order of the layers, written for the lit passes. */
