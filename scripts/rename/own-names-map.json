@@ -9,8 +9,30 @@
     "public: the names the site and the editor call, written to `public-delta.md` with every public name the scan finds changed.",
     "Universal words of 3D stay: clipmap, froxel, hierarchical Z / HZB, distance field, radiosity, reservoir, ReSTIR, final gather, bent normal, sky light, hair strands, light shafts, HLOD, virtual texturing, cascades."
   ],
-  "contentRoots": ["packages/", "scripts/", "tests/", "bench/", "docs/", "README.md", "CONTRIBUTING.md"],
-  "contentTypes": [".ts", ".mts", ".cts", ".js", ".mjs", ".wgsl", ".rs", ".cpp", ".cc", ".hpp", ".h", ".md", ".json"],
+  "contentRoots": [
+    "packages/",
+    "scripts/",
+    "tests/",
+    "bench/",
+    "docs/",
+    "README.md",
+    "CONTRIBUTING.md"
+  ],
+  "contentTypes": [
+    ".ts",
+    ".mts",
+    ".cts",
+    ".js",
+    ".mjs",
+    ".wgsl",
+    ".rs",
+    ".cpp",
+    ".cc",
+    ".hpp",
+    ".h",
+    ".md",
+    ".json"
+  ],
   "exclude": [
     "scripts/rename/",
     "packages/asset-compiler-rust/vendor/",
@@ -18,39 +40,123 @@
     "graphify-out/"
   ],
   "folders": [
-    ["packages/asset-compiler-rust/src/card_representation", "packages/asset-compiler-rust/src/panel_representation"],
-    ["packages/asset-compiler-rust/src/volumetric_lightmap", "packages/asset-compiler-rust/src/baked_light_volume"],
-    ["packages/sdk-browser/src/lighting/bounce/irradianceField", "packages/sdk-browser/src/lighting/bounce/diffuseGrid"],
-    ["packages/sdk-browser/src/lighting/capsuleShadows", "packages/sdk-browser/src/lighting/bodyShadows"],
-    ["packages/sdk-browser/src/lighting/lightFunction", "packages/sdk-browser/src/lighting/lightPattern"],
-    ["packages/sdk-browser/src/lighting/reflectionCapture", "packages/sdk-browser/src/lighting/cubeCapture"],
-    ["packages/sdk-browser/src/lighting/reflections/hitLighting", "packages/sdk-browser/src/lighting/reflections/hitShading"],
-    ["packages/sdk-browser/src/lighting/reflections/radianceCache", "packages/sdk-browser/src/lighting/reflections/probeCache"],
-    ["packages/sdk-browser/src/lighting/shadows/vsm", "packages/sdk-browser/src/lighting/shadows/pagedShadow"],
-    ["packages/sdk-browser/src/lighting/surfaceCache", "packages/sdk-browser/src/lighting/surfaceAtlas"],
-    ["packages/sdk-browser/src/lighting/translucencyGi", "packages/sdk-browser/src/lighting/translucentBounce"],
-    ["packages/sdk-browser/src/lighting/volumetricLightmap", "packages/sdk-browser/src/lighting/bakedLightVolume"],
-    ["packages/sdk-browser/src/modules/bounce/irradianceField", "packages/sdk-browser/src/modules/bounce/diffuseGrid"],
-    ["packages/sdk-browser/src/modules/bounce/reservoirGather", "packages/sdk-browser/src/modules/bounce/resampledGather"],
-    ["packages/sdk-browser/src/modules/bounce/screen", "packages/sdk-browser/src/modules/bounce/viewProbes"],
-    ["packages/sdk-browser/src/modules/bounce/translucencyGi", "packages/sdk-browser/src/modules/bounce/translucentBounce"],
-    ["packages/sdk-browser/src/modules/lightFunctions", "packages/sdk-browser/src/modules/lightPatterns"],
+    [
+      "packages/asset-compiler-rust/src/card_representation",
+      "packages/asset-compiler-rust/src/panel_representation"
+    ],
+    [
+      "packages/asset-compiler-rust/src/volumetric_lightmap",
+      "packages/asset-compiler-rust/src/baked_light_volume"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/bounce/irradianceField",
+      "packages/sdk-browser/src/lighting/bounce/diffuseGrid"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/capsuleShadows",
+      "packages/sdk-browser/src/lighting/bodyShadows"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/lightFunction",
+      "packages/sdk-browser/src/lighting/lightPattern"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/reflectionCapture",
+      "packages/sdk-browser/src/lighting/cubeCapture"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/reflections/hitLighting",
+      "packages/sdk-browser/src/lighting/reflections/hitShading"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/reflections/radianceCache",
+      "packages/sdk-browser/src/lighting/reflections/probeCache"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/shadows/vsm",
+      "packages/sdk-browser/src/lighting/shadows/pagedShadow"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/surfaceCache",
+      "packages/sdk-browser/src/lighting/surfaceAtlas"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/translucencyGi",
+      "packages/sdk-browser/src/lighting/translucentBounce"
+    ],
+    [
+      "packages/sdk-browser/src/lighting/volumetricLightmap",
+      "packages/sdk-browser/src/lighting/bakedLightVolume"
+    ],
+    [
+      "packages/sdk-browser/src/modules/bounce/irradianceField",
+      "packages/sdk-browser/src/modules/bounce/diffuseGrid"
+    ],
+    [
+      "packages/sdk-browser/src/modules/bounce/reservoirGather",
+      "packages/sdk-browser/src/modules/bounce/resampledGather"
+    ],
+    [
+      "packages/sdk-browser/src/modules/bounce/screen",
+      "packages/sdk-browser/src/modules/bounce/viewProbes"
+    ],
+    [
+      "packages/sdk-browser/src/modules/bounce/translucencyGi",
+      "packages/sdk-browser/src/modules/bounce/translucentBounce"
+    ],
+    [
+      "packages/sdk-browser/src/modules/lightFunctions",
+      "packages/sdk-browser/src/modules/lightPatterns"
+    ],
     ["packages/sdk-browser/src/modules/pawn", "packages/sdk-browser/src/modules/avatar"],
-    ["packages/sdk-browser/src/modules/reflectionCaptures", "packages/sdk-browser/src/modules/cubeCaptures"],
-    ["packages/sdk-browser/src/modules/reflections/hitLighting", "packages/sdk-browser/src/modules/reflections/hitShading"],
-    ["packages/sdk-browser/src/modules/reflections/radianceCache", "packages/sdk-browser/src/modules/reflections/probeCache"],
-    ["packages/sdk-browser/src/modules/shadows/capsuleShadows", "packages/sdk-browser/src/modules/shadows/bodyShadows"],
-    ["packages/sdk-browser/src/modules/shadows/vsm", "packages/sdk-browser/src/modules/shadows/pagedShadow"],
-    ["packages/sdk-browser/src/modules/translucencyVolume", "packages/sdk-browser/src/modules/translucentLightVolume"],
-    ["packages/sdk-browser/src/modules/worldPartition", "packages/sdk-browser/src/modules/worldGrid"],
-    ["packages/sdk-browser/src/visibility/customDepth", "packages/sdk-browser/src/visibility/markedDepth"],
+    [
+      "packages/sdk-browser/src/modules/reflectionCaptures",
+      "packages/sdk-browser/src/modules/cubeCaptures"
+    ],
+    [
+      "packages/sdk-browser/src/modules/reflections/hitLighting",
+      "packages/sdk-browser/src/modules/reflections/hitShading"
+    ],
+    [
+      "packages/sdk-browser/src/modules/reflections/radianceCache",
+      "packages/sdk-browser/src/modules/reflections/probeCache"
+    ],
+    [
+      "packages/sdk-browser/src/modules/shadows/capsuleShadows",
+      "packages/sdk-browser/src/modules/shadows/bodyShadows"
+    ],
+    [
+      "packages/sdk-browser/src/modules/shadows/vsm",
+      "packages/sdk-browser/src/modules/shadows/pagedShadow"
+    ],
+    [
+      "packages/sdk-browser/src/modules/translucencyVolume",
+      "packages/sdk-browser/src/modules/translucentLightVolume"
+    ],
+    [
+      "packages/sdk-browser/src/modules/worldPartition",
+      "packages/sdk-browser/src/modules/worldGrid"
+    ],
+    [
+      "packages/sdk-browser/src/visibility/customDepth",
+      "packages/sdk-browser/src/visibility/markedDepth"
+    ],
     ["packages/sdk-core/src/lighting/surfaceCache", "packages/sdk-core/src/lighting/surfaceAtlas"],
     ["packages/sdk-core/src/modules/lightFunctions", "packages/sdk-core/src/modules/lightPatterns"],
     ["packages/sdk-core/src/modules/pawn", "packages/sdk-core/src/modules/avatar"],
-    ["packages/sdk-core/src/modules/reflectionCaptures", "packages/sdk-core/src/modules/cubeCaptures"],
-    ["packages/sdk-core/src/modules/translucencyVolume", "packages/sdk-core/src/modules/translucentLightVolume"],
+    [
+      "packages/sdk-core/src/modules/reflectionCaptures",
+      "packages/sdk-core/src/modules/cubeCaptures"
+    ],
+    [
+      "packages/sdk-core/src/modules/translucencyVolume",
+      "packages/sdk-core/src/modules/translucentLightVolume"
+    ],
     ["packages/sdk-core/src/modules/worldPartition", "packages/sdk-core/src/modules/worldGrid"],
-    ["packages/sdk-core/src/scene/heterogeneousVolume", "packages/sdk-core/src/scene/densityVolume"],
+    [
+      "packages/sdk-core/src/scene/heterogeneousVolume",
+      "packages/sdk-core/src/scene/densityVolume"
+    ],
     ["packages/sdk-core/src/scene/localFog", "packages/sdk-core/src/scene/fogSphere"],
     ["packages/sdk-core/src/scene/reflectionCapture", "packages/sdk-core/src/scene/cubeCapture"],
     ["packages/sdk-core/src/world/camera/cine", "packages/sdk-core/src/world/camera/film"],
@@ -245,15 +351,6 @@
         ["PhysicalPool", "PagePool"],
         ["PHYSICAL_POOL", "PAGE_POOL"],
         ["physical pool", "page pool"]
-      ]
-    },
-    {
-      "term": "page table",
-      "forms": [
-        ["pageTable", "pageMap"],
-        ["PageTable", "PageMap"],
-        ["PAGE_TABLE", "PAGE_MAP"],
-        ["page table", "page map"]
       ]
     },
     {
@@ -614,36 +711,160 @@
     }
   ],
   "public": [
-    { "kind": "module", "from": "pawn", "to": "avatar" },
-    { "kind": "module", "from": "worldPartition", "to": "worldGrid" },
-    { "kind": "module", "from": "translucencyVolume", "to": "translucentLightVolume" },
-    { "kind": "module", "from": "reflectionCaptures", "to": "cubeCaptures" },
-    { "kind": "module", "from": "lightFunctions", "to": "lightPatterns" },
-    { "kind": "setting family", "from": "surfaceCache", "to": "surfaceAtlas" },
-    { "kind": "setting family", "from": "globalDistanceField", "to": "worldField" },
-    { "kind": "setting family", "from": "distanceFieldOcclusion", "to": "fieldOcclusion" },
-    { "kind": "setting family", "from": "meshDistanceFieldTrace", "to": "meshFieldTrace" },
-    { "kind": "setting family", "from": "translucencyVolume", "to": "translucentLightVolume" },
-    { "kind": "setting family", "from": "translucencyGi", "to": "translucentBounce" },
-    { "kind": "setting family", "from": "heterogeneousVolumeRendering", "to": "densityVolumeRendering" },
-    { "kind": "setting family", "from": "customDepth", "to": "markedDepth" },
-    { "kind": "setting family", "from": "lightFunction", "to": "lightPattern" },
-    { "kind": "setting family", "from": "singleLayerWater", "to": "thinWater" },
-    { "kind": "setting family", "from": "volumetricLightmap", "to": "bakedLightVolume" },
-    { "kind": "setting family", "from": "reflectionCapture", "to": "cubeCapture" },
-    { "kind": "setting key", "from": "screenProbeReferenceMode", "to": "viewProbeExactMode" },
-    { "kind": "setting key", "from": "irradianceFieldShortRangeAORadius", "to": "diffuseGridNearOcclusionRadius" },
-    { "kind": "setting key", "from": "shadowMaxPhysicalPages", "to": "shadowMaxPoolPages" },
-    { "kind": "SDK export", "from": "ScreenProbeLevel", "to": "ViewProbeLevel" },
-    { "kind": "SDK export", "from": "ScreenProbeFrameMetrics", "to": "ViewProbeFrameMetrics" },
-    { "kind": "SDK export", "from": "SurfaceCacheFrameMetrics", "to": "SurfaceAtlasFrameMetrics" },
-    { "kind": "SDK export", "from": "VirtualShadowMapView", "to": "PagedShadowMapView" },
-    { "kind": "SDK export", "from": "MeshCardsSettingsWire", "to": "MeshPanelsSettingsWire" },
-    { "kind": "SDK export", "from": "MeshDistanceFieldSettingsWire", "to": "MeshFieldSettingsWire" },
-    { "kind": "SDK export", "from": "SimpleLightEntry", "to": "BasicLightEntry" },
-    { "kind": "SDK export", "from": "CineCamera", "to": "FilmCamera" },
-    { "kind": "SDK export", "from": "BlendSpace", "to": "BlendGrid" },
-    { "kind": "SDK export", "from": "MaterialFunction", "to": "MaterialPart" },
-    { "kind": "SDK export", "from": "SpringArmSettings", "to": "ArmCameraSettings" }
+    {
+      "kind": "module",
+      "from": "pawn",
+      "to": "avatar"
+    },
+    {
+      "kind": "module",
+      "from": "worldPartition",
+      "to": "worldGrid"
+    },
+    {
+      "kind": "module",
+      "from": "translucencyVolume",
+      "to": "translucentLightVolume"
+    },
+    {
+      "kind": "module",
+      "from": "reflectionCaptures",
+      "to": "cubeCaptures"
+    },
+    {
+      "kind": "module",
+      "from": "lightFunctions",
+      "to": "lightPatterns"
+    },
+    {
+      "kind": "setting family",
+      "from": "surfaceCache",
+      "to": "surfaceAtlas"
+    },
+    {
+      "kind": "setting family",
+      "from": "globalDistanceField",
+      "to": "worldField"
+    },
+    {
+      "kind": "setting family",
+      "from": "distanceFieldOcclusion",
+      "to": "fieldOcclusion"
+    },
+    {
+      "kind": "setting family",
+      "from": "meshDistanceFieldTrace",
+      "to": "meshFieldTrace"
+    },
+    {
+      "kind": "setting family",
+      "from": "translucencyVolume",
+      "to": "translucentLightVolume"
+    },
+    {
+      "kind": "setting family",
+      "from": "translucencyGi",
+      "to": "translucentBounce"
+    },
+    {
+      "kind": "setting family",
+      "from": "heterogeneousVolumeRendering",
+      "to": "densityVolumeRendering"
+    },
+    {
+      "kind": "setting family",
+      "from": "customDepth",
+      "to": "markedDepth"
+    },
+    {
+      "kind": "setting family",
+      "from": "lightFunction",
+      "to": "lightPattern"
+    },
+    {
+      "kind": "setting family",
+      "from": "singleLayerWater",
+      "to": "thinWater"
+    },
+    {
+      "kind": "setting family",
+      "from": "volumetricLightmap",
+      "to": "bakedLightVolume"
+    },
+    {
+      "kind": "setting family",
+      "from": "reflectionCapture",
+      "to": "cubeCapture"
+    },
+    {
+      "kind": "setting key",
+      "from": "screenProbeReferenceMode",
+      "to": "viewProbeExactMode"
+    },
+    {
+      "kind": "setting key",
+      "from": "irradianceFieldShortRangeAORadius",
+      "to": "diffuseGridNearOcclusionRadius"
+    },
+    {
+      "kind": "setting key",
+      "from": "shadowMaxPhysicalPages",
+      "to": "shadowMaxPoolPages"
+    },
+    {
+      "kind": "SDK export",
+      "from": "ScreenProbeLevel",
+      "to": "ViewProbeLevel"
+    },
+    {
+      "kind": "SDK export",
+      "from": "ScreenProbeFrameMetrics",
+      "to": "ViewProbeFrameMetrics"
+    },
+    {
+      "kind": "SDK export",
+      "from": "SurfaceCacheFrameMetrics",
+      "to": "SurfaceAtlasFrameMetrics"
+    },
+    {
+      "kind": "SDK export",
+      "from": "VirtualShadowMapView",
+      "to": "PagedShadowMapView"
+    },
+    {
+      "kind": "SDK export",
+      "from": "MeshCardsSettingsWire",
+      "to": "MeshPanelsSettingsWire"
+    },
+    {
+      "kind": "SDK export",
+      "from": "MeshDistanceFieldSettingsWire",
+      "to": "MeshFieldSettingsWire"
+    },
+    {
+      "kind": "SDK export",
+      "from": "SimpleLightEntry",
+      "to": "BasicLightEntry"
+    },
+    {
+      "kind": "SDK export",
+      "from": "CineCamera",
+      "to": "FilmCamera"
+    },
+    {
+      "kind": "SDK export",
+      "from": "BlendSpace",
+      "to": "BlendGrid"
+    },
+    {
+      "kind": "SDK export",
+      "from": "MaterialFunction",
+      "to": "MaterialPart"
+    },
+    {
+      "kind": "SDK export",
+      "from": "SpringArmSettings",
+      "to": "ArmCameraSettings"
+    }
   ]
 }

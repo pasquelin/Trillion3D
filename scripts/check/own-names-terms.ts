@@ -108,6 +108,12 @@ export type Allowed = { file: string; line?: RegExp }
 const GUARD = /unreal\|epic/i
 
 export const ALLOWED: readonly Allowed[] = [
+  // The rename that takes those names out spells each one it replaces: its map, its tests and the
+  // patterns that find the engine's citations.
+  { file: 'scripts/rename/own-names-map.json' },
+  { file: 'scripts/rename/rename-own-names.test.ts' },
+  { file: 'scripts/rename/rename-regions.ts' },
+  { file: 'scripts/rename/rename-text.ts' },
   // A licence's own identifier, which names its vendor: the audit must read it as written.
   { file: 'scripts/release/asset-license-audit.ts', line: /quixel-epic-engine/ },
   // Each test below asserts that no product name reaches the text of a generated shader, so its
