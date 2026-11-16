@@ -100,7 +100,9 @@ export function releaseVsmHairProjection(res: VsmResources) {
   HAIR_STATES.delete(res)
 }
 
-/** Frees what a context holds on the device: its lists and its dummy target. */
+/** Frees what a context holds on the device at once — its lists, its dummy target, its zero bias
+ *  and its atlas whole —: the set was retired with these bytes declared (`retireEngineVsm`), and is
+ *  let go once no image binds it, so nothing of it is retired a second time. */
 function vsmReleaseContext(ctx: VsmRenderContext) {
   for (const buffer of Object.values(ctx.buffers)) buffer?.destroy()
   ctx.targetTexture.destroy()

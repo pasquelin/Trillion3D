@@ -143,6 +143,11 @@ export interface AtlasRaster {
   /** The render passes' descriptors by layer — the clear's and each raster call's (`CALLS`) —, made the first time a
    *  layer is drawn, the layer's view set at each frame. */
   descriptors: Record<'clear' | AtlasCall, GPURenderPassDescriptor[]>
+  /** Its texture and second sort's buffers retired, each with its own bytes: a context made again
+   *  during an image whose commands may still bind them (`vsmRenderContext`). */
+  retire(): void
+  /** Its texture and second sort's buffers destroyed at once: the set they belong to was retired
+   *  whole, its bytes declared there (`retireEngineVsm`), and is let go after the image. */
   destroy(): void
 }
 
@@ -312,10 +317,19 @@ export function createAtlasRaster(
     copyOut: new Map(),
     groups: vsmFrameSetHeld<AtlasGroups>(),
     descriptors: { clear: [], first: [], second: [] },
+    retire() {
+      if (atlas.texture) retire(device, atlas.texture.texture)
+      atlas.texture = undefined
+      retireSortBuffers(atlas)
+    },
     destroy() {
       atlas.texture?.texture.destroy()
       atlas.texture = undefined
-      destroySortBuffers(atlas)
+      const sort = atlas.sortBuffers
+      atlas.sortBuffers = undefined
+      sort?.sorted.destroy()
+      sort?.counts.destroy()
+      sort?.draws.destroy()
     },
   }
   return atlas
@@ -380,7 +394,7 @@ function sortPipes(atlas: AtlasRaster, buckets: number, layers: number) {
 function sortBuffersFor(atlas: AtlasRaster, sortedBytes: number, buckets: number) {
   const held = atlas.sortBuffers
   if (held && held.sortedBytes >= sortedBytes && held.buckets >= buckets) return held
-  destroySortBuffers(atlas)
+  retireSortBuffers(atlas)
   const make = (label: string, size: number, usage: number) =>
     atlas.device.createBuffer({ label: `${LABEL}.${label}`, size, usage })
   return (atlas.sortBuffers = {
@@ -400,11 +414,14 @@ function sortBuffersFor(atlas: AtlasRaster, sortedBytes: number, buckets: number
   })
 }
 
-function destroySortBuffers(atlas: AtlasRaster) {
+/** The second sort's buffers retired, each with its own bytes: the passes of this encoder may still
+ *  name them, so they are destroyed after the frame's submit. */
+function retireSortBuffers(atlas: AtlasRaster) {
   const held = atlas.sortBuffers
   if (!held) return
-  // The passes of this encoder may still name them: destroyed after the frame's submit.
-  for (const b of [held.sorted, held.counts, held.draws]) retire(atlas.device, b)
+  retire(atlas.device, held.sorted)
+  retire(atlas.device, held.counts)
+  retire(atlas.device, held.draws)
   atlas.sortBuffers = undefined
 }
 
