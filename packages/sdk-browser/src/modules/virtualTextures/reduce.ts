@@ -12,8 +12,8 @@
  */
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { feedbackStrideOf, type WebgpuTileFeedback } from './feedback.ts'
-import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
+import { feedbackStrideOf, type WebgpuTileFeedback } from '../../materials/virtual/feedback.ts'
+import type { WebgpuTileAtlas } from '../../materials/virtual/atlas/atlasTypes.ts'
 import { GATHER_WGSL, REDUCE_WGSL, REDUCE_WORKGROUP } from './reduceWgsl.ts'
 import { chainReady, started } from '../../lighting/deferred/fullscreen.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
@@ -28,7 +28,7 @@ import {
 
 const PASS: GPUComputePassDescriptor = { label: TEXTURE_FEEDBACK_REDUCE_PASS }
 
-/** Where the reduction stamps the places its pixels read (`stampWgsl.ts`): the clock, and the
+/** Where the reduction stamps the places its pixels read (`../../materials/virtual/stampWgsl.ts`): the clock, and the
  *  colour then the data atlas — its table and its places' words. */
 type TileStamp = {
   clock: number

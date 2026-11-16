@@ -17,7 +17,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 
 /**
  * Virtual-texture image feedback: the rank of the tile a pixel ASKS for, posted in the image's
- * feedback target and reduced to counters by a compute pass (`reduce.ts`) for one pixel in
+ * feedback target and reduced to counters by a compute pass (`../../modules/virtualTextures/reduce.ts`) for one pixel in
  * 256. Level and address are those of the read — the default one, or `${k}Footprint` when
  * `sampled` (`atlas/atlasReadWgsl.ts`) —, the texture's transform and addressing included: what a pixel
  * asks is what it reads. An anisotropic read
@@ -64,7 +64,7 @@ fn ${k}RequestIndex(slot:u32,uv:vec2f,ddx:vec2f,ddy:vec2f,next:bool,along:u32,an
  * THE ONE STRIDE RULE of the feedback: the pixels that speak an image are one per square of
  * `feedbackStride(word)` pixels, at `feedbackOffset(word)` in it — `FEEDBACK_STRIDE` squares at the
  * image's phase, or squares of one pixel, every pixel, during a convergence (`FEEDBACK_EVERY`).
- * The request reads it (`feedbackPhase`), the reduction walks it (`reduceWgsl.ts`) and the CPU
+ * The request reads it (`feedbackPhase`), the reduction walks it (`../../modules/virtualTextures/reduceWgsl.ts`) and the CPU
  * sizes the reduction by it (`feedbackStrideOf`).
  */
 export const FEEDBACK_STRIDE_WGSL = wgslBlock(

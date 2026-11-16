@@ -4,7 +4,7 @@
 // one the first row gathered.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shaderRun } from '../texture/shaderRun.fixture.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { GATHER_WGSL } from './reduceWgsl.ts'
 

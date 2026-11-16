@@ -142,7 +142,7 @@ type Pressed = Record<'color' | 'data', readonly PoolLane[]>
  * absorbed — and again at each image it is still short. A growth the device or the budget refuses
  * keeps the pool in place and waits as every refusal does (`TexturePools.refusal`). One growth at
  * a time, queued behind the layers' and the lanes' (`queueTableGrowth`). Returns the growth in
- * flight, which a pose barrier waits for (`../../materials/virtual/converge.ts`).
+ * flight, which a pose barrier waits for (`../../modules/virtualTextures/converge.ts`).
  */
 export function followTexturePressure(rt: WebgpuPagesRuntime) {
   const { setup, vis, run } = rt,

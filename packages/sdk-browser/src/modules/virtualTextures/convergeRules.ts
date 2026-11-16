@@ -7,7 +7,7 @@ const CONVERGE_LIMIT = 64
 export const convergeBound = (phases: number) => CONVERGE_LIMIT + 2 * phases
 
 /** Images in a row that hear every pixel's missing picks: a convergence image asks them on every
- *  other row, the rows swapping each image (`feedbackMissing`, `requestWgsl.ts`). */
+ *  other row, the rows swapping each image (`feedbackMissing`, `../../materials/virtual/requestWgsl.ts`). */
 const ROWS_HEARD = 2
 
 /**

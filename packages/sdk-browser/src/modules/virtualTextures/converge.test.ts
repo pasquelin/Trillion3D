@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MAP_CHOICES, PICK_BLENDS, PICK_TAPS } from './pickCounts.ts'
+import { MAP_CHOICES, PICK_BLENDS, PICK_TAPS } from '../../materials/virtual/pickCounts.ts'
 import {
   FEEDBACK_EVERY,
   FEEDBACK_MISSING,
@@ -10,9 +10,9 @@ import {
   PICK_SHIFT,
   createWebgpuTileFeedback,
   feedbackStrideOf,
-} from './feedback.ts'
+} from '../../materials/virtual/feedback.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { TILE_REQUEST_WGSL } from './requestWgsl.ts'
+import { TILE_REQUEST_WGSL } from '../../materials/virtual/requestWgsl.ts'
 import { SHADE_REQUEST_WGSL } from '../../visibility/shader/request.ts'
 import { blendRequestWgsl } from '../../blend/requestWgsl.ts'
 import {
@@ -129,7 +129,7 @@ test('a page made resident after the last drain image draws one more image', () 
 
 // A convergence image named, on every pixel, the first missing pick: a pixel never posted the
 // resident tiles it reads, so a surface whose normal tile was missing everywhere left its base
-// tile unstamped (`stampWgsl.ts`), and the GPU's queue gave it up while the image read it. The
+// tile unstamped (`../../materials/virtual/stampWgsl.ts`), and the GPU's queue gave it up while the image read it. The
 // asking rows now alternate with rows that post their own read, swapping each image.
 test('a convergence image asks the missing picks on every other row and posts the read on the others', () => {
   assert.ok(

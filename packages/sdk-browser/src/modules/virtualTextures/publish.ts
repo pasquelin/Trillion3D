@@ -1,20 +1,20 @@
-import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
-import type { WebgpuTileFeedback } from './feedback.ts'
+import type { WebgpuTileAtlas } from '../../materials/virtual/atlas/atlasTypes.ts'
+import type { WebgpuTileFeedback } from '../../materials/virtual/feedback.ts'
 import { createWebgpuTileReduce } from './reduce.ts'
-import { createTileEvictions } from './evictSort.ts'
+import { createTileEvictions } from '../../materials/virtual/evictSort.ts'
 
 /**
  * What an image's feedback leaves with: the target where its pixels posted their requests — when a
  * pass wrote it — reduced to counters for the phase, the place each asked tile's entry names
- * stamped at the clock (`stampWgsl.ts`), the lane pools short of free places ranked on those
- * stamps (`evictSort.ts`), and the list and the queues copied to one readback. The clock advances
- * one an image: an arrival flushed before it is used at it (`slotUse.ts`).
+ * stamped at the clock (`../../materials/virtual/stampWgsl.ts`), the lane pools short of free places ranked on those
+ * stamps (`../../materials/virtual/evictSort.ts`), and the list and the queues copied to one readback. The clock advances
+ * one an image: an arrival flushed before it is used at it (`../../materials/virtual/slotUse.ts`).
  */
 export function createTilePublish(
   device: GPUDevice,
   feedback: WebgpuTileFeedback,
   atlases: readonly WebgpuTileAtlas[],
-  /** The clock every seat on the pages stamps at (`./streamer/residency.ts`): a place read by
+  /** The clock every seat on the pages stamps at (`../../materials/virtual/streamer/residency.ts`): a place read by
    *  any of their images is read at it. */
   stamp = { clock: 1, atlases },
 ) {

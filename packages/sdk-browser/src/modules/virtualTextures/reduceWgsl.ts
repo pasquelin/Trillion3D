@@ -1,16 +1,16 @@
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { FEEDBACK_STRIDE_WGSL } from './requestWgsl.ts'
-import { TILE_STAMP_WGSL } from './stampWgsl.ts'
+import { FEEDBACK_STRIDE_WGSL } from '../../materials/virtual/requestWgsl.ts'
+import { TILE_STAMP_WGSL } from '../../materials/virtual/stampWgsl.ts'
 
 /** Phase pixels on one side of a workgroup of the reduction (`reduce.ts`). */
 export const REDUCE_WORKGROUP = 8
 
 /** The reduction: a pixel adds one to the counter of the tile it asks, and the pixel that finds it
- *  at zero stamps the place that tile's entry names as used this clock (`stampWgsl.ts`) — before
+ *  at zero stamps the place that tile's entry names as used this clock (`../../materials/virtual/stampWgsl.ts`) — before
  *  the list's cap: a tile past it is read all the same — then lists the tile, if the list has room
  *  — else the counter is zeroed again, so that no tile is left counted and unlisted. The list is
- *  the feedback's (`feedback.ts`): its first word counts the listed tiles, `uni.cap` ranks follow. */
+ *  the feedback's (`../../materials/virtual/feedback.ts`): its first word counts the listed tiles, `uni.cap` ranks follow. */
 export const REDUCE_WGSL = wgslProgram(
   `struct ReduceUni{size:vec2u,feedback:u32,cap:u32,clock:u32,}
 @group(0) @binding(0) var requests:texture_2d<u32>;

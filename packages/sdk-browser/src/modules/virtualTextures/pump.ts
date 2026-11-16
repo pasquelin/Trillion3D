@@ -1,13 +1,13 @@
 import type { FrameClock } from '../../geometry/integration/frameBudget.ts'
-import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
-import type { createTileSources } from './sources/sources.ts'
+import type { WebgpuTileAtlas } from '../../materials/virtual/atlas/atlasTypes.ts'
+import type { createTileSources } from '../../materials/virtual/sources/sources.ts'
 import type { createTileRequests, TileRequest } from './requests.ts'
-import type { TileCounters } from './counters.ts'
-import type { TileTexture } from './tileTexture.ts'
-import type { createResidencyBias } from './residencyBias.ts'
+import type { TileCounters } from '../../materials/virtual/counters.ts'
+import type { TileTexture } from '../../materials/virtual/tileTexture.ts'
+import type { createResidencyBias } from '../../materials/virtual/residencyBias.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 
-/** What a tile pass reads: the streamer's parts (`./streamer/streamer.ts`). */
+/** What a tile pass reads: the streamer's parts (`../../materials/virtual/streamer/streamer.ts`). */
 type PumpParts = {
   device: GPUDevice
   clock: FrameClock
@@ -25,7 +25,7 @@ type PumpParts = {
   onFailure: (phase: string, error: unknown) => void
   /** Said once by a pass that landed a colour tile. */
   onColorChanged: () => void
-  /** The seat whose passes these are, on pages several sessions read (`./streamer/residency.ts`):
+  /** The seat whose passes these are, on pages several sessions read (`../../materials/virtual/streamer/residency.ts`):
    *  its feedback frames are its own clock. */
   seat?: object
 }

@@ -1,6 +1,6 @@
 /** The most tiles one image lists: more than a pool serves in an image, and the readback they make
  *  stays the same whatever the textures the scene wears. A tile past it speaks again at the next
- *  phase — its place stamped all the same (`reduceWgsl.ts`). */
+ *  phase — its place stamped all the same (`../../modules/virtualTextures/reduceWgsl.ts`). */
 const FEEDBACK_HITS = 16384
 
 /** One generation of buffers: `count` counters and the list its ring takes are copied from. */

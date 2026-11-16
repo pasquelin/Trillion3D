@@ -1,10 +1,10 @@
-// The texture feedback on Dawn (`materials/virtual/feedback.ts`, `reduce.ts`): a target of requested tile
+// The texture feedback on Dawn (`materials/virtual/feedback.ts`, `modules/virtualTextures/reduce.ts`): a target of requested tile
 // ranks reduced to counters, each tile listed once and gathered into the list that is read back.
 import {
   createWebgpuTileFeedback,
   FEEDBACK_EVERY,
 } from '../../../packages/sdk-browser/src/materials/virtual/feedback.ts'
-import { createWebgpuTileReduce } from '../../../packages/sdk-browser/src/materials/virtual/reduce.ts'
+import { createWebgpuTileReduce } from '../../../packages/sdk-browser/src/modules/virtualTextures/reduce.ts'
 import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 
@@ -29,7 +29,7 @@ export async function run(kase: FeedbackCase) {
   const { entries, width, height, every, images } = kase
   const feedback = createWebgpuTileFeedback(device, entries)
   const reduce = createWebgpuTileReduce(device)
-  // The frame encodes the reduction only once its pipelines are compiled (`publish.ts`).
+  // The frame encodes the reduction only once its pipelines are compiled (`modules/virtualTextures/publish.ts`).
   if (!reduce.ready()) await pipelinesSettled(device)
   if (!reduce.ready()) throw new Error('the reduction did not compile')
   const target = device.createTexture({

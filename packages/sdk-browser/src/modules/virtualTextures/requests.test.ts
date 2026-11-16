@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTileRequests, type TileWanted } from './requests.ts'
-import { createTileCounters } from './counters.ts'
+import { createTileCounters } from '../../materials/virtual/counters.ts'
 
 /** An atlas of `entries` streamed tiles, none resident, keyed by the feedback index it is given —
  *  a real page table subtracts its own offset first —, each served at `served` by its ancestor,
