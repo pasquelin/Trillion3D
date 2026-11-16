@@ -1,8 +1,9 @@
 // A view's heterogeneous volumes let go (`releaseViewVolumes`) retire each buffer and texture it
 // held — and, with the scene's last view, the scene's stand-ins and frames uploaded — one at a
 // time on its device: the budget counts their bytes given back at once, though they stand until
-// the image that may name them settled. A scene's part idle past its delay is dropped with the
-// session's read of the file (`dropIdleScene`).
+// the image that may name them settled. The module's stop retires the scene's GPU part though a
+// capture the walk of the views does not reach holds it (`releaseSessionVolumes`), and a scene's
+// part idle past its delay is dropped with the session's read of the file (`dropIdleScene`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -14,6 +15,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import {
   dropIdleScene,
+  releaseSessionVolumes,
   releaseViewVolumes,
   sceneOf,
   states,
@@ -80,6 +82,30 @@ function sessionOf() {
   } as unknown as WebgpuPagesRuntime
   return { device, rt, forgets: () => forgets }
 }
+
+test("the module's stop retires the scene's GPU part though a capture aside still holds it", () => {
+  const { device, rt } = sessionOf()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 1_000_000 })
+  const scene = sceneOf(rt, device)
+  // A capture drawn aside, neither the drawn view nor a kept one: the walk of the views misses it.
+  scene.holders.add(viewKey({}))
+  const texture = () =>
+    device.createTexture({
+      size: { width: 4, height: 4 },
+      format: 'rgba16float',
+      usage: GPUTextureUsage.TEXTURE_BINDING,
+    })
+  scene.stand = texture()
+  scene.uploads.set('a:0', {
+    gpu: { pageTable: texture(), tiles: [texture()] },
+  } as never)
+  assert.ok(ledger.bytes > 0)
+  const image = openEncoder(device, () => device.createCommandEncoder())
+  assert.equal(releaseSessionVolumes(rt), true)
+  assert.deepEqual([scene.uploads.size, scene.stand], [0, undefined], "the scene's part let go")
+  destroyRetired(device, image)
+  assert.equal(ledger.bytes, 0, 'every texture given back')
+})
 
 test("a scene's part idle past its delay is dropped with the session's read of its file", () => {
   const { device, rt, forgets } = sessionOf()
