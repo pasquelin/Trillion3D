@@ -10,6 +10,7 @@ import { DEFORMATION_MODULE } from './deformation/engine.ts'
 import { DISPLACEMENT_MODULE } from './displacement/engine.ts'
 import { EFFECTS_MODULE } from './effects/engine.ts'
 import { FOG_MODULE } from './fog/engine.ts'
+import { FOLIAGE_MODULE } from './foliage/engine.ts'
 import { GUIDES_MODULE } from './guides/engine.ts'
 import { HAIR_MODULE } from './hair/engine.ts'
 import { LIGHT_FUNCTIONS_MODULE } from './lightFunctions/engine.ts'
@@ -63,6 +64,7 @@ export const ENGINE_MODULES = Object.freeze([
   DISPLACEMENT_MODULE,
   VIRTUAL_TEXTURES_MODULE,
   BAKED_LIGHT_MODULE,
+  FOLIAGE_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */

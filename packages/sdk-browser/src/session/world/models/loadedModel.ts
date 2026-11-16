@@ -31,7 +31,8 @@ import type { RagdollAsset } from '../../../../../sdk-core/src/physics/ragdoll/e
 import type { Ragdoll, RagdollOptions } from '../../../physics/ragdoll/engine.ts'
 import { families } from '../../host/families.ts'
 import type { ModelCell } from './modelCellRead.ts'
-import type { ModelSurface } from '../../../modules/foliage/modelSurface.ts'
+import type { ModelSurface } from '../../../modules/foliage/engine.ts'
+import { foliageStateOf, refuseFoliageOff } from '../../../modules/foliage/world/engine.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions, nor the ragdoll its tables
@@ -146,6 +147,9 @@ export type ModelImage =
 /** How many models of each record stand (`modelsStanding`). */
 const standing = new WeakMap<ModelRecord, number>()
 
+/** What a refusal calls a model's surface read (`surface`). */
+const SURFACE_READ = 'model.surface()'
+
 /** `index`, an image of `record` — the `image` of an entry of its manifest's `texturePreviews` —,
  *  refused by name (`UNKNOWN_IMAGE`) when it is none. */
 function knownImage(record: ModelRecord, index: number) {
@@ -225,11 +229,23 @@ export class LoadedModel extends Object3D {
    * for `world.raycastNow` and `world.overlapNow`, which test it at once. Its code is a family of its
    * own, fetched on the first call. Refused (`MODEL_SURFACE`) for a model compiled with no cook,
    * cooked before its tiles held their surfaces, or whose every placement was destroyed before the
-   * read was through.
+   * read was through; refused (`MODULE_OFF`) while the foliage module of the world whose scene
+   * holds it is off — before its code is fetched, as its code arrives, and where the module's stop
+   * cut the read short (a model under no world's scene is read whatever any world says).
    * @example const { positions, indices } = await rock.surface() // the triangles a fill covers
    */
-  surface(): Promise<ModelSurface> {
-    return families.modelSurface.load().then(({ modelSurface }) => modelSurface(this))
+  async surface(): Promise<ModelSurface> {
+    const refuseOff = () => refuseFoliageOff(SURFACE_READ, foliageStateOf(this))
+    refuseOff()
+    const { modelSurface } = await families.modelSurface.load()
+    refuseOff()
+    try {
+      return await modelSurface(this)
+    } catch (error) {
+      // The module's stop cut the read short (`releaseSurface`): its refusal names the switch.
+      refuseOff()
+      throw error
+    }
   }
   /** Its material slots by rank — each table material one of its meshes wears, with its name —
    *  and what this placement wears in each (`setMaterial`), `null` for its file's. */

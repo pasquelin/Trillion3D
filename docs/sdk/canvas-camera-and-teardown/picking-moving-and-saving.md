@@ -88,7 +88,11 @@ mesh's triangles. A mesh's surface is its collision cut, within its measured tol
 drawn; a regular grid's, the grid as drawn; a node drawing through a skin places none. The nodes
 stand where the file put them. Its code is a family of its own (`modelSurface`), fetched by the
 first call; a model compiled with no cook, or cooked before its tiles held their surfaces (physics
-cook stage 13), is refused (`MODEL_SURFACE`).
+cook stage 13), is refused (`MODEL_SURFACE`). The surfaces and the queries at once below are the
+foliage module's ([Engine modules](../modules.md), `foliage`, on by default): while a world's
+foliage is off, `model.surface()` of a model under its scene, `world.raycastNow` and
+`world.overlapNow` are refused (`MODULE_OFF`), nothing fetched, and the surfaces its models held
+are let go — read them again once it runs.
 
 Then, at once, against every surface held:
 

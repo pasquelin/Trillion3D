@@ -287,4 +287,13 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The foliage — the placement's surfaces and queries at once, and the copies that scale with the
+  // world's foliage density —: its code the `modelSurface` family. Its doors the core's
+  // (`engine.ts`: the queries' inputs and the types), the module's word (`world/`) and its life in a
+  // world (`life/`); tests read the rest through the kit.
+  {
+    name: 'foliage',
+    folders: ['packages/sdk-browser/src/modules/foliage/', 'packages/sdk-core/src/modules/foliage/'],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]

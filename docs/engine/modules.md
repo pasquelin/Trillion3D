@@ -6,7 +6,7 @@ post effects, the hardware benchmark, the guides, the path tracing, the browser 
 heterogeneous volumes, the decals, the subsurface scattering, the sampled lighting, the
 single-layer water, the GPU deformation, the ambient occlusion, the hair strands, the fog, the
 light profiles, the light functions, the automatic exposure, the rect light pictures, the
-displaced relief, the virtual textures' streaming, the baked light. Each
+displaced relief, the virtual textures' streaming, the baked light, the foliage. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -17,7 +17,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -52,7 +52,7 @@ ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules).
 The manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
 volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion,
-the hair, the fog, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light) runs from the world's creation, its start building and fetching nothing then, so a word
+the hair, the fog, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage) runs from the world's creation, its start building and fetching nothing then, so a word
 that switches it off stops it. A stop written while a session opens is honoured as it opens: no
 session was open to give back through, and the session's preparation made what the module held
 then. The
@@ -95,7 +95,7 @@ file unread, nothing of theirs on the GPU and no code fetched, the fog no volume
 fog volume drawn — the light buffer holding none —, nothing of theirs on the GPU and no code fetched,
 the height fog's analytic law drawn all the same, the light profiles no atlas, no profile file
 asked and no profile read held, every lamp shining as one with none, the light functions no atlas
-drawn, no program asked and no function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, no measure, buffer nor readback held and no code fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn and none of its programs asked, every rectangle shining as one that names no picture, the displacement nothing tessellated, no raster holding an instance and no code fetched, the displaced surfaces drawn flat and cast flat, the virtual textures no feedback written, read back nor heard, no tile read nor copied, no warm-up asked and no pool grown, every texture drawn from what its pages hold, the baked light no lightmap read from the cache nor made and none held, every reader of it answering black. What a page declared for it stays
+drawn, no program asked and no function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, no measure, buffer nor readback held and no code fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn and none of its programs asked, every rectangle shining as one that names no picture, the displacement nothing tessellated, no raster holding an instance and no code fetched, the displaced surfaces drawn flat and cast flat, the virtual textures no feedback written, read back nor heard, no tile read nor copied, no warm-up asked and no pool grown, every texture drawn from what its pages hold, the baked light no lightmap read from the cache nor made and none held, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, its code never fetched. What a page declared for it stays
 declared (the physics' bodies, joints and settings, the terrains' nodes and what was written into
 them, the sounds and what was asked of them,
 the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the scene's fog, its local fog volumes and the fog's settings, the lamps' profiles and the atlas's settings, the scene's exposure and the exposure's settings, the rectangles' pictures, the pictures the host registered and the atlas's settings, the displaced materials and the tessellation's settings, the textures the materials wear, the memory budgets and the texture filtering's settings, the cache's lightmap and its settings, the skeletons, morph weights, waves and soft bodies the
@@ -881,6 +881,31 @@ draw, which reads the temporal pass's matrix and so stands behind a door of its 
 `file/engine.ts` a session's (the reader of the cache's file and the read it opens with),
 `kit.fixture.ts` the samples' text for the sweep of every WGSL text.
 
+The foliage keeps it so (`modules/foliage/`, a life of its own, `createFoliageLife`): what a page
+places foliage with and draws it as — a compiled model's collision surface (`model.surface()`, its
+tree and file), the world's queries at once over the surfaces held and the copies of models'
+instances (`world.raycastNow`, `world.overlapNow`, the copies' index), what a brush places and
+tests its room by, and the copies that scale with the world's foliage density
+(`enableDensityScaling`, `foliageDensityScale`), the reference's foliage instances. The terrain's
+grass is no part of it: it is the terrain module's part `grass`, grown by `grassDensityScale`
+whatever the foliage says. Its code is the `modelSurface` family, fetched by the first
+`model.surface()`; the copies' data are the `modelCopies` family's, no module's, since every
+`object.instances` reads them. The module's word on a world is held by the world's settings, which
+the copies that scale with the density find their world by: its life turns it (`turnFoliage`) and
+writes those copies again (`densityTurned`, the copies' family's where it arrived), and one reader
+reads it (`foliageDrawnIn`), which the copies' rows and the queries' kept copies share
+(`densityIn`). Off, those copies are drawn none, as at a density of 0, the setting kept as written
+and each copy as declared; copies that scale with none draw whatever it says. A model's surface
+read is refused (`MODULE_OFF`) before its code is fetched, as its code arrives and where the stop
+cut it short, and the queries at once are refused too (`refuseFoliageOff`, over
+`world.modules.state('foliage')`); a model under no world's scene is read whatever any world says.
+The stop lets go of the surfaces the world's models hold (`releaseSurface`), a read on its way
+stopped. The copies' rows are their capacity, as hidden copies keep theirs: the stop gives back the
+surfaces, and the rows hold what they held, written none drawn. The start writes the copies again,
+drawn at the world's density, and `model.surface()` reads a surface anew. Its doors: `engine.ts`
+is the core's (the checks of a ray's and a box's inputs made at the call, and the types),
+`world/engine.ts` the module's word and the refusal, `life/engine.ts` its life in a world.
+
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
 the physics module's `start` and `stop` (`PhysicsLife`, `physics/worldPhysics.ts`) are the only
@@ -909,14 +934,16 @@ switch before their module: its word is their one switch, over the atlas's setti
 (`rectLightAtlas…`). The virtual textures had no switch before their module: its word is their
 one switch, the memory budgets and the texture filtering's settings staying the page's words on the
 pools' room and on how a tile is read. The baked light module is a switch over the
-`volumetricLightmap` setting, which a saved scene and the page wrote before it.
+`volumetricLightmap` setting, which a saved scene and the page wrote before it. The foliage module
+is a switch over the copies' `foliageDensityScale`, which a quality level and the page wrote before
+it, never in its place.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
 benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
 water, the deformation, the ambient occlusion, the hair, the fog, the light profiles, the light functions, the automatic exposure, the rect light pictures, the
-displacement, the virtual textures or the baked light, is off only where a word switches it off: a site that says nothing of it keeps its files).
+displacement, the virtual textures, the baked light or the foliage, is off only where a word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
 (`WORKERS`) and resources (`RESOURCES`, `build-bundle.ts`) it alone asks, named as those lists
@@ -976,7 +1003,9 @@ scene holds a displaced surface while its module runs and its `tessellation` set
 (`displacementWanted`); the virtual textures: none, as every textured scene's first image streams through the
 renderer, whose chunk holds their code, and the cooked levels and tails are the scene's own files;
 the baked light: none, as the frame reads the lightmap inside the renderer, whose chunk holds its
-code, and the cache's lightmap file is no build's.
+code, and the cache's lightmap file is no build's; the foliage: the `modelSurface` family, as a
+surface read is refused before it is fetched while the module is off, the copies' data staying the
+`modelCopies` family's, no module's.
 A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
@@ -993,7 +1022,7 @@ and `waterArrival.test.ts`, the deformation's `deformationModule.test.ts` and
 `fogModule.test.ts` and `fogArrival.test.ts`, the light profiles' `lightProfilesModule.test.ts`, the light functions' `lightFunctionsModule.test.ts`, the automatic exposure's `autoExposureModule.test.ts`, the rect light pictures' `rectLightPicturesModule.test.ts`, the displacement's
 `displacementModule.test.ts` and `displacementArrival.test.ts`, the virtual textures'
 `virtualTexturesModule.test.ts`, `virtualTexturesSeat.test.ts` and `virtualTexturesSession.test.ts`,
-the baked light's `bakedLightModule.test.ts`);
+the baked light's `bakedLightModule.test.ts`, the foliage's `foliageModule.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build

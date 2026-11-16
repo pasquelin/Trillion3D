@@ -47,6 +47,7 @@ export function worldMethods(parts: WorldParts) {
     runtime,
     mainRect,
     switches.guides,
+    () => parts.modules.page.state('foliage'),
   )
   // The orbit's pivot at a press, under the pointer, from the rays cast while it hovered
   // (`pointerPivot.ts`).
