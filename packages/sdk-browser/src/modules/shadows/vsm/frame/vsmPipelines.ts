@@ -4,7 +4,9 @@
 import { prepareDenoise } from '../denoise/denoisePass.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
+  maskLightsOf,
   planMapSettings,
+  setMoveHolding,
   vsmMapSettings,
 } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import {
@@ -52,7 +54,7 @@ import { castDiffStages } from '../../../../lighting/shadows/casters/castDiff.ts
 import { casterDecode } from '../../../../lighting/shadows/casters/casterFeed.ts'
 import { compileOf } from '../../../../lighting/shadows/vsm/passKit.ts'
 import { atlasStages, atlasTiers } from '../../classic/atlas/atlasRaster.ts'
-import { compiledOrSwapped } from '../../../../lighting/deferred/compileLedger.ts'
+import { compiledOrSwapped, firstImageShown } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 
 /**
@@ -285,8 +287,8 @@ const compiledFor = new WeakMap<VsmLayout, CompiledFor>()
  *  the images go on without the set's shadows, every view drawn, and the landing draws them again
  *  (`programLanded`), the set's frame whole from its first plan. Compiled pipelines stay so: nothing
  *  is looked up again for the same graphs and settings. `shadows` are the settings the frame plans
- *  with (`planMapSettings`: a set held for a move keeps its own), whose mask format its projection
- *  binds: a format changed alone swaps its pipelines in. */
+ *  with (`planMapSettings`: a set held for a move keeps its own, and a mask whose asked format
+ *  compiles keeps the format compiled, `followMaskLights`), whose mask format its projection binds. */
 export function framePipelinesCompiled(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -335,6 +337,58 @@ export function framePipelinesCompiled(
   }
   compiledFor.set(layout, made)
   return made.tiers
+}
+
+/**
+ * The lights a pixel's one-pass mask keeps that the frame of the set `vsm` plans with
+ * (`MaskLightsHold`, read by `planMapSettings`), followed before the plan reads its settings. A count
+ * the session asks of the mask format planned, or of one whose projection pipelines over `layout` are
+ * compiled, is planned at once — before the session's first image too, which waits for them; another
+ * format's pipelines are swapped in (`compiledOrSwapped`, their landing told) while the frames plan
+ * with the count of the format compiled: the masks keep the format their pipelines write and every
+ * light its shadow, and the image after the landing swaps the format and its pipelines together. A
+ * set held for a move plans with its own settings, the mask followed once it is swapped.
+ */
+export function followMaskLights(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  vsm: { readonly res: { readonly layout: VsmLayout } },
+) {
+  if (setMoveHolding(rt)) return
+  const session = vsmMapSettings(rt)
+  const asked = session.shadows.shadowOnePassProjectionMaxLightsPerPixel
+  const hold = maskLightsOf(rt.lights, asked)
+  const format = onePassMaskFormat(asked)
+  if (
+    format === onePassMaskFormat(hold.planned) ||
+    !firstImageShown(device) ||
+    maskFormatLanded(rt, device, vsm.res.layout, format)
+  ) {
+    hold.planned = asked
+    hold.maps = hold.from = undefined
+    return
+  }
+  // Made once a hold, at the count of the format compiled: the frames plan with it until the landing.
+  if (hold.from !== vsm || !hold.maps) {
+    const shadows = { ...session.shadows, shadowOnePassProjectionMaxLightsPerPixel: hold.planned }
+    hold.maps = { ...session, shadows }
+    hold.from = vsm
+  }
+}
+
+/** Whether the projection's pipelines over `layout` of the mask `format` are compiled; those that are
+ *  not are swapped in, their landing told (`compiledOrSwapped`). */
+function maskFormatLanded(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: VsmLayout,
+  format: MaskFormat,
+) {
+  const stages = vsmProjectionStages(device, layout, format)
+  let ready = true
+  for (const stage of stages)
+    ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
+  return ready
 }
 
 /** Every pipeline a frame over `layout` waits for or swaps in (`framePipelinesCompiled`): its passes'
