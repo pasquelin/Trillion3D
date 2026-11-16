@@ -61,7 +61,7 @@ export const FIELD_KINDS = {
     cloudFog: 'boolean',
     computeFogPerPixel: 'boolean',
     contactShadows: 'boolean',
-    translucencyLighting: ['forward', 'volume', 'volumetric', 'volumetricNonDirectional'],
+    litFrom: ['lights', 'volumeSurface', 'volumeMedium', 'volumeAmbient'],
     translucencyPass: ['beforeDepthOfField', 'afterDepthOfField', 'afterMotionBlur'],
     translucentLocalLightShadow: 'boolean',
     translucentLocalLightShadowQuality: 'number',
