@@ -187,6 +187,9 @@ export function createMeshFieldScene(
     /** The bind group entries of the scene's seven bindings from `first`, over the resources now:
      *  a pass with bindings of its own binds them beside its own, and makes its group again when `generation` moves. */
     bindEntries: (first: number) => sceneBindEntries(first, scene.gpu!, objects),
+    /** Starts the builds of the fields of `roots` cut at run time and places nothing
+     *  (`objectTracker.ts` `ask`): an image whose global field cannot place them yet. */
+    ask: (roots: readonly TrackedRoot[], epoch: number) => tracker.ask(roots, epoch),
     /** Brings the scene level with `frame` and encodes the GPU's asks on `encoder`. */
     update: (
       encoder: GPUCommandEncoder,

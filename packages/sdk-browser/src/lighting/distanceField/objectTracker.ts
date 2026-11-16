@@ -152,6 +152,10 @@ export function createObjectTracker(
   let lastCount = -1
   let lastEpoch = NaN
   let lastRevision = NaN
+  // The roots `ask` last walked: walked again where `sync` would read them again as a whole.
+  let askedRoots: readonly TrackedRoot[] | undefined
+  let askedCount = -1
+  let askedEpoch = NaN
   const written = createWrittenItems()
   // Each placement reads its root, a stand-in that of the world root it stands for (`standsFor`).
   const owners = (visit: (item: number, owner: number) => void) => {
@@ -191,6 +195,20 @@ export function createObjectTracker(
         resync(table, (root) => wantedOf(fields, runtime, root), roots, moving, maxRadius)
       }
       lastRevision = revision
+    },
+    /** Asks what `sync` would ask of `roots` — the field of each root cut at run time, its build
+     *  started the first time (`RuntimeField`) — and places nothing: what an image does while the
+     *  global field cannot place a field yet (`scene.ts`), so a build runs while its passes
+     *  compile, not from the image that can place it. A root a class move retired asks nothing, as
+     *  `sync` reads none; the same roots at the same `epoch` are not walked again. */
+    ask(roots: readonly TrackedRoot[], epoch: number) {
+      if (!runtime || (roots === askedRoots && roots.length === askedCount && epoch === askedEpoch))
+        return
+      askedRoots = roots
+      askedCount = roots.length
+      askedEpoch = epoch
+      for (let rank = 0; rank < roots.length; rank++)
+        if (!roots[rank].retired) wantedOf(fields, runtime, roots[rank])
     },
     ...frameTakes(table),
   }
