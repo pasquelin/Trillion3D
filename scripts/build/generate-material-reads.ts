@@ -46,15 +46,15 @@ import type { MaterialReads } from './types.ts'
 // A printed table, read off the engine's resolves, never written by hand.
 // jscpd:ignore-start
 /**
- * What each kind of material reads, as Unreal's material editor greys out the inputs its domain,
- * blend and shading model leave unused (\`IsPropertyActive\`, \`UMaterial::CanEditChange\`): each kind
+ * What each kind of material reads, given the inputs its domain, blend and shading model leave
+ * unused: each kind
  * (\`material.kind\`) with its row — the fields by name (\`fields()\`) and the maps that change what the
  * engine draws or simulates of what wears it in some state of the kind (\`MaterialKindReads\`) —, what
  * each shading model, each blend, both and a worn graph leave unread of that row, the fields that
  * stand for each output of a graph and the settings only a graph reads (\`graph\`), and what the API
  * takes that no kind draws, and why (\`notDrawn\`). A field a kind does not read is taken all the
- * same, by its member and by \`fields().set\`, kept and not drawn, as Unreal keeps the value of an
- * input it greys out — but a map its family never reads (a tone ramp, a matcap's colour map, an
+ * same, by its member and by \`fields().set\`, kept and not drawn,
+ * but a map its family never reads (a tone ramp, a matcap's colour map, an
  * unlit family's normal map), which a material refuses at the write (\`unreadMapRefusal\`). The
  * blend each \`blends\` key names is the one \`materialBlend\` gives the material.
  */

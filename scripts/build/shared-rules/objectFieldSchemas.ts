@@ -1,5 +1,5 @@
 // The schema of each field a form draws of the engine's objects (`OBJECT_DEFAULTS_SCHEMA.fields`,
-// `objectDefaults.ts`), as Unreal's reflection describes a property: its kind read from its
+// `objectDefaults.ts`): its kind read from its
 // declaration (`../../sdkApi/object-fields.ts`) — a colour three linear channels, a switch, a number,
 // a word and the names it takes, a fixed list of numbers, a set of named switches —, whether the
 // object may leave it unset, whether it is only read, its meaning, and the bounds of the rule the
