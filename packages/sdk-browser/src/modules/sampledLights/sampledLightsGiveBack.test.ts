@@ -16,6 +16,9 @@ import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixtu
 import { SAMPLED_LIGHTS_SLOT } from './engine.ts'
 import { loadSampledLightsCode } from './kit.fixture.ts'
 import { findRecord } from './release.ts'
+import { forgetSampledInputs } from './frame.ts'
+import { forgetVolumeFrame } from './volumeFrame.ts'
+import { forgetSampledHair } from './hairFrame.ts'
 import { sampledOfFrame } from './debug/state.ts'
 
 /** A lit session under the sun lit by the sampled lighting through its own setting (no world
@@ -88,6 +91,29 @@ test('a stop leaves the debug views no samples of the textures it gave back', as
     assert.ok(kept(), 'the samples kept for the debug views')
     assert.equal(backend.releasePassSlot('sampledLights'), true)
     assert.equal(kept(), false, 'none after the stop')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+// Fails where the stop leaves the records the session's images wrote for the sampled lighting: the
+// layers' inputs, the volumes' and the strands' records name the last image's textures and buffers
+// for as long as the session lives.
+test('a stop forgets the records its images wrote for the sampled lighting', async () => {
+  const served = servedFamily('sampledLights', loadSampledLightsCode)
+  served.open()
+  const session = sampledSession()
+  const { rt, backend } = session
+  try {
+    await backend.prepare()
+    await draw(backend, 3)
+    assert.equal(backend.releasePassSlot('sampledLights'), true)
+    assert.deepEqual(
+      [forgetSampledInputs(rt), forgetVolumeFrame(rt), forgetSampledHair(rt)],
+      [false, false, false],
+      'none left to forget',
+    )
   } finally {
     session.close()
     served.restore()
