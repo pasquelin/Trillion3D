@@ -1,5 +1,7 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { readLightProfileSetting } from '../../../../sdk-core/src/contracts/lightProfileOptions.ts'
+import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { createLightProfileAtlas, type LightProfileAtlas } from './profileAtlas.ts'
 import type { LightProfileResources } from '../../lighting/lightProfile/profileBindings.ts'
 import { lightProfileStandIn } from '../../lighting/lightProfile/profileStandIn.ts'
@@ -25,6 +27,15 @@ export interface LightProfileFrame {
 
 type Rt = WebgpuPagesRuntime
 
+/** Whether the light profiles module lets the session's lamps wear their profiles: the world's word, read live
+ *  (`EngineContext.lightProfilesGate`); absent — a session no world opened —, they do. The one reading the frame's step, the
+ *  lit programs' key (`profiledLights`) and the session's following of the word share. */
+const lightProfilesOn = (rt: Rt) => rt.context.lightProfilesGate?.drawn !== false
+
+/** The lights that wear a profile as the image draws them: the store's count (`profiled`), none while the module is off, so a
+ *  program is asked as for a scene that names no profile. */
+export const profiledLights = (rt: Rt) => (lightProfilesOn(rt) ? rt.lights.store.profiled : 0)
+
 const frameOf = (rt: Rt, device: GPUDevice) => {
   const held = rt.lights.lightProfile
   if (held) return held
@@ -43,11 +54,12 @@ const frameOf = (rt: Rt, device: GPUDevice) => {
  * The light profiles of an image, before the light buffer goes up: for the lights that name a profile
  * not yet held, its file asked of the cache (`EngineContext.lightProfileFile`; a host that registers its own
  * profiles has none to ask), then the atlas and the lights' slices brought up to date (`createLightProfileSync`). Nothing is
- * made, and no light is looked at, while the scene has no profiled light.
+ * made, and no light is looked at, while the scene has no profiled light, nor while the light profiles module is off
+ * (`lightProfilesOn`): nothing asked of the cache, no atlas, every lamp shining as one with no profile.
  */
 export function encodeLightProfiles(rt: Rt, device: GPUDevice) {
   const { store } = rt.lights
-  if (store.profiled === 0 && !rt.lights.lightProfile) return
+  if (!lightProfilesOn(rt) || (store.profiled === 0 && !rt.lights.lightProfile)) return
   const frame = frameOf(rt, device)
   const read = rt.context.lightProfileFile
   if (read && frame.requestedEpoch !== store.profileEpoch) {
@@ -108,4 +120,28 @@ export function lightProfileResources(rt: Rt): LightProfileResources | undefined
 export function releaseLightProfiles(rt: Rt) {
   rt.lights.lightProfile?.atlas.destroy()
   rt.lights.lightProfile = undefined
+}
+
+/** The module stopped: every lamp's slice let go (each shines as a lamp with no profile), then the atlas retired — destroyed at
+ *  once, outside any frame, where no encoder still names it — and the profiles read from the cache let go with the frame's record.
+ *  Whether the session held them. */
+function stopLightProfiles(rt: Rt) {
+  if (!rt.lights.lightProfile) return false
+  const { store } = rt.lights
+  for (let slot = 0; slot < store.count; slot++) store.assignLightProfile(slot, -1)
+  releaseLightProfiles(rt)
+  if (rt.gpu.device) destroyRetired(rt.gpu.device)
+  return true
+}
+
+/**
+ * The light profiles module turned, or the session opened under its word (`Engine.followLightProfiles`): the session follows
+ * it (`lightProfilesOn`). Off, what it holds of them given back (`stopLightProfiles`), its views drawn again once where it held
+ * some — the image a scene that names no profile draws —; on, its views drawn again once, the next image asking the files the
+ * lamps name and making the atlas anew, as a session's first. Whether its image may change: the module's life asks one then.
+ */
+export function followLightProfiles(rt: Rt) {
+  const changed = lightProfilesOn(rt) || stopLightProfiles(rt)
+  if (changed) settingsWritten(rt.context)
+  return changed
 }

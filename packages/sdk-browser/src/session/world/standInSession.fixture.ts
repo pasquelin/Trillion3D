@@ -15,6 +15,7 @@ import { worldPartsOf } from './session.ts'
  *  (`released`) and named (`said`, the effects' with the number of kinds given back, a row's by its
  *  family; a row whose code never arrived (`absent`) holds nothing), every start of a pass slot's
  *  module (`started`), every word of the deformation module it follows (`followed`, each answering
+ *  `held`), every turn of the light profiles module it follows (named `lightProfiles`, each answering
  *  `held`) and every image asked of it counted (`frames`); what else the world asks of it does
  *  nothing, and it is no promise. `open` false: no session is open — an opening under way — until
  *  `opened` puts the stand-in in and tells the world's modules, as a session the world opened does
@@ -61,6 +62,7 @@ export function standInWorld(
     },
     passSlotStarted: () => void told.started++,
     followDeformation: () => (told.followed++, told.held),
+    followLightProfiles: release('lightProfiles'),
   }
   const answers: Record<string | symbol, unknown> = {
     engine,

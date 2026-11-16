@@ -155,12 +155,13 @@ export const MODULES = [
     ],
     held: true,
   },
-  // The volumetric fog and the local fog volumes, behind the renderer's pass slots too, ahead of
-  // their descriptor: their code the `fog` family; their door the slots' row with the volume the
-  // code lends the renderer's encode of the fog; tests read the rest through the kit.
+  // The volumetric fog and the local fog volumes, behind the renderer's pass slots too: their code
+  // the `fog` family; their doors the slots' row with the volume the code lends the renderer's
+  // encode of the fog, and the world's word on their images (`world/`); tests read the rest
+  // through the kit.
   {
     name: 'fog',
-    folders: ['packages/sdk-browser/src/modules/fog/'],
+    folders: ['packages/sdk-browser/src/modules/fog/', 'packages/sdk-core/src/modules/fog/'],
     held: true,
   },
   // The browser compiler, its folder named in place: the native build writes its WebAssembly there
@@ -184,7 +185,8 @@ export const MODULES = [
     held: true,
   },
   // The hair strands — grooms drawn strand by strand —, behind the renderer's pass slots too: their
-  // code the `hair` family; their file's reader in the core named in place. Their doors the
+  // code the `hair` family; their file's format and parser in the core named in place (the
+  // session's reader of the file is `strandsLoad.ts`, behind `file/`). Their doors the
   // renderer's (`engine.ts`), the passes' that read a drawn view (`view/`) and its words
   // (`visibility/`), a session's reader of their file (`file/`), the ambient occlusion's pass over
   // them (`skyAo/`), the instruments' debug lines (`debugLines/`) and the world's word on their
@@ -195,6 +197,19 @@ export const MODULES = [
       'packages/sdk-browser/src/modules/hair/',
       'packages/sdk-core/src/hair/',
       'packages/sdk-core/src/modules/hair/',
+    ],
+    held: true,
+  },
+  // The light profiles, the atlas the lit programs read the lamps' IES shapes from: no pass of
+  // their own, their code riding with the renderer. Their doors the renderer's (`engine.ts`), a
+  // session's reader of the cache's profile files (`file/`) and the atlas's format and figures the
+  // lighting's stand-in and the debug views read (`atlas/`) and the world's word on their images
+  // (`world/`); the IES reader is the `lightProfile` family (`ies/iesCode.ts`).
+  {
+    name: 'lightProfiles',
+    folders: [
+      'packages/sdk-browser/src/modules/lightProfiles/',
+      'packages/sdk-core/src/modules/lightProfiles/',
     ],
     held: true,
   },

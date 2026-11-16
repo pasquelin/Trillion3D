@@ -37,7 +37,7 @@ import { dagWarningsDiagnostic } from '../../../sdk-core/src/contracts/dagWarnin
 import { createTextureCaches, type TextureCache } from '../materials/texture/textureCaches.ts'
 import { resolveDiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'
 import { declareImportedLights, loadImportedLights } from '../lighting/importedLights.ts'
-import { lightProfileReader } from '../lighting/lightProfile/profileFile.ts'
+import { lightProfileReader } from '../modules/lightProfiles/file/engine.ts'
 import type { EngineContext, Engine } from './engine/types.ts'
 import type { EngineFactory } from './engine/factory.ts'
 import type { ExplorerPageSources } from './pageSources.ts'
@@ -146,6 +146,8 @@ function optionContext(session: ExplorerSession) {
     waterGate: options.waterGate,
     ambientOcclusionGate: options.ambientOcclusionGate,
     hairGate: options.hairGate,
+    fogGate: options.fogGate,
+    lightProfilesGate: options.lightProfilesGate,
     geometryPoolBytes: options.geometryPoolBytes,
     // The settings declared by rule (`SETTING_FAMILIES`), each refused at the opening when of
     // another kind or out of range, as the world refuses them.

@@ -284,12 +284,28 @@ const slotTurned =
     if (on || held || !opened) session?.invalidate()
   }
 
+/** What the life of the light profiles module is told at each turn: the world's open session follows
+ *  the word (`Engine.followLightProfiles`) — off, every lamp's slice, the atlas and the profiles read
+ *  given back; on, its views drawn again — and is asked an image at every turn, but for a session
+ *  told as it `opened` while the module is off, which read the gate as it was prepared: asked one
+ *  only where it held some. A world being disposed releases nothing here: its session's close gives
+ *  it back. */
+const lightProfilesTurned =
+  (state: WorldState, runtime: () => WorldParts['runtime']) =>
+  (_on: boolean, opened = false) => {
+    if (state.disposed) return
+    const session = runtime().explorer
+    if (session?.engine.followLightProfiles() || !opened) session?.invalidate()
+  }
+
 /** The lives of the world's path tracer, of its heterogeneous volumes, of its decals, of its
  *  subsurface scattering, of its sampled lighting, of its single-layer water, of its ambient
  *  occlusion, of its hair strands and of its fog (`createSlotLife`), each over its gate
  *  (`pathTracingGate`, `volumesGate`, `decalsGate`, `subsurfaceGate`, `sampledLightsGate`,
  *  `waterGate`, `ambientOcclusionGate`, `hairGate`, `fogGate`), each turn told as a slot module's (`slotTurned`) — off
- *  also as a session opens after the stop (`SlotLife.opened`). */
+ *  also as a session opens after the stop (`SlotLife.opened`) —, and the life of its light
+ *  profiles over theirs (`lightProfilesGate`), each turn followed by the open session
+ *  (`lightProfilesTurned`). */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
@@ -315,6 +331,10 @@ const worldSlotLivesOf = (
   ),
   hair: createSlotLife(switches.held.hairGate, slotTurned(state, runtime, 'hair')),
   fog: createSlotLife(switches.held.fogGate, slotTurned(state, runtime, 'fog')),
+  lightProfiles: createSlotLife(
+    switches.held.lightProfilesGate,
+    lightProfilesTurned(state, runtime),
+  ),
 })
 
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
@@ -344,7 +364,7 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
  *  (`worldGuidesOf`), its deformation's (`worldDeformationOf`), its path tracer's, its volumes',
  *  its decals', its subsurface scattering's, its sampled lighting's, its water's, its ambient
- *  occlusion's, its hair strands' and its fog's (`worldSlotLivesOf`) among them —: a
+ *  occlusion's, its hair strands', its fog's and its light profiles' (`worldSlotLivesOf`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
 function modulesWithLives(
@@ -378,6 +398,7 @@ function modulesWithLives(
     ambientOcclusion: slots.ambientOcclusion,
     hair: slots.hair,
     fog: slots.fog,
+    lightProfiles: slots.lightProfiles,
   })
   return { particles, listener, modules }
 }

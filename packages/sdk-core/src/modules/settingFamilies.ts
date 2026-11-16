@@ -44,6 +44,9 @@ import type { EngineModuleName } from './table.ts'
  * shadow maps', the bounce's, the sky light's trace, the sampled lighting's, the temporal pass's,
  * the ambient occlusion's pass over them — read the view the strands' code drew, none while the
  * module is off; its field `hairStrands` stays the strands' own switch beneath the module's word.
+ * The light profiles' (`lightProfile`, the family whole) are the light profiles module's: the
+ * atlas's side, its most profiles and its forced writes are read by the sync that fills it, and its
+ * debug view draws the atlas's figures, none while no atlas is made; while it is off no atlas is made.
  * Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */
@@ -57,4 +60,5 @@ export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, Engine
   animation: 'deformation',
   ambientOcclusion: 'ambientOcclusion',
   hairStrands: 'hair',
+  lightProfile: 'lightProfiles',
 }

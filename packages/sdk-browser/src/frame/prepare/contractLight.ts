@@ -9,7 +9,7 @@ import {
   volumeShadowsOn,
 } from '../../modules/volumes/engine.ts'
 import { bendResourcesOf } from '../../lighting/contactShadow/bendTarget.ts'
-import { lightProfileResources } from '../../modules/lightProfiles/engine.ts'
+import { lightProfileResources, profiledLights } from '../../modules/lightProfiles/engine.ts'
 import {
   ambientCubemapOn,
   ambientCubemapResources,
@@ -235,8 +235,9 @@ function contractKey(
   key.lobeless = !lobedFor(pass, rt)
   key.contactless = !contactFor(pass, rt)
   key.channelless = !channelledFor(pass, rt)
-  // The profile atlas's programs also bind the rectangle lights' pictures (`LightProfileBindings.rectAtlas`).
-  key.profileless = store.profiled === 0 && store.sourceTextured === 0
+  // The profile atlas's programs also bind the rectangle lights' pictures (`LightProfileBindings.rectAtlas`); a profiled lamp
+  // counts while the light profiles module runs (`profiledLights`).
+  key.profileless = profiledLights(rt) === 0 && store.sourceTextured === 0
   key.cubeless = !(pass === 'opaque' && ambientCubemapOn(rt))
   // The opaque passes read the reflection captures while any is made.
   key.captureless = !(pass === 'opaque' && reflectionCapturesMade(rt))
