@@ -48,6 +48,7 @@ import {
   skyLightTracedWanted,
 } from '../../../lighting/skyLightTraced/skyLightTracedGate.ts'
 import { skyLightTracedKit } from './skyLightTracedKit.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 import {
   releaseSkyLightTraced,
   skyLightRuns,
@@ -75,16 +76,17 @@ const LEAST_START = 0.0001
 
 const readShadow = contextReader(RAY_TRACED_SHADOW_RULES)
 
-/** What an image lights the sky by rays with, found once the lighting made its scene trace: that trace and the compiled stage of the rays over the graph masks it holds. */
+/** What an image lights the sky by rays with, found once the lighting made its scene trace: that trace and the compiled stage of the rays over the graph masks it holds. A view's own,
+ *  written again in place at each image that plans (`skyLightTracedPlan`). */
 interface SkyLightTracedPlan {
-  readonly frame: number
-  readonly rays: SceneRays
-  readonly pipeline: GPUComputePipeline
+  frame: number
+  rays: SceneRays
+  pipeline: GPUComputePipeline
   /** The strands' voxels the pipeline marches the rays through (`skyLightHairVoxels`), none for the pipeline that does not. */
-  readonly hair: ReturnType<typeof skyLightHairVoxels>
+  hair: ReturnType<typeof skyLightHairVoxels>
   /** The lit image the composite adds to and the lighting's view the trace reads, held so that the encode finds both where the plan found them. */
-  readonly hdrView: GPUTextureView
-  readonly lightView: GPUBuffer
+  hdrView: GPUTextureView
+  lightView: GPUBuffer
 }
 
 /** The plan of each view's image: the wanted test reads the active view, so the plan is the view's. */
@@ -122,8 +124,14 @@ function skyLightTracedPlan(rt: WebgpuPagesRuntime): SkyLightTracedPlan | undefi
     )
     ?.kernel.get()
   if (!pipeline || !stagesReady(kit.chain)) return undefined
-  const plan = { frame: rt.run.frame, rays, pipeline, hair, hdrView, lightView }
-  plans.set(key, plan)
+  const plan = held ?? ({} as SkyLightTracedPlan)
+  if (!held) plans.set(key, plan)
+  plan.frame = rt.run.frame
+  plan.rays = rays
+  plan.pipeline = pipeline
+  plan.hair = hair
+  plan.hdrView = hdrView
+  plan.lightView = lightView
   return plan
 }
 
@@ -178,19 +186,36 @@ function skyTableOf(
 /** What the passes of one image's ray-traced sky light encode with and read, gathered once an image: the device and its encoder, the kit (layouts, stages, words), the view's pool of parameter
  *  slots and its groups, the image's plan, the view's resources and the sky's table, and the surfaces, light lists, reflection view and depth the trace and the composite read. */
 interface SkyLightPasses {
-  readonly device: GPUDevice
-  readonly encoder: GPUCommandEncoder
-  readonly kit: ReturnType<typeof skyLightTracedKit>
-  readonly runs: ReturnType<typeof skyLightRuns.of>
-  readonly plan: SkyLightTracedPlan
-  readonly view: SkyLightTracedView
-  readonly table: SkyTable
-  readonly surfaces: SurfaceBuffer
-  readonly reflection: ScreenReflection
-  readonly hiz: HizDepth
-  readonly lights: GPUBuffer
-  readonly toonTables: GPUBuffer
+  device: GPUDevice
+  encoder: GPUCommandEncoder
+  kit: ReturnType<typeof skyLightTracedKit>
+  runs: ReturnType<typeof skyLightRuns.of>
+  plan: SkyLightTracedPlan
+  view: SkyLightTracedView
+  table: SkyTable
+  surfaces: SurfaceBuffer
+  reflection: ScreenReflection
+  hiz: HizDepth
+  lights: GPUBuffer
+  toonTables: GPUBuffer
 }
+
+/** The passes of the image being encoded, written in place by each (`encodeSkyLightTraced`): they name
+ *  the session's device, encoder and resources until its close puts them back (`frameRecord`). */
+const passes = frameRecord<SkyLightPasses>({
+  device: undefined as never,
+  encoder: undefined as never,
+  kit: undefined as never,
+  runs: undefined as never,
+  plan: undefined as never,
+  view: undefined as never,
+  table: undefined as never,
+  surfaces: undefined as never,
+  reflection: undefined as never,
+  hiz: undefined as never,
+  lights: undefined as never,
+  toonTables: undefined as never,
+})
 
 /** The group of a pass that reads the parameters: a slot of the view's pool takes the kit's words, and the group is the slot's with `deps` (made by `make` where they moved). The passes that
  *  read no parameters bind none. */
@@ -454,20 +479,18 @@ export function encodeSkyLightTraced(
   )
   const table = skyTableOf(rt, device, encoder, view)
   if (!table) return
-  const passes: SkyLightPasses = {
-    device,
-    encoder,
-    kit: skyLightTracedKit(device),
-    runs: skyLightRuns.of(viewKey(rt.gpu), device),
-    plan,
-    view,
-    table,
-    surfaces,
-    reflection,
-    hiz,
-    lights,
-    toonTables,
-  }
+  passes.device = device
+  passes.encoder = encoder
+  passes.kit = skyLightTracedKit(device)
+  passes.runs = skyLightRuns.of(viewKey(rt.gpu), device)
+  passes.plan = plan
+  passes.view = view
+  passes.table = table
+  passes.surfaces = surfaces
+  passes.reflection = reflection
+  passes.hiz = hiz
+  passes.lights = lights
+  passes.toonTables = toonTables
   const frame = lightingPhase(rt)
   if (decoupled) encodeSkyDirections(passes, counts.samples, frame)
   writeTraceWords(rt, passes, settings, counts, width, frame)
