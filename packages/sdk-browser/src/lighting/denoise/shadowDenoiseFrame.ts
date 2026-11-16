@@ -548,6 +548,7 @@ export const diffuseDenoiseReady = (rt: WebgpuPagesRuntime) => {
  * (injestion), the reconstruction takes them in the quad-shared stochastic sets, the pre-convolutions in a web, the accumulation in time blends them with the light's history (kept from image to image),
  * an optional convolution of the history runs, and the share that arrived goes back into the visibility's layer (a sun's, into its layer of the suns' mask by the minimum). The caller has asked
  * `shadowDenoiseReady` for the image (the inputs of the frame held, no pass compiling), so every job is encoded; the histories, and the image the next reprojects from, advance once the encoder is submitted (`commitOnSubmit`).
+ * The first `count` jobs are read, so a caller hands a list it holds and writes in place from image to image.
  */
 export function encodeShadowDenoise(
   rt: WebgpuPagesRuntime,
@@ -555,6 +556,7 @@ export function encodeShadowDenoise(
   cam: EngineCamera,
   settings: ShadowValues,
   jobs: readonly ShadowDenoiseJob[],
+  count = jobs.length,
 ) {
   encodeDenoise(
     rt,
@@ -570,6 +572,7 @@ export function encodeShadowDenoise(
       historyConvolutionSpread: SHADOW_HISTORY_SPREAD,
     },
     jobs,
+    count,
   )
 }
 
@@ -664,7 +667,7 @@ interface DenoiseStages {
 /** How much brighter this image's pre-exposure is than the image before's (1 where either is nothing): the factor the history's colour is brought to this image's exposure by. */
 const exposureChange = (now: number, before: number) => (now > 0 && before > 0 ? now / before : 1)
 
-/** The passes of `signal` over `jobs`, one after the other. */
+/** The passes of `signal` over the first `count` of `jobs`, one after the other. */
 function encodeDenoise(
   rt: WebgpuPagesRuntime,
   encoder: GPUCommandEncoder,
@@ -672,9 +675,10 @@ function encodeDenoise(
   signal: DenoiseSignalKind,
   settings: DenoiseSettings,
   jobs: readonly ShadowDenoiseJob[],
+  count = jobs.length,
 ) {
   const frame = rt.run.frame
-  const prepared = jobs.length ? prepare(rt, cam, signal) : undefined
+  const prepared = count ? prepare(rt, cam, signal) : undefined
   if (!prepared) return
   const { device, state, image, inputs, lights } = prepared
   state.active.add(signal)
@@ -763,7 +767,8 @@ function encodeDenoise(
     pass.end()
   }
   const stages: DenoiseStages = (shadowStages ?? occlusionStages ?? diffuseStages)!
-  for (const job of jobs) {
+  for (let j = 0; j < count; j++) {
+    const job = jobs[j]!
     const accumulate = settings.temporalAccumulation
     rect = clampRect(job.rect ?? whole, target)
     cache = state.lights.get(job.key) ?? {
