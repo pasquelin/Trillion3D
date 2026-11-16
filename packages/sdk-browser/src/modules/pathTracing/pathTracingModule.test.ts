@@ -77,7 +77,9 @@ test("the pathTracing setting a page writes is the page's word on the module, ta
   assert.equal(state().enabled, true)
 })
 
-test("a world's start asks its open session an image; its stop has the session give back all the tracer holds, an image asked where it held some", (t) => {
+// A slot module's stop draws the views again, held or not (the slot modules' rule,
+// `../../session/world/slotStarted.test.ts`): a still image's predicates read the row's word.
+test("a world's start asks its open session an image; its stop has the session give back all the tracer holds and asks an image, held or not", (t) => {
   const { world, told } = standInWorld(t)
   t.after(() => world.dispose())
   world.modules.set('pathTracing', true)
@@ -88,7 +90,16 @@ test("a world's start asks its open session an image; its stop has the session g
   world.modules.set('pathTracing', true)
   world.modules.set('pathTracing', false)
   assert.deepEqual(told.said, ['pathTracing', 'pathTracing'])
-  assert.equal(told.frames, 3, 'none held: no image asked for the stop')
+  assert.equal(told.frames, 4, 'none held: an image asked for the stop all the same')
+})
+
+test('a session opened while the path tracing is off, holding nothing, is asked no image', (t) => {
+  const { world, told, opened } = standInWorld(t, { open: false })
+  t.after(() => world.dispose())
+  told.held = false
+  opened()
+  assert.ok(told.marks.includes('pathTracing false'), 'told as it opened, with no mark')
+  assert.equal(told.frames, 0, 'holding nothing: no image')
 })
 
 test('a world that says nothing of the path tracing never asks its code, whatever its session holds', async (t) => {
