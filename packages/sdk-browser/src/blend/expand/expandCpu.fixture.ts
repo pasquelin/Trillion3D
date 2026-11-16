@@ -13,6 +13,10 @@ import { NO_INDEX } from '../../../../math/src/constants.ts'
  *  entry sets (`planPipeline`): zero when the pipeline culls. */
 export const planVertexCull = (entry: number) => (entry & PLAN_PIPELINE_MASK) - planPipeline(entry)
 
+/**
+ * Everything plan expansion reads and writes, without a single GPU object: the SEMANTICS
+ * of the `expandWgsl.ts` kernel, the oracle its proofs and the fake device replay.
+ */
 export type BlendExpansion = {
   /** Sorted plan, farthest to nearest, and the runs of its slots (`../runs.fixture.ts`). */
   order: Uint32Array
