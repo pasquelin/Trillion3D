@@ -2,7 +2,7 @@
 // `translucencyVolume`: a world that says nothing lights its glass from the volume as it always did,
 // and the setting, as every layer resolves it, still turns it off while the module runs. Off, no
 // volume is made — the row wants no image, so its code is never asked, and the sampled lighting
-// samples nothing for it —; the stop gives back what the session holds of the volume's code,
+// samples nothing for it and gives back, retired, the samples of the volume's own cells —; the stop gives back what the session holds of the volume's code,
 // through the retire list, destroyed at once outside a frame, and the start makes it again. A turn
 // of the word is told to the world (`turned`, which a world binds to its open session's release and
 // image, `slotTurned`), and a session opened while the module is off is told so, as a stop is, and
@@ -172,4 +172,35 @@ test('off, the sampled lighting samples nothing for the volume, as with its sett
   await session.backend.prepare()
   await until(session, () => sampledVolumes(session) > 0)
   assert.equal(sampledVolumes(session), 0, 'no sample drawn for it')
+})
+
+/** The sampled lighting drawing samples of the volume's own cells (`sampledLightsVolumeUnified`
+ *  off): the scene holds no height fog, so every sampled grid a session holds is the volume's own. */
+const OWN_SAMPLES = { ...SAMPLED, sampledLightsVolumeUnified: false }
+
+/** The sampled volume's grids — samples, rays, trace lists, hashes — `session`'s device made and
+ *  has not destroyed, by their labels. */
+const sampledGrids = ({ gpu }: ReturnType<typeof volumeSession>) =>
+  [...gpu.buffers, ...gpu.textures].filter(
+    (resource) =>
+      /^Trillion3D sampled volume (samples|rays|trace|hash)/.test(resource.label ?? '') &&
+      !gpu.destroyed.includes(resource),
+  ).length
+
+test("its setting off, then the module off, the sampled lighting gives back the samples of the volume's own cells, retired", async (t) => {
+  const world = volumeWorld(t, OWN_SAMPLES)
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  await until(session, () => sampledGrids(session) > 0)
+  assert.ok(sampledGrids(session) > 0, "the volume's own cells sampled")
+  session.switchVolume(false)
+  await session.draw(3)
+  assert.equal(sampledGrids(session), 0, 'its setting off: given back')
+  session.switchVolume(true)
+  await until(session, () => sampledGrids(session) > 0)
+  assert.ok(sampledGrids(session) > 0, 'sampled again')
+  world.modules.page.set('translucencyVolume', false)
+  await session.draw(3)
+  assert.equal(sampledGrids(session), 0, 'the module off: given back')
 })
