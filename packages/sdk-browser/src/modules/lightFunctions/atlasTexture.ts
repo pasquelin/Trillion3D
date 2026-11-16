@@ -1,5 +1,5 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { ATLAS_TEXTURE_FORMAT } from './layout.ts'
+import { ATLAS_TEXTURE_FORMAT } from '../../lighting/lightFunction/layout.ts'
 import type { AtlasShape, LightFunctionPlan } from './plan.ts'
 
 /** The atlas's texture and the table last written under its slots. */

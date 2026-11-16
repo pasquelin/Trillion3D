@@ -43,7 +43,7 @@ import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/refl
 import { blueNoiseNow, noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
 import { hitLightingFits, hitLightingRun } from './hitLighting/stage.ts'
 import { lightGridOf } from '../rays/lightGrid/lightGridFrame.ts'
-import { lightFunctionResources } from '../lightFunction/frame.ts'
+import { lightFunctionResources } from '../../modules/lightFunctions/frame.ts'
 import { lightProfileResources } from '../../modules/lightProfiles/engine.ts'
 import { lightProfileStandIn } from '../lightProfile/profileStandIn.ts'
 import { usedAxis } from './grids.ts'

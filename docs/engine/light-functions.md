@@ -14,7 +14,7 @@ the frame (`SceneLightStore.assignLightFunction`).
 
 ## Planning and the atlas
 
-Each image (`lighting/lightFunction/frame.ts`, `plan.ts`) maps lights to entries, one per material.
+Each image (`modules/lightFunctions/frame.ts`, `plan.ts`) maps lights to entries, one per material.
 `lightFunctionMaxLights` (atlas slots) drops the farthest lights; a sun counts as at the eye.
 
 - Table entries (`entries.ts`, `layout.ts`) per light: fade distance, kind, disabled brightness

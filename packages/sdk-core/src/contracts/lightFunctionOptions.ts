@@ -11,7 +11,7 @@ import {
 } from './settingRules.ts'
 
 /**
- * The run-time settings of the light functions (`packages/sdk-browser/src/lighting/lightFunction/`):
+ * The run-time settings of the light functions (`packages/sdk-browser/src/modules/lightFunctions/`):
  * a light that holds a light function material (`material.lightFunction`) multiplies its colour, at
  * each point it lights, by what the material gives there. The materials of the scene's lights are
  * drawn once each, into a slot of one atlas, and every consumer reads the atlas by the light's

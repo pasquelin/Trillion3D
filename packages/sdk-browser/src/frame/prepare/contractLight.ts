@@ -3,7 +3,7 @@ import { indirectWordsView } from '../../lighting/bounce/screen/indirectWordsHel
 import {
   askLightFunctionPrograms,
   lightFunctionResources,
-} from '../../lighting/lightFunction/frame.ts'
+} from '../../modules/lightFunctions/frame.ts'
 import {
   heterogeneousShadowBufferOf,
   volumeShadowsOn,
@@ -427,7 +427,7 @@ function fogResources(rt: WebgpuPagesRuntime, active: boolean) {
 function litPassResources(rt: WebgpuPagesRuntime, lit: boolean) {
   // The light shafts' occlusion mask the fog is multiplied by (`../../modules/sky/lightShafts/frame.ts`).
   contractResources.lightShaft = lit ? rt.gpu.lightShafts?.mask : undefined
-  // The light functions' atlas and table (`../../lighting/lightFunction/frame.ts`).
+  // The light functions' atlas and table (`../../modules/lightFunctions/frame.ts`).
   contractResources.lightFunction = lit
     ? lightFunctionResources(rt, 'lightFunctionDeferred')
     : undefined
