@@ -274,12 +274,14 @@ function retireSceneGpu(scene: SceneState, replaced: boolean) {
   scene.standBeer = scene.standVelocity = undefined
 }
 
-/** Lets go of the scene's part a runtime kept past its last view, after `IDLE_KEEP_IMAGES` images without one (a short off period re-reads and recompiles nothing). */
+/** Lets go of the scene's part a runtime kept past its last view, after `IDLE_KEEP_IMAGES` images without one (a short off period re-reads and recompiles nothing),
+ *  the session's read of the sparse volumes file with it (`SparseVolumesReader.forget`): the file and its frames read are held no more while the volumes stay off. */
 export function dropIdleScene(rt: WebgpuPagesRuntime) {
   const scene = scenes.get(rt)
   if (scene && !scene.holders.size && idleTooLong(rt.run.frame, scene.idleSince ?? 0)) {
     scene.closed = true
     scenes.delete(rt)
+    rt.context.sparseVolumesFile?.forget()
   }
 }
 
