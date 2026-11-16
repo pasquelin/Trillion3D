@@ -26,3 +26,23 @@ test("a view's cloud images replaced are retired with their bytes", () => {
   destroyRetired(device, encoder)
   assert.equal(ledger.bytes - before, 4 * held, 'the old destroyed once no image may name them')
 })
+
+test("a view's depth range of another allocated size retires the textures it replaces", () => {
+  installGpuGlobals()
+  const gpu = fakeDevice()
+  const { device } = gpu
+  const ledger = installGpuDeviceLedger(device, { limit: () => 1 << 26 })
+  const clouds = createCloudViewGpu(device)
+  const allocated = { width: 64, height: 32 }
+  const first = clouds.depthRange(allocated, allocated, true)
+  assert.equal(clouds.depthRange({ ...allocated }, allocated, true), first, 'the same size: kept')
+  const room = ledger.room
+  const encoder = openEncoder(device, () => device.createCommandEncoder())
+  clouds.depthRange({ width: 128, height: 64 }, allocated, true)
+  const replaced = [first.half, first.quarter!]
+  const destroyed = () => replaced.filter((texture) => gpu.destroyed.includes(texture)).length
+  assert.equal(destroyed(), 0, 'none destroyed while the image may name them')
+  assert.equal(ledger.room, room + first.bytes - 4 * first.bytes, 'the old given back at once')
+  destroyRetired(device, encoder)
+  assert.equal(destroyed(), 2, 'destroyed once no image may name them')
+})
