@@ -67,7 +67,7 @@ export function encodePoint(
     const slot = PASS_SLOTS[at]
     if (!slot.points.includes(point)) continue
     PASSED[at].add(viewKey(rt.gpu))
-    slotCode(slot)?.encode(rt, point, passFrame)
+    slotCode(slot)?.encode?.(rt, point, passFrame)
   }
 }
 
