@@ -32,6 +32,14 @@ interface PlanarImage {
   readonly size: readonly [number, number]
 }
 
+/** A pass that draws into one view, kept and its view rewritten by each image. */
+const passOf = (label: string, attachment: Omit<GPURenderPassColorAttachment, 'view'>) => ({
+  label,
+  colorAttachments: [{ ...attachment, view: undefined as unknown as GPUTextureView }] as [
+    GPURenderPassColorAttachment,
+  ],
+})
+
 export function createPlanarGpu(device: GPUDevice) {
   const gpu = {
     device,
@@ -55,6 +63,40 @@ export function createPlanarGpu(device: GPUDevice) {
     /** What each pass's group depends on, written in place by each image. */
     prefilterDeps: [] as unknown[],
     compositeDeps: [] as unknown[],
+    /** What each pass's group binds, written by each image before its group is asked: the entries of a group made again read them. */
+    prefilterInput: {
+      lit: undefined as unknown as GPUTextureView,
+      depth: undefined as unknown as GPUTextureView,
+    },
+    compositeInput: {
+      inputs: undefined as unknown as ScreenSpaceInputs,
+      image: undefined as unknown as GPUTextureView,
+    },
+    prefilterEntries: (): GPUBindGroupEntry[] => [
+      { binding: 0, resource: gpu.prefilterInput.lit },
+      { binding: 1, resource: postSamplers(device).clamped },
+      { binding: 2, resource: gpu.prefilterInput.depth },
+      { binding: 3, resource: { buffer: gpu.prefilterBlock.buffer } },
+    ],
+    // The image is read through a bilinear sampler in the place of the inputs' nearest one.
+    compositeEntries: (): GPUBindGroupEntry[] => [
+      ...inputGroupEntries(gpu.compositeInput.inputs, gpu.compositeInput.image).map((entry) =>
+        entry.binding === SCREEN_SPACE_BINDINGS.colorSampler
+          ? { ...entry, resource: postSamplers(device).clamped }
+          : entry,
+      ),
+      { binding: PLANAR_COMPOSITE_BINDING, resource: { buffer: gpu.compositeBlock.buffer } },
+    ],
+    /** The passes, their views rewritten by each image. */
+    prefilterPass: passOf('Trillion3D planar reflection prefilter', {
+      loadOp: 'clear',
+      storeOp: 'store',
+      clearValue: [0, 0, 0, 0],
+    }),
+    compositePass: passOf('Trillion3D planar reflection composite', {
+      loadOp: 'load',
+      storeOp: 'store',
+    }),
     /** The prefilter's image counted as drawn, with the projection it was drawn with: its encoder submitted. */
     commit() {
       gpu.projection.set(gpu.encoded)
@@ -109,30 +151,19 @@ export function encodePlanarPrefilter(
   const deps = gpu.prefilterDeps
   deps.length = 0
   deps.push(lit, depth, gpu.prefilterBlock.buffer)
+  gpu.prefilterInput.lit = lit
+  gpu.prefilterInput.depth = depth
   const group = groupFor(
     device,
     gpu.groups,
     'prefilter',
     pipelines.layouts.prefilter,
     deps,
-    () => [
-      { binding: 0, resource: lit },
-      { binding: 1, resource: postSamplers(device).clamped },
-      { binding: 2, resource: depth },
-      { binding: 3, resource: { buffer: gpu.prefilterBlock.buffer } },
-    ],
+    gpu.prefilterEntries,
   )
-  drawFullscreenTriangle(
-    encoder,
-    {
-      label: 'Trillion3D planar reflection prefilter',
-      colorAttachments: [
-        { view: image.view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
-      ],
-    },
-    pipeline,
-    group,
-  )
+  const pass = gpu.prefilterPass
+  pass.colorAttachments[0].view = image.view
+  drawFullscreenTriangle(encoder, pass, pipeline, group)
   // The image counts as drawn, with the projection it was drawn with, once the encoder that writes it is submitted: a dropped encoder leaves the image unwritten and the projection as it was.
   gpu.encoded.set(view.projection)
   commitOnSubmit(encoder, gpu.commit)
@@ -159,32 +190,19 @@ export function encodePlanarComposite(
   if (!pipeline || !image || !gpu.drawn) return
   writeCompositeBlock(gpu.compositeBlock.words.f, reflection, plane, gpu.projection)
   gpu.compositeBlock.send()
-  // The image is read through a bilinear sampler in the place of the inputs' nearest one.
-  const sampler = postSamplers(device).clamped
+  gpu.compositeInput.inputs = inputs
+  gpu.compositeInput.image = image.view
   const group = groupFor(
     device,
     gpu.groups,
     'composite',
     pipelines.layouts.composite,
     composedDeps(gpu, inputs, image.view),
-    () => [
-      ...inputGroupEntries(inputs, image.view).map((entry) =>
-        entry.binding === SCREEN_SPACE_BINDINGS.colorSampler
-          ? { ...entry, resource: sampler }
-          : entry,
-      ),
-      { binding: PLANAR_COMPOSITE_BINDING, resource: { buffer: gpu.compositeBlock.buffer } },
-    ],
+    gpu.compositeEntries,
   )
-  drawFullscreenTriangle(
-    encoder,
-    {
-      label: 'Trillion3D planar reflection composite',
-      colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
-    },
-    pipeline,
-    group,
-  )
+  const pass = gpu.compositePass
+  pass.colorAttachments[0].view = target
+  drawFullscreenTriangle(encoder, pass, pipeline, group)
 }
 
 /** What the composite's group depends on: the inputs and the reflection image (`inputDepsInto`), then its block. */
