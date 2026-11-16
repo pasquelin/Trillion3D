@@ -98,7 +98,8 @@ export interface RenderCurveSource extends RenderCurveView {
 
 /**
  * THE CURVE RASTER'S STATE OF A VIEW (the pipeline of `renderCurve`): the shared block, the scene's clusters, the buffers its passes
- * fill (made again where the image's size or the scene moves) and the scene's depth per bin tile; given back with `release`. Only
+ * fill (made again where the image's size or the scene moves) and the scene's depth per bin tile; given back with `release`, and
+ * all of it, retired with the image that may still name it, with `dispose`. Only
  * the compute path exists: the device's rasterizer has no mesh shader to draw the clusters with.
  */
 export function createRenderCurve(device: GPUDevice) {
@@ -134,7 +135,6 @@ export function createRenderCurve(device: GPUDevice) {
       return drawn ? outputView : undefined
     },
     release,
-    /** Gives everything back, retired with the image that may still name it. */
     dispose() {
       release()
       if (params) retire(device, params.buffer)
