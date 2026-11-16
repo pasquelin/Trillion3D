@@ -65,68 +65,95 @@ const pipelineOf = oncePerDevice((device: GPUDevice) => {
   }
 })
 
+/** What the history's view keeps between images (`createHistoryVisualize`): its uniform, the copy
+ *  of the image it reads the grey from, and the groups it binds. */
+interface HistoryKept {
+  readonly uniform: ReturnType<typeof uniformBlock>
+  copy?: { texture: GPUTexture; view: GPUTextureView }
+  readonly cached: ReturnType<typeof createCachedGroup>
+}
+
+/** The copy of the display image `kept` reads the grey from, made again where the display's size
+ *  changed. */
+function displayCopy(device: GPUDevice, kept: HistoryKept, width: number, height: number) {
+  if (kept.copy?.texture.width !== width || kept.copy.texture.height !== height) {
+    kept.copy?.texture.destroy()
+    const texture = device.createTexture({
+      label: `${LABEL} image`,
+      size: [width, height],
+      format: DISPLAY_FORMAT,
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    })
+    kept.copy = { texture, view: texture.createView() }
+  }
+  return kept.copy
+}
+
+/** Draws the field of mode `mode` over `rt`'s display image; false where the view has no history to show yet. */
+function encodeHistoryVisualize(
+  device: GPUDevice,
+  kept: HistoryKept,
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  mode: number,
+): boolean {
+  const screen = rt.gpu.screenProbes
+  const display = rt.gpu.displayTexture
+  const target = rt.gpu.displayView
+  const field = FIELD_OF_MODE[mode]
+  const draw = pipelineOf(device).draw.get()
+  if (!screen?.image || !display || !target || !field || !draw) return false
+  const { width, height } = display
+  const copy = displayCopy(device, kept, width, height)
+  encoder.copyTextureToTexture({ texture: display }, { texture: copy.texture }, [width, height])
+  const { uniform } = kept
+  const { f: floats, u: uints } = uniform.words
+  floats[0] = width
+  floats[1] = height
+  floats[2] = screen.image.width
+  floats[3] = screen.image.height
+  uints.set(field, 4)
+  uniform.send()
+  // The image this view just drew left its history in the side the next one does not read.
+  const side = 1 - screen.turn
+  const shading = screen.resources.shading[side]
+  const pass = encoder.beginRenderPass({
+    label: LABEL,
+    colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
+  })
+  pass.setPipeline(draw)
+  const { layout } = pipelineOf(device)
+  const group = kept.cached.over(
+    device,
+    layout,
+    [
+      { binding: 0, resource: { buffer: uniform.buffer } },
+      { binding: 1, resource: shading },
+      { binding: 2, resource: copy.view },
+    ],
+    LABEL,
+  )
+  pass.setBindGroup(0, group)
+  pass.draw(3)
+  pass.end()
+  return true
+}
+
 /** The pass that shows a field of the screen probes' history over the display image: a copy of the image it reads the grey from, kept between images. */
 export function createHistoryVisualize(device: GPUDevice) {
-  const uniform = uniformBlock(device, `${LABEL} parameters`, 32)
-  const { f: floats, u: uints } = uniform.words
-  let copy: { texture: GPUTexture; view: GPUTextureView } | undefined
-  // Two kept groups: the shading texture takes turns between the two sides of its pair, so that neither is made again while the display stands.
-  const cached = createCachedGroup(2)
+  const kept: HistoryKept = {
+    uniform: uniformBlock(device, `${LABEL} parameters`, 32),
+    // Two kept groups: the shading texture takes turns between the two sides of its pair, so that neither is made again while the display stands.
+    cached: createCachedGroup(2),
+  }
   return {
-    /** Draws the field of mode `mode` over `rt`'s display image; false where the view has no history to show yet. */
-    encode(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder, mode: number): boolean {
-      const screen = rt.gpu.screenProbes
-      const display = rt.gpu.displayTexture
-      const target = rt.gpu.displayView
-      const field = FIELD_OF_MODE[mode]
-      const draw = pipelineOf(device).draw.get()
-      if (!screen?.image || !display || !target || !field || !draw) return false
-      const { width, height } = display
-      if (copy?.texture.width !== width || copy.texture.height !== height) {
-        copy?.texture.destroy()
-        const texture = device.createTexture({
-          label: `${LABEL} image`,
-          size: [width, height],
-          format: DISPLAY_FORMAT,
-          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-        })
-        copy = { texture, view: texture.createView() }
-      }
-      encoder.copyTextureToTexture({ texture: display }, { texture: copy.texture }, [width, height])
-      floats[0] = width
-      floats[1] = height
-      floats[2] = screen.image.width
-      floats[3] = screen.image.height
-      uints.set(field, 4)
-      uniform.send()
-      // The image this view just drew left its history in the side the next one does not read.
-      const side = 1 - screen.turn
-      const shading = screen.resources.shading[side]
-      const pass = encoder.beginRenderPass({
-        label: LABEL,
-        colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
-      })
-      pass.setPipeline(draw)
-      const { layout } = pipelineOf(device)
-      const group = cached.over(
-        device,
-        layout,
-        [
-          { binding: 0, resource: { buffer: uniform.buffer } },
-          { binding: 1, resource: shading },
-          { binding: 2, resource: copy.view },
-        ],
-        LABEL,
-      )
-      pass.setBindGroup(0, group)
-      pass.draw(3)
-      pass.end()
-      return true
-    },
+    /** Draws the field of mode `mode` over `rt`'s display image (`encodeHistoryVisualize`). */
+    encode: (rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder, mode: number): boolean =>
+      encodeHistoryVisualize(device, kept, rt, encoder, mode),
     dispose() {
-      uniform.buffer.destroy()
-      copy?.texture.destroy()
-      copy = undefined
+      kept.uniform.buffer.destroy()
+      kept.copy?.texture.destroy()
+      kept.copy = undefined
     },
   }
 }
