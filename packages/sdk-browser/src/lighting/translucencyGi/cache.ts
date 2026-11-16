@@ -9,7 +9,7 @@ import {
   idleExpired,
   startHeldProbes,
   type ProbeFrame,
-} from '../bounce/probes/hold.ts'
+} from '../../modules/bounce/probes/hold.ts'
 import { screenProbeSettingsOf } from '../bounce/screen/settingsOf.ts'
 import { translucencyGiEndDistanceOf, translucencyGiSettings, wanted } from './settings.ts'
 import { translucencyGiMarkers } from './marker.ts'

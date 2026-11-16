@@ -28,7 +28,7 @@ import { surfaceHitCardsLayoutEntries } from '../../surfaceCache/hitWgsl.ts'
 import { VISUALIZE_MODE } from '../../surfaceCache/visualizeModes.ts'
 import { skyLightReadWgsl } from '../../../modules/sky/skyLight/read.ts'
 import { bounceBindingsWgsl } from '../gridWgsl.ts'
-import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
+import { QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
 import { BOUNCE_CM_WGSL, tracedCardLightWgsl, tracedLitCardsWgsl } from '../tracedHitWgsl.ts'
 import {
   CACHE_LIT_BINDINGS as O,

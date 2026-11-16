@@ -13,7 +13,7 @@ import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { atlasEntry } from '../atlas.ts'
 import { bounceBindingsWgsl } from '../gridWgsl.ts'
 import { POOL_ADAPTIVE, POOL_SLOT } from '../pool/poolLayout.ts'
-import { PROBE_QUEUE_WORDS, QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
+import { PROBE_QUEUE_WORDS, QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
 import { BOUNCE_CM_WGSL } from '../tracedHitWgsl.ts'
 
 /** The bindings both offset kernels start with: the levels' uniform, the cell table, the probe queue and the pool's slots (both written). */

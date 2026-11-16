@@ -5,12 +5,12 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { bounceHitLightingFollowOf } from '../../../frame/render/bounceHitLighting.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { cachedLightingPreExposureOf } from '../../../post/exposure/frame.ts'
-import type { SurfaceHitReads } from '../../surfaceCache/hitWgsl.ts'
-import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
-import type { MarkSurface } from '../pool/pool.ts'
+import type { SurfaceHitReads } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import type { MarkSurface } from '../../../lighting/bounce/pool/pool.ts'
 import { createGpuBounceProbes, type GpuBounceProbes, type ProbeOptions } from './probes.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
-import { lightingPhase } from '../../surfaceCache/lighting/phase.ts'
+import { lightingPhase } from '../../../lighting/surfaceCache/lighting/phase.ts'
 
 /** The images a cache of probes, or a volume, that is no longer wanted keeps what it made before it gives it back (a camera that is
  *  not a perspective for a moment, a setting turned off and on). */

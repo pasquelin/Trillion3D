@@ -4,7 +4,7 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { bounceBindingsWgsl } from '../gridWgsl.ts'
-import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
+import { QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
 import { CACHE_TILES_BINDINGS as B } from './cacheBindings.ts'
 import { harmonicsShader } from '../../../../../sdk-core/src/scene/core/irradianceBasis.ts'
 import {

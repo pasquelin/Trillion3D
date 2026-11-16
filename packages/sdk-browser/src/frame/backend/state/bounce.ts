@@ -1,6 +1,6 @@
 import type { BounceFrameMetrics } from '../../../../../sdk-core/src/contracts/shadowMetrics.ts'
 import type { MarkSurface } from '../../../lighting/bounce/pool/pool.ts'
-import type { GpuBounceProbes } from '../../../lighting/bounce/probes/probes.ts'
+import type { GpuBounceProbes } from '../../../modules/bounce/probes/probes.ts'
 import type { ScreenProbeStage } from '../../../lighting/bounce/screen/stage.ts'
 import type { ScreenProbeStore } from '../../../lighting/bounce/screen/store.ts'
 import type { ScreenProbeSettingsReader } from '../../../lighting/bounce/screen/settingsReader.ts'
