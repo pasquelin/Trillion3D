@@ -3,7 +3,9 @@
 // first image tessellates; off where the image may not tessellate; a frame's entry that followed it
 // has the displacement's ask work none of it out again; a kind of light that starts casting
 // tessellated shadows after the first image leaves the word on, the shadow maps' chain asked by its
-// own set. Its swap after the first image is
+// own set; a displaced class of the scene a row streams in after the first image finds its pipeline
+// made — the first image waited for every one —, the set that landed drawing on, and the velocity
+// stage's displaced program waited for by none of it. Its swap after the first image is
 // `../../modules/displacement/displacementSwap.test.ts`'s.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -19,9 +21,11 @@ import { createVsmResources } from '../../lighting/shadows/vsm/resources.ts'
 import { shadowPageLayout } from '../../lighting/shadows/casters/pageGroup.ts'
 import { vsmRenderContext } from '../../modules/shadows/vsm/engine.ts'
 import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
-import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
+import { createPresentClasses, noteClass } from '../../gpu/core/presentClasses.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
+import { velocityProgram } from '../../post/taa/velocity.ts'
+import { velocityWpo } from '../../post/taa/velocityWpo.ts'
 import { followTessellationReady } from './ready.ts'
 import { tessellationWanted } from './wanted.ts'
 
@@ -119,4 +123,87 @@ test('a kind of light that starts casting tessellated shadows after the first im
   assert.equal(pipelinesCompiling(device), false, 'no frame held on the chain')
   await swapsSettled(device)
   assert.equal(landings.length, 1, 'the chain’s own set landed, told once')
+})
+
+/** A displaced class's pipeline as a test lands it: compiling once asked or started, until `land`;
+ *  each read of its readiness counted in `reads`. */
+function classPipeline(reads: { ready: number }) {
+  let landed!: () => void
+  const compile = new Promise<void>((resolve) => (landed = resolve))
+  const pipeline = {
+    asked: false,
+    done: false,
+    get ready() {
+      reads.ready++
+      return pipeline.done
+    },
+    get pending() {
+      return pipeline.asked && !pipeline.done
+    },
+    ask: () => void (pipeline.asked = true),
+    start: () => void (pipeline.asked = true),
+    prepare: () => compile,
+    land: () => ((pipeline.done = true), landed()),
+  }
+  return pipeline
+}
+
+/** The displaced pipelines of a class set, each made at its first read, the reads counted. */
+function displacedSet() {
+  const made = new Map<number, ReturnType<typeof classPipeline>>(),
+    reads = { classes: 0, ready: 0 }
+  const classes = {
+    displaced(key: number) {
+      reads.classes++
+      let pipeline = made.get(key)
+      if (!pipeline) made.set(key, (pipeline = classPipeline(reads)))
+      return pipeline
+    },
+  }
+  return { classes, made, reads }
+}
+
+test('a displaced class of the scene a row streams in after the first image finds its pipeline made: the set that landed draws on, no frame held; nothing moved, nothing read again', async () => {
+  const { device } = fakeDevice()
+  const { classes, made, reads } = displacedSet()
+  const rt = displacedRuntime({})
+  // The scene draws displaced surfaces under classes 4 and 6; a row of class 4 alone is resident.
+  Object.assign(rt.vis, {
+    shadeClasses: classes,
+    shadeCensus: { displaced: new Set([4, 6]), revision: 0 },
+  })
+  noteClass(rt.vis.displacedClasses, 4, 1)
+  followTessellationReady(rt, device)
+  assert.deepEqual(
+    [...made.keys()].sort(),
+    [4, 6],
+    'the first image waits for every displaced class of the scene, resident or not',
+  )
+  assert.ok(made.get(6)!.asked, 'the class no resident row draws under is asked too')
+  for (const pipeline of made.values()) pipeline.land()
+  await pipelinesSettled(device, true)
+  noteFirstImage(device)
+  followTessellationReady(rt, device)
+  assert.equal(tessellationWanted(rt), true, 'the first images tessellate')
+  assert.equal(
+    velocityProgram(device, velocityWpo(NO_RASTERS.offsets)).displaced.ready,
+    false,
+    'the velocity stage draws, its displaced program asked by none of the word: the stage swaps it in',
+  )
+  // A row of class 6 streams in.
+  noteClass(rt.vis.displacedClasses, 6, 1)
+  followTessellationReady(rt, device)
+  assert.equal(
+    tessellationWanted(rt),
+    true,
+    'the word stays on: no displaced surface drawn flat for a class already made',
+  )
+  assert.equal(pipelinesCompiling(device), false, 'no frame held')
+  // An entry where nothing the set is made of moved.
+  const looked = reads.classes,
+    read = reads.ready
+  followTessellationReady(rt, device)
+  assert.equal(tessellationWanted(rt), true)
+  assert.equal(reads.classes, looked, 'no class pipeline looked up again')
+  assert.equal(reads.ready, read, 'no program read again')
 })
