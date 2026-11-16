@@ -17,7 +17,7 @@ import {
   referenceNoiseBytes,
   settingsOf,
   uniformOf,
-} from '../ao/kit.fixture.ts'
+} from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 
 test('the occlusion’s qualities, sample sets and noise directions are the reference’s', () => {

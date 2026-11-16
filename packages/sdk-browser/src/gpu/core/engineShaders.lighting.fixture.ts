@@ -40,7 +40,7 @@ import {
   HORIZON_TEMPORAL_WGSL,
   HORIZON_UPSAMPLE_WGSL,
   aoShaders,
-} from '../../lighting/ao/kit.fixture.ts'
+} from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { DFAO_SHADERS, dfaoShadersOf } from '../../lighting/distanceField/ao/shaders.ts'
 import { DFSH_SHADERS } from '../../lighting/distanceField/shadow/shaders.ts'
 import { ALLOCATE_SHADER, LISTS_SHADER } from '../../lighting/distanceField/allocateWgsl.ts'
@@ -231,7 +231,7 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   LIGHT_FUNCTION_SLOT_MAPPED: lightFunctionRenderWgsl(128, 'grey', true),
   LIGHT_FUNCTION_SLOT_GRAPH: graphSlotShader(true),
   LIGHT_FUNCTION_SLOT_GRAPH_PLAIN: graphSlotShader(false),
-  // The screen-space ambient occlusion's setup and every shape of its two methods' search (`../../lighting/ao/`).
+  // The screen-space ambient occlusion's setup and every shape of its two methods' search (`../../modules/ambientOcclusion/`).
   AO_SETUP_WGSL,
   AO_SMOOTH_WGSL,
   HORIZON_SPATIAL_WGSL,

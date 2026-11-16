@@ -5,7 +5,10 @@ import { readFileSync } from 'node:fs'
 import { lightingPhase } from './phase.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { AO_FRAME_SOURCE, HORIZON_PARAMS_SOURCE } from '../../ao/kit.fixture.ts'
+import {
+  AO_FRAME_SOURCE,
+  HORIZON_PARAMS_SOURCE,
+} from '../../../modules/ambientOcclusion/kit.fixture.ts'
 import { SUBSURFACE_FRAME_SOURCE } from '../../../modules/subsurface/kit.fixture.ts'
 
 /** A world with a temporal state of its own (rank `sample`) at image `frame`, its light begun at `begunAt` or not yet. */

@@ -310,7 +310,7 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
  *  the reflections' trace's (`../../../../sdk-core/src/contracts/reflectionOptions.ts`), written by
  *  `setReflections`, read at each image by the trace (`../../lighting/reflections/frame.ts`);
  *  the screen-space ambient occlusion's (`../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts`), written by
- *  `setAmbientOcclusion`, read at each image by its passes (`../../lighting/ao/frame.ts`);
+ *  `setAmbientOcclusion`, read at each image by its passes (`../../modules/ambientOcclusion/frame.ts`);
  *  the ambient cubemap's (`../../../../sdk-core/src/contracts/ambientCubemapOptions.ts`), written by
  *  `setAmbientCubemap`, its cube given at the opening (`ambientCubemap`) and changed by `setAmbientCubemapCube`, read at each image by the indirect light
  *  (`../../lighting/deferred/ambientCubemapFrame.ts`);

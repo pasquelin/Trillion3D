@@ -1,6 +1,10 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import type { RayTracedAmbientOcclusionSettings } from '../../../../../sdk-core/src/contracts/rayTracedAmbientOcclusionOptions.ts'
-import { RAY_TRACED_SHADOW_RULES } from '../../../../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
+import type {
+  RayTracedAmbientOcclusionSettings,
+} from '../../../../../sdk-core/src/contracts/rayTracedAmbientOcclusionOptions.ts'
+import {
+  RAY_TRACED_SHADOW_RULES,
+} from '../../../../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
 import { contextReader } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { dagReadGroupEntries, dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -14,14 +18,17 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import { perViewRuns } from '../../../gpu/core/encoderUniforms.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
-import { sceneMaskStageOf } from '../../shadows/rayTraced/rayTracedKit.ts'
-import { releaseOcclusionDenoise } from '../../shadows/denoise/shadowDenoiseFrame.ts'
-import { reflectionGroup, reflectionLightView } from '../../reflections/group.ts'
-import { reflectionLayout } from '../../reflections/reflectionPipelines.ts'
-import { isPending, isReady } from '../../rays/sceneTrace/sceneMaskHold.ts'
-import { sceneMaskedLayoutEntries } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
-import { sceneTraceGroupBinder } from '../../rays/sceneTrace/sceneTraceGroup.ts'
-import { sceneRaysOf, type SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
+import { sceneMaskStageOf } from '../../../lighting/shadows/rayTraced/rayTracedKit.ts'
+import { releaseOcclusionDenoise } from '../../../lighting/shadows/denoise/shadowDenoiseFrame.ts'
+import { reflectionGroup, reflectionLightView } from '../../../lighting/reflections/group.ts'
+import { reflectionLayout } from '../../../lighting/reflections/reflectionPipelines.ts'
+import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
+import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
+import {
+  sceneRaysOf,
+  type SceneRays,
+} from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import { specCache, type AoMethod } from '../method.ts'
 import { aoTargetExtent } from '../plan.ts'
 import {

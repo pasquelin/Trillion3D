@@ -26,7 +26,7 @@ export const DEFERRED_BINDINGS = {
   /** What the screen probes left of the pixels' indirect light (`../bounce/screen/indirectWgsl.ts`): the
    *  bounce program's, a sampled texture read by load. */
   screenIndirect: 34,
-  /** The screen-space ambient occlusion the image drew (`../ao/frame.ts`): the opaque lit passes', a sampled
+  /** The screen-space ambient occlusion the image drew (`../../modules/ambientOcclusion/frame.ts`): the opaque lit passes', a sampled
    *  texture of one byte a pixel read by load, a stand-in where the image drew none. */
   ambientOcclusion: 35,
   /** What the fog reads past the light buffer (`DEFERRED_FOG_BINDINGS`): the sampler its cubemap and

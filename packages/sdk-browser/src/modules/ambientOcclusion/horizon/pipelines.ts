@@ -11,7 +11,7 @@ import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { VECTOR_FORMAT } from '../../../post/taa/velocityWgsl.ts'
 import { AMBIENT_OCCLUSION_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import {
   HORIZON_BINDINGS as B,
   HORIZON_FORMAT,

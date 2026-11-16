@@ -25,7 +25,7 @@ import {
  * The screen-space ambient occlusion of a view: the contact shadow that the light reaching a crease,
  * a corner or the foot of a wall loses, found in the depth the image drew. Each pixel searches the
  * depth round it for what rises above its surface — a few samples of a disc, at a handful of
- * distances, read from the depth's furthest-depth pyramid (`lighting/ao/`) —, and keeps the share of
+ * distances, read from the depth's furthest-depth pyramid (`modules/ambientOcclusion/`) —, and keeps the share of
  * the sky it still sees. The search runs at the image's size and at its half and quarter sizes, the
  * coarse results blended into the finer ones, so that a wide, soft occlusion and a fine one meet in one
  * texture of one byte a pixel; the image's own jitter turns the samples from image to image.
