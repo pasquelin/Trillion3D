@@ -72,6 +72,7 @@ fn listLight(rank:u32,weight:f32,seen:bool){
 }`,
 )
 
+/** The sort of the entries by weight, then rank: a bitonic network over `COMPLEXITY_MAX_LIGHTS` keys held in the group's memory. */
 const SORT_WGSL = wgslBlock(
   'COMPLEXITY_SORT_WGSL',
   [REPLAY_RESOURCES_WGSL],

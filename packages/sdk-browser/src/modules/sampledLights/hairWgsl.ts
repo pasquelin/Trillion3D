@@ -6,7 +6,7 @@
  *   (the hair BSDF, a mask that holds no hair; an estimate of power, range and falloff drops the faint ones first), each of the sample's `count` draws keeps one by a weighted reservoir, and writes the light's rank and its weight (the sum of the weights over the weight kept).
  *   With `flags.x` bit 0 the sun joins the draw and the rest the components of the fibre's scattering; `flags.y` is the block of pixels (across, down << 4) that draw with the same random numbers.
  * - `hairMaskMain`: one thread a sample, for each of its draws: the ray from the sample toward the point of the light the draw picks (`lightSampleTrace`) is marched through its macro group's
- *   voxels, and the hair count and the visibility the march finds are written as the mask word the strands' lighting reads (`hairTransmittanceFor`). A draw is three words, `draws[(sample * count +
+ *   voxels (`traceVoxels`), and the hair count and the visibility the march finds are written as the mask word the strands' lighting reads (`hairTransmittanceFor`). A draw is three words, `draws[(sample * count +
  *   draw) * 3]`: the rank (`HAIR_NO_LIGHT` for none), the weight, the mask (the sampling writes the empty one: no hair, all visible).
  */
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
