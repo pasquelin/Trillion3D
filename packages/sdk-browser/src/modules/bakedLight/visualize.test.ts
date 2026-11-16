@@ -10,6 +10,24 @@ import {
   visualizeQuadIndices,
 } from './visualizeWgsl.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
+import { encodeVolumetricLightmapVisualize } from './visualize.ts'
+import { visualizeStateOf } from './visualizeState.ts'
+
+// The spheres unticked mid-encode (or the lightmap lost) give their viewer's block back retired on
+// the image's device: the image open may still name it. Caught: the release with no device, which
+// destroys the block at once under that image.
+test('the spheres let go mid-encode retire their block till the image that may name it settles', () => {
+  const { device, destroyed } = fakeDevice()
+  const rt = { context: {}, gpu: {}, volumetricLightmap: undefined } as never
+  const { buffer } = visualizeStateOf(rt, device).block
+  const image = openEncoder(device, () => device.createCommandEncoder())
+  encodeVolumetricLightmapVisualize(rt, device, image, undefined as never)
+  assert.equal(destroyed.includes(buffer), false, 'standing while the image is open')
+  destroyRetired(device, image)
+  assert.equal(destroyed.includes(buffer), true, 'destroyed once it settled')
+})
 
 test('the sample spheres default to the reference', () => {
   const s = resolveSettings(VOLUMETRIC_LIGHTMAP_RULES, {})
