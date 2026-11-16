@@ -3,7 +3,7 @@
 // the file's bytes it holds — no longer named by the view.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { VolumetricLightmapGpu } from '../../modules/bakedLight/engine.ts'
+import type { VolumetricLightmapGpu } from '../../../modules/bakedLight/engine.ts'
 import { lightmapGroupOf } from './frame.ts'
 import type { CapsuleView } from './view.ts'
 

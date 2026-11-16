@@ -1,7 +1,7 @@
-import { FLOAT32_MAX } from '../../../../math/src/constants.ts'
-import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
-import { wgslBlock, wgslVariants } from '../../../../math/src/wgsl/decl.ts'
-import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { FLOAT32_MAX } from '../../../../../math/src/constants.ts'
+import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
+import { wgslBlock, wgslVariants } from '../../../../../math/src/wgsl/decl.ts'
+import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import type { CapsuleHooks } from './hooks.ts'
 import { UPSAMPLE_BINDINGS as B } from './layout.ts'
 

@@ -18,7 +18,7 @@ import {
   hizLevelZeroEntries,
 } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
-import { capsuleDepthTerms } from '../../capsuleShadows/plan.ts'
+import { capsuleDepthTerms } from '../capsuleShadows/plan.ts'
 import { VSM_SUN_MASK_FORMAT } from '../vsm/projection/maskFormat.ts'
 import {
   OBJECT_SHADOW_PARAM_FLOATS,
