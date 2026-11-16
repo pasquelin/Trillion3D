@@ -37,8 +37,9 @@ export function frontStageOf(items: readonly BlendedSurface[]): FrontOutputs {
  * or the water's cut groups: the blend group's four storage textures and the mask would be five, past
  * the four a device at WebGPU's defaults grants a stage. Nothing is described nor compiled
  * before its first ask: prepare's, for what the scene's transparents reach (`prepare`), or a frame's that
- * reaches another (`ask`), off the frame, the frames held until it lands. A scene without a transparent
- * never asks one. A rank of any blending mode draws its cull's. `clipping`, how their modules cut
+ * reaches another, swapped in off the frame (`compiledOrSwapped`, `encodeFrontPass`): asked before the
+ * session's first image, the frames held for it, started after it with no frame held, no front pass
+ * drawn until it lands. A scene without a transparent never asks one. A rank of any blending mode draws its cull's. `clipping`, how their modules cut
  * at a view's plane (`../gpu/core/clipDistances.ts`); `graphs`, the programs of the graphs its items
  * wear (`graphWgsl.ts`), `offsets` those of them that move their vertices.
  *
