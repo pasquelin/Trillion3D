@@ -55,9 +55,14 @@ function pageBox(
   return encloseTransform(local, world, inverse, error)
 }
 
-/** One record set the waves alone bound: every placement drawing its pages, their records (a root's
- *  never changes once it joined), and their boxes. */
-type Group = { ranks: number[]; entries: Int32Array; boxes: Float64Array }
+/** One record set the waves alone bound: its pages, every placement drawing them, their records (a
+ *  root's never changes once it joined), and their boxes. */
+type Group = {
+  pages: readonly PageRec[]
+  ranks: number[]
+  entries: Int32Array
+  boxes: Float64Array
+}
 /** The groups of a session's deformation (`frame`), found once for its roots: their count and
  *  which roots they were (`ranksEpoch`, which a compaction of their ranks moves). */
 const plans = new WeakMap<SessionDeformation, { roots: number; epoch: number; groups: Group[] }>()
@@ -67,13 +72,28 @@ const plans = new WeakMap<SessionDeformation, { roots: number; epoch: number; gr
 const boundable = (rec: PageRec) =>
   (rec.level ?? 0) === 0 && rec.parentError == null && !rec.drawSource?.dynamic
 
+/** The page sets of `before` that are none of `now`'s: no frame bounds them any more, so the boxes
+ *  the waves held on them are given back (`releasePageBoxes`), over the placements drawing them now
+ *  (`byPages`). Only those sets: a rewritten geometry's pages hold boxes of their own. */
+function releaseDropped(
+  rt: WebgpuPagesRuntime,
+  before: readonly Group[],
+  now: readonly Group[],
+  byPages: ReadonlyMap<readonly PageRec[], number[]>,
+) {
+  const kept = new Set(now.map((group) => group.pages))
+  for (const { pages } of before) {
+    const ranks = byPages.get(pages)
+    if (!kept.has(pages) && ranks && pages.some((rec) => rec.moved)) releasePageBoxes(rt, ranks)
+  }
+}
+
 /** The record sets of the layout's roots every placement of which the waves alone move, their pages
  *  all boundable: the sets `PageRec.moved` bounds for every placement that reads it. Found again
- *  when the roots are others: another count, or a compaction of their ranks. */
-function groupsOf(
-  { selectionRoots: roots, ranksEpoch: epoch }: WebgpuPagesRuntime['layout'],
-  deformation: SessionDeformation,
-) {
+ *  when the roots are others: another count, or a compaction of their ranks — a set that no longer
+ *  qualifies then gives its boxes back (`releaseDropped`). */
+function groupsOf(rt: WebgpuPagesRuntime, deformation: SessionDeformation) {
+  const { selectionRoots: roots, ranksEpoch: epoch } = rt.layout
   const { frame } = deformation,
     plan = plans.get(deformation)
   if (plan?.roots === roots.length && plan.epoch === epoch) return plan.groups
@@ -89,10 +109,12 @@ function groupsOf(
       pages.every(boundable)
     )
       groups.push({
+        pages,
         ranks,
         entries: Int32Array.from(ranks, deformation.entryOf),
         boxes: new Float64Array(pages.length * BOX_VALUES),
       })
+  if (plan) releaseDropped(rt, plan.groups, groups, byPages)
   plans.set(deformation, { roots: roots.length, epoch, groups })
   return groups
 }
@@ -147,7 +169,7 @@ export function updateWavePages(
   moved: boolean,
 ) {
   const roots = rt.layout.selectionRoots
-  const groups = groupsOf(rt.layout, deformation)
+  const groups = groupsOf(rt, deformation)
   if (!moved) return
   const { dirty } = deformation.frame
   for (const group of groups) {
@@ -162,6 +184,6 @@ export function updateWavePages(
  *  sent again — the deformation stopped (`restDeformation`), after which no frame bounds them. */
 export function releaseWavePages(rt: WebgpuPagesRuntime, deformation: SessionDeformation) {
   const roots = rt.layout.selectionRoots
-  for (const group of groupsOf(rt.layout, deformation))
+  for (const group of groupsOf(rt, deformation))
     if (roots[group.ranks[0]].pages.some((rec) => rec.moved)) releasePageBoxes(rt, group.ranks)
 }
