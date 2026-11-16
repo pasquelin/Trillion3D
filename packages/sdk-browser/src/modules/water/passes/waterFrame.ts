@@ -26,12 +26,12 @@ import { frameRecord } from '../../../frame/frameRecord.ts'
 const drawsWater = (rt: WebgpuPagesRuntime) =>
   waterWanted(rt) && !!rt.vis.blendPipelines && !!rt.blendState.runCount
 
-/** By each frame entry once the water's own programs landed (its code's `ask`, `./waterCode.ts`):
- *  the subgroup variant of the water's tile list, started where the scene holds water, its
- *  programs cut it (`WaterPipelines`), the setting asks it and the device grants subgroups. No frame
- *  waits for it: the plain list draws the same tiles meanwhile (`listTiles`). */
+/** By each frame entry once the water's own programs landed (its code's `ask`, `./waterCode.ts`,
+ *  which asks them only where the scene holds water and its programs cut it, `WaterPipelines`):
+ *  the subgroup variant of the water's tile list, started where the setting asks it and the device
+ *  grants subgroups. No frame waits for it: the plain list draws the same tiles meanwhile
+ *  (`listTiles`). */
 export function startWaterWaved(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (!rt.vis.blendPipelines?.water || !waterWanted(rt)) return
   if (readSingleLayerWaterSetting(rt, 'singleLayerWaterWaveOps'))
     waterScenePipelines(device).waved()?.start()
 }
