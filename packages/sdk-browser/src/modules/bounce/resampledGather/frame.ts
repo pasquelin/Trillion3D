@@ -462,7 +462,10 @@ const lightEntries = (
 ]
 
 /**
- * Nothing while a kernel compiles or the frame lacks the scene trace of the image, the imprints, the surfaces or the vectors' reach: the lighting then takes the sky light's irradiance. Nothing either, the
+ * THE RESAMPLED GATHER OF THE PIXELS' INDIRECT LIGHT (`finalGatherMethod` 'reservoirs'): the last image's reservoirs validated every N images (their rays traced again),
+ * the first rays — one for each texel of the reservoir view, a uniform direction of the hemisphere, traced through the scene's triangles and lit by the imprints the hit meets —, the temporal resampling (or,
+ * without history, a cleared history), the spatial passes, the upsampling and integration to the pixels, the temporal accumulation, the bilateral filter, then the one write of the lighting's words
+ * (`writeIndirectWords`). Nothing while a kernel compiles or the frame lacks the scene trace of the image, the imprints, the surfaces or the vectors' reach: the lighting then takes the sky light's irradiance. Nothing either, the
  * gather idle, where the bounce does not light the image (`bounceLitImage`): the image of `bounce: false` is the sky light's. An image allocates nothing: what it reads, plans and binds is written over in
  * records the view keeps.
  */
