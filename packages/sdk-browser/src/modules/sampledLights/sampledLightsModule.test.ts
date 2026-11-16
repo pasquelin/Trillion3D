@@ -12,8 +12,7 @@ import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createWorldSettings } from '../../session/world/settings.ts'
 import { heldDirectLightResources } from '../../frame/prepare/contractLight.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
-import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
-import { litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { loadSampledLightsCode } from './kit.fixture.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import { followSettingWord } from '../../session/world/settingWord.ts'
@@ -46,19 +45,19 @@ function sampledWorld(t: TestContext) {
   })
   const { gpu } = session
   return {
-    ...{ served, gate, session, released, modules, settings },
+    served,
+    gate,
+    session,
+    released,
+    modules,
+    settings,
     passes: () => gpu.commands.filter((command) => command.includes('Trillion3D sampled')).length,
     /** The sampled lighting's buffers and textures made and not destroyed. */
     alive: () =>
       [...gpu.buffers, ...gpu.textures].filter(
         (made) => sampledLabel(made.label) && !gpu.destroyed.includes(made),
       ).length,
-    async draw(count: number) {
-      for (let image = 0; image < count; image++) {
-        session.backend.render(cameraAt(image * 0.02, 5))
-        await session.backend.flush()
-      }
-    },
+    draw: (count: number) => draw(session.backend, count),
   }
 }
 

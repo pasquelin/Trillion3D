@@ -8,7 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
-import { litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { SAMPLED_LIGHTS_SLOT } from './engine.ts'
 import { loadSampledLightsCode } from './kit.fixture.ts'
 import { createSampledLightsGate } from './world/engine.ts'
@@ -92,10 +92,7 @@ test('a view that wants none never asks the family: the gate shut over a setting
   const session = litSession({ sampledLights: true, sampledLightsGate: gate })
   try {
     await session.backend.prepare()
-    for (let image = 0; image < 3; image++) {
-      session.backend.render(cameraAt(image * 0.02, 5))
-      await session.backend.flush()
-    }
+    await draw(session.backend, 3)
     assert.equal(SAMPLED_LIGHTS_SLOT.wanted(session.rt), false)
     assert.equal(served.tries(), 0, 'its family never loaded')
   } finally {
