@@ -3,9 +3,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
-import { cacheTracedEntries, type CacheWiring, type Queued } from './cache/cacheGroups.ts'
-import { cacheTracedLayouts } from './cache/cacheBindings.ts'
-import type { CacheStorage, TraceAtlas } from './cache/cacheStorage.ts'
+import { cacheTracedEntries, type CacheWiring, type Queued } from '../../modules/bounce/cache/cacheGroups.ts'
+import { cacheTracedLayouts } from '../../modules/bounce/cache/cacheBindings.ts'
+import type { CacheStorage, TraceAtlas } from '../../modules/bounce/cache/cacheStorage.ts'
 import type { SceneRays } from '../surfaceCache/lighting/surfaceLighting.ts'
 
 /** A stand-in that answers every property with another stand-in: the entries only carry the resources through. */

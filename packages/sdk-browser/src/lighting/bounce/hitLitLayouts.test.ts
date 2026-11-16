@@ -28,19 +28,19 @@ import {
 } from '../reflections/hitLighting/kernels.ts'
 import { litCompactProgram } from '../reflections/hitLighting/litWgsl.ts'
 import { SORT_TRACES_WGSL } from '../reflections/translucency/sortWgsl.ts'
-import { cacheTracedProgramOf } from './cache/cacheTraceWgsl.ts'
-import { cacheTracedLayouts } from './cache/cacheBindings.ts'
+import { cacheTracedProgramOf } from '../../modules/bounce/cache/cacheTraceWgsl.ts'
+import { cacheTracedLayouts } from '../../modules/bounce/cache/cacheBindings.ts'
 import {
   cacheLitCompactProgram,
   cacheLitDirectProgram,
   cacheLitFinishProgram,
-} from './cache/cacheHitLitWgsl.ts'
+} from '../../modules/bounce/cache/cacheHitLitWgsl.ts'
 import {
   cacheLitCompactLayout,
   cacheLitDirectLayout,
   cacheLitFinishLayout,
   cacheLitSceneLayout,
-} from './cache/cacheHitLitKernels.ts'
+} from '../../modules/bounce/cache/cacheHitLitKernels.ts'
 import {
   traceTracedEntries,
   traceTracedSceneEntries,

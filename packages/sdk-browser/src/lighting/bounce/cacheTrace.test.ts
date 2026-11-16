@@ -3,13 +3,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { CACHE_TILES_PROGRAM } from './cache/cacheTilesWgsl.ts'
+import { CACHE_TILES_PROGRAM } from '../../modules/bounce/cache/cacheTilesWgsl.ts'
 import { oneLevel } from './atlas.fixture.ts'
 import {
   cacheSplatProgramOf,
   cacheTracedProgramOf,
   cacheTraceProgramOf,
-} from './cache/cacheTraceWgsl.ts'
+} from '../../modules/bounce/cache/cacheTraceWgsl.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 

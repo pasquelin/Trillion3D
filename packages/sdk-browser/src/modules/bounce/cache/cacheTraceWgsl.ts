@@ -1,18 +1,18 @@
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
+import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, wgslFn, type WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { lightWordsOf, lightWordsWgsl } from '../../../gpu/core/lightWords.ts'
-import { rawChannels, rawDeps, rawLightOf, rawWordOf } from './cacheRawWgsl.ts'
-import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
-import { bounceBindingsWgsl } from '../gridWgsl.ts'
-import { QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
-import { probeRayWgsl } from '../probeRayWgsl.ts'
-import { probeRayTracedWgsl } from '../probeRayTracedWgsl.ts'
-import { SKY_READ_WGSL } from '../../atmosphere/skyReadWgsl.ts'
-import { skyLightReadWgsl } from '../../../modules/sky/skyLight/read.ts'
+import { rawChannels, rawDeps, rawLightOf, rawWordOf } from '../../../lighting/bounce/cache/cacheRawWgsl.ts'
+import { DIRECT_LIGHT_WGSL } from '../../../lighting/direct/lightWgsl.ts'
+import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
+import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
+import { probeRayWgsl } from '../../../lighting/bounce/probeRayWgsl.ts'
+import { probeRayTracedWgsl } from '../../../lighting/bounce/probeRayTracedWgsl.ts'
+import { SKY_READ_WGSL } from '../../../lighting/atmosphere/skyReadWgsl.ts'
+import { skyLightReadWgsl } from '../../sky/skyLight/read.ts'
 import {
   CACHE_SPLAT_BINDINGS as S,
   CACHE_TRACED_HIT,
@@ -30,8 +30,8 @@ import {
   RADIANCE_CACHE_FLAGS,
   RADIANCE_CACHE_PARAMS,
   radianceRawFormat,
-} from './cacheLayout.ts'
-import { CACHE_WORDS_WGSL } from './cacheWordsWgsl.ts'
+} from '../../../lighting/bounce/cache/cacheLayout.ts'
+import { CACHE_WORDS_WGSL } from '../../../lighting/bounce/cache/cacheWordsWgsl.ts'
 
 /** The trace's bindings and its constants; `out` names the storage texture it writes, at `B.raw`: the raw atlas, or the trace atlas. */
 const traceDeclarations = (
@@ -238,7 +238,7 @@ fn spreadTile(base:vec2u,at:vec2u,local:vec2u,trace:u32,lane:u32,seen:vec3f,word
  *
  * Marched through the global distance field (`CACHE_TRACE_PROGRAM`) the rays are written to the raw atlas by the probe's slot, as found, the
  * raw texel's word rounding the light to its format. Cast through the scene's triangles, where the scene has acceleration structures
- * (`CACHE_TRACED_PROGRAM`, `../probeRayTracedWgsl.ts`: the cut's tables beside the cache's, the scene trace in group 1), each is written to the
+ * (`CACHE_TRACED_PROGRAM`, `../../../lighting/bounce/probeRayTracedWgsl.ts`: the cut's tables beside the cache's, the scene trace in group 1), each is written to the
  * trace atlas at the place of its tile in the list (`traceAtlasAt`), quantised as that atlas keeps it, dithered by a hash of that place and
  * the image's turn; `CACHE_SPLAT_PROGRAM` then spreads the trace atlas into the raw atlas by slot.
  */

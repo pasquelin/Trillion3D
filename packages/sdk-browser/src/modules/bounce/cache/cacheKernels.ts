@@ -2,7 +2,7 @@ import {
   heldMakerOf,
   oncePerDeviceOverPrograms,
   sceneMaskKey,
-} from '../../rays/sceneTrace/sceneMaskPrograms.ts'
+} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
 import { buildComputeStage, startedComputeStages } from '../../../gpu/core/computeStages.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'

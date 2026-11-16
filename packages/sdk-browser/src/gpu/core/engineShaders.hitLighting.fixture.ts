@@ -11,8 +11,8 @@ import {
   cacheLitCompactProgram,
   cacheLitDirectProgram,
   cacheLitFinishProgram,
-} from '../../lighting/bounce/cache/cacheHitLitWgsl.ts'
-import { cacheTracedProgramOf } from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
+} from '../../modules/bounce/cache/cacheHitLitWgsl.ts'
+import { cacheTracedProgramOf } from '../../modules/bounce/cache/cacheTraceWgsl.ts'
 import { lightGridBuildProgram } from '../../lighting/rays/lightGrid/lightGridWgsl.ts'
 import { traceTracedShader } from '../../lighting/bounce/screen/traceTracedWgsl.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'

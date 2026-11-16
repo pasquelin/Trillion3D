@@ -7,16 +7,16 @@ import {
   lightTexel,
   type LightAtlasFormat,
 } from '../../../gpu/core/lightAtlasFormat.ts'
-import { bounceBindingsWgsl } from '../gridWgsl.ts'
-import { POOL_SLOT } from '../pool/poolLayout.ts'
-import { QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
+import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
+import { POOL_SLOT } from '../../../lighting/bounce/pool/poolLayout.ts'
+import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
 import { CACHE_FILTER_BINDINGS as B } from './cacheBindings.ts'
 import {
   CACHE_TILE_SIDE,
   RADIANCE_CACHE_FLAGS,
   RADIANCE_CACHE_PARAMS,
   radianceCacheTempFormats,
-} from './cacheLayout.ts'
+} from '../../../lighting/bounce/cache/cacheLayout.ts'
 import {
   rawChannels,
   rawDeps,
@@ -24,8 +24,8 @@ import {
   rawTexelType,
   rawWordChannel,
   rawWordOf,
-} from './cacheRawWgsl.ts'
-import { CACHE_WORDS_WGSL } from './cacheWordsWgsl.ts'
+} from '../../../lighting/bounce/cache/cacheRawWgsl.ts'
+import { CACHE_WORDS_WGSL } from '../../../lighting/bounce/cache/cacheWordsWgsl.ts'
 
 /** The six cells beside a probe, each along an axis, and the threads of a workgroup. */
 const NEIGHBOURS = 6

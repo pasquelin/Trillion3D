@@ -1,4 +1,4 @@
-import type { LitListResources } from '../../rays/hit/listPasses.ts'
+import type { LitListResources } from '../../../lighting/rays/hit/listPasses.ts'
 import {
   cacheLitAdmitted,
   cacheLitRefused,

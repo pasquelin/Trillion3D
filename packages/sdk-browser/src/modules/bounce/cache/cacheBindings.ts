@@ -5,15 +5,15 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { atlasEntry } from '../atlas.ts'
-import { skyLightReadLayoutEntries } from '../../../modules/sky/skyLight/read.ts'
+import { atlasEntry } from '../../../lighting/bounce/atlas.ts'
+import { skyLightReadLayoutEntries } from '../../sky/skyLight/read.ts'
 import { dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
-import { sceneMaskedLayoutEntries } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
+import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import {
   surfaceHitBindingsFrom,
   surfaceHitCardsLayoutEntries,
   surfaceHitLayoutEntries,
-} from '../../surfaceCache/hitWgsl.ts'
+} from '../../../lighting/surfaceCache/hitWgsl.ts'
 import {
   WORD_LIGHT_FORMAT,
   lightAtlasSampleType,
@@ -24,7 +24,7 @@ import {
   radianceCacheFormats,
   radianceRawFormat,
   radianceCacheTempFormats,
-} from './cacheLayout.ts'
+} from '../../../lighting/bounce/cache/cacheLayout.ts'
 
 /** The bindings of the kernel that makes the trace tiles of the probes the frame queued (`cacheTilesWgsl.ts`): the levels' uniform,
  *  the cell table, the queue, the cache's parameters, the list of the tiles and the lobes the screen probes want light in. */
