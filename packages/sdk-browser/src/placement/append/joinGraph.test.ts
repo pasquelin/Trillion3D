@@ -4,7 +4,8 @@
 // joined within a refused round's pause, drawn without it, has the blend programs built again with
 // it by the images after the compiler arrived, its rows taking it (`followCompiled`,
 // `followReleased`, `followBlendGraphs`). A session closed while a
-// join waits for the round has the join answer it closed, never thrown, nothing of its surface taken.
+// join waits for the round has the join answer it closed, never thrown, nothing of its surface taken;
+// so do a world DAG's roots whose actors wear a graph (`addWebgpuWorldRoots`), which wait for it too.
 // No fixture holds the compiler here: the family is the test's own (`servedFamily`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -18,6 +19,9 @@ import { blendWorldLanding } from '../../blend/growth.ts'
 import { primitive, session } from './appendSession.fixture.ts'
 import { emptySession, movingSession, oneImage, rowSource } from './classMove.fixture.ts'
 import { addWebgpuPlacements } from './webgpuAppend.ts'
+import { addWebgpuWorldRoots } from './webgpuAppendWorld.ts'
+import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { SESSION_CLOSED } from '../engineSceneUpdates.ts'
 
 /** The code the test serves for the family: the engine's own. */
@@ -97,6 +101,34 @@ test('a session closed while a join waits for the compiler: the join answers it 
     served.open()
     assert.equal(await joining, SESSION_CLOSED, 'answered closed')
     assert.equal(rt.vis.mapLayer.has(map), false, 'no slot of the atlas taken for its map')
+  } finally {
+    served.restore()
+  }
+})
+
+test('a world DAG’s roots whose actor wears a graph wait for the compiler before anything of them is read; a session closed meanwhile is answered closed', async () => {
+  const served = servedFamily('materialGraph', graphCode)
+  const closer = new AbortController()
+  const rt = {
+    context: {},
+    layout: { selectionRoots: [] },
+    gpu: { device: {}, cache: {} },
+    run: { lost: false },
+    signal: closer.signal,
+  } as unknown as WebgpuPagesRuntime
+  const hold = {
+    dag: {},
+    surfaces: [G.standardSurface({ graph: tinted() })],
+  } as unknown as WorldRootsHold
+  try {
+    let ended = false
+    const joining = addWebgpuWorldRoots(rt, hold).finally(() => void (ended = true))
+    for (let waited = 0; waited < 50; waited++) await turn()
+    assert.equal(served.asked(), 1, 'its round started by the join')
+    assert.equal(ended, false, 'the join waits for it')
+    closer.abort()
+    served.open()
+    assert.equal(await joining, SESSION_CLOSED, 'answered closed, nothing of it read')
   } finally {
     served.restore()
   }
