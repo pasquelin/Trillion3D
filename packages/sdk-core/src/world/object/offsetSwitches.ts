@@ -12,6 +12,7 @@ import {
   type MarkedDepthStencilWriteMask,
 } from '../../contracts/markedDepthAbi.ts'
 import { defineStore, fieldKind, nodeChecker } from '../fields/fieldCheck.ts'
+import { currentKeys } from '../../contracts/renamedNames.ts'
 import { OBJECT_TRANSLUCENT_SHADOW_RULES } from '../../contracts/translucentObjectShadowOptions.ts'
 import {
   OBJECT_MOBILITIES,
@@ -429,12 +430,13 @@ export function offsetSwitchesSet(node: object): OffsetSwitchValues {
 }
 
 /** Every switch of `node`, by its node property: the value `saved` holds, else the default; none (`undefined`) for a node that holds no
- *  switch, given none: it is at its defaults already. */
+ *  switch, given none: it is at its defaults already. A switch saved under the name it had before it was renamed is read under its
+ *  new one (`currentKeys`). */
 export function offsetSwitchValues(
   node: object,
   saved: OffsetSwitchValues,
 ): OffsetSwitchValues | undefined {
-  const named = new Map(Object.entries(saved))
+  const named = new Map(Object.entries(currentKeys(saved)))
   if (!held.has(node) && RULES.every(([property]) => !named.has(property))) return undefined
   return Object.fromEntries(
     RULES.map(([property, rule]) => [property, named.get(property) ?? rule.read(DEFAULTS)]),
