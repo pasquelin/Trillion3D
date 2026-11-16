@@ -53,7 +53,7 @@ lighting pass (`modules/shadows/pagedShadow/frame/enginePagedShadow.ts`, `pagedS
      each layer one of its members may draw into, over any receiver, by its class (static,
      turned this frame, dynamic, its casters' light groups), made each frame before the
      levels (`pagedShadowDescentGroupClasses`): a cell of still members over cached static pages is
-     not opened, as the reference culls its static chunks. A kept group hands its members the
+     not opened. A kept group hands its members the
      layers that draw under its box (`pagedShadowDescentGroupDraws`); a member whose own class draws in
      none of them is left untested (`pagedShadowDescentMemberTested`), so a group kept for one car does
      not test its still members in every view.
@@ -112,7 +112,7 @@ lighting pass (`modules/shadows/pagedShadow/frame/enginePagedShadow.ts`, `pagedS
      previous pyramid, in both layers. Hidden in both: not walked; it waits for the post pass
      (`postNode`). A box whose rect lies past the pyramid level where a page is 4×4 texels — wider
      than a page, so more than 2×2 pages — is seen untested in either pass
-     (`pagedShadowBoxPastPageLevel`), as the reference's node, instance and chunk culls leave such a rect:
+     (`pagedShadowBoxPastPageLevel`):
      its test reads its pages one by one in one thread, eighteen texture reads a page, and stops
      only at one that shows it, so a box hidden on every page reads them all. Under the receiver
      cover every wanted page's dynamic layer is stale: a moving caster in a building's shade at the

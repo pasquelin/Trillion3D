@@ -12,7 +12,7 @@ total is `shadowPoolBytes` (`lighting/shadows/pagedShadow/frame/pagedShadowStats
   mesh that casts no shadow under a casting sun allocated 1197 MiB on the tests' device, 315 MiB
   without the set (`pagedShadowCasters.test.ts`).
 - **Fixed size.** The page pool is the setting's (`shadowMaxPoolPages`, rounded up to whole
-  rows of 128 pages, as the reference rounds it), held to what one binding of the device holds
+  rows of 128 pages), held to what one binding of the device holds
   (`pagedShadowAsked`, `lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts`). It follows neither the view's size nor
   its fill: a full pool raises the global resolution bias instead (below).
 - **Made again without a gap.** A setting that makes the set again after the first image (the pool
@@ -34,7 +34,7 @@ total is `shadowPoolBytes` (`lighting/shadows/pagedShadow/frame/pagedShadowStats
   half the pages, down to an eighth: coarser shadows, said once (`gpu-out-of-memory`). When not
   even an eighth fits, the lights read no shadow, by name, until the room holds it or the lights
   change. A set the device refuses is undone whole and asked again only for other lights.
-- **Coarser, then finer again.** A pool the GPU budget drew short of the setting (no part of the reference) grows back to it once the room holds it, at most
+- **Coarser, then finer again.** A pool the GPU budget drew short of the setting grows back to it once the room holds it, at most
   every `PAGED_SHADOW_PRESSURE_CALM_FRAMES` (`shadow-pool-regrown`). A full pool raises a global resolution
   bias (`PagedShadowCacheManager.readPoolFeedback`, `modules/shadows/pagedShadow/cacheManager.ts`).
 - **Said, never hidden.** `shadowResolutionBias` is the pool's halvings from the one asked plus that bias, which reads
