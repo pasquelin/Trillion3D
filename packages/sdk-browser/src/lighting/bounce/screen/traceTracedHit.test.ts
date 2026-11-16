@@ -79,8 +79,13 @@ test('a hit writes its light dithered by the tile’s blue noise and its distanc
   )
   assert.match(entry, /spHitWord\(end,moving\),0u,0u,0u/)
   // A hit moves when the probe's speed and the speed of the placement met differ, over the probe's depth, by more than the setting's share;
-  // for a probe whose surface does not move, wherever the placement met moved at all (a pose's speed, none bit for bit where it did not).
-  assert.match(entry, /let moving=spPoseHitMoving\(probe,ray\.speed\);/)
+  // for a probe whose surface does not move, wherever the placement met moved at all (a pose's speed, none bit for bit where it did not);
+  // or where the direct light of the still surface it met changed (`spLightChanged`, `lightChangesWgsl.test.ts`).
+  assert.match(entry, /let moving=spTracedMoving\(probe,ray,direction\);/)
+  assert.match(
+    PROGRAM,
+    /return spPoseHitMoving\(probe,ray\.speed\)\|\|spLightChanged\(spTracedStart\(probe,d\)\+d\*ray\.distance\);/,
+  )
   assert.match(
     PROGRAM,
     /fn spHitMoving\(probe:SpProbe,speed:f32\)->bool\{return abs\(probe\.speed-speed\)\/max\(probe\.depth,1\.0\)>sp\.motion\.x;\}/,

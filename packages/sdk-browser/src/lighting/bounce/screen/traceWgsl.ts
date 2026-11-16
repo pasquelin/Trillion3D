@@ -34,6 +34,7 @@ import {
 } from './screenProbeLayout.ts'
 import { STILL_PAST_WGSL, spVectors } from './vectorsWgsl.ts'
 import { SP_THIN_FEATURE, SP_FIXED_TOLERANCE } from './traceFeatureWgsl.ts'
+import { spLightChangesRead } from './lightChangesWgsl.ts'
 
 /** The screen trace's bindings: the probes' records and pixels, the ray words, the last image's pixels (their depths, the ones it
  *  was lit at) and the surfaces' vectors, the radiance and ends written, the list the rays the screen left are
@@ -48,6 +49,7 @@ export const TRACE_SCREEN_BINDINGS = bindingTable({
   sceneRays: [12, 'buffer'],
   flags: [13, 'uint'],
   blue: [14, 'float'],
+  changes: [15, 'uniform'],
 })
 
 const S = TRACE_SCREEN_BINDINGS.at
@@ -223,7 +225,8 @@ fn spScreenHit(probe:SpProbe,H:vec3f,hitPoint:vec3f,d:vec3f,noise:f32,seen0:SpSe
  seen.hit=true;
  // The last image holds its light multiplied by the pre-exposure it was lit with: taken out; the sky light that leaks onto the hit joins it.
  seen.radiance=max(makeFinite3(textureLoad(reflectionImage,previous.texel,0).rgb),vec3f(0.0))*reflectionView.radiance.w+spSkyLeak(d,seen.distance);
- seen.moving=spHitMoving(probe,previous.speed);
+ // A still surface whose direct light changed since the last image (a mover's shadow, a light moved or switched) is a mover's hit too.
+ seen.moving=spHitMoving(probe,previous.speed)||spLightChanged(hitPoint);
  return seen;
 }
 /** The end of the screen stage: what the screen answers of a live ray (\`aimed\`), \`marched\` its march. */
@@ -299,7 +302,8 @@ const screenTraceEntryText = (lanes: MarchLanes, hierarchical: boolean) =>
  * against the one expected within `sp.tuning.z`, widened or narrowed by the noise), or on a thin
  * sheet that transmits light (`SUBSURFACE_FLAG`, the surface buffer's mark of backface diffuse light, or the subsurface shading model, by the setting `screenProbeSkipFoliageHits`), on hair (`screenProbeSkipHairHits`) or on an unlit surface (`screenProbeSkipUnlitHits`), or one with a thin feature in front of it (`spThinFeature`, `screenProbeThicknessCertaintySteps` samples, taken only where foliage hits are kept), is a miss, the next
  * stage's. A ray the screen answers keeps the radiance the last image lit its hit with, and is moving when what it met moves
- * against the probe (`sp.motion.x`: their speeds' difference over the probe's depth, a metre at least); every ray keeps its
+ * against the probe (`sp.motion.x`: their speeds' difference over the probe's depth, a metre at least) or when the direct light of
+ * what it met may have changed since the last image (`spLightChanged`, `lightChangesWgsl.ts`); every ray keeps its
  * distance: to the hit, even a dropped one, or, a miss, to where the march stopped (the last place it proved the ray clear, `above`)
  * and two centimetres past it: the scene trace starts there. A probe casts no ray into its own surface (below its plane, hair excepted): the scene stage answers it
  * (`spScreenBegin`); a hair pixel's ray starts `screenProbeScreenTracesHairBias` along itself, and casts none where hair hits are skipped.
@@ -459,6 +463,7 @@ ${wgslConsts({ SP_TRACE: side })}`,
       spRays(S.ray, S.pixels, S.blue),
       spVectors(S.vectors),
       spHistoryDepth(S.keptDepth),
+      spLightChangesRead(S.changes),
       spScreenTraceBlock(lanes, hierarchical),
       spTraceScreenEntry(lanes, hierarchical, compaction),
     ],

@@ -23,6 +23,8 @@ const PACKED = 77
  *  answers, none by default), whether a pose moved this image (`SP_FLAG_POSES_MOVING`, by default), the centimetres from its start the
  *  meshes of its cell meet it at (35: 45 cm from the probe; past the reach, 180, none), the probe's distance from the eye (5 m: no fade). */
 interface MeshRay {
+  /** What the image's light changes answer of the point a hit met (`spLightChanged`): unchanged by default. */
+  changed?: boolean
   probeSpeed?: number
   placement?: number
   poses?: boolean
@@ -33,7 +35,8 @@ interface MeshRay {
 /** What the stage writes for the ray: its word's distance, the meshes' bit and the moving one, the light where it wrote one, and what
  *  `stHitVelocity` was asked. */
 function meshRay(ray: MeshRay = {}) {
-  const { probeSpeed = 0, placement = 0, poses = true, meets = 35, eye = 5 } = ray
+  const { changed = false, probeSpeed = 0, placement = 0, poses = true, meets = 35, eye = 5 } = ray
+  const lit: number[][] = []
   const radianceOut = {},
     hitIo = {}
   const written: { light?: number[]; packed?: number; word?: number } = {}
@@ -82,6 +85,7 @@ function meshRay(ray: MeshRay = {}) {
     cameraDistanceSq: (v: number[]) => v.reduce((sum, x) => sum + x * x, 0),
     interleavedGradientNoise: () => 0.5,
     scMeshHit: () => ({ radiance: CARDS, valid: true }),
+    spLightChanged: (point: number[]) => (lit.push(point), changed),
     scConeTangent: () => 0,
     spRayCone: () => 8,
     spSkyLeak: () => [0, 0, 0],
@@ -95,8 +99,20 @@ function meshRay(ray: MeshRay = {}) {
     moving: (word & 1) === 1,
     light: written.packed === PACKED ? written.light : undefined,
     asked: JSON.parse(JSON.stringify(asked)) as unknown[][],
+    lit,
   }
 }
+
+test('a still mesh’s hit whose direct light changed since the last image (a mover’s shadow, a light moved) is a mover’s, asked at the hit’s point', () => {
+  const hit = meshRay({ changed: true })
+  assert.ok(hit.mesh && hit.moving)
+  assert.equal(hit.lit.length, 1)
+  assert.ok(
+    [0, 0, 0.45].every((x, i) => Math.abs(hit.lit[0]![i]! - x) < 1e-6),
+    `${hit.lit[0]}`,
+  )
+  assert.ok(!meshRay().moving, 'unchanged: still')
+})
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
 
