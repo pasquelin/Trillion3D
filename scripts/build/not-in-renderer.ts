@@ -140,6 +140,26 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     ],
   },
   {
+    // The reflection captures' passes, fetched with their family
+    // (`modules/reflectionCaptures/reflectionCapturesCode.ts`) by the first image of a session whose
+    // scene holds a capture while the settings make them: the captures made and kept, their
+    // schedule, records, targets and programs, the diffuse light of a cube, how a run ends, the look
+    // at an image submitted and the start of the one due. What the lighting binds whatever the
+    // captures do is no part of it (`lighting/reflectionCapture/`: the read set and its stand-in, the
+    // composite's and the local light's program text, the layout), nor the runtime's held captures
+    // (`frame/render/reflectionCaptureState.ts`).
+    name: 'the reflection captures',
+    under: ['sdk-browser/src/modules/reflectionCaptures/'],
+    // Their row of the pass slots and what decides it, with the page's ask to capture again, which
+    // the renderer reads while the code is absent (`engine.ts`: the scene's store and the settings
+    // read, no pass), and the calls their code lends the sky light step as it loads
+    // (`capturesLent.ts`).
+    held: [
+      'sdk-browser/src/modules/reflectionCaptures/engine.js',
+      'sdk-browser/src/modules/reflectionCaptures/capturesLent.js',
+    ],
+  },
+  {
     // The single-layer water's passes and their own programs, fetched with its family
     // (`modules/water/passes/waterCode.ts`) by the first image that may draw water, and the shadows'
     // runs over the water's tiles, which its passes alone call: the sun projected onto the water and

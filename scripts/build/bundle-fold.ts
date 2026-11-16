@@ -53,6 +53,7 @@ export const FAMILY_MODULES = {
   water: ['sdk-browser/src/modules/water/passes/waterCode.js'],
   fog: ['sdk-browser/src/modules/fog/fogCode.js'],
   translucencyVolume: ['sdk-browser/src/modules/translucencyVolume/translucencyVolumeCode.js'],
+  reflectionCaptures: ['sdk-browser/src/modules/reflectionCaptures/reflectionCapturesCode.js'],
   hair: ['sdk-browser/src/modules/hair/hairCode.js'],
   autoExposure: ['sdk-browser/src/modules/autoExposure/autoExposureCode.js'],
   displacement: ['sdk-browser/src/modules/displacement/displacementCode.js'],

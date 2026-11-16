@@ -28,7 +28,7 @@ import { DISTANCE_FIELD_KERNEL_WGSL } from '../../../../sdk-core/src/lighting/di
 import {
   CAPTURE_COPY_CODE,
   CAPTURE_DIFFUSE_CODE,
-} from '../../modules/reflectionCaptures/captureWgsl.ts'
+} from '../../modules/reflectionCaptures/kit.fixture.ts'
 import { VLM_VISUALIZE_WGSL } from '../../modules/bakedLight/kit.fixture.ts'
 import { VOLUMETRIC_LIGHT_WGSL } from '../../lighting/deferred/volumetricLightWgsl.ts'
 import { lightFunctionRenderWgsl } from '../../lighting/lightFunction/renderWgsl.ts'

@@ -1,13 +1,13 @@
 // A recapture of the reflection captures asked by the page wakes what draws it and nothing more:
 // where the store holds a capture, the main view alone draws once (its hold broken under its own
 // cause, no scene or resource revision moved), and that image's look reads the ask and starts the
-// captures (`encodeReflectionCapture.ts`); where it holds none, nothing is drawn for it.
+// captures (`modules/reflectionCaptures/encodeReflectionCapture.ts`); where it holds none, nothing is drawn for it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSceneReflectionCaptureStore } from '../../../sdk-core/src/scene/reflectionCapture/store.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
 import { drawnQuad } from '../frame/backend/drawnQuad.fixture.ts'
-import { recaptureReflections } from '../modules/reflectionCaptures/encodeReflectionCapture.ts'
+import { recaptureReflections } from '../modules/reflectionCaptures/engine.ts'
 import { createExplorerReflectionCaptureApi } from './reflectionCaptureApi.ts'
 
 test('a recapture asked draws the main view once where the store holds a capture, and nothing where it holds none', () => {

@@ -387,15 +387,27 @@ async function runFirstDue(s: CaptureState, host: SceneCaptureHost) {
   }
 }
 
-/** Lets the captures go: the lighting reads none, their cube array, records and depth stand-in destroyed. */
-function disposeCaptures(s: CaptureState) {
+/** A resource the captures hold, destroyed by whoever lets them go. */
+type Held = { destroy(): void }
+
+/** What lets the captures go without a retire list: their resources destroyed at once. */
+const destroyAtOnce = (held: Held) => held.destroy()
+
+/** Lets the captures go: the lighting reads none from now on, their cube array, records and depth stand-in given to `destroy` — at
+ *  once, or retired where an image still being encoded may name them. */
+function disposeCaptures(s: CaptureState, destroy: (held: Held) => void) {
   s.disposed = true
   holdReflectionCaptureRead(s.device, undefined)
-  s.targets?.destroy()
+  const { targets, noDepth, block } = s
   s.targets = undefined
   s.held.clear()
-  s.noDepth.destroy()
-  s.block.destroy()
+  destroy({
+    destroy() {
+      targets?.destroy()
+      noDepth.destroy()
+      block.destroy()
+    },
+  })
 }
 
 /** The captures, `told` hearing a refusal, their programs landing, a capture made and a capture
@@ -414,7 +426,9 @@ export function createReflectionCaptures(device: GPUDevice, told: ReflectionCapt
     run: (host: SceneCaptureHost) => runFirstDue(s, host),
     /** Asks every capture again at the next look. */
     recapture: () => (recaptureAll(s.held), s.version++),
-    dispose: () => disposeCaptures(s),
+    /** Lets the captures go (`disposeCaptures`), what they hold destroyed at once — or by `destroy`, the retire list of the
+     *  module's stop. */
+    dispose: (destroy = destroyAtOnce) => disposeCaptures(s, destroy),
   }
 }
 
