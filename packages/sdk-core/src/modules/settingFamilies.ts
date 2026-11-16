@@ -18,8 +18,19 @@ import type { EngineModuleName } from './table.ts'
  * the shadows they cast, read them. The Gaussian blur's is no module's: the local exposure blurs by
  * it too. The subsurface scattering's (`subsurfaceScattering`) is no module's: the lighting reads its
  * transmittance distance — the thin subsurface model's hue shift — and its sampling channel — the
- * profiles' rows the lights read — whatever the subsurface module says. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by
- * a page: the CDN bundle holds none of it.
+ * profiles' rows the lights read — whatever the subsurface module says. The single-layer water's
+ * (`singleLayerWater`) is no module's: its two switches read when a session opens (the separated
+ * sun's and the sun's full trace, `singleLayerWaterShadersSupport…`) shape the blend program's water
+ * stage, compiled on the scene's materials whatever the water module says, which is a switch over
+ * the setting `singleLayerWater`, not that setting. The animation's run-time
+ * settings (`animation`: `animationMinScreenSize`, `animationBankInterpolation`,
+ * `animationBankTimeScale`) are the deformation's, the family whole: the screen size under which an
+ * instanced skinned object rests is read by the banks' tracks as they choose a root's state, the
+ * keys' blend by the bank pass that poses the tracks, and the time scale is written into the banks'
+ * clocks by the session's deformation alone — the clocks advance by the scale it last wrote —; while
+ * the deformation is off no track is played nor posed and every model is drawn at rest, whatever the
+ * animation module says. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
+ * the CDN bundle holds none of it.
  */
 export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, EngineModuleName>>> = {
   skyQuality: 'sky',
@@ -28,4 +39,5 @@ export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, Engine
   bloom: 'effects',
   pathTracing: 'pathTracing',
   heterogeneousVolumeRendering: 'volumes',
+  animation: 'deformation',
 }

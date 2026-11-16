@@ -178,10 +178,18 @@ export interface MeasuredWorldOptions extends SettingOptions {
   /** The subsurface module's word on the world's images (`SlotGate`), read live by the frame
    *  and by the code it asks: absent, they scatter (a measurement's session). */
   subsurfaceGate?: SlotGate
+  /** The deformation module's word on the world's sessions (`SlotGate`), read as each is prepared
+   *  and as a source joins it, and followed when the world tells it: absent, its models deform (a
+   *  measurement's session). */
+  deformationGate?: SlotGate
   /** The sampled lights module's word on the world's images (`SlotGate`), read live by the
    *  frame and by the code it asks: absent, the session's own `sampledLights` setting says (a
    *  measurement's session). */
   sampledLightsGate?: SlotGate
+  /** The water module's word on the world's images (`SlotGate`), read live by the frame and by the
+   *  code it asks: off, no water whatever the settings say; on or absent (a measurement's
+   *  session), the session's own `singleLayerWater` setting says. */
+  waterGate?: SlotGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */

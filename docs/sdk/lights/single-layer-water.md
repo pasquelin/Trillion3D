@@ -21,6 +21,16 @@ trace weighed on surface reflectance, faded in over the first 50 cm of water abo
 whatever `reflectionFrontLayer` says. Water depth becomes the scene's: fog, particles and later
 transparents hide behind it.
 
+The passes are the `water` module ([Modules](../modules.md)), on by default: a page that says
+nothing draws its water. The module is a switch over `singleLayerWater`, not the setting: while it
+runs, the setting decides as before (`createWorld`'s option, `world.singleLayerWater`, a saved
+scene, the explorer); `world.modules.set('water', false)` turns the water off whatever it says.
+Off, a water surface is drawn by no pass of its own — the scene behind it is seen where it lies,
+with neither volume, refraction nor reflection —, the front layer and the translucent shadows still
+draw and cast it, and the passes' code is never fetched; switched off, every view gives back the
+water's targets, masks and programs, and the first image after it is back on makes them again. The
+settings stay as written. `world.modules.state('water').enabled` says whether the module runs.
+
 ## Reflection hit lighting
 
 Options (`packages/sdk-core/src/contracts/hitLightingOptions.ts`), reference defaults. A reflection
@@ -190,7 +200,7 @@ Distances in metres (reference: centimetres):
 
 | Field | Meaning | Default |
 | - | - | - |
-| `singleLayerWater` | Water drawn | `true` |
+| `singleLayerWater` | Water drawn, while the `water` module runs | `true` |
 | `singleLayerWaterReflection` | `'enabled'` (front-layer trace), `'disabled'`, `'captures'` (captures + sky), `'screenSpace'` (screen march + captures, no scene ray) | `'enabled'` |
 | `singleLayerWaterReflectionDownsample` | Reflection trace downsample per side (1 or 2) | `1` |
 | `singleLayerWaterReflectionCheckerboard` | With downsample 2, 2x1-pixel blocks | `false` |

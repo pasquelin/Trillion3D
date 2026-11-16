@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting —, each with its
+ *  lighting, the single-layer water —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -160,13 +160,20 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     ],
   },
   {
-    // The GPU deformation: its stage fetched with the deformation family by the first session that
-    // deforms, the rest of it in the renderer's chunk.
+    // The GPU deformation: its stage, and its stop under an open session, fetched with the
+    // deformation family by the first session that deforms while its module runs, the rest of it in
+    // the renderer's chunk.
     name: 'the deformation',
-    under: ['sdk-browser/src/modules/deformation/'],
-    // The labels the core's pass table files the stage's time by, which the core reads through
-    // the deformation's light door to it (`deformation/labels/engine.ts`).
-    held: ['sdk-browser/src/modules/deformation/labels/pass.js'],
+    under: ['sdk-browser/src/modules/deformation/', 'sdk-core/src/modules/deformation/'],
+    // The module's price, which the core reads through its light doors: the labels the core's pass
+    // table files the stage's time by (`deformation/labels/engine.ts`), the world's gate on its
+    // sessions and the life that turns it (`deformation/world/engine.ts`), and the descriptor the
+    // table lists (`sdk-core/src/modules/deformation/engine.ts`).
+    held: [
+      'sdk-browser/src/modules/deformation/labels/pass.js',
+      'sdk-browser/src/modules/deformation/world/gate.js',
+      'sdk-core/src/modules/deformation/descriptor.js',
+    ],
   },
   {
     // The heterogeneous volumes: their passes, programs, tables and per-view state, fetched with
@@ -225,6 +232,21 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/sampledLights/world/gate.js',
       'sdk-core/src/modules/sampledLights/descriptor.js',
+    ],
+  },
+  {
+    // The single-layer water: its row and read side, its passes and their programs, fetched with
+    // the renderer and its family by the first image of a scene that holds water while its module
+    // runs.
+    name: 'the single-layer water',
+    under: ['sdk-browser/src/modules/water/', 'sdk-core/src/modules/water/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/water/world/engine.ts`, `sdk-core/src/modules/water/engine.ts`): the world's gate on
+    // its images, which its life (`session/world/slotLife.ts`) turns, and the descriptor the table
+    // lists.
+    held: [
+      'sdk-browser/src/modules/water/world/gate.js',
+      'sdk-core/src/modules/water/descriptor.js',
     ],
   },
 ]

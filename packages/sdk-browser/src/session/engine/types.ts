@@ -128,6 +128,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   /** A module behind a pass slot row started: every view drawn again once, so a view at rest shows
    *  the row's image again — the gate's word moves nothing the frame's hold reads. */
   passSlotStarted(): void
+  /** The deformation module turned, or the session opened under its word: the session follows it
+   *  (`followDeformationGate`) — off, its models held at rest and all the stage's code holds given
+   *  back; on, its models deformed again, at once or once the code arrived. Whether its image may
+   *  change: the module's life asks one then. */
+  followDeformation(): boolean
   /** Extra lighting facts: shadow support and a reason when absent. */
   lighting: { shadows: boolean; reason?: string }
   /** Sets memory pools during the session; returns what the engine holds afterwards. */
@@ -426,9 +431,17 @@ export interface EngineContext extends SettingOptions {
   /** The subsurface module's word on the images (`SlotGate`): whether they scatter the light
    *  under the subsurface-profile surfaces, read live; absent, they do. */
   subsurfaceGate?: SlotGate
+  /** The deformation module's word on the session (`SlotGate`): whether its models are drawn
+   *  deformed, read as it is prepared and as a source joins it, and followed when told
+   *  (`followDeformation`); absent, they are. */
+  deformationGate?: SlotGate
   /** The sampled lights module's word on the images (`SlotGate`): whether they are lit by
    *  the sampled lighting, read live; absent, the session's own `sampledLights` setting says. */
   sampledLightsGate?: SlotGate
+  /** The water module's word on the images (`SlotGate`): whether they shade their single-layer
+   *  water, read live: off, none whatever the settings say; on or absent, the session's own
+   *  `singleLayerWater` setting says. */
+  waterGate?: SlotGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]

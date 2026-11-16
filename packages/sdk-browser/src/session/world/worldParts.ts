@@ -29,6 +29,7 @@ import { WorldListener } from '../../modules/audio/engine.ts'
 import { createWorldAnimation } from '../../modules/animation/engine.ts'
 import { createEffectsLife } from '../../modules/effects/world/engine.ts'
 import { createGuidesLife } from '../../modules/guides/engine.ts'
+import { createDeformationLife } from '../../modules/deformation/world/engine.ts'
 import { followSettingWord } from './settingWord.ts'
 import { createSlotLife } from './slotLife.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
@@ -117,7 +118,8 @@ function worldDrawing(
 /** The world's model loader (`loader.ts`), on its device, its signal and its page cache, telling
  *  the world what it reads: a model's manifest naming its scene's temporal anti-aliasing level, the
  *  `scene` setting — the first such model deciding —, and a manifest read while a session runs,
- *  what the model will draw with asked of the session now. */
+ *  what the model will draw with asked of the session now; its models deform as the deformation
+ *  module's word says (`deformationGate`), no code of it fetched ahead while it is off. */
 function worldLoaderOf(
   { device, options, pools }: Pick<WorldParts, 'device' | 'pools'> & { options: WorldOptions },
   runtime: () => WorldParts['runtime'],
@@ -134,6 +136,7 @@ function worldLoaderOf(
         if (level !== undefined) switches().sceneTemporalAntialiasing(level)
       },
       foreseen: (metadata) => runtime().explorer?.foreseeManifest(metadata),
+      deforms: () => switches().held.deformationGate.drawn,
     },
   )
 }
@@ -244,6 +247,24 @@ const worldGuidesOf = (
     if (session?.engine.releaseGuides()) session.invalidate()
   })
 
+/** The life of the world's deformation (`createDeformationLife`) over its gate: at each turn, and
+ *  as a session opens after a turn none heard, its open session follows the word
+ *  (`Engine.followDeformation`) — off, its models held at rest and all the deformation's code holds
+ *  given back; on, its models deformed again —, an image asked where that changed what it draws;
+ *  none open, the turn is unheard. A world being disposed releases nothing here: its session's
+ *  close gives it back. */
+const worldDeformationOf = (
+  { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
+  runtime: () => WorldParts['runtime'],
+) =>
+  createDeformationLife(switches.held.deformationGate, () => {
+    if (state.disposed) return true
+    const session = runtime().explorer
+    if (!session) return false
+    if (session.engine.followDeformation()) session.invalidate()
+    return true
+  })
+
 /** What the life of a module behind a row of the pass slots is told at each turn (`on`): the
  *  world's open session asked an image — on, its views drawn again once first
  *  (`Engine.passSlotStarted`), so a view at rest, whose hold the gate's word does not move, reads
@@ -260,9 +281,10 @@ const slotTurned =
   }
 
 /** The lives of the world's path tracer, of its heterogeneous volumes, of its decals, of its
- *  subsurface scattering and of its sampled lighting (`createSlotLife`), each over its gate
- *  (`pathTracingGate`, `volumesGate`, `decalsGate`, `subsurfaceGate`, `sampledLightsGate`), each turn told as a slot module's (`slotTurned`) — off also as a
- *  session opens after the stop (`SlotLife.opened`). */
+ *  subsurface scattering, of its sampled lighting and of its single-layer water (`createSlotLife`),
+ *  each over its gate (`pathTracingGate`, `volumesGate`, `decalsGate`, `subsurfaceGate`,
+ *  `sampledLightsGate`, `waterGate`), each turn told as a slot module's (`slotTurned`) — off also as
+ *  a session opens after the stop (`SlotLife.opened`). */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
@@ -281,6 +303,7 @@ const worldSlotLivesOf = (
     switches.held.sampledLightsGate,
     slotTurned(state, runtime, 'sampledLights'),
   ),
+  water: createSlotLife(switches.held.waterGate, slotTurned(state, runtime, 'water')),
 })
 
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
@@ -308,8 +331,9 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
 
 /** The world's particles (`worldParticlesOf`), its listener (`worldListenerOf`) and its modules,
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
- *  (`worldGuidesOf`), its path tracer's, its volumes', its decals', its subsurface scattering's
- *  and its sampled lighting's (`worldSlotLivesOf`) among them —: a
+ *  (`worldGuidesOf`), its deformation's (`worldDeformationOf`), its path tracer's, its volumes',
+ *  its decals', its subsurface scattering's, its sampled lighting's and its water's
+ *  (`worldSlotLivesOf`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
 function modulesWithLives(
@@ -333,11 +357,13 @@ function modulesWithLives(
     effects: worldEffectsOf(parts, runtime),
     benchmark: parts.benchmark?.life,
     guides: worldGuidesOf(parts, runtime),
+    deformation: worldDeformationOf(parts, runtime),
     pathTracing: slots.pathTracing,
     volumes: slots.volumes,
     decals: slots.decals,
     subsurface: slots.subsurface,
     sampledLights: slots.sampledLights,
+    water: slots.water,
   })
   return { particles, listener, modules }
 }

@@ -132,13 +132,15 @@ export interface CompilerLife extends ModuleLife {
 /** A slot module's word on a world's sessions, one for the world's life, held with its switches
  *  and handed by reference to every session it opens (`EngineContext`'s gates), so each reads it
  *  live: `drawn`, whether they draw what the module's row of the pass slots draws — written in
- *  place by the module's life (`createSlotLife`). Each module makes its own, with its default. */
+ *  place by the module's life (`createSlotLife`). Each module makes its own, with its default. The
+ *  deformation's is one too, no slot module's: whether the sessions draw their models deformed,
+ *  which its life writes (`createDeformationLife`) and each session follows when told. */
 export interface SlotGate {
   drawn: boolean
 }
 
 /** What a module behind a row of the renderer's pass slots starts and stops — the path tracer's,
- *  the volumes', the decals', the subsurface scattering's, the sampled lighting's —: its life (`createSlotLife`), its gate
+ *  the volumes', the decals', the subsurface scattering's, the sampled lighting's, the water's —: its life (`createSlotLife`), its gate
  *  on the world's sessions written as the module runs, each call harmless where the gate already
  *  stands so. Declared here, beside the hooks that call it, as the physics' is. */
 export interface SlotLife extends ModuleLife {
@@ -149,6 +151,22 @@ export interface SlotLife extends ModuleLife {
   /** A session the world opened: while the module is off, gives back what the row's code holds —
    *  its preparation may have drawn, or asked programs, before the stop reached it —, as a stop
    *  does; nothing while it runs. */
+  opened(): void
+}
+
+/** What the deformation module starts and stops: the life of the world's deformation
+ *  (`createDeformationLife`), its gate on the world's sessions written as the module runs, each
+ *  call harmless where the gate already stands so. Declared here, beside the hooks that call it, as
+ *  the physics' is. */
+export interface DeformationLife extends ModuleLife {
+  /** The world's sessions draw their models deformed again: the open one follows the word, its
+   *  code asked where a model deforms and its models deformed once it arrived. */
+  start(): void
+  /** No session of the world deforms: the open one draws its models at rest, and gives back all
+   *  the deformation's code holds. */
+  stop(): void
+  /** A session the world opened follows the word as it stands now, whatever it is: it read it as
+   *  it was prepared, and a turn written since reached no session. */
   opened(): void
 }
 
@@ -176,6 +194,7 @@ type Run =
   | GuidesLife
   | SlotLife
   | CompilerLife
+  | DeformationLife
   | undefined
 
 /** The lives the world's modules switch (`ModuleLife`), each under its module's name: every one is
@@ -202,6 +221,10 @@ type Lives = {
   subsurface: SlotLife | undefined
   /** The life of the world's sampled lighting (`SlotLife`), given with the world's modules. */
   sampledLights: SlotLife | undefined
+  /** The life of the world's single-layer water (`SlotLife`), given with the world's modules. */
+  water: SlotLife | undefined
+  /** The life of the world's deformation (`DeformationLife`), given with the world's modules. */
+  deformation: DeformationLife | undefined
   /** The stop of the world's ragdoll fits (`CompilerLife`), made with the world's modules. */
   compiler: CompilerLife
 }
@@ -238,14 +261,21 @@ const STATS_HOOKS: ModuleHooks<Context, Run> = {
 }
 
 /** A life a module starts and stops, held in the context (`Lives`). */
-type StartedLife = PhysicsLife | ParticlesLife | AudioLife | SlotLife | CompilerLife
+type StartedLife =
+  | PhysicsLife
+  | ParticlesLife
+  | AudioLife
+  | SlotLife
+  | CompilerLife
+  | DeformationLife
 
 /** The start and stop of a module that is a life the world holds in the context, read at the start:
  *  the only switch of the world's physics' life (`PhysicsLife`), bound before any word on the
  *  module is written, and of its particles', its listener's, its path tracer's, its volumes', its
- *  decals', its subsurface scattering's and its sampled lighting's lives (`ParticlesLife`,
- *  `AudioLife`, `SlotLife`), and of the stop of its ragdoll fits (`CompilerLife`),
- *  given with the world's modules, before their first start. */
+ *  decals', its subsurface scattering's, its sampled lighting's and its water's lives
+ *  (`ParticlesLife`, `AudioLife`, `SlotLife`), of the stop of its ragdoll fits (`CompilerLife`) and
+ *  of its deformation's life (`DeformationLife`), given with the world's modules, before their
+ *  first start. */
 const lifeHooks = (
   life:
     | 'physics'
@@ -256,7 +286,9 @@ const lifeHooks = (
     | 'decals'
     | 'subsurface'
     | 'sampledLights'
-    | 'compiler',
+    | 'water'
+    | 'compiler'
+    | 'deformation',
 ): ModuleHooks<Context, Run> => ({
   start({ lives }) {
     lives[life]?.start()
@@ -388,6 +420,9 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   pathTracing: false,
   // A world holds none of it: nothing drawn.
   compiler: false,
+  // A turn asks the open session's image itself where it changed what is drawn
+  // (`DeformationLife`, through the world's `follow`).
+  deformation: false,
   // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   volumes: false,
   // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
@@ -396,6 +431,8 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   subsurface: false,
   // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   sampledLights: false,
+  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
+  water: false,
 }
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
@@ -496,6 +533,9 @@ interface ModulesHost {
   /** The life of the world's guides (`createGuidesLife`), which the guides module switches, given
    *  here for the same reason. */
   guides?: GuidesLife
+  /** The life of the world's deformation (`createDeformationLife`), which the deformation module
+   *  starts and stops, given here for the same reason. */
+  deformation?: DeformationLife
   /** The life of the world's path tracer (`createSlotLife`), which the path tracing module starts
    *  and stops, given here for the same reason. */
   pathTracing?: SlotLife
@@ -511,6 +551,9 @@ interface ModulesHost {
   /** The life of the world's sampled lighting (`createSlotLife`), which the sampled lights module
    *  starts and stops, given here for the same reason. */
   sampledLights?: SlotLife
+  /** The life of the world's single-layer water (`createSlotLife`), which the water module starts
+   *  and stops, given here for the same reason. */
+  water?: SlotLife
 }
 
 /** What the modules of a world made with `host` start with: no world nor panel for the stats yet,
@@ -531,6 +574,8 @@ const contextOf = (host: ModulesHost, compiler: CompilerLife): Context => ({
     decals: host.decals,
     subsurface: host.subsurface,
     sampledLights: host.sampledLights,
+    water: host.water,
+    deformation: host.deformation,
     compiler,
   },
   terrains: createWorldTerrains(),
@@ -555,27 +600,30 @@ const moduleHooks = (
   guides: switchHooks('guides'),
   pathTracing: lifeHooks('pathTracing'),
   compiler: lifeHooks('compiler'),
+  deformation: lifeHooks('deformation'),
   volumes: lifeHooks('volumes'),
   decals: lifeHooks('decals'),
   subsurface: lifeHooks('subsurface'),
   sampledLights: lifeHooks('sampledLights'),
+  water: lifeHooks('water'),
 })
 
 /**
  * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats, the
  * physics, the terrain, the particles, the audio, the animation, the effects, the benchmark, the
- * guides, the path tracing, the compiler, the volumes, the decals, the subsurface scattering and
- * the sampled lighting —, their layered
+ * guides, the path tracing, the compiler, the volumes, the decals, the subsurface scattering, the
+ * sampled lighting, the water and the deformation —, their layered
  * options (the scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
  * no lights and no parts, the stats no collector, the physics no session, the terrain no component
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
  * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
  * theirs on the GPU, the benchmark no run, no worker nor code fetched, the guides nothing drawn,
- * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler no fit under way, a world holding nothing else of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched, the sampled lighting nothing drawn, held nor fetched, its lights walked. A change is applied at once; one that starts, updates or stops a module the frame draws —
+ * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler no fit under way, a world holding nothing else of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched, the sampled lighting nothing drawn, held nor fetched, its lights walked, the water nothing shaded, held nor fetched, the deformation no record, result nor pass, its models drawn at rest. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none
  * else does: the physics' switch draws nothing, a word that changes nothing nothing. The modules
  * on by default (the terrain, the particles, the audio, the animation, the effects, the benchmark,
- * the guides, the compiler, the volumes, the decals, the subsurface scattering) start as
+ * the guides, the compiler, the volumes, the decals, the subsurface scattering, the water, the
+ * deformation) start as
  * the world's modules are made, before any word: none holds anything yet, so their start builds
  * nothing and fetches nothing, and a word that switches one off later stops it.
  */

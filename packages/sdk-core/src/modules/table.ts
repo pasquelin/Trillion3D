@@ -3,6 +3,7 @@ import { AUDIO_MODULE } from './audio/engine.ts'
 import { BENCHMARK_MODULE } from './benchmark/engine.ts'
 import { COMPILER_MODULE } from './compiler/engine.ts'
 import { DECALS_MODULE } from './decals/engine.ts'
+import { DEFORMATION_MODULE } from './deformation/engine.ts'
 import { EFFECTS_MODULE } from './effects/engine.ts'
 import { GUIDES_MODULE } from './guides/engine.ts'
 import { PARTICLES_MODULE } from './particles/engine.ts'
@@ -14,6 +15,7 @@ import { STATS_MODULE } from './stats/engine.ts'
 import { SUBSURFACE_MODULE } from './subsurface/engine.ts'
 import { TERRAIN_MODULE } from './terrain/engine.ts'
 import { VOLUMES_MODULE } from './volumes/engine.ts'
+import { WATER_MODULE } from './water/engine.ts'
 
 /**
  * Every module of the engine, by its descriptor, in the order a world's manager registers them —
@@ -39,6 +41,8 @@ export const ENGINE_MODULES = Object.freeze([
   DECALS_MODULE,
   SUBSURFACE_MODULE,
   SAMPLED_LIGHTS_MODULE,
+  DEFORMATION_MODULE,
+  WATER_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */

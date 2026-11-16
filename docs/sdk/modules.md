@@ -3,7 +3,7 @@
 The engine's whole features are modules, each off until a source switches it on — but a feature a
 page used before it was one, on by default (the terrain, the particles, the audio, the
 animation, the effects, the benchmark, the guides, the compiler, the volumes, the decals, the
-subsurface scattering) —, and free while off.
+subsurface scattering, the water, the deformation) —, and free while off.
 `world.modules` is the page's word on them; it holds over the quality preset's and the scene's,
 under the editor's. Internals: [engine/modules.md](../engine/modules.md).
 
@@ -44,7 +44,7 @@ serves and no module that is on requires it (`requires`), and the file's source 
 with it. A module off by default (the sky, the stats, the physics, the path tracing, the sampled lighting) is off while no word — the
 editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
 terrain, the particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
-volumes, the decals, the subsurface scattering) is off
+volumes, the decals, the subsurface scattering, the water, the deformation) is off
 only where a
 word switches it off, world by world: an editor's export of a project that switched it off, a page
 that writes
@@ -70,7 +70,11 @@ module runs: a page whose worlds hold none, or switch the decals off, never asks
 scattering's family is asked only by an image whose surfaces may carry a subsurface model while its
 module runs and its settings leave the pass on: a page whose worlds hold none, or switch it off,
 never asks it. The sampled lighting's family is asked only by an image its module lights: a page
-whose worlds leave it off — every page that writes no `sampledLights` — never asks it. A chunk two
+whose worlds leave it off — every page that writes no `sampledLights` — never asks it. The water's
+family is asked only by an image whose scene holds a water surface while its module runs and its
+`singleLayerWater` is on: a page whose worlds hold none, or switch the water off, never asks it. The deformation's family is asked
+only by a world whose models deform — a skeleton, morph weights, waves, a soft body, a bank's
+track — while its module runs: a page whose worlds switch it off never asks it. A chunk two
 modules
 share alone lists both, and stays while either may run.
 
@@ -81,6 +85,7 @@ share alone lists both, and stays while either may run.
   "joltPhysics.wasm": ["physics"], "joltPhysicsThreads.wasm": ["physics"],
   "physicsWorker.js": ["physics"], "trillion3d-audioCode-X.js": ["audio"],
   "trillion3d-compiler.wasm": ["compiler"], "trillion3d-decalCode-X.js": ["decals"],
+  "trillion3d-deformationCode-X.js": ["deformation"],
   "trillion3d-effectCode-X.js": ["effects"], "trillion3d-grassCode-X.js": ["terrain"],
   "trillion3d-guideCode-X.js": ["guides"], "trillion3d-hardwareBenchmark-X.js": ["benchmark"],
   "trillion3d-pageCompile-X.js": ["compiler"],
@@ -89,7 +94,8 @@ share alone lists both, and stays while either may run.
   "trillion3d-sampledLightsCode-X.js": ["sampledLights"],
   "trillion3d-session-X.js": ["physics"], "trillion3d-subsurfaceCode-X.js": ["subsurface"],
   "trillion3d-terrainCode-X.js": ["terrain"],
-  "trillion3d-transformCode-X.js": ["guides"], "trillion3d-volumesCode-X.js": ["volumes"] }
+  "trillion3d-transformCode-X.js": ["guides"], "trillion3d-volumesCode-X.js": ["volumes"],
+  "trillion3d-waterCode-X.js": ["water"] }
 ```
 
 A page that turns on a module whose files were left out gets what an absent file gives: its code
@@ -100,9 +106,11 @@ does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`,
 `ragdoll.fitPart`) rejects with that refusal; `'auto'` with nothing kept for the
 adapter draws every group at `max`; a sound plays nothing; the frames that wait for it (an
 emitter added to a world, a pass of the effect chain that can draw, a guide every view shows) stay
-held; a world's volumes, its decals, its subsurface scattering and its sampled lighting are drawn
-without it — a surface of a subsurface model lit as a plain one, the lights walked —, the preparation that waited for it
-ended by the refusal; a
+held; a world's volumes, its decals, its subsurface scattering, its sampled lighting and its water
+are drawn without it — a surface of a subsurface model lit as a plain one, the lights walked, a
+water surface shaded by no pass of its own —, the preparation that waited for it
+ended by the refusal; a world's deformation turned on keeps its models at rest, and a session
+whose models deform fails its opening, as a family its preparation awaits does; a
 transform control builds no handles; a module that
 cannot start without it fails — the physics' session ends in a fatal failure and `world.physics.enabled`
 reads false, the stats' `ready` rejects. A worker or a resource left out fails as a file that does
@@ -132,3 +140,5 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `decals` | The decals projected on the opaque surfaces: the meshes that wear `material.deferredDecal` and the decals a world's session declares ([Decals](material-graph/decals.md)). Their code is fetched only by an image whose session's scene holds a decal. Off, every decal stays declared — the meshes, their materials and the session's store as written — and none is laid nor adds its emission: nothing is fetched, no program is made, and what the GPU held of them is given back; back on, they are drawn as they stand then. No call is refused. A decal added after the world's first image is drawn without waiting: the images go on without it while its code is on its way, and draw it from the image after the code arrived. | none | on |
 | `subsurface` | The screen-space scattering of the light under skin and the other subsurface-profile surfaces ([Subsurface profile](lights/the-scattering-of-the-light-under-a-surface-subsurface-profi.md)). Its code is fetched only by an image whose surfaces may carry the model while its settings leave the pass on. Off, a material of a subsurface model and its profile are taken as declared and lit as a plain surface — the image `subsurfaceScattering: false` draws —: no pass, no texture, no code fetched, and what the GPU held of it is given back; back on, the next image scatters again, a view at rest included. No call is refused: a material is a synchronous declaration. Its settings (`world.subsurfaceScattering`) are no switch of it: they say how the passes draw, and `subsurfaceColorTransmittanceDistance` sets the thin subsurface model's hue shift whatever it says. | none | on |
 | `sampledLights` | The sampled lighting: for every pixel, a few lights among the many that reach it, a shadow ray for each and the result denoised, at a fixed cost however many lights cast shadows — over the surfaces, the nearest translucent layer, the fog, the translucency volume and the hair strands ([Debug views](sampled-lighting-debug-views.md), [Guide filter](sampled-lighting-guide-filter.md)). The `sampledLights` setting the page writes (`createWorld`'s options, `world.sampledLights`) is the page's word on it, as `world.modules.set('sampledLights', on)` is; no quality preset writes it. Off, the lights are walked by the lit passes and nothing is fetched or made; the other `sampledLights…` settings stay as written. Switched off, every view lets go of its histories, targets and samples; back on, the first image lights from nothing. `world.sampledLights.sampledLights` reads the setting as written, `world.modules.state('sampledLights').enabled` whether the views are lit by it. | none | off |
+| `deformation` | The skinned, morphed, wave-carried and soft geometry moved on the GPU — a skeleton's pose, morph weights, waves, a compiled model's soft body and the animation banks' tracks ([GPU deformation](gpu-deformation.md)). Its code is fetched only by a world whose models deform. Off, every deformed model is drawn at its rest pose: nothing is fetched, nothing is made, no pass runs; skeletons, morph weights, waves and soft bodies stay as the page writes them — a soft body is simulated all the same, a compiled model's drawn at rest, a page's own drawn as the physics writes its geometry —, and what the GPU held of them is given back; back on, the models are drawn deformed again from the image after their code arrived, the images meanwhile at rest. No call is refused. The animation is another module: its clips advance while the deformation is off, drawn at rest, and while the animation is off the pose a page writes by hand is drawn. The animation's run-time settings (`animationMinScreenSize`, `animationBankInterpolation`, `animationBankTimeScale`) are its own (`WORLD_SETTINGS_SCHEMA[name].module`). | none | on |
+| `water` | The single-layer water: the surfaces whose material wires a water output, shaded over the scene seen through them — volume, refraction, sun and reflection ([Single-layer water](lights/single-layer-water.md)). Its code is fetched only by an image whose scene holds a water surface. The module is a switch over the `singleLayerWater` setting, not the setting itself: while it runs, the setting decides as before — a saved scene, `createWorld`'s options, `world.singleLayerWater` or the explorer that writes it off draws no water. Off, a water surface is taken as declared and drawn by no pass of its own — the scene behind seen where it lies —, the front layer and the translucent shadows still draw and cast it, nothing is fetched or made; the other `singleLayerWater…` settings stay as written. Switched off, every view lets go of the water's targets, masks and programs; back on, the first image makes them again. | none | on |
