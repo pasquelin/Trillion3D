@@ -27,7 +27,7 @@ export const cacheOf = ({ cache = 'cache' }: CookedScene) => cache
 
 /** The scenes the engine's tests read, beside them under `tests/`: a terrain of one large mesh,
  *  a garden of parametric rings under a light, a sphere under thousands of hair strands, and a
- *  figure skinned on Unreal's mannequin bones standing on a floor of its own. */
+ *  figure skinned on mannequin bones standing on a floor of its own. */
 export const TEST_SCENES: Record<string, CookedScene> = {
   'mountain-terrain': {
     directory: 'tests/fixtures/scenes/mountain-terrain',
@@ -46,7 +46,7 @@ export const TEST_SCENES: Record<string, CookedScene> = {
     directory: 'tests/fixtures/scenes/skinned-figure',
     source: 'source/geometry.gltf',
     // One figure on its floor, read without a session that would place streamed cells: every
-    // node in its core, as an actor Unreal does not load spatially.
+    // node in its core.
     partitionGrid: false,
   },
 }

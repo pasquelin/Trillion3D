@@ -1,8 +1,7 @@
 // The fields a form draws of the engine's objects — a material, a light, a camera, a mesh, a spline
 // mesh, a physics body, the physics world, a page's streaming source, a sound and its settings, an
 // audio volume, the listener, a sound class's mix, the world's clock, a character's body, head and
-// arm camera, each effect pass —, read from their declarations as Unreal's header tool reads a
-// class's properties: a colour (`Color`, or `ColorInput` a parameter takes), or a writable switch,
+// arm camera, each effect pass —, read from their declarations: a colour (`Color`, or `ColorInput` a parameter takes), or a writable switch,
 // number, word, fixed list of numbers or set of switches (`lightGroups`), each as `DrawnField`
 // holds it. The objects' defaults (`../build/shared-rules/objectDefaults.ts`) publish a default and
 // a schema for each, held by `object-defaults.test.ts`; the fields a material, a light, a mesh and
@@ -65,7 +64,7 @@ export const MATERIAL_PARAMETERS = {
 
 /** What a drawn field holds: a colour, a switch, a number, a word, a fixed list of numbers (a
  *  camera arm's offset, `[right, up, back]`), a set of switches (`lightGroups`) or a set of
- *  named numbers (the physics' `budget`, as Unreal's details panel draws a struct's members). */
+ *  named numbers (the physics' `budget`). */
 type FieldKind = 'color' | 'boolean' | 'number' | 'string' | 'numbers' | 'switches' | 'members'
 
 /** A field a form draws: its name, kind, the names a word takes where its type lists them, a list's
@@ -82,7 +81,7 @@ export interface DrawnField {
   readonly members?: readonly DrawnMember[]
   readonly brand?: string
   /** Whether it takes a switch beside its value, as its rule reads one: `true` its default, `false`
-   *  none (a light's `fieldShadowDistance`, Unreal's distance switch). */
+   *  none (a light's `fieldShadowDistance`). */
   readonly switchOr?: boolean
   readonly optional: boolean
   readonly readOnly: boolean

@@ -1,5 +1,5 @@
 // The parts of a field a form draws that its declaration's symbol gives (`object-fields.ts`): its
-// meaning on one line, the unit its `@unit` tag names (`SettingUnit`, Unreal's `meta=(Units=…)`),
+// meaning on one line, the unit its `@unit` tag names (`SettingUnit`),
 // whether a page writes it, a set's switches or named numbers, and the brand of the object its
 // setter takes beside its word.
 import ts from 'typescript'
@@ -29,7 +29,7 @@ function plainMembers(checker: ts.TypeChecker, type: ts.Type) {
 export const meaningOf = (checker: ts.TypeChecker, symbol: ts.Symbol) =>
   ts.displayPartsToString(symbol.getDocumentationComment(checker)).replace(/\s+/g, ' ').trim()
 
-/** The unit `symbol`'s `@unit` tag names, as Unreal's `meta=(Units=…)`; none without one; one
+/** The unit `symbol`'s `@unit` tag names; none without one; one
  *  that is no `SettingUnit` refused by name. */
 export function unitOf(checker: ts.TypeChecker, symbol: ts.Symbol): SettingUnit | undefined {
   const tag = symbol.getJsDocTags(checker).find((t) => t.name === 'unit')
@@ -67,7 +67,7 @@ const structOf = (member: ts.Symbol) => {
 }
 
 /** `type`'s named numbers, each its name, meaning and unit, in the order its declaration writes
- *  them, where it is a struct of numbers as Unreal's details panel draws a `USTRUCT`'s members: an
+ *  them, where it is a struct of numbers: an
  *  object whose every member is a number a page writes (given or left out), declared by a named
  *  interface that no form draws on its own (`published`) — the physics' `budget`
  *  (`PhysicsBudget`); not a buffer's facts (`readonly duration`), an inline object of numbers, nor

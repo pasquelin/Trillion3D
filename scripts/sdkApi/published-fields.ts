@@ -160,7 +160,7 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
   'OBJECT_DEFAULTS_SCHEMA.fields.Material.specularIntensity':
     'an input from 0 to 1, its sentence naming the 4 % and 8 % it reflects',
   'OBJECT_DEFAULTS_SCHEMA.fields.Light.intensity':
-    "lux for a sun, `intensityUnits`' unit for a lamp: no one unit, as Unreal's local light's",
+    "lux for a sun, `intensityUnits`' unit for a lamp: no one unit",
   'OBJECT_DEFAULTS_SCHEMA.fields.Light.fieldShadowRayStartOffsetDepthScale':
     "a share of a pixel's depth, over a fixed 2 cm",
   'OBJECT_DEFAULTS_SCHEMA.fields.WorldPhysicsOptions.budget.properties.softVertices':
@@ -168,7 +168,7 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
   'OBJECT_DEFAULTS_SCHEMA.fields.PhysicsFields.budget.properties.softVertices':
     'a count of vertices, its sentence naming their bytes and milliseconds',
   'OBJECT_DEFAULTS_SCHEMA.fields.HeadSettings.lookSpeed':
-    "radians per pixel, which Unreal's EUnit has no unit for (a look's sensitivity: Unspecified)",
+    "radians per pixel, a look's sensitivity",
   'PARTICLE_EMITTER_SCHEMA.properties.timeScale': 'seconds of the effect per second: a ratio',
   'RAGDOLL_SCHEMA.reflexes.balance': 'a reflex from 0 to 1, its sentence naming its reach',
   'RAGDOLL_SCHEMA.reflexes.stagger': 'a reflex from 0 to 1, its sentence naming its speeds',

@@ -1,4 +1,4 @@
-// Each field's unit (`SettingUnit`, Unreal's `meta=(Units=…)`), published inside its property in
+// Each field's unit (`SettingUnit`), published inside its property in
 // every schema the LLM kit exports for a form to read, and in a vehicle's machine by its
 // declaration's `@unit`, held to the sentence that says it both ways: a number whose meaning counts
 // it in a unit carries that unit, and a unit is one its meaning names — so a sentence reworded, or
