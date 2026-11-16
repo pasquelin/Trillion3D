@@ -118,7 +118,7 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
   },
   {
     // The traced reflections' trace, fetched with its family (`modules/reflections/reflectionsCode.ts`)
-    // by the first image of a session: the trace's kernels and their following of the surface
+    // as a session's preparation starts: the trace's kernels and their following of the surface
     // cache's light format, its encode, groups and stages, the scene stage's hardware twin, the
     // meshes' fields stage, the hit lighting's own passes, the radiance cache's stage, the
     // accumulation and the last filter, and the see-through surfaces drawn by rays. What the
@@ -128,13 +128,15 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     // and resolve's texts).
     name: 'the traced reflections',
     under: ['sdk-browser/src/modules/reflections/'],
-    // Their row of the pass slots and the reading of their code once its family arrived, which the
-    // renderer calls where it called it before (`engine.js`): no pass; and the world's gate on their
+    // Their row of the pass slots, what decides it (`wanted.js`: the view and the settings read) and
+    // the reading of their code once its family arrived, which the renderer calls where it called it
+    // before (`engine.js`): no pass; and the world's gate on their
     // images, which the core holds and the row, the reading of the code and the reflections'
     // settings reader read (`world/gate.ts`).
     held: [
       'sdk-browser/src/modules/reflections/world/gate.js',
       'sdk-browser/src/modules/reflections/engine.js',
+      'sdk-browser/src/modules/reflections/wanted.js',
     ],
   },
   {
