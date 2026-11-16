@@ -11,7 +11,7 @@ import {
 } from '../../../../../sdk-core/src/scene/light/shadow/changes.ts'
 import type { GpuLightTiles } from '../../../lighting/tiles/tiles.ts'
 import { createDrawnLights, type DrawnLights } from '../../../lighting/lightDrawRange.ts'
-import type { LightFunctionFrame } from '../../../modules/lightFunctions/frame.ts'
+import type { LightFunctionFrame } from '../../../modules/lightFunctions/engine.ts'
 import type { LightProfileFrame } from '../../../modules/lightProfiles/engine.ts'
 import type { LightShapeFrame } from '../../../lighting/lightShape/frame.ts'
 import type { RectLightAtlasFrame } from '../../../lighting/rectLightAtlas/frame.ts'

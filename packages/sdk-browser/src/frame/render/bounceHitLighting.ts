@@ -5,7 +5,7 @@ import {
 import { waterFrontOf } from '../../modules/water/engine.ts'
 import { lightGridOf } from '../../lighting/rays/lightGrid/lightGridFrame.ts'
 import type { CacheHitLighting } from '../../lighting/bounce/cache/cacheHitLit.ts'
-import { lightFunctionResources } from '../../modules/lightFunctions/frame.ts'
+import { lightFunctionResources } from '../../modules/lightFunctions/engine.ts'
 import { lightProfileResources } from '../../modules/lightProfiles/engine.ts'
 import { lightProfileStandIn } from '../../lighting/lightProfile/profileStandIn.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
