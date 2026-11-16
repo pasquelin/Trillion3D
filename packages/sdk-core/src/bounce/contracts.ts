@@ -70,7 +70,7 @@ export function probePoolOf(requested: number) {
 
 /**
  * The probes one frame queues, first traces included, for a frame budget of `budget` whole maps: the pool over `atlasDownsample` (the factor
- * the temporary atlas their maps are traced into is divided by, `viewProbeProbeCacheTemporaryAtlasDownsampleFactor`), or four times the
+ * the temporary atlas their maps are traced into is divided by, `viewProbeCacheTemporaryAtlasDownsampleFactor`), or four times the
  * budget — the probes it names where every one is traced at a quarter of a map —, the greater, laid as a block of probes whose rows are a
  * power of two wide, no wider than a row of the pool (`probeRowOf`), so never more than the pool of `pool` probes (the world's, by default).
  * `row` is the probes along a row of that block and `probes` their count.

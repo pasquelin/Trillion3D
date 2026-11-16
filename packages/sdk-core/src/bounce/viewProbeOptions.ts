@@ -133,7 +133,7 @@ const REFERENCE_MODE_VALUES = {
   viewProbeImportanceSampling: false,
   viewProbeSpatialFilter: false,
   viewProbeTemporalFilterProbes: false,
-  viewProbeProbeCache: false,
+  viewProbeCache: false,
   viewProbeNearOcclusion: false,
   // The numerical integral, a literal held to its name by the type: a property read of the table is code a bundle that reads no setting cannot drop.
   viewProbeDiffuseIntegralMethod: 2 satisfies typeof DIFFUSE_INTEGRAL_METHOD.numerical,
@@ -714,34 +714,34 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
      *  traced over its own octahedron, filtered with its neighbours and read by the eight probes
      *  round the point, as a level's row sets the map's side and the probes traced an image; false,
      *  such a ray sees the sky alone. @defaultValue true */
-    viewProbeProbeCache: flag('viewProbeProbeCache', true),
+    viewProbeCache: flag('viewProbeCache', true),
     /** Whether the world's probes are updated at every image (their marks, the probes given back
      *  and the maps traced); false freezes them as they are, for debugging. @defaultValue true */
-    viewProbeProbeCacheUpdate: flag('viewProbeProbeCacheUpdate', true),
+    viewProbeCacheUpdate: flag('viewProbeCacheUpdate', true),
     /** Whether every image updates the whole world's probes cache at no budget (every probe given
      *  back and traced anew, after the final maps and the sky's share are set to black), for
      *  debugging. @defaultValue false */
-    viewProbeProbeCacheForceFullUpdate: flag('viewProbeProbeCacheForceFullUpdate', false),
+    viewProbeCacheForceFullUpdate: flag('viewProbeCacheForceFullUpdate', false),
     /** Writes over the image the update statistics of the world's probes (the probes the atlas
      *  holds out of the most it can, those holding nothing yet, those not traced since the lights
      *  changed, those refused for want of a slot, those queued this image and the cells marked),
      *  for debugging (off by default); read back from the GPU a few images late. @defaultValue
      *  false */
-    viewProbeProbeCacheStats: flag('viewProbeProbeCacheStats', false),
+    viewProbeCacheStats: flag('viewProbeCacheStats', false),
     /** How far, as a multiple of the probes' nearest ray start (the diagonal of their cell), the
      *  direction a ray reads a probe by is moved onto a sphere round the probe: larger, the probes
      *  read more as if their light came from far away. Takes a finite number of at least 0.
      *  @defaultValue 1.5 */
-    viewProbeProbeCacheReprojectionRadiusScale: nonNegative(
-      'viewProbeProbeCacheReprojectionRadiusScale',
+    viewProbeCacheReprojectionRadiusScale: nonNegative(
+      'viewProbeCacheReprojectionRadiusScale',
       1.5,
     ),
     /** The frames a world probe that no pixel reads any more stays in the probe cache before it
      *  is given back (8 by default): larger, more probes are reused from one image to the next, but
      *  a pixel may filter from probes whose light is stale; 0, a probe is kept only while it is
      *  read. Takes a whole number of at least 0. @defaultValue 8 */
-    viewProbeProbeCacheFramesToKeepProbes: count(
-      'viewProbeProbeCacheFramesToKeepProbes',
+    viewProbeCacheFramesToKeepProbes: count(
+      'viewProbeCacheFramesToKeepProbes',
       8,
       0,
     ),
@@ -749,8 +749,8 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
      *  temporary atlas the world probes one image updates are traced into: the pool over it is the
      *  most probes an image queues at a small budget (four times the budget past it). Takes a whole
      *  number from 1 to 1024. @defaultValue 6 */
-    viewProbeProbeCacheTemporaryAtlasDownsampleFactor: integer(
-      'viewProbeProbeCacheTemporaryAtlasDownsampleFactor',
+    viewProbeCacheTemporaryAtlasDownsampleFactor: integer(
+      'viewProbeCacheTemporaryAtlasDownsampleFactor',
       6,
       [1, 1024],
     ),
@@ -812,50 +812,50 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     /** Whether a world probe's radiance is averaged, texel by texel, with its six neighbours' —
      *  each weighed by the angle its ray makes and by whether a surface stands between the two
      *  probes — when it is traced; false, as traced. @defaultValue true */
-    viewProbeProbeCacheSpatialFilter: flag('viewProbeProbeCacheSpatialFilter', true),
+    viewProbeCacheSpatialFilter: flag('viewProbeCacheSpatialFilter', true),
     /** Whether the trace tiles of the world's probes are ordered by the direction they trace, in
      *  groups of 64 tiles, before they are traced, so that the rays of a subgroup point the same
      *  way. @defaultValue false */
-    viewProbeProbeCacheSortTraceTiles: flag('viewProbeProbeCacheSortTraceTiles', false),
+    viewProbeCacheSortTraceTiles: flag('viewProbeCacheSortTraceTiles', false),
     /** Radians: the angle past which a neighbouring world probe's ray, seen from this probe, no
      *  longer weighs in the radiance filter; larger filters nearby features and leaks more. Takes a
      *  finite number of radians above 0. @defaultValue 0.2 */
-    viewProbeProbeCacheFilterHitAngle: positive(
-      'viewProbeProbeCacheFilterHitAngle',
+    viewProbeCacheFilterHitAngle: positive(
+      'viewProbeCacheFilterHitAngle',
       0.2,
       'a finite number of radians above 0',
     ),
     /** How densely a world probe's radiance map is traced: automatic (the default), tile by tile at
      *  the resolution the view probes' pixels ask for in that direction (a tile whose direction
-     *  their cosine lobes weigh above viewProbeProbeCacheSupersampleTileBrdfThreshold is
+     *  their cosine lobes weigh above viewProbeCacheSupersampleTileBrdfThreshold is
      *  traced at twice the resolution, and again at four times within the supersample distance),
      *  half the side where no view probe's pixels reach the probe; full, the whole side for every
      *  probe; half, half the side; supersampled, twice the side, averaged down. Takes one of
      *  'automatic', 'half', 'full', 'supersampled'. @defaultValue "automatic" */
-    viewProbeProbeCacheTraceTiles: choice(
-      'viewProbeProbeCacheTraceTiles',
+    viewProbeCacheTraceTiles: choice(
+      'viewProbeCacheTraceTiles',
       'automatic',
       RADIANCE_TRACE_TILES,
     ),
     /** From 0 (the default is 0.1): the value of the view probes' cosine lobes in a direction (0
      *  to 1) above which a tile of a world probe's radiance map is traced at twice the resolution,
      *  so that the directions the pixels read most are the best sampled; read only with
-     *  viewProbeProbeCacheTraceTiles automatic. Takes a finite number of at least 0.
+     *  viewProbeCacheTraceTiles automatic. Takes a finite number of at least 0.
      *  @defaultValue 0.1 */
-    viewProbeProbeCacheSupersampleTileBrdfThreshold: nonNegative(
-      'viewProbeProbeCacheSupersampleTileBrdfThreshold',
+    viewProbeCacheSupersampleTileBrdfThreshold: nonNegative(
+      'viewProbeCacheSupersampleTileBrdfThreshold',
       0.1,
     ),
     /** Metres: the probes further than this from the eye are always traced at half a side. Takes a
      *  finite number of at least 0. @defaultValue 40 */
-    viewProbeProbeCacheDownsampleDistance: nonNegative(
-      'viewProbeProbeCacheDownsampleDistance',
+    viewProbeCacheDownsampleDistance: nonNegative(
+      'viewProbeCacheDownsampleDistance',
       40,
     ),
     /** Metres: only the probes nearer the eye than this may be supersampled; zero or less, none.
      *  @defaultValue -1 */
-    viewProbeProbeCacheSupersampleDistance: number(
-      'viewProbeProbeCacheSupersampleDistance',
+    viewProbeCacheSupersampleDistance: number(
+      'viewProbeCacheSupersampleDistance',
       -1,
       ANY_NUMBER,
     ),
@@ -863,12 +863,12 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
      *  texel of the map reads a coarser level (each half the side of the one before), so that the
      *  maps' texels are not aliased; 1 keeps the whole side alone. Takes a whole number from 1 to
      *  3. @defaultValue 1 */
-    viewProbeProbeCacheMipmaps: integer('viewProbeProbeCacheMipmaps', 1, [1, 3]),
+    viewProbeCacheMipmaps: integer('viewProbeCacheMipmaps', 1, [1, 3]),
     /** Whether the probe cache keeps the sky apart from the light: each texel holds, beside the
      *  light the rays found on surfaces, the share of its ray that left the scene, which the reader
      *  fills with the sky itself in that direction (the sky then follows the current sun without
      *  the maps being traced again); false, the sky is in the light. @defaultValue false */
-    viewProbeProbeCacheSkyVisibility: flag('viewProbeProbeCacheSkyVisibility', false),
+    viewProbeCacheSkyVisibility: flag('viewProbeCacheSkyVisibility', false),
     /** Whether a world probe's rays are cast through the scene's triangles (where the scene has
      *  acceleration structures, once the program is compiled) instead of marched through the world field: from the nearest a ray starts at, to the probes' reach less
      *  hardwareRayTracingPullbackBias, passing the translucent primitives and culling no face; the
@@ -877,14 +877,14 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
      *  one-sided primitive bringing none; a ray that hits nothing leaves the scene, and one that
      *  stopped after surfaceAtlasHardwareRayTracingMaxIterations triangles without a hit is a black
      *  hit. @defaultValue true */
-    viewProbeProbeCacheHardwareRayTracing: gatedFlag(
-      'viewProbeProbeCacheHardwareRayTracing',
+    viewProbeCacheHardwareRayTracing: gatedFlag(
+      'viewProbeCacheHardwareRayTracing',
       true,
       'rayTracingEnable',
     ),
     /** Metres: the pull-back bias every ray cast through the scene's triangles shares (0.08 by
      *  default, 8 centimetres): how far short of the probes' reach a world probe's ray ends (with
-     *  viewProbeProbeCacheHardwareRayTracing), and how far nearer than where the screen lost
+     *  viewProbeCacheHardwareRayTracing), and how far nearer than where the screen lost
      *  it a view probe's ray resumes (with viewProbeHardwareRayTracing). Takes a finite number
      *  of at least 0. @defaultValue 0.08 */
     hardwareRayTracingPullbackBias: nonNegative('hardwareRayTracingPullbackBias', 0.08),
@@ -1438,9 +1438,9 @@ interface ProbeCacheSettings {
   interpolateDownsample: number
   /** The translucent surfaces' own mark of the cells they read, none where `viewProbeTranslucencyReflectionsProbeCache` is off. */
   translucentMark: TranslucentMarkSettings | undefined
-  /** Whether the trace tiles are ordered by the direction they trace before they are traced (`viewProbeProbeCacheSortTraceTiles`). */
+  /** Whether the trace tiles are ordered by the direction they trace before they are traced (`viewProbeCacheSortTraceTiles`). */
   sortTiles: boolean
-  /** The value of the view probes' lobes above which a tile of a probe's map is traced at twice the resolution (`viewProbeProbeCacheSupersampleTileBrdfThreshold`). */
+  /** The value of the view probes' lobes above which a tile of a probe's map is traced at twice the resolution (`viewProbeCacheSupersampleTileBrdfThreshold`). */
   tileThreshold: number
   /** Whether a probe's map is averaged with its neighbours', and the angle that weighs them, in radians. */
   filter: boolean
@@ -1502,20 +1502,20 @@ function resolveProbeCache(
     budget: Math.round(
       rows.radianceProbeBudget * clamp(values.viewProbeUpdateSpeed, ...BUDGET_SPEED_RANGE),
     ),
-    tiles: values.viewProbeProbeCacheTraceTiles,
-    framesToKeepProbes: values.viewProbeProbeCacheFramesToKeepProbes,
-    temporaryAtlasDownsample: values.viewProbeProbeCacheTemporaryAtlasDownsampleFactor,
+    tiles: values.viewProbeCacheTraceTiles,
+    framesToKeepProbes: values.viewProbeCacheFramesToKeepProbes,
+    temporaryAtlasDownsample: values.viewProbeCacheTemporaryAtlasDownsampleFactor,
     markDownsample: values.viewProbeMarkDownsampleFactor,
     interpolateDownsample: values.viewProbeInterpolateDownsampleFactor,
     translucentMark: translucentMarkOf(values),
-    sortTiles: values.viewProbeProbeCacheSortTraceTiles,
-    tileThreshold: values.viewProbeProbeCacheSupersampleTileBrdfThreshold,
-    filter: values.viewProbeProbeCacheSpatialFilter,
-    filterAngle: values.viewProbeProbeCacheFilterHitAngle,
-    downsampleSq: values.viewProbeProbeCacheDownsampleDistance ** 2,
-    supersampleSq: Math.max(values.viewProbeProbeCacheSupersampleDistance, 0) ** 2,
-    mipmaps: values.viewProbeProbeCacheMipmaps,
-    skyVisibility: values.viewProbeProbeCacheSkyVisibility,
+    sortTiles: values.viewProbeCacheSortTraceTiles,
+    tileThreshold: values.viewProbeCacheSupersampleTileBrdfThreshold,
+    filter: values.viewProbeCacheSpatialFilter,
+    filterAngle: values.viewProbeCacheFilterHitAngle,
+    downsampleSq: values.viewProbeCacheDownsampleDistance ** 2,
+    supersampleSq: Math.max(values.viewProbeCacheSupersampleDistance, 0) ** 2,
+    mipmaps: values.viewProbeCacheMipmaps,
+    skyVisibility: values.viewProbeCacheSkyVisibility,
     light,
     minTraceScale: VIEW_PROBE_CONSTANTS.radianceProbeMinTraceScale,
     calculatesIrradiance: false,
@@ -1721,7 +1721,7 @@ export function resolveViewProbes(
         ? values.viewProbeSpatialFilterPasses
         : 0,
     maxFramesAccumulated: Math.max(1, Math.round(values.viewProbeMaxFramesAccumulated * speed)),
-    probeCache: values.viewProbeProbeCache && casts,
+    probeCache: values.viewProbeCache && casts,
     cache: resolveProbeCache(values, rows, light),
     occlusion,
     occlusionDownsample: occlusionDownsampleOf(values, knobs.occlusionDownsample),

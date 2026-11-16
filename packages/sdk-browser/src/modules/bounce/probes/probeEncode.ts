@@ -122,10 +122,10 @@ function queueImage(
   surface: MarkSurface | undefined,
   inputs: QueuedInputs,
 ) {
-  if (!now.values.viewProbeProbeCacheUpdate) return
+  if (!now.values.viewProbeCacheUpdate) return
   // No information on the hit shading while the last decided image wanted it: the cache is left as it is, like a frozen one (no pool stamps, no clear, no discard), the update waits for the next image.
   if (parts.cache.undecided(now, inputs.hit)) return
-  if (now.values.viewProbeProbeCacheForceFullUpdate) {
+  if (now.values.viewProbeCacheForceFullUpdate) {
     // The maps are sized for `now` before they are cleared (`queued` follows again, with nothing left to change).
     parts.cache.follow(now, inputs.preExposure, inputs.hit)
     parts.cache.clear(encoder)

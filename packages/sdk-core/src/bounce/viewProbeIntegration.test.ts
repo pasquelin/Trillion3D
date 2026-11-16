@@ -8,7 +8,7 @@ import { DIFFUSE_INTEGRAL_METHOD } from './viewProbeOptions.ts'
 test("the reference mode takes its switches over the settings", () => {
   const reference = viewProbeSettings({
     viewProbeExactMode: true,
-    viewProbeProbeCache: true,
+    viewProbeCache: true,
     viewProbeSpatialFilter: true,
     viewProbeQuality: 6,
   })

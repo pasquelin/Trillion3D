@@ -12,7 +12,7 @@ import { DIAGNOSTICS } from '../../../../../sdk-core/src/diagnostic/views.ts'
 import { INTEGRATE_TILE_COUNTS_AT } from '../../bounce/screen/viewProbeLayout.ts'
 
 const values = (changes: Partial<Parameters<typeof probeDebugOf>[0]> = {}) => ({
-  viewProbeProbeCacheStats: false,
+  viewProbeCacheStats: false,
   viewProbeGatherDebug: false,
   viewProbeTileDebugMode: false,
   viewProbeGatherDebugProbePlacement: 0 as number,

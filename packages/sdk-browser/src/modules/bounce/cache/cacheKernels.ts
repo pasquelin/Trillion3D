@@ -65,11 +65,11 @@ const createSharedKernels = oncePerDevice(async (device: GPUDevice) => {
       generateTiles: tiles.pipelines[0],
       /** The move to the next slice of the tile list, between the passes of a full update's trace. */
       advanceSlice: tiles.pipelines[1],
-      /** The tiles of the list ordered by the direction they trace (`viewProbeProbeCacheSortTraceTiles`). */
+      /** The tiles of the list ordered by the direction they trace (`viewProbeCacheSortTraceTiles`). */
       sortTiles: tiles.pipelines[2],
       /** The lobes the view probes want light in set to nothing, before they add theirs. */
       clearLobes: tiles.pipelines[3],
-      /** The tiles cut by those lobes (`viewProbeProbeCacheTraceTiles` automatic). */
+      /** The tiles cut by those lobes (`viewProbeCacheTraceTiles` automatic). */
       generateLobeTiles: tiles.pipelines[4],
     },
   }

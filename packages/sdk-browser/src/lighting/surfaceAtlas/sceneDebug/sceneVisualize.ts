@@ -288,7 +288,7 @@ function writeTileParams(
   const { size, settings, fog, view, cache, farSky, tone } = image
   params[0] = size[0]
   params[1] = size[1]
-  params[2] = settings.values.viewProbeProbeCacheReprojectionRadiusScale
+  params[2] = settings.values.viewProbeCacheReprojectionRadiusScale
   params[3] = fog.fogSkyDistance
   params[4] = clamp(view.sceneMinTrace, MIN_TRACE, 1000)
   params[5] = clamp(maxTrace, MIN_TRACE, MAX_TRACE)

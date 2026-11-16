@@ -106,7 +106,7 @@ import {
  *
  * THE PROBE CACHE (`reflectionProbeCache`, true. Measured on the
  * parity district: 82% of the rays leave the screen trace legitimately (41% leave the screen, 35% pass far behind a nearer surface), and
- * the cache answers the rough ones for about 2 ms less of scene trace, the image the same to the run-to-run noise): the view probes' probe cache (`viewProbeProbeCache`) read for the rough
+ * the cache answers the rough ones for about 2 ms less of scene trace, the image the same to the run-to-run noise): the view probes' probe cache (`viewProbeCache`) read for the rough
  * reflections. A pixel rougher than `reflectionProbeCacheMinRoughness` (0.2, blue noise of `reflectionProbeCacheRoughnessFadeLength` (0.05)
  * added to its roughness) whose point the cache covers casts a ray shortened from `reflectionProbeCacheMaxTraceDistance` (5000 cm) at that
  * roughness to `reflectionProbeCacheMinTraceDistance` (1000 cm) at `reflectionProbeCacheMaxRoughness` (0.35), never under the nearest the cache

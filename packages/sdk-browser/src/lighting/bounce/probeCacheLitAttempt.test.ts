@@ -58,8 +58,8 @@ test('the cache reports an image undecided only after a decision that wanted the
     { slots: 1 << 20 } as unknown as CacheWiring,
     () => undefined,
   )
-  const on = viewProbeSettings({ viewProbeProbeCacheHardwareRayTracing: true })
-  const off = viewProbeSettings({ viewProbeProbeCacheHardwareRayTracing: false })
+  const on = viewProbeSettings({ viewProbeCacheHardwareRayTracing: true })
+  const off = viewProbeSettings({ viewProbeCacheHardwareRayTracing: false })
   const lit = {
     settings: {
       probes: true,

@@ -71,37 +71,37 @@ test("the probe cache: its maps' side and its probes' budget are a level's row (
   )
   assert.deepEqual([cache.downsampleSq, cache.supersampleSq], [1600, 0])
   assert.equal(
-    viewProbeSettings({ viewProbeProbeCacheSupersampleDistance: 15 }).cache.supersampleSq,
+    viewProbeSettings({ viewProbeCacheSupersampleDistance: 15 }).cache.supersampleSq,
     225,
   )
-  assert.equal(viewProbeSettings().values.viewProbeProbeCacheReprojectionRadiusScale, 1.5)
+  assert.equal(viewProbeSettings().values.viewProbeCacheReprojectionRadiusScale, 1.5)
   // The probes nothing reads are kept 8 frames; where no view probe is cast the cells are marked from one pixel in 2 × 2 of the image.
   assert.deepEqual(
     [cache.framesToKeepProbes, cache.markDownsample, cache.interpolateDownsample],
     [8, 2, 2],
   )
   assert.equal(
-    viewProbeSettings({ viewProbeProbeCacheFramesToKeepProbes: 0 }).cache.framesToKeepProbes,
+    viewProbeSettings({ viewProbeCacheFramesToKeepProbes: 0 }).cache.framesToKeepProbes,
     0,
   )
   // Read by the view probes of a level that casts, while the switch is on; the world's probes keep a row of the finest casting level.
   const read = (options: object) => viewProbeSettings(options).probeCache
   assert.deepEqual(
-    [read({}), read({ viewProbeProbeCache: false }), read({ viewProbes: 'off' })],
+    [read({}), read({ viewProbeCache: false }), read({ viewProbes: 'off' })],
     [true, false, false],
   )
   assert.equal(viewProbeSettings({ viewProbes: 'off' }).cache.resolution, 16)
   for (const refused of [
-    { viewProbeProbeCacheMipmaps: 0 },
-    { viewProbeProbeCacheMipmaps: 4 },
-    { viewProbeProbeCacheMipmaps: 1.5 },
-    { viewProbeProbeCacheTraceTiles: 'both' },
-    { viewProbeProbeCacheTraceTiles: 'adaptive' },
-    { viewProbeProbeCacheFilterHitAngle: 0 },
-    { viewProbeProbeCacheDownsampleDistance: -1 },
-    { viewProbeProbeCacheReprojectionRadiusScale: -1 },
-    { viewProbeProbeCacheFramesToKeepProbes: -1 },
-    { viewProbeProbeCacheFramesToKeepProbes: 1.5 },
+    { viewProbeCacheMipmaps: 0 },
+    { viewProbeCacheMipmaps: 4 },
+    { viewProbeCacheMipmaps: 1.5 },
+    { viewProbeCacheTraceTiles: 'both' },
+    { viewProbeCacheTraceTiles: 'adaptive' },
+    { viewProbeCacheFilterHitAngle: 0 },
+    { viewProbeCacheDownsampleDistance: -1 },
+    { viewProbeCacheReprojectionRadiusScale: -1 },
+    { viewProbeCacheFramesToKeepProbes: -1 },
+    { viewProbeCacheFramesToKeepProbes: 1.5 },
     { viewProbeMarkDownsampleFactor: 0 },
     { viewProbeMarkDownsampleFactor: 9 },
     { viewProbeInterpolateDownsampleFactor: 3 },
