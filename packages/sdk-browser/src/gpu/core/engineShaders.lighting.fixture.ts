@@ -7,14 +7,14 @@ import {
   TV_DEBUG_CULL_WGSL,
   TV_DEBUG_VISUALIZE_WGSL,
 } from '../../lighting/translucency/debugWgsl.ts'
-import { imageProgram } from '../../modules/bounce/reservoirGather/imageWgsl.ts'
-import { resampleProgram } from '../../modules/bounce/reservoirGather/resampleWgsl.ts'
 import {
   FIELD_OFFSETS_PROGRAM,
   fieldOffsetsProgram,
   GBUFFER_OFFSETS_PROGRAM,
-} from '../../modules/bounce/irradianceField/offsetsWgsl.ts'
-import { MARK_HAIR_SHADER } from '../../modules/bounce/pool/poolMarkHairWgsl.ts'
+  imageProgram,
+  MARK_HAIR_SHADER,
+  resampleProgram,
+} from '../../modules/bounce/kit.fixture.ts'
 import { EYE_MARK_SHADER } from '../../lighting/surfaceCache/sceneDebug/eyeMarker.ts'
 import { HISTORY_VISUALIZE_WGSL } from '../../lighting/surfaceCache/sceneDebug/historyVisualize.ts'
 import { materialPropertiesWgsl } from '../../lighting/surfaceCache/sceneDebug/materialProperties.ts'

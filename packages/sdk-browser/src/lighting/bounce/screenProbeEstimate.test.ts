@@ -6,9 +6,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { integrateShader } from '../../modules/bounce/screen/integratePassWgsl.ts'
+import {
+  integrateShader,
+  temporalShader,
+} from '../../modules/bounce/kit.fixture.ts'
 import { INTEGRATE_TILE_MODE } from './screen/screenProbeLayout.ts'
-import { temporalShader } from '../../modules/bounce/screen/temporalWgsl.ts'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
 
 const code = integrateShader(1, 1, 0, [4, 2], false, false, 1, true)

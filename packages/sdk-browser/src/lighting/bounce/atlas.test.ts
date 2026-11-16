@@ -13,9 +13,14 @@ import { TABLE_WIDTH, tableBytes, tableExtent } from './atlas.ts'
 import { bounceBindingsWgsl } from './gridWgsl.ts'
 import { ATLAS_CALLS, simulatedAtlas } from './atlas.fixture.ts'
 import { ensureBounceFits } from './limits.ts'
-import { simulatedPool } from '../../modules/bounce/pool/pool.fixture.ts'
-import { kernelShapeOf, raysKey, screenProbeSources, shapeKey } from '../../modules/bounce/screen/kernels.ts'
-import { ensureScreenProbeView } from '../../modules/bounce/screen/view.ts'
+import {
+  ensureScreenProbeView,
+  kernelShapeOf,
+  raysKey,
+  screenProbeSources,
+  shapeKey,
+  simulatedPool,
+} from '../../modules/bounce/kit.fixture.ts'
 import type { ScreenProbeOptions } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import {

@@ -8,7 +8,7 @@ import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { createShadowMobility } from '../../lighting/shadows/casters/mobility.ts'
 import { createVsmViewSettles } from '../backend/state/vsmSettle.ts'
 import { servedFamily } from '../slots/passSlot.fixture.ts'
-import { passSlot } from '../../modules/bounce/bounceCode.ts'
+import { bounceSlotCode as passSlot } from '../../modules/bounce/kit.fixture.ts'
 
 /** The bounce's code arrived, as a session's preparation has it: the screen probes' convergence is
  *  its to answer (`passSlot.settling`), read through its row of the pass slots. */

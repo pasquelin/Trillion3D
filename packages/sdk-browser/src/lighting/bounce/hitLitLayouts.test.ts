@@ -26,38 +26,30 @@ import {
   litSortArgsLayout,
   litSortLayout,
 } from '../reflections/hitLighting/kernels.ts'
-import { litCompactProgram } from '../reflections/hitLighting/litWgsl.ts'
-import { SORT_TRACES_WGSL } from '../reflections/translucency/sortWgsl.ts'
-import { cacheTracedProgramOf } from '../../modules/bounce/cache/cacheTraceWgsl.ts'
-import { cacheTracedLayouts } from '../../modules/bounce/cache/cacheBindings.ts'
-import {
-  cacheLitCompactProgram,
-  cacheLitDirectProgram,
-  cacheLitFinishProgram,
-} from '../../modules/bounce/cache/cacheHitLitWgsl.ts'
-import {
+import { litCompactProgram } from '../reflections/hitLighting/litWgsimport {
   cacheLitCompactLayout,
+  cacheLitCompactProgram,
   cacheLitDirectLayout,
+  cacheLitDirectProgram,
   cacheLitFinishLayout,
+  cacheLitFinishProgram,
   cacheLitSceneLayout,
-} from '../../modules/bounce/cache/cacheHitLitKernels.ts'
-import {
+  cacheTracedLayouts,
+  cacheTracedProgramOf,
+  probeLitCompactLayout,
+  probeLitCompactProgram,
+  probeLitDirectLayout,
+  probeLitDirectProgram,
+  probeLitFinishKey,
+  probeLitFinishLayout,
+  probeLitFinishProgram,
+  probeLitSceneLayout,
   traceTracedEntries,
   traceTracedSceneEntries,
   traceTracedShader,
-} from '../../modules/bounce/screen/traceTracedWgsl.ts'
-import {
-  probeLitCompactProgram,
-  probeLitDirectProgram,
-  probeLitFinishProgram,
-} from '../../modules/bounce/screen/hitLitWgsl.ts'
-import {
-  probeLitCompactLayout,
-  probeLitDirectLayout,
-  probeLitFinishKey,
-  probeLitFinishLayout,
-  probeLitSceneLayout,
-} from '../../modules/bounce/screen/hitLitKernels.ts'
+} from '../../modules/bounce/kit.fixture.ts'
+l.ts'
+import { SORT_TRACES_WGSL } from '../reflections/translucency/sortWgsl.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const LIGHTS: LightAtlasFormat[] = ['r32uint', 'rg11b10ufloat', 'rgba16float', 'rgba32float']
