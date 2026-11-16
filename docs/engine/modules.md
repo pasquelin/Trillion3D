@@ -876,8 +876,10 @@ asked no more until the next stop. What stays outside, the lighting's whatever t
 textures' layout, bindings and stand-in, and the view block; the gather pass itself stays the
 deferred lighting's (`lighting/deferred/volumetricLightPass.ts`). Its doors: `world/engine.ts` is
 the core's (the gate), `engine.ts` the renderer's (the frame step, the session's close and follow,
-the samples' debug view), `file/engine.ts` a session's (the reader of the cache's file and the read
-it opens with), `kit.fixture.ts` the samples' text for the sweep of every WGSL text.
+the release of the samples' debug view), `samples/engine.ts` the surfaces' lighting's (that view's
+draw, which reads the temporal pass's matrix and so stands behind a door of its own),
+`file/engine.ts` a session's (the reader of the cache's file and the read it opens with),
+`kit.fixture.ts` the samples' text for the sweep of every WGSL text.
 
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
