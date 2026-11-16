@@ -78,9 +78,10 @@ function hairWorld(
   const gate = createHairGate()
   const released: boolean[] = []
   let groom: Groom | undefined
-  const life = createSlotLife(gate, (drawn) => {
+  // As the world tells it (`slotTurned`): a session told as it opens while off is given no mark.
+  const life = createSlotLife(gate, (drawn, opened) => {
     if (drawn) groom?.session.backend.passSlotStarted()
-    else if (groom) released.push(groom.session.backend.releasePassSlot('hair'))
+    else if (groom) released.push(groom.session.backend.releasePassSlot('hair', !opened))
   })
   const modules = createWorldModules({ canvas: {} as never, changed: () => {}, hair: life })
   t.after(async () => {
