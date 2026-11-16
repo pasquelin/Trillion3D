@@ -1,4 +1,5 @@
 import { EngineError } from '../contracts/cache.ts'
+import { renamed } from '../contracts/renamedNames.ts'
 
 /**
  * COLLISION CHANNELS AND RESPONSES. A body has an object type, one of 64 channels, and a response to
@@ -191,9 +192,15 @@ export interface ResolvedCollision {
   /** Takes part in the simulation. */ physics: boolean
 }
 
-/** The number of a channel given by name or number; refuses what is neither. */
+/** The number of a channel given by name or number; refuses what is neither. A channel named as it
+ *  was before it was renamed is read under its new name. */
 export function channelIndex(channel: CollisionChannel | number): number {
-  const index = typeof channel === 'number' ? channel : (CHANNEL_NUMBERS.get(channel) ?? -1)
+  const index =
+    typeof channel === 'number'
+      ? channel
+      : (CHANNEL_NUMBERS.get(channel) ??
+        CHANNEL_NUMBERS.get(renamed('collisionChannel', channel)) ??
+        -1)
   if (!Number.isInteger(index) || index < 0 || index >= CHANNEL_COUNT)
     throw new EngineError(
       'COLLISION_CHANNEL',
@@ -272,13 +279,14 @@ const profileMasks = new Map<CollisionProfileName, ResponseMasks>()
 /**
  * A body's collision settled from `options` and the `fallback` profile it starts from when it names
  * none: the profile's responses (every channel not named `block`), then `responses` over them, the
- * channel `objectType` and the `enabled` switch over the profile's.
+ * channel `objectType` and the `enabled` switch over the profile's. A profile or a channel named as
+ * it was before it was renamed is read under its new name.
  */
 export function resolveCollision(
   options: CollisionOptions | undefined,
   fallback: CollisionProfileName,
 ): ResolvedCollision {
-  const name = options?.profile ?? fallback
+  const name = renamed('collisionProfile', options?.profile ?? fallback)
   const profile: ProfileSpec | undefined = COLLISION_PROFILES[name]
   if (!profile)
     throw new EngineError(
