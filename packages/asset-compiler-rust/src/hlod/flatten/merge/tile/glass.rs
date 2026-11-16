@@ -85,11 +85,9 @@ fn linear(byte: u8) -> f32 {
 // its metallic (`gpu/shade.wgsl`'s `covers`); half a metre before its core — (0.08, 0.09, 0.10),
 // roughness 0.6 — each channel bakes to 0.6 of the pane's over 0.4 of the core's: base colour
 // (0.244, 0.307, 0.374) within a hundredth, metallic 0.18 and roughness 0.27 within two
-// hundredths, as the bake wrote it before 2026-11-14. Mutants: the cover read off the
-// transmission itself, the core taken whole behind the pane, or the pane's own roughness and
-// metallic kept, each moves a channel past its tolerance, and this fails; so would solving the
-// layers' light into one surface instead (base colour 0.268/0.345/0.423, metallic 0.42,
-// roughness 0.076).
+// hundredths. Mutants: the cover read off the transmission itself, the core taken whole behind the
+// pane, or the pane's own roughness and metallic kept, each moves a channel past its tolerance, and
+// this fails.
 #[test]
 fn a_curtain_wall_before_its_core_bakes_each_channel_at_the_share_its_pane_covers() {
     let dir = crate::tests::directories::scratch("bake-seen", "curtain-wall");
@@ -184,11 +182,10 @@ fn assert_same_surface(atlas: &Atlas, texel: usize, entry: super::Baked, at: usi
 // the curtain wall before a core that glows, of specular input one where the pane's is one half,
 // read through the approximation's views onto a shell above it (`gpu/capture.wgsl`) and baked into
 // a merged texel (`gpu/tile.wgsl`), gives one base colour, roughness, metallic and specular, and
-// one emission — each 0.6 of the pane's over 0.4 of the core's (`gpu/shade.wgsl`'s `Seen`). The
-// merge kept the pane's own emission and specular where the capture composed them: the shell
-// glowed where the merged mesh was dark. Mutants: the merge's texel keeping the pane's own
-// emission or specular, or the capture's pixel taking the last layer's emission whole, each moves
-// the emission or the specular past its tolerance, and this fails.
+// one emission — each 0.6 of the pane's over 0.4 of the core's (`gpu/shade.wgsl`'s `Seen`).
+// Mutants: the merge's texel keeping the pane's own emission or specular, or the capture's pixel
+// taking the last layer's emission whole, each moves the emission or the specular past its
+// tolerance, and this fails.
 #[test]
 fn the_capture_and_the_merge_bake_a_curtain_wall_alike() {
     let dir = crate::tests::directories::scratch("bake-seen", "both-bakes");
