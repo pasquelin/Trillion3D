@@ -14,6 +14,7 @@ import { waterScenePipelines } from './waterSceneStages.ts'
 import { encodeTileList } from './waterPassPhases.ts'
 import { startWaterWaved, type WaterFrame } from './waterFrame.ts'
 import { passSlot } from './waterCode.ts'
+import { litBlendPipelines } from '../../../blend/draw.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
@@ -21,11 +22,12 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 const landings = { told: 0, resourcesChanged: () => void landings.told++ }
 
 /** A runtime whose programs cut water, its scene holding `items` water items, its setting `waveOps`. */
-const waterRt = (waveOps: boolean, items = 1) =>
+const waterRt = (waveOps: boolean, items = 1, lit = { programs: [] }) =>
   ({
     run: { gate: landings },
-    // The blend program's water pipelines, none of them: the set is the passes' own.
-    vis: { blendPipelines: { water: { programs: [] } } },
+    // The blend program's water pipelines, none of them: the set is the passes' own; `lit`, its lit
+    // variant's the passes bind (`litBlendPipelines`), the base's unless the test gives its own.
+    vis: { blendPipelines: { water: { programs: [] }, lit: () => ({ water: lit }) } },
     blendState: { waterItems: Array.from({ length: items }, () => ({})) },
     context: { singleLayerWaterWaveOps: waveOps },
   }) as unknown as WebgpuPagesRuntime
@@ -86,9 +88,10 @@ test('a frame lists the tiles with the plain list while the subgroup one compile
   assert.ok(set.includes(stages.waved()!.get()!), 'landed, the subgroup list takes over')
 })
 
-/** Whether the water's set on `gpu`'s device landed for `rt`'s blend program (`waterProgramsLanded`). */
+/** Whether the water's set on `gpu`'s device landed for the lit variant of `rt`'s blend program the
+ *  passes bind (`waterProgramsLanded`). */
 const landedFor = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
-  waterProgramsLanded(device, rt.vis.blendPipelines!.water!, landings)
+  waterProgramsLanded(device, litBlendPipelines(rt, device, {}).water!, landings)
 
 test("the water's code asks its own programs where the scene may draw water, the frames waiting for them, and starts the subgroup list once they landed", async () => {
   const gpu = gatedDevice({ features: ['subgroups'] })
@@ -134,4 +137,17 @@ test('a program the device refused for good leaves the set never landed: no wate
   assert.equal(landedFor(rt, gpu.device), false, 'the set never lands')
   passSlot.ask?.(rt, gpu.device)
   assert.equal(stages.waved()!.pending, false, 'the subgroup list not started')
+})
+
+test("the code follows the lit variant's water the passes bind: one set, its landing told once", async () => {
+  const gpu = gatedDevice({ features: ['subgroups'] })
+  noteFirstImage(gpu.device)
+  const lit = { programs: [] }
+  const rt = waterRt(true, 1, lit)
+  const told = landings.told
+  passSlot.ask?.(rt, gpu.device)
+  // The passes' own check, on the water of the lit variant they bind (`encodeWater`).
+  waterProgramsLanded(gpu.device, lit as never, landings)
+  await gpu.land()
+  assert.equal(landings.told, told + 1, 'one set followed, told once')
 })
