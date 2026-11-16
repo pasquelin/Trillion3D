@@ -13,7 +13,10 @@ import { breakHeldFrame, createWebgpuView, type WebgpuView } from '../backend/st
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { viewRenderer } from '../backend/state/viewRenderer.ts'
 import { createCustomDepthTargets } from '../../visibility/customDepth/customDepthTargets.ts'
-import { encodeCustomDepthEmit } from '../../visibility/customDepth/customDepthEmit.ts'
+import {
+  createCustomDepthEmit,
+  type CustomDepthEmit,
+} from '../../visibility/customDepth/customDepthEmit.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**
@@ -22,7 +25,7 @@ import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
  * of them: the roots of every other object are left out of its cut (`ViewOverrides.customDepthCapture`, `cutViewSet.ts`). It is the main view's
  * camera, size and lists; its image is the visibility buffer alone, with no lighting, shadow, fog, sky nor effect, and in the place of the surfaces'
  * shading its visibility is emitted (`encodeCustomDepthView`) into the custom depth target and, in the mode that writes the stencil (`customDepth`
- * 3), the custom stencil target, each pixel taking the value of its object (`encodeCustomDepthEmit`). The view takes the size and the jitter of the
+ * 3), the custom stencil target, each pixel taking the value of its object (`createCustomDepthEmit`). The view takes the size and the jitter of the
  * main view's image about to be drawn (`aheadTaaImage`) and is drawn again whenever the sample moves, so it is redrawn with the main view. The view
  * is made when the first object asks and stays, parked, when none does; its targets are made when an object asks and given back when none does, in
  * the mode that makes them on demand (`customDepth` 1), and stay in the modes that keep them (2 and 3), cleared by the view's next images. The mode 0
@@ -37,6 +40,8 @@ interface Held {
   readonly camera: Camera
   readonly view: WebgpuView
   readonly targets: ReturnType<typeof createCustomDepthTargets>
+  /** The emission into the targets, which holds its bind groups over the session's inputs. */
+  readonly emit: CustomDepthEmit
   /** The size the view was last resized to. */
   size?: readonly [number, number]
   /** No object asks: the view is kept but not drawn, its targets given back where the mode makes them on demand. */
@@ -71,6 +76,7 @@ function createHeld(rt: WebgpuPagesRuntime, device: GPUDevice, main: ViewCamera)
   const camera = new Camera(main.projection, { far: main.far })
   camera.matrixAutoUpdate = false
   const targets = createCustomDepthTargets()
+  const emit = createCustomDepthEmit()
   const jitter = createLentJitter()
   const view = createWebgpuView(1, 1, {
     role: VIEW_ROLE.customDepth,
@@ -99,7 +105,7 @@ function createHeld(rt: WebgpuPagesRuntime, device: GPUDevice, main: ViewCamera)
                   placements: vis.placementGpu.buffer,
                 }
               : undefined
-          encodeCustomDepthEmit(device, encoder, targets, inputs)
+          emit.encode(device, encoder, targets, inputs)
         },
       },
     },
@@ -108,6 +114,7 @@ function createHeld(rt: WebgpuPagesRuntime, device: GPUDevice, main: ViewCamera)
     camera,
     view,
     targets,
+    emit,
     jitter,
     ahead: [0, 0],
     seen: [NaN, NaN, NaN],
@@ -206,10 +213,12 @@ export function renderCustomDepth(rt: WebgpuPagesRuntime, main: ViewCamera) {
   }
 }
 
-/** The session's custom depth given up with it: the persistent views are released whole by the session, the targets are retired. */
+/** The session's custom depth given up with it: the persistent views are released whole by the session, the targets are retired, the
+ *  emission's bind groups let go. */
 export function disposeCustomDepth(rt: WebgpuPagesRuntime) {
   const held = states.get(rt)
   if (!held) return
   if (rt.gpu.device) held.targets.release(rt.gpu.device)
+  held.emit.release()
   states.delete(rt)
 }
