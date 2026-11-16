@@ -290,7 +290,7 @@ fn coatedRect(light:DirectLight,r:RectView,incident:vec4f,s:LobeSurface,N:vec3f,
  *  round lobe and its fuzz, `lobeIsCloth`), at its roughness
  *  `rough`, its coat normal turned by `side` (-1 where a reader turned the stored normal to face the
  *  eye): the one reading of the opaque lit passes and the opaque reflection
- *  (`../reflections/trace/trace.ts`). */
+ *  (`../../modules/reflections/trace/trace.ts`). */
 export const LOBES_DECODE_WGSL = wgslBlock(
   'LOBES_DECODE_WGSL',
   [LOBE_PACK_WGSL, LOBE_AXIS_WGSL],

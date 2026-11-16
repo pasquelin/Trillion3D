@@ -17,7 +17,7 @@
  * The nearest of the fragments that do either is kept (its depth, `depth`); a device that holds fewer
  * colour bytes a sample than the lit layer's five targets take draws it in two passes, the base colour
  * in the second at depth equal (`FRONT_SPLIT_OUTPUTS`, `../../blend/frontStage.ts`). The trace answers the
- * front surface as the opaque one (`trace/trace.ts`), on its own grids (`grids`) and history, through the
+ * front surface as the opaque one (`../../modules/reflections/trace/trace.ts`), on its own grids (`grids`) and history, through the
  * view's resolved pixels after the opaque one; its last pass (`bilateralWgsl.ts`) writes its radiance
  * here (`traced`), both lobes' on a shared exponent. A forward fragment whose depth
  * is the front depth, in an image whose trace answered the front (`reflectionView.front.x`), reads its
@@ -31,7 +31,7 @@
  * Cost, for N pixels of the view, F transparent fragments drawn and T front pixels that reflect: the
  * front pass's 4N-byte depth copy, its N-texel clear of the Hi-Z front layer and its F fragments — the
  * base map's read, the material's where they reflect, no lighting —; the trace over the view, T pixels
- * traced, reused and accumulated as the opaque surface's (`trace/trace.ts`), the rest a flag load each; a
+ * traced, reused and accumulated as the opaque surface's (`../../modules/reflections/trace/trace.ts`), the rest a flag load each; a
  * forward fragment of the front layer, a depth texel and an 8-byte load. Worst case of
  * a fragment: a deeper one, the screen march (`reflectionScreenSteps` iterations) and the probes, no scene
  * ray. Floor: the opaque trace's own cost, on the T pixels the reflecting transparents cover.

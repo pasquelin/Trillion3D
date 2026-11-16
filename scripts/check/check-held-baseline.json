@@ -82,7 +82,7 @@
   "packages/sdk-browser/src/modules/fog/programs.ts:cached": "The fog programs' WGSL texts by the local fog switch and the filterable mip, four at most: text only.",
   "packages/sdk-browser/src/lighting/fogCompose.ts:composed": "The fog composition's WGSL block, one for each value of the local fog switch: text only.",
   "packages/sdk-browser/src/lighting/rays/sceneTrace/sceneMaskPrograms.ts:interned": "A `weakValues` table: its keys are the sets' text keys, its values WeakRefs taken out as they are collected.",
-  "packages/sdk-browser/src/lighting/reflections/reflectionPipelines.ts:hardwareKeys": "A pair of kernel key strings for each format of the cache's light: text only.",
+  "packages/sdk-browser/src/modules/reflections/reflectionPipelines.ts:hardwareKeys": "A pair of kernel key strings for each format of the cache's light: text only.",
   "packages/sdk-browser/src/lighting/shadows/casters/followChanges.ts:perRoot": "A scratch of boxes the module makes (Float64Arrays) by root rank, emptied at the start and the end of each call.",
   "packages/sdk-browser/src/lighting/shadows/classic/atlas/atlasPlan.ts:asking": "The atlas's ask of the last plan as numbers (`Float64Array`), grown to the most tiles asked: words that name no light nor session.",
   "packages/sdk-browser/src/lighting/shadows/classic/atlas/csmCache.ts:rectScratch": "The module's own Float64Array of the casters' light-plane rectangles, grown to the largest scene and rewritten each frame: numbers only.",

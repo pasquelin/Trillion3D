@@ -1,6 +1,6 @@
 /**
  * THE REFLECTION: ONE SYSTEM FOR EVERY SURFACE. What a surface reflects along a lobe ray is one chain,
- * traced in two stages (`reflectionStagesWgsl`) by the image's compute pass (`trace/trace.ts`) for the opaque
+ * traced in two stages (`reflectionStagesWgsl`) by the image's compute pass (`../../modules/reflections/trace/trace.ts`) for the opaque
  * surfaces and the transparents' front surface (`frontLayer.ts`); the blended surfaces and the water
  * read its answer, or its last stage alone (`weight.ts`) — and it reads
  * what the view holds: its depth, the previous lit image of the same view, the global distance field and the surface
@@ -110,7 +110,7 @@ fn reflectionSceneStage(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,begin:f32,coord:v
 }`
 
 /**
- * THE CHAIN IN TWO STAGES, each its own kernel (`trace/trace.ts`): the screen first, the cheap answer for
+ * THE CHAIN IN TWO STAGES, each its own kernel (`../../modules/reflections/trace/trace.ts`): the screen first, the cheap answer for
  * every ray, and the scene after for the rays the screen missed or left to it (`reflectionSceneAnswers`). A stage ends a ray
  * (`ReflectionEnd`) with its radiance, whether it was a hit and a distance: the hit's, or where a miss stopped being known, which the
  * next stage begins at — the pending list holds it beside the ray's texel.

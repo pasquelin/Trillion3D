@@ -59,7 +59,7 @@ export const reflectionTraceWgsl = wgslProgram(
  gpuLineCross(end,${CROSS_SIZE},${YELLOW});
 }`,
   [
-    // What the surfaces' lobes decode calls, as the reflection's own trace declares it (`../../reflections/trace/trace.ts`):
+    // What the surfaces' lobes decode calls, as the reflection's own trace declares it (`../../../modules/reflections/trace/trace.ts`):
     // the lights' struct, the lobes' setters, no toon table; the kernel reads none of the lights' or the lobes' buffers.
     DIRECT_LIGHT_WGSL,
     LOBES_LIGHTING_WGSL,

@@ -60,7 +60,7 @@ export const REFLECTION_LAYER_WGSL = wgslBlock('REFLECTION_LAYER_WGSL', [], '')
  * that moves by itself and a screen hit finds where it stood in the last image; the layers' motion the last image drew,
  * `layerMotion`, by which the accumulation tells whether the front surface at a pixel moves by itself; the depth the last
  * image kept, `depthHistory`, which a screen hit is told from a surface the last image did not show there by, and the kernel that keeps this image's, `depthKeep`), the
- * lists the classification fills (`../tiles.ts`: `tracingOut`, `clearTracingOut`, `resolveOut`,
+ * lists the classification fills (`../../../modules/reflections/tiles.ts`: `tracingOut`, `clearTracingOut`, `resolveOut`,
  * `clearOut` as it fills them, `tiles` as a kernel runs over one), and the rays the screen stage missed
  * (`pendingOut`, `pendingIn`), which the scene stage runs over and the meshes' fields stage (`pendingMesh`, the same list, bound to write the answers it gives) runs over before it; the blue noise the ray generation draws a ray's direction from (`blue`, read as a
  * read-only storage texture: no sampled texture of the stage's sixteen spent on it); the counters both ray stages add to (`census`, `../censusWgsl.ts`). The scene stage alone reads the fog's own cubemap and the sampler it is read through (`fogCubemap`, `fogSampler`), which tint the height fog laid over a ray.
@@ -122,7 +122,7 @@ export const REFLECTION_TRACE_BINDINGS = {
   // The layers' motion the last image drew (`../../../blend/layerMotion.ts`), which the accumulation tells the front surface's own motion
   // by, pixel by pixel (`frontStillAt`).
   layerMotion: 74,
-  // The marks of the tiles a clear left empty (`../tiles.ts`, `REFLECTION_EMPTY_TILES_WGSL`): the resolved pixels', and the history's of the
+  // The marks of the tiles a clear left empty (`../../../modules/reflections/tiles.ts`, `REFLECTION_EMPTY_TILES_WGSL`): the resolved pixels', and the history's of the
   // group's parity, which the classification reads and sets.
   emptyResolved: 75,
   emptyHistory: 76,
@@ -369,13 +369,13 @@ export const traceLayouts = (
   }
 }
 
-/** The bits of a clear tile's word (`clearOut`, `../tiles.ts`) that tell what the tile already holds empty, which its clear does not write
- *  again (`../bilateralWgsl.ts`): its resolved pixels, its history of the image's parity. Past the 14 bits of the tile's row
+/** The bits of a clear tile's word (`clearOut`, `../../../modules/reflections/tiles.ts`) that tell what the tile already holds empty, which its clear does not write
+ *  again (`../../../modules/reflections/bilateralWgsl.ts`): its resolved pixels, its history of the image's parity. Past the 14 bits of the tile's row
  *  (`reflectionTileOrigin`), 131072 pixels down. */
 const REFLECTION_EMPTY_RESOLVED = 0x80000000
 const REFLECTION_EMPTY_HISTORY = 0x40000000
 
-/** The tiles a kernel runs over (`../tiles.ts`): the list the classification wrote — its head, the
+/** The tiles a kernel runs over (`../../../modules/reflections/tiles.ts`): the list the classification wrote — its head, the
  *  dispatch's arguments and the count, then a tile a word, x in the low half, y in the 14 bits above, in tiles
  *  of `REFLECTION_SIDE`² texels for the grid's kernels, of pixels for the pixels' —, a clear tile's two highest bits
  *  what it holds empty (`REFLECTION_EMPTY_RESOLVED`, `REFLECTION_EMPTY_HISTORY`);
@@ -397,7 +397,7 @@ fn reflectionTileOrigin(t:u32)->vec2u{return vec2u(t&0xffffu,(t>>16u)&0x3fffu)*$
 )
 
 /** The scene trace's group and its first binding in it, in the scene stage that casts its rays through the scene's triangles
- *  (`../sceneTraceHardware.ts`). */
+ *  (`../../../modules/reflections/sceneTraceHardware.ts`). */
 export const REFLECTION_HARDWARE_SCENE = { group: 2, first: 0 } as const
 
 /** The layout of group 0 of the scene stage that casts its rays through the scene's triangles, once a device: the scene stage's less the

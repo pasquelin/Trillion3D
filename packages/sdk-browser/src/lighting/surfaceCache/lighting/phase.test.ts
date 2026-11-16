@@ -90,7 +90,7 @@ test('the translucency volume’s noise and the feedback’s place in its tile c
     /feedbackTileJitter\(Math\.max\(0, cache\.feedbackFrame - from\), tile\)/,
   )
   assert.match(
-    read('../../reflections/traceFrame.ts'),
+    read('../../../modules/reflections/traceFrame.ts'),
     /feedback\.begin\(writes\.cache, gpu\.targetSize, rt\.surfaceCache\?\.lighting\?\.begunFeedback\)/,
   )
 })
@@ -103,7 +103,7 @@ test('no pass turns its noise on an image count of its own, so that a view at re
     '../../../frame/render/encodeFogSeparate.ts',
     '../../skyLightTraced/skyLightTracedDenoise.ts',
     '../../skyLightTraced/skyLightTracedFrame.ts',
-    '../../reflections/translucency/stage.ts',
+    '../../../modules/reflections/translucency/stage.ts',
   ])
     assert.doesNotMatch(read(path), /run\.frame\s*[%&]|const frame = rt\.run\.frame/, path)
   // The world probes' rays, marks, dither and filter: the phase word, never the pool's count, which started at their rig.

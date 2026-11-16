@@ -8,7 +8,7 @@ import {
 } from './settingRules.ts'
 
 /**
- * The traced translucency (`packages/sdk-browser/src/lighting/reflections/translucency/`), settings of the
+ * The traced translucency (`packages/sdk-browser/src/modules/reflections/translucency/`), settings of the
  * reflections family (`./reflectionOptions.ts`, which lists `TRACED_TRANSLUCENCY_RULES`): run-time settings as `./settingRules.ts` says, each
  * default the reference's.
  *
