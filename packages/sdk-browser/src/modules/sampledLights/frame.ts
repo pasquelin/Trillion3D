@@ -55,12 +55,12 @@ const CUT_FIELDS = [
   ...CUTS.filter((cut) => cut !== 'sampled' && cut !== 'sampledSun' && cut !== 'volumeShadow'),
 ] as const
 
-/** The frame's key, written again at each ask (`keyOf`): the passes of a layer read it before the next layer's ask. */
-const frameKey: ContractKey = { ...FULL_CONTRACT, sampled: false, sampledSun: false }
+/** A layer's key, made with its record (`heldOf`) and written again at each of its asks (`keyOf`). */
+const layerKey = (): ContractKey => ({ ...FULL_CONTRACT, sampled: false, sampledSun: false })
 
-/** The frame's key, every cut the lit image's resources name, the missing ones taken as the program with every code path (a cut the contract leaves out, `captureless`, keeps its code: false). */
-const keyOf = (direct: DirectLightResources): ContractKey => {
-  const key = Object.assign(frameKey, FULL_CONTRACT)
+/** The frame's key written into the layer's `key`: every cut the lit image's resources name, the missing ones taken as the program with every code path (a cut the contract leaves out, `captureless`, keeps its code: false). */
+const keyOf = (direct: DirectLightResources, key: ContractKey): ContractKey => {
+  Object.assign(key, FULL_CONTRACT)
   key.sampled = false
   key.sampledSun = false
   for (let at = 0; at < CUT_FIELDS.length; at++) {
@@ -101,7 +101,6 @@ function sampledInputs(
   const noise = blueNoiseNow(device)
   const power = powerOf(rt)
   if (!noise || !power) return undefined
-  const key = keyOf(direct)
   const width = rt.gpu.targetSize[0],
     height = rt.gpu.targetSize[1]
   const previous = previousCameraOf(rt)
@@ -109,6 +108,7 @@ function sampledInputs(
   // Each layer's inputs one record of the runtime, written again at each image: the layer's passes read it before the next ask.
   const held = heldOf(rt)
   const inputs = target ? held.front : held.surface
+  const key = keyOf(direct, inputs.key)
   inputs.surface = target?.surface ?? surfaces
   inputs.depth = target?.depth ?? depthView
   inputs.frontTiles = target?.tiles
@@ -131,7 +131,6 @@ function sampledInputs(
   // The nearest translucent layer has no motion vectors: it is reprojected by the camera's motion alone.
   inputs.vectors = target ? undefined : screenProbeVectors(rt)
   inputs.previousViewProjection = (previous.image > 0 ? previous : NO_CAMERA).viewProjection
-  inputs.key = key
   inputs.stochasticClosures =
     key.closures === true && readClosureSetting(rt, 'stochasticClosureLighting')
   inputs.settings = values
@@ -179,9 +178,10 @@ function heldOf(rt: WebgpuPagesRuntime): HeldInputs {
       lobesView: undefined as unknown as GPUTextureView,
     },
   }
+  // Each layer its own key: a layer's passes, and what they keep of it, never read the other's.
   held = {
-    surface: {} as SampledLightsInputs,
-    front: {} as SampledLightsInputs,
+    surface: { key: layerKey() } as SampledLightsInputs,
+    front: { key: layerKey() } as SampledLightsInputs,
     power: {} as LightPowerImage,
     layer,
     hair: {} as HeldInputs['hair'],
@@ -189,6 +189,9 @@ function heldOf(rt: WebgpuPagesRuntime): HeldInputs {
   heldInputs.set(rt, held)
   return held
 }
+
+/** @internal The records `rt`'s images hand the sampled lighting, made at its first ask. */
+export const sampledInputsOf = (rt: WebgpuPagesRuntime) => heldOf(rt)
 
 /** The records `rt`'s images handed the sampled lighting forgotten — both layers' inputs, the front
  *  layer as it reads it, the power's image and the strands' voxels, each naming the last image's
