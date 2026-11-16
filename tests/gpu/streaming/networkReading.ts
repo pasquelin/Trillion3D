@@ -75,8 +75,8 @@ export async function readOverNetwork(manifestUrl: string, poses: number, holdMs
   })
   try {
     // A drawn frame; flushed or not. The hold loop never flushes: the barrier's images are drawn
-    // for the pending work and keep the reflections from ever verifying two consecutive lit images
-    // (`RadianceSettle`), so a flush after every frame would never see the image held.
+    // for the pending work and keep the reflections from ever verifying two consecutive lit images,
+    // so a flush after every frame would never see the image held.
     const frame = async (pose: number, flush: boolean) => {
       world.setPose(poseAt(world.bounds, pose))
       const metrics = world.render()
