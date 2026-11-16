@@ -14,22 +14,34 @@ const MODULES = [
   ['guides', 'guides'],
 ] as const
 
+/** The rows of modules off by default (the path tracer, the sampled lighting): a session opened is
+ *  told of them as of any module off, and gives nothing back, their code never asked. */
+const OFF_BY_DEFAULT = ['pathTracing', 'sampledLights']
+
+/** A stand-in world whose off-by-default rows' code never arrived; what its own modules were told. */
+function worldOff(t: Parameters<typeof standInWorld>[0]) {
+  const made = standInWorld(t, { open: false })
+  for (const family of OFF_BY_DEFAULT) made.told.absent.add(family)
+  const said = () => made.told.said.filter((name) => !OFF_BY_DEFAULT.includes(name))
+  return { ...made, said }
+}
+
 for (const [name, said] of MODULES)
   test(`the ${name} switched off while no session is open: the session opened gives them back`, (t) => {
-    const { world, told, opened } = standInWorld(t, { open: false })
+    const { world, told, opened, said: own } = worldOff(t)
     t.after(() => world.dispose())
     world.modules.set(name, false)
-    assert.deepEqual([told.said, told.frames], [[], 0], 'no session: nothing given back')
+    assert.deepEqual([own(), told.frames], [[], 0], 'no session: nothing given back')
     opened()
-    assert.deepEqual([told.said, told.frames], [[said], 1], 'given back, and an image asked')
+    assert.deepEqual([own(), told.frames], [[said], 1], 'given back, and an image asked')
     told.held = false
     opened()
-    assert.deepEqual([told.said, told.frames], [[said, said], 1], 'none held: no image asked')
+    assert.deepEqual([own(), told.frames], [[said, said], 1], 'none held: no image asked')
   })
 
 test('a world that says nothing of its modules: the session opened is given nothing back', (t) => {
-  const { world, told, opened } = standInWorld(t, { open: false })
+  const { world, told, opened, said } = worldOff(t)
   t.after(() => world.dispose())
   opened()
-  assert.deepEqual([told.said, told.frames], [[], 0])
+  assert.deepEqual([said(), told.frames], [[], 0])
 })
