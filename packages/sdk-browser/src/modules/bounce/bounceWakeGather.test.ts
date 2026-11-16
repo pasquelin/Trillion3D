@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { draw, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import { setWebgpuBounce } from '../../frame/prepare/bounce.ts'
 import { IMAGE_ENTRIES } from './reservoirGather/imageWgsl.ts'
 import { bouncedWorld, held, holdCompile, untilRigged } from './bouncedWorld.fixture.ts'
 
@@ -57,4 +58,25 @@ test("the irradiance field gathering: woken once the field's own probes stand, n
   assert.equal(held(session).wanted, true, 'woken')
   assert.ok(session.rt.bounce.irradianceField?.probes, "the field's probes made")
   assert.deepEqual(bare, [], "no image bounced before the field's probes stood")
+})
+
+test("a session left waking with nothing owed — the host's word off — keeps no field cache made ahead of it", async (t) => {
+  const world = bouncedWorld(t, { finalGatherMethod: 'irradianceField' })
+  world.modules.page.set('bounce', false)
+  const session = world.open()
+  // The probes' rig held: the session stays waking, its field's cache asked ahead.
+  const land = holdCompile(session, 'clearWork')
+  world.served.open()
+  await session.backend.prepare()
+  await draw(session.backend, 2)
+  world.modules.page.set('bounce', true)
+  await settleImages(session, 3)
+  const { bounce } = session.rt
+  assert.ok(bounce.waking && bounce.irradianceField?.key, "waking, the field's cache asked ahead")
+  // The row no longer wanted, no ask wakes it (`askSlotPrograms`): the lights' encode gives the cache back.
+  setWebgpuBounce(session.rt, false)
+  await settleImages(session, 2)
+  assert.equal(bounce.waking, true, 'left waking')
+  assert.equal(bounce.irradianceField?.key, undefined, "no field cache kept for it")
+  land()
 })
