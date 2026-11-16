@@ -54,8 +54,11 @@ const waterFront = (rt: { context: SingleLayerWaterOptions }): WaterFrontSetting
  * `singleLayerWaterReflectionDownsample` says, its reconstruction and denoising on as the water's settings leave
  * them, and the water's fragment reads the radiance it wrote (`surfaceReflection`). Read by the front
  * pass and the trace's frame; the compile of the front stage asks `waterTraces` of the items it is made for.
+ * `joining`: layers about to join hold a water surface (`prepareJoiningStages`) — the plan holds it
+ * from their join on, and the stage their first image binds is made before it.
  */
 export const waterFrontOf = (
   rt: Pick<WebgpuPagesRuntime, 'blendState' | 'context'>,
+  joining = false,
 ): WaterFrontSettings | undefined =>
-  rt.blendState.waterItems.length > 0 && waterTraces(rt) ? waterFront(rt) : undefined
+  (joining || rt.blendState.waterItems.length > 0) && waterTraces(rt) ? waterFront(rt) : undefined
