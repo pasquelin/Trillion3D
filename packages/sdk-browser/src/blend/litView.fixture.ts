@@ -5,7 +5,7 @@ import { FLAG_LIT } from '../visibility/types.ts'
 import {
   MODEL_SHIFT,
   SURFACE_MODEL,
-  TRANSLUCENCY_LIGHTING_FLAG_LOW,
+  LIT_FROM_FLAG_LOW,
 } from '../materials/surface/surfaceModelWord.ts'
 
 /** The key of the programs run: no lobe, the default light group alone. */
@@ -13,7 +13,7 @@ export const VIEW_KEY = { lobeless: true, channelless: true }
 
 /** A lit layer of the forward mode; one lit by the translucent light volume, which walks no declared light; a shadow catcher. */
 export const FORWARD = FLAG_LIT
-export const VOLUME_LIT = (FLAG_LIT | (1 << TRANSLUCENCY_LIGHTING_FLAG_LOW)) >>> 0
+export const VOLUME_LIT = (FLAG_LIT | (1 << LIT_FROM_FLAG_LOW)) >>> 0
 export const CATCHER = (FLAG_LIT | (SURFACE_MODEL.shadow << MODEL_SHIFT)) >>> 0
 
 /** A fragment, and the surface its layer reads: a coloured dielectric, or a metal of `metal`, that emits. */

@@ -22,7 +22,7 @@ import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
 // colour through, and then the light buffer lost its sky table by direction (`LIGHT_AIR_MEMBERS`), the sky
 // read of a point answering the sky light's cube alone (`skyRadianceAt`), and then the item flags gained
 // the marks of the shadow reads a surface asks for itself (`translucentMarksFrom`, `vertexWgsl.ts`), and then
-// the item flags gained the two bits that say how its surface is lit (`translucencyLightingFlags`,
+// the item flags gained the two bits that say how its surface is lit (`litFromFlags`,
 // `lighting/translucency/modeWgsl.ts`), and then the stage left an item of the other pass of the image
 // out of the draw (`otherPass`, the item's and the view's `translucencyPass`), its argument renamed off the
 // language's reserved word `pass`,

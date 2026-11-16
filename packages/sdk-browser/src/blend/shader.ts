@@ -182,7 +182,7 @@ const blendVolumeReadWgsl = (self: ReturnType<typeof selfShadowText> | undefined
  *  fragment
  *  without them summing the very same terms (`../lighting/direct/lobesWgsl.ts`). With `volume`, the
  *  module of a scene that holds a surface lit from the translucent light volume
- *  (`translucencyLighting`): its fragments read the volume where their material says, the plain
+ *  (`litFrom`): its fragments read the volume where their material says, the plain
  *  module holding none of that code. */
 const blendProgram = (key: Partial<ContractKey>, variant: BlendVariant) => {
   const { clipping, programs, fogSphere, offsets, translucentShadow, volume, oit } = variant

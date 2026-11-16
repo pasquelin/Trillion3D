@@ -1,14 +1,14 @@
 # A see-through surface lit from the translucent light volume
 
 A blended surface takes the light of a **volume** built round the camera each image, one read per
-pixel instead of every light (`translucencyLighting`):
+pixel instead of every light (`litFrom`):
 
-- `'volumetricNonDirectional'` (default of a material made in code): the volume's light as a medium
+- `'volumeAmbient'` (default of a material made in code): the volume's light as a medium
   takes it, from its constant light alone, same for any normal; no reflection.
-- `'volumetric'`: as a medium, weighed by the surface's normal; no reflection.
-- `'volume'`: as a surface, reflection of the environment kept. Default for a blended material
+- `'volumeMedium'`: as a medium, weighed by the surface's normal; no reflection.
+- `'volumeSurface'`: as a surface, reflection of the environment kept. Default for a blended material
   imported from a scene file.
-- `'forward'`: every light read per pixel, shadow and highlight included. Default for an imported
+- `'lights'`: every light read per pixel, shadow and highlight included. Default for an imported
   material that transmits (`KHR_materials_transmission`).
 
 In the three volume modes the surface gives back the volume's light on its diffuse colour (none for
@@ -31,13 +31,13 @@ material.meshStandard({ transparent: true, opacity: 0.3, computeFogPerPixel: tru
 ```
 
 ```js
-material.meshStandard({ transparent: true, opacity: 0.4, translucencyLighting: 'forward' }) // every light read for the pixel
-material.meshStandard({ transparent: true, opacity: 0.4, translucencyLighting: 'volume' }) // a pane lit by the volume
-material.meshStandard({ transparent: true, opacity: 0.2, translucencyLighting: 'volumetric' }) // smoke or a veil
+material.meshStandard({ transparent: true, opacity: 0.4, litFrom: 'lights' }) // every light read for the pixel
+material.meshStandard({ transparent: true, opacity: 0.4, litFrom: 'volumeSurface' }) // a pane lit by the volume
+material.meshStandard({ transparent: true, opacity: 0.2, litFrom: 'volumeMedium' }) // smoke or a veil
 material.meshStandard({
   transparent: true,
   opacity: 0.2,
-  translucencyLighting: 'volumetricNonDirectional',
+  litFrom: 'volumeAmbient',
 }) // a glow lit the same on every side
 ```
 
@@ -109,7 +109,7 @@ an agent through `trillion3d_set_translucent_light_volume`.
 The volume is the translucent light volume module ([Modules](../modules.md), on by default), a switch over
 `translucentLightVolume`: a page that says nothing lights its glass as before, and the setting still turns
 the volume off while the module runs. Off, no volume is made whatever the settings say — the image
-`translucentLightVolume: false` draws: the surfaces lit from it read black, those lit `'forward'` are lit
+`translucentLightVolume: false` draws: the surfaces lit from it read black, those lit from `'lights'` are lit
 as before —, its code is never fetched, and the settings stay as written. Its code is fetched only by
 a scene with a blended surface lit from the volume. Switched off, every view lets go of its volume;
 back on, the next image makes it again.

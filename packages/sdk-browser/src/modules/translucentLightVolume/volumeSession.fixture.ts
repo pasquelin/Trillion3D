@@ -1,6 +1,6 @@
 // A session of the rest grid's pane scene on the kit's device (`restGridModuleSession.fixture.ts`):
 // the floor, the caster and, unless left out, a translucent pane lit from the translucent light
-// volume (a material made in code is, `volumetricNonDirectional`), under the sun, opened with
+// volume (a material made in code is, `volumeAmbient`), under the sun, opened with
 // `settings` over every family's default and not yet prepared — the volume's passes its device
 // recorded, what the volume holds on it, the compiles its frames wait for on its own handle of the
 // device, its images drawn and flushed under a still camera, and the page's writer of the volume's

@@ -149,7 +149,7 @@ function worldDeclaration(
     translucentLocalLightShadow: material.translucentLocalLightShadow === true,
     translucentLocalLightShadowQuality: material.translucentLocalLightShadowQuality,
     translucentDirectionalLightShadowQuality: material.translucentDirectionalLightShadowQuality,
-    translucencyLighting: material.translucencyLighting,
+    litFrom: material.litFrom,
     translucencyPass: material.translucencyPass,
     blending: material.blending,
     // A mode that composes with the background is drawn in the transparent pass, whatever

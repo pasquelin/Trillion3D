@@ -161,7 +161,7 @@ export const SURFACE_ATLAS_SHADERS: Record<string, string> = {
   SURFACE_ATLAS_COMBINE: combineWgsl(false, WORD_LIGHT_FORMAT),
   SURFACE_ATLAS_COMBINE_COMPRESSED: combineWgsl(true, WORD_LIGHT_FORMAT),
   // The programs that read the translucent light volume (a scene with a surface whose material
-  // sets `translucencyLighting`), and the volume's own passes (`../../lighting/translucency/`).
+  // sets `litFrom`), and the volume's own passes (`../../lighting/translucency/`).
   BLEND_TRANSLUCENT_LIGHT_VOLUME: blendShader({}, { translucentLightVolume: true }),
   BLEND_TRANSLUCENT_LIGHT_VOLUME_LOBELESS: blendShader({ lobeless: true }, { translucentLightVolume: true }),
   // The same reading its object's shadow (`../../blend/objectShadow/objectShadowSelfWgsl.ts`): the atlas as a texture, or from the packed table where the device cannot spare the sampled one.

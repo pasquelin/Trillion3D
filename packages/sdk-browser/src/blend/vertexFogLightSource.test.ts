@@ -8,8 +8,8 @@ import { PIXEL_MODEL } from '../materials/surface/pixelModel.ts'
 import { SURFACE_MODEL, SURFACE_MODEL_MASK } from '../materials/surface/surfaceModelWord.ts'
 import {
   LIGHTLESS_MODEL,
-  TRANSLUCENCY_LIGHTING_CODE,
-} from '../materials/surface/translucencyLighting.ts'
+  LIT_FROM_CODE,
+} from '../materials/surface/litFrom.ts'
 import { shadingModelCode } from '../materials/surface/shadingModelCode.ts'
 import { writeMaterialRecord, type MaterialSurface } from '../materials/table/materialRecord.ts'
 import { MATERIAL_RECORD, MATERIAL_RECORD_WORDS } from '../materials/table/materialLayout.ts'
@@ -17,9 +17,9 @@ import { GRAPH_SHADING_MODELS } from '../../../sdk-core/src/world/material/graph
 import { blendShader } from './shader.ts'
 
 // The oracle of where a blended layer is lit from, one rule a line: a stage of its own for the water and a transmissive layer; nothing for
-// an unlit surface (no light, no bounce, no reflection); the declared lights for the forward mode (`usf:1391`,
-// `TRANSLUCENCY_LIGHTING_SURFACE_FORWARDSHADING`) and for the shadow catcher; the volume for a default-lit or thin-subsurface layer of
-// a translucent or additive blend in a volume mode (`usf:1611`, `usf:1401`); nothing for the others.
+// an unlit surface (no light, no bounce, no reflection); the declared lights for the `lights` mode and for the shadow catcher;
+// the volume for a default-lit or thin-subsurface layer of a translucent or additive blend in a volume mode; nothing for the
+// others.
 const expectedSource = (
   mode: string,
   blending: string,
@@ -29,17 +29,17 @@ const expectedSource = (
 ) => {
   if (f.water || f.transmissive) return 'own'
   if (!f.lit || shading === GRAPH_SHADING_MODELS.unlit) return 'none'
-  if (model === SURFACE_MODEL.shadow || mode === 'forward') return 'forward'
+  if (model === SURFACE_MODEL.shadow || mode === 'lights') return 'forward'
   const lit = shading === undefined || shading === PIXEL_MODEL.subsurface
   return lit && (blending === 'normal' || blending === 'additive') ? 'volume' : 'none'
 }
 
 test('the light source of a blended layer, every combination of mode, blending, shading model, surface model and kind', () => {
-  assert.deepEqual(Object.keys(TRANSLUCENCY_LIGHTING_CODE).sort(), [
-    'forward',
-    'volume',
-    'volumetric',
-    'volumetricNonDirectional',
+  assert.deepEqual(Object.keys(LIT_FROM_CODE).sort(), [
+    'lights',
+    'volumeAmbient',
+    'volumeMedium',
+    'volumeSurface',
   ])
   const shadings = [
     undefined,
@@ -65,7 +65,7 @@ test('the light source of a blended layer, every combination of mode, blending, 
     BLEND_MODES.indexOf('normal'),
     BLEND_MODES.indexOf('additive'),
   ])
-  for (const mode of Object.keys(TRANSLUCENCY_LIGHTING_CODE))
+  for (const mode of Object.keys(LIT_FROM_CODE))
     for (const blending of BLEND_MODES)
       for (const shading of shadings)
         for (const model of [SURFACE_MODEL.standard, SURFACE_MODEL.shadow])
@@ -88,7 +88,7 @@ test('the light source of a blended layer, every combination of mode, blending, 
               // and a layer nothing lights is unlit where its lit path is closed (`wgslLit`), else lightless.
               const program = blendLightingOf({
                 surface: {
-                  translucencyLighting: mode,
+                  litFrom: mode,
                   blending,
                   shadingModel: shading,
                   model,
@@ -124,7 +124,7 @@ test('the light source of a blended layer, every combination of mode, blending, 
                   attenuationColor: [1, 1, 1],
                   transparent: false,
                   alphaTest: 0,
-                  translucencyLighting: mode,
+                  litFrom: mode,
                   shadingModel: shading,
                   model,
                 } as unknown as MaterialSurface,
@@ -141,10 +141,10 @@ test('the light source of a blended layer, every combination of mode, blending, 
                 }) === 'none'
               assert.equal(lane, lightless ? LIGHTLESS_MODEL : model, `lane ${label}`)
               assert.equal(LIGHTLESS_MODEL, 7)
-              // The WGSL condition of `blendLightsOf`, per blend mode: the volume where the mode is not forward, the surface not a catcher,
+              // The WGSL condition of `blendLightsOf`, per blend mode: the volume where the mode is not `lights`, the surface not a catcher,
               // the blend one of the two the text names and the lane not lightless.
               const wgslVolume =
-                mode !== 'forward' &&
+                mode !== 'lights' &&
                 model !== SURFACE_MODEL.shadow &&
                 volumeRanks.has(BLEND_MODES.indexOf(blending)) &&
                 lane !== LIGHTLESS_MODEL

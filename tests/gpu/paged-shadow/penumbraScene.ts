@@ -33,7 +33,7 @@ export const blendReceiverSurface = () =>
     transparent: true,
     opacity: 1,
     side: G.DOUBLE_SIDE,
-    translucencyLighting: 'forward',
+    litFrom: 'lights',
   })
 
 export function penumbraScene(receiver: Receiver, { open = false, half = 2 } = {}) {

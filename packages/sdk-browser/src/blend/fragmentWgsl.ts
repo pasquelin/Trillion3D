@@ -2,7 +2,7 @@ import { layerBody, layerEntry } from './sceneEntry.ts'
 import { FRONT_MARK } from '../lighting/lightSampling/frontMark.ts'
 import { translucentMarksFrom } from '../lighting/direct/shadowWgsl.ts'
 import { MODEL_FLAG, fogFreeFlag, modelFlag } from '../materials/surface/surfaceModelWord.ts'
-import { lightlessLane } from '../materials/surface/translucencyLighting.ts'
+import { lightlessLane } from '../materials/surface/litFrom.ts'
 import { catcherAlpha } from '../materials/surface/surfaceModel.ts'
 import { BLEND_LIGHTING, BLEND_LIGHTING_CODES_WGSL } from '../materials/surface/blendLightSource.ts'
 import { PIXEL_MODEL, pixelModelOf } from '../materials/surface/pixelModel.ts'
@@ -26,8 +26,8 @@ import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { wireframeEdge } from '../../../math/src/wgsl/barycentric.ts'
 import { BLEND_PRE_EXPOSED_WGSL } from './viewLayout.ts'
 import {
-  TRANSLUCENCY_LIGHTING_CODES_WGSL,
-  translucencyLightingOf,
+  LIT_FROM_CODES_WGSL,
+  litFromCodeOf,
   translucencyMedium,
 } from '../lighting/translucency/modeWgsl.ts'
 import { holdoutStageText } from './holdoutWgsl.ts'
@@ -111,12 +111,12 @@ fn frontSunLighting(s:BlendSurface,V:vec3f,P:vec3f,pixel:vec2f,z:f32)->vec3f{
  *  shadows (`translucentLightVolumeLightSelf`, `selfShadowRecordOf`). */
 const volumeLightCall = (selfShadow: boolean) =>
   selfShadow
-    ? `translucentLightVolumeLightSelf(s.rgb,s.metal,s.N,in.view,translucencyLightingOf(flags),in.position.xy,V,s.subsurface,pixelModelOf(flags)==${PIXEL_MODEL.subsurface}u,selfShadowRecordOf(in))`
-    : 'translucentLightVolumeLight(s.rgb,s.metal,s.N,in.view,translucencyLightingOf(flags),in.position.xy)'
+    ? `translucentLightVolumeLightSelf(s.rgb,s.metal,s.N,in.view,litFromCodeOf(flags),in.position.xy,V,s.subsurface,pixelModelOf(flags)==${PIXEL_MODEL.subsurface}u,selfShadowRecordOf(in))`
+    : 'translucentLightVolumeLight(s.rgb,s.metal,s.N,in.view,litFromCodeOf(flags),in.position.xy)'
 
 /** Whether a layer of flags `flags` walks the declared lights, the forward branch of `blendLightsOf`: its pipeline's lighting is forward, and
  *  its material's mode too, or it is a shadow catcher. The views of the lit image read the same test (`blendViewLight`). */
-const WALKS_LIGHTS = `${BLEND_LIGHTING}==L_FORWARD&&(translucencyLightingOf(flags)==TL_FORWARD||modelFlag(flags)==${MODEL_FLAG.shadow}u)`
+const WALKS_LIGHTS = `${BLEND_LIGHTING}==L_FORWARD&&(litFromCodeOf(flags)==TL_FORWARD||modelFlag(flags)==${MODEL_FLAG.shadow}u)`
 
 /** The light of a layer by how its material is lit (`blendLightsOf`): the mode alone says it, whatever the layer's blend mode, and the
  *  plan puts each layer in the pipeline of its lighting (`BLEND_LIGHTINGS`, `blendLightingOf`), so the pipeline's constant `BLEND_LIGHTING`
@@ -130,7 +130,7 @@ const blendLightsOfText = (
   selfShadow = false,
 ) => `// The lighting program this pipeline draws (\`BLEND_LIGHTINGS\`), one constant of the pipeline: the code of the other lightings is folded away.
 override ${BLEND_LIGHTING}:u32=0u;
-// The layer's light, by its material's lighting mode (\`translucencyLightingOf\`): forward lights it with the declared lights, a shadow
+// The layer's light, by its material's lighting mode (\`litFromCodeOf\`): forward lights it with the declared lights, a shadow
 // catcher always; a volume mode lights it with no declared light${volume ? ", but, in a normal or additive layer of a surface the volume lights, the translucent light volume's at its point" : ''}.
 fn blendLightsOf(in:VSOut,front:bool,g:BlendGrads,s:BlendSurface,V:vec3f,flags:u32)->vec3f{
  if(${WALKS_LIGHTS}){${
@@ -190,7 +190,7 @@ fn blendViewLight(in:VSOut,front:bool,g:BlendGrads,surface:BlendSurface,V:vec3f,
  }
  let shows=code==${LIT_VIEW.reflections}u||code==${LIT_VIEW.lighting}u||code==${LIT_VIEW.indirectDiffuse}u;
  if(!shows||modelFlag(flags)==${MODEL_FLAG.shadow}u){discard;return vec4f(0.0);}
- translucentGiSingle=translucencyLightingOf(flags)==TL_NON_DIRECTIONAL;
+ translucentGiSingle=litFromCodeOf(flags)==TL_NON_DIRECTIONAL;
  var lights=vec3f(0.0);
  if(code==${LIT_VIEW.lighting}u){lights=blendLightsOf(in,front,g,s,V,flags);}
  else{blendLightsSet(in,front,g,s,V);}
@@ -250,7 +250,7 @@ const blendFragmentBodyText = (
    if(surfaceModel==${MODEL_FLAG.shadow}u){alpha=catcherAlpha(alpha,lights);}
    else{
     // The bounce, one fetch of the translucency global illumination volume, and the reflection (\`forwardIndirect\`); only the non-directional mode takes the volume's constant band.
-    translucentGiSingle=translucencyLightingOf(flags)==TL_NON_DIRECTIONAL;
+    translucentGiSingle=litFromCodeOf(flags)==TL_NON_DIRECTIONAL;
     let indirect=forwardIndirect(rgb,m,indirectF0(rgb,m),clamped,s.N,V,in.view,in.position,s.ao,!blendUnreflecting(flags));
     rgb=litSurface(lights,indirect[0],environmentLighting(rgb,m,s.N,s.ao),indirect[1],s.emissive,s.N,in.view,s.ao);
    }
@@ -325,8 +325,8 @@ export const blendFragmentWgsl = (
       pixelModelOf,
       catcherAlpha,
       BLEND_LIGHTING_CODES_WGSL,
-      TRANSLUCENCY_LIGHTING_CODES_WGSL,
-      translucencyLightingOf,
+      LIT_FROM_CODES_WGSL,
+      litFromCodeOf,
       translucencyMedium,
       wireframeEdge,
       DIAGNOSTIC_PALETTE_WGSL,

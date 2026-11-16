@@ -8,7 +8,7 @@ import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { SurfaceDisplacement } from '../../visibility/materialType.ts'
 import type {
   Blending,
-  TranslucencyLighting,
+  LitFrom,
   TranslucencyPass,
 } from '../../../../sdk-core/src/world/constants/index.ts'
 import type { SurfaceFamily } from './surface.ts'
@@ -181,8 +181,8 @@ export type SurfaceDeclaration = {
   /** The quality of the shadow a directional light casts on the blended surface; 1 where the
    *  surface transmits, 0 where it does not. */
   readonly translucentDirectionalLightShadowQuality?: number
-  /** How the lights light a blended surface (`VisMaterial.translucencyLighting`). */
-  readonly translucencyLighting?: TranslucencyLighting
+  /** How the lights light a blended surface (`VisMaterial.litFrom`). */
+  readonly litFrom?: LitFrom
   /** The pass of the image a blended surface is drawn in (`VisMaterial.translucencyPass`). */
   readonly translucencyPass?: TranslucencyPass
   /** How far the temporal anti-aliasing trusts the history where the surface is drawn

@@ -37,7 +37,7 @@ set again. A picture background is refused (`UNSUPPORTED_SCENE_UPDATE`).
 - [A light that follows the exposure](lights/a-light-that-follows-the-exposure.md)
 - [A light that is left out at a distance](lights/a-light-that-is-left-out-at-a-distance.md)
 - [Light groups](lights/light-groups.md)
-- [A see-through surface lit from the translucent light volume](lights/a-see-through-surface-lit-from-the-translucency-lighting-vol.md)
+- [A see-through surface lit from the translucent light volume](lights/a-see-through-surface-lit-from-the-translucent-light-volume.md)
 - [Translucency global illumination volume](lights/translucency-global-illumination-volume.md)
 - [Thin water](lights/thin-water.md)
 - [Density volumes: voxel grids and the volumetric shadow map](lights/density-volumes-voxel-grids-and-the-volumetric-shadow.md)

@@ -10,4 +10,4 @@ prop.lightGroups = { channel0: true, channel1: true, channel2: false }
 lamp.lightGroups = { channel0: true, channel1: true, channel2: false } // a write reaches the lights at once
 ```
 
-The channels act on the direct light of opaque surfaces and of see-through surfaces lit in the forward pass (`translucencyLighting: 'forward'`, the water, the transmissive layers); the translucent light volume, the fog and the indirect light do not read them. A scene with everything in channel 0 compiles its lighting without the test.
+The channels act on the direct light of opaque surfaces and of see-through surfaces lit in the forward pass (`litFrom: 'lights'`, the water, the transmissive layers); the translucent light volume, the fog and the indirect light do not read them. A scene with everything in channel 0 compiles its lighting without the test.
