@@ -87,15 +87,23 @@ type FilterRun = {
   spFilterTexel: (id: number[], wg: number[]) => void
 }
 
+/** The last image's lists of the tiles' adaptive probes where a run names none: no tile kept one. */
+const NO_LISTS = {
+  lastHeader: new Array<number>(64).fill(0),
+  lastIndices: new Array<number>(512).fill(0),
+}
+
 /** The shipped temporal filter of the probes (`program`, over probes of `GATHER` texels a side unless named) run as the device runs a
  *  workgroup of it (`probeFilter`) over `scope`: its 64 lanes make the probes its texels lie in (`spFillFilterProbes`), then each texel
- *  of `ids`, all of the workgroup of the first, is filtered (`spFilterTexel`), the workgroup's memory the run's own. */
+ *  of `ids`, all of the workgroup of the first, is filtered (`spFilterTexel`), the workgroup's memory the run's own; the last image's
+ *  lists of the tiles' adaptive probes empty unless `scope` names them. */
 export function runProbeFilter(
   scope: object,
   ids: readonly (readonly number[])[],
   program: string = PROBE_FILTER,
 ) {
   const run = shaderRun<FilterRun>(program, ['spFillFilterProbes', 'spFilterTexel'], {
+    ...NO_LISTS,
     ...scope,
     spFilterProbes: [],
   })

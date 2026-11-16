@@ -208,6 +208,7 @@ function compositeGroups(g: GroupParts, kernels: CastKernels) {
         filtered: r.gather[0],
         historyOut: r.probeHistory[turn],
         vectors: inputs.vectors,
+        ...buffers({ lastHeader: r.header[last], lastIndices: r.indices[last] }),
       }),
     ),
   }
@@ -350,7 +351,7 @@ function integrateGroup(
   integration: { layout: GPUBindGroupLayout },
   tiles: CastKernels['tile'],
 ) {
-  const { device, r, inputs, common, probe, surface } = g
+  const { device, r, inputs, turn, common, probe, surface } = g
   const integrated = { integrated: r.integrated }
   return groupOf(
     device,
@@ -369,8 +370,8 @@ function integrateGroup(
       emissiveAo: inputs.emissiveAo,
       ...buffers({
         pixels: r.pixels,
-        header: r.header,
-        indices: r.indices,
+        header: r.header[turn],
+        indices: r.indices[turn],
         moving: r.moving,
         counts: r.counts,
       }),

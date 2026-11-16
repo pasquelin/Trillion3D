@@ -223,6 +223,7 @@ export function createScreenProbeResources(
   const maxProbes = uniform + maxAdaptive
   const rays = maxProbes * tracing * tracing
   const storage = (label: string, words: number) => a.buffer(label, words, 'storage')
+  const pair = <T>(make: (side: number) => T): Turn<T> => [make(0), make(1)]
   // The young history's filtered words are admitted on their own, after the probes (`admitYoungWords`): a texel stands for them till then.
   const youngWords = a.texture('young words stand-in', [1, 1], F.history)
   const held =
@@ -239,8 +240,11 @@ export function createScreenProbeResources(
     disocclusion: storage('disocclusion', maxProbes),
     moving: storage('probe moving', maxProbes),
     mask: storage('placement mask', tilesX * tilesY),
-    header: storage('tile kept ranks', tilesX * tilesY),
-    indices: storage('tile probe numbers', tilesX * tilesY * samplesX * samplesY),
+    // The adaptive probes' lists of the tiles, a turn each: the probes' temporal filter reads the last image's (`spAdaptiveHistory`).
+    header: pair((side) => storage(`tile kept ranks ${side}`, tilesX * tilesY)),
+    indices: pair((side) =>
+      storage(`tile probe numbers ${side}`, tilesX * tilesY * samplesX * samplesY),
+    ),
     counts: a.buffer('adaptive count', 1, 'counter'),
     args: a.buffer('arguments', SCREEN_PROBE_ARGS.words, 'args'),
     // The lists of the integration's tiles, one for each mode, and their arguments: a word each where the tiles are not classified. The closures past the first list the tiles of
