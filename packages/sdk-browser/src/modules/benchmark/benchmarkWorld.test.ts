@@ -25,9 +25,12 @@ import type { runHardwareBenchmark } from './hardwareBenchmark.ts'
 const FOUND = { result: KEPT, adapter: undefined }
 
 /** The benchmark family's stand-in: its loads counted, its run held until `ended`, answering
- *  `found`. */
+ *  `found` — and ended with its test at the latest: the measures of an adapter run one after the
+ *  other, a stopped one until it ends (`measureOf`), so a run held past its test would hold every
+ *  measure of the tests after it. */
 function standIn(t: TestContext, found = FOUND) {
   const ended = createDeferred<void>()
+  t.after(() => ended.resolve())
   const run: typeof runHardwareBenchmark = async (_options, signal) => {
     await ended.promise
     signal?.throwIfAborted()
@@ -84,7 +87,7 @@ function heard(world: World) {
 }
 
 test('auto with nothing kept draws its first image while the measure runs, at balanced: a measure that never ends holds no image', async (t) => {
-  const { loads, loaded } = standIn(t) // its run never ends
+  const { loads, loaded } = standIn(t) // its run never ends while the test runs
   const world = drawingWorld(t)
   const drawn = heard(world)
   await world.awaitPages() // its session open, the measure never waited for
