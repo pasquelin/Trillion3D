@@ -19,15 +19,22 @@ import { GRADIENT_NOISE } from './gradientFractalWgsl.ts'
 export const MASK_SIZE = 1024
 
 /** The fall-off of each channel R, G, B: `(1 − t^a)^b`, `t` the radius from `start` to `end` texels
- *  over one. */
+ *  over one. Fitted to the radial means of the measured mask in rings of 10 texels (RMS 0.010,
+ *  0.006 and 0.005 on the measured means); `end` is where it reaches zero, so the corners (past 724
+ *  texels) of R hold the only exact zeros and the zero fraction stays about 1 %. */
 const MASK_FALLOFF = [
   { start: 0, end: 724, a: 2.9, b: 8 },
   { start: 20, end: 680, a: 2.9, b: 6.4 },
   { start: 90, end: 680, a: 2.2, b: 5.2 },
 ] as const
 
+/** The amplitude of each channel's detail, fitted so that the peak of the ring standard deviation
+ *  (rings of 32 texels) meets the measured mask's 0.152, 0.102 and 0.085. */
 const MASK_DETAIL_AMPLITUDE = [0.12, 0.078, 0.064] as const
 
+/** The value of the vignette under which the detail's envelope fades to zero, so that the detail
+ *  cannot cut the small values of the far corners to zero: fitted to a zero fraction of 2.6 %, 1.4 %
+ *  and 0.9 %. */
 const MASK_ENVELOPE_KNEE = 0.1
 
 /** Cells of the detail's first octave a side: 4, the coarse swirls of the measured mask. */

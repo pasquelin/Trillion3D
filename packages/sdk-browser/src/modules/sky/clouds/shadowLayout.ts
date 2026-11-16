@@ -26,11 +26,14 @@ export const CLOUD_SHADOW_GROUP_SIZE = 8
 
 /**
  * NOT-SAME, made the same by rounding. The map holds the front depth in kilometres, the mean
- * extinction per metre and the greatest optical depth in the three channels of a texel. WebGPU
+ * extinction per metre and the greatest optical depth in the three channels of a texel. They are held
+ * as an 11, 11 and 10 bit float format holds them, `rg11b10ufloat`. WebGPU
  * cannot write that format from a pass: a colour attachment of it needs the optional feature
  * `rg11b10ufloat-renderable`, a storage texture of it the optional feature `texture-formats-tier1`
  * (§ 25.12 and § 25.19 of the specification), and the core storage formats do not hold it. The
- * fourth channel is 0.
+ * texture is `rgba16float`, which a compute pass writes and a sampler filters, and every value is
+ * rounded to the 11/11/10 format's grid before it is stored (`cloudShadowStore`, `shadowWgsl.ts`), so
+ * that what a reader finds is what the 11/11/10 format holds. The fourth channel is 0.
  */
 export const CLOUD_SHADOW_FORMAT: GPUTextureFormat = 'rgba16float'
 
