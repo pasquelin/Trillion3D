@@ -274,6 +274,16 @@ seconds after the failure at the soonest, as the page asks for the character or 
 session opens while they do; possessing the one in hand again changes nothing. A world that never
 plays one fetches and steps none of it.
 
+They are the pawn module's ([Engine modules](../modules.md), `pawn`, on by default). A world that
+switches it off (`world.modules.set('pawn', false)`) still takes a `kind` and a `possess` at the
+call — the pawn told `onPossessed`, `world.controls.pawn` reading it, its arm's settings kept — but
+makes no controller of the character nor of a pawn, and neither fetches nor waits for their family:
+the camera stands where it stood and a session opens without it. Switched off while one plays, the
+controller is given back — its keys and pointer off the canvas, a pawn's input released and its
+arm's sweep given back, the character let go while a pawn was in hand disposed —, the pawn staying
+in hand, told nothing; switched on again, the controller is made again as if taken then, its first
+frame asked. Any other controller is left as it is.
+
 ```js
 const car = vehicle.car(chassis, { wheels })
 world.controls.possess({ body: chassis, vehicle: car, arm: { armLength: 6, armLag: true } })
