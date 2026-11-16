@@ -1,5 +1,4 @@
-// One node of a compiled model set to collide with nothing (`LoadedModel.setNodeCollision`), as
-// Unreal's per-component `SetCollisionEnabled(ECollisionEnabled::NoCollision)`: what the physics
+// One node of a compiled model set to collide with nothing (`LoadedModel.setNodeCollision`): what the physics
 // reads of it (`_collides`), its node addressed by rank or by name, its world told.
 import test from 'node:test'
 import assert from 'node:assert/strict'

@@ -23,9 +23,6 @@ export const NO_BENCHMARK: QualityBenchmark = {
   },
 }
 
-/** The level every group is drawn at under `'auto'` while the run measures this machine, nothing
- *  kept for its adapter: the reference's medium, safe for any machine — the world never waits for
- *  the measure, whose answer is swapped in once it lands. */
 const MEASURING_LEVEL: QualityLevel = 'balanced'
 
 /** `resultLevels`, worked out once a result: the groups' levels are read at every frame

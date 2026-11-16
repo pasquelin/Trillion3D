@@ -45,7 +45,7 @@ test('a host that writes the camera of a crouched body places its feet the crouc
   controls.dispose()
 })
 
-test('in first person `armOffset` moves the camera in the look’s frame, as Unreal’s socket offset', () => {
+test('in first person `armOffset` moves the camera in the look’s frame', () => {
   const { camera, surface, controls } = standing()
   controls.armOffset = [0.5, 0, 0]
   fixtureDrag(surface, -100, 0)
@@ -76,7 +76,7 @@ test('`armParent` hangs the camera from a node — a bone — where the frame’
   controls.dispose()
 })
 
-test('`armParent` taken out of the world lets the arm fall back to the body, as Unreal reattaches; put back, it hangs again', () => {
+test('`armParent` taken out of the world lets the arm fall back to the body: put back, it hangs again', () => {
   const { camera, controls } = standing()
   const scene = new Object3D(),
     head = new Object3D()

@@ -53,8 +53,7 @@ export type SettingFieldValue<F extends string, K extends string> = string exten
     : boolean | number | string | readonly number[]
 
 /**
- * A world's settings by rule by name (`Fields.settings`), as Unreal's Details panel writes a
- * property by its path: `family` one of `SETTING_FAMILIES` (`world.bloom`'s `bloom`, the schema's
+ * A world's settings by rule by name (`Fields.settings`): `family` one of `SETTING_FAMILIES` (`world.bloom`'s `bloom`, the schema's
  * families), `field` one of its settings or one the registry places in it (`WORLD_SETTING_PLACES`:
  * `pixelError` in `cut`, `temporalAntialiasing` in `temporal`, `bounce` in `indirectLight`). Each
  * call goes through the family's own reader and writer, the one `world.bloom = { … }` reaches — a

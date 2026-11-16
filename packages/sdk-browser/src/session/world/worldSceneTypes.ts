@@ -42,7 +42,7 @@ export interface WorldSceneSettings {
    *  setting does not take is refused. */
   get animation(): FamilyValues<'animation'>
   set animation(options: AnimationOptions)
-  /** The foliage's density, the reference's `sg.FoliageQuality` group: the share of the copies of
+  /** The foliage's density: the share of the copies of
    *  a model's instances that scale with it drawn (`foliageDensityScale`) and the scale of a
    *  terrain's grass's density (`grassDensityScale`), each setting by its field (`WorldOptions`),
    *  resolved over the page and the quality preset. Written, the settings named apply from the

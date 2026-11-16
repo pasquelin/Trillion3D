@@ -188,7 +188,6 @@ test('a mesh brought in the frame that takes another away draws, coarse where it
     const led = await framesOf(world, () => [gone, brought])
     handedOn(led, gone, brought, what)
     const drawnAt = led.findIndex(({ live }) => live?.[0] === brought) + 1
-    // Five frames, as Unreal warms an HLOD (`wp.Runtime.HLOD.WarmupNumFrames`).
     assert.equal(drawnAt - joined, land ? 0 : 5, `${what}: frames it was warmed`)
     assert.equal(meshSeen(world)(brought), land || 'part', `${what}: drawn whole, or coarse`)
   }

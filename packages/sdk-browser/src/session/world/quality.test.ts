@@ -141,7 +141,7 @@ test('every level writes settings of its own group that a preset may write, with
     assert.deepEqual(QUALITY_LEVELS[group].max, {}, `${group}: max is today's defaults`)
 })
 
-test('the sky presets write the reference levels 0, 1 and 2 over the level-3 defaults', () => {
+test('the sky presets write the levels 0, 1 and 2 over the level-3 defaults', () => {
   const { settings, quality: q } = quality()
   q.preset = 'smooth'
   assert.equal(settings.get('atmosphereSamplesMax'), 16)

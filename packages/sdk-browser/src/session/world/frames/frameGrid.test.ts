@@ -90,8 +90,7 @@ test('a pause advances one running interval once, and no frame after it catches 
   // one ordinary frame (`../../../frame/loopPace.ts`).
   at += 5000
   assert.ok(Object.is(frame(at, P120), one), 'the pause spans one running interval')
-  // The world's time is its clock's, what its frames lived: one interval too, as Unreal's
-  // `TimeSeconds` sums the clamped deltas — never the five seconds the loop slept.
+  // The world's time is its clock's, what its frames lived: one interval too — never the five seconds the loop slept.
   assert.ok(Object.is(told.at(-1)!.time, before + one), "the world's time lived the interval")
   const after: number[] = []
   for (let f = 0; f < 20; f++) after.push(frame((at += P120 + 0.1 * noise()), P120))

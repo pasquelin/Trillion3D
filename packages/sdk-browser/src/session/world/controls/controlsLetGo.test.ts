@@ -1,6 +1,5 @@
 // A possession asked from a avatar's `onPossessed` or `onUnpossessed` — a `possess`, an `unpossess`,
-// a `kind` written — waits for the one under way, then runs, the last asked winning: as Unreal's
-// game mode respawns on its own tick, never inside `UnPossessed`. None runs inside another, so a
+// a `kind` written — waits for the one under way, then runs, the last asked winning:, never inside `UnPossessed`. None runs inside another, so a
 // respawn loop ends; and nothing is taken or made once the controls are disposed.
 import test from 'node:test'
 import assert from 'node:assert/strict'

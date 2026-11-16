@@ -1,5 +1,5 @@
 // Whether `world.controls` steps on the real time (`realTime`): a camera's controller does by
-// default, a avatar's does not, as Unreal's debug camera alone ticks while its world is paused; a page
+// default, a avatar's does not; a page
 // may say either, and `null` gives the kind's back; anything else is refused by name.
 import test from 'node:test'
 import assert from 'node:assert/strict'

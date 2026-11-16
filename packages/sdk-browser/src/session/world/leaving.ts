@@ -32,8 +32,7 @@ export type Arrival = 'coming' | 'drawn' | 'whole'
 const RANK: Readonly<Record<Arrival, number>> = { coming: 0, drawn: 1, whole: 2 }
 
 /** The frames a set whose brought nodes all draw waits on their pages at most before it lets go of
- *  what it took away, as Unreal warms an HLOD before it shows it (`wp.Runtime.HLOD.WarmupNumFrames`,
- *  5): the swap comes in the frame after. */
+ *  what it took away: the swap comes in the frame after. */
 const WARMUP_FRAMES = 5
 
 /** The nodes one change set took away, `leavers`, drawn until those it brought, `awaited`, draw
@@ -89,8 +88,7 @@ export function leave(
  * `before`, which awaited a node the set of `list` took away, waits with `list` from now on: what
  * it took away, with the rest it brought — each one's walk kept — but those the set takes away
  * (`taken`), awaited by none, let go with it; and its wait so far, the longer kept — a set rebuilt
- * every frame is bounded still. Its warm-up is not kept: what `list` brought warms its own frames,
- * as Unreal keeps a warm-up per HLOD object, one new to it warmed from the start
+ * every frame is bounded still. Its warm-up is not kept: what `list` brought warms its own frames, one new to it warmed from the start
  * (`WarmupLastRequestedFrame`).
  */
 function handOn(before: Leaving, list: Leaving, taken: ReadonlySet<Object3D>) {

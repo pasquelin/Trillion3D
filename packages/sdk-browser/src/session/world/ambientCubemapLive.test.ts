@@ -44,7 +44,7 @@ test('a cube written to the running world reaches the open session in place, and
   assert.equal(rec.written.length, 2, 'none again: nothing written')
 })
 
-test('a cube given again after its texels were written in place is read through again and made again, as Unreal’s SetCubemap recaptures', () => {
+test('a cube given again after its texels were written in place is read through again and made again', () => {
   const rec = recording('setAmbientCubemapCube')
   const { runtime, counts } = countingRuntime()
   runtime.explorer = rec.explorer
