@@ -6,8 +6,9 @@
 // the session's exclusion table alone stays, the front layer's and the object shadows' —, and the
 // start draws it again. A turn of the word is told to the world (`turned`, which a world binds to
 // its open session's release and image, `slotTurned`), and a session opened while the module is off
-// is told so, as a stop is, and draws no water. Turned on after the session's first image, its own
-// programs are made with no frame held, the water drawn once they landed.
+// is told so, as a stop is, and draws no water. Turned on after the session's first image — by its
+// setting or by the module —, no frame waits for any compile, the water drawn once its programs
+// landed.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { WATER_MODULE } from '../../../../sdk-core/src/modules/water/descriptor.ts'
@@ -139,25 +140,40 @@ test("the module on, the water's setting off — as a saved scene, the page or t
   assert.ok(session.waterCommands() > 0, 'the setting on: its code asked, the water drawn')
 })
 
-/** A held compile of the water's own programs, by its label (`waterScenePipelines`). */
-const OWN_PROGRAM = /^Trillion3D water (scene copy|refraction mask|sun shadow|tiles|identifiers)/
+/** Images of `session`, prepared and drawn twice with the water off, then turned on by `turn` and
+ *  drawn a millisecond apart until the water is drawn or fifty of them: the compiles any frame waited
+ *  for meanwhile, by their label, and whether the water was drawn. */
+async function turnedOnLater(session: ReturnType<typeof waterSession>, turn: () => void) {
+  await session.backend.prepare()
+  await session.draw(2)
+  turn()
+  const held: (string | undefined)[] = []
+  for (let image = 0; image < 50 && session.waterCommands() === 0; image++) {
+    await session.draw(1)
+    for (const label of session.waitedFor()) held.push(label)
+    await new Promise((land) => setTimeout(land, 1))
+  }
+  return { held, drawn: session.waterCommands() > 0 }
+}
 
-test("opened with the water off, turned on after its first image: its own programs made with no frame held, the water drawn once they landed", async (t) => {
+test('opened with the water setting off, turned on after its first image: no frame held, the water drawn once its programs landed', async (t) => {
   const served = servedFamily('water', loadWaterCode)
   t.after(() => served.restore())
   served.open()
   const session = waterSession({ singleLayerWater: false })
   t.after(() => session.close())
-  await session.backend.prepare()
-  await session.draw(2)
-  session.switchWater(true)
-  let held = 0
-  for (let image = 0; image < 50 && session.waterCommands() === 0; image++) {
-    await session.draw(1)
-    held += session.waitedFor().filter((label) => OWN_PROGRAM.test(label ?? '')).length
-    await new Promise((land) => setTimeout(land, 1))
-  }
-  assert.equal(held, 0, 'no frame waited for the programs nobody had compiled')
-  assert.ok(session.waterCommands() > 0, 'drawn once they landed')
+  const { held, drawn } = await turnedOnLater(session, () => session.switchWater(true))
+  assert.deepEqual(held, [], 'no frame waited for any compile')
+  assert.equal(drawn, true, 'drawn once they landed')
 })
 
+test('opened with the water module off, turned on after its first image: no frame held, the water drawn once its programs landed', async (t) => {
+  const world = waterWorld(t)
+  world.modules.page.set('water', false)
+  const session = world.open()
+  world.served.open()
+  const turn = () => world.modules.page.set('water', true)
+  const { held, drawn } = await turnedOnLater(session, turn)
+  assert.deepEqual(held, [], 'no frame waited for any compile')
+  assert.equal(drawn, true, 'drawn once they landed')
+})
