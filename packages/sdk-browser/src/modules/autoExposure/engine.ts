@@ -11,12 +11,13 @@
  * (`./kit.fixture.ts`).
  */
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
-import { exposureMeasured } from '../../post/exposure/frame.ts'
+import { exposureMeasureWanted } from '../../post/exposure/frame.ts'
 
-/** The automatic exposure's row of the pass slots: wanted where the view's exposure is measured
- *  (`exposureMeasured`: the module runs, the exposure is the automatic one and its method measures
- *  the image), read from the module's word, the scene's exposure and the settings alone,
- *  allocation-free — a SUPERSET of what the code measures, which a lit view alone draws, and of the
+/** The automatic exposure's row of the pass slots: wanted where the view may measure its exposure
+ *  (`exposureMeasureWanted`: the module runs, the exposure is the automatic one and its method
+ *  measures the image, the view is not shown in raw values and its host did not ask the unlit
+ *  view), read from the module's word, the scene's exposure, the settings and the view's mode
+ *  alone, allocation-free — a SUPERSET of what the code measures, which a lit view alone draws, and of the
  *  programs it asks (`ask`). It stands at no point: the renderer's exposure encodes the measure the
  *  code lends the view's meter (`encodeExposure`, `meter/engine.ts`). No lit resource, switch,
  *  history nor metric: while the code is absent the image is shown at the exposure the CPU knows
@@ -24,5 +25,5 @@ import { exposureMeasured } from '../../post/exposure/frame.ts'
 export const AUTO_EXPOSURE_SLOT: PassSlot = {
   family: 'autoExposure',
   points: [],
-  wanted: exposureMeasured,
+  wanted: exposureMeasureWanted,
 }

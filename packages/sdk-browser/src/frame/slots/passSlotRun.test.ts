@@ -40,16 +40,19 @@ const NO_SURFACES: never[] = []
  *  (`waterWanted`). */
 const NO_WATER = { waterItems: [] }
 
+/** The scene's exposure a number, held: the automatic exposure's row wants no image. */
+const FIXED_EXPOSURE = { exposure: 1 }
+
 /** A runtime the occlusion's row reads (`modules/ambientOcclusion/wanted.ts`): its settings — the defaults, or
  *  `context` —, the bounce off, a lit store, its view lit or raw (`clusters`), and its lighting made;
- *  no surface of a resident cluster nor water item, which the other rows' questions read
- *  (`wantsSubsurface`, `waterWanted`). */
+ *  no surface of a resident cluster nor water item, and a fixed exposure, which the other rows'
+ *  questions read (`wantsSubsurface`, `waterWanted`, `exposureMeasureWanted`). */
 const runtime = (lit = true, context: Record<string, unknown> = {}) =>
   ({
     context,
     bounce: { wanted: false },
     run: { diagnostic: lit ? 'beauty' : 'clusters' },
-    lights: { store: { unlit: false } },
+    lights: { store: { unlit: false, environment: FIXED_EXPOSURE } },
     views: { active: { overrides: { lighting: true } } },
     gpu: { deferred: {} },
     layout: { clusters: { infoEpoch: 0, surfaces: { list: () => NO_SURFACES } } },
