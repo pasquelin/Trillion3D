@@ -74,6 +74,11 @@ import type { EngineModuleName } from './table.ts'
  * its switch, the loading range and the bricks' memory are read by the lightmap's frame step, and
  * the samples' debug view by the spheres drawn over the lightmap, each only while a lightmap is
  * read; while it is off none is read nor made, and no row of the family changes an image.
+ * The instruments have no family of their own: the debug settings their views read
+ * (`shadowShowStats`, `lightGridDebug`, `oitDebug`, `cloudShadowMapDebug`,
+ * `translucencyVolumeDebug`, `globalDistanceFieldDebugShowStats`, the atlases' and the surface
+ * cache's and probes' debug rows…) are rows of the families of what they show, whose other rows act
+ * whatever the instruments module says — a family is one module's whole or none.
  * The foliage's (`foliage`) is no module's: its `grassDensityScale` grows a terrain's grass, the
  * terrain module's part `grass`, whatever the foliage module says; its `foliageDensityScale` is
  * read by the copies that scale with it while the foliage module runs, kept as written while it is

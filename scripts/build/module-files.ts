@@ -139,6 +139,9 @@ export const MODULE_FILES = {
   // A world whose foliage is off asks it not: a surface read is refused before it is fetched. The
   // copies of models' instances are the `modelCopies` family's, no module's.
   foliage: { families: ['modelSurface'], workers: [], resources: [] },
+  // A world whose instruments are off asks it not: the debug views' row wants no image, whatever
+  // the diagnostic mode and the debug settings say.
+  instruments: { families: ['debugViews'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the

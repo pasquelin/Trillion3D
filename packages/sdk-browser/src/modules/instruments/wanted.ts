@@ -20,6 +20,7 @@ import {
   type SkyQualityOptions,
 } from '../../../../sdk-core/src/modules/sky/quality.ts'
 import { oitDebugAsked } from '../../blend/oit/oitDebug.ts'
+import { instrumentsRuns } from './world/gate.ts'
 import { showsClusterStats } from '../../lighting/shadows/vsm/throttle.ts'
 import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import {
@@ -135,9 +136,11 @@ function sceneViewsAsked(rt: WebgpuPagesRuntime) {
  * (`globalDistanceFieldDebugShowStats`), the two atlases, the surface cache's and the probes'
  * views. A SUPERSET of what the code draws: each view draws only where its own further conditions
  * hold — a display, the resources it reads made, its programs compiled —, and gives back what it
- * holds where it is not asked, which a code absent never made. Allocation-free.
+ * holds where it is not asked, which a code absent never made. None while the instruments module
+ * is off (`instrumentsRuns`), whatever the mode and the settings say. Allocation-free.
  */
 export function debugViewsWanted(rt: WebgpuPagesRuntime) {
+  if (!instrumentsRuns(rt.context)) return false
   return (
     shadowCastersAsked(rt) ||
     clipmapVirtualSpaceAsked(rt) ||

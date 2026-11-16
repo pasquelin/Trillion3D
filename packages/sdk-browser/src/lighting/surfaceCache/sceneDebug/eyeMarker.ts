@@ -6,6 +6,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { PoolMarker } from '../../bounce/pool/pool.ts'
 import { markPoint } from '../../bounce/pool/poolMarkWgsl.ts'
 import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
+import { instrumentsRuns } from '../../../modules/instruments/world/engine.ts'
 
 const GRID = 0
 const MARKS = 1
@@ -40,8 +41,10 @@ const kernel = oncePerDevice((device: GPUDevice) => {
   return { layout, stages }
 })
 
-/** Whether the scene view is shown with the world's probes as the far light: the probes round the eye are then asked for. */
+/** Whether the scene view is shown with the world's probes as the far light: the probes round the eye are then asked for.
+ *  Never while the instruments module is off (`instrumentsRuns`): the debug views' row then draws no scene view. */
 const asked = (rt: WebgpuPagesRuntime) =>
+  instrumentsRuns(rt.context) &&
   rt.run.diagnostic === 'scene-visualization' &&
   screenProbeSettingsOf(rt).values.visualizeSceneTraceRadianceCache
 
