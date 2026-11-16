@@ -78,7 +78,9 @@ const pixelsShown = (texture: Texture, slot: number) => {
  */
 function mapWarm(rt: WebgpuPagesRuntime, material: Material, slot: number) {
   let warm = true
-  for (const texture of lightFunctionTextures(material)) {
+  const textures = lightFunctionTextures(material)
+  for (let i = 0; i < textures.length; i++) {
+    const texture = textures[i]!
     const place = rt.vis.mapLayer.get(texture)
     if (place === undefined) {
       joinTexture(rt, texture)
