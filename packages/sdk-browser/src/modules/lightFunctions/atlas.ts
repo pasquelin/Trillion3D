@@ -6,11 +6,11 @@ import type { AtlasFormat } from '../../lighting/lightFunction/renderWgsl.ts'
 import type { LightFunctionMaps } from '../../lighting/lightFunction/maps.ts'
 import type { GraphClocks } from '../../materials/graph/clocks.ts'
 import {
-  graphWaits,
   lightFunctionTextures,
   usableGraphSlot,
   writeGraphSlot,
 } from '../../lighting/lightFunction/graphSlot.ts'
+import { compilerAbsent } from '../../materials/graph/graphCompiler.ts'
 import {
   createSlotPrograms,
   GIVEN_BYTES,
@@ -97,10 +97,17 @@ function dueSlots(
   atlas.animated = 0
   const streams = texturesStream(rt)
   const due: Due[] = []
+  // The material graph's compiler asked once an image, where a slot's material wears a graph.
+  let absent: boolean | undefined
   plan.slots.forEach(({ material }, index) => {
+    // A graph waiting for the compiler is drawn once it arrived, as a texture not read yet: nothing
+    // of it is read meanwhile.
+    if (material.graph && (absent ??= compilerAbsent())) {
+      atlas.waiting = true
+      return
+    }
     const places = lightFunctionTextures(material).map((texture) => maps.slotOf(texture))
-    // A graph waiting for the compiler (`graphWaits`) is drawn once it arrived, as a texture not read yet.
-    const missing = graphWaits(material) || places.includes(undefined)
+    const missing = places.includes(undefined)
     const key = places.join(',')
     const warm = maps.warm(material, at.slot)
     const animated = usableGraphSlot(material)?.animated ?? 0
