@@ -2,7 +2,7 @@
 // that show the clusters it counts — rules the debug views' row reads whatever the maps do.
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { instrumentsRuns } from '../../../modules/instruments/world/engine.ts'
+import { debugViewsDrawn } from '../../../modules/instruments/world/engine.ts'
 
 /** Whether the settings ask the throttle: a time budget or a load budget above 0. */
 export const vsmThrottled = (shadows: ShadowValues) =>
@@ -22,9 +22,9 @@ export const showsClusterStats = (sections: string) =>
   EVERY_SECTION.test(sections) || CLUSTERS_SECTION.test(sections)
 
 /** Whether the settings show the clusters each map draws (`shadowShowStats`) where the instruments
- *  module runs (`instrumentsRuns`), whose table they fill: the throttle's buffers then count them,
+ *  module runs (`debugViewsDrawn`), whose table they fill: the throttle's buffers then count them,
  *  its kernels running only when it is asked. The module off, nothing counts them for no table. */
 export const vsmCountsClusters = (
   rt: Pick<WebgpuPagesRuntime, 'context'>,
   shadows: Pick<ShadowValues, 'shadowShowStats'>,
-) => instrumentsRuns(rt.context) && showsClusterStats(shadows.shadowShowStats)
+) => debugViewsDrawn(rt) && showsClusterStats(shadows.shadowShowStats)
