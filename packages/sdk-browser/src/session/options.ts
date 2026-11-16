@@ -231,6 +231,11 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  by the session's opening: off, the cache's lightmap is neither read nor made; on or absent (a
    *  measurement's session), the session's own `volumetricLightmap` setting says. */
   bakedLightGate?: SlotGate
+  /** The instruments module's word on the world's images (`SlotGate`), read live by the debug
+   *  views' row and code and the read sides that work for them: off, no debug view is drawn over the
+   *  image nor its code fetched; on or absent (a measurement's session), the diagnostic mode and the
+   *  debug settings say. */
+  instrumentsGate?: SlotGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */

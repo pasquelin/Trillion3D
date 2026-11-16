@@ -314,10 +314,10 @@ const followTurned =
 
 /** The lives of the world's path tracer, of its heterogeneous volumes, of its decals, of its
  *  subsurface scattering, of its sampled lighting, of its single-layer water, of its ambient
- *  occlusion, of its hair strands, of its fog, of its automatic exposure and of its displaced relief
- *  (`createSlotLife`), each over its gate (`pathTracingGate`, `volumesGate`, `decalsGate`,
- *  `subsurfaceGate`, `sampledLightsGate`, `waterGate`, `ambientOcclusionGate`, `hairGate`,
- *  `fogGate`, `autoExposureGate`, `displacementGate`), each turn told as a slot module's (`slotTurned`) — off
+ *  occlusion, of its hair strands, of its fog, of its automatic exposure, of its displaced relief and
+ *  of its instruments (`createSlotLife`), each over its gate (`pathTracingGate`, `volumesGate`,
+ *  `decalsGate`, `subsurfaceGate`, `sampledLightsGate`, `waterGate`, `ambientOcclusionGate`,
+ *  `hairGate`, `fogGate`, `autoExposureGate`, `displacementGate`, `instrumentsGate`), each turn told as a slot module's (`slotTurned`) — off
  *  also as a session opens after the stop (`SlotLife.opened`) —, and the lives of its light
  *  profiles, of its light functions, of its rect light pictures and of its virtual textures'
  *  streaming over theirs (`lightProfilesGate`, `lightFunctionsGate`, `rectLightPicturesGate`,
@@ -376,6 +376,10 @@ const worldSlotLivesOf = (
     switches.held.bakedLightGate,
     followTurned(state, runtime, 'followBakedLight'),
   ),
+  instruments: createSlotLife(
+    switches.held.instrumentsGate,
+    slotTurned(state, runtime, 'debugViews'),
+  ),
 })
 
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
@@ -405,7 +409,7 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
  *  (`worldGuidesOf`), its deformation's (`worldDeformationOf`), its path tracer's, its volumes',
  *  its decals', its subsurface scattering's, its sampled lighting's, its water's, its ambient
- *  occlusion's, its hair strands', its fog's, its light profiles', its rect light pictures', its virtual textures' and its baked light's (`worldSlotLivesOf`), its foliage's
+ *  occlusion's, its hair strands', its fog's, its light profiles', its rect light pictures', its virtual textures', its baked light's and its instruments' (`worldSlotLivesOf`), its foliage's
  *  (`createFoliageLife`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
@@ -447,6 +451,7 @@ function modulesWithLives(
     displacement: slots.displacement,
     virtualTextures: slots.virtualTextures,
     bakedLight: slots.bakedLight,
+    instruments: slots.instruments,
     // The copies that scale with the density written again at each turn, the surfaces its
     // models hold let go at its stop.
     foliage: createFoliageLife(

@@ -55,6 +55,7 @@ import {
 } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { runAll } from '../../gpu/core/frameRetire.ts'
+import { instrumentsRuns } from './world/gate.ts'
 
 /** What each view holds of a session, given back — its text, lines, readbacks, buffers and
  *  textures, a texture or a buffer an image being encoded may name retired with it —, each
@@ -94,8 +95,11 @@ export const passSlot: PassSlotCode = {
    *  casters' boxes, the clipmap in virtual space, the clipmap's statistics, the sorted
    *  translucency's figures, the clusters' table, the clouds' maps, the light grid, the
    *  translucency volume's boxes and table, the global field's page statistics, the two atlases,
-   *  the surface cache's tables and boxes. */
+   *  the surface cache's tables and boxes. None while the instruments module is off
+   *  (`instrumentsRuns`): its stop gave back what they held, and nothing is drawn nor made again
+   *  until it runs. */
   encode(rt, _point, { device, encoder, cam }) {
+    if (!instrumentsRuns(rt.context)) return
     encodeShadowCasterBounds(rt, device, encoder, cam)
     encodeClipmapVirtualSpace(rt, device, encoder)
     encodeClipmapStats(rt, device, encoder, cam)
@@ -109,8 +113,9 @@ export const passSlot: PassSlotCode = {
     encodeLightProfileDebug(rt, device, encoder, cam)
     encodeSceneDebug(rt, device, encoder, cam)
   },
-  /** The image submitted: what the views copied for the CPU mapped. */
+  /** The image submitted: what the views copied for the CPU mapped, none while the module is off. */
   submitted(rt) {
+    if (!instrumentsRuns(rt.context)) return
     translucencyVolumeDebugSubmitted(rt)
     sceneDebugSubmitted(rt)
     clipmapStatsSubmitted(rt)
