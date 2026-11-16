@@ -4,7 +4,7 @@
  * the word the world gives a session of the module's parts, kept for the code (`giveSky`,
  * `./given.ts`), and the code once its family arrived (`skyCode`), which the air's encode, the sky
  * pass's backdrop, the view's clouds, the captures between two frames, the views drawn aside, a
- * quiet view's terms and a view's release call where they called it before it moved, nothing while
+ * quiet view's terms and the session's close call where they called it before it moved, nothing while
  * it is absent — and the types of what the lighting and the frame hold for it: the view's clouds,
  * the clouds' shadow maps' run, the sky light's capture and the engine that draws its captured
  * scene. Its code — the sky light's capture, the clouds, their shadow maps, the backdrop and the

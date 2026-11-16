@@ -337,13 +337,12 @@ function disposeBlend(rt: WebgpuPagesRuntime) {
   blendState.kernels = undefined
 }
 
-/** The image passes, the sky, the light tiles and shadows, the bounce, the roots and the light
- *  buffers. */
+/** The image passes, the light tiles and shadows, the bounce, the roots and the light buffers. The
+ *  sky's word followed and all it holds are its code's, given back with it (`releaseSlotsHeld`,
+ *  `releaseSky`). */
 function disposeLighting(rt: WebgpuPagesRuntime) {
   runAllOn(rt, [
     ({ gpu }) => disposeImagePasses(gpu),
-    // The sky's word followed and what it holds, its code's: none while it is absent.
-    (rt) => skyCode()?.disposeSkyModule(rt),
     ({ lights }) => lights.tiles?.dispose(),
     ({ lights }) => releaseEngineVsm(lights),
     // The shadow masks' denoise holds its ring, tile lists and scratch by the session's handle.
@@ -396,6 +395,8 @@ export function disposeWebgpuPages(rt: WebgpuPagesRuntime) {
       (rt) => markWebgpuLost(rt),
       // The main view's resources are released below; a capture under way releases its own view.
       disposePlanarReflections,
+      // The sky meshes' cube, before the persistent views below release its faces' views whole:
+      // the sky's release after them (`releaseSky`) would give those views up a second time.
       (rt) => skyCode()?.disposeSkyMeshes(rt),
       disposeCustomDepth,
       // Released without a walk of the retire list each: the last step frees what they retired.

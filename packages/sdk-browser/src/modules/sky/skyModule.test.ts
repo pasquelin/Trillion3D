@@ -122,3 +122,30 @@ test("a view's release gives back the sky's share of it: its clouds and its trac
     served.restore()
   }
 })
+
+// The close gives back the sky through its code's release alone (`releaseSlotsHeld`, `releaseSky`),
+// as the module's stop does: nothing of it is left on the device.
+test('the close of a session whose sky landed gives back every resource of the sky', async () => {
+  const served = servedSky()
+  served.open()
+  const gate = createSkyGate()
+  const session = litSession({ skyGate: gate })
+  let off: string[] = []
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    off = skyLive(session.gpu)
+    start(session, gate)
+    await untilShown(session)
+    await draw(session.backend, 2)
+    assert.ok(skyLive(session.gpu).length > off.length, 'the sky made')
+  } finally {
+    await session.close()
+    served.restore()
+  }
+  assert.deepEqual(
+    skyLive(session.gpu).filter((line) => !off.includes(line)),
+    [],
+    'every resource of the sky given back',
+  )
+})
