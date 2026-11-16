@@ -71,9 +71,10 @@ export function createHairCustomDepth(device: GPUDevice, image: GPUBuffer) {
     },
     /** Gives the texture back, which no pass reads. */
     release: drop,
+    /** Gives the texture and the rule back, retired with the image that may still name them. */
     dispose() {
       drop()
-      rule?.buffer.destroy()
+      if (rule) retire(device, rule.buffer)
       rule = undefined
     },
     /**
