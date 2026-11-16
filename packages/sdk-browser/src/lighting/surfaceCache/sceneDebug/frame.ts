@@ -3,6 +3,7 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { DEBUG_COLORS } from '../../../diagnostic/see/debugLines.ts'
 import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
 import {
@@ -93,21 +94,30 @@ const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice): DebugState => {
   return state
 }
 
-/** Gives the passes of a runtime's surface cache debug views back; whether it held them. */
+/** A view's part given back with the image that may still name what it holds: its whole dispose
+ *  run once no encoder open may bind its buffers and textures (`retire`), at once where the session
+ *  has no device. */
+const retirePart = (device: GPUDevice | undefined, part: { dispose(): void } | undefined) =>
+  part && retireOrDestroy(device, { destroy: () => part.dispose() })
+
+/** Gives the passes of a runtime's surface cache debug views back, each part retired with the
+ *  image that may still name it; whether it held them. */
 export function disposeSceneDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
-  state?.text.dispose()
-  state?.reader.dispose()
-  state?.probes?.reader.dispose()
-  state?.gpuLines?.dispose()
-  state?.traces?.dispose()
-  state?.reflection?.dispose()
-  state?.spheres?.dispose()
-  state?.radiosityProbes?.dispose()
-  state?.scene?.dispose()
-  state?.material?.dispose()
-  state?.history?.dispose()
-  state?.cursorCard?.dispose()
+  if (!state) return false
+  const { device } = rt.gpu
+  state.text.dispose()
+  state.reader.dispose()
+  state.probes?.reader.dispose()
+  state.gpuLines?.dispose()
+  retirePart(device, state.traces)
+  retirePart(device, state.reflection)
+  retirePart(device, state.spheres)
+  retirePart(device, state.radiosityProbes)
+  retirePart(device, state.scene)
+  retirePart(device, state.material)
+  retirePart(device, state.history)
+  retirePart(device, state.cursorCard)
   return states.delete(rt)
 }
 
@@ -295,8 +305,7 @@ export function encodeSceneDebug(
   const cacheView = surface && sceneDebugOf(surface.settings, rt.run.diagnostic)
   const probeView = probeDebugOf(screenProbeSettingsOf(rt).values, rt.run.diagnostic)
   const cacheShown = !!cacheView && sceneDebugShown(cacheView)
-  if (!(cacheShown || probeDebugShown(probeView)) || !gpu.displayView)
-    return void disposeSceneDebug(rt)
+  if (!(cacheShown || probeDebugShown(probeView)) || !gpu.displayView) return disposeSceneDebug(rt)
   const state = stateOf(rt, device)
   state.text.begin(cam)
   // The scene replaces the image, so it is drawn first and the other views lie over it.
