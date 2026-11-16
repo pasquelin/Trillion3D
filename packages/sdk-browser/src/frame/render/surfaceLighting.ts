@@ -42,7 +42,7 @@ import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTrac
 import { encodeTranslucencyVolume } from '../../lighting/translucency/frame.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeTranslucencyVolumeSpheres } from '../../lighting/translucency/debugSpheres.ts'
-import { encodeVolumetricLightmapVisualize } from '../../modules/bakedLight/visualize.ts'
+import { encodeVolumetricLightmapVisualize } from '../../modules/bakedLight/engine.ts'
 import { encodeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
 import { screenProbeStoreOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { beginDisplayFilter, endDisplayFilter } from './encodeDisplayFilter.ts'

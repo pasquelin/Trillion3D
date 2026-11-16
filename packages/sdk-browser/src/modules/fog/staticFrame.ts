@@ -1,7 +1,7 @@
 import type { ResolvedVolumetricFog } from '../../../../sdk-core/src/scene/core/fogVolumetric.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { heldSkyLight } from '../../frame/render/skyLightHeld.ts'
-import { volumetricLightmapOf } from '../../modules/bakedLight/frame.ts'
+import { volumetricLightmapOf } from '../../modules/bakedLight/engine.ts'
 import type { FogVolumeInputs } from './gpu.ts'
 import { setFogStaticLight } from './staticLight.ts'
 

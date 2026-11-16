@@ -9,7 +9,7 @@ import {
 import { VOLUMETRIC_LIGHT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { volumetricLightmapLayoutEntries } from '../volumetricLightmap/textures.ts'
-import type { VolumetricLightmapGpu } from '../../modules/bakedLight/gpu.ts'
+import type { VolumetricLightmapGpu } from '../../modules/bakedLight/engine.ts'
 import { DEFERRED_BINDINGS } from './bindings.ts'
 import { clearedColourTarget, fullscreenDescriptor, preparedPipeline } from './fullscreen.ts'
 import { createPassGroup } from './passGroup.ts'
