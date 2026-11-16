@@ -10,11 +10,12 @@ test('the pages of the first bundles listed are asked, a later page of one of th
   const ranks = Array.from({ length: PREFETCH_BUNDLES + 2 }, (_, k) => 2 * k)
   ranks.push(1, 3)
   const bundleOf = (rank: number) => (rank % 2 ? 0 : rank / 2)
-  const kept = firstBundles(ranks, bundleOf)
+  const { ranks: kept, bundles } = firstBundles(ranks, bundleOf)
   assert.deepEqual(
     kept,
     [...ranks.slice(0, PREFETCH_BUNDLES), 1, 3],
     'the first bundles, then the later pages of bundle 0',
   )
   assert.equal(new Set(kept.map(bundleOf)).size, PREFETCH_BUNDLES)
+  assert.equal(bundles, PREFETCH_BUNDLES, 'the bundles they lie in, counted')
 })
