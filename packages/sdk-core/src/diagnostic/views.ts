@@ -234,7 +234,7 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  * The view modes a world can show instead of the normal image, each with whether it is available.
  * @property beauty - The normal image.
  * @property xray - The edges of every triangle the GPU cut submitted, seen through the surfaces: what the frustum, the detail levels, the HLOD and the occlusion test dropped is absent, what they kept shows even hidden.
- * A see-through surface shows its edges as the x-ray view draws them.
+ * @property wireframe - The edges of every triangle the image shows, each in the base colour of its surface, over the view's background, no surface shaded: those a nearer surface hides are left out; drawn after the temporal pass at the display's resolution, unjittered, steady in motion. A see-through surface shows its edges as the x-ray view draws them.
  * @property triangles - One colour per triangle.
  * @property clusters - One colour per cluster.
  * @property lod - Which detail level each cluster was drawn at.
