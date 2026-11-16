@@ -248,17 +248,26 @@ function lightingTable(rt: WebgpuPagesRuntime, state: DebugState, stats: number,
   const table = state.tables.lighting
   const { next: key } = table
   const { header } = state
-  key.length = 0
-  key.push(stats)
-  for (let at = 0; at < header.length; at++) key.push(header[at]!)
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  let n = 0
+  key[n++] = stats
+  for (let at = 0; at < header.length; at++) key[n++] = header[at]!
   const counts = state.lightCounts
   if (stats === 3) {
     directLightCounts(rt, settings, counts)
-    key.push(counts.lights, counts.batched, counts.standalone, +counts.rect, +counts.ies)
-    key.push(+counts.lightFunctions, side, directUpdateTiles(settings, side))
-    key.push(settings.surfaceCacheDirectLightingUpdateFactor)
-    key.push(+settings.surfaceCacheDirectLightingHardwareRayTracing)
+    key[n++] = counts.lights
+    key[n++] = counts.batched
+    key[n++] = counts.standalone
+    key[n++] = +counts.rect
+    key[n++] = +counts.ies
+    key[n++] = +counts.lightFunctions
+    key[n++] = side
+    key[n++] = directUpdateTiles(settings, side)
+    key[n++] = settings.surfaceCacheDirectLightingUpdateFactor
+    key[n++] = +settings.surfaceCacheDirectLightingHardwareRayTracing
   }
+  if (key.length !== n) key.length = n
   if (tableMoved(table))
     table.lines =
       stats === 3
@@ -289,11 +298,17 @@ function drawCacheViews(
     const counts = Object.assign(state.sceneCounts, surface.metrics, surface.cache.stats)
     const table = state.tables.scene
     const { next: key } = table
-    key.length = 0
-    key.push(counts.placements, counts.meshCards, counts.cards, -1)
-    for (let at = 0; at < counts.addOps.length; at++) key.push(counts.addOps[at]!)
-    key.push(-1)
-    for (let at = 0; at < counts.removeOps.length; at++) key.push(counts.removeOps[at]!)
+    // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+    // next write made one, at each image.
+    let n = 0
+    key[n++] = counts.placements
+    key[n++] = counts.meshCards
+    key[n++] = counts.cards
+    key[n++] = -1
+    for (let at = 0; at < counts.addOps.length; at++) key[n++] = counts.addOps[at]!
+    key[n++] = -1
+    for (let at = 0; at < counts.removeOps.length; at++) key[n++] = counts.removeOps[at]!
+    if (key.length !== n) key.length = n
     if (tableMoved(table)) table.lines = sceneStatsLines(counts)
     next = writeTable(state, gpu.displaySize, table.lines, next)
   }
@@ -323,9 +338,14 @@ function drawProbeViews(
     const { stats } = radiance
     const table = state.tables.radiance
     const { next: key } = table
-    key.length = 0
-    key.push(radiance.cascades.probes, stats.live, stats.unfilled, stats.refreshing)
-    key.push(stats.refused, stats.queued, stats.marked)
+    key[0] = radiance.cascades.probes
+    key[1] = stats.live
+    key[2] = stats.unfilled
+    key[3] = stats.refreshing
+    key[4] = stats.refused
+    key[5] = stats.queued
+    key[6] = stats.marked
+    if (key.length !== 7) key.length = 7
     if (tableMoved(table)) table.lines = radianceCacheStatsLines(stats, radiance.cascades.probes)
     next = writeTable(state, size, table.lines, next)
   }
@@ -335,8 +355,9 @@ function drawProbeViews(
     const { geometry } = screen.resources
     const table = state.tables.counters
     const { next: key } = table
-    key.length = 0
-    key.push(geometry.uniform, Math.min(counters.words[0]!, geometry.maxAdaptive))
+    key[0] = geometry.uniform
+    key[1] = Math.min(counters.words[0]!, geometry.maxAdaptive)
+    if (key.length !== 2) key.length = 2
     if (tableMoved(table)) table.lines = screenProbeCounterLines(key[0]!, key[1]!)
     writeTable(state, size, table.lines, 0, DEBUG_COLORS.white, COUNTERS_AT)
   }
@@ -345,11 +366,14 @@ function drawProbeViews(
     const { integrateDownsample } = screenProbeSettingsOf(rt)
     const table = state.tables.tiles
     const { next: key } = table
-    key.length = 0
-    key.push(+classified, screen.image.width, screen.image.height, integrateDownsample)
+    key[0] = +classified
+    key[1] = screen.image.width
+    key[2] = screen.image.height
+    key[3] = integrateDownsample
     const counted = 1 + INTEGRATE_TILE_COUNTS_AT
     for (let mode = 0; mode < TILE_MODE_NAMES.length; mode++)
-      key.push(counters.words[counted + mode]!)
+      key[4 + mode] = counters.words[counted + mode]!
+    if (key.length !== 4 + TILE_MODE_NAMES.length) key.length = 4 + TILE_MODE_NAMES.length
     if (tableMoved(table))
       table.lines = classified
         ? tileStatsLines(integrateTileGrid(screen.image, integrateDownsample), counters.words)
