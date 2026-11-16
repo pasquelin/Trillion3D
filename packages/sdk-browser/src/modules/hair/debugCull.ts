@@ -13,7 +13,29 @@ interface HairCullEntry {
   readonly axes: Float64Array
   readonly inLight: Float64Array
   readonly inWorld: Float64Array
+  /** The low and high corners of `inLight` and `inWorld`, views made with the entry: the drawing makes none. */
+  readonly lightLow: Float64Array
+  readonly lightHigh: Float64Array
+  readonly worldLow: Float64Array
+  readonly worldHigh: Float64Array
   reached: boolean
+}
+
+/** An entry of a trace, made only where the trace grows (`recordHairCull`). */
+function blankCullEntry(): HairCullEntry {
+  const inLight = new Float64Array(6)
+  const inWorld = new Float64Array(6)
+  return {
+    light: 0,
+    axes: new Float64Array(9),
+    inLight,
+    inWorld,
+    lightLow: inLight.subarray(0, 3),
+    lightHigh: inLight.subarray(3, 6),
+    worldLow: inWorld.subarray(0, 3),
+    worldHigh: inWorld.subarray(3, 6),
+    reached: false,
+  }
 }
 
 /**
@@ -45,13 +67,7 @@ export function recordHairCull(
   inWorld: ArrayLike<number>,
   reached: boolean,
 ) {
-  const entry = (trace.entries[trace.count] ??= {
-    light: 0,
-    axes: new Float64Array(9),
-    inLight: new Float64Array(6),
-    inWorld: new Float64Array(6),
-    reached: false,
-  })
+  const entry = (trace.entries[trace.count] ??= blankCullEntry())
   trace.count++
   entry.light = light
   for (let k = 0; k < 9; k++) entry.axes[k] = axes[k]!
@@ -75,17 +91,22 @@ export function drawHairCull(
   const { count, entries } = trace
   if (!count) return
   lines.frustum(viewProjection, FRUSTUM_NEAR, FRUSTUM_FAR, DEBUG_COLORS.blue)
-  const drawn = new Set<number>()
-  const bound = LIGHT_BOUND_RADIUS
+  const stamp = ++drawing
   for (let at = 0; at < count; at++) {
     const entry = entries[at]!
-    if (!drawn.has(entry.light)) {
-      drawn.add(entry.light)
-      lines.box([-bound, -bound, -bound], [bound, bound, bound], DEBUG_COLORS.purple)
+    if (boundDrawnAt[entry.light] !== stamp) {
+      boundDrawnAt[entry.light] = stamp
+      lines.box(BOUND_LOW, BOUND_HIGH, DEBUG_COLORS.purple)
     }
-    const low = entry.inLight.subarray(0, 3)
-    const high = entry.inLight.subarray(3, 6)
-    lines.box(low, high, entry.reached ? DEBUG_COLORS.green : DEBUG_COLORS.yellow, entry.axes)
-    lines.box(entry.inWorld.subarray(0, 3), entry.inWorld.subarray(3, 6), DEBUG_COLORS.red)
+    const color = entry.reached ? DEBUG_COLORS.green : DEBUG_COLORS.yellow
+    lines.box(entry.lightLow, entry.lightHigh, color, entry.axes)
+    lines.box(entry.worldLow, entry.worldHigh, DEBUG_COLORS.red)
   }
 }
+
+/** The corners of a sun's bound. */
+const BOUND_LOW = [-LIGHT_BOUND_RADIUS, -LIGHT_BOUND_RADIUS, -LIGHT_BOUND_RADIUS] as const
+const BOUND_HIGH = [LIGHT_BOUND_RADIUS, LIGHT_BOUND_RADIUS, LIGHT_BOUND_RADIUS] as const
+/** The drawing a sun's bound was drawn in last, by the sun's rank (`drawHairCull`): a drawing draws each once, making no set. */
+const boundDrawnAt: number[] = []
+let drawing = 0
