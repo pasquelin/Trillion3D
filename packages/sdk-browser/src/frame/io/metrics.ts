@@ -344,7 +344,7 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
   runAllOn(rt, [
     ({ gpu }) => disposeImagePasses(gpu),
     ({ lights }) => lights.tiles?.dispose(),
-    ({ lights }) => releaseEngineVsm(lights),
+    releaseEngineVsm,
     // The shadow masks' denoise holds its ring, tile lists and scratch by the session's handle.
     ({ gpu }) => gpu.device && disposeDenoise(gpu.device),
     ({ lights }) => releaseShadowCasters(lights),

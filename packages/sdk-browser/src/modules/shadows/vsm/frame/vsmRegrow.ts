@@ -9,7 +9,7 @@ import {
 import { constructGpuResources, ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
 import type { EngineVsm } from './engineVsm.ts'
 import { engineVsmSideBytes } from '../../../../lighting/shadows/vsm/bytes/passStateBytes.ts'
-import { destroyEngineVsm } from '../../../../lighting/shadows/vsm/frame/vsmRelease.ts'
+import { retireEngineVsm } from '../../../../lighting/shadows/vsm/frame/vsmRelease.ts'
 import {
   askedOfLayout,
   engineVsmOptions,
@@ -65,7 +65,7 @@ export function growEngineVsm(
  * before it raises a resolution the budget lowered —, and only by the pages the room holds beside
  * what the frame keeps (`bytesBeside`, the held lists as large as they are): no frame
  * flips between two pools, as a live set never shrinks. The new set is made while the held one
- * lives when both fit, and replaces it; otherwise the held one is freed first (`grantEngineVsm`),
+ * lives when both fit, and replaces it; otherwise the held one is retired first (`grantEngineVsm`),
  * and if the device refuses the larger set, the held size is made again. The cache restarts — every
  * page drawn again —, in the same frame: no frame goes without shadows.
  */
@@ -90,25 +90,28 @@ export function regrowEngineVsm(
   )
   const room = ledgerRoom(device)
   const beside = bytesBeside(rt, device, list, heldListBytes(vsm))
-  const pool = vsmPoolWithin(room + engineVsmBytes(vsm) - beside, options)
+  const held = engineVsmBytes(vsm)
+  const pool = vsmPoolWithin(room + held - beside, options)
   const grown = pool?.layout.poolPages ?? 0
   if (grown <= pages) return vsm
   if (pool!.allocatedBytes + engineVsmSideBytes(device.limits) <= room)
     try {
       const made = madeSet(rt, device, list, { ...options, poolPages: grown }, asked)
       made.regrowFrame = vsm.regrowFrame
-      destroyEngineVsm(vsm)
+      // The image encoded may still bind the held set: retired, destroyed after its submit.
+      retireEngineVsm(device, vsm)
       sayPoolGrown(rt, grown, pages, asked)
       return (lights.vsm = made)
     } catch {
       return vsm
     }
-  // Freed first: the larger set, else the held size again, neither held back by a refusal.
+  // Retired first: the larger set, else the held size again, neither held back by a refusal, each
+  // the replacement of the held set's bytes on the budget.
   lights.vsmRefusal = undefined
   let made = grantEngineVsm(rt, device, list, fullMapCapacity, asked, pages)
   if (!made) {
     lights.vsmRefusal = undefined
-    made = grantEngineVsm(rt, device, list, fullMapCapacity, pages, pages)
+    made = grantEngineVsm(rt, device, list, fullMapCapacity, pages, pages, 0, held)
   }
   return made
 }
