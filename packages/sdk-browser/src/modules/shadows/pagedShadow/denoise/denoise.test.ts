@@ -23,7 +23,7 @@ const KINDS: Exclude<DenoiseKind, 'penumbra'>[] = [
   'rgba32uint',
 ]
 
-test('the pass is labelled paged shadow map.denoise', () => {
+test('the pass is labelled pagedShadow.denoise', () => {
   assert.equal(PAGED_SHADOW_DENOISE_PASS, 'pagedShadow.denoise')
 })
 

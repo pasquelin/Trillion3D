@@ -103,7 +103,7 @@ test('a light’s mask is one compute pass: its projection writes the layer whol
   assert.equal(lights.ready(), true)
   kit.commands.length = 0
   lights.encodeMask(kit.encoder, 0)
-  assert.deepEqual(kit.commands, ['compute paged shadow map.projection.perLight.project'])
+  assert.deepEqual(kit.commands, ['compute pagedShadow.projection.perLight.project'])
 })
 
 test('after the session’s first image the projection is swapped in: no frame waits for it, and its landing tells the frame gate', async () => {
@@ -127,8 +127,8 @@ test('shadowForcePerLightMaskClear clears the light’s layer to 0 before the pr
   kit.commands.length = 0
   lights.encodeMask(kit.encoder, 0)
   assert.deepEqual(kit.commands, [
-    'render paged shadow map.projection.perLight.clear',
-    'compute paged shadow map.projection.perLight.project',
+    'render pagedShadow.projection.perLight.clear',
+    'compute pagedShadow.projection.perLight.project',
   ])
   assert.deepEqual(kit.passes[0].colors[0]?.clearValue, [0, 0, 0, 0])
 })
