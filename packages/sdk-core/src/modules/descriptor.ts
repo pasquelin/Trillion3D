@@ -1,5 +1,6 @@
 import { EngineError } from '../contracts/cache.ts'
 import { isRecord } from '../contracts/nameMatch.ts'
+import { currentKeys } from '../contracts/renamedNames.ts'
 import type { DiagnosticMode } from '../diagnostic/views.ts'
 import { type RenderSettingSource } from '../runtime/renderSettings.ts'
 import type { AllFamilyValues, WORLD_SETTING_PLACES } from '../runtime/settingFamilies.ts'
@@ -130,17 +131,23 @@ export function resolveModuleOption(
   if (value === undefined || value === null) return undefined
   if (typeof value === 'boolean') return value ? { parts: {} } : false
   if (!isRecord(value)) throw refuse(descriptor.name, 'unexpected option', value)
+  let parts = value
   for (const [part, setting] of Object.entries(value)) {
     if (!descriptor.parts.includes(part))
       throw refuse(descriptor.name, `unknown part "${part}" in`, value)
-    if (typeof setting !== 'boolean' && !isRecord(setting))
+    if (typeof setting === 'boolean') continue
+    if (!isRecord(setting))
       throw refuse(
         descriptor.name,
         `part "${part}" takes neither a boolean nor an object, got`,
         setting,
       )
+    // A part's field written under the name it had before it was renamed (a saved scene's sky, a
+    // page's word) is read under its new one; the option itself is kept where none was.
+    const current = currentKeys(setting)
+    if (current !== setting) parts = { ...parts, [part]: current }
   }
-  return { parts: value }
+  return { parts }
 }
 
 /**
