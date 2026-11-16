@@ -6,8 +6,8 @@ import { createWebgpuBindIdentity } from './bindIdentity.ts'
  * take turns with the resources, each its own group (the pipelines' layouts are their own,
  * `'auto'`). The returned reader gives the group of `pipeline` over `a`, `b` and `c`, made by `make`
  * when one of them moved; it allocates nothing. A group whose identity is forgotten (`ROUNDS_HELD`)
- * is let go with it, what it names with it. The reader belongs to the resources it binds: it is
- * made with them and goes when they do.
+ * is let go with it, what it names with it, and every one at `clear`. The reader belongs to the
+ * resources it binds: it is made with them and goes when they do.
  */
 export function boundGroups<A, B, C, D = undefined>(
   depth: number,
@@ -22,7 +22,7 @@ export function boundGroups<A, B, C, D = undefined>(
 ) {
   const groups: (GPUBindGroup | undefined)[] = []
   const identity = createWebgpuBindIdentity(depth, (slot) => (groups[slot] = undefined))
-  return (
+  const read = (
     device: GPUDevice,
     pipeline: GPUComputePipeline | GPURenderPipeline,
     a: A,
@@ -39,4 +39,7 @@ export function boundGroups<A, B, C, D = undefined>(
     if (identity.moved()) groups[identity.slot] = make(device, pipeline, a, b, c, d as D)
     return groups[identity.slot]!
   }
+  /** Every identity forgotten, its group and what the reader named last let go: an image that
+   *  binds none of them — a pass skipped, its resources released — keeps nothing reached. */
+  return Object.assign(read, { clear: identity.clear })
 }

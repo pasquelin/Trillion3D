@@ -390,8 +390,14 @@ export function encodeHairStaticLight(
   const env = view.environment
   const lightmap = volumetricLightmapOf(rt, device)
   const uniform = rt.gpu.deferred?.uniform
-  if (!env || env.ran || env.mode !== 'sh' || !lightmap || !uniform || !view.record || !view.lut)
+  if (!env) return
+  if (env.ran || env.mode !== 'sh' || !lightmap || !uniform || !view.record || !view.lut) {
+    // No group of the image: what the last one named — a lightmap its module let go, a record
+    // replaced — is let go with it, not held while the environment lives.
+    env.staticBinds.lightmap.clear()
+    env.staticBinds.own.clear()
     return
+  }
   let kernel = staticKernels.get(device)
   if (!kernel) staticKernels.set(device, (kernel = startedStaticKernel(device)))
   if (!kernel.ready) return
@@ -409,7 +415,7 @@ export function encodeHairStaticLight(
 
 /** The groups of the static light's kernel (`encodeHairStaticLight`), kept by the environment while what they name stays
  *  (`boundGroups`): the lightmap's, and its own over the samples, the table, the parameters, the view block and the grid. */
-const staticLightBinds = () => ({
+export const staticLightBinds = () => ({
   lightmap: boundGroups<{ entries(first: number): GPUBindGroupEntry[] }, undefined, undefined>(
     1,
     (device, pipeline, lightmap) =>
