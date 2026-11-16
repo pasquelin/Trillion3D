@@ -1109,7 +1109,8 @@ are not the physics', as `model.ragdoll()`, `ragdoll.catalogue()` and the ragdol
 the material graph's compiler is the `materialGraph` family, no module's — a session fetches it as
 its scene first holds a graph, whatever module draws the graph, and a page whose scene holds none
 never does ([Outputs and compile](material-graph/outputs-and-compile.md)) —,
-and the sky's code sits in the renderer's family. A module without a row, or a family the build
+and the sky's code sits in the renderer's family, the core holding of it only what a world reads at
+once (the sky's group of `scripts/build/not-in-core-modules.ts`). A module without a row, or a family the build
 does not list, fails the type check; a worker or a resource it does not list, or a name two modules
 declare, fails `module-files.test.ts`. `moduleRoots` names a build's roots from it — always asked:
 the page's entry and every family and worker no module declares; each module's: its own — and
@@ -1735,8 +1736,10 @@ from 0 or a code refused at the preparation draws the image of `shadowQuality: 0
 until the code's ask lands them (`askShadowPrograms`, `modules/shadows/life.ts`), told once. The
 stop gives back all a session holds of the shadows whatever `shadowDynamicDeallocationMode` keeps
 — every view's share and per-object depth pass, the maps' pool, tables, mask and readbacks, the
-casters' words, diff and feed, retired, the denoise's scratch, the maps' debug view — and forgets
-the maps' programs (`releaseShadows`, `PassSlotCode.release`).
+casters' words, diff and feed, retired, the denoise's scratch, tile lists and uniform ring, the
+contact shadows' march, the capsule shadows' view, layers and factors, the maps' debug view — and
+forgets the maps' programs (`releaseShadows`, `PassSlotCode.release`); a view parked or disposed
+gives back its share, its per-object depth pass among it (`releaseShadowsView`).
 
 **The instruments.** The views drawn over the composed image that belong to no module behind a row
 of its own stand behind one row of the pass slots (`DEBUG_VIEWS_SLOT`,
