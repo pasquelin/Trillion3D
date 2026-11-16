@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles —, each with its
+ *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -310,6 +310,34 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/lightProfiles/world/gate.js',
       'sdk-core/src/modules/lightProfiles/descriptor.js',
+    ],
+  },
+  {
+    // The light functions: their atlas, its texture, its slot programs, the plan and the frame's
+    // step over them, fetched with the renderer, whose frame draws the atlas.
+    name: 'the light functions',
+    under: ['sdk-browser/src/modules/lightFunctions/', 'sdk-core/src/modules/lightFunctions/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/lightFunctions/world/engine.ts`, `sdk-core/src/modules/lightFunctions/engine.ts`):
+    // the world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
+    // descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/lightFunctions/world/gate.js',
+      'sdk-core/src/modules/lightFunctions/descriptor.js',
+    ],
+  },
+  {
+    // The automatic exposure: its measure, its programs and the views' measures, fetched with the
+    // renderer and its family by the first image whose exposure is measured while its module runs.
+    name: 'the automatic exposure',
+    under: ['sdk-browser/src/modules/autoExposure/', 'sdk-core/src/modules/autoExposure/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/autoExposure/world/engine.ts`, `sdk-core/src/modules/autoExposure/engine.ts`): the
+    // world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
+    // descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/autoExposure/world/gate.js',
+      'sdk-core/src/modules/autoExposure/descriptor.js',
     ],
   },
 ]

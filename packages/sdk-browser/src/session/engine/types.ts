@@ -141,6 +141,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  files and making the atlas anew. Whether its image may change: the module's life asks one
    *  then. */
   followLightProfiles(): boolean
+  /** The light functions module turned, or the session opened under its word: the session follows
+   *  it (`followLightFunctions`) — off, every lamp's entry set to none and the atlas retired and
+   *  destroyed; on, its views drawn again, the next image drawing the atlas anew. Whether its image
+   *  may change: the module's life asks one then. */
+  followLightFunctions(): boolean
   /** Extra lighting facts: shadow support and a reason when absent. */
   lighting: { shadows: boolean; reason?: string }
   /** Sets memory pools during the session; returns what the engine holds afterwards. */
@@ -328,7 +333,7 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
  *  read at each image by the reflections' depth pyramid (`../../lighting/reflections/frame.ts`) and
  *  the transparent clusters' test (`../../blend/transparent/occlusionHost.ts`);
  *  the light functions' (`../../../../sdk-core/src/contracts/lightFunctionOptions.ts`), written by
- *  `setLightFunction`, read at each image by the atlas (`../../lighting/lightFunction/frame.ts`);
+ *  `setLightFunction`, read at each image by the atlas (`../../modules/lightFunctions/frame.ts`);
  *  the light profiles' atlas's (`../../../../sdk-core/src/contracts/lightProfileOptions.ts`), written by
  *  `setLightProfile`, read at each image by the atlas (`../../modules/lightProfiles/frame.ts`);
  *  the software raster, on by default, the projected edge in pixels from which a cluster is
@@ -466,6 +471,14 @@ export interface EngineContext extends SettingOptions {
    *  profiles they name, read live: off, every lamp shines as one with none, no profile file asked
    *  nor atlas made; on or absent, they wear them. */
   lightProfilesGate?: SlotGate
+  /** The light functions module's word on the images (`SlotGate`): whether their lamps wear the
+   *  light functions they name, read live: off, every lamp shines as one that wears none, no atlas
+   *  drawn; on or absent, the view's own word and the settings say. */
+  lightFunctionsGate?: SlotGate
+  /** The automatic exposure module's word on the images (`SlotGate`): whether their exposure may be
+   *  measured, read live: off, an automatic exposure is held as the manual method holds it, nothing
+   *  measured; on or absent, the scene's exposure and the session's own `exposureMethod` say. */
+  autoExposureGate?: SlotGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]

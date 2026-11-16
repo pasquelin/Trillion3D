@@ -46,6 +46,16 @@ export type MeterRun = {
   inBuffer: boolean
 }
 
+/** What the last readback said — the exposure and the one its mean asked, 0 before any came back,
+ *  and the local exposure's mean gain, 1 before — and the number of the exposures the engine held
+ *  since (`holds`, the tag of each copy: a copy taken before the last hold says an exposure that is
+ *  no longer the view's). The measure's readback writes it (`MeterMeasured`), a held exposure sets
+ *  it at once. */
+export type MeterRead = { last: number; asked: number; local: number; holds: number }
+
+/** What the readback says before any came back. */
+export const startingRead = (): MeterRead => ({ last: 0, asked: 0, local: 1, holds: 0 })
+
 /** The meter's memory before any image. */
 export const startingRun = (): MeterRun => ({
   seen: undefined,
