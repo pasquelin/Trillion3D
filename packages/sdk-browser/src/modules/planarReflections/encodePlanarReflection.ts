@@ -258,7 +258,8 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
   let state = states.get(rt)
   if (!store || !device) return
   if (store.count === 0 || !planarReflectionsRun(rt.context)) {
-    if (state) releaseAll(rt, state)
+    // Only where one is held: a scene that keeps its mirrors while the module is off walks no map at each frame.
+    if (state?.held.size) releaseAll(rt, state)
     return
   }
   if (rt.capture.capturing || rt.run.lost || !rt.gpu.cache) return
