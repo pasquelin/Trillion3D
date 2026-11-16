@@ -11,15 +11,21 @@ import { litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { SHADOWS_SLOT, shadowsAhead } from './engine.ts'
 
-/** A runtime as the row reads it: the session's shadow quality and the view's diagnostic mode. */
-const runtimeOf = (shadowQuality: number, diagnostic = 'beauty') =>
-  ({ context: { shadowQuality }, run: { diagnostic } }) as unknown as WebgpuPagesRuntime
+/** A runtime as the row reads it: the session's shadow quality, the view's diagnostic mode and the
+ *  shadow raster's page group its device made — `pageLayout` false: refused. */
+const runtimeOf = (shadowQuality: number, diagnostic = 'beauty', pageLayout = true) =>
+  ({
+    context: { shadowQuality },
+    run: { diagnostic },
+    lights: { pageLayout: pageLayout ? {} : undefined },
+  }) as unknown as WebgpuPagesRuntime
 
 test('the row wants every image of a lit view where a light takes a shadow, and no other', () => {
   assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3)), true)
   assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3, 'virtual-shadow-map-virtual-page')), true)
   assert.equal(SHADOWS_SLOT.wanted(runtimeOf(0)), false)
   assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3, 'clusters')), false, 'a raw view')
+  assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3, 'beauty', false)), false, 'the page group refused')
 })
 
 test('the preparation fetches the code as it starts where a light takes a shadow, and nowhere else', () => {

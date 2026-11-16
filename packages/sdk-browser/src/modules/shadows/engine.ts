@@ -98,9 +98,13 @@ export function prepareReserveShadowPipelines(rt: WebgpuPagesRuntime, device: GP
  *  (`shadowlessLights`). Its code's ask makes the maps' programs of a session that wants them after
  *  its first image (`PassSlotCode.ask`); a view parked or disposed gives back its share
  *  (`PassSlotCode.releaseView`); the module's stop gives back all the session holds of it
- *  (`PassSlotCode.release`). No lit resource, switch nor metric. */
+ *  (`PassSlotCode.release`). No lit resource, switch nor metric. Wanted only where the device made
+ *  the shadow raster's page group the maps draw through (`WebgpuLightState.pageLayout`, the
+ *  preparation's direct lights): one that refused it draws no map, so after the preparation nothing
+ *  of the code is fetched nor asked for it. The preparation's fetch ahead (`shadowsAhead`) starts
+ *  before that group is made, and reads the word alone. */
 export const SHADOWS_SLOT: PassSlot = {
   family: 'shadows',
   points: [],
-  wanted: shadowsAsked,
+  wanted: (rt) => shadowsAsked(rt) && !!rt.lights.pageLayout,
 }
