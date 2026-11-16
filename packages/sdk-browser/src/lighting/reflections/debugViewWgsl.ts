@@ -10,15 +10,15 @@ export const REFLECTION_STAGES_ENTRY = 'reflectionStagesShown',
  *  pixels a display pixel spans (`xy`). The reflection group (1) binds the view (`reflectionView`) alone. */
 export const REFLECTION_DEBUG_BINDING = { fresh: 0, history: 1, shown: 2 } as const
 
-/** The state of a history texel `h` in the colour the view of the histories paints it, `cast` whether the pixel's texel cast a ray this
+/** The state of a history texel `h` in the colour the view of the histories paints it, `traced` whether the pixel's texel cast a ray this
  *  image: red, written where no history was kept (a restart: it counts no image); magenta, it reflected what moves by itself (its mover's
  *  mark, `historyMover`); blue, the pixel resolved nothing and its texel's history was handed on as it stood (`temporalHeld`); green,
  *  settled (`historySettled`); else grey, the images it holds over the setting's — dark young, white full. In that order: the first that
  *  holds is painted. */
-const HISTORY_SHADE = `fn reflectionHistoryShade(h:vec4u,cast:bool)->vec3f{
+const HISTORY_SHADE = `fn reflectionHistoryShade(h:vec4u,traced:bool)->vec3f{
  if(historyCount(h)<=0.0){return vec3f(1.0,0.0,0.0);}
  if(historyMover(h)){return vec3f(1.0,0.0,1.0);}
- if(!cast){return vec3f(0.0,0.0,1.0);}
+ if(!traced){return vec3f(0.0,0.0,1.0);}
  if(historySettled(h)>0u){return vec3f(0.0,1.0,0.0);}
  return vec3f(saturate(historyCount(h)/max(reflectionView.denoise.x,1.0)));
 }`
@@ -46,8 +46,8 @@ ${HISTORY_SHADE}
  let pixel=reflectionShownPixel(at.xy);
  let held=textureLoad(reflectionKeptHistory,vec2i(pixel),0);
  if(!historyValid(held)){discard;}
- let cast=freshValid(textureLoad(reflectionFreshTexels,vec2i(pixel/reflectionBlock()),0).xy);
- return vec4f(reflectionHistoryShade(held,cast),1.0);
+ let traced=freshValid(textureLoad(reflectionFreshTexels,vec2i(pixel/reflectionBlock()),0).xy);
+ return vec4f(reflectionHistoryShade(held,traced),1.0);
 }`,
   [REFLECTION_TEXEL_WGSL],
 )
