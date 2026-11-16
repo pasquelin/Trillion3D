@@ -18,13 +18,16 @@ const KIND = { centre: 0, point: 1, torque: 2 } as const
  * as the reference engine's force acts over its frame's tick.
  */
 export function createPendingPushes() {
+  // The bodies pushed, written in place and counted, let go once written, their store kept:
+  // emptied by `length = 0`, the list gave its store back and the next push made one, at each frame.
   const bodies: ObjectPhysics[] = []
+  let count = 0
   let kept = new Float64Array(KEPT * 8)
   const [vector, place] = [new Float64Array(3), new Float64Array(3)]
   const keep = (body: ObjectPhysics, kind: number, value: XYZLike, point: XYZLike | null) => {
-    const at = bodies.length * KEPT
+    const at = count * KEPT
     kept = resized(kept, at + KEPT)
-    bodies.push(body)
+    bodies[count++] = body
     kept[at] = kind
     kept[at + 1] = value.x
     kept[at + 2] = value.y
@@ -40,7 +43,7 @@ export function createPendingPushes() {
     torque: (body: ObjectPhysics, torque: XYZLike) => keep(body, KIND.torque, torque, null),
     /** Every push kept, as the impulse it gives over `seconds`, written to `writer`; none kept. */
     write(writer: CommandWriter, seconds: number) {
-      for (let i = 0; i < bodies.length && seconds > 0; i++) {
+      for (let i = 0; i < count && seconds > 0; i++) {
         const body = bodies[i],
           at = i * KEPT
         if (!body._host) continue
@@ -53,7 +56,8 @@ export function createPendingPushes() {
         else if (kind === KIND.point) writer.impulseAt(body._index, vector, place)
         else writer.impulse(body._index, vector)
       }
-      bodies.length = 0
+      for (let i = 0; i < count; i++) bodies[i] = undefined as never
+      count = 0
     },
   }
 }
