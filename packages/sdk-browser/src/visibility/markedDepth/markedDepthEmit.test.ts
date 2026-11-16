@@ -54,16 +54,26 @@ test('two sessions drawn in turn each keep their groups, and a close lets its ow
 })
 
 test('an image begins its pass on a kept descriptor, the target named for the pass alone', async () => {
-  const { device, passDescriptors } = fakeDevice()
+  const { device } = fakeDevice()
   const targets = createMarkedDepthTargets()
   targets.ensure(device, 4, 4, false)
   const emit = createMarkedDepthEmit()
   const inputs = inputsOf(device)
-  emit.encode(device, device.createCommandEncoder(), targets, inputs) // asks the pipeline
+  // The descriptors the emission hands its passes, as it hands them: the kit's records copy each
+  // as a device takes it at the call (`taking`), so they are never the one handed twice.
+  const handed: GPURenderPassDescriptor[] = []
+  const encoderOf = () => {
+    const encoder = device.createCommandEncoder()
+    const begin = encoder.beginRenderPass.bind(encoder)
+    encoder.beginRenderPass = (descriptor) => (handed.push(descriptor), begin(descriptor))
+    return encoder
+  }
+  emit.encode(device, encoderOf(), targets, inputs) // asks the pipeline
   await pipelinesSettled(device)
-  emit.encode(device, device.createCommandEncoder(), targets, inputs)
-  emit.encode(device, device.createCommandEncoder(), targets, inputs)
-  const [, second, third] = passDescriptors as GPURenderPassDescriptor[]
+  emit.encode(device, encoderOf(), targets, inputs)
+  emit.encode(device, encoderOf(), targets, inputs)
+  const [, second, third] = handed
+  assert.equal(handed.length, 3, 'a pass an image')
   assert.equal(second, third, 'no descriptor made by an image')
   assert.equal(second!.depthStencilAttachment!.view, undefined, 'the depth target let go once begun')
 })
