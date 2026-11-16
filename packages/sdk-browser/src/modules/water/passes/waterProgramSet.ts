@@ -1,47 +1,12 @@
 // The water's programs swapped in as one set: the passes' own and the blend program's water
-// pipelines, made where the image wants the water and told to the frame gate once.
-import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+// pipelines, made where the image wants the water and told to the frame gate once. One rule for
+// each reader: a program the device refused for good leaves the set never ready, so the passes draw
+// no water and the subgroup tile list is never started, as nothing can draw the chain it belongs to.
 import { compiledOrSwapped, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
+import { ProgramSet } from '../../../lighting/deferred/programSet.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WaterPipelines } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
-
-/** A pipeline's compile (`PreparedPipeline.prepare`): one function, so a set's prepare names no
- *  closure of its own. */
-const prepareOf = (pipeline: PreparedPipeline<unknown>) => pipeline.prepare()
-
-/**
- * Programs compiled and swapped in as one (`compiledOrSwapped`): ready once every one is, pending
- * while one compiles, asked, started and prepared together — so their landing tells the frame gate
- * once, not once a program, and the image does not draw again for each. One rule for each reader: a
- * program the device refused for good leaves the set never ready, so the passes draw no water and
- * the subgroup tile list is never started, as nothing can draw the chain it belongs to. A class: its
- * reads on its prototype.
- */
-class ProgramSet {
-  readonly label = 'Trillion3D water'
-  readonly #programs: readonly PreparedPipeline<unknown>[]
-  constructor(programs: readonly PreparedPipeline<unknown>[]) {
-    this.#programs = programs
-  }
-  get ready() {
-    for (const program of this.#programs) if (!program.ready) return false
-    return true
-  }
-  get pending() {
-    for (const program of this.#programs) if (program.pending) return true
-    return false
-  }
-  ask() {
-    for (const program of this.#programs) program.ask()
-  }
-  start() {
-    for (const program of this.#programs) program.start()
-  }
-  prepare() {
-    return Promise.all(this.#programs.map(prepareOf))
-  }
-}
 
 /** Each blend program's water set, with the passes' own on its device. */
 const sets = new WeakMap<WaterPipelines, ProgramSet>()
@@ -61,7 +26,8 @@ export function waterProgramsLanded(
   let set = sets.get(pipelines)
   if (!set) {
     const own = waterScenePipelines(device).programs
-    sets.set(pipelines, (set = new ProgramSet([...own, ...pipelines.programs])))
+    set = new ProgramSet('Trillion3D water', [...own, ...pipelines.programs])
+    sets.set(pipelines, set)
   }
   return compiledOrSwapped(device, set, gate, CAUSE.programLanded)
 }
