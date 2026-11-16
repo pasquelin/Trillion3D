@@ -368,14 +368,13 @@ export function keepFilterableHistory(
 type PagedShadowFrameKeep = 'keep' | 'swap' | 'drop'
 
 /**
- * The frame data extraction, page-management part (and the compute throttle's buffers), as the
- * reference's `ExtractFrameData` does it. A frame with no new data (`'keep'`) leaves every previous
- * buffer as it is, for the first light that returns (the CPU cache keeps its previous frame alike,
- * `keepFrameForNext`): the previous frame set (`prevFrameKept`), the occlusion's kept tables
- * (`keepOcclusionFrame`), the throttle's buffers (`keepPagedShadowThrottle`) and, in the caller, the
- * prefiltered distant shadow's history (`keepFilterableHistory` runs on the frames with data alone).
- * `'drop'` forgets the previous frame, the prefiltered history with it; `'swap'` makes the frame
- * the previous one.
+ * The frame data extraction, page-management part (and the compute throttle's buffers). A frame with
+ * no new data (`'keep'`) leaves every previous buffer as it is, for the first light that returns
+ * (the CPU cache keeps its previous frame alike, `keepFrameForNext`): the previous frame set
+ * (`prevFrameKept`), the occlusion's kept tables (`keepOcclusionFrame`), the throttle's buffers
+ * (`keepPagedShadowThrottle`) and, in the caller, the prefiltered distant shadow's history
+ * (`keepFilterableHistory` runs on the frames with data alone). `'drop'` forgets the previous frame,
+ * the prefiltered history with it; `'swap'` makes the frame the previous one.
  */
 export function keepPagedShadowFrame(res: PagedShadowResources, keep: PagedShadowFrameKeep) {
   if (keep === 'keep') return

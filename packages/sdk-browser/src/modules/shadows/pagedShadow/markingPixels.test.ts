@@ -46,7 +46,6 @@ test('the pixel pass marks the translucent front layer in a program of its own, 
 })
 
 test('an unlit or as-is pixel marks no page, as the deferred format leaves unlit pixels out', () => {
-  // The reference's deferred format: `bIsValid = ShadingModelID != SHADINGMODELID_UNLIT`, the sky dome among them.
   const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 })
   const plain = pagedShadowPixelPageMarkingWgsl(layout)
   const kernel = plain.slice(plain.indexOf('fn pagedShadowMarkPagesFromPixels'))

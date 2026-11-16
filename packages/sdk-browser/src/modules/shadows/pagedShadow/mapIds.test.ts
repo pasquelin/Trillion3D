@@ -1,7 +1,6 @@
-// The ids of a frame's maps (`mapIds.ts`): two ranges as the reference lays them — the maps of one page
-// (a distant light's) from id 0, in a range of fixed size, then the full maps from the end of it, the suns' first — so that a
-// distant light keeps its id whatever the full maps do, and no full map's id moves with the number of distant ones; the prefiltered
-// history addresses the suns from their first map.
+// The ids of a frame's maps (`mapIds.ts`): two ranges — the maps of one page (a distant light's) from id 0, in a range of fixed
+// size, then the full maps from the end of it, the suns' first — so that a distant light keeps its id whatever the full maps do,
+// and no full map's id moves with the number of distant ones; the prefiltered history addresses the suns from their first map.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'

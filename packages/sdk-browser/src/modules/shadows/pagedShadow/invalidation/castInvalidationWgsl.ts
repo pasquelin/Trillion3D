@@ -66,11 +66,9 @@ const CAST_PARAMS = wgslStruct(
 /** The pass's entry, one thread a (record, map) pair. */
 export const CAST_INVALIDATION_ENTRY = 'pagedShadowStaleCasts'
 
-/** The pyramid's hooks of the stale (`pagedShadowStaleBoxPages`), the reference's test of an invalidation
- *  against the previous frame's depth pyramid: the box's rect in the map's mip, a hair nearer
- *  (\`1e-8\`, the reference's allowance for a box parallel to the light's near plane), held at the
- *  level where a page is 4x4 texels; a page the pyramid hides it on is not seen, a page the table does
- *  not map is. Group 2: the kept tables of the previous frame, the first cull's. */
+/** The pyramid's hooks of the stale (`pagedShadowStaleBoxPages`): the box's rect in the map's mip, a hair
+ *  nearer, held at the level where a page is 4x4 texels; a page the pyramid hides it on is not seen, a
+ *  page the table does not map is. Group 2: the kept tables of the previous frame, the first cull's. */
 const CAST_HZB_WGSL = wgslBlock(
   'CAST_HZB_WGSL',
   [PAGED_SHADOW_OCCLUSION_PAGES_WGSL],

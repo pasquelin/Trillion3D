@@ -22,7 +22,7 @@ const light = { userBias: 0.5, userSlope: 0.5 }
 const lift = (b: { constant: number; slope: number }, slope: number) =>
   b.constant * (1 + b.slope * slope)
 
-test('a cascade’s draw bias is the reference’s, strictly, for every size and slope', () => {
+test('a cascade’s draw bias is the expected one, strictly, for every size and slope', () => {
   for (const radiusCm of [120, 900.5, 4999, 12000, 80000])
     for (const nol of [1, 0.8, 0.4, 0.1]) {
       const slope = biasSlope(nol, 1)
@@ -32,7 +32,7 @@ test('a cascade’s draw bias is the reference’s, strictly, for every size and
     }
 })
 
-test('a spot’s draw bias is the reference’s, strictly, for every map size and slope', () => {
+test('a spot’s draw bias is the expected one, strictly, for every map size and slope', () => {
   for (const mip of [0, 1, 3])
     for (const nol of [1, 0.5, 0.2]) {
       const slope = biasSlope(nol, 1)

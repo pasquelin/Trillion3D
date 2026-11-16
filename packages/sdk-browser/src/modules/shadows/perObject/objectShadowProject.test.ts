@@ -59,7 +59,7 @@ test('a draw uniform holds the camera axes without its position, the viewport, t
   assert.deepEqual([...out.slice(40, 44)], [3, 2, 1, 1])
 })
 
-test('the programs name their entries and hold no word of the reference', () => {
+test('the programs name their entries and hold no product name', () => {
   const local = objectShadowLocalShader()
   const sun = objectShadowSunShader()
   assert.match(local, /fn objectShadowFragment/)

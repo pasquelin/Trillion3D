@@ -1209,7 +1209,7 @@ function encodeMarking(state: MarkingState, pass: GPUComputePassEncoder, frame: 
     froxels.groups = groups
     state.froxels.mark(pass, v, froxels)
   }
-  // The strands' pages after the surfaces', whichever marked them, as the reference marks them.
+  // The strands' pages after the surfaces', whichever marked them.
   if (v.hair) markFromStrands(state, pass, v, v.hair, groups, !!frame.throttled)
 }
 

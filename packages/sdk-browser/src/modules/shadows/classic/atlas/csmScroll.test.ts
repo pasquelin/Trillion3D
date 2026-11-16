@@ -21,7 +21,7 @@ const STILL: CascadeCacheState = {
   extraStaticSubjects: 0,
 }
 
-test('the cache is off by default, as the reference has it', () => {
+test('the cache is off by default', () => {
   assert.equal(DEFAULT_CASCADE_CACHE.enabled, false)
   assert.equal(cascadeCacheMode(DEFAULT_CASCADE_CACHE, STILL, at(0), at(10)), 'uncached')
 })

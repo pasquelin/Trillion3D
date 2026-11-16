@@ -1,10 +1,10 @@
 /**
  * THE SHADOW VIEWS' DESCENT: the camera's level-by-level descent of the cut hierarchy
  * (`../../../../geometry/dag/shader/levelWgsl.ts`, its lists, the placement tree's share) run over a
- * list of views, as the reference's persistent hierarchy culling runs over every view of a pass, each
- * candidate node carrying the view that tests it. The kernels are the camera's, written for a views
- * descent (`PAGED_SHADOW_DESCENT_SHAPE`, `../../../../geometry/dag/shader/descentShape.ts`); what is the
- * shadow views' own is how a view tests a node.
+ * list of views, each candidate node carrying the view that tests it. The kernels are the camera's,
+ * written for a views descent (`PAGED_SHADOW_DESCENT_SHAPE`,
+ * `../../../../geometry/dag/shader/descentShape.ts`); what is the shadow views' own is how a view tests
+ * a node.
  *
  * A VIEW is a map of a light and a mip of it that has a page to draw (`pagedShadowDescentViews`: its stale
  * rect is not empty, `pagedShadowRenderMapMips`), as the raster's views are (`render/renderViewsWgsl.ts`). Queue
@@ -18,21 +18,19 @@
  *   cell of the tree alike, its world box (`pagedShadowDescentCellOutside`). The boxes of a placement are
  *   grown by the reach of its deformation, and by its offsets' only in the maps that allow them
  *   (`pagedShadowDescentGrowth`), as the cull grows a cluster's;
- * - drawn in the layer its placement's casters draw into (`pagedShadowDescentNotDrawn`): in the dynamic
- *   layer, within the map's dynamic depth range (`pagedShadowCasterInDepthRange`, the cull's own test on
- *   the node's oriented box, whose clip depths hold its clusters'); then on a page to draw of the
- *   layer, looked for under the node's box (`pagedShadowStalePixels`, the cull's own), and, in a map that
- *   keeps a receiver cover, over a receiver of it where the layer is not the static one
- *   (`pagedShadowCasterUsesCover`, `pagedShadowTouchesMappedPixels`, the cull's own). A cell of the tree takes the
- *   same test in each layer one of its members may draw into (`pagedShadowDescentCellDraws`), the cover
- *   left out, as the reference tests a chunk of its instance hierarchy against the uncached pages
- *   of the view, its static chunks apart: a cell whose members draw into the static layer alone
- *   asks for its stale pages alone. What its members may draw into is its class, rebuilt each frame
- *   before the levels (`pagedShadowDescentGroupClasses`, `pagedShadowDescentCellClasses`). A kept group hands its
- *   members the layers of its class that draw under its box (`pagedShadowDescentGroupDraws`), and a member
- *   whose own class draws in none of them is left there, untested (`pagedShadowDescentMemberTested`): a group
- *   kept for the car it holds would else have every still member beside it tested whole in each view,
- *   for pages none of them draws;
+ * - drawn in the layer its placement's casters draw into (`pagedShadowDescentNotDrawn`): in the dynamic layer,
+ *   within the map's dynamic depth range (`pagedShadowCasterInDepthRange`, the cull's own test on the node's
+ *   oriented box, whose clip depths hold its clusters'); then on a page to draw of the layer, looked for under the
+ *   node's box (`pagedShadowStalePixels`, the cull's own), and, in a map that keeps a receiver cover, over a
+ *   receiver of it where the layer is not the static one (`pagedShadowCasterUsesCover`,
+ *   `pagedShadowTouchesMappedPixels`, the cull's own). A cell of the tree takes the same test in each layer one of
+ *   its members may draw into (`pagedShadowDescentCellDraws`), the cover left out, its static chunks apart: a cell
+ *   whose members draw into the static layer alone asks for its stale pages alone. What its members may draw into
+ *   is its class, rebuilt each frame before the levels (`pagedShadowDescentGroupClasses`,
+ *   `pagedShadowDescentCellClasses`). A kept group hands its members the layers of its class that draw under its
+ *   box (`pagedShadowDescentGroupDraws`), and a member whose own class draws in none of them is left there,
+ *   untested (`pagedShadowDescentMemberTested`): a group kept for the car it holds would else have every still
+ *   member beside it tested whole in each view, for pages none of them draws;
  * - its subtree needed at the view's mip (`pagedShadowDescentNeeded`): the error its clusters replace
  *   (`maxParentError`) shown at the edge scale of the node's ball (`pagedShadowRenderEdgeScale`), multiplied
  *   out as the cull's own comparison is (`pagedShadowRenderErrorShows`). A scale that only grows as the ball
@@ -41,29 +39,26 @@
  *   the placement's largest axis scale (`maxAxisScale`), as the cull and the camera's cut take them;
  * - a leaf not too coarse (`viewFloor`): a leaf none of whose clusters waits for a finer group
  *   (`leafClosed`, the child bits of all its pages), whose floor (`minError`) shows past the
- *   threshold even at the ball's largest edge scale, is dropped, as the reference's cluster cull
- *   drops it (`cutMinLodCulling` turns it off): no cluster of it is drawn in that mip;
- * - not hidden by the pyramid of the view's map (`boxSight`): while the previous frame's pyramid and
- *   tables are kept (`OCCLUSION_TWO_PASS` in the block), the node's box, where the previous image
- *   drew it, is tested against that pyramid at the view's mip (`pagedShadowHiddenBefore`, in both layers of
- *   the map): hidden, the node waits for the post pass
- *   (`BOX_OCCLUDED`, `postNode`, with its view) and its subtree is not walked. Once the main pass's
- *   clusters are drawn and the pyramid built over them, the post pass (`dagPostNodes`, `heldHere`
- *   the views of the running view pass) tests the nodes held again against this frame's
- *   (`pagedShadowHiddenNow`): seen, a node enters queue 0 and every level runs again on it; hidden in both
- *   layers, it is gone. A box that hides holds every box under it, so no cluster the cull would
- *   draw is lost. A box whose rect lies past the pyramid level where a page is 4x4 texels — more
- *   than 2x2 pages: a car's root at the finest levels, a cell over a district, a group a car has
- *   driven away from — is seen untested in either pass (`pagedShadowBoxPastPageLevel`), as the reference's
- *   culls of its nodes, instances and chunks leave such a rect: its test reads its pages one by
- *   one, in one thread, and a box hidden on every page — a car in a building's shade — reads them
- *   all, for a box its children narrow, each tested in turn, down to the clusters the cull tests
- *   page by page. A box seen walks more, never draws less: the pages hold the same depths.
- * A kept leaf asks for its pages in each view that keeps it (`depositLeaf`, `requestPage`, the
- * shadow views' priority word, `pagedShadowDescentPriority`, at the category the reference gives them),
- * and lists its resident pages once, whichever views keep it (`candAppend`): the casters' kernel
- * builds them (`../render/renderCandidatesWgsl.ts`; the post pass's, behind the main pass's) and the
- * cull judges each against every map of the view pass, its level of detail its own.
+ *   threshold even at the ball's largest edge scale, is dropped: no cluster of it is drawn in
+ *   that mip;
+ * - not hidden by the pyramid of the view's map (`boxSight`): while the previous frame's pyramid and tables
+ *   are kept (`OCCLUSION_TWO_PASS` in the block), the node's box, where the previous image drew it, is
+ *   tested against that pyramid at the view's mip (`pagedShadowHiddenBefore`, in both layers of the map):
+ *   hidden, the node waits for the post pass (`BOX_OCCLUDED`, `postNode`, with its view) and its subtree is
+ *   not walked. Once the main pass's clusters are drawn and the pyramid built over them, the post pass
+ *   (`dagPostNodes`, `heldHere` the views of the running view pass) tests the nodes held again against this
+ *   frame's (`pagedShadowHiddenNow`): seen, a node enters queue 0 and every level runs again on it; hidden
+ *   in both layers, it is gone. A box that hides holds every box under it, so no cluster the cull would
+ *   draw is lost. A box whose rect lies past the pyramid level where a page is 4x4 texels — more than 2x2
+ *   pages: a car's root at the finest levels, a cell over a district, a group a car has driven away from —
+ *   is seen untested in either pass (`pagedShadowBoxPastPageLevel`), instances and chunks leave such a
+ *   rect: its test reads its pages one by one, in one thread, and a box hidden on every page — a car in a
+ *   building's shade — reads them all, for a box its children narrow, each tested in turn, down to the
+ *   clusters the cull tests page by page. A box seen walks more, never draws less: the pages hold the same
+ *   depths. A kept leaf asks for its pages in each view that keeps it, and lists its resident pages once,
+ *   whichever views keep it (`candAppend`): the casters' kernel builds them
+ *   (`../render/renderCandidatesWgsl.ts`; the post pass's, behind the main pass's) and the cull judges each
+ *   against every map of the view pass, its level of detail its own.
  *
  * What the casters' kernel tests of an object — the main view's filter, its draw distances, its
  * world's switch, a sun's far shadows, an assembly's parent group — is tested there, a cluster at a
@@ -173,8 +168,6 @@ export const PAGED_SHADOW_DESCENT_SPECS: readonly PagedShadowBindingSpec[] = [
   { resource: 'receiverCover', binding: 3 },
 ]
 
-/** The category of the shadow views' requests, the priority word's top two bits: the reference's
- *  for a paged shadow map's views, below the camera's (`REQUEST_CATEGORY`). */
 const PAGED_SHADOW_REQUEST_CATEGORY = ASIDE_REQUEST_CATEGORY
 
 /** The bits of a view's word (\`descentViewWord\`): its mip above the map's sixteen, the light's channels
@@ -322,8 +315,8 @@ const descentViewText = `/** What the running entry's view holds of a node's box
 struct PagedShadowDescentView{shut:bool,pd:PagedShadowProjectionData,box:PagedShadowDescentBox,lens:PagedShadowViewLens,growth:f32,scales:vec2f,scaled:bool,}
 var<private> descentHeld:PagedShadowDescentView;
 /** Whether placement \`w\` casts none into the running entry's map: its word says it casts no shadow into the maps
- *  (\`MOBILITY_SHADOWLESS\`), or it shares no light group with the map's light. None of its clusters is walked, as the
- *  reference's instance cull drops it before them. A cell of the tree asks its casters' channels (\`pagedShadowDescentCellDraws\`). */
+ *  (\`MOBILITY_SHADOWLESS\`), or it shares no light group with the map's light. None of its clusters is walked. A cell of the tree
+ *  asks its casters' channels (\`pagedShadowDescentCellDraws\`). */
 fn pagedShadowDescentChannelMismatch(w:u32)->bool{
  if(w>=pagedShadowRootCount()){return false;}
  let word=pagedShadowRootWords(w).word;
@@ -365,9 +358,6 @@ fn pagedShadowDescentScales(node:CullNode,w:u32)->vec2f{
 fn pagedShadowDescentShows(node:CullNode,w:u32,error:f32)->bool{
  return pagedShadowRenderErrorShows(pagedShadowDescentScales(node,w).x,error*maxAxisScale(worldsLinear(w)),descentHeld.lens.focal);
 }
-/** The pixels the running entry's map spans of the error the subtree of \`node\` replaces, the
- *  reference's priority of a node (its threshold over the edge scale): none where the map does not
- *  hold the node (\`pagedShadowDescentBoxInMap\`), unbounded for a ball wholly behind the near plane. */
 fn pagedShadowDescentReach(node:CullNode,w:u32)->f32{
  if(!pagedShadowDescentBoxInMap(descentHeld.pd,descentHeld.box)){return 0.0;}
  let scale=pagedShadowDescentScales(node,w).x;
@@ -384,9 +374,9 @@ fn pagedShadowDescentNeeded(node:CullNode,w:u32)->bool{
 /** The view floor and the request priority. */
 const descentFloorText = `/** Whether the running entry's view drops the leaf \`node\` as too coarse (\`cutMinLodCulling\`): its
  *  floor (\`minError\`) shows even at the largest edge scale of its ball, \`far · t < focal · floor\`
- *  multiplied out as the reference's cluster cull has it — and no cluster of it waits for a finer
+ *  multiplied out — and no cluster of it waits for a finer
  *  group, its share's child bits read at its cluster records (\`leafClosed\`): a leaf one of whose
- *  clusters waits is kept (the reference's sign of \`MinLODError\`). The clusters of such a leaf are
+ *  clusters waits is kept. The clusters of such a leaf are
  *  all drawn at their parents' level in this mip. The scale is asked before the bits. */
 fn viewFloor(node:CullNode,w:u32)->bool{
  if(!floorApplies(node)){return false;}
@@ -437,10 +427,10 @@ fn pagedShadowDescentGroupDraws(t:u32)->u32{
 /** Whether member \`k\` of a kept group whose entries carry \`draws\` (\`pagedShadowDescentGroupDraws\`) is
  *  tested: its own class (\`pagedShadowDescentMemberClass\`) asked of its group's box as the cell test asks a
  *  class (\`pagedShadowDescentCellDraws\`) — untested, or in a channel of the view's light with a layer that
- *  draws there. That test keeps every member the levels keep (a member's box lies in its group's),
- *  so a member it leaves is one its own test drops (\`pagedShadowDescentNotDrawn\`): a still member beside a
- *  mover in a cached view is left at its group, as the reference's chunk cull leaves a static chunk,
- *  where it cost a level its whole test. Every member of a group whose layers were not asked. */
+ *  draws there. That test keeps every member the levels keep (a member's box lies in its group's), so a
+ *  member it leaves is one its own test drops (\`pagedShadowDescentNotDrawn\`): a still member beside a mover
+ *  in a cached view is left at its group, where it cost a level its whole test. Every member of a group whose
+ *  layers were not asked. */
 fn pagedShadowDescentMemberTested(k:u32,draws:u32)->bool{
  if((draws&GROUP_DRAWS_ASKED)==0u){return true;}
  let held=pagedShadowDescentMemberClass(k);
@@ -450,12 +440,11 @@ fn pagedShadowDescentMemberTested(k:u32,draws:u32)->bool{
 /** Whether a member of a cell of class \`held\` (\`pagedShadowDescentMemberClass\`) could be drawn under the
  *  cell's box \`box\` into the running entry's map \`h\` (\`pd\`): one of the light's channels held, and a
  *  page to draw under the box in a layer one of them may draw into (\`pagedShadowDescentDraws\`) — the
- *  static layer's, the layer of one whose cache state turned in the map's view (every wanted page
- *  of either layer), the dynamic layer's —, each the layer \`pagedShadowCasterLayer\` gives such a member,
- *  over any receiver: the cell leaves the cover out, as the reference's chunk cull does in a cached
- *  view. A member's box lies in the cell's, so its clip depths reach no farther and its pixels cover
- *  no page the cell's miss: a cell this rejects holds no member the levels would keep. A class
- *  untested keeps it. */
+ *  static layer's, the layer of one whose cache state turned in the map's view (every wanted page of either
+ *  layer), the dynamic layer's —, each the layer \`pagedShadowCasterLayer\` gives such a member, over any
+ *  receiver: the cell leaves the cover out. A member's box lies in the cell's, so its clip depths reach no
+ *  farther and its pixels cover no page the cell's miss: a cell this rejects holds no member the levels
+ *  would keep. A class untested keeps it. */
 fn pagedShadowDescentCellDraws(h:PagedShadowHandle,pd:PagedShadowProjectionData,box:PagedShadowDescentBox,held:u32)->bool{
  if((held&CELL_UNTESTED)!=0u){return true;}
  let view=descentViewWord(descentView);

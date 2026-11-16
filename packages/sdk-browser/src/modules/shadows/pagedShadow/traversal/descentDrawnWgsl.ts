@@ -13,10 +13,9 @@ import {
  *  it follows the view's (`descentViewText`). */
 export const descentDrawnText = (prefiltered: boolean) => /* wgsl */ `
 /** Whether the running entry's view of map \`h\` (\`pd\`) draws none of the clusters of placement \`w\`
- *  under the node box \`box\`, in the layer the placement draws into (\`pagedShadowCasterLayer\`, the cull's
- *  rule, decided for the placement as the reference decides it for an instance): a placement cached
- *  still whose surfaces wear an offset that may invalidate has its clusters that evaluate it in the
- *  dynamic layer too. A cell of the tree (no placement) draws something. */
+ *  under the node box \`box\`, in the layer the placement draws into: a placement cached still whose
+ *  surfaces wear an offset that may invalidate has its clusters that evaluate it in the dynamic layer too. A
+ *  cell of the tree (no placement) draws something. */
 fn pagedShadowDescentNotDrawn(w:u32,h:PagedShadowHandle,pd:PagedShadowProjectionData,box:PagedShadowDescentBox)->bool{
  if(w>=pagedShadowRootCount()){return false;}
  let roots=pagedShadowRootWords(w);

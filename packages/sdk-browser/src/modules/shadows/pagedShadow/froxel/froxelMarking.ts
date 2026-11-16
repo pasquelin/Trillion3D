@@ -208,7 +208,7 @@ function uploadFroxelGrid(
 const SCENE = 0,
   WATER = 1
 
-/** The froxels a view holds at most: a froxel a pixel (the reference's room, held to the device's binding). */
+/** The froxels a view holds at most: a froxel a pixel. */
 function froxelCapacity(device: GPUDevice, v: FroxelMarkView) {
   return clampLowWins(
     v.viewSize[0] * v.viewSize[1],

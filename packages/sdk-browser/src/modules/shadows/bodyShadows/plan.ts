@@ -23,8 +23,8 @@ import {
 /** The side of a pixel of the shadow factors in the image's pixels. */
 export const capsuleDownsample = (fullResolution: boolean) => (fullResolution ? 1 : 2)
 
-/** The size of the shadow factors' texture for an image of `extent` pixels: rounded up, so that the last row and column of an image of odd size are covered
- * (the reference rounds down, and loses them: a bug of its, not ported). */
+/** The size of the shadow factors' texture for an image of `extent` pixels: rounded up, so that the last row and column of an image of odd size are
+ * covered. */
 export function capsuleFactorsSize(
   extent: readonly [number, number],
   downsample: number,
