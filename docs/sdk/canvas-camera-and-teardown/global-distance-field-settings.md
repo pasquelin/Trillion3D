@@ -68,13 +68,15 @@ centimetres. Each setting is the reference console variable of that name, with i
   - One build per distinct mesh, one chunk an image, each within the share of the frame the render
     scale leaves free (`dynamicResolutionHeadroomPercent` of the refresh, 1.7 ms at 60 Hz) of the
     GPU and of the page's thread, a chunk at most twice the last; none before the refresh is
-    measured. The GPU's part is what a voxel
-    more costs it, the slope of its passes' own times (GPU timestamps) from the smallest chunk to
-    the largest: the part every chunk pays whatever its size (1.5 ms on an Apple GPU) shrinks no
-    chunk. Without timestamps the GPU's part is not read and the thread's sizes the chunk alone,
-    the time to the results holding the read-back's latency. The GPU measures one mesh at a time; the
-    next mesh's plan and the last one's assembly run in the page's workers meanwhile. Marched rays
-    meet the mesh once its build ends, the screen answering for it until then.
+    measured. The GPU's part is what a chunk's voxels cost it past the part every chunk pays
+    whatever its size (1.5 ms on an Apple GPU), read on its passes' own times (GPU timestamps):
+    the slope from the smallest chunk up to each size read bounds the chunks up to it, and past
+    the largest a voxel costs at most the least any chunk took, so a time rising faster past a
+    knee never lets a chunk past its share. Without timestamps the GPU's part is not read and the
+    thread's sizes the chunk alone, the time to the results holding the read-back's latency. The
+    GPU measures one mesh at a time; the next mesh's plan and the last one's assembly run in the
+    page's workers meanwhile. Marched rays meet the mesh once its build ends, the screen answering
+    for it until then.
   - Deforming meshes, meshes without ray-tracing tree, and meshes too deep for the program get none.
   - Reference builds fields at import only.
 

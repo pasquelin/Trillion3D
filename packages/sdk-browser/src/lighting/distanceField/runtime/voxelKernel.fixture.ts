@@ -17,6 +17,20 @@ export function deviceOf(ns: number, fixedNs = 0, noise: (k: number) => number =
   return (voxels) => [BEGIN, BEGIN + BigInt(fixedNs + voxels * ns + noise(k++))]
 }
 
+/** The milliseconds a pass of `voxels` takes on the curve through `points` — voxels and milliseconds, ascending —, each stretch a line,
+ *  the first and the last carried on past their ends. */
+export function curveMs(points: readonly (readonly [number, number])[], voxels: number) {
+  let k = 1
+  while (k < points.length - 1 && points[k][0] < voxels) k++
+  const [[n0, t0], [n1, t1]] = [points[k - 1], points[k]]
+  return t0 + ((voxels - n0) * (t1 - t0)) / (n1 - n0)
+}
+
+/** The timestamps of a device whose passes take what the curve through `points` gives (`curveMs`). */
+export const curveOf =
+  (points: readonly (readonly [number, number])[]): Stamps =>
+  (voxels) => [BEGIN, BEGIN + BigInt(Math.round(curveMs(points, voxels) * 1e6))]
+
 /** A device that times its first pass, `ns` a voxel, and writes `then` for every pass after it. */
 export function firstTimed(ns: number, then: readonly [bigint, bigint]): Stamps {
   let read = 0
@@ -93,21 +107,22 @@ export const settle = () => new Promise((resolve) => setImmediate(resolve))
 export const groups = (...workgroups: number[]) => workgroups.map((count) => count * WORKGROUP)
 
 /** How a build's device and thread behave (`buildOf`): the milliseconds a read-back comes back after it goes, the device's two
- *  timestamps for a pass where it times passes, the nanoseconds the page's thread takes a voxel to take a chunk's results, and
- *  whether the session is on the world's clock. */
+ *  timestamps for a pass where it times passes, the nanoseconds the page's thread takes a voxel to take a chunk's results, whether the
+ *  session is on the world's clock, and the display's refresh, ms (60 Hz unless said). */
 export interface Machine {
   readMs?: number
   stamps?: Stamps
   landNs?: number
   standing?: boolean
+  refreshMs?: number
 }
 
-/** What a build of `voxels` voxels does at 60 Hz on `machine`, on the test's `clock` (`performance.now`, mocked by the test): the voxels
- *  of each of its chunks, and the images it takes. */
+/** What a build of `voxels` voxels does on `machine`, on the test's `clock` (`performance.now`, mocked by the test): the voxels of each of
+ *  its chunks, and the images it takes. */
 export async function buildOf(clock: { now: number }, voxels: number, machine: Machine) {
-  const { readMs = 1, stamps, landNs = 0, standing = false } = machine
+  const { readMs = 1, stamps, landNs = 0, standing = false, refreshMs = 1000 / 60 } = machine
   const { gpu } = device({ read: () => void (clock.now += readMs), stamps })
-  const pace = createImagePace(() => imageShareMs(1000 / 60, 10, standing))
+  const pace = createImagePace(() => imageShareMs(refreshMs, 10, standing))
   const chunks: number[] = []
   let built = false
   const building = createVoxelKernel(gpu, pace)(job(voxels), (_, results) => {
