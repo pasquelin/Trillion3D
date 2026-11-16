@@ -211,16 +211,19 @@ export function pruneSlots(device: GPUDevice) {
  * encoder still open may name it) — a page that draws no more, or that starts the module again
  * before its next image, would otherwise keep those bytes alive and counted on the device's budget
  * until a later submit —, and every view drawn again once, as after a write of the context its
- * `wanted` reads (`settingsWritten`), so a view at rest shows its image without the row. The views
- * are drawn again whether the code held any or not — never arrived, refused, or holding nothing —:
- * a still image's predicates read the row's `wanted` (a preparation, a read waiting for the code),
- * which the stop turns. Whether it held any.
+ * `wanted` reads (`settingsWritten`), so a view at rest shows its image without the row. A turn of
+ * the module's word (`mark`) draws the views again whether the code held any or not — never
+ * arrived, refused, or holding nothing —: a still image's predicates read the row's `wanted` (a
+ * preparation, a read waiting for the code), which the turn moves. A session told as it opens while
+ * the module is off (`mark` false) read the word as it was prepared: its views are drawn again only
+ * where the code held some, and a world that says nothing writes no setting at an opening. Whether
+ * it held any.
  */
-function releasePassSlot(rt: WebgpuPagesRuntime, family: PassSlotFamily) {
+function releasePassSlot(rt: WebgpuPagesRuntime, family: PassSlotFamily, mark: boolean) {
   const slot = PASS_SLOTS.find((row) => row.family === family)
   const held = !!(slot && slotCode(slot)?.release?.(rt))
   if (held && rt.gpu.device) destroyRetired(rt.gpu.device)
-  settingsWritten(rt.context)
+  if (held || mark) settingsWritten(rt.context)
   return held
 }
 
@@ -243,7 +246,7 @@ const passSlotStarted = (rt: WebgpuPagesRuntime) => settingsWritten(rt.context)
 /** What the session `rt`'s engine says to the pass slots outside any frame: a row's module stopped
  *  (`Engine.releasePassSlot`) or started (`Engine.passSlotStarted`). */
 export const passSlotEngine = (rt: WebgpuPagesRuntime) => ({
-  releasePassSlot: (family: PassSlotFamily) => releasePassSlot(rt, family),
+  releasePassSlot: (family: PassSlotFamily, mark = true) => releasePassSlot(rt, family, mark),
   passSlotStarted: () => passSlotStarted(rt),
 })
 
