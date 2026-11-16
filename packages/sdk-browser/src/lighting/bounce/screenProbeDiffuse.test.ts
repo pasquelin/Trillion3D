@@ -330,5 +330,5 @@ test('a pixel with backface diffuse light is told apart by what its material is,
   assert.match(high.screenData!.code, /spReproject\(pixel,s\.P,s\.N,s\.foliage,/)
   assert.match(high.temporal!.code, /spReproject\(id\.xy,s\.P,s\.N,s\.foliage,noise\)/)
   assert.match(high.integrate!.code, /spIntegrate\(pixel,cell,s,mode,s\.backface,/)
-  assert.match(high.traceScreen!.code, /probe\.foliage&&dot\(probe\.N,d\)<0\.0/)
+  assert.match(high.traceScreen!.code, /\(probe\.foliage\|\|!probe\.hair\)&&dot\(probe\.N,d\)<0\.0/)
 })
