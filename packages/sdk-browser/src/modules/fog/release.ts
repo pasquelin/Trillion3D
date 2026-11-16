@@ -9,6 +9,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
 import { releaseSunFogView } from './sunFunction/frame.ts'
+import { publishLocalFog } from './localFogView.ts'
 
 /** `read` with the stand-in volume `none` in the place of the volume given back, so that no group
  *  the next image binds before its fog is built names it; none where there was none. */
@@ -41,17 +42,30 @@ function releaseLocalFog(device: GPUDevice | undefined, gpu: WebgpuView['gpu']) 
   return true
 }
 
+/** The light buffer's local fog volumes emptied (`publishLocalFog` with no settings): the
+ *  fog-laying programs walk none, as in a session the fog's code never drew in, though no image
+ *  runs the code again while the module is off. Nothing where the session has no buffer. */
+function emptyLocalFog(rt: WebgpuPagesRuntime, device: GPUDevice | undefined) {
+  const buffer = rt.lights.buffer
+  if (device && buffer) publishLocalFog(rt, device, buffer, rt.run.gate.cam)
+}
+
 /** The fog's stop: all the session `rt` holds of the fog's code given back, each view's — the drawn
  *  one, the main one and those drawn beside it (`releaseEveryView`) —: its volume, the sun's light
  *  function drawn for it and the local fog volumes' lists, each retired with the image that may
- *  still name it. Whether it held any: the image after is then drawn again. */
+ *  still name it, and, where a view drew local volumes, the light buffer's block of them emptied
+ *  (`emptyLocalFog`). Whether it held any: the image after is then drawn again. */
 export function releaseFog(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
   const none = rt.gpu.deferred?.placeholders.fog
-  return releaseEveryView(rt, (share) => {
+  let drewLocal = false
+  const held = releaseEveryView(rt, (share) => {
     const gpu = share as WebgpuView['gpu']
     const volume = releaseVolume(device, gpu, none)
     const local = releaseLocalFog(device, gpu)
+    drewLocal ||= local
     return releaseSunFogView(gpu) || volume || local
   })
+  if (drewLocal) emptyLocalFog(rt, device)
+  return held
 }

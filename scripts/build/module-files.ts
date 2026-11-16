@@ -111,6 +111,9 @@ export const MODULE_FILES = {
   // A world whose hair is off asks it not, nor one whose scene carries no strands or whose
   // `hairStrands` setting is off: its row wants no image, the strands' file never read.
   hair: { families: ['hair'], workers: [], resources: [] },
+  // A world whose fog is off asks it not, nor one whose scene's fog builds no volume and holds no
+  // local fog volume: its row wants no image, the height fog's analytic law drawn by the renderer.
+  fog: { families: ['fog'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the

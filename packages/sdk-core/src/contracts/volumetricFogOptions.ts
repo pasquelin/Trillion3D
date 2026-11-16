@@ -157,7 +157,11 @@ export const VOLUMETRIC_FOG_FILTERS = ['trilinear', 'bicubic', 'tricubic'] as co
  *  time (a history of its own, the camera's motion from the depth, the history held to the box of the
  *  pixel and its neighbours) instead of a box of it, so the blurred fog does not flicker; off, the box;
  *  `fogScreenSpaceScatteringTemporalWeight`, 0.04 — the weight of the new image in that filter, in 0…1:
- *  low values blur and ghost, high ones leave the jitter showing. */
+ *  low values blur and ghost, high ones leave the jitter showing.
+ *  The fog module (`world.modules`, `fog`, on by default) is a switch over the volume's and the
+ *  local fog volumes' settings, never in their place: off, no volume is built and no local fog
+ *  volume is drawn whatever they say, the height fog's own settings acting as before, and every
+ *  setting stays as written; on, they decide. */
 export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The quality of the fog's volume, which fixes its grid: off draws none (the analytic fog

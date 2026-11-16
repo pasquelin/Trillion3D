@@ -6,6 +6,7 @@ import { COMPILER_MODULE } from './compiler/engine.ts'
 import { DECALS_MODULE } from './decals/engine.ts'
 import { DEFORMATION_MODULE } from './deformation/engine.ts'
 import { EFFECTS_MODULE } from './effects/engine.ts'
+import { FOG_MODULE } from './fog/engine.ts'
 import { GUIDES_MODULE } from './guides/engine.ts'
 import { HAIR_MODULE } from './hair/engine.ts'
 import { PARTICLES_MODULE } from './particles/engine.ts'
@@ -47,6 +48,7 @@ export const ENGINE_MODULES = Object.freeze([
   WATER_MODULE,
   AMBIENT_OCCLUSION_MODULE,
   HAIR_MODULE,
+  FOG_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */

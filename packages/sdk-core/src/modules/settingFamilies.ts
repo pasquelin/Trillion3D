@@ -6,9 +6,15 @@ import type { EngineModuleName } from './table.ts'
  * module: while it is off, nothing the family holds changes an image or a frame, so an editor may
  * hide it. The sky's quality settings (`skyQuality`) are read by the sky's passes alone — its air,
  * light, fog and clouds —, and their switches read at a session's opening choose only how the
- * clouds' shadows reach the see-through surfaces. The volumetric fog's family is no module's: a
- * session reads it at its opening (`localFogVolumeSupport`) and the local fog volumes, objects of
- * the scene, read it whatever the sky says. The motion blur's, the depth of field's and the bloom's
+ * clouds' shadows reach the see-through surfaces. The volumetric fog's family (`volumetricFog`)
+ * is no module's, though most of its rows act through the fog module's passes alone — the volume's
+ * quality, history, lights and samples (`volumetricFog…`), the local fog volumes' drawing, count,
+ * tiles and depth (`localFogVolume…` but its project switch): a family is one module's whole or
+ * none, and its other rows act whatever the fog module says — the height fog's analytic law reads
+ * `fogEnabled`, `fogReadsAtmosphere`, `fogMatchesVolume`, `fogOrthoHeightAdjustment` and
+ * `fogReadsSkyLight`, the fog drawn into textures of its own `fogSeparateComposition` and
+ * `fogScreenSpaceScattering…`, and a session reads `localFogVolumeSupport` at its opening, which
+ * shapes the text of every program that lays the fog. The motion blur's, the depth of field's and the bloom's
  * are the effects': only the passes of their kind read them, and what reads them beside the image —
  * the temporal pass's flattened motion, the shadows' bias and the translucency's split by the depth
  * of field — reads them through the passes that draw. The path tracer's (`pathTracing`) is the path

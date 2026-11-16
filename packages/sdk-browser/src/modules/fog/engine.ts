@@ -13,6 +13,7 @@
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { sceneBuildsFogVolume } from '../../frame/render/fogSettings.ts'
+import { fogRuns } from './world/gate.ts'
 
 export type { FogVolumeGpu } from './gpu.ts'
 export type { FogStaticLight } from './staticLight.ts'
@@ -20,20 +21,24 @@ export type { FogAtlas } from './voxelGraph.ts'
 export type { VoxelGraphMaps } from './voxelGpu.ts'
 export { fogVolumePass } from './volumeLent.ts'
 
-/** Whether the session of `rt` may draw the fog's own passes: its scene's height fog builds a
- *  volume under the run's settings (`sceneBuildsFogVolume`), or its scene holds a local fog volume
- *  and its project draws them (`localFogVolumeSupport`, `WebgpuPagesSetup.localFog`). Read from the
- *  scene and the settings alone, allocation-free: a SUPERSET of what the code draws, writes or asks
- *  — the sun's function and the volume are built of the volume the scene turns on in a view that
- *  shows it, the local volumes' passes of the store's volumes. */
+/** Whether the session of `rt` may draw the fog's own passes: the fog module runs (`fogRuns`, the
+ *  world's word read live — on where no world opened the session), and its scene's height fog
+ *  builds a volume under the run's settings (`sceneBuildsFogVolume`) or its scene holds a local fog
+ *  volume and its project draws them (`localFogVolumeSupport`, `WebgpuPagesSetup.localFog`). Read
+ *  from the module's word, the scene and the settings alone, allocation-free: a SUPERSET of what the
+ *  code draws, writes or asks — the sun's function and the volume are built of the volume the scene
+ *  turns on in a view that shows it, the local volumes' passes of the store's volumes, none of them
+ *  while the module is off. */
 const fogWanted = (rt: WebgpuPagesRuntime) =>
-  sceneBuildsFogVolume(rt) || ((rt.context.sceneLocalFog?.count ?? 0) > 0 && rt.setup.localFog)
+  fogRuns(rt.context) &&
+  (sceneBuildsFogVolume(rt) || ((rt.context.sceneLocalFog?.count ?? 0) > 0 && rt.setup.localFog))
 
 /** The fog's row of the pass slots: the local fog volumes published once the lights are pushed
  *  (`lightsPushed`), their lists culled once the depth pyramid is built (`depthPyramidBuilt`), the
  *  sky light's term in them once its read uniform is written (`skyLightWritten`), the sun's light
  *  function for the volume before the volume is built, after the sampled lighting's passes there
- *  (`beforeFog`, by the table's order); wanted where the session may draw them (`fogWanted`). A
+ *  (`beforeFog`, by the table's order); wanted where the module runs and the session may draw them
+ *  (`fogWanted`). A
  *  quiet view is drawn again while the sun's function waits (`fogSunLightFunction`, the code's
  *  `drawsAgain`). No lit resource, switch nor metric: while the code is absent the image is the one
  *  drawn while the volume's passes compile — the analytic fog alone, the local volumes drawn by none,

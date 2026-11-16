@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion, the hair strands —, each with its
+ *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -284,5 +284,17 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
       'sdk-browser/src/modules/hair/world/gate.js',
       'sdk-core/src/modules/hair/descriptor.js',
     ],
+  },
+  {
+    // The volumetric fog and the local fog volumes: their row, their passes, their programs and the
+    // views' volumes, fetched with the renderer and their family by the first image of a session
+    // whose fog builds a volume or that holds a local fog volume while their module runs.
+    name: 'the fog',
+    under: ['sdk-browser/src/modules/fog/', 'sdk-core/src/modules/fog/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/fog/world/engine.ts`, `sdk-core/src/modules/fog/engine.ts`): the world's gate on
+    // its images and its one reading, which its life (`session/world/slotLife.ts`) turns, and the
+    // descriptor the table lists.
+    held: ['sdk-browser/src/modules/fog/world/gate.js', 'sdk-core/src/modules/fog/descriptor.js'],
   },
 ]
