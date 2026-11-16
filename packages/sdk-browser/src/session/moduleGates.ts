@@ -121,6 +121,11 @@ export interface WorldModuleGates {
   skyGate?: SlotGate
 }
 
+/** Whether the module of `gate` runs for a session: its world's word, read live — on where no world
+ *  opened the session, which holds no gate (a measurement's). The one reading of a slot module's
+ *  word, which each module's own reader names its gate to. Allocation-free. */
+export const slotGateRuns = (gate: SlotGate | undefined) => gate?.drawn !== false
+
 /** Every word of `WorldModuleGates` named, absent or not: a word the list gains is refused by the
  *  types until `moduleGatesOf` copies it. */
 type EveryModuleGate = { [K in keyof Required<WorldModuleGates>]: WorldModuleGates[K] }

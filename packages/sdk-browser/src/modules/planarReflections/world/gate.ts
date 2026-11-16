@@ -1,5 +1,6 @@
 import type { SlotGate } from '../../../session/world/worldModules.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
+import { slotGateRuns } from '../../../session/moduleGates.ts'
 
 /**
  * THE PLANAR REFLECTIONS MODULE'S WORD ON A WORLD'S IMAGES, one for the world's life, held with its
@@ -17,4 +18,4 @@ export const createPlanarReflectionsGate = (): SlotGate => ({ drawn: true })
  *  the module's word, which the planar reflections' row of the pass slots and their code's drawing
  *  of the mirrored views share. Allocation-free. */
 export const planarReflectionsRun = (context: Pick<EngineContext, 'planarReflectionsGate'>) =>
-  context.planarReflectionsGate?.drawn !== false
+  slotGateRuns(context.planarReflectionsGate)

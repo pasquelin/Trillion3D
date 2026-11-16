@@ -3,12 +3,13 @@
 // alone, so a frame that wants none fetches no byte of the decals.
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
+import { slotGateRuns } from '../../session/moduleGates.ts'
 
 /** The decals the session's views draw: its scene's, none while the decals module is off
  *  (`EngineContext.decalsGate`) — the one reading of the row and the code (`./decalFrame.ts`), so
  *  what the row wants follows what the code draws. */
 export const drawnDecals = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  rt.context.decalsGate?.drawn === false ? undefined : rt.context.sceneDecals
+  slotGateRuns(rt.context.decalsGate) ? rt.context.sceneDecals : undefined
 
 /**
  * Whether the image would draw the decals: the module on, the scene holding one, in a view the

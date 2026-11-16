@@ -1,4 +1,5 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { slotGateRuns } from '../../../session/moduleGates.ts'
 
 /**
  * Whether the virtual textures module lets the session stream its textures: the world's word, read
@@ -8,4 +9,4 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
  * barrier's convergence, the image's hearing and the settling's wait for the tiles named share.
  */
 export const texturesStream = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  rt.context.virtualTexturesGate?.drawn !== false
+  slotGateRuns(rt.context.virtualTexturesGate)

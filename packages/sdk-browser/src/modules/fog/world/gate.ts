@@ -1,5 +1,6 @@
 import type { SlotGate } from '../../../session/world/worldModules.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
+import { slotGateRuns } from '../../../session/moduleGates.ts'
 
 /**
  * THE FOG MODULE'S WORD ON A WORLD'S IMAGES, one for the world's life, held with its switches and
@@ -17,4 +18,4 @@ export const createFogGate = (): SlotGate => ({ drawn: true })
  *  live — on where no world opened the session. The one reading of the module's word, which the
  *  fog's row of the pass slots, its code and the scene's medium share (`sceneMedium`).
  *  Allocation-free. */
-export const fogRuns = (context: Pick<EngineContext, 'fogGate'>) => context.fogGate?.drawn !== false
+export const fogRuns = (context: Pick<EngineContext, 'fogGate'>) => slotGateRuns(context.fogGate)
