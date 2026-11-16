@@ -2,18 +2,21 @@
 // `translucencyVolume`: a world that says nothing lights its glass from the volume as it always did,
 // and the setting, as every layer resolves it, still turns it off while the module runs. Off, no
 // volume is made — the row wants no image, so its code is never asked, and the sampled lighting
-// samples nothing for it and gives back, retired, the samples of the volume's own cells —; the stop gives back what the session holds of the volume's code,
-// through the retire list, destroyed at once outside a frame, and the start makes it again. A turn
-// of the word is told to the world (`turned`, which a world binds to its open session's release and
-// image, `slotTurned`), and a session opened while the module is off is told so, as a stop is, and
-// makes none. Turned on after the session's first image, no frame waits for any compile, the volume
-// built once its programs landed.
+// samples nothing for it and gives back, retired, the samples of the volume's own cells —; the stop
+// gives back what the session holds of the volume's code, through the retire list, destroyed at
+// once outside a frame, and the start makes it again. A turn of the word is told to the world
+// (`turned`, which a world binds to its open session's release and image, `slotTurned`), and a
+// session opened while the module is off is told so, as a stop is, and makes none. Turned on after
+// the session's first image, no frame waits for any compile, the volume built once its programs
+// landed, their landing told once, so that a view at rest draws it.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { TRANSLUCENCY_VOLUME_MODULE } from '../../../../sdk-core/src/modules/translucencyVolume/descriptor.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { loadTranslucencyVolumeCode } from './kit.fixture.ts'
 import { volumeSession } from './volumeSession.fixture.ts'
 import { createTranslucencyVolumeGate } from './world/engine.ts'
@@ -240,4 +243,29 @@ test("a fog's sampled volume drawn, which the volume's injection reads in place 
   await session.draw(3)
   const { destroyed } = session.gpu
   assert.equal(own.filter((grid) => !destroyed.includes(grid)).length, 0, 'its own given back')
+})
+
+test("turned on after the first image, its code here: no frame held, its programs' landing told once, the volume drawn by the image it asks", async (t) => {
+  const world = volumeWorld(t)
+  world.served.open()
+  // The code here before: its arrival tells nothing, so what draws the view again is the landing.
+  await world.served.demand.load()
+  world.modules.page.set('translucencyVolume', false)
+  const session = world.open()
+  await session.backend.prepare()
+  await session.draw(2)
+  const { rt } = session
+  const device = rt.gpu.device!
+  const landed = t.mock.method(rt.run.gate, 'resourcesChanged')
+  const landings = () =>
+    landed.mock.calls.filter(({ arguments: [cause] }) => cause === CAUSE.programLanded).length
+  world.modules.page.set('translucencyVolume', true)
+  await session.draw(1)
+  assert.equal(session.volumeCommands(), 0, 'none built while its programs compile')
+  assert.equal(pipelinesCompiling(device), false, 'no frame held on them')
+  await swapsSettled(device)
+  assert.equal(landings(), 1, 'their landing told once, the view drawn again')
+  await session.draw(1)
+  assert.ok(session.volumeCommands() > 0, 'the volume built in the image the landing asked')
+  assert.equal(landings(), 1, 'nothing more told')
 })
