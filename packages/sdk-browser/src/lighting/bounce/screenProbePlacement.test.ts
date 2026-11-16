@@ -2,8 +2,11 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { adaptiveWorkgroups, geometryOfTile } from './screen/screenProbeLayout.ts'
+import { adaptiveWorkgroups as along, geometryOfTile } from './screen/screenProbeLayout.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
+
+/** The workgroups of the adaptive placement along x, then y. */
+const adaptiveWorkgroups = (g: Parameters<typeof along>[0]) => [along(g, 0), along(g, 1)]
 
 test('the adaptive placement dispatches over the tiles rounded up: the last partial tile row or column is reached, an odd image size included', () => {
   const settings = screenProbeSettings()

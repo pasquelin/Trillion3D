@@ -63,6 +63,9 @@ export type CastRun = Omit<ScreenProbeRun, 'kernels' | 'groups'> & {
   groups: ScreenProbeGroups['cast']
 }
 
+/** The descriptor of the screen probes' compute passes: one, never one an image. */
+const PASS: GPUComputePassDescriptor = { label: SCREEN_PROBE_PASS }
+
 /** The bytes at which the arguments of the kernels over the probes in use and over their texels start. */
 const PROBES_AT = SCREEN_PROBE_ARGS.probes * 4
 const TEXELS_AT = SCREEN_PROBE_ARGS.texels * 4
@@ -102,7 +105,8 @@ function placeProbes(pass: GPUComputePassEncoder, run: CastRun) {
   const { pipelines } = run.kernels.place
   dispatch(pass, pipelines.placeUniform, place, ceilDiv(g.tilesX, 8), ceilDiv(g.tilesY, 8))
   if (g.maxAdaptive > 0) {
-    const [x, y] = adaptiveWorkgroups(g)
+    const x = adaptiveWorkgroups(g, 0),
+      y = adaptiveWorkgroups(g, 1)
     dispatch(pass, pipelines.adaptiveMark, place, x, y)
     dispatch(pass, pipelines.adaptiveSpawn, place, x, y)
     dispatch(pass, pipelines.adaptiveNumber, place, 1, 1)
@@ -187,13 +191,18 @@ function gatherLevels(pass: GPUComputePassEncoder, run: CastRun) {
   const { groups, kernels, resources: r, settings } = run
   const { fixup } = kernels
   const { geometry: g } = r
-  const side = (level: number) => gatherMipSide(g.gather, settings.gatherMips, level)
-  const over = (level: number) =>
-    [ceilDiv(g.tilesX * side(level), 8), ceilDiv(g.rows * side(level), 8)] as const
-  dispatch(pass, fixup.pipelines.fixup, groups.fixup, ...over(0))
-  kernels.mips.forEach((kernel, at) =>
-    dispatch(pass, kernel.pipelines.mip, groups.mips[at], ...over(at + 1)),
-  )
+  let side = gatherMipSide(g.gather, settings.gatherMips, 0)
+  dispatch(pass, fixup.pipelines.fixup, groups.fixup, ceilDiv(g.tilesX * side, 8), ceilDiv(g.rows * side, 8))
+  for (let at = 0; at < kernels.mips.length; at++) {
+    side = gatherMipSide(g.gather, settings.gatherMips, at + 1)
+    dispatch(
+      pass,
+      kernels.mips[at]!.pipelines.mip,
+      groups.mips[at],
+      ceilDiv(g.tilesX * side, 8),
+      ceilDiv(g.rows * side, 8),
+    )
+  }
 }
 
 /** The trace of the rays — the screen's stage, which lists the rays it left, the scene's over that list: the near trace, then the radiance
@@ -229,10 +238,8 @@ function integratePixels(
   const classify = closure ? cast.kernels.tileOverflow : cast.kernels.tile
   const modes = closure ? cast.kernels.integrateOverflow : cast.kernels.integrate
   const reduction = run.settings.integrateDownsample
-  const cells = [
-    ceilDiv(ceilDiv(g.width, reduction), INTEGRATE_TILE_SIDE),
-    ceilDiv(ceilDiv(g.height, reduction), INTEGRATE_TILE_SIDE),
-  ] as const
+  const cellsX = ceilDiv(ceilDiv(g.width, reduction), INTEGRATE_TILE_SIDE),
+    cellsY = ceilDiv(ceilDiv(g.height, reduction), INTEGRATE_TILE_SIDE)
   if (classify && modes) {
     // A closure past the first whose overflow region is not bound yet (`regionBinding`) integrates none this image.
     if (!tile || (closure && !run.closureTiles)) return
@@ -245,13 +252,18 @@ function integratePixels(
         run.closureTiles!.args,
         closureArgsAt(closure),
       )
-    } else dispatch(pass, classify.pipelines.tileClassify, tile, ...cells)
+    } else dispatch(pass, classify.pipelines.tileClassify, tile, cellsX, cellsY)
     dispatch(pass, classify.pipelines.tileFinish, tile, 1, 1)
-    CLASSIFIED_POINTS.forEach((point, mode) =>
-      dispatchOver(pass, modes.pipelines[point], integrate, tileArgs, integrateArgsAt(mode)),
-    )
+    for (let mode = 0; mode < CLASSIFIED_POINTS.length; mode++)
+      dispatchOver(
+        pass,
+        modes.pipelines[CLASSIFIED_POINTS[mode]!],
+        integrate,
+        tileArgs,
+        integrateArgsAt(mode),
+      )
   } else if (integrateEvery) {
-    dispatch(pass, integrateEvery.pipelines.integrateEvery, integrate, ...cells)
+    dispatch(pass, integrateEvery.pipelines.integrateEvery, integrate, cellsX, cellsY)
   }
 }
 
@@ -281,7 +293,7 @@ export function encodeOcclusionOnly(
   g: Pick<ScreenProbeGeometry, 'width' | 'height'>,
   downsample: number,
 ) {
-  const pass = encoder.beginComputePass({ label: SCREEN_PROBE_PASS })
+  const pass = encoder.beginComputePass(PASS)
   pass.setBindGroup(REFLECTION_GROUP, reflection)
   dispatchOcclusion(pass, pipeline, group, g, downsample)
   pass.end()
@@ -300,8 +312,11 @@ export function resetYoungTiles(
   encoder: Pick<GPUCommandEncoder, 'copyBufferToBuffer'>,
   resources: Pick<ScreenProbeResources, 'listHead' | 'young' | 'closures'>,
 ) {
-  for (const list of [resources.young, ...(resources.closures?.sets ?? []).map((set) => set.young)])
-    encoder.copyBufferToBuffer(resources.listHead, 0, list, 0, 16)
+  encoder.copyBufferToBuffer(resources.listHead, 0, resources.young, 0, 16)
+  const sets = resources.closures?.sets
+  if (sets)
+    for (let at = 0; at < sets.length; at++)
+      encoder.copyBufferToBuffer(resources.listHead, 0, sets[at]!.young, 0, 16)
 }
 
 /** The short-range occlusion of the pixels of the closure `closure`: the first closure's over the view, the pass through the scene's triangles where this image has it, else the horizon search; the closures
@@ -363,12 +378,19 @@ function shadePixels(pass: GPUComputePassEncoder, run: ScreenProbeRun, cast: Cas
   const { geometry: g } = run.resources
   const { kernels } = run
   const groups: PixelGroups = closure ? run.groups.closures[closure - 1]! : run.groups
-  const image = [ceilDiv(g.width, PIXEL_TILE_SIDE), ceilDiv(g.height, PIXEL_TILE_SIDE)] as const
+  const imageX = ceilDiv(g.width, PIXEL_TILE_SIDE),
+    imageY = ceilDiv(g.height, PIXEL_TILE_SIDE)
   searchOcclusion(pass, run, cast, groups, closure)
   integratePixels(pass, run, cast, groups, closure)
   if (cast.kernels.stochastic && groups.stochastic)
-    dispatch(pass, cast.kernels.stochastic.pipelines.stochasticOffsets, groups.stochastic, ...image)
-  dispatch(pass, kernels.temporal.pipelines.temporal, groups.temporal, ...image)
+    dispatch(
+      pass,
+      cast.kernels.stochastic.pipelines.stochasticOffsets,
+      groups.stochastic,
+      imageX,
+      imageY,
+    )
+  dispatch(pass, kernels.temporal.pipelines.temporal, groups.temporal, imageX, imageY)
   // The young history's filter, then its words over the history the lighting reads, both over the tiles the temporal pass listed.
   const young = youngTilesOf(run.resources, closure)
   dispatchOver(pass, kernels.young.pipelines.youngFilter, groups.young, young, 0)
@@ -377,25 +399,42 @@ function shadePixels(pass: GPUComputePassEncoder, run: ScreenProbeRun, cast: Cas
 
 /** The compute pass of the screen probes, its reflection group set: the group is group 1 of every kernel, set once a pass. */
 function beginPass(encoder: GPUCommandEncoder, run: ScreenProbeRun) {
-  const pass = encoder.beginComputePass({ label: SCREEN_PROBE_PASS })
+  const pass = encoder.beginComputePass(PASS)
   pass.setBindGroup(REFLECTION_GROUP, run.reflection)
   return pass
 }
 
-/** The run over the probes: made once an image, at its placement. */
-const castOf = (run: ScreenProbeRun): CastRun => ({
-  ...run,
-  kernels: run.kernels.cast,
-  groups: run.groups.cast,
-})
+/** The run over the probes of each run (`castOf`), written over at each placement. */
+const casts = new WeakMap<ScreenProbeRun, CastRun>()
+
+/** The run over the probes, at the placement: the run's own fields, its kernels and groups over the probes, in the record the run keeps. */
+function castOf(run: ScreenProbeRun): CastRun {
+  let cast = casts.get(run)
+  if (!cast) casts.set(run, (cast = {} as CastRun))
+  cast.resources = run.resources
+  cast.reflection = run.reflection
+  cast.sceneReflection = run.sceneReflection
+  cast.settings = run.settings
+  cast.closures = run.closures
+  cast.cache = run.cache
+  cast.traced = run.traced
+  cast.hitLit = run.hitLit
+  cast.occlusionTriangles = run.occlusionTriangles
+  cast.closureTiles = run.closureTiles
+  cast.meshes = run.meshes
+  cast.stage = run.stage
+  cast.kernels = run.kernels.cast
+  cast.groups = run.groups.cast
+  return cast
+}
 
 /** @internal The lists of the rays the screen leaves and of those the meshes' stage traces, each emptied by a copy of the head `listHead` holds. */
 export function resetRayLists(
   encoder: Pick<GPUCommandEncoder, 'copyBufferToBuffer'>,
   resources: Pick<ScreenProbeResources, 'listHead' | 'sceneRays' | 'meshRays'>,
 ) {
-  for (const list of [resources.sceneRays, resources.meshRays])
-    encoder.copyBufferToBuffer(resources.listHead, 0, list, 0, 16)
+  encoder.copyBufferToBuffer(resources.listHead, 0, resources.sceneRays, 0, 16)
+  encoder.copyBufferToBuffer(resources.listHead, 0, resources.meshRays, 0, 16)
 }
 
 /**
@@ -417,15 +456,12 @@ export function encodeProbePlacement(encoder: GPUCommandEncoder, run: ScreenProb
 /** @internal The words the last image's young history's filter set aside, laid back over the history this image's temporal pass reads, for every
  *  closure, over the list of the last image's young tiles (emptied after, before this image's temporal passes fill it again). */
 function restoreSetAside(pass: GPUComputePassEncoder, run: ScreenProbeRun) {
-  const { youngCopy } = run.kernels
-  const lists = [
-    run.resources.young,
-    ...(run.resources.closures?.sets ?? []).map((set) => set.young),
-  ]
-  const groups = [run.groups.restore, ...run.groups.closures.map((closure) => closure.restore)]
-  lists.forEach((list, at) =>
-    dispatchOver(pass, youngCopy.pipelines.youngCopy, groups[at]!, list, 0),
-  )
+  const pipeline = run.kernels.youngCopy.pipelines.youngCopy
+  dispatchOver(pass, pipeline, run.groups.restore, run.resources.young, 0)
+  const sets = run.resources.closures?.sets
+  if (sets)
+    for (let at = 0; at < sets.length; at++)
+      dispatchOver(pass, pipeline, run.groups.closures[at]!.restore, sets[at]!.young, 0)
 }
 
 /**

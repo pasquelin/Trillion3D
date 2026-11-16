@@ -4,14 +4,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { screenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { ensureScreenProbeView, imageGeometry } from './view.ts'
+import { ensureScreenProbeView, imageGeometry, type ScreenProbeView } from './view.ts'
 import { lastCastProbes } from './frame.ts'
 
 // Caught: a record made at each ask (`probesOf` returned a new object each image).
 test("the probes the last image cast are the view's record of that turn, written over", () => {
   const { device } = fakeDevice()
   const settings = screenProbeSettings({})
-  const view = ensureScreenProbeView(undefined, device, [64, 64], settings).view!
+  const view = (ensureScreenProbeView(undefined, device, [64, 64], settings) as ScreenProbeView)
   assert.equal(lastCastProbes(view), undefined, 'no image cast yet')
   const geometry = imageGeometry(view, [64, 64], settings)
   view.history = true
