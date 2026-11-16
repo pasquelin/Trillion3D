@@ -351,7 +351,7 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  *    inverse of its pdf, at least `REFLECTION_MIN_CONE`, negative for a pixel of a first-person object) and the picked pixel's depth beside them, negated where the pixel
  *    casts none (`../../../lighting/reflections/grids.ts`): the one place a ray is drawn, the stages after it read it. The distance a ray goes is the view's longest ray
  *    (`ReflectionView.march.w`), unless the project reads the radiance cache for the rough reflections (`reflectionRadianceCache`): the kernel `cacheLimits` then
- *    shortens the rays of the pixels the cache covers (`radianceCache/wgsl.ts`) before the screen stage, and `cacheReads` gives the ones that met nothing the cache's light after the scene stage.
+ *    shortens the rays of the pixels the cache covers (`../../../lighting/reflections/radianceCache/wgsl.ts`) before the screen stage, and `cacheReads` gives the ones that met nothing the cache's light after the scene stage.
  * 1. SCREEN (`traceScreen`): a grid texel casts its stored ray (`reflectionStoredRay`) from its picked pixel where that one traces
  *    (a positive depth), none where it does not, marched on the screen exactly (the
  *    chain's first stage, `../../../lighting/reflections/wgsl.ts`: the Hi-Z march, `../../../visibility/hiz/gpu/screenMarch.ts`, read in the last lit

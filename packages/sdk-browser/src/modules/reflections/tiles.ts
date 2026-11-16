@@ -18,7 +18,7 @@ const CLASSIFY_BLOCK = 8
 /**
  * The rest of the classification of a tracing tile `tile` (a workgroup-wide value inside the grid): the pixels its texels' blocks hold that trace, the mask of the resolve tiles they are in, and the tile
  * appended to its lists, a clear tile with what it already holds empty (`reflectionTileCleared`), a resolve tile's marks taken back (`reflectionTileResolved`). Shared by the classification over the whole grid (`classifyTiles`) and the one over the tiles listed for a closure past the first (`classifyClosureTiles`,
- * `trace/closureTilesWgsl.ts`), which differ in where the tile comes from alone, and in the marks: the closure's keeps none (`REFLECTION_EMPTY_TILES_NONE`).
+ * `trace/closureClassify.ts`), which differ in where the tile comes from alone, and in the marks: the closure's keeps none (`REFLECTION_EMPTY_TILES_NONE`).
  */
 export const CLASSIFY_TILE_STATEMENTS = ` let coord=tile*${REFLECTION_SIDE}u+local.xy;
  let inside=all(coord<reflectionGridSize());
@@ -64,7 +64,7 @@ fn reflectionTileCleared(tile:vec2u,viewport:vec2u)->u32{return 0u;}`,
 
 /**
  * THE MARKS OF THE EMPTY TILES of a surface (`grids.ts`, `emptyMarks`), which the classification alone reads and sets, so that the clear
- * of a clear tile (`../bilateralWgsl.ts`) writes no texel that already holds what it would write: a resolve tile `tile` of a pixel `REFLECTION_SIDE`²
+ * of a clear tile (`./bilateralWgsl.ts`) writes no texel that already holds what it would write: a resolve tile `tile` of a pixel `REFLECTION_SIDE`²
  * a side whose resolved pixels hold only zeros, and whose history of the image's parity does — the history the clear writes, `history[parity]`,
  * the group binding that parity's layer (`trace/traceGroups.ts`) — is marked so in its layer, one word each.
  *
