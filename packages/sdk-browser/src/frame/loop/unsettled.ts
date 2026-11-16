@@ -3,7 +3,6 @@ import { shadowsUnsettled } from '../backend/state/lights.ts'
 import { shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { slotsSettling } from '../slots/run.ts'
 import { skyLightTracedSettling } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
-import { screenProbesSettling } from '../../modules/bounce/screen/frame.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
 import { keepsLitImage } from '../../lighting/reflections/frame.ts'
 import { drawsNoLight } from '../backend/state/viewOverrides.ts'
@@ -133,9 +132,8 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   if (translucencyVolumeSettling(rt.gpu)) mask |= BIT.translucencyVolume
   // The translucency global illumination volume's temporal filter blends its history in the same way.
   if (translucencyGiSettling(rt.gpu)) mask |= BIT.translucencyGi
-  // The screen probes' history is built over the frames it holds at most (`screenProbesSettling`).
-  if (screenProbesSettling(rt)) mask |= BIT.screenProbes
-  // The histories of the pass slots' passes converge over the images they are drawn on — the horizon occlusion's (`slotsSettling`).
+  // The histories of the pass slots' passes converge over the images they are drawn on — the horizon occlusion's, and the screen
+  // probes', built over the frames they hold at most (`slotsSettling`).
   mask |= slotsSettling(rt, BIT)
   // The traced sky light's denoised history converges over the images it is traced on (`skyLightTracedSettling`).
   if (skyLightTracedSettling(rt)) mask |= BIT.occlusion

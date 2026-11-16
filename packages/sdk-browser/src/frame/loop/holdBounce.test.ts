@@ -7,6 +7,18 @@ import { settledRt } from './hold.fixture.ts'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { createShadowMobility } from '../../lighting/shadows/casters/mobility.ts'
 import { createVsmViewSettles } from '../backend/state/vsmSettle.ts'
+import { servedFamily } from '../slots/passSlot.fixture.ts'
+import { passSlot } from '../../modules/bounce/bounceCode.ts'
+
+/** The bounce's code arrived, as a session's preparation has it: the screen probes' convergence is
+ *  its to answer (`passSlot.settling`), read through its row of the pass slots. */
+async function bounceArrived(t: { after(done: () => void): void }) {
+  const served = servedFamily('bounce', async () => ({ passSlot }))
+  t.after(served.restore)
+  served.demand.get()
+  served.open()
+  await served.demand.settled()
+}
 
 /** Shadow maps of a previous frame, all drawn: their cache takes the invalidations that turn a caster static. */
 const mapsHeld = () => ({
@@ -78,7 +90,8 @@ test('probes still being built keep the frame drawn, a refused bounce does not',
   assert.equal(unsettledMask(rt), 0, 'a bounce that will never come is a steady state')
 })
 
-test('screen probes still building their history keep the frame drawn, a whole one or an image that cast none does not', () => {
+test('screen probes still building their history keep the frame drawn, a whole one or an image that cast none does not', async (t) => {
+  await bounceArrived(t)
   const rt = settledRt()
   type Read = NonNullable<typeof rt.bounce.screenSettings>
   type View = NonNullable<typeof rt.gpu.screenProbes>
@@ -97,7 +110,8 @@ test('screen probes still building their history keep the frame drawn, a whole o
   assert.equal(unsettledMask(rt), 0, 'an image that cast no probe leaves nothing to wait for')
 })
 
-test('screen probes follow a change by blending: a view changed (a tile landed) is drawn till the frames the history holds have passed since', () => {
+test('screen probes follow a change by blending: a view changed (a tile landed) is drawn till the frames the history holds have passed since', async (t) => {
+  await bounceArrived(t)
   const rt = settledRt()
   type Read = NonNullable<typeof rt.bounce.screenSettings>
   type View = NonNullable<typeof rt.gpu.screenProbes>

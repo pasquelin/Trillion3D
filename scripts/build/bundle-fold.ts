@@ -57,6 +57,7 @@ export const FAMILY_MODULES = {
   reflectionCaptures: ['sdk-browser/src/modules/reflectionCaptures/reflectionCapturesCode.js'],
   planarReflections: ['sdk-browser/src/modules/planarReflections/planarReflectionsCode.js'],
   reflections: ['sdk-browser/src/modules/reflections/reflectionsCode.js'],
+  bounce: ['sdk-browser/src/modules/bounce/bounceCode.js'],
   hair: ['sdk-browser/src/modules/hair/hairCode.js'],
   autoExposure: ['sdk-browser/src/modules/autoExposure/autoExposureCode.js'],
   displacement: ['sdk-browser/src/modules/displacement/displacementCode.js'],

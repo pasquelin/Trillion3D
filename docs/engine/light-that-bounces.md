@@ -8,6 +8,15 @@ probes read it for rays the screen and near scene did not answer, and light pixe
 light = cache's final lighting: declared lights' direct light, shadows traced through the field,
 sky, cache's own radiosity.
 
+Its code — probes and pool, radiance cache, screen probes, irradiance field, reservoir gather — is
+the `bounce` family (`modules/bounce/bounceCode.ts`), behind a row of the pass slots
+(`modules/bounce/engine.ts`, `BOUNCE_SLOT`): fetched as the preparation starts where an image would
+run it (the bounce asked, or the reservoirs gathering the pixels); its ask rigs the probes and asks
+the screen probes' kernels at each frame entry. While it is absent no probe is rigged and the pre-light
+step tells the lighting the probes left it nothing: the image of `bounce: false`. What the rest reads
+whatever the bounce does stays in `lighting/bounce/` — settings, the rules of what casts, the marks'
+shapes, the writer of the lighting's words, the holds' releases.
+
 ## Where probes are
 
 Four levels, each a 48-cell-per-side cube centred on the eye, snapped to its
