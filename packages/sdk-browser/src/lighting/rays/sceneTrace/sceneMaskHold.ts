@@ -8,6 +8,11 @@ export type HeldMake<K> = ((programs: SceneMaskPrograms) => K) & {
 
 /** What a consumer of the scene trace asked of the held programs: how to make its kernels over a set, whether they are ready and whether their own compile is still in flight, the kernels it made for each set, whether it ran since the last settling, for how many settlings it has not run, and the last kernels it had ready. */
 interface Consumer<K = unknown> {
+  /** The pass's id and kernel key (`use`), and its name, `id|key`, made once as it first comes:
+   *  what a refusal says. */
+  readonly id: string
+  readonly key: string
+  readonly name: string
   make: HeldMake<K>
   ready: (kernel: K) => boolean
   pending: (kernel: K) => boolean
@@ -48,6 +53,10 @@ export const stagesPending = (kernel: { readonly stages: { readonly pending: boo
 /** The group of the passes whose results are read together, as the rays of the hardware reflections and the lighting of their hits (`MaskHold.use`). */
 export const REFLECTION_HIT_GROUP = 'reflection hits'
 
+/** What a pass that says nothing of its compile is taken as while its kernels are not ready
+ *  (`use`): compiling. One function for every call. */
+const compiling = () => true
+
 /** The settlings a pass may stay away before the hold forgets it (and what its closures name). */
 const IDLE_SETTLINGS = 600
 
@@ -66,6 +75,8 @@ const CANDIDATES = 3
  */
 export function createMaskHold() {
   const consumers = new Map<string, Consumer>()
+  /** The same passes by their id, then their kernel key: what `use` finds a pass by, no name made. */
+  const byId = new Map<string, Map<string, Consumer>>()
   /** The passes whose refusal was said, by the set: said once each, whatever the passes that come and go (an evicted pass that comes back is not told again); struck off only when the maker changes. */
   const said = new WeakMap<SceneMaskPrograms, Set<string>>()
   /** The sets wanted since the swap, oldest first, the newest last. */
@@ -83,6 +94,12 @@ export function createMaskHold() {
     if (names.has(name)) return
     names.add(name)
     report?.(name)
+  }
+  /** `consumer` struck off the passes by id (`byId`): one forgotten. */
+  const forgetById = ({ id, key }: Consumer) => {
+    const keys = byId.get(id)
+    keys?.delete(key)
+    if (keys?.size === 0) byId.delete(id)
   }
   /** The refusals said of pass `name` struck off the sets still wanted (the older ones go with their sets): a maker that changes (a device replaced) makes the pass anew, and its refusal is said anew. */
   const forgetSaid = (name: string) => {
@@ -185,13 +202,13 @@ export function createMaskHold() {
     key: string,
     make: HeldMake<K>,
     ready: (kernel: K) => boolean,
-    pending: (kernel: K) => boolean = () => true,
+    pending: (kernel: K) => boolean = compiling,
     group?: string,
   ): HeldKernel<K> | undefined {
     // A hold dropped with its owner serves nobody and keeps nothing of the makers it was given.
     if (disposed) return undefined
-    const name = `${id}|${key}`
-    let consumer = consumers.get(name) as Consumer<K> | undefined
+    let keys = byId.get(id)
+    let consumer = keys?.get(key) as Consumer<K> | undefined
     if (consumer) {
       // A maker that changes is acquired by the hold and the old one released, as for a pass that comes and goes.
       if (consumer.make !== make) {
@@ -203,7 +220,7 @@ export function createMaskHold() {
         consumer.lastReady = undefined
         consumer.failed = new WeakSet()
         consumer.owed = []
-        forgetSaid(name)
+        forgetSaid(consumer.name)
         if (!named(old)) old.release?.()
       }
       consumer.ready = ready
@@ -212,21 +229,25 @@ export function createMaskHold() {
       consumer.used = true
     } else {
       if (!named(make)) make.acquire?.()
-      consumers.set(
+      const name = `${id}|${key}`
+      consumer = {
+        id,
+        key,
         name,
-        (consumer = {
-          make,
-          ready,
-          pending,
-          made: new WeakMap(),
-          used: true,
-          idle: 0,
-          lastReady: undefined,
-          group,
-          failed: new WeakSet(),
-          owed: [],
-        }) as Consumer,
-      )
+        make,
+        ready,
+        pending,
+        made: new WeakMap(),
+        used: true,
+        idle: 0,
+        lastReady: undefined,
+        group,
+        failed: new WeakSet(),
+        owed: [],
+      }
+      consumers.set(name, consumer as Consumer)
+      if (!keys) byId.set(id, (keys = new Map()))
+      keys.set(key, consumer as Consumer)
     }
     const programs = held ?? NO_SCENE_MASKS
     const kernel = make(programs)
@@ -276,7 +297,7 @@ export function createMaskHold() {
       // The group of every pass that ran runs on one set for the whole image; a pass that comes later in it answers from that set.
       for (const { group, used } of consumers.values())
         if (used && group !== undefined && !decided.has(group)) decideGroup(group, held)
-      for (const [id, consumer] of consumers) {
+      for (const [name, consumer] of consumers) {
         consumer.owed = consumer.owed.filter(({ refused, before }) => {
           const refusedKernel = consumer.made.get(refused),
             beforeKernel = consumer.made.get(before)
@@ -284,12 +305,13 @@ export function createMaskHold() {
           if (refused !== held && !candidates.includes(refused)) return false
           if (consumer.pending(refusedKernel) || beforeKernel === undefined) return true
           if (!consumer.ready(beforeKernel)) return true
-          reportOnce(id, refused, report)
+          reportOnce(name, refused, report)
           return false
         })
         if (consumer.used) consumer.idle = 0
         else if (++consumer.idle > IDLE_SETTLINGS) {
-          consumers.delete(id)
+          consumers.delete(name)
+          forgetById(consumer)
           if (!named(consumer.make)) consumer.make.release?.()
         }
         consumer.used = false
@@ -302,6 +324,7 @@ export function createMaskHold() {
       disposed = true
       const makers = new Set([...consumers.values()].map((consumer) => consumer.make))
       consumers.clear()
+      byId.clear()
       candidates = []
       decided.clear()
       for (const make of makers) make.release?.()
