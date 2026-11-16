@@ -123,7 +123,7 @@ export interface WorldModuleGates {
 
 /** Every word of `WorldModuleGates` named, absent or not: a word the list gains is refused by the
  *  types until `moduleGatesOf` copies it. */
-type EveryModuleGate = { [K in keyof WorldModuleGates]-?: WorldModuleGates[K] }
+type EveryModuleGate = { [K in keyof Required<WorldModuleGates>]: WorldModuleGates[K] }
 
 /** The words `from` holds — a session's options — as its engine's context takes them
  *  (`optionContext`): each by reference, so the context reads the world's word live; none where no
