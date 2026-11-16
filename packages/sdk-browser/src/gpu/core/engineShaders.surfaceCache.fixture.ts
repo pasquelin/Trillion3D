@@ -6,8 +6,7 @@
 import { OBJECT_SHADOW_DEPTH_FOLD_WGSL } from '../../blend/objectShadow/objectShadowDepthFold.ts'
 import { blendShader } from '../../blend/shader.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
-import { FILTER_PROGRAM } from '../../modules/translucencyVolume/filterWgsl.ts'
-import { INJECT_PROGRAM } from '../../modules/translucencyVolume/injectWgsl.ts'
+import { FILTER_PROGRAM, INJECT_PROGRAM } from '../../modules/translucencyVolume/kit.fixture.ts'
 import {
   ARGS_PROGRAM,
   CLEAR_PROGRAM,
