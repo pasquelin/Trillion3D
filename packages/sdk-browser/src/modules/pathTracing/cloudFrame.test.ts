@@ -14,6 +14,7 @@ import {
   cloudShadowLightsOf,
   cloudsAtTime,
   cloudUniform,
+  heldClouds,
   cloudResources,
   cloudsKey,
   grantsPathTracedClouds,
@@ -136,11 +137,13 @@ test('the key of a part and its entries is made once, and the run holds one time
   const a = cloudsOf()
   const key = cloudsKey(a)
   assert.equal(cloudsKey({ ...a, time: 99 }), key)
-  assert.equal(cloudsAtTime(a, a.time), a)
-  assert.equal(cloudsAtTime(a, undefined), a)
-  assert.equal(cloudsAtTime(a, 7)?.time, 7)
-  assert.equal(cloudsAtTime(undefined, 7), undefined)
-  assert.equal(cloudsKey(cloudsAtTime(a, 7)), key)
+  const held = heldClouds()
+  assert.equal(cloudsAtTime(a, a.time, held), a)
+  assert.equal(cloudsAtTime(a, undefined, held), a)
+  assert.equal(cloudsAtTime(a, 9, held), held, 'another time: written into the record kept')
+  assert.deepEqual([held.time, held.part, held.entries, a.time], [9, a.part, a.entries, 7])
+  assert.equal(cloudsAtTime(undefined, 9, held), undefined)
+  assert.equal(cloudsKey(cloudsAtTime(a, 9, held)), key)
 })
 
 test('the resources of the clouds’ bindings are one list for each map of the pair, kept from image to image', () => {

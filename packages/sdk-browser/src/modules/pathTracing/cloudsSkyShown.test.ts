@@ -6,7 +6,7 @@ import { noteFirstImage } from '../../lighting/deferred/compileLedger.ts'
 import { families } from '../../session/host/families.ts'
 import { runtime, SCENE, word } from '../../frame/render/skyFollow.fixture.ts'
 import { applySkyToRuntime, landSky, skyStateOf } from '../sky/kit.fixture.ts'
-import { tracedCloudsOf } from './cloudFrame.ts'
+import { heldClouds, tracedCloudsOf } from './cloudFrame.ts'
 
 test('a sky not shown gives the paths no cloud; landed, its clouds', async () => {
   // The sky's code, which holds the clouds the paths read (`skyCode`).
@@ -20,7 +20,8 @@ test('a sky not shown gives the paths no cloud; landed, its clouds', async () =>
   // The part followed and its material's textures landed.
   Object.assign(skyStateOf(rt)!, { part: skyStateOf(rt)!.given!.clouds, material: { entries: [] } })
   const settings = { pathTracingEnableReferenceClouds: true } as never
-  assert.equal(tracedCloudsOf(rt, device, settings, true), undefined, 'none while hidden')
+  const traced = () => tracedCloudsOf(rt, device, settings, true, heldClouds())
+  assert.equal(traced(), undefined, 'none while hidden')
   landSky(rt)
-  assert.notEqual(tracedCloudsOf(rt, device, settings, true), undefined, 'traced once shown')
+  assert.notEqual(traced(), undefined, 'traced once shown')
 })
