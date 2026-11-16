@@ -1,6 +1,6 @@
 // The movers' list is the traced rays' alone (#1598): where the rays are marched through the global distance field — the path every world built
 // at run time takes — no pass of the screen probes reads the list, so an image where a pose moved lists none for them, as a still world lists
-// none: the march tells a hit on a mover by its placement's pose (`spHitPlacementMotion`), and nothing reads the mover's level, which is gone.
+// none: the march tells a hit on a mover by its placement's pose (`spHitPlacementMoving`), and nothing reads the mover's level, which is gone.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'

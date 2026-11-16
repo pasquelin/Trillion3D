@@ -7,7 +7,6 @@ import { createScreenProbeGroups } from './groups.ts'
 import type { PassRanks } from './groupParts.ts'
 import type { ScreenProbeKernels } from './kernels.ts'
 import { createScreenProbeParams } from './params.ts'
-import { keptLights, type KeptLights } from './lightChanges.ts'
 import {
   createScreenProbeResources,
   screenProbeBytes,
@@ -64,8 +63,6 @@ export interface ScreenProbeView {
   shortRangeGiClosures: GPUTextureView | undefined
   /** The hit lighting's lists and radiance (`hitLitStage.ts`), made on the first image that lights the rays' hits where they stand and sized for every ray of the view; none before, and none while the option is off or refused. */
   hitLit?: LitListResources
-  /** The lights the last image was lit with, which this image's tells the lights that changed by (`changedLights`). */
-  readonly lights: KeptLights
   /** The young history's filtered words, admitted on their own after the probes (`admitYoungWords`): none while the budget refuses them —
    *  the probes are then drawn without the young history's filter —, and whether that refusal was said. */
   young?: HeldAllocation
@@ -140,7 +137,6 @@ function makeView(
     history: false,
     begun: false,
     previousInverse: new Float64Array(16),
-    lights: keptLights(),
     indirect: undefined,
     indirectClosures: undefined,
     shortRangeGi: undefined,
