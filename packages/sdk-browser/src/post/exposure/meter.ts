@@ -3,9 +3,9 @@ import { createReadbackRing, type ReadbackRing } from '../../gpu/core/readbackRi
 import type { HeldExposure } from '../../../../sdk-core/src/contracts/exposureManual.ts'
 import type { ExposureMeterMaskImage } from '../../../../sdk-core/src/contracts/exposureMeterMask.ts'
 import type { ExposureValues } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
-import { meterPrograms } from './meterPrograms.ts'
-import { createMeterBuffers, type MeterBuffers } from './meterBuffers.ts'
-import { createMeasure, encodeMeterPass } from './meterMeasure.ts'
+import { meterPrograms } from '../../modules/autoExposure/meterPrograms.ts'
+import { createMeterBuffers, type MeterBuffers } from '../../modules/autoExposure/meterBuffers.ts'
+import { createMeasure, encodeMeterPass } from '../../modules/autoExposure/meterMeasure.ts'
 import {
   meterNote,
   meterWriter,
@@ -205,9 +205,9 @@ function createMeterUpdate(
  * A VIEW'S EXPOSURE BUFFER, THE ONE SOURCE OF WHAT THE IMAGE IS SHOWN AT, MEASURED ON THE GPU AND
  * READ BACK A FEW IMAGES LATE. The image the composition reads — radiance multiplied by the image's
  * pre-exposure, before exposure — goes through the measure (the histogram's or the basic method's)
- * and the update (`meterWgsl.ts`) in one compute pass (`encode`); an exposure the engine holds
- * without measuring, a number or the manual method, is written into the same buffer by the CPU
- * (`hold`). Either way the exposure over the pre-exposure is copied, on the GPU, into the
+ * and the update (`../../modules/autoExposure/meterWgsl.ts`) in one compute pass (`encode`); an
+ * exposure the engine holds without measuring, a number or the manual method, is written into the
+ * same buffer by the CPU (`hold`). Either way the exposure over the pre-exposure is copied, on the GPU, into the
  * composition's view uniform, so the image is shown at the exposure it was given, no frame late,
  * and the local exposure's middle grey into the finishing's (`copyGrey`); the exposure goes also
  * into a staging buffer of the engine's one readback ring (`createReadbackRing`), which brings it

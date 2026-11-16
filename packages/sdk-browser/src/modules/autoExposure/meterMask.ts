@@ -1,6 +1,6 @@
 import type { ExposureMeterMaskImage } from '../../../../sdk-core/src/contracts/exposureMeterMask.ts'
 import { EXPOSURE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { heldImageTexture } from '../filters/heldImage.ts'
+import { heldImageTexture } from '../../post/filters/heldImage.ts'
 
 /** The format the mask is held in: plain numbers, as the weights it holds are read. */
 const MASK_FORMAT: GPUTextureFormat = 'rgba8unorm'

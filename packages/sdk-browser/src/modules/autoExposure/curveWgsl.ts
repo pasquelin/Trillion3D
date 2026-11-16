@@ -5,7 +5,7 @@ import {
   EXPOSURE_CURVE_MIN_EV,
   EXPOSURE_CURVE_SAMPLES,
 } from '../../../../sdk-core/src/contracts/exposureCurve.ts'
-import { EXPOSURE_CURVE_TABLES } from './meterLayout.ts'
+import { EXPOSURE_CURVE_TABLES } from '../../post/exposure/meterLayout.ts'
 import { EXPOSURE_MIDDLE_GREY } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 
 /** The tables' uniform: their samples packed four to a `vec4f`. */

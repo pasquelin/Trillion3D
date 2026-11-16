@@ -35,8 +35,8 @@ test('the update moves by the seconds its uniform holds: still at none, by the s
   const seen: number[] = []
   const seconds: number[] = []
   // Images at the clock's seconds 10, 10.016, 10.016 (a clock that held still), 10.032 — whatever
-  // the page's clock did between them: the writer reads none of its own (`exposureFrame.test.ts`
-  // drives the clock itself).
+  // the page's clock did between them: the writer reads none of its own
+  // (`../../post/exposure/exposureFrame.test.ts` drives the clock itself).
   for (const [k, clock] of [10, 10.016, 10.016, 10.032].entries()) {
     write(image(clock))
     const uniform = uniformAt(k)
