@@ -42,7 +42,10 @@ test('the frame stages the reflections, runs the screen probes, the radiance cac
 // and when the step, one call of its point, was inlined: the frame encodes its `beforeSky` point.
 test('the frame builds the translucency lighting volume once the surfaces are lit, before the subsurface scattering and the blends that read it, and not in the pre-light step', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-  assert.ok(!read('../../frame/render/preLight.ts').includes('encodeTranslucencyVolume'))
+  // Its point is the frame's alone, not the pre-light step's; that the volume's code builds the
+  // volume at that point, before the transparents, its session proves
+  // (`modules/translucencyVolume/translucencyVolumeArrival.test.ts`).
+  assert.ok(!read('../../frame/render/preLight.ts').includes("'beforeSky'"))
   const frame = read('../../frame/render/surfaceLighting.ts')
   const inFrame = (call: string) =>
     frame.indexOf(call, frame.indexOf('export function encodeSurfaceLighting'))
