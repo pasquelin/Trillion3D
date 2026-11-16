@@ -1,5 +1,6 @@
 import { readLightProfileSetting } from '../../../../sdk-core/src/contracts/lightProfileOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { lightProfileAtlasAsked } from '../../diagnostic/views/wanted.ts'
 import {
   LIGHT_PROFILE_BLIT_PASS,
   LIGHT_PROFILE_DEBUG_PASS,
@@ -67,10 +68,7 @@ export function encodeLightProfileDebug(
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
 ) {
-  const asked =
-    readLightProfileSetting(rt, 'lightProfileAtlasDebug') ||
-    rt.run.diagnostic === 'light-profile-atlas'
-  if (!asked) return disposeLightProfileDebug(rt)
+  if (!lightProfileAtlasAsked(rt)) return void disposeLightProfileDebug(rt)
   const atlas = rt.lights.lightProfile?.atlas.debugFigures()
   if (!atlas) return
   overlay.encode(rt, device, encoder, cam, ({ width, shown, picture, upload }) => {

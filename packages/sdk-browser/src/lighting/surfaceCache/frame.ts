@@ -13,7 +13,6 @@ import {
   SURFACE_CACHE_RULES,
   type SurfaceCacheSettings,
 } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
-import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
 import { resolveSurfaceCacheSettings } from '../../../../sdk-core/src/lighting/surfaceCache/levelSettings.ts'
 import type { SurfaceCacheFrameMetrics } from '../../../../sdk-core/src/contracts/surfaceCacheMetrics.ts'
 import {
@@ -75,7 +74,7 @@ import { atlasCompression } from './compress.ts'
 import { createCaptureKernels, type CaptureKernels, type CaptureSettings } from './copy.ts'
 import { createAtlasViewer, type AtlasViewer } from './debug.ts'
 import { ATLAS_VIEWS } from './debugWgsl.ts'
-import { sceneDebugOf, sceneDebugShown } from './sceneDebug/views.ts'
+import { sceneDebugAsked } from './sceneDebug/views.ts'
 import { createSurfaceFeedback, type SurfaceFeedback } from './feedbackBuffer.ts'
 import { createGpuDrivenUpdate, type GpuDrivenUpdate } from './gpuDriven.ts'
 import {
@@ -279,10 +278,6 @@ const NO_WORK = { captured: 0, copied: 0, refreshed: 0, waiting: 0 } as const
 /** The atlas view the diagnostic mode `mode` shows, by its code in `ATLAS_VIEWS`; none for any other. */
 const atlasViewOf = (mode: string): number | undefined =>
   (ATLAS_VIEWS as Record<string, number | undefined>)[mode]
-
-/** Whether a debug view drawn over the image (`sceneDebug/views.ts`) is asked, by its mode or by the settings of the last image: the cache is kept up for it. */
-const sceneDebugAsked = (settings: Parameters<typeof sceneDebugOf>[0], mode: DiagnosticMode) =>
-  sceneDebugShown(sceneDebugOf(settings, mode))
 
 /** Asks for the surface cache for the image to come: a pass that reads it calls it each image, before
  *  the surface cache's own encode. A session with no cards in its cache makes none. */

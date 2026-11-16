@@ -87,47 +87,59 @@ const isSceneMode = (mode: number) => isTableMode(mode) || VISUALIZE_SCENE_ALIAS
 
 /** The mode the scene view draws for the setting `setting`: its own where it is one, else the scene. */
 const sceneModeOf = (setting: number) =>
-  isTableMode(setting) && setting > 0 ? setting : VISUALIZE_MODE.scene
+  setting > 0 && isTableMode(setting) ? setting : VISUALIZE_MODE.scene
 
-/** The views to show: each the setting names or the diagnostic mode `mode` names. */
-export const probeDebugOf = (values: ProbeDebugValues, mode: DiagnosticMode): ProbeDebug => ({
-  radianceCacheStats: values.screenProbeRadianceCacheStats || mode === 'radiance-cache-stats',
-  gatherCounters: values.screenProbeGatherDebug || mode === 'screen-probe-gather-debug',
-  tileStats: values.screenProbeTileDebugMode || mode === 'screen-probe-tile-stats',
-  placement:
+/** `into` holding the views to show but the cursor: each the setting names or the diagnostic mode
+ *  `mode` names. */
+function fillProbeDebug<T extends Omit<ProbeDebug, 'cursor'>>(
+  into: T,
+  values: ProbeDebugValues,
+  mode: DiagnosticMode,
+) {
+  into.radianceCacheStats = values.screenProbeRadianceCacheStats || mode === 'radiance-cache-stats'
+  into.gatherCounters = values.screenProbeGatherDebug || mode === 'screen-probe-gather-debug'
+  into.tileStats = values.screenProbeTileDebugMode || mode === 'screen-probe-tile-stats'
+  into.placement =
     mode === 'screen-probe-placement'
       ? 1
-      : (values.screenProbeGatherDebugProbePlacement as ProbeDebug['placement']),
-  traces: values.screenProbeGatherVisualizeTraces || mode === 'screen-probe-traces',
-  tracesFrozen: values.screenProbeGatherVisualizeTracesFreeze,
+      : (values.screenProbeGatherDebugProbePlacement as ProbeDebug['placement'])
+  into.traces = values.screenProbeGatherVisualizeTraces || mode === 'screen-probe-traces'
+  into.tracesFrozen = values.screenProbeGatherVisualizeTracesFreeze
   // The pass of the reference that draws the rays with the triangle pipeline writes the light into the image before its composition, which tone maps it like the surfaces.
-  tracesDepthTested: !values.visualizeUseShaderPrintForTraces,
-  tracesTonemapped: !values.visualizeUseShaderPrintForTraces || values.visualizeToneMap,
-  reflectionTraces: values.reflectionVisualizeTraces || mode === 'reflection-traces',
-  materialProperties: mode === 'material-properties',
-  radianceProbes:
+  into.tracesDepthTested = !values.visualizeUseShaderPrintForTraces
+  into.tracesTonemapped = !values.visualizeUseShaderPrintForTraces || values.visualizeToneMap
+  into.reflectionTraces = values.reflectionVisualizeTraces || mode === 'reflection-traces'
+  into.materialProperties = mode === 'material-properties'
+  into.radianceProbes =
     mode === 'radiance-cache-probes'
       ? 1
-      : (values.radianceCacheVisualize as ProbeDebug['radianceProbes']),
-  radianceProbeRadius: values.radianceCacheVisualizeRadiusScale * RADIANCE_PROBE_RADIUS,
-  radianceProbeLevel: values.radianceCacheVisualizeClipmapIndex,
-  sceneVisualization:
+      : (values.radianceCacheVisualize as ProbeDebug['radianceProbes'])
+  into.radianceProbeRadius = values.radianceCacheVisualizeRadiusScale * RADIANCE_PROBE_RADIUS
+  into.radianceProbeLevel = values.radianceCacheVisualizeClipmapIndex
+  into.sceneVisualization =
     mode === 'scene-visualization' ||
-    (values.visualizeMode > 0 && isSceneMode(values.visualizeMode)),
-  sceneMode: sceneModeOf(values.visualizeMode),
-  sceneSurfaceCacheFeedback: values.visualizeSurfaceCacheFeedback,
-  sceneTraceRadianceCache: values.visualizeSceneTraceRadianceCache,
-  sceneHiRes: values.visualizeHiResSurface,
-  sceneMinTrace: values.visualizeMinTraceDistance,
-  sceneMaxTrace: values.visualizeMaxTraceDistance,
-  sceneHardware: values.visualizeHardwareRayTracing,
-  sceneCulling: values.visualizeCullingMode,
-  sceneToneMap: values.visualizeToneMap,
-  cursor: [values.debugCursorX, values.debugCursorY],
-})
+    (values.visualizeMode > 0 && isSceneMode(values.visualizeMode))
+  into.sceneMode = sceneModeOf(values.visualizeMode)
+  into.sceneSurfaceCacheFeedback = values.visualizeSurfaceCacheFeedback
+  into.sceneTraceRadianceCache = values.visualizeSceneTraceRadianceCache
+  into.sceneHiRes = values.visualizeHiResSurface
+  into.sceneMinTrace = values.visualizeMinTraceDistance
+  into.sceneMaxTrace = values.visualizeMaxTraceDistance
+  into.sceneHardware = values.visualizeHardwareRayTracing
+  into.sceneCulling = values.visualizeCullingMode
+  into.sceneToneMap = values.visualizeToneMap
+  return into
+}
+
+/** The views to show: each the setting names or the diagnostic mode `mode` names. */
+export function probeDebugOf(values: ProbeDebugValues, mode: DiagnosticMode): ProbeDebug {
+  const view = fillProbeDebug({} as ProbeDebug, values, mode)
+  view.cursor = [values.debugCursorX, values.debugCursorY]
+  return view
+}
 
 /** Whether any probe view is shown. */
-export const probeDebugShown = (view: ProbeDebug) =>
+export const probeDebugShown = (view: Omit<ProbeDebug, 'cursor'>) =>
   view.radianceCacheStats ||
   view.gatherCounters ||
   view.tileStats ||
@@ -137,6 +149,15 @@ export const probeDebugShown = (view: ProbeDebug) =>
   view.materialProperties ||
   view.radianceProbes > 0 ||
   view.sceneVisualization
+
+/** The views `probeDebugAsked` reads, filled again at each ask: none of it leaves the ask. */
+const asked = {} as Omit<ProbeDebug, 'cursor'>
+
+/** Whether any probe view is shown by `values` or the mode `mode`, read without making a record
+ *  (the scene view's modes are looked up only where its setting names one): what the debug views'
+ *  row wants (`../../../diagnostic/views/wanted.ts`), each image. */
+export const probeDebugAsked = (values: ProbeDebugValues, mode: DiagnosticMode) =>
+  probeDebugShown(fillProbeDebug(asked, values, mode))
 
 /** The words the probes' readback holds: the count of adaptive probes, then the integration's tile buffer from the arguments of each mode to its counts. */
 export const PROBE_COUNTER_WORDS = 1 + INTEGRATE_TILE_COUNTS_AT + INTEGRATE_TILE_MODE_COUNT

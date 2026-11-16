@@ -23,7 +23,6 @@ import { VSM_PROJECTION_RECORD_BYTES } from './constants.ts'
 import type { VsmFrame } from './frame/vsmProject.ts'
 import { STORAGE } from './render/renderLists.ts'
 import { vsmFeedbackWords } from './render/renderParamsWgsl.ts'
-import { showsClusterStats } from './debug/clusterStats.ts'
 import { vsmFrameParity, vsmFrameSetHeld, vsmPerFrameSet } from './resources.ts'
 import type { VsmPerFrameSet, VsmResources } from './resources.ts'
 import {
@@ -40,6 +39,16 @@ import {
 /** Whether the settings ask the throttle: a time budget or a load budget above 0. */
 export const vsmThrottled = (shadows: ShadowValues) =>
   shadows.shadowDynamicResolutionTimeBudgetMs > 0 || shadows.shadowDynamicResolutionLoadBudget > 0
+
+/**
+ * @internal Whether the stats sections `sections` (`shadowShowStats`) hold the clusters': `all` or `1` every section, `basic` the basic ones alone, else a comma-separated list of section
+ * names, read without regard to case (`vsmCountsClusters`, which the clusters table drawn over the image reads too, `debug/clusterStats.ts`).
+ */
+export function showsClusterStats(sections: string) {
+  const text = sections.trim().toLowerCase()
+  if (text === 'all' || text === '1') return true
+  return text.split(',').some((name) => name.trim() === 'clusters')
+}
 
 /** Whether the settings show the clusters each map draws (`shadowShowStats`): the throttle's buffers then count them, its kernels running only when it is asked. */
 export const vsmCountsClusters = (shadows: ShadowValues) =>

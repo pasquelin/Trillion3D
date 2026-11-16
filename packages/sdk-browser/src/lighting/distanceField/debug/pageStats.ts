@@ -8,6 +8,7 @@ import { computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../gpu/core/readbackRing.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { globalReadLayoutEntries } from '../view.ts'
 import {
   PAGE_STATS_ENTRIES,
@@ -101,14 +102,15 @@ function stateOf(rt: object, device: GPUDevice) {
   return state
 }
 
-/** Gives the text, the buffer and the readback of a runtime back. */
-export function disposePageStats(rt: object) {
+/** Gives the text, the buffer and the readback of a runtime back, the buffer retired with the
+ *  image that may still name it; whether it held them. */
+export function disposePageStats(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
   const state = states.get(rt)
-  if (!state) return
+  if (!state) return false
   state.overlay.dispose()
   state.ring.destroy()
-  state.stats.destroy()
-  states.delete(rt)
+  retireOrDestroy(rt.gpu.device, state.stats)
+  return states.delete(rt)
 }
 
 /** After the frame's submit: the copy of the words, which lands a few frames late. */
@@ -129,7 +131,7 @@ export function encodeGlobalFieldStats(
   const res = frame?.scene.field.resources
   const { displayView, displaySize } = rt.gpu
   if (!frame?.settings.globalDistanceFieldDebugShowStats || !res || !displayView)
-    return disposePageStats(rt)
+    return void disposePageStats(rt)
   const { pages, totals } = programs(device)
   const pagesPipeline = pages.get(),
     totalsPipeline = totals.get()

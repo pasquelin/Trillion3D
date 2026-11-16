@@ -93,7 +93,7 @@ const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice): DebugState => {
   return state
 }
 
-/** Gives the passes of a runtime's surface cache debug views back. */
+/** Gives the passes of a runtime's surface cache debug views back; whether it held them. */
 export function disposeSceneDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
   state?.text.dispose()
@@ -108,7 +108,7 @@ export function disposeSceneDebug(rt: WebgpuPagesRuntime) {
   state?.material?.dispose()
   state?.history?.dispose()
   state?.cursorCard?.dispose()
-  states.delete(rt)
+  return states.delete(rt)
 }
 
 /** Requests mapping of the header, once the frame that copied it is submitted. */
@@ -295,7 +295,8 @@ export function encodeSceneDebug(
   const cacheView = surface && sceneDebugOf(surface.settings, rt.run.diagnostic)
   const probeView = probeDebugOf(screenProbeSettingsOf(rt).values, rt.run.diagnostic)
   const cacheShown = !!cacheView && sceneDebugShown(cacheView)
-  if (!(cacheShown || probeDebugShown(probeView)) || !gpu.displayView) return disposeSceneDebug(rt)
+  if (!(cacheShown || probeDebugShown(probeView)) || !gpu.displayView)
+    return void disposeSceneDebug(rt)
   const state = stateOf(rt, device)
   state.text.begin(cam)
   // The scene replaces the image, so it is drawn first and the other views lie over it.

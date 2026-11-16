@@ -1,6 +1,4 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
-import { translucencyVolumeDebugSubmitted } from '../../lighting/translucency/debug.ts'
-import { sceneDebugSubmitted } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
 import { slotsSubmitted } from '../slots/run.ts'
 import { oitDebugSubmitted } from '../../blend/oit/oitDebug.ts'
 import { oitSubmitted } from '../../blend/oit/oitResources.ts'
@@ -245,7 +243,8 @@ function settleFrameSelection(timing: WebgpuPagesCore['timing'], submitted: bool
  *  harmonics, the exposure it left (`../../post/exposure/meter.ts`), the particles' live counts
  *  (`../../modules/particles/gpu/poolCount.ts`), the reflections' counters
  *  (`../../lighting/reflections/census.ts`), the shadow pages and what the pass slots' code copied
- *  (`slotsSubmitted`), the sampled lighting's debug counts among it. */
+ *  (`slotsSubmitted`), the sampled lighting's debug counts and the debug views' readbacks among
+ *  it. */
 function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   rt.vis.voxelSteps?.submitted()
   rt.vis.gpuRaster?.tessellation?.losses.submitted()
@@ -257,9 +256,7 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   rt.gpu.exposure?.submitted()
   rt.gpu.particles?.submitted()
   cardCaptureSubmitted(rt.run)
-  translucencyVolumeDebugSubmitted(rt)
   slotsSubmitted(rt)
-  sceneDebugSubmitted(rt)
   hzbOcclusionSubmitted(rt)
   vsmSubmitted(rt)
   oitDebugSubmitted(rt)

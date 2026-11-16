@@ -153,4 +153,50 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/hair/debugLinesWgsl.js',
     ],
   },
+  {
+    // The debug views drawn over the composed image that belong to no module behind a row of its
+    // own, fetched with their family (`diagnostic/views/debugViewsCode.ts`) by the first image that
+    // asks one: the shadow casters' boxes and colours, the clipmap in virtual space and its
+    // statistics, the clusters' table, the sorted translucency's figures, the clouds' maps, the
+    // light grid, the translucency volume's table, the global field's page statistics, the two
+    // atlases and the overlay they share, the surface cache's and the probes' views.
+    name: 'the debug views over the image',
+    under: [
+      'sdk-browser/src/diagnostic/views/',
+      'sdk-browser/src/lighting/shadows/vsm/debug/casterBounds.js',
+      'sdk-browser/src/lighting/shadows/vsm/debug/casterColor.js',
+      'sdk-browser/src/lighting/shadows/vsm/debug/clipmapStats.js',
+      'sdk-browser/src/lighting/shadows/vsm/debug/clipmapVirtual.js',
+      'sdk-browser/src/lighting/shadows/vsm/debug/clusterStats.js',
+      'sdk-browser/src/blend/oit/oitDebugView.js',
+      'sdk-browser/src/frame/render/encodeCloudShadowDebug.js',
+      'sdk-browser/src/modules/sky/clouds/shadowDebugWgsl.js',
+      'sdk-browser/src/lighting/tiles/debug/',
+      'sdk-browser/src/lighting/translucency/debug.js',
+      'sdk-browser/src/lighting/distanceField/debug/',
+      'sdk-browser/src/lighting/rectLightAtlas/debug.js',
+      'sdk-browser/src/lighting/rectLightAtlas/debugWgsl.js',
+      'sdk-browser/src/lighting/lightProfile/debug.js',
+      'sdk-browser/src/lighting/lightProfile/debugWgsl.js',
+      'sdk-browser/src/lighting/debugOverlay.js',
+      'sdk-browser/src/lighting/surfaceCache/sceneDebug/',
+    ],
+    // Their row and what decides it, which the renderer reads while the code is absent
+    // (`diagnostic/views/engine.ts`, `wanted.ts`), with the surface cache's and the probes'
+    // choices of a view it reads (`views.ts`, `probeTables.ts`), which the cache's own upkeep and
+    // its scene trace read too (`hardware/wants.ts`); the eye's mark the lights draw
+    // (`eyeMarker.ts`); and the lines' sink the translucency volume's spheres, drawn into the lit
+    // image, write through (`gpuLines.ts`). The shadow maps' views of what the projection drew
+    // (`lighting/shadows/vsm/debug/visualizeView.ts`) are no part of the group: a census shape
+    // draws one.
+    held: [
+      'sdk-browser/src/diagnostic/views/engine.js',
+      'sdk-browser/src/diagnostic/views/wanted.js',
+      'sdk-browser/src/lighting/surfaceCache/sceneDebug/views.js',
+      'sdk-browser/src/lighting/surfaceCache/sceneDebug/probeTables.js',
+      'sdk-browser/src/lighting/surfaceCache/sceneDebug/hardware/wants.js',
+      'sdk-browser/src/lighting/surfaceCache/sceneDebug/eyeMarker.js',
+      'sdk-browser/src/lighting/surfaceCache/sceneDebug/gpuLines.js',
+    ],
+  },
 ]
