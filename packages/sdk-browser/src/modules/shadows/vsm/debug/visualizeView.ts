@@ -18,6 +18,7 @@ import { modeConstant, VSM_VISUALIZE_RAY_COLOR_WGSL } from '../projection/visual
 import { vsmMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { vsmGrayscale } from '../../../../lighting/shadows/vsm/debug/pageColorWgsl.ts'
 import { vsmVisualizeStateOf } from '../projection/visualizePass.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 import {
   disposeVsmVisualizeView,
   visualizeViewStates,
@@ -70,17 +71,23 @@ const LEGENDS: Readonly<Record<string, readonly (readonly [string, number])[]>> 
   ],
 }
 const CACHED_KEPT: readonly [string, number] = ['Cached', debugColor(0, 1, 0)]
+/** The title's colour. */
+const TITLE_COLOR = debugColor(1, 1, 1)
 const CACHED_REDRAWN: readonly (readonly [string, number])[] = [
   ['All Invalidated', debugColor(1, 0, 0)],
   ['Dynamic Invalidated', debugColor(0, 0, 1)],
   ['Force cached', debugColor(0.75, 1, 0)],
 ]
 
-/** @internal The legend of the cached-page view: the kept pages are drawn for one light or where only they are asked, the others unless only the kept are. */
-export const cachedPageLegend = (oneLight: boolean, cachedOnly: boolean) => [
-  ...(oneLight || cachedOnly ? [CACHED_KEPT] : []),
-  ...(cachedOnly ? [] : CACHED_REDRAWN),
-]
+const CACHED_ONLY: readonly (readonly [string, number])[] = [CACHED_KEPT]
+const CACHED_ALL: readonly (readonly [string, number])[] = [CACHED_KEPT, ...CACHED_REDRAWN]
+/** A view with no legend. */
+const NO_ENTRIES: readonly (readonly [string, number])[] = []
+
+/** @internal The legend of the cached-page view: the kept pages are drawn for one light or where only they are asked, the others
+ *  unless only the kept are. One of three lists made once. */
+export const cachedPageLegend = (oneLight: boolean, cachedOnly: boolean) =>
+  cachedOnly ? CACHED_ONLY : oneLight ? CACHED_ALL : CACHED_REDRAWN
 
 /** @internal The name of a view as the legend writes it: its words, capitalised. */
 export const viewTitle = (view: string) =>
@@ -89,6 +96,18 @@ export const viewTitle = (view: string) =>
     .split('-')
     .map((word) => word[0]!.toUpperCase() + word.slice(1))
     .join(' ')
+
+/** The view's parameters (`VizView`), written in place at each image, the overdraw scale a float among the words. */
+const paramWords = new Uint32Array(8)
+const paramFloats = new Float32Array(paramWords.buffer)
+
+/** The copy of the display image the view lays its grey over, its source, target and size written in place at each image and
+ *  their textures let go after it. */
+const copySource = frameRecord({ texture: undefined as unknown as GPUTexture })
+const copyTarget = frameRecord({ texture: undefined as unknown as GPUTexture })
+const copySize: [number, number] = [0, 0]
+/** The pass's one group, written in place at each image and let go after it. */
+const viewGroups: GPUBindGroup[] = frameRecord([])
 
 /**
  * THE VIRTUAL SHADOW MAP VIEWS (`virtual-shadow-map-shadow-factor` and the eight others, `VIRTUAL_SHADOW_MAP_VIEWS`), over the display image: what the projection of the frame drew
@@ -115,32 +134,33 @@ export function encodeVsmVisualizeView(
   if (!shown) return
   const state = viewStateOf(rt, device)
   if (!chainReady(state.pipeline)) return
-  const [width, height] = gpu.displaySize
+  // Read by index: a destructured pair walks an iterator, which the image would make.
+  const width = gpu.displaySize[0],
+    height = gpu.displaySize[1]
   const copy = displayCopyOf(state, device, width, height)
   const { request } = shown
   const vizSize = vsmVisualizeStateOf(vsm.res)!
   const one = request.light >= 0
   const layout = vsmMapSettings(rt).shadows.shadowVisualizeLayout
-  const words = new Uint32Array([
-    width,
-    height,
-    vizSize.width,
-    vizSize.height,
-    layout,
-    request.mode,
-    one ? 1 : 0,
-    0,
-  ])
-  new Float32Array(words.buffer)[7] = request.overdrawScale
-  device.queue.writeBuffer(state.params, 0, words)
-  encoder.copyTextureToTexture({ texture: gpu.displayTexture }, { texture: copy }, [width, height])
-  drawScreenPass(encoder, PASS, state.pipeline.get()!, gpu.displayView, [
-    screenPassGroup(device, state.pipeline.get()!, [
-      { buffer: state.params },
-      copy.createView(),
-      shown.view,
-    ]),
-  ])
+  paramWords[0] = width
+  paramWords[1] = height
+  paramWords[2] = vizSize.width
+  paramWords[3] = vizSize.height
+  paramWords[4] = layout
+  paramWords[5] = request.mode
+  paramWords[6] = one ? 1 : 0
+  paramFloats[7] = request.overdrawScale
+  device.queue.writeBuffer(state.params, 0, paramWords)
+  copySource.texture = gpu.displayTexture
+  copyTarget.texture = copy
+  copySize[0] = width
+  copySize[1] = height
+  encoder.copyTextureToTexture(copySource, copyTarget, copySize)
+  copySource.texture = copyTarget.texture = undefined as never
+  const pipeline = state.pipeline.get()!
+  viewGroups[0] = viewGroup(state, device, pipeline, shown.view)
+  drawScreenPass(encoder, PASS, pipeline, gpu.displayView, viewGroups)
+  viewGroups[0] = undefined as never
   // The title, with the light shown, and the legend of the view, at the lower left of the region the view covers.
   const lightName = one ? vsm.plan?.projected[request.light]?.id : undefined
   const legend = legendOf(diagnostic, one, request.cachedOnly, lightName)
@@ -168,8 +188,8 @@ function viewStateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return state
 }
 
-/** The copy of the display image the view lays its grey over, made again where the display's size
- *  moved, the old one retired. */
+/** The copy of the display image the view lays its grey over, and its view, made again where the
+ *  display's size moved, the old one retired. */
 function displayCopyOf(state: ViewState, device: GPUDevice, width: number, height: number) {
   if (state.copy?.width !== width || state.copy.height !== height) {
     if (state.copy) retire(device, state.copy)
@@ -179,23 +199,55 @@ function displayCopyOf(state: ViewState, device: GPUDevice, width: number, heigh
       format: DISPLAY_FORMAT,
       usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
     })
+    state.copyView = state.copy.createView()
   }
   return state.copy
 }
 
-/** The view's title, with the name of the light it shows, and its legend's entries. */
-function legendOf(
+/** The pass's group over the parameters, the copy of the image and the view the projection drew
+ *  (`shown`): the one the state holds, made again where the pipeline or a view moved. */
+function viewGroup(
+  state: ViewState,
+  device: GPUDevice,
+  pipeline: GPURenderPipeline,
+  shown: GPUTextureView,
+) {
+  const copy = state.copyView!
+  const { bound } = state
+  if (bound?.pipeline === pipeline && bound.copy === copy && bound.shown === shown)
+    return bound.group
+  const group = screenPassGroup(device, pipeline, [{ buffer: state.params }, copy, shown])
+  state.bound = { pipeline, copy, shown, group }
+  return group
+}
+
+/** The legend the view writes (`legendOf`), the one record every image writes in place: its title made again only where the
+ *  view or the light it shows moved. */
+const legend = {
+  diagnostic: '',
+  light: undefined as string | undefined,
+  title: '',
+  entries: NO_ENTRIES,
+}
+
+/** @internal The view's title, with the name of the light it shows, and its legend's entries, written into `legend`. */
+export function legendOf(
   diagnostic: string,
   one: boolean,
   cachedOnly: boolean,
   lightName: string | undefined,
 ) {
-  const title = viewTitle(diagnostic)
-  const entries =
+  if (legend.diagnostic !== diagnostic || legend.light !== lightName) {
+    const title = viewTitle(diagnostic)
+    legend.title = lightName ? `${title} (${lightName})` : title
+    legend.diagnostic = diagnostic
+    legend.light = lightName
+  }
+  legend.entries =
     diagnostic === 'virtual-shadow-map-cached-page'
       ? cachedPageLegend(one, cachedOnly)
-      : (LEGENDS[diagnostic] ?? [])
-  return { title: lightName ? `${title} (${lightName})` : title, entries }
+      : (LEGENDS[diagnostic] ?? NO_ENTRIES)
+  return legend
 }
 
 /** The view's title and its legend's entries, written from `top` down over `target`. */
@@ -209,7 +261,10 @@ function drawLegend(
   top: number,
 ) {
   overlay.begin(cam)
-  overlay.lines.text(title, 8, top - TEXT_LINE, debugColor(1, 1, 1))
-  entries.forEach(([label, color], at) => overlay.lines.text(label, 8, top + at * TEXT_LINE, color))
+  overlay.lines.text(title, 8, top - TEXT_LINE, TITLE_COLOR)
+  for (let at = 0; at < entries.length; at++) {
+    const entry = entries[at]!
+    overlay.lines.text(entry[0], 8, top + at * TEXT_LINE, entry[1])
+  }
   overlay.encode(encoder, target, size, cam)
 }
