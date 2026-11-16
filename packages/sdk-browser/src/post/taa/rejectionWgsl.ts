@@ -494,7 +494,7 @@ const flickerReadText = (rows: LaneRows) => ` var flick:Flicker;
  *  precision, the one rounding of each the comparison's error counts (`guideErrorWgsl`). */
 const historiesText = (
   rows: LaneRows,
-  { F, V3, V4, cast, bounded }: RejectionTypes,
+  { V3, V4, cast, bounded }: RejectionTypes,
 ) => ` // The histories, the rejection's input and both in the measurement space.
  let resurrecting=RESURRECTION&&view.resurrection.x!=0.0;
  var guide:array<vec4f,${rows}>;var other:array<vec4f,${rows}>;var blurIn:Px;
