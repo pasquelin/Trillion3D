@@ -1,0 +1,116 @@
+// The temporal filter of the screen probes run in JavaScript (`probeFilterWgsl.ts`, `shaderRun`), as the tests of the integration and
+// of the probes' memory by direction read it: its program over probes of eight texels a side, the wall probe it filters, the draws a
+// run's noise is taken from, and the run of one texel amid the last image's probes (`filterAt`) with the history it should give.
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
+import { historyReads } from './probeHistory.fixture.ts'
+import { probeFilterShader } from './screen/probeFilterWgsl.ts'
+import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
+
+/** The texels a side of the probes' octahedra the filter runs over. */
+export const GATHER = 8
+/** The temporal filter of the probes' program, over probes of `GATHER` texels a side. */
+export const PROBE_FILTER = probeFilterShader(GATHER, [4, 2])
+
+/** The probe the filter runs on: on a wall toward +z, its point half a metre on, of depth `depth`, its surface moving at `speed`. */
+export const wallProbe = (depth: number, speed = 0) => ({
+  P: [0, 0, 0.5],
+  depth,
+  N: [0, 0, 1],
+  speed,
+  foliage: false,
+  hair: false,
+})
+
+/** A draw of [0, 1) a call, the same for the same seed (`Math.imul`: no double past 2^53). */
+export function draws(seed: number) {
+  let s = seed >>> 0
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 2 ** 32
+  }
+}
+
+/** The texel the filter is run on (`filterAt`): (3, 5) of the probe of the atlas’s first tile; its composite’s texel, the history’s
+ *  word of its code (the halved hit, `SP_DIRECTION_WORD`), and the dither the filter is handed. */
+export const FILTERED = [3, 5]
+export const FRESH = [0.31, 0.47, 0.83, 40]
+export const HIT_WORD = 20 * 16
+export const DITHER = 0.37
+/** A view that puts every point behind its eye: the clip’s `w` negative. */
+const BEHIND = builtins.mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1)
+
+/** How the filter is run (`filterAt`): the code of the images each probe round the point holds at the texel (none: no history), how
+ *  far off the probe’s plane the last image’s probe (2, 2) stands, a share of its depth, the image’s flags, the probe’s depth (none:
+ *  dead), its point behind the last image’s eye or off its view. */
+export type FilterDraw = {
+  held?: number
+  away?: number
+  flags?: number
+  depth?: number
+  behind?: boolean
+  off?: boolean
+}
+
+type Filter = { probeFilter: (id: number[]) => void }
+
+/** The shipped temporal filter of the probes run on texel `FILTERED` as `draw` says, the probe’s point standing in the last image
+ *  where `historyReads` puts it — amid that image’s probes (1, 1) to (2, 2), a 32nd of a tile short of (2, 2) —, each probe holding at
+ *  every texel its place and the texel’s rank in its octahedron: what it writes for the spatial filter and for the next image, and
+ *  the dithers it asks. */
+export function filterAt(draw: FilterDraw = {}) {
+  const { held = 6, away = 0.1, flags = SCREEN_PROBE_FLAGS.temporal, depth = 1 } = draw
+  const reads = historyReads(() => (held ? HIT_WORD + held : 0))
+  const probe = wallProbe(depth)
+  const composite = {}
+  const filtered = {}
+  const out = { filtered: [] as number[], history: [] as number[], dithers: [] as number[][] }
+  const { probeFilter } = shaderRun<Filter>(PROBE_FILTER, ['probeFilter'], {
+    ...reads,
+    sp: { ...reads.sp, mode: [0, 0, flags, 0] },
+    reflectionView: draw.behind
+      ? { ...reads.reflectionView, radianceViewProj: BEHIND }
+      : reads.reflectionView,
+    spMotionOf: () => ({ ndc: draw.off ? [2, 0] : [0, 0], speed: 0 }),
+    probePixels: [0],
+    composite,
+    filtered,
+    historyOut: {},
+    spProbeOrDead: () => probe,
+    spTargetDither: (texel: number[], salt: number) => {
+      out.dithers.push([...texel, salt])
+      return DITHER
+    },
+    textureLoad: (texture: object, at: number[]) => {
+      if (texture === composite) return FRESH
+      if (texture === reads.historyInfo && String(at) === '2,2') return [0, 0, 0.5 + away, 1]
+      const read = reads.textureLoad(texture, at)
+      if (texture === reads.historyRadiance) read[2] = (at[0]! % 8) + 8 * (at[1]! % 8)
+      return read
+    },
+    textureStore: (texture: object, _at: number[], value: number[]) => {
+      if (texture === filtered) out.filtered = value
+      else out.history = value
+    },
+  })
+  probeFilter([...FILTERED, 0])
+  return out
+}
+
+/** The last image’s uniform probes round where the point stood, each with its share of the read (`spCornerShare`): it stood a 32nd
+ *  of a tile short of (2, 2), at 31.5 / 16 tiles each way. */
+const NEAR = 31.5 / 16 - 1
+export const CORNERS = [
+  [1, 1, (1 - NEAR) * (1 - NEAR)],
+  [2, 1, NEAR * (1 - NEAR)],
+  [1, 2, (1 - NEAR) * NEAR],
+  [2, 2, NEAR * NEAR],
+]
+
+/** What the corners `read` hold at the filtered texel, weighed by their shares among them: their places, the texel’s rank. */
+export function historyOf(read: readonly number[][]) {
+  const weight = read.reduce((sum, corner) => sum + corner[2]!, 0)
+  const mean = (channel: number) =>
+    read.reduce((sum, corner) => sum + corner[channel]! * corner[2]!, 0) / weight
+  return [mean(0), mean(1), FILTERED[0]! + 8 * FILTERED[1]!]
+}
