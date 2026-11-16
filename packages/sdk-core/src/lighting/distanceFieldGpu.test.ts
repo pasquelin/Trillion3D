@@ -26,7 +26,6 @@ import { maxOf } from '../../../math/src/sequence/lists.ts'
 const f = Math.fround
 const BRICK_VOXELS = DISTANCE_FIELD_BRICK ** 3
 
-// No voxel of the grid lies on the ball's edges, where the sign of a voxel is a tie the kernel marks doubtful.
 const BALL = sphere(0.5, 24, 12)
 const bytes = (field: MeshDistanceField | undefined) =>
   field?.mips.map((mip) => [Array.from(mip.indirection), Array.from(mip.bricks)])

@@ -1,9 +1,9 @@
 import { distanceFieldDirections } from './distanceFieldSamples.ts'
-import { echoOfBits, type VoxelJob, type VoxelKernel } from './distanceFieldGpu.ts'
-import { cellOf, frameOf, gridOf, reached, volumeOf } from './distanceFieldGrid.ts'
-import { sceneOf, signedDistance } from './distanceFieldScene.ts'
-import { DISTANCE_FIELD_KERNEL_ECHO_SHIFT } from './distanceFieldKernel.ts'
+import type { VoxelJob, VoxelKernel } from './distanceFieldGpu.ts'
+import { cellOf, frameOf, gridOf, reached } from './distanceFieldGrid.ts'
+import { sceneOf } from './distanceFieldScene.ts'
 import type { Plan } from './distanceFieldPlan.ts'
+import { kernelField } from './distanceFieldVoxel.fixture.ts'
 
 /** The scene, grid, rays and bricks a build of `mesh` measures, as `buildDistanceField` makes them. */
 export function kernelPlanOf(
@@ -43,34 +43,21 @@ export const stubKernel = (
   doubleSided = false,
 ) => planKernel(kernelPlanOf(mesh, doubleSided), spoil)
 
-/** A kernel that measures as the device does the voxels of the build `plan` names, from the points it is sent: the distance in double
- *  precision at the point rounded to single, the echo of the point it read; `spoil` may drop or mislabel a voxel. */
+/** A kernel that measures as the device does the voxels of a build of the scene `plan` holds, from the scene words and points it is
+ *  sent: every step of the kernel's in single precision — the rays, their doubts, the sign, the echo of the point it read —, the nearest
+ *  triangle's distance in double precision at that point (`kernelField`); `spoil` may drop or mislabel a voxel. */
 export function planKernel(
-  { scene, grid, directions }: Plan,
+  { scene }: Pick<Plan, 'scene'>,
   spoil: Spoil = (_, value) => value,
 ): VoxelKernel {
-  const origin = [0, 1, 2].map((k) => 0.5 * (scene.low[k] + scene.high[k]))
-  const volumes = grid.mips.map((mip) => Float64Array.from(volumeOf(mip).flat()))
   return async (job: VoxelJob, land) => {
+    const field = kernelField(job.words, scene)
     const run = 700
     for (let first = 0; first < job.count; first += run) {
       const count = Math.min(run, job.count - first)
-      const items = job.points.subarray(4 * first, 4 * (first + count))
-      const bits = new Uint32Array(items.buffer, items.byteOffset, items.length)
       const results = new Uint32Array(2 * count)
-      const view = new Float32Array(results.buffer)
+      field(job.points.subarray(4 * first, 4 * (first + count)), results)
       for (let k = 0; k < count; k++) {
-        const mip = items[4 * k + 3]
-        const p = [0, 1, 2].map((a) => items[4 * k + a] + origin[a]) as [number, number, number]
-        const distance = signedDistance(
-          scene,
-          p,
-          grid.mips[mip].traceDistance,
-          directions,
-          volumes[mip],
-        )
-        view[2 * k] = distance
-        results[2 * k + 1] = (echoOfBits(bits, 4 * k) << DISTANCE_FIELD_KERNEL_ECHO_SHIFT) >>> 0
         const [d, s] = spoil(first + k, [results[2 * k], results[2 * k + 1]])
         results[2 * k] = d
         results[2 * k + 1] = s

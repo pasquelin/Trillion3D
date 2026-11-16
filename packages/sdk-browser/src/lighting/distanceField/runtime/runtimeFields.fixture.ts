@@ -12,6 +12,7 @@ import {
   finishDistanceField,
   prepareDistanceField,
 } from '../../../../../sdk-core/src/lighting/distanceFieldBuild.ts'
+import { boxTriangles } from '../../../placement/coplanar/coplanar.fixture.ts'
 import type { RuntimeFieldTasks } from './fieldLine.ts'
 
 /** A tetrahedron of `size` metres, four triangles wound outward. */
@@ -23,6 +24,13 @@ export function tetrahedron(size: number) {
 /** The tree rays walk over the tetrahedron of `size` metres. */
 export const treeOf = (size: number) =>
   rayTracingTreeOf(...(Object.values(tetrahedron(size)) as [number[], number[]]))!
+
+/** The tree rays walk over a box 50 cm wide standing on y = 0 (`boxTriangles`): its faces, edges and corners lie on voxel centres, as
+ *  every box's grid puts them. */
+export function boxTree() {
+  const { points, index } = boxTriangles(0.5)
+  return rayTracingTreeOf(points, index)!
+}
 
 export const root = (rayTracing?: ReturnType<typeof rayTracingTreeOf>): TrackedRoot => ({
   runtime: true,
@@ -46,7 +54,8 @@ export const tasksIn = (sides: boolean[] = []): RuntimeFieldTasks => ({
 export const dropping: VoxelKernel = async (job, land) =>
   land(0, new Uint32Array(2 * job.count).fill(0xffffffff))
 
-/** A kernel that measures the voxels of `tree`'s field as the device does (`planKernel`): the CPU measures again only those it doubts. */
+/** A kernel that measures the voxels of `tree`'s field as the device does, its rays and their doubts the kernel's (`planKernel`): the CPU
+ *  measures again only those it leaves in doubt. */
 export function measuring(tree: RayTracingTree, doubleSided: boolean) {
   const positions = treePositions(tree)
   return planKernel(planOf(positions, soupIndices(positions), { doubleSided })!)
