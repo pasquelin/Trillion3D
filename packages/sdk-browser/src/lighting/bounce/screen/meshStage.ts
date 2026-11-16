@@ -105,6 +105,8 @@ export interface MeshStageState {
   lists: [GPUBindGroup, GPUBindGroup] | undefined
   paramsGroup: GPUBindGroup | undefined
   identity: ReturnType<typeof createWebgpuBindIdentity>
+  /** The stage's run an image answers (`meshStageOf`), written over at each image: nothing made. */
+  readonly run: MeshStageRun
 }
 
 /** A view's meshes' stage state, none yet. */
@@ -114,6 +116,10 @@ export const newMeshStageState = (): MeshStageState => ({
   lists: undefined,
   paramsGroup: undefined,
   identity: createWebgpuBindIdentity(),
+  run: {
+    compact: { pipeline: undefined!, group: undefined!, list: undefined! },
+    trace: { pipeline: undefined!, group: undefined!, list: undefined! },
+  },
 })
 
 /**
@@ -126,7 +132,29 @@ export const wantsMeshStage = (
   traced: boolean,
 ) => sceneTraces && !traced && trace.enabled && trace.screenProbes
 
-/** What the grid is told of this image. */
+/** What the grid is told of an image, written over at each (`gridInputsOf`): the grid reads it at once. */
+const INPUTS: MeshGridInputs = {
+  depth: undefined!,
+  objects: undefined!,
+  image: {
+    view: undefined!,
+    extent: undefined!,
+    viewProjection: undefined!,
+    world: undefined!,
+    projection: undefined!,
+    near: 0,
+    far: 0,
+    perspective: false,
+    frame: 0,
+  },
+  settings: undefined!,
+  endDistance: 0,
+  traceDistance: 0,
+  // The view's scene detail (the radius threshold is divided by it): the full detail.
+  sceneDetail: 1,
+}
+
+/** What the grid is told of this image, in the one record written over (`INPUTS`): nothing made. */
 function gridInputsOf(
   rt: WebgpuPagesRuntime,
   viewProjection: ArrayLike<number>,
@@ -135,26 +163,23 @@ function gridInputsOf(
   settings: MeshDistanceFieldTraceSettings,
 ): MeshGridInputs {
   const { cam } = rt.run.gate
-  return {
-    depth,
-    objects,
-    image: {
-      view: rt.gpu.targetSize,
-      extent: rt.gpu.allocatedSize,
-      viewProjection,
-      world: cam.world,
-      projection: cam.projection,
-      near: cam.near,
-      far: cam.far,
-      perspective: cam.perspective !== 0,
-      frame: noiseFrame(rt) % 8,
-    },
-    settings,
-    endDistance: settings.endDistance,
-    traceDistance: settings.traceDistance,
-    // The view's scene detail (the radius threshold is divided by it): the full detail.
-    sceneDetail: 1,
-  }
+  const inputs = INPUTS,
+    { image } = inputs
+  inputs.depth = depth
+  inputs.objects = objects
+  image.view = rt.gpu.targetSize
+  image.extent = rt.gpu.allocatedSize
+  image.viewProjection = viewProjection
+  image.world = cam.world
+  image.projection = cam.projection
+  image.near = cam.near
+  image.far = cam.far
+  image.perspective = cam.perspective !== 0
+  image.frame = noiseFrame(rt) % 8
+  inputs.settings = settings
+  inputs.endDistance = settings.endDistance
+  inputs.traceDistance = settings.traceDistance
+  return inputs
 }
 
 /**
@@ -208,12 +233,12 @@ export function meshStageOf(
       ],
     })
   }
-  return {
-    compact: {
-      pipeline: kernel.compact.pipeline(),
-      group: state.paramsGroup,
-      list: state.lists[0],
-    },
-    trace: { pipeline: kernel.trace.pipeline(), group: state.group, list: state.lists[1] },
-  }
+  const { compact, trace } = state.run
+  compact.pipeline = kernel.compact.pipeline()
+  compact.group = state.paramsGroup
+  compact.list = state.lists[0]
+  trace.pipeline = kernel.trace.pipeline()
+  trace.group = state.group
+  trace.list = state.lists[1]
+  return state.run
 }
