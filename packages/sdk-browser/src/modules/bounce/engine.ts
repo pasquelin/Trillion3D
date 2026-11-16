@@ -14,7 +14,6 @@
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
-import { indirectSourceOf } from '../../lighting/bounce/screen/cast.ts'
 import { bounceAsked } from '../../frame/backend/state/bounce.ts'
 import { families } from '../../session/host/families.ts'
 import { bounceRuns } from './world/gate.ts'
@@ -46,13 +45,11 @@ export const bounceCodeRefused = () => families.bounce.resting()
 
 /** Whether the image would run the bounce's code: the module runs and the bounce is asked
  *  (`bounceAsked`, its code's readiness aside: its probes rigged, the screen probes cast, the
- *  irradiance field made), or the reservoirs gather its pixels, whose kernels compile from the first
- *  image whatever the bounce does (`encodeReservoirGather`). A superset of what the code draws: where
- *  it is false the code draws nothing, and the pre-light step tells the lighting the probes left it
- *  nothing (`leaveToSkyLight`) as their pass does. Read from the settings and the module's word
- *  alone, allocation-free. */
-const bounceWanted = (rt: WebgpuPagesRuntime) =>
-  bounceRuns(rt.context) && (bounceAsked(rt) || indirectSourceOf(rt) === 'reservoirs')
+ *  irradiance field made, the reservoirs' gather). A superset of what the code draws: where it is
+ *  false the code draws nothing, and the pre-light step tells the lighting the probes left it nothing
+ *  (`castNoProbes`) as their pass does. Read from the host's and the module's words alone,
+ *  allocation-free. */
+const bounceWanted = (rt: WebgpuPagesRuntime) => bounceAsked(rt)
 
 /** The bounce's code fetched as the preparation of the session `rt` starts, where the image would
  *  run it (`bounceWanted`): the code is on its way before the step whose frame entry rigs the
