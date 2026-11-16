@@ -21,7 +21,7 @@ import {
 } from '../../../../sdk-core/src/modules/sky/quality.ts'
 import { oitDebugAsked } from '../../blend/oit/oitDebug.ts'
 import { instrumentsRuns } from './world/gate.ts'
-import { showsClusterStats } from '../../lighting/shadows/vsm/throttle.ts'
+import { showsClusterStats } from '../../lighting/shadows/vsm/throttleRules.ts'
 import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import {
   PROBE_DEBUG_FIELDS,

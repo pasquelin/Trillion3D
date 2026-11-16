@@ -55,7 +55,8 @@ import {
   vsmSoftwarePipes,
 } from '../render/renderPipes.ts'
 import { vsmDescentPipes } from '../traversal/traversalPass.ts'
-import { vsmCountsClusters, vsmThrottled, vsmThrottleStages } from '../throttle.ts'
+import { vsmThrottleStages } from '../throttle.ts'
+import { vsmCountsClusters, vsmThrottled } from '../throttleRules.ts'
 import type { VsmLayout } from '../layout.ts'
 import {
   vsmRenderTiersDrawn,
