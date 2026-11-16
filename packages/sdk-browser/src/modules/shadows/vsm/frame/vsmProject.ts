@@ -62,7 +62,7 @@ import {
   type MaskDenoise,
 } from './maskContributors.ts'
 import { hairSurfaceShadow } from '../../../hair/engine.ts'
-import { beginPerLightFrame, type PerLightInputs } from '../projection/perLightPass.ts'
+import { beginPerLightFrame } from '../projection/perLightPass.ts'
 import {
   followVsmDescentPeak,
   noteVsmRequestSet,
@@ -128,7 +128,12 @@ import {
   vsmRecordCapacity,
 } from '../../../../lighting/shadows/vsm/constants.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
-import { projectionDenoise, projectionImage, type ProjectionImage } from './projectionImage.ts'
+import {
+  afterMasksOf,
+  projectionDenoise,
+  projectionImage,
+  type ProjectionImage,
+} from './projectionImage.ts'
 
 /** What a frame's VSM steps read: the engine, the device, the encoder, the camera, the projection
  *  the raster drew this image with (the TAA jitter in it, `taaRenderProjection`: the depth the
@@ -411,44 +416,6 @@ function translucentShadows(
   if (translucent) encodeObjectShadowDepths(rt, device, steps.apart(), translucent)
   contributors.length = 0
   if (translucent) contributors.push(objectShadowContributor(translucent))
-}
-
-/** A callback a light's layer of the mask takes once projected (`PerLightInputs.afterMask`). */
-type AfterMask = PerLightInputs['afterMask']
-
-/** The shadows other casters add to a light's layer, this frame's: the capsules', the first-person
- *  self shadow's and the rays', any absent, run in that order by one callback made with the record. */
-interface AfterMasks {
-  capsule: AfterMask
-  self: AfterMask
-  rays: AfterMask
-  readonly run: NonNullable<AfterMask>
-}
-
-/** Each frame's record of what is added to the layers (`afterMasksOf`), made once a view's frame. */
-const afterMasks = new WeakMap<VsmFrame, AfterMasks>()
-
-/** @internal The record of `frame`'s added shadows, written over at each frame: their callback the
- *  one made with it, none where none adds — where each frame chained them in closures of its own. */
-export function afterMasksOf(frame: VsmFrame, capsule: AfterMask, self: AfterMask, rays: AfterMask) {
-  let held = afterMasks.get(frame)
-  if (!held) {
-    const made: AfterMasks = {
-      capsule: undefined,
-      self: undefined,
-      rays: undefined,
-      run: (encoder, light, layer, rect) => {
-        made.capsule?.(encoder, light, layer, rect)
-        made.self?.(encoder, light, layer, rect)
-        made.rays?.(encoder, light, layer, rect)
-      },
-    }
-    afterMasks.set(frame, (held = made))
-  }
-  held.capsule = capsule
-  held.self = self
-  held.rays = rays
-  return capsule || self || rays ? held.run : undefined
 }
 
 /** The ranks, in the light buffer, of the context's lights, indexed as they are (`takePerLightPath`). */
