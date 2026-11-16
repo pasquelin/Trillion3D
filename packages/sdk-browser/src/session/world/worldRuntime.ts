@@ -108,7 +108,8 @@ async function grantedDevice(device: WorldDevice) {
  *  (`grantedDevice`). */
 async function worldReady({ device, switches, loading }: RuntimeNeeds) {
   await device.pending
-  // The first session opens once the quality is decided — the benchmark of an `auto` world runs here, never while frames are drawn — and the models are loaded, the two at once.
+  // The first session opens once the levels of its first image are written — an `auto` world's
+  // benchmark measures beside its frames, never waited for — and the models are loaded.
   await Promise.all([
     switches.decided(),
     (async () => {

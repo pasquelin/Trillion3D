@@ -85,7 +85,7 @@ export type CaseReading = Heard & {
 }
 
 /** When a world got there, in milliseconds from its creation: ready (`world.ready`), its first frame drawn (none before its
- *  session opened: the device's grant and benchmark, the programs its first image binds compiled), its image held. */
+ *  session opened: the device's grant and the kept benchmark result read, the programs its first image binds compiled), its image held. */
 type Timings = { ready?: number; firstFrame?: number; held?: number }
 
 /** Records in `ms` when `world` draws its first frame (`since` its creation), looked for every 20 ms; returns the watch's end. */

@@ -54,8 +54,7 @@ async function turns() {
   for (let turn = 0; turn < 3; turn++) await new Promise(setImmediate)
 }
 
-/** The delays of the timers armed while `make` runs: the wait for a benchmark is one
- *  (`qualityHardware.ts`). */
+/** The delays of the timers armed while `make` runs. */
 function timersArmedBy(make: () => void) {
   const armed: number[] = []
   const { setTimeout } = globalThis
@@ -74,7 +73,7 @@ function timersArmedBy(make: () => void) {
 test('a world refused as it is made holds nothing: refused before its device is asked, it reads no navigator.gpu and runs no benchmark; after, it gives back its share of the device and its hearing of the families’ refusals, and the next world once the last is gone asks the device anew', async (t) => {
   const asked = countedGpu(t)
   const hearing = familyRefusals.size
-  // Its preset, a group's level: under `auto`, its default, a world runs the benchmark as it is made.
+  // Its preset, a group's level: under `auto`, its default, a world looks for its benchmark as it is made.
   const early = [
     [{ preset: 'nope' as never }, /^Error: QUALITY_PRESET: no preset nope$/],
     [{ groups: { shadows: 'ultra' as never } }, /^Error: QUALITY_LEVEL: no level ultra$/],
@@ -84,12 +83,12 @@ test('a world refused as it is made holds nothing: refused before its device is 
     assert.deepEqual(
       timersArmedBy(() => assert.throws(make, refused)),
       [],
-      'no benchmark run',
+      'nothing armed',
     )
   }
   await turns()
   assert.deepEqual(asked, { reads: 0, adapters: 0 }, 'refused before its device is asked')
-  // A preset of its own: an `auto` world waits a minute for a benchmark on a device never granted.
+  // A preset of its own: an `auto` world would read its kept benchmark on a device never granted.
   const made = { interactive: false, quality: { preset: 'fine' } } as const
   const resolution = { ...made.quality, resolution: { mode: 'nope' as never } }
   assert.throws(() => createWorld(canvas(), { ...made, physics: { step: 0 } }), /physics\.step/)

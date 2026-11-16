@@ -33,7 +33,8 @@ type WorldBase = {
    *  what `Fields.settings` names one of by its name. */
   families: WorldFamilies
   quality: ReturnType<typeof createWorldQuality>['quality']
-  /** Settled once the quality is decided (`createWorldQuality`): the world's first session opens after it. */
+  /** Settled once the levels of the first image are written (`createWorldQuality`) — never after
+   *  a benchmark run: the world's first session opens after it. */
   decided(): Promise<void>
   apply(opened: MeasuredWorld, given: MeasuredWorldOptions): void
   /** Every family by rule resolved over the page and the preset, by field: what a session is

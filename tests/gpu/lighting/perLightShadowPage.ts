@@ -21,7 +21,7 @@ import {
   type Timeline,
 } from './perLightShadowReading.ts'
 
-/** The most frames a world is given to open its session: it opens once the quality is decided and the models are loaded, and a frame drawn before draws nothing. */
+/** The most frames a world is given to open its session: it opens once the levels of its first image are written and the models are loaded, and a frame drawn before draws nothing. */
 const OPENING_FRAMES = 1200
 
 /** The device of the world's session, once the first frames have opened it. */
