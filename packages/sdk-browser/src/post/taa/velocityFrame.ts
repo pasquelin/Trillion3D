@@ -4,7 +4,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
 import { bounceLitImage } from '../../lighting/bounce/screen/cast.ts'
 import { tessellationDrawable, tessellationWanted } from '../../visibility/tessellation/wanted.ts'
-import { programSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { firstImageShown, programSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { motionWanted } from '../../modules/effects/engine.ts'
 import {
   cameraSeen,
@@ -52,30 +52,26 @@ export const velocityOf = (
  *  or another. */
 const drawsVelocity = (rt: WebgpuPagesRuntime) => !!rt.gpu.temporal || readsVelocity(rt)
 
-/** The stage's program for images that draw displaced surfaces, where the image draws the stage:
- *  one of the programs the image's tessellation waits for (`followTessellationReady`); none else. */
-export const displacedVelocityProgram = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
-  drawsVelocity(rt)
-    ? velocityProgram(device, velocityWpo(rt.vis.rasters.offsets)).displaced
-    : undefined
-
 /** Asks the stage's programs, off the frame, once the image draws the stage (`drawsVelocity`): the
  *  frame is held on them, never compiling them. An image that draws displaced surfaces
  *  (`tessellationWanted`) asks the program that solves their flat points; any other the flat one.
- *  Where the image may tessellate but draws flat while its displaced programs are swapped in
- *  (`tessellationDrawable`), the flat one and the thin water's patch are swapped in, no
- *  frame held: the image's word holds no frame, and the water's texels are patched either way. */
+ *  The tessellation's word waits for none of the stage's programs (`followTessellationReady`): a
+ *  stage that starts drawing displaced surfaces after the session's first image swaps that program
+ *  and the thin water's patch in, no frame held, and draws with what landed until they land
+ *  (`velocityPass`). Where the image may tessellate but draws flat while its displaced programs are
+ *  swapped in (`tessellationDrawable`), the flat one and the water's patch are swapped in alike:
+ *  the image's word holds no frame, and the water's texels are patched either way. */
 export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!drawsVelocity(rt)) return
   const wpo = velocityWpo(rt.vis.rasters.offsets),
     displaced = tessellationWanted(rt)
-  if (displaced || !tessellationDrawable(rt)) {
+  if (displaced ? !firstImageShown(device) : !tessellationDrawable(rt)) {
     askVelocityProgram(device, displaced, wpo)
     return
   }
-  const { flat, water } = velocityProgram(device, wpo)
-  programSwapped(device, flat, rt.run.gate)
-  programSwapped(device, water, rt.run.gate)
+  const programs = velocityProgram(device, wpo)
+  programSwapped(device, displaced ? programs.displaced : programs.flat, rt.run.gate)
+  programSwapped(device, programs.water, rt.run.gate)
 }
 
 /** Asks the hair strands' patch of the stage's program (`askHairVelocityProgram`) where the

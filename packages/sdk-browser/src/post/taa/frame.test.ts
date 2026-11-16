@@ -189,13 +189,29 @@ test('an image that may tessellate but draws flat while its displaced programs a
     computePipelines
       .filter(({ compute }) => compute.entryPoint === 'surfaceVelocity')
       .map(({ compute }) => compute.constants)
-  // After the session's first image, a displaced surface joined: the image's word off while its
-  // set compiles (`followTessellationReady`).
+  // After the session's first image, a displaced surface joined: the image's word off while the
+  // displacement's own programs compile (`followTessellationReady`), which count none of the stage's.
   noteFirstImage(device)
   Object.assign(rt.vis.materialTable.displaced, { count: 1 })
   noteTessellating(rt, false)
   askVelocity(rt, device)
   assert.deepEqual(stages(), [undefined], 'the flat program compiles')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+})
+
+test('a velocity stage that starts after the first image on an image that draws displaced surfaces swaps its displaced program in, no frame held', () => {
+  const { rt, device, computePipelines } = runtime()
+  const stages = () =>
+    computePipelines
+      .filter(({ compute }) => compute.entryPoint === 'surfaceVelocity')
+      .map(({ compute }) => compute.constants)
+  // The session showed its first image, its displaced surfaces tessellated: the image's word on,
+  // its own programs landed (`followTessellationReady`), none of the stage's among them.
+  noteFirstImage(device)
+  Object.assign(rt.vis.materialTable.displaced, { count: 1 })
+  noteTessellating(rt, true)
+  askVelocity(rt, device)
+  assert.deepEqual(stages(), [{ DISPLACED: 1 }], 'the displaced program compiles')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
 })
 
