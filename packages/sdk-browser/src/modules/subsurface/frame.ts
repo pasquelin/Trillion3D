@@ -83,7 +83,8 @@ interface SubsurfaceScattering {
   /** The reading of the pixel under the debug cursor (`subsurfaceDebugPixel`), made when it is first asked. */
   pixel: ReturnType<typeof createSubsurfaceDebugPixel> | undefined
   readonly words: Float32Array<ArrayBuffer>
-  bytes: number
+  /** The bytes its textures, buffers and profile table hold, read from those it holds now. */
+  readonly bytes: number
   /** Its table, textures, buffers and pixel reading given back, each retired with the image that may still name it
    *  (`retire`): the next image that draws the pass makes them again. */
   dispose(): void
@@ -106,7 +107,9 @@ function createSubsurfaceScattering(device: GPUDevice): SubsurfaceScattering {
     groups: undefined,
     pixel: undefined,
     words: new Float32Array(new ArrayBuffer(SSS_PARAMS.words * 4)),
-    bytes: 0,
+    get bytes() {
+      return (state.view?.bytes ?? 0) + (state.table?.bytes ?? 0)
+    },
     dispose() {
       state.view?.dispose()
       retireDisposable(device, state.table)
@@ -114,7 +117,6 @@ function createSubsurfaceScattering(device: GPUDevice): SubsurfaceScattering {
       state.view = state.table = state.pixel = undefined
       state.groups = undefined
       state.valid = false
-      state.bytes = 0
     },
   }
   return state
@@ -218,10 +220,7 @@ function refreshProfileTable(
     return state.table
   retireDisposable(device, state.table)
   const { profiles, registeredRevision } = reading
-  const table = createProfileTable(device, profiles, registeredRevision, samplingChannel)
-  state.table = table
-  state.bytes = (state.view?.bytes ?? 0) + table.bytes
-  return table
+  return (state.table = createProfileTable(device, profiles, registeredRevision, samplingChannel))
 }
 
 /** Whether the image of `rt` scatters by the view's settings: the subsurface module runs (`subsurfaceRuns`), the settings' switch and
@@ -287,7 +286,6 @@ export function encodeSubsurfaceScattering(
   const view = ensureSubsurfaceView(state, device, spec)
   state.refusal = view ? undefined : { key: spec.key, bytes: subsurfaceViewBytes(spec) }
   if (!view) return
-  state.bytes = view.bytes + (state.table?.bytes ?? 0)
   fillImage(rt, state, cam, shape.half, spec.sub, spec.mips)
   writeSubsurfaceParams(state.words, settings, shape.checker && settings.neighborValidation, image)
   device.queue.writeBuffer(view.buffers.params, 0, state.words)
