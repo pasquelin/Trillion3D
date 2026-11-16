@@ -6,7 +6,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { drawScreenPass, screenPassPipeline, screenPassReady } from '../../diagnostic/see/screenPass.ts'
 import { createTextOverlay, TEXT_LINE } from '../../diagnostic/see/textOverlay.ts'
-import { DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
+import { DEBUG_COLORS, type DebugLines } from '../../diagnostic/see/debugLines.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
@@ -75,6 +75,16 @@ const entryString = (index: number, p: SubsurfaceProfile) =>
   `BoundaryColorBleeding=${triple(p.boundaryColorBleed)}, TransmissionTintColor=${triple(p.transmissionTintColor)}, ` +
   (p.implementation === 'importanceSampling' ? 'AFIS' : 'Separable')
 
+/** The line each profile was last listed by, with its number: made again only where its number moved. */
+const listed = new WeakMap<SubsurfaceProfile, { index: number; line: string }>()
+
+/** The line `profile` is listed by as the `index`th (`entryString`), made once while it keeps it. */
+function listedLine(index: number, profile: SubsurfaceProfile) {
+  let held = listed.get(profile)
+  if (held?.index !== index) listed.set(profile, (held = { index, line: entryString(index, profile) }))
+  return held.line
+}
+
 /** Each view's text of the debug views (`viewState`), made by its first image that shows one on the device it is drawn with: given back,
  *  retired with the image that may still name it, once the view shows none, is let go (`PassSlotCode.releaseView`) or the module
  *  stops. */
@@ -83,47 +93,88 @@ export const subsurfaceTexts = viewState<{
   readonly device: GPUDevice
 }>(({ text, device }) => text.dispose(device))
 
-/** Writes the table of the pixel the debug cursor points at, from the pixel (50, 50): what the kernel found of its lighting and its recombine. */
+/** A row's name as the table writes it, padded to its column: made once, read at every image. */
+const named = (name: string) => `${name.padEnd(18)}: `
+const ROW = {
+  coordinate: named('Coordinate'),
+  format: named('Format'),
+  combined: named('CombinedColor'),
+  luminance: named('CombinedLuminance'),
+  alpha: named('SceneColor.a'),
+  diffuse: named('Diffuse'),
+  specular: named('Specular'),
+  profile: named('ProfileId'),
+  baseColour: named('StoredBaseColor'),
+  tint: named('Tint'),
+  lerp: `${named('LerpFactor')}${(1).toFixed(4)}`,
+  scattered: named('SSSColor (blur)'),
+  scatteredLight: named('SSS Diffuse'),
+  scatteredSpecular: named('SSS Specular'),
+  final: named('Final'),
+  rgba: `${named('Format')}RGBA`,
+  rgb: `${named('Format')}RGB`,
+}
+
+/** What the table holds between two images: no reading. */
+const NO_READING = new Float32Array(0)
+
+/** The table being written: the text it goes to, the pixel's reading and the line it is at — one
+ *  record, written in place by each image that shows it. */
+const table = { lines: undefined as unknown as DebugLines, found: NO_READING, line: 0 }
+
+/** `text` on the table's next line. */
+function tableLine(text: string, color: number) {
+  table.lines.text(text, 50, 50 + table.line++ * TEXT_LINE, color)
+}
+
+/** The three figures of the reading from its word `field`. */
+const figures = (field: number) => {
+  const { found } = table
+  return `${found[field]!.toFixed(4)} ${found[field + 1]!.toFixed(4)} ${found[field + 2]!.toFixed(4)}`
+}
+
+/** Writes the table of the pixel the debug cursor points at (`found`, at its pixel `x`, `y`), from
+ *  the pixel (50, 50): what the kernel found of its lighting and its recombine. Its names are made
+ *  once; its figures are the image's text. */
 function writePixelTable(
   text: ReturnType<typeof createTextOverlay>,
   found: Float32Array,
-  at: readonly [number, number],
+  x: number,
+  y: number,
   alpha: boolean,
 ) {
-  const { lines } = text
-  const f = (field: number, count: number) =>
-    Array.from(found.subarray(field, field + count), (v) => v.toFixed(4)).join(' ')
-  const rows: [string, number][] = []
-  const row = (name: string, value: string, color: number) =>
-    rows.push([`${name.padEnd(18)}: ${value}`, color])
   if (found[PIXEL_FIELDS.isProfile] === 0) return
-  const combined = found.subarray(PIXEL_FIELDS.combined, PIXEL_FIELDS.combined + 4)
-  const luminance = 0.3 * combined[0]! + 0.59 * combined[1]! + 0.11 * combined[2]!
-  const { white, silver, emerald, orange, yellow, green } = DEBUG_COLORS
-  const title = (name: string) => rows.push([name, emerald])
-  title('=== SSS Debug ===')
-  rows.push(['', white])
-  row('Coordinate', `${at[0]} ${at[1]}`, orange)
-  row('Format', alpha ? 'RGBA' : 'RGB', white)
-  row('CombinedColor', f(PIXEL_FIELDS.combined, 3), orange)
-  row('CombinedLuminance', luminance.toFixed(4), orange)
-  row('SceneColor.a', combined[3]!.toFixed(4), silver)
-  rows.push(['', white])
-  row('Diffuse', f(PIXEL_FIELDS.diffuse, 3), green)
-  row('Specular', f(PIXEL_FIELDS.specular, 3), yellow)
-  rows.push(['', white])
-  title('=== Recombine ===')
-  rows.push(['', white])
-  row('ProfileId', String(found[PIXEL_FIELDS.profile]), orange)
-  row('StoredBaseColor', f(PIXEL_FIELDS.baseColour, 3), orange)
-  row('Tint', f(PIXEL_FIELDS.tint, 3), orange)
-  row('LerpFactor', (1).toFixed(4), orange)
-  row('SSSColor (blur)', f(PIXEL_FIELDS.scattered, 3), DEBUG_COLORS.blue)
-  rows.push(['', white])
-  row('SSS Diffuse', f(PIXEL_FIELDS.scatteredLight, 3), green)
-  row('SSS Specular', f(PIXEL_FIELDS.specular, 3), yellow)
-  row('Final', f(PIXEL_FIELDS.final, 3), white)
-  rows.forEach(([line, color], i) => lines.text(line, 50, 50 + i * TEXT_LINE, color))
+  table.lines = text.lines
+  table.found = found
+  table.line = 0
+  const at = PIXEL_FIELDS.combined
+  const luminance = 0.3 * found[at]! + 0.59 * found[at + 1]! + 0.11 * found[at + 2]!
+  const { white, silver, emerald, orange, yellow, green, blue } = DEBUG_COLORS
+  tableLine('=== SSS Debug ===', emerald)
+  tableLine('', white)
+  tableLine(`${ROW.coordinate}${x} ${y}`, orange)
+  tableLine(alpha ? ROW.rgba : ROW.rgb, white)
+  tableLine(ROW.combined + figures(at), orange)
+  tableLine(ROW.luminance + luminance.toFixed(4), orange)
+  tableLine(ROW.alpha + found[at + 3]!.toFixed(4), silver)
+  tableLine('', white)
+  tableLine(ROW.diffuse + figures(PIXEL_FIELDS.diffuse), green)
+  tableLine(ROW.specular + figures(PIXEL_FIELDS.specular), yellow)
+  tableLine('', white)
+  tableLine('=== Recombine ===', emerald)
+  tableLine('', white)
+  tableLine(ROW.profile + found[PIXEL_FIELDS.profile]!, orange)
+  tableLine(ROW.baseColour + figures(PIXEL_FIELDS.baseColour), orange)
+  tableLine(ROW.tint + figures(PIXEL_FIELDS.tint), orange)
+  tableLine(ROW.lerp, orange)
+  tableLine(ROW.scattered + figures(PIXEL_FIELDS.scattered), blue)
+  tableLine('', white)
+  tableLine(ROW.scatteredLight + figures(PIXEL_FIELDS.scatteredLight), green)
+  tableLine(ROW.scatteredSpecular + figures(PIXEL_FIELDS.specular), yellow)
+  tableLine(ROW.final + figures(PIXEL_FIELDS.final), white)
+  // The table keeps neither the image's reading nor its text past it.
+  table.found = NO_READING
+  table.lines = undefined as unknown as DebugLines
 }
 
 /** Draws the subsurface debug views over the display image of `rt`; a view that shows none gives its text back. */
@@ -155,18 +206,14 @@ export function encodeSubsurfaceDebug(
     }
     const { white } = DEBUG_COLORS
     text.lines.text('Visualize Screen Space Subsurface Scattering', 30, 28 + TEXT_LINE, white)
-    text.lines.text(entryString(0, DEFAULT_SKIN), 30, 28 + 3 * TEXT_LINE, white, 1)
+    text.lines.text(listedLine(0, DEFAULT_SKIN), 30, 28 + 3 * TEXT_LINE, white, 1)
     const { profiles } = source
     for (let at = 0; at < profiles.length; at++)
-      text.lines.text(entryString(at + 1, profiles[at]!), 30, 28 + (4 + at) * TEXT_LINE, white, 1)
+      text.lines.text(listedLine(at + 1, profiles[at]!), 30, 28 + (4 + at) * TEXT_LINE, white, 1)
   }
   if (pixel) {
-    writePixelTable(
-      text,
-      pixel.found,
-      [Math.round(pixel.found[0]!), Math.round(pixel.found[1]!)],
-      true,
-    )
+    const { found } = pixel
+    writePixelTable(text, found, Math.round(found[0]!), Math.round(found[1]!), true)
   }
   text.encode(encoder, gpu.displayView, gpu.displaySize, cam)
 }
