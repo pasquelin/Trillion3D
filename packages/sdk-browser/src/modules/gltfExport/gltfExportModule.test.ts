@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { GLTF_EXPORT_MODULE } from '../../../../sdk-core/src/modules/gltfExport/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { families } from '../../session/host/families.ts'
+import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Scene } from '../../session/world/scene.ts'
 import { registerWorld } from '../../session/world/session.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
@@ -57,4 +58,13 @@ test('an export whose writer arrives after the stop is refused; a scene of no wo
   await assert.rejects(writing, { code: 'MODULE_OFF' })
   const alone = await new Scene().exportGltf()
   assert.ok(alone.json, 'no world’s word holds a scene of none')
+})
+
+test('a subtree of a world whose module is off is refused, though another scene asks the export', async (t) => {
+  const scene = new Scene()
+  const root = new Object3D()
+  scene.add(root)
+  exportWorld(t, scene).set('gltfExport', false)
+  await assert.rejects(new Scene().exportGlb(root), { code: 'MODULE_OFF' })
+  await assert.rejects(new Scene().exportGltf(root), { code: 'MODULE_OFF' })
 })

@@ -159,15 +159,15 @@ export class Scene extends Object3D {
    *  the clips given (`options.animations`) with their events. `helper` marks are left out. A
    *  loaded model, whose vertices live in GPU pages, is not inlined: its node is written empty with
    *  its manifest address, and it is listed in `skipped` with whatever else glTF cannot hold.
-   *  Refused (`MODULE_OFF`) while the glTF export module of the world whose scene this is is off,
-   *  before its code is fetched and as it arrives; a scene of no world exports whatever any world
-   *  says.
+   *  Refused (`MODULE_OFF`) while the glTF export module of the world whose scene this is, or of
+   *  the world whose scene holds `root`, is off, before its code is fetched and as it arrives; a
+   *  scene of no world exports whatever any world says.
    *  @param root - The subtree to write, placed where the scene shows it; the whole scene unset.
    *  @param options - A camera to write beside it (`world.camera`), the clips to write. */
   async exportGlb(root: Object3D = this, options?: GltfExportOptions): Promise<GlbExport> {
-    refuseGltfExportOff('scene.exportGlb', this)
+    refuseGltfExportOff('scene.exportGlb', this, root)
     const gltf = await families.gltfExport.load()
-    refuseGltfExportOff('scene.exportGlb', this)
+    refuseGltfExportOff('scene.exportGlb', this, root)
     return gltf.exportGlb(root, options)
   }
   /** `exportGlb`'s content as a glTF 2.0 document (`.gltf`) and the bytes of its one buffer, named
@@ -176,9 +176,9 @@ export class Scene extends Object3D {
    *  @param root - The subtree to write; the whole scene unset.
    *  @param options - A camera to write beside it, the clips to write, the buffer's address. */
   async exportGltf(root: Object3D = this, options?: GltfExportOptions): Promise<GltfExport> {
-    refuseGltfExportOff('scene.exportGltf', this)
+    refuseGltfExportOff('scene.exportGltf', this, root)
     const gltf = await families.gltfExport.load()
-    refuseGltfExportOff('scene.exportGltf', this)
+    refuseGltfExportOff('scene.exportGltf', this, root)
     return gltf.exportGltf(root, options)
   }
   /** Replaces what the scene holds with a scene `toJSON` saved, its `helper` marks kept;
