@@ -57,7 +57,12 @@ export function nodeMount(
     for (let k = 0; k < 3; k++) mount.pivot[k] = position[k]
     return
   }
-  const [x, y, z] = pivot
-  rotateByQuaternion(mount.pivot, quaternion, x * scale[0], y * scale[1], z * scale[2])
+  rotateByQuaternion(
+    mount.pivot,
+    quaternion,
+    pivot[0] * scale[0],
+    pivot[1] * scale[1],
+    pivot[2] * scale[2],
+  )
   for (let k = 0; k < 3; k++) mount.pivot[k] += position[k]
 }

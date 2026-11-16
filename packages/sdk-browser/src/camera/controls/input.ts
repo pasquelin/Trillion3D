@@ -210,8 +210,10 @@ export const ADVANCE_ARROW_KEYS: KeyAxis = [
   ]
 
 /** Whether a key of `group` is held. */
-export const heldAny = (pressed: Set<string>, group: readonly string[]) =>
-  group.some((code) => pressed.has(code))
+export function heldAny(pressed: Set<string>, group: readonly string[]) {
+  for (let at = 0; at < group.length; at++) if (pressed.has(group[at]!)) return true
+  return false
+}
 
 /** `+1` when the first group is held, `-1` for the second, `0` for both or neither. */
 export const axisOf = (pressed: Set<string>, positive: string[], negative: string[]) =>

@@ -28,7 +28,7 @@ const RELEASED: Readonly<VehicleInput> = { throttle: 0, brake: 0, steer: 0, hand
 function readPedals(input: VehicleInput, keys: Set<string>) {
   input.throttle = heldAny(keys, ADVANCE_ARROW_KEYS[0]) ? 1 : 0
   input.brake = heldAny(keys, ADVANCE_ARROW_KEYS[1]) ? 1 : 0
-  input.steer = axisOf(keys, ...STRAFE_ARROW_KEYS)
+  input.steer = axisOf(keys, STRAFE_ARROW_KEYS[0], STRAFE_ARROW_KEYS[1])
   input.handbrake = keys.has(JUMP)
 }
 
@@ -106,8 +106,8 @@ const STILL: Readonly<PawnInput> = { forward: 0, right: 0, up: 0, jump: false, c
 
 /** The move of the keys held. */
 function readMove(move: PawnInput, held: Set<string>) {
-  move.forward = axisOf(held, ...ADVANCE_ARROW_KEYS)
-  move.right = axisOf(held, ...STRAFE_ARROW_KEYS)
+  move.forward = axisOf(held, ADVANCE_ARROW_KEYS[0], ADVANCE_ARROW_KEYS[1])
+  move.right = axisOf(held, STRAFE_ARROW_KEYS[0], STRAFE_ARROW_KEYS[1])
   move.jump = held.has(JUMP)
   move.crouch = held.has(CROUCH)
   move.up = +move.jump - +move.crouch
