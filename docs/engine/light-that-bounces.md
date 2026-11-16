@@ -178,130 +178,97 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
   (`spCacheDither`: its tile's blue noise, under 0.99), one for the reach, the read, the lobes it
   leaves in the cache and its marks (made at nothing and at 0.99, so both levels are marked where a
   level's edge fades). Where two levels share the answer each image's probes take one or the other
-  by its share and the pixels' history averages them. Drawn at nothing, a probe took the finer
+  by its share and the probes' memory by direction averages them. Drawn at nothing, a probe took the finer
   level to its very edge: there its rays traced twice as far and read cells twice as wide, a line of
   light round the eye at each level's edge that moved with it.
 - `screenProbeSceneTraces` turns march off: screen, then radiance cache alone. Stage asks for surface
   cache (`demandSurfaceCache`) as reflections do.
 
-Pixel keeps one `rgba32uint` texture of four words (`SCREEN_PROBE_FORMATS.history`), each
-accumulated over frames by temporal pass (`temporalWgsl.ts`): diffuse light; rough specular
-reflection light; light at back of a thin double-sided transmitting sheet; open-sky direction
-short-range occlusion found, beside its amount. Lighting's one binding (`screenIndirect`) reads that
-history, the young history's filter's words laid over it where the temporal pass set a pixel aside.
+Pixel keeps one `rgba32uint` texture of four words (`SCREEN_PROBE_FORMATS.history`), written by the
+temporal pass (`temporalWgsl.ts`): diffuse light; rough specular reflection light; light at back of
+a thin double-sided transmitting sheet; open-sky direction short-range occlusion found, beside its
+amount. Lighting's one binding (`screenIndirect`) reads it, the young history's filter's words laid
+over it where the temporal pass set a pixel aside.
 
-- Two counts a pixel, each up to `screenProbeMaxFramesAccumulated` images (10), new sample at the
-  engine's accumulation share (`accumulationShare`): the light's, which the fast update cuts where
-  the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it
-  leaves whole where the occlusion's 3 × 3 clamp holds its history (`screenProbeOcclusionClampScale`
-  above zero: a moved occluder is followed by the clamp, not by a cut history). How far the clamp
-  moved the history cuts the occlusion's count past a dead zone of the box's deviation and a step of
-  the word, which a still view's noise stays under; where a mover stands over or beside the pixel
-  (the fast update at its most: a tenth of its probes' rays on moving surfaces) past the step alone.
-  With the whole zone the darkness a wheel left on the still road under a moving body, up to twice
-  the deviation off, was held at the box's edge with all its images: a wheel-shaped patch behind
-  each wheel until the car had passed. Taken to the box's mean instead and counted as its 4 images,
-  it stayed a wedge where the 3 × 3 straddled the contact's edge. Taken wherever motion was seen (any fast update, or the 7
-  images the light is held after it), the step alone cut a still view's micro-clamps wherever a far
+The memory of the light, in ten lines (#1598):
+
+1. The light keeps its memory in the probes, by direction; a pixel keeps none of its light.
+2. Each texel of a probe's octahedron blends this image's rays with what the last image's probes
+   held in that direction where the probe stood (`probeFilterWgsl.ts`).
+3. A direction drops its history the image its fresh ray meets a mover, the image its history had
+   met one (a mark in its word), and where its hit moved past a quarter of its distance.
+4. A direction no mover touches accumulates up to `screenProbeMaxFramesAccumulated` images (10).
+5. A direction whose history is a mover's gets a ray first, whatever the sampling's odds.
+6. A pixel's light is this image's read of the filtered probes: the four round it, as they stand.
+7. No probe of the four drawn, no jitter of the place, no turn of the tiles: nothing a history
+   averaged.
+8. The read is continuous: whole at a probe's pixel, none at its neighbours', handed over softly.
+9. A pixel keeps a history of its short-range occlusion alone: the per-pixel search no probe holds.
+10. A pixel that read nothing shows the last image's light, set aside for its neighbours' read.
+
+- The memory by direction, no setting but `screenProbeTemporal` (`spDirectionHistory`,
+  `SP_DIRECTION_WORD` in `probeFilterWgsl.ts`). A texel's history word, in the alpha of the probes'
+  history radiance, holds its hit's code times 16 plus its images in four bits (a step of the
+  longest over 15, one at least where it holds an image), negative where a mover's ray made it. The
+  composite writes a texel's hit code negative where some ray of it met what moves (`gatherWgsl.ts`;
+  a marched hit by `spMarchMoving`, a traced one by its velocity, `spPoseHitMoving`). A texel reads
+  the last image's four probes round where its probe stood, bilinear, each on its plane, and passes
+  one with no images, a mover's word, or a hit a step of the code and a quarter of the farther
+  distance from its own (`spHitsAgree`). A probe on a mover itself (its own speed) marks nothing and
+  keeps 7 images at most (`SP_MOVING_IMAGES`): the mover's own light follows it. A texel no ray fell
+  in keeps its history's light and hit; one with neither knows nothing. The importance sampling
+  reads the same word (`spHistoryLighting`): a direction whose history is a mover's takes the
+  largest pdf (`SP_MOVER_FIRST`) and is traced first. Cost: one pass over the probes' texels, four
+  history reads a texel, at every level that casts; four reads more a texel in the rays' pass.
+- The pixel's read (`spPickProbes`, `spInterpolation` in `probesWgsl.ts`). The probes stand where
+  the tile's jitter at its first index puts them, held (`params.ts`); the rays' directions still
+  turn. The place weights are bilinear between the four probes' pixels: whole at a probe's pixel,
+  none at the next, so the light is continuous across every tile's border on a surface its probes
+  stand on. A uniform probe off the pixel's plane (by the plane alone under the minimum) gives way
+  to its tile's adaptive probe nearest the plane, at the corner's own place, coming in as the
+  uniform one goes (`ramp`): no step where the pixels leave that tile, a hundredth of the corner at
+  most where the plane turns past the minimum. Each set of weights hands the pixel over to the next
+  as its sum falls under twice its least (`spHandOver`): the plane's to the gentler plane's under
+  twice the minimum, that to the place's alone under twice the least an estimate leans on. A
+  downsampled integration lights the same pixel of each 2 × 2 every image, and a pixel reads the
+  cell that weighs most (`stochasticWgsl.ts`). What stands in for the jitter is these weights' own
+  continuity and the probes' spatial filter, which makes neighbours on a surface agree. Steps left:
+  a geometric edge, where the surface itself breaks; the lone probe behind a step (its way is a
+  per-pixel test); two adaptive probes of one tile on the same plane, the first taken.
+- Two counts a pixel, each up to `screenProbeMaxFramesAccumulated` images (10). The light's counts
+  the images its surface was seen in a row, which tells the young history's filter a surface newly
+  seen, whose probes are newly placed there too. The occlusion's own takes a new sample at the
+  engine's accumulation share (`accumulationShare`). Where the occlusion's 3 × 3 clamp holds its
+  history (`screenProbeOcclusionClampScale` above zero: a moved occluder is followed by the clamp,
+  not by a cut history) its count is its own, cut by how far the clamp moved the history past a dead
+  zone of the box's deviation and a step of the word, which a still view's noise stays under; where
+  a mover stands over or beside the pixel (the share of the light that moves at its most, a tenth of
+  its probes' rays on moving surfaces, `spFastAmount`) past the step alone. Where no clamp holds
+  it, that share cuts its count (`screenProbeMaxFastUpdate`, `screenProbeFastUpdateFraction`), as it
+  cuts the short-range illumination's. With the whole zone the darkness a wheel left on the still
+  road under a moving body, up to twice the deviation off, was held at the box's edge with all its
+  images: a wheel-shaped patch behind each wheel until the car had passed. Taken to the box's mean
+  instead and counted as its 4 images, it stayed a wedge where the 3 × 3 straddled the contact's
+  edge. Taken wherever motion was seen, the step alone cut a still view's micro-clamps wherever a far
   mover reached a few of the probes' rays: 0.513 % → 0.597 % flicker at the still view.
 - Where the 3 × 3 clamp holds the occlusion, its fresh sample is that 3 × 3's mean (the box's
-  centre), not the pixel's one texel; the pre-blur near what moves takes the mean as the pixel's own.
-  A texel is one draw of two slices and three steps a side: under a van at `high` the texels of one
+  centre), not the pixel's one texel. A texel is one draw of two slices and three steps a side: under a van at `high` the texels of one
   3 × 3 spread over the whole range (0.41 ± 0.42), and a pixel whose count was cut showed its own
   draw (0.43 where its neighbourhood held 0.18 ± 0.12), a speckle its neighbours did not share; a
   settled history kept a fifth of one draw's deviation.
-- The light held after what moved, no setting. For the 7 images after the fast update last ran
-  (the images a history it cut to one image takes to settle, 8 less one; three bits of the frames
-  word count them down whatever the hold does), the light's and rough specular's history is held to
-  the 3 × 3 of the fresh integration taken a probe's spacing apart, over the texels that read a
-  probe. The count is cut by how far that moved it: none within half the range's width, all from a
-  whole width.
-  - Taken over the next texels, which read the pixel's own probes with this image's noise over all
-    their footprint, a settled history lay outside the range in probe-wide patches (about an image
-    in eight: all four probes off the same way), was cut and restarted: clouds of the probes' noise
-    on the road for the images after every car. A spacing apart the texels read other probes.
-  - The reference's clamp is off by default and holds only the images the probes see the motion.
-    The darkness a passing car left on the road stayed at a young history's share, 2 / (n + 1)
-    after n images.
-  - While the fast update runs, its own law holds the history. Held then, a pixel near the car took
-    one image's noise.
-  - Held until its count was whole, a pixel that a still view's noise kept cutting stayed held for
-    good: 0.564 % → 0.649 % flicker at a still view, on the distant towers.
-  - A pixel no moving light reached for 7 images is written bit for bit as before.
-  - The integration clears the cells of a tile with no lit pixel at every image (16 bytes a cell,
-    sky tiles only), since the hold may read them.
-- Near what moves, no setting (`spPreBlur`): where the fast update runs, for the images the light is
-  held after it, or where the short memory sees a change, the fresh light (with its rough specular
-  and back) and occlusion are pre-blurred: the pixel and eight neighbours on a spiral over a quarter
-  of a probe tile (8 pixels at `high`), turned by the pixel's noise, each weighed by the occlusion's
-  edge weight (distance to the pixel's plane over the depth, normal angle; same kind, lit, read) and
-  by a bell of its occlusion's amount around the pixel's 3 × 3 mean, in the 3 × 3 deviation (a
-  thirty-second at least): its own side of an occluder's edge, either way. The history accumulates
-  the pre-blurred light and is held to its box: its mean ± 2 deviations of the mean (the channel's
-  deviation over the root of the effective count; a sixteenth of the light at least), its images cut
-  by how far it lay outside (none within half a half-width past the edge, all from a whole one).
-  This replaces the fast update's cut to one image and the hold there; they remain the floor where
-  the pre-blur holds less than the weight of the pixel and one neighbour.
-  - Kept at a half (the fast update at its most), the history showed the wheels' earlier places
-    under a moving body: three wheels. Given way wholly (`screenProbeMaxFastUpdate` 1), the raw short
-    history showed blotches a probe tile wide behind the car.
-  - Over half a tile the disc reached the live wheel's darkness from its earlier place, widened the
-    box and kept a soft lobe of it. Without the stop, a road pixel the darkness just left took the
-    live darkness a few pixels away into its box's centre and kept a short dark smear behind the
-    trailing wheel.
-  - Two footprints: the box stays this narrow one; where the history is left under two images (its
-    light's or its occlusion's), the value shown is a second, wide pre-blur — sixteen neighbours over
-    a probe tile over the root of the images it keeps plus one, the same weights and stop. Over the
-    quarter tile alone one image's few rays showed as grain at the edges of the dark band under a
-    moving body.
-  - The occlusion there takes its pre-blur as its fresh sample and is held to its box the same way
-    (a thirty-second at least, each of its four numbers), its count cut by how far its amount lay
-    outside, in place of the 3 × 3 clamp: round a wheel's contact that box's mean, or this image's
-    few rays where it cut the history whole, showed as a dark speckle.
-  - Cost: per pixel near a mover, eight neighbours' surface (normals, flags, depth), integrated
-    texel and occlusion texel, about 60 operations each; sixteen more where its history is cut under
-    two images. Nothing else reads them.
-- The light's short memory, no setting, a cut beside the fast update's for a change no mover
-  explains (`spLightChanged`; one `r32uint` a pixel and a turn, `SCREEN_PROBE_FORMATS.short`): the
-  luminance the integration left the pixel the image before and the noise it read with, two half
-  floats. The noise is the relative deviation of the four probes the pixel reads (by their weights:
-  what one probe drawn of them, or their weights moved by the jitter, makes of an image), the last
-  image's and this one's, an eighth at least for the probes' own noise. Each change is taken over
-  the brighter of the two lights it joins.
-  - Two images (the last and this one) the same side past 3 noises: the history is taken to this
-    image's light at the last image's luminance, all of it at 4.5, so the blend shows the two
-    images' mean in the colour of the light now. This image alone past 6 noises: it takes this
-    image's light, all of it at 8. The count is cut as far where that cuts more than the fast update.
-  - A projector's rosace leaving a wall (no ray meets a moving surface) is followed in two images.
-  - The noise is measured each image. A running mean of each image's residual (round 16) was raised
-    by a change and lowered by a lucky draw: at the `high` level, where one probe is drawn, the
-    darkness of a wheel's contact lay within it, and without the fast update's cut the wedges of the
-    contacts stayed behind the car for 6 to 10 images; a still view's flicker rose. With the fast
-    update the floor and the noise measured, a still pixel is written bit for bit as before.
-  - The integration leaves its light (its 11-11-10 word), the moving share with the noise (half
-    floats), rough specular and back in one `rgba32uint` texel (`SCREEN_PROBE_FORMATS.integrated`,
-    three textures before, the same bytes), and a downsampled integration's offsets are read as a
-    sampled texture: the temporal pass binds 10 sampled textures (11 with the offsets; 16 with the
-    reflection group's) and 4 storage ones, WebGPU's defaults, at every level; 7 storage with the
-    short-range illumination (opt-in), which only a device granting them runs. The four probes'
-    luminance is read at every pixel for the noise.
-- The stochastic interpolation (the `high` level) draws one probe of the four by the pixel's blue
-  noise, which the history averages over its images. Where the fast update cuts that history (the
-  four's moving share past the fifth it takes for nothing, `spFastAmount`), the four are read,
-  whatever they give (`spReadsFour`). Drawn there, a pixel between the dark probes under a moving car
-  and the lit ones round it showed either at a half, a speckle along every border. Four that agreed
-  within an eighth drew a grain of that eighth over the road round a moving car. Elsewhere one is
-  drawn.
-- Interpolation jitter near what moves, no setting (`spJitterOffset`, #1598). The jitter of the
-  point a pixel reads its probes from (a tile at 5 units of depth, half from 10) blurs the probes'
-  footprints over the images a history averages. Where the fast update may cut that history it is
-  noise, and it gives way as far as the fast update may run there: the fast update's amount for the
-  most share of moving rays the four uniform probes round the pixel hold (`spNearMoving`), over its
-  most. At its most there is no jitter. A pixel no moving probe stands round is jittered as before,
-  bit for bit. Cost: four reads of the probes' moving share a pixel.
-- Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose light and
-  occlusion both hold 8 images or more (the longest history where shorter) is read as written, bit
-  for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of
+- A pixel that read no probe shows the last image's light where it holds a history, its count none,
+  so the young history's filter gives it its neighbours' read over its own: never black, never a
+  frozen image. One that read none and holds none keeps nothing, and the filter fills it. The
+  integration clears the cells of a tile with no lit pixel at every image (16 bytes a cell, sky tiles
+  only), which a downsampled integration's pixel may read.
+- The integration leaves its light (its 11-11-10 word), the moving share and, below zero, that the
+  probes only estimated it (half floats), rough specular and back in one `rgba32uint` texel
+  (`SCREEN_PROBE_FORMATS.integrated`), and a downsampled integration's offsets are read as a sampled
+  texture: the temporal pass binds 9 sampled textures (10 with the offsets; 15 with the reflection
+  group's) and 3 storage ones; 6 storage with the short-range illumination (opt-in).
+- Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose surface has been
+  seen 8 images and whose occlusion holds 8 or more (the longest history where shorter) is read as
+  written, bit for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of
   probe tile / √(n + 1) pixels (16 at no image, 8 at three), 16 / (n + 1) taps from 4 to 16, turned by
   the pixel's blue noise; a neighbour weighs 2^(−5000 · (distance to the pixel's plane / depth)²) ·
   (1 − angle / half angle)², half angle a radian at no image down to 0.35 at the longest, same kind
@@ -317,8 +284,7 @@ history, the young history's filter's words laid over it where the temporal pass
     image's noise: a dark grain on the road along a passing car.
 
   The material's occlusion is taken out of each light and the pixel's put back; the light averaged
-  tonemapped. The rough specular, whose history is blended at the light's share, is filtered with
-  the light: past the roughness the probes sample (a dark rough road's) it is the diffuse light
+  tonemapped. The rough specular is filtered with the light: past the roughness the probes sample (a dark rough road's) it is the diffuse light
   over pi, up to half that surface's light at a grazing view, and kept as written it showed a young history's grain under
   and behind every moving car beside the filtered diffuse. The result is never written back: the history keeps its own samples. A lit pixel that
   read nothing and holds nothing takes its neighbours' four words (no black hole), and keeps them as
@@ -343,26 +309,6 @@ history, the young history's filter's words laid over it where the temporal pass
   over the longest; blue where the filter stands in), under the exposure the bounced light's view
   (`BOUNCE_LIGHT_VIEW`) multiplies back; the history is left as it is. No pass, binding or program
   more.
-- `screenProbeTemporalFilterProbes` (off by default): the probes' radiance history counts its
-  images in each texel's alpha; a texel takes the new radiance at 1 / min(n + 1, 1 / (1 − weight))
-  (`screenProbeTemporalFilterProbesHistoryWeight`, 0.5: two images), n the fewest images of the last
-  image's probes it reads.
-- The moving probes' history, without that setting, no setting of its own (`spMovingHistory` in
-  `probeFilterWgsl.ts`, #1598). A probe some of whose rays meet what moves against it (`probeMoving`
-  above none: on the road beside a car, or on the car) keeps a history of its texels. Round a moving
-  car the fast update cut the history of every pixel such a probe stands for to a few images,
-  because some of its rays met the car: the probe's few rays of each image showed as a grain over
-  the road that followed the car. A texel blends the history of the last image's probes round where
-  it stood, on its plane as the setting's. Each is read only where its texel's nearest hit lay as
-  far as this image's (`spHitsAgree`: a step of the code apart, or a quarter of the farther's
-  distance). A direction where the car came or went takes this image's rays whole, and the others
-  keep theirs: the rejection is by direction, not by probe. Up to 7 images, each weighing as much:
-  the light of what moves is 7 images old at most, and gone at once from a direction it leaves. The
-  history's alpha holds the code of the nearest hit beside the images (`code · 8 + images`, exact in
-  a half float). These are written as the composite left them, bit for bit: a still probe, a texel
-  no ray fell in, a texel with no history, an image with none. The temporal filter of the probes
-  therefore runs at every level that casts, with its two history textures. Cost: one pass over the
-  probes' texels, four history reads per moving probe's texel.
 - Spatial filter (`spatialWgsl.ts`, `screenProbeSpatialFilterPasses` passes): a probe's texel
   averages the same texel of the four probes beside it, each by its depth and by the angle of its
   hit seen from the probe. A disoccluded probe drops the angle test. A probe over a hundredth of its
@@ -411,9 +357,9 @@ history, the young history's filter's words laid over it where the temporal pass
   probe and its adaptive samples all missed, or one the adaptive probes' room ran out for), no
   setting (`spPickProbes`): its light is estimated from the probes nearest its plane, the gentler
   plane's weights however little they weigh, else the probes on a lit surface round it by their
-  place alone. The integration writes it with a noise of -1. The temporal pass takes it whole where
-  the pixel holds no history and leans on it as on no reading where it holds one (four times the
-  count; no change cut, no box, no hold). Before, it read nothing: with no history it was written
+  place alone, handed over to as the weights before them fall (`spHandOver`). The integration writes
+  it with a noise of -1; the temporal pass shows it as this image's light, and the short-range
+  illumination's history leans on it as on no reading. Before, it read nothing: with no history it was written
   black, and a car's rear face a few dozen pixels wide went black and speckled on the images its
   probe was missed, grey on the others. Cost: none where a probe stands for the pixel (a select per
   pixel for the place weights).
@@ -421,8 +367,7 @@ history, the young history's filter's words laid over it where the temporal pass
   test weighs a probe's distance to the pixel's plane over the depth, never the way to it. A van's
   rear face at 47 m therefore read the probe of its wheel, 47 cm behind it under the bumper, at half
   weight. Its other corners stood on the road and weighed nothing, so normalisation made that probe
-  the face's whole light: the black of the wheel's nook on the images where the tiles' jitter put a
-  probe there. The way test reads the depth at 16 points from the pixel to the probe's pixel, the
+  the face's whole light: the black of the wheel's nook. The way test reads the depth at 16 points from the pixel to the probe's pixel, the
   probe's point last (`spOnSurfaceOnScreen`). The probe stands on the pixel's surface only where
   that surface moves off the pixel's plane by at most two of the pixel's footprints per pixel of the
   way from one point to the next (a surface turned under some 63°), and the way crosses no sky. Any
@@ -450,15 +395,14 @@ history, the young history's filter's words laid over it where the temporal pass
   not read again.
 
 - Probe behind the pixel's surface, no setting (`spBehind` in `probesWgsl.ts`). Beside the probes
-  of the van's rear face, its wheel's probe darkened the face by its share and speckled it where one
-  probe is drawn. The plane weight of a probe now takes a term more where the probe lies on the far
+  of the van's rear face, its wheel's probe darkened the face by its share. The plane weight of a probe now takes a term more where the probe lies on the far
   side of the image's own plane by more than half a hundredth of the depth (`SP_BEHIND_TOLERANCE`).
   The plane is the depth's (`spEyeNormal`: `spDepthNormal` turned to the eye), not the shading
   normal's, which a relief map turns. The term is 32 times the square of what the probe lies past the
   tolerance, over the depth, added to the plane's own (`SP_BEHIND_SCALE`). The wheel's probe, a
   hundredth of the depth behind, weighed half of the face's own; it now weighs 2^-9 of it, so its
   corner falls under the minimum and its tile's adaptive probes are searched. Both the uniform
-  corners (`spInterpolation`) and the adaptive probes (`spAdaptiveWeight`) take it, in the
+  corners (`spInterpolation`) and the adaptive probes (`spPlaneWeights`) take it, in the
   integration alone (`spPickProbes`). The gentler plane's weights a pixel falls back to do not take
   it, so a pixel the term leaves bare reads as it did. These probes weigh as before, bit for bit:
   - a probe in front of the plane (a wall over the floor, the face's probe for a pixel of the
