@@ -85,7 +85,7 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 [sdk/gpu-deformation.md](sdk/gpu-deformation.md)
 
 ## Sequence player and film camera
-[sdk/sequence player.md](sdk/sequence-player.md): curves with keyed tangents, property, step, event, audio, animation and camera cut tracks, the player, the film camera
+[sdk/sequence-player.md](sdk/sequence-player.md): curves with keyed tangents, property, step, event, audio, animation and camera cut tracks, the player, the film camera
 
 ## Animation graph, fades, montages and root motion
 [sdk/animation-graph.md](sdk/animation-graph.md): The graph
