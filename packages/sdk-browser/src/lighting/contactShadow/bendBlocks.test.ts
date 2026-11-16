@@ -10,6 +10,7 @@
 //   a block's steps one past it:     sed -E -i '' 's/s\+\$\{BLOCK - 1\}u-\(entry&/s+${BLOCK}u-(entry\&/' <file>
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { ALONG, G, HELD, kernel, meets, span } from './bendKernel.fixture.ts'
 
@@ -60,6 +61,7 @@ test('on a line the kernel bounds, every lane meets what the whole list meets', 
   const ramp = (x: number) => (x >= 90 ? 0.02 * (x - 89.5) : 0)
   const k = kernel((x) => (ALONG + x) * G * (1 - 1e-4 * x + box(x) + ramp(x)))
   const lanes = span(0, 63)
+  const all: number[] = []
   for (const last of [8, 40, 64]) {
     const steps = meets(k, [0.5, 20.5], [1, 0], true, lanes, last)
     const rays = lanes.map((lane) => k.bendSurface[lane]! / (ALONG + lane))
@@ -67,6 +69,8 @@ test('on a line the kernel bounds, every lane meets what the whole list meets', 
       steps,
       lanes.map((lane) => wholeList(k.bendRange, lane, 0, rays[lane]!, last)),
     )
-    assert.ok(steps.some((step) => step > 0) && steps.some((step) => step === 0), `${last}`)
+    appendAll(all, steps)
   }
+  // Rays met and rays lit both (at a reach of 64 every lane meets the box or the ramp; at 8 most meet nothing).
+  assert.ok(all.some((step) => step > 0) && all.some((step) => step === 0))
 })
