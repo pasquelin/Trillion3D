@@ -194,6 +194,10 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  frame and by the code it asks: off, no occlusion whatever the settings say; on or absent (a
    *  measurement's session), the session's own `ambientOcclusion…` settings say. */
   ambientOcclusionGate?: SlotGate
+  /** The hair module's word on the world's images (`SlotGate`), read live by the frame and by the
+   *  code it asks: off, no strand whatever the settings say; on or absent (a measurement's
+   *  session), the session's own `hairStrands` setting says. */
+  hairGate?: SlotGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */

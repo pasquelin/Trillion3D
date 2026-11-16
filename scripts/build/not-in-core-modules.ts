@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion —, each with its
+ *  lighting, the single-layer water, the ambient occlusion, the hair strands —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -264,6 +264,25 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/ambientOcclusion/world/gate.js',
       'sdk-core/src/modules/ambientOcclusion/descriptor.js',
+    ],
+  },
+  {
+    // The hair strands: their row, their passes, their programs and the views' strands, fetched
+    // with the renderer and their family by the first image of a session whose cache carries
+    // strands while their module runs; their file's reader and parser, the session's.
+    name: 'the hair strands',
+    under: [
+      'sdk-browser/src/modules/hair/',
+      'sdk-core/src/hair/',
+      'sdk-core/src/modules/hair/',
+    ],
+    // The module's price, which the core reads through its light doors
+    // (`modules/hair/world/engine.ts`, `sdk-core/src/modules/hair/engine.ts`): the world's gate on
+    // its images, which its life (`session/world/slotLife.ts`) turns, and the descriptor the table
+    // lists.
+    held: [
+      'sdk-browser/src/modules/hair/world/gate.js',
+      'sdk-core/src/modules/hair/descriptor.js',
     ],
   },
 ]

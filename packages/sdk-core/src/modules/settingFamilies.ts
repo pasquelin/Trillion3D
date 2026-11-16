@@ -32,7 +32,13 @@ import type { EngineModuleName } from './table.ts'
  * animation module says. The ambient occlusion's (`ambientOcclusion`, its ray-traced method's
  * settings with it) are the ambient occlusion module's: only its passes read them, and the
  * lighting's keep of the scene trace for its rays reads them through the module's word; while it
- * is off the lighting applies none. Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
+ * is off the lighting applies none. The hair strands' (`hairStrands`, the family whole: their
+ * visibility, light, voxels, deep shadows, curve raster, composition and debug views) are the hair
+ * module's: only the strands' passes read them, the passes of other owners over the strands — the
+ * shadow maps', the bounce's, the sky light's trace, the sampled lighting's, the temporal pass's,
+ * the ambient occlusion's pass over them — read the view the strands' code drew, none while the
+ * module is off; its field `hairStrands` stays the strands' own switch beneath the module's word.
+ * Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */
 export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, EngineModuleName>>> = {
@@ -44,4 +50,5 @@ export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, Engine
   heterogeneousVolumeRendering: 'volumes',
   animation: 'deformation',
   ambientOcclusion: 'ambientOcclusion',
+  hairStrands: 'hair',
 }
