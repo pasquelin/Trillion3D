@@ -15,8 +15,9 @@ import type { DrawSource } from '../../geometry/selection/drawSource.ts'
  * `../../session/host/families.ts`), which a page whose scene holds no graph never downloads.
  *
  * Every compile runs inside `compileKept` (`kept.ts`), which keeps what a compile threw as the graph's
- * refusal for its shape: no compile is reached while the compiler is absent (`compilerAbsent`) — on
- * its way, or its round refused and the pause before the next running. A family's refusal is never a
+ * refusal for its shape, and which answers none, reaching no compile, while the compiler is absent
+ * (`compilerAbsent`) — on its way, or its round refused and the pause before the next running: one
+ * answer every domain reads as a graph with no program yet. A family's refusal is never a
  * graph's: nothing is kept nor named of the graph, drawn meanwhile as one with no graph is, and the
  * round that lands compiles it. Every domain waits for the round under way where it is first read
  * — the preparation (`graphsArriving` over `./sceneGraphs.ts`, `../../frame/prepare/preparePages.ts`),

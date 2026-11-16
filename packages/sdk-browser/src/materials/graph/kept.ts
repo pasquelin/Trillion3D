@@ -2,6 +2,7 @@ import type { MaterialGraph } from '../../../../sdk-core/src/world/material/grap
 import { errorText } from '../../../../sdk-core/src/runtime/errorText.ts'
 import { sayCompiled, sayRefusal } from './graphSaid.ts'
 import type { CompileOptions } from './compile.ts'
+import { compilerAbsent } from './graphCompiler.ts'
 
 /**
  * WHAT COMPILING A GRAPH GAVE, KEPT: a pass compiles the graph a surface, a volume or a light function
@@ -52,17 +53,22 @@ const held = new WeakMap<MaterialGraph, Map<string, { shape: number; made: unkno
  * blend), made at the first ask and again only when the graph's shape changes; the refusal `make`
  * threw, naming the node, where it does not compile — named with the others (`refuseGraph`) unless
  * `named` is false, the pass naming its own, and said of its material either way (`sayRefusal`).
+ * None while the material graph's compiler is absent (`compilerAbsent`: on its way, or its round
+ * refused and the pause before the next running): nothing kept nor named, the owner drawn as one
+ * with no graph until the round that lands compiles it — a family's refusal is never a graph's, and
+ * what is kept is only ever a compile's answer. The one door every domain's compile goes through.
  */
 export function compileKept<T>(
   graph: MaterialGraph,
   key: string,
   make: () => T,
   named = true,
-): T | GraphRefusal {
+): T | GraphRefusal | undefined {
   let slots = held.get(graph)
   if (!slots) held.set(graph, (slots = new Map()))
   const last = slots.get(key)
   if (last?.shape === graph.shape) return last.made as T | GraphRefusal
+  if (compilerAbsent()) return undefined
   let made: T | GraphRefusal
   try {
     made = make()

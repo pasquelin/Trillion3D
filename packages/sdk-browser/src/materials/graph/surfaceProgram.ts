@@ -4,7 +4,7 @@ import type { Blending } from '../../../../sdk-core/src/world/constants/index.ts
 import { TILE_REQUEST_WGSL } from '../virtual/requestWgsl.ts'
 import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
 import type { CompileOptions, CompiledGraph } from './compile.ts'
-import { compileHeld, compilerAbsent } from './graphCompiler.ts'
+import { compileHeld } from './graphCompiler.ts'
 import { clampClosureLimit } from '../closures/closureLimit.ts'
 import { compileKept, COMPILES_KEPT, isRefusal, readingKey, type GraphRefusal } from './kept.ts'
 import { askedLast } from '../../../../math/src/sequence/askedLast.ts'
@@ -127,7 +127,7 @@ function compileFor(
  * The program a surface's graph compiles to for `kind` — the pass that shades it, `kindOf` by
  * default —, once for each shape of the graph — a value written to a parameter compiles nothing
  * again —; none for a surface with no graph, nor while the material graph's compiler is absent
- * (`compilerAbsent`: the surface is drawn as one with no graph, nothing kept, until it arrived); a
+ * (`compileKept`: the surface is drawn as one with no graph, nothing kept, until it arrived); a
  * refusal, naming the node, for a graph that does not compile. A program is the one every graph of
  * the same text shares. `closures` is the project's closures per pixel a
  * tree of closures is simplified to (`limitOf`, from what the caller receives of its runtime); the setting's default unsaid.
@@ -138,7 +138,7 @@ export function programOf(
   closures = clampClosureLimit(undefined),
 ): Entry | undefined {
   const { graph } = surface
-  if (!graph || compilerAbsent()) return undefined
+  if (!graph) return undefined
   const reading: Reading = {
     blend: blendOf(surface, kind),
     lit: surface.lit !== false,

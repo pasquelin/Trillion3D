@@ -18,7 +18,7 @@ import { SCENE_TEXTURE_NUMBERS } from '../../materials/graph/sceneTextures.ts'
 test('a material with no graph is the one plain program', () => {
   const a = postProgramOf(material.postProcess())
   const b = postProgramOf(material.postProcess({ emissive: 0xff0000 }))
-  assert.ok(!isRefusal(a) && !isRefusal(b))
+  assert.ok(a && b && !isRefusal(a) && !isRefusal(b))
   assert.equal(a, b)
   assert.equal(a.bytes, POST_GIVEN.words * 4)
   assert.ok(!a.wgsl.includes('MgValues'))
@@ -30,7 +30,7 @@ test('a scene texture node reads the image by its number, and the custom stencil
   const stencil = g.channel(g.sceneTexture('customStencil'), 'r')
   g.output('emissive', g.multiply(g.channel(colour, 'rgb'), stencil))
   const program = postProgramOf(material.postProcess({ graph: g }))
-  assert.ok(!isRefusal(program))
+  assert.ok(program && !isRefusal(program))
   assert.match(
     program.wgsl,
     new RegExp(`ppScene\\(${SCENE_TEXTURE_NUMBERS.postProcessInput0}u,ctx\\.uvs\\[0\\],true\\)`),
@@ -44,7 +44,7 @@ test('a graph that reads the time is animated', () => {
   const g = material.graph('postProcess')
   g.output('emissive', g.multiply(g.constant(1, 1, 1), g.sine(g.time(), 1)))
   const program = postProgramOf(material.postProcess({ graph: g }))
-  assert.ok(!isRefusal(program))
+  assert.ok(program && !isRefusal(program))
   assert.equal(timeReadOf(program.graph?.uses), WORLD_TIME)
   // The blendables read every clock their graphs read, a plain one none.
   const chain = new Blendables()

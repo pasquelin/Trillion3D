@@ -21,7 +21,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { usablePostProgram } from '../../post/materials/postProgram.ts'
 import { askGraphCompiler, compilerAbsent, enterGraphFrame, graphsArriving } from './graphCompiler.ts'
 import { isProgram, programOf } from './surfaceProgram.ts'
-import { takeGraphRefusals } from './kept.ts'
+import { compileKept, takeGraphRefusals } from './kept.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { tinted } from './tinted.fixture.ts'
@@ -147,6 +147,25 @@ test('the compiler refused: within its pause no compile is reached, no round ask
     }
   } finally {
     before()
+    served.restore()
+  }
+})
+
+test('a compile asked while the compiler is absent answers none: never made, nothing kept nor named; the first ask after it arrived compiles, kept from then on', async () => {
+  const served = servedFamily('materialGraph', graphCode)
+  try {
+    const graph = tinted()
+    let made = 0
+    const make = () => ++made
+    assert.equal(compileKept(graph, 'test', make), undefined, 'none while it is on its way')
+    assert.equal(made, 0, 'no compile reached')
+    assert.deepEqual(takeGraphRefusals(), [], 'nothing named')
+    served.open()
+    await served.demand.settled()
+    assert.equal(compileKept(graph, 'test', make), 1, 'compiled once it arrived: nothing was kept')
+    assert.equal(compileKept(graph, 'test', make), 1, 'kept')
+    assert.equal(made, 1)
+  } finally {
     served.restore()
   }
 })
