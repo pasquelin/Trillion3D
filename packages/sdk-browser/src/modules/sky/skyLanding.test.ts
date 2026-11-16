@@ -58,9 +58,9 @@ test('turned on after the first image: no part of the sky while its programs com
     assert.equal(skyShown(session.rt), true, 'landed once every part is ready')
     const told = causes.filter((cause) => cause === CAUSE.skyModule).length
     assert.equal(told, 1, 'told once, however many images found it not ready')
-    await draw(session.backend, 1)
+    // The image the landing came in at its entry, read as it was drawn: every part in it.
     const parts = shownParts(session)
-    assert.equal(parts.clouds && parts.light && parts.held, true, 'every part in the same image')
+    assert.equal(parts.clouds && parts.light && parts.held, true, 'every part in the landing image')
     assert.equal(parts.shade, cloudShadowStateOf(session.rt).set !== undefined, 'the shade it built')
   } finally {
     land()
