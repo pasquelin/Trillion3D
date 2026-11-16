@@ -1,4 +1,4 @@
-//! The tree over group parts (`super::build_culling_bvh`), as the reference builds it.
+//! The tree over group parts (`super::build_culling_bvh`).
 //!
 //! **Per level.** The parts of each level, from the finest, get a tree of their own
 //! (`top_down`): `n` items under one node are split into `CULLING_FANOUT` children of complete

@@ -40,7 +40,7 @@ pub fn unpack_triangle(strip: &Strip, t: usize) -> [u32; 3] {
             .map_or(0, |&d| d & REF_MASK)
     };
     let bit_of = |mask: u32, at: u32| (mask >> (at & 31)) & 1;
-    // A bit as a mask of all bits or none, as the reference reads it.
+    // A bit as a mask of all bits or none.
     let all = |flag: u32| 0u32.wrapping_sub(flag);
     let (is_start, is_left, is_named) = (
         all(bit_of(s, bit)),

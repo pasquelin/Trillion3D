@@ -1,8 +1,8 @@
 //! The smallest ball enclosing a set of points, by randomised incremental construction in its
 //! iterative form: one nested scan per support point, over a deterministic shuffle of the points
 //! (expected linear time, the same result on every host); it is the one smallest-ball solver of
-//! points. The balls a DAG group and a culling node enclose their children's with are the
-//! reference's ball of balls (`balls.rs`), never the smallest.
+//! points. The balls a DAG group and a culling node enclose their children's with are
+//! the ball of balls (`balls.rs`), never the smallest.
 use circumscribed::{circumscribed, diameter};
 use trillion3d_math::geometry::sphere::farthest;
 use trillion3d_math::sequence::random::xorshift64;
