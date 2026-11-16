@@ -13,6 +13,18 @@ by `1 − intensity`: the light's casting intensity where the ray meets a surfac
 shadows, its non-casting intensity where it meets an eye or a pixel of an object that sets
 `castContactShadow = false` (the per-object bit, on by default).
 
+With `contactShadowMethod` 1 the lights' rays are the wavefront's (`bendWgsl.ts`), made before the
+lighting into a layer a light (`contactShadowMaxLights`, the suns first, then the local lights nearest
+the eye; the others cast the ray above). A workgroup holds a line of pixels toward the light's place on
+the screen and every pixel's ray reads every pixel it passes: none is stepped over. A point of the line
+takes the depth under it (exact on a plane). A ray meets what it goes through between two pixels of one
+surface, however steeply, and what it passes behind by less than twice `contactShadowSurfaceThickness`
+(a share of that surface's depth); over a caster's edge, the caster's depth is the depth image's — so
+a ray that passes behind an object is met or not by the object alone, one answer for a whole zone,
+wherever the line falls on the pixels. A pixel takes its ray's first hit, faded as the ray above; it
+reaches as far as the light's own ray (`contactShadowLength`, projected on the screen), 512 pixels at
+most. Its waves write every pixel the light reaches: no layer is cleared first.
+
 - The eye model casts half a centimetre toward any light; the hair model a fifth of the half height of
   the screen under a light with no shadow, whatever the switch says.
 - The view's `contactShadows` takes the lights' rays away; the four `contactShadowOverride…` settings

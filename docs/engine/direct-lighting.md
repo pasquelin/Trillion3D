@@ -152,6 +152,35 @@ halvings and one read past it; the hit's flags.
 - Thin subsurface, subsurface, skin: light passes `e^(−density · distance)`, density from opacity
   (`subsurfaceDensity`); profile, hair, eye: first hit blocks.
 
+**Wavefront** (`contactShadowMethod` 1; `bendWgsl.ts`, `bendPass.ts`, `bendDispatches.ts`,
+`frame/render/encodeBendContact.ts`): before the lighting, each light that casts a ray of its own
+(`contactShadowMaxLights` at most, suns first, then local lights nearest the eye) is marched into a
+layer of an image-size `r32float` array; its lit term reads the layer at the pixel (`contactBendWgsl`)
+in place of the ray. Waves of 64 lanes lie on rings about the light's pixel (the reference's layout);
+each workgroup a line toward it, each lane a pixel.
+
+- Point of the line: pixel centre on the major axis; across it, the pixel's depth mixed with the
+  neighbour's on the point's side by the offset, where both are one surface (`SURFACE_EDGE`, 2 % of the
+  depth): exact on a plane (`bendPointAt`).
+- Ray constant: (depth − light depth) / distance to the light's pixel; every point of a pixel's ray
+  shares it. An entry stops the constants from twice the thickness behind its surface
+  (`contactShadowSurfaceThickness`, a share of that surface's depth) to its surface; with the entry
+  before of one surface and farther, every ray in front of it there (it went through between them);
+  over a caster's edge (a jump toward the eye), the caster is its pixel's depth where the line came
+  across a row whose pixel beside is not the caster, else the depth along the edge (`bendBound`,
+  `bendEdgeAt`). A pixel takes its ray's first entry so met (`bendMeet`); no average of samples.
+- Reach: the light's own ray from the pixel (`OWN_LENGTH`'s length, toward the light's centre), its
+  end projected: μ · distance to the light's pixel, μ = share of the way to the light (the sun: the
+  length) · w(light) / w(end) (`bendReach`); an end behind the eye's plane, 512 steps (the cap).
+  Occlusion fades from 15/16 of the reach to 17/16 (`contactFade`, the march's).
+- Intensity by `contactShadowIntensityMode`: 0 the hit's flags, 1 the pixel's depth, 2 casting.
+- Every pixel of the light's rectangle is written (sun: the screen; local: its sphere's box): no clear.
+  Only the lights encoded get a rank in the layers' uniform.
+- Per pixel and light: 2 depth reads for its own wavefront; 2 more for each 64 steps the line's
+  farthest ray needs (none where no ray of the line reaches a step: sky, off the image); a read beside
+  a caster's edge where a line crosses it across; one test per step of its ray, stopping at the first
+  hit; the hit's flags in mode 0; one write.
+
 A hit casts unless eye model or its object sets `castContactShadow = false`
 (`offsetSwitches.ts` → `PLACEMENT_NO_CONTACT_SHADOW` in the placement record → page `PageInfo.marks`,
 beside `PLACEMENT_FIRST_PERSON` → `withPageMarks` → `NO_CONTACT_SHADOW_SURFACE_FLAG`, bit 16, stored

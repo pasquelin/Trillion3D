@@ -1,4 +1,5 @@
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
+import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { clipPixelX, clipPixelY } from '../../../../math/src/projection/clip.ts'
 import {
   transformHomogeneousPoint,
@@ -21,10 +22,10 @@ import {
 import { BEND_MAX_LAYERS } from '../../lighting/contactShadow/bendDispatches.ts'
 import {
   bendTargetFor,
-  clearBendTarget,
   dropBendTarget,
   writeBendRanks,
 } from '../../lighting/contactShadow/bendTarget.ts'
+import { contactViewOf } from '../../lighting/contactShadow/frame.ts'
 import {
   castsContactShadow,
   writeContactShadow,
@@ -33,10 +34,14 @@ import { contactShadowOfLight } from '../../../../sdk-core/src/scene/light/light
 import { NO_LIGHT_SHADOW_VIEW } from '../../../../sdk-core/src/scene/light/shadowedBits.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { viewProj } from '../backend/helpers.ts'
 
 const contactView: ContactShadowView = { ...NO_CONTACT_SHADOW_VIEW }
 const shadowView = { ...NO_LIGHT_SHADOW_VIEW, dynamicShadows: true }
+/** The light's ray, casting and non-casting intensities, as the lit passes fold them (`writeContactShadow`). */
 const intensities = new Float32Array(3)
+/** The inverse of the matrix the depth was drawn with, made once an image. */
+const inverseDrawn = new Float64Array(16)
 
 /** A direction's clip position: `viewProjection` (column-major) times `(x, y, z, 0)`, each row
  *  summed as `transformPointRowOf` sums, its translation's term the entry times 0 (a NaN or a −0
@@ -55,12 +60,13 @@ function directionClip(
   ]
 }
 
-/** A light the image marches: the clip position its march starts from (a sun's as a direction, w 0; a local light's as a point, w 1), its rank
- *  in the light buffer and the pixels its light can reach. */
+/** A light the image marches: the clip position its march starts from (a sun's as a direction, w 0; a local light's as a point, w 1), the
+ *  same in the world (`source`), its rank in the light buffer and the pixels its light can reach. */
 interface Marched {
   id: string
   rank: number
   projection: [number, number, number, number]
+  source: [number, number, number, number]
   min: [number, number]
   max: [number, number]
 }
@@ -111,23 +117,23 @@ function marchedLights(
   const locals: (Marched & { distance: number })[] = []
   const full: Pick<Marched, 'min' | 'max'> = { min: [0, 0], max: [width - 1, height - 1] }
   for (const lane of plan.projected) {
-    const sun = lane.clipmap?.light
-    const light = store.light(sun?.id ?? lane.id)
+    const sun = lane.clipmap
+    const light = store.light(sun?.light.id ?? lane.id)
     if (!light || !castsContactShadow(light, contactView, shadowView)) continue
     const rank = store.slotOf(light.id)
     if (rank < 0) continue
     if (sun) {
-      const x = sun.direction[0] ?? 0,
-        y = sun.direction[1] ?? 0,
-        z = sun.direction[2] ?? 0
+      // The unit direction: the world length of its ray is along it, and its clip w weighs the far end of every line (`bendReach`).
+      const [x, y, z] = sun.lightDirection
       suns.push({
         id: light.id,
         rank,
-        projection: directionClip(cam.viewProjection, -x, -y, -z),
+        projection: directionClip(viewProj, -x, -y, -z),
+        source: [-x, -y, -z, 0],
         ...full,
       })
     } else if (lane.kind !== 'directional' && light.position && light.range) {
-      const reach = reachOf(cam.viewProjection, light.position, light.range, width, height)
+      const reach = reachOf(viewProj, light.position, light.range, width, height)
       if (!reach) continue
       const [x, y, z] = light.position
       locals.push({
@@ -135,11 +141,12 @@ function marchedLights(
         rank,
         projection: transformHomogeneousPoint<Marched['projection']>(
           [0, 0, 0, 0],
-          cam.viewProjection,
+          viewProj,
           x,
           y,
           z,
         ),
+        source: [x, y, z, 1],
         ...reach,
         distance: hypot3(x - cam.eye[0], y - cam.eye[1], z - cam.eye[2]),
       })
@@ -152,49 +159,57 @@ function marchedLights(
   )
 }
 
-/** What every layer's march shares: the depth and flags the image was drawn with, its size and the settings. */
+/** What every layer's march shares: the depth and flags the image was drawn with, its size, the settings, and what the lit passes' rays
+ *  take their length by: the inverse of the drawn matrix, the camera as one point and its forward axis with its field. */
 interface BendShared {
   depth: GPUTextureView
   flags: GPUTextureView
   width: number
   height: number
   settings: ReturnType<typeof bendSettingsOf>
+  inverseViewProjection: ArrayLike<number>
+  contact: ArrayLike<number>
 }
 
 /** The store of the lights the contact shadows are marched for. */
 type LightStore = NonNullable<WebgpuPagesRuntime['lights']>['store']
 
-/** One light's march into its layer; false where it is not marched (its pixels stay lit, as the layer was cleared to 1). */
+/** One light's march into its layer; false where it is not marched (it takes no layer then). */
 function marchLayer(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
   store: LightStore,
   output: GPUTextureView | undefined,
-  { id, projection, min, max }: Marched,
-  { depth, flags, width, height, settings }: BendShared,
+  { id, projection, source, min, max }: Marched,
+  shared: BendShared,
 ) {
   const light = store.light(id)
   // A light with no layer or no longer in the store is not marched.
   if (!output || !light) return false
   writeContactShadow(intensities, 0, contactShadowOfLight(light), contactView)
   return encodeBendContactShadow(device, encoder, {
-    depth,
-    flags,
+    depth: shared.depth,
+    flags: shared.flags,
     output,
-    size: [width, height],
+    size: [shared.width, shared.height],
     projection,
     casting: intensities[1],
     nonCasting: intensities[2],
+    source,
+    length: intensities[0],
     min,
     max,
+    inverseViewProjection: shared.inverseViewProjection,
+    camera: cam.viewPoint,
+    contact: shared.contact,
     viewToClip: cam.projection,
     perspective: cam.perspective > 0.5,
-    settings,
+    settings: shared.settings,
   })
 }
 
-/** Every marched light into its layer of `layers`, in rank order; returns the marches encoded. */
+/** Each light of `marching` into the next layer of `layers`, in rank order: the ranks of those encoded, a layer each in that order. */
 function marchLayers(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -204,12 +219,11 @@ function marchLayers(
   marching: readonly Marched[],
   shared: BendShared,
 ) {
-  let count = 0
-  for (let layer = 0; layer < marching.length; layer++) {
-    const light = marching[layer]
-    if (light && marchLayer(device, encoder, cam, store, layers[layer], light, shared)) count++
-  }
-  return count
+  const ranks: number[] = []
+  for (const light of marching)
+    if (marchLayer(device, encoder, cam, store, layers[ranks.length], light, shared))
+      ranks.push(light.rank)
+  return ranks
 }
 
 /**
@@ -217,7 +231,8 @@ function marchLayers(
  * lights nearest the eye, `BEND_MAX_LAYERS` in all) into a layer of the image's array (`bendTarget.ts`), over the depth the image was drawn with and before the
  * lighting reads it: a light's term takes its layer at the pixel in place of the stochastic ray (`contactBendWgsl`), found by the light's rank in
  * the ranks the array comes with. A sun starts its march from its direction (w 0), a local light from its position (w 1) and over the pixels its sphere reaches. The kernels
- * are waited for like the other stages of the pre-light step (`bendStages`). An image that marches none gives the array up. Returns the marches encoded.
+ * are waited for like the other stages of the pre-light step (`bendStages`). An image that marches none gives the array up. No layer is cleared: a light's waves write
+ * every pixel it reaches, and only the lights encoded are given a rank. Returns the marches encoded.
  */
 export function encodeBendContactShadows(
   rt: WebgpuPagesRuntime,
@@ -256,17 +271,16 @@ export function encodeBendContactShadows(
     return 0
   }
   const target = bendTargetFor(rt, device, width, height, marching.length)
-  clearBendTarget(encoder, target)
-  writeBendRanks(
-    device,
-    target,
-    marching.map((m) => m.rank),
-  )
-  return marchLayers(device, encoder, cam, store, target.layers, marching, {
+  invertMatrix4(inverseDrawn, viewProj)
+  const ranks = marchLayers(device, encoder, cam, store, target.layers, marching, {
     depth: gpu.depthView,
     flags,
     width,
     height,
     settings,
+    inverseViewProjection: inverseDrawn,
+    contact: contactViewOf(cam),
   })
+  writeBendRanks(device, target, ranks)
+  return ranks.length
 }
