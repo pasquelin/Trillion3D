@@ -8,6 +8,8 @@ import { VSM_OVERFLOW_WGSL } from '../overflowWgsl.ts'
 import { VSM_PROJECTION_RECORD_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 import { GROUP_GRID_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
 import {
+  VSM_FEEDBACK_ENTRY_WORDS,
+  VSM_FEEDBACK_HEADER_WORDS,
   VSM_RENDER_ARGS_BIN,
   VSM_RENDER_ARGS_CULL,
   VSM_RENDER_ARGS_DRAW,
@@ -52,11 +54,6 @@ import {
  *  (`vsmFeedbackWords`); the frame copies them out whole. */
 const VSM_FEEDBACK_HW = 0
 const VSM_FEEDBACK_SW = 1
-export const VSM_FEEDBACK_HEADER_WORDS = 2
-export const VSM_FEEDBACK_ENTRY_WORDS = 2
-/** The words of the counts of `mapSlots` map slots. */
-export const vsmFeedbackWords = (mapSlots: number) =>
-  VSM_FEEDBACK_HEADER_WORDS + VSM_FEEDBACK_ENTRY_WORDS * mapSlots
 /** The feedback's layout, for the shaders that count it or read it. */
 export const VSM_FEEDBACK_WGSL = wgslBlock(
   'VSM_FEEDBACK_WGSL',

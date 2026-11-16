@@ -7,7 +7,7 @@ import {
   VSM_FEEDBACK_ENTRY_WORDS,
   VSM_FEEDBACK_HEADER_WORDS,
   vsmFeedbackWords,
-} from '../../../../modules/shadows/vsm/render/renderParamsWgsl.ts'
+} from '../bytes/renderBytes.ts'
 import { vsmFrameParity } from '../resources.ts'
 import { vsmCountsClusters } from '../throttleRules.ts'
 
