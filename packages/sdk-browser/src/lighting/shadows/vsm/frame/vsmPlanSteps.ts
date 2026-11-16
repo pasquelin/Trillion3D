@@ -1,12 +1,20 @@
 // The steps of the frame's shadow-map plan (`vsmPlan.ts`, `planVsmFrame`): the set held for the
-// frame's lights, and the lights' projection records.
+// frame's lights, its projection reserved, and the lights' projection records.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { planVirtualShadowFrame, VsmFrameLight } from '../frameSetup.ts'
-import { askedOfLayout, fullMapsFor, sunMapsFor, vsmAsked } from './vsmLightMaps.ts'
+import { askedOfLayout, fullMapsFor, maskNeedsFor, sunMapsFor, vsmAsked } from './vsmLightMaps.ts'
 import { dynamicHzbOf, vsmCoverHolds } from '../layout.ts'
 import { grantEngineVsm } from './vsmGrant.ts'
 import { growEngineVsm, regrowEngineVsm } from './vsmRegrow.ts'
-import { reserveProjection } from './vsmBeside.ts'
+import type { EngineVsm } from './engineVsm.ts'
+import { ensureMasks, masksGrowth, sharedMaskSize } from './vsmMask.ts'
+import { ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
+import { outOfMemoryContext } from '../../../../session/memory/outOfMemory.ts'
+import {
+  projectionReady,
+  vsmProjectionBytesToMake,
+  vsmProjectionReserve,
+} from '../projection/projectionStore.ts'
 import { shadowSliceOf } from '../../../direct/shadowSlice.ts'
 import { VSM_PROJECTION_MAX_PASS_LIGHTS } from '../projection/projectionView.ts'
 
@@ -48,6 +56,38 @@ export function heldVsm(rt: WebgpuPagesRuntime, device: GPUDevice, list: VsmFram
     vsm = grantEngineVsm(rt, device, list, wanted)
   else if (!short) vsm = regrowEngineVsm(rt, device, list, vsm)
   return vsm && reserveProjection(rt, device, vsm, list) ? vsm : undefined
+}
+
+/**
+ * Makes what the frame projects with before any other shadow allocation of the frame — the masks,
+ * a layer a sun and a texel a pixel for the local lights, the projection's view uniforms — when the
+ * budget's room holds what they grow by: a larger canvas, more casting lights (`masksGrowth`). The
+ * lists the raster then grows within the room cannot take theirs. Past it the lights read no
+ * shadow this frame, said once a set, and the next frames ask again. The same while the engine's blue noise is not made
+ * (the frames wait for it at their entry: `askBlueNoise`).
+ */
+function reserveProjection(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  vsm: EngineVsm,
+  list: readonly VsmFrameLight[],
+) {
+  const [width, height] = sharedMaskSize(rt, ...rt.gpu.allocatedSize)
+  const needs = maskNeedsFor(rt, list)
+  const growth = masksGrowth(vsm, width, height, needs) + vsmProjectionBytesToMake(vsm.res)
+  if (growth <= 0 || growth <= ledgerRoom(device)) {
+    ensureMasks(device, vsm, width, height, needs)
+    return projectionReady(vsmProjectionReserve(device, vsm.res))
+  }
+  if (!vsm.said.has('mask')) {
+    vsm.said.add('mask')
+    rt.diag.engineDiagnostic(
+      'gpu-out-of-memory',
+      'The GPU budget holds no shadow mask at this size: the lights cast no shadow',
+      outOfMemoryContext('shadow', growth),
+    )
+  }
+  return false
 }
 
 /** The projection record of each shadowed light, in the plan's light order (`plan.projected`): the
