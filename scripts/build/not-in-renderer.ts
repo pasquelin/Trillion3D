@@ -105,6 +105,21 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     ],
   },
   {
+    // The volumetric fog's and the local fog volumes' own passes, fetched with their family
+    // (`modules/fog/fogCode.ts`) by the first image of a session whose scene's fog builds a volume or
+    // that holds a local fog volume: the volume, its lights, static and traced terms, voxelisation
+    // and sun light function, the local volumes' plan, lists and sky term, and their programs. What
+    // the lighting, the transparents, the sky, the water and the other modules bind whatever the fog
+    // does is no part of it (`lighting/fog/`, `frame/render/encodeFogVolume.ts`, `localFogGpu.ts`).
+    name: 'the fog',
+    under: ['sdk-browser/src/modules/fog/'],
+    // Their row of the pass slots and what decides it, which the renderer reads while the code is
+    // absent (`engine.ts`: the scene's fog, the settings and the scene's local volumes read, no
+    // pass), and the call their code lends the renderer's encode of the fog as it loads
+    // (`volumeLent.ts`).
+    held: ['sdk-browser/src/modules/fog/engine.js', 'sdk-browser/src/modules/fog/volumeLent.js'],
+  },
+  {
     // The single-layer water's passes and their own programs, fetched with its family
     // (`modules/water/passes/waterCode.ts`) by the first image that may draw water, and the shadows'
     // runs over the water's tiles, which its passes alone call: the sun projected onto the water and

@@ -2,7 +2,7 @@
 // projection looking down −z —, the frame the volume's passes read as `writeFogVolumeFrame` writes it,
 // turned into the values `shaderRun` runs the shipped programs with, and the textures those programs
 // load from and store to, as plain tables.
-import { newFogStaticLight } from '../modules/fog/staticLight.ts'
+import { newFogStaticLight } from '../modules/fog/kit.fixture.ts'
 import {
   orthographicProjection,
   perspectiveProjection,

@@ -11,14 +11,17 @@ import { resolveFogCubemap } from '../../../sdk-core/src/scene/core/fogCubemap.t
 import { installGpuDeviceLedger } from '../gpu/core/deviceLedger.ts'
 import { FOG_VOLUME_FRAME_AT } from './fog/layout.ts'
 import { rectAtlasStandIn } from './rectLightAtlas/bindings.ts'
-import { createFogVolumeGpu, type FogVolumeInputs } from '../modules/fog/gpu.ts'
+import {
+  createFogVolumeGpu,
+  type FogVolumeInputs,
+  sunFogResources,
+} from '../modules/fog/kit.fixture.ts'
 import { createFogStandIns } from './fog/read.ts'
 import { createFogCubemap } from './fog/cubemapGpu.ts'
 import { CAM, image } from './fogVolumeRun.fixture.ts'
 import { fakeHizDepth } from './shadows/vsm/hizDepth.fixture.ts'
 import { createLightFunctionStandIns } from './lightFunction/standIns.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import { sunFogResources } from '../modules/fog/sunFunction/frame.ts'
 import { createDeferredPlaceholders } from './deferred/setup.ts'
 import { vsmOrStandIns } from './shadows/vsm/frame/vsmConsumers.ts'
 import { projectedMaps } from './shadows/vsm/frame/vsmConsumers.fixture.ts'
