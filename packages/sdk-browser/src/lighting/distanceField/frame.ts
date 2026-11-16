@@ -105,7 +105,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
     settings: {} as GlobalDistanceFieldSettings,
     // Read as the views' reflections read them: the march through the field asked once the session
     // holds the trace's code and kernels.
-    reflections: createReflectionSettingsReader(() => reflectionsTraceReady(rt.vis)),
+    reflections: createReflectionSettingsReader(() => reflectionsTraceReady(rt)),
     time: imageTimeMs(rt),
     skyLight: undefined,
     occlusion: createSkyOcclusionState(),

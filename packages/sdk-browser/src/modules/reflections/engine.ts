@@ -15,6 +15,11 @@
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { families, familiesArriving } from '../../session/host/families.ts'
+import { drawnBlendItems } from '../../blend/drawnItems.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { compiledOrSwapped } from '../../lighting/deferred/compileLedger.ts'
+import type { FrontOutputs } from '../../lighting/reflections/frontLayer.ts'
+import { tracesFrontLayer } from '../../lighting/reflections/settings.ts'
 import { reflectionsRun } from './world/gate.ts'
 import { reflectionsWanted } from './wanted.ts'
 
@@ -29,14 +34,33 @@ export type { HardwareGroups } from './trace/traceHardwareGroups.ts'
 export const reflectionsCode = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   reflectionsRun(rt.context) ? families.reflections.held() : undefined
 
-/** Whether the session whose visibility state is `vis` holds what its trace runs on: the traced
- *  reflections' code arrived and the session's kernels landed (`vis.reflectionPipelines`). Until
- *  both, its views' reflections' settings resolve as `reflectionQuality: 'off'`
+/** What the readiness of a session's trace reads of it (`reflectionsTraceReady`). */
+type TraceHolder = Pick<WebgpuPagesRuntime, 'context' | 'vis' | 'gpu' | 'blendState' | 'run'>
+
+/** Whether the transparents' front stage the trace's front layer is drawn with (`frontPass.ts`:
+ *  the reflecting surface, `FrontOutputs` 1 or more) is compiled where the session's settings trace
+ *  that layer (`tracesFrontLayer`) and its view holds transparents: one still compiling is swapped
+ *  in (`compiledOrSwapped`), its landing drawing the view again. True where the layer is none of the
+ *  trace's: no transparent, no front layer wanted, the settings tracing none. */
+function frontStageLanded(rt: TraceHolder) {
+  const { gpu, blendState } = rt,
+    pipelines = rt.vis.blendPipelines
+  if (!gpu.device || !pipelines || !gpu.reflection?.front.wanted) return true
+  if (!drawnBlendItems(blendState) || !tracesFrontLayer(rt)) return true
+  const outputs = Math.max(blendState.frontOutputs, 1) as FrontOutputs
+  return compiledOrSwapped(gpu.device, pipelines.front(outputs), rt.run.gate, CAUSE.programLanded)
+}
+
+/** Whether the session `rt` holds what its trace runs on: the transparents' front stage its front
+ *  layer is drawn with (`frontStageLanded`, asked first, so it compiles beside the kernels), the
+ *  traced reflections' code arrived and the session's kernels landed (`vis.reflectionPipelines`).
+ *  Until all, its views' reflections' settings resolve as `reflectionQuality: 'off'`
  *  (`createReflectionSettingsReader`): the image of the module off, never a view lit from a
- *  reflection no ray traced. Allocation-free. */
-export const reflectionsTraceReady = (
-  vis: Pick<WebgpuPagesRuntime['vis'], 'reflectionPipelines'>,
-) => !!families.reflections.held() && !!vis.reflectionPipelines
+ *  reflection no ray traced, nor one whose front layer no pass drew. Allocation-free. */
+export function reflectionsTraceReady(rt: TraceHolder) {
+  const front = frontStageLanded(rt)
+  return front && !!families.reflections.held() && !!rt.vis.reflectionPipelines
+}
 
 /** The traced reflections' code fetched as the preparation of the session `rt` starts, where the
  *  module runs: the preparation makes the trace's kernels on the module's word alone, whatever the
