@@ -4,6 +4,7 @@ import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { SURFACE_WORDS } from '../../materials/surface/surfaceOutputs.ts'
 import { vsmViewDepthOfDeviceZ } from '../shadows/vsm/projection/projectionDataWgsl.ts'
 import { BEND_WAVE } from './bendDispatches.ts'
+import { BEND_OUTPUT_FORMAT } from './bendTarget.ts'
 import { hitCastsContactShadow } from './contactShadowWgsl.ts'
 
 /** The samples a pixel's shadow is made of, the first `BEND_HARD` of which can shadow alone and the last `BEND_FADE` of which fade out. */
@@ -35,8 +36,6 @@ const BEND_CONTRAST = 4
 export const BEND_ENTRY = 'bendShadow'
 /** The kernel's bindings, group 0. */
 export const BEND_BINDING = { params: 0, depth: 1, flags: 2, output: 3 } as const
-/** The format of the shadow the kernel writes: 1 where lit, less where shadowed (a core storage format). */
-export const BEND_OUTPUT_FORMAT: GPUTextureFormat = 'r32float'
 
 const SHADOW_BLOCK = wgslBlock(
   'BEND_SHADOW_WGSL',
