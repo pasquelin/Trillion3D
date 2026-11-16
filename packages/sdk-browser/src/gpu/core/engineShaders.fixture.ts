@@ -74,6 +74,7 @@ import { waterTileKernels } from '../../blend/water/waterTileWgsl.ts'
 import { cacheFilterProgram } from '../../lighting/bounce/cache/cacheFilterWgsl.ts'
 import { cacheFixupProgram } from '../../lighting/bounce/cache/cacheFixupWgsl.ts'
 import { indirectWordsProgram } from '../../lighting/bounce/screen/indirectWordsWgsl.ts'
+import { lightChangesShader } from '../../lighting/bounce/screen/lightChangesWgsl.ts'
 import { fieldGatherProgram } from '../../lighting/bounce/irradianceField/gatherWgsl.ts'
 import {
   irradianceProgram,
@@ -230,6 +231,8 @@ export const ENGINE_SHADERS: Record<string, string> = {
   // The screen probes' integration of the overflow tiles of the closures past the first (`lighting/bounce/screen`).
   SCREEN_PROBE_TILE_OVERFLOW: tileShader(1, 0, [4, 4], true),
   SCREEN_PROBE_INTEGRATE_OVERFLOW: integrateShader(1, 1, 0, [4, 4], false, false, 1, true, true),
+  // The build of the image's light changes the screen probes' stages mark their hits by.
+  SCREEN_PROBE_LIGHT_CHANGES: lightChangesShader([4, 4]),
   MATERIAL_MIP_WGSL,
   // The mips and the turn of a page's half floats and floats (`materials/texture/mipsWgsl.ts`).
   MATERIAL_HALF_MIP_WGSL: materialFloatMipWgsl('rgba16float'),
