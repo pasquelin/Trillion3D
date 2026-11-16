@@ -190,7 +190,12 @@ interface HeldVoxelPipelines {
 
 /** What a view keeps of its volume: the set, which of the two voxel sizes is the last image's, and the pipelines once compiled. */
 export interface HairVoxelState {
+  /** The volume held, made again where the settings ask for more or other than it holds. */
   set?: HairVoxelSet
+  /** The volume this image voxelized (`encodeHairVoxels`), none where it voxelized none — a kernel compiling after a setting
+   *  moved, no macro group voxelizing, no volume made —: the one an image traces its light through, where `set` still holds the
+   *  voxels of an image before. */
+  encoded?: HairVoxelSet
   phase: 0 | 1
   pipelines?: HeldVoxelPipelines
   dispose(): void
@@ -202,7 +207,7 @@ export function createHairVoxelState(): HairVoxelState {
     phase: 0,
     dispose() {
       state.set?.dispose()
-      state.set = undefined
+      state.set = state.encoded = undefined
       state.pipelines = undefined
     },
   }
@@ -765,7 +770,8 @@ function encodeMips(device: GPUDevice, { pass, set, pipelines }: VoxelRun) {
  * cleared, every segment of every instance stepped into the voxels it crosses, where the settings write it
  * the opaque surface marked in the voxels behind it, and the levels of the pages made from the first.
  * Where the allocation is the CPU's (`gpuDriven` off) the page index is written by the CPU. Returns the
- * volume, none while a program compiles, no macro group voxelizes or the volume cannot be made.
+ * volume, none while a program compiles, no macro group voxelizes or the volume cannot be made: the image's
+ * (`HairVoxelState.encoded`).
  */
 export function encodeHairVoxels(
   device: GPUDevice,
@@ -774,6 +780,7 @@ export function encodeHairVoxels(
   frame: HairVoxelFrame,
 ): HairVoxelSet | undefined {
   const { settings, macroGroups, bounds } = frame
+  state.encoded = undefined
   if (!anyVoxelizes(macroGroups) || bounds.update.entryCount === 0) return undefined
   const pipelines = heldPipelines(device, state, settings)
   if (!pipelines) return undefined
@@ -801,7 +808,7 @@ export function encodeHairVoxels(
   encodeMips(device, run)
   run.pass.end()
   if (adaptiveOnGpu(settings)) state.phase = (1 - phase) as 0 | 1
-  return set
+  return (state.encoded = set)
 }
 
 /** Whether a macro group of `macroGroups` voxelizes. */

@@ -203,7 +203,7 @@ function writeLightRecords(
   const settings = view.inputs.voxel
   const deepSettings = view.inputs.deepShadow?.settings
   const shadows = view.deepShadows
-  const voxels = view.voxel.set
+  const voxels = view.voxel.encoded
   const entries = frameLights(rt, 'plan', cam)
   const { store } = rt.lights
   placeLights(store, entries)
@@ -272,7 +272,7 @@ function bindSurfaceShadow(
   depth: GPUTextureView,
   normals: GPUTextureView,
 ) {
-  const voxels = view.voxel.set
+  const voxels = view.voxel.encoded
   const shadows = view.deepShadows
   const targets = view.record!.targets
   const { next } = set.identity
@@ -338,7 +338,7 @@ export function encodeHairSurfaceShadow(
   // What shades the surfaces: the deep shadows or the volume, each with its settings.
   if (
     !(view.deepShadows && view.inputs.deepShadow?.settings) &&
-    !(view.voxel.set && view.inputs.voxel)
+    !(view.voxel.encoded && view.inputs.voxel)
   )
     return undefined
   const pipeline = pipelineOf(device).get()

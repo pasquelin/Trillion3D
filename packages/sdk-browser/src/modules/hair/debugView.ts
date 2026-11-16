@@ -171,7 +171,7 @@ function deepShadowInfo(state: DebugState, frame: DebugFrame) {
 
 /** The volume's sizes and the choices of the voxel view, from the pixel (`LEFT`, 100). */
 function voxelInfo(state: DebugState, rt: WebgpuPagesRuntime, view: HairViewGpu) {
-  const { set } = view.voxel
+  const set = view.voxel.encoded
   const settings = view.inputs.voxel
   if (!set || !settings) return
   const { lines } = state
@@ -277,7 +277,7 @@ function drawDeepShadowView(state: DebugState, frame: DebugFrame, mode: HairDebu
 /** The view of the voxels: the sizes of the volume, the boxes of its nodes and the strands' count along each pixel's ray. */
 function drawVoxelView(state: DebugState, frame: DebugFrame, depth: GPUTextureView) {
   const { rt, view, boxes, voxels } = frame
-  const { set } = view.voxel
+  const set = view.voxel.encoded
   const settings = view.inputs.voxel
   if (!set || !settings) return
   voxelInfo(state, rt, view)
