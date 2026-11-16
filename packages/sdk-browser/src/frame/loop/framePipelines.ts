@@ -10,7 +10,7 @@ import { askRootPasses, startRootPasses } from '../../placement/roots/rootPasses
 import { askBlendReach } from '../../blend/askReach.ts'
 import { startFrontStages } from '../../blend/frontPass.ts'
 import { startObjectShadowStage } from '../../blend/objectShadow/objectShadowDraw.ts'
-import { askOit, startOitStages } from '../../blend/oit/oitPass.ts'
+import { askOit, startOitStages } from '../../modules/sortedTranslucency/oitPass.ts'
 import { askEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import { wantsEmissiveAo } from '../prepare/emissiveAoLayer.ts'
 import { askLobedPrograms, planLitTables, startLobedProgram } from '../prepare/contractLight.ts'

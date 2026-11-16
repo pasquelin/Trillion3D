@@ -1,7 +1,7 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { slotsSubmitted } from '../slots/run.ts'
 import { oitDebugSubmitted } from '../../blend/oit/oitDebug.ts'
-import { oitSubmitted } from '../../blend/oit/oitResources.ts'
+import { oitSubmitted } from '../../modules/sortedTranslucency/oitResources.ts'
 import {
   cardCaptureDropped,
   cardCaptureSubmitted,

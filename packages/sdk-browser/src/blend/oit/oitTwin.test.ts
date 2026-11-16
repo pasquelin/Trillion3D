@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { OIT_PACK_WGSL } from './oitWgsl.ts'
-import { OIT_INSERT_WGSL } from './oitCombineWgsl.ts'
+import { OIT_INSERT_WGSL } from '../../modules/sortedTranslucency/oitCombineWgsl.ts'
 import type { Frag } from './oit.fixture.ts'
 
 interface Twin {

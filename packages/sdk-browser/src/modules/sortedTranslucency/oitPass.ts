@@ -1,11 +1,11 @@
-import { layersDepth, layersSize } from '../reducedView.ts'
-import { foldOitDepth, foldedDepthPublished } from '../objectShadow/objectShadowSelf.ts'
+import { layersDepth, layersSize } from '../../blend/reducedView.ts'
+import { foldOitDepth, foldedDepthPublished } from '../../blend/objectShadow/objectShadowSelf.ts'
 import { foldsDepth as readFoldsDepth } from '../../gpu/core/objectShadowRead.ts'
 import {
   depthFoldReady,
   followDepthFold,
   startDepthFold,
-} from '../objectShadow/objectShadowDepthFold.ts'
+} from '../../blend/objectShadow/objectShadowDepthFold.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
@@ -16,12 +16,12 @@ import {
   readOrderIndependentTranslucencySetting as read,
 } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
 import { OIT_COLLECT_PASS, OIT_COMBINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { blendDepth, layersFeedback } from '../drawColour.ts'
-import type { RankedPipelines } from '../stagePipelines.ts'
-import type { OitPipelines } from './oitPipelines.ts'
-import { copyOitPixel, oitCursorWord } from './oitDebug.ts'
-import { OIT_CLEAR_BYTES, OIT_GROUP } from './oitLayout.ts'
-import { drawnBlendItems } from '../drawnItems.ts'
+import { blendDepth, layersFeedback } from '../../blend/drawColour.ts'
+import type { RankedPipelines } from '../../blend/stagePipelines.ts'
+import type { OitPipelines } from '../../blend/oit/oitPipelines.ts'
+import { copyOitPixel, oitCursorWord } from '../../blend/oit/oitDebug.ts'
+import { OIT_CLEAR_BYTES, OIT_GROUP } from '../../blend/oit/oitLayout.ts'
+import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import {
   clearOitDemand,
   copyOitDemand,

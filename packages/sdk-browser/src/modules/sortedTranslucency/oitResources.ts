@@ -6,7 +6,7 @@ import { createUniformPool } from '../../gpu/core/encoderUniforms.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { ownedReadbacks } from '../../gpu/core/ownedReadback.ts'
-import { dualSource } from '../stagePipelines.ts'
+import { dualSource } from '../../blend/stagePipelines.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
@@ -22,7 +22,7 @@ import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { COLOUR_ONLY } from '../../materials/surface/materialBlending.ts'
 import { OIT_COMBINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from './oitCombineWgsl.ts'
-import { oitLayouts, sayOnce } from './oitDevice.ts'
+import { oitLayouts, sayOnce } from '../../blend/oit/oitDevice.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
   OIT_GLOBAL_DEMAND,
@@ -40,7 +40,7 @@ import {
   oitPoolWords,
   oitSamplesFitting,
   oitSplit,
-} from './oitLayout.ts'
+} from '../../blend/oit/oitLayout.ts'
 
 /** The alpha the combination writes replaces the target's: the reference's separate pass writes its mean transmittance in place of the alpha. */
 const ALPHA_REPLACED: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'zero', operation: 'add' }

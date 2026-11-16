@@ -19,7 +19,7 @@ import {
 } from '../../blend/translucency.ts'
 import { upsamplePipelinesOf } from '../../blend/translucencyCompose.ts'
 import { sizeInPlace, translucencyPrograms } from './translucencyPrograms.ts'
-import { disposeOit } from '../../blend/oit/oitResources.ts'
+import { disposeOit } from '../../modules/sortedTranslucency/oitResources.ts'
 import { chainCompiled } from '../../lighting/deferred/fullscreen.ts'
 import { readSeparateTranslucencySetting } from '../../../../sdk-core/src/contracts/separateTranslucencyOptions.ts'
 import { readFilmSetting } from '../../../../sdk-core/src/contracts/filmOptions.ts'

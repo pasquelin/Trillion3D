@@ -6,7 +6,7 @@ import { litProgramPending } from '../prepare/contractLight.ts'
 import { askFramePipelines, askFramePipelinesMoved } from './framePipelines.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { heldTargetGrant } from '../backend/state/gpu.ts'
-import { oitBuffersAwaited } from '../../blend/oit/oitResources.ts'
+import { oitBuffersAwaited } from '../../modules/sortedTranslucency/oitResources.ts'
 import { objectShadowTableAwaited } from '../../blend/objectShadow/objectShadowSelf.ts'
 import { DEVICE_ANSWER } from '../../diagnostic/why/names.ts'
 

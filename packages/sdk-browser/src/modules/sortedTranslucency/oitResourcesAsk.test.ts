@@ -13,7 +13,7 @@ import {
   type OitBuffers,
 } from './oitResources.ts'
 import { startOitStages } from './oitPass.ts'
-import { depthFoldReady } from '../objectShadow/objectShadowDepthFold.ts'
+import { depthFoldReady } from '../../blend/objectShadow/objectShadowDepthFold.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { PIXELS, SAMPLES, headsOf, session, settle, started } from './oitResources.fixture.ts'
 import {

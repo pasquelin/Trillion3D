@@ -13,7 +13,7 @@ import {
   OIT_SLOT_WORDS,
 } from './oitLayout.ts'
 import { OIT_PACK_WGSL } from './oitWgsl.ts'
-import { OIT_WALK_WGSL } from './oitCombineWgsl.ts'
+import { OIT_WALK_WGSL } from '../../modules/sortedTranslucency/oitCombineWgsl.ts'
 
 export type Frag = { colour: number[]; depth: number; trans: number[] }
 

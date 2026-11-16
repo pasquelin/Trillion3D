@@ -13,7 +13,7 @@ import { census } from './framePipelines.fixture.ts'
 import { settledRt } from './hold.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import { oitCombinePipelines } from '../../blend/oit/oitResources.ts'
+import { oitCombinePipelines } from '../../modules/sortedTranslucency/oitResources.ts'
 import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
 
 // The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,

@@ -1,5 +1,5 @@
 import { deviceAnswer } from '../loop/deviceAnswer.ts'
-import { oitLanding } from '../../blend/oit/oitPass.ts'
+import { oitLanding } from '../../modules/sortedTranslucency/oitPass.ts'
 import { blendWorldLanding } from '../../blend/growth.ts'
 import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
