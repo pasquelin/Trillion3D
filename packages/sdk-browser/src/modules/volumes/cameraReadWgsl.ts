@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { BEER_DATA_WGSL } from './beerShadowMapWgsl.ts'
 
 /**
- * THE READ OF THE CAMERA'S BEER MAP BY A TRANSLUCENT LAYER (AdaptiveVolumeShadow_SampleCameraRadianceAndTransmittance4, the base pass's fogging): the
+ * THE READ OF THE CAMERA'S BEER MAP BY A TRANSLUCENT LAYER (the base pass's fogging): the
  * transmittance of the volumes between the camera and the layer's point, the exponential fitted to the two ends of each of the four texels
  * round the pixel (`beerInterpolate`) at the point's distance from the eye, blended bilinearly, and the radiance image read the same
  * way, weighed by the share of the volumes' opacity that lies in front of the point, (1 - T) / (1 - the image's transmittance). The

@@ -8,7 +8,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 type Settings = (field: DensityVolumeField) => number
 
 /** Whether the volumes' indirect light is darkened by an occlusion: the setting, and an indirect light to darken
- * (`EnableAmbientOcclusion() && UseIndirectLighting()`). */
+ * (the occlusion setting and a non-zero indirect mode). */
 const ambientOcclusionOn = (settings: Settings, indirectMode: number) =>
   !!settings('densityVolumesAmbientOcclusion') && indirectMode !== 0
 
@@ -30,7 +30,7 @@ function ambientOcclusionResolution(
 
 /**
  * The occlusion texture of a volume, computed by a dispatch of `pipeline` before the passes read it: none (the volume reads one) where
- * the occlusion is off or the volume is a holdout (`DensityVolumeInterface->IsHoldout()`, `:757`). `groupOf` makes the bind
+ * the occlusion is off or the volume is a holdout. `groupOf` makes the bind
  * group that writes `texture`, the view's words being the rays along each side, the farthest ray's bits and the most steps.
  */
 export function ambientOcclusionOf(c: {
@@ -68,7 +68,7 @@ export function ambientOcclusionOf(c: {
     c.lodFactor,
   )
   const texture = heldLightingCache(held.caches, device, c.key, size, c.label)
-  // The farthest ray is held to the shadow rays' and the most steps to the march's (`:76`, `:81`).
+  // The farthest ray is held to the shadow rays' and the most steps to the march's.
   const distance = new Uint32Array(
     new Float32Array([
       Math.min(

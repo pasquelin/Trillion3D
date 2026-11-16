@@ -49,10 +49,10 @@ export interface LodValue {
 /** The level of detail of a volume of no detail: the volume's own resolution. */
 export const NO_LOD: LodValue = { lod: 0, bias: 0 }
 
-/** The factor a level and a bias make the volume coarser by (`CalcLODFactor`, `:877`). */
+/** The factor a level and a bias make the volume coarser by. */
 export const lodFactor = (value: LodValue) => 2 ** (value.lod + value.bias)
 
-/** The factor for the level alone, the bias left out (the lighting cache's and the occlusion's resolution, `:892`). */
+/** The factor for the level alone, the bias left out (the lighting cache's and the occlusion's resolution). */
 export const lodFactorOfLevel = (value: LodValue) => 2 ** value.lod
 
 /** The world bounds of a box (centre and half extents in the volume's local space) carried by `toWorld`, column-major, written into

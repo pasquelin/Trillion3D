@@ -15,8 +15,7 @@ const ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS = wgslStruct(
 )
 
 /**
- * THE BUILDING OF THE ADAPTIVE VOLUMETRIC SHADOW MAP BY ONE VOLUME (RenderVolumetricShadowMapForLightWithLiveShadingCS, the adaptive type,
- * DensityVolumesLiveShadingShadows.usf:324-647): a thread a texel of a face, the ray of the light through it marched through the volume
+ * THE BUILDING OF THE ADAPTIVE VOLUMETRIC SHADOW MAP BY ONE VOLUME (the adaptive type): a thread a texel of a face, the ray of the light through it marched through the volume
  * with the volume's shadow step like the beer map's, and a sample (the distance, the luminance of the transmittance) added to the texel's linked
  * list whenever the transmittance leaves the line the last sample's extinction would have kept it on by more than both errors. A list ends with
  * the transmittance at the last place with extinction; a ray that meets the volume nowhere is a list of one sample at distance 0. The program

@@ -64,7 +64,7 @@ export const shadowGridOptionsOf = (settings: Settings): GridBuildOptions => ({
   useProjectedPixelSize: true,
 })
 
-/** Whether the volumes' shadows are made through the voxel grids (`DensityVolumes::EShadowPipeline::VoxelGrid`). */
+/** Whether the volumes' shadows are made through the voxel grids. */
 export const usesVoxelGrids = (settings: Settings) =>
   settings('densityVolumesShadowsPipeline') === 1
 

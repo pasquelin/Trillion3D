@@ -72,8 +72,7 @@ const listOf = (c: Scene, rank: number, k: number, bytes: number) =>
   bufferOf(c.held, c.device, keysOf(rank).lists[k], bytes, STORAGE())
 
 /**
- * One volume's turn at the adaptive map of every light (RenderVolumetricShadowMapForLightWithLiveShadingCS, then CombineVolumetricShadowMap,
- *): the volume's lists are rendered, and, past the first volume, combined with the lists
+ * One volume's turn at the adaptive map of every light: the volume's lists are rendered, and, past the first volume, combined with the lists
  * of the volumes before it. Three lists alternate for a light: the volumes' so far, the one just rendered, the combination. The lights bind one
  * buffer of the parameters, sent where its words changed (`writeChanged`). `bindFor` gives the group of the render pass for the lists and the
  * parameters, and the light's uniform.
@@ -140,7 +139,7 @@ export function encodeAdaptiveVolumeShadowBuild(
 }
 
 /**
- * The adaptive maps the builds left, compressed (CompressVolumetricShadowMap, `:3118`) straight into the buffer the lit passes read: per light, a
+ * The adaptive maps the builds left, compressed straight into the buffer the lit passes read: per light, a
  * block of the shadow struct's header, then its indirection entries and its atlas (`adaptiveVolumeShadowBlockLayout`), the blocks starting at multiples of 64 words
  * so that a pass can bind the slices. Gives the buffer, none where no light has a map.
  */

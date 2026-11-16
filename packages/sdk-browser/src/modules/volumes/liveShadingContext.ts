@@ -388,7 +388,7 @@ function holdoutOf(c: HeldFrame) {
 const CAMERA_BEER = ['camera beer 0', 'camera beer 1'] as const
 
 /** Composited with the translucency, the march also writes the beer map of the camera (two images that alternate like the volumes' own), which the
- * composition reads the transmittance at the scene's depth from (`:209`): the pair the view holds,
+ * composition reads the transmittance at the scene's depth from: the pair the view holds,
  *  written in place. */
 function cameraMapsOf(c: HeldFrame) {
   if (c.shadowed || !volumesUnderTransparents(c.rt) || c.beerFormat !== 'rgba16float')

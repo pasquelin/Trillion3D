@@ -2,9 +2,7 @@ import { wgslBlock, wgslStruct } from '../../../../math/src/wgsl/decl.ts'
 import { DENSITY_VOLUME_INTERSECT_AABB } from './intersectAabbWgsl.ts'
 
 /**
- * THE LIVE SHADING OF A DENSITY VOLUME: the pipeline the volumes take by default
- * ( is 0, the branch at
- * `:1252-1297`). The volume's material is evaluated at each step of the march, never baked into a
+ * THE LIVE SHADING OF A DENSITY VOLUME: the pipeline the volumes take by default. The volume's material is evaluated at each step of the march, never baked into a
  * grid first. A pass marches the ray of each pixel of the (downsampled) image through the volume's
  * bounds, from the camera to the opaque surface, adding the volume's emission and the light it
  * scatters toward the eye, and keeping the transmittance (
@@ -153,8 +151,7 @@ fn dvComputeTransmittance(worldOrigin:vec3f,toLight:vec3f,maxSteps:u32)->vec3f{
  }
  return transmittance;
 }
-/** The world distance a cache voxel is biased by along the light: its diagonal times the voxel bias
- *  (GetLightingCacheVoxelBias); none where the volume has no cache. */
+/** The world distance a cache voxel is biased by along the light: its diagonal times the voxel bias; none where the volume has no cache. */
 fn dvShadowBias()->f32{
  if(!all(dv.cacheResolution.xyz>vec3f(0.0))){return 0.0;}
  let voxel=2.0*dv.boundsExtent.xyz/dv.cacheResolution.xyz;
@@ -162,7 +159,7 @@ fn dvShadowBias()->f32{
 }
 /** The light a lit voxel keeps once the volume shadows it: radiance the light's colour times its
  *  attenuation and the scene's shadow at world, shadowed by the volume toward the light when the
- *  volume casts on itself (ComputeInscattering, without the light's own terms). */
+ *  volume casts on itself (without the light's own terms). */
 fn dvShadowedInscattering(world:vec3f,radiance:vec3f,toLight:vec3f,bias:f32,applyShadow:bool)->vec3f{
  var result=radiance;
  if(any(result>vec3f(0.0))&&applyShadow){
@@ -179,7 +176,7 @@ fn dvShadowedInscattering(world:vec3f,radiance:vec3f,toLight:vec3f,bias:f32,appl
  return result;
 }
 /** The march of a ray through the volume: the emission and the light scattered toward the eye, from the lighting cache, added to radiance, and the
- *  transmittance through it, held in transmittance (RayMarchSingleScattering, the in-scattering volume and the fog's linear approximation or reference). Gives
+ *  transmittance through it, held in transmittance. Gives
  *  the local distance of the first step with extinction (the ray's end where none has) and, in atFirst, the transmittance there. */
 fn dvRayMarch(ray:DvRay,count:u32,radiance:ptr<function,vec3f>,transmittance:ptr<function,vec3f>,atFirst:ptr<function,vec3f>)->f32{
  var scatterTMin=ray.tMax;

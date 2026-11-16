@@ -89,8 +89,7 @@ fn beerInterpolate(d:vec4f,z:f32)->f32{
 )
 
 /**
- * The building of a map by one volume (RenderVolumetricShadowMapForLightWithLiveShadingCS, the Beer type,
- * DensityVolumesLiveShadingShadows.usf:534-647): a thread a texel of a face, the ray of the light through it
+ * The building of a map by one volume (the Beer type): a thread a texel of a face, the ray of the light through it
  * marched through the volume with the volume's shadow step, and the texel combined with what the volumes before
  * this one left in dvBeerPrevious. The program declares dvShadow (a uniform of DvShadow), dvBeerPrevious
  * (a texture of the strip), dvBeerOut (a storage texture of the strip) and the volume's reads (liveShadingWgsl.ts).
@@ -163,7 +162,7 @@ fn dvBeerShadowMain(@builtin(global_invocation_id) id:vec3u){
 )
 
 /**
- * THE READ OF A MAP (BeerShadowMap_SampleTransmittance, DensityVolumesAdaptiveVolumetricShadowMapSampling.ush:767-888):
+ * THE READ OF A MAP:
  * the transmittance of the volumes between a point and its light. The face is the cube face of the largest axis of the point
  * from the light (a local light) or the one orthographic face (a directional light); the four texels around the point are
  * read and interpolated bilinearly, each at the point's distance. The program declares dvTexelTransmittance(s, face, coord, z) -> f32, the
