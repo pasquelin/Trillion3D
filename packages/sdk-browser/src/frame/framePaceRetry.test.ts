@@ -59,7 +59,7 @@ test('one image of 60 ms among 20 to 22 at 120 Hz moves no cadence: every third 
 
 test('a real rise from 20–22 to 30–32 ms at 120 Hz is followed within 1.25 s to every fourth refresh, and the fall back to every third within 2.5 s', () => {
   const control = createScaleControl(undefined)
-  let { at } = run(control, 4, charts, undefined, page())
+  const { at } = run(control, 4, charts, undefined, page())
   let start = at.refresh * HZ120
   const rise = run(control, 4, risen, at, page())
   assert.deepEqual(new Set(after(rise.begun, start, 1250)), new Set([4]), 'risen')
