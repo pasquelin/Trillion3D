@@ -1,6 +1,6 @@
 // The page of `still-bounce-under-jitter.gpu.ts`: the reference proof's emitter world with its bounce on (`lampWorld`, a small bright
-// lamp before a dim wall), its screen probes at their own settings, their probes filtered in time too (`screenProbeTemporalFilterProbes`),
-// so that every history they read is read: the pixels' (`spReproject`), the probes' light the directions are drawn by
+// lamp before a dim wall), its screen probes at their own settings: every history they read is
+// read: the pixels' (`spReproject`), the probes' light the directions are drawn by
 // (`spHistoryLighting`) and the probes' own (`spHistoryRadiance`). Its rays meet the lamp a few at a time: the probes' output (the
 // history the lighting reads, before any antialiasing) holds a grain, which the history smooths over the images and a still view keeps
 // in place. That output is read on the far wall (`wallRegions`) over `BATCHES` batches of drawn frames held steady, then as many drawn
@@ -59,7 +59,7 @@ function grainOf(words: number[], pairs: readonly [number, number][]) {
 }
 
 export async function run() {
-  const lit = await openWorld(undefined, lampWorld(true), { screenProbeTemporalFilterProbes: true })
+  const lit = await openWorld(undefined, lampWorld(true))
   const { steadyHeld, device, engine, pipeline: kernel } = await heldReading(lit, KERNEL)
   const pairs = pairsOf(wallRegions().far)
   /** `batches` batches of drawn frames, each frame's grain read where `read`: the batches' means and theirs, the frames read and the
