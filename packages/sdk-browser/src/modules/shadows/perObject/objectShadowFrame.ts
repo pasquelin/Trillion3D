@@ -9,7 +9,7 @@ import {
   releaseObjectShadowAtlases,
   type ObjectShadowAtlases,
 } from './objectShadowAtlas.ts'
-import { objectShadowSettingsOf, objectShadowSubjectsOf } from './objectShadowFeed.ts'
+import { objectShadowSubjectsOf } from './objectShadowFeed.ts'
 import { releaseObjectShadowDraw } from '../../../blend/objectShadow/objectShadowDraw.ts'
 import {
   createObjectShadowProjector,
@@ -169,13 +169,13 @@ export function objectShadowFrameOf(
   }
   const side = device.limits.maxTextureDimension2D
   const found = objectShadowSubjectsOf(rt, cam, lights, side)
-  const settings = objectShadowSettingsOf(rt, side)
-  const atlasSide = translucentAtlasSide(settings)
+  const atlasSide = found ? translucentAtlasSide(found.settings) : 0
   const atlases = found ? objectShadowAtlasesOf(rt, device, found.subjects, atlasSide) : undefined
   if (!found || !atlases) {
     releaseObjectShadowAtlases(rt.gpu)
     return undefined
   }
+  const { settings } = found
   const keep = keptOf(key, device)
   keepSuns(rt, keep, lights)
   const { inputs, suns } = keep
