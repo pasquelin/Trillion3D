@@ -10,9 +10,11 @@ import {
   HAIR_LIST_SOFTWARE,
   HAIR_RASTER_DEFAULTS,
   HAIR_RASTER_PARAM_WORDS,
+  blankRasterPlan,
+  copyRasterPlan,
   hairRasterGeometry,
   hairRasterPlan,
-  hairRasterPlanKey,
+  sameRasterPlan,
   writeHairRasterParams,
 } from './rasterModes.ts'
 import { HAIR_THREADS_PER_SEGMENT, HAIR_TILE_CHUNK, hairThreadsPerSegment } from './rasterLimits.ts'
@@ -51,12 +53,25 @@ test('the plan: naive draws a thread a segment, the classification splits the se
   const both = hairRasterPlan(settings({ classification: true, naive: true, tileCompaction: true }))
   assert.deepEqual(both.naive, [HAIR_LIST_HARDWARE, HAIR_LIST_SOFTWARE])
   assert.ok(!both.tiles && !both.compaction, 'no tile without the tiled raster, so none to compact')
-  const keys = new Set(
-    [{}, { naive: true }, { classification: true }, { tileCompaction: true }].map((o) =>
-      hairRasterPlanKey(hairRasterPlan(settings(o))),
-    ),
+  const plans = [{}, { naive: true }, { classification: true }, { tileCompaction: true }].map((o) =>
+    hairRasterPlan(settings(o)),
   )
-  assert.equal(keys.size, 4, 'each plan its own programs')
+  for (let a = 0; a < plans.length; a++)
+    for (let b = a + 1; b < plans.length; b++)
+      assert.ok(!sameRasterPlan(plans[a]!, plans[b]!), 'each plan its own programs')
+  assert.ok(sameRasterPlan(copyRasterPlan(both), both), 'a copy picks the same')
+})
+
+test("a plan written in place over an image's record follows the settings, keeping its list", () => {
+  const into = blankRasterPlan()
+  const list = into.naive
+  hairRasterPlan(settings({ classification: true, naive: true }), into)
+  assert.deepEqual(into.naive, [HAIR_LIST_HARDWARE, HAIR_LIST_SOFTWARE])
+  hairRasterPlan(settings({ naive: true }), into)
+  assert.deepEqual([into.naive, into.tiles, into.classification], [[HAIR_LIST_ALL], false, false])
+  hairRasterPlan(settings({}), into)
+  assert.deepEqual(into, { naive: [], tiles: true, compaction: false, classification: false })
+  assert.equal(into.naive, list, 'one list, rewritten')
 })
 
 test("the geometry holds the settings to the reference's bounds and the device's binding", () => {

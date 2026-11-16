@@ -19,10 +19,12 @@ import { encodeHairClearSamples, encodeHairRaster, rasterPipelines } from './ras
 import { ensureHairBinned, sendHairBinnedParams } from './binnedRasterPass.ts'
 import {
   blankRasterGeometry,
+  blankRasterPlan,
+  copyRasterPlan,
   HAIR_RASTER_DEFAULTS,
   hairRasterGeometry,
   hairRasterPlan,
-  hairRasterPlanKey,
+  sameRasterPlan,
   type HairRasterPlan,
 } from './rasterModes.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
@@ -63,8 +65,8 @@ interface HairProgramsCommon {
   readonly sorted: boolean
   readonly patch: boolean
   readonly mapped: boolean
-  /** What picks the compute raster's passes (`hairRasterPlanKey`). */
-  readonly planKey: string
+  /** What picks the compute raster's passes: a copy of the plan they were asked for (`sameRasterPlan`). */
+  readonly plan: HairRasterPlan
   readonly tiles: NonNullable<ReturnType<typeof tilePipelines>>
   readonly compact: NonNullable<ReturnType<typeof compactionPipelines>>
   readonly material: NonNullable<ReturnType<typeof materialPipelines>>
@@ -104,7 +106,7 @@ function picked(
   sorted: boolean,
   patch: boolean,
   mapped: boolean,
-  planKey: string,
+  plan: HairRasterPlan,
   hardware: boolean,
 ) {
   return (
@@ -115,7 +117,7 @@ function picked(
     held.sorted === sorted &&
     held.patch === patch &&
     held.mapped === mapped &&
-    held.planKey === planKey &&
+    sameRasterPlan(held.plan, plan) &&
     held.hardware === hardware
   )
 }
@@ -136,13 +138,12 @@ function programsFor(
   plan: HairRasterPlan,
 ): HairPrograms | undefined {
   const caps = gpuCapsOf(device)
-  const planKey = hairRasterPlanKey(plan)
   const wide = caps.wideAtomics,
     blendable = caps.float32Blendable
   const held = gpu.programs
   if (
     held &&
-    picked(held, forward, samples, wide, blendable, sorted, patch, mapped, planKey, hardware)
+    picked(held, forward, samples, wide, blendable, sorted, patch, mapped, plan, hardware)
   )
     return held
   const tiles = tilePipelines(device)
@@ -163,7 +164,7 @@ function programsFor(
     sorted,
     patch,
     mapped,
-    planKey,
+    plan: copyRasterPlan(plan),
     tiles,
     compact,
     material,
@@ -175,6 +176,10 @@ function programsFor(
   if (raster) return (gpu.programs = { ...sampled, hardware: false, raster })
   return undefined
 }
+
+/** The compute raster's plan an image writes in place (`hairRasterPlan`): the programs it picks keep a copy of their own, and
+ *  the raster held with them reads this one, which stands as they were asked while they are kept. */
+const imagePlan = frameRecord(blankRasterPlan())
 
 /** The compute raster's geometry an image writes in place (`hairRasterGeometry`), which the raster's resources made for it read
  *  (`HairBinned.geometry`): numbers alone, the image's own once it wrote them. */
@@ -248,7 +253,7 @@ function acquire(
   // The forward raster keeps no sample a pixel (the least count holds the unused bands) and has a sample for each control point.
   const forward = !!inputs.forwardRaster
   const samples = forward ? 2 : hairSampleCount(inputs.samplesPerPixel)
-  const plan = hairRasterPlan(inputs.raster ?? HAIR_RASTER_DEFAULTS)
+  const plan = hairRasterPlan(inputs.raster ?? HAIR_RASTER_DEFAULTS, imagePlan)
   const mean = hairMeanSampleCount(samples, inputs.meanSamplesPerPixel)
   const programs = programsFor(
     device,
