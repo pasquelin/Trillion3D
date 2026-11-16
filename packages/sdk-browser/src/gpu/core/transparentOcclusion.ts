@@ -52,7 +52,7 @@ export type AuditView = {
 
 /** What an image tells the test before its compute pass (`begin`): the frame its boxes are
  *  projected under, what the image does with its occlusion (`CullStep`), and whether it walks the
- *  pyramid. */
+ *  pyramid at the coarser level (`hizTransparentTest` `'reference'`) or at the finer level. */
 export type OcclusionFrame = ProjectionFrame & { cull: CullStep; referenceTest: boolean }
 
 /**
@@ -248,8 +248,8 @@ function occlusionBuffers(device: GPUDevice, entryCount: number) {
   return { corners, unculledBits, unculled }
 }
 
-/** The test's layout and its two pipelines — the finer level's walk —; undefined when its module
- *  fails. */
+/** The test's layout and its two pipelines — the finer level's walk, the coarser one's —; undefined
+ *  when its module fails. */
 async function occlusionPipeline(device: GPUDevice) {
   const layout = device.createBindGroupLayout({
     entries: [
