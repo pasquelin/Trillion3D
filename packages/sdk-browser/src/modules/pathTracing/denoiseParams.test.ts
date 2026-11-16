@@ -11,8 +11,8 @@ import { DN_MOTION_ENTRIES, DN_MOTION_PROGRAMS } from './denoiseMotionWgsl.ts'
 import {
   blendingFactors,
   blurSize,
+  DN_DELTA_E_SCALE,
   denoiseMips,
-  errorDistanceOfDeltaE,
   removesSelfOffset,
   usesSubPixel,
   usesTotalVariation,
@@ -31,9 +31,9 @@ test('the blending factors default to one just-noticeable difference of eta and 
   const { kappa, eta, alpha } = blendingFactors(settings())
   assert.equal(eta, 1)
   assert.equal(alpha, 1)
-  assert.ok(Math.abs(kappa - 1 / (errorDistanceOfDeltaE(5) - 1)) < 1e-9)
+  assert.ok(Math.abs(kappa - 1 / (Math.log2(2 + 5 * DN_DELTA_E_SCALE) - 1)) < 1e-9)
   const derived = blendingFactors(settings({ pathTracingTemporalDenoiserEta: -1 }))
-  assert.equal(derived.eta, errorDistanceOfDeltaE(1))
+  assert.equal(derived.eta, Math.log2(2 + 1 * DN_DELTA_E_SCALE))
   assert.equal(blendingFactors(settings({ pathTracingTemporalDenoiserKappa: 3 })).kappa, 3)
 })
 
