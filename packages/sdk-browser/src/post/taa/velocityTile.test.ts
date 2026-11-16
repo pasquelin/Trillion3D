@@ -9,6 +9,9 @@
 // right and bottom ones cut by the image's edge, a near block standing across a workgroup's border
 // and moving by itself five pixels an image — its last place past its workgroup's window —, under a
 // camera whose motion follows the depth.
+// Mutants, each red here: the tile without its ring (`tileOrigin` the workgroup's first texel);
+// the window never given to the buffer, or a word past it dropped; the tile's reads and the scatter
+// made direct is the direct version itself.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'

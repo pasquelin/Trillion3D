@@ -139,7 +139,11 @@ test('the reprojection dilates the stage’s vectors by the closest surface its 
 })
 
 // The analysis reads the vector the stage wrote (a texel, 16 bits per axis and a half-float depth
-// step) where it once measured the surface again from the poses. A static, a moved, a deformed and a
+// step) where it once measured the surface again from the poses. The two differ by the codec's
+// quantization alone: a code is `1/65535` of the range `g = sqrt(2|v|)` is stored over, scaled by `0.499/2`,
+// so a vector is off by at most one and a half code (the lowest bit holds the own-motion flag),
+// `1.5 · g / (65535 · 0.2495)`; the depth step is a half float, off by at most `2^-10` of itself
+// (plus `2^-25` below its normal range). A static, a moved, a deformed and a
 // displaced-by-offset surface all go through the same codec; the pose set covers each size of
 // vector.
 test('the velocity read from the stage differs from the exact one by one and a half code at most', () => {

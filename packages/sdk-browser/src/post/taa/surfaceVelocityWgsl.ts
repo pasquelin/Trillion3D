@@ -31,7 +31,10 @@ export const HAIR_VELOCITY_BINDINGS = {
  * depth step (`withDepthStep`). No neighbour is read: the passes that dilate it — the temporal pass's analysis (`nearestVelocityWgsl.ts`), the
  * depth of field, the motion blur — each do it with their own rule. One depth load, one identifier load and one reprojection per texel. With
  * `wpo`, the vertices of a surface whose offset is a motion are placed where the offset puts them now and before (`pagePosition`,
- * `pagePreviousPosition`). `hairVelocity` and `hairVelocityOfSamples` are its third, one a mode of `hairVelocityType`: where the strands cover
+ * `pagePreviousPosition`). `waterVelocity` is its second entry: where the thin water is nearer than the surface the texel shows
+ * (`group(1)`: the depth of the other of the two, the scene's before the water or the water's, the nearer being the water's), the texel's
+ * vector is the camera's alone at the water's depth, its flags none — the water's own velocity (`thinWaterVelocityOutputPass`).
+ * `hairVelocity` and `hairVelocityOfSamples` are its third, one a mode of `hairVelocityType`: where the strands cover
  * the texel's pixel to `hairVisibilityWriteVelocityCoverageThreshold` (`group(1)`: the share covered, the pixel's samples, the nearest strand's
  * depth, 0 for none, reverse-Z) and are nearer than the surface the texel shows, the texel's vector is the camera's alone at the depth of the
  * nearest sample (`hairVelocity`), the mean of the samples' or the largest of them (`HAIR_VELOCITY_MAX`), flagged as the pixel of a surface that
