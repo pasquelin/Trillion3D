@@ -184,16 +184,7 @@ neither and files nothing. The panel is the one box of the instruments: the summ
 give each time's `n`, median, 95th percentile and ± bound, the median interval on the display's grid
 (`p50 24.56 ms = 3 × 8.33 ms`), the frames held, the stutters, what bound the frame, the GPU samples
 taken and given up and the two clocks' steps; a still view (no image drawn in the last second) says
-so on its own line (`Still view`, `nothing drawn`). `Frame − busier` is the mean frame less the
-busier processor's mean, a difference named as one. `Limited by` names the processor whose time alone
-set the refreshes, the display's refresh at one, else what the loop counted leaving the most
-refreshes out — the frame pace with the rule of its law that refused one refresh fewer (`CPU + GPU in
-series`, `GPU high in a row`, …, its numbers in the hint), the device's drain, a full device, the
-page's frame cap, the browser giving no tick —, never the screen's cadence as what is left.
-`Refreshes skipped` counts the refreshes that drew no image per image drawn and what left the most
-out; its hint, the ticks read, drawn and given none, the ticks left out by cause, the submits held and
-for how long, the device's work-done answer and the pace (its spacing and range, its delay, its late
-share, the GPU and CPU it sized on). Every summary line is always laid out, one
+so on its own line (`Still view`, `nothing drawn`). Every summary line is always laid out, one
 without a value a dim dash (a time not measured, the still line while images are drawn), so the
 open panel keeps its height whatever the frame; the header's tags share one
 span that cuts what overflows it rather than wrap the header. Under the sparkline, on its time axis,
@@ -227,9 +218,7 @@ the report in `STATS_TABS` order, `History`, and `All worlds` on a page of sever
 added to the report is a tab by itself). `Overview` draws the frame: one bar per GPU stage as long
 as its mean, coloured by its group (the world, the cut and streaming, the commands, the surfaces,
 the light, the image, the work apart: `stageGroup.<group>`), the CPU's stages under it on the
-same scale, the budget a line across both — the frame time the loop aimed at: a refresh, the
-page's frame cap, the render scale's aim, or 30 a second's interval while the default fraction's guard
-holds the scale under it (`budgetMs`) —, and says in one sentence what holds the frame
+same scale, the refresh budget a line across both, and says in one sentence what holds the frame
 and how long it waits; a click on a stage opens its row in the GPU or CPU tab. `GPU`, `CPU`,
 `Shadows`, `Memory` and `Scene` (any section the report adds) are tables of one row pattern
 (`Name · Avg · p95 · Max · % of image`, the section's unit in the header, a row of another unit
@@ -251,7 +240,7 @@ details window's `Why` tab (the `why` part) holds the long strip of the same ima
 images by view role, the chosen role's verdicts (`View counted`, a row of the form atop the tab,
 greyed with fewer than two roles read, each in the words `role.<role>`), unsettled reasons, every-image terms and causes
 (the engine's whole tables, the names no image had greyed), the main view's convergence, the
-record of one image (why, then its time: interval, refreshes, bound, CPU, GPU, outside, interval − busier, one
+record of one image (why, then its time: interval, refreshes, bound, CPU, GPU, outside, wait, one
 refresh sooner) and what the instruments cost (the panel's own ms a second, `cpu.diagnostic`, the
 GPU's `diagnostic` stage). The header, open, tags what was asked (`still measured`, `GPU timed 1 in 3`,
 `paused`); folded, it holds the dot, the rate, the image's time and CPU · GPU alone; nothing is asked until the viewer clicks, and nothing asked is kept across pages.
@@ -273,9 +262,8 @@ departs from it), each group's level (`groups`, every group in the engine's orde
 hardware benchmark found (`hardware`, `null` while none is known: a named preset reads none), the
 resolution asked (`resolution`: `mode`, `scale` `null` where the mode's own, `dynamic`, `standard`
 for the engine's own) and the last image's `render` size and scale (`null` before one; a dynamic
-resolution moves them from image to image) — `schema: 'trillion3d-stats/3'`, where `/2` held no
-`quality` and `/1` said `pacing` for whatever neither processor held where a `bound` now names what
-was counted —, which the download saves. A reset or another world chosen empties the windows.
+resolution moves them from image to image) — `schema: 'trillion3d-stats/3'`, where `/1` and `/2`
+held no `quality` —, which the download saves. A reset or another world chosen empties the windows.
 
 **Why each image.** `const why = await world.diagnostic.why.open()` loads its reader with the
 diagnostics family, then records every image of every view, across the sessions the world opens,
@@ -325,39 +313,11 @@ Once it closes the view settles back to the image it holds with no reader, and i
 `await time.flush()` waits for every sample in flight), each time a
 `TimeStat` `{ n, mean, p50, p95, max, boundMs }`, ms, `null` unmeasured, its bound the clock's: `frames`
 (the record's numbers), `quantumNs` (the GPU timer's grid, 100000 where the browser rounds to 100 µs),
-`cpuClockMs`, `refreshMs`, `budgetMs` (the frame time the loop aimed its images at: the refresh, the
-page's frame cap interval or the render scale's aim, the slower, 30 a second's interval at the least while
-the default fraction's guard holds the scale under it); `frame`: the drawn images'
-`intervalMs`, the `rate` (1000 over the mean),
+`cpuClockMs`, `refreshMs`; `frame`: the drawn images' `intervalMs`, the `rate` (1000 over the mean),
 `cpuMs` (the main thread), `held` (frames whose verdict drew no image), `waitMs` (the mean interval
-less the busier processor's mean: a difference, not a measured wait), the median interval explained
-(`refreshes`; `bound` `gpu` or `cpu` where that processor alone passes the refreshes before the last —
-the GPU's time with the work outside the images (`gpu.outside`, an image's `outsideMs`) —,
-`display` at one refresh, else what `cadence` counted leaving the most refreshes out — `pace`,
-`drain`, `saturated`, `cap`, `browser` —, `null` with nothing counted; `toNextRefreshMs` and the
-`rateAtNextRefresh` it buys), the `shares` of images at each refresh count and the `stutters`;
-`cadence` (`null` across two sessions): the display `ticks` the main view's loop read, the refreshes
-the browser gave no tick for (`missed`), the frames `drawn`, the ticks left out by what left each out
-(`leftOut`: `drain`, waiting for the device to run out after a late image; `saturated`, two images on
-the device; `pace`, the frame pace's interval; `cap`, the page's frame cap; `measuring`, held while
-the refresh is measured), the frames that held their submit for its slot (`heldSubmits`) and the mean
-time held (`heldSubmitMs`), the time from a main image's submit to the device's work-done answer
-(`answerMs`) and that answer less the image's GPU time for the images sampled that began on an idle
-device (`answerLateMs`, how late it came at most), the device's own time between two images beyond
-their timed passes, read where the second was queued behind the first (`untimedMs`, ms: presents,
-the queue's writes and copies, the work outside the images whether a reader times it or not, the
-views drawn beside the main image left out — never the answer's way back), and the `pace` at
-the window's last frame — its `spacing` and its range (`spacingLow`, `spacingHigh`), its `delay`,
-its `lateShare`, whether its images go at their slot (`slotted`) and are the only ones drawn
-(`alone`), the `reading` it sized on (the GPU's `gpuMean` and high `gpu`, the CPU's, the mean
-`work`, and `untimed`, ms, the median of the last 31 `untimedMs` read beside the work as it
-stands — five at least, dropped once the GPU mean moved past its spread —, `null` unread: a whole
-spacing's give is weighed on it where it passes an image's present) and its
-`refusal` of one refresh fewer:
-the `rule` of its own law that refuses it, at the latest `delay` that could show it (`mean`, `script`,
-`serial` — one frame's CPU then GPU read high, in series —, `chained` — the GPU of `frames` frames read
-high in a row —, `late` and `kept` where the law holds it and the pace keeps its schedule), `needMs`
-passing `haveMs`; `images`, the last 512, each explained the same way with its
+less the busier processor's mean), the median interval explained (`refreshes`, `bound` `gpu`, `cpu`
+or `pacing`, `toNextRefreshMs` and the `rateAtNextRefresh` it buys), the `shares` of images at each
+refresh count and the `stutters`; `images`, the last 512, each explained the same way with its
 `frame` (`FrameMetrics.frame`), `verdict` (`FrameMetrics.frameVerdict`), `intervalMs` (to the next frame of its session: a read leaves
 each session's frame last filed for the next read), `cpuMs`, `gpuMs` and `outsideMs` (`null` for an image or a round
 of work outside the images not sampled or of copies alone, each at its own cadence; `outsideMs` is 0 for a sampled round with none); `cpu` by
