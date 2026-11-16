@@ -275,15 +275,7 @@ function copyFace(
           { binding: 2, resource: depth ?? s.noDepthView },
         ],
       }),
-      device.createBindGroup({
-        layout: own.layouts.copy,
-        entries: [
-          {
-            binding: 0,
-            resource: { buffer: t.blocks.copy, size: CAPTURE_COPY_LAYOUT.words * 4 },
-          },
-        ],
-      }),
+      t.groups.copy,
     ],
     undefined,
     undefined,
