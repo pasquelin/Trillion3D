@@ -1,13 +1,19 @@
+import { gpuDeviceLedgerOf, type GpuDeviceLedger } from './deviceLedger.ts'
 import { oncePerDevice } from './oncePerDevice.ts'
 import { queueSubmits, sessionReleased, sharedGpuDevice } from './sessionHandle.ts'
 
-/** A resource the retire list frees: a buffer, a texture, a pool of them. */
-type Retired = { destroy(): void }
+/** A resource the retire list frees: a buffer, a texture, a pool of them — whose bytes it declares
+ *  (`retiredBytes`) where the ledger does not count it as one (`GpuDeviceLedger.retiring`). */
+type Retired = { destroy(): void; readonly retiredBytes?: number }
 
-/** A retired resource and the sequence number the next encoder had when it was retired: the encoders numbered below it, still open, may bind it. */
+/** A retired resource, the sequence number the next encoder had when it was retired — the encoders
+ *  numbered below it, still open, may bind it —, and the ledger that gives its bytes back to the
+ *  limit's admissions until it is destroyed (`GpuDeviceLedger.retiring`). */
 interface Waiting {
   readonly resource: Retired
   readonly before: number
+  readonly ledger: GpuDeviceLedger | undefined
+  readonly bytes: number
 }
 
 /** The resources retired on each device and not yet destroyed; every session's handle on
@@ -84,7 +90,11 @@ export function retire(device: GPUDevice, resource: Retired, replaced = false) {
   if (replaced) resource.destroy()
   else {
     const shared = sharedGpuDevice(device)
-    retiredOf(shared).push({ resource, before: sequenceOf(shared).next })
+    // Given back to the limit at once: what is made in its place before the submit is admitted as
+    // the state that submit leaves (`GpuDeviceLedger.retiring`).
+    const ledger = gpuDeviceLedgerOf(device)
+    const bytes = ledger ? ledger.retiring(resource, resource.retiredBytes) : 0
+    retiredOf(shared).push({ resource, before: sequenceOf(shared).next, ledger, bytes })
   }
 }
 
@@ -136,7 +146,10 @@ export function destroyRetired(device: GPUDevice, submitted?: GPUCommandEncoder)
   let kept = 0
   for (const waiting of retired) {
     if (oldest < waiting.before) retired[kept++] = waiting
-    else waiting.resource.destroy()
+    else {
+      waiting.resource.destroy()
+      waiting.ledger?.retired(waiting.bytes)
+    }
   }
   retired.length = kept
 }

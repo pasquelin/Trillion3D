@@ -46,6 +46,14 @@ export interface GpuDeviceLedger extends JoinedObject {
    *  is filled — a pool drawn again, its pages copied over —: the limit admits it beside what is
    *  held less those bytes, the state the replacement leaves, never the moment both live. */
   replacing<T>(bytes: number, build: () => T): T
+  /** `resource` retired (`../core/frameRetire.ts`, `retire`): its bytes — as this ledger counts
+   *  it, else the bytes it declares (`declared`, a set of resources destroyed together) — are given
+   *  back to the limit's admissions until it is destroyed (`retired`), though still counted live:
+   *  what is made in its place before the submit that frees it is admitted as the state that
+   *  submit leaves. The bytes recorded. */
+  retiring(resource: object, declared?: number): number
+  /** A retirement of `bytes` (`retiring`) destroyed: they are live no more. */
+  retired(bytes: number): void
   transaction(): { commit(): void; rollback(): void }
   /** Destroys every allocation this ledger still counts — never its base's — and returns their
    *  labels: a session's handle closing gives back what it holds, and its leaks are named. */
@@ -76,6 +84,7 @@ export function installGpuDeviceLedger(
     refusal: undefined,
     tentative: 0,
     replacing: 0,
+    retiring: 0,
     admissions: new Set(),
     transactions: new Set(),
     held: undefined,
@@ -104,7 +113,7 @@ function ledgerOver(
     get room() {
       const ceiling = limit?.()
       if (ceiling === undefined) return Infinity
-      return Number.isFinite(ceiling) ? ceiling - ledger.bytes : 0
+      return Number.isFinite(ceiling) ? ceiling - ledger.bytes + books.retiring : 0
     },
     get refusal() {
       return books.refusal ?? base?.refusal
@@ -136,6 +145,14 @@ function ledgerOver(
       } finally {
         books.replacing -= bytes
       }
+    },
+    retiring(resource, declared = 0) {
+      const bytes = books.live.get(resource)?.bytes ?? declared
+      books.retiring += bytes
+      return bytes
+    },
+    retired(bytes) {
+      books.retiring -= bytes
     },
     transaction: () => ledgerTransaction(books),
     sweep: () => ledgerSweep(books),
