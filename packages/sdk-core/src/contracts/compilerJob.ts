@@ -144,6 +144,18 @@ export interface CompilerEvent {
    *  and `loadingRange` name; `true` the default (`resolvePartitionScheme`). Left out, `'hashSet'`,
    *  the cache key unchanged. */
   partitionScheme?: PartitionSchemeOption
+  /** The partition's main grid, every spatially loaded object streaming on it: `{ cellSize,
+   *  loadingRange, priority, origin, blockOnSlowStreaming }` — its cell side and loading range in
+   *  metres, its load priority among the grids, the lower the sooner, its origin (glTF `x`, `z`,
+   *  or under `hashSet` `x`, `y`, `z`), whether a load waits for its cells near the view while the
+   *  session's `worldStreamingBlockOnSlowStreaming` is on —, and each scheme's own settings — under
+   *  `hashSet` `{ streamBounds, flat, hlodGrids, hlodLayers, hlodLayerGrids }`, under
+   *  `spatialHash` `{ nestedLevels, pullCoarser, smallByCentre }`, the other scheme's refused —,
+   *  each at its default when left out (128 m, 256 m, 0, the origin, `false`, `'content'`,
+   *  `true`, `2 << level` the main grid's, every layer of the HLOD, none, `false`, `false`,
+   *  `true`); `true` every
+   *  default, `false` the streaming off: every object loaded with the scene, no HLOD built
+   *  (`resolvePartitionGrid`). Left out, the one main grid, the cache key unchanged. */
   partitionGrid?: PartitionGridOption
   /** Several streaming grids instead of the one `partitionGrid`, each under a `name`, the first
    *  the default; an object picks its grid by `runtimeGrid` (`resolvePartitionGrids`).
@@ -212,8 +224,9 @@ export interface CompilerEvent {
    *  the first rule matching, the scene's, the node's own `extras`, the default
    *  (`resolveObjectSettings`). Left out, every default, the cache key unchanged. */
   objectSettings?: ObjectSettingsOption
-  /** Whether the compiled scene gets a baked light volume
-   *  and how
+  /** Whether the compiled scene gets a baked light volume — its indirect light baked in bricks of
+   *  spherical harmonics samples, traced on the CPU, written as `volumetric-lightmap.bin` and named
+   *  by the manifest's `volumetricLightmap` — and how
    *  it is baked: `true` every default, `false` none, or `{ detailCellSize, qualityMultiplier,
    *  giSamples, maxRefinementLevels, irradianceCaching, irradianceCacheQuality,
    *  irradianceCacheSpacing, irradianceCacheCornerRejection, automaticVolumeExpand,
@@ -239,6 +252,18 @@ export interface CompilerEvent {
    *  does); a setting left out follows the project's, as does a group not named (`resolveHairGroups`).
    *  Left out, every group follows the project; the cache key unchanged. */
   hairGroups?: HairGroupsOption
+  /** The ragdoll fitted to a skinned model — a capsule a bone that counts, its swing-twist joint to
+   *  its parent part with limits by its role, its mass —, written into the scene tables and read as
+   *  `model.skeleton.ragdoll`: `true` every default,
+   *  `false` none, or `{ minBoneSize, minWeldSize, minVertices, vertexWeight, bodyForAll,
+   *  radiusPercentile, mass }` — the size in metres under which a bone joins its parent, the one
+   *  under which it is passed over, the fewest vertices of a part, whether a vertex counts for its
+   *  `'dominant'` bone or `'any'` weighting it, whether every bone makes a part, the share of a
+   *  part's vertices its radius reaches and the kilograms of a body 1.8 m tall —, and every other
+   *  number of the fit's laws (`ragdollAbi.ts`: the capsules', the masses', the joints' ranges, the
+   *  reading of the body); each setting's
+   *  default and bounds are its rule's (`RAGDOLL_RULES`, `resolveRagdoll`); left out, the model has
+   *  none and the cache key is unchanged. */
   ragdoll?: RagdollOption
   /** Stops the job when aborted. */ signal?: AbortSignal
   /** Called on each event. */

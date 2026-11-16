@@ -29,8 +29,11 @@ const LIST_ENTRIES: readonly [number, number] = [1, INT32_MAX]
 export const DEFAULT_CUT_EDGE_SCALE_BUDGET_MS = 0
 /** The lowest scale's default, 30 % of the screen error's scale. */
 export const DEFAULT_CUT_EDGE_SCALE_MIN_PERCENT = 30
+/** The lowest scale in percent, from 1 to 100. */
 const EDGE_SCALE_PERCENT: readonly [number, number] = [1, 100]
 
+/** The angles the field of view's scale of the draw distances is blended between: from 0 to 360
+ *  degrees. */
 const FIELD_OF_VIEW_ANGLES: readonly [number, number] = [0, 360]
 
 /** The cut's settings by field: two passes, every cull on — the
@@ -199,6 +202,8 @@ export const CUT_RULES = /* @__PURE__ */ (() =>
      *  @defaultValue 4194304 */
     cutMaxVisibleClusters: integer('cutMaxVisibleClusters', 4 * 1048576, LIST_ENTRIES),
   }))()
+/** What each quality level below the top writes of `cutViewDistanceScale`: 0.4 at `smooth`, 0.6 at
+ *  `balanced`, 0.8 at `fine`; `max` writes nothing, the scale 1 (`../runtime/qualityLevels.ts`). */
 export const VIEW_DISTANCE_SCALE_LEVELS = { smooth: 0.4, balanced: 0.6, fine: 0.8 } as const
 /** The field of one setting of the cut. */
 export type CutField = keyof typeof CUT_RULES
