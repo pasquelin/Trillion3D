@@ -202,6 +202,10 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  code it asks: off, no fog volume nor local fog volume whatever the settings say; on or absent
    *  (a measurement's session), the session's own settings and the scene's fog say. */
   fogGate?: SlotGate
+  /** The light profiles module's word on the world's images (`SlotGate`), read live by the frame:
+   *  off, every lamp shines as one with no profile; on or absent (a measurement's session), the
+   *  lamps wear the profiles they name. */
+  lightProfilesGate?: SlotGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */

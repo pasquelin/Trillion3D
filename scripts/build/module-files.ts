@@ -114,6 +114,10 @@ export const MODULE_FILES = {
   // A world whose fog is off asks it not, nor one whose scene's fog builds no volume and holds no
   // local fog volume: its row wants no image, the height fog's analytic law drawn by the renderer.
   fog: { families: ['fog'], workers: [], resources: [] },
+  // None: the frame fills their atlas inside the renderer, and the cache's profile files are no
+  // build's; the IES reader (the `lightProfile` family) is fetched by the page's `loader.lightProfile`,
+  // which names no world, whatever a world says.
+  lightProfiles: { families: [], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the

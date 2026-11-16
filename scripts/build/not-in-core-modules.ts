@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog —, each with its
+ *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -296,5 +296,20 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     // its images and its one reading, which its life (`session/world/slotLife.ts`) turns, and the
     // descriptor the table lists.
     held: ['sdk-browser/src/modules/fog/world/gate.js', 'sdk-core/src/modules/fog/descriptor.js'],
+  },
+  {
+    // The light profiles: their atlas, its slots, resampling and sync and the frame's step over it,
+    // fetched with the renderer, whose frame fills the atlas; the reader of the cache's profile files,
+    // the session's; the IES reader, the `lightProfile` family a page's `loader.lightProfile` fetches.
+    name: 'the light profiles',
+    under: ['sdk-browser/src/modules/lightProfiles/', 'sdk-core/src/modules/lightProfiles/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/lightProfiles/world/engine.ts`, `sdk-core/src/modules/lightProfiles/engine.ts`): the
+    // world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
+    // descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/lightProfiles/world/gate.js',
+      'sdk-core/src/modules/lightProfiles/descriptor.js',
+    ],
   },
 ]
