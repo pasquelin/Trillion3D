@@ -12,7 +12,8 @@
 // `job.points, 4 * first,` as `job.points, 0,`.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { createImagePace, createVoxelKernel, imageShareMs, pacedChunk } from './voxelKernel.ts'
+import { createImagePace, createVoxelKernel, imageShareMs } from './voxelKernel.ts'
+import { pacedChunk } from './voxelChunks.ts'
 import {
   BEGIN,
   buildOf,
