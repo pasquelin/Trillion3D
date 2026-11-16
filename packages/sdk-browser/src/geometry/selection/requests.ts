@@ -62,11 +62,12 @@ export class RequestStamps {
     this.current++
   }
   /**
-   * Append to `into` the request address of each record of `list`, from `from` to `to`, whose rank
-   * has not yet been seen since `begin()`. Dedup and write fit in one loop, on the stamp array read
-   * as a field and on `into` ranks written directly: a cut of a hundred thousand records pays no
-   * call or a stack frame per record. `missing` keeps only pages without bytes — the list of
-   * addresses still awaited.
+   * Writes into `into` from its rank `at` the request address of each record of `list`, from `from`
+   * to `to`, whose rank has not yet been seen since `begin()`, and returns the rank past the last
+   * written: the caller cuts `into` there once its passes are done. Dedup and write fit in one loop,
+   * on the stamp array read as a field and on `into` ranks written directly: a cut of a hundred
+   * thousand records pays no call or a stack frame per record. `missing` keeps only pages without
+   * bytes — the list of addresses still awaited.
    */
   mark(
     list: readonly {
@@ -76,12 +77,13 @@ export class RequestStamps {
       requestIndex?: number
     }[],
     into: string[],
+    at: number,
     missing = false,
     from = 0,
     to = list.length,
   ) {
     const { stamps, current } = this
-    let count = into.length
+    let count = at
     for (let i = from; i < to; i++) {
       const rec = list[i],
         index = rec.requestIndex
@@ -92,8 +94,7 @@ export class RequestStamps {
       }
       into[count++] = pageRequestUrl(rec)
     }
-    into.length = count
-    return into
+    return count
   }
 }
 /**
@@ -129,21 +130,26 @@ export function collectPendingUrls<T extends Requested & { dependencies?: readon
   into: string[],
   stamps?: RequestStamps,
 ) {
-  into.length = 0
   if (stamps) {
     stamps.begin()
     // Each record's dependencies just before it; the records between two that have some, one pass.
-    let from = 0
+    // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+    // next write made one, at each image.
+    let from = 0,
+      n = 0
     for (let i = 0; i < shown.length; i++) {
       const dependencies = shown[i].dependencies
       if (!dependencies?.length) continue
-      stamps.mark(shown, into, true, from, i)
-      stamps.mark(dependencies, into, true)
+      n = stamps.mark(shown, into, n, true, from, i)
+      n = stamps.mark(dependencies, into, n, true)
       from = i
     }
-    return stamps.mark(shown, into, true, from)
+    n = stamps.mark(shown, into, n, true, from)
+    if (into.length !== n) into.length = n
+    return into
   }
   // Fallback without stamps: a host that has not numbered its requests deduplicates by the strings.
+  into.length = 0
   const seen = viewsWithoutStamp
   seen.clear()
   const add = (rec: Requested) => {
