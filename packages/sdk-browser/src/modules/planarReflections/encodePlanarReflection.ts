@@ -28,7 +28,7 @@ import {
 import {
   mirroredCameraMatrix,
   planarBoxInFrustum,
-  planarImageSize,
+  planarSide,
   planarPlane,
   planeDistance,
   widenedField,
@@ -61,6 +61,8 @@ interface Held {
   size?: readonly [number, number]
   /** The mirrored view failed to draw: it is not tried again, nor its image composited, until the reflection or the image's size changes. */
   failed: boolean
+  /** The last sweep of the store that met its reflection (`PlanarState.sweep`). */
+  sweep: number
 }
 
 /** What a runtime holds of its planar reflections. */
@@ -71,6 +73,8 @@ interface PlanarState {
   readonly main: EngineCamera
   /** The target's first layer, as a 2D view, for the target it was made on. */
   layer?: { target: GPUTexture; view: GPUTextureView }
+  /** The images that swept the store's reflections, counted: a held view no sweep met is given up. */
+  sweep: number
 }
 const states = new WeakMap<WebgpuPagesRuntime, PlanarState>()
 
@@ -130,6 +134,7 @@ function createHeld(
     gpu,
     active: false,
     failed: false,
+    sweep: 0,
   }
 }
 
@@ -161,7 +166,8 @@ function drawMirrored(
   index: number,
 ) {
   const { reflection, plane, camera, view } = held
-  const [width, height] = planarImageSize(drawn[0], drawn[1], reflection.screenPercentage)
+  const width = planarSide(drawn[0], reflection.screenPercentage),
+    height = planarSide(drawn[1], reflection.screenPercentage)
   if (held.size?.[0] !== width || held.size[1] !== height) {
     viewRenderer().resize(view, width, height)
     held.size = [width, height]
@@ -263,18 +269,19 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
       ),
       held: new Map<string, Held>(),
       main: createEngineCamera(),
+      sweep: 0,
     }
     states.set(rt, made)
     return made
   })()
   const { viewport } = rt.setup
   const main = readCameraWorld(state.main, camera, viewport[0] / viewport[1], rt.context, viewport)
-  const live = new Set<string>()
   const drawn = viewGpu(rt, rt.views.main).targetSize
+  const sweep = ++state.sweep
   let index = 0
   for (const reflection of store.values) {
-    live.add(reflection.id)
     const held = heldFor(rt, device, state, reflection)
+    held.sweep = sweep
     // The viewer faces the plane and the reflection's box meets the view's frustum; a perspective camera only.
     held.active =
       main.perspective !== 0 &&
@@ -285,10 +292,11 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
     park(held.view, !held.active || held.failed)
     if (held.active) drawMirrored(rt, held, main, drawn[0] > 0 ? drawn : viewport, index++)
   }
-  for (const [id, held] of state.held)
-    if (!live.has(id)) {
+  // A reflection the store no longer holds was not swept by this image: its view is given up.
+  for (const held of state.held.values())
+    if (held.sweep !== sweep) {
       release(rt, held)
-      state.held.delete(id)
+      state.held.delete(held.reflection.id)
     }
 }
 
@@ -323,6 +331,9 @@ export function releasePlanarReflections(rt: WebgpuPagesRuntime) {
   return true
 }
 
+/** Whether the mirrored view of `held` draws this image and drew it. */
+const isSeen = ({ active, gpu }: Held) => active && gpu.drawn
+
 /** The first layer of the reflection target `target` as a 2D view, kept for the target it was made on. */
 function firstLayer(state: PlanarState, target: GPUTexture) {
   if (state.layer?.target !== target)
@@ -348,7 +359,6 @@ export function encodePlanarReflections(
   const state = states.get(rt)
   const reflection = rt.gpu.reflection
   if (!state || !ran || !reflection || rt.views.active !== rt.views.main) return
-  const isSeen = ({ active, gpu }: Held) => active && gpu.drawn
   let seen = false
   for (const held of state.held.values()) seen ||= isSeen(held)
   if (!seen) return

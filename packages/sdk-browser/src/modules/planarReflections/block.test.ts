@@ -6,8 +6,8 @@ import { writeCompositeBlock, writePrefilterBlock } from './block.ts'
 import {
   mirroredCameraMatrix,
   planarBoxInFrustum,
-  planarImageSize,
   planarPlane,
+  planarSide,
   planeDistance,
   widenedField,
 } from './mirror.ts'
@@ -69,9 +69,9 @@ test('the widened field and the image size', () => {
   const fov = widenedField(scales, 2.5 / 1.5, 0)
   near(fov, (2 * Math.atan(1 / 2.5) * 180) / Math.PI)
   assert.ok(widenedField(scales, 2.5 / 1.5, 5) > fov)
-  assert.deepEqual(planarImageSize(1920, 1080, 50), [960, 540])
-  assert.deepEqual(planarImageSize(1921, 1081, 50), [961, 541])
-  assert.deepEqual(planarImageSize(100, 100, 5), [25, 25])
+  assert.deepEqual([planarSide(1920, 50), planarSide(1080, 50)], [960, 540])
+  assert.deepEqual([planarSide(1921, 50), planarSide(1081, 50)], [961, 541])
+  assert.deepEqual([planarSide(100, 5), planarSide(100, 5)], [25, 25])
 })
 
 test('the composite block: the reference fades as scale and bias, the angle fade over the cosines', () => {
