@@ -46,9 +46,36 @@ function viewSession() {
 
 /** Draws `count` images, flushed, until `done`: the views' pipelines compile off the frame.
  *  Whether it came. */
-async function drawnUntil(session: ReturnType<typeof viewSession>, done: () => boolean, count = 8) {
+async function drawnUntil(
+  session: Pick<ReturnType<typeof litSession>, 'backend'>,
+  done: () => boolean,
+  count = 8,
+) {
   for (let image = 0; image < count && !done(); image++) await draw(session.backend, 1)
   return done()
+}
+
+/** The material view's own buffers `session` made (its readback's free buffers, which no image
+ *  names, aside), drawn until both are made, and the proof that they go whole with the image that
+ *  may name them: `release` run while an image is held open destroys none, all once none is. */
+async function materialParts(session: ReturnType<typeof litSession>) {
+  const { buffers, destroyed } = session.gpu
+  const parts = () =>
+    buffers.filter((buffer) => /material properties (query|result)$/.test(buffer.label ?? ''))
+  await session.backend.prepare()
+  session.backend.setDiagnostic('material-properties')
+  assert.ok(await drawnUntil(session, () => parts().length === 2), "the view's part made")
+  const made = parts()
+  const given = () => made.filter((one) => destroyed.includes(one)).length
+  return async (release: () => unknown) => {
+    const device = session.rt.gpu.device!
+    // An image held open for its slot, which may still name the part.
+    openEncoder(device, () => device.createCommandEncoder())
+    await release()
+    assert.equal(given(), 0, 'none destroyed while an image may name them')
+    destroyAllRetired(device)
+    assert.equal(given(), 2, 'all destroyed once none may')
+  }
 }
 
 /** Draws images until the view is drawn (`drawnUntil`). */
@@ -160,22 +187,11 @@ test("the release retires the surface cache views' parts whole with the image th
   served.open()
   const session = viewSession()
   const { passSlot } = await loadCode()
-  const { buffers, destroyed } = session.gpu
-  /** The material view's own buffers (its readback's free buffers, which no image names, aside). */
-  const parts = () =>
-    buffers.filter((buffer) => /material properties (query|result)$/.test(buffer.label ?? ''))
-  const given = (made: readonly object[]) => made.filter((one) => destroyed.includes(one)).length
   try {
-    await session.backend.prepare()
-    session.backend.setDiagnostic('material-properties')
-    assert.ok(await drawnUntil(session, () => parts().length === 2), "the view's part made")
-    const made = parts()
-    const device = session.rt.gpu.device!
-    openEncoder(device, () => device.createCommandEncoder())
-    assert.equal(passSlot.release!(session.rt), true, 'it held the view')
-    assert.equal(given(made), 0, 'none destroyed while an image may name them')
-    destroyAllRetired(device)
-    assert.equal(given(made), 2, 'all destroyed once none may')
+    const retiredWhole = await materialParts(session)
+    await retiredWhole(() =>
+      assert.equal(passSlot.release!(session.rt), true, 'it held the view'),
+    )
   } finally {
     session.close()
     served.restore()
@@ -187,24 +203,12 @@ test('a part whose view turns off while another stays shown is retired whole wit
   served.open()
   // The probes' counters stay shown by their setting while the material's view goes.
   const session = litSession({ screenProbeGatherDebug: true })
-  const { buffers, destroyed } = session.gpu
-  const parts = () =>
-    buffers.filter((buffer) => /material properties (query|result)$/.test(buffer.label ?? ''))
-  const given = (made: readonly object[]) => made.filter((one) => destroyed.includes(one)).length
   try {
-    await session.backend.prepare()
-    session.backend.setDiagnostic('material-properties')
-    for (let image = 0; image < 8 && parts().length < 2; image++) await draw(session.backend, 1)
-    const made = parts()
-    assert.equal(made.length, 2, "the material's part made")
-    const device = session.rt.gpu.device!
-    // An image held open for its slot, which may still name the part.
-    openEncoder(device, () => device.createCommandEncoder())
-    session.backend.setDiagnostic('beauty')
-    await draw(session.backend, 1)
-    assert.equal(given(made), 0, 'none destroyed while an image may name them')
-    destroyAllRetired(device)
-    assert.equal(given(made), 2, 'all destroyed once none may')
+    const retiredWhole = await materialParts(session)
+    await retiredWhole(async () => {
+      session.backend.setDiagnostic('beauty')
+      await draw(session.backend, 1)
+    })
   } finally {
     session.close()
     served.restore()
