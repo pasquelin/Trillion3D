@@ -23,7 +23,11 @@ total is `shadowPoolBytes` (`lighting/shadows/vsm/frame/vsmStats.ts`). Rules a c
   Meanwhile every reader of what the maps draw reads the settings of the held set's last plan
   (`planMapSettings`, `lighting/shadows/vsm/frame/vsmMapSettings.ts`): the plan, the cache's key,
   the frame's lights, the marking, the raster, the projection, the masks (the suns' occluder layer,
-  the lights a pixel keeps), the sampled lights' kind of maps. A
+  the lights a pixel keeps), the level of detail, the occlusion pyramid's build, the sampled lights'
+  kind of maps. The hold is decided before the set is sized: held, it is grown for the lights its
+  own settings read, never the new ones', and a set granted meanwhile (an overflow of its maps, a
+  growth refused) is asked the held set's flags, whose programs are compiled, the move holding it
+  in its place (`SetMove`, one record a session). A
   move whose programs are compiled — a quality level's pool alone — swaps at once.
 
 - **Never a crash, never an allocation the budget refuses.** Past the room, the pool is made with
