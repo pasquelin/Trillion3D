@@ -1,5 +1,5 @@
-//! The unstable sort the packing orders its charts by, step for step as the reference build's
-//! standard sort runs it, since the order among equal keys is part of the layout.
+//! The unstable sort the packing orders its charts by: the order among
+//! equal keys is part of the layout.
 //!
 //! - A range of 32 items or fewer is insertion sorted (an item less than the first moves to the
 //!   front, any other sinks past the items it is less than).

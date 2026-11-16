@@ -1,6 +1,6 @@
 //! A humanoid 1.82 m tall, standing in a T-pose facing `+Z`, skinned to the skeleton a rig names
 //! its way: namespaced names (`mixamorig:LeftForeArm`, under an armature scaled to centimetres),
-//! Unreal's mannequin (`lowerarm_l`, its twist and IK bones, its two neck bones, each bone's `x`
+//! a mannequin (`lowerarm_l`, its twist and IK bones, its two neck bones, each bone's `x`
 //! along it), or names that say nothing: plain names (`Bone.007`, on the namespaced rig's tree),
 //! or numbered joints (`joint12`) on the mannequin's tree, its twist bones carrying the next
 //! segment. Each segment of the body is a tube of rings weighted to its bone, its first ring shared

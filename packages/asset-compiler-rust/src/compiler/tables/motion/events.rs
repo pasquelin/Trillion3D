@@ -1,9 +1,8 @@
-//! A clip's events, as its animation's `extras` lays them (`EVENTS_EXTRA`): Unreal's
-//! `FAnimNotifyEvent` — a name, a time in seconds of the clip, and a `Duration` for a notify
-//! state —, the layout the engine's glTF export writes (`modules/gltfExport/animations.ts`,
+//! A clip's events, as its animation's `extras` lays them (`EVENTS_EXTRA`): a name,
+//! a time in seconds of the clip, and a `Duration` for a notify state, the layout the engine's glTF export writes (`modules/gltfExport/animations.ts`,
 //! `docs/compiler/clip-events.md`). The scene tables carry them on the animation, by time
-//! (`"events"`), only for a clip that has one; one at or past the clip's end is moved onto it, as
-//! Unreal's `UAnimSequenceBase::ClampNotifiesAtEndOfSequence` does. An event laid out otherwise is
+//! (`"events"`), only for a clip that has one; one at or past the clip's end is moved onto it.
+//! An event laid out otherwise is
 //! left out and told (`ANIMATION_EVENT_IGNORED`): the clip, its other events and the job go on.
 //! A clip of events alone keeps its length on a channel of no node, which the tables read its
 //! length off and play not (`channels.rs`).
@@ -49,7 +48,7 @@ pub(super) fn clip_events(
 }
 
 /// `event` read as one, with its time: a name of one character or more, a time of 0 s or more —
-/// the clip's `length` at most, Unreal's clamp — and, where it has one, a duration of 0 s or more,
+/// the clip's `length` at most — and, where it has one, a duration of 0 s or more,
 /// written only above 0 (a window); else why not.
 fn clip_event(event: &Value, length: f64) -> std::result::Result<(f64, Value), &'static str> {
     let name = event.get("name").and_then(Value::as_str).unwrap_or("");

@@ -1,7 +1,7 @@
 //! The distance field settings of a mesh's build (`meshBuild`, `MeshDistanceFieldSettingsWire`):
 //! whether the field is built, its resolution scale, whether it is built as two-sided, the voxel
 //! density and the most voxels along an axis (`distance_field::DistanceFieldSettings`). Each source
-//! names them as it names the others (`mesh_build.rs`); the reference's default where none does.
+//! names them as it names the others (`mesh_build.rs`).
 use crate::compiler::args::reader::Reader;
 use crate::distance_field::abi::{
     DISTANCE_FIELD_DENSITY_RANGE, DISTANCE_FIELD_DENSITY_SETTING,

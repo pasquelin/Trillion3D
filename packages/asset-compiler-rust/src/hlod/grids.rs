@@ -2,16 +2,16 @@
 //! per entry, `PartitionGrid::grids`), then the grids the HLOD layers' actors stream on, each of
 //! the partition's scheme (`PartitionScheme`, `../compiler/tables/partition/grid.rs`):
 //!
-//! - `hashSet`, the reference's default: loose grids of each main grid that owns an object, its own
+//! - `hashSet`: loose grids of each main grid that owns an object, its own
 //!   chain, one per HLOD level, grid of layers' own and cell side and loading range, on the main
 //!   grid's origin, flat as it is, each finest cell streaming by its content clipped to its cell;
 //!   its cells loaded at priority 0. The chain has grids for the layers the main grid lists
 //!   (`hlodLayers`, every layer of the job's HLOD by default) and for those alone: an actor of
 //!   another is always loaded, as one of a layer not spatially loaded. A layer a grid of layers'
-//!   own names (`hlodLayerGrids`, the reference's HLOD setups) streams on that grid's grid at its
+//!   own names (`hlodLayerGrids`) streams on that grid's grid at its
 //!   level; any other on its level's. Each size of a layer's grid is that entry's, else the one the
 //!   job names its level (`hlodGrids` of the main grid), else the layer's own where the job's
-//!   layers name it (`cellSize`, `loadingRange`, as the reference's HLOD layer gives its grid; the
+//!   layers name it (`cellSize`, `loadingRange`; the
 //!   simple form's levels name none, `Hlod::layer_sizes`), else the main grid's doubled `i + 1`
 //!   times at level `i` (`loose_sizes`): layers of one level, entry and sizes share a grid. An
 //!   actor lies in the cell its loose grid gives it (`LooseGrid::place`): no actor of a layer with
@@ -27,14 +27,10 @@
 //!
 //! An actor built by a layer not spatially loaded is always loaded, on no grid.
 //!
-//! Each grid has a name a streaming source targets it by (`Grids::names`), as the reference's
-//! runtime grids have: a main grid the job's (`partitionGrids`) — the first, unnamed, the default
+//! Each grid has a name a streaming source targets it by (`Grids::names`): a main grid the job's (`partitionGrids`) — the first, unnamed, the default
 //! grid's of its scheme, `MainPartition` or `MainGrid` (`PartitionScheme::main_grid_name`) —, an
-//! HLOD grid of `hashSet` its main grid's and its first layer's, `main:layer`, as the reference's
-//! hash set names the grid of an HLOD setup (`ResolveRuntimeGridNameForHLODLayer`, a setup named
-//! after its layer), and one of `spatialHash` `HLOD<level>_<cell side>m_<loading range>m`, as the
-//! reference's spatial hash names its HLOD grids (`GetHLODGridName`). The reference prints whole
-//! metres, the centimetres it holds truncated; here a side or a range of a fraction of a metre
+//! HLOD grid of `hashSet` its main grid's and its first layer's, `main:layer`, and one of
+//! `spatialHash` `HLOD<level>_<cell side>m_<loading range>m`. A side or a range of a fraction of a metre
 //! prints that fraction (`25.6m`), so that two grids a truncation would merge keep two names. No
 //! main grid's name holds a `:` (`PARTITION_GRID_NAME_FORBIDDEN`): no `hashSet` HLOD grid is named
 //! as one.
@@ -48,7 +44,7 @@ use crate::*;
 /// The priority a square HLOD grid's cells load by, plus its level: after the main grid's by
 /// default.
 const HLOD_GRID_PRIORITY: u32 = 100;
-/// The priority a loose HLOD grid's cells load by: the reference's HLOD partitions', which no
+/// The priority a loose HLOD grid's cells load by, which no
 /// setting changes.
 const LOOSE_HLOD_PRIORITY: u32 = 0;
 
@@ -88,8 +84,8 @@ pub(crate) struct Grids {
 /// level `level` in the chain of main grid `g`, `own` the rank of the grid of layers' own that
 /// names it, if any, `named` the sizes the layer names (`Hlod::layer_sizes`): each size as that
 /// grid names it (`hlodLayerGrids`), else as `g` names its level's (`hlodGrids`), else as the
-/// layer names it, else `g`'s own doubled `level + 1` times. The main grid's settings come first,
-/// as the reference reads them from the partition; the layer's own stand in for the doubling.
+/// layer names it, else `g`'s own doubled `level + 1` times. The main grid's settings come first;
+/// the layer's own stand in for the doubling.
 fn loose_sizes(
     g: &GridSettings,
     (named, own): ([Option<f64>; 2], Option<usize>),

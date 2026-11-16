@@ -35,8 +35,8 @@ pub(crate) fn permuted<T>(values: &mut Vec<T>, order: &[usize]) {
 
 /// The group parts of the clusters of `dag` laid in `order` (rank → slot), `boxes` each slot's box
 /// and band (`dag::bounds::culling_clusters`), `page_of` each slot's streaming page: a run of ranks
-/// of one group in one page is one part — a root, which no group holds, a part of its own, as the
-/// one cluster of the reference's root group. A part takes the box of its clusters' boxes, their
+/// of one group in one page is one part — a root, which no group holds, a part of its own.
+/// A part takes the box of its clusters' boxes, their
 /// level, their group's ball and replacement error, and the least of their own errors.
 pub(crate) fn culling_parts(
     dag: &[DagCluster],

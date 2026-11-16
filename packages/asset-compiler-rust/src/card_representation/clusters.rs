@@ -1,6 +1,6 @@
-//! A direction's clusters: groups of its surfels that one card covers, found as the reference finds
-//! them — first the cluster of the surfels seen from outside, then, for a mesh not mostly
-//! two-sided, again and again the cluster of the most coverage behind some cell along the rays —,
+//! A direction's clusters: groups of its surfels that one card covers, found
+//! first the cluster of the surfels seen from outside, then, for a mesh not mostly
+//! two-sided, again and again the cluster of the most coverage behind some cell along the rays,
 //! and the clusters of every direction cut down to the most the mesh keeps, the least covering
 //! first.
 use super::surfels::Surfel;

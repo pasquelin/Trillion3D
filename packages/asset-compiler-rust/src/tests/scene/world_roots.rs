@@ -186,8 +186,8 @@ fn a_voxel_layer_names_how_its_voxels_are_sampled() {
 }
 
 // Behaviour: a layer whose parent closes a cycle, or wears its sources' own materials above a layer
-// whose actors wear materials of their own, loses that parent and the job is told, as the reference
-// keeps the layer and clears its parent; it is never refused.
+// whose actors wear materials of their own, loses that parent and the job is told;
+// it is never refused.
 #[test]
 fn a_layer_whose_parent_is_invalid_loses_it_and_the_job_is_told() {
     let layer = |name: &str, builder: &str, parent: &str| json!({"name": name, "builder": builder, "parent": parent});
@@ -215,7 +215,7 @@ fn a_layer_whose_parent_is_invalid_loses_it_and_the_job_is_told() {
     );
 }
 
-// Behaviour: as the reference's builders have it, the mesh an approximated
+// Behaviour: the mesh an approximated
 // layer builds gets a distance field unless the layer says otherwise, the mesh a merged or
 // simplified layer builds none unless it asks: a setting of the layers that build a mesh, refused
 // on an instanced or voxel layer.
@@ -249,7 +249,7 @@ fn a_layer_allows_the_distance_field_of_its_actors_as_its_builder_defaults_it() 
     assert!(allowed("merge", json!({"allowDistanceField": "yes"})).is_err());
 }
 
-// Behaviour: as the reference has them, two settings: the mesh a merge, approximate or simplify
+// Behaviour: two settings: the mesh a merge, approximate or simplify
 // layer builds gets no cluster DAG unless the layer asks for one (`clusterDag`, off by default),
 // and an instanced layer's objects keep their own unless it disallows it (`disallowClusterDag`,
 // off by default), which stands each object on a fallback mesh.

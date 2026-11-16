@@ -162,7 +162,7 @@ fn one_refusal_names_each_missing_value_and_every_choice() {
 }
 
 // Behaviour: a mesh's voxel settings are its build's (`meshBuild`): for each, the first rule
-// matching one of its objects, the scene's, the mesh's own `extras`, the reference's default.
+// matching one of its objects, the scene's, the mesh's own `extras`, the default.
 #[test]
 fn a_meshs_voxel_settings_follow_the_job_then_its_extras_then_the_defaults() {
     let g = json!({

@@ -8,7 +8,7 @@
 //! is then an edge of the cells it holds.
 //!
 //! An object whose ground box is no larger than a finest cell goes to the finest cell under its
-//! centre, always loaded when none lies there (`smallByCentre`, the reference's default); any other
+//! centre, always loaded when none lies there (`smallByCentre`); any other
 //! to the first level, from the one whose cell is as wide as its bounds, where its bounds meet one
 //! cell alone. The top's one cell is the always loaded one: an object it alone holds is always
 //! loaded, and no HLOD is built of it (`place`). A cell streams by its square on the plane, its

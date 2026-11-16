@@ -1,5 +1,5 @@
 //! The convex slab under the scene: the cap's polygon (`base.rs` step 4) offset into a solid along
-//! its ears' normals, as the reference's offset of a selected region leaves it — each of its steps
+//! its ears' normals — each of its steps
 //! that runs for this input, reduced to the arrays it gives. The polygon has `n` corners, vertices
 //! `0..n` in hull order, and `n − 2` ears, triangles `0..n − 2` in the order cut; every ear is
 //! selected:
@@ -32,9 +32,7 @@
 //!
 //! Every append of steps 5 and 8 is taken — the copy is a second disk, and the band holds each
 //! ring side once more and each of its own sides twice — so no id is freed: the vertices are the
-//! moved corners then the copies, the triangles the ears, the turned copies, then the band. The
-//! groups, normals and texture coordinates the reference also sets move no vertex and change no
-//! triangle; they are left out.
+//! moved corners then the copies, the triangles the ears, the turned copies, then the band.
 use super::super::topology::components;
 use crate::hlod::flatten::first_seen::first_seen;
 use crate::hlod::flatten::mesh::Mesh;
@@ -42,11 +40,11 @@ use trillion3d_math::geometry::triangle::triangle_cross;
 use trillion3d_math::vector::vec3::{unit_where, unit_where_squared};
 use trillion3d_math::vector::vecn::{add, dot, scale, sub};
 
-/// The square length a corner's summed direction must pass to be scaled to unit length: the
-/// reference's small number, a single-precision `1e-8` widened.
+/// The square length a corner's summed direction must pass to be scaled to unit length: a
+/// single-precision `1e-8` widened.
 const LEAST_DIRECTION_SQUARE: f64 = 1.0e-8f32 as f64;
-/// The square length a ring side must pass to have a direction: the reference's larger small
-/// number, a single-precision `1e-4` widened; a shorter side is parallel to any.
+/// The square length a ring side must pass to have a direction: a single-precision `1e-4`
+/// widened; a shorter side is parallel to any.
 const LEAST_SIDE_SQUARE: f64 = 1.0e-4f32 as f64;
 /// The least magnitude of the cosine between two parallel sides: one less that larger small
 /// number, in single precision, widened.
@@ -127,8 +125,8 @@ fn boundary_ring(points: &[[f64; 3]], first: usize) -> Vec<usize> {
 }
 
 /// The slab `thickness` deep, above zero, under the polygon of `points` — at the cap's height, in
-/// the reference's frame — triangulated by `ears` (module doc): its vertices and triangles in the
-/// order the reference's mesh holds them.
+/// that frame — triangulated by `ears` (module doc): its vertices and triangles in the
+/// order the mesh holds them.
 pub(super) fn slab(
     points: Vec<[f64; 3]>,
     ears: Vec<[usize; 3]>,
@@ -146,7 +144,7 @@ pub(super) fn slab(
     }
     let mut mesh = Mesh::with_vertices(n);
     for &ear in &ears {
-        // The ears of one disk: every one is taken, as the reference's mesh takes it.
+        // The ears of one disk: every one is taken.
         let _ = mesh.append(ear);
     }
     let directions: Vec<[f64; 3]> = (0..n).map(|v| direction(&mesh, &points, v)).collect();

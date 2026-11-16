@@ -25,7 +25,7 @@ fn arm(parents: &[Option<usize>], roles: &[Role]) -> (Vec<Part>, Body) {
 #[test]
 fn a_twist_part_turns_only_where_its_segment_goes_on_through_it() {
     use Role::*;
-    // Unreal's fifth mannequin: the upper arm's twist bone beside the forearm, its corrective read
+    // A mannequin: the upper arm's twist bone beside the forearm, its corrective read
     // as the upper arm's under it, a pad under the twist bone. The segment goes on through the
     // upper arm alone, which turns its whole twist; the twist part and its corrective are held.
     let parents = [None, Some(0), Some(1), Some(2), Some(2), Some(1)];

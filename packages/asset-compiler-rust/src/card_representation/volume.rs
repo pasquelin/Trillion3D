@@ -1,7 +1,6 @@
 //! The voxel volume a mesh's cards are fitted in, and the six frames its rays run in: one per axis
 //! direction, a ray running along the direction against the mesh's side, through the volume's
-//! columns of cells. Lengths are centimetres, the reference's unit, and the volume is sized, as the
-//! reference sizes it, in single precision.
+//! columns of cells. Lengths are centimetres, and the volume is sized in single precision.
 use super::abi::MESH_CARDS_DIRECTIONS;
 
 type Vec3 = [f64; 3];

@@ -1,5 +1,5 @@
 //! Each bone's frame at rest as the runtime builds it (`ragdollSkeleton.ts` `restFrames`,
-//! `ragdollFrames.ts` `compose`, as Unreal's `FTransform` composes): from the highest node above
+//! `ragdollFrames.ts` `compose`): from the highest node above
 //! it down, each node's position, turn and scale — a `matrix` decomposed as the runtime's
 //! `decomposeMatrix4`, its first scale negative when the matrix mirrors —; a child's position
 //! scaled by its parent's scale then turned by its parent's turn, the scales multiplied, the

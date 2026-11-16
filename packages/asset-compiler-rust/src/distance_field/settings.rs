@@ -1,7 +1,6 @@
 //! How one mesh's distance field is built, every setting resolved (`meshBuild`: `distanceField`,
 //! `distanceFieldScale`, `distanceFieldTwoSided`, `distanceFieldDensity`,
-//! `distanceFieldMaxResolution`, read by `compiler::args::mesh_build`), each default the
-//! reference's.
+//! `distanceFieldMaxResolution`, read by `compiler::args::mesh_build`).
 use super::abi::{
     DEFAULT_DISTANCE_FIELD, DEFAULT_DISTANCE_FIELD_DENSITY, DEFAULT_DISTANCE_FIELD_MAX_RESOLUTION,
     DEFAULT_DISTANCE_FIELD_SCALE, DEFAULT_DISTANCE_FIELD_TWO_SIDED,

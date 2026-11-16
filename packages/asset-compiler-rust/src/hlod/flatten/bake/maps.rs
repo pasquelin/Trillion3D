@@ -67,7 +67,7 @@ pub(crate) enum Coverage {
 
 /// The alpha a masked flattened material keeps a texel at: a mask baked from a source's own
 /// alpha is cut a third up, not at the cutoff its source named — the runtime's default clip,
-/// Unreal's `OpacityMaskClipValue`, which a graph's mask is cut at where its glTF names none.
+/// which a graph's mask is cut at where its glTF names none.
 pub(crate) const MASK_CUTOFF: f64 = crate::shared_math::abi::DEFAULT_OPACITY_MASK_CLIP;
 
 impl Maps {

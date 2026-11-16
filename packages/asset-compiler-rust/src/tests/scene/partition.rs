@@ -246,7 +246,7 @@ fn objects_streaming_on_another_grid_have_cells_of_its_own() {
     let root = &tables["partition"];
     assert_eq!(root["hlod"]["mains"], json!(3));
     assert_eq!(root["version"], json!(18), "several mains: next version");
-    // Each grid's name, the main ones the job's, the first the reference's default.
+    // Each grid's name, the main ones the job's, the first the default.
     let names = root["hlod"]["names"].as_array().expect("names");
     assert_eq!(
         names[..3],

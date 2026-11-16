@@ -150,10 +150,7 @@ pub(super) fn order(a: &Sample, b: &Sample) -> std::cmp::Ordering {
         .then(a.position[2].total_cmp(&b.position[2]))
 }
 
-/// The samples a run starts with that share the first one's `min_ray_z`. The reference measures this
-/// run on the column's first samples, whichever cell the run is of (it indexes its sample array
-/// without the cell's offset), so a cell after the first is measured on another cell's samples: here
-/// it is measured on its own.
+/// The samples a run starts with that share the first one's `min_ray_z`.
 pub(super) fn span(samples: &[Sample]) -> usize {
     (samples.iter())
         .take_while(|sample| sample.min_ray_z == samples[0].min_ray_z)
@@ -249,11 +246,8 @@ mod tests {
         }
     }
 
-    // The proof that the reference's measure is wrong where a column holds two layers: a column
-    // whose first cell holds two samples seen from cell 5 and whose second holds three seen from
-    // cell 7. The reference measures the second cell's run on the column's first three samples
-    // (5, 5, 7): two samples, not the three the cell holds — a surfel of two thirds the coverage,
-    // and a third sample that starts a run of its own. Measured on the cell's own, the run is whole.
+    // A column holding two layers: its first cell holds two samples seen from cell 5 and its
+    // second holds three seen from cell 7. Measured on the cell's own samples, the run is whole.
     #[test]
     fn a_runs_size_is_measured_on_its_own_cell() {
         let column = [

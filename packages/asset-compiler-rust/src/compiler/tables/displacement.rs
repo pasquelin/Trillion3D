@@ -1,7 +1,7 @@
 //! The displacement a glTF material names in its `extras` (`DISPLACEMENT_EXTRA`), written in the
 //! engine's own words into its entry of the material table: the slot of its height map, its
 //! magnitude, its centre and its fade range. glTF has no displacement map of its own, so this is
-//! the one source of it. Every default is the reference's: a magnitude of 4, a centre of one half,
+//! the one source of it. The defaults are a magnitude of 4, a centre of one half,
 //! a fade starting at 4 pixels and gone at 1 — and a material is displaced only when it names the
 //! map AND switches its tessellation on, which it does not by default.
 //!
@@ -12,7 +12,7 @@ use super::materials::slot;
 use super::*;
 use crate::compiler::validate::{Fields, OPTIONS};
 
-/// The least a fade range's bound may be, in pixels: the reference's own clamp.
+/// The least a fade range's bound may be, in pixels.
 const FADE_BOUND_MIN: f64 = 0.0001;
 
 /// One bound of a fade range, `what` naming it: a finite number of at least `FADE_BOUND_MIN`,
@@ -94,7 +94,7 @@ pub(super) fn displacement(m: &Value) -> Result<Option<Value>> {
             Fields::boolean,
         )?
         .unwrap_or(false);
-    // The reference's material has no displacement until its tessellation is on.
+    // A material has no displacement until its tessellation is on.
     if !on {
         return Ok(None);
     }

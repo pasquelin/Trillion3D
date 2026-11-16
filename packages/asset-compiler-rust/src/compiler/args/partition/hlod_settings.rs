@@ -1,7 +1,6 @@
 //! The `hashSet` main grid's HLOD settings: each HLOD level's grid (`hlodGrids`), the HLOD layers
 //! that have grids on it (`hlodLayers`), and the grids of their own some of them stream on
-//! (`hlodLayerGrids`, the reference's HLOD setups of a partition: `FRuntimePartitionHLODSetup`,
-//! each naming the layers it includes and its own partition). A size left out is its level's,
+//! (`hlodLayerGrids`, each naming the layers it includes and its own partition). A size left out is its level's,
 //! else the layer's own (`hlod/grids.rs`, `loose_sizes`).
 use super::super::name_match::present;
 use super::super::reader::Reader;

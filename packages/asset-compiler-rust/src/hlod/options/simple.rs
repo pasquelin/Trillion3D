@@ -22,7 +22,7 @@ use serde_json::json;
 /// The fields the simple form may hold.
 const SIMPLE_FIELDS: [&str; 3] = ["levels", "default", "assign"];
 
-/// The settings of every merged level of the chain: the reference's default merged layer, its mesh
+/// The settings of every merged level of the chain: a merged layer at its defaults, its mesh
 /// simplified. The LOD of each source is its lowest, the materials merge into one atlas sized by
 /// the distance its actor is first drawn, no flattened material draws both faces, and the normal,
 /// roughness, metallic, specular and emissive images are baked beside the base colour; the mesh

@@ -11,9 +11,7 @@
 //! side, one match for each edge.
 //!
 //! Two positions, two normals and two coordinates are the same when every axis lies within a
-//! tolerance of zero, `|d| <= t`. The reference's sweep for corners at one place tests a position
-//! as `!(|d| > t)`, which differs only where a coordinate is NaN; such a mesh has no finite area
-//! and is refused by the packing (`packer::find_best`), so the one test serves both.
+//! tolerance of zero, `|d| <= t`.
 use super::chart::{near_zero, Chart};
 use super::join::{self, Links};
 use super::Corners;

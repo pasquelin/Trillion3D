@@ -68,7 +68,7 @@ impl Stop {
 }
 
 /// `mesh` replaced by its simplification for `pixels` (the screen size in pixels) keeping at least
-/// `retained` (0.002 in our use) of the reference's polygons, the single pass when `serial`, the
+/// `retained` (0.002 in our use) of its polygons, the single pass when `serial`, the
 /// waves of slabs otherwise.
 ///
 /// The bounds' diagonal is the length of their extents, its squares summed in single precision

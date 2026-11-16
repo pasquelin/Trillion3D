@@ -1,8 +1,8 @@
 //! The grids a job's `partitionGrids` names: a list of entries, each the settings `partitionGrid`
 //! takes under a name — a text not empty, holding none of `PARTITION_GRID_NAME_FORBIDDEN`, which
-//! split the reference's grid names into parts —, the first the default grid, which an object
+//! split the grid names into parts —, the first the default grid, which an object
 //! naming none, or a grid the list does not hold, streams on; and how an object finds its grid by
-//! its name (`rank_of`), the names told apart without regard to case, as the reference's are.
+//! its name (`rank_of`), the names told apart without regard to case.
 use super::super::name_match::present;
 use super::super::*;
 use super::settings::unknown_setting;
@@ -23,7 +23,7 @@ fn same_name(a: &str, b: &str) -> bool {
 }
 
 /// The name of the grid at rank `at` of the list of a partition of `scheme`, `name` the entry's
-/// own, `field` naming the entry: the reference's default grid's of that scheme when the first
+/// own, `field` naming the entry: the default grid's of that scheme when the first
 /// entry names none (`PartitionScheme::main_grid_name`); `Err` for a name that is not a text or
 /// no grid name, or one a later entry leaves out.
 fn grid_name(
@@ -109,7 +109,7 @@ impl PartitionGrid {
     /// The job's refusal when a grid lists (`hlodLayers`) or gives a grid of its own
     /// (`hlodLayerGrids`) to an HLOD layer name `hlod` has no layer of, or gives one to a layer
     /// its list leaves out, which has no grids, or to one not spatially loaded, always loaded on
-    /// none, as the reference moves such a setup to the persistent level; `None` when every name
+    /// none; `None` when every name
     /// is right.
     pub(crate) fn hlod_layer_refusal(&self, hlod: &Hlod) -> Option<String> {
         let layer = |name: &str| hlod.layers.iter().find(|l| l.name == name);
@@ -141,8 +141,7 @@ impl PartitionGrid {
     }
 
     /// The rank among the grids of the grid named `name`, told apart without regard to case; `None`
-    /// for a name no grid of the job has, which streams on the first grid, the reference's
-    /// fallback.
+    /// for a name no grid of the job has, which streams on the first grid.
     pub(crate) fn rank_of(&self, name: &str) -> Option<usize> {
         (self.grids.iter()).position(|grid| same_name(&grid.name, name))
     }
@@ -186,7 +185,7 @@ mod tests {
         assert_eq!(square.grids[0].cell_size, 64.0);
     }
 
-    // Behaviour: the first grid a job leaves unnamed is named as the reference names the default
+    // Behaviour: the first grid a job leaves unnamed is named as the default
     // grid of its scheme: `MainPartition` under `hashSet`, `MainGrid` under `spatialHash`.
     #[test]
     fn the_default_grid_is_named_as_its_scheme_names_it() {

@@ -1,7 +1,7 @@
 //! A job's `lightmapBake` as the compiler reads it: whether the scene gets a volumetric lightmap
-//! and how it is baked (`volumetric_lightmap::bake`). The field is `true` (the reference's
+//! and how it is baked (`volumetric_lightmap::bake`). The field is `true` (the default
 //! settings), `false` or none (no bake), or an object naming the settings it changes, each left
-//! out for its default — the reference's —, the boxes the volume covers and the sky light it
+//! out for its default, the boxes the volume covers and the sky light it
 //! shines. The sky comes from the job alone (`skyLight`): a glTF scene carries no sky light and the
 //! runtime sky is not read by the compiler, so a bake with no `skyLight` shines none.
 //!

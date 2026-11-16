@@ -1,5 +1,5 @@
 //! The ragdoll a compile fits to a skinned model (`compiler/tables/ragdoll.rs`), proven on a
-//! humanoid this test skins (`ragdoll/body.rs`) under namespaced names, Unreal's mannequin's and
+//! humanoid this test skins (`ragdoll/body.rs`) under namespaced names, a mannequin's and
 //! names that say nothing: its parts and their roles and sides, capsules that hold their vertices,
 //! parents before children, the limits of the role table, a human's mass, and none for a model
 //! with no skin.

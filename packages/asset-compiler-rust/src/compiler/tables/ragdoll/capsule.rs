@@ -1,13 +1,12 @@
 //! The capsule fitted to a part's vertices, in its bone's frame. Its axis: one its role fixes (a
 //! limb along its bone, a trunk part across the body, `write.rs`); else the bone's, toward its
-//! child, where the vertices' principal axis — the covariance's eigenvector of largest eigenvalue,
-//! as Unreal orients a body (`ComputeCovarianceMatrix`, `ComputeEigenVector`) — lies within
+//! child, where the vertices' principal axis — the covariance's eigenvector of largest eigenvalue — lies within
 //! `boneSnap` of it; else that principal axis (a head, a hand, a foot). The axis passes through
 //! the middle of the vertices' section across it — of their extent along two directions across
 //! it, each from the share `1 − axialPercentile` to `axialPercentile` —, never through their mean,
 //! which a pad, a cuff or a sleeve on one side draws off the limb. Its radius: the share
 //! `radiusPercentile` of the vertices' distances to that axis (99 %: the skin held but a stray
-//! vertex in a hundred, as Unreal's box extent holds all of it), never under `minRadius`: a part
+//! vertex in a hundred), never under `minRadius`: a part
 //! of vertices in a line or a point still has a body. Its centre along the axis: the middle of the
 //! vertices' extent along it, from the share `1 − axialPercentile` to `axialPercentile`. Its
 //! length: the half height that the `lengthPercentile` share of the vertices within the radius
