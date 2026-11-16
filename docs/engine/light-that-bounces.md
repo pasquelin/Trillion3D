@@ -32,17 +32,17 @@ for a cell the image reads, from a 16 384 pool (`probePool`), all GPU (`bounce/p
   image downsampled by `screenProbeInterpolateDownsampleFactor` (2) then
   `screenProbeMarkDownsampleFactor` (2), one of a four-rooks pattern turning with frame
   (`markImage`).
-- Same pass (`bounce/pool/poolWgsl.ts`, kernels in order: `clearIndirection`, marks, `updateProbes`,
+- Same pass (`modules/bounce/pool/poolWgsl.ts`, kernels in order: `clearIndirection`, marks, `updateProbes`,
   `clearWork`, `allocateProbes`, then choice of probes to trace and dispatch arguments): a probe
   whose cell left its level when it slid is given back, so is one nothing read for
   `screenProbeRadianceCacheFramesToKeepProbes` frames (8); a marked cell with no probe takes one from
   the free-slot stack; given-back probes come first. Pool with none left refuses a mark: cell
   unanswered, next level or sky light answers (`refusedMarks` in diagnostic).
-- Counters return to CPU a few images late via a readback ring (`bounce/pool/pool.ts`): probes
+- Counters return to CPU a few images late via a readback ring (`modules/bounce/pool/pool.ts`): probes
   alive, probes holding nothing yet or not traced since lights last changed, marks refused, probes
   queued, cells marked; series stays open while any are.
 
-Full update (`bounce/pool/pool.ts`, `discard`): gives every probe back, takes new ones for cells the
+Full update (`modules/bounce/pool/pool.ts`, `discard`): gives every probe back, takes new ones for cells the
 image marks, traces all in that image, no budget. Happens on pool's first pass, the pass after
 radiance cache maps were remade, and when sun colour (first directional light giving indirect
 light) or sky light colour changes by more than 4× between images (`frame/prepare/globalLighting.ts`;
@@ -52,7 +52,7 @@ light or placement change only reopens the series: probes traced anew at budget.
 ## What lit passes read
 
 A one-layer table (`bounce/atlas.ts`) names the pool slot holding each
-cell of each level (`publishTable` of `bounce/pool/poolWgsl.ts`). Table names a probe once its first
+cell of each level (`publishTable` of `modules/bounce/pool/poolWgsl.ts`). Table names a probe once its first
 trace is queued, forgets it when given back; radiance cache tags say which cell and level a map was
 made for, mismatch = none. Screen probes find eight probes round a point in it, read their maps
 (`bounce/screen/cacheReadWgsl.ts`).
@@ -64,7 +64,7 @@ made for, mismatch = none. Screen probes find eight probes round a point in it, 
   two (`probeQueueFor`, `sdk-core/src/bounce/contracts.ts`: 2752 probes at default budget, 5504 at
   greatest settings ask).
 - Already-traced probes take what budget leaves, by priority: frames from probe's trace to last use,
-  over its level plus one, log₂ cut to a bucket (lowest first; `bounce/pool/poolWgsl.ts`) until every
+  over its level plus one, log₂ cut to a bucket (lowest first; `modules/bounce/pool/poolWgsl.ts`) until every
   probe is traced since lights last changed; then series closes, frame holds.
 - A probe costs a whole map's cost, 1/4 past `screenProbeRadianceCacheDownsampleDistance`, 4× within
   `screenProbeRadianceCacheSupersampleDistance`.
