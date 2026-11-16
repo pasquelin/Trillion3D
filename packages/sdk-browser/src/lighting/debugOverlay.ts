@@ -79,109 +79,153 @@ interface OverlayState {
   readonly compute: ReturnType<typeof heldGroup>
 }
 
+/** What a view hands the overlay at its making (`createDebugOverlay`): the label of its passes and
+ *  of its blit, and its compute pass. */
+interface OverlayOptions {
+  label: string
+  blitLabel: string
+  program: (device: GPUDevice) => PreparedPipeline<GPUComputePipeline>
+}
+
+/** Gives the view's resources back. */
+function disposeOverlay(states: WeakMap<object, OverlayState>, owner: WebgpuPagesRuntime) {
+  const state = states.get(owner)
+  const { device } = owner.gpu
+  state?.text.dispose()
+  if (state && device) {
+    if (state.texture) retire(device, state.texture)
+    for (const held of state.buffers.values()) retire(device, held.buffer)
+  }
+  states.delete(owner)
+}
+
+/** What a view's callback is given for `state` (`OverlayContext`); the rectangle its picture was
+ *  asked for left in `drawn`. */
+function overlayContext(
+  device: GPUDevice,
+  options: OverlayOptions,
+  state: OverlayState,
+  displaySize: readonly [number, number],
+  drawn: { rect?: OverlayRect },
+): OverlayContext {
+  const [width, height] = displaySize
+  return {
+    width,
+    height,
+    shown: (at) => !!clipOverlay(at, displaySize),
+    picture(at) {
+      const rect = (drawn.rect = clipOverlay(at, displaySize))
+      // A rectangle the display holds nothing of keeps a texel, bound by the view that does not use it.
+      const w = rect?.width ?? 1
+      const h = rect?.height ?? 1
+      if (state.texture?.width !== w || state.texture.height !== h) {
+        if (state.texture) retire(device, state.texture)
+        state.texture = device.createTexture({
+          label: options.label,
+          size: [w, h],
+          format: 'rgba8unorm',
+          usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+        })
+        state.view = state.texture.createView()
+        state.group = overlayGroup(device, state.view)
+      }
+      return state.view!
+    },
+    upload(key, usage, data) {
+      const size = Math.max(16, data.byteLength)
+      let held = state.buffers.get(key)
+      if (!held || held.buffer.size < size) {
+        if (held) retire(device, held.buffer)
+        const buffer = device.createBuffer({ size, usage: usage | GPUBufferUsage.COPY_DST })
+        held = { buffer, binding: { buffer } }
+        state.buffers.set(key, held)
+      }
+      writeChanged(device, held.buffer, data, 0, data.length)
+      return held.binding
+    },
+  }
+}
+
+/** The atlas, drawn by the view's pass over the pixels `rect` of its picture alone and laid there
+ *  over `target`. */
+function drawOverlayAtlas(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  options: OverlayOptions,
+  { compute: held }: OverlayState,
+  group: GPUBindGroup,
+  entries: readonly GPUBindGroupEntry[],
+  rect: OverlayRect,
+  target: GPUTextureView,
+  displaySize: readonly [number, number],
+) {
+  const compute = options.program(device).get()!
+  // The group is made again only where the pipeline or a resource the view binds moved.
+  held.identity.entries[0] = entries as GPUBindGroupEntry[]
+  composeGroup(device, held, compute)
+  const pass = encoder.beginComputePass({ label: options.label })
+  pass.setPipeline(compute)
+  pass.setBindGroup(0, held.group!)
+  pass.dispatchWorkgroups(ceilDiv(rect.width, 8), ceilDiv(rect.height, 8))
+  pass.end()
+  layOverlay(device, encoder, options.blitLabel, target, group, rect, displaySize)
+}
+
+/** Draws the view over the display image, once its pipelines are compiled; nothing, nothing made, while they are not. */
+function encodeOverlay(
+  states: WeakMap<object, OverlayState>,
+  options: OverlayOptions,
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  content: (context: OverlayContext) => OverlayContent,
+) {
+  const { gpu } = rt
+  const target = gpu.displayView
+  if (!target) return
+  const computeReady = chainReady(options.program(device))
+  if (!overlayReady(device) || !computeReady) return
+  const state: OverlayState = states.get(rt) ?? {
+    text: createTextOverlay(device),
+    buffers: new Map(),
+    compute: heldGroup(),
+  }
+  states.set(rt, state)
+  const drawn: { rect?: OverlayRect } = {}
+  const { rows, entries } = content(overlayContext(device, options, state, gpu.displaySize, drawn))
+  // The atlas, drawn over the pixels of its picture alone and laid there; nothing where the display holds none of them.
+  const { rect } = drawn
+  const { group } = state
+  if (rect && entries && group)
+    drawOverlayAtlas(device, encoder, options, state, group, entries, rect, target, gpu.displaySize)
+  // The figures, as text over the picture.
+  state.text.begin(cam)
+  rows.forEach(([name, value, colour], at) => {
+    const y = TEXT_TOP + at * TEXT_LINE
+    state.text.lines.text(name.padEnd(NAME_WIDTH), TEXT_LEFT, y, DEBUG_COLORS.silver)
+    state.text.lines.text(value, TEXT_LEFT + (NAME_WIDTH + 1) * 8, y, colour)
+  })
+  state.text.encode(encoder, target, gpu.displaySize, cam)
+}
+
 /**
  * The shared body of the atlas debug views: the figures as text, then the atlas drawn (a compute pass, `program`, entry `mainCs`, writing a texture
  * of the picture's size that is the last binding of its group, dispatched over it alone) and laid over the image there. Each view supplies its pass and its content; this owns
  * the per-runtime state, the texture, the buffers (kept, grown when the data outgrows them), the readiness check and the text.
  */
-export function createDebugOverlay(options: {
-  label: string
-  blitLabel: string
-  program: (device: GPUDevice) => PreparedPipeline<GPUComputePipeline>
-}) {
+export function createDebugOverlay(options: OverlayOptions) {
   const states = new WeakMap<object, OverlayState>()
-
-  /** Gives the view's resources back. */
-  function dispose(owner: WebgpuPagesRuntime) {
-    const state = states.get(owner)
-    const { device } = owner.gpu
-    state?.text.dispose()
-    if (state && device) {
-      if (state.texture) retire(device, state.texture)
-      for (const held of state.buffers.values()) retire(device, held.buffer)
-    }
-    states.delete(owner)
-  }
-
   return {
-    dispose,
-    /** Draws the view over the display image, once its pipelines are compiled; nothing, nothing made, while they are not. */
-    encode(
+    /** Gives the view's resources back (`disposeOverlay`). */
+    dispose: (owner: WebgpuPagesRuntime) => disposeOverlay(states, owner),
+    /** Draws the view over the display image (`encodeOverlay`). */
+    encode: (
       rt: WebgpuPagesRuntime,
       device: GPUDevice,
       encoder: GPUCommandEncoder,
       cam: EngineCamera,
       content: (context: OverlayContext) => OverlayContent,
-    ) {
-      const { gpu } = rt
-      const target = gpu.displayView
-      if (!target) return
-      const computeReady = chainReady(options.program(device))
-      if (!overlayReady(device) || !computeReady) return
-      const state: OverlayState = states.get(rt) ?? {
-        text: createTextOverlay(device),
-        buffers: new Map(),
-        compute: heldGroup(),
-      }
-      states.set(rt, state)
-      const [width, height] = gpu.displaySize
-      let rect: OverlayRect | undefined
-      const { rows, entries } = content({
-        width,
-        height,
-        shown: (at) => !!clipOverlay(at, gpu.displaySize),
-        picture(at) {
-          rect = clipOverlay(at, gpu.displaySize)
-          // A rectangle the display holds nothing of keeps a texel, bound by the view that does not use it.
-          const w = rect?.width ?? 1
-          const h = rect?.height ?? 1
-          if (state.texture?.width !== w || state.texture.height !== h) {
-            if (state.texture) retire(device, state.texture)
-            state.texture = device.createTexture({
-              label: options.label,
-              size: [w, h],
-              format: 'rgba8unorm',
-              usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-            })
-            state.view = state.texture.createView()
-            state.group = overlayGroup(device, state.view)
-          }
-          return state.view!
-        },
-        upload(key, usage, data) {
-          const size = Math.max(16, data.byteLength)
-          let held = state.buffers.get(key)
-          if (!held || held.buffer.size < size) {
-            if (held) retire(device, held.buffer)
-            const buffer = device.createBuffer({ size, usage: usage | GPUBufferUsage.COPY_DST })
-            held = { buffer, binding: { buffer } }
-            state.buffers.set(key, held)
-          }
-          writeChanged(device, held.buffer, data, 0, data.length)
-          return held.binding
-        },
-      })
-      // The atlas, drawn over the pixels of its picture alone and laid there; nothing where the display holds none of them.
-      if (rect && entries && state.group) {
-        const compute = options.program(device).get()!
-        // The group is made again only where the pipeline or a resource the view binds moved.
-        state.compute.identity.entries[0] = entries as GPUBindGroupEntry[]
-        composeGroup(device, state.compute, compute)
-        const pass = encoder.beginComputePass({ label: options.label })
-        pass.setPipeline(compute)
-        pass.setBindGroup(0, state.compute.group!)
-        pass.dispatchWorkgroups(ceilDiv(rect.width, 8), ceilDiv(rect.height, 8))
-        pass.end()
-        layOverlay(device, encoder, options.blitLabel, target, state.group, rect, gpu.displaySize)
-      }
-      // The figures, as text over the picture.
-      state.text.begin(cam)
-      rows.forEach(([name, value, colour], at) => {
-        const y = TEXT_TOP + at * TEXT_LINE
-        state.text.lines.text(name.padEnd(NAME_WIDTH), TEXT_LEFT, y, DEBUG_COLORS.silver)
-        state.text.lines.text(value, TEXT_LEFT + (NAME_WIDTH + 1) * 8, y, colour)
-      })
-      state.text.encode(encoder, target, gpu.displaySize, cam)
-    },
+    ) => encodeOverlay(states, options, rt, device, encoder, cam, content),
   }
 }
