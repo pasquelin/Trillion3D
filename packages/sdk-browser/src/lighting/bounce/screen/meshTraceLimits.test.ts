@@ -7,8 +7,10 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { storageBufferCount } from '../../../gpu/core/stageLimits.fixture.ts'
 import { layoutProblems } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
-import { reflectionMeshKernel } from '../../../modules/reflections/trace/meshes.ts'
-import { reflectionTraceShader } from '../../../modules/reflections/trace/trace.ts'
+import {
+  reflectionMeshKernel,
+  reflectionTraceShader,
+} from '../../../modules/reflections/kit.fixture.ts'
 import { traceLayouts } from '../../reflections/trace/traceBindings.ts'
 import { reflectionLayout, reflectionSceneLayout } from '../../rays/view/layouts.ts'
 import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'

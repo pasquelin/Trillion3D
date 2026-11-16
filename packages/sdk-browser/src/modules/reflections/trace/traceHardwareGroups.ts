@@ -1,7 +1,5 @@
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
-import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
-import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceHitCardsEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
@@ -20,8 +18,9 @@ import {
 import type { TraceInputs, TraceResources } from './traceGroups.ts'
 
 /** The groups of the scene stage that casts its rays through the scene's triangles (`../sceneTraceHardware.ts`): for the answer and for the trace of the rays, the opaque surface's, each closure's and the
- *  scene trace's, with what they were made over. */
-type HardwareGroups = {
+ *  scene trace's, with what they were made over; what a view's hardware scene groups hold once made (`TraceGroups.hardware`,
+ *  `../../../lighting/reflections/traceState.ts`). */
+export type HardwareGroups = {
   opaque: GPUBindGroup
   scene: GPUBindGroup
   /** The trace's group 0, and its scene trace group with the any-hit test. */
@@ -33,14 +32,6 @@ type HardwareGroups = {
 
 /** The textures of a surface's pixels both groups of a surface bind. */
 type SurfacePixels = { flags: GPUTextureView; normals: GPUTextureView; lobes: GPUTextureView }
-
-/** A view's hardware scene groups, none made yet. */
-export const createHardwareTraceGroups = (device: GPUDevice) => ({
-  identity: createWebgpuBindIdentity(),
-  sceneGroup: sceneTraceGroupBinder(device, false),
-  maskedSceneGroup: sceneTraceGroupBinder(device),
-  groups: undefined as HardwareGroups | undefined,
-})
 
 /**
  * The groups of the scene stage over the image's scene trace `rays` (`SceneRays`): group 0 of each surface, the scene stage's own

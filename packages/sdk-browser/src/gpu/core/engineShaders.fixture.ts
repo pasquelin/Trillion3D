@@ -15,7 +15,10 @@ import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
 import { DAG_SELECTION_SHADER } from '../../geometry/dag/shader/selectionShader.fixture.ts'
 import { HIZ_IMAGE_LEVEL0, HIZ_SHADER, hizBuildShader } from '../../visibility/hiz/gpu/shader.ts'
 import { hizWorkSource } from '../../visibility/hiz/gpu/workDepthSource.ts'
-import { reflectionTraceShader } from '../../modules/reflections/trace/trace.ts'
+import {
+  closureClassifyWgsl,
+  reflectionTraceShader,
+} from '../../modules/reflections/kit.fixture.ts'
 import { blendFrontShader, blendFrontSplitShader } from '../../blend/frontStageWgsl.ts'
 import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from '../../modules/sortedTranslucency/kit.fixture.ts'
 import { blendRadianceMarkShader } from '../../blend/radianceMarkWgsl.ts'
@@ -45,7 +48,6 @@ import { LIGHTING_SHADERS, LIT_PASS_SHADERS } from './engineShaders.lighting.fix
 import { TAA_SHADERS } from './engineShaders.taa.fixture.ts'
 import { closureTilesWgsl } from '../../visibility/closureTiles/closureTilesWgsl.ts'
 import { closureFlagsWgsl } from '../../lighting/reflections/closureFlags.ts'
-import { closureClassifyWgsl } from '../../modules/reflections/trace/closureClassify.ts'
 import { integrateShader, tileShader } from '../../lighting/bounce/screen/integratePassWgsl.ts'
 import { vsmVariants } from './engineShaders.vsm.fixture.ts'
 import { BLEND_SHADERS } from './engineShaders.blend.fixture.ts'

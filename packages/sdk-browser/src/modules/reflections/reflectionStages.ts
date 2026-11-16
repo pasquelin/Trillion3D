@@ -1,5 +1,10 @@
 /** THE REFLECTIONS' KERNELS, compiled once a device and followed as the surface cache's light format moves: the
- *  trace stages (`createTraceStages`) built over the layouts of `../../lighting/rays/view/layouts.ts`. */
+ *  trace stages (`createTraceStages`) built over the layouts of `../../lighting/rays/view/layouts.ts`, asked by
+ *  the traced reflections' code (`askReflectionKernels`, its row's ask). */
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { firstImageShown, track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { surfaceCacheLightOf } from '../../lighting/surfaceCache/light.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
@@ -64,6 +69,43 @@ export const createReflectionPipelines = (
   light: LightAtlasFormat = WORD_LIGHT_FORMAT,
 ) => (statistics ? counting : silent)(device, light)
 export type ReflectionPipelines = NonNullable<Awaited<ReturnType<typeof createReflectionPipelines>>>
+
+/** The name the kernels' compile is tracked under on the compile ledger. */
+const KERNELS_LABEL = 'Trillion3D reflection trace kernels'
+
+/** The sessions' visibility states whose kernels were asked (`askReflectionKernels`), each until
+ *  they landed or were refused. */
+const kernelsAsked = new WeakSet<object>()
+
+/**
+ * The trace's kernels of the session `rt` asked of `device` where it holds none
+ * (`vis.reflectionPipelines`): the traced reflections' row's ask (`PassSlotCode.ask`), at each frame's
+ * entry once their code arrived and at the preparation's end. Asked before the session's first image,
+ * the frames wait for them (`track`, held) — the preparation's end waits, so its first image traces
+ * as when the preparation made them —; after it, the image draws on without the trace, the compile a
+ * program swapped in (`trackSwapped`), and its landing draws the view again
+ * (`CAUSE.programLanded`). A refusal (`WEBGPU_REFLECTIONS_UNAVAILABLE`, a device that cannot run the
+ * trace) leaves the view staged and traced by none, and the next ask asks them again.
+ */
+export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { vis } = rt
+  if (vis.reflectionPipelines || kernelsAsked.has(vis)) return
+  kernelsAsked.add(vis)
+  const swapped = firstImageShown(device)
+  const made = createReflectionPipelines(
+    device,
+    rt.setup.reflectionStatistics,
+    surfaceCacheLightOf(rt, device),
+  ).then(
+    (kernels) => {
+      vis.reflectionPipelines ??= kernels
+      if (swapped) rt.run.gate.resourcesChanged(CAUSE.programLanded)
+    },
+    () => void kernelsAsked.delete(vis),
+  )
+  if (swapped) trackSwapped(device, made, KERNELS_LABEL)
+  else track(device, made, true, KERNELS_LABEL)
+}
 
 /** The format each view's kernels were last asked for (`followReflectionLight`). */
 const askedLight = new WeakMap<object, LightAtlasFormat>()

@@ -18,7 +18,7 @@ import {
   cacheTracedProgramOf,
 } from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
 import { traceTracedShader } from '../../lighting/bounce/screen/traceTracedWgsl.ts'
-import { reflectionTraceShader } from '../../modules/reflections/trace/trace.ts'
+import { reflectionTraceShader } from '../../modules/reflections/kit.fixture.ts'
 import { combineWgsl } from '../../lighting/surfaceCache/lighting/combineWgsl.ts'
 import { directProgramOf } from '../../lighting/surfaceCache/lighting/directWgsl.ts'
 import { radiosityFilterProgramOf } from '../../lighting/surfaceCache/lighting/radiosityFilterWgsl.ts'

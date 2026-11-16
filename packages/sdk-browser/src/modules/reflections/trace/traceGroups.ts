@@ -1,5 +1,4 @@
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
-import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import type { GlobalFieldRead } from '../../../lighting/distanceField/view.ts'
 import type { FrontLayer } from '../../../lighting/reflections/frontLayer.ts'
 import type { ReflectionCensus } from '../../../lighting/reflections/census.ts'
@@ -12,7 +11,7 @@ import {
 } from '../../../lighting/surfaceCache/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import type { LightProfileResources } from '../../../lighting/lightProfile/profileBindings.ts'
-import { createHardwareTraceGroups } from './traceHardwareGroups.ts'
+import type { TraceGroups } from '../../../lighting/reflections/traceState.ts'
 import { rayFogBindEntries, type RayFogRead } from '../../../lighting/rays/view/rayFog.ts'
 import {
   REFLECTION_FOG_BINDINGS,
@@ -80,25 +79,9 @@ type Named = Partial<Record<keyof typeof REFLECTION_TRACE_BINDINGS, GPUBindingRe
 type SceneEntries = { all: GPUBindGroupEntry[]; meshes: GPUBindGroupEntry[] }
 
 /** A surface's groups, the classification's and each kernel's, for each parity of the history's turn
- *  about. */
-type SurfaceGroups = Record<Kernel | 'classify' | 'meshCompact' | 'meshTrace', GPUBindGroup[]>
-
-/** A view's trace groups, none made yet, and the parity of its history's turn about. */
-export const createTraceGroups = (device: GPUDevice) => ({
-  identity: createWebgpuBindIdentity(),
-  groups: undefined as
-    | {
-        opaque: SurfaceGroups
-        front: SurfaceGroups
-        keepDepth: GPUBindGroup
-        /** The groups of each closure past the first (`closureSides`), in their order; none for one whose normals the frame does not bind. */
-        closures: (SurfaceGroups | undefined)[]
-      }
-    | undefined,
-  parity: 0,
-  /** The groups of the scene stage that casts its rays through the scene's triangles (`traceHardwareGroups.ts`). */
-  hardware: createHardwareTraceGroups(device),
-})
+ *  about: what a view's trace groups hold of each surface (`TraceGroups`,
+ *  `../../../lighting/reflections/traceState.ts`). */
+export type SurfaceGroups = Record<Kernel | 'classify' | 'meshCompact' | 'meshTrace', GPUBindGroup[]>
 
 /** What a view's trace holds: the target the opaque last pass writes, the opaque surface's resolved pixels (the front surface's are its own once it reflects), the opaque surface's grids, the counters its rays add to
  *  (`../../../lighting/reflections/census.ts`, none where nothing is counted), the transparents' front layer and its groups. */
@@ -113,7 +96,7 @@ export type TraceResources = {
   front: Pick<FrontLayer, 'views' | 'grids'>
   /** The traced reflections of the closures past the first (`../../../lighting/reflections/closureSides.ts`): their textures and grids, each traced as the opaque surface is, over its own pixels. */
   closureSides?: ClosureSides
-  trace: ReturnType<typeof createTraceGroups>
+  trace: TraceGroups
 }
 
 /** A buffer as a binding resource. */

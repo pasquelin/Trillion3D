@@ -8,7 +8,7 @@ import type { Vec3 } from '../../../../math/src/vector/vectorTuple.ts'
 import { WORLD_AT_WGSL } from '../deferred/worldAtWgsl.ts'
 import { reflectionRayLightWgsl } from './rayLightWgsl.ts'
 import { REFLECTION_COUNTS } from './constants.ts'
-import { sceneStage, UNCARDED } from '../../modules/reflections/sceneTrace.fixture.ts'
+import { sceneStage, UNCARDED } from '../../modules/reflections/kit.fixture.ts'
 import { origin, ahead } from './rayPoints.fixture.ts'
 
 test('a march that meets a surface answers the light the surface cache gives it, the ray stopped whole, its steps counted', () => {

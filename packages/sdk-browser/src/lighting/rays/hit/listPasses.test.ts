@@ -6,7 +6,7 @@ import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
 import { SHRINK_AFTER_UPDATES } from '../../../gpu/core/keptOrMade.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { litListStages } from '../../reflections/hitLighting/kernels.ts'
-import { hitLightingKernels } from '../../../modules/reflections/hitLighting/traceKernels.ts'
+import { hitLightingKernels } from '../../../modules/reflections/kit.fixture.ts'
 import { admitLitListResources } from './listPasses.ts'
 
 const LABEL = 'test hit lighting lists'

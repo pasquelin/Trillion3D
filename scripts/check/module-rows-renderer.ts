@@ -117,6 +117,18 @@ export const RENDERER_MODULES = [
     ],
     held: true,
   },
+  // The traced reflections' trace, behind the renderer's pass slots too: its code the `reflections`
+  // family; its doors the slots' row with the reading of its code the renderer calls where it
+  // called it before, and the types of what the lighting holds for it; tests read the rest through
+  // the kit.
+  {
+    name: 'reflections',
+    folders: [
+      'packages/sdk-browser/src/modules/reflections/',
+      'packages/sdk-core/src/modules/reflections/',
+    ],
+    held: true,
+  },
   // The sorted translucency's own passes, behind the renderer's pass slots too: their code the
   // `sortedTranslucency` family; their doors the slots' row with the reading of their code the
   // renderer calls where it called it before, and the world's word on their images (`world/`);
