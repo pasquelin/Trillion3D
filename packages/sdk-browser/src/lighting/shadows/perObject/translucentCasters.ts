@@ -164,6 +164,19 @@ export function translucentCastersOf(
 export const objectShadowCastersOf = (rt: WebgpuPagesRuntime) =>
   translucentCastersOf(rt, volumetricShadowsOn(rt))
 
+/** The casters' state of `rt` let go — the candidates, the casters and the nodes of the blend items they were found from —, found
+ *  again from the scene by the next read (`translucentCastersOf`): the shadows module's stop (`releaseShadows`), after which the
+ *  session holds no scene node for them. The state itself stays, as the ranks' holder names it (`holdRanks`). */
+export function releaseTranslucentCasters(rt: object) {
+  const h = held.get(rt)
+  if (!h) return
+  h.roots = h.blend = undefined
+  h.candidates = []
+  h.casters = []
+  h.translucent.clear()
+  h.asking.clear()
+}
+
 /** Whether `node` wears a translucent item of the blends the casters were last found from (`translucentCastersOf`). */
 export const wearsTranslucent = (rt: WebgpuPagesRuntime, node: Object3D) =>
   heldOf(rt).translucent.has(node)
