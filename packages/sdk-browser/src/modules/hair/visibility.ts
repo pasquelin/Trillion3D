@@ -431,34 +431,40 @@ function encodeVolumes(
   const { inputs } = gpu
   // The strands are summed into the voxel volume the light is traced through once they are lit (the
   // surfaces are handed to the lighting); else no volume is held.
-  if (inputs.voxel && inputs.surfaces)
-    encodeHairVoxels(device, encoder, gpu.voxel, {
-      settings: inputs.voxel,
-      macroGroups,
-      bounds: gpu.bounds,
-      eye: inputs.camera.eye,
-      instances: gpu.voxelDrawn,
-      viewBuffer: gpu.viewBlock.buffer,
-      depthView,
-      fail,
-    })
-  else gpu.voxel.dispose()
+  if (inputs.voxel && inputs.surfaces) {
+    const frame = voxelFrame
+    frame.settings = inputs.voxel
+    frame.macroGroups = macroGroups
+    frame.bounds = gpu.bounds
+    frame.eye = inputs.camera.eye
+    frame.instances = gpu.voxelDrawn
+    frame.viewBuffer = gpu.viewBlock.buffer
+    frame.depthView = depthView
+    frame.fail = fail
+    encodeHairVoxels(device, encoder, gpu.voxel, frame)
+  } else gpu.voxel.dispose()
   // The lights that draw a deep shadow draw it, once the strands are lit.
-  gpu.deepShadows =
-    inputs.deepShadow && inputs.surfaces
-      ? encodeHairDeepShadows(device, encoder, gpu.deepShadow, {
-          settings: inputs.deepShadow.settings,
-          lights: inputs.deepShadow.lights,
-          macroGroups,
-          groupInstances: gpu.groupInstances,
-          bounds: gpu.bounds,
-          viewBuffer: gpu.viewBlock.buffer,
-          renderSize: inputs.size,
-          fail,
-        })
-      : undefined
+  gpu.deepShadows = undefined
+  if (inputs.deepShadow && inputs.surfaces) {
+    const frame = deepShadowFrame
+    frame.settings = inputs.deepShadow.settings
+    frame.lights = inputs.deepShadow.lights
+    frame.macroGroups = macroGroups
+    frame.groupInstances = gpu.groupInstances
+    frame.bounds = gpu.bounds
+    frame.viewBuffer = gpu.viewBlock.buffer
+    frame.renderSize = inputs.size
+    frame.fail = fail
+    gpu.deepShadows = encodeHairDeepShadows(device, encoder, gpu.deepShadow, frame)
+  }
   if (!gpu.deepShadows) gpu.deepShadow.dispose()
 }
+
+/** What the voxelization and the deep shadows read of the image (`encodeVolumes`), written in place by each. */
+const voxelFrame = frameRecord({} as { -readonly [K in keyof VoxelFrame]: VoxelFrame[K] })
+type VoxelFrame = Parameters<typeof encodeHairVoxels>[3]
+const deepShadowFrame = frameRecord({} as { -readonly [K in keyof DeepFrame]: DeepFrame[K] })
+type DeepFrame = Parameters<typeof encodeHairDeepShadows>[3]
 
 /** The material of the compacted samples and the surfaces' buffers they write, in the open compute pass. */
 function encodeShading(
