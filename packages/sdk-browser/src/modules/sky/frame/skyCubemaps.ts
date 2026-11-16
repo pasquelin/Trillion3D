@@ -71,6 +71,11 @@ function cubeOf(
 
 /** Whether the cube is written whole: only then is it the light's. */
 const whole = (cube: HeldCube | undefined) => cube?.written === CUBE_FACES
+/** Whether a cube is held and still being written. */
+const unwhole = (cube: HeldCube | undefined) => !!cube && !whole(cube)
+
+/** What the light is handed where no picture is held: no cube, no share. */
+const NO_CUBES: SkyCubes = Object.freeze({})
 
 /** What the light is handed of the cubes held: the source once whole, and the destination once whole with its share. */
 function cubesOf(held: SkyCubemaps, part: SkyLightPart | undefined): SkyCubes {
@@ -99,6 +104,13 @@ export function followSkyCubemaps(
   const specified = !!part && skyLightSource(part) === 'specifiedCubemap'
   const source = specified ? part.cubemap : undefined
   const destinationData = specified ? part.cubemapBlend?.destination : undefined
+  // No picture to hold — a light of another source, or one given none —: what is held is let go
+  // once, and every image after allocates nothing.
+  if (!source && !destinationData) {
+    if (held.source || held.destination || held.measuring?.length)
+      releaseSkyCubemaps(device, held)
+    return NO_CUBES
+  }
   const wanted = [source, destinationData].filter((cube) => cube !== undefined)
   held.measuring = followMeasured(device, held, held.measuring, wanted)
   if (wanted.length > 0) prepareCubeHalf(device)
@@ -112,7 +124,7 @@ export function followSkyCubemaps(
   }
   held.source = cubeOf(device, held.source, source, fit)
   held.destination = cubeOf(device, held.destination, destinationData, fit)
-  held.pending = [held.source, held.destination].some((cube) => cube && !whole(cube))
+  held.pending = unwhole(held.source) || unwhole(held.destination)
   return (held.handed = cubesOf(held, part))
 }
 
