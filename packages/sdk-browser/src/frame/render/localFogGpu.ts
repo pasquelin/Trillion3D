@@ -77,9 +77,9 @@ export function releaseLocalFogTiles(gpu: Pick<WebgpuGpuState, 'localFog'>) {
 }
 
 /** The view's state for the lists let go, the lists' buffer retired on `device` with the image
- *  that may still name it — the fog's stop (`../../modules/fog/release.ts`) —, destroyed at once
- *  where no device is given — a view let go (`disposeViewPasses`) —: the next image that draws a
- *  volume makes them again. Whether the view held a state. */
+ *  that may still name it — the fog's stop (`../../modules/fog/release.ts`), a view let go
+ *  (`disposeViewPasses`) —, destroyed at once where no device is given: the next image that draws
+ *  a volume makes them again. Whether the view held a state. */
 export function disposeLocalFog(gpu: Pick<WebgpuGpuState, 'localFog'>, device?: GPUDevice) {
   const held = gpu.localFog
   if (!held) return false
