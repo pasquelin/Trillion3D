@@ -72,35 +72,50 @@ export function writeBlock(
   const at = PT_VIEW.at
   floats.set(image.inverseViewProjection, base + at.inverseViewProjection)
   floats.set(image.viewProjection, base + at.viewProjection)
-  floats.set([...image.eye, image.baseExposure], base + at.eye)
+  const { eye, size } = image
+  four(floats, base + at.eye, eye[0], eye[1], eye[2], image.baseExposure)
   words.set(tile, base + at.tile)
-  words.set([image.size[0], image.size[1], image.maxSamples, image.iteration], base + at.image)
-  words.set(
-    [image.temporalSeed >>> 0, image.maxBounces, image.misMode, image.samplerType],
+  four(words, base + at.image, size[0], size[1], image.maxSamples, image.iteration)
+  four(
+    words,
     base + at.seeds,
+    image.temporalSeed >>> 0,
+    image.maxBounces,
+    image.misMode,
+    image.samplerType,
   )
-  floats.set(
-    [
-      image.maxPathIntensity,
-      image.approximateCaustics ? 1 : 0,
-      image.backgroundAlpha,
-      1 / (image.iteration + 1),
-    ],
+  four(
+    floats,
     base + at.limits,
+    image.maxPathIntensity,
+    image.approximateCaustics ? 1 : 0,
+    image.backgroundAlpha,
+    1 / (image.iteration + 1),
   )
-  words.set(
-    [
-      (image.emissive ? PT_VIEW_FLAG.emissive : 0) | image.viewFlags,
-      image.visibleLights,
-      image.adaptive ? 1 : 0,
-      bounce,
-    ],
+  four(
+    words,
     base + at.flags,
+    (image.emissive ? PT_VIEW_FLAG.emissive : 0) | image.viewFlags,
+    image.visibleLights,
+    image.adaptive ? 1 : 0,
+    bounce,
   )
-  words.set(
-    [image.lights, image.pathCapacity, image.compactionDepth, queueListBase(image.bounceLevels)],
+  four(
+    words,
     base + at.counts,
+    image.lights,
+    image.pathCapacity,
+    image.compactionDepth,
+    queueListBase(image.bounceLevels),
   )
-  floats.set([image.errorThreshold, image.filterWidth, round, image.passRounds], base + at.sampling)
+  four(floats, base + at.sampling, image.errorThreshold, image.filterWidth, round, image.passRounds)
   return index * PT_VIEW_STRIDE
+}
+
+/** Writes four lanes of `out` from `at`: a block's vector, written for every dispatch of every image with no list made. */
+function four(out: Float32Array | Uint32Array, at: number, x: number, y: number, z: number, w: number) {
+  out[at] = x
+  out[at + 1] = y
+  out[at + 2] = z
+  out[at + 3] = w
 }
