@@ -282,22 +282,21 @@ function acquire(
       `the image asks room for ${asked} compacted samples, past the ${HAIR_NODE_ROOM_MAX} a pixel's descriptor names: the pixels past them hold none`,
       fail,
     )
-  return ensureHairResources(
-    device,
-    gpu,
-    {
-      size,
-      allocated: inputs.allocated,
-      samples,
-      blendable: programs.blendable,
-      hardware: programs.hardware,
-      mapped: programs.mapped,
-      forward: programs.forward,
-      needed: Math.min(asked, HAIR_NODE_ROOM_MAX),
-    },
-    fail,
-  )
+  const demand = imageDemand
+  demand.size = size
+  demand.allocated = inputs.allocated
+  demand.samples = samples
+  demand.blendable = programs.blendable
+  demand.hardware = programs.hardware
+  demand.mapped = programs.mapped
+  demand.forward = programs.forward
+  demand.needed = Math.min(asked, HAIR_NODE_ROOM_MAX)
+  return ensureHairResources(device, gpu, demand, fail)
 }
+
+/** What an image asks of the strands' resources (`acquire`), written in place by each. */
+const imageDemand = frameRecord({} as { -readonly [K in keyof ImageDemand]: ImageDemand[K] })
+type ImageDemand = Parameters<typeof ensureHairResources>[2]
 
 /** The least radii of a strand, for the image: written in place each image. */
 const radii: [number, number, number, number] = [0, 0, 0, 0]
