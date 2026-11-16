@@ -4,7 +4,7 @@ import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import type { CompiledGraph } from '../../materials/graph/compile.ts'
-import { compileHeld } from '../../materials/graph/graphCompiler.ts'
+import { compileHeld, compilerAbsent } from '../../materials/graph/graphCompiler.ts'
 import { timeReadOf, type GraphClocks } from '../../materials/graph/clocks.ts'
 import { fallbackOf } from '../../materials/graph/programText.ts'
 import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
@@ -70,11 +70,19 @@ const graphStandaloneOf = (material: Material) =>
 const usable = (slot: GraphSlot | GraphRefusal | undefined) =>
   slot && !isRefusal(slot) ? slot : undefined
 
-/** The compiled slot of `material`, none where it has no graph or its graph is refused. */
-export const usableGraphSlot = (material: Material) => usable(graphSlotOf(material))
+/** Whether `material`'s graph waits for the material graph's compiler, on its way (`compilerAbsent`):
+ *  none of its slots is compiled, nor drawn, until it arrived. */
+export const graphWaits = (material: Material) => !!material.graph && compilerAbsent()
 
-/** The compiled slot of `material` for the pass apart from the atlas, none where it has no graph or its graph is refused. */
-export const usableGraphStandalone = (material: Material) => usable(graphStandaloneOf(material))
+/** The compiled slot of `material`, none where it has no graph, its graph is refused or waits for
+ *  the compiler (`graphWaits`). */
+export const usableGraphSlot = (material: Material) =>
+  graphWaits(material) ? undefined : usable(graphSlotOf(material))
+
+/** The compiled slot of `material` for the pass apart from the atlas, none where it has no graph,
+ *  its graph is refused or waits for the compiler (`graphWaits`). */
+export const usableGraphStandalone = (material: Material) =>
+  graphWaits(material) ? undefined : usable(graphStandaloneOf(material))
 
 /** The textures a material's slot reads: those of its graph, else its emissive map. */
 export function lightFunctionTextures(material: Material): Texture[] {

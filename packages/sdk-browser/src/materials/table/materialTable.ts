@@ -7,6 +7,7 @@ import { uploadMaterials } from './materialUpload.ts'
 import { takeRank, writeEntry } from './materialWrite.ts'
 import { readAhead, summarize, type Ahead } from './materialSummary.ts'
 import {
+  compilerHolds,
   dropHolds,
   hold,
   holdEnded,
@@ -20,6 +21,7 @@ import {
   type TableClasses,
 } from './materialHold.ts'
 import { freeGraphBlock } from './graphRecord.ts'
+import { compilerAbsent } from '../graph/graphCompiler.ts'
 import {
   createMaterialRecords,
   surfaceSeen,
@@ -201,7 +203,8 @@ function recordOf(p: MaterialRecords, mat: MaterialSurface, layers: MaterialLaye
  * (`holdEnds`). `checked`: the hold of its record just ended, nothing more to wait on. What `mat`
  * brings to its rows is read once: what tells whether the write may hold the record
  * (`writeMayHold`), and what its rows take where it does not — a write that moves no class reads
- * no other wearer.
+ * no other wearer. None of it either for a surface read before that wears a graph while the
+ * material graph's compiler is on its way (`compilerHolds`): it is written once it arrived.
  */
 function refresh(
   p: MaterialRecords,
@@ -212,6 +215,7 @@ function refresh(
 ) {
   let seen = p.seen.get(mat)
   const first = !seen
+  if (compilerHolds(p, mat, first)) return
   if (!seen) {
     seen = surfaceSeen(entry.rank)
     p.seen.set(mat, seen)
@@ -277,6 +281,14 @@ function endHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayer
  *  held records first, each released once nothing its wearers move into still compiles: a surface
  *  written again since is then not written twice. */
 function follow(p: MaterialRecords, layers: MaterialLayers) {
+  // The surfaces a graph written on held for the compiler, written once it arrived (`compilerHolds`).
+  if (p.compiling.size && !compilerAbsent()) {
+    for (const mat of p.compiling) {
+      const entry = p.entries.get(variantPlain(mat))
+      if (entry) refresh(p, mat, entry, layers)
+    }
+    p.compiling.clear()
+  }
   // By index, no iterator made: a hold that ended leaves the list, the next takes its place.
   for (let at = 0; at < p.waiting.length;) {
     const entry = p.waiting[at]

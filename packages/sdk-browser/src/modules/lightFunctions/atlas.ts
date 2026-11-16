@@ -5,7 +5,12 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import type { AtlasFormat } from '../../lighting/lightFunction/renderWgsl.ts'
 import type { LightFunctionMaps } from '../../lighting/lightFunction/maps.ts'
 import type { GraphClocks } from '../../materials/graph/clocks.ts'
-import { lightFunctionTextures, usableGraphSlot, writeGraphSlot } from '../../lighting/lightFunction/graphSlot.ts'
+import {
+  graphWaits,
+  lightFunctionTextures,
+  usableGraphSlot,
+  writeGraphSlot,
+} from '../../lighting/lightFunction/graphSlot.ts'
 import {
   createSlotPrograms,
   GIVEN_BYTES,
@@ -94,7 +99,8 @@ function dueSlots(
   const due: Due[] = []
   plan.slots.forEach(({ material }, index) => {
     const places = lightFunctionTextures(material).map((texture) => maps.slotOf(texture))
-    const missing = places.includes(undefined)
+    // A graph waiting for the compiler (`graphWaits`) is drawn once it arrived, as a texture not read yet.
+    const missing = graphWaits(material) || places.includes(undefined)
     const key = places.join(',')
     const warm = maps.warm(material, at.slot)
     const animated = usableGraphSlot(material)?.animated ?? 0

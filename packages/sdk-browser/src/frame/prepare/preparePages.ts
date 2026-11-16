@@ -26,6 +26,7 @@ import { mainCanvasImage } from '../io/displayRead.ts'
 import { reflectionsAhead } from '../../modules/reflections/engine.ts'
 import { bounceAhead } from '../../modules/bounce/engine.ts'
 import { shadowsAhead } from '../../modules/shadows/engine.ts'
+import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
 
 /** Builds every GPU resource an image needs, once; `gpuDevice` is then kept as `gpu.device`. A
  *  backend closed or a device lost starts no further step; the teardown releases what steps built. */
@@ -35,6 +36,10 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
     rt.context.preparationStep?.(name)
     return work()
   }
+  // The material graph's compiler, fetched as the session's preparation started where its scene wears
+  // a graph (`../../session/prepare.ts`), is waited for before any surface is read: every graph's
+  // program, its rasters' first, is compiled from here on (`graphsArriving`).
+  await graphsArriving(rt.setup.allPages.map((rec) => rec.material.graph))
   holdGraphRasters(rt, gpuDevice)
   // The deformation stage's pipelines compile from now on, beside the lighting programs and every
   // step below, for roots that deform while its module runs: the step that makes its compute finds
