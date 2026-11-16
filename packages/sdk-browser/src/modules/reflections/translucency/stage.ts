@@ -86,6 +86,7 @@ import {
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { put4 } from '../../../gpu/core/wordViews.ts'
 
 /** The kernel's workgroup side. */
 const SIDE = 8
@@ -278,21 +279,6 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
  *  write. */
 const paramWords = new Uint32Array(RTT_PARAMS.words)
 const paramFloats = new Float32Array(paramWords.buffer)
-
-/** `a`, `b`, `c` and `d` written into `into` from `at`. */
-function put4(
-  into: Uint32Array | Float32Array,
-  at: number,
-  a: number,
-  b: number,
-  c: number,
-  d: number,
-) {
-  into[at] = a
-  into[at + 1] = b
-  into[at + 2] = c
-  into[at + 3] = d
-}
 
 /** Writes the image's parameters (`RTT_PARAMS`) into the stage's uniform. */
 function writeParams(
