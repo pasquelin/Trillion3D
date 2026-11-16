@@ -61,7 +61,7 @@ test("a second move during the first's compile ends on the last asked, the first
   const causes = heard(session)
   await heldImages(session, held, 2)
   const first = vsmAsked(rt).poolPages
-  rt.context.shadowMaxPhysicalPages = 2048
+  Object.assign(rt.context, { shadowMaxPhysicalPages: 2048 })
   const last = vsmAsked(rt).poolPages
   assert.notEqual(last, first, 'another pool asked')
   await heldImages(session, held, 2)
