@@ -70,7 +70,7 @@ const graphStandaloneOf = (material: Material) =>
 const usable = (slot: GraphSlot | GraphRefusal | undefined) =>
   slot && !isRefusal(slot) ? slot : undefined
 
-/** Whether `material`'s graph waits for the material graph's compiler, on its way (`compilerAbsent`):
+/** Whether `material`'s graph waits for the material graph's compiler, absent (`compilerAbsent`):
  *  none of its slots is compiled, nor drawn, until it arrived. */
 export const graphWaits = (material: Material) => !!material.graph && compilerAbsent()
 
