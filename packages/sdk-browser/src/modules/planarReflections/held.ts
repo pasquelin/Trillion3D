@@ -32,14 +32,6 @@ interface PlanarImage {
   readonly size: readonly [number, number]
 }
 
-/** A pass that draws into one view, kept and its view rewritten by each image. */
-const passOf = (label: string, attachment: Omit<GPURenderPassColorAttachment, 'view'>) => ({
-  label,
-  colorAttachments: [{ ...attachment, view: undefined as unknown as GPUTextureView }] as [
-    GPURenderPassColorAttachment,
-  ],
-})
-
 export function createPlanarGpu(device: GPUDevice) {
   const gpu = {
     device,
@@ -87,16 +79,25 @@ export function createPlanarGpu(device: GPUDevice) {
       ),
       { binding: PLANAR_COMPOSITE_BINDING, resource: { buffer: gpu.compositeBlock.buffer } },
     ],
-    /** The passes, their views rewritten by each image. */
-    prefilterPass: passOf('Trillion3D planar reflection prefilter', {
-      loadOp: 'clear',
-      storeOp: 'store',
-      clearValue: [0, 0, 0, 0],
-    }),
-    compositePass: passOf('Trillion3D planar reflection composite', {
-      loadOp: 'load',
-      storeOp: 'store',
-    }),
+    /** The passes, each drawing into one view, kept and their views rewritten by each image: written
+     *  out whole, as the passes' label scan reads a descriptor (`passSites.fixture.ts`). */
+    prefilterPass: {
+      label: 'Trillion3D planar reflection prefilter',
+      colorAttachments: [
+        {
+          view: undefined as unknown as GPUTextureView,
+          loadOp: 'clear',
+          storeOp: 'store',
+          clearValue: [0, 0, 0, 0],
+        },
+      ] as [GPURenderPassColorAttachment],
+    },
+    compositePass: {
+      label: 'Trillion3D planar reflection composite',
+      colorAttachments: [
+        { view: undefined as unknown as GPUTextureView, loadOp: 'load', storeOp: 'store' },
+      ] as [GPURenderPassColorAttachment],
+    },
     /** The prefilter's image counted as drawn, with the projection it was drawn with: its encoder submitted. */
     commit() {
       gpu.projection.set(gpu.encoded)
