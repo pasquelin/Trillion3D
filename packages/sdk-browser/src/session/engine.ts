@@ -140,6 +140,7 @@ const moduleGates = (options: ExplorerSession['options']) => ({
   sortedTranslucencyGate: options.sortedTranslucencyGate,
   reflectionsGate: options.reflectionsGate,
   bounceGate: options.bounceGate,
+  shadowsGate: options.shadowsGate,
 })
 
 /** What the session's options hand the engine as they are. */

@@ -1,12 +1,56 @@
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { wantsContractLighting } from '../../../../frame/prepare/lit.ts'
+import { firstImageShown } from '../../../deferred/compileLedger.ts'
+import { families } from '../../../../session/host/families.ts'
+import { shadowsRun } from '../../../../modules/shadows/world/engine.ts'
+import { drawsLit } from '../../../../visibility/shader/shadeMode.ts'
 
-/** Whether any light takes a shadow: the one gate of every light, the sun's included
- *  (`shadowQuality` above 0). Off, the frame plans no map and the lit programs drop their shadow
- *  code (`planVsmFrame`, `directLightResources`). */
-export const shadowsOn = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  readShadowSetting(rt, 'shadowQuality') > 0
+/** Whether a light may take a shadow by the word of the session `rt`: the shadows module runs
+ *  (`shadowsRun`, the world's word read live) and `shadowQuality` is above 0, the code's readiness
+ *  aside. Allocation-free. */
+export const shadowsWanted = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  shadowsRun(rt.context) && readShadowSetting(rt, 'shadowQuality') > 0
+
+/** Whether the view of the session `rt` may draw a shadow: a light may take one (`shadowsWanted`)
+ *  and the view draws the lit image (`drawsLit`: beauty or one of its views, the maps' debug views
+ *  among them) — a raw view plans no map. What the row of the pass slots wants, a superset of what
+ *  the code draws, what the preparation fetches the shadows' code for and what the code's ask makes
+ *  the maps' programs for. Allocation-free. */
+export const shadowsAsked = (rt: Pick<WebgpuPagesRuntime, 'context' | 'run'>) =>
+  drawsLit(rt.run.diagnostic) && shadowsWanted(rt)
+
+/** The sessions, by their lights' state, whose shadows' code made the maps' programs they draw with
+ *  (`landShadows`): at the preparation, which waits for them, or by the code's ask after the first
+ *  image; none after the module's stop (`unlandShadows`). */
+const landed = new WeakSet<object>()
+
+/** The session of `lights` holds the maps' programs its shadows draw with. */
+export const landShadows = (lights: object) => void landed.add(lights)
+
+/** The session of `lights` holds the maps' programs no more: the shadows module stopped. */
+export const unlandShadows = (lights: object) => void landed.delete(lights)
+
+/** Whether the session of `lights` holds the maps' programs its shadows draw with (`landShadows`). */
+export const shadowsLanded = (lights: object) => landed.has(lights)
+
+/** Whether the session `rt` showed its first image: before it, its preparation waits for the
+ *  shadows' code and the maps' programs, so the shadows' readiness is not asked. */
+const shown = (rt: Pick<WebgpuPagesRuntime, 'gpu'>) =>
+  !!rt.gpu.device && firstImageShown(rt.gpu.device)
+
+/** Whether any light takes a shadow: the one gate of every light, the sun's included, the contact
+ *  and capsule shadows with them. Before the first image, the word alone (`shadowsWanted`): the
+ *  lit programs' key is chosen at the preparation's first step, and the preparation waits for the
+ *  code and the maps' programs. After it, the word while the session is ready: the shadows' code
+ *  held and the maps' programs it draws with landed (`shadowsLanded`) — a module turned on, a
+ *  quality raised from 0 or a code refused at the preparation draws the image of
+ *  `shadowQuality: 0`, no frame held, until the code's ask lands them, which tells it once. Off, the
+ *  frame plans no map and the lit programs drop their shadow code (`planVsmFrame`,
+ *  `directLightResources`). Allocation-free. */
+export const shadowsOn = (rt: Pick<WebgpuPagesRuntime, 'context' | 'gpu' | 'lights'>) =>
+  shadowsWanted(rt) &&
+  (!shown(rt) || (!!families.shadows.held() && shadowsLanded(rt.lights)))
 
 /** Whether the shadowed local lights are projected in one pass into the packed mask (`shadowOnePassProjection`); else each is projected
  *  alone into a layer of the per-light mask. */

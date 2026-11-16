@@ -157,12 +157,13 @@ export function frameLights(
   return lights
 }
 
-/** Lights the store holds that cast: none while it is unlit, no light takes a shadow
- *  (`shadowsOn`) or nothing casts into the maps (`castsIntoMaps`), no set made for them then. */
-export function castingLights(rt: WebgpuPagesRuntime) {
+/** Lights the store holds that cast: none while it is unlit, no light takes a shadow (`taking`,
+ *  the frame's gate `shadowsOn` unless the caller reads another) or nothing casts into the maps
+ *  (`castsIntoMaps`), no set made for them then. */
+export function castingLights(rt: WebgpuPagesRuntime, taking = shadowsOn(rt)) {
   const { store } = rt.lights
   let count = 0
-  if (!store.unlit && shadowsOn(rt) && castsIntoMaps(rt))
+  if (!store.unlit && taking && castsIntoMaps(rt))
     for (let slot = 0; slot < store.count; slot++)
       if (store.light(store.ids[slot])?.castsShadow) count++
   return count

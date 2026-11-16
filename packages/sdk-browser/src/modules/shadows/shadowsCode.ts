@@ -12,7 +12,8 @@
 // layers drawn before the marking (`drawsFrontBeforeMarking`, `drawsWaterBeforeMarking`), the frame's
 // end, an image submitted or dropped (`finishVsmFrame`, `vsmSubmitted`, `vsmImageDropped`), the
 // programs asked ahead (`askPerLightLights`, `startOnePassVariants`) and the maps' debug view
-// (`encodeVsmVisualizeView`) —, the water's and the strands' share of the suns' shadows — the
+// (`encodeVsmVisualizeView`) —, the maps' programs a session asks after its first image and all a
+// session holds given back at the module's stop (`./life.ts`) —, the water's and the strands' share of the suns' shadows — the
 // water's sun projected and traced over its tiles (`waterSunLayer`, `encodeWaterSun`,
 // `forwardFieldSun`, `encodeFieldWaterSun`) and their masks let go (`releaseFieldWaterMask`,
 // `releaseWaterSunProjection`), the strands' masks (`vsmHairMasks`) —; and what a view parked or disposed gives back, as the pass slots call
@@ -22,10 +23,7 @@
 // (`lighting/shadows/`, `lighting/capsuleShadows/`, `lighting/contactShadow/`): while this is absent no
 // light takes a shadow (`shadowlessLights`), the image of `shadowQuality: 0`.
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
-import { releaseFieldShadow } from './classic/fieldShadow/fieldShadowKit.ts'
-import { releaseFirstPersonSelfShadow } from './firstPerson/selfShadow.ts'
-import { releaseObjectShadows } from './perObject/objectShadowFrame.ts'
-import { releaseRayTracedLocal } from './rayTraced/rayTracedLocal.ts'
+import { askShadowPrograms, releaseShadows, releaseShadowsView } from './life.ts'
 
 export { capsuleSkyShadows, encodeCapsuleIndirectFactors } from './capsuleShadows/host.ts'
 export { capsulePrograms } from './capsuleShadows/pipelines.ts'
@@ -49,12 +47,12 @@ export { vsmHairMasks } from './vsm/projection/hairProjectionPass.ts'
 export { releaseWaterSunProjection } from './vsm/projection/waterSunProjection.ts'
 
 export const passSlot: PassSlotCode = {
+  // The maps' programs of a session that wants them after its first image, so its shadows swap in
+  // once they landed.
+  ask: askShadowPrograms,
   // A view parked or disposed: the ray-traced local shadows', the first-person shadow's, the field
   // shadows' and the per-object shadows' share of it, retired where an image may still name it.
-  releaseView(gpu) {
-    releaseRayTracedLocal(gpu)
-    releaseFirstPersonSelfShadow(gpu)
-    releaseFieldShadow(gpu)
-    releaseObjectShadows(gpu)
-  },
+  releaseView: releaseShadowsView,
+  // The module's stop: all the session holds of the shadows, whatever the settings keep.
+  release: releaseShadows,
 }
