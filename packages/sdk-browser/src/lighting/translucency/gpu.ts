@@ -42,6 +42,7 @@ import {
   type TranslucencyGroups,
 } from './resources.ts'
 import { INJECT_CLOUD_SHADOW } from './volumePrograms.ts'
+import { historyImages } from './history.ts'
 
 /** What an image gives the volume's passes: the camera, the settings, the lights and what a light's colour is read through. */
 export interface TranslucencyInputs {
@@ -846,14 +847,6 @@ function encodeVolume(v: VolumeState, steps: ComputeRun, input: TranslucencyInpu
   v.frames = kept ? v.frames + 1 : 1
   v.horizon = temporal ? historyImages(s.translucencyVolumeHistoryWeight) : 1
   return true
-}
-
-/** The images a still view takes to make its volume whole, the history blended in by `share` each: the error of the first image is
- *  that share to the power of the images, whole once it is under a step of eight bits. */
-export function historyImages(share: number) {
-  if (!(share > 0) || share >= 1) return 1
-  const images = Math.log(1 / 256) / Math.log(share)
-  return Math.ceil(images)
 }
 
 /** The volume's GPU work (`createTranslucencyVolumeGpu`). */

@@ -9,7 +9,7 @@ import { viewGpu, type WebgpuView } from './backend/state/view.ts'
 import { taaForgettingImages } from '../post/taa/landing.ts'
 import { STOCHASTIC_SLOTS } from '../post/taa/frameState.ts'
 import { imagesToForget } from '../lighting/bounce/screen/historyReady.ts'
-import { historyImages } from '../lighting/translucency/gpu.ts'
+import { historyImages } from '../lighting/translucency/history.ts'
 import { historyHorizon } from '../lighting/fog/layout.ts'
 import {
   RAY_TRACED_AO_SETTLING_IMAGES,

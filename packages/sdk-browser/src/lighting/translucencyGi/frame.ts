@@ -5,7 +5,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
 import { blueNoiseNow } from '../../gpu/noise/blueNoiseTextures.ts'
 import { surfaceHitReads } from '../surfaceCache/frame.ts'
-import { historyImages } from '../translucency/gpu.ts'
+import { historyImages } from '../translucency/history.ts'
 import {
   encodeGiPasses,
   LAW_HISTORY_WORDS,
