@@ -62,31 +62,44 @@ test('a code refused keeps the session drawing without the strands, the refusal 
   // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held within the family's
   // pause: the frames below ask no new round, and nothing waits for one.
   const served = servedFamily('hair', () => new Promise(() => {}), HTTP_ATTEMPTS)
-  served.open()
-  const groom = groomSession(false)
-  const before = stillClock(1000)
+  let before: (() => void) | undefined
+  let groom: ReturnType<typeof groomSession> | undefined
   try {
-    const drawn = await refusedRound(groom.session, served, () => groom.switchStrands(true))
-    await draw(groom.session.backend, 3)
+    served.open()
+    const made = (groom = groomSession(false))
+    before = stillClock(1000)
+    const drawn = await refusedRound(made.session, served, () => made.switchStrands(true))
+    await draw(made.session.backend, 3)
     assert.equal(served.demand.arrived, false)
     assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
     assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
-    assert.equal(groom.session.waitedFor().includes(CODE), false, 'no frame waits')
-    assert.equal(groom.reads(), 0)
-    assert.ok(groom.session.drawnImages() > drawn, 'the session draws on after the refusal')
+    assert.equal(made.session.waitedFor().includes(CODE), false, 'no frame waits')
+    assert.equal(made.reads(), 0)
+    assert.ok(made.session.drawnImages() > drawn, 'the session draws on after the refusal')
   } finally {
-    before()
-    groom.session.close()
+    before?.()
+    groom?.session.close()
     served.restore()
   }
 })
 
 test('a cache that carries no strands, or strands switched off, never loads their code', async () => {
   const served = servedFamily('hair', loadHairCode)
-  served.open()
-  const off = groomSession(false)
   try {
-    for (const session of [litSession({ hairStrands: true }), off.session]) {
+    served.open()
+    let reads = () => 0
+    // Each session made in its own turn and closed by it: one whose cache carries none, then one
+    // whose strands are off.
+    const sessions = [
+      () => litSession({ hairStrands: true }),
+      () => {
+        const off = groomSession(false)
+        reads = off.reads
+        return off.session
+      },
+    ]
+    for (const make of sessions) {
+      const session = make()
       try {
         await session.backend.prepare()
         await draw(session.backend, 3)
@@ -96,7 +109,7 @@ test('a cache that carries no strands, or strands switched off, never loads thei
     }
     assert.equal(served.tries(), 0, 'their family never loaded')
     assert.equal(served.demand.arrived, false)
-    assert.equal(off.reads(), 0)
+    assert.equal(reads(), 0)
   } finally {
     served.restore()
   }
