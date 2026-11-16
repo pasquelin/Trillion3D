@@ -174,7 +174,13 @@ export { presentationColorDiagnostic } from './diagnostic/events/presentationDia
 export { createGpuPageCache, type GpuPageCacheOptions } from './geometry/pages/pool/pages.ts'
 export type { ResidentPage } from './geometry/pages/pool/types.ts'
 export type { EvictionOrder } from './geometry/pages/pool/eviction.ts'
-export type { PageHome, PageHomes, PageUnit, PageUnitsOf } from './geometry/pages/pool/homes.ts'
+export type {
+  HomeHole,
+  PageHome,
+  PageHomes,
+  PageUnit,
+  PageUnitsOf,
+} from './geometry/pages/pool/homes.ts'
 export type { GrownPages } from './geometry/pages/pool/resize.ts'
 export type { RootSlots } from './geometry/pages/pool/placement.ts'
 // The animation banks a track names (`Mesh.bank`) and the run-time options' rules; their clock is
@@ -236,7 +242,8 @@ export type * from './modules/pawn/index.ts'
 export type { TrackballCameraControls } from './camera/controls/trackballControls.ts'
 export type { PanZoomCameraControls } from './camera/controls/panZoomControls.ts'
 /** Named by signatures of the public API: exported so a caller can name what it is handed. */
-export type { ModuleInfo, ModuleName } from './session/world/worldModules.ts'
+export type { AudioLife, ModuleInfo, ModuleName } from './session/world/worldModules.ts'
+export type { ImageSequences } from './frame/render/imageSequences.ts'
 export type { WorldImageSettings } from './session/world/worldImageTypes.ts'
 export type { WorldSceneSettings } from './session/world/worldSceneTypes.ts'
 export type { ViewSet } from '../../sdk-core/src/world/camera/viewSet.ts'
