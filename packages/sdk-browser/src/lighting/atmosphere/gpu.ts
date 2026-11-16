@@ -31,19 +31,7 @@ export function createAtmosphereGpu(
       if (opaque && !opaque.ready) return false
       return true
     },
-    /** Whether the haze apart and the capture's volume the clouds ask are compiled, each asked now
-     *  when it is wanted and not yet: the frames wait for them, so no image builds the plain haze
-     *  in place of the one apart. */
-    variantsReady(requests: { separate: boolean; capture360: boolean }) {
-      let ready = true
-      if (requests.separate) ready = resources.pass('hazeSeparate').pipeline.ready && ready
-      if (requests.capture360) ready = resources.pass('capture360').pipeline.ready && ready
-      return ready
-    },
-    /** The pipeline of the variant `name` (the haze apart, the capture's volume), its compile
-     *  started now off the frame where it was not, no frame waiting for it: what a sky not shown
-     *  yet warms before any image asks it (`variantsReady`), read without asking. */
-    variant: (name: 'hazeSeparate' | 'capture360') => resources.pass(name, false).pipeline,
+    ...airVariants(resources),
     /** The tables and the volume of this image, built on `encoder`: the air's tables when the air
      *  changed, the sky around the eye and the haze every image — and the copy of the harmonics,
      *  read back once the image is submitted. */
@@ -79,6 +67,26 @@ export function createAtmosphereGpu(
     dispose() {
       resources.dispose()
     },
+  }
+}
+
+/** The air's variants (`createAtmosphereGpu`), the haze apart and the capture's volume the clouds
+ *  ask, each compiled only where it is wanted. */
+function airVariants(resources: AirResources) {
+  return {
+    /** Whether the haze apart and the capture's volume the clouds ask are compiled, each asked now
+     *  when it is wanted and not yet: the frames wait for them, so no image builds the plain haze
+     *  in place of the one apart. */
+    variantsReady(requests: { separate: boolean; capture360: boolean }) {
+      let ready = true
+      if (requests.separate) ready = resources.pass('hazeSeparate').pipeline.ready && ready
+      if (requests.capture360) ready = resources.pass('capture360').pipeline.ready && ready
+      return ready
+    },
+    /** The pipeline of the variant `name` (the haze apart, the capture's volume), its compile
+     *  started now off the frame where it was not, no frame waiting for it: what a sky not shown
+     *  yet warms before any image asks it (`variantsReady`), read without asking. */
+    variant: (name: 'hazeSeparate' | 'capture360') => resources.pass(name, false).pipeline,
   }
 }
 
