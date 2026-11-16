@@ -1,10 +1,11 @@
 // A road pixel's bounce light through the images (#1598), the pure part: the instrument asked; its two programs assembling over
 // the engine at hand (every name they call declared: the pick's entry on the integration's own program); the frames word decoded as
 // the engine packs it (`spFramesOf`, the set-aside bit); the share that moves as the engine's (`spFastAmount`); the occlusion's own
-// count kept or cut; a direction's history word as the probe filter writes it (`spHistoryWord`); and the occlusion's word as the engine
-// packs it (`spBentPack`). Mutants, each red here: a field read at another shift; the fifteenth code read as fifteen images, not the
-// longest; the amount's fifth for nothing left out; a count kept read as cut; a direction's images read off three bits; its mark read
-// off the hit; the bent word's amount read off another field's bits; the pick calling a function the engine no longer holds.
+// count kept or cut; a direction's history word as the probe filter writes it (`spHistoryWord`), and a probe's directions said from
+// their words; and the occlusion's word as the engine packs it (`spBentPack`). Mutants, each red here: a field read at another shift;
+// the fifteenth code read as fifteen images, not the longest; the amount's fifth for nothing left out; a count kept read as cut; a
+// direction's images read off three bits, or its last code as fifteen images, not the longest; its mark read off the hit; the bent
+// word's amount read off another field's bits; the pick calling a function the engine no longer holds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../packages/sdk-browser/src/materials/texture/shaderRun.fixture.ts'
@@ -16,7 +17,10 @@ import { SP_DIRECTION_WORD } from '../../../packages/sdk-browser/src/lighting/bo
 import { readInstrument } from './vanPoseReport.ts'
 import { PICK_WGSL, historyWgsl } from './bouncePixelWgsl.ts'
 import {
+  BOUNCE_AT,
+  BOUNCE_WORDS,
   bentAmount,
+  bounceLines,
   directionWord,
   fastAmount,
   framesWord,
@@ -115,6 +119,22 @@ test('a direction’s history word reads as the probe filter writes it: its hit,
       assert.equal(read.mover, mover)
     }
   }
+})
+
+// Mutants, each red: in `bouncePixelReport.ts`, the last code read as fifteen images (`images: code === WORD_CODES ? longest : code`
+// as `images: code`), the texels that hold none counted (`texels.filter((t) => t.images > 0)` as `texels`), the most read as the
+// fewest (`maxOf(images)` as `minOf(images)`).
+test('a probe’s line says its directions as the filter means their words: those that hold a history, their images, a mover’s marks', () => {
+  const words = new Uint32Array(BOUNCE_WORDS)
+  const alphas = new Float32Array(words.buffer)
+  words[BOUNCE_AT.longest] = 10
+  words[BOUNCE_AT.side] = 2
+  // The first probe's four directions: three images, the longest's code, a mover's one image, none.
+  alphas.set([20 * 16 + 3, 20 * 16 + 15, -(20 * 16 + 1), 0], BOUNCE_AT.directions)
+  const read = { words, error: null, pixel: [0, 0], cell: [0, 0], canvas: [1, 1] }
+  const first = bounceLines('image 1', [0, 0], read).find((line) => line.includes('probe 1 '))
+  const said = "its directions: 3 of 4 hold a history, 4.7 images (1.0 to 10.0), 1 a mover's"
+  assert.ok(first?.endsWith(said), `${first}`)
 })
 
 test('the occlusion reads as the engine packs it: the bent word’s amount, the length of its vector', () => {
