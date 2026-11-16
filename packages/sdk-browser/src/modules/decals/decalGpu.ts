@@ -203,7 +203,8 @@ function drawAll(
   pipelines: ReturnType<typeof decalPipelines>,
   groups: ReturnType<typeof decalGroups>,
 ) {
-  const [width, height] = scene.size
+  const width = scene.size[0],
+    height = scene.size[1]
   pass.setViewport(0, 0, width, height, 0, 1)
   pass.setScissorRect(0, 0, width, height)
   let drawn = 0
