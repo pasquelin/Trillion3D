@@ -47,10 +47,10 @@ function programsOf(stageReady: boolean, skyReady: boolean) {
 const KEY: CapsuleProgramKey = { mode: 'skylight', casters: false }
 const DERIVE = { derive: { sky: undefined } }
 
-/** A session past its first image, its sources holding `lightmap`, the causes its gate is told. */
-function session(lightmap: object) {
+/** A session past its first image (`shown`), its sources holding `lightmap`, the causes its gate is told. */
+function session(lightmap: object, shown = true) {
   const device = {} as GPUDevice
-  noteFirstImage(device)
+  if (shown) noteFirstImage(device)
   const told: number[] = []
   const sources = {
     lightmap,
@@ -83,4 +83,12 @@ test("a pass's programs and the light directions' are asked in the same image", 
   assert.equal(indirectProgramsReady(device, programs, KEY, undefined, job), false)
   assert.equal(stage.pipe.asked, 1, "the pass's stage asked")
   assert.equal(sky.pipe.started, 1, 'the directions asked with it, not after its landing')
+})
+
+test("before the first image, which waits for it, the lightmap's program alone is asked", () => {
+  const { device, sources } = session({}, false)
+  const { programs, sky, lightmap } = programsOf(true, false)
+  assert.equal(indirectProgramsReady(device, programs, KEY, undefined, { data: DERIVE, sources }), false)
+  assert.equal(lightmap.pipe.asked, 1, "the lightmap's asked, the first image waiting for it")
+  assert.equal(sky.pipe.asked + sky.pipe.started, 0, "the sky light's not asked beside it")
 })
