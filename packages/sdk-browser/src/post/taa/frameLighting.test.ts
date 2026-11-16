@@ -35,7 +35,7 @@ test('lighting ranks belong to each view; a capture whose pass is off does not a
   a.rt.gpu.temporalLevel = 'off'
   a.frame(true)
   assert.equal(a.temporal.frame.stochasticSample, 2)
-  // An image of a capture that accumulates (the screenshot run-up of the reference) is an image like any.
+  // An image of a capture that accumulates is an image like any.
   a.rt.gpu.temporalLevel = 'max'
   a.frame(true)
   assert.equal(a.temporal.frame.stochasticSample, 3)

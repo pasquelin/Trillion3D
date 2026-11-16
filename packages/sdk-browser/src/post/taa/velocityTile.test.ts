@@ -1,5 +1,5 @@
-// The nearest velocity reads its 3×3s from the workgroup's tile (`velocityTileWgsl`): each texel
-// of the tile and of its ring loaded once and, with the reprojection field, its motion made once,
+// The nearest velocity reads its 3×3s from the workgroup's tile (`velocityTileWgsl`): each texel of
+// the tile and of its ring loaded once and, with the reprojection field, its motion made once,
 // where each texel loaded nine depths and eleven words of the velocity stage and made nine camera
 // motions; and it gathers its occluders in the workgroup's window first (`occluderWindowWgsl`),
 // given to the buffer once a texel, where each texel made its four atomics on the buffer — and
@@ -7,11 +7,8 @@
 // depth, the marks, the field's jacobian and boundary and the occluders. The pass runs in
 // JavaScript from the shipped text over an image of 13 × 11 render texels, four workgroups, the
 // right and bottom ones cut by the image's edge, a near block standing across a workgroup's border
-// and moving by itself five pixels an image — its last place past its workgroup's window —, under
-// a camera whose motion follows the depth.
-// Mutants, each red here: the tile without its ring (`tileOrigin` the workgroup's first texel);
-// the window never given to the buffer, or a word past it dropped; the tile's reads and the scatter
-// made direct is the reference itself.
+// and moving by itself five pixels an image — its last place past its workgroup's window —, under a
+// camera whose motion follows the depth.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'

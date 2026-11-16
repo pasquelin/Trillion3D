@@ -6,9 +6,9 @@ import { TAA_SAMPLES, upscalePhases } from './jitter.ts'
 import { createViewScale } from '../../frame/view/viewScale.ts'
 import { aheadTaaImage } from './frame.ts'
 
-// Every image of a view is drawn at the controller's scale, the budget's, its camera moving or still
-// — as the reference's, the scale never follows the camera, so stopping it changes nothing —, and
-// the targets stay made at the bounds' maximum.
+// Every image of a view is drawn at the controller's scale, the budget's, its camera moving or
+// still, the scale never follows the camera, so stopping it changes nothing —, and the targets stay
+// made at the bounds' maximum.
 test('a moving, a convergence, a quiet and a still image all draw at the controller', () => {
   const { rt, moving } = runtime()
   assert.ok(moving < 1)
@@ -49,7 +49,7 @@ test('a moving, a convergence, a quiet and a still image all draw at the control
   )
 })
 
-test("a capture that accumulates draws at its own view's scale, the display's (the screenshot run-up of the reference)", () => {
+test("a capture that accumulates draws at its own view's scale, the display's", () => {
   const { rt } = runtime()
   rt.views.active = { scale: createViewScale(1, { wanted: () => 1 }) } as never
   rt.capture.capturing = true

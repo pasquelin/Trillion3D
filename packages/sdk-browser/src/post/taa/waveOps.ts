@@ -2,11 +2,6 @@ import { adapterSubgroupSizes } from '../../gpu/core/subgroups.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
-/**
- * The subgroup variants and the 16-bit variants of the temporal pass, chosen for a device and the
- * settings (`temporalWaveOps`, `temporalWaveSize`, `temporalHalfPrecision`,
- * `../../../../sdk-core/src/contracts/temporalOptions.ts`), each with the reference's default.
- */
 
 /** The lanes of a subgroup the wave variants are written for: the sizes the choice is made among. */
 const WAVE_SIZES = [16, 32, 64] as const
@@ -92,8 +87,7 @@ export function taaExecutionOf(
   return execution
 }
 
-/** The execution of the settings' defaults (the reference's: wave operations on, the device's own
- *  size, 16-bit math on). */
+/** The execution of the settings' defaults. */
 export const defaultExecution = (device: GPUDevice) => taaExecutionOf(device, true, 0, true)
 
 /** The execution of `device` as the session's settings ask. */

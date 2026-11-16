@@ -28,11 +28,6 @@ export interface VolumeVelocityTarget {
   readonly taaView: GPUBuffer
 }
 
-/**
- * The target a volume writes its velocity to, or none while the image's vectors are not produced
- * (no pass reads them, or the stage has not drawn them yet): the condition under which the
- * reference binds its velocity at all.
- */
 export function velocityTargetOf(rt: WebgpuPagesRuntime): VolumeVelocityTarget | undefined {
   const velocity = rt.gpu.velocity
   // A released target is none (`release` zeroes the size): the vectors are not there to write.
@@ -46,13 +41,11 @@ export function velocityTargetOf(rt: WebgpuPagesRuntime): VolumeVelocityTarget |
 }
 
 /**
- * `volumeVelocityWord(v, step)`: the word pair a volume's texel holds, which replaces the texel whole
- * (a store, never a merge, as the reference's: it writes the volume point's velocity with no
- * animation nor responsiveness flag). `v` is the displacement the camera alone gives a fixed point
- * of the volume — its device position now less the one it had in the last image — and `step` its
- * device depth now less the one it had, held within a half float; the vector is marked as the
- * texel's own, as a vector written by a pass is found by those that read it, and the flags word
- * holds the depth step alone.
+ * `volumeVelocityWord(v, step)`: the word pair a volume's texel holds, which replaces the texel
+ * whole. `v` is the displacement the camera alone gives a fixed point of the volume — its device
+ * position now less the one it had in the last image — and `step` its device depth now less the one
+ * it had, held within a half float; the vector is marked as the texel's own, as a vector written by a
+ * pass is found by those that read it, and the flags word holds the depth step alone.
  */
 export const VOLUME_VELOCITY_WGSL = wgslBlock(
   'VOLUME_VELOCITY_WGSL',
