@@ -19,14 +19,12 @@ marks.remove()
   only with `faces: true` (flat in their first material's colour), and follows its world transform (a light's or camera's
   helper: that light's or camera's) until `setTransform` hands it to the page. `lines` takes two
   ends per segment, `points` one position per dot.
-- `foreground: true` (on `add`, `lines`, `points`) draws a guide over the whole image, hidden by no
-  part of the scene, as Unreal draws its editor's gizmos (`SDPG_Foreground`): a pass of its own
+- `foreground: true` (on `add`, `lines`, `points`) draws a guide over the whole image, hidden by no part of the scene: a pass of its own
   after the scene's guides, the foreground's guides hiding one another by a depth of their own at
   the view's display size, made while one is shown, a view's own. Faces of a `transparent`
   material are blended at its `opacity` after the opaque ones, hidden by those in front.
 - `camera` (on `add`, `lines`, `points`) draws a guide in the views that look through that camera
-  alone — the world's own for its main view, a view's (`world.addView`) for that view —, as each
-  Unreal viewport draws its own widget; every view draws it unset. Packed apart, it draws again the
+  alone — the world's own for its main view, a view's (`world.addView`) for that view —; every view draws it unset. Packed apart, it draws again the
   views of that camera alone when it changes; a transform control draws its handles so.
 - Each call returns a handle: `setVisible(on)`, `setTransform(matrix)` (sixteen column-major numbers
   or a matrix), `remove()`; `world.guides.clear()` removes all the page drew — a transform
