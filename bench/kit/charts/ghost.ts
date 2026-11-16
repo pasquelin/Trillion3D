@@ -91,10 +91,6 @@ const between = (a: Vec3, b: Vec3, u: number): Vec3 => [
   lerp(a[2], b[2], u),
 ]
 
-/** The share of a motion of `seconds` lived at `t`: 0 before it, 1 from its end on. A constant
- *  speed to the stop: the stop is where a history has the most to forget. */
-const share = (t: number, seconds: number) => saturate(t / seconds)
-
 /**
  * The three ghost motions over `seconds`, each ending on `rest`: `object`, the mover from `from`
  * to its rest place, the camera at rest; `camera`, the camera strafed from `strafe` off its rest
@@ -111,7 +107,9 @@ export function ghostMotions(
   const posed =
     (moves: boolean, strafes: boolean): ChartMotion['at'] =>
     (t) => {
-      const u = share(t, seconds)
+      // The share of the motion lived at `t`, 0 before it, 1 from its end on: a constant speed to
+      // the stop, where a history has the most to forget.
+      const u = saturate(t / seconds)
       return {
         mover: moves ? between(from, rest.mover, u) : rest.mover,
         eye: strafes ? between(eye, rest.eye, u) : rest.eye,

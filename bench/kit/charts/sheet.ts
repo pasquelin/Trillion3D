@@ -84,7 +84,7 @@ export function sheetLayout(crop: Pick<Rect, 'width' | 'height'>, count: number,
   const { zoom, columns: most, cellWidth, cellHeight } = sheetFit(crop, layers)
   const columns = clamp(count, 1, most)
   const rows = ceilDiv(count, columns)
-  const corner = (i: number) => [
+  const corner = (i: number): [number, number] => [
     GAP + (i % columns) * cellWidth,
     GAP + Math.floor(i / columns) * cellHeight,
   ]
@@ -95,9 +95,9 @@ export function sheetLayout(crop: Pick<Rect, 'width' | 'height'>, count: number,
     tile: { width: crop.width * zoom, height: crop.height * zoom },
     at(i: number, layer: number): [number, number] {
       const [x, y] = corner(i)
-      return [x!, y! + LABEL + layer * (crop.height * zoom + GAP)]
+      return [x, y + LABEL + layer * (crop.height * zoom + GAP)]
     },
-    label: (i: number) => corner(i) as [number, number],
+    label: corner,
   }
 }
 
@@ -169,9 +169,11 @@ export function composeSheet(
   for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255
   const put = (x: number, y: number, rgb: readonly number[]) => rgba.set(rgb, (y * width + x) * 4)
   const inside = (mask: Uint8Array, tx: number, ty: number) =>
-    tx >= 0 && ty >= 0 && tx < size.width && ty < size.height
-      ? mask[Math.floor(ty / zoom) * crop.width + Math.floor(tx / zoom)] === 1
-      : false
+    tx >= 0 &&
+    ty >= 0 &&
+    tx < size.width &&
+    ty < size.height &&
+    mask[Math.floor(ty / zoom) * crop.width + Math.floor(tx / zoom)] === 1
   // A pixel of the mask with a neighbour off it, at the sheet's pixels: a line one pixel wide.
   const edge = (mask: Uint8Array, tx: number, ty: number) =>
     inside(mask, tx, ty) &&
@@ -190,18 +192,23 @@ export function composeSheet(
         line[ty * size.width + tx] = edge(mask, tx, ty) ? 1 : 0
     return line
   }
+  // `text` in `ink`, its top-left corner at `x`, `y`: each bit on of a glyph a square of `GLYPH`.
+  const write = (text: string, x: number, y: number, ink: readonly number[]) => {
+    for (const [c, char] of [...text].entries()) {
+      const bits = GLYPHS[char]!
+      for (let b = 0; b < bits.length; b++) {
+        if (bits[b] !== '1') continue
+        const gx = x + (c * 4 + (b % 3)) * GLYPH,
+          gy = y + Math.floor(b / 3) * GLYPH
+        for (let d = 0; d < GLYPH * GLYPH; d++)
+          put(gx + (d % GLYPH), gy + Math.floor(d / GLYPH), ink)
+      }
+    }
+  }
   const swept = lineOf(was)
   tiles.forEach((tile, i) => {
-    const [lx, ly] = layout.label(i)
-    const ink = tile.marked ? YELLOW : WHITE
-    ;[...(tile.place > 0 ? `+${tile.place}` : String(tile.place))].forEach((char, c) =>
-      [...GLYPHS[char]!].forEach((bit, b) => {
-        const [gx, gy] = [lx + (c * 4 + (b % 3)) * GLYPH, ly + Math.floor(b / 3) * GLYPH]
-        if (bit === '1')
-          for (let d = 0; d < GLYPH * GLYPH; d++)
-            put(gx + (d % GLYPH), gy + Math.floor(d / GLYPH), ink)
-      }),
-    )
+    const text = tile.place > 0 ? `+${tile.place}` : String(tile.place)
+    write(text, ...layout.label(i), tile.marked ? YELLOW : WHITE)
     const { live, reference } = tile
     const mover = lineOf(tile.now)
     for (let layer = 0; layer < layers; layer++) {
