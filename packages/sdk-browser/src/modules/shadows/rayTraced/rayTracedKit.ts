@@ -18,6 +18,7 @@ import { perViewRuns } from '../../../gpu/core/encoderUniforms.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { arrayView } from '../../../gpu/core/textureViews.ts'
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 import { groupFor, type GroupCache } from '../../../gpu/bind/cachedGroup.ts'
 import { FLAGS_VIEW, viewOf } from '../../../materials/surface/surfaceOutputs.ts'
 import { reflectionGroup, reflectionLightView } from '../../../lighting/rays/view/group.ts'
@@ -73,29 +74,6 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
     usage: GPUTextureUsage.STORAGE_BINDING,
   })
   const words = new ArrayBuffer(PARAM_WORDS * 4)
-  /** What a run's group binds, refilled at each run: the group's entries are read from it when it is made again, and the
-   *  resources it was made with are compared through `deps`. */
-  const bound = {
-    params: undefined as unknown as GPUBuffer,
-    normals: undefined as unknown as GPUTextureView,
-    flags: undefined as unknown as GPUTextureView,
-    output: undefined as unknown as GPUTextureView,
-    lights: undefined as unknown as GPUBuffer,
-    hits: undefined as unknown as GPUTextureView,
-    subsurface: undefined as unknown as GPUTextureView,
-    tables: undefined as unknown as DagReadTables,
-    deps: [] as unknown[],
-  }
-  const entries = (): GPUBindGroupEntry[] => [
-    { binding: B.params, resource: { buffer: bound.params } },
-    { binding: B.normals, resource: bound.normals },
-    { binding: B.flags, resource: bound.flags },
-    { binding: B.mask, resource: bound.output },
-    { binding: B.lights, resource: { buffer: bound.lights } },
-    { binding: B.hits, resource: bound.hits },
-    { binding: B.subsurface, resource: bound.subsurface },
-    ...dagReadGroupEntries(bound.tables),
-  ]
   /** The stage of each set of graph masks the rays cut by (the programs `maskHold.use` returns), started once: two sessions of a device with different sets each find their own, none is started again at every call. No frame waits for a candidate: the one the image binds is asked by `get`. */
   const stageOf = sceneMaskStageOf(
     device,
@@ -114,10 +92,32 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
     ints: new Uint32Array(words),
     floats: new Float32Array(words),
     stageOf,
-    bound,
-    entries,
   }
 })
+
+/** What a run's group binds, refilled at each run (`runGroup`): the group's entries are read from it when it is made again
+ *  (`runEntries`), and the resources it was made with are compared through `deps`, written in place. */
+const bound = frameRecord({
+  params: undefined as unknown as GPUBuffer,
+  normals: undefined as unknown as GPUTextureView,
+  flags: undefined as unknown as GPUTextureView,
+  output: undefined as unknown as GPUTextureView,
+  lights: undefined as unknown as GPUBuffer,
+  hits: undefined as unknown as GPUTextureView,
+  subsurface: undefined as unknown as GPUTextureView,
+  tables: undefined as unknown as DagReadTables,
+  deps: [] as unknown[],
+})
+const runEntries = (): GPUBindGroupEntry[] => [
+  { binding: B.params, resource: { buffer: bound.params } },
+  { binding: B.normals, resource: bound.normals },
+  { binding: B.flags, resource: bound.flags },
+  { binding: B.mask, resource: bound.output },
+  { binding: B.lights, resource: { buffer: bound.lights } },
+  { binding: B.hits, resource: bound.hits },
+  { binding: B.subsurface, resource: bound.subsurface },
+  ...dagReadGroupEntries(bound.tables),
+]
 
 /** The kernel's pass, the same at every run. */
 const PASS: GPUComputePassDescriptor = { label: 'vsm.rayTracedShadow' }
@@ -252,8 +252,8 @@ function writeRunWords(
   floats[LOD_AT + 3] = 0
 }
 
-/** The group 0 of a run over uniform `params`: kept while what it binds is the same (`groupFor`), the kit's `bound` refilled to compare
- *  and to make it from. */
+/** The group 0 of a run over uniform `params`: kept while what it binds is the same (`groupFor`), `bound` refilled to compare and to
+ *  make it from. */
 function runGroup(
   kit: ReturnType<typeof kitOf>,
   device: GPUDevice,
@@ -265,7 +265,6 @@ function runGroup(
   subsurface: GPUTextureView,
   tables: DagReadTables,
 ) {
-  const { bound } = kit
   bound.params = params.buffer
   bound.normals = views[NORMALS_VIEW]!
   bound.flags = views[FLAGS_VIEW]!
@@ -275,8 +274,16 @@ function runGroup(
   bound.subsurface = subsurface
   bound.tables = tables
   const { deps } = bound
-  deps.length = 0
-  deps.push(bound.params, bound.normals, bound.flags, bound.output, lights, bound.hits, subsurface)
-  deps.push(tables.nodes, tables.frames, tables.worlds, tables.tree)
-  return groupFor(device, cache, runName(params.index), kit.layout, deps, kit.entries)
+  deps[0] = bound.params
+  deps[1] = bound.normals
+  deps[2] = bound.flags
+  deps[3] = bound.output
+  deps[4] = lights
+  deps[5] = bound.hits
+  deps[6] = subsurface
+  deps[7] = tables.nodes
+  deps[8] = tables.frames
+  deps[9] = tables.worlds
+  deps[10] = tables.tree
+  return groupFor(device, cache, runName(params.index), kit.layout, deps, runEntries)
 }
