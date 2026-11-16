@@ -101,4 +101,21 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/modules/sampledLights/debug/casters/castersGate.js',
     ],
   },
+  {
+    // The single-layer water's passes and their own programs, fetched with its family
+    // (`modules/water/passes/waterCode.ts`) by the first image that may draw water, and the shadows'
+    // runs over the water's tiles, which its passes alone call: the sun projected onto the water and
+    // the classic distance-field cascade traced on its depth.
+    name: 'the single-layer water',
+    under: [
+      'sdk-browser/src/modules/water/passes/',
+      'sdk-browser/src/lighting/shadows/vsm/frame/vsmWaterSun.js',
+      'sdk-browser/src/lighting/shadows/vsm/projection/waterSunProjection.js',
+      'sdk-browser/src/lighting/shadows/classic/fieldShadow/fieldShadowWater.js',
+    ],
+    // Its read side stands at the folder's root, outside `passes/` — its row and predicates, the
+    // camera's place against it, the blend program's water stage and pipelines, its exclusion table,
+    // its targets' bytes and close —: nothing of the group is held.
+    held: [],
+  },
 ]
