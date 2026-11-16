@@ -3,7 +3,7 @@
 // light function shows them: no atlas wanted nor program asked, no lamp evaluated apart from it
 // (`lightFunctionsDrawn`, the one reading the fog's sun function shares). Their atlas is drawn inside
 // the lights' step, so the module's life has the session follow its word
-// (`Engine.followLightFunctions`, its stop proven in `release.test.ts`).
+// (`Engine.followModule('lightFunctions')`, its stop proven in `release.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LIGHT_FUNCTIONS_MODULE } from '../../../../sdk-core/src/modules/lightFunctions/descriptor.ts'

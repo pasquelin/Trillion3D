@@ -21,7 +21,7 @@ export function moduleStopped(
 /**
  * THE SESSION'S FOLLOW OF A MODULE WHOSE WORK THE RENDERER'S OWN FRAME DOES, with no row of the pass
  * slots to give it back — the light profiles', the light functions', the rect light pictures', the
- * virtual textures' streaming (`Engine.followLightProfiles`, `followLightFunctions`,
+ * virtual textures' streaming (`Engine.followModule`: `followLightProfiles`, `followLightFunctions`,
  * `followRectLightPictures`, `followVirtualTextures`) —, told of the module's word `on`: on, whether
  * something is worn again (`worn`, read only then); off, what the session holds of the module given
  * back (`stop`, whether it held some), then what that retired destroyed at once — outside any

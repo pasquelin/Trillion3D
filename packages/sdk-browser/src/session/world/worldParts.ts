@@ -23,7 +23,7 @@ import { benchmarkLife, worldBenchmark as benchmarkOf } from '../../modules/benc
 import { worldMixerView } from './mixerView.ts'
 import { createWorldViews } from './views.ts'
 import { worldRuntimeOf, type WorldState } from './worldRuntime.ts'
-import { createWorldModules, type SlotGate } from './worldModules.ts'
+import { createWorldModules, type FilledModule, type SlotGate } from './worldModules.ts'
 import { createParticleSet } from '../../modules/particles/engine.ts'
 import { WorldListener } from '../../modules/audio/engine.ts'
 import { createWorldAnimation } from '../../modules/animation/engine.ts'
@@ -286,19 +286,9 @@ const slotTurned =
     if (on || held || !opened) session?.invalidate()
   }
 
-/** How the open session follows the word of a module the renderer's own frame fills for. */
-type FollowCall =
-  | 'followLightProfiles'
-  | 'followLightFunctions'
-  | 'followRectLightPictures'
-  | 'followBakedLight'
-  | 'followVirtualTextures'
-
 /** What the life of a module the renderer's own frame fills for — the light profiles', the light
  *  functions', the rect light pictures', the virtual textures' streaming, the baked light's, which draw no row of the pass slots — is told at each turn:
- *  the world's open session follows the word (`call`: `Engine.followLightProfiles`,
- *  `Engine.followLightFunctions`, `Engine.followRectLightPictures`, `Engine.followVirtualTextures`,
- *  `Engine.followBakedLight`) — off,
+ *  the world's open session follows the word of the module `name` (`Engine.followModule`) — off,
  *  what it holds of the module given back; on, its views drawn again where the module has
  *  something to draw — and is asked an image where the follow says it may change: a stop that held
  *  nothing, a start with nothing to wear, a session told as it `opened` while the module is off
@@ -308,12 +298,12 @@ const followTurned =
   (
     state: WorldState,
     runtime: () => WorldParts['runtime'],
-    call: FollowCall,
+    name: FilledModule,
   ) =>
   () => {
     if (state.disposed) return
     const session = runtime().explorer
-    if (session?.engine[call]()) session.invalidate()
+    if (session?.engine.followModule(name)) session.invalidate()
   }
 
 /** The lives of the world's modules over their gates on its sessions (`createSlotLife`): those
@@ -329,8 +319,8 @@ const worldSlotLivesOf = (
   const { held } = switches
   const row = (gate: SlotGate, family: PassSlotFamily) =>
     createSlotLife(gate, slotTurned(state, runtime, family))
-  const filled = (gate: SlotGate, call: FollowCall) =>
-    createSlotLife(gate, followTurned(state, runtime, call))
+  const filled = (gate: SlotGate, name: FilledModule) =>
+    createSlotLife(gate, followTurned(state, runtime, name))
   return {
     pathTracing: row(held.pathTracingGate, 'pathTracing'),
     volumes: row(held.volumesGate, 'volumes'),
@@ -352,11 +342,11 @@ const worldSlotLivesOf = (
     autoExposure: row(held.autoExposureGate, 'autoExposure'),
     displacement: row(held.displacementGate, 'displacement'),
     instruments: row(held.instrumentsGate, 'debugViews'),
-    lightProfiles: filled(held.lightProfilesGate, 'followLightProfiles'),
-    lightFunctions: filled(held.lightFunctionsGate, 'followLightFunctions'),
-    rectLightPictures: filled(held.rectLightPicturesGate, 'followRectLightPictures'),
-    virtualTextures: filled(held.virtualTexturesGate, 'followVirtualTextures'),
-    bakedLight: filled(held.bakedLightGate, 'followBakedLight'),
+    lightProfiles: filled(held.lightProfilesGate, 'lightProfiles'),
+    lightFunctions: filled(held.lightFunctionsGate, 'lightFunctions'),
+    rectLightPictures: filled(held.rectLightPicturesGate, 'rectLightPictures'),
+    virtualTextures: filled(held.virtualTexturesGate, 'virtualTextures'),
+    bakedLight: filled(held.bakedLightGate, 'bakedLight'),
   }
 }
 
