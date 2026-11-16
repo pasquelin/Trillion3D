@@ -30,14 +30,16 @@ export function screenPassPipeline(
   }).ask()
 }
 
-/** The bind group of a screen pass whose layout the pipeline derives: `resources` at the bindings 0, 1, 2... */
+/** The bind group of a pass whose layout the pipeline derives — a screen pass's, or any render or compute pass's —: `resources`
+ *  at the bindings 0, 1, 2... of `pipeline`'s group `index`. */
 export const screenPassGroup = (
   device: GPUDevice,
-  pipeline: GPURenderPipeline,
-  resources: GPUBindingResource[],
+  pipeline: GPUComputePipeline | GPURenderPipeline,
+  resources: readonly GPUBindingResource[],
+  index = 0,
 ) =>
   device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
+    layout: pipeline.getBindGroupLayout(index),
     entries: sequentialEntries(resources),
   })
 
