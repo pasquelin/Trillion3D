@@ -663,6 +663,16 @@
       ]
     },
     {
+      "term": "single layer (the thin water proof)",
+      "only": ["tests/gpu/water/"],
+      "forms": [
+        ["singleLayer", "thinWater"],
+        ["SingleLayer", "ThinWater"],
+        ["SINGLE_LAYER", "THIN_WATER"],
+        ["single layer", "thin water"]
+      ]
+    },
+    {
       "term": "heterogeneous volume",
       "forms": [
         ["heterogeneousVolume", "densityVolume"],

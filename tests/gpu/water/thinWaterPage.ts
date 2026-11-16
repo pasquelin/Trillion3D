@@ -1,8 +1,8 @@
-// Page of the thin water proof (`single-layer.gpu.ts`): a world opened by `createWorld` on Dawn, over a black
+// Page of the thin water proof (`thin-water.gpu.ts`): a world opened by `createWorld` on Dawn, over a black
 // background, with nothing of the display chain that would change a flat colour (`flatWorld`), seen straight down: an
 // unlit floor and thin water over it — pure water that absorbs, polished, its reflection off — lit by a sun; then
 // the same cut by an exclusion volume over its right side, under a blended pane with the volume in the world and the
-// front pass drawn, and beside a blended pane whose fog is laid per vertex (`singleLayerCases.ts`). Each case's held
+// front pass drawn, and beside a blended pane whose fog is laid per vertex (`thinWaterCases.ts`). Each case's held
 // image is read at three pixels of its middle row, and what the devices said while it was drawn is kept (`watchDevices`),
 // with when the world was ready, drew its first frame and held its image.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
@@ -22,7 +22,7 @@ import {
   VOLUME,
   WATER,
   type WaterCase,
-} from './singleLayerCases.ts'
+} from './thinWaterCases.ts'
 
 /** Straight down from 8 m: the image's right is the world's +x, its middle row the line z = 0. */
 const LOOK = { eye: [0, 8, 0], at: [0, 0, 0] }
