@@ -129,6 +129,8 @@ function motionViews(motion: Omit<DenoiseMotion, 'views'>): DenoiseMotion['views
 export class DenoiseGpu {
   readonly key: string
   readonly size: readonly [number, number]
+  /** The needs it was asked with last: a record of the same values as those it was made for (`key`). */
+  needs: DenoiseNeeds
   /** The running mean and deviations of the pixels: one is worked on while the other holds the last finished run. */
   readonly varianceMaps: readonly [GPUBuffer, GPUBuffer]
   readonly varianceTexture: GPUTexture
@@ -173,6 +175,7 @@ export class DenoiseGpu {
     this.device = device
     this.size = size
     this.key = denoiseKey(size, needs)
+    this.needs = needs
     const [width, height] = size
     const usage =
       GPUTextureUsage.TEXTURE_BINDING |

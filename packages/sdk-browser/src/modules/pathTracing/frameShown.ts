@@ -12,6 +12,7 @@ import {
   type PathTracingSettings,
 } from './framePlan.ts'
 import type { SettledImage } from './frameRun.ts'
+import type { PathTracingState } from './frameState.ts'
 import { encodeErrorMips, encodeNormalSpace } from './imageStages.ts'
 import { advanceCounters } from './restart.ts'
 
@@ -40,11 +41,33 @@ export function planOf(
 ): Omit<TracedPlan, 'traced'> {
   const denoiser =
     settings.pathTracingDenoiser && stagesReady(denoisePipelinesOf(device).all)
-      ? denoiseGpuOf(device, state.denoise, size, denoiseNeedsOf(settings))
+      ? denoiseGpuOf(device, state.denoise, size, needsOf(state, settings))
       : undefined
-  const planned = denoiser ? settings : { ...settings, pathTracingDenoiser: false }
-  const progress = { ...state.counters, hasHistory: state.denoise.last !== undefined }
-  return { denoiser, planned, frame: planPathTracingFrame(planned, progress, size) }
+  const planned = denoiser ? settings : denoiserOff(state, settings)
+  const { progress, counters } = state
+  progress.iteration = counters.iteration
+  progress.lastDenoiserMode = counters.lastDenoiserMode
+  progress.hasHistory = state.denoise.last !== undefined
+  const plan = state.plan
+  plan.denoiser = denoiser
+  plan.planned = planned
+  plan.frame = planPathTracingFrame(planned, progress, size, state.frame)
+  return plan
+}
+
+/** What `settings` ask of the denoiser (`denoiseNeedsOf`), made again only where the settings moved. */
+function needsOf(state: PathTracingState, settings: PathTracingSettings) {
+  const held = state.settings
+  if (held.needs?.from !== settings) held.needs = { from: settings, needs: denoiseNeedsOf(settings) }
+  return held.needs.needs
+}
+
+/** `settings` with the denoiser off, made again only where the settings moved. */
+function denoiserOff(state: PathTracingState, settings: PathTracingSettings) {
+  const held = state.settings
+  if (held.off?.from !== settings)
+    held.off = { from: settings, to: { ...settings, pathTracingDenoiser: false } }
+  return held.off.to
 }
 
 /**

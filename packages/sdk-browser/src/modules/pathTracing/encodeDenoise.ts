@@ -85,9 +85,16 @@ export function denoiseGpuOf(
   size: readonly [number, number],
   needs: DenoiseNeeds,
 ) {
+  // Resources of another device were let go with the view's state (`stateOn`): those held are this device's. The needs asked
+  // again of the same settings are the same record (`needsOf`): no key is made while neither they nor the size moved.
+  const held = state.gpu
+  if (held && held.needs === needs && held.size[0] === size[0] && held.size[1] === size[1])
+    return held
   const key = denoiseKey(size, needs)
-  // Resources of another device were let go with the view's state (`stateOn`): those held are this device's.
-  if (state.gpu?.key === key) return state.gpu
+  if (held?.key === key) {
+    held.needs = needs
+    return held
+  }
   if (state.refused?.key === key && state.refused.room === ledgerRoom(device)) return undefined
   const old = state.gpu
   const held = old && { bytes: state.bytes, dispose: () => old.destroy() }
@@ -98,7 +105,7 @@ export function denoiseGpuOf(
     held,
     asked,
     what: 'the path tracer denoiser',
-    make: () => new DenoiseGpu(device, size, needs),
+    make: () => new DenoiseGpu(device, [size[0], size[1]], needs),
   })
   if (!admitted.value) {
     state.refused = { key, room: ledgerRoom(device) }
