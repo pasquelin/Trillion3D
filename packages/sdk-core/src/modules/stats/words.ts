@@ -2467,6 +2467,18 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'mesh field',
     "Builds a mesh's own distance field; runs when a mesh needs one.",
   ),
+  'pass.mesh field trace cull': word(
+    'mesh trace cull',
+    "Lists the meshes whose distance fields the view's traces may reach; rises with the meshes in the scene.",
+  ),
+  'pass.mesh field trace scatter': word(
+    'mesh trace scatter',
+    "Puts each listed mesh into the grid cells of the view its field reaches; rises with the meshes listed and the cells they cover.",
+  ),
+  'pass.mesh field trace compact': word(
+    'mesh trace compact',
+    "Packs each grid cell's meshes into one list the traces read; rises with the meshes the cells hold.",
+  ),
   'pass.path tracer': word(
     'path tracer',
     'Any pass of the path tracer: its samples, tables and display; rises with the samples a pixel.',
