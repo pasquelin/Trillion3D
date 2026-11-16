@@ -28,7 +28,8 @@ type Access = {
   parts?: WorldParts
 }
 const worlds = new WeakMap<object, Access>()
-/** Each world by its scene: what a saved scene read into it makes its terrains in. */
+/** Each world by its scene, until the world is disposed: what a saved scene read into it makes its
+ *  terrains in, and what a ragdoll's fit on a node under it reads the compiler module of. */
 const scenes = new WeakMap<object, object>()
 
 export const registerWorld = (world: object, access: Access) => {
@@ -37,8 +38,13 @@ export const registerWorld = (world: object, access: Access) => {
   if (scene) scenes.set(scene, world)
 }
 
-/** The world whose scene `scene` is, none for a scene of no world. */
+/** The world whose scene `scene` is, none for a scene of no world or of a world disposed. */
 export const worldOfScene = (scene: object) => scenes.get(scene)
+
+/** Forgets the world whose scene `scene` is, as that world is disposed: its scene names no world
+ *  from then on (`worldOfScene`), so what reads a node's world takes it as a scene of no world —
+ *  never the modules of a world gone, which read off and could never be switched on. */
+export const forgetScene = (scene: object) => void scenes.delete(scene)
 
 /** `session`, the one drawing a world now; none — a world that draws nothing yet — is refused by
  *  name, a `headless` world's for that reason (`HeadlessParts.refusal`): no object added, no wait,
