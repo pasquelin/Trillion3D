@@ -16,11 +16,9 @@ import { wantsEmissiveAo } from '../prepare/emissiveAoLayer.ts'
 import { askLobedPrograms, planLitTables, startLobedProgram } from '../prepare/contractLight.ts'
 import { askPerLightLights } from '../../lighting/shadows/vsm/frame/vsmAskProjection.ts'
 import { wantsContractLighting } from '../prepare/lit.ts'
-import { askBounce } from '../prepare/bounce.ts'
 import { askAtmosphere } from '../render/encodeAtmosphere.ts'
 import { noticeVolumesUnseen } from '../render/volumeFogNotice.ts'
 import { askTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
-import { askScreenProbes } from '../../modules/bounce/screen/frame.ts'
 import { log } from '../../diagnostic/events/log.ts'
 import { compiledOrSwapped, takeRefusals } from '../../lighting/deferred/compileLedger.ts'
 import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
@@ -152,10 +150,10 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * entries' pass once a transparent table is made, the roots' boxes — these
  * four once the session's cut is adopted or made for its first roots, never queued ahead of its
  * compiles —, the
- * lobe code of a lobed surface (`askLobedPrograms`), the bounce's probes once a lamp, a sky light or a surface that gives light rigs them (`askBounce`), the per-light path's projection and lit pipelines (`askPerLightLights`), the transparent pass's responsiveness,
+ * lobe code of a lobed surface (`askLobedPrograms`), the per-light path's projection and lit pipelines (`askPerLightLights`), the transparent pass's responsiveness,
  * refraction, display-filter and holdout pipelines (`askBlendReach`), the atmosphere's passes once the scene
  * declares one (`askAtmosphere`), the scene's volume objects its fog shows nowhere named
- * (`noticeVolumesUnseen`; the fog's volume is its code's, asked with the pass slots', and so is the translucency lighting volume's), the screen probes' kernels once the level casts them (`askScreenProbes`), the blue noise the shadows and the probes read (`askBlueNoise`; the automatic exposure's measure is its code's, asked with the pass slots'), the local exposure's passes once its settings
+ * (`noticeVolumesUnseen`; the fog's volume is its code's, asked with the pass slots', and so is the translucency lighting volume's; and the bounce's probes once a lamp, a sky light or a surface that gives light rigs them, with the screen probes' kernels once the level casts them, the bounce's code's ask), the blue noise the shadows and the probes read (`askBlueNoise`; the automatic exposure's measure is its code's, asked with the pass slots'), the local exposure's passes once its settings
  * ask them and the compositions that finish the image (`askFinish`), the programs an effect pass that
  * draws needs — the bloom's convolution (`askEffectPrograms`) —, the velocity stage's program once a pass reads the motion
  * (`askVelocity`), the visibility raster once the targets it spans are made —,
@@ -278,13 +276,11 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
     askPerLightLights(rt, device)
   }
   askLobedPrograms(rt, device)
-  askBounce(rt, device)
   askBlendReach(rt)
   askAtmosphere(rt, device)
   noticeVolumesUnseen(rt)
   askTranslucencyGi(rt, device)
   askBlueNoise(rt, device)
-  askScreenProbes(rt, device)
   askFinish(rt, device, preparing)
   askEffectPrograms(rt, device, preparing)
   askEffectChain(rt, device, preparing)

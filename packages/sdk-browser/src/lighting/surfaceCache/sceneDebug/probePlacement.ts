@@ -3,7 +3,7 @@ import { octBytesDecode } from '../../../../../math/src/wgsl/octahedral.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import type { ScreenProbeResources } from '../../../modules/bounce/screen/resources.ts'
+import type { ScreenProbeResources } from '../../../modules/bounce/engine.ts'
 import type { ScreenProbeGeometry } from '../../bounce/screen/screenProbeLayout.ts'
 import { gpuLineColor, gpuLineSink, type GpuLines } from './gpuLines.ts'
 
