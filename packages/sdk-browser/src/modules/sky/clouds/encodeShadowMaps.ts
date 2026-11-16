@@ -86,6 +86,21 @@ function overWhat(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera, 
   }
 }
 
+/** Whether `source` asks a map: the sky light its sky occlusion map, or one of the air's lights
+ *  `asked` its shadow map. */
+const mapsAsked = (source: CloudShadowSource, asked: Pair) =>
+  cloudSkyOcclusionWanted(source.part.quality, source.skyLight) ||
+  asked.some((input) => cloudShadowWanted(source.part.quality, input?.light))
+
+/** Whether the clouds' shadow maps of `rt` hold the sky's landing back no more
+ *  (`followSkyLanding`): none asked, or their run made and its programs compiled
+ *  (`CloudShadowRun.ready`). */
+export function cloudShadowsSettled(rt: WebgpuPagesRuntime) {
+  const { source, run } = cloudShadowStateOf(rt)
+  if (run) return run.ready
+  return !source || !mapsAsked(source, cloudShadowLightsOf(rt.lights.store))
+}
+
 /** The maps of this image, built on `encoder` ahead of the air, the fog and the surfaces that read
  *  them. None where the clouds give none or the atmosphere's programs are not compiled. */
 export function encodeCloudShadow(
@@ -101,10 +116,7 @@ export function encodeCloudShadow(
   if (!source || !lights.buffer) return
   const asked = cloudShadowLightsOf(lights.store)
   // No light and no sky light asks for a map: none is made, and what an earlier image made is released.
-  if (
-    !cloudSkyOcclusionWanted(source.part.quality, source.skyLight) &&
-    !asked.some((input) => cloudShadowWanted(source.part.quality, input?.light))
-  ) {
+  if (!mapsAsked(source, asked)) {
     state.run?.dispose()
     state.run = undefined
     return

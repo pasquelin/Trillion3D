@@ -44,8 +44,8 @@ const given = new WeakMap<WebgpuPagesRuntime, GivenSky>()
  * kept, and taken by the sky's code at once where it arrived (`applySkyToRuntime`), as before it
  * moved. While it is absent nothing of the sky is drawn — no source is set, the image of a world
  * whose sky module is off —, and the code takes the word it finds kept at each frame's entry once
- * it arrived (`PassSlotCode.ask`), its parts then swapped in as a word given after the first image
- * is: their programs asked off the frame, none held.
+ * it arrived (`PassSlotCode.ask`): after the first image, its parts shown together once every one
+ * is ready (`skyShown`), their programs asked off the frame meanwhile.
  */
 export function giveSky(rt: WebgpuPagesRuntime, sky: ResolvedSky | undefined, scene: SceneCaptureHost) {
   const kept = given.get(rt)

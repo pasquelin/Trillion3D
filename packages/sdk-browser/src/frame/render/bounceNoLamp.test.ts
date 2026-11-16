@@ -15,6 +15,7 @@ import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { applySkyToRuntime } from '../../modules/sky/kit.fixture.ts'
 import { holdSkyLight } from './skyLightHeld.ts'
+import { landSky } from '../../modules/sky/shown.ts'
 import { setSkyLightSource, skyLightStateOf } from './skyLightState.ts'
 import { litProbes } from '../prepare/lit.ts'
 import { word } from './skyFollow.fixture.ts'
@@ -41,6 +42,8 @@ async function world(t: TestContext) {
   const scene = quadScene()
   const { rt } = await drawnQuad({ viewport: [64, 48] }, scene, { limits: SHADOW_LIMITS })
   rt.lights.store.setView('lit')
+  // The sky light given after the first image lights at once, as a sky landed (`landSky`) does.
+  landSky(rt)
   t.after(async () => {
     const closing = disposeWebgpuPages(rt)
     scene.geometry.dispose()

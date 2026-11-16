@@ -1,0 +1,137 @@
+// A sky turned on after the session's first image is shown whole or not at all (`skyShown`): while
+// its parts' programs compile, the images are those of no sky — no cloud, the sky light's stand-in,
+// no cloud shadow, no held sky light —, its sources set and its capture and programs warming; once
+// every part is ready the code lands it, told once, and every part shows in the
+// same image. Its stop takes it back, and a start again lands it again.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import { cloudShadowOf, cloudShadowStateOf } from '../../frame/render/encodeCloudShadow.ts'
+import { word } from '../../frame/render/skyFollow.fixture.ts'
+import { heldSkyLight } from '../../frame/render/skyLightHeld.ts'
+import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
+import {
+  draw,
+  litSession,
+  servedFamily,
+  settleImages,
+  turn,
+} from '../../frame/slots/passSlot.fixture.ts'
+import { heard } from '../shadows/shadowedWorld.fixture.ts'
+import { skyLightStandIn } from './read/engine.ts'
+import { skyShown } from './shown.ts'
+import { createSkyGate } from './world/engine.ts'
+
+type Session = ReturnType<typeof litSession>
+
+/** The asynchronous compiles of `session`'s device, compute and render, held from `hold` until
+ *  `land`: given before its preparation makes its handle of the device, over its own compile. */
+function programsHeld({ gpu }: Session) {
+  const { device } = gpu
+  let holding = false
+  let land = () => {}
+  const landed = new Promise<void>((resolve) => (land = resolve))
+  device.createComputePipelineAsync = async (descriptor) => {
+    if (holding) await landed
+    return device.createComputePipeline(descriptor)
+  }
+  device.createRenderPipelineAsync = async (descriptor) => {
+    if (holding) await landed
+    return device.createRenderPipeline(descriptor)
+  }
+  return { hold: () => void (holding = true), land }
+}
+
+/** What `session` shows of the sky this image, by its readers. */
+function shownParts({ rt }: Session) {
+  return {
+    clouds: rt.gpu.clouds?.last.drawn === true,
+    light: skyLightReadOf(rt) !== skyLightStandIn(rt.gpu.device!),
+    held: heldSkyLight(rt) !== undefined,
+    shade: cloudShadowOf(rt) !== undefined,
+  }
+}
+
+/** The module started on `session`: its world's gate turned, the session told, the word given. */
+function start(session: Session, gate: ReturnType<typeof createSkyGate>) {
+  gate.drawn = true
+  session.backend.passSlotStarted()
+  session.backend.applySky(word({ skyLight: true, clouds: true }))
+}
+
+/** Images of `session` drawn until its sky is shown, at most `most`. */
+async function untilShown(session: Session, most = 200) {
+  for (let image = 0; image < most && !skyShown(session.rt); image++) {
+    session.backend.render(cameraAt(0.2 + image * 0.01, 5))
+    await turn()
+  }
+}
+
+test('turned on after the first image: no part of the sky while its programs compile, then every part in one image, told once', async () => {
+  const served = servedFamily('sky', () => import('./skyCode.ts'))
+  served.open()
+  const gate = createSkyGate()
+  const session = litSession({ skyGate: gate })
+  const { hold, land } = programsHeld(session)
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    hold()
+    start(session, gate)
+    session.backend.render(cameraAt(0.1, 5))
+    for (let waited = 0; waited < 2000 && !served.demand.arrived; waited++) await turn()
+    assert.equal(served.demand.arrived, true, 'the code fetched once the module started')
+    // The word taken in at the entry of the image after the code arrived.
+    session.backend.render(cameraAt(0.11, 5))
+    await turn()
+    const causes = heard(session)
+    for (let image = 0; image < 3; image++) {
+      session.backend.render(cameraAt(0.12 + image * 0.02, 5))
+      await turn()
+      assert.equal(skyShown(session.rt), false, 'not shown while its programs compile')
+      assert.equal(session.rt.gpu.clouds, undefined, 'no cloud drawn, none of the view made')
+      assert.deepEqual(shownParts(session), { clouds: false, light: false, held: false, shade: false })
+    }
+    assert.notEqual(cloudShadowStateOf(session.rt).source, undefined, 'its sources set meanwhile')
+    land()
+    await untilShown(session)
+    assert.equal(skyShown(session.rt), true, 'landed once every part is ready')
+    const told = causes.filter((cause) => cause === CAUSE.skyModule).length
+    assert.equal(told, 1, 'told once, however many images found it not ready')
+    await draw(session.backend, 1)
+    const parts = shownParts(session)
+    assert.equal(parts.clouds && parts.light && parts.held, true, 'every part in the same image')
+    assert.equal(parts.shade, cloudShadowStateOf(session.rt).set !== undefined, 'the shade it built')
+  } finally {
+    land()
+    await session.close()
+    served.restore()
+  }
+})
+
+test('stopped, the sky is not shown; started again, it lands again', async () => {
+  const served = servedFamily('sky', () => import('./skyCode.ts'))
+  served.open()
+  const gate = createSkyGate()
+  const session = litSession({ skyGate: gate })
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    start(session, gate)
+    await untilShown(session)
+    assert.equal(skyShown(session.rt), true, 'landed')
+    gate.drawn = false
+    session.backend.releasePassSlot('sky')
+    session.backend.applySky(undefined)
+    await settleImages(session, 2)
+    assert.equal(skyShown(session.rt), false, 'the stop takes the landing back')
+    start(session, gate)
+    assert.equal(skyShown(session.rt), false, 'a start after the first image waits for its parts')
+    await untilShown(session)
+    assert.equal(skyShown(session.rt), true, 'landed again')
+  } finally {
+    await session.close()
+    served.restore()
+  }
+})
