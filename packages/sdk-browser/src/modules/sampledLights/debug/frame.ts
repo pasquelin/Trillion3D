@@ -7,6 +7,10 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import {
+  createWebgpuBindIdentity,
+  type WebgpuBindIdentity,
+} from '../../../gpu/bind/bindIdentity.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
 import {
@@ -62,6 +66,10 @@ interface DebugState {
     /** The words of a tile's block, written in place for each tile. */
     words: Float32Array<ArrayBuffer>
     flags: Uint32Array<ArrayBuffer>
+    /** The rectangle of a tile, written in place for each tile, the size of the casters' rays and each tile's group by slot. */
+    rect: [number, number, number, number]
+    castersSize: [number, number]
+    tiles: TileGroup[]
   }
   tiles?: ReturnType<typeof createTileOverlay>
   reader?: ReturnType<typeof createGpuPeriodicReadback>
@@ -88,6 +96,26 @@ const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice): DebugState => {
   }
   return state
 }
+
+/** A tile's group, kept by its slot of the view: what it binds, its block's binding and the view's
+ *  uniform's, written over at each image, and the group made again only where one moved. */
+interface TileGroup {
+  readonly identity: WebgpuBindIdentity
+  readonly resources: GPUBindingResource[]
+  readonly block: GPUBufferBinding
+  uniform: GPUBufferBinding
+  /** The group, as the screen pass binds its groups. */
+  readonly groups: GPUBindGroup[]
+}
+
+/** The group of the tile in slot `index`, over its block of `block`. */
+const tileGroup = (block: GPUBuffer, index: number): TileGroup => ({
+  identity: createWebgpuBindIdentity(),
+  resources: [],
+  block: { buffer: block, offset: index * BLOCK_STRIDE, size: VISUALIZE_BLOCK_WORDS * 4 },
+  uniform: { buffer: undefined as never },
+  groups: [],
+})
 
 /** A tile's block as floats and as the words it shares them with. */
 function blockOf() {
@@ -188,6 +216,9 @@ function drawVisualize(
     }),
     ...idleHitsOf(device),
     ...blockOf(),
+    rect: [0, 0, 0, 0],
+    castersSize: [0, 0],
+    tiles: [],
   })
   const debugPixels = debugPixelsOf(rt)
   const pipeline = visualize.pipeline.get()
@@ -200,17 +231,19 @@ function drawVisualize(
   // The depth of the opaque surfaces alone: level 0 of the depth pyramid, its first layer.
   const opaqueDepth = rt.vis.gpuHiz?.depth()?.resources[0]
   if (!deferred || !surfaces || !opaqueDepth) return
-  const [colours, surfaceWords] = surfaces.stores()
+  const stores = surfaces.stores()
   // One set of rays serves every tile: the tiles of an overview are of one size.
-  const [, , tileWidth, tileHeight] = tileRect(size, 0, layout.perRow, single)
+  const first = tileRect(size, 0, layout.perRow, single, visualize.rect)
+  visualize.castersSize[0] = first[2]
+  visualize.castersSize[1] = first[3]
   const traced = castersTraced(rt)
-    ? encodeCasters(rt, device, encoder, [tileWidth, tileHeight])
+    ? encodeCasters(rt, device, encoder, visualize.castersSize)
     : undefined
   const hits = traced?.hits
   for (let index = 0; index < layout.tiles.length; index++) {
     const tile = layout.tiles[index]!
     if (tile < 0) continue
-    const rect = tileRect(size, index, layout.perRow, single)
+    const rect = tileRect(size, index, layout.perRow, single, visualize.rect)
     const label = visualizeLabel(
       tile,
       hits !== undefined && values.sampledLightsEvaluateMaterialMode > 0,
@@ -231,29 +264,28 @@ function drawVisualize(
     // One block a tile: the writes land before the commands run, so a shared block would give every tile the last one's.
     const offset = index * BLOCK_STRIDE
     device.queue.writeBuffer(visualize.block, offset, words)
-    drawScreenPass(
-      encoder,
-      'Trillion3D sampled visualize',
-      pipeline,
-      target,
-      [
-        screenPassGroup(device, pipeline, [
-          { buffer: visualize.block, offset, size: VISUALIZE_BLOCK_WORDS * 4 },
-          samples.resolvedDiffuse,
-          samples.filtered.diffuse,
-          samples.filtered.specular,
-          samples.filtered.frames,
-          debugPixels,
-          hits ?? visualize.idleHitsView,
-          { buffer: deferred.uniform },
-          opaqueDepth,
-          colours,
-          surfaceWords,
-          traced?.hair ?? visualize.idleHitsView,
-        ]),
-      ],
-      rect,
-    )
+    // The tile's group by its slot, made again only where what it binds moved: nothing made an image.
+    const held = (visualize.tiles[index] ??= tileGroup(visualize.block, index))
+    if (held.uniform.buffer !== deferred.uniform) held.uniform = { buffer: deferred.uniform }
+    const bound = held.resources
+    bound[0] = held.block
+    bound[1] = samples.resolvedDiffuse
+    bound[2] = samples.filtered.diffuse
+    bound[3] = samples.filtered.specular
+    bound[4] = samples.filtered.frames
+    bound[5] = debugPixels
+    bound[6] = hits ?? visualize.idleHitsView
+    bound[7] = held.uniform
+    bound[8] = opaqueDepth
+    bound[9] = stores[0]
+    bound[10] = stores[1]
+    bound[11] = traced?.hair ?? visualize.idleHitsView
+    const { next } = held.identity
+    next[0] = pipeline
+    for (let k = 0; k < bound.length; k++) next[k + 1] = bound[k]
+    next.length = bound.length + 1
+    if (held.identity.moved()) held.groups[0] = screenPassGroup(device, pipeline, bound)
+    drawScreenPass(encoder, 'Trillion3D sampled visualize', pipeline, target, held.groups, rect)
     if (label)
       state.text.lines.text(label, rect[0] + 8, rect[1] + rect[3] - 20, DEBUG_COLORS.yellow)
   }
