@@ -117,9 +117,8 @@ hold, the next whole refresh where they hold the one in force; none late, it com
 as the window holds a better schedule — never a pause apart, every paced frame judged. Images
 withheld while the view loads pace nothing. `'auto'` render scale, while it can lower its cost
 to fit one refresh, fits it itself and is never paced; fitted to more than one — the cap's interval
-or its aim —, its frames are begun that many refreshes apart and the pace slots their images, as
-the default fraction's guard's are while it holds the scale down; without GPU timestamps nothing is
-paced.
+or its aim —, its frames are begun that many refreshes apart and the pace slots their images;
+without GPU timestamps nothing is paced.
 
 The CPU lead's bound: a frame begun on an idle device ends its CPU time `c` and its GPU time `g`
 on; the next, begun a short interval `n = floor(s)` later and holding its submit, waits for it.
