@@ -144,6 +144,12 @@ export const MODULE_FILES = {
   instruments: { families: ['debugViews'], workers: [], resources: [] },
   // An export of a world's scene whose module is off is refused before its writer is fetched.
   gltfExport: { families: ['gltfExport'], workers: [], resources: [] },
+  // A world whose pawn module is off asks it not: its controls of the character or a pawn make no
+  // controller and wait for none, and a session opening loads it with no scene.
+  pawn: { families: ['pawn'], workers: [], resources: [] },
+  // A world whose partition module is off refuses `world.partition()` before its family is asked;
+  // the streaming of its partitioned scenes is the engine's, whatever the module says.
+  worldPartition: { families: ['partition'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the

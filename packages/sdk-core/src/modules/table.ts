@@ -19,6 +19,7 @@ import { LIGHT_FUNCTIONS_MODULE } from './lightFunctions/engine.ts'
 import { LIGHT_PROFILES_MODULE } from './lightProfiles/engine.ts'
 import { PARTICLES_MODULE } from './particles/engine.ts'
 import { PATH_TRACING_MODULE } from './pathTracing/engine.ts'
+import { PAWN_MODULE } from './pawn/engine.ts'
 import { PHYSICS_MODULE } from './physics/engine.ts'
 import { RECT_LIGHT_PICTURES_MODULE } from './rectLightPictures/engine.ts'
 import { SAMPLED_LIGHTS_MODULE } from './sampledLights/engine.ts'
@@ -29,6 +30,7 @@ import { TERRAIN_MODULE } from './terrain/engine.ts'
 import { VIRTUAL_TEXTURES_MODULE } from './virtualTextures/engine.ts'
 import { VOLUMES_MODULE } from './volumes/engine.ts'
 import { WATER_MODULE } from './water/engine.ts'
+import { WORLD_PARTITION_MODULE } from './worldPartition/engine.ts'
 
 /**
  * Every module of the engine, by its descriptor, in the order a world's manager registers them —
@@ -69,6 +71,8 @@ export const ENGINE_MODULES = Object.freeze([
   FOLIAGE_MODULE,
   INSTRUMENTS_MODULE,
   GLTF_EXPORT_MODULE,
+  PAWN_MODULE,
+  WORLD_PARTITION_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */

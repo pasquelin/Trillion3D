@@ -79,10 +79,17 @@ import type { EngineModuleName } from './table.ts'
  * `translucencyVolumeDebug`, `globalDistanceFieldDebugShowStats`, the atlases' and the surface
  * cache's and probes' debug rows…) are rows of the families of what they show, whose other rows act
  * whatever the instruments module says — a family is one module's whole or none.
+ * The pawn has no family of its own: the spring arm's, the character's and the controllers' settings
+ * are `world.controls`' own (`world.controls.arm…`, a pawn's `arm`), no world settings' family, and
+ * the controls keep them while the module is off.
  * The foliage's (`foliage`) is no module's: its `grassDensityScale` grows a terrain's grass, the
  * terrain module's part `grass`, whatever the foliage module says; its `foliageDensityScale` is
  * read by the copies that scale with it while the foliage module runs, kept as written while it is
  * off.
+ * The world streaming's (`worldStreaming`) is no module's: the camera streams a partitioned scene's
+ * cells by its rows whatever the world partition module says — the streaming is the engine's, the
+ * module the page's control of it —, and its `hlodEnabled`, over which the module's part `hlod` is
+ * a switch, still turns the HLOD actors off while the part runs.
  * Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */
