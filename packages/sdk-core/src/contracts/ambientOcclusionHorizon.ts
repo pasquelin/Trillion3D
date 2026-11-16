@@ -26,7 +26,6 @@ import {
  * power and the intensity bring back to one either way). Run-time settings, as `./settingRules.ts` says.
  */
 
-/** The reference's centimetres: one metre of ours is this many. */
 const CM = CENTIMETRES_PER_METRE
 
 /** The methods the occlusion is found by, the default first. */
@@ -35,7 +34,7 @@ const AMBIENT_OCCLUSION_METHODS = ['disc', 'horizon'] as const
 export type AmbientOcclusionMethod = (typeof AMBIENT_OCCLUSION_METHODS)[number]
 
 /**
- * The rules of the method and of the horizon search, each with the reference's default:
+ * The rules of the method and of the horizon search:
  * - `ambientOcclusionMethod` (`'disc'`): the method that finds the occlusion;
  * - `ambientOcclusionHorizonNormals` (off): read the surfaces' own normals rather than the normals the depth gives;
  * - `ambientOcclusionHorizonFilterWidth` (5): the side of the spatial filter, in pixels — 3 and 4 as they are, any other number the five-wide one;

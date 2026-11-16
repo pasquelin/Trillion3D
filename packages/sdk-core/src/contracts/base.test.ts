@@ -46,7 +46,6 @@ test('a job naming streaming grids writes them as the compiler reads them and re
     [{ partitionGrids: [{}, {}] }, /partitionGrids\[1\]: name is required/],
     [{ partitionGrids: [{}, { name: 'a:b' }] }, /none of :\./],
     [{ partitionGrids: [{ name: 'A' }, { name: 'a' }] }, /names a grid already/],
-    // The first grid left unnamed is the default grid of its scheme, as the reference names it.
     [{ partitionGrids: [{}, { name: 'mainpartition' }] }, /names a grid already/],
     [{ partitionScheme: 'spatialHash', partitionGrids: [{}, { name: 'MainGrid' }] }, /already/],
     [
@@ -229,7 +228,7 @@ test('a job naming the distances an object is drawn at writes them as the compil
     assert.throws(() => resolveObjectSettings(patch as never), words, JSON.stringify(patch))
 })
 
-test('the draw distances of an object of its own follow the field of view: one scale at each end, blended between, the reference’s defaults changing nothing', () => {
+test('the draw distances of an object of its own follow the field of view: one scale at each end, blended between, the defaults changing nothing', () => {
   // The field of view's scale alone: the view distance scale is 1 at its default.
   const fieldOfViewDistanceScale = (
     fov: number,

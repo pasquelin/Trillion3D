@@ -13,10 +13,10 @@ import {
  * The run-time settings that gate the density volumes (`../scene/densityVolume/`):
  * volumes of a sparse texture (`packages/sdk-browser/src/modules/volumes/`) whose
  * medium is read by the sample. Run-time settings, as `./settingRules.ts` says; the quality levels
- * write none of them. Each default is the reference's.
+ * write none of them.
  *
  * `densityVolumes`, on — whether the volumes are drawn at all (
- *). `densityVolumesAllowed`, on — whether the device profile
+ * ). `densityVolumesAllowed`, on — whether the device profile
  * allows them (`:26`, a scalability switch: a profile turns it
  * off where the volumes are too dear); both must be on (`IsDensityVolumesEnabled`, `:358`).
  * `densityVolumesShadows`, off — whether the volumes cast shadows onto the scene
@@ -35,22 +35,6 @@ import {
  * shows, for the temporal pass (read `:761`; only at the highest
  * scalability).
  *
- * The live shading pipeline's settings:
- * `…DownsampleFactor`, 1 — the image is rendered at 1 over this many pixels a side, 1 to 8 (`:56`,
- * clamped `:564`) —; `…Jitter`, on — the march's start is jittered by blue noise (`:159`) —;
- * `…MaxStepCount`, 512 (`:166`); `…StepSize`, -1 — the march's step in local units, none (-1) takes
- * the voxel's (`:263`) — and `…ShadowStepSize` (`:228`); `…MaxTraceDistance` and
- * `…MaxShadowTraceDistance`, 30000 (`:173`, `:180`); `…LightingCache`, 2 — 0 none, 1 caches the
- * transmittance, 2 the in-scattering (`:270`) — and its `…DownsampleFactor`, 0 — the volume's
- * resolution over this (0 takes the volume's own, `:287`) —; `…DepthSort`, on (`:296`); the fog
- * applied to the volumes, `…HeightFog` and `…VolumetricFog` on (`:303`, `:310`) and
- * `…FogInscattering` 2 — 0 none, 1 the reference, 2 a linear approximation (`:317`) —;
- * `…IndirectLightingMode`, 0 — 0 none, 1 in the lighting cache, 2 by single scattering (`:138`) — and
- * `…IndirectLighting`, 0, its factor (`:130`, held at 0 or more): the mode counts while the image made a translucent light volume; `…Scalability`, 3 — 0 low, 1 high, 2 higher, 3 cinematic
- *: below 3 the fog's in-scattering is the linear approximation and the indirect light the
- * lighting cache's (level 2) or none;
- * `…UseExistenceMask`, on — a mask, dilated, of the voxels with extinction culls the lighting cache (cinematic scalability) and the occlusion where there is none
- *
  * `…AmbientOcclusion`, off — whether the indirect light is darkened by an occlusion computed in the volume, at
  * a voxel resolution of the volume's over `…AmbientOcclusionDownsampleFactor`, 4 (`:30`), by `…RayCountX` x `…RayCountY` rays, 4 x 4 (`:37`, `:44`),
  * each marched to `…MaxTraceDistance`, 1000 (`:51`), in at most `…MaxStepCount` steps, 64 (`:58`);
@@ -61,7 +45,7 @@ import {
  * the preshading, the lighting and the occlusion take from the volume where above 0 (`:200-226`, `GetVolumeResolution` `:594`);
  * the preshading, `…Preshading`, off (`:186`), bakes the volume's material into three 3D textures, its extinction, albedo and emission, before the
  * march reads them in place of the material; `…PreshadingMipLevel`, 0, the level they are
- * read at (`:193`; the levels above 0 are made by the filter the reference writes and never runs, so the setting acts: a fixed reference bug); `…PreshadingPixelFormat`, 2, the texels they keep: 0 the red channel alone, 1 to 3 three or four channels;
+ * read at; `…PreshadingPixelFormat`, 2, the texels they keep: 0 the red channel alone, 1 to 3 three or four channels;
  * `…PreshadingCLOD`, 1, the baked grid's resolution: 0 the volume's, 1 over the level of detail's factor, 2 the lighting cache's (`:1295`);
  * the kinds of light that light the volumes, `…LightDirectional`, `…LightPoint`, `…LightSpot`, `…LightRect`, all
  * on (`SupportsLightType` `:189`);
@@ -90,7 +74,7 @@ import {
  * 6 to 9 by tracking (delta, ratio, spectral ratio, the majorant walked by DDA) (`:1145`).
  *
  * `…ShadowsType`, 1 — the map the volumes' cast shadows are kept in: 0 the adaptive volumetric shadow map (a list of samples a texel,
- *), 1 the beer shadow map. `…HardwareRayTracing`, off (`:123`) — with the preshading on, the march
+ * ), 1 the beer shadow map. `…HardwareRayTracing`, off (`:123`) — with the preshading on, the march
  * visits only the spans of the sparse voxels a ray meets, found in a hierarchy of boxes built over them (no ray tracing hardware is
  * needed: the hierarchy is walked by a compute pass).
  */

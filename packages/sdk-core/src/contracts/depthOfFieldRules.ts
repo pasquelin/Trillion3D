@@ -12,12 +12,6 @@ import {
 } from './settingRules.ts'
 
 /**
- * HOW THE DEPTH OF FIELD IS DRAWN (`./depthOfFieldOptions.ts` says what it is and what its pass holds):
- * run-time settings, as `./settingRules.ts` says, of the world's registry (`DEPTH_OF_FIELD_RULES`),
- * each with the default of the reference's quality level the reference is compared at (the fourth
- * of its five post-process levels), a quality preset writing the ones the reference's own levels
- * write (`DEPTH_OF_FIELD_PRESET_LEVELS`).
- *
  * The draw, per image: each pixel's circle of confusion is set up at the gather's resolution; the
  * image is reduced to tiles of 8 × 8 texels that know the smallest and largest circle of their texels,
  * dilated by the largest circle; a chain of mip levels of the setup is reduced; each layer — the
@@ -27,9 +21,8 @@ import {
  * noisy; a last pass recombines the layers with the full-size image.
  */
 
-/** The quality levels: `off` draws no depth of field, `on` draws it. The reference reads its quality
- *  level as on or off alone (above 0) for this method — what differs between its levels are the
- *  settings each level writes (`DEPTH_OF_FIELD_PRESET_LEVELS`) —, so the level is no more than the switch. */
+/** The quality levels: `off` draws no depth of field, `on` draws it.
+ */
 export const DEPTH_OF_FIELD_LEVELS = ['off', 'on'] as const
 
 /** The accumulators of the gather, coarsest first: the cheaper one that gathers the rings as they are,
@@ -51,8 +44,7 @@ export const DEPTH_OF_FIELD_RECOMBINES = ['off', 'low', 'high'] as const
 const DEPTH_OF_FIELD_TEMPORALS = ['low', 'high'] as const
 
 /**
- * The settings of how the depth of field is drawn, by field, each with the default of the
- * reference's third quality level (the one its images are compared at):
+ * The settings of how the depth of field is drawn, by field:
  * - `depthOfFieldQuality` (`'on'`): `'off'` draws no depth of field (`DEPTH_OF_FIELD_LEVELS`);
  * - `depthOfFieldGatherDivisor` (2): the gather runs at the image's size divided by this, 1 or 2;
  * - `depthOfFieldAccumulator` (`'high'`): which accumulator the gather uses;
@@ -192,11 +184,6 @@ export type DepthOfFieldSettings = SettingOptions<typeof DEPTH_OF_FIELD_RULES>
 /** The settings of how the depth of field is drawn as the engine reads them: every field set. */
 export type DepthOfFieldValues = SettingValues<typeof DEPTH_OF_FIELD_RULES>
 
-/** What each quality level below the top writes: the reference's own, its first three quality
- *  levels — none at `smooth`, the cheap level at `balanced`, the next at `fine`; `max`
- *  writes nothing, the defaults; `cinematic` writes its fifth row, the gather at the full size
- *  with five rings and the diaphragm's shape, the scatter and the recombine at their finest. Each
- *  level writes only the settings the reference's level does (`runtime/qualityLevels.ts`). */
 export const DEPTH_OF_FIELD_PRESET_LEVELS = {
   smooth: { depthOfFieldQuality: 'off' },
   balanced: {

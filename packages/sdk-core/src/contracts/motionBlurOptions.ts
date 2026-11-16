@@ -28,7 +28,7 @@ import {
  * their own motion, so a still foreground is not smeared over the moving background behind it nor
  * the reverse.
  *
- * Two layers, as the reference has them. The pass holds what a post-process volume holds: the
+ * The pass holds what a post-process volume holds: the
  * strength, the longest streak, the frame rate it is relative to, whether the camera blurs
  * (`MotionBlurOptions`). The way it is drawn is the view's: the quality, the half-resolution
  * gather and input, the two passes, the drawn spread — run-time settings, as `./settingRules.ts`
@@ -43,7 +43,6 @@ type MotionBlurLevel = (typeof MOTION_BLUR_LEVELS)[number]
 /** A level that draws. */
 type MotionBlurRunningLevel = Exclude<MotionBlurLevel, 'off'>
 
-/** Samples a pixel gathers at most, by level: the reference's own, 4, 8, 12 and 16. */
 export const MOTION_BLUR_SAMPLES: Readonly<Record<MotionBlurRunningLevel, number>> = {
   low: 4,
   medium: 8,
@@ -52,13 +51,12 @@ export const MOTION_BLUR_SAMPLES: Readonly<Record<MotionBlurRunningLevel, number
 }
 
 /**
- * The settings of how the motion blur is drawn, by field, each with the reference's default:
+ * The settings of how the motion blur is drawn, by field:
  * - `motionBlurQuality` (`'veryHigh'`): the level, `'off'`, `'low'`, `'medium'`, `'high'` or
  *   `'veryHigh'` — 16 samples a pixel at most; the grain shows at the coarser levels, `low`
  *   taking 4; `'off'` draws no blur;
  * - `motionBlurHalfResGather` (off): whether a tile whose streak is longer, in pixels, than the
- *   samples a pixel takes is gathered at half the resolution of the image — the value the
- *   reference runs at by default; every tile is gathered at the full resolution;
+ *   samples a pixel takes is gathered at half the resolution of the image; every tile is gathered at the full resolution;
  * - `motionBlurHalfResInput` (on): whether the samples of a streak that lie 3 pixels or more apart
  *   read the half-resolution image of the temporal pass's, the mean of the 2 × 2 pixels of its texel
  *   (the level the spacing names, `spacing / 2 − 1`, taken to the nearest), which lets the few
@@ -133,11 +131,6 @@ export type MotionBlurSettings = SettingOptions<typeof MOTION_BLUR_RULES>
 /** The settings of how the motion blur is drawn as the engine reads them: every field set. */
 export type MotionBlurValues = SettingValues<typeof MOTION_BLUR_RULES>
 
-/** What each quality level below the top writes of the quality and the half-resolution gather,
- *  the reference's own scalability levels: no blur at `smooth`, the high level at `balanced` and
- *  `fine`, the half-resolution gather on at the first two; `max` writes nothing, the very high
- *  level and the full-resolution gather (`runtime/qualityLevels.ts`), which `cinematic` writes
- *  too, the reference's last row. */
 export const MOTION_BLUR_PRESET_LEVELS = {
   smooth: { motionBlurQuality: 'off', motionBlurHalfResGather: true },
   balanced: { motionBlurQuality: 'high', motionBlurHalfResGather: true },
@@ -146,9 +139,7 @@ export const MOTION_BLUR_PRESET_LEVELS = {
 } as const
 
 /**
- * The settings of the pass (`effect.motionBlur`), by field, each with the reference's default but
- * `amount`:
- * - `amount` (0.05, where the reference opens the shutter half the frame, 0.5: a walking camera keeps its detail), from 0 to 1: the
+ * - `amount`, from 0 to 1: the
  *   strength of the blur — the streak is this share of the motion of one `targetFps` frame; linear:
  *   1 doubles the streak, 0 removes it, and is off;
  * - `max` (5), from 0 to 100: the longest streak, in percent of the image's width, which keeps a
@@ -186,8 +177,6 @@ export type MotionBlurOptions = SettingOptions<typeof MOTION_BLUR_PASS_RULES>
 /** The motion blur as the engine reads it: every field set. */
 export type ResolvedMotionBlur = Readonly<SettingValues<typeof MOTION_BLUR_PASS_RULES>>
 
-/** The amount and the longest streak under which the blur draws nothing, the reference's: a pass
- *  of either is idle. */
 export const MOTION_BLUR_LEAST = 0.001
 
 /** The strength of the blur the view draws: the pass's `amount` scaled by `motionBlurScale`, or the

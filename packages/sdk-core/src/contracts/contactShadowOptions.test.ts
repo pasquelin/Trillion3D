@@ -52,7 +52,7 @@ test('each takes what its rule says, and nothing else', () => {
   ] as const) {
     assert.equal(resolveSetting(SHADOW_RULES[field], 0.5), 0.5)
     assert.equal(resolveSetting(SHADOW_RULES[field], -1), -1)
-    assert.equal(resolveSetting(SHADOW_RULES[field], 3), 3, 'any number, as the reference’s cvar')
+    assert.equal(resolveSetting(SHADOW_RULES[field], 3), 3, 'any number')
     assert.equal(resolveSetting(SHADOW_RULES[field], -2), -2, 'below 0, none')
     assert.throws(() => resolveSetting(SHADOW_RULES[field], Infinity), /number/, field)
   }

@@ -13,7 +13,7 @@ const defaults = () =>
     Object.values(HIT_SHADING_RULES).map((rule) => [rule.field, rule.default]),
   ) as unknown as HitShadingValues
 
-test('the defaults are the reference ones: off, soft shadows, sky light for standalone reflections only', () => {
+test('the defaults are: off, soft shadows, sky light for standalone reflections only', () => {
   const hit = hitShadingOf(defaults())
   assert.equal(hit.on, false)
   assert.equal(hit.forced, false)
@@ -73,7 +73,7 @@ test('the view probes and the probe cache light their hits only in the mode that
   )
 })
 
-test('the light grid defaults are the reference ones: 256 cells a side, 128 lights a cell, the automatic axis', () => {
+test('the light grid defaults are: 256 cells a side, 128 lights a cell, the automatic axis', () => {
   const { lightGrid } = hitShadingOf(defaults())
   assert.deepEqual(lightGrid, { resolution: 256, maxCount: 128, axis: 3 })
   assert.equal(hitShadingOf({ ...defaults(), rayTracingLightGridAxis: 2 }).lightGrid.axis, 2)

@@ -20,9 +20,7 @@ import {
  * directional light's alone. A light whose any of them changes is made again, its cached shadow
  * pages dropped, as the light a new `shadowDistance` makes (`lightCache.ts`). The view's settings
  * that shape the same shadows are `shadowOptions.ts`'; what they make of them, the far-shadow edge
- * and the distance-field cascade, `sunCascades.ts`. The first four lay the cascades a classic
- * shadow (`shadowVirtualEnable` off) draws the sun in (`cascadeSplits.ts`), as the reference's
- * dynamic shadow distance, cascade count, distribution exponent and transition fraction do:
+ * and the distance-field cascade, `sunCascades.ts`.
  *
  * - `shadowDistance` (400 metres): how far from the eye the light's shadow maps are asked to
  *   reach; `true` is the default, `false` none;
@@ -35,9 +33,6 @@ import {
  *   end to `fieldShadowDistance` (512 metres), `true` the default, `false` none;
  * - `fieldShadowTraceDistance` (100 metres): how far a ray of that cascade goes toward the light;
  * - `fieldShadowRayStartOffsetDepthScale` (0.003): the share of a pixel's depth its ray starts off the surface by, over a fixed 2 cm;
- * - `shadowDistanceFadeoutFraction` (0.1, 0 to 1): the share of the distance its classic shadow reaches (its cascades', or its
- *   distance-field cascade's where it draws one) over the end of which that shadow fades out to the light unshadowed, as the
- *   view's depth crosses it — the reference's fade of the whole scene's dynamic shadow to its static one, none here.
  */
 export const LIGHT_SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf({

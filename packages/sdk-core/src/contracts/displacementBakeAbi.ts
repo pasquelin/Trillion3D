@@ -1,9 +1,7 @@
 /**
  * The displacement a mesh's build bakes into its triangles, written once as rules
  * (`settingRules.ts`) and read by the mesh build's resolver (`meshBuildOptions.ts`), the options
- * schema and the compiler's Rust (`scripts/build/shared-rules/displacementBake.ts`). They are
- * `meshBuild` settings (`meshBuildAbi.ts`): a rule's, the scene's, the mesh's own glTF `extras`,
- * the default — the reference's, which bakes nothing.
+ * schema and the compiler's Rust (`scripts/build/shared-rules/displacementBake.ts`).
  *
  * The build tessellates the mesh and moves each vertex along its normal by the height of a map,
  * before it builds the mesh's clusters: where the displacement strays from what the corners'
