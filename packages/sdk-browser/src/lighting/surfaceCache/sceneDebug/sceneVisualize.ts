@@ -142,6 +142,12 @@ export interface SceneLabel {
 /** The pixels the label sits from the foot of its tile. */
 const LABEL_FOOT = 20
 
+/** A stand-in texture and the view the draws bind of it, given back with the scene view. */
+interface StandIn {
+  readonly texture: GPUTexture
+  readonly view: GPUTextureView
+}
+
 /** What the scene view keeps between images (`createSceneVisualize`): the parameters' words and a
  *  uniform for each draw, the maps' uniform, the stand-ins for what the world lacks, the target and
  *  the trace of the draws through the scene's triangles, and their words. */
@@ -151,9 +157,9 @@ interface SceneKept {
   readonly paramsBuffers: GPUBuffer[]
   readonly mapsBuffer: GPUBuffer
   readonly grid: GPUBuffer
-  readonly table: GPUTextureView
-  readonly sky: GPUTextureView
-  readonly finals: Map<LightAtlasFormat, GPUTextureView>
+  readonly table: StandIn
+  readonly sky: StandIn
+  readonly finals: Map<LightAtlasFormat, StandIn>
   readonly target: ReturnType<typeof createHardwareTarget>
   readonly hardware: ReturnType<typeof createSceneHardware>
   readonly hardwareWords: Uint32Array<ArrayBuffer>
@@ -219,8 +225,10 @@ function sceneImageOf(
   const { maps, finals } = kept
   maps.set([0, 0, 0, 0, 0, 0, source?.resolution[0] ?? 1, source?.resolution[2] ?? 1], 0)
   device.queue.writeBuffer(kept.mapsBuffer, 0, maps)
-  if (!finals.has(light))
-    finals.set(light, standInTexture(device, `${LABEL} final`, light).createView())
+  if (!finals.has(light)) {
+    const texture = standInTexture(device, `${LABEL} final`, light)
+    finals.set(light, { texture, view: texture.createView() })
+  }
   const compressed = !!rt.surfaceCache?.atlases?.compressed
   return { ...image, rt, tone, lights, source, light, reads, cache, farSky, settings, fog, fogRead, compressed }
 }
@@ -294,11 +302,11 @@ function tileGroup(
     layout: made.layout,
     entries: [
       { binding: B.grid, resource: { buffer: source?.probes.uniform ?? kept.grid } },
-      { binding: B.table, resource: source?.probes.table ?? kept.table },
+      { binding: B.table, resource: source?.probes.table ?? kept.table.view },
       { binding: B.params, resource: { buffer: paramsBufferOf(device, kept, at) } },
       { binding: B.maps, resource: { buffer: kept.mapsBuffer } },
-      { binding: B.final, resource: source?.final ?? kept.finals.get(light)! },
-      { binding: B.sky, resource: source?.sky ?? kept.sky },
+      { binding: B.final, resource: source?.final ?? kept.finals.get(light)!.view },
+      { binding: B.sky, resource: source?.sky ?? kept.sky.view },
       ...tone.resources.map((resource, k) => ({ binding: B.tone + k, resource })),
       ...skyLightReadBindEntries(SCENE_VISUALIZE_SKY_LIGHT, skyLightReadOf(rt)),
       ...surfaceHitEntries(hit, reads.field, reads.hit),
@@ -391,10 +399,10 @@ export function createSceneVisualize(device: GPUDevice) {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
   const grid = standInBuffer(device, `${LABEL} levels`, BOUNCE_GRID_BYTES, GPUBufferUsage.UNIFORM)
-  const table = standInTexture(device, `${LABEL} table`, 'rgba32float').createView({
-    dimension: '2d-array',
-  })
-  const sky = standInTexture(device, `${LABEL} sky`, 'r32float').createView()
+  const tableTexture = standInTexture(device, `${LABEL} table`, 'rgba32float')
+  const table = { texture: tableTexture, view: tableTexture.createView({ dimension: '2d-array' }) }
+  const skyTexture = standInTexture(device, `${LABEL} sky`, 'r32float')
+  const sky = { texture: skyTexture, view: skyTexture.createView() }
   // The draws through the scene's triangles (`hardware/`) and the dedicated reflection rays view write to a texture of their own, laid over the display.
   const target = createHardwareTarget(device)
   const kept: SceneKept = {
@@ -427,6 +435,11 @@ export function createSceneVisualize(device: GPUDevice) {
       for (const buffer of kept.paramsBuffers) buffer.destroy()
       mapsBuffer.destroy()
       grid.destroy()
+      // The stand-ins for what the world lacks, made with the view and by its draws.
+      table.texture.destroy()
+      sky.texture.destroy()
+      for (const { texture } of kept.finals.values()) texture.destroy()
+      kept.finals.clear()
     },
   }
 }
