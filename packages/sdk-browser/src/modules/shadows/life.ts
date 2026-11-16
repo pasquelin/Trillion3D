@@ -7,7 +7,7 @@ import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { foldsProfiles } from '../../gpu/core/objectShadowRead.ts'
-import { firstImageShown, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { disposeDenoise } from '../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
 import { dropBendTarget } from '../../lighting/contactShadow/bendTarget.ts'
@@ -38,9 +38,10 @@ const asking = new WeakMap<object, object>()
 /**
  * The code's ask at each frame's entry (`PassSlotCode.ask`): the maps' programs of the session `rt`
  * whose view may draw a shadow (`shadowsAsked`) and that holds none it draws with
- * (`shadowsLanded`). Before its first image the preparation makes them and waits for them
- * (`prepareShadowPipelines`): the session holds them then. After it — the module turned on, a
- * quality raised from 0, the code refused at the preparation — they are asked off the frame
+ * (`shadowsLanded`). A preparation whose view may draw a shadow makes them, waits for them and
+ * lands them (`prepareShadowPipelines`): the session holds them then. Otherwise — the module turned
+ * on, while the session loads or after its first image, a quality raised from 0, the code refused at
+ * the preparation — they are asked off the frame
  * (`wantedVsmPipelines`), the session drawing the image of `shadowQuality: 0` meanwhile
  * (`shadowsOn`), no frame held, their round tracked as a program swapped in; their landing — each
  * made or refused, a refused one asked again where it is first used, as at the preparation — swaps
@@ -49,10 +50,6 @@ const asking = new WeakMap<object, object>()
 export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { lights } = rt
   if (shadowsLanded(lights) || asking.has(lights) || !shadowsAsked(rt)) return
-  if (!firstImageShown(device)) {
-    landShadows(lights)
-    return
-  }
   let compiles: ReturnType<typeof wantedVsmPipelines> = []
   try {
     compiles = wantedVsmPipelines(rt, device)
