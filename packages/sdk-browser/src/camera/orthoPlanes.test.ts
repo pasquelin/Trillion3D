@@ -1,6 +1,7 @@
 // An orthographic view's planes (`readCameraWorld`): the near and far plane worked out from its box,
 // angle, framed point and picture (`autoOrthoPlanes`), then its origin moved onto the near plane
-// (`correctOrthoPlanes`), in that order.
+// (`correctOrthoPlanes`), in that order. The expected numbers are worked by hand from those steps, in
+// centimetres, with the view's true forward, the direction looked along; none is read back from the code.
 //
 // The box is 8 wide, so 800 cm, and square. Looked straight down (cosine 1), at a picture 1000 rows
 // high the pixel is ⌊800 / 1000⌋ = 0 cm, whose logarithm is −∞: the far plane stays at the half

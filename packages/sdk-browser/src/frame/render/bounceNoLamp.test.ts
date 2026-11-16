@@ -130,6 +130,7 @@ test('a surface that comes to give light rigs the probes as a lamp does', async 
   await rigged()
 })
 
+// A sky light alone lit every pixel unoccluded, and a world's image hung on whether it had once a lamp.
 test('a sky light that lights the world rigs the probes as a lamp does', async (t) => {
   const { rt, rigged } = await world(t)
   applySkyToRuntime(rt, word({ skyLight: SKY_LIGHT_WORD }), {} as never)

@@ -94,7 +94,8 @@ export function addRootUrls(roots: readonly ClusterRoot<PageRec>[], into: Set<st
  * The ROOT REGION the catalogue asks (`../../geometry/pages/pool/placement.ts`, `RootSlots`): a
  * grain as wide as its widest root page (`bytes`), and as many as every root page it has
  * (`rootUrls`, `most`), the root cover's (`coverUrls`) and every HLOD cell's, which the region
- * grows to as the cells hold theirs (`../io/memory.ts`, `growWebgpuRootRegion`).
+ * grows to as the cells hold theirs (`../io/memory.ts`, `growWebgpuRootRegion`). It opens at
+ * `least` within `most`, the root cover's at least.
  */
 export function rootRegionOf(
   census: Pick<PageSlotCensus, 'units' | 'unitWidths'>,

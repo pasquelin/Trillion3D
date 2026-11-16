@@ -170,7 +170,10 @@ export const wantsCosts = (p: FramePace) => paced(p) || spansSample(p.frames)
 export const timesEvery = (p: FramePace) =>
   (p.dense && (p.spacing > 1 || p.late)) || (paced(p) && p.steady.count > 0)
 
-/** 
+/** The refreshes after its start the loop's image waits to be put on the canvas, 0 for with its own
+ *  submit: `ceil(spacing) − 1`, the last refresh before the next frame can begin, so that each
+ *  image is shown `ceil(spacing)` refreshes after its frame began whether its work ends a refresh
+ *  before or within that refresh; `ceil(spacing)` where the images go a refresh later (`late`).
  *  The page's cap alone holds no image back. */
 export const presentsAfter = (p: FramePace) => Math.ceil(p.spacing) - (p.late ? 0 : 1)
 

@@ -94,6 +94,7 @@ const pageUrls = (rt: WebgpuPagesRuntime) => {
   return Array.from(held.subarray(0, heldCount), (rank) => urls[rank])
 }
 
+/** A string set, in encounter order. */
 const parEnsemble = (listes: readonly (readonly PageRec[])[]) => {
   const vus = new Set<string>(),
     urls: string[] = []
