@@ -37,6 +37,8 @@ export const litLast = (rt: WebgpuPagesRuntime) => lit.get(rt) === true
 type Early = {
   frame: number
   samples: Pick<SampledSamples, 'geometry' | 'samples' | 'params'>
+  /** What the marking reads of them, written in place at each ask (`markingOf`). */
+  readonly marking: VsmMarkingFrontSamples & { workgroups: [number, number] }
 }
 
 /** The image whose samples phase was encoded before the shadow maps, per runtime, with what that
@@ -53,7 +55,14 @@ export function holdEarlySamples(
   frame: number,
   samples: Early['samples'],
 ) {
-  early[layer].set(rt, { frame, samples })
+  const held = early[layer].get(rt)
+  if (!held) {
+    const marking = { workgroups: [0, 0] } as unknown as Early['marking']
+    early[layer].set(rt, { frame, samples, marking })
+    return
+  }
+  held.frame = frame
+  held.samples = samples
 }
 
 /** The image the nearest translucent layer's samples phase was last encoded before the shadow maps
@@ -62,15 +71,14 @@ export const earlyFrontFrame = (rt: WebgpuPagesRuntime) => early.front.get(rt)?.
 
 /** The samples a marking marks pages from: their texture and parameters, and the workgroups that
  *  cover them. */
-function markingOf({ geometry, samples, params }: Early['samples']): VsmMarkingSamples {
-  return {
-    texture: samples,
-    params,
-    workgroups: [
-      ceilDiv(geometry.sampleView[0], SAMPLED_GROUP),
-      ceilDiv(geometry.sampleView[1], SAMPLED_GROUP),
-    ],
-  }
+function markingOf(held: Early) {
+  const { geometry, samples, params } = held.samples
+  const { marking } = held
+  marking.texture = samples
+  marking.params = params
+  marking.workgroups[0] = ceilDiv(geometry.sampleView[0], SAMPLED_GROUP)
+  marking.workgroups[1] = ceilDiv(geometry.sampleView[1], SAMPLED_GROUP)
+  return marking
 }
 
 /** The samples the shadow maps' marking marks pages from this image, none when the samples phase was
@@ -78,7 +86,7 @@ function markingOf({ geometry, samples, params }: Early['samples']): VsmMarkingS
 export function sampledMarkingSamples(rt: WebgpuPagesRuntime): VsmMarkingSamples | undefined {
   const held = early.surface.get(rt)
   if (!held || held.frame !== noiseFrame(rt)) return undefined
-  return markingOf(held.samples)
+  return markingOf(held)
 }
 
 /** The nearest translucent layer's samples the marking marks pages from this image, with the layer's
@@ -89,7 +97,9 @@ export function sampledMarkingFrontSamples(
   const held = early.front.get(rt)
   const front = rt.gpu.reflection?.front
   if (!held || !front || held.frame !== noiseFrame(rt)) return undefined
-  return { ...markingOf(held.samples), depth: front.views.depth }
+  const marking = markingOf(held)
+  marking.depth = front.views.depth
+  return marking
 }
 
 /** The fog's volume each runtime's last image drew its samples into. */
