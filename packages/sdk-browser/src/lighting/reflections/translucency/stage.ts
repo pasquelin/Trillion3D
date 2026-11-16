@@ -382,9 +382,9 @@ export function encodeTracedTranslucency(
   next[10] = state.reads.hit.depth
   next[11] = state.reads.hit.final
   next[12] = state.reads.hit.instances
-  next[13] = reflection.inputs.lights
-  next[14] = reflection.inputs.fog.cubemap
-  next[15] = reflection.inputs.fog.sampler
+  next[13] = reflection.traced.inputs.lights
+  next[14] = reflection.traced.inputs.fog.cubemap
+  next[15] = reflection.traced.inputs.fog.sampler
   if (state.identity.moved())
     state.traceGroup = device.createBindGroup({
       label: 'Trillion3D traced translucency trace',
@@ -396,8 +396,8 @@ export function encodeTracedTranslucency(
         { binding: RTT_TRACE_BINDINGS.background, resource: textures.background.createView() },
         ...dagReadGroupEntries(rays.views),
         ...surfaceHitCardsEntries(TRACE_TRACED_HIT, state.reads.hit),
-        { binding: TRACE_TRACED_FOG.lights, resource: { buffer: reflection.inputs.lights } },
-        ...rayFogBindEntries(TRACE_TRACED_FOG, true, reflection.inputs.fog),
+        { binding: TRACE_TRACED_FOG.lights, resource: { buffer: reflection.traced.inputs.lights } },
+        ...rayFogBindEntries(TRACE_TRACED_FOG, true, reflection.traced.inputs.fog),
       ],
     })
   const scene = state.sceneGroup(

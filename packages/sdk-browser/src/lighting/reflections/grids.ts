@@ -28,7 +28,7 @@ import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
  * - THE HISTORY, a texel a pixel in `REFLECTION_HISTORY_FORMAT`: two that take turns as the one the temporal accumulation reads and the
  *   one it writes (`history`, ping-ponged so no kernel reads what it writes). The resolved pixels the
  *   accumulation reads are the view's, one for both surfaces,
- *   which resolve in turn (`createScreenReflection`).
+ *   which resolve in turn (`createReflectionTrace`).
  * - THE LISTS (`../../gpu/dispatch/list.ts`), each its head — the indirect arguments of the kernels over it
  *   and the count — then its entries, four: the tracing tiles
  *   (`tracing`, `REFLECTION_SIDE`² texels where a pixel traces) and the others (`clearTracing`), the
@@ -91,7 +91,7 @@ export const REFLECTION_RAY_BYTES = REFLECTION_RAY_LAYERS * texelBytesOf(REFLECT
 /** Bytes of one history texel (`REFLECTION_HISTORY_FORMAT`). */
 export const REFLECTION_HISTORY_TEXEL_BYTES = texelBytesOf(REFLECTION_HISTORY_FORMAT)
 
-/** Bytes of the view's resolved pixels at `width × height`, one texel each (`createScreenReflection`). */
+/** Bytes of the view's resolved pixels at `width × height`, one texel each (`createReflectionTrace`). */
 export const resolvedBytes = (width: number, height: number) =>
   width * height * REFLECTION_GRID_TEXEL_BYTES
 

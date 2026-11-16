@@ -90,7 +90,7 @@ test('the translucency volume’s noise and the feedback’s place in its tile c
     /feedbackTileJitter\(Math\.max\(0, cache\.feedbackFrame - from\), tile\)/,
   )
   assert.match(
-    read('../../reflections/frame.ts'),
+    read('../../reflections/traceFrame.ts'),
     /feedback\.begin\(writes\.cache, gpu\.targetSize, rt\.surfaceCache\?\.lighting\?\.begunFeedback\)/,
   )
 })
