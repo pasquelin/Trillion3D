@@ -32,9 +32,11 @@ test('a failure outlives its page while the wait its server asked runs, then lea
 test('a key given up leaves with its page: nothing asks it any more', async (t) => {
   const { streamer } = refusing(t, 404, ['a.bin'], undefined, 0)
   await streamer.request(['a.bin'], { signal: streamer.signal }).catch(() => {})
-  assert.deepEqual([streamer.failed('a.bin'), streamer.stats().failed], [true, 1])
+  const counted = streamer.stats()
+  assert.deepEqual([streamer.failed('a.bin'), counted.failed], [true, 1])
   streamer.forget(['a.bin'])
   assert.deepEqual([streamer.failed('a.bin'), streamer.stats().failed], [false, 0])
+  assert.equal(streamer.stats(), counted, 'one record refilled at each read, none made')
 })
 
 test('a page forgotten while its read transfers ends with it, failed or not: never asked again', async (t) => {
