@@ -13,8 +13,8 @@
  * turned, so glTF's top-left origin samples the same texel at the same coordinates: the rows are
  * read bottom first by the pass that filters them, never copied turned.
  */
-import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
-import { crc32 } from '../../../../../sdk-core/src/runtime/crc32.ts'
+import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
+import { crc32 } from '../../../../sdk-core/src/runtime/crc32.ts'
 
 /** A picture's 8-bit pixels, `channels` bytes each, top row first — bottom row first where
  *  `bottomUp`, which the encoding turns. */

@@ -10,12 +10,12 @@
  * normal read back is only near unit). A skin's joints and weights are written four influences a
  * set, `JOINTS_n` and `WEIGHTS_n`, whatever the width the engine holds them at (`skinStreams`).
  */
-import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
-import type { VertexAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
-import { skinStreams } from '../../../../../sdk-core/src/world/geometry/skin.ts'
-import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { normalizeVector3 } from '../../../../../math/src/vector/vector.ts'
-import { SEMANTIC_NAMES } from '../../../scene/host/prepared/geometry.ts'
+import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
+import type { VertexAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
+import { skinStreams } from '../../../../sdk-core/src/world/geometry/skin.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { normalizeVector3 } from '../../../../math/src/vector/vector.ts'
+import { SEMANTIC_NAMES } from '../../scene/host/prepared/geometry.ts'
 import { ARRAY_BUFFER } from './document.ts'
 import type { ExportContext, HeldSkin } from './context.ts'
 

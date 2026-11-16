@@ -50,7 +50,7 @@ export interface TableAnimation {
 
 /** What each path of a channel drives on the node it moves: the field a track names
  *  (`node.field`) and the kind of track it makes. The one table the loader (`prepared/motion.ts`)
- *  and the glTF export (`session/saved/gltf/animationTargets.ts`) read. */
+ *  and the glTF export (`modules/gltfExport/animationTargets.ts`) read. */
 export const CHANNEL_PATHS = {
   translation: { field: 'position', kind: 'vector' },
   rotation: { field: 'quaternion', kind: 'quaternion' },

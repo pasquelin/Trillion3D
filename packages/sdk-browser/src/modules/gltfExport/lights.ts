@@ -7,13 +7,13 @@
  * the engine aims a spot or a sun at its `target`: the node is turned to face it, or, where turning
  * it would move what hangs below it or a clip moves it, a child node holds the light, turned.
  */
-import type { Light } from '../../../../../sdk-core/src/world/light/light.ts'
-import { lampRecord } from '../../../../../sdk-core/src/world/light/lightRecord.ts'
-import { brightnessOf } from '../../../../../sdk-core/src/scene/light/fields.ts'
-import { spotAnglesOf } from '../../../../../sdk-core/src/scene/light/spotAngles.ts'
-import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
-import { Quaternion } from '../../../../../sdk-core/src/world/math/quaternion.ts'
-import { HALF_PI } from '../../../../../math/src/constants.ts'
+import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
+import { lampRecord } from '../../../../sdk-core/src/world/light/lightRecord.ts'
+import { brightnessOf } from '../../../../sdk-core/src/scene/light/fields.ts'
+import { spotAnglesOf } from '../../../../sdk-core/src/scene/light/spotAngles.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
+import { HALF_PI } from '../../../../math/src/constants.ts'
 import type { GltfNode } from './document.ts'
 import { skip, type ExportContext } from './context.ts'
 

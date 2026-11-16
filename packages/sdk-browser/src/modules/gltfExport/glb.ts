@@ -1,4 +1,4 @@
-import { alignUp } from '../../../../../math/src/scalar/integers.ts'
+import { alignUp } from '../../../../math/src/scalar/integers.ts'
 import type { GltfDocument } from './document.ts'
 
 /** The GLB header's magic (`glTF`), its version, and its two chunks' types (`JSON`, `BIN`). */

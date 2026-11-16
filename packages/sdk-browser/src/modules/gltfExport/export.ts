@@ -6,16 +6,16 @@
  * everything else the export leaves out or writes otherwise (`GltfSkipReason`), never refused.
  * The walk is `nodes.ts`, the clips `animations.ts`; the binary container `glb.ts`.
  */
-import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
-import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import type { Clip } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import type { Clip } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { GltfWriter, type GltfDocument } from './document.ts'
 import { exportContext, type GltfBoundClip, type GltfSkipped } from './context.ts'
 import { writeScene } from './nodes.ts'
 import { bindClips } from './animationTargets.ts'
 import { writeAnimations } from './animations.ts'
-import { writtenChildren } from '../write.ts'
+import { writtenChildren } from '../../session/saved/write.ts'
 import { packGlb } from './glb.ts'
 
 /** What `scene.exportGlb` and `scene.exportGltf` may be told; every field is optional. */

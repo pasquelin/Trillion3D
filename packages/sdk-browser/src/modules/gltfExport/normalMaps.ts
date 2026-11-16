@@ -12,8 +12,8 @@
  * (`normal-scale`). A picture sampled flipped (`flipY`) is written with its rows turned (`png.ts`),
  * so each coordinate reads the same texel: the flip does not enter.
  */
-import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
-import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
+import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { skip, type ExportContext, type Wearer } from './context.ts'
 import { textureInfo } from './textures.ts'
 import { turnedPicture } from './pictures.ts'

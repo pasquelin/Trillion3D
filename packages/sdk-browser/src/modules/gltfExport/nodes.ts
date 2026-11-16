@@ -12,20 +12,20 @@
  * child. A terrain is written as its present components at their finest, never the meshes it draws
  * with (`export.ts`, `exportedChildren`).
  */
-import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import {
   shownPlacements,
   type InstancedMesh,
-} from '../../../../../sdk-core/src/world/object/instancedMesh.ts'
-import type { Light } from '../../../../../sdk-core/src/world/light/light.ts'
-import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
-import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
-import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
-import { Quaternion } from '../../../../../sdk-core/src/world/math/quaternion.ts'
-import { sameElements, sameLinearNear } from '../../../../../math/src/matrix/matrixElements.ts'
-import { jsonCopy } from '../../../../../sdk-core/src/runtime/jsonCopy.ts'
+} from '../../../../sdk-core/src/world/object/instancedMesh.ts'
+import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
+import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
+import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
+import { sameElements, sameLinearNear } from '../../../../math/src/matrix/matrixElements.ts'
+import { jsonCopy } from '../../../../sdk-core/src/runtime/jsonCopy.ts'
 import type { GltfNode } from './document.ts'
 import { skip, type ExportContext } from './context.ts'
 import { instancesOf, meshOf, writeSkins } from './meshes.ts'

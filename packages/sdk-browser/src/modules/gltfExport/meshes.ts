@@ -8,12 +8,12 @@
  * wearing it (`Wearer`): its maps name the primitive's UV sets, its normal maps are bent in its
  * tangents' frame. An instanced mesh's placements are `EXT_mesh_gpu_instancing`'s.
  */
-import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
-import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
-import type { Mesh, Primitive } from '../../../../../sdk-core/src/world/object/mesh.ts'
-import type { InstancedMesh } from '../../../../../sdk-core/src/world/object/instancedMesh.ts'
-import type { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
-import { isSkinIndex } from '../../../../../sdk-core/src/world/geometry/skin.ts'
+import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
+import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import type { Mesh, Primitive } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { InstancedMesh } from '../../../../sdk-core/src/world/object/instancedMesh.ts'
+import type { Skeleton } from '../../../../sdk-core/src/world/animation/engine.ts'
+import { isSkinIndex } from '../../../../sdk-core/src/world/geometry/skin.ts'
 import {
   ALL_CORNERS,
   cornerSpan,
@@ -22,10 +22,10 @@ import {
   leftOutGroups,
   missingVertices,
   type CornerRange,
-} from '../../../../../sdk-core/src/world/geometry/corners.ts'
-import { maxOf } from '../../../../../math/src/sequence/lists.ts'
-import { entryOf } from '../../../../../math/src/sequence/counts.ts'
-import { decomposeMatrix4 } from '../../../../../math/src/matrix/matrix4Trs.ts'
+} from '../../../../sdk-core/src/world/geometry/corners.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
+import { decomposeMatrix4 } from '../../../../math/src/matrix/matrix4Trs.ts'
 import { ELEMENT_ARRAY_BUFFER, type GltfPrimitive } from './document.ts'
 import { rankOf, skip, type ExportContext, type HeldSkin } from './context.ts'
 import { geometryAccessors, pairedSkin, skinAccessors } from './attributes.ts'

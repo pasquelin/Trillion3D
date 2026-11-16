@@ -2,13 +2,13 @@
 // nothing for a range or a mesh that draws none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene } from '../../world/scene.ts'
-import { object } from '../../../../../sdk-core/src/world/object/index.ts'
-import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
-import { material } from '../../../../../sdk-core/src/world/material/index.ts'
-import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
-import { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
-import { drawnGroups } from '../../../../../sdk-core/src/world/geometry/corners.ts'
+import { Scene } from '../../session/world/scene.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
+import { Skeleton } from '../../../../sdk-core/src/world/animation/engine.ts'
+import { drawnGroups } from '../../../../sdk-core/src/world/geometry/corners.ts'
 import { accessorValues, quad, readGlb } from './glb.fixture.ts'
 
 test('a corner naming a vertex past the positions is written as drawn, its geometry noted once: its triangle, point or segment left out, a strip and a loop as segments', async () => {

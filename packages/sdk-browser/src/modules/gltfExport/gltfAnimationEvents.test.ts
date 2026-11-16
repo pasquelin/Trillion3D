@@ -7,9 +7,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Scene } from '../../world/scene.ts'
-import { animation, type ClipEvent } from '../../../../../sdk-core/src/world/animation/engine.ts'
-import { object } from '../../../../../sdk-core/src/world/object/index.ts'
+import { Scene } from '../../session/world/scene.ts'
+import { animation, type ClipEvent } from '../../../../sdk-core/src/world/animation/engine.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { readGlb, told } from './glb.fixture.ts'
 
 /** The table both sides read: the clip's length, each entry with why the compiler leaves it out
@@ -21,7 +21,7 @@ type Table = {
 }
 
 test('each entry of the shared table is written or told as the compiler reads it', async () => {
-  const path = '../../../../../../tests/fixtures/clip-events/inputs.json'
+  const path = '../../../../../tests/fixtures/clip-events/inputs.json'
   const table = JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8')) as Table
   // A time JSON cannot hold, the export's alone: refused as the compiler refuses no number.
   const never = { event: { name: 'never', time: NaN }, told: 'has no time of 0 s or more' }
