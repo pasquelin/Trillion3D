@@ -24,6 +24,9 @@ export interface LocalFogGpu {
   readonly plan: { active: boolean; count: number; tiling: LocalFogTiling; pyramid: boolean }
 }
 
+/** The label of the buffer of the lists (`useLocalFogTiles`). */
+export const LOCAL_FOG_TILES_LABEL = 'Trillion3D fog local volumes tiles'
+
 /** The state the view holds for the lists, made at the first image that needs it. */
 export const localFogGpuOf = (gpu: Pick<WebgpuGpuState, 'localFog'>): LocalFogGpu =>
   (gpu.localFog ??= {
@@ -58,7 +61,7 @@ export function useLocalFogTiles(
   if (size < bytes || size > bytes * 2) {
     if (held.tiles) retire(device, held.tiles)
     held.tiles = device.createBuffer({
-      label: 'Trillion3D fog local volumes tiles',
+      label: LOCAL_FOG_TILES_LABEL,
       size: bytes,
       usage: GPUBufferUsage.STORAGE,
     })
