@@ -18,9 +18,9 @@ import {
   vsmRenderCountWgsl,
   vsmRenderFragmentSpecs,
   vsmRenderRasterWgsl,
-} from './render/renderRasterWgsl.ts'
-import { vsmRenderVoxelWgsl } from './render/renderVoxelWgsl.ts'
-import { vsmRenderSoftwareWgsl, vsmSoftwareSpecs } from './render/renderSoftwareWgsl.ts'
+} from '../../../modules/shadows/vsm/render/renderRasterWgsl.ts'
+import { vsmRenderVoxelWgsl } from '../../../modules/shadows/vsm/render/renderVoxelWgsl.ts'
+import { vsmRenderSoftwareWgsl, vsmSoftwareSpecs } from '../../../modules/shadows/vsm/render/renderSoftwareWgsl.ts'
 import { vsmSoftwareOverdraw } from './bytes/renderBytes.ts'
 import { vsmProjectionRegionWgsl } from './projection/projectionRegionWgsl.ts'
 import {

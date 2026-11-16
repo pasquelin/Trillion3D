@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { PAGE_GEOMETRY_WGSL } from '../../../../visibility/shader/pageGeometryWgsl.ts'
 import { PAGE_INFO_WGSL } from '../../../../visibility/shader/pageWgsl.ts'
-import { VSM_PROJECTION_RECORD_WGSL } from '../projection/projectionDataWgsl.ts'
+import { VSM_PROJECTION_RECORD_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 
 /**
  * A caster corner's projection on a VSM

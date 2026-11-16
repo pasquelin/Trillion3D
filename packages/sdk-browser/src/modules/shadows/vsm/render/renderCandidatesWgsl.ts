@@ -10,7 +10,7 @@ import {
   MOBILITY_HIDDEN_SHADOW,
   MOBILITY_OFFSET_SILENT,
   MOBILITY_SHADOWLESS,
-} from '../../mobilityBits.ts'
+} from '../../../../lighting/shadows/mobilityBits.ts'
 import { WPO_ROW_ALWAYS } from '../../../../visibility/types.ts'
 import { PAGE_INFO_STRUCT_WGSL } from '../../../../visibility/shader/pageWgsl.ts'
 import {
@@ -52,15 +52,15 @@ import { worldTableWgsl } from '../../../../geometry/dag/worlds/worldTable.ts'
 import { VISIBLE_LAYOUT_WGSL } from '../../../../geometry/dag/visible/layout.ts'
 import { casterReachWgsl, markReachWgsl } from '../../../../geometry/dag/placement/rootReach.ts'
 import { DAG_AXIS_SCALES_WGSL } from '../../../../geometry/dag/shader/primitiveWgsl.ts'
-import { ROOT_WORDS_WGSL } from '../../casters/rootWordsWgsl.ts'
+import { ROOT_WORDS_WGSL } from '../../../../lighting/shadows/casters/rootWordsWgsl.ts'
 import { ROOT_BOX_DOUBLES } from '../../../../placement/roots/rootWorldSends.ts'
 import { TESSELLATED_FLAGS_WGSL } from '../../../../visibility/tessellation/rowWgsl.ts'
 import { VSM_RENDER_PARAMS_WGSL } from './renderParamsWgsl.ts'
-import { LIGHTING_CHANNELS_WGSL } from '../../../lightingChannelsWgsl.ts'
-import { VSM_OVERFLOW_WGSL } from '../overflowWgsl.ts'
+import { LIGHTING_CHANNELS_WGSL } from '../../../../lighting/lightingChannelsWgsl.ts'
+import { VSM_OVERFLOW_WGSL } from '../../../../lighting/shadows/vsm/overflowWgsl.ts'
 
 /** THE SHADOW RASTER'S CASTER CANDIDATES (`renderCullWgsl.ts`): one thread a page the shadow
- *  views' descent listed (`../traversal/traversalWgsl.ts`) — an instance, a (placement, page)
+ *  views' descent listed (`../../../../lighting/shadows/vsm/traversal/traversalWgsl.ts`) — an instance, a (placement, page)
  *  pair —, every resident cluster that may cast appended with its
  *  sphere, its flags and the bounds and errors each map judges its level of detail by, whatever the
  *  frustum and the pyramid of the main view say of it: each map view selects its own cut
@@ -72,7 +72,7 @@ export const VSM_RENDER_WORLD_GROUP = 1
 /** Group 1's bindings: the cut's cold words, its frame words, the words of the main view's filter,
  *  its clusters' hot records, its placements' worlds and the poses the previous image drew them at
  *  (`../../../../geometry/dag/previousPoses.ts`), and the shadow views' descent's flags, which hold
- *  the pages it listed (`../traversal/traversalWgsl.ts`). */
+ *  the pages it listed (`../../../../lighting/shadows/vsm/traversal/traversalWgsl.ts`). */
 const VSM_RENDER_WORLD_BINDING = {
   cold: 0,
   frames: 1,
@@ -90,14 +90,14 @@ const B = VSM_RENDER_WORLD_BINDING
  *  (`../../../../placement/rows/rowSphere.ts`). This kernel's sphere is its own: its centre is a
  *  single-precision product beside the exact translation, `CENTRE_ERROR` of the products'
  *  magnitudes added for it, where the CPU's centre is a double (its change box,
- *  `../../casters/clusterSphere.ts`, is the only reader of that formula). The box takes the same
+ *  `../../../../lighting/shadows/casters/clusterSphere.ts`, is the only reader of that formula). The box takes the same
  *  growth and margin (`casterSphere`). */
 const SPHERE_GROWTH = 1 + 2 ** -21
 const SPHERE_MARGIN = 2 ** -20
 const CENTRE_ERROR = 2 ** -21
 
 /** The world sphere and the world box of a box of a placement (\`casterSphere\`): the casters'
- *  (\`vsmRenderCaster\`) and the shadow views' descent's (\`../traversal/traversalWgsl.ts\`), over the
+ *  (\`vsmRenderCaster\`) and the shadow views' descent's (\`../../../../lighting/shadows/vsm/traversal/traversalWgsl.ts\`), over the
  *  worlds table its program binds as \`worlds\`. */
 export const VSM_CASTER_SPHERE_WGSL = wgslBlock(
   'VSM_CASTER_SPHERE_WGSL',
@@ -175,7 +175,7 @@ fn casterSphere(w:u32,lo:vec3f,hi:vec3f,reach:f32,high:ptr<function,vec4f>,low:p
  *  whether the placement's linear part stood still (`vsmRenderPrevStill`) and the half axes of the
  *  box under that pose (`vsmRenderPrevAxes`), over the placements' previous
  *  poses its program binds as `previous`: the casters' (`vsmRenderCaster`) and the shadow views'
- *  descent's (`../traversal/traversalWgsl.ts`). */
+ *  descent's (`../../../../lighting/shadows/vsm/traversal/traversalWgsl.ts`). */
 export const VSM_PREV_SHIFT_WGSL = wgslBlock(
   'VSM_PREV_SHIFT_WGSL',
   [dAdd, dSub, fromF32, doubleAsSingle, VSM_CASTER_SPHERE_WGSL],
@@ -450,7 +450,7 @@ fn vsmRenderEdge(n:u32,flags:u32,stretch:f32)->f32{
  return edges[n]*stretch;
 }
 /** The caster of packed page \`i\` of placement \`w\`, a resident page the shadow views' descent
- *  listed (\`../traversal/traversalWgsl.ts\`), if it may cast — whatever level
+ *  listed (\`../../../../lighting/shadows/vsm/traversal/traversalWgsl.ts\`), if it may cast — whatever level
  *  of detail a map takes of it, which each map judges (\`vsmRenderLodAt\`) —, the world's switch,
  *  the main view's filter and the draw distances, and the candidate appended with its sphere, the
  *  half axes of its box, its corners, its flags, and its group's and its parent's bounds and errors

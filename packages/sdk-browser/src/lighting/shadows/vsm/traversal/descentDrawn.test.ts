@@ -1,5 +1,5 @@
 // What the shadow views' descent asks of a node before it opens it (`descentDrawnWgsl.ts`,
-// `vsmDescentNotDrawn`) is what the cull asks of each cluster under it (`../render/renderCullWgsl.ts`):
+// `vsmDescentNotDrawn`) is what the cull asks of each cluster under it (`../../../../modules/shadows/vsm/render/renderCullWgsl.ts`):
 // in the dynamic layer, the clip depths within the map's dynamic depth range; on a page to draw of the
 // layer, over a receiver of the map's cover where the layer is not the static one. The node's box
 // holds its clusters' boxes (so its clip depths reach as far as theirs, and its pixels cover their

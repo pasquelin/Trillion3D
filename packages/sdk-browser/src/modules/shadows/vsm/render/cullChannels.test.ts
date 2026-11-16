@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { vsmRenderCullWgsl } from './renderCullWgsl.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 
 const CULL = vsmRenderCullWgsl(SUNS_LAYOUT)
 

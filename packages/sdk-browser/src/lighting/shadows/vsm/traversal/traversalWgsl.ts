@@ -62,7 +62,7 @@
  * A kept leaf asks for its pages in each view that keeps it (`depositLeaf`, `requestPage`, the
  * shadow views' priority word, `vsmDescentPriority`, at the category the reference gives them),
  * and lists its resident pages once, whichever views keep it (`candAppend`): the casters' kernel
- * builds them (`../render/renderCandidatesWgsl.ts`; the post pass's, behind the main pass's) and the
+ * builds them (`../../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts`; the post pass's, behind the main pass's) and the
  * cull judges each against every map of the view pass, its level of detail its own.
  *
  * What the casters' kernel tests of an object — the main view's filter, its draw distances, its
@@ -143,12 +143,12 @@ import { VSM_HANDLE_WGSL } from '../pageTableWgsl.ts'
 import { VSM_PROJECTION_DATA_READ_WGSL } from '../projection/projectionDataWgsl.ts'
 import { type VsmBindingSpec, vsmBindingsWgsl } from '../resources.ts'
 import type { VsmLayout } from '../layout.ts'
-import { VSM_RENDER_PARAMS_WGSL } from '../render/renderParamsWgsl.ts'
-import { vsmRenderOverlapBlock } from '../render/renderOverlapWgsl.ts'
-import { vsmCasterLayerBlock, VSM_RENDER_EDGE_SCALE_WGSL } from '../render/renderCullWgsl.ts'
-import { VSM_CASTER_SPHERE_WGSL, VSM_PREV_SHIFT_WGSL } from '../render/renderCandidatesWgsl.ts'
+import { VSM_RENDER_PARAMS_WGSL } from '../../../../modules/shadows/vsm/render/renderParamsWgsl.ts'
+import { vsmRenderOverlapBlock } from '../../../../modules/shadows/vsm/render/renderOverlapWgsl.ts'
+import { vsmCasterLayerBlock, VSM_RENDER_EDGE_SCALE_WGSL } from '../../../../modules/shadows/vsm/render/renderCullWgsl.ts'
+import { VSM_CASTER_SPHERE_WGSL, VSM_PREV_SHIFT_WGSL } from '../../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts'
 import { VSM_OCCLUSION_TEST_WGSL } from '../occlusion/occlusionTestWgsl.ts'
-import { VSM_RENDER_MAP_VIEW_WGSL } from '../render/renderViewsWgsl.ts'
+import { VSM_RENDER_MAP_VIEW_WGSL } from '../../../../modules/shadows/vsm/render/renderViewsWgsl.ts'
 import { descentDrawnText } from './descentDrawnWgsl.ts'
 
 /** The shadow views' descent (`../../../../geometry/dag/shader/descentShape.ts`). */

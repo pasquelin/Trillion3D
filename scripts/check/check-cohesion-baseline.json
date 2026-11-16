@@ -384,7 +384,7 @@
     "reason": "A shader assembled in one piece: the scene trace's culling of the placements in one program text (its constants, the tests of a primitive and of an instance, the box kept, the kernel), in the order a placement is judged; a session that draws copies changes a few words of two of its functions, the copy's own test a block of its own, and a piece apart would only cut one program's text in two."
   },
   {
-    "function": "packages/sdk-browser/src/lighting/shadows/vsm/render/renderCandidatesWgsl.ts::vsmRenderCastersWgsl",
+    "function": "packages/sdk-browser/src/modules/shadows/vsm/render/renderCandidatesWgsl.ts::vsmRenderCastersWgsl",
     "lines": 215,
     "complexity": 4,
     "reason": "A shader assembled in one piece: the shadow maps' casters' candidates in one block text (the records it binds, a caster's object, instance and edge, and `vsmRenderCaster`, which judges a page and keeps a skin's cluster's tight box beside it), its functions sharing the bindings it declares; a session that draws copies changes one expression of it, the copy's centre a block of its own as a skin's tight box is (`vsmTightBox`, its test the one line `tightText` writes), and a piece apart would only cut one program's text in two."

@@ -1,11 +1,11 @@
 /**
  * THE RASTER'S LISTS (`renderPass.ts`): their growth — the engine's one rule (`sizedBuffer`). Their
  * sizes for a frame and the bytes their growth asks of the device ledger are read where they take no
- * pass (`../bytes/renderBytes.ts`).
+ * pass (`../../../../lighting/shadows/vsm/bytes/renderBytes.ts`).
  */
 import { sizedBuffer } from '../../../../gpu/core/sizedBuffer.ts'
-import { VSM_RENDER_RECORD_BYTES } from '../constants.ts'
-import { LIST_FLOOR, type VsmListName, type VsmListSizes } from '../bytes/renderBytes.ts'
+import { VSM_RENDER_RECORD_BYTES } from '../../../../lighting/shadows/vsm/constants.ts'
+import { LIST_FLOOR, type VsmListName, type VsmListSizes } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import type { VsmRenderContext } from './renderPipes.ts'
 
 /** The records the held list of `ctx` holds: what a frame keeps when the room refuses its growth. */

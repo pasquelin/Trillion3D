@@ -54,17 +54,17 @@ import {
   materialDeclarations,
   SHADOW_COLOR_SAMPLE_WGSL,
 } from '../../../../materials/virtual/wgsl.ts'
-import { DRAW_BIAS_CLIP_WGSL } from '../../../../modules/shadows/classic/atlas/atlasTileWgsl.ts'
-import { VSM_CONSTANTS_WGSL, VSM_PAGE_TEXELS } from '../constants.ts'
-import { VSM_PAGE_ADDRESS_WGSL } from '../pageTableWgsl.ts'
-import { VSM_PROJECTION_DATA_WGSL } from '../projection/projectionDataWgsl.ts'
-import { type VsmBindingSpec, vsmBindingsWgsl } from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
+import { DRAW_BIAS_CLIP_WGSL } from '../../classic/atlas/atlasTileWgsl.ts'
+import { VSM_CONSTANTS_WGSL, VSM_PAGE_TEXELS } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_PAGE_ADDRESS_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import { VSM_PROJECTION_DATA_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
+import { type VsmBindingSpec, vsmBindingsWgsl } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { NO_MASKS, maskKnowsPixel, type MaskSet } from '../../../../materials/graph/maskProgram.ts'
 import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
 import { wpoGraphWgsl } from '../../../../visibility/shader/wpoGraphWgsl.ts'
 import { VSM_RENDER_RECORD_WGSL } from './renderParamsWgsl.ts'
-import { VSM_RENDER_WINDOW_PAGES, VSM_RENDER_WINDOW_PAGES_SOFTWARE } from '../bytes/renderBytes.ts'
+import { VSM_RENDER_WINDOW_PAGES, VSM_RENDER_WINDOW_PAGES_SOFTWARE } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 
 /** Group 1 of the raster: projection data (vertex) at 1, the pool (fragment, atomic) from 2, the
  *  page table (fragment) after it, the uniforms (both stages) last. */

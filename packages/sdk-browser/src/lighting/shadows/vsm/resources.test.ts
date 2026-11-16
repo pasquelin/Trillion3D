@@ -21,13 +21,13 @@ import {
 import { vsmPageManagementKernels } from './pageManagementWgsl.ts'
 import { vsmPhysicalPageKernels } from './physicalPagesWgsl.ts'
 import { VSM_PROJECTION_VSM_SPECS } from './projection/projectionWgsl.ts'
-import { VSM_RENDER_CULL_SPECS } from './render/renderCullWgsl.ts'
-import { VSM_RENDER_BIN_SPECS } from './render/renderBinWgsl.ts'
+import { VSM_RENDER_CULL_SPECS } from '../../../modules/shadows/vsm/render/renderCullWgsl.ts'
+import { VSM_RENDER_BIN_SPECS } from '../../../modules/shadows/vsm/render/renderBinWgsl.ts'
 import {
   VSM_RENDER_RASTER_FRAGMENT_SPECS,
   VSM_RENDER_RASTER_SHARED_SPECS,
   VSM_RENDER_RASTER_VERTEX_SPECS,
-} from './render/renderRasterWgsl.ts'
+} from '../../../modules/shadows/vsm/render/renderRasterWgsl.ts'
 import { SHADOW_POOL_BYTES } from '../../../session/memory/shadowBudgetBytes.ts'
 import { vsmLayout, type VsmResourceOptions } from './layout.ts'
 import { vsmResourceBytes } from './layoutBytes.ts'

@@ -6,7 +6,7 @@ import { f32Bits } from '../../../../../../math/src/float/bits.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 import { vsmRenderCullWgsl } from './renderCullWgsl.ts'
 
 export const CULL = vsmRenderCullWgsl(SUNS_LAYOUT)

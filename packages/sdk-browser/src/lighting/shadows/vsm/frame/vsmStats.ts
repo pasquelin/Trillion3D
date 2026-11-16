@@ -15,7 +15,7 @@ import { passWindowMs } from '../../../../diagnostic/time/gpu/spans.ts'
 import type { EngineVsm } from './engineVsm.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { heldMaskBytes } from './vsmMask.ts'
-import type { VsmRenderStats } from '../render/renderPass.ts'
+import type { VsmRenderStats } from '../../../../modules/shadows/vsm/render/renderPass.ts'
 import {
   vsmHairProjectionBytes,
   vsmProjectionHeldBytes,

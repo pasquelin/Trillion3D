@@ -7,17 +7,17 @@ import {
   VSM_CASTER_BOX_CULL_WGSL,
   VSM_OFFSET_GROWS_WGSL,
   VSM_VIEW_LENS_WGSL,
-} from '../invalidation/boxCullWgsl.ts'
-import { VSM_CONSTANTS_WGSL } from '../constants.ts'
-import { VSM_PAGE_MARKS_GATHER_WGSL } from '../pageGatherWgsl.ts'
-import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_PAGE_LOOKUP_WGSL } from '../pageTableWgsl.ts'
-import { prefilteredDeps } from '../prefilteredWgsl.ts'
+} from '../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
+import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_PAGE_MARKS_GATHER_WGSL } from '../../../../lighting/shadows/vsm/pageGatherWgsl.ts'
+import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_PAGE_LOOKUP_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import { prefilteredDeps } from '../../../../lighting/shadows/vsm/prefilteredWgsl.ts'
 import {
   VSM_PROJECTION_DATA_READ_WGSL,
   VSM_PROJECTION_DATA_WGSL,
-} from '../projection/projectionDataWgsl.ts'
-import { type VsmBindingSpec, vsmBindingsWgsl } from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
+} from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
+import { type VsmBindingSpec, vsmBindingsWgsl } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, wgslVariants } from '../../../../../../math/src/wgsl/decl.ts'
 import {
@@ -26,13 +26,13 @@ import {
   VSM_RENDER_RECORD_WGSL,
 } from './renderParamsWgsl.ts'
 import { vsmRenderOverlapBlock } from './renderOverlapWgsl.ts'
-import { VSM_OCCLUSION_TEST_WGSL } from '../occlusion/occlusionTestWgsl.ts'
-import { LIGHTING_CHANNELS_WGSL } from '../../../lightingChannelsWgsl.ts'
+import { VSM_OCCLUSION_TEST_WGSL } from '../../../../lighting/shadows/vsm/occlusion/occlusionTestWgsl.ts'
+import { LIGHTING_CHANNELS_WGSL } from '../../../../lighting/lightingChannelsWgsl.ts'
 
 /**
  * THE SHADOW RASTER'S CULL: every caster the candidates list (`renderCandidatesWgsl.ts`) against
  * every map of the view pass, in one dispatch. The page overlap and page cache it reads
- * live in `renderOverlapWgsl.ts`, the box cull in `../invalidation/boxCullWgsl.ts`, the bin that
+ * live in `renderOverlapWgsl.ts`, the box cull in `../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts`, the bin that
  * follows in `renderBinWgsl.ts`.
  *
  * A thread a (caster, listed map): the lighting channels the two share (a caster in none of the
@@ -51,7 +51,7 @@ import { LIGHTING_CHANNELS_WGSL } from '../../../lightingChannelsWgsl.ts'
  * their level; otherwise the bin that follows marks the pages of the record's rect (`renderBinWgsl.ts`).
  * The raster draws the record's rect in the pages to draw (`vsmRenderPoolTexel`).
  *
- * With the occlusion culling (`../occlusion/occlusionTestWgsl.ts`), the cull runs twice a view pass. The first
+ * With the occlusion culling (`../../../../lighting/shadows/vsm/occlusion/occlusionTestWgsl.ts`), the cull runs twice a view pass. The first
  * (`vsmRenderCullFirst`) tests each mip view that overlaps a page to draw against the previous
  * frame's pyramid: a caster hidden there emits nothing, marks nothing, and is held back — the
  * candidate, the view and the mip — from the end of the list (`vsmRenderHold`). The second
@@ -59,7 +59,7 @@ import { LIGHTING_CHANNELS_WGSL } from '../../../lightingChannelsWgsl.ts'
  * thread a record held back, culls that view and mip again — its level of detail as the first chose
  * it —, tests it against this frame's pyramid and emits it where visible. The post cull
  * (`vsmRenderCullPost`) does the same for the casters the descent found behind the nodes the
- * previous pyramid hid (`../traversal/`), a thread a caster and a listed light: their level of
+ * previous pyramid hid (`../../../../lighting/shadows/vsm/traversal/`), a thread a caster and a listed light: their level of
  * detail chosen here, each mip view tested against this frame's pyramid. Without a previous
  * pyramid, one cull with no test (`vsmRenderCull`).
  *
@@ -123,7 +123,7 @@ fn vsmMarkDrawnPage(page:VsmTableEntry,markBits:u32){
 )
 
 /** The edge scale and the error comparison of a map's mip view, as the camera's cut makes them (`edgeScalesAt`, `errorShows`): multiplied out, no division. The cull's
- *  level of detail and raster choice and the shadow views' descent's (`../traversal/traversalWgsl.ts`). */
+ *  level of detail and raster choice and the shadow views' descent's (`../../../../lighting/shadows/vsm/traversal/traversalWgsl.ts`). */
 export const VSM_RENDER_EDGE_SCALE_WGSL = wgslBlock(
   'VSM_RENDER_EDGE_SCALE_WGSL',
   [DAG_EDGE_SCALES_WGSL, VSM_VIEW_LENS_WGSL],
@@ -170,7 +170,7 @@ fn vsmCasterMarkMask(layer:VsmCasterLayer,cull:VsmBoxInView,pd:VsmProjectionData
 
 /**
  * The layer a caster draws into in a map, the cache-as-static decision made for it (the cull's,
- * \`vsmRenderCullViews\`, and the shadow views' descent's, \`../traversal/traversalWgsl.ts\`): the static layer where the map
+ * \`vsmRenderCullViews\`, and the shadow views' descent's, \`../../../../lighting/shadows/vsm/traversal/traversalWgsl.ts\`): the static layer where the map
  * is cached and the caster is neither dynamic (\`dynamicCaster\`) nor cached as dynamic in the map's view (\`viewBits\` bit
  * \`viewSlot\`), else the dynamic one; one in the static layer whose cache state turned this frame (bit 16 + \`viewSlot\`)
  * draws into every wanted page. With the marks of the pages it draws into, and the two tests the layer
@@ -604,7 +604,7 @@ fn vsmRenderCullCandidate(wid:vec3u,nwg:vec3u,lane:u32,kind:u32){
  *
  * `marks`: the cull marks the pages it emits drawn (`vsmCullMarks`).
  *
- * `throttled` (the compute throttle is on this frame, `../throttle.ts`): the program also counts, in
+ * `throttled` (the compute throttle is on this frame, `../../../../lighting/shadows/vsm/throttle.ts`): the program also counts, in
  * the counters past the frame's own, the clusters it draws in each map (`cullCountedText`); the
  * program without it is the one every frame ran before the throttle.
  *

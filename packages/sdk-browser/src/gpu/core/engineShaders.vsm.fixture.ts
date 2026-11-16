@@ -33,17 +33,17 @@ import {
   vsmLocalsProjectionWgsl,
   vsmSunsProjectionWgsl,
 } from '../../lighting/shadows/vsm/projection/projectionWgsl.ts'
-import { vsmRenderCullWgsl } from '../../lighting/shadows/vsm/render/renderCullWgsl.ts'
-import { vsmRenderViewsWgsl } from '../../lighting/shadows/vsm/render/renderViewsWgsl.ts'
-import { VSM_RENDER_ARGS_WGSL } from '../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
+import { vsmRenderCullWgsl } from '../../modules/shadows/vsm/render/renderCullWgsl.ts'
+import { vsmRenderViewsWgsl } from '../../modules/shadows/vsm/render/renderViewsWgsl.ts'
+import { VSM_RENDER_ARGS_WGSL } from '../../modules/shadows/vsm/render/renderParamsWgsl.ts'
 import {
   vsmRenderCandidatesWgsl,
   vsmRenderCastersDoneWgsl,
-} from '../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
-import { vsmRenderBinWgsl } from '../../lighting/shadows/vsm/render/renderBinWgsl.ts'
-import { vsmRenderRasterWgsl } from '../../lighting/shadows/vsm/render/renderRasterWgsl.ts'
-import { vsmRenderVoxelWgsl } from '../../lighting/shadows/vsm/render/renderVoxelWgsl.ts'
-import { vsmRenderSoftwareWgsl } from '../../lighting/shadows/vsm/render/renderSoftwareWgsl.ts'
+} from '../../modules/shadows/vsm/render/renderCandidatesWgsl.ts'
+import { vsmRenderBinWgsl } from '../../modules/shadows/vsm/render/renderBinWgsl.ts'
+import { vsmRenderRasterWgsl } from '../../modules/shadows/vsm/render/renderRasterWgsl.ts'
+import { vsmRenderVoxelWgsl } from '../../modules/shadows/vsm/render/renderVoxelWgsl.ts'
+import { vsmRenderSoftwareWgsl } from '../../modules/shadows/vsm/render/renderSoftwareWgsl.ts'
 import { vsmDescentWgsl } from '../../lighting/shadows/vsm/traversal/traversalWgsl.ts'
 import {
   vsmTessArgsSource,

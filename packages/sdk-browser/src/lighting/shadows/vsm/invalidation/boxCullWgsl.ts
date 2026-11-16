@@ -168,7 +168,7 @@ fn vsmCasterPastRange(center:vec3f,a0:vec3f,a1:vec3f,a2:vec3f,range:f32)->bool{
 
 /**
  * The cull of a box and of its pages that the cache invalidation (`../invalidationWgsl.ts`) and the
- * render cull (`../render/renderCullWgsl.ts`) share: the frustum cull of a box given in clip space, its rect
+ * render cull (`../../../../modules/shadows/vsm/render/renderCullWgsl.ts`) share: the frustum cull of a box given in clip space, its rect
  * in pixels, the mip level covering a rect, the flags of a page rect and their mask test, the
  * clip-space radius of a bounding sphere and the fine-caster threshold, and whether any valid page
  * overlaps a page rect.
