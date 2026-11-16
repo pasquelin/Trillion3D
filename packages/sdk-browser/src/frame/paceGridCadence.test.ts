@@ -1,13 +1,15 @@
 // The pace's cadence played through the loop on the grid's display and queue (`paceGrid.fixture.ts`):
 // a device time is begun and shown every N refreshes, N the fewest whole refreshes every image fits,
-// read high behind the runs before it — never two and three in turn —; a cost that steps down turns it once; one slow image moves the phase of those after it
-// by the refreshes it is late, once; a cadence whose frames come late though the costs read that it
-// holds is refused on that reading, never tried again on it.
+// read high behind the runs before it — never two and three in turn —; a cost that steps down turns
+// it once; one slow image moves the phase of those after it by the refreshes it is late, once; a
+// cadence whose frames come late though the costs read that it holds is refused, and tried again at
+// waits that double.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { play } from './paceGrid.fixture.ts'
 import { createStage, type Load } from './paceGridStage.fixture.ts'
 import { display, type Shot } from './paceGridQueue.fixture.ts'
+import { SAMPLE_MS } from './framePaceWindow.ts'
 
 /** The script before each frame's submit, ms: the measured charts'. */
 const CPU_MS = 2.2
@@ -121,10 +123,47 @@ test('one slow image costs one longer interval, longer by the refreshes it is sh
   }
 })
 
-test('a cadence whose frames come late though the costs read that it holds is left for the one that held, and never tried again on the same costs: 14.5 ms timed, 4 more untimed, at 120 Hz', async () => {
+test('a schedule whose images end past their refresh while its interval holds keeps its cadence, each image a refresh later: 19 to 21 ms timed and 2.5 untimed behind 2.2 ms of script at 120 Hz, never two frames in a row four refreshes apart', async () => {
+  // Three refreshes, each image three on, hold the timed costs with the margin; 2.5 ms no timer
+  // reads end a third of the images past their refresh — late frames, though 23.75 ms a frame
+  // keeps the device within three refreshes. Refused, each image four on holds them at three; tried
+  // again, a miss at a time, never two in a row: the costlier third of the images is never two in
+  // a row. The next cadence, four refreshes for two seconds, is never taken.
+  const load: Load = { ...between(19, 21), untimed: 2.5 },
+    { shots } = await play(await createStage(), display(120, END_S), load),
+    { begun } = gaps(shots, 3000)
+  assert.ok(
+    begun.every((by) => by === 3 || by === 4),
+    begun.join(''),
+  )
+  const twice = begun.slice(1).filter((by, j) => by === 4 && begun[j] === 4).length
+  assert.equal(twice, 0, begun.join(''))
+})
+
+test('a cadence whose frames come late though the costs read that it holds is left for the one that held, and tried again at waits that double: 14.5 ms timed, 4 more untimed, at 120 Hz', async () => {
+  // Every second refresh, each image a refresh later, holds 14.5 ms behind 2.2 ms of script; the
+  // 4 ms no timer reads make 18.75 ms a frame on the device with its present, past two refreshes:
+  // its frames come late, it is refused for every third, and tried again a window on, then two,
+  // then four — at 0.1 s, about 4 s and about 8.5 s, the next past the run's 12 s.
   const load: Load = { ...steady(14.5), untimed: 4 },
     { shots } = await play(await createStage(), display(120, END_S), load),
-    { begun, shown } = gaps(shots)
-  assert.deepEqual(new Set(begun), new Set([3]), `begun ${begun.join('')}`)
-  assert.deepEqual(new Set(shown), new Set([3]), `shown ${shown.join('')}`)
+    begun = shots.filter((shot) => shot.at >= 500),
+    steps = begun.slice(1).map((shot, j) => ({ at: shot.at, by: shot.k - begun[j].k }))
+  // A frame begun after a miss of a refresh at two: three refreshes after the last, never four.
+  assert.deepEqual(new Set(steps.map(({ by }) => by)), new Set([2, 3]))
+  // The tries at two: frames begun two refreshes after the last, a second apart at most.
+  const tries: { start: number; end: number }[] = []
+  for (const { at, by } of steps) {
+    const last = tries.at(-1)
+    if (by !== 2) continue
+    if (last && at - last.end < 1000) last.end = at
+    else tries.push({ start: at, end: at })
+  }
+  const said = tries.map(({ start, end }) => `${Math.round(start)}-${Math.round(end)}`).join(' ')
+  assert.equal(tries.length, 3, said)
+  for (let n = 1; n < tries.length; n++)
+    assert.ok(
+      tries[n].start - tries[n - 1].end >= SAMPLE_MS * 2 ** (n - 1),
+      `try ${n + 1}: ${said}`,
+    )
 })

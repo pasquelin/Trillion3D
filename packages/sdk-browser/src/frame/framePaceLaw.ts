@@ -19,9 +19,9 @@ const lacks = (room: number, need: number) => room + ROUNDING_MS < need
  *  refresh of latency for a whole refresh fewer between images, which is always more than this. */
 const LATER_GAIN = 1.03
 /** The images a second an earlier delay must show over the schedule in force for the pace to turn
- *  down to it while the costs move (`framePaceJudge.ts` `turned`): a refresh fewer between images. Under
- *  it, a refresh of latency its only gain, the pace waits for costs that hold. Only that turn asks
- *  it: `better` takes an earlier delay for as many images. */
+ *  down to it while the costs move (`framePaceTurn.ts` `turned`): a refresh fewer between images.
+ *  Under it, a refresh of latency its only gain, the pace waits for costs that hold. Only that turn
+ *  asks it: `better` takes an earlier delay for as many images. */
 export const EARLIER_GAIN = 1.01
 
 /** Frames begun `spacing` whole refreshes apart, each image shown `spacing` refreshes after its
@@ -160,6 +160,13 @@ export function stay(
   out.late = out.spacing < delay
   return out
 }
+
+/** Whether `a` asks as much of the device as `b` at least: its frames begun no further apart
+ *  and, at the same cadence, each image shown no later — no image given more time. A schedule
+ *  refused, and every one as tight, is not taken while its wait runs (`framePaceJudge.ts`
+ *  `refuse`). */
+export const asTight = (a: Schedule, b: Schedule) =>
+  a.spacing < b.spacing || (a.spacing === b.spacing && delayOf(a) <= delayOf(b))
 
 /** Whether `next` is a better schedule than `now`: at one delay, more images; a later delay,
  *  `LATER_GAIN` more at least; an earlier one, as many at least — a refresh of latency saved, no
