@@ -185,6 +185,9 @@ export function writeSubject(
   out[at + 27] = p.invFadeLength
 }
 
+/** The image's depth terms a draw's uniform takes (`capsuleDepthTerms`), written over at each. */
+const depthTerms: [number, number, number] = [0, 0, 0]
+
 /**
  * @internal Writes the uniform of a draw (`OBJECT_SHADOW_PARAM_FLOATS` floats) at `at`. The words the program does not read (the camera matrix's position, the viewport's
  * corner, the depth terms' fourth) are not written: zero in a buffer this alone fills, the 1 of the matrix's corner excepted.
@@ -203,7 +206,7 @@ export function writeParams(
   out[at + 31] = 1
   out[at + 34] = image.view[0]
   out[at + 35] = image.view[1]
-  const terms = capsuleDepthTerms(image)
+  const terms = capsuleDepthTerms(image, depthTerms)
   out[at + 36] = terms[0]
   out[at + 37] = terms[1]
   out[at + 38] = terms[2]
