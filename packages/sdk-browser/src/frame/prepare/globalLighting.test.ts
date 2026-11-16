@@ -104,6 +104,8 @@ function skyFollowed() {
     bounce: { sunColour: 0, skyColour: 0, historyLost: false, skyEpoch: 0 },
     context: {},
     lights: { store: storeOf([]) },
+    // No device: before any first image, the sky shown (`skyShown`).
+    gpu: {},
   }
   let discarded = 0
   const probes = { discard: () => discarded++ }
