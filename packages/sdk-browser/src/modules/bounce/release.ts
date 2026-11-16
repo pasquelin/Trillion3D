@@ -11,7 +11,7 @@
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
-import { dropIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
+import { releaseIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
 import { dropTranslucencyCache } from '../../lighting/translucencyGi/cacheHold.ts'
 import { disposeTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
 import { releaseReservoirGather } from './reservoirGather/frame.ts'
@@ -42,13 +42,12 @@ function releaseState(
   const { probes, irradianceField, translucency } = bounce
   const held = !!(probes || bounce.pending || irradianceField || translucency)
   bounce.probes = bounce.pending = bounce.queued = undefined
-  bounce.irradianceField = bounce.translucency = undefined
+  bounce.translucency = undefined
   bounce.sceneEpoch = -1
   bounce.probesUpdated = 0
   forgetBounceRefusal(bounce)
   if (probes) retireOrDestroy(device, { destroy: probes.dispose })
-  if (irradianceField)
-    retireOrDestroy(device, { destroy: () => dropIrradianceField(irradianceField) })
+  releaseIrradianceField(bounce, device)
   if (translucency) retireOrDestroy(device, { destroy: () => dropTranslucencyCache(translucency) })
   return releaseStore(device, bounce.screen, gridCulled) || held
 }
