@@ -14,22 +14,20 @@ export const denoiseMips = (size: readonly [number, number]) =>
 
 /** The blending factors of the temporal stage, written into `out`: Eta at -1 is one just-noticeable difference, Kappa at -1 makes the weight reach zero at `DeltaE`.
  *  The error distance of a CIE 2000 difference `d` is `log2(2 + d · DN_DELTA_E_SCALE)`, summed here where it is read: a call
- *  returning it, not inlined, boxed it at each image. */
+ *  returning it, not inlined, boxed it at each image. Each factor is written into `out` in the branch that finds it: one variable
+ *  joining the setting, read untyped from the settings record, and the computed quotient boxed the quotient at each image. */
 export function blendingFactors(
   settings: PathTracingSettings,
   out = { kappa: 0, eta: 0, alpha: 0 },
 ) {
-  const eta =
-    settings.pathTracingTemporalDenoiserEta === -1
-      ? Math.log2(2 + DN_DELTA_E_SCALE)
-      : settings.pathTracingTemporalDenoiserEta
-  let kappa = settings.pathTracingTemporalDenoiserKappa
+  const eta = settings.pathTracingTemporalDenoiserEta
+  if (eta === -1) out.eta = Math.log2(2 + DN_DELTA_E_SCALE)
+  else out.eta = eta
+  const kappa = settings.pathTracingTemporalDenoiserKappa
   if (kappa === -1) {
     const deltaE = Math.max(settings.pathTracingTemporalDenoiserDeltaE, 1 + 1e-6)
-    kappa = 1 / (Math.log2(2 + deltaE * DN_DELTA_E_SCALE) - eta)
-  }
-  out.kappa = kappa
-  out.eta = eta
+    out.kappa = 1 / (Math.log2(2 + deltaE * DN_DELTA_E_SCALE) - out.eta)
+  } else out.kappa = kappa
   out.alpha = settings.pathTracingTemporalDenoiserAlpha
   return out
 }
