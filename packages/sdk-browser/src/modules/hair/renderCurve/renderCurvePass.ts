@@ -356,7 +356,8 @@ function encodeRenderCurve(
   for (const buffer of sized.buffers.cleared) encoder.clearBuffer(buffer)
   encoder.beginRenderPass(sized.clearOutput).end()
   const pass = encoder.beginComputePass(PIPELINE_PASS)
-  const run = (held.run ??= { pass, made, common, sceneDepth, scene, sized, shared: params.buffer })
+  // Made empty once with the targets, every field written below before a stage reads it.
+  const run = (held.run ??= {} as CurveRun)
   run.pass = pass
   run.made = made
   run.common = common
