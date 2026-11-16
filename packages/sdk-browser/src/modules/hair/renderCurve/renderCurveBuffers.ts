@@ -56,10 +56,10 @@ export function createRenderCurveBuffers(
     ...buffers,
     /** The buffers an image empties before it fills them. */
     cleared: [buffers.counters, buffers.instanceArgs, buffers.tileSegments, buffers.tileData],
-    destroy: () =>
-      retire(device, {
-        destroy: () => Object.values(buffers).forEach((buffer) => buffer.destroy()),
-      }),
+    // Each retired with its bytes: the image being encoded may still name it.
+    destroy() {
+      for (const buffer of Object.values(buffers)) retire(device, buffer)
+    },
   }
 }
 

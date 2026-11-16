@@ -72,13 +72,11 @@ export function createReservoirResources(
     upsampled: lightSet('upsampled', false),
     history: [lightSet('history 0', true), lightSet('history 1', true)] as const,
     filtered: lightSet('filtered', false),
+    // Each retired with its bytes: the image being encoded may still name it.
     dispose() {
-      retire(device, {
-        destroy: () => {
-          for (const buffer of [...pools, params]) buffer.destroy()
-          for (const texture of textures) texture.destroy()
-        },
-      })
+      for (const buffer of pools) retire(device, buffer)
+      retire(device, params)
+      for (const texture of textures) retire(device, texture)
     },
   }
 }
