@@ -156,12 +156,8 @@ test('the key of the whole shape tells the settings that share the kernels from 
     { screenProbes: 'high' as const },
   ])
     assert.notEqual(key(other), key({}), JSON.stringify(other))
-  // The temporal filter of the probes runs at every level that casts (the moving probes' own history, #1598): its setting is a flag.
-  assert.equal(
-    key({ screenProbeTemporalFilterProbes: true }),
-    key({}),
-    'the filter of the probes a flag',
-  )
+  // The memory of the probes' light runs wherever the history is read: a flag of the parameters, no kernel of its own.
+  assert.equal(key({ screenProbeTemporal: false }), key({}), 'the memory a flag')
   assert.equal(raysKey({ side: 8, samples: [4, 2], heightFog: false }), '8x4x2|false')
   assert.notEqual(
     raysKey({ side: 8, samples: [4, 2], heightFog: true }),
@@ -187,11 +183,8 @@ test('a view is remade for what its resources read and left be for what only the
   }
   assert.notEqual(shapeKey(kernelShapeOf(kernelsOnly)), shapeKey(kernelShapeOf(settings)))
   assert.ok(held(kernelsOnly))
-  // The radiance history of the probes is made at every level that casts (the moving probes' own, #1598): its setting is a flag.
-  assert.ok(
-    held(screenProbeSettings({ screenProbeTemporalFilterProbes: true })),
-    'the filter of the probes a flag',
-  )
+  // The radiance history of the probes is made at every level that casts: the memory is a flag.
+  assert.ok(held(screenProbeSettings({ screenProbeTemporal: false })), 'the memory a flag')
   for (const other of [
     { screenProbeGatherNumMips: 2 },
     { screenProbeExtraAmbientOcclusion: true },
