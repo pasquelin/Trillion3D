@@ -8,7 +8,7 @@ import { functionsOf } from '../../../../materials/texture/shaderRule.fixture.ts
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { VSM_TRACE_COMMON_WGSL } from './traceCommonWgsl.ts'
 import { approxDiskMap, uniformDiskConcentric } from '../../../../../../math/src/wgsl/sampling.ts'
-import { vsmSunsProjectionWgsl } from '../../../../modules/shadows/vsm/projection/projectionWgsl.ts'
+import { vsmSunsProjectionWgsl } from '../../../../modules/shadows/kit.fixture.ts'
 import { vsmLayout } from '../layout.ts'
 import { vsmSampleLightWgsl } from '../sampleLightWgsl.ts'
 import { vsmFragmentTraceWgsl } from '../../../direct/shadowTraceWgsl.ts'

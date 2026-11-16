@@ -1,5 +1,4 @@
-import type { EngineVsm } from '../../../modules/shadows/vsm/frame/engineVsm.ts'
-import type { VsmRefusal } from '../../../modules/shadows/vsm/frame/vsmGrant.ts'
+import type { EngineVsm, VsmFrameLight, VsmRefusal } from '../../../modules/shadows/engine.ts'
 import { vsmArrived, vsmUnsettled } from './vsmSettle.ts'
 import {
   createSceneLightStore,
@@ -22,7 +21,6 @@ import {
 } from '../../../lighting/shadows/casters/mobility.ts'
 import type { RootWordsSource } from '../../../lighting/shadows/casters/rootWords.ts'
 import type { CasterFeed } from '../../../lighting/shadows/casters/casterFeed.ts'
-import type { VsmFrameLight } from '../../../modules/shadows/vsm/frameSetup.ts'
 import type { CastChanges } from '../../../lighting/shadows/casters/castChanges.ts'
 import {
   createShadowMemory,

@@ -7,7 +7,7 @@
  */
 import { VSM_MIPS } from './constants.ts'
 import { VSM_DEFAULT_SHADOWS, vsmSunLevels } from './mapSettings.ts'
-import type { VsmLightAllocation } from '../../../modules/shadows/vsm/frameSetup.ts'
+import type { VsmLightAllocation } from '../../../modules/shadows/engine.ts'
 
 type LightKind = 'directional' | 'point' | 'spot' | 'rect' | (string & {})
 

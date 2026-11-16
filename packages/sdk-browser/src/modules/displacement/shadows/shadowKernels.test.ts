@@ -11,7 +11,7 @@ import { splitSource } from '../splitWgsl.ts'
 import { seedSource } from '../seedWgsl.ts'
 import { VSM_TESS_VIEW_WGSL } from './shadowViewWgsl.ts'
 import { vsmPatchSightWgsl } from './shadowSightWgsl.ts'
-import { shadowLodScale, shadowSelectionPixelError } from '../../shadows/vsm/frame/shadowLodScale.ts'
+import { shadowLodScale, shadowSelectionPixelError } from '../../shadows/kit.fixture.ts'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 
 test('the seeding lists a triangle that asks for no more than the immediate limit at once, on the window and in sight, and queues any other whole', () => {

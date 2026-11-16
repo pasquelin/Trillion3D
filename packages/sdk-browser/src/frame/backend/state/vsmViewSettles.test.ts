@@ -16,7 +16,7 @@ import {
   vsmUnsettled,
 } from './vsmSettle.ts'
 import { VIEW_ROLE } from '../../../diagnostic/why/names.ts'
-import type { VsmFramePlan } from '../../../modules/shadows/vsm/frameSetup.ts'
+import type { VsmFramePlan } from '../../../modules/shadows/engine.ts'
 
 /** A plan with maps, none drawn uncached, no distant light owed. */
 const PLAN = {

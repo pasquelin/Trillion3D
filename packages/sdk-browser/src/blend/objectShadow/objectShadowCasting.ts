@@ -1,7 +1,7 @@
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { itemNode } from '../items.ts'
 import { asksTransparentShadow } from '../../materials/surface/transparentShadow.ts'
-import type { TranslucentCaster } from '../../modules/shadows/perObject/objectShadowFeed.ts'
+import type { TranslucentCaster } from '../../modules/shadows/engine.ts'
 import type { BlendGpuItem } from '../state.ts'
 import type { TransparentTable } from '../transparent/table.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'

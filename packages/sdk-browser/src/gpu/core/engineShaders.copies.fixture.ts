@@ -10,7 +10,7 @@ import { rasterSource } from '../../visibility/raster/shader.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { decodeSource } from '../../visibility/decode/decodeWgsl.ts'
 import { sceneMaskProgramsOf } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { rayTracedProgram } from '../../modules/shadows/rayTraced/rayTracedWgsl.ts'
+import { rayTracedProgram, vsmRenderCandidatesWgsl } from '../../modules/shadows/kit.fixture.ts'
 import {
   ptFinishProgram,
   ptTraceProgram,
@@ -24,7 +24,6 @@ import { transmitWgsl } from '../../blend/transmission/transmitWgsl.ts'
 import { waterWgsl } from '../../modules/water/stage/engine.ts'
 import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
 import { treeLeavesWgsl } from '../../placement/tree/treeLeavesWgsl.ts'
-import { vsmRenderCandidatesWgsl } from '../../modules/shadows/vsm/render/renderCandidatesWgsl.ts'
 
 /** The outputs of masked foliage: its mask its copy's fade. */
 function foliageRasters() {

@@ -11,7 +11,7 @@
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { PER_LIGHT_RECORD_AT, recordOffset } from '../shadows/vsm/projection/perLightRecord.ts'
-import type { PerLightLights } from '../../modules/shadows/vsm/projection/perLightPass.ts'
+import type { PerLightLights } from '../../modules/shadows/engine.ts'
 import type { ContractKey } from './contractCuts.ts'
 import { preparedPipeline, type PreparedPipeline } from './fullscreen.ts'
 import { compiledOrSwapped, type LandingGate } from './compileLedger.ts'

@@ -9,7 +9,7 @@ import {
   vsmArrived,
   vsmUnsettled,
 } from './vsmSettle.ts'
-import type { VsmFramePlan } from '../../../modules/shadows/vsm/frameSetup.ts'
+import type { VsmFramePlan } from '../../../modules/shadows/engine.ts'
 
 /** One view's settle as the engine makes it (`createVsmViewSettles`), and the settles that land
  *  its counts (`land`) and note its frames with no map (`idle`). */
