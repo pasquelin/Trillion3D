@@ -664,6 +664,14 @@
       ]
     },
     {
+      "term": "heterogeneous",
+      "forms": [
+        ["heterogeneous", "densityVolume"],
+        ["Heterogeneous", "DensityVolume"],
+        ["HETEROGENEOUS", "DENSITY_VOLUME"]
+      ]
+    },
+    {
       "term": "local fog volume",
       "forms": [
         ["localFogVolume", "fogSphere"],

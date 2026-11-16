@@ -18,10 +18,10 @@ interface CameraMap {
 const published = viewPublished<CameraMap>()
 
 /** The map the last image of `gpu` made, none where it made none. */
-export const heterogeneousCameraOf = published.of
+export const densityVolumeCameraOf = published.of
 
 /** Gives the map of the image being drawn, or none (`undefined`). */
-export const publishHeterogeneousCamera = published.publish
+export const publishDensityVolumeCamera = published.publish
 
 /** The one-texel two-layer array a pass that reads no map binds. */
 export const cameraStandIn = oncePerSharedDevice((device: GPUDevice) =>
