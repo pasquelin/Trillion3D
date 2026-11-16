@@ -7,13 +7,17 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { AMBIENT_CUBEMAP_RULES } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
 import { writtenBytes } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { deviceOwner } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { claimGpuDevice } from '../../gpu/core/deviceOwners.ts'
+import { holdDeviceTenure } from '../../gpu/core/deviceTenure.ts'
 import { cubePeakKernel } from '../../modules/sky/skyLight/cubePeak.fixture.ts'
 import { CUBE_FILTER } from './ambientCubemapFilterText.ts'
 import {
   ambientCubemapOn,
   ambientCubemapPending,
   ambientCubemapResources,
+  ambientCubemapStandIn,
   releaseAmbientCubemap,
 } from './ambientCubemapFrame.ts'
 
@@ -126,6 +130,24 @@ test('the colour written is the tint times the intensity', async () => {
     .filter((write) => write.buffer.label === 'Trillion3D ambient cubemap colour')
     .at(-1)!
   assert.deepEqual([...colour.data], [1.5, 3, 6, 0])
+})
+
+// The stand-in a program binds where the image has no cube is the device's tenure's: every session
+// on the device binds the one, the next session after a close too, and the tenure's end destroys
+// it, never a session's close, whose sweep named it forgotten when each handle made its own.
+test("the stand-in of no cube is one in the device's tenure: every session binds it, its end destroys it", () => {
+  const gpu = fakeDevice()
+  const world = holdDeviceTenure(gpu.device)
+  const [first, second] = [0, 1].map(() => claimGpuDevice(gpu.device, deviceOwner()))
+  const standIn = ambientCubemapStandIn(first.device)
+  assert.equal(ambientCubemapStandIn(second.device), standIn, 'one for every session')
+  const labels = ['Trillion3D no ambient cubemap', 'Trillion3D no ambient cubemap colour']
+  const gone = () => labels.filter((label) => gpu.destroyed.some((made) => made.label === label))
+  first.release()
+  second.release()
+  assert.deepEqual(gone(), [], 'kept past the sessions while the world holds the device')
+  world()
+  assert.deepEqual(gone(), labels, "destroyed at the tenure's end")
 })
 
 test('a cube taken away leaves the image without the light, and the session end releases the state', async () => {
