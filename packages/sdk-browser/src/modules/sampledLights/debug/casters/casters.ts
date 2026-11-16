@@ -43,7 +43,6 @@ import {
   castersHairEntries,
   castersHairWgsl,
 } from './castersHairWgsl.ts'
-import { appendAll } from '../../../../../../math/src/sequence/lists.ts'
 
 /** The longest a ray goes, in metres. */
 const REACH = 10485.76
@@ -117,6 +116,8 @@ interface CastersState {
   readonly hairFloats: Float32Array<ArrayBuffer>
   readonly hairIdentity: ReturnType<typeof createWebgpuBindIdentity>
   hairGroup?: GPUBindGroup
+  /** What an image's casters hand the views, written over at each image (`encodeCasters`). */
+  readonly traced: { hits: GPUTextureView; hair: GPUTextureView | undefined }
 }
 const states = new WeakMap<WebgpuPagesRuntime, CastersState>()
 
@@ -134,6 +135,7 @@ function stateOf(rt: WebgpuPagesRuntime) {
       floats: new Float32Array(words.buffer),
       identity: createWebgpuBindIdentity(),
       skyIdentity: createWebgpuBindIdentity(),
+      traced: { hits: undefined as never, hair: undefined },
     }
     states.set(rt, state)
   }
@@ -148,9 +150,14 @@ function skyGroupOf(
   state: CastersState,
 ) {
   const sky = skyLightReadOf(rt)
+  // Written by place, the list's length kept: nothing made an image.
   const skyNext = state.skyIdentity.next
-  skyNext.length = 0
-  skyNext.push(kit.sky, sky.cube, sky.sampler, sky.harmonics, sky.params)
+  skyNext[0] = kit.sky
+  skyNext[1] = sky.cube
+  skyNext[2] = sky.sampler
+  skyNext[3] = sky.harmonics
+  skyNext[4] = sky.params
+  skyNext.length = 5
   if (state.skyIdentity.moved())
     state.skyGroup = device.createBindGroup({
       label: 'Trillion3D sampled casters sky light',
@@ -225,12 +232,20 @@ export function encodeCasters(
   })
   if (!state.hits) return undefined
   const params = writeParams(rt, device, state, size, tone.baked)
+  // Written by place, the tone's resources past its first read in place: nothing made an image.
   const { next } = state.identity
   const { nodes, frames, worlds, tree } = rays.views
-  next.length = 0
-  next.push(kit.layout, params, state.hits.view, deferred.uniform)
-  appendAll(next, tone.resources.slice(1))
-  next.push(nodes, frames, worlds, tree)
+  let at = 0
+  next[at++] = kit.layout
+  next[at++] = params
+  next[at++] = state.hits.view
+  next[at++] = deferred.uniform
+  for (let k = 1; k < tone.resources.length; k++) next[at++] = tone.resources[k]
+  next[at++] = nodes
+  next[at++] = frames
+  next[at++] = worlds
+  next[at++] = tree
+  next.length = at
   if (state.identity.moved())
     state.group = device.createBindGroup({
       label: 'Trillion3D sampled casters',
@@ -254,10 +269,10 @@ export function encodeCasters(
   pass.setBindGroup(CASTERS_SKY.group, skyGroup)
   pass.dispatchWorkgroups(ceilDiv(size[0], CASTERS_GROUP), ceilDiv(size[1], CASTERS_GROUP))
   pass.end()
-  return {
-    hits: state.hits.view,
-    hair: encodeCastersHair(rt, device, encoder, kit, state, deferred.uniform, size),
-  }
+  const { traced } = state
+  traced.hits = state.hits.view
+  traced.hair = encodeCastersHair(rt, device, encoder, kit, state, deferred.uniform, size)
+  return traced
 }
 
 /**
@@ -306,17 +321,15 @@ function encodeCastersHair(
   device.queue.writeBuffer(state.hairParams, 0, words)
   const { set } = voxels
   const { next } = state.hairIdentity
-  next.length = 0
-  next.push(
-    kit.hairLayout,
-    set.paramsBuffer,
-    set.nodes,
-    set.pageIndex,
-    set.voxels,
-    state.hairParams,
-    view,
-    state.hair.view,
-  )
+  next[0] = kit.hairLayout
+  next[1] = set.paramsBuffer
+  next[2] = set.nodes
+  next[3] = set.pageIndex
+  next[4] = set.voxels
+  next[5] = state.hairParams
+  next[6] = view
+  next[7] = state.hair.view
+  next.length = 8
   if (state.hairIdentity.moved())
     state.hairGroup = device.createBindGroup({
       label: 'Trillion3D sampled casters hair',
