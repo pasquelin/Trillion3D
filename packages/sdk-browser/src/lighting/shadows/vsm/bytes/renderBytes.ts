@@ -2,7 +2,7 @@
  * THE BYTES THE SHADOW RASTER'S LISTS TAKE on a device: the numbers its parameters, counters,
  * tiers, bins and indirect arguments are laid by, its view passes' parameter slots, its dummy
  * target, its lists' sizes and their growth. The raster's programs and passes read them here
- * (`../render/`), and the GPU memory plan funds a set by them (`../frame/vsmBeside.ts`) without
+ * (`../../../../modules/shadows/vsm/render/`), and the GPU memory plan funds a set by them (`../frame/vsmBeside.ts`) without
  * loading a pass or a program text.
  */
 import { grownLength } from '../../../../../../math/src/sequence/resized.ts'
@@ -179,10 +179,10 @@ export const vsmSoftwareOverdraw = (device: Pick<GPUDevice, 'limits'>, overdraw:
  * `hardwareEdge`, the edge in a map's pixels past which a cluster is the hardware raster's
  * (`hardwareRasterEdgePixels`, the camera's rule), zero where the software raster is off
  * (`softwareRaster`): every cluster is then the hardware raster's; `viewCap`, the views the shadow
- * views' descent lists at most, a view a map and a mip of it (`../traversal/`).
+ * views' descent lists at most, a view a map and a mip of it (`../../../../modules/shadows/vsm/traversal/`).
  *
  * The candidates read the rest: `listedBase`, the word of the shadow views' descent's flags its
- * listed pages start at (`../traversal/`), which they run a thread each over; `casterCap`, the
+ * listed pages start at (`../../../../modules/shadows/vsm/traversal/`), which they run a thread each over; `casterCap`, the
  * candidates the lists hold room for; `pageCount`, the width of the residency bits the cold
  * records follow (`CutTables.pages`); `eye0` and `eye1`, the main view's eye as three doubles'
  * words (`translationAtEye`'s), the eye the cut's worlds are brought to.

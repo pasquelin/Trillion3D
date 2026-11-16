@@ -160,7 +160,7 @@ export function vsmRasterScene(
   return scene
 }
 
-/** The shadow views' descent over the cut's hierarchy (`../traversal/`), into the scene's: the cut's
+/** The shadow views' descent over the cut's hierarchy (`../../../../modules/shadows/vsm/traversal/`), into the scene's: the cut's
  *  tables at the culling's bindings and what a descent beside it is laid out by. Under the
  *  diagnostic variant `descent-cells-untested` its tree has no shape: the class kernels are not
  *  dispatched, and every cell stays untested. */

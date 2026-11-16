@@ -62,7 +62,7 @@
  * A kept leaf asks for its pages in each view that keeps it (`depositLeaf`, `requestPage`, the
  * shadow views' priority word, `vsmDescentPriority`, at the category the reference gives them),
  * and lists its resident pages once, whichever views keep it (`candAppend`): the casters' kernel
- * builds them (`../../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts`; the post pass's, behind the main pass's) and the
+ * builds them (`../render/renderCandidatesWgsl.ts`; the post pass's, behind the main pass's) and the
  * cull judges each against every map of the view pass, its level of detail its own.
  *
  * What the casters' kernel tests of an object — the main view's filter, its draw distances, its
@@ -129,26 +129,26 @@ import {
   VSM_BOX_VIEW_WGSL,
   VSM_CASTER_BOX_CULL_WGSL,
   VSM_OFFSET_GROWS_WGSL,
-} from '../invalidation/boxCullWgsl.ts'
+} from '../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
 import {
   MOBILITY_DEFORMS,
   MOBILITY_MOVING,
   MOBILITY_OFFSET_ALWAYS,
   MOBILITY_OFFSET_INVALIDATES,
   MOBILITY_SHADOWLESS,
-} from '../../mobilityBits.ts'
-import { ROOT_WORDS_WGSL } from '../../casters/rootWordsWgsl.ts'
-import { VSM_CONSTANTS_WGSL, VSM_LIGHT_WORDS } from '../constants.ts'
-import { VSM_HANDLE_WGSL } from '../pageTableWgsl.ts'
-import { VSM_PROJECTION_DATA_READ_WGSL } from '../projection/projectionDataWgsl.ts'
-import { type VsmBindingSpec, vsmBindingsWgsl } from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
-import { VSM_RENDER_PARAMS_WGSL } from '../../../../modules/shadows/vsm/render/renderParamsWgsl.ts'
-import { vsmRenderOverlapBlock } from '../../../../modules/shadows/vsm/render/renderOverlapWgsl.ts'
-import { vsmCasterLayerBlock, VSM_RENDER_EDGE_SCALE_WGSL } from '../../../../modules/shadows/vsm/render/renderCullWgsl.ts'
-import { VSM_CASTER_SPHERE_WGSL, VSM_PREV_SHIFT_WGSL } from '../../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts'
-import { VSM_OCCLUSION_TEST_WGSL } from '../../../../modules/shadows/vsm/occlusion/occlusionTestWgsl.ts'
-import { VSM_RENDER_MAP_VIEW_WGSL } from '../../../../modules/shadows/vsm/render/renderViewsWgsl.ts'
+} from '../../../../lighting/shadows/mobilityBits.ts'
+import { ROOT_WORDS_WGSL } from '../../../../lighting/shadows/casters/rootWordsWgsl.ts'
+import { VSM_CONSTANTS_WGSL, VSM_LIGHT_WORDS } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_HANDLE_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import { VSM_PROJECTION_DATA_READ_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
+import { type VsmBindingSpec, vsmBindingsWgsl } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import { VSM_RENDER_PARAMS_WGSL } from '../render/renderParamsWgsl.ts'
+import { vsmRenderOverlapBlock } from '../render/renderOverlapWgsl.ts'
+import { vsmCasterLayerBlock, VSM_RENDER_EDGE_SCALE_WGSL } from '../render/renderCullWgsl.ts'
+import { VSM_CASTER_SPHERE_WGSL, VSM_PREV_SHIFT_WGSL } from '../render/renderCandidatesWgsl.ts'
+import { VSM_OCCLUSION_TEST_WGSL } from '../occlusion/occlusionTestWgsl.ts'
+import { VSM_RENDER_MAP_VIEW_WGSL } from '../render/renderViewsWgsl.ts'
 import { descentDrawnText } from './descentDrawnWgsl.ts'
 
 /** The shadow views' descent (`../../../../geometry/dag/shader/descentShape.ts`). */
@@ -220,7 +220,7 @@ ${DAG_OUTPUT_STRUCT}
 ${DAG_PRIMITIVE_READS}
 @group(1) @binding(0) var<uniform> params:VsmRenderParams;
 @group(1) @binding(4) var<storage,read_write> counts:array<atomic<u32>>;
-/** The placements' words (\`../../casters/rootWords.ts\`): the mobility words, the instances' state
+/** The placements' words (\`../../../../lighting/shadows/casters/rootWords.ts\`): the mobility words, the instances' state
  *  per view, the offsets' distances and the deformations' reach, a section each
  *  (\`vsmRootWords\`). */
 @group(1) @binding(8) var<storage,read> rootWords:array<u32>;

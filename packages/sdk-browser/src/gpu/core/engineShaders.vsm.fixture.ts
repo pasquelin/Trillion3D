@@ -44,7 +44,7 @@ import { vsmRenderBinWgsl } from '../../modules/shadows/vsm/render/renderBinWgsl
 import { vsmRenderRasterWgsl } from '../../modules/shadows/vsm/render/renderRasterWgsl.ts'
 import { vsmRenderVoxelWgsl } from '../../modules/shadows/vsm/render/renderVoxelWgsl.ts'
 import { vsmRenderSoftwareWgsl } from '../../modules/shadows/vsm/render/renderSoftwareWgsl.ts'
-import { vsmDescentWgsl } from '../../lighting/shadows/vsm/traversal/traversalWgsl.ts'
+import { vsmDescentWgsl } from '../../modules/shadows/vsm/traversal/traversalWgsl.ts'
 import {
   vsmTessArgsSource,
   vsmTessSource,

@@ -67,7 +67,7 @@ export const vsmCastersDoneEntries = () => [
  *  words, its clusters' hot records and its placements' worlds, record tables read as the cut reads
  *  them (`../../../../geometry/dag/shader/bindings.ts`), the words its `work` holds the main
  *  view's filter in, the previous poses, and the shadow views' descent's flags, which hold the pages
- *  it listed (`../../../../lighting/shadows/vsm/traversal/`). */
+ *  it listed (`../traversal/`). */
 export const vsmCandidatesWorldEntries = () => [
   computeTextureEntry(0, 'uint', '2d-array'),
   computeTextureEntry(1, 'uint', '2d-array'),
@@ -84,9 +84,9 @@ export const vsmCandidatesWorldEntries = () => [
  *  lists as having pages to draw; a list never shortened). */
 export interface VsmRenderLayout {
   casterCap: number
-  /** The word of the shadow views' descent's flags its listed pages start at (`../../../../lighting/shadows/vsm/traversal/`). */
+  /** The word of the shadow views' descent's flags its listed pages start at (`../traversal/`). */
   listedBase: number
-  /** The views the shadow views' descent lists at most, a map and a mip of it (`../../../../lighting/shadows/vsm/traversal/`). */
+  /** The views the shadow views' descent lists at most, a map and a mip of it (`../traversal/`). */
   viewCap: number
   lights: number
   recordCapacity: number
