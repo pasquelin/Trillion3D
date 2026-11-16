@@ -22,6 +22,8 @@ import { volumetricLightmapOf } from '../../modules/bakedLight/engine.ts'
 import { shadowsOn } from '../shadows/vsm/frame/vsmGates.ts'
 import type { CapsuleSources } from '../../modules/shadows/engine.ts'
 import { restBodiesOf, type CapsuleObject } from './gather.ts'
+import { minVisibilityOf } from './shapes.ts'
+import { toHalf } from '../../../../math/src/float/half.ts'
 
 /** The objects of a runtime's cut that cast capsule shadows, as last read. */
 interface Scan {
@@ -99,7 +101,7 @@ export function capsuleObjectsOf(
       node,
       direct: s.castCapsuleDirectShadow,
       indirect: s.castCapsuleIndirectShadow,
-      minVisibility: s.capsuleIndirectShadowMinVisibility,
+      minVisibilityHalf: toHalf(minVisibilityOf(s.capsuleIndirectShadowMinVisibility)),
     })
   }
   return h.objects

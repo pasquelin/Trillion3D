@@ -33,7 +33,6 @@ import { capsuleDirectOn } from '../../../../../sdk-core/src/contracts/capsuleSh
 import {
   CAPSULE_SHAPE_FLOATS,
   LIGHT_DIRECTION_WORDS,
-  minVisibilityOf,
   writeLightDirection,
 } from '../../../lighting/capsuleShadows/shapes.ts'
 import { arrayView, eachLayerView } from '../../../gpu/core/textureViews.ts'
@@ -282,13 +281,14 @@ function writeRecord(h: Held, at: number, owner: CapsuleObject) {
   position[0] = owner.world[12]
   position[1] = owner.world[13]
   position[2] = owner.world[14]
+  // The angle 0, the bits of its half 0: the GPU derives it.
   writeLightDirection(
     h.recordFloats,
     h.records,
     at * LIGHT_DIRECTION_WORDS,
     position,
     0,
-    minVisibilityOf(owner.minVisibility),
+    owner.minVisibilityHalf,
   )
 }
 

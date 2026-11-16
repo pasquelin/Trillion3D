@@ -1,5 +1,4 @@
 import { saturate } from '../../../../math/src/scalar/reals.ts'
-import { toHalf } from '../../../../math/src/float/half.ts'
 import {
   length3,
   lengthVector3,
@@ -144,20 +143,21 @@ export function writeShadowShapes(
   return bodies.length
 }
 
-/** Writes a light direction record at word `at`: the direction as floats and the cone angle and least visibility as two halves of the
- *  last word, the angle low. */
+/** Writes a light direction record at word `at`: the direction as floats and the cone angle and least visibility, the bits of their
+ *  half floats (`toHalf`), as two halves of the last word, the angle low. Bits handed, not fractions: a call the optimiser leaves
+ *  out of line boxes each fraction it is handed, at every record of every image. */
 export function writeLightDirection(
   floats: Float32Array,
   words: Uint32Array,
   at: number,
   direction: readonly [number, number, number],
-  angle: number,
-  minVisibility: number,
+  angleHalf: number,
+  minVisibilityHalf: number,
 ) {
   floats[at] = direction[0]
   floats[at + 1] = direction[1]
   floats[at + 2] = direction[2]
-  words[at + 3] = (toHalf(angle) | (toHalf(minVisibility) << 16)) >>> 0
+  words[at + 3] = (angleHalf | (minVisibilityHalf << 16)) >>> 0
 }
 
 /** The least visibility an object's indirect shadow leaves, held to 0 to 1. */
