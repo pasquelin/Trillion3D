@@ -105,7 +105,7 @@ export const TRANSLUCENCY_MODULATION_PASS = 'Trillion3D translucency modulation'
 export const TRANSLUCENCY_COMPOSE_PASS = 'Trillion3D translucency compose'
 export const DISTORTION_PASS = 'Trillion3D distortion'
 export const DISTORTION_APPLY_PASS = 'Trillion3D distortion apply'
-/** The single-layer water's passes (`../../../blend/water/`): the copy of the scene without it, its depth,
+/** The single-layer water's passes (`../../../modules/water/`): the copy of the scene without it, its depth,
  *  the tiles that hold it, the mask of its refraction, its shading and the composite of its reflection. */
 export const WATER_COPY_PASS = 'Trillion3D water scene copy'
 export const WATER_DEPTH_PASS = 'Trillion3D water depth'

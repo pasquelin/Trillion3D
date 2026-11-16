@@ -24,7 +24,7 @@ import { planState, planTotals } from './plan/planState.ts'
 import type { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import type { GeometryBlock } from '../geometry/rows/page/pageRowMaterial.ts'
 import type { NodeIndex } from '../frame/render/movedNode.ts'
-import type { WaterTargets } from './water/waterTargets.ts'
+import type { WaterTargets } from '../modules/water/waterTargets.ts'
 import type { FrontOutputs } from '../lighting/reflections/frontLayer.ts'
 
 /** A transparent item: one blended root's placement, drawn from its pages cluster by cluster, as
@@ -33,7 +33,7 @@ export type BlendGpuItem = {
   /** The material transmits: its layer is lit and composed as a thin translucent layer, and it
    *  distorts what lies behind it (`./transmission/transmitWgsl.ts`). */
   transmissive?: boolean
-  /** The material is single-layer water: drawn by the water pass, over the scene without it (`./water/`). */
+  /** The material is single-layer water: drawn by the water pass, over the scene without it (`../modules/water/`). */
   water?: boolean
   /** Its surface carries an anisotropic or clear-coat lobe, set with its record
    *  (`refreshBlendScene`): what every lobe switch of the transparent passes is derived from. */
@@ -193,7 +193,7 @@ function translucentState() {
     /** Whether an item is lit by the sampled lighting of the nearest translucent layer (`blendFrontLit`): any lit, non-medium model. Set with the records. */
     frontLit: false,
     /** The single-layer water pass's targets, made at the first image that draws it
-     *  (`./water/waterTargets.ts`). */
+     *  (`../modules/water/waterTargets.ts`). */
     waterTargets: undefined as WaterTargets | undefined,
   }
 }

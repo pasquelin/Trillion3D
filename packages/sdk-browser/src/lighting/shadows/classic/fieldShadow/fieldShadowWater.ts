@@ -24,7 +24,7 @@ import {
 
 const UPSAMPLE_WATER_PASS: GPUComputePassDescriptor = { label: `${LABEL} upsample water` }
 
-/** What the water's sun shadow reads: the water's depth, the list of the tiles that hold water, its count (a uniform) and the indirect dispatch over the list (`blend/water/waterTileWgsl.ts`). */
+/** What the water's sun shadow reads: the water's depth, the list of the tiles that hold water, its count (a uniform) and the indirect dispatch over the list (`modules/water/passes/waterTileWgsl.ts`). */
 export interface FieldWaterSource {
   depth: GPUTextureView
   tiles: GPUBuffer
@@ -35,7 +35,7 @@ export interface FieldWaterSource {
 /**
  * THE CLASSIC DISTANCE-FIELD SUN SHADOW ON THE SINGLE-LAYER WATER: the cascade the opaque surfaces got this image (`encodeFieldShadowSuns`: the same
  * lists, the same cascade, the same options) traced again from the water's depth over the tiles that hold water, then upsampled over the tiles that hold water alone (the trace and the upsample dispatched indirectly
- * over the list) into a layer a sun of the frame, which the water pass multiplies into its separated sun (`blend/water/waterSunShadow.ts`).
+ * over the list) into a layer a sun of the frame, which the water pass multiplies into its separated sun (`modules/water/passes/waterSunShadow.ts`).
  *
  * The prepared run of this image and its forward sun (`SceneLightStore.forwardDirectionalSlot`) with the water's two programs compiled — they are asked
  * here, off the frame, and none is returned while they compile — or none: no cascade this image (the shadows are virtual, no field, a sun without one).

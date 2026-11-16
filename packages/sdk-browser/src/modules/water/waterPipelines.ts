@@ -3,12 +3,12 @@ import { feedbackConstants } from '../../materials/virtual/requestWgsl.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../materials/surface/materialBlending.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { reflectedGroups, stageDescriptors } from '../stagePipelines.ts'
-import { cullOf } from '../plan/planCull.ts'
-import { emptyLayout } from '../transmission/distortionGroups.ts'
+import { reflectedGroups, stageDescriptors } from '../../blend/stagePipelines.ts'
+import { cullOf } from '../../blend/plan/planCull.ts'
+import { emptyLayout } from '../../blend/transmission/distortionGroups.ts'
 import { waterExclusionEntry, waterTableLayout } from './waterExclusionTable.ts'
 import { waterBlendLayout, type WaterBlendPass } from './waterBlendGroups.ts'
-import { PLAIN_VARIANT, type BlendVariant } from '../variant.ts'
+import { PLAIN_VARIANT, type BlendVariant } from '../../blend/variant.ts'
 import {
   STAGE,
   VERTEX_FRAGMENT,
@@ -17,7 +17,7 @@ import {
   WATER_SPECULAR_FORMAT,
   WATER_SUN_FORMAT,
 } from './waterLayout.ts'
-import { waterScenePipelines } from './waterSceneStages.ts'
+import { waterScenePipelines } from './passes/waterSceneStages.ts'
 
 /** Every entry of the water's group (`WATER_GROUP`, `waterLayout.ts`) but the volumes' table. */
 const waterEntries = (): GPUBindGroupLayoutEntry[] => [

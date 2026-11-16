@@ -2,13 +2,13 @@
 // composite's group, the scene copies', the mask's and the tiles' kernels', the sun's shadow draw's and
 // the identifiers' kernel's, each made on the views it reads; and the view uniform written each image,
 // with the words the settings give it when they moved. The water family's code.
-import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import { standInTexture } from '../../gpu/core/standIns.ts'
-import { viewProj } from '../../frame/backend/helpers.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { postSamplers } from '../../../gpu/core/postSamplers.ts'
+import { standInTexture } from '../../../gpu/core/standIns.ts'
+import { viewProj } from '../../../frame/backend/helpers.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import {
   WATER_AT,
   WATER_BINDINGS,
@@ -18,10 +18,10 @@ import {
   WATER_REFLECTION_CODE,
   WATER_SHADOW_BINDINGS as H,
   WATER_TILE_BINDINGS as T,
-} from './waterLayout.ts'
-import { waterGroupLayout } from './waterPipelines.ts'
+} from '../waterLayout.ts'
+import { waterGroupLayout } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
-import type { WaterSettings, WaterTargets } from './waterTargets.ts'
+import type { WaterSettings, WaterTargets } from '../waterTargets.ts'
 
 /** The guard band, in texels of the copy, the safe range of texture coordinates leaves at the view's
  *  edge so that a gather never reads past it: a little over half a texel. */

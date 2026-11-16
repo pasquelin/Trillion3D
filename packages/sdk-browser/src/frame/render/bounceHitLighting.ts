@@ -2,7 +2,7 @@ import {
   hitLightingProbesRun,
   type HitLightingSettings,
 } from '../../../../sdk-core/src/contracts/hitLightingOptions.ts'
-import { waterFrontOf } from '../../blend/water/waterReflection.ts'
+import { waterFrontOf } from '../../modules/water/waterReflection.ts'
 import { lightGridOf } from '../../lighting/rays/lightGrid/lightGridFrame.ts'
 import type { CacheHitLighting } from '../../lighting/bounce/cache/cacheHitLit.ts'
 import { lightFunctionResources } from '../../lighting/lightFunction/frame.ts'

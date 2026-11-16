@@ -4,12 +4,12 @@
 // frame waits for it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { encodeTileList } from './waterPassPhases.ts'
 import { startWaterWaved, type WaterFrame } from './waterFrame.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 /** A runtime whose programs cut water, its scene holding `items` water items, its setting `waveOps`. */
 const waterRt = (waveOps: boolean, items = 1) =>

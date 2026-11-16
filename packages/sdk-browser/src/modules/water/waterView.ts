@@ -5,7 +5,7 @@ import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/
 import { blendNodeOf, notDrawn } from '../../placement/hidden.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import type { BlendGpuItem } from '../state.ts'
+import type { BlendGpuItem } from '../../blend/state.ts'
 import { floorOf, type FloorUnder } from './waterFloor.ts'
 import { waterWanted } from './waterTargets.ts'
 import type { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'

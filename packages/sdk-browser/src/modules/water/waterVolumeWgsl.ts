@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
-import { DISTORTION_FUDGE } from '../distortionFudge.ts'
+import { DISTORTION_FUDGE } from '../../blend/distortionFudge.ts'
 import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
 
 /**

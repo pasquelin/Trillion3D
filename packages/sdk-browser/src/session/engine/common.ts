@@ -64,7 +64,7 @@ export const devicePixels = (logical: number, pixelRatio: number | undefined) =>
  *    the largest one that fits.
  *  - The bindings a stage holds, of every kind: what the adapter offers past WebGPU's defaults is what a stage's optional readers are
  *    granted (`stageStorage.ts`); each stage the engine makes fits every rung of those grants, counted by its units
- *    (`gpu/core/stageLimits.test.ts`, `blend/water/waterFit.test.ts`). */
+ *    (`gpu/core/stageLimits.test.ts`, `modules/water/waterFit.test.ts`). */
 export const WEBGPU_REQUIRED_LIMITS = {
   maxTextureDimension2D: Infinity,
   maxTextureArrayLayers: Infinity,

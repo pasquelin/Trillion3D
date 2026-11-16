@@ -3,7 +3,7 @@ import { FLAG_DIAGNOSTIC_VIEW, FLAG_UNLIT_VIEW } from '../../visibility/types.ts
 import { declaredLightingSplitWgsl } from '../../lighting/direct/declaredLightingWgsl.ts'
 import { translucentMarksFrom } from '../../lighting/direct/shadowWgsl.ts'
 import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
-import { DEFAULT_TRANSLUCENT_SCENE, translucentLitKey, type TranslucentScene } from '../shader.ts'
+import { DEFAULT_TRANSLUCENT_SCENE, translucentLitKey, type TranslucentScene } from '../../blend/shader.ts'
 import {
   stageImports,
   stageLabel,
@@ -12,17 +12,17 @@ import {
   stagePrologue,
   stageSurface,
   type StageOptions,
-} from '../stageOptions.ts'
+} from '../../blend/stageOptions.ts'
 import { MODEL_FLAG, fogFreeFlag, modelFlag } from '../../materials/surface/surfaceModelWord.ts'
 import { LIT_VIEW } from '../../lighting/direct/litViewWgsl.ts'
-import { blendViewSurfaceWgsl } from '../litViewWgsl.ts'
+import { blendViewSurfaceWgsl } from '../../blend/litViewWgsl.ts'
 import { SURFACE_F0_WGSL } from '../../materials/surface/surfaceSpecular.ts'
-import { BLEND_TO_EYE_WGSL } from '../shaderSurface.ts'
-import { BLEND_FRAGMENT_KEPT_WGSL } from '../frontStageWgsl.ts'
-import { GRAPH_FLAG } from '../graphWgsl.ts'
+import { BLEND_TO_EYE_WGSL } from '../../blend/shaderSurface.ts'
+import { BLEND_FRAGMENT_KEPT_WGSL } from '../../blend/frontStageWgsl.ts'
+import { GRAPH_FLAG } from '../../blend/graphWgsl.ts'
 import type { SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
-import { BLEND_PRE_EXPOSED_WGSL } from '../viewLayout.ts'
-import { NO_VERTEX_READS, type CloudVertexText, type VertexReads } from '../cloudVertexText.ts'
+import { BLEND_PRE_EXPOSED_WGSL } from '../../blend/viewLayout.ts'
+import { NO_VERTEX_READS, type CloudVertexText, type VertexReads } from '../../blend/cloudVertexText.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { ENVIRONMENT_BRDF_WGSL } from '../../lighting/direct/environmentBrdfWgsl.ts'
 import { envBrdfF90 } from '../../../../math/src/wgsl/lighting.ts'

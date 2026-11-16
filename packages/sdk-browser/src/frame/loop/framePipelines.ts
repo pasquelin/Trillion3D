@@ -35,7 +35,7 @@ import {
   displacedKeys,
   startDisplacedClasses,
 } from '../../visibility/tessellation/prismFrame.ts'
-import { startWaterWaved } from '../../blend/water/waterFrame.ts'
+import { startWaterWaved } from '../../modules/water/passes/waterFrame.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'

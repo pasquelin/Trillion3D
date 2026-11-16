@@ -4,7 +4,7 @@
  * mask a sun of the frame — the share of its shadow at each water pixel. The frame's projection context is
  * the opaque one's (`writeVsmProjectionFrame`, its view uniform and light records), so the same maps, the same
  * bias and the same noise shade the water as the surfaces under it; the water pass multiplies its separated sun
- * by the layer of the forward sun (`blend/water/waterSunShadow.ts`).
+ * by the layer of the forward sun (`modules/water/passes/waterSunShadow.ts`).
  */
 import { chainReady } from '../../../deferred/fullscreen.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
@@ -27,7 +27,7 @@ import { arrayView } from '../../../../gpu/core/textureViews.ts'
 
 /** What the water's sun projection reads: the water's depth and the normals its shading wrote (zero where
  *  there is no water), the list of the tiles that hold water, their count (a uniform) and the indirect
- *  dispatch over the list (`blend/water/waterTileWgsl.ts`). */
+ *  dispatch over the list (`modules/water/passes/waterTileWgsl.ts`). */
 export interface VsmWaterSunSource {
   depth: GPUTextureView
   normals: GPUTextureView

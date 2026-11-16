@@ -1,6 +1,6 @@
 import { CENTIMETRES_PER_METRE } from '../../../../../../sdk-core/src/page/format.ts'
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
-import { waterFrontOf } from '../../../../blend/water/waterReflection.ts'
+import { waterFrontOf } from '../../../../modules/water/waterReflection.ts'
 import { dagReadGroupEntries } from '../../../../geometry/dag/shader/bindings.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { skyLightReadOf } from '../../../../frame/render/skyLightState.ts'
