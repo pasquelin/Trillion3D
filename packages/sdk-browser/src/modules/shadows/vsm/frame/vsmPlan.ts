@@ -33,6 +33,8 @@ import {
   unshadowLights,
 } from '../../../../lighting/shadows/vsm/frame/vsmUnshadowed.ts'
 import { releaseEngineVsm } from '../../../../lighting/shadows/vsm/frame/vsmRelease.ts'
+import { shadowsOn } from '../../../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { releaseTranslucentCasters } from '../../../../lighting/shadows/perObject/translucentCasters.ts'
 import { mapSlotsFor, wholeTableRows } from '../../../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
 import { VSM_OVERFLOW_MAP_SLOTS } from '../../../../lighting/shadows/vsm/constants.ts'
 import { vsmCastMaps } from '../invalidation/castInvalidation.ts'
@@ -131,9 +133,11 @@ export function writeProjectionLight(
  * (`shadowDynamicDeallocationMode` 1) or kept with its cache dropped (the casters change
  * unseen, and a later plan draws every light uncached), a move of it forgotten (`setMoveHeld`), the
  * world's change boxes are dropped with the cache they would stale, and no light reads a shadow.
- * Always false: the frame has no plan.
+ * With no light taking a shadow at all (`taking`, `shadowsOn`: `shadowQuality` 0), nothing reads
+ * the translucent casters (`translucentCastersOf`): their state is let go, so no node removed
+ * meanwhile stays held by it (`releaseTranslucentCasters`). Always false: the frame has no plan.
  */
-function planNoShadows(rt: WebgpuPagesRuntime) {
+function planNoShadows(rt: WebgpuPagesRuntime, taking: boolean) {
   const { lights } = rt,
     { vsm } = lights
   forgetSetMove(lights)
@@ -141,6 +145,7 @@ function planNoShadows(rt: WebgpuPagesRuntime) {
     if (readShadowSetting(rt, 'shadowDynamicDeallocationMode') === 1) releaseEngineVsm(rt)
     else dropEngineVsmCache(vsm, rt.run.frame)
   }
+  if (!taking) releaseTranslucentCasters(rt)
   shadowlessLights(lights)
   return false
 }
@@ -281,7 +286,8 @@ export function keepFramePlan(
  * channel; called before the light buffer goes up. Returns false when the frame has none.
  */
 export function planVsmFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
-  if (!castingLights(rt)) return planNoShadows(rt)
+  const taking = shadowsOn(rt)
+  if (!castingLights(rt, taking)) return planNoShadows(rt, taking)
   const { lights } = rt,
     { store } = lights
   const ready = readyVsm(rt, device, cam)
