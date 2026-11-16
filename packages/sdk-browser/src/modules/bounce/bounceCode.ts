@@ -7,7 +7,10 @@
 // (`encodeIrradianceField`), the screen probes placed and traced (`placeScreenProbes`,
 // `traceScreenProbes`), the radiance cache's update they made none of (`flushRadianceCache`), the
 // irradiance field's and the reservoirs' gathers of the pixels (`encodeFieldPixels`,
-// `encodeReservoirGather`, `idleReservoirGather`) —; the probes' rig and the screen probes' kernels,
+// `encodeReservoirGather`, `idleReservoirGather`), the translucency volume, made only where the bounce
+// lights the image, with its own radiance cache and its marks (`askTranslucencyGi`,
+// `translucencyGiTraced`, `encodeTranslucencyGi`, `encodeTranslucencyCache`,
+// `restartTranslucencyCache`, `translucencyGiMarkers`) —; the probes' rig and the screen probes' kernels,
 // asked at each frame's entry, and the screen probes' convergence, as the pass slots call them once
 // the family arrived (`frame/slots/run.ts`). What the frame
 // reads of the bounce whatever it does — its settings, the rules of what casts, the marks' shapes,
@@ -24,6 +27,13 @@ export { hairMarker } from './pool/hairMarker.ts'
 export { createGpuBounceProbes } from './probes/probes.ts'
 export { encodeReservoirGather, idleReservoirGather } from './reservoirGather/frame.ts'
 export { lastCastProbes, placeScreenProbes, traceScreenProbes } from './screen/frame.ts'
+export { encodeTranslucencyCache, restartTranslucencyCache } from './translucencyGi/cache.ts'
+export {
+  askTranslucencyGi,
+  encodeTranslucencyGi,
+  translucencyGiTraced,
+} from './translucencyGi/frame.ts'
+export { translucencyGiMarkers } from './translucencyGi/marker.ts'
 
 export const passSlot: PassSlotCode = {
   // At each frame's entry and once more at the preparation's end: the probes rigged once a lamp, a

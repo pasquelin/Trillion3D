@@ -1,9 +1,9 @@
-import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { BOUNCE_GRID_STRUCTS_WGSL } from '../bounce/gridWgsl.ts'
-import { markPoint } from '../bounce/pool/poolMarkWgsl.ts'
-import { SP_REFLECTION } from '../bounce/screen/commonWgsl.ts'
-import { GI_VISIBLE_WGSL } from './frameWgsl.ts'
-import { TRANSLUCENCY_GI_GROUP } from './layout.ts'
+import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
+import { BOUNCE_GRID_STRUCTS_WGSL } from '../../../lighting/bounce/gridWgsl.ts'
+import { markPoint } from '../../../lighting/bounce/pool/poolMarkWgsl.ts'
+import { SP_REFLECTION } from '../../../lighting/bounce/screen/commonWgsl.ts'
+import { GI_VISIBLE_WGSL } from '../../../lighting/translucencyGi/frameWgsl.ts'
+import { TRANSLUCENCY_GI_GROUP } from '../../../lighting/translucencyGi/layout.ts'
 
 /** Where the mark pass binds what it reads and writes, in group 0 (the depth pyramid and the view are group 1, `SP_REFLECTION`). */
 export const MARK_GI_BINDING = { frame: 0, grid: 1, marks: 2 } as const

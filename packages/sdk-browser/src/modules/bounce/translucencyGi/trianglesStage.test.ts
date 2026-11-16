@@ -1,9 +1,9 @@
 // The cones cast through the scene's triangles: no stage in an image whose scene trace hold was dropped.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { TranslucencyGiValues } from '../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { createMaskHold } from '../rays/sceneTrace/sceneMaskHold.ts'
+import type { TranslucencyGiValues } from '../../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { createMaskHold } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { TranslucencyGiState } from './gpu.ts'
 import { trianglesStageOf } from './trianglesStage.ts'
 

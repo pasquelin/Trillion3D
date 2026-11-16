@@ -9,7 +9,7 @@
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type * as Trace from '../../../packages/sdk-browser/src/modules/reflections/kit.fixture.ts'
 import type * as Constants from '../../../packages/sdk-browser/src/lighting/reflections/constants.ts'
-import type * as Image from '../../../packages/sdk-browser/src/lighting/translucencyGi/image.ts'
+import type * as Image from '../../../packages/sdk-browser/src/modules/bounce/translucencyGi/image.ts'
 import type * as Bindings from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import type * as Filterable from '../../../packages/sdk-browser/src/gpu/core/float32Filterable.ts'
 import type * as Slot from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
@@ -30,7 +30,7 @@ export async function loadGlassEngine(root: string) {
   const [trace, constants, image, bindings, filterable, slot, reproject] = await Promise.all([
     at<typeof Trace>('modules/reflections/kit.fixture.ts'),
     at<typeof Constants>('lighting/reflections/constants.ts'),
-    at<typeof Image>('lighting/translucencyGi/image.ts'),
+    at<typeof Image>('modules/bounce/translucencyGi/image.ts'),
     at<typeof Bindings>('gpu/core/computeBindings.ts'),
     at<typeof Filterable>('gpu/core/float32Filterable.ts'),
     at<typeof Slot>('frame/loop/slot.ts'),

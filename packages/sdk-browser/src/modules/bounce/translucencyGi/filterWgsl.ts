@@ -1,7 +1,7 @@
-import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { GI_FRAME_WGSL, giFormatWgsl, giQuantizeWgsl } from './frameWgsl.ts'
-import { TRANSLUCENCY_GI_GROUP } from './layout.ts'
+import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { GI_FRAME_WGSL, giFormatWgsl, giQuantizeWgsl } from '../../../lighting/translucencyGi/frameWgsl.ts'
+import { TRANSLUCENCY_GI_GROUP } from '../../../lighting/translucencyGi/layout.ts'
 
 /** Where the spatial filter binds what it reads and writes, in group 0: the frame, the cones' light read and the light written. */
 export const FILTER_GI_BINDING = { frame: 0, input: 1, output: 2 } as const

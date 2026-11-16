@@ -84,7 +84,7 @@ test('the occlusion’s horizon noise turns on the lighting phase, its history a
 
 test('the translucency volume’s noise and the feedback’s place in its tile count from the light’s start', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-  assert.match(read('../../translucencyGi/image.ts'), /IMAGE\.frame = lightingPhase\(rt\)/)
+  assert.match(read('../../../modules/bounce/translucencyGi/image.ts'), /IMAGE\.frame = lightingPhase\(rt\)/)
   assert.match(
     read('../feedbackBuffer.ts'),
     /feedbackTileJitter\(Math\.max\(0, cache\.feedbackFrame - from\), tile\)/,

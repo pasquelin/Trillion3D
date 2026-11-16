@@ -1,23 +1,23 @@
-import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { blueNoiseWgsl } from '../../gpu/noise/blueNoiseWgsl.ts'
-import { computeStorageTextureEntry } from '../../gpu/core/computeBindings.ts'
+import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
+import { computeStorageTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import {
   WORD_LIGHT_FORMAT,
   withLightAtlasEntry,
   type LightAtlasFormat,
-} from '../../gpu/core/lightAtlasFormat.ts'
-import { DIRECT_LIGHT_WGSL } from '../direct/lightWgsl.ts'
-import { surfaceHitLayoutEntries } from '../surfaceCache/hitWgsl.ts'
-import { atlasEntry } from '../bounce/atlas.ts'
-import { bounceBindingsWgsl } from '../bounce/gridWgsl.ts'
-import { spCacheRead } from '../bounce/screen/cacheReadWgsl.ts'
-import { spCommon } from '../bounce/screen/commonWgsl.ts'
-import { spReach } from '../../modules/bounce/screen/probesWgsl.ts'
-import { bindingTable } from '../bounce/screen/screenProbeLayout.ts'
-import { spMarchWgsl, TRACE_SCENE_HIT } from '../../modules/bounce/screen/traceSceneWgsl.ts'
-import { giFormatWgsl, giQuantizeWgsl, GI_VISIBLE_WGSL } from './frameWgsl.ts'
-import { TRANSLUCENCY_GI_GROUP, TRANSLUCENCY_GI_SLOT_SIDE } from './layout.ts'
+} from '../../../gpu/core/lightAtlasFormat.ts'
+import { DIRECT_LIGHT_WGSL } from '../../../lighting/direct/lightWgsl.ts'
+import { surfaceHitLayoutEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import { atlasEntry } from '../../../lighting/bounce/atlas.ts'
+import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
+import { spCacheRead } from '../../../lighting/bounce/screen/cacheReadWgsl.ts'
+import { spCommon } from '../../../lighting/bounce/screen/commonWgsl.ts'
+import { spReach } from '../screen/probesWgsl.ts'
+import { bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import { spMarchWgsl, TRACE_SCENE_HIT } from '../screen/traceSceneWgsl.ts'
+import { giFormatWgsl, giQuantizeWgsl, GI_VISIBLE_WGSL } from '../../../lighting/translucencyGi/frameWgsl.ts'
+import { TRANSLUCENCY_GI_GROUP, TRANSLUCENCY_GI_SLOT_SIDE } from '../../../lighting/translucencyGi/layout.ts'
 
 /** The trace's bindings in group 0, numbered as the screen probes' scene stage numbers what it shares (the parameters, the cascades, the
  *  lights, the blue noise, the radiance cache's maps from 18, the distance field and surface cache from `TRACE_SCENE_HIT`): the
