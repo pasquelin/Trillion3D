@@ -20,10 +20,11 @@ import { TREE_LEAVES_WGSL, treeLeavesWgsl } from '../../../placement/tree/treeLe
 test('a session that draws no copy runs its cut’s and its casters’ texts, and develop’s for the rays and the leaves', () => {
   // The plain cut holds the asked rows' and the floor's code (`askingWgsl.ts`, `floorWgsl.ts`), its
   // counters from a base aligned for a binding's offset (`counterBase`), a level's thread reading
-  // its held words once (`DAG_HELD_WORDS_WGSL`) and four lanes an entry (`LEVEL_LANES`).
+  // its held words once (`DAG_HELD_WORDS_WGSL`), four lanes an entry (`LEVEL_LANES`), and a level
+  // reading its slot's start and count once before its guard (`levelStep`, e68226f6dd).
   assert.equal(
     textsDigest([dagSelectionShader(false), dagSelectionShader(true)].map(withoutCutLines)),
-    '6a8b0f318a0a91e68568c594c4f445c10a5a173081dae69681e722ffa06a8dbb',
+    'acb5ae1393ed37340721d81eea2fd9ae73436faba871d51a6a50b8bbf70d47c1',
     'the camera’s cut',
   )
   // The candidates draw a skin's cluster in a sun's map at the pages its posed box reaches, which it
