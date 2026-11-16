@@ -13,7 +13,7 @@ import { header } from './statements.ts'
 
 const SOURCES = [
   'packages/sdk-browser/src/materials/graph/bake/bakeWgsl.ts',
-  'packages/sdk-browser/src/materials/graph/program.ts',
+  'packages/sdk-browser/src/materials/graph/programText.ts',
   'packages/sdk-browser/src/materials/graph/instanceWgsl.ts',
   'packages/sdk-browser/src/materials/graph/noiseWgsl.ts',
 ]

@@ -4,7 +4,7 @@ import { PREVIEW_LAYOUT_NAMES } from '../../../../sdk-core/src/texture/previewFo
 import type { AtlasBindings } from '../../gpu/bind/bindLayout.ts'
 import type { CompiledGraph } from '../../materials/graph/compile.ts'
 import { outputCall } from '../../materials/graph/outputsOf.ts'
-import { GRAPH_CONTEXT, VIEW_FORWARD_WGSL } from '../../materials/graph/program.ts'
+import { GRAPH_CONTEXT, VIEW_FORWARD_WGSL } from '../../materials/graph/programText.ts'
 import { colorSampleWgsl, tileDeclarations, tilePoolWgsl } from '../../materials/virtual/wgsl.ts'
 
 /**

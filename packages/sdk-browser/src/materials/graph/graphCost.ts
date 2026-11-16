@@ -1,7 +1,7 @@
 import type { GraphOutput } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
 import { MAX_TILE_SLOTS } from '../virtual/ids.ts'
 import type { CompiledGraph } from './compile.ts'
-import { isInternalOutput } from './program.ts'
+import { isInternalOutput } from './programText.ts'
 import { operationsOf } from './wgslCount.ts'
 
 /** What one stage of the passes evaluates of a graph. */

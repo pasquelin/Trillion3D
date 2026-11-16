@@ -12,7 +12,7 @@ import { blendablesAnimated } from '../../frame/render/encodeBlendables.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { POST_GIVEN } from './postLayout.ts'
 import { postProgramOf } from './postProgram.ts'
-import { SCENE_TEXTURE_NUMBERS } from '../../materials/graph/nodesScene.ts'
+import { SCENE_TEXTURE_NUMBERS } from '../../materials/graph/sceneTextures.ts'
 
 test('a material with no graph is the one plain program', () => {
   const a = postProgramOf(material.postProcess())

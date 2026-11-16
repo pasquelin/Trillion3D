@@ -4,7 +4,7 @@ import type { MaterialGraph } from '../../../../sdk-core/src/world/material/grap
 import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
 import { compileGraph, type CompiledGraph } from '../../materials/graph/compile.ts'
 import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
-import { GRAPH_CONTEXT, outputCall } from '../../materials/graph/program.ts'
+import { GRAPH_CONTEXT, outputCall } from '../../materials/graph/programText.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { POST_BINDINGS as B, POST_GIVEN } from './postLayout.ts'

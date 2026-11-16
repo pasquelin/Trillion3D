@@ -16,7 +16,7 @@ import {
   outputCall,
   type OutputCall,
 } from '../../materials/graph/outputsOf.ts'
-import { VIEW_FORWARD_WGSL } from '../../materials/graph/program.ts'
+import { VIEW_FORWARD_WGSL } from '../../materials/graph/programText.ts'
 import { PAGE_INFO_COPY_STRUCT_WGSL } from './pageWgsl.ts'
 import {
   INSTANCE_FADE_WGSL,

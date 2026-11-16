@@ -1,6 +1,6 @@
 import { clockStands } from '../../diagnostic/why/names.ts'
 import { frameStart } from '../../frame/scheduling.ts'
-import type { Uses } from './state.ts'
+import type { Uses } from './uses.ts'
 
 /**
  * THE CLOCKS A MATERIAL GRAPH READS, in seconds. `time` is the world's: what the world's clock reads

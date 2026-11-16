@@ -5,7 +5,7 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { compileGraph, type CompiledGraph } from '../../materials/graph/compile.ts'
 import { timeReadOf, type GraphClocks } from '../../materials/graph/clocks.ts'
-import { fallbackOf } from '../../materials/graph/program.ts'
+import { fallbackOf } from '../../materials/graph/programText.ts'
 import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { SHADOW_COLOR_SAMPLE_WGSL, tileDeclarations } from '../../materials/virtual/wgsl.ts'

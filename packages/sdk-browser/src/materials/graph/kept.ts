@@ -1,6 +1,7 @@
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { errorText } from '../../../../sdk-core/src/runtime/errorText.ts'
 import { sayCompiled, sayRefusal } from './graphSaid.ts'
+import type { CompileOptions } from './compile.ts'
 
 /**
  * WHAT COMPILING A GRAPH GAVE, KEPT: a pass compiles the graph a surface, a volume or a light function
@@ -12,6 +13,16 @@ import { sayCompiled, sayRefusal } from './graphSaid.ts'
 export interface GraphRefusal {
   readonly error: string
 }
+
+/** The programs the compiler keeps at most, by options and text (`compileOnce.ts`). */
+export const COMPILES_KEPT = 256
+
+/** What a reading of a surface adds to the key of its program, each flag as the compile resolves it. */
+export const readingKey = (
+  reading: Required<
+    Pick<CompileOptions, 'negativeEmissive' | 'lit' | 'translucent' | 'modelFromGraph'>
+  >,
+) => `${reading.negativeEmissive}|${reading.lit}|${reading.translucent}|${reading.modelFromGraph}`
 
 /** The refusals made since they were last taken, once each (`takeGraphRefusals`). */
 const refused: string[] = []

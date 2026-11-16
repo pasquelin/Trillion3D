@@ -28,20 +28,24 @@ import {
   askText,
   compileAsk,
   compileOperand,
+  compileOutput,
+  isCompiled,
+  programBlock,
+  type Compilation,
+} from './program.ts'
+import {
   compiledFunction,
   fallbackOf,
-  compileOutput,
   operandKey,
-  isCompiled,
   outputText,
-  programBlock,
   type CompiledOutput,
-  type Compilation,
   isInternalOutput,
-} from './program.ts'
+} from './programText.ts'
 import { valuesStruct } from './valuesStruct.ts'
-import { mergeUses, noUses, type Derivatives, type SampleRead, type Uses } from './state.ts'
+import type { Derivatives, SampleRead } from './state.ts'
+import { mergeUses, noUses, type Uses } from './uses.ts'
 import { compileOnce } from './compileOnce.ts'
+import { readingKey } from './kept.ts'
 import { textWord } from '../../../../math/src/scalar/textHash.ts'
 
 /** What the host gives to compile a graph. */
@@ -135,13 +139,6 @@ export interface CompiledGraph {
   /** The closures of a graph with a closure tree, none for a graph of one closure: its text and key are then those of a graph without the feature. */
   readonly closures?: CompiledClosures
 }
-
-/** What a reading of a surface adds to the key of its program, each flag as the compile resolves it. */
-export const readingKey = (
-  reading: Required<
-    Pick<CompileOptions, 'negativeEmissive' | 'lit' | 'translucent' | 'modelFromGraph'>
-  >,
-) => `${reading.negativeEmissive}|${reading.lit}|${reading.translucent}|${reading.modelFromGraph}`
 
 /** The sum of what `outputs` use: the booleans or-ed, the sets of coordinates united. */
 function usedBy(outputs: readonly CompiledOutput[]) {
