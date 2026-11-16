@@ -144,7 +144,7 @@ export function packAdaptiveVolumeShadowMaps(c: Scene & { uniformOf(rank: number
     at += layout.words
     return { light, layout, block: at - layout.words }
   })
-  const packed = bufferOf(held, device, 'adaptive volume shadow map maps packed', at * 4, STORAGE())
+  const packed = bufferOf(held, device, 'adaptive volume shadow map pack', at * 4, STORAGE())
   device.queue.writeBuffer(packed, 0, header)
   const allocator = bufferOf(held, device, 'adaptive volume shadow map compress allocator', 4, STORAGE())
   for (const { light, layout, block } of placed) {
