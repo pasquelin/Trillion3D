@@ -5,8 +5,18 @@ import { bytesOf } from './globals.ts'
 export type Numbers =
   Float32Array | Float64Array | Int32Array | Uint32Array | Uint16Array | Uint8Array
 
+/** `target` holding `value` at `name`, read and written as any member but not enumerable: a GPU
+ *  object's bulky backing (a buffer's bytes, a texture's words and views) that a failing assert's
+ *  diff, which walks enumerable members at any depth and prints whole arrays, never prints. */
+export function hideBacking<T extends object, K extends string, V>(target: T, name: K, value: V) {
+  return Object.defineProperty(target, name, { value, writable: true, configurable: true }) as T & {
+    [key in K]: V
+  }
+}
+
 /** A buffer as the fake creates it: its descriptor, its bytes — what writes, copies, clears, the
- *  kernels the device runs and a test (`plant`) leave there —; a range mapped is a copy. */
+ *  kernels the device runs and a test (`plant`) leave there, not enumerable (`hideBacking`) —; a
+ *  range mapped is a copy. */
 export type FakeBuffer = {
   label?: string
   size: number
@@ -18,7 +28,8 @@ export type FakeBuffer = {
   destroy(): void
 }
 /** A texture as the fake creates it: its descriptor with its size read out, and the views made of
- *  it, each its descriptor over the texture's format. */
+ *  it, each its descriptor over the texture's format; its views and words not enumerable
+ *  (`hideBacking`). */
 export type FakeTexture = GPUTextureDescriptor & {
   width: number
   height: number

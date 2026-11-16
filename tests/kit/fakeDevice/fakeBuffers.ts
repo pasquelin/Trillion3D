@@ -1,4 +1,4 @@
-import type { FakeBuffer } from './fakeRecords.ts'
+import { hideBacking, type FakeBuffer } from './fakeRecords.ts'
 import { untag } from './fakeWebgpuDevice.ts'
 
 /** The 32-bit words of `bytes`, where they sit in their buffer. */
@@ -131,45 +131,50 @@ export function fakeBuffers(
     let mapped: Mapping | undefined = mappedAtCreation
       ? { from: 0, to: size, writes: true, handed: [] }
       : undefined
-    const buffer: FakeBuffer = {
-      label: untag(label),
-      size,
-      usage,
-      data: new Uint8Array(size),
-      destroy: () => void destroyed.push(buffer),
-      mapAsync: async (mode = GPUMapMode.READ, offset = 0, size?: number) => {
-        if (gone(buffer)) {
-          destroyedMaps++
-          throw refused('destroyed')
-        }
-        const length = size ?? Math.max(0, buffer.size - offset)
-        const why = misplaced(offset, length, [0, buffer.size])
-        if (why) throw refused(why)
-        if (failMap && buffer.label !== 'Trillion3D explicit capture') throw new Error('MAP_FAILED')
-        await mapping
-        if (gone(buffer)) throw new DOMException('destroyed while mapping', 'AbortError')
-        const writes = (mode & GPUMapMode.WRITE) !== 0
-        mapped = { from: offset, to: offset + length, writes, handed: [] }
+    // Its bytes not enumerable: a failing assert on a buffer prints its label and size alone.
+    const buffer: FakeBuffer = hideBacking(
+      {
+        label: untag(label),
+        size,
+        usage,
+        destroy: () => void destroyed.push(buffer),
+        mapAsync: async (mode = GPUMapMode.READ, offset = 0, size?: number) => {
+          if (gone(buffer)) {
+            destroyedMaps++
+            throw refused('destroyed')
+          }
+          const length = size ?? Math.max(0, buffer.size - offset)
+          const why = misplaced(offset, length, [0, buffer.size])
+          if (why) throw refused(why)
+          if (failMap && buffer.label !== 'Trillion3D explicit capture')
+            throw new Error('MAP_FAILED')
+          await mapping
+          if (gone(buffer)) throw new DOMException('destroyed while mapping', 'AbortError')
+          const writes = (mode & GPUMapMode.WRITE) !== 0
+          mapped = { from: offset, to: offset + length, writes, handed: [] }
+        },
+        getMappedRange: (offset = 0, size?: number) => {
+          if (!mapped) throw refused('the buffer is not mapped')
+          const length = size ?? Math.max(0, buffer.size - offset)
+          const why =
+            misplaced(offset, length, [mapped.from, mapped.to]) ??
+            overlapping(mapped.handed, offset, length)
+          if (why) throw refused(why)
+          const range = buffer.data.slice(offset, offset + length).buffer
+          mapped.handed.push([offset, range])
+          return range
+        },
+        unmap: () => {
+          for (const [at, range] of mapped?.handed ?? []) {
+            if (mapped!.writes) buffer.data.set(new Uint8Array(range), at)
+            structuredClone(range, { transfer: [range] })
+          }
+          mapped = undefined
+        },
       },
-      getMappedRange: (offset = 0, size?: number) => {
-        if (!mapped) throw refused('the buffer is not mapped')
-        const length = size ?? Math.max(0, buffer.size - offset)
-        const why =
-          misplaced(offset, length, [mapped.from, mapped.to]) ??
-          overlapping(mapped.handed, offset, length)
-        if (why) throw refused(why)
-        const range = buffer.data.slice(offset, offset + length).buffer
-        mapped.handed.push([offset, range])
-        return range
-      },
-      unmap: () => {
-        for (const [at, range] of mapped?.handed ?? []) {
-          if (mapped!.writes) buffer.data.set(new Uint8Array(range), at)
-          structuredClone(range, { transfer: [range] })
-        }
-        mapped = undefined
-      },
-    }
+      'data',
+      new Uint8Array(size),
+    )
     buffers.push(buffer)
     return buffer
   }
