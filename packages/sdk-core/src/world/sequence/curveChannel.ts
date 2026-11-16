@@ -1,8 +1,4 @@
-// A channel of numbers compiled for evaluation, and its value at a time: Unreal's
-// — the
-// extrapolation outside the keys, the laps of a cycle, then the segment's interpolation: held,
-// a line, a cubic Bezier from the tangents, or a weighted cubic (`weightedCubic.ts`). Times in
-// seconds and tangents in units per second where Unreal counts ticks; the curve is the same. The
+// The
 // time is read from, and the value written into, the registers (`registers.ts`).
 import { bezier } from '../../../../math/src/scalar/reals.ts'
 import { CONSTANT, CUBIC, LINEAR, settleTangents } from './autoTangents.ts'
@@ -77,9 +73,6 @@ export function compileCurve(spec: CurveSpec, what = 'a curve'): CurveChannel {
   return channel
 }
 
-/** The segment from key `i` to the next at the time among the keys (`registers[AT]`), into
- *  `registers[VALUE]`; `mirror` for an oscillation's backward lap, which holds a constant segment
- *  at its later key as Unreal's does. */
 function segmentValue(c: CurveChannel, i: number, mirror: boolean) {
   const j = i + 1,
     from = c.times[i],

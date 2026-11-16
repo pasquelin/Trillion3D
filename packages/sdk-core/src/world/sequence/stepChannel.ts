@@ -1,7 +1,3 @@
-// A channel of steps compiled for evaluation — a boolean or one value of a list, held from key to
-// key — and the key that holds at a time: Unreal's and
-//their laps found as a curve's are (`cycle.ts`), the time read
-// from `registers[TIME]`.
 import { EXTRAPOLATE_LINEAR, NO_VALUE, OSCILLATE } from './curveData.ts'
 import { cycleTime, keyAt } from './cycle.ts'
 import {

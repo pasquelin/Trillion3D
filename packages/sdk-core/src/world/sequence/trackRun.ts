@@ -83,7 +83,7 @@ export type Eased = {
   readonly easeOut: number
 }
 
-/** `section`'s ease at `registers[TIME]` (Unreal's `EvaluateEasing`, its default linear curve):
+/** `section`'s ease at `registers[TIME]`:
  *  rising over `easeIn` from its start, falling over `easeOut` to its end, their product. */
 export function easing(section: Eased) {
   const time = registers[TIME],

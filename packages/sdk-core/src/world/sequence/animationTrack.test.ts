@@ -1,8 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// A skeletal animation track on a mixer, as Unreal's section maps the head to its clip: offsets cut,
-// first lap offset, speed, looped or held, reversed; weighted by its ease and its weight curve, on
-// a layer over the model's own animation; still actions whose time it writes; its completion.
 import { animation } from '../animation/family.ts'
 import { linear, sequenceOf } from './sequence.fixture.ts'
 import type {
