@@ -33,3 +33,19 @@ test('images without a self shadow give none, keep the kit through the window an
   image(2 * IDLE_KEEP_IMAGES)
   assert.equal(destroyed, 4)
 })
+
+// Fails where the grid keeps what its last downsample read past the image: the finished encoder,
+// the surfaces' views and the depth of targets since replaced stay held as long as the view.
+test("an image's end lets go the encoder, views and depth the grid's downsample read", () => {
+  const gpu: { viewKey?: object } = {}
+  const device = {
+    createTexture: () => ({ createView: () => ({}), destroy: () => {} }),
+  } as unknown as GPUDevice
+  const { down } = gridFor(gpu, device, [4, 4], 1, 0)
+  Object.assign(down, { encoder: {}, normals: {}, flags: {}, depth: {} })
+  keepFirstPersonSelfShadow(gpu, 0)
+  assert.deepEqual(
+    [down.encoder, down.normals, down.flags, down.depth],
+    [undefined, undefined, undefined, undefined],
+  )
+})

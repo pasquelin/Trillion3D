@@ -18,8 +18,9 @@ export interface LayerRoom {
 
 /** What a family of layered textures says of its sets, once: `make` builds the textures for a room
  *  of `room` layers at `width` by `height` on `device` and whether the extra part is wanted; `lacks`
- *  says a kept set does not match the extra part wanted; `retire` hands each texture of a set let go
- *  to the retire list of its device (`frameRetire.ts`, at once where the device was `replaced`). */
+ *  says a kept set does not match the extra part wanted; `ended` lets go what a set's records named
+ *  of the image over (`keep`); `retire` hands each texture of a set let go to the retire list of its
+ *  device (`frameRetire.ts`, at once where the device was `replaced`). */
 export interface LayerFamily<H extends LayerRoom> {
   make(
     room: number,
@@ -29,6 +30,7 @@ export interface LayerFamily<H extends LayerRoom> {
     height: number,
   ): Omit<H, keyof LayerRoom>
   lacks?(have: H, also: boolean): boolean
+  ended?(held: H): void
   retire(held: H, replaced: boolean): void
 }
 
@@ -48,10 +50,12 @@ export function perViewLayers<H extends LayerRoom>(family: LayerFamily<H>) {
     held.delete(key)
     family.retire(old, replaced)
   }
-  /** Image `frame` is over and the view asked for no layers in it (nothing is done where `layers` folded it): the window folds the empty ask, so that a run of images without an ask ends the window too; a set bigger than the window asked is let go. */
+  /** Image `frame` is over: what the set's records named of it is let go (`ended`); where the view asked for no layers in it (nothing more is done where `layers` folded it), the window folds the empty ask, so that a run of images without an ask ends the window too; a set bigger than the window asked is let go. */
   function keep(key: object, frame: number) {
     const have = held.get(key)
-    if (!have || have.foldedAt === frame) return
+    if (!have) return
+    family.ended?.(have)
+    if (have.foldedAt === frame) return
     have.foldedAt = frame
     if (!idleTooLong(frame, have.since)) return
     // The window is over: the next starts from no ask.
