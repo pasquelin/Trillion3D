@@ -19,6 +19,7 @@ import {
 import { SHADOWS_SLOT } from './engine.ts'
 import { createShadowsGate } from './world/engine.ts'
 import { askShadowPrograms } from './life.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** A session as the gate reads it: its world's word, its shadow quality, its view's mode, its
  *  lights' state and its own handle of the device. */
@@ -69,4 +70,17 @@ test("the code's ask before the first image lands the programs the preparation m
   const rt = runtimeOf()
   askShadowPrograms(rt, rt.gpu.device!)
   assert.equal(shadowsLanded(rt.lights), true)
+})
+
+test("an ask after the first image whose programs cannot be listed lands all the same, off the frame, told once: the frames ask them where they are first used", async () => {
+  const rt = runtimeOf()
+  const told: number[] = []
+  Object.assign(rt.run, { gate: { resourcesChanged: (cause: number) => told.push(cause) } })
+  noteFirstImage(rt.gpu.device!)
+  // A lights' state with no store: the list of the maps' programs throws, as a device without compute pipelines does.
+  askShadowPrograms(rt, rt.gpu.device!)
+  assert.equal(shadowsLanded(rt.lights), false, 'off the frame')
+  await new Promise((done) => setImmediate(done))
+  assert.equal(shadowsLanded(rt.lights), true)
+  assert.deepEqual(told, [CAUSE.programLanded])
 })

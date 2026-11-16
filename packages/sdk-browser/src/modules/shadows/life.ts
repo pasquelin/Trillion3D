@@ -53,9 +53,16 @@ export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
     landShadows(lights)
     return
   }
+  let compiles: ReturnType<typeof wantedVsmPipelines> = []
+  try {
+    compiles = wantedVsmPipelines(rt, device)
+  } catch {
+    // A device without compute pipelines makes none, as at the preparation: they land at once, the
+    // frames asking them where they are first used.
+  }
   const token = {}
   asking.set(lights, token)
-  const made = Promise.allSettled(wantedVsmPipelines(rt, device)).then(() => {
+  const made = Promise.allSettled(compiles).then(() => {
     if (asking.get(lights) !== token) return
     asking.delete(lights)
     landShadows(lights)
