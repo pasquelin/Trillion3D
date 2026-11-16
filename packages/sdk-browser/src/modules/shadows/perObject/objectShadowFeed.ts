@@ -71,6 +71,9 @@ interface Held {
     projectionScale: [number, number]
   }
   readonly found: { subjects: ObjectShadowSubject[]; view: ObjectShadowView }
+  /** The settings of the image (`objectShadowSettingsOf`) and what the table reads, refilled each image. */
+  readonly settings: { -readonly [K in keyof ObjectShadowSettings]: ObjectShadowSettings[K] }
+  readonly input: ObjectShadowTableInput
 }
 const held = new WeakMap<object, Held>()
 
@@ -92,17 +95,17 @@ export function objectShadowsOn(rt: WebgpuPagesRuntime) {
   return on
 }
 
-/** The settings of the table: the defaults, the feature's gate and the device's largest texture. */
+/** The settings of the table: the defaults, the feature's gate and the device's largest texture, held by the runtime and refilled:
+ *  read them before the next call. */
 export function objectShadowSettingsOf(
   rt: WebgpuPagesRuntime,
   maxTextureSide: number,
 ): ObjectShadowSettings {
-  return {
-    ...OBJECT_SHADOW_DEFAULTS,
-    projectEnabled: objectShadowsOn(rt),
-    maxResolution: readShadowSetting(rt, 'shadowMaxCsmResolution'),
-    maxBufferSide: maxTextureSide,
-  }
+  const { settings } = heldOf(rt)
+  settings.projectEnabled = objectShadowsOn(rt)
+  settings.maxResolution = readShadowSetting(rt, 'shadowMaxCsmResolution')
+  settings.maxBufferSide = maxTextureSide
+  return settings
 }
 
 /** The state of a runtime, made at its first use. */
@@ -115,6 +118,7 @@ function heldOf(rt: WebgpuPagesRuntime): Held {
       screenScale: 0,
       projectionScale: [0, 0] as [number, number],
     }
+    const settings = { ...OBJECT_SHADOW_DEFAULTS }
     held.set(
       rt,
       (h = {
@@ -123,6 +127,8 @@ function heldOf(rt: WebgpuPagesRuntime): Held {
         subjects,
         view,
         found: { subjects, view },
+        settings,
+        input: { settings, view },
       }),
     )
   }
@@ -259,10 +265,8 @@ export function objectShadowSubjectsOf(
   h.lights.length = lights.length
   for (let k = 0; k < lights.length; k++)
     objectShadowLightRecord(lights[k]!.light, lights[k]!.mapId, h.lights[k])
-  const input: ObjectShadowTableInput = {
-    settings: objectShadowSettingsOf(rt, maxTextureSide),
-    view: objectShadowViewOf(cam, rt.gpu.targetSize, h.view),
-  }
-  objectShadowSubjects(input, h.lights, h.primitives, h.subjects)
+  objectShadowSettingsOf(rt, maxTextureSide)
+  objectShadowViewOf(cam, rt.gpu.targetSize, h.view)
+  objectShadowSubjects(h.input, h.lights, h.primitives, h.subjects)
   return h.subjects.length ? h.found : undefined
 }
