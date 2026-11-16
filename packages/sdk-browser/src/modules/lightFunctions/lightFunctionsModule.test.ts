@@ -18,7 +18,10 @@ import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import {
   askLightFunctionPrograms,
   encodeLightFunctions,
+  followLightFunctions,
   lightFunctionsDrawn,
+  lightFunctionsWaiting,
+  markStandalonePending,
   standaloneLightFunctions,
 } from './frame.ts'
 import { createLightFunctionsGate } from './world/engine.ts'
@@ -80,6 +83,16 @@ test('off, no lamp wears its function: none evaluated apart from the atlas, no a
     undefined as unknown as EngineCamera,
   )
   assert.equal(rt.lights.lightFunction, undefined, 'no atlas made')
+})
+
+test('the stop drops the mark of a lamp apart from the atlas left waiting: a still view is not drawn again while off', () => {
+  const gate = createLightFunctionsGate()
+  const rt = runtime(gate)
+  markStandalonePending(rt, true)
+  assert.equal(lightFunctionsWaiting(rt), true, 'its program compiling: drawn again')
+  gate.drawn = false
+  followLightFunctions(rt)
+  assert.equal(lightFunctionsWaiting(rt), false, 'off: nothing waits')
 })
 
 test("a world's word on the light functions has its open session follow it, no other module's release", (t) => {

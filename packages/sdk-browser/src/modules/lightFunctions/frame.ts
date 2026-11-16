@@ -263,9 +263,11 @@ export function followLightFunctions(rt: Rt) {
   return changed
 }
 
-/** The module stopped: every lamp's entry set to none where the atlas gave some, then the atlas given back and destroyed at once,
- *  outside any frame, where no encoder still names it. Whether the session held it. */
+/** The module stopped: the mark of a lamp apart from the atlas left waiting dropped — no image evaluates one while it is off, so
+ *  none would clear it and a still view would be drawn again for ever —, every lamp's entry set to none where the atlas gave some,
+ *  then the atlas given back and destroyed at once, outside any frame, where no encoder still names it. Whether the session held it. */
 function stopLightFunctions(rt: Rt) {
+  standalonePending.delete(rt)
   const frame = rt.lights.lightFunction
   if (!frame) return false
   if (frame.active) clearIndices(rt)
