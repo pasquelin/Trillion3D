@@ -1,10 +1,12 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { BEND_MAX_LAYERS } from './bendDispatches.ts'
-import { BEND_OUTPUT_FORMAT } from './bendWgsl.ts'
 import { arrayView, eachLayerView } from '../../gpu/core/textureViews.ts'
 
 /** The lanes of the ranks' uniform: `BEND_MAX_LAYERS` words, none marked by the rank no light has. */
 const NO_RANK = 0xffffffff
+
+/** The format of the shadow the kernel writes: 1 where lit, less where shadowed (a core storage format). */
+export const BEND_OUTPUT_FORMAT: GPUTextureFormat = 'r32float'
 
 /**
  * THE SCREEN-SPACE CONTACT SHADOWS OF AN IMAGE, one texture array of the image's size, a layer for each light that is marched (`BEND_MAX_LAYERS`
