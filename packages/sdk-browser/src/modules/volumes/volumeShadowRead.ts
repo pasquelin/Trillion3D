@@ -1,6 +1,6 @@
 import { readHeterogeneousVolumeSetting } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { drawsVolumes } from './wanted.ts'
+import { volumesDrawn } from './wanted.ts'
 import { viewPublished } from '../../frame/backend/state/viewPublished.ts'
 
 /**
@@ -11,10 +11,7 @@ import { viewPublished } from '../../frame/backend/state/viewPublished.ts'
 
 /** Whether the scene has volumes its module draws that cast shadows into the lights: the lit passes then hold the read of them (`ContractKey.volumeShadow`). */
 export const volumeShadowsOn = (rt: WebgpuPagesRuntime) =>
-  drawsVolumes(rt.context) &&
-  !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumes') &&
-  !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesAllowed') &&
-  !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesShadows')
+  volumesDrawn(rt) && !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesShadows')
 
 const published = viewPublished<GPUBuffer>()
 

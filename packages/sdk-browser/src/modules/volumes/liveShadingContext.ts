@@ -40,7 +40,7 @@ import {
 } from './liveShadingState.ts'
 import { type SparseVolumes } from './file/sparseVolumeLoad.ts'
 import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
-import { drawsVolumes } from './wanted.ts'
+import { volumesDrawn, volumesUnderTransparents } from './wanted.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
@@ -97,15 +97,9 @@ export interface FrameContext {
   ping: number
 }
 
-/** The store of the volumes this image draws: one that holds a volume its module draws (`drawsVolumes`), the volumes switched on and allowed by the
- *  settings; none otherwise. */
-function drawnVolumes(rt: WebgpuPagesRuntime) {
-  const drawn =
-    drawsVolumes(rt.context) &&
-    !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumes') &&
-    !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesAllowed')
-  return drawn ? rt.context.sceneHeterogeneousVolumes : undefined
-}
+/** The store of the volumes this image draws, where the module and the settings let it draw them (`volumesDrawn`); none otherwise. */
+const drawnVolumes = (rt: WebgpuPagesRuntime) =>
+  volumesDrawn(rt) ? rt.context.sceneHeterogeneousVolumes : undefined
 
 /** The state of the runtime for this image, none (and everything let go) where the scene has no volume, its module is off or the settings turn them off, or while the sparse
  *  volumes' file is read. */
@@ -169,15 +163,13 @@ function forgetShadows(rt: WebgpuPagesRuntime, held: State) {
  * Lets go of what an option that is now off left held: the baked textures and the boxes' hierarchy of the preshading, the voxel grids and the lists of the
  * shadows, the existence masks. (The occlusion's texture is let go of by its own pass.)
  */
-function releaseSwitchedOff(held: State, settings: Settings, diagnostic: string) {
-  const grids = usesVoxelGrids(settings) || gridDebugModeOf(diagnostic, settings) !== 0
+function releaseSwitchedOff(held: State, settings: Settings, rt: WebgpuPagesRuntime) {
+  const grids = usesVoxelGrids(settings) || gridDebugModeOf(rt.run.diagnostic, settings) !== 0
   const shadows = !!settings('heterogeneousVolumesShadows')
   const preshading = !!settings('heterogeneousVolumesPreshading')
   const masks = !!settings('heterogeneousVolumesUseExistenceMask')
   const adaptive = settings('heterogeneousVolumesShadowsType') === 0
-  const camera =
-    !!settings('heterogeneousVolumesTranslucency') &&
-    settings('heterogeneousVolumesComposition') === 0
+  const camera = volumesUnderTransparents(rt)
   const lists = (key: string) => key.startsWith('avsm ')
   const beerMaps = (key: string) =>
     /^beer \d/.test(key) || /^beer map (\d|pack)/.test(key) || key === 'beer maps packed'
@@ -282,13 +274,10 @@ function cameraMapsOf(
   device: GPUDevice,
   scaled: readonly [number, number],
   beerFormat: GPUTextureFormat,
-  settings: Settings,
+  rt: WebgpuPagesRuntime,
   shadowed: boolean,
 ) {
-  return !shadowed &&
-    settings('heterogeneousVolumesTranslucency') &&
-    settings('heterogeneousVolumesComposition') === 0 &&
-    beerFormat === 'rgba16float'
+  return !shadowed && volumesUnderTransparents(rt) && beerFormat === 'rgba16float'
     ? ([0, 1].map((i) => stepImage(held, device, `camera beer ${i}`, scaled, beerFormat)) as [
         GPUTexture,
         GPUTexture,
@@ -377,7 +366,7 @@ export function beginFrame(
   // (The voxel grids are built whatever the volumes cast: a diagnostic view of their transmittance reads them.)
   if (shadowed && !settings('heterogeneousVolumesShadows') && !usesVoxelGrids(settings))
     return undefined
-  releaseSwitchedOff(held, settings, rt.run.diagnostic)
+  releaseSwitchedOff(held, settings, rt)
   const clocks = rt.run.graphClocks ?? { time: 0, realTime: 0 }
   const placed = placedVolumes(
     { held, sparse, values: store.values, eye: cam.eye, clocks },
@@ -394,7 +383,7 @@ export function beginFrame(
   const scalability = settings('heterogeneousVolumesScalability')
   writeFrameView(cam)
   const holdoutTarget = holdoutOf(rt, device, encoder, placed, shadowed)
-  const cameraMaps = cameraMapsOf(held, device, scaled, beerFormat, settings, shadowed)
+  const cameraMaps = cameraMapsOf(held, device, scaled, beerFormat, rt, shadowed)
   return {
     rt,
     device,
