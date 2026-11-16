@@ -18,7 +18,7 @@ import {
   disposeQuadRun,
   quadBackend,
 } from '../../../../frame/backend/testScenes.fixture.ts'
-import { VSM_RENDER_SOFTWARE_BIN, vsmRenderTiersDrawn } from '../render/renderParamsWgsl.ts'
+import { VSM_RENDER_SOFTWARE_BIN, vsmRenderTiersDrawn } from '../bytes/renderBytes.ts'
 
 /** A pipeline's name, before the tag the session gives its label (`vsm.projection @t3d:1`). */
 const nameOf = (descriptor: { label?: string }) => (descriptor.label ?? '').split(' ')[0]

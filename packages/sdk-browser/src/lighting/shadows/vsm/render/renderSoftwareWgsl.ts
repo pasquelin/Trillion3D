@@ -83,9 +83,9 @@ import { VSM_RENDER_DEPTH_WGSL, VSM_RENDER_PAGE_ORIGIN_WGSL } from './renderRast
 import {
   VSM_RENDER_PARAMS_WGSL,
   VSM_RENDER_RECORD_WGSL,
-  VSM_RENDER_SOFTWARE_VIEW_RECORDS,
   VSM_RENDER_SOFTWARE_VIEWS_WGSL,
 } from './renderParamsWgsl.ts'
+import { VSM_RENDER_SOFTWARE_VIEW_RECORDS } from '../bytes/renderBytes.ts'
 
 /** Group 1's VSM resources: the page table, the one pool slice the entry writes, the uniforms. */
 const VSM_RENDER_SOFTWARE_SPECS: readonly VsmBindingSpec[] = [

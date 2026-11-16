@@ -14,7 +14,7 @@ import type { VsmLayout } from './layout.ts'
 import { OFF, ON } from './prefiltered.fixture.ts'
 import { VSM_MAP_PREFILTERED_DISTANT } from './prefilteredConstants.ts'
 import { vsmRenderCullWgsl } from './render/renderCullWgsl.ts'
-import { VSM_RENDER_COUNT_WORDS } from './render/renderParamsWgsl.ts'
+import { VSM_RENDER_COUNT_WORDS } from './bytes/renderBytes.ts'
 
 const [CULL_OFF, CULL_ON] = [vsmRenderCullWgsl(OFF), vsmRenderCullWgsl(ON)]
 const C = wgslConstants(CULL_ON)

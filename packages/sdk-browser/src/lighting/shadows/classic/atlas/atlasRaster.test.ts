@@ -9,7 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sunSet } from '../../vsm/traversal/traversal.fixture.ts'
 import { encodeVsmRender } from '../../vsm/render/renderPass.ts'
-import { vsmRenderTiersDrawn } from '../../vsm/render/renderParamsWgsl.ts'
+import { vsmRenderTiersDrawn } from '../../vsm/bytes/renderBytes.ts'
 import { pipelinesSettled } from '../../../deferred/compileLedger.ts'
 import { planAtlas } from './atlasPlan.fixture.ts'
 import {

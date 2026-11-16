@@ -44,26 +44,26 @@ import {
   vsmRenderFragmentSpecs,
   VSM_RENDER_RASTER_SHARED_SPECS,
   VSM_RENDER_RASTER_VERTEX_SPECS,
-  VSM_RENDER_TARGET_FORMAT,
-  VSM_RENDER_TARGET_TEXELS,
   vsmRenderRasterWgsl,
 } from './renderRasterWgsl.ts'
 import {
-  VSM_RENDER_ARGS_WGSL,
   VSM_RENDER_FAMILY,
   VSM_RENDER_SOFTWARE_BIN,
+  VSM_RENDER_TARGET_FORMAT,
+  type VsmListName,
+  renderTarget,
+  vsmRenderParamSlots,
   vsmRenderTierCorners,
   vsmRenderTierFamily,
-  vsmCullMarks,
   vsmSoftwareMerged,
   vsmSoftwareOverdraw,
   vsmViewsLaid,
-} from './renderParamsWgsl.ts'
+} from '../bytes/renderBytes.ts'
+import { VSM_RENDER_ARGS_WGSL, vsmCullMarks } from './renderParamsWgsl.ts'
 import {
   vsmCandidatesEntries,
   vsmCastersDoneEntries,
   vsmCandidatesWorldEntries,
-  vsmRenderParamSlots,
   vsmRenderParamsEntry,
 } from './renderParams.ts'
 import { vsmRenderVoxelWgsl } from './renderVoxelWgsl.ts'
@@ -79,7 +79,6 @@ import type { AtlasRaster } from '../../classic/atlas/atlasRaster.ts'
 import { ATLAS_RASTER_BINDING } from '../../classic/atlas/atlasTileWgsl.ts'
 import type { RasterTables, RenderListGroups, VsmRasterWork } from './renderEncode.ts'
 import type { VsmRenderStats } from './renderPass.ts'
-import type { VsmListName } from './renderLists.ts'
 import { RENDER_LABEL } from '../../../../diagnostic/time/stage/passLabels.ts'
 
 /** The tiers, lowest first, each one's raster pipeline: those before the software bin. */
@@ -352,14 +351,6 @@ export function vsmSoftwarePipes(
     ...(merged ? {} : { static: pipe(VSM_RENDER_SOFTWARE_STATIC_ENTRY) }),
   }
 }
-
-/** The raster's dummy target (`context`): one window of depth. */
-export const renderTarget = () => ({
-  label: `${RENDER_LABEL}.dummyTarget`,
-  size: [VSM_RENDER_TARGET_TEXELS, VSM_RENDER_TARGET_TEXELS],
-  format: VSM_RENDER_TARGET_FORMAT,
-  usage: GPUTextureUsage.RENDER_ATTACHMENT,
-})
 
 /** The raster's context on a device: its kernels and pipelines, its lists and their groups. */
 export interface VsmRenderContext extends VsmRenderKernels {

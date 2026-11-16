@@ -12,10 +12,10 @@ import {
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
 import { writeChanged, writeChangedSlots } from '../../../../gpu/core/writeChanged.ts'
-import { uniformSlots, type UniformSlots } from '../../../../session/memory/pools.ts'
+import type { UniformSlots } from '../../../../session/memory/pools.ts'
 import { DEFAULT_LIGHTING_CHANNELS_MASK } from '../../../../../../sdk-core/src/contracts/lightingChannelsAbi.ts'
 import type { VsmBoundLight } from '../mapViews.ts'
-import { VSM_RENDER_PARAMS } from './renderParamsWgsl.ts'
+import { VSM_RENDER_PARAMS } from '../bytes/renderBytes.ts'
 import type { VsmRenderScene } from './renderPass.ts'
 import type { VsmViewPass } from './renderViewPasses.ts'
 import { VSM_RENDER_COPIES_BINDING } from './renderCandidatesWgsl.ts'
@@ -35,10 +35,6 @@ export interface VsmRenderCamera {
 
 /** Bytes of the parameters a kernel binds from its view pass's slot (`VsmRenderParams`). */
 export const VSM_RENDER_PARAMS_BYTES = VSM_RENDER_PARAMS.words * 4
-/** The view passes' parameter slots on a device of `limits`, as many as a frame's passes (`offset`
- *  makes each the first time it is asked). */
-export const vsmRenderParamSlots = (limits: Parameters<typeof uniformSlots>[0]) =>
-  uniformSlots(limits, 0, VSM_RENDER_PARAMS.words, true)
 
 /** The dynamic offset of the parameters' first slot, held: a kernel that binds it every frame takes
  *  no new array. */

@@ -29,6 +29,7 @@ import {
   VSM_RENDER_RASTER_SHARED_SPECS,
   VSM_RENDER_RASTER_VERTEX_SPECS,
 } from './renderRasterWgsl.ts'
+import { vsmCullMarks } from './renderParamsWgsl.ts'
 import {
   VSM_RENDER_ARGS_BIN,
   VSM_RENDER_ARGS_CULL,
@@ -40,15 +41,14 @@ import {
   VSM_RENDER_COUNT_PASS,
   VSM_RENDER_COUNT_WORDS,
   vsmCountWords,
+  type VsmListName,
   vsmRenderTiersDrawn,
-  vsmCullMarks,
   vsmSoftwareMerged,
   vsmSoftwareOverdraw,
   vsmViewsLaid,
-} from './renderParamsWgsl.ts'
+} from '../bytes/renderBytes.ts'
 import { VSM_RENDER_FIRST_SLOT, VSM_RENDER_PARAMS_BYTES } from './renderParams.ts'
 import { RASTER_PASS_MAIN, RASTER_PASS_POST } from '../../../../visibility/raster/contract.ts'
-import type { VsmListName } from './renderLists.ts'
 import {
   renderCulls,
   vsmRenderCandidatesCopiesPipe,
