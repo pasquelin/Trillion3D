@@ -68,6 +68,33 @@ function lightTarget(device: GPUDevice, width: number, height: number) {
   })
 }
 
+/** The pass's target, made for the image's size, kept while the size holds and made again when it
+ *  changes, the one replaced retired with the image that may still name it. */
+function sizedTarget(device: GPUDevice) {
+  let target: GPUTexture | undefined, view: GPUTextureView | undefined
+  return {
+    /** The target's view for `width` × `height` pixels. */
+    of(width: number, height: number) {
+      if (!target || target.width !== width || target.height !== height) {
+        if (target) retire(device, target)
+        target = lightTarget(device, width, height)
+        view = target.createView()
+      }
+      return view!
+    },
+    /** Gives the target back, retired with the image that may still name it. */
+    retired() {
+      if (target) retire(device, target)
+      target = view = undefined
+    },
+    /** Gives the target back, destroyed at once. */
+    destroyed() {
+      target?.destroy()
+      target = view = undefined
+    },
+  }
+}
+
 /**
  * The pass that leaves the volumetric lightmap's light on the pixels (`VOLUMETRIC_LIGHT_WGSL`): its
  * pipeline compiled off the frame (`preparedPipeline`), one of the baked light's programs, which no
@@ -87,7 +114,7 @@ export function createVolumetricLightPass(
   const { target: attachment, descriptor } = clearedColourTarget(VOLUMETRIC_LIGHT_PASS)
   /** What the group is made of, named again at each draw: allocates nothing. */
   const named: unknown[] = [undefined, undefined, undefined]
-  let target: GPUTexture | undefined, targetView: GPUTextureView | undefined
+  const target = sizedTarget(device)
   return {
     /** Whether the pipeline is compiled. */
     get ready() {
@@ -105,11 +132,7 @@ export function createVolumetricLightPass(
       width: number,
       height: number,
     ) {
-      if (!target || target.width !== width || target.height !== height) {
-        if (target) retire(device, target)
-        target = lightTarget(device, width, height)
-        targetView = target.createView()
-      }
+      const targetView = target.of(width, height)
       const [colours, words] = surface.stores()
       named[0] = surface
       named[1] = depth
@@ -118,23 +141,21 @@ export function createVolumetricLightPass(
         ...namedEntries(DEFERRED_BINDINGS, { colours, words, depth, view: { buffer: view } }),
         ...lightmap.entries(VOLUMETRIC_LIGHT_FIRST),
       ])
-      attachment.view = targetView!
+      attachment.view = targetView
       drawFullscreenTriangle(encoder, descriptor, pipeline.get(), bound, width, height)
-      return targetView!
+      return targetView
     },
     /** Gives back the target and the group that names it, the target retired with the image that may still name it,
      *  the pipeline kept: the next draw makes them again. */
     releaseTarget() {
       group.release()
       named.fill(undefined)
-      if (target) retire(device, target)
-      target = targetView = undefined
+      target.retired()
       attachment.view = undefined as unknown as GPUTextureView
     },
     release() {
       group.release()
-      target?.destroy()
-      target = targetView = undefined
+      target.destroyed()
     },
   }
 }

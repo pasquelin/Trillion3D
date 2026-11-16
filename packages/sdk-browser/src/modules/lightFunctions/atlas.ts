@@ -209,17 +209,11 @@ function encodeAtlas(
   atlas.changes++
 }
 
-/**
- * THE LIGHT FUNCTION ATLAS: one texture of slots in a square, one slot a material, drawn by the
- * material's own program — its graph's emission, else its colour and map — when it is new, has been
- * written, has a texture not yet read at the detail its slot shows, or reads a clock that moved;
- * below the
- * slots, the table of entries, written when the plan changes (`layout.ts`). The frame reads `view`;
- * the graphs of the slots read the image's `clocks`.
- */
-export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks) {
+/** The atlas's state on `device`, its texture and programs made, no slot drawn, the slots' graphs
+ *  reading `clocks`. */
+function newAtlas(device: GPUDevice, clocks: GraphClocks): Atlas {
   const align = device.limits.minUniformBufferOffsetAlignment
-  const atlas: Atlas = {
+  return {
     device,
     texture: createAtlasTexture(device),
     programs: createSlotPrograms(device),
@@ -232,6 +226,18 @@ export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks)
     waiting: false,
     animated: 0,
   }
+}
+
+/**
+ * THE LIGHT FUNCTION ATLAS: one texture of slots in a square, one slot a material, drawn by the
+ * material's own program — its graph's emission, else its colour and map — when it is new, has been
+ * written, has a texture not yet read at the detail its slot shows, or reads a clock that moved;
+ * below the
+ * slots, the table of entries, written when the plan changes (`layout.ts`). The frame reads `view`;
+ * the graphs of the slots read the image's `clocks`.
+ */
+export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks) {
+  const atlas = newAtlas(device, clocks)
   return {
     /** Starts the compile of the program of `material`; the frames wait for it. */
     ask(material: Material, at: AtlasShape, format: AtlasFormat) {
