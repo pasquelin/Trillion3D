@@ -1,7 +1,7 @@
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { firstPersonBoundsOf } from '../../../lighting/reflections/firstPersonBounds.ts'
-import { localMaskMerge, type LocalMaskFormat } from '../../../lighting/shadows/localMaskMerge.ts'
+import { localMaskMerge, type LocalMaskFormat } from '../localMaskMerge.ts'
 import type { VsmProjectionLight } from '../vsm/projection/projectionPass.ts'
 import { lightAffectsSphere } from './affects.ts'
 import { runSelfShadow, selfShadowRecords as records } from './selfShadowKit.ts'
