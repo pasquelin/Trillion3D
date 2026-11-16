@@ -236,7 +236,8 @@ export function waterTargetsOf(rt: WebgpuPagesRuntime, device: GPUDevice): Water
     held.waterDepth.width === depthTexture!.width
   )
     return held
-  if (held) freeTargets(held, (resource) => retire(device, resource))
+  // The targets of another size or factor given back as the module's stop gives them back.
+  releaseWaterTargets(rt.blendState, device)
   const depth = { width: depthTexture!.width, height: depthTexture!.height }
   return (rt.blendState.waterTargets = createTargets(
     device,
