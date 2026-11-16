@@ -33,7 +33,6 @@ export const disposeRectLightAtlasDebug = overlay.dispose
 /** A boolean as a figure: its text and its colour. */
 const flag = (on: boolean): readonly [string, number] => [on ? 'TRUE' : 'FALSE', switchColour(on)]
 
-/** The figures of the atlas, one row each, in the order the reference prints them. */
 function figureRows(rt: WebgpuPagesRuntime, used: number, occupied: number) {
   const frame = rt.lights.rectAtlas!
   const { gpu, manager } = frame

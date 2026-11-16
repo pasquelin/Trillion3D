@@ -138,8 +138,8 @@ test('a view’s factor is its horizontal field of view over 90 degrees, 1 where
   )
 })
 
-test('the rule on the squared distance, as the reference decides it: NaN, a radius of 0, a setting of 0, a scale of 0', () => {
-  // A distance no comparison orders is left out, as a NaN fails the reference's first test.
+test('the rule on the squared distance: NaN, a radius of 0, a setting of 0, a scale of 0', () => {
+  // A distance no comparison orders is left out.
   assert.equal(inDrawRange(NaN, 0.02, 0, 1), false)
   assert.equal(inDrawRange(NaN, 0.02, 20, 1), false)
   // A radius of 0 is the share 0.02 (the contract refuses a light of no range: a hair of one is the same): left out past 50 m.

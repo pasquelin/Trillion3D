@@ -66,8 +66,7 @@ fn dfCullKeeps(index:u32,bounds:DfObjectBounds,centre:vec3f)->bool{
  * frustum (the cell's four sides from the projection, the slice's two from its depths): it must lie in front of none of
  * them. With slices, the slices run from the depth that the mesh's near side and the nearest depth of the pixels of the
  * column (the pyramid's nearest bound of the cell, read at the level whose cell is the grid's, in pixels) leave, to the one its far
- * side and the farthest depth of the column (the pyramid's farthest bound of the occluders, the reference's furthest pyramid)
- * leave. Then the mesh's field must come within the radius of the sphere that bounds the cell (its centre and its
+ * side and the farthest depth of the column leave. Then the mesh's field must come within the radius of the sphere that bounds the cell (its centre and its
  * corners' farthest, grown by the trace distance) of the cell's centre. A cell it reaches counts the mesh in its
  * `cells` word and takes the next place of the entries list: the mesh and the cell, to be compacted by their cell.
  */

@@ -1,5 +1,3 @@
-// The fixtures of the scene trace's culling tests (`sceneCullWgsl.test.ts`): the placement and the culling asked, the twin written from the reference's tests and the shipped
-// program run in JavaScript.
 
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
@@ -63,7 +61,7 @@ export interface Placed {
 }
 
 /**
- * The twin: the reference's tests written from their formulas. A primitive is culled by its bounds — the box carried to the
+ * A primitive is culled by its bounds — the box carried to the
  * world and its sphere, the half diagonal at the greatest axis scale held to the carried box's — in the mode's way: a mode
  * 1 considers only what lies behind the camera or nearer than its least draw distance; an object nearer than that
  * distance is culled; a mode 3 culls the far and the small, the others the far and small. An instance is culled by the modes

@@ -17,12 +17,10 @@ import { putVec4 } from '../../gpu/core/fieldLayout.ts'
  */
 
 /** The shafts' images: three half floats and a one, the blur's and the bloom's colour with an
- *  occlusion mask in the first channel. The reference draws them in 11-11-10 floats; this format
- *  loses nothing against it and is rendered on every device. */
+ *  occlusion mask in the first channel. */
 export const LIGHT_SHAFT_FORMAT: GPUTextureFormat = 'rgba16float'
 
-/** The occlusion mask the fog reads, one half float: only the first channel of the reference's
- *  image is read. */
+/** The occlusion mask the fog reads, one half float. */
 export const LIGHT_SHAFT_MASK_FORMAT: GPUTextureFormat = 'r16float'
 
 /** The texture the fog reads where no mask is drawn: white, so the mask multiplies by 1. */

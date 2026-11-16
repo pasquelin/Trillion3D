@@ -19,7 +19,7 @@ import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worl
 export type Vec3 = [number, number, number]
 
 /** The regions reaching a clipmap that it composites partially: at this many it is composited
- * whole (Unreal: `NumCulledPrimitiveModifiedBounds < 1024`), and a
+ * whole, and a
  *  clipmap holds no more between its updates. */
 export const MAX_PARTIAL_REGIONS = 1024
 

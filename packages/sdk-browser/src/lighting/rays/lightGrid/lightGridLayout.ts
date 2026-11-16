@@ -27,7 +27,7 @@ export const LIGHT_GRID_HEADER = {
 /** The words of the header. */
 export const LIGHT_GRID_HEADER_WORDS = 14
 
-/** The count a cell holds where more lights overlap it than it keeps: its list is not kept and a lookup in it loops over every light (the reference stops such a cell at its limit and loses the lights past it). */
+/** The count a cell holds where more lights overlap it than it keeps: its list is not kept and a lookup in it loops over every light. */
 export const LIGHT_GRID_OVERFLOW = 0xffffffff
 
 /** The shape of a grid: what its header says and how many words it takes. */

@@ -63,8 +63,7 @@ const origin: [number, number, number] = [0, 0, 0]
 /** The sky light's occlusion distances, written over at each image (`occlusionDistances`). */
 const distances = { object: 0, global: 0 }
 
-/** The longest step, seconds, one image's field update counts for: frames held on a compile or a grant draw nothing, so the wait before the next drawn image is not the scene's time
- *  (the reference counts the world's own delta, which a paused render does not stop: its state would depend on how long a compile took; a view's state here does not). */
+/** The longest step, seconds, one image's field update counts for: frames held on a compile or a grant draw nothing, so the wait before the next drawn image is not the scene's time. */
 const LONGEST_STEP = 0.1
 
 /** @internal Seconds from `before` to `now` (ms), at most `LONGEST_STEP`. */

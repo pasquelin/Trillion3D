@@ -47,8 +47,7 @@ const filmConstant = (c: FilmCurve) =>
  * output transform's first version (`aces/aces13Wgsl.ts`) reads the same way, in the grading
  * gamut: `rrtSaturation` the distance from grey, `rrtGlow` the factor the glow multiplies the
  * colour by (one plus its gain, which fades out where the colour is bright), `rrtHue` the hue
- * angle in degrees from the red, in (−180, 180]. The one guard the reference does not have is
- * here: `rrtGlow` takes the square root of the sum of products of the channels, cut at 0. That sum is
+ * angle in degrees from the red, in (−180, 180]. That sum is
  * half the sum of the squares of the channel differences, never negative in exact arithmetic, a few
  * units in the last place under 0 for a grey in single precision, where a square root has no value.
  */
@@ -99,10 +98,9 @@ fn rrtHue(c:vec3f)->f32{
  * the chain at the settings' defaults, its output cut to [0, 1], the sRGB transfer left to the
  * caller: the display curve of the rank `filmic` (`toneMap`) at no setting of the colour grading.
  *
- * The guard of the measures above (`RRT_MEASURES_WGSL`) is the only one the reference does not
- * have. A black light, whose logarithm and whose chroma divide by nothing, comes out as a value
+ * A black light, whose logarithm and whose chroma divide by nothing, comes out as a value
  * that is not a number, which the table stores as 0 and the display value of the curves read
- * without it writes as 0 (`storableWgsl.ts`), as the reference's unsigned targets do.
+ * without it writes as 0 (`storableWgsl.ts`).
  */
 export const FILMIC_WGSL = wgslBlock(
   'FILMIC_WGSL',

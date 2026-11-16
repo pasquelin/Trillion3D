@@ -1,9 +1,8 @@
-// The light shapes' meshes (`meshes.ts`): the counts the reference's meshes have, every index inside the vertices, the shapes they draw.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { edgeIndices, pointMesh, rectMesh, spotMesh } from './meshes.ts'
 
-test('the meshes have the vertices and triangles the reference’s do', () => {
+test('the meshes have the vertices and triangles expected', () => {
   const point = pointMesh(),
     spot = spotMesh(),
     rect = rectMesh()

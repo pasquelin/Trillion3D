@@ -175,11 +175,8 @@ const KIND_OF_LIGHT: Partial<Record<number, Kind>> = {
   [LIGHT_KIND.spot]: 'spot',
   [LIGHT_KIND.rect]: 'rect',
 }
-/** The order of the kinds in a tie of distance: the reference sorts by distance, then kind, then position, farthest and largest first. */
 const KIND_RANK: Record<Kind, number> = { point: 0, spot: 1, rect: 2 }
 
-/** The cosine of the barn doors' angle where the light's shade nothing: the reference's flat doors, 88 degrees, a rect's default
- *  (`BARN_DOOR_FLAT_ANGLE`). */
 const BARN_COSINE = Math.cos(BARN_DOOR_FLAT_ANGLE * DEG2RAD)
 
 /** The local lights the view `draw`s, each of a kind a shape is drawn for and a range, in the order they are drawn: the farthest from the eye
@@ -209,7 +206,7 @@ function drawOrder(
 
 /** A rect's own lanes of its instance at `out`, its record's lane `field` + `k` read by `light`: its height axis, across its width axis — the
  *  stored half width times a unit vector — and its direction (the instance's lanes 4 to 6), its half sides, and its own barn doors where they
- *  shade (`LIGHT_FIELD.barnDoorCosine` above 0), the reference's flat ones left otherwise. */
+ *  shade (`LIGHT_FIELD.barnDoorCosine` above 0). */
 function writeRectShape(
   data: Float32Array,
   out: number,

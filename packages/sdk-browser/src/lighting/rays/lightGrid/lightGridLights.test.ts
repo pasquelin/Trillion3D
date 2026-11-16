@@ -107,7 +107,7 @@ test('the local records are sorted by type, then by slot, and a light the view l
     { kind: LIGHT_KIND.point, at: [2, 0, 0], range: 3 },
     { kind: LIGHT_KIND.point, at: [3, 0, 0], range: 3 },
   ])
-  // The point at slot 2 is out of the view's draw range: the reference grid keeps it all the same.
+  // The point at slot 2 is out of the view's draw range.
   new Uint32Array(data.packed.buffer)[baseOf(2) + LIGHT_FIELD.kind]! |= 2 ** LIGHT_UNDRAWN_SHIFT
   gatherLightGridLights(data, into)
   const slots = [0, 1, 2, 3].map((i) => into.words[i * LIGHT_GRID_RECORD_WORDS + 8]! & 0x3fffffff)

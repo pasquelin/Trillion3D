@@ -18,7 +18,7 @@ import {
   unpackCandidateRef,
 } from './lightSampler.fixture.ts'
 
-test('the hash of a light index is the 32 bit hash the reference names', () => {
+test('the hash of a light index is the 32 bit hash', () => {
   assert.equal(hashLightIndexRef(0), 878055299)
   assert.equal(hashLightIndexRef(1), 2491795611)
 })
@@ -75,7 +75,7 @@ test('the shader text holds every declaration and no backtick', () => {
     assert.ok(code.includes(`fn ${name}(`), name)
 })
 
-test('a light sample and its ray pack as the reference lays them out, and the empty ones are the references’', () => {
+test('a light sample and its ray pack as laid out', () => {
   const sample = { index: 1234, weight: 3.5, visible: true, guided: true, volumetric: false }
   assert.deepEqual(unpackLightSampleRef(packLightSampleRef(sample)), sample)
   const empty = {

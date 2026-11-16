@@ -362,9 +362,7 @@ export function encodeLightShaftOcclusion(
  * The light shafts' bloom of the image (`encodeLightShaftBloom`), drawn after the translucent
  * surfaces and before the temporal pass reads the lit image: for each directional light in front of
  * the eye that asks for it, a chain ends added onto the lit image. A light's bloom is filtered over
- * time with a history of its own, which a light gone from the scene takes with it. The image the
- * shafts are drawn in is the lit image: this engine draws no translucency apart from it, which is
- * the only other image the reference's switch (off by default) could send them to.
+ * time with a history of its own, which a light gone from the scene takes with it.
  */
 export function encodeLightShaftBloom(rt: WebgpuPagesRuntime) {
   const state = rt.gpu.lightShafts

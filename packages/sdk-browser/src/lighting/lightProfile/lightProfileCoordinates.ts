@@ -10,8 +10,7 @@ import { vectorRejection } from '../../../../math/src/wgsl/geometry.ts'
  * The light's frame is `direction`, the way it shines, its `tangent`, the light's own unit axis (the one a
  * tube lies along, `emitterAxis`) made perpendicular to the direction (`vectorRejection`), and their cross product `bitangent`.
  * Neither is made a unit vector: both are the sine of the angle between the axis and the direction long, and the horizontal angle,
- * the angle of a pair of dot products, does not move with that length. An axis parallel to the direction leaves no frame (the reference's
- * is the light's own orthonormal one, never degenerate): the pair is nothing and the horizontal angle is taken as 0, as on the axis. `toLight` is the unit direction from the point to the
+ * the angle of a pair of dot products, does not move with that length. An axis parallel to the direction leaves no frame: the pair is nothing and the horizontal angle is taken as 0, as on the axis. `toLight` is the unit direction from the point to the
  * light. The vertical coordinate is the angle of `toLight` to the plane perpendicular to the
  * direction, `asin(dot(toLight, direction)) / π + 0.5`: 0 straight ahead of the light, 1 straight
  * behind it. The horizontal one is the angle round the direction, in the frame's plane,
