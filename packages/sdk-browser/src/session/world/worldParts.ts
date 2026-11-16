@@ -269,15 +269,18 @@ const worldDeformationOf = (
  *  world's open session asked an image — on, its views drawn again once first
  *  (`Engine.passSlotStarted`), so a view at rest, whose hold the gate's word does not move, reads
  *  the word again, the row's code asked where the image wants it —, and, off, made first to give
- *  back all that code holds (`Engine.releasePassSlot`), an image asked where it held some. A world
- *  being disposed releases nothing here: its session's close gives it back. */
+ *  back all that code holds (`Engine.releasePassSlot`), an image asked whether it held some or not:
+ *  a still image's predicates read the row's word. A session told as it `opened` while the module
+ *  is off read the gate as it was prepared: an image asked only where it held some. A world being
+ *  disposed releases nothing here: its session's close gives it back. */
 const slotTurned =
   (state: WorldState, runtime: () => WorldParts['runtime'], family: PassSlotFamily) =>
-  (on: boolean) => {
+  (on: boolean, opened = false) => {
     if (state.disposed) return
     const session = runtime().explorer
     if (on) session?.engine.passSlotStarted()
-    if (on || session?.engine.releasePassSlot(family)) session?.invalidate()
+    const held = !on && !!session?.engine.releasePassSlot(family)
+    if (on || held || !opened) session?.invalidate()
   }
 
 /** The lives of the world's path tracer, of its heterogeneous volumes, of its decals, of its
