@@ -204,10 +204,14 @@ function createLightInputStandIns(device: GPUDevice) {
   // (`twinOf`): a lane of 0 never reads it.
   const lightProfile = standInTexture(device, 'Trillion3D empty light profile', 'r16float')
   // One texel: the screen-space contact shadows' array where the image marched none (`contactBendWgsl` takes no layer from a one-texel texture).
-  const contactBend = standInTexture(device, 'Trillion3D empty contact shadow march', 'r32float')
+  const contactBend = standInTexture(
+    device,
+    'Trillion3D empty contact shadow wavefront',
+    'r32float',
+  )
   const contactBendRanks = standInBuffer(
     device,
-    'Trillion3D empty contact shadow march ranks',
+    'Trillion3D empty contact shadow wavefront ranks',
     BEND_MAX_LAYERS * 4,
     GPUBufferUsage.UNIFORM,
   )
