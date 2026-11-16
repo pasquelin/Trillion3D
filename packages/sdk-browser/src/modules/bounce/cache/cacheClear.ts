@@ -37,7 +37,7 @@ function clearTexture(device: GPUDevice, encoder: GPUCommandEncoder, texture: GP
 }
 
 /**
- * The final maps of the probe cache and the sky's share set to black (`viewProbeProbeCacheForceFullUpdate`), before the update
+ * The final maps of the probe cache and the sky's share set to black (`viewProbeCacheForceFullUpdate`), before the update
  * that traces every probe anew: no probe's map is read from what an image before left.
  */
 export function clearCacheMaps(

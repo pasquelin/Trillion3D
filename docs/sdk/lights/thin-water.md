@@ -97,7 +97,7 @@ line; with no memory budget left, probes keep surface atlas light for the image,
 world.reflections = { hardwareRayTracingLightingMode: 'hitShading' } // reflections and view probes alike
 ```
 
-Probe-cache rays light hits the same way (`viewProbeProbeCacheHardwareRayTracing`, scene
+Probe-cache rays light hits the same way (`viewProbeCacheHardwareRayTracing`, scene
 triangles traced; same `'hitShading'` mode, other two keep surface atlas light): marks of a slice
 of the cache's tile list are collected, sorted by material
 (`reflectionHardwareRayTracingBucketMaterials`) and lit where they stand (material, lights, shadow
@@ -110,7 +110,7 @@ storage binding; a large update takes more slices. Held maps are retraced on tog
 
 ```js
 world.reflections = { hardwareRayTracingLightingMode: 'hitShading' } // the view probes' rays and the probe cache's, lit where they hit
-world.indirectLight = { viewProbeProbeCacheHardwareRayTracing: true } // the cache casts through the scene's triangles (its default)
+world.indirectLight = { viewProbeCacheHardwareRayTracing: true } // the cache casts through the scene's triangles (its default)
 ```
 
 `reflectionMaxBounces` (1, 1 to 64): most reflection rays in a hit-shading path. 1: the ray stops

@@ -54,9 +54,9 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
       "Whether the near occlusion reads the depth pyramid (1, quicker, less detail on thin occluders) or the depth itself (0); a negative value takes the level's row.",
     viewProbeIrradianceFormat:
       "How a probe keeps its irradiance: 'level' the level's row, 'sh3' spherical harmonics, 'octahedral' an octahedral map; an occlusion applied during the integration with the bent normal always takes the harmonics.",
-    viewProbeProbeCacheUpdate:
+    viewProbeCacheUpdate:
       "Whether the world's probes are updated at every image (their marks, the probes given back and the maps traced); false freezes them as they are, for debugging.",
-    viewProbeProbeCacheForceFullUpdate:
+    viewProbeCacheForceFullUpdate:
       "Whether every image updates the whole world's probes cache at no budget (every probe given back and traced anew, after the final maps and the sky's share are set to black), for debugging.",
     viewProbeGatherDebug:
       "Writes over the image the number of view probes, of the uniform ones and of the adaptive ones, for debugging (off by default); read back from the GPU a few images late. The diagnostic mode 'view-probe-gather-debug' shows it whatever the setting says.",
@@ -100,7 +100,7 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
       "The column of the display's pixels the debug views read as the cursor, -1 (the default) for none: the views that follow the cursor take the middle of the image for the view probes' rays and draw nothing for the reflection rays.",
     debugCursorY:
       "The row of the display's pixels the debug views read as the cursor, -1 (the default) for none; see debugCursorX.",
-    viewProbeProbeCacheStats:
+    viewProbeCacheStats:
       "Writes over the image the update statistics of the world's probes (the probes the atlas holds out of the most it can, those holding nothing yet, those not traced since the lights changed, those refused for want of a slot, those queued this image and the cells marked), for debugging (off by default); read back from the GPU a few images late. The diagnostic mode 'probe-cache-stats' shows it whatever the setting says.",
     viewProbeDebugForceTracesMoving:
       'Whether every probe counts as moving (its history gives way and its filter reaches twelve neighbours), for debugging.',
@@ -112,7 +112,7 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
       "The number of lanes of a subgroup (32 threads) that must still be marching the depth pyramid for the screen trace of a probe's ray to go on (0 by default: never given up): when fewer are left, the rays still marching give the screen up where they stopped and go on to the scene. A scalability setting that abandons the few long traces that keep a whole subgroup waiting.",
     viewProbeScreenTracesHZBTraversal:
       "Whether a probe's ray walks the depth pyramid hierarchically, which finds thin features, or casts a ray of 16 fixed steps over the furthest depth, limited to a fifth of the screen's width, which is quicker and misses thin features and ends at the first sample behind a surface.",
-    viewProbeProbeCacheSortTraceTiles:
+    viewProbeCacheSortTraceTiles:
       "Whether the trace tiles of the world's probes are ordered by the direction they trace, in groups of 64 tiles, before they are traced, so that the rays of a subgroup point the same way (false by default).",
     viewProbeOcclusionVisibilityBitmask:
       "Whether the near occlusion keeps, for each slice, a bitmask of 32 sectors the samples occlude (a sample's surface given a thickness of half the foreground fraction of the pixel's depth), instead of the highest horizon of each side: a thin occluder then leaves the sectors beside it open. The direction of the open sky is not found in this mode (the normal stands in for it).",
@@ -286,13 +286,13 @@ const HISTORY_AND_SCREEN_TRACE_MEANINGS = /* @__PURE__ */ (() =>
 /** The probe cache of the world's probes, the thickness of the surfaces and the foliage. */
 const PROBE_CACHE_AND_FOLIAGE_MEANINGS = /* @__PURE__ */ (() =>
   ({
-    viewProbeProbeCache:
+    viewProbeCache:
       "Whether the light a probe's ray finds beyond the screen and the near scene is read from the world's probes' radiance maps — every world probe holds the light it sees by direction, traced over its own octahedron, filtered with its neighbours and read by the eight probes round the point, as a level's row sets the map's side and the probes traced an image; false, such a ray sees the sky alone.",
-    viewProbeProbeCacheReprojectionRadiusScale:
+    viewProbeCacheReprojectionRadiusScale:
       "How far, as a multiple of the probes' nearest ray start (the diagonal of their cell), the direction a ray reads a probe by is moved onto a sphere round the probe: larger, the probes read more as if their light came from far away.",
-    viewProbeProbeCacheFramesToKeepProbes:
+    viewProbeCacheFramesToKeepProbes:
       'The frames a world probe that no pixel reads any more stays in the probe cache before it is given back (8 by default): larger, more probes are reused from one image to the next, but a pixel may filter from probes whose light is stale; 0, a probe is kept only while it is read.',
-    viewProbeProbeCacheTemporaryAtlasDownsampleFactor:
+    viewProbeCacheTemporaryAtlasDownsampleFactor:
       "The factor, from 1 to 1024 (6 by default), the probe cache's atlas is divided by for the temporary atlas the world probes one image updates are traced into: the pool over it is the most probes an image queues at a small budget (four times the budget past it). Larger, less transient memory, but a queue that may overflow and show artifacts.",
     viewProbeMarkDownsampleFactor:
       'Where the image casts no view probe (the diffuse grid or the light of the screen itself gathers it, the level is off, or it is the first image), the cells of the probe cache it reads are marked from one pixel in this many along each side of the image already downsampled by viewProbeInterpolateDownsampleFactor (2 by default, from 1 to 8; the pixel turns with the frame): larger marks fewer pixels, but small geometry may flicker black.',
@@ -306,31 +306,31 @@ const PROBE_CACHE_AND_FOLIAGE_MEANINGS = /* @__PURE__ */ (() =>
       'Whether a translucent fragment hidden behind the opaque surfaces, by the depth pyramid, marks nothing in the probe cache; false, it marks the cells even behind a wall.',
     viewProbeTranslucencyReflectionsClipmapFadeSize:
       'Probes, from 0.001 to 16 (4 by default): the width of the dithered transition at the edge of a level of the probe cache over which a translucent surface moves its mark from the level to the next coarser one.',
-    viewProbeProbeCacheSpatialFilter:
+    viewProbeCacheSpatialFilter:
       "Whether a world probe's radiance is averaged, texel by texel, with its six neighbours' — each weighed by the angle its ray makes and by whether a surface stands between the two probes — when it is traced; false, as traced.",
-    viewProbeProbeCacheFilterHitAngle:
+    viewProbeCacheFilterHitAngle:
       "Radians: the angle past which a neighbouring world probe's ray, seen from this probe, no longer weighs in the radiance filter; larger filters nearby features and leaks more.",
-    viewProbeProbeCacheTraceTiles:
-      "How densely a world probe's radiance map is traced: automatic (the default), tile by tile at the resolution the view probes' pixels ask for in that direction (a tile whose direction their cosine lobes weigh above viewProbeProbeCacheSupersampleTileBrdfThreshold is traced at twice the resolution, and again at four times within the supersample distance), half the side where no view probe's pixels reach the probe; full, the whole side for every probe; half, half the side; supersampled, twice the side, averaged down. Whichever it is, a probe past the downsample distance, or one first traced where the budget had no room, is traced at half a side, and one within the supersample distance at twice it.",
-    viewProbeProbeCacheSupersampleTileBrdfThreshold:
-      "From 0 (the default is 0.1): the value of the view probes' cosine lobes in a direction (0 to 1) above which a tile of a world probe's radiance map is traced at twice the resolution, so that the directions the pixels read most are the best sampled; read only with viewProbeProbeCacheTraceTiles automatic.",
-    viewProbeProbeCacheDownsampleDistance:
+    viewProbeCacheTraceTiles:
+      "How densely a world probe's radiance map is traced: automatic (the default), tile by tile at the resolution the view probes' pixels ask for in that direction (a tile whose direction their cosine lobes weigh above viewProbeCacheSupersampleTileBrdfThreshold is traced at twice the resolution, and again at four times within the supersample distance), half the side where no view probe's pixels reach the probe; full, the whole side for every probe; half, half the side; supersampled, twice the side, averaged down. Whichever it is, a probe past the downsample distance, or one first traced where the budget had no room, is traced at half a side, and one within the supersample distance at twice it.",
+    viewProbeCacheSupersampleTileBrdfThreshold:
+      "From 0 (the default is 0.1): the value of the view probes' cosine lobes in a direction (0 to 1) above which a tile of a world probe's radiance map is traced at twice the resolution, so that the directions the pixels read most are the best sampled; read only with viewProbeCacheTraceTiles automatic.",
+    viewProbeCacheDownsampleDistance:
       'Metres: the probes further than this from the eye are always traced at half a side.',
-    viewProbeProbeCacheSupersampleDistance:
+    viewProbeCacheSupersampleDistance:
       'Metres: only the probes nearer the eye than this may be supersampled; zero or less, none.',
-    viewProbeProbeCacheMipmaps:
+    viewProbeCacheMipmaps:
       "The levels of detail of the probe cache's maps, from 1 to 3: a ray's cone wider than a texel of the map reads a coarser level (each half the side of the one before), so that the maps' texels are not aliased; 1 keeps the whole side alone.",
   }) satisfies Partial<Record<ViewProbeField, string>>)()
 
 /** The rest of the probe cache's. */
 const PROBE_CACHE_MEANINGS_REST = /* @__PURE__ */ (() =>
   ({
-    viewProbeProbeCacheSkyVisibility:
+    viewProbeCacheSkyVisibility:
       'Whether the probe cache keeps the sky apart from the light: each texel holds, beside the light the rays found on surfaces, the share of its ray that left the scene, which the reader fills with the sky itself in that direction (the sky then follows the current sun without the maps being traced again); false, the sky is in the light.',
-    viewProbeProbeCacheHardwareRayTracing:
+    viewProbeCacheHardwareRayTracing:
       "Whether a world probe's rays are cast through the scene's triangles (where the scene has acceleration structures, once the program is compiled) instead of marched through the world field: from the nearest a ray starts at, to the probes' reach less hardwareRayTracingPullbackBias, passing the translucent primitives and culling no face; the light of a hit is the surface atlas's, read at its point from the imprints of the placement it met with surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias, the back of a one-sided primitive bringing none; a ray that hits nothing leaves the scene, and one that stopped after surfaceAtlasHardwareRayTracingMaxIterations triangles without a hit is a black hit.",
     hardwareRayTracingPullbackBias:
-      "Metres: the pull-back bias every ray cast through the scene's triangles shares (0.08 by default, 8 centimetres): how far short of the probes' reach a world probe's ray ends (with viewProbeProbeCacheHardwareRayTracing), and how far nearer than where the screen lost it a view probe's ray resumes (with viewProbeHardwareRayTracing).",
+      "Metres: the pull-back bias every ray cast through the scene's triangles shares (0.08 by default, 8 centimetres): how far short of the probes' reach a world probe's ray ends (with viewProbeCacheHardwareRayTracing), and how far nearer than where the screen lost it a view probe's ray resumes (with viewProbeHardwareRayTracing).",
     viewProbeHardwareRayTracing:
       "Whether the rays the screen left are cast through the scene's triangles (where the scene has acceleration structures, once the program is compiled) instead of marched through the world field (with viewProbeSceneTraces on): from where the screen lost the ray, pulled back by hardwareRayTracingPullbackBias, to the reach of the probe's cell, off the probe's surface along its normal by viewProbeHardwareRayTracingNormalBias (the normal turned toward the ray on a thin double-sided sheet) and no nearer along the ray than viewProbeHardwareRayTracingBias (viewProbeHardwareRayTracingHairBias for a hair pixel), passing the translucent primitives and avoiding the geometry the ray starts on as surfaceAtlasHardwareRayTracingAvoidSelfIntersections says; the light of a hit is the surface atlas's, read at its point from the imprints of the placement it met with surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias, nothing from a hit nearer than surfaceAtlasHardwareRayTracingMinTraceDistanceToSampleSurfaceAtlas nor from the back of a one-sided primitive, dithered into the ray's word; a ray that stopped after surfaceAtlasHardwareRayTracingMaxIterations triangles without a hit is a black hit; the rays that hit nothing are answered by the probe cache.",
     viewProbeHardwareRayTracingBias:

@@ -89,7 +89,7 @@ export function freshWork(slots: number) {
 
 /**
  * The uniform the pool's kernels read beside the levels' (`pool`): `room`, the frame's budget in cost (`probesPerFrame` times the cost of
- * a whole map, unlimited in a full update), `keep`, the frames a probe nothing reads is kept (`viewProbeProbeCacheFramesToKeepProbes`);
+ * a whole map, unlimited in a full update), `keep`, the frames a probe nothing reads is kept (`viewProbeCacheFramesToKeepProbes`);
  * `cap`, the probes the frame may queue (the block of its queue, `probeQueueShapeOf`: what its budget names, the whole pool in a full update); `fullUpdate`, whether every probe is
  * given back at the start of the pass (a full update); `distances`,
  * the squares of the distances, in metres, from the eye past which a probe is traced at half its side and within which it is traced at

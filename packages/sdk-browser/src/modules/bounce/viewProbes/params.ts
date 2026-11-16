@@ -100,7 +100,7 @@ function putWeights(staged: Float32Array, settings: ViewProbeSettings) {
 function putMotion(staged: Float32Array, settings: ViewProbeSettings, image: ViewProbeImage) {
   const at = P.at
   const { values: v } = settings
-  staged[at.cache] = v.viewProbeProbeCacheReprojectionRadiusScale
+  staged[at.cache] = v.viewProbeCacheReprojectionRadiusScale
   staged[at.cache + 1] = settings.cache.resolution
   staged[at.cache + 2] = settings.cache.mipmaps
   staged[at.cache + 3] =

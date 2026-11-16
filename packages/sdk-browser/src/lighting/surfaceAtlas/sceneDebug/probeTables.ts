@@ -12,7 +12,7 @@ import {
 } from '../../bounce/screen/viewProbeLayout.ts'
 
 /**
- * THE PROBES' DEBUG TABLES over the display image, and how a view picks one: a setting (`viewProbeProbeCacheStats`, `viewProbeGatherDebug`, `viewProbeTileDebugMode`) or a
+ * THE PROBES' DEBUG TABLES over the display image, and how a view picks one: a setting (`viewProbeCacheStats`, `viewProbeGatherDebug`, `viewProbeTileDebugMode`) or a
  * diagnostic mode. The words of the tables from the counters the passes already keep (the pool's statistics, the placement's count of adaptive probes, the integration's counts of tiles),
  * no GPU.
  */
@@ -20,7 +20,7 @@ import {
 /** The settings a probe debug view reads, by name: what the debug views' row reads of the
  *  context where the session holds no store of them (`../../../modules/instruments/wanted.ts`). */
 export const PROBE_DEBUG_FIELDS = [
-  'viewProbeProbeCacheStats',
+  'viewProbeCacheStats',
   'viewProbeGatherDebug',
   'viewProbeTileDebugMode',
   'viewProbeGatherDebugProbePlacement',
@@ -103,7 +103,7 @@ function fillProbeDebug<T extends Omit<ProbeDebug, 'cursor'>>(
   values: ProbeDebugValues,
   mode: DiagnosticMode,
 ) {
-  into.probeCacheStats = values.viewProbeProbeCacheStats || mode === 'probe-cache-stats'
+  into.probeCacheStats = values.viewProbeCacheStats || mode === 'probe-cache-stats'
   into.gatherCounters = values.viewProbeGatherDebug || mode === 'view-probe-gather-debug'
   into.tileStats = values.viewProbeTileDebugMode || mode === 'view-probe-tile-stats'
   into.placement =

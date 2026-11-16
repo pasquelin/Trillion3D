@@ -66,7 +66,7 @@ test('an undecided image leaves the whole update: no pool pass, no stamps, no cl
 })
 
 test('a forced full update is not applied by an undecided image, and is by the next one', () => {
-  const { image } = rig({ viewProbeProbeCacheForceFullUpdate: true })
+  const { image } = rig({ viewProbeCacheForceFullUpdate: true })
   const left = image(undefined)
   assert.ok(!left.includes('cache.clear') && !left.includes('pool.discard'))
   const next = image(null)

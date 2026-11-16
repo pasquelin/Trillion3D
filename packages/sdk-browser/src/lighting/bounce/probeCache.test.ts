@@ -198,7 +198,7 @@ test('a cache holds its atlases, its tile list, the sums of the lobes the view p
 })
 
 test('the cache’s parameters carry the levels of detail of the final maps, the row of the frame’s atlases, the tiles of the trace atlas and whether the frame is traced through it', () => {
-  const settings = viewProbeSettings({ viewProbeProbeCacheMipmaps: 3 })
+  const settings = viewProbeSettings({ viewProbeCacheMipmaps: 3 })
   const P = PROBE_CACHE_PARAMS.at
   const written = (traced: boolean) => {
     const image = new ArrayBuffer(PROBE_CACHE_PARAMS_BYTES)

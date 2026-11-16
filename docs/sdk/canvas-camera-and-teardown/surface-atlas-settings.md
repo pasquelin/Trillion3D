@@ -119,7 +119,7 @@ world.surfaceAtlas = { surfaceAtlasSize: null, surfaceAtlasImprintCapturesPerFra
 `rayTracingEnable` (`true`): `false` makes these read `false`, so each marches distance fields:
 
 - `reflectionHardwareRayTracing`, `viewProbeHardwareRayTracing`,
-  `viewProbeProbeCacheHardwareRayTracing`, `viewProbeNearOcclusionHardwareRayTracing`,
+  `viewProbeCacheHardwareRayTracing`, `viewProbeNearOcclusionHardwareRayTracing`,
   `surfaceAtlasDirectLightingHardwareRayTracing`, `surfaceAtlasRadiosityHardwareRayTracing`,
   `translucentBounceHardwareRayTracing`, `densityVolumesHardwareRayTracing`,
   `visualizeHardwareRayTracing`, `sampledLightsHardwareRayTracing`.

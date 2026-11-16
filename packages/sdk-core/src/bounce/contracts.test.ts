@@ -19,7 +19,7 @@ const probeQueueFor = (budget: number) =>
 test('the temporary atlas’s factor defaults to 6, and the settings carry the one a host names', () => {
   assert.equal(viewProbeSettings().cache.temporaryAtlasDownsample, 6)
   assert.equal(
-    viewProbeSettings({ viewProbeProbeCacheTemporaryAtlasDownsampleFactor: 12 }).cache
+    viewProbeSettings({ viewProbeCacheTemporaryAtlasDownsampleFactor: 12 }).cache
       .temporaryAtlasDownsample,
     12,
   )

@@ -282,7 +282,7 @@ function follow(
   if (!now.probeCache) return release(state)
   if (exposed) state.pending = state.refused = undefined
   // The trace atlas is the rays cast through the scene's triangles': held only while the setting asks for them.
-  const castsThrough = !!now.values.viewProbeProbeCacheHardwareRayTracing
+  const castsThrough = !!now.values.viewProbeCacheHardwareRayTracing
   if (!castsThrough) dropTraceAtlas(state)
   // The one place that gives the hit shading back: the cache no longer casts through the triangles, or (with the image's settings) they no longer light the hits where they stand — updates queued or not.
   if (followHitShaded(state, hit, castsThrough)) dropMarks(state)
@@ -336,7 +336,7 @@ const marchedOf = (
 })
 
 /** The lobes the view probes want light in set to nothing for the probes queued, before the view probes add theirs; whether the update is pending
- *  and its tiles follow the lobes (`viewProbeProbeCacheTraceTiles` automatic), that is, whether the view probes are to add theirs. */
+ *  and its tiles follow the lobes (`viewProbeCacheTraceTiles` automatic), that is, whether the view probes are to add theirs. */
 function clearLobes(state: CacheState, pass: GPUComputePassEncoder) {
   const { storage, groups, settings, pending } = state
   const kernels = storage && state.kernels.get(storage.shape.light)
@@ -359,7 +359,7 @@ function encode(state: CacheState, pass: GPUComputePassEncoder) {
   const kernels = storage && state.kernels.get(storage.shape.light)
   if (!queued || !storage || !kernels || !groups || !settings) return false
   // The hits lit where they stand are listed a slice of the tile list at a time, as many tiles as their radiance fits in a storage binding.
-  const castsThrough = !!settings.values.viewProbeProbeCacheHardwareRayTracing
+  const castsThrough = !!settings.values.viewProbeCacheHardwareRayTracing
   const asked = cacheTraceTiles(storage.shape.resolution, queued.queue)
   const listTiles = cacheLitTiles(state.device, asked)
   const now = refusalNow()
@@ -589,8 +589,8 @@ export function createProbeCache(
     queued: (now: ViewProbeSettings, queued: Queued) => queue(state, now, queued),
     /** Whether an image with this `hit` has no information while the last decided one wanted the hit shading: the caller then leaves the whole update of the image (pool, clear, queue) for the next image, as a frozen cache does. */
     undecided: (now: ViewProbeSettings, hit: CacheHitShading | null | undefined) =>
-      cacheLitUndecided(state, hit, !!now.values.viewProbeProbeCacheHardwareRayTracing),
-    /** The final maps and the sky's share set to black in `encoder`, before an update that traces every probe anew (`viewProbeProbeCacheForceFullUpdate`). */
+      cacheLitUndecided(state, hit, !!now.values.viewProbeCacheHardwareRayTracing),
+    /** The final maps and the sky's share set to black in `encoder`, before an update that traces every probe anew (`viewProbeCacheForceFullUpdate`). */
     clear(encoder: GPUCommandEncoder) {
       if (state.storage) clearCacheMaps(device, encoder, state.storage)
     },

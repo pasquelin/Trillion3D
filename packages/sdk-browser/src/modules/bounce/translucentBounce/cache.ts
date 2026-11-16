@@ -165,7 +165,7 @@ export function cacheReadOf(
 ): CacheRead {
   if (v.translucentBounceShareProbeCacheWithOpaque) {
     const screen = viewProbeSettingsOf(rt)
-    out.radiusScale = screen.values.viewProbeProbeCacheReprojectionRadiusScale
+    out.radiusScale = screen.values.viewProbeCacheReprojectionRadiusScale
     out.resolution = screen.cache.resolution
     out.mipmaps = screen.cache.mipmaps
     out.sky = screen.cache.skyVisibility

@@ -15,7 +15,7 @@ export interface ViewProbeImage {
   history: boolean
   /** The screen is traced (the depth and the last lit image are there). */
   screen: boolean
-  /** The probe cache exists (the world's probes' maps), and the view reads it: `viewProbeProbeCache` over a level that casts. */
+  /** The probe cache exists (the world's probes' maps), and the view reads it: `viewProbeCache` over a level that casts. */
   cache: boolean
   /** The surfaces' vectors of this image are there to read (the velocity stage drew them). */
   velocity: boolean
