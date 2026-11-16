@@ -19,7 +19,10 @@ async function publishedView() {
   const s = setup('texture', 1)
   const { device } = s
   const made: { destroyed: boolean }[] = []
-  const counted = device as unknown as Record<'createTexture' | 'createBuffer', (d: never) => object>
+  const counted = device as unknown as Record<
+    'createTexture' | 'createBuffer',
+    (d: never) => { destroy(): void }
+  >
   for (const kind of ['createTexture', 'createBuffer'] as const) {
     const make = counted[kind].bind(device)
     counted[kind] = (descriptor: never) => {

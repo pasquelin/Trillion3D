@@ -46,7 +46,9 @@ export function setup(
       copies.push(`in ${d.origin.y}`),
   } as unknown as GPUCommandEncoder
   const diagnostics: unknown[][] = []
+  // A session's settings, as every runtime holds them: the defaults, under which the lights take a shadow (`shadowsOn`).
   const rt = {
+    context: {},
     gpu: {},
     run: { frame: 1 },
     vis: { blendPipelines: { objectShadowRead: read } },
