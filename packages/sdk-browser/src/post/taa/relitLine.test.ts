@@ -15,6 +15,7 @@
 // Red on the shipped text: the rejection drops the line's history at the step.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { lineSeries, phasesOf, WALL } from './stillLine.fixture.ts'
 
 const STEP = 2
@@ -27,7 +28,7 @@ const PIXELS = Array.from({ length: 32 }, (_, i) => [48 + i, 3] as const)
 const STEPPED = 2 * PHASES
 
 /** How far below the wall (the first pixel) the line's darkest pixel stands, a share of the wall. */
-const contrastOf = (row: readonly number[]) => 1 - Math.min(...row) / row[0]
+const contrastOf = (row: readonly number[]) => 1 - minOf(row) / row[0]
 
 for (const gain of [1.02, 1.2]) {
   test(`a still line keeps its contrast when the light on the wall behind it steps by ${Math.round((gain - 1) * 100)} %, and the wall takes the new light within four images`, () => {
@@ -42,8 +43,8 @@ for (const gain of [1.02, 1.2]) {
       light: (image) => (image < STEPPED ? 1 : gain),
     })
     const rest = colours.slice(STEPPED - PHASES, STEPPED).map(contrastOf)
-    const least = Math.min(...rest),
-      most = Math.max(...rest)
+    const least = minOf(rest),
+      most = maxOf(rest)
     colours.slice(STEPPED).forEach((row, i) => {
       const contrast = contrastOf(row)
       assert.ok(
