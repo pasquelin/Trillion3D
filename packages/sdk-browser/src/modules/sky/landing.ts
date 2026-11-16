@@ -12,12 +12,14 @@ import { skyBackdropSettled } from './frame/skyBackdrop.ts'
 import { landSky, skyShown } from './shown.ts'
 
 /** Whether the sky light holds the landing back no more: none given, one that never gets a cube
- *  (`skyLightGetsCube`: a specified cubemap given none and no backdrop's picture), or its capture
- *  holding a whole cube (`skyLightReady`). */
+ *  (`skyLightGetsCube`: a specified cubemap given none and no backdrop's picture), its capture
+ *  holding a whole cube (`skyLightReady`), or a program of it refused (`SkyLightCapture.refused`,
+ *  named once by the capture's failure): the sky shows without the light until its retry lands. */
 function captureSettled(rt: WebgpuPagesRuntime) {
   const state = skyLightStateOf(rt),
     { source } = state
-  return !source || !skyLightGetsCube(source.part, !!source.backdrop) || !!skyLightReady(state)
+  if (!source || !skyLightGetsCube(source.part, !!source.backdrop) || skyLightReady(state)) return true
+  return state.capture?.refused === true
 }
 
 /**
