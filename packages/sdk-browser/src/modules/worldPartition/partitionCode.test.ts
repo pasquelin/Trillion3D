@@ -7,11 +7,11 @@
 // streams nothing waiting for nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { PartitionGrid } from '../../../sdk-core/src/scene/core/tablePartition.ts'
-import { loadedModel } from '../session/world/models/models.fixture.ts'
-import type { LoadedModel } from '../session/world/models/loadedModel.ts'
-import type { StreamingCellEvent } from '../geometry/partition/cellEvents.ts'
-import { fields } from './fieldsCode.ts'
+import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
+import { loadedModel } from '../../session/world/models/models.fixture.ts'
+import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import type { StreamingCellEvent } from '../../geometry/partition/cellEvents.ts'
+import { fields } from '../../api/fieldsCode.ts'
 import { node, refusalOf, worldOf } from './partitionCode.fixture.ts'
 
 test('a source added fills the feed, moves its revision and asks a frame; one removed too', () => {

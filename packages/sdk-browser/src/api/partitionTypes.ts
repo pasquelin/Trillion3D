@@ -1,5 +1,5 @@
 // The world's partition as a page names it (`world.partition()`): its handles' types — their code
-// a family's (`partitionCode.ts`) —, a source's options and shapes, and the events of its cells.
+// a family's (`../modules/worldPartition/partitionCode.ts`) —, a source's options and shapes, and the events of its cells.
 export type { WorldPartition, PartitionSource, StreamingGrid } from './partitionFamily.ts'
 export type { StreamingCellEvent, StreamingCellState } from '../geometry/partition/cellEvents.ts'
 // What a world hands its sessions and what a placement's cells read, reached through its models.

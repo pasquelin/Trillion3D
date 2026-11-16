@@ -257,7 +257,7 @@ world.worldStreaming = { worldStreamingTargetState: 'loaded' }
 
 ## Streaming sources
 
-`await world.partition()` (`api/partitionCode.ts`, a family of its own fetched by the first call;
+`await world.partition()` (`modules/worldPartition/partitionCode.ts`, a family of its own fetched by the first call;
 the same handle at every call) is the reference's world partition subsystem for a page: sources
 beside the camera, each grid's loading range at run time, each cell's state changes, and whether the
 streaming is complete.

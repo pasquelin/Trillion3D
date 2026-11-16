@@ -15,7 +15,7 @@ import type { WorldParts } from '../session/world/worldParts.ts'
  * source component on a node: the cells of every partitioned model stream around it, beside the
  * camera. Each member is read at the next frame, checked by the rule `addSource` checks it by — the
  * same `TypeError` naming it —; `null` gives it back its default. Its code is the partition
- * family's (`partitionCode.ts`).
+ * family's (`../modules/worldPartition/partitionCode.ts`).
  */
 export interface PartitionSource {
   /** Always `true`: tells a source apart from any other object (`Fields.partitionSource`). */
@@ -51,7 +51,7 @@ export interface PartitionSource {
 /**
  * A grid of a partitioned model (`WorldPartition.grids`), as its compile made it, its loading range
  * read and written at run time: the cells of every placement of the model stream by the range it
- * holds from the next frame. Its code is the partition family's (`partitionCode.ts`).
+ * holds from the next frame. Its code is the partition family's (`../modules/worldPartition/partitionCode.ts`).
  */
 export interface StreamingGrid {
   /** Always `true`: tells a grid apart from any other object (`Fields.partitionGrid`). */
@@ -132,6 +132,6 @@ export interface WorldPartition {
   onCell(listener: (event: StreamingCellEvent<LoadedModel>) => void): () => void
 }
 
-/** The partition of the world of `parts`, its family loaded once (`partitionCode.ts`). */
+/** The partition of the world of `parts`, its family loaded once (`../modules/worldPartition/partitionCode.ts`). */
 export const worldPartition = async (parts: WorldParts): Promise<WorldPartition> =>
   (await families.partition.load()).partitionOf(parts)

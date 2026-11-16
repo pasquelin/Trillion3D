@@ -1,9 +1,9 @@
 // A world's parts as its partition reads them (`partitionCode.ts`), for the partition's tests.
 import assert from 'node:assert/strict'
-import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import type { WorldParts } from '../session/world/worldParts.ts'
-import type { PartitionFeed } from '../geometry/partition/sourceFeed.ts'
-import type { LoadedModel } from '../session/world/models/loadedModel.ts'
+import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { WorldParts } from '../../session/world/worldParts.ts'
+import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
+import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { partitionOf } from './partitionCode.ts'
 
 /** The parts of a world as its partition reads them: its feed, its frame asks, its session and its

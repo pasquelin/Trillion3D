@@ -25,7 +25,7 @@ import {
   WORLD_PHYSICS_RULES,
 } from '../../../packages/sdk-browser/src/physics/generators.ts'
 import { worldPhysicsAlone } from '../../../packages/sdk-browser/src/physics/kit.fixture.ts'
-import { partitionOf } from '../../../packages/sdk-browser/src/api/partitionCode.ts'
+import { partitionOf } from '../../../packages/sdk-browser/src/modules/worldPartition/partitionCode.ts'
 import { STREAMING_SOURCE_RULES } from '../../../packages/sdk-core/src/contracts/streamingSourceOptions.ts'
 import {
   LISTENER_RULES,

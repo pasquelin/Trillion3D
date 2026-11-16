@@ -238,9 +238,9 @@ export const families = {
    *  behind `headless()`, which loads it once (`../../api/headlessFamily.ts`), as Unreal keeps its
    *  automation out of a shipping build. */
   headless: family('headless worlds', () => import('../../api/headlessCode.ts')),
-  /** A world's partition (`../../api/partitionCode.ts`): its streaming sources, its grids' loading
+  /** A world's partition (`../../modules/worldPartition/partitionCode.ts`): its streaming sources, its grids' loading
    *  ranges, its cells' events and the streaming's completion, behind `world.partition()`. */
-  partition: family('partition', () => import('../../api/partitionCode.ts')),
+  partition: family('partition', () => import('../../modules/worldPartition/partitionCode.ts')),
   /** The geometry page install passes, their WGSL and the batches that run them
    *  (`../../geometry/pages/install/installCode.ts`), fetched with the page cache and awaited before
    *  its first page is staged. */
