@@ -187,7 +187,11 @@ export function encodeSkyCapture(
  *  is, none of them where it is not. */
 export function skySceneDue(
   rt: WebgpuPagesRuntime,
-  due: { sky?: SkyLightCapture; host?: SceneCaptureHost; input?: SkyLightInputs },
+  due: {
+    sky: SkyLightCapture | undefined
+    host: SceneCaptureHost | undefined
+    input: SkyLightInputs | undefined
+  },
 ) {
   const state = skyLightStateOf(rt),
     input = inputsOf(rt, state),
