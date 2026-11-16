@@ -20,7 +20,7 @@ import { FLAGS_VIEW } from '../../materials/surface/surfaceOutputs.ts'
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
 import { volumetricLightmapOf } from '../../modules/bakedLight/engine.ts'
 import { shadowsOn } from '../shadows/vsm/frame/vsmGates.ts'
-import type { CapsuleSources } from '../../modules/shadows/capsuleShadows/frame.ts'
+import type { CapsuleSources } from '../../modules/shadows/engine.ts'
 import { restBodiesOf, type CapsuleObject } from './gather.ts'
 
 /** The objects of a runtime's cut that cast capsule shadows, as last read. */

@@ -24,8 +24,7 @@ import {
   CLUSTER_NEVER,
   CLUSTER_TRANSPARENT,
 } from '../../geometry/dag/clusterFlags.ts'
-import { vsmRenderCandidatesWgsl } from '../../modules/shadows/vsm/render/renderCandidatesWgsl.ts'
-import { translucentCastersOf } from '../../modules/shadows/perObject/objectShadowFeed.ts'
+import { translucentCastersOf, vsmRenderCandidatesWgsl } from '../../modules/shadows/kit.fixture.ts'
 
 const blended = { transparent: true, opacity: 0.5, transparentShadow: true, blending: 'normal' }
 

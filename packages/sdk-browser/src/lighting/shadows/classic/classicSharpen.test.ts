@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { vsmLayout } from '../vsm/layout.ts'
-import { vsmSunsProjectionWgsl } from '../../../modules/shadows/vsm/projection/projectionWgsl.ts'
+import { vsmSunsProjectionWgsl } from '../../../modules/shadows/kit.fixture.ts'
 import { classicBiasWord } from './classicView.ts'
 
 const program = vsmSunsProjectionWgsl(

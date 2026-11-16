@@ -12,10 +12,9 @@ import {
 } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { gpuTotalsBy } from '../../../../diagnostic/time/stage/mapping.ts'
 import { passWindowMs } from '../../../../diagnostic/time/gpu/spans.ts'
-import type { EngineVsm } from '../../../../modules/shadows/vsm/frame/engineVsm.ts'
+import type { EngineVsm, VsmRenderStats } from '../../../../modules/shadows/engine.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { heldMaskBytes } from './vsmMask.ts'
-import type { VsmRenderStats } from '../../../../modules/shadows/vsm/render/renderPass.ts'
 import {
   vsmHairProjectionBytes,
   vsmProjectionHeldBytes,

@@ -1,4 +1,4 @@
-import type { VsmFramePlan } from '../../../modules/shadows/vsm/frameSetup.ts'
+import type { VsmFramePlan } from '../../../modules/shadows/engine.ts'
 import { VIEW_ROLE } from '../../../diagnostic/why/names.ts'
 
 /**

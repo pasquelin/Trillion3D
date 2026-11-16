@@ -45,8 +45,7 @@ import type { DeferredBindings, DirectLightResources } from './program.ts'
 import { drawTileClasses, lightPipelineDescriptor, moduleOfClass } from './tilePass.ts'
 import { TILE_CLASS, TILE_CLASS_NAMES, TILE_CLASSES, type TileClass } from './tileClass.ts'
 import { createPerLightProgram, type PerLightProgram } from './perLightProgram.ts'
-import type { PerLightLights } from '../../modules/shadows/vsm/projection/perLightPass.ts'
-import type { VsmHairMasks } from '../../modules/shadows/vsm/projection/hairProjectionPass.ts'
+import type { PerLightLights, VsmHairMasks } from '../../modules/shadows/engine.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** What a program is made from: whether it reads the probes (`bounce`), the key of the lights it

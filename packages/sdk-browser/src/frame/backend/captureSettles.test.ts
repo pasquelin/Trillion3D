@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawnQuad } from './drawnQuad.fixture.ts'
 import { captureAside } from '../io/captureAside.ts'
-import { VsmCacheManager } from '../../modules/shadows/vsm/cacheManager.ts'
+import { VsmCacheManager } from '../../modules/shadows/kit.fixture.ts'
 import { createVsmViewSettles, settleKeyOf, type VsmSettle } from './state/vsmSettle.ts'
 
 test('a hundred captures drawn aside with no plan of the maps leave no shadow settle behind', async () => {
