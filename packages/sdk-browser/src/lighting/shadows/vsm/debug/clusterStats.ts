@@ -107,7 +107,7 @@ export function encodeClusterStats(
     !vsm?.plan ||
     !feedback ||
     !gpu.displayView ||
-    !vsmCountsClusters(vsm.state.maps.shadows)
+    !vsmCountsClusters(rt, vsm.state.maps.shadows)
   )
     return void disposeClusterStats(rt)
   const mapSlots = vsm.res.throttle!.mapSlots
