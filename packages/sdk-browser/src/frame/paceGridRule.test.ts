@@ -6,33 +6,40 @@ import assert from 'node:assert/strict'
 import { broken, crossingsOf, even, judge, shownLate, unreadRise } from './paceGridRule.fixture.ts'
 import { display, shotOf } from './paceGridQueue.fixture.ts'
 
-/** Frames begun at every other refresh of 60 Hz, a tick and a tick, then two ticks, apart — 4/3 of
- *  a tick on average —, each image shown five refreshes on, every frame after one tick holding its
- *  submit a tick, as a pace held 1.33 ticks at its delay shows them. */
+/** Frames begun at every other refresh of 60 Hz, two ticks apart, each image shown five refreshes
+ *  on, every frame holding its submit a tick. */
 function givenEveryOther() {
   const { vsyncs } = display(60, 3)
   const shots: ReturnType<typeof shotOf>[] = []
-  for (let i = 0, k = 0; k + 5 < vsyncs.length; i++, k += i % 3 === 0 ? 4 : 2) {
+  for (let i = 0, k = 0; k + 5 < vsyncs.length; i++, k += 4) {
     const shot = shotOf(k, vsyncs[k], 40, 0, 2, 1000 / 30)
     Object.assign(shot, { shown: k + 5, presents: 1, order: i, task: k + 4, end: vsyncs[k + 5] })
-    if (i % 3 !== 0) Object.assign(shot, { held: true, heldMs: 1000 / 30 })
+    Object.assign(shot, { held: true, heldMs: 1000 / 30 })
     shots.push(shot)
   }
   return { shots, vsyncs }
 }
 
-test('a page given every other refresh is judged on the ticks it is given: its whole intervals about its spacing, a hold of one of them', () => {
+test('a page given every other refresh is judged on the ticks it is given: its one whole interval, a hold of one of them', () => {
   const { shots, vsyncs } = givenEveryOther()
   const ticks = judge(shots, vsyncs, 0, 2500, 2)
-  assert.deepEqual([...ticks.intervals.keys()].sort(), [1, 2], 'a tick and two')
-  assert.ok(Math.abs(ticks.spacing - 4 / 3) < 0.05, `${ticks.spacing} ticks`)
+  assert.deepEqual([...ticks.intervals.keys()], [2], 'two ticks')
+  assert.ok(Math.abs(ticks.spacing - 2) < 1e-9, `${ticks.spacing} ticks`)
   assert.ok(Math.abs(ticks.maxHeld - 1) < 1e-9, `held ${ticks.maxHeld} tick`)
   assert.ok(even(ticks), 'rule (b)')
   assert.deepEqual(broken(ticks, 30, 40), [], 'nothing broken at 30 ticks a second')
-  // Read in the display's refreshes, the same images were two intervals apart and held two.
+  // Read in the display's refreshes, the same images were four apart and held two.
   const refreshes = judge(shots, vsyncs, 0, 2500)
-  assert.deepEqual([...refreshes.intervals.keys()].sort(), [2, 4])
-  assert.deepEqual(broken(refreshes, 30, 40), ['b', 'd'])
+  assert.deepEqual([...refreshes.intervals.keys()], [4])
+  assert.deepEqual(broken(refreshes, 30, 40), ['d'])
+})
+
+test('rule (b) holds one interval, never two and three refreshes in turn', () => {
+  const { shots, vsyncs } = givenEveryOther()
+  shots.forEach((shot, i) =>
+    Object.assign(shot, { k: 5 * i - (i % 2), shown: 5 * i - (i % 2) + 5 }),
+  )
+  assert.equal(even(judge(shots, vsyncs, 0, 2500)), false)
 })
 
 /** A frame at every refresh of 60 Hz, each image shown a refresh on, those begun at the refreshes
