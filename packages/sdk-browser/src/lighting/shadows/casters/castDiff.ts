@@ -71,8 +71,8 @@ const stateKernel = autoKernel(`${LABEL}.state`, CAST_DIFF_WGSL, CAST_INSTANCE_S
  *  them. */
 export const castDiffStages = (device: GPUDevice) => [kernel(device), stateKernel(device)]
 
-/** The kernels compiled off the thread before the first lit frame, with the other shadow pipelines
- *  (`prepareVsmPipelines`): no frame compiles them. */
+/** The kernels compiled off the thread, awaited by a caller that runs the diff at once (a test); the
+ *  preparation asks them as stages of the frame's chain (`castDiffStages`, `prepareVsmPipelines`). */
 export const prepareCastDiff = (device: GPUDevice) =>
   Promise.all([kernel(device).prepare(), stateKernel(device).prepare()]).then(() => undefined)
 
