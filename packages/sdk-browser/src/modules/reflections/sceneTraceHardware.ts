@@ -43,6 +43,21 @@ const REFLECTION_HIT_WHOLE:u32=${REFLECTION_HIT_WHOLE}u;
 const REFLECTION_HIT_STEPS_SHIFT:u32=${REFLECTION_HIT_STEPS_SHIFT}u;
 @group(0) @binding(${REFLECTION_TRACE_BINDINGS.hits}) var<storage,read_write> reflectionHits:array<u32>;`
 
+/** `reflectionDistantStart`: where the screen's far trace of a ray the scene's triangles missed begins: where the ray leaves the sphere of the
+ *  scene trace's culling radius (`stParams.cullRadius`) about the eye, `32/31` of the exit less `1/31` of the trace's length, from the
+ *  surface itself where it is outside the sphere. */
+const DISTANT_START_WGSL = `fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)->f32{
+ let local=P-view.display.yzw;
+ let radius=stParams.cullRadius;
+ let along=dot(R,local);
+ let discriminant=along*along-(dot(local,local)-radius*radius);
+ if(discriminant<0.0){return 0.0;}
+ let root=sqrt(discriminant);
+ let exit=root-along;
+ if(!(-along-root<0.0&&exit>0.0)){return 0.0;}
+ return max(32.0/31.0*exit-stop/31.0,0.0);
+}`
+
 /**
  * The scene's answer to a mirror ray (`reflectionSceneTrace`, answering what `sceneTrace.ts`'s does) where the scene has acceleration
  * structures: the ray the march of the global distance field listed, traced against the primitives' triangles
@@ -72,10 +87,6 @@ const REFLECTION_HIT_STEPS_SHIFT:u32=${REFLECTION_HIT_STEPS_SHIFT}u;
  * THE TWO KERNELS: the trace and the answer are two passes over the rays the screen missed, so that the trace — which reads the colour atlas of the masked surfaces (`rays/sceneTrace/sceneMaskWgsl.ts`) — and the
  * answer — which reads the surface cache and the fog's cubemap — do not hold their sampled textures in one stage. `reflectionSceneHitStore` (the kernel `traceSceneHit`) casts the ray of a grid texel and keeps the triangle it met
  * in the hits' buffer at the texel (`reflectionHitWords` words: the found and whole bits with the steps the walk took, the distance, the normal packed as two 16-bit octahedral coordinates and the object); `reflectionSceneTrace` (the kernel `traceScene`) reads it back and answers.
- *
- * `reflectionDistantStart`: where the screen's far trace of a ray the scene's triangles missed begins: where the ray leaves the sphere of the
- * scene trace's culling radius (`stParams.cullRadius`) about the eye, `32/31` of the exit less `1/31` of the trace's length, from the
- * surface itself where it is outside the sphere.
  */
 export const reflectionSceneTraceHardwareWgsl = (
   light: LightAtlasFormat,
@@ -99,17 +110,7 @@ export const reflectionSceneTraceHardwareWgsl = (
       sceneMaskWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, programs),
     ],
     `${HITS_DECLARATION}
-fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)->f32{
- let local=P-view.display.yzw;
- let radius=stParams.cullRadius;
- let along=dot(R,local);
- let discriminant=along*along-(dot(local,local)-radius*radius);
- if(discriminant<0.0){return 0.0;}
- let root=sqrt(discriminant);
- let exit=root-along;
- if(!(-along-root<0.0&&exit>0.0)){return 0.0;}
- return max(32.0/31.0*exit-stop/31.0,0.0);
-}
+${DISTANT_START_WGSL}
 /** The answer of a trace that met the triangle hit from origin along R: the light of the cards of its placement, the lit image where none
  *  gives any, the screen is traced and it holds the point, else the light a surface no card lights is taken to give (reflectionUncardedLight), seen as a
  *  surface the march met is (reflectionSeenAt), a hit. */
