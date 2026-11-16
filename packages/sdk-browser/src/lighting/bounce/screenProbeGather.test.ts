@@ -60,13 +60,10 @@ test('the rays move the surface where the camera and its own motion put it, and 
   )
 })
 
-test('the screen trace casts no ray from a pixel with backface diffuse light toward its backface, ends a ray toward the eye at a hundredth of its origin’s view depth under either projection, and puts the hit where the ray crossed', () => {
+// Which rays the begin of the screen stage casts — none into the probe's own surface, a sheet's back ray to the scene, hair's — is
+// `traceScreenOwnSurface.test.ts`'s, run on the shipped `spScreenBegin`.
+test('the screen trace ends a ray toward the eye at a hundredth of its origin’s view depth under either projection, and puts the hit where the ray crossed', () => {
   const trace = code('traceScreen')
-  assert.match(
-    trace,
-    /if\(\(probe\.foliage&&dot\(probe\.N,d\)<0\.0\)\|\|\(probe\.hair&&spFlag\(SP_FLAG_SKIP_HAIR_HITS\)\)\)\{return aimed;\}/,
-    'the backface ray of a pixel with backface diffuse light is not traced, nor any ray of hair where its hits are skipped (the begin of the screen stage, which both the hierarchical walk and the fixed-step cast start from)',
-  )
   assert.match(trace, /select\(1e30,-0\.99\*A\.w\/toward\.w,toward\.w<0\.0\)/)
   // Under an orthographic projection too: a hundredth of the origin's depth is left, not the way to the near plane.
   assert.match(
