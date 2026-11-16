@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { TAU } from '../../../../math/src/constants.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { SP_QUANTIZE } from './screen/gatherWgsl.ts'
@@ -131,7 +132,7 @@ test('a direction no mover touches nor stands beside averages as many images as 
  *  sphere (the square root of its solid angle, the equal-area map's) times the hit's distance, read as the filter reads it. */
 const REACH =
   0.5 *
-  (Math.sqrt(4 * Math.PI) / GATHER) *
+  (Math.sqrt(2 * TAU) / GATHER) *
   shaderRun<{ spHitFromCode: (code: number) => number }>(
     wgslModule(SP_QUANTIZE),
     ['spHitFromCode'],

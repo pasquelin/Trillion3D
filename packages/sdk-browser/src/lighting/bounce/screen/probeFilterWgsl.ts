@@ -2,6 +2,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
+import { TAU } from '../../../../../math/src/constants.ts'
 import { ACCUMULATION_WGSL } from '../../../post/taa/accumulationWgsl.ts'
 import { SP_TARGET_DITHER, spCommon, spParams } from './commonWgsl.ts'
 import { SP_QUANTIZE } from './gatherWgsl.ts'
@@ -37,7 +38,7 @@ const PLANE_MIN_WEIGHT = 0.1
 
 /** The square root of the sphere's solid angle: a texel of the equal-area map of `G` texels a side spans `√(4π) / G` of an angle, the
  *  root of its own solid angle (`SP_TEXEL_ANGLE`). */
-const TEXEL_ANGLE_SIDE = Math.sqrt(4 * Math.PI)
+const TEXEL_ANGLE_SIDE = Math.sqrt(2 * TAU)
 
 /**
  * THE WORD A DIRECTION'S HISTORY KEEPS, the `w` of the probes' radiance history (`SCREEN_PROBE_FORMATS.gather`, a
