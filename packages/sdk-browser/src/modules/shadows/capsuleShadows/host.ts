@@ -1,4 +1,3 @@
-import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { RAD2DEG } from '../../../../../math/src/constants.ts'
 import {
@@ -118,8 +117,8 @@ interface Held {
   /** The sources of the indirect factors: the frame's, with the meshes' fields where they cast. */
   readonly indirectSources: Writable<CapsuleSources>
   /** The jobs the passes are handed and the lights the direct ones trace toward. */
-  readonly directJob: Writable<Parameters<typeof encodeCapsuleDirectShadows>[3]> & {
-    data: Writable<CapsuleData>
+  readonly directJob: Writable<Omit<Parameters<typeof encodeCapsuleDirectShadows>[3], 'data'>> & {
+    readonly data: Writable<CapsuleData>
   }
   readonly indirectJob: Writable<Parameters<typeof encodeCapsuleIndirectShadows>[3]>
   readonly skyJob: Writable<Parameters<typeof encodeCapsuleSkyShadows>[3]>
@@ -405,8 +404,13 @@ function shapesWithin(h: Held, at: ArrayLike<number> | undefined, reach: number)
     room = 0
   for (let k = 0; k < objects.length; k++) {
     const o = objects[k]
-    if (at && !(hypot3(o.world[12] - at[0], o.world[13] - at[1], o.world[14] - at[2]) < reach))
-      continue
+    if (at) {
+      // Compared squared, no root nor call: a call handed the numbers boxed them at every caster.
+      const x = o.world[12] - at[0],
+        y = o.world[13] - at[1],
+        z = o.world[14] - at[2]
+      if (!(x * x + y * y + z * z < reach * reach)) continue
+    }
     near[count++] = o
     room += o.bodies.length
   }
