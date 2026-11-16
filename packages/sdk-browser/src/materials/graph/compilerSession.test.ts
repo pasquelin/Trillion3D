@@ -55,7 +55,31 @@ test('a scene that wears a graph: its preparation waits for the compiler, and it
   }
 })
 
-test('the compiler refused at the preparation: the scene is drawn with no graph, nothing refused, no round within the pause; the round after it draws the graph', async () => {
+// The preparation's wait hears the session's close (`preparePages.ts`): left to the download, the
+// close waited for it holding the session's memory, then the steps after it ran for a dead session.
+test('a session closed while its preparation waits for the compiler: the preparation stops at once, and nothing is made after the wait', async () => {
+  const served = servedFamily('materialGraph', graphCode)
+  const { session } = graphSession()
+  try {
+    let stopped: unknown
+    const preparing = session.backend.prepare().catch((error: unknown) => void (stopped = error))
+    for (let waited = 0; waited < 50; waited++) await turn()
+    assert.equal(served.asked(), 1, 'its round started with the preparation')
+    session.close()
+    for (let waited = 0; waited < 50; waited++) await turn()
+    assert.equal((stopped as Error | undefined)?.name, 'AbortError', 'stopped, its round on its way')
+    served.open()
+    await served.demand.settled()
+    await preparing
+    for (let waited = 0; waited < 50; waited++) await turn()
+    assert.equal(session.rt.lights.buffer, undefined, 'no program asked after the wait')
+  } finally {
+    served.open()
+    served.restore()
+  }
+})
+
+test('the compiler refused at the preparation:the scene is drawn with no graph, nothing refused, no round within the pause; the round after it draws the graph', async () => {
   // Every load of the first round refused (`HTTP_ATTEMPTS`); the clock held within the family's
   // pause (`RETRY_AFTER_CAP_MS`), then moved past it.
   const served = servedFamily('materialGraph', graphCode, HTTP_ATTEMPTS)
