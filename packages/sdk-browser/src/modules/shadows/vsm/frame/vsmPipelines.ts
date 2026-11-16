@@ -256,10 +256,10 @@ const compiledFor = new WeakMap<VsmLayout, CompiledFor>()
  *  or none while one compiles, the missing ones swapped in at once (`compiledOrSwapped`): the
  *  marking, the page management, the raster and the stale write what the next read and advance the
  *  cache, so the frame plans nothing while one compiles. Before the session's first image the frames
- *  wait for them; after it none is held: a set the settings make again over the same kind of maps
- *  waits for its pipelines before it replaces the set held (`vsmSetMove.ts`); otherwise — the maps
- *  switched between virtual and classic (`shadowVirtualEnable`), the overdraw view, a first set — the
- *  images go on without the set's shadows, every view drawn, and the landing draws them again
+ *  wait for them; after it none is held: a set the settings make again waits for its pipelines
+ *  before it replaces the set held (`vsmSetMove.ts`); otherwise — the maps switched between
+ *  virtual and classic (`shadowVirtualEnable`), the overdraw view, a first set, one the plan grew —
+ *  the images go on without the set's shadows, every view drawn, and the landing draws them again
  *  (`programLanded`), the set's frame whole from its first plan. Compiled pipelines stay so: nothing
  *  is looked up again for the same graphs and settings. */
 export function framePipelinesCompiled(

@@ -20,7 +20,7 @@ import type { VsmFrameLight } from '../../../../modules/shadows/engine.ts'
 import { vsmLocalShadowGate, type VsmGateView } from '../localGate.ts'
 import { vsmSunLevels } from '../mapSettings.ts'
 import { vsmLightSeen, vsmSeenPlanes } from '../seenLights.ts'
-import { vsmMapSettings } from './vsmMapSettings.ts'
+import { planMapSettings } from './vsmMapSettings.ts'
 import { castsIntoMaps } from './vsmCasters.ts'
 import { shadowsOn } from './vsmGates.ts'
 
@@ -47,9 +47,9 @@ const seenPlanes = new Float64Array(FRUSTUM_PLANE_VALUES)
 /** The view the local lights' shadow gate reads (`vsmLocalShadowGate`), rewritten by each call. */
 const gateView: VsmGateView = frameRecord({ projection: [], eye: [], width: 0, height: 0 })
 
-/** What a frame's lights are read from besides the view: the store's revision, the shadow settings' revision and whether the scene
- *  has distance fields. */
-type ReadKey = { epoch: number; settings: number; fields: boolean }
+/** What a frame's lights are read from besides the view: the store's revision, the shadow settings' revision, the settings read
+ *  (`planMapSettings`: the session's, or those a set held for a move keeps) and whether the scene has distance fields. */
+type ReadKey = { epoch: number; settings: number; read: ShadowValues | undefined; fields: boolean }
 /** What a frame's lights were last read from, by list: the key and the view; the same asks the same lights again. */
 type LightsRead = {
   key: ReadKey
@@ -57,7 +57,7 @@ type LightsRead = {
 }
 const lightsRead = new WeakMap<object, LightsRead>()
 /** The key the current call asks, rewritten by each. */
-const asked: ReadKey = { epoch: 0, settings: 0, fields: false }
+const asked: ReadKey = { epoch: 0, settings: 0, read: undefined, fields: false }
 
 /** Whether the lights last read (`read`) are those the key `asked` and the view ask for now. */
 function readStands(
@@ -69,6 +69,7 @@ function readStands(
     !read ||
     read.key.epoch !== asked.epoch ||
     read.key.settings !== asked.settings ||
+    read.key.read !== asked.read ||
     read.key.fields !== asked.fields
   )
     return false
@@ -126,11 +127,13 @@ export function frameLights(
   const lights = (rt.lights.vsmLights ??= { plan: [], reserve: [] })[which]
   const { store } = rt.lights,
     size = rt.gpu.targetSize
-  const { shadows } = vsmMapSettings(rt)
+  // The settings the frame's maps are planned with: a set held for a move reads its own.
+  const { shadows } = planMapSettings(rt)
   // The reading is of the store, the settings, the view and the scene's fields alone: none moved,
   // the entries stand as they were.
   asked.epoch = store.epoch
   asked.settings = settingsRevision(rt.context)
+  asked.read = shadows
   asked.fields = hasDistanceFields(rt)
   const read = lightsRead.get(lights)
   if (readStands(read, cam, size)) return lights

@@ -4,8 +4,7 @@ import { screenProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts
 import { NO_CAMERA, previousCameraOf } from '../../frame/backend/state/previousCamera.ts'
 import { reflectionGroup, reflectionLightView } from '../../lighting/rays/view/group.ts'
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
-import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
-import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { planMapSettings } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { readClosureSetting } from '../../../../sdk-core/src/contracts/closureOptions.ts'
 import { readRectLightAtlasSetting } from '../../../../sdk-core/src/contracts/rectLightAtlasOptions.ts'
 import { surfaceHitReads } from '../../lighting/surfaceCache/frame.ts'
@@ -116,7 +115,8 @@ function sampledInputs(
       reflection,
       vsm: direct.vsm,
       image: rt.run.frame,
-      classicShadows: !readSetting(SHADOW_RULES, rt.context, 'shadowVirtualEnable'),
+      // The kind of the maps the frame draws (`planMapSettings`: a set held for a move keeps its own).
+      classicShadows: !planMapSettings(rt).shadows.shadowVirtualEnable,
       field: surfaceHitReads(rt, device).field,
       // The nearest translucent layer has no motion vectors: it is reprojected by the camera's motion alone.
       vectors: target ? undefined : screenProbeVectors(rt),
