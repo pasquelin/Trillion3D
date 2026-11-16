@@ -241,7 +241,7 @@ test('the scene stage lists a ray by its texel alone, the disocclusion is read o
     'no second word a ray',
   )
   assert.match(sources.screenData!.code, /spFlag\(SP_FLAG_DISOCCLUSION\)&&spDisoccluded/)
-  assert.match(sources.screenData!.code, /spFlag\(SP_FLAG_DISOCCLUSION\)&&partial\[0\]\[10\]/)
+  assert.match(sources.screenData!.code, /spFlag\(SP_FLAG_DISOCCLUSION\)&&totals\[10\]/)
   const search = sources.occlusion.code
   assert.ok(search.includes('u32(sp.occlusion.x)') && search.includes('u32(sp.occlusion.y)'))
   assert.ok(!/const SP_(SLICES|STEPS)/.test(search), 'no constant of the level')
