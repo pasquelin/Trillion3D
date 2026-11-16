@@ -28,6 +28,9 @@ export interface ModuleManager<Name extends string, Context> {
   set(source: RenderSettingSource, name: Name, value: ModuleOption): void
   /** Takes back what `source` said of module `name`. */
   clear(source: RenderSettingSource, name: Name): void
+  /** What `source` said of module `name`, as written (`set`): the parts it was given held as they
+   *  were, none where it said nothing — what a word written over it for a while gives back. */
+  word(source: RenderSettingSource, name: Name): ModuleDecision | undefined
   /** Whether module `name` is to run, why — the source or default that decided, or the module that
    *  needs it —, and its merged parts; none is to run once the manager is disposed. */
   state(name: Name): ModuleState
@@ -225,6 +228,7 @@ export function createModuleManager<Name extends string, Context, Instance>(
       written.add(name)
     },
     clear: (source, name) => manager.set(source, name, null),
+    word: (source, name) => layers[source].get(name),
     runs: (name) => running.has(name),
     state(name) {
       descriptorOf(name)

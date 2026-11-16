@@ -175,7 +175,8 @@ image ran), `close()` stops it. It reads the bound rows the world's record of th
 (the time instrument's own), outside debug mode while open, and does not move `world.cpuSteps()`,
 which reads the same rows: outside debug mode it holds the frames filed while a reader is open.
 The stats module (`startStats(world, { parts, parent?, corner?, words?, worlds? })`, handle `stop`,
-`ready`, `instruments`) reads `world.diagnostic.time` (one image in twelve) once a second for all its
+`ready`, `instruments`), opened through the world's stats switch (on while the panel shows, the
+page's word before given back at `stop`; [modules.md](modules.md)), reads `world.diagnostic.time` (one image in twelve) once a second for all its
 times, each other world's too, and a step window for its `?profile` rows alone; each reader is open
 only while reports ask for it, closed three seconds after the last (a hidden panel). With a panel it
 files the world's frames from its start; the report made of them arrives with the panel's code (the

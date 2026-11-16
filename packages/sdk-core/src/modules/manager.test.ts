@@ -219,3 +219,21 @@ test('whether a module runs is what the last apply started and no stop took out 
   manager.dispose()
   assert.equal(manager.runs('pictured'), false, 'none once disposed')
 })
+
+// A word written over another for a while (a stats panel the page opens, `startStats`) gives the
+// one beneath back as it was: the parts it was given, held as given, or off, or none.
+test("a source's word reads as it was written: its parts as given, off, or none", () => {
+  const manager = createModuleManager([PICTURED], {
+    pictured: { start: () => ({}), stop: () => {} },
+  })
+  assert.equal(manager.word('page', 'pictured'), undefined, 'none before a word')
+  const parts = { backdrop: { intensity: 2 } }
+  manager.set('page', 'pictured', parts)
+  const said = manager.word('page', 'pictured')
+  assert.equal(said && said.parts, parts, 'the parts given, held as given')
+  assert.equal(manager.word('editor', 'pictured'), undefined, "another source's: none")
+  manager.set('page', 'pictured', false)
+  assert.equal(manager.word('page', 'pictured'), false)
+  manager.clear('page', 'pictured')
+  assert.equal(manager.word('page', 'pictured'), undefined, 'taken back: none')
+})
