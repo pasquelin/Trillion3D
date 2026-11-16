@@ -9,6 +9,7 @@ import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../gpu/core/readbackRing.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
+import { globalFieldStatsAsked } from '../../../diagnostic/views/wanted.ts'
 import { globalReadLayoutEntries } from '../view.ts'
 import {
   PAGE_STATS_ENTRIES,
@@ -130,7 +131,7 @@ export function encodeGlobalFieldStats(
   const frame = rt.distanceFields
   const res = frame?.scene.field.resources
   const { displayView, displaySize } = rt.gpu
-  if (!frame?.settings.globalDistanceFieldDebugShowStats || !res || !displayView)
+  if (!globalFieldStatsAsked(rt) || !frame || !res || !displayView)
     return void disposePageStats(rt)
   const { pages, totals } = programs(device)
   const pagesPipeline = pages.get(),

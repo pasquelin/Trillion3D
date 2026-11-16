@@ -6,6 +6,7 @@ import {
 } from '../../../diagnostic/see/screenPass.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { chainReady } from '../../deferred/fullscreen.ts'
+import { lightGridMode } from '../../../diagnostic/views/wanted.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { LIGHT_GRID_DEBUG_WGSL } from './gridDebugWgsl.ts'
 
@@ -37,7 +38,7 @@ export function encodeLightGridDebug(
   encoder: GPUCommandEncoder,
 ) {
   const { gpu, lights } = rt
-  const mode = readHizSetting(rt, 'lightGridDebug')
+  const mode = lightGridMode(rt)
   const tiles = lights.tiles
   if (!mode || !tiles?.buffer || !lights.lightsActive || !gpu.displayView || !gpu.depthView)
     return void disposeLightGridDebug(rt)

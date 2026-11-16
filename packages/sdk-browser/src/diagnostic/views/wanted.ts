@@ -43,26 +43,33 @@ export const shadowCastersAsked = (rt: Pick<WebgpuPagesRuntime, 'run'>) =>
 export const clipmapVirtualSpaceAsked = (rt: Pick<WebgpuPagesRuntime, 'run'>) =>
   rt.run.diagnostic === 'virtual-shadow-map-clipmap-virtual-space'
 
-/** The clipmap's allocated rects (`shadowShowClipmapStats` at a clipmap's index,
- *  `lighting/shadows/vsm/debug/clipmapStats.ts`), or the clusters each map drew (`shadowShowStats`
- *  holding the clusters, `clusterStats.ts`). */
-const shadowStatsAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  readShadowSetting(rt, 'shadowShowClipmapStats') >= 0 ||
-  showsClusterStats(readShadowSetting(rt, 'shadowShowStats'))
+/** The index of the sun clipmap whose allocated rects are written (`shadowShowClipmapStats`, -1
+ *  none, `lighting/shadows/vsm/debug/clipmapStats.ts`). */
+export const shownClipmapStats = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  readShadowSetting(rt, 'shadowShowClipmapStats')
 
-/** The clouds' shadow or sky occlusion map (`cloudShadowMapDebug`, `cloudSkyAODebug`,
+/** The clipmap's allocated rects (`shownClipmapStats`), or the clusters each map drew
+ *  (`shadowShowStats` holding the clusters, `clusterStats.ts`). */
+const shadowStatsAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  shownClipmapStats(rt) >= 0 || showsClusterStats(readShadowSetting(rt, 'shadowShowStats'))
+
+/** The clouds' shadow map over the image (`cloudShadowMapDebug`,
  *  `frame/render/encodeCloudShadowDebug.ts`). */
-function cloudMapsAsked(rt: Pick<WebgpuPagesRuntime, 'context'>) {
-  const sky = rt.context as SkyQualityOptions
-  return (
-    readSetting(SKY_QUALITY_RULES, sky, 'cloudShadowMapDebug') ||
-    readSetting(SKY_QUALITY_RULES, sky, 'cloudSkyAODebug')
-  )
-}
+export const cloudShadowMapAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  readSetting(SKY_QUALITY_RULES, rt.context as SkyQualityOptions, 'cloudShadowMapDebug')
+
+/** The clouds' sky occlusion map over the image (`cloudSkyAODebug`,
+ *  `frame/render/encodeCloudShadowDebug.ts`). */
+export const cloudSkyMapAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  readSetting(SKY_QUALITY_RULES, rt.context as SkyQualityOptions, 'cloudSkyAODebug')
+
+/** The light grid's view (`lightGridDebug`, 0 off, `lighting/tiles/debug/gridDebug.ts`). */
+export const lightGridMode = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  readHizSetting(rt, 'lightGridDebug')
 
 /** The global distance field's page statistics (`globalDistanceFieldDebugShowStats`,
  *  `lighting/distanceField/debug/pageStats.ts`). */
-const globalFieldStatsAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+export const globalFieldStatsAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   readSetting(GLOBAL_DISTANCE_FIELD_RULES, rt.context, 'globalDistanceFieldDebugShowStats')
 
 /** The rectangle lights' atlas (`rectLightAtlasDebug`, or the mode `rect-light-atlas`,
@@ -136,8 +143,9 @@ export function debugViewsWanted(rt: WebgpuPagesRuntime) {
     clipmapVirtualSpaceAsked(rt) ||
     shadowStatsAsked(rt) ||
     oitDebugAsked(rt) ||
-    cloudMapsAsked(rt) ||
-    !!readHizSetting(rt, 'lightGridDebug') ||
+    cloudShadowMapAsked(rt) ||
+    cloudSkyMapAsked(rt) ||
+    !!lightGridMode(rt) ||
     translucencyVolumeTableAsked(rt) ||
     globalFieldStatsAsked(rt) ||
     rectLightAtlasAsked(rt) ||
