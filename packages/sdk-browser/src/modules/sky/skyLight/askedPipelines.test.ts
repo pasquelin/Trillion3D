@@ -6,7 +6,7 @@
 // reflections) are told once all they started settled, by the compiles themselves, no image reading.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { leastHeapGrowth } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { collectUntil, leastHeapGrowth } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
 import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
@@ -136,6 +136,29 @@ test('a group of programs wholly refused tells nothing — its passes draw on as
   later.land()
   await settled()
   assert.equal(told, 1, 'a landing is told')
+})
+
+test('a caller told of its programs keeps none of them once they settled', async () => {
+  const { device } = gatedDevice()
+  const made = askedPipelines(
+    device,
+    () => {},
+    true,
+    () => {},
+  )
+  noteFirstImage(device)
+  // Started, landed and dropped by the test: what still names it is the caller's.
+  const dropped = (() => {
+    const { pipeline, land } = compile()
+    made.compiled(pipeline)
+    land()
+    return new WeakRef(pipeline)
+  })()
+  assert.ok(
+    await collectUntil(() => dropped.deref() === undefined),
+    'let go once settled, where it stayed until the close',
+  )
+  assert.equal(made.compiling(), false)
 })
 
 test('whether a landed capture owes a still view frames is read with nothing made', async () => {
