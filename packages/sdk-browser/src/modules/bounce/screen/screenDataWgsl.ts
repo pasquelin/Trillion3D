@@ -6,7 +6,6 @@ import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.t
 import { spHistory } from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { spProbes, spSurface } from './probesWgsl.ts'
 import {
-import {
   PDF_BALL_WORD,
   PDF_LOBE_WORDS,
   PROBE_PIXEL_BINDINGS,
