@@ -87,7 +87,7 @@ interface OverlayOptions {
   program: (device: GPUDevice) => PreparedPipeline<GPUComputePipeline>
 }
 
-/** Gives the view's resources back. */
+/** Gives the view's resources back; whether it held them. */
 function disposeOverlay(states: WeakMap<object, OverlayState>, owner: WebgpuPagesRuntime) {
   const state = states.get(owner)
   const { device } = owner.gpu
@@ -96,7 +96,7 @@ function disposeOverlay(states: WeakMap<object, OverlayState>, owner: WebgpuPage
     if (state.texture) retire(device, state.texture)
     for (const held of state.buffers.values()) retire(device, held.buffer)
   }
-  states.delete(owner)
+  return states.delete(owner)
 }
 
 /** What a view's callback is given for `state` (`OverlayContext`); the rectangle its picture was
@@ -217,7 +217,7 @@ function encodeOverlay(
 export function createDebugOverlay(options: OverlayOptions) {
   const states = new WeakMap<object, OverlayState>()
   return {
-    /** Gives the view's resources back (`disposeOverlay`). */
+    /** Gives the view's resources back (`disposeOverlay`); whether it held them. */
     dispose: (owner: WebgpuPagesRuntime) => disposeOverlay(states, owner),
     /** Draws the view over the display image (`encodeOverlay`). */
     encode: (
