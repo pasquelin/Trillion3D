@@ -156,7 +156,7 @@ test('a device aligning at 512 lays the per-page slots 512 bytes apart', async (
 })
 
 test('the frame opens the marking pass: the stats cleared before it, the address update first', () => {
-  const encode = readFileSync(new URL('./frame/vsmEncode.ts', import.meta.url), 'utf8')
+  const encode = readFileSync(new URL('../../../modules/shadows/vsm/frame/vsmEncode.ts', import.meta.url), 'utf8')
   const at = (text: string) => encode.indexOf(text)
   const order = [
     'encoder.clearBuffer(res.stats)',

@@ -1,6 +1,6 @@
 // The tessellation as the renderer reaches it: the follow of a raster's instance
 // (`visibility/raster/room.ts`), the kernels it binds, which the image's word waits for
-// (`visibility/tessellation/ready.ts`), and the shadow maps' chain over it (`lighting/shadows/vsm/frame/
+// (`visibility/tessellation/ready.ts`), and the shadow maps' chain over it (`modules/shadows/vsm/frame/
 // vsmProject.ts`), lent by the `displacement` family's code as it loads (`./displacementCode.ts`),
 // none before. Read side, always loaded: while the code is absent no raster holds an instance and
 // the image tessellates nothing (`tessellationWanted`), its displaced surfaces drawn flat by the

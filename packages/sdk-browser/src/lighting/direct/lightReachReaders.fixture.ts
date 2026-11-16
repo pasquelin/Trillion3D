@@ -16,7 +16,7 @@ import {
   VSM_PROJECTION_LIGHT_WORD,
   VSM_PROJECTION_LIGHT_WORDS,
 } from '../shadows/vsm/projection/projectionView.ts'
-import { createProjectionLight, writeProjectionLight } from '../shadows/vsm/frame/vsmPlan.ts'
+import { createProjectionLight, writeProjectionLight } from '../../modules/shadows/vsm/frame/vsmPlan.ts'
 import type { LightRecord, V3 } from './lightReach.fixture.ts'
 
 type Reaches = (offset: V3, range: number, cosEdge: number, forward: V3, rect: boolean) => boolean

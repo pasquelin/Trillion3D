@@ -1,7 +1,7 @@
 # Local lights' shadow gates and distant lights
 
 Four gates, in order, for each casting local light the view sees
-(`lighting/shadows/vsm/localGate.ts`, `lighting/shadows/vsm/frame/vsmPlan.ts`). A failing light takes
+(`lighting/shadows/vsm/localGate.ts`, `modules/shadows/vsm/frame/vsmPlan.ts`). A failing light takes
 no map, page or projection that frame:
 
 1. `shadowPointLightShadows` (`true`): point or rectangle lights take a shadow. Spots excluded.

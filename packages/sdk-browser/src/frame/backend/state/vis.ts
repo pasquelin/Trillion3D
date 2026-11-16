@@ -82,7 +82,7 @@ export interface WebgpuVisState {
    *  (`timeReadOf`) their clusters wear (`../../../geometry/clusters/clusterResidency.ts`,
    *  `rasterClocksOf`), those one placement of which the maps draw — not parked
    *  (`../../../geometry/clusters/shownPrimitives.ts`): what the shadow maps draw of them moves with,
-   *  read by the distant lights' watch (`../../../lighting/shadows/vsm/frame/distantFollow.ts`). */
+   *  read by the distant lights' watch (`../../../modules/shadows/vsm/frame/distantFollow.ts`). */
   casterClocks: PresentClasses
   /** The clocks the last image's drawn clusters move with (`timeReadOf`), 0 for none: those the graphs of the classes the views draw
    *  read (`drawnClasses`, `readsTime`) and those the casters' raster outputs read (`casterClocks`) — a caster hidden while it casts

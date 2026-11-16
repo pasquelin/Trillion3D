@@ -268,7 +268,7 @@ const atlasPipesOf = (
  * The pipelines a classic frame's atlas binds over `layout` (`atlasCompiled`) — the copy in of each of its `layers`, the copy out,
  * the second sort's three over `buckets` texture layers, the casters' of each of `tiers` —, the ones every atlas of that layout and
  * of the session's graphs (`held`) binds: what the plan of a set asks of the device with the rest of its frame's pipelines, all at
- * once, before a frame binds them (`../../../../lighting/shadows/vsm/frame/vsmPlan.ts`).
+ * once, before a frame binds them (`../../vsm/frame/vsmPlan.ts`).
  */
 export function atlasStages(
   device: GPUDevice,

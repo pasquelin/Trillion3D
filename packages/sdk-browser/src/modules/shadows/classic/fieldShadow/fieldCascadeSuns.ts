@@ -6,8 +6,8 @@ import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightS
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../../sdk-core/src/page/format.ts'
 import { putVec4 } from '../../../../gpu/core/fieldLayout.ts'
 import { DFSH_MAX_LIGHTS } from '../../../../lighting/distanceField/shadow/layout.ts'
-import { createSunCascades, sunCascadesOf } from '../../../../lighting/shadows/vsm/frame/classicSunCascades.ts'
-import type { VsmFrame } from '../../../../lighting/shadows/vsm/frame/vsmProject.ts'
+import { createSunCascades, sunCascadesOf } from '../../vsm/frame/classicSunCascades.ts'
+import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
 import { viewCascadesAt, writeFieldReach } from '../../../../lighting/shadows/classic/classicView.ts'
 import { createViewCascades, shadowFadeoutOf, type Written } from '../../../../lighting/shadows/classic/cascadeSplits.ts'
 import {

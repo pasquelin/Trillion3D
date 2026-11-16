@@ -10,7 +10,7 @@ import {
 } from '../../shadows/classic/fieldShadow/fieldShadowWater.ts'
 import { releaseFieldWaterMask } from '../../shadows/classic/fieldShadow/fieldShadowKit.ts'
 import { waterExclusionsOf } from '../waterExclusions.ts'
-import { waterSunLayer } from '../../../lighting/shadows/vsm/frame/vsmWaterSun.ts'
+import { waterSunLayer } from '../../shadows/vsm/frame/vsmWaterSun.ts'
 import {
   waterFiltersField,
   waterFiltersSun,

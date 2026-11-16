@@ -11,7 +11,7 @@ import {
   releaseVsmRender,
   releaseVsmThrottle,
 } from '../setHeld.ts'
-import type { EngineVsm } from './engineVsm.ts'
+import type { EngineVsm } from '../../../../modules/shadows/vsm/frame/engineVsm.ts'
 import { destroyMask } from './vsmMask.ts'
 
 export function destroyEngineVsm(vsm: EngineVsm) {

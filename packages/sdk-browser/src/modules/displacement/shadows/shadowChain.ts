@@ -23,7 +23,7 @@ import {
   TESS_CHAIN_SHADOW_POST,
 } from '../../../visibility/tessellation/uniform.ts'
 import { readTessellationSetting } from '../../../../../sdk-core/src/contracts/tessellationOptions.ts'
-import { shadowLodScale } from '../../../lighting/shadows/vsm/frame/shadowLodScale.ts'
+import { shadowLodScale } from '../../shadows/vsm/frame/shadowLodScale.ts'
 import { tessellationWanted } from '../../../visibility/tessellation/wanted.ts'
 import {
   VSM_RENDER_TESSELLATE_DIRECTIONAL,
