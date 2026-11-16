@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export —, each with its
+ *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the world partition's page control —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -446,6 +446,39 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/gltfExport/world/word.js',
       'sdk-core/src/modules/gltfExport/descriptor.js',
+    ],
+  },
+  {
+    // The pawn: the controllers of the character and of a possessed pawn, the spring arm they stand
+    // the camera on and the controls' part the family makes, fetched with the `pawn` family by the
+    // first world whose controls ask for one while its pawn module runs.
+    name: 'the pawn',
+    under: ['sdk-browser/src/modules/pawn/', 'sdk-core/src/modules/pawn/'],
+    // The module's price, which the core reads through its light doors (`modules/pawn/engine.ts`,
+    // `life/engine.ts`, `sdk-core/src/modules/pawn/engine.ts`): whether a kind of controls is the
+    // family's and its round, the module's life in a world and its word on the controls, and the
+    // descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/pawn/pawnUse.js',
+      'sdk-browser/src/modules/pawn/life/life.js',
+      'sdk-core/src/modules/pawn/descriptor.js',
+    ],
+  },
+  {
+    // The world partition's page control: its streaming sources, its grids' loading ranges, its
+    // cells' events and the streaming's completion, fetched with the `partition` family by the
+    // first `world.partition()` of a world whose partition module runs. The streaming itself is the
+    // engine's (`geometry/partition/`), no part of it.
+    name: 'the world partition',
+    under: ['sdk-browser/src/modules/worldPartition/', 'sdk-core/src/modules/worldPartition/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/worldPartition/world/engine.ts`, `life/engine.ts`,
+    // `sdk-core/src/modules/worldPartition/engine.ts`): the refusal of a call while it is off and
+    // the one reading of its part `hlod`, its life in a world, and the descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/worldPartition/world/word.js',
+      'sdk-browser/src/modules/worldPartition/life/life.js',
+      'sdk-core/src/modules/worldPartition/descriptor.js',
     ],
   },
 ]
