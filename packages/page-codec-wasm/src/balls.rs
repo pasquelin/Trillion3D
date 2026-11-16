@@ -19,8 +19,8 @@ use trillion3d_math::vector::vec3::point_f32;
 use trillion3d_math::vector::vecn::{add, distance2, length, scale, squared_length, sub};
 
 /// The slack of the nested test, in square metres, and the least distance between centres that
-/// moves one, in metres: the reference's tolerances, measured in centimetres (1e-4 cm² and
-/// 1e-8 cm), brought to the metres the DAG is built in.
+/// moves one, in metres: 1e-4 cm² and
+/// 1e-8 cm, brought to the metres the DAG is built in.
 const NESTED_SLACK: f32 = 1e-8;
 const SAME_CENTRE: f32 = 1e-10;
 

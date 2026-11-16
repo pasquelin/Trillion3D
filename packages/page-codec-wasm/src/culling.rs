@@ -4,7 +4,7 @@
 //! nodes the GPU descent reads out. The cluster order is the caller's, the page assignment's: a
 //! leaf names its part's ranks, and nothing here moves a cluster.
 //!
-//! The tree is built as the reference builds it (`tree.rs`): one tree per level, whose leaves are
+//! The tree (`tree.rs`): one tree per level, whose leaves are
 //! that level's parts, each a complete tree of `CULLING_FANOUT` children a node — at most one node
 //! partly filled —, its parts sorted along the axis of least cost at each binary split; then the
 //! roots of those trees under one root, the three coarsest beside a tree of the others. Every node
