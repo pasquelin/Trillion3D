@@ -21,7 +21,9 @@ sync shows them after the scene's lights (`session/world/lights.ts`).
 `sky` family (`sdk-browser/src/modules/sky/skyCode.ts`), behind a row of the renderer's pass slots
 (`SKY_SLOT`, `modules/sky/engine.ts`): a world whose sky module is off downloads none of it. Its word
 on a world's images is one gate the world holds and every session reads live (`createSkyGate`,
-`skyRuns`, `modules/sky/world/`), off until the module starts, on in a session no world opened. A
+`skyRuns`, `modules/sky/world/`), off until the module starts and on only while the world's sky has
+a part the code draws — the sky light, the clouds, the backdrop (`skyDrawsCode`, read at each start
+and update): a sky of air and sun alone fetches nothing —, on in a session no world opened. A
 session whose module runs fetches the code as its preparation starts (`skyAhead`), and the
 preparation's end waits for it, so the word given after it (`Engine.applySky`) is drawn by the first
 image as before. The word is kept for the code (`giveSky`), which takes it at once where it arrived

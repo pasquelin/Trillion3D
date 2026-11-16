@@ -26,6 +26,7 @@ import type { WorldAnimation } from '../../modules/animation/engine.ts'
 import { createCompilerLife } from '../../compiler/engine.ts'
 import { createPawnLife, type PawnSwitch } from '../../modules/pawn/life/engine.ts'
 import { skyLights } from '../../modules/sky/read/engine.ts'
+import { skyDrawsCode } from '../../modules/sky/world/engine.ts'
 import { wordsGone } from './liveModuleState.ts'
 
 /** The modules a world runs: every module of the engine (`ENGINE_MODULES`). */
@@ -502,10 +503,17 @@ function pictureHearing(pictured: (() => void) | undefined) {
   }
 }
 
+/** The life of the sky's code in the world's sessions (`lives.sky`) as the sky runs now: started
+ *  where it has a part the code draws (`skyDrawsCode`), stopped where it has none — a sky of air and
+ *  sun alone fetches nothing, and one that loses its last such part gives back all the open session
+ *  holds of the sky. */
+const followSkyCode = (lives: Lives, sky: SkyRun) =>
+  skyDrawsCode(sky.resolved) ? lives.sky?.start() : lives.sky?.stop()
+
 /** The sky module's start, update and stop: its parts resolved and its lights made, `held` told of
  *  the sky running now (none once it stops), its backdrop's picture heard through `hearing`, and
- *  the life of its code in the world's sessions (`lives.sky`, `SlotLife`) started and stopped with
- *  it: a stop gives back all the open session holds of the sky. */
+ *  the life of its code in the world's sessions (`lives.sky`, `SlotLife`) following its parts
+ *  (`followSkyCode`) and stopped with it: a stop gives back all the open session holds of the sky. */
 function skyHooks(
   hearing: ReturnType<typeof pictureHearing>,
   held: (sky: SkyRun | undefined) => void,
@@ -516,7 +524,7 @@ function skyHooks(
       const sky = skyRun(parts)
       held(sky)
       hearing.follow(sky)
-      lives.sky?.start()
+      followSkyCode(lives, sky)
       return sky
     },
     stop() {
@@ -525,7 +533,9 @@ function skyHooks(
       lives.sky?.stop()
     },
     update(run, parts) {
-      hearing.follow(Object.assign(run as SkyRun, skyRun(parts)))
+      const sky = Object.assign(run as SkyRun, skyRun(parts))
+      hearing.follow(sky)
+      followSkyCode(lives, sky)
     },
   }
 }
