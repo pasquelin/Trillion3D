@@ -220,7 +220,7 @@ export async function joinWebgpuSource(
   // before any of their programs is read — its classes' and the blend programs' its blended copies
   // are drawn by (`prepareBlendGrowth`) —: the frames draw on meanwhile, the object not in them yet
   // (`graphsArriving`).
-  const arriving = graphsArriving(drawnGraphs([source]))
+  const arriving = graphsArriving(drawnGraphs([source]), rt)
   if (arriving) await arriving
   await appendSurfaceTextures(rt, sourceSurface(source))
   let end = ended()
