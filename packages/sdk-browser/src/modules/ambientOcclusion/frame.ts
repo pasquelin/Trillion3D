@@ -252,6 +252,35 @@ function drawNone(
   deferred.setAmbientOcclusion(0, 0)
 }
 
+/** The occlusion of the view of `rt`, made at its first reading, its settings read and, where one
+ *  moved, its method and its ray-traced method made again for them. */
+function followedOcclusion(rt: WebgpuPagesRuntime) {
+  let state = occlusions.get(rt.gpu)
+  if (!state) occlusions.set(rt.gpu, (state = createAmbientOcclusion()))
+  const values = state.watch.read(rt.context)
+  if (state.watch.moved) {
+    state.settings = resolveAmbientOcclusion(values)
+    state.method = methodOf(state.settings, state.history)
+    state.rayTraced = rayTracedMethod(state.settings.rayTraced)
+  }
+  return state
+}
+
+/**
+ * The code's ask at each frame's entry and at the preparation's end (`PassSlotCode.ask`, called
+ * where the image wants the occlusion): the programs of the search the settings name
+ * (`AoMethod.ready`) where its mode draws one, asked before the session's first image — the
+ * preparation waits for them, so no image is held on them —, started after it. Before, they were
+ * first asked by the encode of an image, so the image after it, the view still loading, was held
+ * on them. The ray-traced method's stage is asked by its own reading (`rayTracedAoStage`); the
+ * search stays its fallback, asked with it. Allocation-free once the view's state is made.
+ */
+export function askAmbientOcclusion(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const state = followedOcclusion(rt)
+  if (occlusionMode(rt, state.settings, false, state.indirect) === 'none') return
+  state.method.ready(device, rt.run.gate)
+}
+
 /**
  * THE AMBIENT OCCLUSION OF THE IMAGE (`encodeAmbientOcclusion`), after the depth pyramid and before the lighting, which
  * reads the texture it leaves (`DirectLightResources.ambientOcclusion`) and applies it as the mode says
@@ -271,14 +300,7 @@ export function encodeAmbientOcclusion(
   const deferred = gpu.deferred
   if (!deferred) return
   if (!occlusionRuns(rt)) return drawOff(gpu, deferred)
-  let state = occlusions.get(gpu)
-  if (!state) occlusions.set(gpu, (state = createAmbientOcclusion()))
-  const values = state.watch.read(rt.context)
-  if (state.watch.moved) {
-    state.settings = resolveAmbientOcclusion(values)
-    state.method = methodOf(state.settings, state.history)
-    state.rayTraced = rayTracedMethod(state.settings.rayTraced)
-  }
+  const state = followedOcclusion(rt)
   // The ray-traced method takes the image where it is wanted and the lighting made the scene trace for it; else the search is drawn, as its own switch says.
   const traced = state.settings.rayTraced.wanted ? rayTracedAoStage(rt) : undefined
   const { settings } = state
