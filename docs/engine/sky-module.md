@@ -26,12 +26,19 @@ session whose module runs fetches the code as its preparation starts (`skyAhead`
 preparation's end waits for it, so the word given after it (`Engine.applySky`) is drawn by the first
 image as before. The word is kept for the code (`giveSky`), which takes it at once where it arrived
 and at each frame's entry otherwise: a module turned on after a session's first image draws the image
-of the module off, no frame held, until the code arrived, then swaps the sky's parts in as a word
-given after the first image does, their programs asked off the frame and each landing told. The
+of the module off, no frame held, until the code arrived and every part is ready, then shows the
+sky whole in one image. A word given after the first image is never shown half made: its sources
+are set, its capture steps and its programs and the air's variants it reads are started off the
+frame, while every reader of its parts — the view's clouds, the backdrop, the clouds' shade, the sky
+light's read, the light the lit image, the bounce, the fog, the path tracer and the reflection
+captures hold — shows none of it (`skyShown`, `modules/sky/shown.ts`); the image that finds the
+capture's cube whole and every program landed (`followSkyLanding`) marks the landing, which the next
+frame's entry takes (`landDueSky`): told once, the bounce begun again, every part in its image. The
 module's stop gives back all a session holds of the sky — the word followed with its sources, the
 clouds' material, the sky light's cubes and capture, the clouds' shadow maps, the backdrop, the sky
-meshes' capture with its views, every view's clouds and the sky light's read uniform —
-(`releaseSky`, `PassSlotCode.release`). What every lit pass, ray, cache and blend binds whatever the
+meshes' capture with its views, every view's clouds and traced sky light and the sky light's read
+uniform — (`releaseSky`, `PassSlotCode.release`); a view parked or let go gives back its share
+(`PassSlotCode.releaseView`). What every lit pass, ray, cache and blend binds whatever the
 module says stays in the renderer (its group of `scripts/build/not-in-renderer-lighting.ts`): the sky
 light's read side and stand-in, the `ambientCubemap` setting's cube, and the clouds' read side for
 the blends. The other families compose what they share of its code through the doors of its
