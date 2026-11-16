@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
-import { retire } from '../../../gpu/core/frameRetire.ts'
+import { retire, retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../../gpu/core/uniformBlock.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
@@ -137,7 +137,7 @@ export function createRenderCurve(device: GPUDevice) {
     release,
     dispose() {
       release()
-      if (params) retire(device, params.buffer)
+      retireOrDestroy(device, params?.buffer)
       params = undefined
     },
     /**
