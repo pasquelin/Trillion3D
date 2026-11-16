@@ -1,3 +1,6 @@
+// A z-up rotator's arithmetic, in its own frame and units (X forward, Y right, Z up; degrees), double precision:
+// the scalar path and the rotation lag. The engine's own arithmetic on our axes is
+// checked against it; float times are taken as doubles.
 
 /** A rotator `[pitch, yaw, roll]` in degrees; a quaternion `[X, Y, Z, W]`. */
 type Rotator = [number, number, number]

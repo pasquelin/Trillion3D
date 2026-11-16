@@ -6,9 +6,12 @@ import {
 } from '../../../../sdk-core/src/collision/armCameraSettings.ts'
 import { armUnder, mountAt } from './armCamera.fixture.ts'
 
+/** An arm under `settings` over a character arm, no probe. */
 const armOf = (settings: Partial<ArmCameraSettings>) =>
   armUnder({ ...ARM_DEFAULTS, armCollision: false, ...settings })
 
+/** The interpolation on a point: the target once the gap's squared length is under 1e-4 cm²
+ *  (1e-8 m²), else `speed × delta` of the way. */
 const vInterp = (current: number[], target: number[], delta: number, speed: number) => {
   if (speed <= 0) return target
   const gap = target.map((value, k) => value - current[k])
@@ -41,7 +44,8 @@ function zUpLag(
 
 test('the location lag steps the camera in sub-steps, frame by frame', () => {
   // Sub-steps of `armLagMaxTimeStep` within a long frame, its floor of 1/200 s, none for a short
-  // frame or with sub-stepping off.
+  // frame or with sub-stepping off. Sub-steps chase a target that runs from where the lag
+  // held the origin to the origin, so they are not a higher frame rate's steps.
   for (const [substep, delta, maxStep, used] of [
     [true, 1 / 30, 1 / 60, 1 / 60],
     [true, 1 / 30, 1 / 90, 1 / 90],
@@ -133,6 +137,8 @@ test('without `armLag` the speed is not read; a lag of speed 0 is none', () => {
   }
 })
 
+/** The rotation lag on a yaw alone, degrees: a slerp about one axis is the lerp of its angle,
+ *  the shorter way. */
 function zUpYawLag(
   previous: number,
   desired: number,
