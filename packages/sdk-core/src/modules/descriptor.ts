@@ -82,7 +82,9 @@ export interface ModuleState {
 
 /** Freezes `descriptor` after checking that it says what it is (`summary`, not blank), that its
  *  part names are unique, that it does not require itself and that each data field it declares is
- *  in one of its parts; its switches and views frozen with it, none where it declares none. */
+ *  in one of its parts; its switches and views frozen with it, none where it declares none. Marked
+ *  free of side effects: a bundle that reads no module's descriptor keeps none of them. */
+/* @__NO_SIDE_EFFECTS__ */
 export function defineModule<const D extends ModuleDescriptor>(descriptor: D): Readonly<D> {
   const { name, summary, parts, requires, data = [], switches = {}, views = [] } = descriptor
   if (typeof summary !== 'string' || !summary.trim())
