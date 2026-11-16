@@ -1110,7 +1110,8 @@ the material graph's compiler is the `materialGraph` family, no module's — a s
 its scene first holds a graph, whatever module draws the graph, and a page whose scene holds none
 never does ([Outputs and compile](material-graph/outputs-and-compile.md)) —,
 and the sky's code sits in the renderer's family, the core holding of it only what a world reads at
-once (the sky's group of `scripts/build/not-in-core-modules.ts`). A module without a row, or a family the build
+once (the sky's group of `scripts/build/not-in-core-modules.ts`). A module without a row, or a
+family the build
 does not list, fails the type check; a worker or a resource it does not list, or a name two modules
 declare, fails `module-files.test.ts`. `moduleRoots` names a build's roots from it — always asked:
 the page's entry and every family and worker no module declares; each module's: its own — and

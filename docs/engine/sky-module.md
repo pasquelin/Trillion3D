@@ -17,6 +17,18 @@ The module's lights hang from no scene (`modules/sky/world/skyLights.ts`): the s
 light aimed by the part's `rotation` (`sunDirection`), the sky light one light of kind `sky`; each
 sync shows them after the scene's lights (`session/world/lights.ts`).
 
+**What every world downloads.** The sky's passes, programs, captures, clouds, light shafts and
+backdrop (`sdk-browser/src/modules/sky/`) sit in the renderer's chunk: a world fetches none of them
+before its first image, one that never draws none at all. The core holds what a world reads of the
+sky at once, whatever the module says, and nothing else (the sky's group of
+`scripts/build/not-in-core-modules.ts`, which `check:bundle-size` holds the core to): the sun its
+start makes; the descriptor and the check of a sky option, which `scene.sky` and `world.modules.set`
+run before they write (`checkSkyOption`), through each part's rules; the sky's quality settings, a
+family of the world's settings, and the levels a preset writes in them; the light shafts' and cloud
+shadow map's fields every directional light's maker checks; and a specified cube's reading, which
+the `ambientCubemap` setting shares. A light's temperature colour is every light's
+(`scene/light/temperatureColour.ts`), no part of the sky.
+
 **One sky light.** The scene keeps one sky light: the last one shown replaces the others, whose
 radiance, irradiance and fog factor are dropped, and the fog scatters that light's own
 `fogScattering` (not a sum or mean of several). The sun competes with the scene's directional lights
