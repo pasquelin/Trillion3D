@@ -92,6 +92,7 @@ export function planPathTracingFrame(
   settings: PathTracingSettings,
   progress: PathTracingProgress,
   viewSize: readonly [number, number],
+  into: PathTracingFrame = newFrame(),
 ): PathTracingFrame {
   const maxSamples = Math.max(settings.pathTracingSamplesPerPixel, 1)
   const adaptive = settings.pathTracingExperimental && settings.pathTracingAdaptiveSampling
@@ -104,7 +105,8 @@ export function planPathTracingFrame(
     (progress.iteration + 1 === maxSamples ||
       (!needsMoreRays && denoiserMode !== progress.lastDenoiserMode))
   const denoise = denoiseNow || (denoiserMode !== 0 && online)
-  const stages: PathTracingStage[] = []
+  const { stages } = into
+  stages.length = 0
   if (needsMoreRays) {
     stages.push('clear')
     if (adaptive && progress.iteration > 0) stages.push('adaptiveMask')
@@ -123,5 +125,20 @@ export function planPathTracingFrame(
     }
   }
   stages.push('display')
-  return { maxSamples, adaptive, varianceMips, needsMoreRays, denoise, stages }
+  into.maxSamples = maxSamples
+  into.adaptive = adaptive
+  into.varianceMips = varianceMips
+  into.needsMoreRays = needsMoreRays
+  into.denoise = denoise
+  return into
 }
+
+/** A plan of no stage, which `planPathTracingFrame` writes over: a view keeps one from image to image. */
+export const newFrame = (): PathTracingFrame => ({
+  maxSamples: 1,
+  adaptive: false,
+  varianceMips: 1,
+  needsMoreRays: false,
+  denoise: false,
+  stages: [],
+})

@@ -11,6 +11,10 @@ import type { PathTracingGpu } from './gpuState.ts'
 import { pathTracingRefused, releasePathTracingRays } from './ownRays.ts'
 import { hasRayTracing } from '../../lighting/rays/sceneTrace/runtimeRays.ts'
 import type { PathTracingCounters, PathTracingInputs, PathTracingRun } from './restart.ts'
+import { newFrame, type PathTracingFrame, type PathTracingProgress, type PathTracingSettings } from './framePlan.ts'
+import type { PathTracingRoom } from './frameAdmit.ts'
+import type { DenoiseNeeds } from './denoiseGpu.ts'
+import type { TracedPlan } from './frameShown.ts'
 
 /** What the path tracer keeps of a view between images. */
 export interface PathTracingState {
@@ -52,6 +56,22 @@ export interface PathTracingState {
   resolve?: GPUBindGroupEntry[]
   /** The denoiser's resources and history. */
   denoise: DenoiseState
+  /** What each image reads, kept and written in place (`frame.ts`, `frameShown.ts`): the settings as read (`raw`) with the
+   *  settings the image runs with, made again only where a value or the device's largest texture moved; the view's size; the
+   *  room of the resources with what it was worked out of; the progress, the settings with the denoiser off and the plan of the
+   *  image. */
+  readonly settings: {
+    readonly raw: Record<string, unknown>
+    side: number
+    effective: PathTracingSettings | undefined
+    off: { from: PathTracingSettings; to: PathTracingSettings } | undefined
+    needs: { from: PathTracingSettings; needs: DenoiseNeeds } | undefined
+  }
+  readonly size: [number, number]
+  room?: { readonly of: readonly unknown[]; readonly room: PathTracingRoom }
+  readonly progress: PathTracingProgress
+  readonly frame: PathTracingFrame
+  readonly plan: { -readonly [K in keyof Omit<TracedPlan, 'traced'>]: TracedPlan[K] }
 }
 
 /**
@@ -101,6 +121,15 @@ function stateOf(rt: WebgpuPagesRuntime): PathTracingState {
           exposure: 1,
         },
         counters: { iteration: 0, frameIndex: 0, lastDenoiserMode: 1 },
+        settings: { raw: {}, side: 0, effective: undefined, off: undefined, needs: undefined },
+        size: [0, 0],
+        progress: { iteration: 0, lastDenoiserMode: 1, hasHistory: false },
+        frame: newFrame(),
+        plan: {
+          denoiser: undefined,
+          planned: undefined as unknown as PathTracingSettings,
+          frame: undefined as unknown as PathTracingFrame,
+        },
         lightCount: 0,
         lightsPending: false,
         placementsPending: false,

@@ -25,6 +25,7 @@ import { cloudsAtTime } from './cloudFrame.ts'
 import { pathTracingOn } from './enabled.ts'
 import { encodePathTracingImage } from './encodeImage.ts'
 import { admitClouds, admitResources, resourcesOf } from './frameAdmit.ts'
+import type { PathTracingState } from './frameState.ts'
 import { followRun, writeRecords, type SettledImage } from './frameRun.ts'
 import { planOf, shownImage, type PathTracedImage } from './frameShown.ts'
 import { releasePathTracing, stateOn } from './frameState.ts'
@@ -46,12 +47,77 @@ import { shadePipelinesFor } from './shadeHitPipelines.ts'
 import { classesReadCopies } from '../../materials/graph/surfaceClasses.ts'
 import { supportsMultipleClosures } from '../../frame/prepare/closures.ts'
 
-/** The path tracer's settings of `rt`, each as resolved. */
-function pathTracingSettingsOf(rt: WebgpuPagesRuntime) {
-  const settings: Record<string, unknown> = {}
-  for (const field of Object.keys(PATH_TRACING_RULES) as (keyof typeof PATH_TRACING_RULES)[])
-    settings[field] = readPathTracingSetting(rt, field)
-  return settings as PathTracingSettings
+/** The path tracer's settings, by name. */
+const PATH_TRACING_FIELDS = Object.keys(PATH_TRACING_RULES) as (keyof typeof PATH_TRACING_RULES)[]
+
+/** The settings the image of `state`'s view runs with: each of `rt` as resolved, compared with the one the view read before, then
+ *  shaped for the view (`visualizedSettings`) and the device's largest texture `side` (`fittedToDevice`) — made again only where a
+ *  value or the side moved, the same record otherwise. */
+function pathTracingSettingsOf(rt: WebgpuPagesRuntime, state: PathTracingState, side: number) {
+  const held = state.settings,
+    { raw } = held
+  let moved = held.effective === undefined || held.side !== side
+  for (let at = 0; at < PATH_TRACING_FIELDS.length; at++) {
+    const field = PATH_TRACING_FIELDS[at]!
+    const value = readPathTracingSetting(rt, field)
+    if (Object.is(raw[field], value)) continue
+    raw[field] = value
+    moved = true
+  }
+  if (moved) {
+    held.side = side
+    held.effective = fittedToDevice(visualizedSettings({ ...raw } as PathTracingSettings), side)
+  }
+  return held.effective!
+}
+
+/** The variant of an image's pipelines (`PathTracingVariant`), by whether it traces clouds, its pixels hold several closures and its
+ *  hits carry a copy's words: `VARIANTS[clouds * 4 + closures * 2 + copies]`. */
+const VARIANTS = [
+  'plain',
+  'plainCopies',
+  'plainClosures',
+  'plainClosuresCopies',
+  'clouds',
+  'cloudsCopies',
+  'cloudsClosures',
+  'cloudsClosuresCopies',
+] as const satisfies readonly PathTracingVariant[]
+
+/** The room of the tracer's resources (`resourcesOf`), worked out again only where what it is worked out of moved. */
+function roomOf(
+  state: PathTracingState,
+  device: GPUDevice,
+  settings: PathTracingSettings,
+  size: readonly [number, number],
+  lightCount: number,
+  skySize: number,
+  airHeld: boolean,
+  weighted: boolean,
+  copies: boolean,
+) {
+  const held = state.room
+  if (held) {
+    const of = held.of
+    if (
+      of[0] === device &&
+      of[1] === settings &&
+      of[2] === size[0] &&
+      of[3] === size[1] &&
+      of[4] === lightCount &&
+      of[5] === skySize &&
+      of[6] === airHeld &&
+      of[7] === weighted &&
+      of[8] === copies
+    )
+      return held.room
+  }
+  const room = resourcesOf(device, settings, size, lightCount, skySize, airHeld, weighted, copies)
+  state.room = {
+    of: [device, settings, size[0], size[1], lightCount, skySize, airHeld, weighted, copies],
+    room,
+  }
+  return room
 }
 
 /** The variant of the stages an image waits for, as a number: whether its finish is the view of the payload (`finishStageOf`), whether
@@ -111,11 +177,10 @@ function settledImage(
   const copies = rt.vis.drawsCopies && classesReadCopies(rt.vis)
   const shade = shadePipelinesFor(device, multiple, copies)
   const state = stateOn(rt, device)
-  const settings = fittedToDevice(
-    visualizedSettings(pathTracingSettingsOf(rt)),
-    device.limits.maxTextureDimension2D,
-  )
-  const size: [number, number] = [rt.gpu.targetSize[0], rt.gpu.targetSize[1]]
+  const settings = pathTracingSettingsOf(rt, state, device.limits.maxTextureDimension2D)
+  const { size } = state
+  size[0] = rt.gpu.targetSize[0]
+  size[1] = rt.gpu.targetSize[1]
   const { store } = rt.lights
   // The traced air stands for the sky: the sky light's cube is no light of the tracer then, or the sky would be counted twice. A view of the payload only suspends it: its table and the clouds' map stay built (and counted).
   const held = airHeld(settings, store.atmospherePacked)
@@ -124,11 +189,11 @@ function settledImage(
   const skyReady = skyShown(rt) ? skyLightReady(skyLightStateOf(rt)) : undefined
   // The table is built at the cube's size whenever the sky is ready, not only while the sky is traced: a view of the payload suspends the traced air and lights the sky through it, and must neither read a 2x2 table nor remake the resources.
   const skySize = skyReady ? 2 ** skyLightStateOf(rt).uniform[5]! : 0
-  const room = resourcesOf(device, settings, size, store.count + 1, skySize, held, multiple, copies)
+  const room = roomOf(state, device, settings, size, store.count + 1, skySize, held, multiple, copies)
   if (!admitResources(state, device, room, size)) return undefined
   const clouds = admitClouds(rt, device, state, settings, held, air)
   // The finish of a view whose pixels hold several closures reads the weight of the closure the shade of the hits chose.
-  const variant: PathTracingVariant = `${clouds ? 'clouds' : 'plain'}${multiple ? 'Closures' : ''}${copies ? 'Copies' : ''}`
+  const variant = VARIANTS[(clouds ? 4 : 0) + (multiple ? 2 : 0) + (copies ? 1 : 0)]!
   const tests = stageTestsOf(settings, air, !!clouds)
   const heldKernels = rays.sceneTrace.maskHold.use(
     'path tracing',
