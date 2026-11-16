@@ -227,7 +227,7 @@ const glass = material.meshStandard({
 ## The translucency global illumination volume
 
 Every see-through surface's indirect light is one
-filtered fetch of a grid fitted to the view (`lighting/translucencyGi/`). A cell is `translucencyGiGridPixelSize` pixels (32) across the image,
+filtered fetch of a grid fitted to the view (made by the bounce's code, `modules/bounce/translucencyGi/`, only where the bounce lights the image; read through `lighting/translucencyGi/`). A cell is `translucencyGiGridPixelSize` pixels (32) across the image,
 slices on the logarithm of the distance, `log2(depth · translucencyGiGridDistributionLogZScale +
 translucencyGiGridDistributionLogZOffset) · translucencyGiGridDistributionZScale`, out to
 `translucencyGiEndDistance` (80 m): 60 × 34 × 26 cells at 1920 × 1080 (`translucencyGiGrid`,
