@@ -4,6 +4,7 @@ import { bufferEntries } from '../../gpu/core/computeBindings.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { GROUP_BOUNDS_WGSL, MACRO_BOUNDS_WGSL } from './boundsWgsl.ts'
 import { MAX_MACRO_GROUPS } from './macroGroups.ts'
@@ -64,7 +65,8 @@ export interface HairBoundsGpu {
   /** The bind groups, made once the programs compile. */
   groupBind?: GPUBindGroup
   macroBind?: GPUBindGroup
-  destroy(): void
+  /** Retires every buffer, each with its bytes (`retire`): the image being encoded may still name them. */
+  retire(device: GPUDevice): void
 }
 
 /** Creates the buffers of the bounds passes for `instanceCount` instances; `readable`, the bounds and
@@ -101,9 +103,9 @@ export function createHairBounds(
     },
     bytes:
       Object.values(buffers).reduce((sum, buffer) => sum + buffer.size, 0) + HAIR_CAMERA_WORDS * 4,
-    destroy() {
-      for (const buffer of Object.values(buffers)) buffer.destroy()
-      camera.buffer.destroy()
+    retire(on: GPUDevice) {
+      for (const buffer of Object.values(buffers)) retire(on, buffer)
+      retire(on, camera.buffer)
     },
   }
 }
