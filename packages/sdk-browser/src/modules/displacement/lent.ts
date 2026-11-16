@@ -7,20 +7,17 @@
 // ordinary raster and cast flat into the shadow maps — the image of `tessellation` off.
 import type { followTessellation as follow } from './follow.ts'
 import type { createTessellationPrograms } from './programs.ts'
-import type {
-  shadowChainPrograms,
-  vsmShadowTessellation as shadowChain,
-} from './shadows/shadowChain.ts'
+import type { askShadowChain, vsmShadowTessellation as shadowChain } from './shadows/shadowChain.ts'
 import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
-/** What the code lends: the follow of a raster's instance, the kernels' programs and the shadow
- *  maps' chain of a frame. */
+/** What the code lends: the follow of a raster's instance, the kernels' programs, the shadow
+ *  maps' chain of a frame and its ask ahead. */
 type TessellationCode = {
   follow: typeof follow
   programs: typeof createTessellationPrograms
   shadow: typeof shadowChain
-  shadowPrograms: typeof shadowChainPrograms
+  askShadows: typeof askShadowChain
 }
 
 /** What the code lent, none before it arrived. */
@@ -50,10 +47,10 @@ export const followTessellation: typeof follow = (
 export const tessellationPrograms = (device: GPUDevice, clipping: boolean, rasters: GraphRasters) =>
   lent?.programs(device, clipping, rasters).all
 
-/** The shadow maps' chain's programs the image's word waits for (`shadowChainPrograms`): none
- *  while the code is absent. */
-export const tessellationShadowPrograms = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
-  lent?.shadowPrograms(rt, device)
+/** The shadow maps' chain's programs asked ahead by their own set (`askShadowChain`), never in
+ *  the image's word: nothing while the code is absent. */
+export const askTessellationShadows = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
+  void lent?.askShadows(rt, device)
 
 /** The shadow maps' tessellation of this frame (`./shadows/shadowChain.ts`): none while the code is
  *  absent, the casters drawn as the flat triangles they are made of. */
