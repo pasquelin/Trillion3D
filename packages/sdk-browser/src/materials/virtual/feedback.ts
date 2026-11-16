@@ -86,6 +86,10 @@ export type WebgpuTileFeedback = JoinedObject & {
   /** The tiles of every copy that came back since the last take, in the order they landed, once:
    *  read before the next take. */
   take(): readonly FeedbackHits[]
+  /** The seat rests (the virtual textures module off): the copies that came back and were not taken
+   *  let go, and those still on their way heard no more when they land — copied before the rest,
+   *  they name what its images asked then (`landFeedback`). */
+  rest(): void
   /** Held when every in-flight read has come back. */
   settled(): Promise<void>
   destroy(): void
@@ -93,10 +97,12 @@ export type WebgpuTileFeedback = JoinedObject & {
 
 type MutableHits = { count: number; index: Uint32Array; weight: Uint32Array }
 
-/** Each readback buffer's record: the eviction queues it carries behind its list and where they start. */
+/** Each readback buffer's record: the eviction queues it carries behind its list and where they start,
+ *  and the seat's rests counted when it was copied (`rested`). */
 type Staged = {
   cut: TileQueueCut | undefined
   at: number
+  rested: number
 }
 
 /**
@@ -158,23 +164,25 @@ type FeedbackState = {
   encoded: boolean
   /** The image's still hearing (`hearEvery`). */
   still: boolean
+  /** The seat's rests so far (`rest`): a copy made before the last is heard no more. */
+  rested: number
 }
 
 const createStaged = () => {
   const staged = new WeakMap<GPUBuffer, Staged>()
   return (buffer: GPUBuffer) => {
     let record = staged.get(buffer)
-    if (!record) staged.set(buffer, (record = { cut: undefined, at: 0 }))
+    if (!record) staged.set(buffer, (record = { cut: undefined, at: 0, rested: 0 }))
     return record
   }
 }
 
 /** A readback landed: the queues it carried are followed, and the tiles of the current generation
- *  join those that came back (`createHeardLists`). */
+ *  join those that came back (`createHeardLists`), but for a copy made before the seat's last rest. */
 function landFeedback(fb: FeedbackState, record: Staged, mapped: ArrayBuffer, generation: number) {
   // A queue names places, never ranks: read whatever the generation.
   if (record.cut) record.cut.read(new Uint32Array(mapped, record.at, TILE_QUEUE_BYTES / 4))
-  if (generation !== fb.gen.generation) return
+  if (generation !== fb.gen.generation || record.rested !== fb.rested) return
   fb.heard.land(new Uint32Array(mapped, 0, fb.gen.words))
 }
 
@@ -195,6 +203,7 @@ function encodeFeedback(
   const record = stagedOf(target)
   record.cut = cut
   record.at = gen.listBytes
+  record.rested = fb.rested
   encoder.clearBuffer(gen.list, 0, 4)
   fb.encoded = true
 }
@@ -219,6 +228,7 @@ const freshFeedback = (device: GPUDevice, entries: number): FeedbackState => {
     pick: 0,
     encoded: false,
     still: false,
+    rested: 0,
   }
 }
 
@@ -272,6 +282,10 @@ export function createWebgpuTileFeedback(device: GPUDevice, entries: number): We
       ring.submitted()
     },
     take: () => fb.heard.take(),
+    rest() {
+      fb.rested++
+      fb.heard.take()
+    },
     available: () => ring.available(),
     settled: () => ring.settled(),
     destroy() {

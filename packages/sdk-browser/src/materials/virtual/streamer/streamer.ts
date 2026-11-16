@@ -74,7 +74,7 @@ function seatStreaming(residency: TileResidency, options: SeatOptions, parts: St
         forgot || counters.pending > 0 || requests.deferred > 0 || requests.askedCount > 0
       requests.reset()
       requests.clearAsked()
-      feedback.take()
+      feedback.rest()
       counters.rest()
       pass = passOf()
       return held

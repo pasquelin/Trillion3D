@@ -105,8 +105,9 @@ export function streamer(budgetMs: number, streams?: () => boolean) {
   })
   textures.prepare()
   start()
-  /** Image feedback that names every streamed tile, heaviest first: the next pass takes it. */
-  const feed = async () => {
+  /** Image feedback that names every streamed tile, heaviest first: the next pass takes it once
+   *  its copy came back, awaited unless `landed` is false (a copy still on its way). */
+  const feed = async (landed = true) => {
     textures.feedback.encode(device.createCommandEncoder())
     const readback = staging.filter((b) =>
       b.label?.startsWith('Trillion3D texture feedback readback'),
@@ -114,7 +115,7 @@ export function streamer(budgetMs: number, streams?: () => boolean) {
     for (const buffer of readback)
       plant(buffer, 0, Uint32Array.from([5, 4, 3, 2, 1].slice(0, layout.entries)))
     textures.feedback.submitted()
-    await textures.settled()
+    if (landed) await textures.settled()
   }
   return { textures, feed, copies }
 }
