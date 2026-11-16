@@ -2734,7 +2734,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       enabled: {
         type: 'boolean',
         description:
-          'Whether bodies are simulated: off unless `createWorld(…, { physics })` turned it on. Turning it on fetches the physics the first time.',
+          "Whether bodies are simulated: off unless `createWorld(…, { physics })` turned it on. Written, the page's word on the physics module (`world.modules.set('physics', on)`, the same word): turning it on fetches the physics the first time. A stronger source's word holds over it (the editor's): under its \"off\", `true` reads false and starts nothing. Read, whether the simulation runs or is on its way: false after a failure that stopped it (`error`), its module still on, and written `true` again, it is asked again.",
       },
       restitutionThreshold: {
         type: 'number',

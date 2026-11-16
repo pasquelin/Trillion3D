@@ -20,25 +20,6 @@ export type {
   MemoryBudgetsReport,
   PoolClamp,
 } from '../../sdk-browser/src/session/memory/pools.ts'
-export type {
-  GlbExport,
-  GltfExport,
-  GltfExportOptions,
-} from '../../sdk-browser/src/modules/gltfExport/export.ts'
-export type {
-  GltfAccessor,
-  GltfAnimation,
-  GltfDocument,
-  GltfImage,
-  GltfMesh,
-  GltfNode,
-  GltfPrimitive,
-} from '../../sdk-browser/src/modules/gltfExport/document.ts'
-export type {
-  GltfBoundClip,
-  GltfSkipped,
-  GltfSkipReason,
-} from '../../sdk-browser/src/modules/gltfExport/context.ts'
 export type { HardwareBenchmarkOptions } from '../../sdk-browser/src/modules/benchmark/benchmarkSource.ts'
 export { LoadedModel } from '../../sdk-browser/src/session/world/models/loadedModel.ts'
 export type {
