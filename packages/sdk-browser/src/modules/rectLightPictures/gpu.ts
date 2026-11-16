@@ -38,6 +38,7 @@ import {
   type Figures,
 } from './slotData.ts'
 
+/** The pictures drawn into the atlas in one pass at most: eight bound textures. */
 const SLOTS_PER_ADD_PASS = 8
 
 const VERTEX = 1
