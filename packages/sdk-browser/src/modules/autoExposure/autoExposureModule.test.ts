@@ -147,6 +147,19 @@ test('off, an automatic exposure is held as the manual method holds it, to the w
   assert.equal(aliveOf(turned, measureHeld).length, 0, 'no measure made')
 })
 
+test('the row wants the measure of a view that may meter it: none of a raw view, nor of the unlit view a host asks', async () => {
+  const { device } = await readyDevice()
+  const rt = viewOf(device)
+  assert.equal(AUTO_EXPOSURE_SLOT.wanted(rt), true, 'a lit view')
+  Object.assign(rt.run, { diagnostic: 'clusters' })
+  assert.equal(AUTO_EXPOSURE_SLOT.wanted(rt), false, 'a raw view: never metered')
+  Object.assign(rt.run, { diagnostic: 'beauty' })
+  Object.assign(rt.lights.store, { unlitAsked: true })
+  assert.equal(AUTO_EXPOSURE_SLOT.wanted(rt), false, 'the unlit view the host asked')
+  Object.assign(rt.lights.store, { unlitAsked: false })
+  assert.equal(AUTO_EXPOSURE_SLOT.wanted(rt), true, 'the same view lit again')
+})
+
 test('the preparation of a world whose exposure is measured waits for the code, and its first image measures', async (t) => {
   const world = exposureWorld(t, {}, true)
   const session = world.open()
