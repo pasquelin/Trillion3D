@@ -3,7 +3,7 @@ import { TAA_VIEW_WGSL } from '../../post/taa/bindingsWgsl.ts'
 import { VOLUME_VELOCITY_WGSL } from '../../post/taa/volumeVelocity.ts'
 
 /**
- * THE VELOCITY OF A VOLUME (DensityVolumesLiveShadingPipeline.usf:842-855): the
+ * THE VELOCITY OF A VOLUME: the
  * pixel where a volume becomes opaque (its opacity crosses one half with this volume, and the point where the ray first meets
  * extinction lies inside the span) writes the velocity of that point into the vectors the temporal pass reads, replacing the
  * texel (a store, no merge). The velocity is the point's screen position now (the pixel's, as the point is on its ray) less

@@ -272,8 +272,7 @@ fn dvContext(world:vec3f)->MgContext{
  mgNeighbour[1]=ctx;
  return ctx;
 }
-/** The baked texture read at a point of the volume, at the level the setting names (bits 8 to 15 of dv.light.w): trilinear, clamped
- *  (the preshading's SampleExtinction, SampleAlbedo and SampleEmission, DensityVolumesPreshadingUniformBufferUtils.ush:28-56). */
+/** The baked texture read at a point of the volume, at the level the setting names (bits 8 to 15 of dv.light.w): trilinear, clamped. */
 fn dvBakedAt(local:vec3f)->vec3f{return (local-(dv.boundsOrigin.xyz-dv.boundsExtent.xyz))/(2.0*dv.boundsExtent.xyz);}
 fn dvBakedLevel()->f32{return f32((dv.light.w>>8u)&255u);}
 fn dvSampleExtinction(local:vec3f,world:vec3f)->vec3f{
@@ -355,7 +354,7 @@ fn dvFog(cameraRelative:vec3f,rayT:f32)->vec4f{
 }
 fn dvSampleLightingCache(uvw:vec3f)->vec3f{return textureSampleLevel(dvCacheIn,dvSampler,uvw,0.0).rgb;}
 fn dvStoreCache(voxel:vec3u,value:vec3f){textureStore(dvCacheOut,vec3i(voxel),vec4f(value,1.0));}
-/** The engine's blue noise at the pixel and the frame modulo 8 (\`BlueNoiseScalar(ViewPixelCoord, View.StateFrameIndexMod8)\`). */
+/** The engine's blue noise at the pixel and the frame modulo 8. */
 fn dvBlueNoise(pixel:vec2u)->f32{return blueNoiseScalar(pixel,dvView.flags.z%8u);}
 fn dvLoadLighting(pixel:vec2u)->vec4f{
  if(dvView.flags.x!=0u){return vec4f(0.0,0.0,0.0,1.0);}
@@ -527,9 +526,9 @@ fn dvDownsampledAt(uv:vec2f)->vec4f{return textureSampleLevel(dvComposeIn,dvSamp
 @fragment fn dvComposeFragment(@builtin(position) at:vec4f)->@location(0) vec4f{
  return dvFiltered(vec2i(at.xy));
 }
-/** The composition with the translucency (DensityVolumesComposite.usf:26-35, :209): the transmittance the volumes leave is the beer map of the
- *  camera's at the distance of the opaque surface under the pixel, each of the four texels round it read by the exponential fitted to its two ends
- *  (BeerShadowMap_SampleTransmittance), blended bilinearly. */
+/** The composition with the translucency: the transmittance the volumes leave is the beer map of the
+ *  camera's at the distance of the opaque surface under the pixel, each of the four texels round it read by the exponential fitted to its two ends,
+ *  blended bilinearly. */
 @fragment fn dvComposeBeerFragment(@builtin(position) at:vec4f)->@location(0) vec4f{
  let image=dvFiltered(vec2i(at.xy));
  let ray=dvPixelRay(floor(at.xy));
