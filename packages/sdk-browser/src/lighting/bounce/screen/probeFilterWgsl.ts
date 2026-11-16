@@ -79,7 +79,7 @@ fn spWordMover(word:f32)->bool{return word<0.0;}`,
  * - a neighbour's history marked a mover's is not read: the image a mover leaves a direction, the direction takes
  *   its still light again;
  * - a texel beside one a mover's ray met (the composite's `SP_BESIDE_MOVER` on its code: its eight neighbours across the
- *   octahedron's folds, `spBesideMover`, `gatherWgsl.ts`) reads no history, whether a ray fell in it or not: a ray lands in
+ *   octahedron's folds, `spBesideMover`, `compositeWgsl.ts`) reads no history, whether a ray fell in it or not: a ray lands in
  *   one of the four texels round its point, so a texel's history holds the light of the directions up to a texel from its
  *   centre. A texel no ray fell in: a quarter of the texels a mover newly covers had no ray the image it came, and kept the
  *   light it hid as a still history — where it stopped, a strip at its leading edge took that light at a tenth an image;
