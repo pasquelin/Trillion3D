@@ -161,10 +161,10 @@ function askRestart(rt: WebgpuPagesRuntime, asked: SessionDeformation) {
  * (`createDeformationLife`), and as a source joins it at rest while the module runs. Off, a
  * session whose deformation is not at rest gives back all the stage's code holds of it and holds
  * its models at rest (`restDeformation`, the code's) — one whose code never arrived holds none of
- * it, and is only made at rest (`remakeDeformation`). On, a session whose deformation is at rest,
- * or holds roots that joined at rest, deforms them again: at once where none deforms, else once the
- * code arrived (`restartDeformation`). Returns whether the session's image may change: the world
- * then asks one.
+ * it, and is only made at rest (`remakeDeformation`), its image unchanged. On, a session whose
+ * deformation is at rest, or holds roots that joined at rest, deforms them again: at once where
+ * none deforms, else once the code arrived (`restartDeformation`). Returns whether the session's
+ * image may change: the world then asks one.
  */
 export function followDeformationGate(rt: WebgpuPagesRuntime) {
   const { deformation, deformationCode } = rt.vis
@@ -173,7 +173,7 @@ export function followDeformationGate(rt: WebgpuPagesRuntime) {
     if (deformation.still) return false
     if (deformationCode) deformationCode.restDeformation(rt)
     else remakeDeformation(rt, true)
-    return true
+    return !!deformationCode
   }
   if (!deformation.rested || restarting.get(rt) === deformation) return false
   if (!deformsAny(rt.layout.selectionRoots)) {
