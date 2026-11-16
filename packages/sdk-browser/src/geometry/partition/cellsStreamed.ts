@@ -1,5 +1,6 @@
 /**
- * Its sources as the
+ * WHETHER A PARTITION'S PLACEMENT STREAMED WHAT ITS SOURCES WISH, as its last frame left it
+ * (`cells.ts`, `streamed`), for every source or for a page's own. Its sources as the
  * world holds them now must be those the frame read (`revision`), and they, the settings and the
  * scene's root must stand where that frame saw them, as its update cuts a move
  * (`FramePlanning.stale`, the update's own key): a source added, moved off, moved or written, a
@@ -11,7 +12,9 @@
  * files placed now, or one lost; a cell above HLOD 0 one meets with its
  * children's actors held and read; and no page of the index the walk reached waits to open within
  * its reach of one of their eyes. A cell some other source wishes is not waited for. As the
- * reference skips the HLOD cells while they are off, the actors off wait for no actor. With no quantization (`worldStreamingLocationQuantization` 0), a camera moved at each
+ * reference skips the HLOD cells while they are off, the actors off wait for no actor. Of what
+ * the cells hang in, the root's world alone is read again (`stands`), not a core parent's frame.
+ * With no quantization (`worldStreamingLocationQuantization` 0), a camera moved at each
  * tick before the query stands past the frame's key each time: never complete until it stands.
  *
  * Cost: O(cells the last plan met) a query; nothing a frame.

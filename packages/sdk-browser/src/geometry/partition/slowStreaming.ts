@@ -4,7 +4,7 @@
  *
  * Once the session's first image is shown — the initial load withholds every image anyway — and
  * while the setting is on (`worldStreamingBlockOnSlowStreaming`) and the camera streams
- * (`worldStreamingCameraSource`), each cell file whose main grid
+ * (`worldStreamingCameraSource`) — the one source that blocks: a page's own blocks no load —, each cell file whose main grid
  * cell is wished and not yet shown (`WorldCells.fileShown`; placed, without a world DAG), not
  * refused for good, on a main grid that blocks, is weighed by a ratio over the view's radius for
  * the grid its cell lies on (`TableCell.main`)

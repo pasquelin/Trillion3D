@@ -69,7 +69,8 @@ export function createFramePlanning(parts: Parts) {
    *  cell met — rests: no source activates it, nor does its HLOD 0 actor stand for it. */
   const rests = (planned: ReturnType<typeof plan.plan>, cell: number) =>
     !planned.activated.has(cell) && !standsIn(planned, cell)
-  /** Without a world DAG (`cut`), a cell the plan may place that no source activates rests: placed, its place kept, drawing nothing, drawn again once one
+  /** Without a world DAG (`cut`), a cell the plan may place that no source activates — its main
+   *  cell activated by none, nor its HLOD 0 actor standing for it — rests: placed, its place kept, drawing nothing, drawn again once one
    *  does; one placed later in the frame rests from its placing on. With one, the cut draws each as
    *  its words say (`proxy`, `CELL_TOLD.dormant`): none rests. Nothing is read while the sources do
    *  not split and none rests. */

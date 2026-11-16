@@ -16,6 +16,8 @@ import { PAGE_INFO_STRIDE } from '../../../visibility/types.ts'
  * makes its lists again between two frames when they change (`../queueGrowth.ts`).
  */
 
+/** The nodes a node batch holds — a workgroup of 64 threads, four a node — and the
+ *  clusters a cluster batch holds: what the node and candidate caps are rounded down to. */
 const NODE_BATCH = 16,
   CLUSTER_BATCH = 64
 
@@ -31,6 +33,9 @@ export const LIST_SETTINGS = {
   visible: { field: 'cutMaxVisibleClusters', batch: 1 },
 } as const satisfies Record<keyof CutListCaps, { field: CutField; batch: number }>
 
+/** The cap of `list` that `options` name, read by its one resolver — its default when absent —,
+ *  rounded down to its batch: a setting at most 2³¹ − 1 keeps the
+ *  bitwise rounding exact. */
 const capOf = (options: CutOptions, list: keyof CutListCaps) =>
   readSetting(CUT_RULES, options, LIST_SETTINGS[list].field) & -LIST_SETTINGS[list].batch
 

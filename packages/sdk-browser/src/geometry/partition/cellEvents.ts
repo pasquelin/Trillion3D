@@ -1,4 +1,10 @@
 /**
+ * EACH CELL A PARTITION'S PLACEMENT LOADS, SHOWS, HIDES OR LETS GO, TOLD WHILE A PAGE LISTENS
+ * (`world.partition()`, `onCell`): a cell file is placed (`loaded`) before the cut shows it as its
+ * main cell (`shown`), and a placed one hides while its HLOD 0 actor stands for it; an HLOD actor is
+ * held and read (`loaded`) before it draws for the cell it stands for (`shown`), and hides while that
+ * cell shows.
+ *
  * A frame that hears a listener (`frame`) compares what each placed file and each loaded actor is
  * with what was told of it, and tells the change: `loaded`, then `shown`; `hidden`, then `unloaded`.
  * A cell told is kept with what the event names (`StreamingCellEvent`), so its last word names it
