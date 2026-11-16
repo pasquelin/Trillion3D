@@ -14,7 +14,15 @@ import {
 import type { ByteMeter } from '../../geometry/cluster/byteMeter.ts'
 import { ONE_REQUEST } from '../../geometry/cluster/checked.ts'
 import type { ReadRange } from '../../geometry/cluster/ranged.ts'
-import { readBase, readSidecar, verifiedPart } from '../../geometry/cluster/sidecarFile.ts'
+import {
+  forgettingRead,
+  readBase,
+  readSidecar,
+  verifiedPart,
+  type ForgettingReader,
+} from '../../geometry/cluster/sidecarFile.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
+import { bakedLightRuns } from './world/gate.ts'
 
 /** The manifest's `volumetricLightmap` section: a section of a version no engine reads throws
  *  `UNSUPPORTED_FORMAT`, one that names no file `INVALID_CACHE`. A file of the first version has all
@@ -49,7 +57,7 @@ export interface ReadLightmap {
  * whose job baked none has neither the section nor the file, and none is read. The layers are views
  * into the file's bytes, which stay alive with them.
  */
-export async function readVolumetricLightmap(
+async function readVolumetricLightmap(
   metadata: ClusterManifest,
   base: string,
   signal: AbortSignal | undefined,
@@ -91,3 +99,38 @@ export async function readVolumetricLightmap(
   }
   return { data, readCell: data.cells ? readCell : undefined }
 }
+
+/** The reader of a cache's lightmap (`volumetricLightmapReader`): read at the first call and kept, a
+ *  rejection too, until `forget` lets it go — the baked light module stopped, the layers being views
+ *  into the file's bytes —, a download still under way aborted: the next call reads and verifies the
+ *  file again. */
+export type VolumetricLightmapReader = ForgettingReader<ReadLightmap | undefined>
+
+/**
+ * THE READER OF THE SCENE'S VOLUMETRIC LIGHTMAP (`readVolumetricLightmap`), called as the session
+ * opens while the baked light module runs (`lightmapAtOpen`), by the frame once the module starts
+ * again (`volumetricLightmapOf`), and again after `forget`. A cache whose job baked none has no
+ * section: no reader, and nothing is read.
+ */
+export function volumetricLightmapReader(
+  metadata: ClusterManifest,
+  base: string,
+  signal: AbortSignal | undefined,
+  meter: ByteMeter,
+  readRange: ReadRange,
+): VolumetricLightmapReader | undefined {
+  if ((metadata as unknown as { volumetricLightmap?: unknown }).volumetricLightmap === undefined)
+    return undefined
+  return forgettingRead(
+    (own) => readVolumetricLightmap(metadata, base, own, meter, readRange),
+    signal,
+  )
+}
+
+/** The lightmap a session opens with: read beside the manifest, before the engine is made — its first
+ *  image lit by it, as before the module —, while the baked light module runs (`bakedLightRuns`);
+ *  none while it is off, nothing read: the frame asks the reader once the module starts. */
+export const lightmapAtOpen = (
+  gated: Pick<EngineContext, 'bakedLightGate'>,
+  read: VolumetricLightmapReader | undefined,
+) => (bakedLightRuns(gated) ? read?.() : undefined)

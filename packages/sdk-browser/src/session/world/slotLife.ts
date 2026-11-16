@@ -14,9 +14,10 @@ import type { SlotGate, SlotLife } from './worldModules.ts'
  * store declares stays declared whatever it says. The light profiles', the light functions' and the
  * rect light pictures' lives are ones too, with no row: their atlases are filled by the renderer's
  * own frame, and so is the virtual textures' streaming, which the renderer's frame and the seat on
- * the texture pages run; `turned` has the session follow the word (`Engine.followLightProfiles`,
- * `Engine.followLightFunctions`, `Engine.followRectLightPictures`,
- * `Engine.followVirtualTextures`, `followTurned`).
+ * the texture pages run, and the baked light, whose lightmap the frame reads; `turned` has the
+ * session follow the word (`Engine.followLightProfiles`, `Engine.followLightFunctions`,
+ * `Engine.followRectLightPictures`, `Engine.followVirtualTextures`, `Engine.followBakedLight`,
+ * `followTurned`).
  */
 export function createSlotLife(
   gate: SlotGate,

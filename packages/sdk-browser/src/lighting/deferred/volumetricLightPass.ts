@@ -118,6 +118,14 @@ export function createVolumetricLightPass(
       drawFullscreenTriangle(encoder, descriptor, pipeline.get(), bound, width, height)
       return targetView!
     },
+    /** Gives back the target and the group that names it, the target retired with the image that may still name it,
+     *  the pipeline kept: the next draw makes them again. */
+    releaseTarget() {
+      group.release()
+      named.fill(undefined)
+      if (target) retire(device, target)
+      target = targetView = undefined
+    },
     release() {
       group.release()
       target?.destroy()

@@ -2,6 +2,7 @@ import { AMBIENT_OCCLUSION_MODULE } from './ambientOcclusion/engine.ts'
 import { ANIMATION_MODULE } from './animation/engine.ts'
 import { AUDIO_MODULE } from './audio/engine.ts'
 import { AUTO_EXPOSURE_MODULE } from './autoExposure/engine.ts'
+import { BAKED_LIGHT_MODULE } from './bakedLight/engine.ts'
 import { BENCHMARK_MODULE } from './benchmark/engine.ts'
 import { COMPILER_MODULE } from './compiler/engine.ts'
 import { DECALS_MODULE } from './decals/engine.ts'
@@ -61,6 +62,7 @@ export const ENGINE_MODULES = Object.freeze([
   RECT_LIGHT_PICTURES_MODULE,
   DISPLACEMENT_MODULE,
   VIRTUAL_TEXTURES_MODULE,
+  BAKED_LIGHT_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */

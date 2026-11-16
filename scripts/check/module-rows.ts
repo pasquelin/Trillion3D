@@ -274,14 +274,17 @@ export const MODULES = [
     ],
     held: true,
   },
-  // The baked light — the volumetric lightmap a baked scene carries —, ahead of its descriptor: no
-  // pass of the slots, its code riding with the renderer, whose lit image, capsule shadows, fog and
-  // strands read it. Its doors the renderer's (`engine.ts`) and a session's reader of the cache's
-  // file (`file/`); the sweep of every WGSL text reads its samples' text through the kit. The read
-  // side stays in `lighting/volumetricLightmap/`.
+  // The baked light — the volumetric lightmap a baked scene carries —: no pass of the slots, its
+  // code riding with the renderer, whose lit image, capsule shadows, fog and strands read it. Its
+  // doors the renderer's (`engine.ts`), a session's reader of the cache's file (`file/`) and the
+  // world's word on its images (`world/`); the sweep of every WGSL text reads its samples' text
+  // through the kit. The read side stays in `lighting/volumetricLightmap/`.
   {
     name: 'bakedLight',
-    folders: ['packages/sdk-browser/src/modules/bakedLight/'],
+    folders: [
+      'packages/sdk-browser/src/modules/bakedLight/',
+      'packages/sdk-core/src/modules/bakedLight/',
+    ],
     held: true,
   },
 ] as const satisfies readonly BorderedModule[]

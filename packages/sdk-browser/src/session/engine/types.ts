@@ -20,7 +20,10 @@ import type { RectLightImages } from '../../lighting/rectLightAtlas/images.ts'
 import type { RayTracing } from '../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { RayTracingReader } from '../../lighting/rays/sceneTrace/rayTracingLoad.ts'
 import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
-import type { ReadLightmap } from '../../modules/bakedLight/file/engine.ts'
+import type {
+  ReadLightmap,
+  VolumetricLightmapReader,
+} from '../../modules/bakedLight/file/engine.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import type { SceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
 import type { SceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
@@ -157,6 +160,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  from what its pages hold; on, its views drawn again, the next image streaming as a session's
    *  first. Whether its image may change: the module's life asks one then. */
   followVirtualTextures(): boolean
+  /** The baked light module turned, or the session opened under its word: the session follows it
+   *  (`followBakedLight`) — off, the lightmap read let go and its resources retired and destroyed,
+   *  every reader of it answering black; on, its views drawn again, the next image that reads the
+   *  lightmap asking its file anew. Whether its image may change: the module's life asks one then. */
+  followBakedLight(): boolean
   /** Extra lighting facts: shadow support and a reason when absent. */
   lighting: { shadows: boolean; reason?: string }
   /** Sets memory pools during the session; returns what the engine holds afterwards. */
@@ -502,6 +510,10 @@ export interface EngineContext extends SettingOptions {
    *  their textures are read at, read live: off, no feedback, tile, warm-up ask nor pool growth,
    *  every texture drawn from what its pages hold; on or absent, they stream. */
   virtualTexturesGate?: SlotGate
+  /** The baked light module's word on the images (`SlotGate`): whether they read the light baked
+   *  into the cache, read live: off, the lightmap neither read nor made, every reader of it
+   *  answering black; on or absent, the session's own `volumetricLightmap` setting says. */
+  bakedLightGate?: SlotGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
@@ -537,8 +549,16 @@ export interface EngineContext extends SettingOptions {
   rayTracingRead?: Promise<void>
   /** The acceleration structures, once read: until then the rays are the distance field's. */
   rayTracing?: RayTracing
-  /** The scene's volumetric lightmap (`volumetric-lightmap.bin`), none for a cache whose job baked none. */
+  /** The scene's volumetric lightmap (`volumetric-lightmap.bin`), none for a cache whose job baked none, nor while the
+   *  baked light module is off (`../../modules/bakedLight/frame.ts`, which lets it go at the module's stop). */
   volumetricLightmapData?: VolumetricLightmapData
+  /** The reader of that lightmap (`volumetricLightmapReader`), none for a cache whose job baked none: read as the session
+   *  opens while the baked light module runs, by the first image that reads it once the module starts again, its read let
+   *  go when the module stops (`forget`). */
+  volumetricLightmapFile?: VolumetricLightmapReader
+  /** That read, once an image asked it after the module's start: settled when `volumetricLightmapData` holds the lightmap
+   *  or the read was told as failed; let go at the module's stop. */
+  volumetricLightmapRead?: Promise<void>
   /** Reads the bricks of one of its streaming cells (`readVolumetricLightmap`); none for a lightmap with all its bricks in its layers. */
   readVolumetricLightmapCell?: ReadLightmap['readCell']
   sceneVolumes?: SceneFogVolumeStore // the objects voxelised into the fog's volume, shared likewise

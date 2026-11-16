@@ -5,7 +5,7 @@
  * word on the views, the volumes module's word on the heterogeneous volumes, the decals module's word
  * on the scenes' decals, the subsurface module's word on the images, the water module's word on
  * their single-layer water, the ambient occlusion module's word on their occlusion, the hair
- * module's word on their strands, the fog module's word on their fog volumes, the light profiles module's word on their lamps' profiles, the rect light pictures module's word on their rectangles' pictures, the automatic exposure module's word on their exposure, the displacement module's word on their displaced surfaces, the virtual textures module's word on their textures' streaming, the deformation module's word on the sessions, the guides, the
+ * module's word on their strands, the fog module's word on their fog volumes, the light profiles module's word on their lamps' profiles, the rect light pictures module's word on their rectangles' pictures, the automatic exposure module's word on their exposure, the displacement module's word on their displaced surfaces, the virtual textures module's word on their textures' streaming, the baked light module's word on their lightmap, the deformation module's word on the sessions, the guides, the
  * ambient cubemap's cube and the particle pools;
  * the switches with a setting of the registry of their own, the render scale the world's quality
  * writes, the ambient cubemap, and the switches the open session answers.
@@ -31,6 +31,7 @@ import { createAutoExposureGate } from '../../modules/autoExposure/world/engine.
 import { createDisplacementGate } from '../../modules/displacement/world/engine.ts'
 import { createRectLightPicturesGate } from '../../modules/rectLightPictures/world/engine.ts'
 import { createVirtualTexturesGate } from '../../modules/virtualTextures/world/engine.ts'
+import { createBakedLightGate } from '../../modules/bakedLight/world/engine.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/engine.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
@@ -59,7 +60,7 @@ export interface SwitchedRuntime {
 
 /** The words of the modules behind the pass slots — the path tracing's, the volumes', the decals',
  *  the subsurface scattering's, the sampled lighting's, the water's, the ambient occlusion's, the
- *  hair's, the fog's, the automatic exposure's, the displacement's —, the light profiles module's, the rect light pictures module's, the virtual textures module's and the deformation module's, one each for the world's life, held with its switches
+ *  hair's, the fog's, the automatic exposure's, the displacement's —, the light profiles module's, the rect light pictures module's, the virtual textures module's, the baked light module's and the deformation module's, one each for the world's life, held with its switches
  *  and handed by reference to every session it opens (`heldSwitches`). */
 const slotGates = () => ({
   // The path tracing module's word on the world's views, every session reading it live: whether
@@ -117,6 +118,8 @@ const slotGates = () => ({
   // whether they stream the tiles their textures are read at, which its life turns and each
   // follows when told; on until the module stops.
   virtualTexturesGate: createVirtualTexturesGate(),
+  // The baked light module's word, read live by each session: whether it reads its lightmap.
+  bakedLightGate: createBakedLightGate(),
 })
 
 /** What the world holds for the sessions it opens: the registry's resolved values, read where a
