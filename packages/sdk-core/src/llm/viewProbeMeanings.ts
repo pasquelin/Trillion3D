@@ -257,7 +257,7 @@ const HISTORY_AND_SCREEN_TRACE_MEANINGS = /* @__PURE__ */ (() =>
       'The most the history gives way by where the light moves, from 0 to 1: nearer 1, faster to follow the change and noisier.',
     viewProbeImportanceIncomingLighting:
       "Whether the importance sampling also follows the light that reaches the probe: each direction's probability is the cosine lobes' times the light's; false, the cosine lobes alone (with viewProbeImportanceSampling on).",
-    viewProbeProbeRadianceHistory:
+    viewProbeRadianceHistory:
       "Whether the light the importance sampling follows is the last image's filtered probes (reprojected to where this probe stood); false, the world's bounce probes alone.",
     viewProbeMinPdfToTrace:
       'The least share of the cosine lobes, from 0 to 1, for which a ray is traced: a direction under it gives its ray to a more probable one, which is traced as four. Larger darkens corners, smaller noises them.',

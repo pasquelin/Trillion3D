@@ -669,7 +669,7 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     /** Whether the light the importance sampling follows is the last image's filtered probes
      *  (reprojected to where this probe stood); false, the world's bounce probes alone.
      *  @defaultValue true */
-    viewProbeProbeRadianceHistory: flag('viewProbeProbeRadianceHistory', true),
+    viewProbeRadianceHistory: flag('viewProbeRadianceHistory', true),
     // 0.005: in a street the light comes from along the wall, where a surface's cosine is small, and a direction with no ray gives none; at 0.07 a wall still loses 6 % (declared, 2026-11-01).
     /** The least share of the cosine lobes, from 0 to 1, for which a ray is traced: a direction
      *  under it gives its ray to a more probable one, which is traced as four. Takes a number from

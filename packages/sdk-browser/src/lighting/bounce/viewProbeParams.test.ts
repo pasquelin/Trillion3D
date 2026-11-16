@@ -53,7 +53,7 @@ test('the view probes flags say what each image can read: the screen, the histor
     lit({ viewProbeImportanceIncomingLighting: false }),
     F.importance | F.radianceHistory,
   )
-  assert.equal(lit({ viewProbeProbeRadianceHistory: false }), F.importance | F.importanceLighting)
+  assert.equal(lit({ viewProbeRadianceHistory: false }), F.importance | F.importanceLighting)
   assert.equal(lit({ viewProbeImportanceSampling: false }), 0)
 })
 
