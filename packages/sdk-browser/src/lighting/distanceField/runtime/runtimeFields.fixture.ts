@@ -1,7 +1,7 @@
 import {
   rayTracingTreeOf,
   soupIndices,
-  treeTriangles,
+  treePositions,
   type RayTracingTree,
 } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
@@ -48,7 +48,7 @@ export const dropping: VoxelKernel = async (job, land) =>
 
 /** A kernel that measures the voxels of `tree`'s field as the device does (`planKernel`): the CPU measures again only those it doubts. */
 export function measuring(tree: RayTracingTree, doubleSided: boolean) {
-  const { positions } = treeTriangles(tree)
+  const positions = treePositions(tree)
   return planKernel(planOf(positions, soupIndices(positions), { doubleSided })!)
 }
 
