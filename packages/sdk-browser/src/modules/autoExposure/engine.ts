@@ -20,8 +20,8 @@ import { exposureMeasureWanted } from '../../post/exposure/frame.ts'
  *  alone, allocation-free — a SUPERSET of what the code measures, which a lit view alone draws, and of the
  *  programs it asks (`ask`). It stands at no point: the renderer's exposure encodes the measure the
  *  code lends the view's meter (`encodeExposure`, `meter/engine.ts`). No lit resource, switch,
- *  history nor metric: while the code is absent the image is shown at the exposure the CPU knows
- *  over its pre-exposure, as while the measure's programs compile. */
+ *  history nor metric: while the code is absent an automatic exposure is held as the manual method
+ *  holds it (`heldExposureOf`), as while the module is off. */
 export const AUTO_EXPOSURE_SLOT: PassSlot = {
   family: 'autoExposure',
   points: [],

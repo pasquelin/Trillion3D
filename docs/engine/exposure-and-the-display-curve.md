@@ -33,7 +33,8 @@ All methods share speeds, transition, range, bias, compensation curve, jumps.
 The measure is the automatic exposure module's (`world.modules`, `autoExposure`, on by default;
 [Modules](modules.md)): its code, the `autoExposure` family, is fetched by the first image whose
 exposure is measured, its programs swapped in after the session's first image — the image shown at
-the exposure the CPU knows over its pre-exposure until they land. Off, nothing is measured whatever
+the exposure the CPU knows over its pre-exposure until they land; while the code is absent (its
+round refused or paused), the exposure is held as `'manual'` holds it. Off, nothing is measured whatever
 `'auto'` and `exposureMethod` say: the exposure is held as `'manual'` holds it, to the word, and the
 settings stay as written. The meter, the held exposure and the pre-exposure stay the renderer's.
 
