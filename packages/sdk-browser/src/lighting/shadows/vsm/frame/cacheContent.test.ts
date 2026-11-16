@@ -3,6 +3,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { followCacheContent } from './cacheContent.ts'
+import { loadDisplacementCode } from '../../../../modules/displacement/kit.fixture.ts'
+
+// The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,
+// which the image draws from then on (`tessellationArrived`).
+await loadDisplacementCode()
 
 function runtime() {
   let dropped = 0

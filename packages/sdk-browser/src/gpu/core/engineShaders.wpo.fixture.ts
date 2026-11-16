@@ -23,11 +23,13 @@ import {
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { graphRastersOf, type GraphRasters } from '../../materials/graph/graphRasters.ts'
 import { NO_MASKS } from '../../materials/graph/maskProgram.ts'
-import { seedSource } from '../../modules/displacement/seedWgsl.ts'
-import { splitSource } from '../../modules/displacement/splitWgsl.ts'
-import { diceSource } from '../../modules/displacement/diceWgsl.ts'
-import { vsmTessSource } from '../../modules/displacement/shadows/shadowKernelsWgsl.ts'
-import { vsmTessDiceWgsl } from '../../modules/displacement/shadows/shadowDiceWgsl.ts'
+import {
+  seedSource,
+  splitSource,
+  diceSource,
+  vsmTessSource,
+  vsmTessDiceWgsl,
+} from '../../modules/displacement/kit.fixture.ts'
 import { velocityWpo } from '../../post/taa/velocityWpo.ts'
 import { surfaceVelocityShader } from '../../post/taa/surfaceVelocityWgsl.ts'
 

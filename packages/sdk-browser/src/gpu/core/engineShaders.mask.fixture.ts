@@ -2,7 +2,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { cameraMasks, shadowMasks } from '../../visibility/shader/maskSets.ts'
-import { diceMasks } from '../../modules/displacement/diceMasks.ts'
+import { diceMasks } from '../../modules/displacement/kit.fixture.ts'
 
 /** The graph outputs of a session whose surface cuts by a panned, tiled texture's alpha times a wave
  *  of the time: what the rasters' modules hold the functions of (`GraphRasters`). */

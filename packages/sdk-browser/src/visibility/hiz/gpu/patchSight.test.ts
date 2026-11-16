@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { patchSightWgsl, SIGHT_GONE, SIGHT_HIDDEN } from '../../../modules/displacement/sightWgsl.ts'
+import { patchSightWgsl, SIGHT_GONE, SIGHT_HIDDEN } from '../../../modules/displacement/kit.fixture.ts'
 import { OCCLUSION_MAIN, OCCLUSION_NONE, OCCLUSION_POST } from '../../tessellation/contract.ts'
 
 /** What `patchSight` answers for a box the view sees. */
