@@ -90,21 +90,21 @@ export interface SetMove {
 }
 
 /** The move under way of each session, by its lights' state. */
-const moves = new WeakMap<object, SetMove>()
+const setMoves = new WeakMap<object, SetMove>()
 
 /** The move under way of the session of `lights`; none where its set is held for none. */
-export const setMoveOf = (lights: object) => moves.get(lights)
+export const setMoveOf = (lights: object) => setMoves.get(lights)
 
 /** The session of `lights` holds its set for `move`, in place of any move before it. */
-export const holdSetMove = (lights: object, move: SetMove) => void moves.set(lights, move)
+export const holdSetMove = (lights: object, move: SetMove) => void setMoves.set(lights, move)
 
 /** The session of `lights` moves its set no more, and plans with its own settings: the set made
  *  again, kept as it is, freed, or the shadows stopped. A landing after it lands nothing. */
-export const forgetSetMove = (lights: object) => void moves.delete(lights)
+export const forgetSetMove = (lights: object) => void setMoves.delete(lights)
 
 /** The move of `rt`'s set that still holds it: under way, its pipelines not landed, over the set the session holds. */
 export function setMoveHolding(rt: WebgpuPagesRuntime) {
-  const move = moves.get(rt.lights)
+  const move = setMoves.get(rt.lights)
   return move && !move.landed && move.from === rt.lights.vsm ? move : undefined
 }
 
