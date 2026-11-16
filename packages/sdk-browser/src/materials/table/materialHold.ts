@@ -58,22 +58,23 @@ export const createHolds = () => ({
   /** The surfaces whose rows took the values they were held from since the last
    *  `followReleased`, which clears it. */
   released: new Set<MaterialSurface>(),
-  /** The surfaces read wearing a graph while the material graph's compiler was absent
-   *  (`awaitCompiler`), written again once it arrived. */
-  compiling: new Set<MaterialSurface>(),
+  /** The records of the surfaces read wearing a graph while the material graph's compiler was absent
+   *  (`awaitCompiler`), their wearers written again once it arrived; a record the collector took
+   *  leaves it, so no surface let go is kept for it. */
+  compiling: new Set<MaterialEntry>(),
 })
 
 /**
- * Keeps `mat` among the surfaces written again once the material graph's compiler arrived
- * (`compiling`), where it wears a graph and the compiler is absent (`compilerAbsent`, which starts its
- * round and has the view drawn again once it arrived) — on its way, or its round refused, which is no
- * refusal of the graph. Nothing is held: before the compiler first arrived no surface ever wore a
+ * Keeps `entry`, the record `mat` reads, among those whose wearers are written again once the
+ * material graph's compiler arrived (`compiling`), where `mat` wears a graph and the compiler is
+ * absent (`compilerAbsent`, which starts its round and has the view drawn again once it arrived) — on
+ * its way, or its round refused, which is no refusal of the graph. Nothing is held: before the compiler first arrived no surface ever wore a
  * compiled graph, so a surface so read — first read, or written in place — is read now as one with no
  * graph (`programOf` gives none), every other value it brings taken at once, and written with its
  * graph by the first `follow` after it arrived.
  */
-export function awaitCompiler(p: MaterialRecords, mat: MaterialSurface) {
-  if (mat.graph && compilerAbsent()) p.compiling.add(mat)
+export function awaitCompiler(p: MaterialRecords, mat: MaterialSurface, entry: MaterialEntry) {
+  if (mat.graph && compilerAbsent()) p.compiling.add(entry)
 }
 
 /**
