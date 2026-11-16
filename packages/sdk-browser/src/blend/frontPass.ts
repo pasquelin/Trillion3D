@@ -30,7 +30,7 @@ import { blendFrontLit } from './frontStageWgsl.ts'
 import type { BlendedSurface } from './pipelines.ts'
 import { translucencyPassBit } from './translucencyPasses.ts'
 import { prepareGrantedTranslucency } from '../frame/prepare/translucencyPrograms.ts'
-import { prepareTranslucencyVolume } from '../lighting/translucency/volumePrograms.ts'
+import { prepareTranslucencyVolume } from '../modules/translucencyVolume/volumePrograms.ts'
 
 /** The front pass's runs (`BlendRuns`), rewritten by each pass — a frame allocates none — and put
  *  back at a session's close (`frameRecord`), so the group a pass drew on names no closed

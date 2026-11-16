@@ -12,7 +12,7 @@ import {
   DILATE_PROGRAM,
   GATHER_PROGRAM,
   translucencyVolumeMarkWgsl,
-} from './markWgsl.ts'
+} from '../../lighting/translucency/markWgsl.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import {
   MARKED_WORKGROUP,
@@ -23,7 +23,7 @@ import {
   markedCells,
   markedListBytes,
   volumeExtent,
-} from './layout.ts'
+} from '../../lighting/translucency/layout.ts'
 
 test('the cells are not marked unless the setting asks it', () => {
   assert.equal(resolveSettings(TRANSLUCENCY_VOLUME_RULES, {}).translucencyVolumeMarkVoxels, false)

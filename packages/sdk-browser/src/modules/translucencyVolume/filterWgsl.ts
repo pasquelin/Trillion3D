@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { TV_FRAME_WGSL, TV_TEXEL_WGSL } from './frameWgsl.ts'
-import { TRANSLUCENCY_WORKGROUP, VOLUME_FORMAT } from './layout.ts'
+import { TV_FRAME_WGSL, TV_TEXEL_WGSL } from '../../lighting/translucency/frameWgsl.ts'
+import { TRANSLUCENCY_WORKGROUP, VOLUME_FORMAT } from '../../lighting/translucency/layout.ts'
 
 /** Where the filters bind what they read and write, in group 0: the frame, the texture the injection wrote, a volume
  *  read (`volume`: the image before's for the temporal pass, the temporal pass's for the blur — a stand-in
