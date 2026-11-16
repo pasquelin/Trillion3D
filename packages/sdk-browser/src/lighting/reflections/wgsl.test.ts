@@ -65,7 +65,7 @@ test('a screen hit stands against the noise of its pixel at the frame index modu
   // light of the texel that showed them; the far trace's do not.
   for (const line of [
     'if(tested){',
-    'let shown=reflectionPastShown(past,noise,reflectionView.historyThickness);',
+    'let shown=reflectionPastShown(past,noise,reflectionView.historyThickness,plane.yz);',
     'if(!shown.shown){return seen;}',
     'seen.color=reflectionClampRay(reflectionLitAt(texel));',
   ])
