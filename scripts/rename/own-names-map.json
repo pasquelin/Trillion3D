@@ -71,6 +71,10 @@
       "pawn-body-patch.bin",
       "BUILT_IN_FILTER.pawn",
       {
+        "key": "translucencyLighting",
+        "in": ["packages/sdk-browser/src/materials/surface/surfaceModelWord.ts"]
+      },
+      {
         "key": "meshCards",
         "in": [
           "packages/sdk-browser/src/lighting/surfaceCache/cardsLoad.ts",
@@ -226,7 +230,11 @@
     ["light-functions.md", "light-patterns.md"],
     ["the-custom-depth-and-stencil.md", "the-marked-depth-and-stencil.md"],
     ["custom-depth-and-stencil.md", "marked-depth-and-stencil.md"],
-    ["hair-strands-custom-depth.md", "hair-strands-marked-depth.md"]
+    ["hair-strands-custom-depth.md", "hair-strands-marked-depth.md"],
+    [
+      "a-see-through-surface-lit-from-the-translucency-lighting-vol.md",
+      "a-see-through-surface-lit-from-the-translucent-light-volume.md"
+    ]
   ],
   "keep": ["ImpostorCard", "impostorCard", "impostor card"],
   "identifiers": [
@@ -620,6 +628,15 @@
         ["TRANSLUCENCY_GI", "TRANSLUCENT_BOUNCE"],
         ["translucency GI", "translucent bounce"],
         ["translucency gi", "translucent bounce"]
+      ]
+    },
+    {
+      "term": "translucency lighting (a material mode: where a see-through surface takes its light)",
+      "forms": [
+        ["translucencyLightingOf", "litFromCodeOf"],
+        ["translucencyLighting", "litFrom"],
+        ["TranslucencyLighting", "LitFrom"],
+        ["TRANSLUCENCY_LIGHTING", "LIT_FROM"]
       ]
     },
     {

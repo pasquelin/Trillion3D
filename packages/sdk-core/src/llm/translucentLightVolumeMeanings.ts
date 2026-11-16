@@ -2,10 +2,10 @@ import type { TranslucentLightVolumeField } from '../contracts/translucentLightV
 
 /** What each setting of the translucent light volume means (`../contracts/translucentLightVolumeOptions.ts`):
  *  the field of the direct light around the camera that the see-through surfaces whose material sets
- *  `translucencyLighting` to `'volume'`, `'volumetric'` or `'volumetricNonDirectional'` read. */
+ *  `litFrom` to `'volumeSurface'`, `'volumeMedium'` or `'volumeAmbient'` read. */
 export const TRANSLUCENT_LIGHT_VOLUME_MEANINGS: Readonly<Record<TranslucentLightVolumeField, string>> = {
   translucentLightVolume:
-    "Whether the translucent light volume is made, each image: two nested cubes of cells around the camera into which every light is injected, the sun and the local lights each by its own shadow map read at the cell. true by default. Off, no pass runs and a surface that reads the volume reads black; the surfaces whose material lights them 'forward' (what a transmissive surface imported from a scene file is given), and those drawn in a mode other than normal or additive, or of a shading model other than the default lit and the thin subsurface, never read it (a volume mode lights them with no declared light); 'volumetricNonDirectional' is the default of a material made in code.",
+    "Whether the translucent light volume is made, each image: two nested cubes of cells around the camera into which every light is injected, the sun and the local lights each by its own shadow map read at the cell. true by default. Off, no pass runs and a surface that reads the volume reads black; the surfaces whose material sets litFrom to 'lights' (what a transmissive surface imported from a scene file is given), and those drawn in a mode other than normal or additive, or of a shading model other than the default lit and the thin subsurface, never read it (a volume mode lights them with no declared light); 'volumeAmbient' is the default of a material made in code.",
   translucentLightVolumeDim:
     'Cells a side of each of the two cascades, a whole number from 4 to 2048, held to what the 3D textures of the device hold; 64 by default (24 at smooth and 32 at balanced). More cells resolve the light finer and cost the cube of the number in memory and in the injection.',
   translucentLightVolumeInnerDistance:

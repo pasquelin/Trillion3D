@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { PASS_SLOTS } from '../../frame/slots/table.ts'
 
-test('the frame stages the reflections, runs the view probes, the probe cache the view probes did not update after them, the translucency lighting, the reflections’ trace, the occlusion after that, and the lighting binds their results after all', () => {
+test('the frame stages the reflections, runs the view probes, the probe cache the view probes did not update after them, the translucent bounce, the reflections’ trace, the occlusion after that, and the lighting binds their results after all', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
   const preLight = read('../../frame/render/preLight.ts')
   const order = [

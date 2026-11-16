@@ -12,10 +12,10 @@ import { listen, Observed, unlisten } from '../observed.ts'
 import { Vector2 } from '../math/vector2.ts'
 import { createListeners, type Listeners } from '../../runtime/listeners.ts'
 import {
-  DEFAULT_TRANSLUCENCY_LIGHTING,
+  DEFAULT_LIT_FROM,
   type Blending,
   type Side,
-  type TranslucencyLighting,
+  type LitFrom,
   type TranslucencyPass,
 } from '../constants/index.ts'
 import {
@@ -221,10 +221,10 @@ export class Material {
   /** Whether the surface is a sky, the dome a picture or a video is shown on: drawn after the opaque surfaces and before the atmosphere, the fog and the clouds, which lie over it, as its base colour and its map whatever its kind (no light reaches it, and it casts no shadow), and shown by the sky light's real-time capture. @example material.meshBasic({ sky: true, map, side: 'back' }) @defaultValue false */ sky = false
   /** Whether a see-through surface receives the clouds in front of it as part of its fog: a rough approximation that can help where it lies behind a cloud. It needs the fog (`fog`). @defaultValue false */ cloudFog = false
   /** Whether the fog of a see-through surface is worked out for each pixel instead of each vertex and interpolated: the exact fog, at the cost of a fog computed in every pixel of the surface. A surface of a large triangle, or one close enough to the fog's start to show its steps, wants it. @defaultValue false */ computeFogPerPixel = false
-  /** Whether the lights cast contact shadows on a see-through surface lit with `translucencyLighting: 'forward'` or a transmissive one: a short ray from each pixel toward each light through the opaque scene's depth (never a water's), a ray a light in every pixel.
-   *  @example material.meshStandard({ transparent: true, opacity: 0.3, translucencyLighting: 'forward', contactShadows: true }) @defaultValue false */ contactShadows = false
-  /** How the lights light a see-through surface: `'volumetricNonDirectional'` (the default), read from the translucent light volume (`translucentLightVolume`, a field of the light around the camera) as a medium with no direction; `'volumetric'`, as a medium; `'volume'`, as a surface; `'forward'`, each light evaluated for the pixel. A material imported from a scene file is given `'volume'`, or `'forward'` where it transmits. @defaultValue "volumetricNonDirectional" */ translucencyLighting: TranslucencyLighting =
-    DEFAULT_TRANSLUCENCY_LIGHTING
+  /** Whether the lights cast contact shadows on a see-through surface lit with `litFrom: 'lights'` or a transmissive one: a short ray from each pixel toward each light through the opaque scene's depth (never a water's), a ray a light in every pixel.
+   *  @example material.meshStandard({ transparent: true, opacity: 0.3, litFrom: 'lights', contactShadows: true }) @defaultValue false */ contactShadows = false
+  /** How the lights light a see-through surface: `'volumeAmbient'` (the default), read from the translucent light volume (`translucentLightVolume`, a field of the light around the camera) as a medium with no direction; `'volumeMedium'`, as a medium; `'volumeSurface'`, as a surface; `'lights'`, each light evaluated for the pixel. A material imported from a scene file is given `'volumeSurface'`, or `'lights'` where it transmits. @defaultValue "volumeAmbient" */ litFrom: LitFrom =
+    DEFAULT_LIT_FROM
   /** The pass of the image a see-through surface is drawn in: `'afterDepthOfField'` (the default), apart from the scene and laid over the image once the depth of field has read it, so that no blur reaches it; `'beforeDepthOfField'`, into the scene, blurred with it; `'afterMotionBlur'`, laid over the image after the temporal anti-aliasing and the motion blur, so neither smears it. @defaultValue "afterDepthOfField" */ translucencyPass: TranslucencyPass =
     'afterDepthOfField'
   /** Whether the shadow of a point, spot or rectangle light reaches a see-through surface even where the project switch `shadowTranslucentLocalLights` is off. It is read as `translucentLocalLightShadowQuality` says. @defaultValue false */ translucentLocalLightShadow = false

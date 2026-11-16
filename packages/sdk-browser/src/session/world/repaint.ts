@@ -42,7 +42,7 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
  *  `allowNegativeEmissive` the program of its graph (`compileGraph`), `cloudFog`
  *  the programs of the blended pass (`blend/cloudFogText.ts`), `sky` the pass that draws it and the views
  *  that read it (`blend/sceneRefresh.ts`), `contactShadows` those of the blended pass too
- *  (`materials/surface/blendLightSource.ts`: `contactShadowsOf`), `translucencyLighting` those of the
+ *  (`materials/surface/blendLightSource.ts`: `contactShadowsOf`), `litFrom` those of the
  *  blended pass too (`blend/pipelines.ts`: `translucentLightVolumeOf`), `translucencyPass` the pass its
  *  items' records name (`blend/items.ts`), and the three `translucent…Shadow` ones
  *  the shadow code of those programs (`blend/pipelines.ts`: `translucentShadowOf`), `sizeAttenuation` a sprite's root
@@ -65,7 +65,7 @@ const LAYOUT = new Set([
   'cloudFog',
   'sky',
   'contactShadows',
-  'translucencyLighting',
+  'litFrom',
   'translucencyPass',
   'translucentLocalLightShadow',
   'translucentLocalLightShadowQuality',

@@ -14,7 +14,7 @@ import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
 /** Frames a pose gets to be held before the proof gives up on it: the surface atlas's light
  *  settles over `settleImages` images after its last capture (255 at the defaults), its captures
  *  confirmed a few images after they are drawn — twice when its light begins again after the first
- *  captures (a transmissive surface the translucency lighting reaches late), so two countdowns. */
+ *  captures (a transmissive surface whose light arrives late), so two countdowns. */
 const SETTLE_FRAMES = 640
 
 /** The measurement SDK as a URL, for the bench helpers that import it themselves. */

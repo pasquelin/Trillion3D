@@ -16,12 +16,12 @@ import {
   NORMAL_CURVATURE_MODEL_BIT,
   SHADING_MODEL_MODEL_SHIFT,
   SUBSURFACE_PROFILE_MODEL_SHIFT,
-  TRANSLUCENCY_LIGHTING_MODEL_SHIFT,
+  LIT_FROM_MODEL_SHIFT,
   TRANSLUCENT_SHADOW_MARK,
   TRANSLUCENT_SHADOW_MODEL_SHIFT,
   subsurfaceOpacityCode,
 } from '../surface/surfaceModelWord.ts'
-import { translucencyLightingCode, LIGHTLESS_MODEL } from '../surface/translucencyLighting.ts'
+import { litFromCode, LIGHTLESS_MODEL } from '../surface/litFrom.ts'
 import { shadingModelCode } from '../surface/shadingModelCode.ts'
 import { asksContact, blendLightSource } from '../surface/blendLightSource.ts'
 import { frameNormalScaleY } from '../../visibility/frameNormal.ts'
@@ -96,7 +96,7 @@ const modelWord = (mat: MaterialSurface) =>
   (mat.normalCurvatureToRoughness === true ? NORMAL_CURVATURE_MODEL_BIT : 0) |
   (alphaModeOf(mat) === 'mask' ? MASKED_MODEL_BIT : 0) |
   (translucentShadowMarks(mat) << TRANSLUCENT_SHADOW_MODEL_SHIFT) |
-  (translucencyLightingCode(mat.translucencyLighting) << TRANSLUCENCY_LIGHTING_MODEL_SHIFT) |
+  (litFromCode(mat.litFrom) << LIT_FROM_MODEL_SHIFT) |
   (subsurfaceOpacityCode(mat.subsurfaceOpacity ?? 1) << SUBSURFACE_OPACITY_MODEL_SHIFT) |
   ((mat.subsurfaceProfile ?? 0) << SUBSURFACE_PROFILE_MODEL_SHIFT) |
   ((shadingModelCode(mat.shadingModel) << SHADING_MODEL_MODEL_SHIFT) >>> 0)
@@ -106,7 +106,7 @@ const modelWord = (mat: MaterialSurface) =>
 const laneModelOf = (mat: MaterialSurface) => {
   const model = mat.model ?? 0
   return model === 0 &&
-    blendLightSource(mat.translucencyLighting, 'normal', mat.shadingModel, model, true, false) ===
+    blendLightSource(mat.litFrom, 'normal', mat.shadingModel, model, true, false) ===
       'none'
     ? LIGHTLESS_MODEL
     : model

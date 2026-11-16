@@ -168,8 +168,8 @@ test('an item plans on the pipelines of the lighting program that lights it', ()
         planPipeline,
       )[0],
     )
-  const forward = { lit: true, translucencyLighting: 'forward' }
-  const volume = { lit: true, translucencyLighting: 'volume', blending: 'normal' }
+  const forward = { lit: true, litFrom: 'lights' }
+  const volume = { lit: true, litFrom: 'volumeSurface', blending: 'normal' }
   assert.equal(rankOf(forward), variantOfBlend('normal', 'forward'))
   assert.equal(rankOf(volume), variantOfBlend('normal', 'volume'))
   // A volume mode lights a normal or additive layer alone: a multiply layer is lit by nothing.

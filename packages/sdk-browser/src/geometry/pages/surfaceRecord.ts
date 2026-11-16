@@ -24,7 +24,7 @@ import {
   GRAPH_SHADING_MODELS,
 } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
 import { DEFAULT_IOR, DEFAULT_SHININESS } from '../../../../sdk-core/src/world/material/defaults.ts'
-import { DEFAULT_TRANSLUCENCY_LIGHTING } from '../../../../sdk-core/src/world/constants/index.ts'
+import { DEFAULT_LIT_FROM } from '../../../../sdk-core/src/world/constants/index.ts'
 import { Releasable } from '../../../../sdk-core/src/runtime/releasable.ts'
 import { SURFACE_MODEL } from '../../materials/surface/surfaceModelWord.ts'
 import { familyModel, shininessRoughness } from '../../materials/surface/surfaceFamilyModel.ts'
@@ -113,7 +113,7 @@ const profileRow = (
   return toon ? row : subsurface
 }
 
-/** Its fog, its translucency lighting and shadows, its cutout and its vertex offset. */
+/** Its fog, where its light comes from (`litFrom`) and its shadows, its cutout and its vertex offset. */
 const renderSettings = (d: SurfaceDeclaration) => ({
   fog: d.fog !== false,
   cloudFog: d.fog !== false && d.cloudFog === true,
@@ -121,7 +121,7 @@ const renderSettings = (d: SurfaceDeclaration) => ({
   contactShadows: d.contactShadows === true,
   translucentLocalLightShadow: d.translucentLocalLightShadow === true,
   translucentLocalLightShadowQuality: d.translucentLocalLightShadowQuality ?? 0,
-  translucencyLighting: d.translucencyLighting ?? DEFAULT_TRANSLUCENCY_LIGHTING,
+  litFrom: d.litFrom ?? DEFAULT_LIT_FROM,
   translucencyPass: d.translucencyPass ?? 'afterDepthOfField',
   allowNegativeEmissive: d.allowNegativeEmissive === true,
   opacityMaskClipValue: d.opacityMaskClipValue,

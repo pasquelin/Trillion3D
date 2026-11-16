@@ -4,7 +4,7 @@ import {
   SURFACE_MODEL_MASK,
   modelFlag,
 } from '../materials/surface/surfaceModelWord.ts'
-import { lightsAsMedium } from '../materials/surface/translucencyLighting.ts'
+import { lightsAsMedium } from '../materials/surface/litFrom.ts'
 import { translucencyMedium } from '../lighting/translucency/modeWgsl.ts'
 import { surfaceReflects } from '../materials/surface/surfaceModel.ts'
 import { pixelModelFlag, pixelModelOf, shadingReflects } from '../materials/surface/pixelModel.ts'
@@ -61,14 +61,14 @@ export const BLEND_FRAGMENT_KEPT_WGSL = wgslBlock(
 const FRONT_BEHIND = 1 - 1 / 1024
 
 /** What tells a layer lit as a medium (`litAsMedium`): its lighting mode, and whether its own stage lights it. */
-type MediumFacts = Pick<VisMaterial, 'translucencyLighting'> &
+type MediumFacts = Pick<VisMaterial, 'litFrom'> &
   Partial<Pick<VisMaterial, 'transmission' | 'water'>>
 
 /** Whether a blend of material `mat` is lit as a medium, which reflects nothing (`lightsAsMedium`), the CPU's twin of the
  *  stages' `!own&&translucencyMedium(flags)` (`ownLayerText`): never a layer its own stage lights — a transmissive one, the
  *  thin water (`blendLightSource`'s `own`) —, which reads no lighting mode and reflects as a surface does. */
 const litAsMedium = (mat: MediumFacts) =>
-  !((mat.transmission ?? 0) > 0 || mat.water === true) && lightsAsMedium(mat.translucencyLighting)
+  !((mat.transmission ?? 0) > 0 || mat.water === true) && lightsAsMedium(mat.litFrom)
 
 /** Whether a blend of material `mat` reflects, the CPU's twin of `frontReflects`: lit, of the physical
  *  model (`modelFlag`), not a hair nor the unlit shading model, and

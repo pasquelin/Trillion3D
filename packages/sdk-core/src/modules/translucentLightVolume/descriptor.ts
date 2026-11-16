@@ -3,8 +3,8 @@ import { defineModule } from '../descriptor.ts'
 /**
  * The translucent light volume module: the translucent light volume — two nested cascades of cells
  * around the camera into which every light is injected, each image, and that the see-through
- * surfaces whose material is lit from it (`translucencyLighting`: `'volume'`, `'volumetric'`,
- * `'volumetricNonDirectional'`, the default of a material made in code) read in place of lighting
+ * surfaces whose material is lit from it (`litFrom`: `'volumeSurface'`, `'volumeMedium'`,
+ * `'volumeAmbient'`, the default of a material made in code) read in place of lighting
  * each pixel by every light —, made by code fetched the first time an image of a session whose
  * blended surfaces are lit from it wants it. On unless a source switches it off, so a page that
  * says nothing lights its glass as it always did. A switch over the volume's setting

@@ -337,8 +337,8 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
   set volumetricFog(options: VolumetricFogOptions)
   /** The translucent light volume's settings, each by its field (`WorldOptions`), resolved over
    *  the page and the quality preset: `translucentLightVolume` (true) — whether the field of light the
-   *  see-through surfaces whose material sets `translucencyLighting` to `'volume'`, `'volumetric'`
-   *  or `'volumetricNonDirectional'` read is made —, `translucentLightVolumeDim` (64 cells a side
+   *  see-through surfaces whose material sets `litFrom` to `'volumeSurface'`, `'volumeMedium'`
+   *  or `'volumeAmbient'` read is made —, `translucentLightVolumeDim` (64 cells a side
    *  of each of its two cascades), `translucentLightVolumeInnerDistance` (15 m) and
    *  `translucentLightVolumeOuterDistance` (50 m), the spatial filter
    *  `translucentLightVolumeBlur` (true) and the temporal one, run first, `translucentLightVolumeTemporal` (false, with

@@ -1,7 +1,7 @@
 import { MODEL_SHIFT, SURFACE_MODEL_MASK } from '../materials/surface/surfaceModelWord.ts'
 import { PIXEL_MODEL_MASK, PIXEL_MODEL_SHIFT } from '../materials/surface/pixelModel.ts'
 import { GRAPH_SHADING_MODELS } from '../../../sdk-core/src/world/material/graph/outputs.ts'
-import { LIGHTLESS_MODEL, volumeLightsNumber } from '../materials/surface/translucencyLighting.ts'
+import { LIGHTLESS_MODEL, volumeLightsNumber } from '../materials/surface/litFrom.ts'
 
 /** The item flags of a fragment whose graph picks its shading model (`g.model`, wired where `modelBit` of `g.flags` is set), the record's
  *  own where it does not: the stale pixel model number of the record's is cleared, the model's number then gives the flags the rule

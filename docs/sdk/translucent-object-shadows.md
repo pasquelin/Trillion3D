@@ -25,7 +25,7 @@ the depth is held to the subject's near end. An object outside the camera's view
 taken into the lights' masks whether the local lights are projected in one pass (`shadowOnePassProjection`) or each alone, and the masks are
 projected again, not held, in every image that has a subject (and in the image after the last one).
 
-A translucent surface lit from the translucent light volume (`translucencyLighting`: `volume`, `volumetric` or `volumetricNonDirectional`) of an object
+A translucent surface lit from the translucent light volume (`litFrom`: `volumeSurface`, `volumeMedium` or `volumeAmbient`) of an object
 that casts such a shadow from a sun also reads that shadow at its own place: the sun's part of the volume's light (the volume keeps the share of each sun that
 reached a cell) is taken away where the density between the sun and the surface shadows it, and a subsurface surface (a non-zero `subsurface` colour) gains the
 sun's light scattered toward the viewer. The shadow fades with the subject's fade and is ignored outside the rectangle the subject was drawn in. It follows the

@@ -108,7 +108,7 @@ takes the light getting through its thickness.
   surrounding pixels' rays through; its pixels count as non-casting (`contactShadowNonCastingIntensity`);
   eyes never cast.
 - **`contactShadows`** (boolean, `false`), material option: lights cast contact shadows on its
-  see-through surface lit with `translucencyLighting: 'forward'` (opaque gets the lights' own rays), or
+  see-through surface lit with `litFrom: 'lights'` (opaque gets the lights' own rays), or
   transmissive: a ray of a fifth of screen half height toward every light through opaque depth,
   whatever light length, `castShadow` or view `contactShadows` say, with the light's intensities.
   Thin water casts none; a surface lit from the translucent light volume has no light
@@ -120,7 +120,7 @@ statue.castContactShadow = false
 const glass = material.meshStandard({
   transparent: true,
   opacity: 0.3,
-  translucencyLighting: 'forward',
+  litFrom: 'lights',
   contactShadows: true,
 })
 ```

@@ -6,23 +6,23 @@ import { SURFACE_MODEL } from './surfaceModelWord.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { ranksOf } from '../../../../math/src/sequence/ranks.ts'
 import {
-  TRANSLUCENCY_LIGHTING_CODE,
-  translucencyLightingCode,
+  LIT_FROM_CODE,
+  litFromCode,
   volumeLightsShading,
-} from './translucencyLighting.ts'
+} from './litFrom.ts'
 
 /** Where a blended layer gets its light: `forward`, the declared lights read for the pixel; `volume`, the translucent light volume
  *  at its point; `none`, nothing; `own`, a stage of its own (the thin water, a transmissive layer). */
 type BlendLightSource = 'forward' | 'volume' | 'none' | 'own'
 
 /**
- * THE ONE TRUTH TABLE OF A BLENDED LAYER'S LIGHT: where the layer of lighting mode `mode` (`TRANSLUCENCY_LIGHTING_CODE`'s names),
+ * THE ONE TRUTH TABLE OF A BLENDED LAYER'S LIGHT: where the layer of lighting mode `mode` (`LIT_FROM_CODE`'s names),
  * blending `blending`, shading model `shadingModel` and surface model `model` is lit from; `lit` whether its material is lit, `own` whether
  * it is the water or a transmissive layer. The translucent light volume's scene
  * test (`translucentLightVolumeOf`), the record's model lane (`laneModelOf`) and the blend fragment (`blendLightsOf`) all follow it.
  * - the water and a transmissive layer have a stage of their own;
  * - an unlit surface, or the unlit shading model, is lit by nothing;
- * - the forward mode, and the shadow catcher in any mode, read the declared lights;
+ * - the `lights` mode, and the shadow catcher in any mode, read the declared lights;
  * - a volume mode lights a normal or additive layer from the volume where the volume lights its shading model
  *   (`volumeLightsShading`: the default lit and the thin subsurface), whatever its surface model; every other layer has no light.
  */
@@ -38,7 +38,7 @@ export function blendLightSource(
   if (!lit || shadingModel === GRAPH_SHADING_MODELS.unlit) return 'none'
   if (
     model === SURFACE_MODEL.shadow ||
-    translucencyLightingCode(mode) === TRANSLUCENCY_LIGHTING_CODE.forward
+    litFromCode(mode) === LIT_FROM_CODE.lights
   )
     return 'forward'
   return (blending === 'normal' || blending === 'additive') && volumeLightsShading(shadingModel)
@@ -49,14 +49,14 @@ export function blendLightSource(
 /** What `blendLightSource` reads of a layer: the fields of a blended surface that name its lighting (`water` false when absent). */
 type SourceFacts = Pick<
   BlendedSurface['surface'],
-  'translucencyLighting' | 'blending' | 'shadingModel' | 'model' | 'lit' | 'water'
+  'litFrom' | 'blending' | 'shadingModel' | 'model' | 'lit' | 'water'
 >
 
 /** Where a layer of `surface` is lit from (`blendLightSource`), the one reading of its facts; `transmissive` for a layer of the
  *  transmissive stage. */
 const sourceOf = (surface: SourceFacts, transmissive = false) =>
   blendLightSource(
-    surface.translucencyLighting,
+    surface.litFrom,
     surface.blending,
     surface.shadingModel,
     surface.model,

@@ -123,16 +123,16 @@ compile with `fogVertexed` false and no fog lane. `clusterIdentity`: cluster ide
 
 ## The translucent light volume
 
-A blended surface whose material says `translucencyLighting`
-other than `'forward'` (default of a material made in code `'volumetricNonDirectional'`; a blended
-scene-file material is imported as `'volume'`, a transmissive one as `'forward'`,
-`scene/host/prepared/materials.ts`) (`'volume'`, `'volumetric'`, `'volumetricNonDirectional'`,
-[SDK.md](../sdk/lights/a-see-through-surface-lit-from-the-translucency-lighting-vol.md#a-see-through-surface-lit-from-the-translucent-light-volume))
+A blended surface whose material says `litFrom`
+other than `'lights'` (default of a material made in code `'volumeAmbient'`; a blended
+scene-file material is imported as `'volumeSurface'`, a transmissive one as `'lights'`,
+`scene/host/prepared/materials.ts`) (`'volumeSurface'`, `'volumeMedium'`, `'volumeAmbient'`,
+[SDK.md](../sdk/lights/a-see-through-surface-lit-from-the-translucent-light-volume.md#a-see-through-surface-lit-from-the-translucent-light-volume))
 takes its direct light from a volume built each image (`lighting/translucency/`).
 
 - The mode is two bits of the material's record (`materials/surface/surfaceModelWord.ts`,
-  `TRANSLUCENCY_LIGHTING_MODEL_SHIFT`), then of the item's flags (`translucencyLightingFlags`,
-  `lighting/translucency/modeWgsl.ts`), read by the fragment (`translucencyLightingOf`).
+  `LIT_FROM_MODEL_SHIFT`), then of the item's flags (`litFromFlags`,
+  `lighting/translucency/modeWgsl.ts`), read by the fragment (`litFromCodeOf`).
 - Pipeline by lighting program (`blendLightingOf`: forward, volume, lightless, unlit; `BLEND_LIGHTING`).
 - Under a view of the lit image (`BlendView.lightView`, [Direct lighting](direct-lighting.md)) a lit
   layer shows the view's term at its coverage by the opaque passes' rules (`blendViewLight`,
@@ -193,10 +193,10 @@ dispatched indirectly over it; unmarked cells filter to zero.
 
 A fragment reads it (`translucentLightVolumeLight`, `readWgsl.ts`): its point, moved by a blue noise where `translucentLightVolumePositionOffsetRadius` is above 0, is read in both cascades by eight
 trilinear loads, the inner fading out over the sixth of its size at its edge. The light is the
-constant band plus the linear bands along the normal (`volume`, `volumetric`) or the constant band alone
-(`volumetricNonDirectional`), at least zero, times the diffuse colour (none for a metal) over the
+constant band plus the linear bands along the normal (`volumeSurface`, `volumeMedium`) or the constant band alone
+(`volumeAmbient`), at least zero, times the diffuse colour (none for a metal) over the
 pre-exposure. It replaces the declared lights' sum; bounce, environment and emission are as for a
-forward surface; `volumetric` and `volumetricNonDirectional` drop the reflection term (`blendMedium`,
+forward surface; `volumeMedium` and `volumeAmbient` drop the reflection term (`blendMedium`,
 `blend/shader.ts`).
 
 ## How the volume fits the fragment stage's limits
@@ -220,7 +220,7 @@ const world = createWorld('viewer', { translucentLightVolumeDim: 32 })
 const glass = material.meshStandard({
   transparent: true,
   opacity: 0.3,
-  translucencyLighting: 'volume',
+  litFrom: 'volumeSurface',
 })
 ```
 

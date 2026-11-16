@@ -58,7 +58,7 @@ for the site and the editor to follow in the same merge.
 | `translucencyVolume` | `translucentLightVolume` |
 | `worldPartition` | `worldGrid` |
 
-## SDK export (31)
+## SDK export (35)
 
 | Old | New |
 | --- | --- |
@@ -67,9 +67,11 @@ for the site and the editor to follow in the same merge.
 | `CineCamera` | `FilmCamera` |
 | `CineCameraOptions` | `FilmCameraOptions` |
 | `CustomDepthStencilWriteMask` | `MarkedDepthStencilWriteMask` |
+| `DEFAULT_TRANSLUCENCY_LIGHTING` | `DEFAULT_LIT_FROM` |
 | `GraphBlendSpace` | `GraphBlendGrid` |
 | `HETEROGENEOUS_VOLUME_GRID_VIEWS` | `DENSITY_VOLUME_GRID_VIEWS` |
 | `HeterogeneousVolumeGridView` | `DensityVolumeGridView` |
+| `importedTranslucencyLighting` | `importedLitFrom` |
 | `LightingChannels` | `LightGroups` |
 | `LocalFogVolume` | `FogSphere` |
 | `LocalFogVolumeSettings` | `FogSphereSettings` |
@@ -90,6 +92,8 @@ for the site and the editor to follow in the same merge.
 | `SPRING_ARM_SCHEMA` | `ARM_CAMERA_SCHEMA` |
 | `SpringArmSettings` | `ArmCameraSettings` |
 | `SurfaceCacheFrameMetrics` | `SurfaceAtlasFrameMetrics` |
+| `translucencyLighting` | `litFrom` |
+| `TranslucencyLighting` | `LitFrom` |
 | `VIRTUAL_SHADOW_MAP_VIEWS` | `PAGED_SHADOW_MAP_VIEWS` |
 | `VirtualShadowMapView` | `PagedShadowMapView` |
 | `WorldPartition` | `WorldGrid` |

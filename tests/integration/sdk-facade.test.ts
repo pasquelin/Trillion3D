@@ -139,7 +139,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // The cutout review and its sheet (CutoutModel, CutoutReviewOptions, CutoutReviewSummary,
   // reviewCutouts, CUTOUT_SHEET_FILE, CUTOUT_SHEET_VERSION), the HLOD groups (HlodGroup, HlodMatch) and
   // the report of the tables' growth (TableGrowthReport) left with their mechanisms; the translucent
-  // lighting names (translucencyLighting, TranslucencyLighting), the lights' shadow options
+  // lighting names (litFrom, LitFrom), the lights' shadow options
   // (LIGHT_SHADOW_RULES, LightShadowOptions) and the lights' contact shadow rules, options and parameters
   // (LIGHT_CONTACT_SHADOW_RULES, LightContactShadowOptions, LightContactShadowParameters; ContactShadowView, the view's settings the store folds them with), the metrics of the ambient occlusion, the tone table and
   // the surface atlas (AmbientOcclusionFrameMetrics, ToneTableFrameMetrics, SurfaceAtlasFrameMetrics)

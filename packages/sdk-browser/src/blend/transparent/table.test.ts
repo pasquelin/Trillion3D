@@ -117,10 +117,10 @@ test('the table counts the items lit from the translucent light volume as they j
   const [a, b] = [mesh('a'), mesh('b')]
   const ra = root([rec(a, 0, 7)]),
     rb = root([rec(b, 1, 2)])
-  const lit = { lit: true, translucencyLighting: 'volume', blending: 'normal' }
+  const lit = { lit: true, litFrom: 'volumeSurface', blending: 'normal' }
   const table = createTransparentTable([ra], [...ra.pages, ...rb.pages], [item(a, true, lit)])
   assert.equal(table.volumeReaders, 1)
-  table.append([rb], ra.pages.length, [item(b, true, { ...lit, translucencyLighting: 'forward' })])
+  table.append([rb], ra.pages.length, [item(b, true, { ...lit, litFrom: 'lights' })])
   assert.equal(table.volumeReaders, 1, 'a forward item reads none')
   assert.equal(table.pagedItems.length, 2)
 })
