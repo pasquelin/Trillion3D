@@ -16,7 +16,7 @@ import {
 } from '../../../frame/render/airState.ts'
 import { previousMapsOf } from '../../../frame/render/encodeAtmosphere.ts'
 import { sceneShownFog } from '../../../frame/render/fogSettings.ts'
-import { skyMeshesOf } from '../../../frame/render/encodeSkyMeshes.ts'
+import { skyMeshesOf } from '../frame/encodeSkyMeshes.ts'
 import { capturePreExposure } from '../../../frame/render/skyLightFog.ts'
 import {
   makesCapture,
@@ -25,7 +25,7 @@ import {
   skyLightStateOf,
   type SkyLightState,
 } from '../../../frame/render/skyLightState.ts'
-import { skyBackdropWanted } from '../../../frame/render/skyBackdrop.ts'
+import { skyBackdropWanted } from '../frame/skyBackdrop.ts'
 import { writeSkyLightParams } from '../../../frame/render/skyLightParams.ts'
 
 /**

@@ -15,7 +15,7 @@ import {
   makeBackdropPicture,
   releaseBackdropPicture,
 } from '../../modules/sky/backdrop/picture.ts'
-import { releaseSkyBackdrop, skyBackdropPending } from './skyBackdrop.ts'
+import { releaseSkyBackdrop, skyBackdropPending } from '../../modules/sky/frame/skyBackdrop.ts'
 import { backdropRuntime } from './skyBackdrop.fixture.ts'
 
 const floats = () => texture.data(new Float32Array(4 * 2 * 4), 4, 2, 'rgba32f')

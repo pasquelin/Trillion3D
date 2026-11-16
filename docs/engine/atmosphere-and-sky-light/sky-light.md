@@ -45,7 +45,7 @@ Sky meshes. Where the scene has a drawn sky material (`sceneHasSkyMaterial`,
 `frame/render/skyRoots.ts`: a root with compiler's `sky` property not hidden by its host, or a plan
 sky surface no node stands for), real-time capture faces show them in the atmosphere's place.
 
-- Before the main view each face is a light draw (`frame/render/encodeSkyMeshes.ts`,
+- Before the main view each face is a light draw (`modules/sky/frame/encodeSkyMeshes.ts`,
   `encodeSkyMeshFace.ts`): sky surfaces alone (`Camera.showOnly`), 90 degree camera at the light's
   place, into the face's colour and depth targets in one pass; no lighting, shadow, fog, sky, cloud
   or effect (`ViewOverrides.skyMeshCapture`). Opaque; only cutout reads base alpha.

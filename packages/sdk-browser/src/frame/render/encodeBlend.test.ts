@@ -18,7 +18,7 @@ import {
 import { drawing } from './encodeEffects.fixture.ts'
 import { assertCalledInOrder } from './callOrder.fixture.ts'
 import { encodeBlend, prepareBlend } from './encodeBlend.ts'
-import { drawSkySurfaces } from './encodeSkyMeshFace.ts'
+import { drawSkySurfaces } from '../../modules/sky/frame/encodeSkyMeshFace.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
 import { frontStamp } from '../../lighting/reflections/frontLayer.ts'

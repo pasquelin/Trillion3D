@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { hearPictureLoad } from '../../materials/texture/imageExtent.ts'
-import { releaseSkyBackdrop, skyBackdropPending } from './skyBackdrop.ts'
+import { releaseSkyBackdrop, skyBackdropPending } from '../../modules/sky/frame/skyBackdrop.ts'
 import { backdropRuntime, landingImage } from './skyBackdrop.fixture.ts'
 
 /** The kinds of landing a picture element is heard for. */

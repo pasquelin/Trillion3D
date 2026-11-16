@@ -33,14 +33,14 @@ import {
   airShapeOfRuntime,
   atmosphereDeclared,
 } from '../../../frame/render/airState.ts'
-import { writeAirlessFrame } from '../../../frame/render/airlessFrame.ts'
+import { writeAirlessFrame } from '../frame/airlessFrame.ts'
 import { atmosphereHoldout } from '../../../frame/render/encodeAtmosphere.ts'
 import { separateFogTarget } from '../../../frame/render/encodeFogSeparate.ts'
 import { cloudShadowOf } from '../../../frame/render/encodeCloudShadow.ts'
 import { directTiles } from '../../../frame/render/directTiles.ts'
-import { followSkyModule, skyStateOf, sunChannelOf } from '../../../frame/render/encodeCloudsSky.ts'
+import { followSkyModule, skyStateOf, sunChannelOf } from '../frame/encodeCloudsSky.ts'
 import { requestSkyAir as askSkyLightAir } from '../skyLight/encodeCapture.ts'
-import { cloudTraceFrameOf } from '../../../frame/render/skyModuleGate.ts'
+import { cloudTraceFrameOf } from '../frame/skyModuleGate.ts'
 import { fogReadOf } from '../../../frame/render/localFogGpu.ts'
 import { waterWanted } from '../../water/engine.ts'
 import { WORLD_TIME, clockMoves } from '../../../materials/graph/clocks.ts'

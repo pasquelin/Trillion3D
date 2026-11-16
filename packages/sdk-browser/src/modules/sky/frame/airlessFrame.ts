@@ -1,10 +1,10 @@
-import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
-import { airlessAirOf, type AirlessAir } from '../../lighting/atmosphere/airless.ts'
-import { airlessPlanet, FRAME_FLOATS, writeAirFrame } from '../../lighting/atmosphere/frame.ts'
-import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { viewProj } from '../backend/helpers.ts'
-import { noiseFrame } from './noiseFrame.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
+import { airlessAirOf, type AirlessAir } from '../../../lighting/atmosphere/airless.ts'
+import { airlessPlanet, FRAME_FLOATS, writeAirFrame } from '../../../lighting/atmosphere/frame.ts'
+import type { EngineCamera } from '../../../camera/engineCamera.ts'
+import { viewProj } from '../../../frame/backend/helpers.ts'
+import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 /**
  * THE FRAME OF THE CLOUDS' AIR WHERE THE SCENE HAS NO ATMOSPHERE: the stand-in tables of such an

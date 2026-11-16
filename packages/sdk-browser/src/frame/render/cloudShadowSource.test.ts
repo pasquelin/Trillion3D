@@ -12,15 +12,15 @@ import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/stor
 import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
 import { materialEntries } from '../../modules/sky/clouds/materialEntries.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { applySkyToRuntime, skyStateOf } from './encodeCloudsSky.ts'
-import { captureCloudsOf } from './captureCloudsState.ts'
+import { applySkyToRuntime, skyStateOf } from '../../modules/sky/frame/encodeCloudsSky.ts'
+import { captureCloudsOf } from '../../modules/sky/frame/captureCloudsState.ts'
 import { cloudShadowOf } from './encodeCloudShadow.ts'
 import {
   encodeCloudShadow,
   setCloudShadowSource,
 } from '../../modules/sky/clouds/encodeShadowMaps.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'
-import { cloudShadowSourceOf } from './skyModuleSources.ts'
+import { cloudShadowSourceOf } from '../../modules/sky/frame/skyModuleSources.ts'
 
 test('the clouds drift by the world’s time of the image, which a wall clock running on does not move', () => {
   const rt = runtime({})

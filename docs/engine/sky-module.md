@@ -61,7 +61,7 @@ plane tested against the scene's depth (`backdropDrawOf`), its ray the air's (`n
 `ndcRayDir`): the sky surfaces lie over it, the atmosphere skips its pixels (`skyDrawn`), the fog and
 the clouds lie over it. Its bytes are colours decoded from sRGB, its floats linear, as the colour atlas
 reads a colour map. A picture of another texture, size or storage is built beside the one shown, which
-shows and lights until it is built (`frame/render/skyBackdrop.ts`); a picture that loads asks no image
+shows and lights until it is built (`modules/sky/frame/skyBackdrop.ts`); a picture that loads asks no image
 drawn, its landing a write that wakes the view (a video's first frame, a picture element's `load` or
 `error`, heard where its loading is seen, one hearing an element: `hearPictureLoad`,
 `materials/texture/imageExtent.ts`); `visible` off keeps it held and does nothing else; a disposed texture is

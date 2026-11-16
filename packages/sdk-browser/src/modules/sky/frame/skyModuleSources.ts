@@ -1,7 +1,7 @@
-import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
-import type { SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.ts'
-import type { CloudShadowSource } from './encodeCloudShadow.ts'
-import type { SkyLightSource } from './skyLightState.ts'
+import type { ResolvedSky } from '../../../../../sdk-core/src/modules/sky/descriptor.ts'
+import type { SceneCaptureHost } from '../skyLight/captureScene.ts'
+import type { CloudShadowSource } from '../../../frame/render/encodeCloudShadow.ts'
+import type { SkyLightSource } from '../../../frame/render/skyLightState.ts'
 
 /** What the world's owners hold that the module does not: where the sky light stands, its cube, the
  *  clouds' material and the time. */

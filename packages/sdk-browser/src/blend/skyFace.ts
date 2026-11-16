@@ -3,7 +3,7 @@ import { modePipelines, type BlendModePipelines } from './stagePipelines.ts'
 import type { blendVariantPipeline } from '../diagnostic/experiments/gpuVariant.ts'
 
 /**
- * THE BLEND STAGE OF THE SKY MESHES' CAPTURE (`../frame/render/encodeSkyMeshFace.ts`): the blend modes' own fragment stage, drawn with
+ * THE BLEND STAGE OF THE SKY MESHES' CAPTURE (`../modules/sky/frame/encodeSkyMeshFace.ts`): the blend modes' own fragment stage, drawn with
  * the depth of each pixel written (`modePipelines`' `depthWrite`) in the depth buffer of the face, so that the surfaces cover each other by
  * their distance and the face's depth says how far the mesh seen there is. Its pipelines are described and compiled when a draw first
  * reaches them (`at`, the draw's own waiting rule), never with the program: a scene with no sky material never builds one. A transmissive
