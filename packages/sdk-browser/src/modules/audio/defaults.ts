@@ -11,16 +11,12 @@ export const MAX_FILTER = 20000
 export const MIN_FILTER = 20
 /** The `Q` of every low-pass, in the decibels a Web Audio low-pass reads it in: Butterworth's
  *  `1/√2`, flat to its cutoff, its gain never above 1 — the Web Audio default (1 dB) lifts the
- *  cutoff by a quarter, which a feedback line rings on. The reference's filters are one-pole. */
+ *  cutoff by a quarter, which a feedback line rings on. */
 export const FLAT_Q = 20 * Math.log10(Math.SQRT1_2)
-/** The time constant an edge — a source let go or started inside its buffer, a world let go — is
- *  eased over, and the seconds after which what was eased out is stopped: the reference's stop fade
- * of 512 frames, so nothing steps the wave. */
 export const EDGE = 0.003
 export const EDGE_END = 0.012
 
-/** The attenuation a sound with every field left out has: the reference editor's, in metres. The
- *  reverb's two distances are read from the shape where absent (`reverbDistances`). */
+/** The reverb's two distances are read from the shape where absent (`reverbDistances`). */
 export const ATTENUATION: Required<
   Omit<SoundAttenuation, 'reverbDistanceMin' | 'reverbDistanceMax'>
 > = {
@@ -64,7 +60,6 @@ export const ATTENUATION: Required<
   nonFocusPriorityScale: 1,
 }
 
-/** A concurrency group's defaults: the reference editor's. */
 export const CONCURRENCY: Required<SoundConcurrency> = {
   maxCount: 16,
   rule: 'stopFarthestThenOldest',
@@ -72,7 +67,6 @@ export const CONCURRENCY: Required<SoundConcurrency> = {
   retriggerTime: 0,
 }
 
-/** An audio volume's reverb with every field left out: the reference editor's reverb effect. */
 export const REVERB: Required<SoundReverb> = {
   apply: true,
   volume: 0.5,

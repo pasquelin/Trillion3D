@@ -78,21 +78,19 @@ fn measure(@builtin(workgroup_id) rowAt:vec3u,@builtin(local_invocation_index) l
 )
 
 /**
- * The exposure, one thread: the histogram's weights, the mean of the logarithms of luminance
- * between the two shares (the darkest, then the brightest, left out), the mean held to the range,
- * and the exposure moved toward what that mean asks — `bias · 0.18 / mean` —, in stops: linearly
- * while it is farther than the transition distance, exponentially inside it, at the rise's or the
- * fall's speed, or at once where the update jumps. The exposure is then held to the range as well,
- * and its scale over the pre-exposure the image holds is left beside it, with the mean the local
- * exposure's gain takes over the histogram (1 where it does not run; the mean of the logarithms of
- * the gain at each bucket's luminance, weighted by the bucket) — the factor the next image's
- * pre-exposure carries. The bias is multiplied by the compensation curve's factor at the frame's
- * mean (`curveFactor`; 1 without a curve), the scales the local exposure's contrast curves give at it
- * (`curveScale`, left in the third `vec4f`; the contrast the local mean is taken with is multiplied by them),
- * and the log2 of the middle grey the local exposure
- * pulls toward — 0.18 times the bias, the curve's factor and two to the local bias — is left too,
- * which the finishing copies. A pixel-less histogram asks the lowest mean; a share of the low and
- * the high alike gives a mean of 1, the reference's.
+ * The exposure, one thread: the histogram's weights, the mean of the logarithms of luminance between the two
+ * shares (the darkest, then the brightest, left out), the mean held to the range, and the exposure moved
+ * toward what that mean asks — `bias · 0.18 / mean` —, in stops: linearly while it is farther than the
+ * transition distance, exponentially inside it, at the rise's or the fall's speed, or at once where the
+ * update jumps. The exposure is then held to the range as well, and its scale over the pre-exposure the image
+ * holds is left beside it, with the mean the local exposure's gain takes over the histogram (1 where it does
+ * not run; the mean of the logarithms of the gain at each bucket's luminance, weighted by the bucket) — the
+ * factor the next image's pre-exposure carries. The bias is multiplied by the compensation curve's factor at
+ * the frame's mean (`curveFactor`; 1 without a curve), the scales the local exposure's contrast curves give
+ * at it (`curveScale`, left in the third `vec4f`; the contrast the local mean is taken with is multiplied by
+ * them), and the log2 of the middle grey the local exposure pulls toward — 0.18 times the bias, the curve's
+ * factor and two to the local bias — is left too, which the finishing copies. A pixel-less histogram asks the
+ * lowest mean; a share of the low and the high alike gives a mean of 1.
  *
  * Where the method is the basic one (`meter.image.z`), the measure left the four sums of each of
  * its lanes (`laneSum`): the mean is the weighted mean of the grid's log luminance over all of

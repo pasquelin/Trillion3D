@@ -33,7 +33,6 @@ const S30 = 4 * Math.sin(Math.PI / 6),
   C30 = 4 * Math.cos(Math.PI / 6)
 
 test('the arm turns as its parent by default, as the look with `armFollowsLook`', () => {
-  // Unreal's arm: no control rotation; the parent turned 90° left puts the camera on +x.
   assert.deepEqual(cameraAt({}, [0, 90, 0]), [4, 0, 0])
   //: the look's yaw and pitch, behind and above.
   assert.deepEqual(cameraAt({ armFollowsLook: true }), round([C30, S30, 0]))
@@ -91,11 +90,11 @@ test('the probe sweeps from the origin to the camera in `armProbeChannel`, and t
   arm.arm.heard()
   asked[1].answer(1)
   arm.place(mountAt([0, 0, 0]), 1 / 60, probe)
-  assert.equal(asked.length, 2, 'an arm of no length sweeps nothing, as Unreal’s')
+  assert.equal(asked.length, 2, 'an arm of no length sweeps nothing')
   assert.deepEqual(round(out.position), [0, 2, 0])
 })
 
-test('a lagging arm sweeps from its origin, not from where the lag holds it, as Unreal’s', () => {
+test('a lagging arm sweeps from its origin, not from where the lag holds it', () => {
   const asked: { from: number[]; to: number[]; answer(share: number): void }[] = []
   const probe: ArmProbe = (from, to, _radius, _channel, answer) =>
     void asked.push({ from: Array.from(from), to: Array.from(to), answer })

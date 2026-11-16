@@ -5,10 +5,7 @@ import { RAD2DEG } from '../../../../math/src/constants.ts'
 import { length3, lengthVector3 } from '../../../../math/src/vector/vector.ts'
 
 /**
- * HOW LOUD AND HOW MUFFLED A SOUND REACHES THE LISTENER, from where the two stand: the reference
- * editor's attenuation (`AttenuationEval`), its air absorption
- * (`GetAttenuationFrequency`), its listener focus and its reverb send, in metres and degrees. Pure:
- * the voices read it whenever the sound or the listener moved; nothing here allocates.
+ * Pure: the voices read it whenever the sound or the listener moved; nothing here allocates.
  */
 
 /** The fewest metres a falloff spans, and the fewest degrees a cone's falloff does. */
@@ -254,7 +251,7 @@ export function reverbWet(settings: SoundAttenuation | null, distance: number) {
   )
 }
 
-/** Metres a second sound crosses the air at, as the reference's Doppler node reads it. */
+/** Metres a second sound crosses the air at. */
 export const SPEED_OF_SOUND = 330
 
 /**

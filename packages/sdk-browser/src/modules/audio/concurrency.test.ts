@@ -1,5 +1,5 @@
 // Which sound gives way in a full concurrency group, rule by rule, and how the world's voices are
-// given out: as the reference editor resolves them.
+// given out.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'

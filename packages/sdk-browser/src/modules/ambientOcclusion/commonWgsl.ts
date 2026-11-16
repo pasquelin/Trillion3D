@@ -8,7 +8,7 @@ import { AO_BINDINGS, AO_PARAMS } from './layout.ts'
 import { AO_BASIS_SIDE, AO_RANDOM_BASIS } from './tables.ts'
 
 /** Stored depths are divided by this so the half-precision setup texture holds them (in centimetres):
- *  4096 · 32, the reference's own scale. */
+ *  4096 · 32. */
 const AO_DEPTH_SCALE = 4096 * 32
 /** The farthest distance a depth is read as, in centimetres: a pixel with no surface (depth 0) reads this far,
  *  never beyond what the setup texture's half floats hold over the scale above. */

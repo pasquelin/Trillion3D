@@ -9,10 +9,10 @@ import { leftWorld } from './avatarUse.ts'
  * physics drew what its arm hangs from. Only the controller that advanced in that frame is placed:
  * one taken in hand during the frame (a `possess` from a avatar's `drive`, from `onLand`, from a
  * mixer's event) leaves the camera where it stood until its first advance, at the next frame, has
- * set it up — as Unreal's possessed avatar ticks before its camera is used. Its eyes, by the same
- * rule, are read only once it has advanced: until then the streaming keeps the eyes of the avatar
- * before, or the camera where there was none — never a body not yet set up, standing at the origin.
- * A avatar whose body left the world is let go of (`lost`) before it steps.
+ * set it up. Its eyes, by the same rule, are read only once it has advanced: until then the
+ * streaming keeps the eyes of the avatar before, or the camera where there was none — never a body
+ * not yet set up, standing at the origin. A avatar whose body left the world is let go of (`lost`)
+ * before it steps.
  */
 export function avatarSteps(
   state: ControlState,

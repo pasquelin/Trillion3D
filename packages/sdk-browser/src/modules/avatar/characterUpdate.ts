@@ -96,7 +96,7 @@ function writePose(
 }
 
 /** The body's own frame, the parent the arm hangs from with no `armParent`: its feet, turned by the
- * head's yaw alone — the body follows the look's yaw (Unreal's). */
+ * head's yaw alone — the body follows the look's yaw. */
 function bodyParent(rig: CharacterRig, yaw: number) {
   const { rotator, quaternion } = rig.mount.parent
   rotator[0] = rotator[2] = 0
@@ -188,8 +188,8 @@ export function placeCharacter(rig: CharacterRig) {
   return writePose(rig, armPose.position, armPose.orientation, outside ? armPose.origin : undefined)
 }
 
-/** The character's eyes, Unreal's `GetAvatarViewLocation`: its eye over the feet the last advance
- *  drew, crouched or standing, never bobbing. */
+/** The character's eyes: its eye over the feet the last advance drew, crouched or standing, never
+ *  bobbing. */
 export function characterEyes(rig: CharacterRig, out: Float64Array) {
   const { feet } = rig
   out[0] = feet[0]
@@ -242,8 +242,7 @@ export function resumeCharacter(rig: CharacterRig) {
 }
 
 /** The first advance once taken again: the camera the avatar left is the character's own place, never
- *  a host's move — the body stays where it stood —, and the look is the body's turn, levelled, as
- *  Unreal's `Possess` sets the control rotation to the actor's
+ *  a host's move — the body stays where it stood —, and the look is the body's turn, levelled
  *  (`SetControlRotation(GetActorRotation())`): written to the camera, which the head reads back as a
  *  host's turn. The arm snaps. */
 function takeBack(rig: CharacterRig) {

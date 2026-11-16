@@ -17,10 +17,10 @@ import { rethrow, type Report } from './pageCalls.ts'
 import type { Avatar } from './avatar.ts'
 
 /**
- * A AVATAR IN THE PLAYER'S HAND (`world.controls.possess`), Unreal's over an
- *: the pointer turns the look (its control rotation, set to the avatar's turn when taken), the
- * keys or the game's `input` reach the avatar's vehicle or driver (`avatarInput.ts`), and the camera
- * stands on the avatar's arm camera (`armCamera.ts`), hung from its body where the frame draws it.
+ * A AVATAR IN THE PLAYER'S HAND (`world.controls.possess`): the pointer turns the look (its control
+ *rotation, set to the avatar's turn when taken), the keys or the game's `input` reach the avatar's
+ *vehicle or driver (`avatarInput.ts`), and the camera stands on the avatar's arm camera
+ *(`armCamera.ts`), hung from its body where the frame draws it.
  */
 export interface AvatarCameraControls extends CameraControlBase, PersonHead, ArmControls {
   /** The avatar in hand; the world's controls set it once, before the first step. */
@@ -59,8 +59,8 @@ type AvatarRig = ReturnType<typeof createArmBuffers> & {
   mounted: boolean
 }
 
-/** The look starts as the avatar is turned (Unreal's `SetControlRotation(GetActorRotation())`):
- *  written to the camera, which the head reads back as a host's turn. */
+/** The look starts as the avatar is turned: written to the camera, which the head reads back as
+ *  a host's turn. */
 function takeTurn(rig: AvatarRig, avatar: Avatar) {
   const { mount, armPose, pose, orientation } = rig
   nodeMount(rig, avatar.body, null, true)
@@ -95,9 +95,9 @@ function placeAvatar(
   return rig.gate(moved)
 }
 
-/** The avatar's eyes (Unreal's `GetActorEyesViewPoint`): its body's origin where the last frame placed
- *  it, its world matrix as the arm's mount walked it (`AvatarRig.mounted`) — the chain walked once a
- *  frame —, else walked here, the arm hung elsewhere; `false` with no avatar. */
+/** The avatar's eyes: its body's origin where the last frame placed it, its world matrix as the arm's
+ *  mount walked it (`AvatarRig.mounted`) — the chain walked once a frame —, else walked here, the arm
+ *  hung elsewhere; `false` with no avatar. */
 function avatarEyes(rig: AvatarRig, avatar: Avatar | null, out: Float64Array) {
   const body = avatar?.body
   if (!body) return false
@@ -149,8 +149,7 @@ export function createAvatarCameraControls(
     /** A setting of its arm was written: the arm works its plan out again. */
     armChanged: () => spring?.heard(),
     eyes: (out) => avatarEyes(rig, api.avatar, out),
-    /** Lets go of what the avatar held — a vehicle's pedals released —, as Unreal's
-     * drops its input before telling the avatar. */
+    /** Lets go of what the avatar held — a vehicle's pedals released —. */
     release: () => route?.release(),
     follow: (next, placed) => followAvatar(rig, api, next, placed),
     advance(delta: number) {

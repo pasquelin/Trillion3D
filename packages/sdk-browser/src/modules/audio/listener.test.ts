@@ -97,7 +97,7 @@ test('a line in flight when its world is disposed is refused by name, never left
   await assert.rejects(line, /listener\.trace/)
 })
 
-test('a listener node destroyed hands the ears back to the camera, as the reference does when its actor goes', async () => {
+test('a listener node destroyed hands the ears back to the camera', async () => {
   const world = audioWorld()
   const head = object.group()
   head.position.set(10, 0, 0)

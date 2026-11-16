@@ -153,7 +153,7 @@ export class WorldHearing {
     if (this.rankAsked) this.rank()
   }
   /** The node the world is heard from: the listener's, else the camera — and the camera again for
-   *  good once the listener's was destroyed, as the reference falls back when its actor goes. */
+   *  good once the listener's was destroyed. */
   private earsNode() {
     const node = this.state.node
     if (node?._alive) return node

@@ -1,5 +1,3 @@
-// The arm camera's lags against Unreal's own formulas (
-//): each step of the camera is the one their loop gives.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -8,12 +6,9 @@ import {
 } from '../../../../sdk-core/src/collision/armCameraSettings.ts'
 import { armUnder, mountAt } from './armCamera.fixture.ts'
 
-/** An arm under `settings` over Unreal's character arm, no probe. */
 const armOf = (settings: Partial<ArmCameraSettings>) =>
   armUnder({ ...ARM_DEFAULTS, armCollision: false, ...settings })
 
-/** Unreal's `VInterpTo` on a point: the target once the gap's squared length is under 1e-4 cm²
- *  (1e-8 m²), else `speed × delta` of the way. */
 const vInterp = (current: number[], target: number[], delta: number, speed: number) => {
   if (speed <= 0) return target
   const gap = target.map((value, k) => value - current[k])
@@ -44,10 +39,9 @@ function zUpLag(
   return previous
 }
 
-test('the location lag steps the camera as Unreal’s sub-stepped `VInterpTo` does, frame by frame', () => {
+test('the location lag steps the camera in sub-steps, frame by frame', () => {
   // Sub-steps of `armLagMaxTimeStep` within a long frame, its floor of 1/200 s, none for a short
-  // frame or with sub-stepping off. Unreal's sub-steps chase a target that runs from where the lag
-  // held the origin to the origin, so they are not a higher frame rate's steps.
+  // frame or with sub-stepping off.
   for (const [substep, delta, maxStep, used] of [
     [true, 1 / 30, 1 / 60, 1 / 60],
     [true, 1 / 30, 1 / 90, 1 / 90],
@@ -96,7 +90,7 @@ test('the lag snaps to the origin as `VInterpTo` does, once the gap’s length i
   }
 })
 
-test('a lag turned on starts from where the arm stood the frame before, as Unreal keeps it unlagged', () => {
+test('a lag turned on starts from where the arm stood the frame before', () => {
   const s: ArmCameraSettings = {
     ...ARM_DEFAULTS,
     ...{ armCollision: false, armLength: 1, armLagSpeed: 1, armRotationLagSpeed: 6 },
@@ -126,7 +120,7 @@ test('`armLagMaxDistance` holds the lagged origin that close, as `GetClampedToMa
   assert.ok(Math.abs(out.position[0] / out.position[1] - 3 / 4) < 1e-12, 'along the gap')
 })
 
-test('without `armLag` the speed is not read; a lag of speed 0 is none, as Unreal’s', () => {
+test('without `armLag` the speed is not read; a lag of speed 0 is none', () => {
   for (const settings of [
     { armLag: false, armLagSpeed: 1 },
     { armLag: true, armLagSpeed: 0 },
@@ -139,8 +133,6 @@ test('without `armLag` the speed is not read; a lag of speed 0 is none, as Unrea
   }
 })
 
-/** Unreal's rotation lag on a yaw alone, degrees: a slerp about one axis is the lerp of its angle,
- *  the shorter way. */
 function zUpYawLag(
   previous: number,
   desired: number,
@@ -165,7 +157,7 @@ function zUpYawLag(
   return previous
 }
 
-test('the rotation lag turns the arm as Unreal’s sub-stepped `QInterpTo`, the shorter way round', () => {
+test('the rotation lag turns the arm in sub-steps, the shorter way round', () => {
   const arm = armOf({ armLength: 3, armRotationLag: true, armRotationLagSpeed: 8 })
   const { out } = arm
   arm.place(mountAt([0, 0, 0], 170), 0)

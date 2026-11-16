@@ -97,7 +97,7 @@ export function admitted(
 }
 
 /** How much a voice matters when there are more than the world's voices: its priority by its
- *  loudness, as the reference weighs a sound's volume by its priority. */
+ *  loudness. */
 const weighed = (voice: Voice) => voice.weight * voice.loudness
 
 /**
