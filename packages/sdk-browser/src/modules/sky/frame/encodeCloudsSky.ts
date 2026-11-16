@@ -1,17 +1,17 @@
-import { NO_INDEX } from '../../../../math/src/constants.ts'
-import { readTextureFilteringSetting } from '../../../../sdk-core/src/contracts/textureFilteringOptions.ts'
-import type { CloudPart } from '../../../../sdk-core/src/modules/sky/clouds.ts'
-import { skyAtQuality, type ResolvedSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
-import type { SkyQualityValues } from '../../../../sdk-core/src/modules/sky/quality.ts'
-import { cloudShadowOfLight } from '../../../../sdk-core/src/scene/light/lightCloudShadow.ts'
+import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import { readTextureFilteringSetting } from '../../../../../sdk-core/src/contracts/textureFilteringOptions.ts'
+import type { CloudPart } from '../../../../../sdk-core/src/modules/sky/clouds.ts'
+import { skyAtQuality, type ResolvedSky } from '../../../../../sdk-core/src/modules/sky/descriptor.ts'
+import type { SkyQualityValues } from '../../../../../sdk-core/src/modules/sky/quality.ts'
+import { cloudShadowOfLight } from '../../../../../sdk-core/src/scene/light/lightCloudShadow.ts'
 import {
   createCloudMaterialGpu,
   type CloudMaterialGpu,
-} from '../../modules/sky/clouds/materialGpu.ts'
-import { vsmConsumerResources } from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
-import type { SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { airStateOf, atmosphereDeclared } from './airState.ts'
+} from '../clouds/materialGpu.ts'
+import { vsmConsumerResources } from '../../../lighting/shadows/vsm/frame/vsmConsumers.ts'
+import type { SceneCaptureHost } from '../skyLight/captureScene.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { airStateOf, atmosphereDeclared } from '../../../frame/render/airState.ts'
 import {
   followSkyCubemaps,
   releaseSkyCubemaps,
@@ -21,12 +21,12 @@ import {
 } from './skyCubemaps.ts'
 import { applySkyModule } from './skyModuleGate.ts'
 import { followSkyBackdrop, releaseSkyBackdrop, skyBackdropPending } from './skyBackdrop.ts'
-import type { SkyLightBackdrop } from '../../modules/sky/skyLight/captureInputs.ts'
+import type { SkyLightBackdrop } from '../skyLight/captureInputs.ts'
 import { skyLightInScene } from './skyModuleSources.ts'
-import { holdSkyLight } from './skyLightHeld.ts'
-import { skyLightReadOf, type SkyLightSource } from './skyLightState.ts'
+import { holdSkyLight } from '../../../frame/render/skyLightHeld.ts'
+import { skyLightReadOf, type SkyLightSource } from '../../../frame/render/skyLightState.ts'
 import { type CaptureClouds, WHITE, noiseOf, captureCloudsOf } from './captureCloudsState.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 
 /**
  * THE SKY MODULE IN THE BACKEND: the word the world gives the engine of its sky (`applySky`), kept

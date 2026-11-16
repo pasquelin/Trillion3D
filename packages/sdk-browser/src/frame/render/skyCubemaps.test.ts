@@ -32,7 +32,7 @@ import {
   newSceneCaptureState,
 } from '../../modules/sky/skyLight/captureSceneSchedule.ts'
 import type { SkyLightTargets } from '../../modules/sky/skyLight/targets.ts'
-import { followSkyCubemaps, releaseSkyCubemaps, type SkyCubemaps } from './skyCubemaps.ts'
+import { followSkyCubemaps, releaseSkyCubemaps, type SkyCubemaps } from '../../modules/sky/frame/skyCubemaps.ts'
 
 const LIGHT = { realTimeCapture: false, sourceType: 'specifiedCubemap' }
 

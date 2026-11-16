@@ -1,14 +1,14 @@
-import type { CloudPart } from '../../../../sdk-core/src/modules/sky/clouds.ts'
+import type { CloudPart } from '../../../../../sdk-core/src/modules/sky/clouds.ts'
 import {
   vsmConsumerResources,
   vsmOrStandIns,
-} from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
-import type { SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
-import type { CloudShadowSet } from '../../lighting/atmosphere/cloudShadowRead.ts'
-import { cloudShadowOf } from './encodeCloudShadow.ts'
-import { skyLightReadOf } from './skyLightState.ts'
+} from '../../../lighting/shadows/vsm/frame/vsmConsumers.ts'
+import type { SkyLightReadSet } from '../skyLight/read.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { cloudShadowStandIn } from '../../../lighting/atmosphere/cloudShadowStandIn.ts'
+import type { CloudShadowSet } from '../../../lighting/atmosphere/cloudShadowRead.ts'
+import { cloudShadowOf } from '../../../frame/render/encodeCloudShadow.ts'
+import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 
 /** What the capture of the sky light is told of the clouds, refilled each frame: the time, the blue
  *  noise, the air, the channel of the sun in the shadow maps and the sky light's read set; the part

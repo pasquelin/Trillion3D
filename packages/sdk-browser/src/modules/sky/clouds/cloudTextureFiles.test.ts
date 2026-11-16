@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { applySkyToRuntime, followSkyModule } from '../../../frame/render/encodeCloudsSky.ts'
+import { applySkyToRuntime, followSkyModule } from '../frame/encodeCloudsSky.ts'
 import { runtime, SCENE, word } from '../../../frame/render/skyFollow.fixture.ts'
 
 /** The textures made of the two table files: each is made by the one caller of its file's reader,

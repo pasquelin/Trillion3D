@@ -1,10 +1,10 @@
-import { cloudsReadOpaqueShadow } from '../../../../sdk-core/src/modules/sky/cloudShadow.ts'
-import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
-import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
-import { cloudShadowOfLight } from '../../../../sdk-core/src/scene/light/lightCloudShadow.ts'
-import type { CloudTraceFrame } from '../../modules/sky/clouds/traceExtraLayout.ts'
-import { setCloudShadowSource } from '../../modules/sky/clouds/encodeShadowMaps.ts'
-import { setSkyLightSource } from './skyLightState.ts'
+import { cloudsReadOpaqueShadow } from '../../../../../sdk-core/src/modules/sky/cloudShadow.ts'
+import type { ResolvedSky } from '../../../../../sdk-core/src/modules/sky/descriptor.ts'
+import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
+import { cloudShadowOfLight } from '../../../../../sdk-core/src/scene/light/lightCloudShadow.ts'
+import type { CloudTraceFrame } from '../clouds/traceExtraLayout.ts'
+import { setCloudShadowSource } from '../clouds/encodeShadowMaps.ts'
+import { setSkyLightSource } from '../../../frame/render/skyLightState.ts'
 import { type SkyModuleExtras, cloudShadowSourceOf, skyLightSourceOf } from './skyModuleSources.ts'
 
 /**

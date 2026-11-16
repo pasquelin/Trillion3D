@@ -1,6 +1,6 @@
-import { skyLightSource, type SkyLightPart } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import type { SkyLightCubemap } from '../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { skyLightSource, type SkyLightPart } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
+import type { SkyLightCubemap } from '../../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
 import {
   convertSkyCubemap,
   cubemapPairFit,
@@ -8,9 +8,9 @@ import {
   openSkyCubemap,
   writeSkyCubemapFaces,
   type SkyCubemapUpload,
-} from '../../modules/sky/skyLight/cubemap.ts'
-import { prepareCubeHalf } from '../../modules/sky/skyLight/cubeHalf.ts'
-import { CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
+} from '../skyLight/cubemap.ts'
+import { prepareCubeHalf } from '../skyLight/cubeHalf.ts'
+import { CUBE_FACES } from '../skyLight/layout.ts'
 
 /**
  * THE CUBES OF A SPECIFIED-CUBEMAP SKY LIGHT: the textures made of the part's cubemap and of the cube

@@ -1,6 +1,6 @@
 import { disposePlanarReflections } from '../../modules/planarReflections/engine.ts'
 import { disposeTiming } from '../prepare/timing.ts'
-import { disposeSkyMeshes } from '../render/encodeSkyMeshes.ts'
+import { disposeSkyMeshes } from '../../modules/sky/frame/encodeSkyMeshes.ts'
 import { disposeCustomDepth } from '../render/encodeCustomDepth.ts'
 import { DEFORMATION_PASS } from '../../modules/deformation/labels/engine.ts'
 import { releaseLightProfiles } from '../../modules/lightProfiles/engine.ts'
@@ -57,7 +57,7 @@ import {
   disposeVolumetricLightmap,
   disposeVolumetricLightmapVisualize,
 } from '../../modules/bakedLight/engine.ts'
-import { disposeSkyModule } from '../render/encodeCloudsSky.ts'
+import { disposeSkyModule } from '../../modules/sky/frame/encodeCloudsSky.ts'
 import { releaseUnlitLights } from '../render/captureLights.ts'
 import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
 import { restFrameRecords } from '../frameRecord.ts'

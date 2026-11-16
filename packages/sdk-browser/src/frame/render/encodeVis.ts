@@ -7,7 +7,7 @@ import { abandonFrameEncoder, imagePart, submitColorCopy, withRenderEncoder } fr
 import { afterImage, sendImage } from '../loop/slot.ts'
 import { objectShadowTableAwaited } from '../../blend/objectShadow/objectShadowSelf.ts'
 import { encodeSurfaceLighting } from './surfaceLighting.ts'
-import { encodeSkyMeshFace } from './encodeSkyMeshFace.ts'
+import { encodeSkyMeshFace } from '../../modules/sky/frame/encodeSkyMeshFace.ts'
 import { followTargets } from '../prepare/followTargets.ts'
 import {
   encodeEmptySurfaces,
