@@ -45,6 +45,7 @@ import {
 import { translucencyVolumeOf } from '../../materials/surface/blendLightSource.ts'
 import type { BlendedSurface } from '../../blend/pipelines.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { translucencyVolumeRuns } from './world/gate.ts'
 
 /** Where the injection binds the clouds' shade (`INJECT_BINDING`). */
 export const INJECT_CLOUD_SHADOW: CloudShadowBindings = {
@@ -257,7 +258,8 @@ const joining = {} as TranslucencyVolumeValues
  * (`translucencyVolumeOf`) and the settings make it (`translucencyVolume`) — the marked cells' too
  * where the settings mark them —, no frame waiting: the image they join in makes the volume
  * (`askTranslucencyVolume`) and finds them made (`prepareJoiningStages`). None where none is lit
- * from it.
+ * from it, nor where the translucency volume module was switched off while its code was fetched
+ * (`translucencyVolumeRuns`).
  */
 export function prepareTranslucencyVolume(
   rt: WebgpuPagesRuntime,
@@ -265,6 +267,7 @@ export function prepareTranslucencyVolume(
 ) {
   const device = rt.gpu.device
   if (!device || !translucencyVolumeOf(layers)) return undefined
+  if (!translucencyVolumeRuns(rt.context)) return undefined
   const settings = resolveSettingsStamped(TRANSLUCENCY_VOLUME_RULES, rt.context, joining)
   if (!settings.translucencyVolume) return undefined
   const stages = volumeStages(device),
