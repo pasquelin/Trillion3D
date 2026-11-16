@@ -121,11 +121,11 @@ export function disposeVolumetricLightmap(rt: Pick<Rt, 'volumetricLightmap'>) {
 
 /** The baked light module stopped: the lightmap read let go — the reader forgotten, a read under way aborted, the layers
  *  dropped with the context's record —, its textures, view block and streamer retired with the lighting's gather target
- *  and the samples' spheres' block, destroyed at once by the follow (`followAtlasModule`). Whether the session held any
- *  of it. */
+ *  and the samples' spheres' block, destroyed at once by the follow (`followAtlasModule`). Whether the session made any
+ *  of it: a lightmap read and never made — the setting off — changed no image. */
 function stopBakedLight(rt: Rt) {
   const { context, gpu } = rt
-  const held = !!rt.volumetricLightmap || !!context.volumetricLightmapData
+  const held = !!rt.volumetricLightmap
   context.volumetricLightmapFile?.forget()
   context.volumetricLightmapRead = undefined
   context.volumetricLightmapData = undefined
