@@ -1,6 +1,7 @@
 /**
  * WHICH LOCAL LIGHTS TAKE A SHADOW THIS FRAME: the gates a point, spot or rectangle light passes, in
- * their order, before its maps are set up (`frame/vsmPlan.ts`, `frameLights`), the settings of
+ * their order, before its maps are set up (`modules/shadows/vsm/frame/vsmPlan.ts`, `frameLights`,
+ * and the classic maps' lanes, `modules/shadows/vsm/frame/vsmDense.ts`), the settings of
  * `shadowMapOptions.ts` at their reference defaults:
  * 1. a point or rectangle light takes one only where point-light shadows are supported
  *    (`shadowPointLightShadows`);
@@ -20,6 +21,8 @@ import {
   spotConesInto,
 } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import { length3 } from '../../../../../math/src/vector/vector.ts'
+import type { EngineCamera } from '../../../camera/engineCamera.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 import { VSM_UNIT_PER_CM } from './constants.ts'
 
 /** The fade below which a light takes no shadow: 1/256. */
@@ -34,6 +37,25 @@ export interface VsmGateView {
   eye: ArrayLike<number>
   width: number
   height: number
+}
+
+/** A view the gate reads, made once by its reader's module and aimed at each frame's camera
+ *  (`aimGateView`): a record a frame writes in place (`frameRecord`). */
+export const createGateView = (): VsmGateView =>
+  frameRecord({ projection: [], eye: [], width: 0, height: 0 })
+
+/** `view` aimed at the camera `cam` drawing a picture of `width` × `height` pixels. */
+export function aimGateView(
+  view: VsmGateView,
+  cam: Pick<EngineCamera, 'projection' | 'eye'>,
+  width: number,
+  height: number,
+) {
+  view.projection = cam.projection
+  view.eye = cam.eye
+  view.width = width
+  view.height = height
+  return view
 }
 
 /**
