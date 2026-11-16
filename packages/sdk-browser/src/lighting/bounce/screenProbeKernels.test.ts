@@ -278,3 +278,20 @@ test('the kernels of a shape no longer asked are let go when another is made; th
   )
   assert.equal(kernels.tracedMakerFor(device, used, WORD_LIGHT_FORMAT), kept, 'in use: kept')
 })
+
+// Caught: a made set answered with its kernels left unasked (`KernelCaches.usedSet`): once a kernel
+// was made after `KEEP_ASKS` asks, the set's kernels were let go, and the occlusion alone, which
+// shares the set's, compiled it again.
+test("a set in use keeps the kernels it is made of: the occlusion alone shares the set's at once", async () => {
+  const { device } = fakeDevice()
+  const kernels = screenProbeKernelsOf(createScreenProbeStore())
+  const settings = screenProbeSettings({ screenProbes: 'ultra' })
+  kernels.kernelsFor(device, settings, WORD_LIGHT_FORMAT)
+  for (let turn = 0; turn < 50 && !kernels.kernelsFor(device, settings, WORD_LIGHT_FORMAT); turn++)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.ok(kernels.kernelsFor(device, settings, WORD_LIGHT_FORMAT), 'the set made')
+  for (let image = 0; image < 100; image++) kernels.kernelsFor(device, settings, WORD_LIGHT_FORMAT)
+  // A kernel made for another shape lets go of those no longer asked.
+  kernels.tracedMakerFor(device, screenProbeSettings({ screenProbeQuality: 4 }), WORD_LIGHT_FORMAT)
+  assert.ok(kernels.occlusionFor(device, settings), "the set's occlusion kernel, kept")
+})
