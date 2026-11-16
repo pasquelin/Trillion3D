@@ -2,9 +2,9 @@
 // it is applied. A kinematic part is moved onto its target over the step, as Jolt's
 // `Ragdoll::DriveToPoseUsingKinematics` moves one; a simulated part is turned toward its target in
 // its parent's frame by its joint's motors, as `DriveToPoseUsingMotors` drives one — each the
-// strength of its muscle, a share of what its subtree weighs —, and held toward its target in the
-// world by its velocities (the world-space drive of Unreal's physical animation, its
-// `bIsLocalSimulation` off): a hit moves it, the hold brings it back.
+// strength of its muscle, a share of what its subtree weighs, its target's own turn followed —, and
+// held toward its target in the world by its velocities (the world-space drive of Unreal's physical
+// animation, its `bIsLocalSimulation` off): a hit moves it, the hold brings it back.
 #include "ragdollArms.h"
 #include "ragdollStep.h"
 
@@ -28,7 +28,14 @@ namespace {
 /// Turns the motors of the joint of `part` (the constraint `joint`) of `rig` toward its drive: a
 /// muscle of strength 1 a spring of `muscle.frequency`, its damping ratio `muscle.damping`, no
 /// stiffer than a step resolves (`stiffestHz`), its torque at most `muscle.loads` of its load; slack
-/// — no muscle, or moved by the animation —, off (`RagdollPartState::motors`).
+/// — no muscle, or moved by the animation —, off (`RagdollPartState::motors`). Its target's own turn
+/// is followed, as the hold follows its target's motion (`holdBody`): the spring's damping brakes
+/// what strays from the turn asked, never the turn itself. A pose that moves — an arm circling, a
+/// leg swung through a step, a trunk bent over the hips — damped as if it stood still costs its
+/// muscle twice its damping ratio times its turning inertia times its rate over the spring's, which
+/// a limb's weight sizes no torque for: an arm circling at 6 rad/s spent its whole muscle on its own
+/// brake. The turn is read from the step before's target alone — a joint driven then, its turn
+/// within a step —; a target that jumps is followed no faster than its muscle's torque gives.
 void driveJoint(SwingTwistConstraint &joint, RagdollPartState &part, const Rig &rig, float dt) {
   part.motors = part.driveMuscle > 0 && !part.driveKinematic;
   if (!part.motors) {
@@ -43,8 +50,17 @@ void driveJoint(SwingTwistConstraint &joint, RagdollPartState &part, const Rig &
     motor->mSpringSettings = SpringSettings(ESpringMode::FrequencyAndDamping, hertz, damping);
     motor->SetTorqueLimit(torque);
   }
-  joint.SetSwingMotorState(EMotorState::Position);
-  joint.SetTwistMotorState(EMotorState::Position);
+  // Its target's turn in its own frame over the step — the part's turn on its parent's, as the
+  // motor reads it —, from the target given at the step before this one (`World::time` advanced by
+  // `dt` since, the same sum); none for a target that stands still, nor at a first step driven.
+  double now = world().time;
+  bool followed = part.drivenAt + dt == now && part.local != part.driven;
+  Vec3 turn = followed ? (part.driven.Conjugated() * part.local).Normalized().GetAngularVelocity(dt) : Vec3::sZero();
+  part.driven = part.local;
+  part.drivenAt = now;
+  joint.SetSwingMotorState(EMotorState::PositionAndVelocity);
+  joint.SetTwistMotorState(EMotorState::PositionAndVelocity);
+  joint.SetTargetAngularVelocityBS(turn);
   joint.SetTargetOrientationBS(part.local);
 }
 
