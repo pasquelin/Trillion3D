@@ -4,7 +4,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import { guidesGate, type GuideViewer } from '../../modules/guides/engine.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import { frameRecord } from '../frameRecord.ts'
 
@@ -108,6 +108,6 @@ export function releaseGuidePass(gpu: Pick<WebgpuGpuState, 'guides' | 'device'>)
   const pass = gpu.guides
   if (!pass || !gpu.device) return false
   gpu.guides = undefined
-  retire(gpu.device, { destroy: pass.dispose })
+  retireDisposable(gpu.device, pass)
   return true
 }
