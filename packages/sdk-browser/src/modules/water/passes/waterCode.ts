@@ -9,7 +9,7 @@
 // water stage — is its door's (`../engine.ts`).
 import type { PassSlotCode } from '../../../frame/slots/passSlot.ts'
 import { heldDirectLightResources } from '../../../frame/prepare/contractLight.ts'
-import { countBlendDraws } from '../../../blend/draw.ts'
+import { countBlendDraws, litBlendPipelines } from '../../../blend/draw.ts'
 import { encodeWater, encodeWaterDepth } from './waterPass.ts'
 import { startWaterWaved } from './waterFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
@@ -34,11 +34,13 @@ export const passSlot: PassSlotCode = {
   // set: asked at the preparation, as the blend program prepared them before they left it — its first
   // image has them made —, started after it, no frame held, the image drawn without the water until
   // they land and the landing drawing the view again once (`waterProgramsLanded`); its subgroup tile
-  // list started once they landed, never sharing the compiler with them.
+  // list started once they landed, never sharing the compiler with them. The water pipelines of the
+  // lit variant the passes bind (`litBlendPipelines`, under the lights' key the frame resolved), so
+  // the image follows one set, not the base program's beside it.
   ask(rt, device) {
-    const water = rt.vis.blendPipelines?.water
-    if (!water || !waterWanted(rt)) return
-    if (waterProgramsLanded(device, water, rt.run.gate)) startWaterWaved(rt, device)
+    if (!rt.vis.blendPipelines?.water || !waterWanted(rt)) return
+    const water = litBlendPipelines(rt, device, heldDirectLightResources()).water
+    if (water && waterProgramsLanded(device, water, rt.run.gate)) startWaterWaved(rt, device)
   },
   // The module stopped, or the session closing: all the passes hold of the session given back
   // (`releaseWater`). A view keeps no share of its own but the field shadow's mask, which the
