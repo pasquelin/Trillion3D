@@ -46,13 +46,15 @@ test('the rays move the surface where the camera and its own motion put it, and 
   )
   // The last image's whole rectangle counts, its edge included: a position is out only past it.
   assert.match(rays, /if\(any\(px<vec2f\(0\.0\)\)\|\|any\(px>size\)\)\{return out;\}/)
+  assert.match(rays, /fn spHistoryLighting\(P:vec3f,N:vec3f,depth:f32,pixel:vec2u,t:vec2u\)->vec4f/)
+  // The last image's filtered radiance alone: the spatial filter's final pass of that image, no memory of the probes beside it.
   assert.match(
     rays,
-    /fn spHistoryLighting\(P:vec3f,N:vec3f,depth:f32,pixel:vec2u,t:vec2u\)->SpKeptLight/,
+    /radiance\+=textureLoad\(historyGather,vec2i\(probe\*SP_GATHER\+t\*SP_GATHER\/SP_TRACE\),0\)\.rgb;/,
   )
   assert.match(
     rays,
-    /let share=unpack2x16float\(pack2x16float\(vec2f\(light\/max\(sums\[0\],1e-4\),0\.0\)\)\)\.x;\s*pdf=spRayPdf\(index,t,ray,lit,share,kept\.mover&&probe\.speed==0\.0\);/,
+    /let share=unpack2x16float\(pack2x16float\(vec2f\(light\/max\(sums\[0\],1e-4\),0\.0\)\)\)\.x;\s*pdf=spRayPdf\(index,t,ray,lit,share\);/,
   )
   assert.match(
     rays,
@@ -109,11 +111,10 @@ test('the composite writes the dithered light, the code of the nearest hit, and 
     composite,
     /atomicAdd\(&accumulated\[base\+5u\],select\(0u,u32\(weight\*share\),spHitMoves\(hitWord\)\)\);/,
   )
-  assert.match(composite, /let moving=spTexelMoving\(texelLane\)>0\.0;/)
   assert.match(
     composite,
-    /out=vec4f\(spQuantize\(light,e\),select\(1\.0,-1\.0,moving\)\*\(spHitCode\(nearest\)\+f32\(above\)\*SP_CODE_SPAN\)\);/,
-    'the code negative where a ray of the texel met what moves, the images above it (`compositeBeside.test.ts`)',
+    /out=vec4f\(spQuantize\(light,e\),spHitCode\(nearest\)\);/,
+    'the code alone, as the spatial filter reads it: no mark beside it',
   )
   assert.match(
     composite,

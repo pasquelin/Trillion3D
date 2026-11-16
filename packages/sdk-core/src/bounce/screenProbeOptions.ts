@@ -195,12 +195,11 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  lit pixel's glare does not flicker in the probes. Takes a finite number above 0.
      *  @defaultValue 10 */
     screenProbeMaxRayIntensity: positive('screenProbeMaxRayIntensity', 10),
-    /** Whether the indirect light keeps a memory: the light each direction of a probe gathers is
-     *  blended with what the last image's probes held there (none where a moving object is met),
-     *  and a pixel's short-range occlusion with its own history, reprojected through the last
-     *  image's view; false, each image stands alone — and, holding no image of history, every pixel
-     *  is shown through the young history's filter, its neighbours' mean, never its raw noise.
-     *  @defaultValue true */
+    /** Whether the indirect light keeps a memory: each pixel's light and short-range occlusion are
+     *  blended with its own history, reprojected through the last image's view, the light's history
+     *  shortened where the light moves; false, each image stands alone — and, holding no image of
+     *  history, every pixel is shown through the young history's filter, its neighbours' mean,
+     *  never its raw noise. @defaultValue true */
     screenProbeTemporal: flag('screenProbeTemporal', true),
     /** Whether the probes' history is cleared at every image, for debugging: each image then stands
      *  alone, as after a camera cut, every pixel shown through the young history's filter (its

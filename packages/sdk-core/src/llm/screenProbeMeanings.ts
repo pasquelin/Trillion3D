@@ -37,7 +37,7 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
     screenProbeMaxRayIntensity:
       "The most radiance a ray adds to its probe: a brighter ray is scaled down to it, so that a lit pixel's glare does not flicker in the probes. A number of the pre-exposed light (the light as the camera's exposure scales it, the reference's own unit), so a darker exposure holds a brighter scene radiance to it. Held to 100000 at most.",
     screenProbeTemporal:
-      "Whether the indirect light keeps a memory: the light each direction of a probe gathers is blended with what the last image's probes held there (none where a moving object is met), and a pixel's short-range occlusion with its own history, reprojected through the last image's view; false, each image stands alone — and, holding no image of history, every pixel is shown through the young history's filter, its neighbours' mean, never its raw noise.",
+      "Whether the indirect light keeps a memory: each pixel's light and short-range occlusion are blended with its own history, reprojected through the last image's view, the light's history shortened where the light moves; false, each image stands alone — and, holding no image of history, every pixel is shown through the young history's filter, its neighbours' mean, never its raw noise.",
     screenProbeDownsampleFactor:
       "Pixels along a side of the tile one probe is placed on, used from 4 to 64 (a value below 4 is raised to 4, and the rule takes up to 64); -1 takes the level's row.",
     screenProbeTracingResolution:

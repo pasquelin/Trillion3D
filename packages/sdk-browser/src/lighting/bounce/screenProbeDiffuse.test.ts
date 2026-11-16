@@ -1,4 +1,4 @@
-// The screen probes' integration of the pixels: the diffuse light of a pixel that samples its BRDF, the numerical integral, the bounces off occluders, the rough specular's lobe and the answer of the radiance cache; and the temporal filter of the probes the integration reads.
+// The screen probes' integration of the pixels: the diffuse light of a pixel that samples its BRDF, the numerical integral, the bounces off occluders, the rough specular's lobe and the answer of the radiance cache.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -6,18 +6,6 @@ import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbe
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { nearRelative } from '../../../../math/src/float/near.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import {
-  CORNERS,
-  DITHER,
-  FILTERED,
-  FRESH,
-  HIT_WORD,
-  PROBE_FILTER,
-  filterAt,
-  historyOf,
-  type FilterDraw,
-} from './probeFilter.fixture.ts'
-import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
 import { bounceBindingsWgsl } from './gridWgsl.ts'
 import { integrateShader } from './screen/integratePassWgsl.ts'
 import { spCacheRead } from './screen/cacheReadWgsl.ts'
@@ -176,52 +164,6 @@ test('a ray the radiance cache answers keeps the distance it reads, but the furt
   // One probe's ray met a surface: the blend is kept as it is, even past the furthest a ray looks.
   assert.deepEqual([farOf(true, 400).distance, farOf(true, 400).stored], [400, 400])
   assert.deepEqual(farOf(false, 655.03), { radiance: [7, 8, 9], distance: 200, stored: 200 })
-})
-
-type Quantize = { spQuantize: (c: number[], e: number) => number[] }
-
-// The filter's text is run, not matched: with a history, the light of the last image's probes round the point that stand on its plane
-// (`exp2(-10000 · (distance / depth)²)` over a tenth: within 1.8 % of the depth, not at 1.85 %), by their shares among them, at this
-// texel; the new light at the accumulation share of the images they hold, the word one image more, the longest's code the last; what
-// the spatial filter reads rounded as the reference's 11-11-10 target, dithered by the texel and the image salted ten (`spQuantize`,
-// `spTargetDither`), the history unrounded. Without one — none held, the history not asked, a dead probe, the point behind the last
-// image's eye or off its view (`spHistoryTile`) — this image's radiance, unrounded, one image of it.
-test('the temporal filter of the probes blends the last image’s probes on the same plane at the same texel by the images their history holds, rounds what it gives the spatial filter as the reference’s target, dithered, keeps its history unrounded, and leaves the radiance alone without a history', () => {
-  const { spQuantize } = shaderRun<Quantize>(PROBE_FILTER, ['spQuantize'], {
-    sp: { mode: [0, 0, SCREEN_PROBE_FLAGS.temporal, 0] },
-  })
-  /** Each run with a history: how it is drawn, the corners it reads, the images its history then holds. */
-  const kept: [FilterDraw, number, number][] = [
-    [{}, 3, 7],
-    [{ held: 15 }, 3, 10],
-    [{ away: 0.018 }, 4, 7],
-    [{ away: 0.0185 }, 3, 7],
-  ]
-  for (const [draw, corners, images] of kept) {
-    const why = JSON.stringify(draw)
-    const { filtered, history, dithers } = filterAt(draw)
-    const light = historyOf(CORNERS.slice(0, corners)).map((c, k) => c + (FRESH[k]! - c) / images)
-    for (const [k, c] of light.entries())
-      assert.ok(Math.abs(history[k]! - c) < 1e-12, `${why}: ${history} for ${light}`)
-    assert.equal(history[3], HIT_WORD + (images < 10 ? images : 15), `${why}: its word`)
-    const rounded = [...spQuantize(history.slice(0, 3), DITHER), 40]
-    assert.deepEqual(filtered, rounded, `${why}: rounded as the target, dithered`)
-    assert.notDeepEqual(filtered.slice(0, 3), history.slice(0, 3), `${why}: the history unrounded`)
-    assert.deepEqual(dithers, [[...FILTERED, 10]], `${why}: the texel’s dither, salted ten`)
-  }
-  const without: Record<string, FilterDraw> = {
-    'none held': { held: 0 },
-    'the history not asked': { flags: 0 },
-    'a dead probe': { depth: 0 },
-    'its point behind the last image’s eye': { behind: true },
-    'its point off the last image': { off: true },
-  }
-  for (const [why, draw] of Object.entries(without)) {
-    const { filtered, history, dithers } = filterAt(draw)
-    assert.deepEqual(filtered, FRESH, `${why}: the radiance alone, unrounded`)
-    assert.deepEqual(history, [...FRESH.slice(0, 3), HIT_WORD + 1], `${why}: one image`)
-    assert.equal(dithers.length, 0, `${why}: nothing rounded`)
-  }
 })
 
 test('a pixel with backface diffuse light is told apart by what its material is, not by whether the level gathers that light: its depth weights, pdf lobe, history and rays follow `foliage`, only the backface light follows `backface`', () => {

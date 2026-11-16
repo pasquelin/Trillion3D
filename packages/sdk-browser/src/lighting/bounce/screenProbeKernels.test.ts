@@ -54,7 +54,7 @@ test('every kernel reads the blue noise where the probes need a random number â€
       undefined,
       false,
     ),
-    // The kernels the temporal filter of the probes and the levels of the filtered radiance add.
+    // The kernels the levels of the filtered radiance add.
     ...Object.fromEntries(
       Object.entries(
         screenProbeSources(
@@ -70,7 +70,7 @@ test('every kernel reads the blue noise where the probes need a random number â€
           undefined,
           false,
         ),
-      ).filter(([name]) => ['probeFilter', 'fixup', 'mip1'].includes(name)),
+      ).filter(([name]) => ['fixup', 'mip1'].includes(name)),
     ),
   }
   const reads = {
@@ -80,7 +80,6 @@ test('every kernel reads the blue noise where the probes need a random number â€
       'rand3dPcg16(vec3i(vec2i(texel),i32(sp.size.w%SP_TILE_JITTERS)+salt))',
     ],
     convert: ['rand3dPcg16(vec3i(vec2i(texel),i32(sp.size.w%SP_TILE_JITTERS)+salt))'],
-    probeFilter: ['spTargetDither(id,10)'],
     fixup: ['spTargetDither(id.xy,0)'],
     mip1: ['spTargetDither(id.xy,i32(SP_MIP_LEVEL)+13)'],
     // The texel's dither is drawn where the entry hands it its texel (`spFilterTexel(id.xy,â€¦)`, its `id`): the same noise as ever.

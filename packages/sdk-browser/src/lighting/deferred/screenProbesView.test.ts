@@ -32,8 +32,6 @@ test('one image of screen probes encodes its passes in order, hands the lighting
     'traceScreen',
     'traceScene',
     'composite',
-    // The temporal filter of the probes, at every level that casts: the moving probes' own history (#1598).
-    'probeFilter',
     'spatialFilter',
     'spatialFilter',
     'spatialFilter',
@@ -167,7 +165,6 @@ test('the screen probes leave out the passes their settings leave out, and cast 
     'traceScreen',
     'traceScene',
     'composite',
-    'probeFilter',
     'spatialFilter',
     'convert',
     'fixup',

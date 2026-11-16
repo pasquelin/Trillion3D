@@ -1,6 +1,6 @@
 // The two programs of a road pixel's bounce light (`bouncePixel.ts`, #1598): the entry the integration's own program takes one more
 // of (`bouncePick`), and the history's read of the view's textures (`bounceHistory`), each leaving its words where `BOUNCE_AT` says.
-import { BOUNCE_AT as A, BOUNCE_SIDE } from './bouncePixelReport.ts'
+import { BOUNCE_AT as A } from './bouncePixelReport.ts'
 
 /** The entry `bouncePick`, appended to the integration's program: its group 2 holds the cell asked and the words. Each probe's light
  *  toward the normal is its irradiance there alone (`spPickedIrradiance` of the one probe). */
@@ -39,11 +39,9 @@ fn bounceLight(place:vec2u,N:vec3f)->f32{
 }`
 
 /** The entry `bounceHistory`, a program of its own: at the render pixel, the frames words this image and the last, the fresh texel of
- *  the cell, the light kept; over the texels of the four probes the pick left (read from its words), their direction words as the
- *  probes' history radiance holds them in its alpha, a side of `BOUNCE_SIDE` at most. And the occlusion (`bent` where the level keeps
- *  its bent normal, a word, else a float): this image's search at the pixel's texel of it (the two textures' sizes give the reduction),
- *  and the history's occlusion word the lighting reads and the other turn's (the temporal pass's own, where the young history's filter
- *  set the pixel's words aside). */
+ *  the cell, the light kept. And the occlusion (`bent` where the level keeps its bent normal, a word, else a float): this image's search
+ *  at the pixel's texel of it (the two textures' sizes give the reduction), and the history's occlusion word the lighting reads and the
+ *  other turn's (the temporal pass's own, where the young history's filter set the pixel's words aside). */
 export const historyWgsl = (bent: boolean) => `struct BounceAt{pixel:vec4u,cell:vec4u}
 @group(0) @binding(0) var<uniform> bounceAt:BounceAt;
 @group(0) @binding(1) var<storage,read_write> bounceOut:array<u32>;
@@ -51,9 +49,8 @@ export const historyWgsl = (bent: boolean) => `struct BounceAt{pixel:vec4u,cell:
 @group(0) @binding(3) var shadingLast:texture_2d<u32>;
 @group(0) @binding(4) var integrated:texture_2d<u32>;
 @group(0) @binding(5) var historyNow:texture_2d<u32>;
-@group(0) @binding(6) var probeHistory:texture_2d<f32>;
-@group(0) @binding(7) var occlusionNow:texture_2d<${bent ? 'u32' : 'f32'}>;
-@group(0) @binding(8) var historyLast:texture_2d<u32>;
+@group(0) @binding(6) var occlusionNow:texture_2d<${bent ? 'u32' : 'f32'}>;
+@group(0) @binding(7) var historyLast:texture_2d<u32>;
 @compute @workgroup_size(1) fn bounceHistory(){
  let p=vec2i(bounceAt.pixel.xy);
  bounceOut[${A.shadingNow}]=textureLoad(shadingNow,p,0).y;
@@ -67,14 +64,4 @@ export const historyWgsl = (bent: boolean) => `struct BounceAt{pixel:vec4u,cell:
  bounceOut[${A.occlusionNow}]=textureLoad(historyNow,p,0).w;
  bounceOut[${A.occlusionOwn}]=textureLoad(historyLast,p,0).w;
  bounceOut[${A.bent}]=${bent ? '1u' : '0u'};
- let side=min(bounceAt.pixel.z,${BOUNCE_SIDE}u);
- bounceOut[${A.side}]=side;
- for(var corner=0u;corner<4u;corner++){
-  let word=bounceOut[${A.places}u+corner];
-  let place=vec2u(word&0xffffu,word>>16u);
-  for(var t=0u;t<side*side;t++){
-   let alpha=textureLoad(probeHistory,vec2i(place*bounceAt.pixel.z+vec2u(t%side,t/side)),0).a;
-   bounceOut[${A.directions}u+corner*${BOUNCE_SIDE * BOUNCE_SIDE}u+t]=bitcast<u32>(alpha);
-  }
- }
 }`

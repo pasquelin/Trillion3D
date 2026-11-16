@@ -13,7 +13,6 @@ import type { CastKernels, ScreenProbeKernels } from './kernels.ts'
 import { INTEGRATE_BINDINGS, TILE_OVERFLOW_BINDINGS } from './integratePassWgsl.ts'
 import { LIGHT_CHANGES_BINDINGS } from './lightChangesWgsl.ts'
 import { OCCLUSION_BINDINGS, OCCLUSION_OVERFLOW_BINDING } from './occlusionWgsl.ts'
-import { PROBE_FILTER_BINDINGS } from './probeFilterWgsl.ts'
 import { SPATIAL_BINDINGS } from './spatialWgsl.ts'
 import { STOCHASTIC_BINDINGS } from './stochasticWgsl.ts'
 import { TEMPORAL_BINDINGS } from './temporalWgsl.ts'
@@ -176,42 +175,25 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
   }
 }
 
-/** The composite into the octahedron, into the second gathered texture, free until the spatial passes, and the temporal filter of the probes,
- *  which reads it beside the last turn's radiance history, writing the first and this turn's history. */
-function compositeGroups(g: GroupParts, kernels: CastKernels) {
-  const { device, r, inputs, features, last, turn, common, records } = g
-  return {
-    composite: groupOf(
-      device,
-      kernels.composite,
-      namedEntries(COMPOSITE_BINDINGS.at, {
-        ...common,
-        ...records,
-        ray: r.ray,
-        radiance: r.radiance,
-        hit: r.hit,
-        gather: r.gather[1],
-        blue: inputs.blue,
-        ...(features.extraAo && { ao: r.extraAo[0] }),
-        ...buffers({ moving: r.moving, brdf: r.brdf }),
-      }),
-    ),
-    probeFilter: groupOf(
-      device,
-      kernels.probeFilter,
-      namedEntries(PROBE_FILTER_BINDINGS.at, {
-        ...common,
-        ...records,
-        historyInfo: r.info[last],
-        history: r.probeHistory[last],
-        composite: r.gather[1],
-        filtered: r.gather[0],
-        historyOut: r.probeHistory[turn],
-        vectors: inputs.vectors,
-        ...buffers({ lastHeader: r.header[last], lastIndices: r.indices[last] }),
-      }),
-    ),
-  }
+/** The composite into the octahedron, into the first gathered texture, the spatial passes' first input (the rays read the last
+ *  image's final one, `historyGather`, before it is written again). */
+function compositeGroup(g: GroupParts, kernels: CastKernels) {
+  const { device, r, inputs, features, common, records } = g
+  return groupOf(
+    device,
+    kernels.composite,
+    namedEntries(COMPOSITE_BINDINGS.at, {
+      ...common,
+      ...records,
+      ray: r.ray,
+      radiance: r.radiance,
+      hit: r.hit,
+      gather: r.gather[0],
+      blue: inputs.blue,
+      ...(features.extraAo && { ao: r.extraAo[0] }),
+      ...buffers({ moving: r.moving, brdf: r.brdf }),
+    }),
+  )
 }
 
 /** The spatial passes, one group each. */
@@ -280,7 +262,7 @@ function convertGroups(g: GroupParts, kernels: CastKernels) {
 /** The filter: the composite, the spatial passes, the conversion to what the pixels read, the border and the coarser level of the filtered radiance. */
 export function filterGroups(g: GroupParts, kernels: CastKernels) {
   return {
-    ...compositeGroups(g, kernels),
+    composite: compositeGroup(g, kernels),
     spatial: spatialGroups(g, kernels),
     ...convertGroups(g, kernels),
   }
@@ -351,7 +333,7 @@ function integrateGroup(
   integration: { layout: GPUBindGroupLayout },
   tiles: CastKernels['tile'],
 ) {
-  const { device, r, inputs, turn, common, probe, surface } = g
+  const { device, r, inputs, common, probe, surface } = g
   const integrated = { integrated: r.integrated }
   return groupOf(
     device,
@@ -370,8 +352,8 @@ function integrateGroup(
       emissiveAo: inputs.emissiveAo,
       ...buffers({
         pixels: r.pixels,
-        header: r.header[turn],
-        indices: r.indices[turn],
+        header: r.header,
+        indices: r.indices,
         moving: r.moving,
         counts: r.counts,
       }),
