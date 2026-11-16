@@ -129,6 +129,8 @@ test('a group set is made again when an input comes back after another, never th
     shading: pair(),
     keptDepth: pair(),
     short: pair(),
+    // A view of one closure: none past the first.
+    closures: undefined,
   }) as unknown as ScreenProbeResources
   const groupsOf = createScreenProbeGroups(device, kernels, resources, [])
   const a = inputsOf('a'),
