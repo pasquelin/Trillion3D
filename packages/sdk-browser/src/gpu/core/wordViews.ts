@@ -37,18 +37,3 @@ export function wordsOf(floats: Float32Array) {
     UNSIGNED.set(floats, (words = new Uint32Array(floats.buffer, floats.byteOffset, floats.length)))
   return words
 }
-
-/** `a`, `b`, `c` and `d` written into `into` from `at`: one four-word row of an upload. */
-export function put4(
-  into: { [index: number]: number },
-  at: number,
-  a: number,
-  b: number,
-  c: number,
-  d: number,
-) {
-  into[at] = a
-  into[at + 1] = b
-  into[at + 2] = c
-  into[at + 3] = d
-}
