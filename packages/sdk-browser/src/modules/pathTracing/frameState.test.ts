@@ -22,6 +22,7 @@ import {
 import { followRun, type SettledImage } from './frameRun.ts'
 import { noteTraceRefusal } from './ownRays.ts'
 import { advanceCounters } from './restart.ts'
+import { denoiseGpuOf, newDenoiseState } from './encodeDenoise.ts'
 
 const device = {} as GPUDevice
 const SETTINGS = resolveSettings(PATH_TRACING_RULES, { pathTracing: true })
@@ -166,4 +167,24 @@ test("a view drawn on another device lets go of the tracer's and the denoiser's 
   assert.deepEqual(destroyed, ['tracer', 'denoiser'])
   assert.equal(state.denoise.gpu, undefined)
   assert.equal(state.denoise.bytes, 0, 'no bytes of the old device held as the new one’s')
+})
+
+test('a denoiser made again for another size retires the one it replaces with the image that may still name it', () => {
+  const gpu = fakeDevice()
+  installGpuDeviceLedger(gpu.device, { limit: () => 1 << 30 })
+  const state = newDenoiseState()
+  const needs = { temporal: false, feature: false, fusion: false, patches: 1 }
+  const first = denoiseGpuOf(gpu.device, state, [16, 16], needs)!
+  const destroyed: unknown[] = []
+  const destroy = first.destroy.bind(first)
+  first.destroy = () => {
+    destroyed.push(first)
+    destroy()
+  }
+  const encoder = openEncoder(gpu.device, () => gpu.device.createCommandEncoder())
+  const second = denoiseGpuOf(gpu.device, state, [32, 16], needs)
+  assert.ok(second && second !== first)
+  assert.deepEqual(destroyed, [], 'the image being encoded may still name it')
+  destroyRetired(gpu.device, encoder)
+  assert.deepEqual(destroyed, [first])
 })
