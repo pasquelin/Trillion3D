@@ -48,8 +48,8 @@ export function rig(count: number, at = (k: number): readonly number[] => [k * 1
     context: { distanceFields: [field] },
     layout: { selectionRoots: roots },
     lights: { mobility },
-    // What every session holds, read by the readiness of the traced reflections the reader asks
-    // (`reflectionsTraceReady`): no device of its own, no blend program.
+    // What every session holds: no reflection of the view (`gpu.reflection`), whose settings say
+    // whether rays march through the field: none marched.
     vis: {},
     gpu: {},
     run: { frame: 0 },
