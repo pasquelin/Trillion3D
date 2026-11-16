@@ -6,10 +6,10 @@ import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbe
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { fastAcos } from '../../../../math/src/wgsl/geometry.ts'
-import { SP_QUANTIZE } from './screen/gatherWgsl.ts'
+import { SP_QUANTIZE } from '../../modules/bounce/screen/gatherWgsl.ts'
 import { spCommon } from './screen/commonWgsl.ts'
 import { SP_THIN_FEATURE } from './screen/traceFeatureWgsl.ts'
-import { kernelShapeOf, screenProbeSources } from './screen/kernels.ts'
+import { kernelShapeOf, screenProbeSources } from '../../modules/bounce/screen/kernels.ts'
 import { code } from './screenProbeUltra.fixture.ts'
 
 test('the occlusion’s angles are the polynomial arc cosine: the normal’s from its saturated cosine, the horizons’ from their cosines as they are', () => {

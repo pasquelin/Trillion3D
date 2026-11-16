@@ -1,5 +1,5 @@
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
-import { TRACE_SCENE_HIT } from '../bounce/screen/traceSceneWgsl.ts'
+import { TRACE_SCENE_HIT } from '../../modules/bounce/screen/traceSceneWgsl.ts'
 import { surfaceHitEntries, type SurfaceHitReads } from '../surfaceCache/hitWgsl.ts'
 import type { TranslucencyGiState } from './gpu.ts'
 import type { TranslucencyGiKernels } from './kernels.ts'

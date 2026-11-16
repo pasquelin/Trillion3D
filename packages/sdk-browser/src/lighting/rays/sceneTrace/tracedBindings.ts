@@ -1,5 +1,5 @@
 /** THE GROUPS OF A STAGE THAT CASTS ITS RAYS THROUGH THE SCENE'S TRIANGLES, which the screen probes'
- *  stage (`bounce/screen/traceTracedWgsl.ts`), the reservoirs' gather, the translucent reflections and
+ *  stage (`modules/bounce/screen/traceTracedWgsl.ts`), the reservoirs' gather, the translucent reflections and
  *  the translucent surfaces' bounce bind alike: the cards a hit reads, the scene trace, the fog. */
 import type { RayFogBindings } from '../view/rayFog.ts'
 

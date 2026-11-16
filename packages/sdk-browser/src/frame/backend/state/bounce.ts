@@ -1,8 +1,8 @@
 import type { BounceFrameMetrics } from '../../../../../sdk-core/src/contracts/shadowMetrics.ts'
 import type { MarkSurface } from '../../../modules/bounce/pool/pool.ts'
 import type { GpuBounceProbes } from '../../../modules/bounce/probes/probes.ts'
-import type { ScreenProbeStage } from '../../../lighting/bounce/screen/stage.ts'
-import type { ScreenProbeStore } from '../../../lighting/bounce/screen/store.ts'
+import type { ScreenProbeStage } from '../../../modules/bounce/screen/stage.ts'
+import type { ScreenProbeStore } from '../../../modules/bounce/screen/store.ts'
 import type { ScreenProbeSettingsReader } from '../../../lighting/bounce/screen/settingsReader.ts'
 import type { SurfaceHitReads } from '../../../lighting/surfaceCache/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
@@ -29,7 +29,7 @@ export interface WebgpuBounceState {
   /** The radiance cache of the irradiance field (`lighting/bounce/irradianceFieldHold.ts`, its pass `modules/bounce/irradianceField/cache.ts`), made where the indirect light is gathered by the field. */
   irradianceField?: IrradianceFieldHold
   /** The screen probes of the views, made at the first image that casts them
-   *  (`lighting/bounce/screen/frame.ts`). */
+   *  (`modules/bounce/screen/frame.ts`). */
   screen?: ScreenProbeStore
   /** The reader of the screen probes' settings, made at their first read (`lighting/bounce/screen/settingsOf.ts`): the store reads
    *  through it, and a read of the settings alone makes no store. */
