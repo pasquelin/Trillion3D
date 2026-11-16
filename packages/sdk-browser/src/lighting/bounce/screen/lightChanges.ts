@@ -28,7 +28,7 @@ export interface KeptLights {
   epoch: number
   count: number
   records: Uint32Array
-  readonly words: Float32Array
+  readonly words: Float32Array<ArrayBuffer>
 }
 
 /** A view's keeping of the lights, none kept yet: its first image finds every light changed. */
