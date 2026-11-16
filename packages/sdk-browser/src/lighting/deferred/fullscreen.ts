@@ -88,6 +88,9 @@ export type PreparedPipeline<P> = {
   readonly refused: boolean
   /** Whether the device refused its compile for good (`refusedForGood`): it will never be compiled. */
   readonly unavailable: boolean
+  /** Whether its compile ended: compiled, or refused (a retry may land it later) — what a part that
+   *  waits for its programs before it shows reads, drawing without a refused one meanwhile. */
+  readonly ended: boolean
   /** The compiled pipeline, none while it compiles: a use before it landed never compiles it on the
    *  frame — one that nothing prepared nor asked is asked now (the frames wait for it), a refused
    *  one left to its retry timer —, and the draw that binds it
@@ -209,6 +212,9 @@ class Prepared<D, P> implements PreparedPipeline<P> {
   }
   get unavailable() {
     return this.#isFinal()
+  }
+  get ended() {
+    return this.#made !== undefined || this.#refused
   }
   get = (): P | undefined => {
     if (this.#made !== undefined) return this.#made

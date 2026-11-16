@@ -8,16 +8,13 @@ import {
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
 import { lightReadDeps, type LightAtlasFormat } from '../../../../gpu/core/lightAtlasFormat.ts'
-import {
-  skyLightReadLayoutEntries,
-  skyLightReadWgsl,
-} from '../../../../modules/sky/skyLight/read.ts'
+import { skyLightReadLayoutEntries, skyLightReadWgsl } from '../../../../modules/sky/read/engine.ts'
 import { SKY_READ_WGSL } from '../../../atmosphere/skyReadWgsl.ts'
 import { BOUNCE_CM_WGSL, tracedCardLightWgsl } from '../../../bounce/tracedHitWgsl.ts'
 import { VIEW_RAY_WGSL } from '../../../deferred/worldAtWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../../direct/lightWgsl.ts'
 import { heightFogOverWgsl } from '../../../reflections/rayLightWgsl.ts'
-import { rayFogLayoutEntries, type RayFogBindings } from '../../../reflections/rayFog.ts'
+import { rayFogLayoutEntries, type RayFogBindings } from '../../../rays/view/rayFog.ts'
 import { toneReadEntries } from '../../../toneLutRead.ts'
 import { surfaceHitCardsLayoutEntries, type SurfaceHitBindings } from '../../hitWgsl.ts'
 import { VISUALIZE_MODE, isLayerMode, visualizeOutputOf } from '../../visualizeModes.ts'

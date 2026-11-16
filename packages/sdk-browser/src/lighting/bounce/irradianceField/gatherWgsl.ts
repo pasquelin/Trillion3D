@@ -27,7 +27,9 @@ import { CACHE_WORDS_WGSL } from '../cache/cacheWordsWgsl.ts'
 import { bounceBindingsWgsl } from '../gridWgsl.ts'
 import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { SP_REFLECTION } from '../screen/commonWgsl.ts'
-import { FIELD_MAP_BORDER } from './mapsWgsl.ts'
+
+/** The border all round a probe's irradiance and occlusion maps, so that a bilinear read at the edge needs nothing beyond them. */
+export const FIELD_MAP_BORDER = 1
 
 /** The formats the field's gather writes: the diffuse light and the rough specular of each pixel, a colour in three half floats and, in the fourth, whether the field answered (one) or the pixel lies past its levels (zero: the sky light is then the pixel's). */
 export const FIELD_GATHER_FORMAT = 'rgba16float' as const

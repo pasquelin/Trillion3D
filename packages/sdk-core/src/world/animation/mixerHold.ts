@@ -4,6 +4,7 @@
 // downstream moves. Decided again each frame from the current view; any change of the actions'
 // state, of the rig's parent or of the scene's structure writes the true pose.
 import type { Object3D } from '../object/object3d.ts'
+import { topOf } from '../object/hangsUnder.ts'
 import { placeInClip, type Clip } from './clip.ts'
 import { CLIP_AT, GOAL, handed } from './handOver.ts'
 import type { Action, Mixer } from './mixer.ts'
@@ -54,8 +55,7 @@ export function holdWalk(on: boolean) {
 
 /** The view registered for the scene `root` hangs under. */
 function viewOf(root: Object3D) {
-  let top = root
-  while (top.parent) top = top.parent
+  const top = topOf(root)
   if (!walking) return views.get(top)?.() ?? null
   const read = seen.get(top)
   if (read?.walk === walk) return read.view

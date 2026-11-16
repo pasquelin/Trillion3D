@@ -6,10 +6,11 @@ import { REFLECTION_SURFACES_WGSL } from '../../reflections/surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../../reflections/texelWgsl.ts'
 import { REFLECTION_TRACE_BINDINGS } from '../../reflections/trace/traceBindings.ts'
 import { reflectionsPending } from '../../reflections/gpu.ts'
+import { reflectionsRun } from '../../../modules/reflections/world/engine.ts'
 import {
   REFLECTION_LIGHT_VIEW_BINDING,
   REFLECTION_VIEW_BINDING,
-} from '../../reflections/viewLayout.ts'
+} from '../../rays/view/viewLayout.ts'
 import { gpuLineColor, gpuLineSink, type GpuLines } from './gpuLines.ts'
 
 /**
@@ -66,6 +67,62 @@ const kernel = autoKernel(
 /** The words the text of the view is written from: the result of the kernel as it was read back. */
 const NO_TEXT: readonly string[] = []
 
+/** What the reflection ray view keeps between images (`createReflectionTraces`). */
+interface ReflectionKept {
+  readonly query: GPUBuffer
+  readonly found: GPUBuffer
+  readonly reader: ReturnType<typeof createGpuPeriodicReadback>
+  readonly cursor: Float32Array<ArrayBuffer>
+}
+
+/** Appends the line of the ray under `cursorAt` (display pixels of a display of `size`) to `sink`; whether the reflections had an image traced to read. */
+function encodeReflectionTraces(
+  device: GPUDevice,
+  { query, found, reader, cursor }: ReflectionKept,
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  sink: GpuLines,
+  cursorAt: readonly [number, number],
+  size: readonly [number, number],
+) {
+  const reflection = rt.gpu.reflection
+  const deferred = rt.gpu.deferred
+  // The traced reflections module off, or an image staged that traced none — the level 'off', the
+  // trace's code or kernels not yet landed —, casts no ray: none to read, its grids not made.
+  if (!reflection || !deferred || reflectionsPending(reflection)) return false
+  if (!reflectionsRun(rt.context) || !reflection.frame.settings?.enabled) return false
+  cursor.set([cursorAt[0], cursorAt[1], size[0], size[1]])
+  device.queue.writeBuffer(query, 0, cursor)
+  const surfaces: (GPUBindingResource | undefined)[] = []
+  surfaces[B.raysRead] = reflection.traced.grids.rays
+  surfaces[AT.query] = { buffer: query }
+  surfaces[AT.fresh] = reflection.traced.grids.fresh
+  surfaces[AT.found] = { buffer: found }
+  surfaces[AT.lines] = { buffer: sink.lines }
+  surfaces[AT.count] = { buffer: sink.count }
+  const views: (GPUBindingResource | undefined)[] = []
+  views[REFLECTION_VIEW_BINDING] = { buffer: reflection.uniform }
+  views[REFLECTION_LIGHT_VIEW_BINDING] = { buffer: deferred.uniform }
+  sink.run(encoder, kernel(device), surfaces, 1, 1, views)
+  if (reader.due(rt.run.frame) && reader.copy(encoder, found, 0, FOUND_BYTES))
+    reader.sampled(rt.run.frame)
+  return true
+}
+
+/** The text of the view from the words read back (`NO_TEXT` before the first): the grid texel, then, where it casts a ray, the distance and the radiance. */
+function reflectionTraceText(
+  reader: ReflectionKept['reader'],
+  words: Float32Array,
+): readonly string[] {
+  if (!reader.ready || words[2] === 0) return NO_TEXT
+  const lines = [`Pixel: ${words[0]} ${words[1]}`]
+  if (words[2] === 2) {
+    lines.push(`Distance: ${words[3]!.toFixed(3)}`)
+    lines.push(`Radiance: ${[4, 5, 6].map((at) => words[at]!.toFixed(3)).join(' ')}`)
+  }
+  return lines
+}
+
 /** What the reflection ray view keeps between images: the cursor's uniform, the kernel's result and its readback, made at the first image the view is shown. */
 export function createReflectionTraces(device: GPUDevice) {
   const query = device.createBuffer({
@@ -84,46 +141,18 @@ export function createReflectionTraces(device: GPUDevice) {
     { label: 'Trillion3D debug reflection trace readback', bytes: FOUND_BYTES, eager: true },
     (mapped) => words.set(new Float32Array(mapped, 0, words.length)),
   )
-  const cursor = new Float32Array(4)
+  const kept: ReflectionKept = { query, found, reader, cursor: new Float32Array(4) }
   return {
-    /** Appends the line of the ray under `cursor` (display pixels of a display of `size`) to `sink`; whether the reflections had an image traced to read. */
-    encode(
+    /** Appends the line of the ray under the cursor to `sink` (`encodeReflectionTraces`). */
+    encode: (
       rt: WebgpuPagesRuntime,
       encoder: GPUCommandEncoder,
       sink: GpuLines,
       cursorAt: readonly [number, number],
       size: readonly [number, number],
-    ) {
-      const reflection = rt.gpu.reflection
-      const deferred = rt.gpu.deferred
-      if (!reflection || !deferred || reflectionsPending(reflection)) return false
-      cursor.set([cursorAt[0], cursorAt[1], size[0], size[1]])
-      device.queue.writeBuffer(query, 0, cursor)
-      const surfaces: (GPUBindingResource | undefined)[] = []
-      surfaces[B.raysRead] = reflection.grids.rays
-      surfaces[AT.query] = { buffer: query }
-      surfaces[AT.fresh] = reflection.grids.fresh
-      surfaces[AT.found] = { buffer: found }
-      surfaces[AT.lines] = { buffer: sink.lines }
-      surfaces[AT.count] = { buffer: sink.count }
-      const views: (GPUBindingResource | undefined)[] = []
-      views[REFLECTION_VIEW_BINDING] = { buffer: reflection.uniform }
-      views[REFLECTION_LIGHT_VIEW_BINDING] = { buffer: deferred.uniform }
-      sink.run(encoder, kernel(device), surfaces, 1, 1, views)
-      if (reader.due(rt.run.frame) && reader.copy(encoder, found, 0, FOUND_BYTES))
-        reader.sampled(rt.run.frame)
-      return true
-    },
-    /** The text of the view, from the result as last read back (`NO_TEXT` before the first): the grid texel, then, where it casts a ray, the distance and the radiance. */
-    text(): readonly string[] {
-      if (!reader.ready || words[2] === 0) return NO_TEXT
-      const lines = [`Pixel: ${words[0]} ${words[1]}`]
-      if (words[2] === 2) {
-        lines.push(`Distance: ${words[3]!.toFixed(3)}`)
-        lines.push(`Radiance: ${[4, 5, 6].map((at) => words[at]!.toFixed(3)).join(' ')}`)
-      }
-      return lines
-    },
+    ) => encodeReflectionTraces(device, kept, rt, encoder, sink, cursorAt, size),
+    /** The text of the view, from the result as last read back (`reflectionTraceText`). */
+    text: (): readonly string[] => reflectionTraceText(reader, words),
     /** After the image's submit: the readback's copy maps. */
     submitted: () => reader.submitted(),
     dispose() {

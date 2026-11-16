@@ -5,14 +5,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { QUALITY_GROUPS } from '../../../packages/sdk-core/src/runtime/renderSettings.ts'
-import {
-  DrawnSizes,
-  qualityAsked,
-  qualityGroups,
-  qualityLevels,
-  qualityOptions,
-  resolvedRun,
-} from './benchQuality.ts'
+import { qualityGroups, qualityOptions } from '../page/pageQuality.ts'
+import { DrawnSizes, qualityAsked, qualityLevels, resolvedRun } from './benchQuality.ts'
 
 test('a segment says the quality, the scale and the internal sizes the page resolved, the most drawn size first', () => {
   const sizes = new DrawnSizes()

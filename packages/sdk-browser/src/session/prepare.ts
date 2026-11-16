@@ -20,6 +20,7 @@ import type { ExplorerSession } from './session.ts'
 import { standServed } from '../geometry/streaming/served.ts'
 import type { ViewCamera } from '../camera/world.ts'
 import type { SceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
+import { drawnGraphs, graphsArriving } from '../materials/graph/graphCompiler.ts'
 
 /** What a session owns as it opens, released by whoever ends it: by its failure path before the
  *  runtime exists (`explorer.ts`), by the runtime's disposal after. */
@@ -161,6 +162,9 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
   // name before anything is read for it.
   const { capabilities, gpuDevice } = await probeExplorerCapabilities(session)
   resources.gpuDevice = gpuDevice
+  // The material graph's compiler loads beside the scene where the scene handed in wears a graph
+  // (`drawnGraphs`), once a device is granted: a browser refused downloads none of it.
+  void graphsArriving(drawnGraphs(inputs.scene?.draws ?? []))
   // The WebGPU page raster on the device granted above: its renderer, its own chunk (#1353), and
   // the SDK module load beside the scene; a page's own factory carries its code (`loadEngineCode`).
   const factory = options.engine ?? webgpuEngine

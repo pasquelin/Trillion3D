@@ -3,14 +3,18 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { patchSightWgsl, SIGHT_GONE, SIGHT_HIDDEN } from '../../tessellation/sightWgsl.ts'
+import {
+  patchSightWgsl,
+  SIGHT_GONE,
+  SIGHT_HIDDEN,
+} from '../../../modules/displacement/kit.fixture.ts'
 import { OCCLUSION_MAIN, OCCLUSION_NONE, OCCLUSION_POST } from '../../tessellation/contract.ts'
 
 /** What `patchSight` answers for a box the view sees. */
 const SIGHT_SEEN = 1
 
 // The patches of a displaced surface are judged by the view as the cut judges a box
-// (`patchSight`, `../../tessellation/sightWgsl.ts`): the frustum, the clip plane, the pixel centres its
+// (`patchSight`, `../../../modules/displacement/sightWgsl.ts`): the frustum, the clip plane, the pixel centres its
 // rectangle covers, then the pyramid — the previous image's in the main pass, which only hides, this
 // image's in the post pass, which drops.
 test('a patch is gone from the image, seen, or hidden by the pyramid of the pass that judges it', () => {

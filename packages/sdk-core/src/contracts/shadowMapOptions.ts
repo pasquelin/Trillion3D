@@ -1138,7 +1138,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * (`vsm/layoutBytes.ts:vsmPoolPagesBound`). A light traces at most `SHADOW_RAY_COUNT_MAX` (16) rays.
  *
  * The last eleven are the gates a local light's shadow passes (`vsm/localGate.ts`) and its distant
- * mode (`vsm/distantLights.ts`). A point or rectangle light takes a shadow only where
+ * mode (`modules/shadows/vsm/distantLights.ts`). A point or rectangle light takes a shadow only where
  * `shadowPointLightShadows` and `shadowPointLightCubemaps` are on; a light takes one while its
  * resolution — its radius on the screen, times its kind's texels per pixel, times its own
  * `shadowResolutionScale` (held to `shadowMaxResolution` less the map's border) — is past
@@ -1149,7 +1149,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * none) is distant: its map is the last mip alone, drawn once and kept, updated
  * `shadowMaxDistantUpdatePerFrame` lights a frame, the oldest first (-1 all of them, 0 none).
  *
- * `shadowQuality` is the one gate every light passes, the sun's included (`vsm/frame/vsmFarShadow.ts`,
+ * `shadowQuality` is the one gate every light passes, the sun's included (`vsm/frame/vsmMapSettings.ts`,
  * `shadowsOn`): at 0 no light takes a shadow — no map, no page, no trace, no pool made, the lit
  * programs without their shadow code —, at 1 to 5 every light takes the same one, these maps having
  * a single method. The first quality level writes 0, the second 3, the third and the fifth 5.

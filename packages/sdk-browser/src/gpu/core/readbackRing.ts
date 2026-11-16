@@ -1,5 +1,6 @@
 import { releaseAll } from '../../../../sdk-core/src/runtime/releasable.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { retire } from './frameRetire.ts'
 
 /** `GPUMapMode.READ`, or its value where a test device leaves the enum empty. */
 const mapRead = () => (globalThis as { GPUMapMode?: { READ: number } }).GPUMapMode?.READ ?? 1
@@ -260,9 +261,14 @@ async function mapThenRead<T>(
  * alone. With `chain`, a caller whose reads land in order is handed each read (`chain(read, tag)`)
  * to run behind its own work: the buffer is mapped only then, the read awaited there, and a mapping
  * refused rejects with `ReadbackRefused`.
+ *
+ * `destroy` gives every buffer back: a buffer taken whose copy waits for its encoder's submit — an
+ * image held open for its display window — is retired on `device` (`retire`), destroyed once that
+ * encoder settles; the others at once. `device` is a session's device, its handle or a face of
+ * one (`deviceFace`): the retire list files a buffer under the device behind each.
  */
 export function createReadbackRing<T = number>(
-  device: Pick<GPUDevice, 'createBuffer'>,
+  device: GPUDevice,
   options: RingOptions<T>,
   read: (mapped: ArrayBuffer, staging: GPUBuffer, tag: T) => void,
 ): ReadbackRing<T> {
@@ -303,7 +309,9 @@ export function createReadbackRing<T = number>(
       state.flying > 0 ? new Promise<void>((resolve) => waiting.push(resolve)) : SETTLED,
     destroy() {
       state.destroyed = true
-      for (const staging of all) staging.buffer.destroy()
+      for (const staging of all)
+        if (pending.includes(staging)) retire(device, staging.buffer)
+        else staging.buffer.destroy()
       all.length = free.length = pending.length = ring.bytes = 0
     },
   }

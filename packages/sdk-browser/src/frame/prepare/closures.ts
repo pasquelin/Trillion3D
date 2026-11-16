@@ -5,6 +5,7 @@ import { closuresHeld } from '../../materials/surface/surfaceOutputs.ts'
 import { swapSurfaces } from '../backend/state/gpu.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { families } from '../../session/host/families.ts'
 
 /** What the closures per pixel are worked out from, and the result: the census read, the settings, and the most closures a pixel keeps. */
 export interface ClosureState {
@@ -12,6 +13,9 @@ export interface ClosureState {
   census: number
   /** The sum of the shapes of the graphs the most was counted for: a graph whose closure tree changed moves it, the census not having moved. */
   shapes: number
+  /** Whether the material graph's compiler had arrived when the most was counted: before, a graph has no program and counts one closure
+   *  (`programOf`), so its arrival counts it again, the census not having moved. */
+  compiler: boolean
   /** The image and the census revision the shapes were summed for: the sum is taken once an image, whatever the number of readers. */
   summed: { frame: number; revision: number; shapes: number }
   /** The limit the programs were last compiled for (`applied`: none before the first frame) and the setting the most was worked out from. */
@@ -34,6 +38,7 @@ const stateOf = (rt: WebgpuPagesRuntime): ClosureState =>
   (rt.vis.closures ??= {
     census: -1,
     shapes: 0,
+    compiler: false,
     summed: { frame: -1, revision: -1, shapes: 0 },
     applied: undefined,
     limit: 0,
@@ -63,14 +68,16 @@ export function followClosureLimit(rt: WebgpuPagesRuntime) {
 
 /**
  * The most closures a pixel of the drawn view keeps: the most any surface the scene wears has (the census of the worn surfaces, whose
- * programs say their count), read again only when the census was taken again, a graph's shape moved (a closure tree set again) or a setting moved; then held to the project's closures per
+ * programs say their count), read again only when the census was taken again, a graph's shape moved (a closure tree set again), the
+ * material graph's compiler arrived or a setting moved; then held to the project's closures per
  * pixel, or that alone where the count is not taken from the materials.
  */
 export function viewClosureMax(rt: WebgpuPagesRuntime) {
   const { limit, countFromMaterial } = closuresOf(rt),
     state = stateOf(rt),
     census = rt.vis.shadeCensus,
-    revision = census?.revision ?? -1
+    revision = census?.revision ?? -1,
+    compiler = families.materialGraph.arrived
   const { summed } = state
   if (summed.frame !== rt.run.frame || summed.revision !== revision) {
     let sum = 0
@@ -82,6 +89,7 @@ export function viewClosureMax(rt: WebgpuPagesRuntime) {
   if (
     state.census !== revision ||
     state.shapes !== summed.shapes ||
+    state.compiler !== compiler ||
     state.limit !== limit ||
     state.countFromMaterial !== countFromMaterial
   ) {
@@ -93,6 +101,7 @@ export function viewClosureMax(rt: WebgpuPagesRuntime) {
     Object.assign(state, {
       census: revision,
       shapes: summed.shapes,
+      compiler,
       limit,
       countFromMaterial,
       most,

@@ -5,13 +5,17 @@ import { LOBES_DECODE_WGSL } from '../direct/lobesWgsl.ts'
 import { LOBE_AXIS_WGSL, lobeRoughness } from '../lobeAxisWgsl.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
 import { REFLECTION_TRACE_BINDINGS as B } from './trace/traceBindings.ts'
-import { REFLECTION_GROUP, reflectionBindingsWgsl, reflectionFrontWgsl } from './viewLayout.ts'
+import {
+  REFLECTION_GROUP,
+  reflectionBindingsWgsl,
+  reflectionFrontWgsl,
+} from '../rays/view/viewLayout.ts'
 import { REFLECTION_CONSTANTS_WGSL } from './constantsWgsl.ts'
 import { REFLECTION_RAY_FORMAT } from './grids.ts'
 
 /**
- * THE SURFACE THE REFLECTIONS READ, one reading for every kernel (`trace/trace.ts`): a group binds one of
- * each pixel's two surfaces (`trace/traceEncode.ts`) — the opaque one's targets, or the transparents' front
+ * THE SURFACE THE REFLECTIONS READ, one reading for every kernel (`../../modules/reflections/trace/trace.ts`): a group binds one of
+ * each pixel's two surfaces (`../../modules/reflections/trace/traceEncode.ts`) — the opaque one's targets, or the transparents' front
  * one's (`frontLayer.ts`) — and its flags, normal and roughness and lobes are read from it alike. Only
  * the depth differs: `layer` 0 is the opaque one the Hi-Z holds, 1 the front pass's own; every kernel
  * passes its layer as a constant. `reflectionGridSize`: the grid's extent over the drawn size
@@ -24,7 +28,7 @@ import { REFLECTION_RAY_FORMAT } from './grids.ts'
  * cell in its 2 × 2 group plus the frame index, modulo four, picks one of the four rooks — every image the four texels
  * of a group stand for four rows and four columns. `reflectionPickedPixel`: the pixel a grid texel stands for this image — its
  * block's jitter pixel, held to the viewport, a block cut by the viewport's edge still standing for a pixel inside it —, which the ray
- * generation (`generateRays`, `trace/trace.ts`) casts from and the resolve finds again. The texel's ray is `surfaceRays`'s texels
+ * generation (`generateRays`, `../../modules/reflections/trace/trace.ts`) casts from and the resolve finds again. The texel's ray is `surfaceRays`'s texels
  * (`REFLECTION_RAY_DEPTH`, `REFLECTION_RAY_DIRECTION`, `REFLECTION_RAY_CONE`, `REFLECTION_RAY_DISTANCE`), which the ray generation writes as storage and every
  * kernel after it reads, the resolve sampled (`surfaceRaysRead`): the depth of the picked pixel, negative where the texel casts no ray
  * (`reflectionRayTraces`), and the ray's direction and its cone angle, the inverse of its pdf, negative for a pixel of a first-person

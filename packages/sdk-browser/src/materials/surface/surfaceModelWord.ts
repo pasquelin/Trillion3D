@@ -143,7 +143,7 @@ export const subsurfaceOpacityOfModel = wgslFn(
 
 /** The record's model word holds, from here, eight bits more: the number of the material's subsurface profile
  *  (`VisMaterial.subsurfaceProfile`, the row of the profile table, 0 the default skin's), which the surface pass leaves in the data of a
- *  pixel of the subsurface-profile and eye models (`../../lighting/subsurface/litHook.ts`); on a toon material the row of its toon profile
+ *  pixel of the subsurface-profile and eye models (`../../lighting/subsurfaceProfile/litHook.ts`); on a toon material the row of its toon profile
  *  (`../../lighting/toon/registry.ts`, 0 the default profile), left in the data of its pixels. */
 export const SUBSURFACE_PROFILE_MODEL_SHIFT = MODEL_WORD.subsurfaceProfile.shift
 export const subsurfaceProfileOfModel = wgslFn(

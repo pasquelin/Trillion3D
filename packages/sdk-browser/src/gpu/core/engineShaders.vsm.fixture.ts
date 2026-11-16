@@ -1,29 +1,48 @@
+import { CASTER_COLOR_WGSL } from '../../lighting/shadows/vsm/debug/casterColorWgsl.ts'
 import {
+  ACCUMULATE_WGSL,
+  CAST_ARGS_WGSL,
+  castInvalidationWgsl,
+  FROXEL_ARGS_WGSL,
+  froxelBuildWgsl,
+  VSM_RENDER_ARGS_WGSL,
+  VSM_THROTTLE_CLEAR_WGSL,
+  VSM_THROTTLE_PROCESS_WGSL,
+  VSM_THROTTLE_UPDATE_WGSL,
+  VSM_VIEW_PROGRAM,
+  vsmAtlasBinWgsl,
   vsmAtlasCopyInWgsl,
   vsmAtlasCopyOutWgsl,
-} from '../../lighting/shadows/classic/atlas/atlasCopyWgsl.ts'
-import { vsmAtlasBinWgsl } from '../../lighting/shadows/classic/atlas/atlasBinWgsl.ts'
-import { ACCUMULATE_WGSL } from '../../lighting/shadows/vsm/statsAccumulateWgsl.ts'
-import { CASTER_COLOR_WGSL } from '../../lighting/shadows/vsm/debug/casterColorWgsl.ts'
-import { VSM_VIEW_PROGRAM } from '../../lighting/shadows/vsm/debug/visualizeViewWgsl.ts'
-import { vsmAtlasRasterWgsl } from '../../lighting/shadows/classic/atlas/atlasRasterWgsl.ts'
-import { clipmapVirtualSpaceWgsl } from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
-import {
+  vsmAtlasRasterWgsl,
+  vsmBuildPyramidTopWgsl,
+  vsmBuildPyramidWgsl,
+  vsmDenoiseMarkWgsl,
+  vsmDenoiseTilesWgsl,
+  vsmDenoiseWgsl,
+  vsmDescentWgsl,
+  vsmFilterableKernels,
+  vsmFroxelPageMarkingWgsl,
+  vsmLocalsProjectionWgsl,
+  vsmPageManagementKernels,
+  vsmPenumbraWgsl,
+  vsmPerLightProjectionWgsl,
+  vsmPhysicalPageKernels,
+  vsmRenderBinWgsl,
+  vsmRenderCandidatesWgsl,
+  vsmRenderCastersDoneWgsl,
+  vsmRenderCullWgsl,
+  vsmRenderRasterWgsl,
+  vsmRenderSoftwareWgsl,
+  vsmRenderViewsWgsl,
+  vsmRenderVoxelWgsl,
+  vsmSelectPyramidWgsl,
+  vsmSunsProjectionWgsl,
   vsmVisualizeLocalsWgsl,
   vsmVisualizePerLightWgsl,
   vsmVisualizeSunsWgsl,
-} from '../../lighting/shadows/vsm/projection/visualizeWgsl.ts'
-import { vsmDenoiseWgsl } from '../../lighting/shadows/vsm/denoise/denoiseWgsl.ts'
-import { vsmPenumbraWgsl } from '../../lighting/shadows/vsm/denoise/penumbraWgsl.ts'
-import {
-  vsmDenoiseMarkWgsl,
-  vsmDenoiseTilesWgsl,
-} from '../../lighting/shadows/vsm/denoise/denoiseTilesWgsl.ts'
+} from '../../modules/shadows/kit.fixture.ts'
+import { clipmapVirtualSpaceWgsl } from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
 import { maskGraphSets } from './engineShaders.mask.fixture.ts'
-import {
-  CAST_ARGS_WGSL,
-  castInvalidationWgsl,
-} from '../../lighting/shadows/vsm/invalidation/castInvalidationWgsl.ts'
 import {
   vsmMarkingClears,
   vsmResetPageTableWgsl,
@@ -33,53 +52,18 @@ import {
   vsmCoarseMarkingWgsl,
   vsmDenseMarkingWgsl,
 } from '../../lighting/shadows/vsm/markingWgsl.ts'
-import { vsmFilterableKernels } from '../../lighting/shadows/vsm/filterableWgsl.ts'
-import { vsmPageManagementKernels } from '../../lighting/shadows/vsm/pageManagementWgsl.ts'
-import { vsmPhysicalPageKernels } from '../../lighting/shadows/vsm/physicalPagesWgsl.ts'
-import {
-  vsmLocalsProjectionWgsl,
-  vsmSunsProjectionWgsl,
-} from '../../lighting/shadows/vsm/projection/projectionWgsl.ts'
-import { vsmRenderCullWgsl } from '../../lighting/shadows/vsm/render/renderCullWgsl.ts'
-import { vsmRenderViewsWgsl } from '../../lighting/shadows/vsm/render/renderViewsWgsl.ts'
-import { VSM_RENDER_ARGS_WGSL } from '../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
-import {
-  vsmRenderCandidatesWgsl,
-  vsmRenderCastersDoneWgsl,
-} from '../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
-import { vsmRenderBinWgsl } from '../../lighting/shadows/vsm/render/renderBinWgsl.ts'
-import { vsmRenderRasterWgsl } from '../../lighting/shadows/vsm/render/renderRasterWgsl.ts'
-import { vsmRenderVoxelWgsl } from '../../lighting/shadows/vsm/render/renderVoxelWgsl.ts'
-import { vsmRenderSoftwareWgsl } from '../../lighting/shadows/vsm/render/renderSoftwareWgsl.ts'
-import { vsmDescentWgsl } from '../../lighting/shadows/vsm/traversal/traversalWgsl.ts'
 import {
   vsmTessArgsSource,
   vsmTessSource,
-} from '../../lighting/shadows/vsm/tessellation/shadowKernelsWgsl.ts'
-import { vsmTessDiceWgsl } from '../../lighting/shadows/vsm/tessellation/shadowDiceWgsl.ts'
-import { vsmWindowFillSource } from '../../lighting/shadows/vsm/tessellation/shadowWindowWgsl.ts'
-import { vsmPerLightProjectionWgsl } from '../../lighting/shadows/vsm/projection/perLightProjectionWgsl.ts'
+  vsmTessDiceWgsl,
+  vsmWindowFillSource,
+} from '../../modules/displacement/kit.fixture.ts'
 import { vsmPruneLightGridWgsl } from '../../lighting/shadows/vsm/projection/lightGridWgsl.ts'
 import { vsmLayout } from '../../lighting/shadows/vsm/layout.ts'
-import {
-  vsmBuildPyramidTopWgsl,
-  vsmBuildPyramidWgsl,
-  vsmSelectPyramidWgsl,
-} from '../../lighting/shadows/vsm/occlusion/occlusionWgsl.ts'
 import { CAST_DIFF_WGSL } from '../../lighting/shadows/casters/castDiffWgsl.ts'
-import {
-  FROXEL_ARGS_WGSL,
-  froxelBuildWgsl,
-} from '../../lighting/shadows/vsm/froxel/froxelBuildWgsl.ts'
-import { vsmFroxelPageMarkingWgsl } from '../../lighting/shadows/vsm/froxel/froxelMarkWgsl.ts'
-import {
-  VSM_THROTTLE_CLEAR_WGSL,
-  VSM_THROTTLE_PROCESS_WGSL,
-  VSM_THROTTLE_UPDATE_WGSL,
-} from '../../lighting/shadows/vsm/throttleWgsl.ts'
 
 /** Every virtual shadow map module, for the layout the engine makes for one sun
- *  (`../../lighting/shadows/vsm/frame/vsmEncode.ts`) at WebGPU's default binding size: the projection
+ *  (`../../modules/shadows/vsm/frame/vsmEncode.ts`) at WebGPU's default binding size: the projection
  *  (one module, its kinds specialised by `VSM_TRACE_KINDS`), the page management with and without
  *  its counters. */
 export function vsmVariants() {

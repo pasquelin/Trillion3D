@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PreparedSceneTables } from '../../../../../sdk-core/src/scene/core/tableContracts.ts'
-import { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
+import { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'

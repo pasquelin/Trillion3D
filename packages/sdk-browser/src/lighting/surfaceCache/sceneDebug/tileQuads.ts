@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
-import type { ScreenProbeResources } from '../../bounce/screen/resources.ts'
+import type { ScreenProbeResources } from '../../../modules/bounce/engine.ts'
 import {
   INTEGRATE_TILE_COUNTS_AT,
   INTEGRATE_TILE_MODE_COUNT,

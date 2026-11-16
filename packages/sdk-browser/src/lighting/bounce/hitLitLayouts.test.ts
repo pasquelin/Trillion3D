@@ -1,4 +1,5 @@
 // Every pass of the hit lighting (the reflections', the screen probes' and the radiance cache's) binds what its text declares: each @group/@binding the text reaches is in the pass's layout, of the kind, type, format and visibility it reads.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -11,8 +12,8 @@ import {
   reflectionHitLayout,
   reflectionLayout,
   reflectionSceneLayout,
-} from '../reflections/reflectionPipelines.ts'
-import { reflectionTraceShader } from '../reflections/trace/trace.ts'
+} from '../rays/view/layouts.ts'
+import { reflectionTraceShader } from '../../modules/reflections/kit.fixture.ts'
 import {
   hardwareFinishLayout,
   hardwareFinishSceneLayout,
@@ -26,38 +27,30 @@ import {
   litSortArgsLayout,
   litSortLayout,
 } from '../reflections/hitLighting/kernels.ts'
-import { litCompactProgram } from '../reflections/hitLighting/litWgsl.ts'
-import { SORT_TRACES_WGSL } from '../reflections/translucency/sortWgsl.ts'
-import { cacheTracedProgramOf } from './cache/cacheTraceWgsl.ts'
-import { cacheTracedLayouts } from './cache/cacheBindings.ts'
-import {
-  cacheLitCompactProgram,
-  cacheLitDirectProgram,
-  cacheLitFinishProgram,
-} from './cache/cacheHitLitWgsl.ts'
 import {
   cacheLitCompactLayout,
+  cacheLitCompactProgram,
   cacheLitDirectLayout,
+  cacheLitDirectProgram,
   cacheLitFinishLayout,
+  cacheLitFinishProgram,
   cacheLitSceneLayout,
-} from './cache/cacheHitLitKernels.ts'
-import {
+  cacheTracedLayouts,
+  cacheTracedProgramOf,
+  probeLitCompactLayout,
+  probeLitCompactProgram,
+  probeLitDirectLayout,
+  probeLitDirectProgram,
+  probeLitFinishKey,
+  probeLitFinishLayout,
+  probeLitFinishProgram,
+  probeLitSceneLayout,
   traceTracedEntries,
   traceTracedSceneEntries,
   traceTracedShader,
-} from './screen/traceTracedWgsl.ts'
-import {
-  probeLitCompactProgram,
-  probeLitDirectProgram,
-  probeLitFinishProgram,
-} from './screen/hitLitWgsl.ts'
-import {
-  probeLitCompactLayout,
-  probeLitDirectLayout,
-  probeLitFinishKey,
-  probeLitFinishLayout,
-  probeLitSceneLayout,
-} from './screen/hitLitKernels.ts'
+} from '../../modules/bounce/kit.fixture.ts'
+import { litCompactProgram } from '../reflections/hitLighting/litWgsl.ts'
+import { SORT_TRACES_WGSL } from '../reflections/translucency/sortWgsl.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const LIGHTS: LightAtlasFormat[] = ['r32uint', 'rg11b10ufloat', 'rgba16float', 'rgba32float']

@@ -1,4 +1,4 @@
-import { cookedSoftSource, type SoftSource } from '../../deformation/softSource.ts'
+import { cookedSoftSource, type SoftSource } from '../../modules/deformation/soft/engine.ts'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'

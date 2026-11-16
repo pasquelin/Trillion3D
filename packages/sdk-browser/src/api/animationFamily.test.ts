@@ -1,7 +1,7 @@
 // The page's `animation` family: the clips and mixers, and the graph whose code arrives on first use.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { animation as clips } from '../../../sdk-core/src/world/animation/family.ts'
+import { animation as clips } from '../../../sdk-core/src/world/animation/engine.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../session/host/families.ts'
 import { animation } from './animationFamily.ts'

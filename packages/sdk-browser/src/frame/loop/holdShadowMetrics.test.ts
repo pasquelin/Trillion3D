@@ -7,7 +7,7 @@ import { metricsOf } from '../io/metrics.ts'
 import { drawFinalImage } from './hold.fixture.ts'
 import { heldFrame } from './holdMetrics.fixture.ts'
 import { VSM_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
-import { VSM_PROJECTION_PASS } from '../../lighting/shadows/vsm/projection/projectionPipelines.ts'
+import { VSM_PROJECTION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 test('a cut page waiting for its bytes forbids holding the frame', () => {
   const { rt, device } = heldFrame()

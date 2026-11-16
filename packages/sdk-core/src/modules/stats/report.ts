@@ -118,7 +118,8 @@ interface StatsSummary {
   readonly gpuNowMs: number | null
   /** The mean main-thread time of a frame over the window. */
   readonly cpuMs: number | null
-  /** The mean interval less the busier processor's mean: time waiting for the next refresh, so
+  /** The mean interval less the busier processor's mean: a difference, never a measured wait — it
+   *  holds the wait for the next refresh and any device work between images —, so
    *  `frameMs` = max(`cpuMs`, `gpuMs`) + `waitMs` (`FrameWindow.waitMs`). */
   readonly waitMs: number | null
   /** What the processor that holds the frame must give up for one refresh fewer, and the rate

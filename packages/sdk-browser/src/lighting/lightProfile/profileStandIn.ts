@@ -2,7 +2,7 @@ import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { arrayView } from '../../gpu/core/textureViews.ts'
-import { PROFILE_ATLAS_FORMAT } from './profileAtlas.ts'
+import { PROFILE_ATLAS_FORMAT } from '../../modules/lightProfiles/atlas/engine.ts'
 import type { LightProfileResources } from './profileBindings.ts'
 import { rectAtlasStandIn } from '../rectLightAtlas/bindings.ts'
 

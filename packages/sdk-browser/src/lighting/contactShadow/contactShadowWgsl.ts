@@ -69,7 +69,7 @@ export interface ContactBendBindings {
   readonly ranks: number
 }
 /**
- * THE SCREEN-SPACE SHADOW A LIGHT'S MARCH LEFT (`contactShadowMethod` 1, `bendPass.ts`), read at the pixel in place of the stochastic ray: a
+ * THE SCREEN-SPACE SHADOW A LIGHT'S MARCH LEFT (`contactShadowMethod` 1, `../../modules/shadows/contactShadow/bendPass.ts`), read at the pixel in place of the stochastic ray: a
  * texture array of group 0 and the uniform of the ranks of its layers (a layer for each light marched, `ContactBendBindings`), 1 where lit. A light's layer is
  * found by its rank before its term (\`contactBendSet\`); \`contactBendLayer\` is −1 where the light has none — the image marched none (the texture is one texel,
  * a stand-in), or not this light — and the light then casts its stochastic ray.

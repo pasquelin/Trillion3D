@@ -8,10 +8,7 @@ import {
   BLEND_SHADOW_EDGES_BINDING,
   atlasLayoutEntries,
 } from './bindLayout.ts'
-import {
-  cloudFogLayoutEntries,
-  type CloudFogSet,
-} from '../../modules/sky/clouds/translucentRead.ts'
+import { cloudFogLayoutEntries, type CloudFogSet } from '../../modules/sky/read/engine.ts'
 import {
   cloudShadowLayoutEntries,
   type CloudShadeSet,

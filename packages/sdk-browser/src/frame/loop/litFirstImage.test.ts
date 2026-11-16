@@ -142,19 +142,18 @@ test('a pipeline the device refuses off the thread is a refusal, not a throw', a
   await assert.rejects(validated(device, async () => Promise.reject(new Error('other'))))
 })
 
-// A transparent's unlit colour, its emission added, goes out pre-exposed through the blend stage's one
-// tail (`blendShownOut`), which holds out a held-out object and lays the colour through the display route.
 test('the unlit view keeps what a surface emits, opaque and transparent alike', () => {
   assert.match(
     UNLIT_LIGHTING_SHADER,
     /colours,coord,0,0\)\.rgb\+surfaceEmissiveAo\(coord,flag\)\.rgb/,
   )
+  // The layer's light, its emission added, is laid pre-exposed through the display layers' route.
   assert.match(
     BLEND_SHADER,
     /\}else\{rgb\+=s\.emissive;\}[^]*?return blendShownOut\(in,s,vec4f\(preExposedClipped\(rgb\),alpha\),unlit,masked\);/,
   )
   assert.match(
     BLEND_SHADER,
-    /fn blendShownOut\([^)]*\)->BlendOut\{\s*let hdr=select\(shown\.rgb,vec3f\(0\.0\),holdoutPrimitive\(in\)\);\s*let r=displayRoute\(hdr,/,
+    /fn blendShownOut\([^]*?let hdr=select\(shown\.rgb,vec3f\(0\.0\),holdoutPrimitive\(in\)\);\s*let r=displayRoute\(hdr,/,
   )
 })

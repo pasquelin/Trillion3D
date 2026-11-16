@@ -15,7 +15,7 @@ import { Camera } from '../../packages/sdk-core/src/world/camera/camera.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../../packages/sdk-core/src/physics/index.ts'
 import { Object3D } from '../../packages/sdk-core/src/world/object/object3d.ts'
 import { WorldClock } from '../../packages/sdk-browser/src/session/world/frames/worldClock.ts'
-import { WorldListener } from '../../packages/sdk-browser/src/audio/listener.ts'
+import { WorldListener } from '../../packages/sdk-browser/src/modules/audio/engine.ts'
 import { checkTarget } from '../../packages/sdk-browser/src/session/world/controls/armChecks.ts'
 import { controlSettingAccessors } from '../../packages/sdk-browser/src/session/world/controls/controlsAccessors.ts'
 import {

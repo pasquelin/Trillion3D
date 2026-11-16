@@ -14,10 +14,7 @@ import { fresnelSchlick, ndotvClamped, slabF90 } from '../../../../math/src/wgsl
 import { clipToFramebuffer } from '../../../../math/src/wgsl/projection.ts'
 import { WORLD_AT_WGSL } from '../../lighting/deferred/worldAtWgsl.ts'
 import { hizDepthWgsl } from '../../visibility/hiz/gpu/pyramidTexture.ts'
-import {
-  REFLECTION_DEPTH_BINDING,
-  REFLECTION_GROUP,
-} from '../../lighting/reflections/viewLayout.ts'
+import { REFLECTION_DEPTH_BINDING, REFLECTION_GROUP } from '../../lighting/rays/view/viewLayout.ts'
 
 /**
  * Where a layer's volume ends: the opaque scene behind the point `P` of the layer, measured across it (along its normal `N`), from

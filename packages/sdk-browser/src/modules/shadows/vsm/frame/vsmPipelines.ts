@@ -1,0 +1,370 @@
+// The shadow maps' pipelines: those the preparation makes for the scene's first set, those the
+// code's ask makes after a session's first image, and those a frame of the plan (`vsmPlan.ts`)
+// waits for or swaps in over a set's layout.
+import { prepareDenoise } from '../denoise/denoisePass.ts'
+import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
+import { vsmMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
+import {
+  shadowsAsked,
+  shadowsOn,
+  tracesTranslucent,
+} from '../../../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { vsmSunLevels, type VsmMapSettings } from '../../../../lighting/shadows/vsm/mapSettings.ts'
+import { vsmCountersOn } from './engineVsm.ts'
+import { vsmSunOccluders } from '../../../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
+import { vsmCastPipes } from '../invalidation/castStale.ts'
+import { vsmMarkingPipes } from '../markingPass.ts'
+import { vsmPageManagementPipes } from '../pageManagementPass.ts'
+import { vsmOcclusionPipes } from '../occlusion/occlusionPass.ts'
+import {
+  vsmRasterPipe,
+  vsmRenderComputePipes,
+  vsmRenderCullPipes,
+  vsmSoftwarePipes,
+} from '../render/renderPipes.ts'
+import { vsmDescentPipes } from '../traversal/traversalPass.ts'
+import { vsmThrottleStages } from '../throttle.ts'
+import { vsmCountsClusters, vsmThrottled } from '../../../../lighting/shadows/vsm/throttleRules.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import {
+  type CompiledTiers,
+  vsmRenderTiersDrawn,
+  vsmViewsLaid,
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
+import { voxelsPresent } from '../../../../visibility/passes/slotWalk.ts'
+import { chainReady, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import { marksWater, viewMarkingOf } from './vsmFrontLayer.ts'
+import { vsmProjectionStages } from '../projection/projectionPipelines.ts'
+import { onePassMaskFormat } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
+import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import {
+  castingLights,
+  frameLights,
+} from '../../../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
+import {
+  vsmFirstSetLayout,
+  vsmReserveSetLayout,
+} from '../../../../lighting/shadows/vsm/frame/vsmBeside.ts'
+import { castDiffStages } from '../../../../lighting/shadows/casters/castDiff.ts'
+import { casterDecode } from '../../../../lighting/shadows/casters/casterFeed.ts'
+import { compileOf } from '../../../../lighting/shadows/vsm/passKit.ts'
+import { atlasStages, atlasTiers } from '../../classic/atlas/atlasRaster.ts'
+import { compiledOrSwapped } from '../../../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../../../diagnostic/why/names.ts'
+
+/**
+ * The shadow maps' pipelines for the set the scene's casting lights are first granted
+ * (`vsmFirstSetLayout`: their maps at the pool the view asks), described here and compiled off the
+ * thread before the first frame (`prepareShadowPipelines` awaits the compiles returned): every
+ * compute pipe of the passes (`vsmComputePipe`), the raster's render pipeline on the shadow page
+ * group, the projection's opaque pipelines, the diff of the instances' boxes (`castDiffStages`) and the decode of the casters (`casterDecode`). That frame compiles
+ * none of them unless the budget grants a smaller pool, or other lights a larger set. Nothing while
+ * no light casts (`prepareReserveVsmPipelines`), nor for a view that draws no shadow
+ * (`shadowsAsked`: a raw view plans no map).
+ */
+export function prepareVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (!shadowsAsked(rt) || !castingLights(rt)) return []
+  return compileVsmPipelines(rt, device, vsmFirstSetLayout(rt, frameLights(rt, 'reserve')))
+}
+
+/**
+ * The same pipelines for a scene with no casting light yet, where the shadows are on and the view may draw one (`shadowsAsked`): laid out for the one sun its page adds (`vsmReserveSetLayout`), since they depend on the set's
+ * layout and on no particular lamp. The first frame of that sun compiles none unless its first set is two suns or more, local lights alone, or a pool the budget grants smaller.
+ */
+export function prepareReserveVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (!shadowsAsked(rt) || castingLights(rt) || !shadowsOn(rt)) return []
+  return compileVsmPipelines(
+    rt,
+    device,
+    vsmReserveSetLayout(rt, vsmSunLevels(vsmMapSettings(rt).shadows)),
+  )
+}
+
+/** The same pipelines for a session whose lights may take a shadow (`shadowsWanted`) after its
+ *  first image, while its shadows wait for them (`shadowsOn` false): those of its casting lights'
+ *  first set, else the reserve's, as its preparation would have made them (`prepareVsmPipelines`,
+ *  `prepareReserveVsmPipelines`), asked by the code's ask (`askShadowPrograms`). */
+export function wantedVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const layout = castingLights(rt, true)
+    ? vsmFirstSetLayout(rt, frameLights(rt, 'reserve'))
+    : vsmReserveSetLayout(rt, vsmSunLevels(vsmMapSettings(rt).shadows))
+  return compileVsmPipelines(rt, device, layout)
+}
+
+/** The compiles of every shadow pipeline over `layout` not compiled yet (`compileOf`): none where
+ *  every one is, nor without the shadow page group. */
+function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
+  const pageLayout = rt.lights.pageLayout
+  if (!pageLayout) return []
+  return [
+    ...framePipelines(rt, device, layout, pageLayout, false).map(compileOf),
+    ...(vsmThrottled(vsmMapSettings(rt).shadows)
+      ? throttledPipelines(rt, device, layout).map(compileOf)
+      : []),
+    ...vsmProjectionStages(
+      device,
+      layout,
+      onePassMaskFormat(readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')),
+    ).map(compileOf),
+    ...(readShadowSetting(rt, 'shadowDenoise')
+      ? prepareDenoise(device, [
+          ...(readShadowSetting(rt, 'shadowDenoiseIterationsDirectional')
+            ? (['sun'] as const)
+            : []),
+          ...(readShadowSetting(rt, 'shadowDenoiseIterations')
+            ? ([
+                'light',
+                onePassMaskFormat(
+                  readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel'),
+                ),
+              ] as const)
+            : []),
+        ])
+      : []),
+    // The penumbra the suns' disk spreads where they trace no ray, whatever the denoise's switch says.
+    ...(vsmSunOccluders(vsmMapSettings(rt).shadows) ? prepareDenoise(device, ['penumbra']) : []),
+    // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.
+    compileOf(casterDecode(device)),
+  ].filter((compile): compile is Promise<undefined> => compile !== undefined)
+}
+
+/** The programs of the marking the image can run: with the translucent front layer's marks or not,
+ *  with the water's or not (`waters`, the pixels' marking alone), and whether it is from the froxels. */
+function markingVariants(rt: WebgpuPagesRuntime) {
+  const froxels = viewMarkingOf(rt) === 'froxels'
+  return {
+    fronts: tracesTranslucent(rt) ? [false, true] : [false],
+    waters: marksWater(rt) && !froxels ? [false, true] : [false],
+    froxels,
+  }
+}
+
+/** The programs of a frame the compute throttle runs beside the plain ones: the marking that reads
+ *  each map's own bias, the cull that counts the clusters per map, and the two kernels. */
+function throttledPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
+  const marking = vsmMarkingPipes(device, layout),
+    culls = vsmRenderCullPipes(device, layout, true)
+  const { fronts, froxels, waters } = markingVariants(rt)
+  return [
+    ...fronts.flatMap((front) => waters.map((water) => marking.pixels(front, water, true))),
+    ...(froxels ? [marking.froxelMark(true)] : []),
+    culls.cull,
+    ...(layout.occlusion ? [culls.cullFirst, culls.cullSecond, culls.cullPost] : []),
+  ]
+    .map((pipe) => pipe.prepared)
+    .concat(vsmThrottleStages(device))
+}
+
+/** What the throttle's programs were last found compiled for (`throttleOn`). */
+interface ThrottleReady {
+  translucent: boolean
+  froxels: boolean
+  water: boolean
+}
+const throttleReadyFor = new WeakMap<VsmLayout, ThrottleReady>()
+
+/** Whether the settings `maps` ask the compute throttle and every program it implies is compiled,
+ *  each not yet asked now: the frame goes unthrottled until then, the shadows planned all the same. */
+export function throttleOn(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: VsmLayout,
+  maps: VsmMapSettings,
+) {
+  if (!vsmThrottled(maps.shadows) && !vsmCountsClusters(rt, maps.shadows)) return false
+  const now = {
+    translucent: tracesTranslucent(rt),
+    froxels: viewMarkingOf(rt) === 'froxels',
+    water: marksWater(rt),
+  }
+  const known = throttleReadyFor.get(layout)
+  if (
+    known &&
+    known.translucent === now.translucent &&
+    known.froxels === now.froxels &&
+    known.water === now.water
+  )
+    return true
+  if (!chainReady(...throttledPipelines(rt, device, layout))) return false
+  throttleReadyFor.set(layout, now)
+  return true
+}
+
+/** The pipelines of the frame's passes over `layout`: every compute pipe of the marking, the page
+ *  management, the descent, the cull, the bin, the software raster and the stale, the raster's
+ *  one-sided and two-sided tiers — made from the start, so a first double-sided material waits for
+ *  no compile — and the voxel rows' where the session holds voxel bricks (`voxels`). */
+function framePipelines(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: VsmLayout,
+  pageLayout: GPUBindGroupLayout,
+  voxels: boolean,
+) {
+  const marking = vsmMarkingPipes(device, layout),
+    render = vsmRenderComputePipes(device, layout)
+  const casts = vsmCastPipes(device, layout)
+  const { fronts, froxels, waters } = markingVariants(rt)
+  const raster = vsmRasterPipe(device, layout, pageLayout, rt.vis.rasters)
+  const pipes = [
+    casts.args,
+    casts.stale,
+    marking.clear('requests'),
+    marking.clear('receiver'),
+    marking.rasterMarks(),
+    marking.rect(),
+    marking.clear('tables'),
+    marking.prune(),
+    marking.coarse(),
+    // The programs of the pixel pass the image can run: the one that also marks the translucent front
+    // layer, where the project traces their shadow, and the ones that mark the water's surface, drawn
+    // ahead of the lights where the scene has water.
+    ...fronts.flatMap((front) => waters.map((water) => marking.pixels(front, water))),
+    // The classic maps' marking of the pages their fixed resolutions take (`viewMarking` 'dense').
+    ...(layout.classic ? [marking.dense()] : []),
+    ...Object.values(vsmPageManagementPipes(device, layout, vsmCountersOn(device))).map(
+      ({ pipe }) => pipe,
+    ),
+    // The one-sided tiers alone: the others compile the first time a table holds a row of theirs.
+    ...[render.candidates, render.candidatesDone, render.views, render.cull, render.bin],
+    // The views the software raster reads where it binds no projection data (`vsmViewsLaid`).
+    ...(vsmViewsLaid(device) ? [render.layViews] : []),
+    // The software half of the raster, on the session's graphs as the raster's tiers.
+    ...Object.values(vsmSoftwarePipes(device, layout, rt.vis.rasters)),
+    // The shadow views' descent.
+    ...descentPipes(device, layout),
+    ...Object.values(render.args),
+    // The occlusion's culls and its pyramid's build, where the set takes it.
+    ...(layout.occlusion
+      ? [
+          ...[render.cullFirst, render.cullSecond, render.cullPost, render.candidatesPostDone],
+          ...Object.values(vsmOcclusionPipes(device, layout)),
+        ]
+      : []),
+    // The froxels' marking, where the setting takes it, with the build over the water's surface where
+    // the scene has water drawn.
+    ...(froxels ? [marking.froxelBuild(), marking.froxelArgs(), marking.froxelMark()] : []),
+    ...(froxels && marksWater(rt) ? [marking.froxelBuild(true)] : []),
+  ]
+  const stages: (PreparedPipeline<unknown> | undefined)[] = [
+    ...pipes.map((pipe) => pipe?.prepared),
+    // The diff of the instances' boxes feeds the stale: no shadow is planned without it.
+    ...castDiffStages(device),
+    ...vsmRenderTiersDrawn({ twoSided: true, voxels }).map((tier) => raster.tiers[tier]),
+  ]
+  return stages.filter((stage) => stage !== undefined)
+}
+
+/** What a layout's pipelines were last found compiled for (`framePipelinesCompiled`); `tiers` the
+ *  families the frame draws, whose `twoSided` follows the table (the pipelines of both stand). */
+interface CompiledFor {
+  tiers: CompiledTiers
+  rasters: unknown
+  translucent: boolean
+  froxels: boolean
+  water: boolean
+  counters: boolean
+}
+const compiledFor = new WeakMap<VsmLayout, CompiledFor>()
+
+/** The families of the raster the frame draws, every pipeline of its passes over `layout` compiled
+ *  (the two-sided tiers' always, the voxel tiers' where the session holds voxel bricks) and the
+ *  pipelines the frame binds after the plan (`setStages`: the projection's, a classic set's atlas),
+ *  or none while one compiles, the missing ones swapped in at once (`compiledOrSwapped`): the
+ *  marking, the page management, the raster and the stale write what the next read and advance the
+ *  cache, so the frame plans nothing while one compiles. Before the session's first image the frames
+ *  wait for them; after it none is held: a set the settings make again waits for its pipelines
+ *  before it replaces the set held (`vsmSetMove.ts`); otherwise — a first set, one the plan grew —
+ *  the images go on without the set's shadows, every view drawn, and the landing draws them again
+ *  (`programLanded`), the set's frame whole from its first plan. Compiled pipelines stay so: nothing
+ *  is looked up again for the same graphs and settings. */
+export function framePipelinesCompiled(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: VsmLayout,
+): CompiledTiers | undefined {
+  const pageLayout = rt.lights.pageLayout
+  if (!pageLayout) return undefined
+  const now: CompiledFor = {
+    tiers: { twoSided: rt.vis.materialTable.twoSided, voxels: voxelsPresent(rt) },
+    rasters: rt.vis.rasters,
+    translucent: tracesTranslucent(rt),
+    froxels: viewMarkingOf(rt) === 'froxels',
+    water: marksWater(rt),
+    counters: vsmCountersOn(device),
+  }
+  const known = compiledFor.get(layout)
+  if (
+    known &&
+    known.rasters === now.rasters &&
+    known.tiers.voxels === now.tiers.voxels &&
+    known.translucent === now.translucent &&
+    known.froxels === now.froxels &&
+    known.water === now.water &&
+    known.counters === now.counters
+  ) {
+    known.tiers.twoSided = now.tiers.twoSided
+    return known.tiers
+  }
+  const stages = layoutStages(rt, device, layout, pageLayout, now.tiers.voxels)
+  let ready = true
+  for (const stage of stages)
+    ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
+  if (!ready) return undefined
+  compiledFor.set(layout, now)
+  return now.tiers
+}
+
+/** Every pipeline a frame over `layout` waits for or swaps in (`framePipelinesCompiled`): its passes'
+ *  (`framePipelines`) and those it binds after its plan (`setStages`). */
+function layoutStages(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: VsmLayout,
+  pageLayout: GPUBindGroupLayout,
+  voxels: boolean,
+) {
+  return [
+    ...framePipelines(rt, device, layout, pageLayout, voxels),
+    ...setStages(rt, device, layout, pageLayout, voxels),
+  ]
+}
+
+/** The compiles of every pipeline a frame over `layout` waits for (`layoutStages`), each asked off
+ *  the frame (`PreparedPipeline.prepare`: no frame waits for it), where one is not compiled; none
+ *  where each is, or without the shadow page group. What a set the settings make again waits for
+ *  before it replaces the set held (`vsmSetMove.ts`). */
+export function layoutCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
+  const pageLayout = rt.lights.pageLayout
+  if (!pageLayout) return undefined
+  const stages = layoutStages(rt, device, layout, pageLayout, voxelsPresent(rt))
+  if (stages.every((stage) => stage.ready)) return undefined
+  return stages.map((stage) => stage.prepare())
+}
+
+/** The pipelines a frame over `layout` binds after its plan, swapped in with its passes' at once
+ *  (`framePipelinesCompiled`), so that none is asked of the frame that binds it: the projection's
+ *  over the image's pixels (`vsmProjectionStages`) and, for classic maps, the atlas's
+ *  (`atlasStages`) — its one-sided and two-sided tiers, its layers (the static one where the pages
+ *  are kept), its sort over one page of layers, the first frame's atlas. */
+function setStages(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: VsmLayout,
+  pageLayout: GPUBindGroupLayout,
+  voxels: boolean,
+) {
+  const most = readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')
+  const projection = vsmProjectionStages(device, layout, onePassMaskFormat(most))
+  if (!layout.classic) return projection
+  const layers = layout.cacheEnabled ? 2 : 1
+  const tiers = atlasTiers(vsmRenderTiersDrawn({ twoSided: true, voxels }))
+  const atlas = { layers, buckets: layers, tiers }
+  return [...projection, ...atlasStages(device, layout, pageLayout, rt.vis.rasters, atlas)]
+}
+
+/** The shadow views' descent's kernels (`vsmDescentPipes`). */
+function descentPipes(device: GPUDevice, layout: VsmLayout) {
+  const { levels, ...rest } = vsmDescentPipes(device, layout)
+  return [...Object.values(rest), ...levels]
+}

@@ -1,4 +1,4 @@
-import { integrateShader } from './screen/integratePassWgsl.ts'
+import { integrateShader } from '../../modules/bounce/kit.fixture.ts'
 
 /** The integration's program the tests of a pixel's pick of its probes run (`spPickProbes`, `integrateWgsl.ts`): a gather of one,
  *  the integration at the image's size. */

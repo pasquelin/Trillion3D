@@ -27,10 +27,14 @@ import {
 } from '../../../gpu/bind/bindIdentity.ts'
 import { pendingMade } from '../../../gpu/core/tableGrowth.ts'
 import { grantsStageStorage } from '../../../gpu/core/stageStorage.ts'
-import type { VsmProjectionState } from './projection/projectionStore.ts'
-import type { VsmRenderContext } from './render/renderPipes.ts'
-import type { VsmPageManagementContext } from './pageManagementPass.ts'
-import type { VsmCastState } from './invalidation/castStale.ts'
+import type {
+  VsmCastState,
+  VsmOcclusionContext,
+  VsmPageManagementContext,
+  VsmProjectionState,
+  VsmRenderContext,
+  VsmThrottleState,
+} from '../../../modules/shadows/engine.ts'
 import { vsmLayout, type VsmLayout, type VsmResourceOptions } from './layout.ts'
 import {
   createKeptTables,
@@ -39,8 +43,6 @@ import {
   type VsmKeptTables,
   type VsmOcclusionResources,
 } from './occlusion/occlusionResources.ts'
-import type { VsmOcclusionContext } from './occlusion/occlusionPass.ts'
-import type { VsmThrottleState } from './throttle.ts'
 import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import {
   bufferBytes,

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 // A world's frame moves its playing sequences by its own step, before its clips: an animation
 // track's clip time is posed by the mixer in the same frame, on the world's fixed step too.
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
-import { installRich } from '../../../../../sdk-core/src/world/animation/mixerRich.ts'
-import { createSequence } from '../../../../../sdk-core/src/world/sequence/sequenceTracks.ts'
+import { animation } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import { installRich } from '../../../../../sdk-core/src/world/animation/kit.fixture.ts'
+import { createSequence } from '../../../../../sdk-core/src/world/sequence/kit.fixture.ts'
 import { createWorldFrames } from './frames.ts'
 
 // The update of the mixers' layers — the track's is one —, as the graph's family installs it.

@@ -7,8 +7,7 @@ import { namedEntries } from '../../gpu/core/computeBindings.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { cloudShadowBindEntries } from '../atmosphere/cloudShadowRead.ts'
 import { cloudShadowStandIn } from '../atmosphere/cloudShadowStandIn.ts'
-import { skyLightReadBindEntries } from '../../modules/sky/skyLight/read.ts'
-import { skyLightStandIn } from '../../modules/sky/skyLight/standIn.ts'
+import { skyLightReadBindEntries, skyLightStandIn } from '../../modules/sky/read/engine.ts'
 import { lightProfileBindEntries } from '../lightProfile/profileBindings.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import {
@@ -45,8 +44,7 @@ import type { DeferredBindings, DirectLightResources } from './program.ts'
 import { drawTileClasses, lightPipelineDescriptor, moduleOfClass } from './tilePass.ts'
 import { TILE_CLASS, TILE_CLASS_NAMES, TILE_CLASSES, type TileClass } from './tileClass.ts'
 import { createPerLightProgram, type PerLightProgram } from './perLightProgram.ts'
-import type { PerLightLights } from '../shadows/vsm/projection/perLightPass.ts'
-import type { VsmHairMasks } from '../shadows/vsm/projection/hairProjectionPass.ts'
+import type { PerLightLights, VsmHairMasks } from '../../modules/shadows/engine.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** What a program is made from: whether it reads the probes (`bounce`), the key of the lights it
@@ -334,10 +332,10 @@ function litCalls(p: LitState) {
   }
 }
 
-/** The calls of a lit program the pass that lights the strands' samples reads (`../../hair/hairLightPass.ts`). */
+/** The calls of a lit program the pass that lights the strands' samples reads (`../../modules/hair/hairLightPass.ts`). */
 function hairCalls(p: LitState) {
   return {
-    /** What the pass that lights the strands' samples is made over (`../../hair/hairLightPass.ts`): the layouts of its group 0 —
+    /** What the pass that lights the strands' samples is made over (`../../modules/hair/hairLightPass.ts`): the layouts of its group 0 —
      *  the local lights' with the clouds' shade for the lights, the indirect pass's for the sky light —, and what its
      *  program is made from. Its groups follow the last `bind` (`hairGroup`, `hairSkyGroup`). */
     hair: {

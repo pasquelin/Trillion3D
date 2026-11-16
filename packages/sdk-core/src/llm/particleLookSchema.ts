@@ -2,7 +2,7 @@
 // (`particleEmitterSchema.ts`): their facing, their stretch, their picture, their order; or a
 // ribbon, or a mesh a particle.
 import { flag, number, object, range, vector, type Fields } from './particleSchemaKit.ts'
-import { PARTICLE_FLOORS } from '../fluids/particleBounds.ts'
+import { PARTICLE_FLOORS } from '../modules/particles/llm.ts'
 
 /** A whole number of 1 or more. */
 const whole = (description: string): Fields[string] => ({

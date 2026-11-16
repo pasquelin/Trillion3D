@@ -1,19 +1,22 @@
 // A growth of the float pool places the pooled blocks' table again after the wider vertices
-// (`prepareWebgpuGeometry`): the table it replaces is freed, never left on the device; one written
-// into the table held keeps it.
+// (`prepareWebgpuGeometry`): the table it replaces is freed, never left on the device — retired,
+// so an image still encoded, which may bind it, is submitted before it goes —; one written into
+// the table held keeps it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../../scene/host/graph/graph.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { prepareWebgpuGeometry } from './geometryPrepare.ts'
+import { destroyRetired, openEncoder } from '../../../gpu/core/frameRetire.ts'
 import type { PageRec } from '../../selection/types.ts'
-import type { PooledTable } from '../../../deformation/pooledRows.ts'
+import type { PooledTable } from '../../../modules/deformation/engine.ts'
 
 /** A table's rows, as written: none named. */
 const keys = new Float64Array(0)
 
-test('a growth frees the pooled table it replaces and hands the new one', () => {
-  const { device } = fakeDevice()
+/** A pool on `device` whose pooled tables say whether they were freed (`made`), and the growths
+ *  handed. */
+function growingPool(device: GPUDevice) {
   const made: { freed: boolean }[] = []
   const pooledRows = () => ({
     floats: 0,
@@ -26,7 +29,7 @@ test('a growth frees the pooled table it replaces and hands the new one', () => 
     },
   })
   const handed: unknown[] = []
-  const { vertexPool, pooledDeformation } = prepareWebgpuGeometry(
+  const prepared = prepareWebgpuGeometry(
     device,
     [{ attributes: G.triangleAttributes() }] as PageRec[],
     new Map(),
@@ -34,19 +37,45 @@ test('a growth frees the pooled table it replaces and hands the new one', () => 
     (growth) => handed.push(growth.pooledDeformation),
     pooledRows,
   )
+  return { ...prepared, made, handed }
+}
+
+test('a growth frees the pooled table it replaces and hands the new one', () => {
+  const { device } = fakeDevice()
+  const { vertexPool, pooledDeformation, made, handed } = growingPool(device)
   assert.ok(pooledDeformation)
   vertexPool.place(G.triangleAttributes(), true) // past the room: the pool doubles
+  destroyRetired(device)
   assert.deepEqual(
     made.map((table) => table.freed),
     [true, false],
   )
   assert.equal(handed.length, 1)
   vertexPool.place(G.triangleAttributes(), true) // past six vertices: the pool doubles again
+  destroyRetired(device)
   assert.deepEqual(
     made.map((table) => table.freed),
     [true, true, false],
   )
   assert.equal(handed.length, 2)
+})
+
+test('a table replaced while an image is encoded goes once that image is submitted', () => {
+  const { device } = fakeDevice()
+  const { vertexPool, made } = growingPool(device)
+  const encoder = openEncoder(device, () => device.createCommandEncoder())
+  vertexPool.place(G.triangleAttributes(), true) // past the room: the pool doubles
+  destroyRetired(device)
+  assert.deepEqual(
+    made.map((table) => table.freed),
+    [false, false],
+    'the open image may bind it',
+  )
+  destroyRetired(device, encoder)
+  assert.deepEqual(
+    made.map((table) => table.freed),
+    [true, false],
+  )
 })
 
 test('a growth whose table is written into the one held keeps it: none made or freed, the same one handed', () => {
@@ -76,4 +105,19 @@ test('a growth whose table is written into the one held keeps it: none made or f
   )
   vertexPool.place(G.triangleAttributes(), true) // past the room: the pool doubles
   assert.deepEqual([tables, handed], [{ made: 1, freed: 0 }, [pooledDeformation?.table]])
+})
+
+test('a layout handed no code places no block, and no later growth reaches the code it was made with', () => {
+  const { device } = fakeDevice()
+  const { vertexPool, extendGeometry, made, handed } = growingPool(device)
+  assert.equal(made.length, 1)
+  // The deformation module stopped: its code is gone, the tail laid out again whole by none.
+  assert.equal(extendGeometry([], undefined, true), true)
+  vertexPool.place(G.triangleAttributes(), true) // past the room: the pool doubles
+  destroyRetired(device)
+  assert.deepEqual(
+    [made.map((table) => table.freed), handed],
+    [[true], [undefined, undefined]],
+    'no table made by the stopped code, the one it made freed',
+  )
 })

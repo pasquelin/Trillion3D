@@ -15,7 +15,7 @@ import {
 import type { HizDepth } from '../visibility/hiz/gpu/types.ts'
 import { RADIANCE_MARK_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import type { TranslucentMarker } from '../lighting/bounce/pool/pool.ts'
+import type { TranslucentMarker } from '../lighting/bounce/pool/marks.ts'
 import { screenProbeSettingsOf } from '../lighting/bounce/screen/settingsOf.ts'
 import { MARK_FORMAT, TRANSLUCENCY_FRAME_BYTES } from '../lighting/translucency/layout.ts'
 import { drawBlendRuns } from './draw.ts'

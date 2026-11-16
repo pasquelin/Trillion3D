@@ -11,6 +11,7 @@ import {
 } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { bounceHasLight, wantsContractLighting } from '../../../frame/prepare/lit.ts'
+import { bounceAsked } from '../../../frame/backend/state/bounce.ts'
 import { drawsLit } from '../../../visibility/shader/shadeMode.ts'
 
 /** Whether the level draws anything: a level that casts probes does. */
@@ -44,17 +45,35 @@ export function indirectSourceOf(rt: WebgpuPagesRuntime): IndirectSource {
     : 'probes'
 }
 
+/** Whether the bounce lights this image's pixels by its word `on`, the rest of `bounceLitImage`'s rule read. */
+const litBy = (rt: WebgpuPagesRuntime, on: boolean) =>
+  on &&
+  bounceHasLight(rt) &&
+  wantsContractLighting(rt) &&
+  drawsLit(rt.run.diagnostic) &&
+  levelDraws(rt)
+
 /**
  * Whether the bounce lights this image's pixels, by whatever gathers them (`indirectSourceOf`): the bounce asked, the world holding what it lights with (`bounceHasLight`), a view of the lit image (not a raw
  * diagnostic one), and a level that draws (`levelDraws`). The rule of what does not depend on the final gather: the vectors the velocity stage draws and the translucency volume are made by it, as the reference's
  * are whichever method gathers the opaque surfaces' light.
  */
-export const bounceLitImage = (rt: WebgpuPagesRuntime) =>
-  rt.bounce.wanted &&
-  bounceHasLight(rt) &&
-  wantsContractLighting(rt) &&
-  drawsLit(rt.run.diagnostic) &&
-  levelDraws(rt)
+export const bounceLitImage = (rt: WebgpuPagesRuntime) => litBy(rt, rt.bounce.wanted)
+
+/**
+ * Whether the bounce will light this image's pixels once the session no longer wakes for its code (`WebgpuBounceState.waking`): the rule of
+ * `bounceLitImage` with the bounce as the host and the module ask it (`bounceAsked`), its code's readiness aside. What the code asks of the
+ * device while the session wakes, so the image that wakes it draws what it reads (`askScreenProbes`).
+ */
+export const bounceLitOwed = (rt: WebgpuPagesRuntime) => litBy(rt, bounceAsked(rt))
+
+/**
+ * Whether the bounce lights this image's pixels (`bounceLitImage`), or will once the session wakes for its code (`bounceLitOwed`, while
+ * `WebgpuBounceState.waking`): the rule of what is made ahead of the image that bounces — the screen probes' kernels (`askScreenProbes`)
+ * and the scene trace the reservoirs' rays are cast through (`reservoirsTraced`).
+ */
+export const bounceLitAhead = (rt: WebgpuPagesRuntime) =>
+  rt.bounce.waking ? bounceLitOwed(rt) : bounceLitImage(rt)
 
 /**
  * Whether the screen probes' pass runs this image: the bounce lights the image (`bounceLitImage`) and its pixels are gathered by the probes (`indirectSourceOf`). The one reading of that rule: the probes' own pass asks its
@@ -87,7 +106,7 @@ export const castsThroughTriangles = (
 /**
  * Whether the screen probes of this image may cast the rays the screen left through the scene's triangles (`castsThroughTriangles`): the
  * image casts probes. The scene trace is the surface cache lighting's, which keeps it for them
- * (`sceneRaysOf`) as it does for the radiance cache (`../cache/cacheFrame.ts`).
+ * (`sceneRaysOf`) as it does for the radiance cache (`../wanted.ts`).
  */
 export const screenProbesTraced = (rt: WebgpuPagesRuntime) =>
   screenProbesCast(rt) &&
@@ -105,8 +124,9 @@ export const occlusionTraced = (rt: WebgpuPagesRuntime) =>
   screenProbesCast(rt) && screenProbeSettingsOf(rt).occlusionTriangles
 
 /**
- * Whether the reservoirs gather this image's pixels (`indirectSourceOf`) and the bounce lights the image: the rays of their reservoirs are cast through the scene's triangles, so the lighting keeps the scene trace
- * (`sceneRaysOf`) for them as it does for the screen probes (`screenProbesTraced`).
+ * Whether the reservoirs gather this image's pixels (`indirectSourceOf`) and the bounce lights the image, or will once the session wakes for its code (`bounceLitAhead`): the rays of their reservoirs are cast
+ * through the scene's triangles, so the lighting keeps the scene trace (`sceneRaysOf`) for them as it does for the screen probes (`screenProbesTraced`) — ahead of the image that wakes the session too, so
+ * that image finds it made and gathers, as its kernels are asked ahead of it (`askGatherAhead`).
  */
 export const reservoirsTraced = (rt: WebgpuPagesRuntime) =>
-  bounceLitImage(rt) && indirectSourceOf(rt) === 'reservoirs'
+  bounceLitAhead(rt) && indirectSourceOf(rt) === 'reservoirs'

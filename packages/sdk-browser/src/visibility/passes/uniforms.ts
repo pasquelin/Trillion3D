@@ -3,7 +3,7 @@ import { viewProj } from '../../frame/backend/helpers.ts'
 import { slotCount } from '../bins/contract.ts'
 import type { WebgpuVisState } from '../../frame/backend/state/vis.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
-import { imageFeedbackWord } from '../../materials/virtual/imageWord.ts'
+import { imageFeedbackWord } from '../../modules/virtualTextures/hearing/engine.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import {
@@ -52,7 +52,7 @@ function fillShared(
   shared.set(viewProj, U.viewProj)
   shared[U.viewport] = width
   shared[U.viewport + 1] = height
-  // The tessellation's camera (`../tessellation/viewWgsl.ts`): its eye and forward axis in the world
+  // The tessellation's camera (`../../modules/displacement/viewWgsl.ts`): its eye and forward axis in the world
   // the clusters' matrices place pages in, the view's -z, its near plane and projection weight.
   shared[U.near] = cam.near
   shared[U.perspective] = cam.perspective

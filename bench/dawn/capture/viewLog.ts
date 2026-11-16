@@ -21,10 +21,10 @@ import {
   COMPOSE_ROWS_PASS,
 } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import { readTexture } from '../../../tests/kit/device/computeReadback.ts'
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import type { BenchBrowser } from '../page/dom.ts'
 import { hookAfter, onMade, type Proto } from '../page/hook.ts'
-import { cameraMatrices, cameraRecord } from '../truth/depthView.ts'
+import { cameraMatrices, cameraRecord } from './cameraRecord.ts'
 import type { BenchClock } from './frames.ts'
 import { phaseOf } from './phase.ts'
 import { ownedColours, ownerGrid, type InstancedShot } from './viewMask.ts'
@@ -157,7 +157,7 @@ async function registryOf(root: string) {
 /** What the log reads an image through. */
 export type ViewLogRig = {
   world: World
-  gpu: BenchGpu
+  gpu: CaptureGpu
   browser: BenchBrowser
   clock: BenchClock
   /** Whether the canvas is readable: a play that captures nothing gives no colour. */

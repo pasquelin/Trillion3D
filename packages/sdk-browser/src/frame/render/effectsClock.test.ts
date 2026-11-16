@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readResolveFrame, resolveFrame } from './effectsFrame.ts'
-import { createMotionBlurClock } from '../../post/effects/motionBlur/motionBlurClock.ts'
+import { createMotionBlurClock } from '../../modules/effects/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 

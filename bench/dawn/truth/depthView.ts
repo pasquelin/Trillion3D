@@ -2,58 +2,10 @@
 // from (`../ghost/disocclusion.ts`): the engine's opaque depth as the reference's last sample drew
 // it (`../capture/depth.ts`), turned into metres ahead of the camera, written beside the
 // reference's image, and read back with the camera's view and its projection — the engine's own,
-// jitter of that last sample included.
+// jitter of that last sample included (`../capture/cameraRecord.ts`).
 import { readFileSync, writeFileSync } from 'node:fs'
-import { invertMatrix4 } from '../../../packages/math/src/matrix/matrix4Inverse.ts'
-import {
-  drawnZoom,
-  perspectiveNear,
-  perspectiveProjection,
-} from '../../../packages/math/src/projection/camera.ts'
-import { jitterViewProjection } from '../../../packages/sdk-browser/src/post/taa/jitter.ts'
-import { sampleOffsets } from '../../../packages/sdk-browser/src/frame/reference/referenceSamples.ts'
+import { cameraMatrices, type CameraRecord } from '../capture/cameraRecord.ts'
 import type { DepthView } from '../ghost/disocclusion.ts'
-
-/** The camera a reference was drawn from: its world matrix (column-major), its vertical field in
- *  degrees, its near plane and zoom as the engine draws them, the picture's aspect, and the jitter
- *  of the sample the depth is the last of, pixels (x right, y up). */
-export interface CameraRecord {
-  matrixWorld: number[]
-  fov: number
-  near: number
-  zoom: number
-  aspect: number
-  jitter: [number, number]
-}
-
-/** A world's camera as a record reads it. */
-type WorldCamera = {
-  projection?: string
-  matrixWorld: { elements: ArrayLike<number> }
-  fov: number
-  near: number
-  zoom: number
-  overscan: number
-}
-
-/**
- * The record of `camera`, drawn at `aspect`, its reference the mean of `factor²` samples: the depth
- * is the last sample's, drawn at its offset (`sampleOffsets`). Refused by name for an orthographic
- * camera: the pages a ghost measure plays look through a perspective.
- */
-export function cameraRecord(camera: WorldCamera, aspect: number, factor: number): CameraRecord {
-  if (camera.projection === 'orthographic')
-    throw new Error('BENCH_GHOST_DEPTH: an orthographic camera: a mask reads a perspective')
-  const last = sampleOffsets(factor).at(-1)!
-  return {
-    matrixWorld: Array.from(camera.matrixWorld.elements),
-    fov: camera.fov,
-    near: perspectiveNear(camera.near),
-    zoom: drawnZoom(camera),
-    aspect,
-    jitter: [last.x, last.y],
-  }
-}
 
 /** The engine's reversed infinite depth (`near / distance`, 0 at the sky) as metres ahead of the
  *  camera, `Infinity` where no surface was drawn. */
@@ -88,20 +40,4 @@ export function readDepthView(
   const depth = new Float32Array(width * height)
   new Uint8Array(depth.buffer).set(bytes)
   return { width, height, depth, ...cameraMatrices(camera, width, height) }
-}
-
-/** The view (world to view) and the projection (view to clip, the last sample's jitter in it) of
- *  `camera` drawing `width × height` pixels, as the engine composes them. */
-export function cameraMatrices(camera: CameraRecord, width: number, height: number) {
-  const view = invertMatrix4(new Float64Array(16), camera.matrixWorld)
-  const plain = perspectiveProjection(
-    new Float64Array(16),
-    camera.fov,
-    camera.aspect,
-    camera.near,
-    camera.zoom,
-  )
-  const [jx, jy] = camera.jitter
-  const projection = jitterViewProjection(new Float64Array(16), plain, jx, jy, width, height)
-  return { view, projection }
 }

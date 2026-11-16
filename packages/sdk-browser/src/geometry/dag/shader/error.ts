@@ -28,7 +28,7 @@ import { REQUEST_CATEGORY, REQUEST_PRIORITY_MAX, REQUEST_PRIORITY_MIN } from '..
 
 /** A request's priority word of category `category` (the top two bits) for priority `p`, the float's
  *  bits below them, within the range the host's heap keeps (`../request/request.ts`): the camera's
- *  (`requestPriority`) and a shadow view's (`../../../lighting/shadows/vsm/traversal/`). */
+ *  (`requestPriority`) and a shadow view's (`../../../modules/shadows/vsm/traversal/`). */
 export const requestPriorityOf = (category: number, p: string) =>
   `clamp((${category}u<<30u)|(bitcast<u32>(${p})>>2u),${REQUEST_PRIORITY_MIN}u,${REQUEST_PRIORITY_MAX}u)`
 

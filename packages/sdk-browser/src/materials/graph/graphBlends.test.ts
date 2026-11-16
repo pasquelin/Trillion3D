@@ -1,5 +1,6 @@
 // What a surface's blending makes of its graph's program, what the decal domain's points have, and
 // the vertex colour every surface pass carries.
+import './compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'

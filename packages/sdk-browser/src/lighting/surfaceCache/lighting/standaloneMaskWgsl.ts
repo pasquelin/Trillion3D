@@ -1,4 +1,4 @@
-import { fallbackOf } from '../../../materials/graph/program.ts'
+import { fallbackOf } from '../../../materials/graph/programText.ts'
 import { SHADOW_COLOR_SAMPLE_WGSL, tileDeclarations } from '../../../materials/virtual/wgsl.ts'
 import { MAP_BINDINGS, MAP_SAMPLER_BINDING } from '../../lightFunction/mapBindings.ts'
 import { STANDALONE_LIGHT_BYTES } from '../../lightFunction/entries.ts'

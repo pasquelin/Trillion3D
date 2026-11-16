@@ -44,7 +44,7 @@ import {
   TRACED_MATERIAL_AT,
   TRACED_MATERIAL_FLAGS,
   TRACED_MATERIAL_WORDS,
-} from '../../reflections/translucency/materialWords.ts'
+} from './materialWords.ts'
 import type { SceneTrace } from './sceneTraceResources.ts'
 import { WIDE_TRAVERSAL_WGSL, wideTraversal } from '../wideTraversalWgsl.ts'
 

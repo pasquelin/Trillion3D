@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { atlasBudgetOf, cascadeResolutionIn } from './atlasBudget.ts'
+import { atlasBudgetOf, cascadeResolutionIn } from '../../../../modules/shadows/kit.fixture.ts'
 import {
   atlasTileAt,
   createAtlasPlan,

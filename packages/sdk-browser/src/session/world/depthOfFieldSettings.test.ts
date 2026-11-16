@@ -9,8 +9,12 @@ import {
 } from '../../../../sdk-core/src/contracts/depthOfFieldRules.ts'
 import { QUALITY_LEVELS } from '../../../../sdk-core/src/runtime/qualityLevels.ts'
 import { resolveDepthOfField } from '../../../../sdk-core/src/contracts/depthOfFieldOptions.ts'
-import { circleRatio, planDepthOfField, tilesOf } from '../../post/effects/depthOfField/dofPlan.ts'
-import { cocRadiusAt } from '../../post/effects/depthOfField/cocModel.ts'
+import {
+  circleRatio,
+  cocRadiusAt,
+  planDepthOfField,
+  tilesOf,
+} from '../../modules/effects/depthOfField/kit.fixture.ts'
 import { worldSwitches } from './switches.ts'
 import { openOnce, recording } from './switches.fixture.ts'
 

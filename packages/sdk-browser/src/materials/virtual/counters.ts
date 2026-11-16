@@ -72,6 +72,18 @@ class TileCountsHeld {
   coarseMissing(kind: 'color' | 'data', slot: number) {
     return this.missingCoarse[kind][slot] > 0
   }
+  /** The seat at rest (the virtual textures module off): what its passes said of the last ones set
+   *  as a new seat's — nothing pending nor deferred, nothing asked, no pass worked nor timed, no
+   *  quiet pass heard, so a start verifies again what its pixels name —; the totals and the
+   *  session's worst pass kept. */
+  rest() {
+    this.clearMissing()
+    this.deferred = 0
+    this.requested = this.atLevel = this.missingAverage = this.bytesLastFrame = 0
+    this.quiet = 0
+    this.worked = false
+    this.lastMs = null
+  }
   /** What the last pass cost, on the one clock its budget is read on — the `tilesPumpMs` CPU
    *  step files it, never a second bracket — and the worst bounded pass of the session. Both are
    *  `null` for a barrier pass: it lifts the budget and is not a frame's cost. */

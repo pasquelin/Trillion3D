@@ -24,13 +24,13 @@ import { LAYER_MOTION_GROUP } from './layerMotionWgsl.ts'
 import { NO_LAYER_MOTION } from './responsive.ts'
 import { holdoutPassOn } from '../frame/prepare/alphaHoldout.ts'
 import { holdoutTargetOf } from './holdout.ts'
-import { encodeOit, prepareOit } from './oit/oitPass.ts'
-import { oitProgramsWanted } from './oit/oitResources.ts'
+import { sortedTranslucencyCode } from '../modules/sortedTranslucency/engine.ts'
+import { oitProgramsWanted } from './oit/oitDevice.ts'
 import { layersReady, layersTarget, selectReduced, type LayersTarget } from './reducedView.ts'
 import { reducedResponsiveOf, upsampleResponsive } from './translucencyResponsive.ts'
 import { slotMayDraw, viewArgsWord, type DrawViews } from './expand/expansionViews.ts'
 import { readFilmSetting } from '../../../sdk-core/src/contracts/filmOptions.ts'
-import { effectsShown } from '../post/effects/stagePlan.ts'
+import { effectsShown } from '../modules/effects/engine.ts'
 import { applyHoldout, copyHoldoutStart, holdoutPassesReady } from './holdoutPasses.ts'
 import { directLightResources } from '../frame/prepare/contractLight.ts'
 import {
@@ -236,8 +236,10 @@ export function drawBlendPass(
   const holdout = holdoutPassOn(rt)
   const { dual, drawn } = choosePasses(rt, pipelines, filter)
   const overdraw = openTransparents(rt, device, target, filter, dual)
-  // The layers the pixels sort are left to their own pass, once this one has cleared the target (`encodeOit`).
-  const sorted = prepareOit(rt, device, encoder, pipelines.oit, !!filter)
+  // The layers the pixels sort are left to their own pass, once this one has cleared the target (`encodeOit`); none
+  // while the sorting's code is absent, the layers blended as while its combination compiles.
+  const oit = sortedTranslucencyCode()
+  const sorted = oit?.prepareOit(rt, device, encoder, pipelines.oit, !!filter)
   const blended = onTarget(dual ? dual.colour : drawn, 'translucency')
   const pass = encoder.beginRenderPass(TRANSPARENTS)
   pass.setViewport(0, 0, target.size[0], target.size[1], 0, 1)
@@ -254,9 +256,12 @@ export function drawBlendPass(
   overdraw?.end(pass)
   pass.end()
   overdraw?.after(encoder)
-  encoded += encodeOit(rt, device, encoder, sorted, (sortedPass, ranked) =>
-    drawBlendRuns(rt, device, sortedPass, ranked, { view: views.colour, nearFirst: true }),
-  )
+  if (oit && sorted) {
+    sortedDraw.rt = rt
+    sortedDraw.device = device
+    sortedRuns.view = views.colour
+    encoded += oit.encodeOit(rt, device, encoder, sorted, drawSortedRuns)
+  }
   encoded += drawModulation(rt, device, encoder, dual, drawn, allRuns, holdout, target)
   encoded += drawResponsive(rt, device, encoder, pipelines, views.responsive, target)
   if (motion) encoded += drawLayerMotion(rt, device, encoder, pipelines, views.colour, target)
@@ -268,6 +273,15 @@ export function drawBlendPass(
   countBlendDraws(rt, encoded)
   return true
 }
+
+/** The session the sorted layers are drawn for (`drawSortedRuns`), rewritten by each image that sorts some. */
+const sortedDraw = frameRecord({} as { rt: WebgpuPagesRuntime; device: GPUDevice })
+/** What the sorted layers' pass draws its runs with, rewritten by each image: near to far, from the colour view. */
+const sortedRuns: BlendRuns = frameRecord({ nearFirst: true, view: 0 })
+/** The layers the pixels sort, drawn into the pass `encodeOit` opened once the transparents' pass
+ *  cleared the target: made once, so an image that sorts its layers makes no closure. */
+const drawSortedRuns = (pass: GPURenderPassEncoder, ranked: RankedPipelines) =>
+  drawBlendRuns(sortedDraw.rt, sortedDraw.device, pass, ranked, sortedRuns)
 
 /** The passes the image draws its layers in (`choosePasses`), refilled at each image. */
 const chosen = frameRecord({} as { dual: DualPasses | undefined; drawn: RankedPipelines })

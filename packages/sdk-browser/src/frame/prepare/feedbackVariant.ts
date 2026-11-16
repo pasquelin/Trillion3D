@@ -9,6 +9,7 @@ import { makeFeedbackTarget } from './targets.ts'
 import { keepsEveryOutput } from './emissiveAoLayer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { texturesStream } from '../../modules/virtualTextures/session/engine.ts'
 
 /** The pipelines of one feedback variant: those a frame binds, swapped as one. */
 export type FeedbackPipelines = Pick<WebgpuPagesRuntime['vis'], 'shadeClasses' | 'blendPipelines'>
@@ -36,15 +37,21 @@ const variantNow = (rt: WebgpuPagesRuntime): BlendVariant => ({
   oit: !!rt.vis.blendPipelines?.world.oit,
 })
 
+/** Whether the scene wears a texture: a colour or a data map in the atlases' layers. */
+export const wearsTextures = (rt: Pick<WebgpuPagesRuntime, 'vis'>) =>
+  rt.vis.mapLayer.size + rt.vis.dataLayer.size > 0
+
 /**
  * Whether the scene's pipelines should write the texture feedback: a pixel asks a tile only of a
  * texture it wears, so a scene that wears
- * none has nothing to ask, no target to clear and no reduction to run. While the feedback A/B runs, its arm decides; its session, and a diagnostic
+ * none has nothing to ask, no target to clear and no reduction to run; nor has a session that streams
+ * nothing (`texturesStream`, the virtual textures module off), whose pipelines are those of a scene
+ * that wears none. While the feedback A/B runs, its arm decides; its session, and a diagnostic
  * variant — whose stages have no twin without the output —, keep the feedback.
  */
 export function wantsFeedback(rt: WebgpuPagesRuntime) {
   if (rt.feedbackAB) return rt.feedbackAB.target
-  return keepsEveryOutput(rt) || rt.vis.mapLayer.size + rt.vis.dataLayer.size > 0
+  return keepsEveryOutput(rt) || (wearsTextures(rt) && texturesStream(rt))
 }
 
 /** Brings the drawn view's feedback target to the pipelines in place (`vis.writesFeedback`): made

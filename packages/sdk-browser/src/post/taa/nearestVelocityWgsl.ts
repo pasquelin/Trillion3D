@@ -1,14 +1,15 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { INVERSE_TWO_PI } from '../../../../math/src/wgsl/constants.ts'
 import {
-  FUSED_FLATTEN_SLOTS,
-  STILL_MOTION_WGSL,
-  flatTexel,
+  type BlurVariant,
+  FLATTEN_TILE,
   flattenOutputs,
   flattenParams,
   flattenReduction,
-} from '../effects/motionBlur/flattenWgsl.ts'
-import { FLATTEN_TILE, type BlurVariant } from '../effects/motionBlur/motionBlurLayout.ts'
+  flatTexel,
+  FUSED_FLATTEN_SLOTS,
+  STILL_MOTION_WGSL,
+} from '../../modules/effects/motionBlur/engine.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { ndcToPixel } from '../../../../math/src/wgsl/projection.ts'
 import { safeRcp } from '../../../../math/src/wgsl/reals.ts'

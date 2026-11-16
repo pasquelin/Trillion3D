@@ -23,7 +23,7 @@ import type { TessellationValues } from '../../../../sdk-core/src/contracts/tess
  * word offsets in the `tess` buffer (`tessLayout`) — `windowsAt` where the shadow maps' chain opens
  * the windows of its records, `maxWindows` how many (`windowCapacity`) —, `dispatch` one in the `dispatch` buffer, and
  * `dispBase` where the displaced surfaces' records start in it (`displacementOf`). The
- * occlusion test of the patches (`splitWgsl.ts`): `occlusion` says which pyramid it reads
+ * occlusion test of the patches (`../../modules/displacement/splitWgsl.ts`): `occlusion` says which pyramid it reads
  * (`OCCLUSION_*`), `depthMap` the projection's clip depth, `prevViewProj`, `prevDepthMap` and
  * `prevSize` the previous image's view for the main pass, `maxOccluded` the patches the pass may keep
  * and `mainArgs` where the main pass's state lies, the post pass's source of those it kept and of the

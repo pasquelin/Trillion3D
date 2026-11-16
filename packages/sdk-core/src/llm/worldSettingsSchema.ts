@@ -1,16 +1,18 @@
 /**
  * The schema of the world's settings registry, by the names `world.quality.levels()` gives them:
- * each setting with the family it belongs to, the quality group whose levels write it, and its
- * kind, default, bounds and meaning — a family's settings as the explorer's options publish them
- * (`EXPLORER_OPTIONS_SCHEMA`, `ruleProperties`), each with its unit where it counts in one
- * (`SETTING_FIELD_UNITS`), the three the registry declares outside the families
- * (`WORLD_SETTING_PLACES`) with their own. Built by a call marked pure: a bundle that never reads
- * the schema drops it.
+ * each setting with the family it belongs to, the quality group whose levels write it, the module
+ * through which alone its family acts, if one, and its kind, default, bounds and meaning — a
+ * family's settings as the explorer's options publish them (`EXPLORER_OPTIONS_SCHEMA`,
+ * `ruleProperties`), each with its unit where it counts in one (`SETTING_FIELD_UNITS`), the three
+ * the registry declares outside the families (`WORLD_SETTING_PLACES`) with their own. Built by a
+ * call marked pure: a bundle that never reads the schema drops it.
  */
 import type { JsonSchemaProperty } from './types.ts'
 import { EXPLORER_OPTIONS_SCHEMA } from './explorerOptionsSchema.ts'
 import { settingProperty } from './settingUnits.ts'
 import { DEFAULT_TEMPORAL_AA_LEVEL, TEMPORAL_AA_LEVELS } from '../contracts/compilerAbi.ts'
+import { MODULE_SETTING_FAMILIES } from '../modules/settingFamilies.ts'
+import type { EngineModuleName } from '../modules/table.ts'
 import {
   SETTING_FAMILIES,
   WORLD_SETTING_PLACES,
@@ -21,6 +23,10 @@ import {
 
 /** One setting of the registry: where it stands, and its schema. */
 export interface WorldSettingSchema extends SettingPlace {
+  /** The module through which alone its family acts (`MODULE_SETTING_FAMILIES`): while that module
+   *  is off, the setting changes nothing, and an editor may hide it. None for a family that acts
+   *  whatever module runs. */
+  readonly module?: EngineModuleName
   /** Its kind, default, bounds or names, and meaning, as the explorer's options publish it, and
    *  the unit it is counted in (`unit`, `SETTING_FIELD_UNITS`) where it counts in one. */
   readonly property: JsonSchemaProperty
@@ -49,12 +55,14 @@ export const WORLD_SETTINGS_SCHEMA: Readonly<Record<string, WorldSettingSchema>>
       SETTING_FAMILIES as FamilyTable,
     )) {
       const byGroup: Readonly<Record<string, object>> = groups ?? { [group!]: rules }
+      const owner = MODULE_SETTING_FAMILIES[family as FamilyName]
       // A family that spreads over several groups (the sky's quality) places each rule in its own.
       for (const [named, own] of Object.entries(byGroup))
         for (const field of Object.keys(own))
           schema[field] = {
             family: family as FamilyName,
             group: named as SettingPlace['group'],
+            ...(owner && { module: owner }),
             property: settingProperty(field),
           }
     }

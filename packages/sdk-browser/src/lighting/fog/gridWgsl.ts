@@ -42,7 +42,7 @@ import { FOG_LOCAL_MEDIUM_WGSL } from './localWgsl.ts'
  * extinguish; the glow is the medium's own light, which follows the medium's density where the fog is
  * made to match the volume (`FOG_VOLUME_FLAG.matches`): the glow in the fog's unit times the density
  * in that unit, per centimetre. The local fog volumes add theirs (`fogLocalMedium`). The objects of the volume material
- * domain add to it what the voxelisation held for the cell (`voxelWgsl.ts`): their scattering to
+ * domain add to it what the voxelisation held for the cell (`../../modules/fog/voxelWgsl.ts`): their scattering to
  * the particles', their extinction to the extinction, their emissive light to the glow.
  */
 export const FOG_CELLS_WGSL = wgslBlock(
@@ -82,7 +82,7 @@ fn fogCellPoint(cell:vec3u,offset:vec3f)->vec4f{
  * WHERE A CELL'S SAMPLES LIE ON THE SURFACES, from the depth buffer alone: the sample's offset within its cell
  * moved forward off the surface behind it (\`fogLiftOffSurface\`), and the sample the image's jitter and the cell's
  * random numbers (\`fogRand\`) put it at (\`fogSampleOffset\`: sample \`s\` of the cell). The scatter takes its samples there,
- * and finds the sky's visibility (\`skyVisibilityWgsl.ts\`) of each. The program declares the frame and
+ * and finds the sky's visibility (\`../../modules/fog/skyVisibilityWgsl.ts\`) of each. The program declares the frame and
  * the scene's depth (\`fogDepth\`).
  */
 export const FOG_SURFACE_WGSL = wgslBlock(

@@ -4,14 +4,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { airShapeKey, airShapeOf } from '../../lighting/atmosphere/shape.ts'
 import { createFogStandIns } from '../../lighting/fog/read.ts'
-import { applySkyToRuntime, followSkyModule } from './encodeCloudsSky.ts'
+import {
+  applySkyToRuntime,
+  followSkyModule,
+  encodeSkyCapture,
+} from '../../modules/sky/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { encodeSkyCapture } from './encodeSkyLight.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'
 import { skyLightStateOf } from './skyLightState.ts'
 

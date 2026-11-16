@@ -1,6 +1,6 @@
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { refusal, type Refuse } from '../../../../../sdk-core/src/contracts/nameMatch.ts'
-import type { Pawn, PawnTarget } from '../../../camera/pawn/pawn.ts'
+import type { Pawn, PawnTarget } from '../../../modules/pawn/engine.ts'
 import {
   channelIndex,
   type CollisionChannel,

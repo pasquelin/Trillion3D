@@ -3,19 +3,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  createReflectionPipelines,
   hardwareReflectionKernels,
-  reflectionSceneLayout,
-  reflectionLayout,
-} from '../../lighting/reflections/reflectionPipelines.ts'
-import { createReflectionPipelines } from '../../lighting/reflections/reflectionStages.ts'
-import { hitLightingKernels } from '../../lighting/reflections/hitLighting/kernels.ts'
+  hitLightingKernels,
+} from '../../modules/reflections/kit.fixture.ts'
+import { reflectionSceneLayout, reflectionLayout } from '../../lighting/rays/view/layouts.ts'
 import { createHizPipelines } from '../../visibility/hiz/gpu/pipelines.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dagBindEntries } from '../../geometry/dag/shader/bindings.ts'
 import { createGpuDecode } from '../../visibility/decode/decode.ts'
 import { createBinStages } from '../../visibility/bins/bins.ts'
 import { createClusterMeasure } from '../../geometry/dag/info/measure.ts'
-import { createDeformationCompute } from '../../deformation/compute.ts'
+import { createDeformationCompute } from '../../modules/deformation/kit.fixture.ts'
 import { dagDeviceRefusal } from '../../geometry/dag/deviceRefusal.ts'
 import { cameraCutBuffers } from '../../geometry/dag/bufferTable.ts'
 import type { PackedDag } from '../../geometry/dag/types.ts'
@@ -26,26 +25,26 @@ import { COMPOSE_ROOTS_WGSL, COMPOSE_WORLDS_WGSL } from '../../placement/compose
 import { wgslComputeLayout } from './wgslBindings.fixture.ts'
 import { storageBufferCount, withinDefaults } from './stageLimits.fixture.ts'
 import { RAY_QUERY_WGSL } from '../../lighting/rays/rayQueryWgsl.ts'
-import { DEFORM_INDEX_SHADER } from '../../lighting/rays/deformIndexWgsl.ts'
-import { SCENE_TRACE_PROBE } from '../../lighting/rays/sceneTrace/sceneTraceProbe.fixture.ts'
-import { probeLitKey, probeLitMaker } from '../../lighting/bounce/screen/hitLitKernels.ts'
-import { NO_SCENE_MASKS } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { cacheLitMaker } from '../../lighting/bounce/cache/cacheHitLitKernels.ts'
-import { tracedCacheKernels } from '../../lighting/bounce/cache/cacheKernels.ts'
-import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 import {
+  cacheFixupProgram,
+  cacheLitMaker,
   cacheSplatProgramOf,
   cacheTracedProgramOf,
-} from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
-import { cacheFixupProgram } from '../../lighting/bounce/cache/cacheFixupWgsl.ts'
-import { SCENE_CULL_WGSL } from '../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
-import {
   kernelShapeOf,
+  probeLitKey,
+  probeLitMaker,
   screenProbeSources,
+  temporalEntries,
+  tracedCacheKernels,
   tracedSceneKernel,
-} from '../../lighting/bounce/screen/kernels.ts'
-import { temporalEntries } from '../../lighting/bounce/screen/temporalWgsl.ts'
-import { YOUNG_BINDINGS, YOUNG_COPY_BINDINGS } from '../../lighting/bounce/screen/youngWgsl.ts'
+  YOUNG_BINDINGS,
+  YOUNG_COPY_BINDINGS,
+} from '../../modules/bounce/kit.fixture.ts'
+import { DEFORM_INDEX_SHADER } from '../../lighting/rays/deformIndexWgsl.ts'
+import { SCENE_TRACE_PROBE } from '../../lighting/rays/sceneTrace/sceneTraceProbe.fixture.ts'
+import { NO_SCENE_MASKS } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
+import { SCENE_CULL_WGSL } from '../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 const CACHE_FIXUP_PROGRAM = cacheFixupProgram(WORD_LIGHT_FORMAT)

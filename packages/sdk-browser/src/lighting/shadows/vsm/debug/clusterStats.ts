@@ -2,13 +2,14 @@ import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
-import { debugColor } from '../../../../hair/debugLines.ts'
+import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
 import {
   VSM_FEEDBACK_ENTRY_WORDS,
   VSM_FEEDBACK_HEADER_WORDS,
   vsmFeedbackWords,
-} from '../render/renderParamsWgsl.ts'
+} from '../bytes/renderBytes.ts'
 import { vsmFrameParity } from '../resources.ts'
+import { vsmCountsClusters } from '../throttleRules.ts'
 
 /** @internal The frames a map stays listed after it drew its last cluster. */
 export const CLUSTER_STATS_HOLD = 180
@@ -16,16 +17,6 @@ export const CLUSTER_STATS_HOLD = 180
 const MOST_LISTED = 128
 const READBACKS = 2
 const MARGIN_X = 10
-
-/**
- * Whether the stats sections `sections` (`shadowShowStats`) hold the clusters': `all` or `1` every section, `basic` the basic ones alone, else a comma-separated list of section names,
- * read without regard to case.
- */
-export function showsClusterStats(sections: string) {
-  const text = sections.trim().toLowerCase()
-  if (text === 'all' || text === '1') return true
-  return text.split(',').some((name) => name.trim() === 'clusters')
-}
 
 /** @internal The clusters each map drew in a frame, from the words of the feedback (`vsmFeedbackWords`): the hardware and the software raster's, summed. */
 export function mapClusterCounts(words: Uint32Array, mapCount: number) {
@@ -86,12 +77,12 @@ const makeRing = (device: GPUDevice, state: () => ClusterStatsState, mapSlots: n
     },
   )
 
-/** Gives the text and the readback of a runtime back. */
-export function disposeClusterStats(rt: object) {
+/** Gives the text and the readback of a runtime back; whether it held them. */
+export function disposeClusterStats(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
   const state = states.get(rt as WebgpuPagesRuntime)
-  state?.overlay.dispose()
+  state?.overlay.dispose(rt.gpu.device)
   state?.ring.destroy()
-  states.delete(rt as WebgpuPagesRuntime)
+  return states.delete(rt as WebgpuPagesRuntime)
 }
 
 /** After the frame's submit: the copy of the clusters lands a few frames late. */
@@ -112,13 +103,8 @@ export function encodeClusterStats(
   const { gpu } = rt
   const vsm = rt.lights?.vsm
   const feedback = vsm?.res.throttle?.feedback[vsmFrameParity(vsm.res)]
-  if (
-    !vsm?.plan ||
-    !feedback ||
-    !gpu.displayView ||
-    !showsClusterStats(vsm.state.maps.shadows.shadowShowStats)
-  )
-    return disposeClusterStats(rt)
+  if (!vsm?.plan || !feedback || !gpu.displayView || !vsmCountsClusters(rt, vsm.state.maps.shadows))
+    return void disposeClusterStats(rt)
   const mapSlots = vsm.res.throttle!.mapSlots
   let state = states.get(rt)
   if (state && state.mapSlots !== mapSlots) {

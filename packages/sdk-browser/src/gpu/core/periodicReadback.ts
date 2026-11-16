@@ -18,7 +18,7 @@ const READ_EVERY_IMAGES = 15
  * with `eager`.
  */
 export function createGpuPeriodicReadback(
-  device: Pick<GPUDevice, 'createBuffer'>,
+  device: GPUDevice,
   options: { label: string; bytes: number; eager?: boolean },
   read: (mapped: ArrayBuffer) => void,
 ) {

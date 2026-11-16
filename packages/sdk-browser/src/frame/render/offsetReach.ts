@@ -1,6 +1,6 @@
 import { followBlendScene } from '../../blend/resources.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
-import { holdOffsetReach } from '../../deformation/halfFloat.ts'
+import { holdOffsetReach } from '../../geometry/dag/placement/rootReach.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import {
   OBJECT_VIEW_BITS,

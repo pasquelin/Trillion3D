@@ -30,6 +30,11 @@ walk.stop().seek(0.5)
 world.invalidate()
 ```
 
+A world's step advances its mixers while its `animation` module runs, on by default
+([Modules](modules.md)): `world.modules.set('animation', false)` holds every mixer under its scene
+in its pose — its calls still taken —, and switched back on each goes on from where it stood. The
+animation banks' clocks are the deformation's: they advance whatever the module says.
+
 `model.skeleton` is the file's reference skeleton, one per manifest whatever the placements:
 `bones` lists each node the model holds by rank (`index`, the node list's), with the `name`
 `getObjectByName` finds it by, its `parent` rank (-1 at the top) and its rest `position`,
@@ -67,3 +72,9 @@ by itself, from the scene's load: no mixer moves it
 The GPU deforms vertices before culling and drawing
 ([ENGINE.md](../engine/gpu-deformation.md#gpu-deformation)). `metrics.gpuDeformationMs` is the
 latest measured WebGPU deformation time, `null` without a timestamp sample.
+
+The GPU deformation is a module, on by default: `world.modules.set('deformation', false)` draws
+every deformed model at its rest pose, fetches and runs nothing of it and gives back what the GPU
+held; the skeletons, mixers, morph weights and waves stay as written, and the models are deformed
+again once it is back on ([Modules](modules.md)). The mixers advance whatever it says: that is the
+`animation` module's word.

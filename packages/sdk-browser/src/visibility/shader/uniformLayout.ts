@@ -10,7 +10,7 @@ import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
  * placed in, `dot(xyz, p) + w` at least 0 drawn, all zero for a view that clips nothing
  * (`../../frame/render/viewClip.ts`), which every vertex stage cuts the primitives by
  * (`../../gpu/core/clipDistances.ts`); `clipRoute` is 1 where the cut's cull of the plane is on,
- * the tessellation then dropping a patch that lies behind it (`../tessellation/sightWgsl.ts`).
+ * the tessellation then dropping a patch that lies behind it (`../../modules/displacement/sightWgsl.ts`).
  * `focal` is the projection's scale on each axis (its first and second diagonal terms), which the
  * rasters take the angle of a pixel's ray to the view axis by, and `depthSpan` the distance an
  * orthographic view's depth runs over, its far less its near, zero in a perspective one

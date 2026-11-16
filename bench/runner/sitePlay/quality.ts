@@ -3,7 +3,7 @@
 // it ends. The passes of a path are compared only where they ran at one level: passes at different
 // levels, or whose levels changed while they played, are refused by name, never taken as one
 // median nor their spread as noise. The levels a play ran at are written as the Node bench's
-// environment (`BENCH_QUALITY`, `BENCH_QUALITY_GROUPS`: `bench/dawn/runs/benchQuality.ts`), a line
+// environment (`BENCH_QUALITY`, `BENCH_QUALITY_GROUPS`: `bench/dawn/page/pageQuality.ts`), a line
 // to paste.
 import type { DrawnQuality } from '../../../packages/sdk-browser/src/modules/stats/index.ts'
 import { QUALITY_PRESETS } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
@@ -134,7 +134,7 @@ export function pathLevelLines({ sets, refused, unread }: ReturnType<typeof leve
 }
 
 /**
- * The Node bench's environment that draws `groups` (`bench/dawn/runs/benchQuality.ts`): the level
+ * The Node bench's environment that draws `groups` (`bench/dawn/page/pageQuality.ts`): the level
  * most groups are at as the preset (`BENCH_QUALITY`, the coarsest among equals), each other group
  * over it (`BENCH_QUALITY_GROUPS`, none where every group is at the preset's). Every group then
  * draws the browser's level whatever the benchmark finds in Node, and a group at the preset's level

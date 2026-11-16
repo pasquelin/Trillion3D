@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { engineErrorOf, type EngineErrorCode } from './errorCodes.ts'
+import { engineErrorOf, moduleOff, type EngineErrorCode } from './errorCodes.ts'
 import { EngineError } from './cache.ts'
 import { memoryRefusal } from './allocation.ts'
 
@@ -109,7 +109,8 @@ const published = `
   SCENE_NOT_SAVABLE PHYSICS_BUDGET PHYSICS_NESTED PHYSICS_FAILED PHYSICS_DIVERGED PHYSICS_FORMAT
   PHYSICS_OFF NO_VEHICLE GUIDE_CEILING REFERENCE_SHADOWS_REDUCED REFERENCE_NOT_HELD REFERENCE_SAMPLE_NOT_DRAWN
   REFERENCE_CANVAS_RESIZED REFERENCE_CAPTURE_BUSY INVALID_REFERENCE CAPTURE_SIZE
-  INVALID_MODULE_OPTION MODULE_MISSING INVALID_FIXED_TIME_STEP INVALID_SEQUENCE PARTICLE_BURST
+  INVALID_MODULE_OPTION MODULE_MISSING MODULE_OFF INVALID_FIXED_TIME_STEP INVALID_SEQUENCE
+  PARTICLE_BURST
   INVALID_VIEW COLLISION_CHANNEL COLLISION_RESPONSE COLLISION_PROFILE PHYSICS_FILTERS INTERNAL
   INVALID_SCENE_PLANAR_REFLECTION DUPLICATE_SCENE_PLANAR_REFLECTION
   UNKNOWN_SCENE_PLANAR_REFLECTION INVALID_SCENE_REFLECTION_CAPTURE
@@ -191,5 +192,41 @@ test('opaque host failures retain a readable message and the exact original caus
   assert.equal(
     engineErrorOf(cycle, 'SESSION_OPEN_FAILED', 'Opening').message,
     'Opening: Object (cannot be written out)',
+  )
+})
+
+// Behaviour: a call that needs a module that is off is refused by one code for every module,
+// naming the module, or its part, and how the source that holds it off switches it on.
+test('a call that needs a module that is off names it and the word that switches it on', () => {
+  const off = moduleOff('A terrain', 'terrain', 'page')
+  assert.ok(off instanceof EngineError)
+  assert.equal(off.code, 'MODULE_OFF')
+  assert.equal(
+    off.message,
+    "A terrain asks the terrain module: turn it on first (world.modules.set('terrain', true)).",
+  )
+  assert.deepEqual(off.details, { module: 'terrain' })
+  const part = moduleOff('Terrain grass', 'terrain', 'default', 'grass')
+  assert.equal(
+    part.message,
+    "Terrain grass asks the terrain module's part grass: turn it on first " +
+      "(world.modules.set('terrain', { grass: true })).",
+  )
+  assert.deepEqual(part.details, { module: 'terrain', part: 'grass' })
+  // The editor's word holds over the page's: the page's call would change nothing.
+  assert.equal(
+    moduleOff('A terrain', 'terrain', 'editor').message,
+    'A terrain asks the terrain module: the editor hosting the world switched it off for its ' +
+      'project: it is switched on in the editor, which no word of the page holds over.',
+  )
+  assert.equal(
+    moduleOff('A terrain', 'terrain', 'quality').message,
+    "A terrain asks the terrain module: the quality preset switches it off: the page's word holds " +
+      "over it (world.modules.set('terrain', true)).",
+  )
+  assert.equal(
+    moduleOff('A terrain', 'terrain', 'scene').message,
+    "A terrain asks the terrain module: the scene switches it off: the page's word holds over it " +
+      "(world.modules.set('terrain', true)).",
   )
 })

@@ -1,6 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { stripShaderComments } from './build-bundle.ts'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join, relative } from 'node:path'
+import { build } from 'esbuild'
+import {
+  BUNDLE_ENTRY,
+  BUNDLE_MODULES,
+  bundleModules,
+  entryChunks,
+  stripShaderComments,
+} from './build-bundle.ts'
+import {
+  CHUNK_PREFIX,
+  CORE_ENTRY,
+  FAMILY_MODULES,
+  familyChunks,
+  foldPlugin,
+  type Family,
+} from './bundle-fold.ts'
 import { ENGINE_SHADERS } from '../../packages/sdk-browser/src/gpu/core/engineShaders.fixture.ts'
 import { withoutComments } from '../../packages/math/src/wgsl/comments.fixture.ts'
 
@@ -63,4 +81,119 @@ test("every shader the engine compiles keeps its code, word for word, once the b
     after += stripped.length
   }
   assert.ok(after < before * 0.95, `the comments are stripped: ${before} to ${after} characters`)
+})
+
+/** The specifier of the module `to` from the module `from`, both under one root. */
+function specifier(from: string, to: string) {
+  const path = relative(dirname(from), to)
+  return path.startsWith('.') ? path : `./${path}`
+}
+
+/** The modules `files` (path under `root`: source) written and bundled as the CDN's are, into
+ *  `root` beside them as the build bundles its own `dist/`: the bundle's metafile. */
+async function bundled(root: string, files: Record<string, string>) {
+  for (const [path, source] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), source)
+  }
+  const { metafile } = await build({
+    entryPoints: { [BUNDLE_ENTRY.replace(/\.js$/, '')]: join(root, CORE_ENTRY) },
+    bundle: true,
+    format: 'esm',
+    splitting: true,
+    sourcemap: true,
+    chunkNames: `${CHUNK_PREFIX}[name]-[hash]`,
+    outdir: root,
+    logLevel: 'silent',
+    metafile: true,
+    plugins: [foldPlugin(root)],
+  })
+  return metafile
+}
+
+// The files only modules ask (`BUNDLE_MODULES`), on a bundle built as the CDN's is: the folded core
+// and its family chunks, each module's chunks and the chunk two modules share alone listed, the
+// renderer's family, the core and what it shares with a family never, and no source map.
+test('the bundle lists the chunks, workers and resources only modules ask, each with its modules', async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 't3d-modules-')))
+  const [webgpu] = FAMILY_MODULES.webgpu,
+    [physics] = FAMILY_MODULES.physics,
+    [panel] = FAMILY_MODULES.statsPanel
+  const uses = (from: string, names: string[]) =>
+    names.map((name) => `import { ${name} } from '${specifier(from, `sdk/${name}.js`)}';`).join('')
+  try {
+    // `a` is the core's and the physics'; `c` the physics' and the panel's alone.
+    const metafile = await bundled(root, {
+      'sdk/package.json': '{ "sideEffects": false }',
+      [CORE_ENTRY]: `${uses(CORE_ENTRY, ['a'])}export const open = () => [a(),
+import('${specifier(CORE_ENTRY, webgpu)}'), import('${specifier(CORE_ENTRY, physics)}'),
+import('${specifier(CORE_ENTRY, panel)}')];`,
+      'sdk/a.js': 'export const a = () => "a";',
+      'sdk/c.js': 'export const c = () => "c";',
+      [webgpu]: `${uses(webgpu, ['a'])}export const draw = () => a();`,
+      [physics]: `${uses(physics, ['a', 'c'])}export const step = () => a() + c();`,
+      [panel]: `${uses(panel, ['c'])}export const mount = () => c();`,
+    })
+    const listed = bundleModules(metafile, root)
+    const chunks = (name: string) =>
+      Object.keys(listed).filter((file) => file.startsWith(`${CHUNK_PREFIX}${name}-`))
+    assert.deepEqual(
+      chunks('session').map((file) => listed[file]),
+      [['physics']],
+    )
+    assert.deepEqual(
+      chunks('panel').map((file) => listed[file]),
+      [['stats']],
+    )
+    assert.deepEqual(
+      chunks('chunk').map((file) => listed[file]),
+      [['physics', 'stats']],
+      'the chunk the physics and the panel share alone lists both',
+    )
+    for (const file of ['physicsWorker.js', 'joltPhysics.wasm', 'joltPhysicsThreads.wasm'])
+      assert.deepEqual(listed[file], ['physics'], file)
+    for (const file of ['cloudPattern.bin', 'cloudNoise.bin'])
+      assert.deepEqual(listed[file], ['sky'], file)
+    const never = (file: string) =>
+      file.endsWith('.map') || file.startsWith(BUNDLE_ENTRY) || file.includes('webgpuCode')
+    assert.deepEqual(Object.keys(listed).filter(never), [], 'the core, the renderer, no map')
+    assert.ok(BUNDLE_MODULES.startsWith(BUNDLE_ENTRY), 'removed with the bundle (`cleanBundle`)')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// The chunks of two families whose modules share a base name (`graphCode`) share their name but its
+// hash: each family finds its own, by the build's metafile (`entryChunks`) and, with the bundle
+// alone (the size gate, the installed package's proof), by the chunks' source maps.
+test('two families whose modules share a base name each find their own chunk', async () => {
+  const [animation] = FAMILY_MODULES.animationGraph,
+    [material] = FAMILY_MODULES.materialGraph
+  assert.equal(basename(animation), basename(material), 'one base name')
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 't3d-graphs-')))
+  try {
+    const metafile = await bundled(root, {
+      [CORE_ENTRY]: `export const open = () => [import('${specifier(CORE_ENTRY, animation)}'),
+import('${specifier(CORE_ENTRY, material)}')];`,
+      [animation]: 'export const graph = () => "the animation graph";',
+      [material]: 'export const graph = () => "the material graph";',
+    })
+    const text = (family: Family, entries?: ReadonlyMap<string, string>) =>
+      familyChunks(root, family, entries).map(({ chunk }) =>
+        chunk ? readFileSync(join(root, chunk), 'utf8') : 'no chunk',
+      )
+    for (const entries of [entryChunks(metafile, root), undefined]) {
+      const by = entries ? 'metafile' : 'source maps'
+      assert.match(text('animationGraph', entries)[0]!, /the animation graph/, by)
+      assert.match(text('materialGraph', entries)[0]!, /the material graph/, by)
+    }
+    // One chunk of that name alone, the other family's module folded into the core: the chunk is
+    // its own family's, never the folded one's.
+    const [{ chunk: gone }] = familyChunks(root, 'animationGraph')
+    for (const file of [gone!, `${gone!}.map`]) rmSync(join(root, file))
+    assert.deepEqual(text('animationGraph'), ['no chunk'])
+    assert.match(text('materialGraph')[0]!, /the material graph/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

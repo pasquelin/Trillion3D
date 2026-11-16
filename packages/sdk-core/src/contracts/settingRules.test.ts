@@ -5,8 +5,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CUT_RULES } from './cutOptions.ts'
-import { temperatureColour } from '../modules/sky/sunColour.ts'
-import { temperatureFactor } from '../modules/sky/blackBody.ts'
+import { temperatureColour } from '../scene/light/temperatureColour.ts'
+import { temperatureFactor } from '../scene/light/blackBody.ts'
 import { defineModule, mergeModuleParts, resolveModuleOption } from '../modules/descriptor.ts'
 import {
   choiceSetting,

@@ -22,7 +22,7 @@ import { LazyComputePass } from '../../../gpu/core/lazyComputePass.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { groupWidth } from '../../../gpu/dispatch/grid.ts'
 import { noiseViewOn } from '../../../gpu/noise/blueNoiseTextures.ts'
-import type { SkyLightReadSet } from '../../../modules/sky/skyLight/read.ts'
+import type { SkyLightReadSet } from '../../../modules/sky/read/engine.ts'
 import type { CloudShadowSet } from '../../atmosphere/cloudShadowRead.ts'
 import type { GlobalFieldRead } from '../../distanceField/view.ts'
 import { askRayTracing, hasRayTracing, rayTracingOf } from '../../rays/sceneTrace/runtimeRays.ts'
@@ -53,16 +53,18 @@ import {
 import type { AtlasFormat } from '../../lightFunction/renderWgsl.ts'
 import type { LightProfileResources } from '../../lightProfile/profileBindings.ts'
 import {
+  lightFunctionContent,
   lightFunctionFormatOf,
   lightFunctionSlotSize,
   markStandalonePending,
-} from '../../lightFunction/frame.ts'
+} from '../../../modules/lightFunctions/engine.ts'
 import { LIGHTING_PARAMS, lightSlotsOf } from './layout.ts'
 import {
   createStandaloneState,
   disposeStandaloneState,
   readyStandalone,
   uploadStandalone,
+  type ReadyLight,
   type StandaloneState,
 } from './standaloneMask.ts'
 import {
@@ -253,6 +255,9 @@ export interface SurfaceLightingState {
   rays?: SceneRays
   /** What evaluating the light functions the atlas holds no slot of keeps (`standaloneMask.ts`). */
   standalone?: StandaloneState
+  /** The content of the light functions' atlas as the last image read it (`lightFunctionContent`), −1 where it read none: a move
+   *  settles the light again (`lightFunctionsUploaded`). */
+  atlasContent: number
   /** The meshes' fields listed for the suns (`meshShadow.ts`): the resources of their lists. */
   readonly meshShadow: MeshShadowState
   /** The volume the suns' meshes are listed for (`meshShadowOf`): the image's eye and the cards' reach, written in place. */
@@ -298,6 +303,7 @@ export function createSurfaceLighting(): SurfaceLightingState {
     meshVolume: { eye: [0, 0, 0], reach: 0 },
     stochasticRead: 0,
     stochasticHistory: false,
+    atlasContent: -1,
   }
 }
 
@@ -911,11 +917,32 @@ function encodingOf(step: LightingStep, parts: LightingParts): Encoding {
   }
 }
 
+/**
+ * @internal The light functions apart from the atlas written for the image (`uploadStandalone`). A light that joins or leaves them —
+ * its material ready at last, its graph's compiler arrived, its function taken off —, or a slot of the atlas the cache reads drawn
+ * with new content (`lightFunctionContent`: a slot drawn at last, another material, one written; never a clock's nor a detail's
+ * redraw, so an animated function costs no update), moves the light its pages hold, which no transport epoch says: the light
+ * settles again from that image (`settle`), so a still view is drawn till every page took it, once.
+ */
+export function lightFunctionsUploaded(
+  state: SurfaceLightingState,
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  settings: SurfaceCacheSettings,
+  ready: readonly ReadyLight[],
+) {
+  const standalone = (state.standalone ??= createStandaloneState(device))
+  const prepared = uploadStandalone(standalone, rt, device, ready)
+  const atlas = lightFunctionContent(rt, 'lightFunctionBounce')
+  if (standalone.moved || atlas !== state.atlasContent) state.settle = settleImages(settings)
+  state.atlasContent = atlas
+  return prepared
+}
+
 /** The image lit over `step`: the scene trace and the materials of the light functions apart prepared, the parameters uploaded, the placements the rays can meet chosen, then the passes. */
 function lightStep(step: LightingStep) {
   const { state, rt, device, encoder, cache, settings, atlases, inputs, shape, format } = step
   // The light functions the atlas holds no slot of: those ready have their masks made by the program of their material.
-  const standalone = (state.standalone ??= createStandaloneState(device))
   const apart = readyStandalone(rt, device, format, lightFunctionSlotSize(rt, device))
   markStandalonePending(rt, apart.pending)
   const { traced, scene, rays } = tracedOf(
@@ -959,7 +986,13 @@ function lightStep(step: LightingStep) {
     scene,
     stochastic,
     // The light functions apart make masks: none where the image has none (the direct light off).
-    standalone: uploadStandalone(standalone, rt, device, traced || field ? apart.ready : []),
+    standalone: lightFunctionsUploaded(
+      state,
+      rt,
+      device,
+      settings,
+      traced || field ? apart.ready : [],
+    ),
   })
   const runs = stillRuns(rt, state, settings, historyLost, !!stochastic)
   return runLightingPasses(state, settings, shape, encoding, runs)

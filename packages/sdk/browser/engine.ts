@@ -27,13 +27,32 @@ export type {
   PivotCameraControls,
 } from '../../sdk-browser/src/camera/controls/types.ts'
 export type { CharacterArmSettings } from '../../sdk-browser/src/camera/controls/characterArm.ts'
-export type { CharacterCameraControls } from '../../sdk-browser/src/camera/controls/characterControls.ts'
+export type { CharacterCameraControls } from '../../sdk-browser/src/modules/pawn/characterControls.ts'
 export type { CharacterControlInput } from '../../sdk-browser/src/camera/controls/characterGiven.ts'
-export { controls } from '../../sdk-browser/src/guides/transform/index.ts'
+export { controls } from '../../sdk-browser/src/modules/guides/transform/index.ts'
 export type { FirstPersonCameraControls } from '../../sdk-browser/src/camera/controls/firstPersonControls.ts'
 export type { FlyCameraControls } from '../../sdk-browser/src/camera/controls/flyControls.ts'
 export { framingFromBounds } from '../../sdk-browser/src/camera/framing.ts'
 export type { GestureChord, PivotGestures } from '../../sdk-browser/src/camera/controls/gestures.ts'
+export type {
+  GlbExport,
+  GltfExport,
+  GltfExportOptions,
+} from '../../sdk-browser/src/modules/gltfExport/export.ts'
+export type {
+  GltfAccessor,
+  GltfAnimation,
+  GltfDocument,
+  GltfImage,
+  GltfMesh,
+  GltfNode,
+  GltfPrimitive,
+} from '../../sdk-browser/src/modules/gltfExport/document.ts'
+export type {
+  GltfBoundClip,
+  GltfSkipped,
+  GltfSkipReason,
+} from '../../sdk-browser/src/modules/gltfExport/context.ts'
 export { gpuPassBlockTotals } from '../../sdk-browser/src/gpu/core/passBlocks.ts'
 export type { GpuPassBlockTotals } from '../../sdk-browser/src/gpu/core/passBlocks.ts'
 export type {
@@ -50,32 +69,32 @@ export type { GraphReadingOptions } from '../../sdk-browser/src/materials/graph/
 export type {
   GrassVariety,
   TerrainGrassOptions,
-} from '../../sdk-browser/src/terrain/grass/grassOptions.ts'
-export { GUIDE_VERTEX_CEILING } from '../../sdk-browser/src/guides/guideSet.ts'
+} from '../../sdk-browser/src/modules/terrain/grass/grassOptions.ts'
+export { GUIDE_VERTEX_CEILING } from '../../sdk-browser/src/modules/guides/guideSet.ts'
 export type {
   GuideAddOptions,
   GuideHandle,
   GuideLines,
   GuidePoints,
   Guides,
-} from '../../sdk-browser/src/guides/guideSet.ts'
-export type { GuideShapeHandle } from '../../sdk-browser/src/guides/guideShape.ts'
+} from '../../sdk-browser/src/modules/guides/guideSet.ts'
+export type { GuideShapeHandle } from '../../sdk-browser/src/modules/guides/guideShape.ts'
 export type { HeadSettings, PersonHead } from '../../sdk-browser/src/camera/controls/look.ts'
 export type { ImageSequences } from '../../sdk-browser/src/frame/render/imageSequences.ts'
-export type { ModelSurface } from '../../sdk-browser/src/foliage/modelSurface.ts'
+export type { ModelSurface } from '../../sdk-browser/src/modules/foliage/modelSurface.ts'
 export type { OrbitCameraControls } from '../../sdk-browser/src/camera/controls/orbitControls.ts'
 export type {
   OverlapBox,
   SurfaceHit,
   SurfaceOverlap,
   SurfaceQueryOptions,
-} from '../../sdk-browser/src/foliage/surfaceQueries.ts'
+} from '../../sdk-browser/src/modules/foliage/surfaceQueries.ts'
 export type { PanZoomCameraControls } from '../../sdk-browser/src/camera/controls/panZoomControls.ts'
-export type { ParticleHandle } from '../../sdk-browser/src/particles/emitterSet.ts'
+export type { ParticleHandle } from '../../sdk-browser/src/modules/particles/emitterSet.ts'
 export type { PartitionGrid } from '../../sdk-core/src/scene/core/tablePartition.ts'
 export type { PathRun } from '../../sdk-browser/src/camera/path.ts'
-export type { Pawn, PawnInput, PawnTarget } from '../../sdk-browser/src/camera/pawn/pawn.ts'
-export type { PawnCameraControls } from '../../sdk-browser/src/camera/pawn/pawnControls.ts'
+export type { Pawn, PawnInput, PawnTarget } from '../../sdk-browser/src/modules/pawn/pawn.ts'
+export type { PawnCameraControls } from '../../sdk-browser/src/modules/pawn/pawnControls.ts'
 export { texture } from '../../sdk-browser/src/materials/live/index.ts'
 export type { PixelImage } from '../../sdk-browser/src/materials/live/index.ts'
 export type { PlacementGrowth } from '../../sdk-browser/src/placement/engineSceneUpdates.ts'
@@ -87,8 +106,8 @@ export type {
 } from '../../sdk-browser/src/frame/reference/referenceMode.ts'
 export type { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export type { RenderScale } from '../../sdk-browser/src/frame/scale/renderScaleOption.ts'
-export type { SoundClassMix } from '../../sdk-browser/src/audio/mix.ts'
-export type { SoundTraceHit, TracePoint } from '../../sdk-browser/src/audio/trace.ts'
+export type { SoundClassMix } from '../../sdk-browser/src/modules/audio/mix.ts'
+export type { SoundTraceHit, TracePoint } from '../../sdk-browser/src/modules/audio/trace.ts'
 export type { SpringArmSettings } from '../../sdk-core/src/collision/springArmSettings.ts'
 export type {
   SurfaceBuffer,
@@ -98,14 +117,14 @@ export type {
   SurfaceDisplacement,
   VisMaterial,
 } from '../../sdk-browser/src/visibility/materialType.ts'
-export type { TerrainGrid, TerrainRegion } from '../../sdk-browser/src/terrain/grid.ts'
+export type { TerrainGrid, TerrainRegion } from '../../sdk-browser/src/modules/terrain/grid.ts'
 export type {
   TerrainLayer,
   TerrainPhysicalMaterial,
   TerrainSurface,
-} from '../../sdk-browser/src/terrain/layers.ts'
-export type { TerrainOptions } from '../../sdk-browser/src/terrain/terrain.ts'
-export type { TerrainStreamingEvent } from '../../sdk-browser/src/terrain/state.ts'
+} from '../../sdk-browser/src/modules/terrain/layers.ts'
+export type { TerrainOptions } from '../../sdk-browser/src/modules/terrain/terrain.ts'
+export type { TerrainStreamingEvent } from '../../sdk-browser/src/modules/terrain/state.ts'
 export type { TexelKind } from '../../sdk-browser/src/materials/texture/floatTexels.ts'
 export type { TextureCache } from '../../sdk-browser/src/materials/texture/textureCaches.ts'
 export type {
@@ -116,21 +135,21 @@ export type {
   TextureLevelStore,
 } from '../../sdk-browser/src/materials/texture/levelReader.ts'
 export type { TrackballCameraControls } from '../../sdk-browser/src/camera/controls/trackballControls.ts'
-export type { TransformColours } from '../../sdk-browser/src/guides/transform/transformStyle.ts'
+export type { TransformColours } from '../../sdk-browser/src/modules/guides/transform/transformStyle.ts'
 export type {
   TransformControls,
   TransformControlsOptions,
   TransformEvent,
   TransformHost,
-} from '../../sdk-browser/src/guides/transform/transform.ts'
+} from '../../sdk-browser/src/modules/guides/transform/transform.ts'
 export type {
   TransformHandle,
   TransformMode,
   TransformSnap,
   TransformSpace,
-} from '../../sdk-browser/src/guides/transform/transformMath.ts'
+} from '../../sdk-browser/src/modules/guides/transform/transformMath.ts'
 export type { TransparentOcclusionAudit } from '../../sdk-browser/src/blend/transparent/occlusionAudit.ts'
-export type { WorldListener } from '../../sdk-browser/src/audio/listener.ts'
+export type { WorldListener } from '../../sdk-browser/src/modules/audio/listener.ts'
 export {
   createEngineCamera,
   defaultEngineCamera,

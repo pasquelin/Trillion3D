@@ -164,7 +164,7 @@ const copyReadersOf = new WeakMap<object, CopyReaders>()
 
 /** Whether a class `wearer` — a session, by its visibility state — wore at its last census reads what
  *  a copy of a model's instances carries (`Uses.instance`): the path tracer's hits then carry a
- *  copy's words, in a session that draws copies (`../../lighting/pathTracing/frame.ts`). Another
+ *  copy's words, in a session that draws copies (`../../modules/pathTracing/frame.ts`). Another
  *  wearer's classes, and a class it let go, count for nothing. Asked every image, its classes read
  *  again only once a census was taken or a class made since. */
 export function classesReadCopies(wearer: object) {

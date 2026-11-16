@@ -1,4 +1,5 @@
 // The any-hit test of the masked surfaces: its bindings sit past the trace's four, the program that lists it replaces the default that keeps every triangle, and a mask is read from the material words.
+import '../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
@@ -18,7 +19,7 @@ import {
   writeTracedMaterial,
   TRACED_MATERIAL_AT as A,
   TRACED_MATERIAL_WORDS,
-} from '../../reflections/translucency/materialWords.ts'
+} from './materialWords.ts'
 
 const surface = {
   baseColor: [1, 1, 1],

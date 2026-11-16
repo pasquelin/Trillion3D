@@ -10,33 +10,33 @@ import {
   type FrontTiles,
 } from '../lighting/reflections/frontTiles.ts'
 import { colorBytesPerSample } from '../gpu/core/colorBytes.ts'
-import { frameRecord } from '../frame/frameRecord.ts'
+import { compiledOrSwapped } from '../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../diagnostic/why/names.ts'
 import type { FrontStagePipelines, RankedPipelines } from './stagePipelines.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { readHizSetting } from '../../../sdk-core/src/contracts/hizOptions.ts'
 import { drawBlendRuns, type BlendRuns } from './draw.ts'
+import { frameRecord } from '../frame/frameRecord.ts'
 import { blendItemsGroup } from './itemsGroup.ts'
-import { waterFrontOf } from './water/waterReflection.ts'
-import { waterTableGroup } from './water/waterExclusions.ts'
-import { WATER_GROUP } from './water/waterLayout.ts'
+import { WATER_GROUP, waterFrontOf, waterTableGroup } from '../modules/water/engine.ts'
 import { emptyGroup } from './transmission/distortionGroups.ts'
-import { REFLECTION_GROUP } from '../lighting/reflections/viewLayout.ts'
-import { lightsFrontLayer } from '../lighting/manyLightsSampled/frame.ts'
+import { REFLECTION_GROUP } from '../lighting/rays/view/viewLayout.ts'
+import { lightsFrontLayer } from '../modules/sampledLights/engine.ts'
 import { tracesTranslucent } from '../lighting/shadows/vsm/frame/vsmGates.ts'
-import { tracedTranslucencyTraced } from '../lighting/reflections/translucency/stage.ts'
+import { tracedTranslucencyTraced } from '../lighting/reflections/wanted.ts'
 import { frontStageOf } from './frontStage.ts'
 import { drawnBlendItems } from './drawnItems.ts'
 import { blendFrontLit } from './frontStageWgsl.ts'
 import type { BlendedSurface } from './pipelines.ts'
 import { translucencyPassBit } from './translucencyPasses.ts'
 import { prepareGrantedTranslucency } from '../frame/prepare/translucencyPrograms.ts'
-import { prepareTranslucencyVolume } from '../lighting/translucency/volumePrograms.ts'
+import { translucencyVolumeAhead } from '../modules/translucencyVolume/engine.ts'
 
-/** The front pass's runs (`BlendRuns`), rewritten by each pass — a frame allocates none —: no
- *  reflection read, near to far — the depth it writes rejects early what lies behind —, on the
- *  items group (`blendItemsGroup`), which the front stages' layout holds; the water's with the
- *  others, or apart where its surface is cut; each pass writes its group before it draws, and a
- *  session's close puts it back (`frameRecord`), the group the last pass drew with let go. */
+/** The front pass's runs (`BlendRuns`), rewritten by each pass — a frame allocates none — and put
+ *  back at a session's close (`frameRecord`), so the group a pass drew on names no closed
+ *  session: no reflection read, near to far — the depth it writes rejects early what lies behind
+ *  —, on the items group (`blendItemsGroup`), which the front stages' layout holds; the water's
+ *  with the others, or apart where its surface is cut. */
 const frontRuns: BlendRuns = frameRecord({ reflected: false, nearFirst: true })
 
 /** What `frontOutputsOf` read, rewritten by each call: a frame allocates none. */
@@ -61,9 +61,10 @@ function frontOutputsOf(rt: WebgpuPagesRuntime, items = drawnBlendItems(rt.blend
 
 /** What the front pass writes (`frontOutputsOf`) for transparents of which one is lit by the
  *  sampled lighting where `lit`, whose front stage writes `stage` (`frontStageOf`), as the settings
- *  read now; none where no feature reads it. */
-function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutputs) {
-  const { frontLayer } = rt.gpu.reflection!.settings(rt.context, waterFrontOf(rt))
+ *  read now — with a water surface counted where layers about to join bring one (`water`); none
+ *  where no feature reads it. */
+function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutputs, water = false) {
+  const { frontLayer } = rt.gpu.reflection!.settings(rt.context, waterFrontOf(rt, water))
   const sampledFront = lightsFrontLayer(rt)
   if (
     !frontLayer &&
@@ -92,7 +93,8 @@ const drawnLayers = (layers: readonly BlendedSurface[]) =>
  * What the blended `layers` about to join compile that their own surfaces and the settings name,
  * whatever blend programs will draw them: the programs of the translucency targets that hold them
  * (`prepareGrantedTranslucency`), with the temporal steps that read smaller ones, and the
- * translucency lighting volume's stages where one is lit from it (`prepareTranslucencyVolume`).
+ * translucency lighting volume's stages where one is lit from it (`translucencyVolumeAhead`, its
+ * code fetched first where it has not come).
  * Started at the join's first step, beside the blend programs built again for them
  * (`prepareBlendGrowth`), and awaited with the stages their first image binds
  * (`prepareJoiningStages`), which find them in flight or made: a slow device compiles them while it
@@ -108,7 +110,7 @@ export async function prepareLayerStages(
       (set, { surface }) => set | translucencyPassBit(surface.translucencyPass),
       0,
     )
-  return Promise.all([prepareGrantedTranslucency(rt, passes), prepareTranslucencyVolume(rt, drawn)])
+  return Promise.all([prepareGrantedTranslucency(rt, passes), translucencyVolumeAhead(rt, drawn)])
 }
 
 /**
@@ -120,16 +122,20 @@ export async function prepareLayerStages(
  * translucency targets that hold them, which the frame making those targets asks (both started
  * earlier, `prepareLayerStages`), compiled before they join (`layersCompiled`, `growth.ts`) and,
  * for a session's first layers, before their targets are granted: no frame waits, the old class is
- * drawn meanwhile, and the image they join in finds them made. The view's front layer itself is
- * made full size before they join (`waitsForFrontDepth`).
+ * drawn meanwhile, and the image they join in finds them made. The front layer a water surface
+ * among them asks is counted as they join (`waterFrontOf`'s `joining`). The view's front layer
+ * itself is made full size before they join (`waitsForFrontDepth`).
  */
 export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly BlendedSurface[]) {
   const pipelines = rt.vis.blendPipelines
   if (!pipelines || !rt.gpu.reflection) return undefined
   const drawn = drawnLayers(layers),
     lit = rt.blendState.frontLit || drawn.some((layer) => blendFrontLit(layer.surface)),
-    stage = Math.max(rt.blendState.frontOutputs, frontStageOf(drawn)) as FrontOutputs
-  const outputs = frontOutputsFor(rt, lit, stage)?.outputs,
+    stage = Math.max(rt.blendState.frontOutputs, frontStageOf(drawn)) as FrontOutputs,
+    // A water surface among them asks the front layer from their join on (`waterFrontOf`): the
+    // plan holds it only then, and the stage their first image binds is made before it.
+    water = drawn.some((layer) => layer.surface.water === true)
+  const outputs = frontOutputsFor(rt, lit, stage, water)?.outputs,
     front = outputs === undefined ? undefined : pipelines.front(outputs)
   return Promise.all([
     front?.prepare(),
@@ -159,12 +165,13 @@ export function startFrontStages(rt: WebgpuPagesRuntime) {
  * layer's, then every transparent run of the image — the blends and the transmissive layers — drawn
  * through the front stage, on the items group, which names no light (`blendItemsGroup`). It writes
  * the covering depth into the Hi-Z front layer, and, where a transparent of the scene reflects (`blendState.frontOutputs`) and the settings trace the front layer
- * (`reflectionFrontLayer`, off by default: `reflectionOptions.ts`), the reflecting surface
+ * (`reflectionFrontLayer`, on by default: `reflectionOptions.ts`), the reflecting surface
  * too — with its lobes where one carries them —, the store's front cells held from then on
  * (`holdFront`). None without transparents or a depth pyramid, and none unless a feature reads the layer it
  * writes: the front layer's reflections (`reflectionFrontLayer`), the depth pyramid's fold of the transparents
  * (`hizFoldTransparents`), the shadow pages the translucent surfaces mark (`shadowTranslucentQuality` 1,
- * `markingFrontLayer`) or the traced translucency, which casts its rays where the layer covers the opaque depth (`tracedTranslucencyTraced`); a stage still compiling is asked, off the frame, the frames held until it lands.
+ * `markingFrontLayer`) or the traced translucency, which casts its rays where the layer covers the opaque depth (`tracedTranslucencyTraced`); a stage still compiling is swapped in (`compiledOrSwapped`): asked before the session's first image, the
+ * frames held for it, and started after it, no frame held, no front pass drawn until it lands, its landing drawing the view again.
  * Drawn once an image: before the lights where the marking has no front layer of the image before to
  * read (`drawsFrontBeforeMarking`, `encodeMarkedLayers`), the call after them then draws nothing. A
  * device that holds fewer colour bytes a sample than the lit layer's targets take draws that layer in
@@ -183,15 +190,18 @@ export function encodeFrontPass(
   const read = frontOutputsOf(rt)
   if (!read || !reflection || !vis.blendPipelines) return
   const { outputs, traced } = read
-  // Started ahead with the scene's transparents (`startFrontStages`): asked here only where one is
-  // still compiling, the frames held as the last resort.
+  // Started ahead with the scene's transparents (`startFrontStages`); one that still compiles is
+  // swapped in (`compiledOrSwapped`): asked, the frames held, before the session's first image, and
+  // after it started with no frame held — no front pass until it lands, as while none is wanted —,
+  // its landing drawing the view again. A world that comes to want another stage later (the water
+  // turned on) never freezes for its compile.
   const set = vis.blendPipelines.front(outputs)
-  if (!set.ready) return set.ask()
+  if (!compiledOrSwapped(device, set, run.gate, CAUSE.programLanded)) return
   // The water's items are drawn apart where the programs cut its surface inside an exclusion volume: their stage reads the volumes' table.
   const cutSet = vis.blendPipelines.water?.exclusion
     ? vis.blendPipelines.front(outputs, true)
     : undefined
-  if (cutSet && !cutSet.ready) return cutSet.ask()
+  if (cutSet && !compiledOrSwapped(device, cutSet, run.gate, CAUSE.programLanded)) return
   const hizFront = hiz.front(true)
   if (!hizFront) return
   const { front } = reflection

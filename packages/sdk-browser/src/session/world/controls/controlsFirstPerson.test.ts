@@ -4,13 +4,13 @@
 // `TP_FirstPersonCharacter.cpp`). Hung before the eyes in the body's frame turned by the yaw alone
 // (`armPivot`), it never enters the head however far the look goes down; hung from a bone
 // (`armParent`), it stands where the frame's clip left the bone.
-import '../../../camera/pawn/pawnFamily.fixture.ts'
+import './pawnFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
-import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
-import { Mixer } from '../../../../../sdk-core/src/world/animation/mixer.ts'
+import { animation } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import { Mixer } from '../../../../../sdk-core/src/world/animation/index.ts'
 import { fixtureDrag } from '../../../camera/controls/controls.fixture.ts'
 import { createWorldFrames } from '../frames/frames.ts'
 import { controlsLoop } from './controlsHandle.ts'

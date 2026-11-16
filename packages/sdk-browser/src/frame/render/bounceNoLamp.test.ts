@@ -13,7 +13,7 @@ import { askBounce, setWebgpuBounce } from '../prepare/bounce.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
-import { applySkyToRuntime } from './encodeCloudsSky.ts'
+import { applySkyToRuntime, landSky } from '../../modules/sky/kit.fixture.ts'
 import { holdSkyLight } from './skyLightHeld.ts'
 import { setSkyLightSource, skyLightStateOf } from './skyLightState.ts'
 import { litProbes } from '../prepare/lit.ts'
@@ -41,6 +41,8 @@ async function world(t: TestContext) {
   const scene = quadScene()
   const { rt } = await drawnQuad({ viewport: [64, 48] }, scene, { limits: SHADOW_LIMITS })
   rt.lights.store.setView('lit')
+  // The sky light given after the first image lights at once, as a sky landed (`landSky`) does.
+  landSky(rt)
   t.after(async () => {
     const closing = disposeWebgpuPages(rt)
     scene.geometry.dispose()
@@ -55,9 +57,10 @@ async function world(t: TestContext) {
       await new Promise((settle) => setTimeout(settle))
     }
   }
-  /** The probes, once rigged. */
+  /** The probes, once rigged and the session woken for them (`wakeForRig`): a rig owed after the first image draws the off image
+   *  until they stand. */
   const rigged = async () => {
-    await images(40, () => !!rt.bounce.probes)
+    await images(40, () => !!rt.bounce.probes && !rt.bounce.waking)
     assert.ok(rt.bounce.probes, `it rigs them: ${rt.bounce.reason}`)
     return rt.bounce.probes
   }

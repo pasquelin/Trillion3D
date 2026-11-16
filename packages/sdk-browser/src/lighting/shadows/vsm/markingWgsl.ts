@@ -41,8 +41,8 @@ import { AS_IS_FLAG, SURFACE_MODEL_MASK } from '../../../materials/surface/surfa
 import { isFirstPerson } from '../../../materials/surface/surfaceModel.ts'
 import type { VsmLayout } from './layout.ts'
 import type { VsmInputType } from './inputType.ts'
-import { hairTilePixel } from '../../../hair/tilesWgsl.ts'
-import { HAIR_TILE_ALL, HAIR_TILE_LISTS } from '../../../hair/visibilityMath.ts'
+import { hairTilePixel } from '../../../modules/hair/view/engine.ts'
+import { HAIR_TILE_ALL, HAIR_TILE_LISTS } from '../../../modules/hair/visibility/engine.ts'
 import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, wgslFn, wgslVariants } from '../../../../../math/src/wgsl/decl.ts'
@@ -59,8 +59,6 @@ export const NO_MIN_LEVEL = -10000
 export const VSM_MARK_PIXELS_GROUP_XY = 8
 /** The group side of the per-page shaders. */
 export const VSM_PER_PAGE_GROUP_XY = 8
-/** Byte size of `VsmMarkingParams`. */
-export const VSM_MARKING_PARAMS_BYTES = 240
 
 /**
  * The marking passes' own parameters (the page marks generation, coarse marking and page rect
@@ -905,7 +903,7 @@ ${
  * dispatch, the tile it reads left unused: here the pixels are the tile's own.
  *
  * `locals` false leaves the local lights' marks out: the pages of their maps are then marked from the sampled lighting's samples alone
- * (`manyLightsSampled/vsmSampleMarkingWgsl.ts`).
+ * (`lightSampling/vsmSampleMarkingWgsl.ts`).
  */
 export const vsmPixelPageMarkingWgsl = (
   layout: VsmLayout,

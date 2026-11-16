@@ -6,7 +6,8 @@ import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
  * it). The base's distance from middle grey `grey` (log2) is split at a threshold, `edge`: inside
  * it the base keeps its own contrast, past it a smoothstep over `reach` stops hands the distance to
  * the scale `contrast`. The finishing's per-pixel gain (`finishWgsl.ts`) and the exposure's mean of
- * that gain over the histogram (`meterWgsl.ts`) both read it, so the two agree.
+ * that gain over the histogram (`../../modules/autoExposure/meterWgsl.ts`) both read it, so the two
+ * agree.
  */
 export const LOCAL_LOG_WGSL = wgslFn(
   'localLog',

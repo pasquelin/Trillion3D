@@ -14,11 +14,7 @@ import {
 } from '../../../../sdk-core/src/scene/light/contactShadowView.ts'
 import { chainReady } from '../../lighting/deferred/fullscreen.ts'
 import { FLAGS_VIEW } from '../../materials/surface/surfaceOutputs.ts'
-import {
-  bendSettingsOf,
-  bendStages,
-  encodeBendContactShadow,
-} from '../../lighting/contactShadow/bendPass.ts'
+import { shadowsCode, type BendSettings, type ShadowsCode } from '../../modules/shadows/engine.ts'
 import { BEND_MAX_LAYERS } from '../../lighting/contactShadow/bendDispatches.ts'
 import {
   bendTargetFor,
@@ -166,9 +162,11 @@ interface BendShared {
   flags: GPUTextureView
   width: number
   height: number
-  settings: ReturnType<typeof bendSettingsOf>
+  settings: BendSettings
   inverseViewProjection: ArrayLike<number>
   contact: ArrayLike<number>
+  /** The shadows' code, which marches them. */
+  code: ShadowsCode
 }
 
 /** The store of the lights the contact shadows are marched for. */
@@ -188,7 +186,7 @@ function marchLayer(
   // A light with no layer or no longer in the store is not marched.
   if (!output || !light) return false
   writeContactShadow(intensities, 0, contactShadowOfLight(light), contactView)
-  return encodeBendContactShadow(device, encoder, {
+  return shared.code.encodeBendContactShadow(device, encoder, {
     depth: shared.depth,
     flags: shared.flags,
     output,
@@ -247,10 +245,13 @@ export function encodeBendContactShadows(
   const store = rt.lights?.store
   const flags = gpu?.surfaces?.views()[FLAGS_VIEW]
   const plan = rt.lights?.vsm?.plan
+  // The shadows' code marches them; a plan is its own, so none while it is absent.
+  const code = shadowsCode()
   if (
     contactView.contactShadowMethod !== 1 ||
     !store ||
     !plan ||
+    !code ||
     !gpu.depthView ||
     !flags ||
     !gpu.deferred
@@ -258,13 +259,13 @@ export function encodeBendContactShadows(
     dropBendTarget(rt, device)
     return 0
   }
-  if (!chainReady(...bendStages(device))) {
+  if (!chainReady(...code.bendStages(device))) {
     // A shadow of an earlier image would be served stale while the kernels compile.
     dropBendTarget(rt, device)
     return 0
   }
   const [width, height] = gpu.targetSize
-  const settings = bendSettingsOf(contactView)
+  const settings = code.bendSettingsOf(contactView)
   const marching = marchedLights(plan, store, cam, width, height)
   if (!marching.length) {
     dropBendTarget(rt, device)
@@ -280,6 +281,7 @@ export function encodeBendContactShadows(
     settings,
     inverseViewProjection: inverseDrawn,
     contact: contactViewOf(cam),
+    code,
   })
   writeBendRanks(device, target, ranks)
   return ranks.length

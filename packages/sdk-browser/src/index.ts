@@ -1,5 +1,7 @@
 // The world and its families: what a page writes. One barrel per family folder.
 export * from './session/world/index.ts'
+// The options of a hardware benchmark run the page asks (`world.quality.benchmark`).
+export type * from './modules/benchmark/index.ts'
 export * from '../../sdk-core/src/world/math/index.ts'
 export * from '../../sdk-core/src/world/geometry/index.ts'
 export * from '../../sdk-core/src/world/buffer/index.ts'
@@ -29,30 +31,28 @@ export { light, Light, type LightParameters } from '../../sdk-core/src/world/lig
 export type { LightProfile } from '../../sdk-core/src/world/light/lightProfile.ts'
 export * from '../../sdk-core/src/world/effect/index.ts'
 export * from '../../sdk-core/src/world/camera/index.ts'
+// The animation module's public face — the clips, mixers, skeleton and banks' clock, the graph's,
+// the sequencer's and the cine camera's types —, and the page's `animation` beside it.
+export * from '../../sdk-core/src/world/animation/index.ts'
+export type * from '../../sdk-core/src/world/animation/graph/index.ts'
+export type * from '../../sdk-core/src/world/sequence/index.ts'
+export type * from '../../sdk-core/src/world/camera/cine/index.ts'
 export * from './api/animationExports.ts'
 // The page's `camera`, the cine camera's with it, over the core's exported above.
 export { camera } from './api/cinematicsFamily.ts'
-export { Skeleton } from '../../sdk-core/src/world/animation/skeleton.ts'
-export type { WindOptions } from '../../sdk-core/src/world/animation/wind.ts'
 export * from '../../sdk-core/src/world/constants/index.ts'
 export * from './materials/live/index.ts'
 export * from './api/loaderFamily.ts'
 export * from './api/helperFamily.ts'
-export { GUIDE_VERTEX_CEILING, type Guides, type GuideAddOptions } from './guides/guideSet.ts'
-export type { GuideHandle, GuideShapeHandle, GuideLines, GuidePoints } from './guides/guideSet.ts'
-export * from './guides/transform/index.ts'
+export * from './modules/guides/index.ts'
+export * from './modules/guides/transform/index.ts'
 export * from './geometry/runtime/index.ts'
 export * from './api/budgetFamily.ts'
 export * from '../../sdk-core/src/physics/index.ts'
-export type { ParticleHandle } from './particles/emitterSet.ts'
-export type {
-  ParticleEmitterSpec,
-  ParticleEmitterUpdate,
-  ParticleSpawn,
-} from '../../sdk-core/src/fluids/emitter.ts'
-export type * from '../../sdk-core/src/fluids/particleModules.ts'
-export type { ParticleBlend } from '../../sdk-core/src/fluids/particles.ts'
-export type { ParticlePoolSpec, ParticleSpace } from '../../sdk-core/src/fluids/poolShape.ts'
+export type * from './modules/particles/index.ts'
+export type * from '../../sdk-core/src/modules/particles/index.ts'
+// The world's sound: its listener (`world.listener`), the sound nodes and their settings.
+export * from './modules/audio/index.ts'
 export type { ReferenceMode, ReferenceOptions } from './frame/reference/referenceMode.ts'
 export type { WaterSpec } from '../../sdk-core/src/fluids/buoyancy.ts'
 export type { WaveSpec, Waves } from '../../sdk-core/src/fluids/waves.ts'
@@ -64,7 +64,7 @@ export type {
 } from '../../sdk-core/src/world/object/waterExclusionVolume.ts'
 export * from '../../sdk-core/src/world/object/placedObjects.ts'
 export type * from './physics/index.ts'
-// The page's `ragdoll`: an asset's check, and its fit (`api/ragdollFamily.ts`).
+// The page's `ragdoll`: an asset's check, its fit and the catalogue (`api/ragdollFamily.ts`).
 export * from './api/ragdollFamily.ts'
 export * from './api/metricFamily.ts'
 export * from './diagnostic/world/index.ts'
@@ -72,6 +72,10 @@ export * from './api/capability/index.ts'
 export * from './api/capture/index.ts'
 export * from './api/poseFamily.ts'
 export * from './api/terrainFamily.ts'
+export type * from './modules/terrain/index.ts'
+export type * from './modules/terrain/grass/index.ts'
+export type * from './modules/foliage/index.ts'
+export type * from './modules/gltfExport/index.ts'
 export * from './api/batchFamily.ts'
 export * from './api/fieldsFamily.ts'
 export * from './api/headlessFamily.ts'
@@ -169,7 +173,8 @@ export type { BoxTransformLot, MultiplyLot } from './geometry/decode/batchRuntim
 export { framingFromBounds } from './camera/framing.ts'
 export { presentationColorDiagnostic } from './diagnostic/events/presentationDiagnostic.ts'
 export * from './geometry/pages/pool/index.ts'
-// The animation banks a track names (`Mesh.bank`), their clock and the run-time options' rules.
+// The animation banks a track names (`Mesh.bank`) and the run-time options' rules; their clock is
+// the animation's (above).
 export type {
   AnimationBanks,
   BankBake,
@@ -177,7 +182,6 @@ export type {
   BankTrack,
   DecodedBanks,
 } from '../../sdk-core/src/scene/core/animationBanks.ts'
-export type { BankClock } from '../../sdk-core/src/world/animation/bankClock.ts'
 export type {
   RulesByField,
   SettingOptions,
@@ -221,12 +225,10 @@ export type { OrbitCameraControls } from './camera/controls/orbitControls.ts'
 export type { FlyCameraControls } from './camera/controls/flyControls.ts'
 export type { FirstPersonCameraControls } from './camera/controls/firstPersonControls.ts'
 export type { HeadSettings, PersonHead } from './camera/controls/look.ts'
-export type { CharacterCameraControls } from './camera/controls/characterControls.ts'
 export type { CharacterArmSettings } from './camera/controls/characterArm.ts'
 export type { SpringArmSettings } from '../../sdk-core/src/collision/springArmSettings.ts'
 export type { CharacterControlInput } from './camera/controls/characterGiven.ts'
-export type { Pawn, PawnInput, PawnTarget } from './camera/pawn/pawn.ts'
-export type { PawnCameraControls } from './camera/pawn/pawnControls.ts'
+export type * from './modules/pawn/index.ts'
 export type { TrackballCameraControls } from './camera/controls/trackballControls.ts'
 export type { PanZoomCameraControls } from './camera/controls/panZoomControls.ts'
 /** Named by signatures of the public API: exported so a caller can name what it is handed. */
@@ -271,17 +273,13 @@ export type * from './api/namedTypes.ts'
 /** The model compiler in the page: the native compiler in WebAssembly, `prepare`'s options, events
  *  and result with every type they name, and the node list of a source
  *  (`docs/compiler/in-a-browser.md`). */
-export {
-  BROWSER_RAM_BUDGET_MB,
-  listNodesInBrowser,
-  prepareInBrowser,
-} from './compiler/browserCompile.ts'
+export { BROWSER_RAM_BUDGET_MB, listNodesInBrowser, prepareInBrowser } from './compiler/index.ts'
 export type {
   BrowserCompilation,
   BrowserListOptions,
   BrowserPrepareOptions,
   BrowserSource,
-} from './compiler/browserCompile.ts'
+} from './compiler/index.ts'
 export type {
   CompiledNode,
   CompiledNodeList,

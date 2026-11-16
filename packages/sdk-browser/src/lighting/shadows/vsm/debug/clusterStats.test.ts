@@ -1,17 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  CLUSTER_STATS_HOLD,
-  clusterStatsRows,
-  mapClusterCounts,
-  showsClusterStats,
-} from './clusterStats.ts'
+import { CLUSTER_STATS_HOLD, clusterStatsRows, mapClusterCounts } from './clusterStats.ts'
+import { showsClusterStats, vsmCountsClusters } from '../throttleRules.ts'
 
 test('the sections: all, 1 or a list holding clusters show the table; none, basic or other sections do not', () => {
   for (const on of ['all', '1', 'ALL', 'basic,Clusters', ' clusters '])
     assert.equal(showsClusterStats(on), true, on)
   for (const off of ['', '0', 'basic', 'pages,cache'])
     assert.equal(showsClusterStats(off), false, off)
+})
+
+test('the sections are read without making a string', () => {
+  const { split, trim, toLowerCase } = String.prototype
+  const refuse = () => {
+    throw new Error('a string made')
+  }
+  Object.assign(String.prototype, { split: refuse, trim: refuse, toLowerCase: refuse })
+  try {
+    assert.equal(showsClusterStats('basic'), false)
+    assert.equal(showsClusterStats('Pages, CLUSTERS'), true)
+  } finally {
+    Object.assign(String.prototype, { split, trim, toLowerCase })
+  }
 })
 
 test('a map’s clusters are its hardware and software raster’s, summed', () => {
@@ -29,4 +39,17 @@ test('a map is listed while it draws and for the hold after its last cluster, th
     rows = clusterStatsRows([0, 0], name, timers).length
   assert.equal(rows, 1, 'only the header is left')
   assert.equal(timers.size, 0)
+})
+
+test('the clusters are counted for their table only while the instruments module runs', () => {
+  const shadows = { shadowShowStats: 'clusters' }
+  const gate = { drawn: true }
+  assert.equal(vsmCountsClusters({ context: { instrumentsGate: gate } } as never, shadows), true)
+  gate.drawn = false
+  assert.equal(vsmCountsClusters({ context: { instrumentsGate: gate } } as never, shadows), false)
+  assert.equal(
+    vsmCountsClusters({ context: {} } as never, shadows),
+    true,
+    'a session no world opened',
+  )
 })

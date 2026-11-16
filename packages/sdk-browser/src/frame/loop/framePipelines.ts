@@ -1,7 +1,7 @@
 import type { ShadeClasses } from '../../visibility/passes/shadePipelines.ts'
 import type { ShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { askGuidePass } from '../render/encodeGuides.ts'
-import { askParticles } from '../../particles/gpu/webgpuParticleFrame.ts'
+import { askParticles } from '../../modules/particles/gpu/engine.ts'
 import { ensureGpuRaster } from '../render/encodeVisSetup.ts'
 import { askPrimeHiz } from '../render/primeHiz.ts'
 import { startComposeKernels } from '../../placement/compose/gpuComposeFrame.ts'
@@ -10,44 +10,39 @@ import { askRootPasses, startRootPasses } from '../../placement/roots/rootPasses
 import { askBlendReach } from '../../blend/askReach.ts'
 import { startFrontStages } from '../../blend/frontPass.ts'
 import { startObjectShadowStage } from '../../blend/objectShadow/objectShadowDraw.ts'
-import { askOit, startOitStages } from '../../blend/oit/oitPass.ts'
+import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { askEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import { wantsEmissiveAo } from '../prepare/emissiveAoLayer.ts'
 import { askLobedPrograms, planLitTables, startLobedProgram } from '../prepare/contractLight.ts'
-import { askPerLightLights } from '../../lighting/shadows/vsm/frame/vsmAskProjection.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { wantsContractLighting } from '../prepare/lit.ts'
-import { askBounce } from '../prepare/bounce.ts'
 import { askAtmosphere } from '../render/encodeAtmosphere.ts'
-import { askFogVolume } from '../render/encodeFogVolume.ts'
-import { askTranslucencyVolume } from '../../lighting/translucency/frame.ts'
-import { askTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
-import { askScreenProbes } from '../../lighting/bounce/screen/frame.ts'
+import { noticeVolumesUnseen } from '../render/volumeFogNotice.ts'
+import { bounceCode } from '../../modules/bounce/engine.ts'
+import { askTraceFrontStage } from '../../modules/reflections/engine.ts'
 import { log } from '../../diagnostic/events/log.ts'
 import { compiledOrSwapped, takeRefusals } from '../../lighting/deferred/compileLedger.ts'
 import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
-import { askExposure } from '../../post/exposure/frame.ts'
 import { askFinish } from '../../post/finish/frame.ts'
-import { askEffectPrograms } from '../../post/effects/stagePlan.ts'
+import { askEffectPrograms, askFusedVelocity } from '../../modules/effects/engine.ts'
 import { askEffectChain } from '../render/effectsFrame.ts'
 import { askVelocity, startTaaReach } from '../../post/taa/velocityFrame.ts'
-import { askFusedVelocity } from '../../post/effects/motionBlur/fusedAsk.ts'
-import {
-  askDisplacedClasses,
-  displacedKeys,
-  startDisplacedClasses,
-} from '../../visibility/tessellation/prismFrame.ts'
-import { startWaterWaved } from '../../blend/water/waterFrame.ts'
-import { askDecalPrograms } from '../../decals/decalFrame.ts'
+import { displacedKeys, startDisplacedClasses } from '../../visibility/tessellation/prismFrame.ts'
+import { followTessellationReady } from '../../visibility/tessellation/ready.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
+import {
+  askGraphCompiler,
+  enterGraphFrame,
+  leaveGraphFrame,
+} from '../../materials/graph/graphCompiler.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
-import { pruneHitShades } from '../../lighting/pathTracing/shadeHitPipelines.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
-import { startOnePassVariants } from '../../lighting/shadows/vsm/frame/onePassAhead.ts'
 import { startDistanceFieldPrograms } from '../../lighting/distanceField/frame.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { askPassSlots, pruneSlots } from '../slots/run.ts'
 
 /** The class set each census last asked its classes of. */
 const asked = new WeakMap<ShadeCensus, ShadeClasses>()
@@ -100,13 +95,14 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
 }
 
-/** The classes let go since `classes` was last pruned (`classLetGo`) leave its sets and those of the
- *  path tracer's shade on `device` (`pruneHitShades`), whichever session's census let them go: the
+/** The classes let go since `classes` was last pruned (`classLetGo`) leave its sets and those the
+ *  pass slots' arrived codes keep on `device` (`pruneSlots`: the path tracer's shade), whichever
+ *  session's census let them go: the
  *  last set that held one drops its pipelines, which the device keeps a while. Each is read once a
  *  census was taken since its last prune (`censusGate`), nothing walked meanwhile. */
 function pruneLetGo(device: GPUDevice, classes: ShadeClasses) {
   classes.prune()
-  pruneHitShades(device)
+  pruneSlots(device)
 }
 
 /** Whether every class of the census, and every displaced class of the scene, is compiled in the set
@@ -160,12 +156,10 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * entries' pass once a transparent table is made, the roots' boxes — these
  * four once the session's cut is adopted or made for its first roots, never queued ahead of its
  * compiles —, the
- * lobe code of a lobed surface (`askLobedPrograms`), the bounce's probes once a lamp, a sky light or a surface that gives light rigs them (`askBounce`), the per-light path's projection and lit pipelines (`askPerLightLights`), the transparent pass's responsiveness,
+ * lobe code of a lobed surface (`askLobedPrograms`), the per-light path's projection and lit pipelines (`askPerLightLights`), the transparent pass's responsiveness,
  * refraction, display-filter and holdout pipelines (`askBlendReach`), the atmosphere's passes once the scene
- * declares one (`askAtmosphere`), the fog's volume once the scene turns it on
- * (`askFogVolume`), the translucency lighting volume's once a blended surface is lit from it
- * (`askTranslucencyVolume`), the screen probes' kernels once the level casts them (`askScreenProbes`), the blue noise the shadows and the probes read (`askBlueNoise`), the automatic exposure's measure once an image
- * lit by declared lamps asks it (`askExposure`), the local exposure's passes once its settings
+ * declares one (`askAtmosphere`), the scene's volume objects its fog shows nowhere named
+ * (`noticeVolumesUnseen`; the fog's volume is its code's, asked with the pass slots', and so is the translucency lighting volume's; and the bounce's probes once a lamp, a sky light or a surface that gives light rigs them, with the screen probes' kernels once the level casts them, the bounce's code's ask), the blue noise the shadows and the probes read (`askBlueNoise`; the automatic exposure's measure is its code's, asked with the pass slots'), the local exposure's passes once its settings
  * ask them and the compositions that finish the image (`askFinish`), the programs an effect pass that
  * draws needs — the bloom's convolution (`askEffectPrograms`) —, the velocity stage's program once a pass reads the motion
  * (`askVelocity`), the visibility raster once the targets it spans are made —,
@@ -267,10 +261,23 @@ export function askFramePipelinesMoved(rt: WebgpuPagesRuntime) {
 function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   const device = rt.gpu.device
   if (!device || rt.run.lost) return
+  // A pass that asks the material graph's compiler in these asks asks it for this runtime, none after.
+  const within = enterGraphFrame(rt)
+  try {
+    askEach(rt, device, preparing)
+  } finally {
+    leaveGraphFrame(within)
+  }
+}
+
+/** Every ask of a frame's entry (`askAll`), in their order, on the runtime's live `device`. */
+function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) {
   for (const reason of takeGraphRefusals())
     rt.diag.engineDiagnostic('material-graph-refused', 'A material graph was refused', { reason })
   askShadeClasses(rt, device)
-  askDisplacedClasses(rt)
+  // The image's word on the tessellation, once the class set it shades with is chosen and before
+  // any ask reads it: its programs asked before the first image, swapped in after it.
+  followTessellationReady(rt, device)
   askGuidePass(rt, device)
   askParticles(rt, device)
   // The passes beside the cut — the decode and the bins of its clusters, the transparent entries,
@@ -283,28 +290,32 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
     askEntryCorners(rt, device)
     askRootPasses(rt, device)
     // The per-light path's pipelines (`askPerLightLights`), beside the cut's: asked once the cut is adopted too.
-    askPerLightLights(rt, device)
+    shadowsCode()?.askPerLightLights(rt, device)
   }
   askLobedPrograms(rt, device)
-  askBounce(rt, device)
   askBlendReach(rt)
-  askOit(rt, device)
+  // The front stage the trace's front layer is drawn with: the preparation waits for it, as the
+  // trace's readiness and the front pass read it (`askTraceFrontStage`).
+  askTraceFrontStage(rt)
   askAtmosphere(rt, device)
-  askFogVolume(rt, device)
-  askTranslucencyVolume(rt, device)
-  askTranslucencyGi(rt, device)
+  noticeVolumesUnseen(rt)
+  // The translucency volume's kernels, the bounce's code's: none asked while it is absent.
+  bounceCode(rt)?.askTranslucencyGi(rt, device)
   askBlueNoise(rt, device)
-  askScreenProbes(rt, device)
-  askExposure(rt, device)
   askFinish(rt, device, preparing)
   askEffectPrograms(rt, device, preparing)
   askEffectChain(rt, device, preparing)
   askVelocity(rt, device)
   askFusedVelocity(rt)
-  askDecalPrograms(rt, device)
   if (rt.gpu.depthView) ensureGpuRaster(rt, device)
   // The primed pyramid's targets and kernel, once a view asks one (`hizPrime`).
   askPrimeHiz(rt)
+  // The code of the pass slots' rows the image wants, fetched: waited for at the preparation, swapped
+  // in after it; and the programs of the rows whose code arrived, asked (`askPassSlots`).
+  askPassSlots(rt, device, preparing)
+  // The material graph's compiler, once a pass asked it before it arrived: waited for at the
+  // preparation, swapped in after it (`askGraphCompiler`).
+  askGraphCompiler(rt, device, preparing)
   if (!preparing) startProgramsAhead(rt)
 }
 
@@ -313,8 +324,8 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
  * surface cache's capture shades with, the displaced classes of the scene's displaced surfaces, the
  * lobed lit program of its lobed surfaces, the front stages of its transparents and the depth stage
  * of their object shadows, the sorted translucency's combination where the project sorts it, the
- * temporal pass's steps over smaller translucency, the water's subgroup tile list, the kernels of
- * the tree the cut follows, the root boxes kernel and the composition's kernels whatever the scene
+ * temporal pass's steps over smaller translucency, the kernels of the tree the cut follows, the
+ * root boxes kernel and the composition's kernels whatever the scene
  * holds, the one-pass shadow projection's variant the per-light path falls back to, the distance
  * fields' passes and their run-time kernel where the session's scene will be one of fields —, started after every program a frame binds was asked: by each frame entry, and by prepare
  * once those the first image binds landed (`finishPreparation`), so they never delay it; the image
@@ -334,10 +345,9 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   startLobedProgram(rt)
   startFrontStages(rt)
   startObjectShadowStage(rt)
-  startOitStages(rt, device)
+  sortedTranslucencyCode()?.startOitStages(rt, device)
   startTaaReach(rt, device)
-  startWaterWaved(rt, device)
-  startOnePassVariants(rt)
+  shadowsCode()?.startOnePassVariants(rt)
   // The distance fields' (`startDistanceFieldPrograms`): the image that makes the scene of fields — the first, or the one a mesh made
   // by code first joins — finds them made; the object grid's where the surface cache that reads it holds cards.
   startDistanceFieldPrograms(rt, device, sceneHoldsCards)

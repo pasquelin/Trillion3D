@@ -18,15 +18,15 @@ import {
   occlusionDistances,
   sizeForTraces,
 } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
-import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { createReflectionSettingsReader } from '../reflections/settings.ts'
+import { reflectionsTraceReady } from '../../modules/reflections/engine.ts'
 import { createSkyOcclusionState, releaseSkyOcclusion, type SkyOcclusionState } from './ao/state.ts'
 import {
   createDistanceFieldScene,
   DEFAULT_OCCLUSION_DISTANCE,
   type DistanceFieldScene,
 } from './scene.ts'
-import { disposePageStats, pageStatsSubmitted } from './debug/pageStats.ts'
 import { createRuntimeFields, type RuntimeFields } from './runtime/runtimeFields.ts'
 import {
   createImagePace,
@@ -156,7 +156,9 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
     ),
     settings: {} as GlobalDistanceFieldSettings,
     buildsRuntime: false,
-    reflections: createReflectionSettingsReader(),
+    // Read as the views' reflections read them: the march through the field asked once the session
+    // holds the trace's code and kernels.
+    reflections: createReflectionSettingsReader(() => reflectionsTraceReady(rt)),
     time: imageTimeMs(rt),
     skyLight: undefined,
     occlusion: createSkyOcclusionState(rt.run.gate),
@@ -230,11 +232,12 @@ export function encodeDistanceFields(
   )
 }
 
-/** After the image's encoder was submitted: the readbacks the update started map, and a runtime field's build takes its chunk. */
+/** After the image's encoder was submitted: the readbacks the update started map, and a runtime
+ *  field's build takes its chunk. The page statistics drawn over the image map theirs with the
+ *  debug views' code (`../../modules/instruments/debugViewsCode.ts`). */
 export function distanceFieldsSubmitted(rt: Pick<WebgpuPagesRuntime, 'distanceFields'>) {
   rt.distanceFields?.scene.submitted()
   rt.distanceFields?.pace.submitted()
-  pageStatsSubmitted(rt)
 }
 
 /** Held once the runtime fields' builds take no step the last image let go — no half of one in the workers, and the one the device
@@ -249,7 +252,6 @@ export function distanceFieldsSettled(rt: Pick<WebgpuPagesRuntime, 'distanceFiel
 
 /** Frees the distance fields of `rt`. */
 export function disposeDistanceFields(rt: Pick<WebgpuPagesRuntime, 'distanceFields'>) {
-  disposePageStats(rt)
   if (rt.distanceFields) releaseSkyOcclusion(rt.distanceFields.occlusion)
   rt.distanceFields?.runtime?.dispose()
   rt.distanceFields?.scene.dispose()

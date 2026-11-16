@@ -1,9 +1,12 @@
-import { animation as clips } from '../../../sdk-core/src/world/animation/family.ts'
-import { richUpdate, type Mixer } from '../../../sdk-core/src/world/animation/mixer.ts'
+import {
+  animation as clips,
+  richUpdate,
+  type Mixer,
+} from '../../../sdk-core/src/world/animation/engine.ts'
 import type {
   AnimationGraph,
   GraphDefinition,
-} from '../../../sdk-core/src/world/animation/graph/graphTypes.ts'
+} from '../../../sdk-core/src/world/animation/graph/engine.ts'
 import type { SequenceCalls } from './cinematicsFamily.ts'
 import { families } from '../session/host/families.ts'
 
@@ -28,6 +31,8 @@ export interface AnimationGraphCalls {
 
 // A call or an update that will need the mixers' update of layers, masks, fades, listeners or
 // root motion fetches it at once, with the graph's family: the core holds neither (`mixerRich.ts`).
+// The ask of a mixer under the scene of a world whose animation is off waits for that world's
+// start (`richUpdate.held`, `modules/animation/worldAnimation.ts`).
 richUpdate.fetch = () => void families.animationGraph.get()
 
 /** The `animation` family of the page: the clips and mixers (`world/animation`), and what is

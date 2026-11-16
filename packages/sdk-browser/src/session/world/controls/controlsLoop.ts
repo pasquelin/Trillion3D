@@ -1,5 +1,5 @@
 import { families } from '../../host/families.ts'
-import { pawnKind } from '../../../camera/pawn/pawnUse.ts'
+import { pawnKind } from '../../../modules/pawn/engine.ts'
 import type { ControlSetting } from './controlsSettings.ts'
 import type { ControlState, ControlsLoop } from './controlsSlot.ts'
 
@@ -8,8 +8,8 @@ export type { ControlsLoop } from './controlsSlot.ts'
 /**
  * The loop of the controls in `state` (`ControlsLoop`): any controller stepped whole, as a world
  * with no pawn steps it; a pawn's — the character's included — by the pawn family's halves
- * (`PawnHands.fit`, `pawnSteps.ts`), advanced then placed. While the pawn family is on its way no
- * frame waits for it: each draws on with no controller, the camera where it stands, and `rebuild`
+ * (`PawnHands.fit`, `modules/pawn/pawnSteps.ts`), advanced then placed. While the pawn family is
+ * on its way no frame waits for it: each draws on with no controller, the camera where it stands, and `rebuild`
  * makes the controller in the first frame once it has come — what it throws the frame's, never a
  * rejection. A frame never asks the family itself: a round that failed is told once, on the world's
  * `diagnostic.error`, and the next is started by a rebuild while the controls wait (`hear`,

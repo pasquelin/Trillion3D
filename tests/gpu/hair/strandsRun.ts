@@ -1,6 +1,7 @@
-// The hair strands' GPU work (`packages/sdk-browser/src/hair/`) run on a real device over a groom:
-// the tangents the pass writes once, and the integer bounds and voxel sizes of the macro groups it
-// reduces, read back and set against the same values computed here in doubles from the packed points.
+// The hair strands' GPU work (`packages/sdk-browser/src/modules/hair/`) run on a real device over a
+// groom: the tangents the pass writes once, and the integer bounds and voxel sizes of the macro groups
+// it reduces, read back and set against the same values computed here in doubles from the packed
+// points.
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { hypot3 } from '../../../packages/math/src/float/hypot.ts'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
@@ -10,21 +11,19 @@ import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { fromHalf } from '../../../packages/math/src/float/half.ts'
 import { frameAround } from '../../../packages/math/src/vector/frame.ts'
 import { HAIR_STRANDS_POINT_BYTES } from '../../../packages/sdk-core/src/contracts/hairStrandsAbi.ts'
-import type { HairStrands } from '../../../packages/sdk-core/src/hair/hairStrandsFile.ts'
-import { HAIR_AABB_PRECISION_SCALE } from '../../../packages/sdk-browser/src/hair/boundsWgsl.ts'
-import {
-  HAIR_BOUNDS_FLOATS,
-  HAIR_MIN_VOXEL_SIZE,
-} from '../../../packages/sdk-browser/src/hair/boundsPass.ts'
-import { HAIR_TANGENT_BYTES } from '../../../packages/sdk-browser/src/hair/tangentBytes.ts'
-import type { HairFrameInputs } from '../../../packages/sdk-browser/src/hair/inputs.ts'
+import type { HairStrands } from '../../../packages/sdk-core/src/hair/kit.fixture.ts'
 import {
   createHairScene,
+  createHairViewGpu,
   encodeHairScene,
+  HAIR_AABB_PRECISION_SCALE,
+  HAIR_BOUNDS_FLOATS,
+  HAIR_MIN_VOXEL_SIZE,
+  HAIR_TANGENT_BYTES,
+  type HairFrameInputs,
+  MAX_MACRO_GROUPS,
   planHairView,
-} from '../../../packages/sdk-browser/src/hair/scene.ts'
-import { createHairViewGpu } from '../../../packages/sdk-browser/src/hair/viewGpu.ts'
-import { MAX_MACRO_GROUPS } from '../../../packages/sdk-browser/src/hair/macroGroups.ts'
+} from '../../../packages/sdk-browser/src/modules/hair/kit.fixture.ts'
 
 /** The camera of the proof: at (0, 0.5, 3) looking down −z, a vertical field of 60 degrees, an image
  *  of 640 by 360. The strands sit about the point (0, 0.5, 0). */

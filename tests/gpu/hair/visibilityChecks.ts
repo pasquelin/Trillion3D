@@ -6,14 +6,16 @@ import { dispatchGrid } from '../../../packages/sdk-browser/src/gpu/dispatch/gri
 import {
   HAIR_DISPATCH_ARGS_WORDS,
   HAIR_DRAW_ARGS_WORDS,
-  HAIR_SAMPLE_OFFSETS,
   HAIR_SAMPLE_OFFSET_STEPS,
-  HAIR_TILE_ALL,
+  HAIR_SAMPLE_OFFSETS,
   HAIR_TILE_FULL,
   HAIR_TILE_PARTIAL,
-  HAIR_TILE_SIZE,
   HAIR_TILE_VERTICES,
-} from '../../../packages/sdk-browser/src/hair/visibilityMath.ts'
+} from '../../../packages/sdk-browser/src/modules/hair/kit.fixture.ts'
+import {
+  HAIR_TILE_ALL,
+  HAIR_TILE_SIZE,
+} from '../../../packages/sdk-browser/src/modules/hair/visibility/engine.ts'
 import { sampleAt, tileSets, type Readbacks } from './visibilityReadbacks.ts'
 import {
   FULL_COVERAGE,

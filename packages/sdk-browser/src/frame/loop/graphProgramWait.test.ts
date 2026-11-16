@@ -1,6 +1,7 @@
 // What a capture and a wait for the pages wait for (`deviceAnswer`, read by `captureAside.ts` and
 // by `flushWebgpuPages`): the program of a graph material that joined the scene, compiled off the
 // frame.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'

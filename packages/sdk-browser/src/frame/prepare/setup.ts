@@ -36,7 +36,7 @@ export type WebgpuPagesSetup = ReturnType<typeof createWebgpuPagesSetup>
  *  read by `readAtOpen`, which reads no other): a write of it after the open is refused by name, the value left as it was, for no
  *  off-frame rebuild follows it. The clouds' shade on translucent surfaces is read so where the blend state is made (`../../blend/state.ts`);
  *  the water's two (`singleLayerWaterShadersSupport…`) are decided when the world opens too, read where its programs and targets are made
- *  (`../../blend/water/waterTargets.ts`), which the refusal keeps in step. */
+ *  (`../../modules/water/waterTargets.ts`), which the refusal keeps in step. */
 function projectSwitches(context: EngineContext) {
   return {
     /** How every program of the session cuts at a view's clip plane, none while the project switch
@@ -45,7 +45,7 @@ function projectSwitches(context: EngineContext) {
     clipping: clippingFor(context),
     /** Whether every program that lays the fog holds the local fog volumes' code, the project switch
      *  `localFogVolumeSupport` (on by default): decided here, as `clipping` is; off, no program holds
-     *  any of it and no pass, buffer or block is made for the volumes (`../render/encodeLocalFog.ts`). */
+     *  any of it and no pass, buffer or block is made for the volumes (`../../modules/fog/encodeLocalFog.ts`). */
     localFog: readAtOpen(VOLUMETRIC_FOG_RULES, context, 'localFogVolumeSupport'),
     /** How the translucent surfaces read a light's shadow, the project switches
      *  `shadowTranslucentQuality` (0, one sample) and `shadowTranslucentLocalLights` (off, the sun's
@@ -60,7 +60,7 @@ function projectSwitches(context: EngineContext) {
     },
     /** Whether the reflections' trace counts its rays, the project switch `reflectionStatistics` (off): decided here, as
      *  `translucentShadow` is, for the trace's kernels are compiled with the counting or without it
-     *  (`../../lighting/reflections/reflectionPipelines.ts`), which need a storage buffer more than a device has to grant. */
+     *  (`../../modules/reflections/reflectionPipelines.ts`), which need a storage buffer more than a device has to grant. */
     reflectionStatistics:
       readAtOpen(REFLECTION_RULES, context, 'reflectionStatistics') &&
       (!context.gpuDevice ||

@@ -1,6 +1,6 @@
 //! A clip's events, as its animation's `extras` lays them (`EVENTS_EXTRA`): Unreal's
 //! `FAnimNotifyEvent` — a name, a time in seconds of the clip, and a `Duration` for a notify
-//! state —, the layout the engine's glTF export writes (`session/saved/gltf/animations.ts`,
+//! state —, the layout the engine's glTF export writes (`modules/gltfExport/animations.ts`,
 //! `docs/compiler/clip-events.md`). The scene tables carry them on the animation, by time
 //! (`"events"`), only for a clip that has one; one at or past the clip's end is moved onto it, as
 //! Unreal's `UAnimSequenceBase::ClampNotifiesAtEndOfSequence` does. An event laid out otherwise is

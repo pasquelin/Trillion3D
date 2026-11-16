@@ -1,17 +1,17 @@
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { createDebugLines, type DebugLines } from '../../hair/debugLines.ts'
+import { createDebugLines, type DebugLines } from './debugLines.ts'
 import {
   createDebugLinesGpu,
   type DebugAppendedLines,
   type DebugLinesGpu,
-} from '../../hair/debugLinesPass.ts'
+} from '../../modules/hair/debugLines/engine.ts'
 
 /** The pixels between two lines of text in a diagnostic view's table. */
 export const TEXT_LINE = 14
 
 /**
- * THE TEXT OF A DIAGNOSTIC VIEW over the display image: the words and figures a view writes (`lines.text`, the mini font of `../../hair/debugFont.ts`) and the pass that draws them as lines
- * (`../../hair/debugLinesPass.ts`), made at the first image that draws any and kept by their owner.
+ * THE TEXT OF A DIAGNOSTIC VIEW over the display image: the words and figures a view writes (`lines.text`, the mini font of `debugFont.ts`) and the pass that draws them as lines
+ * (`../../modules/hair/debugLines/engine.ts`), made at the first image that draws any and kept by their owner.
  */
 export function createTextOverlay(device: GPUDevice) {
   const lines: DebugLines = createDebugLines()
@@ -31,8 +31,10 @@ export function createTextOverlay(device: GPUDevice) {
       gpu ??= createDebugLinesGpu(device)
       gpu.encode(encoder, target, size, cam.viewProjectionRelative, lines, {}, appended)
     },
-    dispose() {
-      gpu?.dispose()
+    /** Gives the lines pass back, retired on `holder`, the device the owner holds now — destroyed at
+     *  once where it holds none (`DebugLinesGpu.dispose`). */
+    dispose(holder: GPUDevice | undefined) {
+      gpu?.dispose(holder)
       gpu = undefined
     },
   }

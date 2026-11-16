@@ -5,7 +5,7 @@ export const WORKERS = [
   'sdk-browser/src/geometry/work/pageWorker.js',
   'sdk-browser/src/geometry/integration/pageIntegrationWorker.js',
   'sdk-browser/src/physics/physicsWorker.js',
-  'sdk-browser/src/session/world/benchmarkWorker.js',
+  'sdk-browser/src/modules/benchmark/benchmarkWorker.js',
   'sdk-browser/src/compiler/compilerHostWorker.js',
   'sdk-browser/src/compiler/compilerThreadWorker.js',
 ]

@@ -1,4 +1,4 @@
-// The offset the sun's clipmaps are centred on (`../viewOrigin.ts`), and the cast of the view's line of
+// The offset the sun's clipmaps are centred on (`../../../../modules/shadows/vsm/viewOrigin.ts`), and the cast of the view's line of
 // sight that gives it. The physics answers from its worker, a frame later: the view plans with the
 // offset of its last answer and is replayed when an answer moves it.
 import { cameraForward } from '../../../../camera/forward.ts'
@@ -10,7 +10,7 @@ import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shad
 import type { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { sameRange } from '../../../../../../math/src/matrix/matrixElements.ts'
 import { isZeroVector3 } from '../../../../../../math/src/vector/vector.ts'
-import type { VsmFrameLight } from '../frameSetup.ts'
+import type { VsmFrameLight } from '../../../../modules/shadows/engine.ts'
 import { vsmShadowed } from '../seenLights.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 

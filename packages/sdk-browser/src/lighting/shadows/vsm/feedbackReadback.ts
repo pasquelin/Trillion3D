@@ -6,8 +6,7 @@ import {
   VSM_FEEDBACK_POOL,
   VSM_OVERFLOW_PAGE_POOL,
 } from './constants.ts'
-import type { VsmCacheManager } from './cacheManager.ts'
-import type { VsmOverflowLog } from './overflowLog.ts'
+import type { VsmCacheManager, VsmOverflowLog } from '../../../modules/shadows/engine.ts'
 import type { VsmViewSettles } from '../../../frame/backend/state/vsmSettle.ts'
 
 /** Bytes of one readback: the 3-word message, then the overflow flags word of the frame. */

@@ -3,18 +3,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import {
+  cacheFilterProgram,
   cacheSplatEntries,
-  cacheTracedLayouts,
-  cacheTraceEntries,
-} from '../../lighting/bounce/cache/cacheBindings.ts'
-import {
   cacheSplatProgramOf,
-  cacheTraceProgramOf,
+  cacheTracedLayouts,
   cacheTracedProgramOf,
-} from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
+  cacheTraceEntries,
+  cacheTraceProgramOf,
+  occlusionProgram,
+} from '../../modules/bounce/kit.fixture.ts'
 import { radianceRawFormat, cacheTraceBytes } from '../../lighting/bounce/cache/cacheLayout.ts'
-import { cacheFilterProgram } from '../../lighting/bounce/cache/cacheFilterWgsl.ts'
-import { occlusionProgram } from '../../lighting/bounce/irradianceField/mapsWgsl.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { ensureSurfaceAtlases } from '../../lighting/surfaceCache/atlases.ts'
 import { createCaptureKernels } from '../../lighting/surfaceCache/copy.ts'

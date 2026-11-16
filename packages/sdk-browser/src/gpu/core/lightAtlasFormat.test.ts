@@ -2,15 +2,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { digest } from './lightAtlasFormat.digest.fixture.ts'
-import { cacheFilterProgram } from '../../lighting/bounce/cache/cacheFilterWgsl.ts'
-import { cacheFixupProgram } from '../../lighting/bounce/cache/cacheFixupWgsl.ts'
 import {
   cacheFilterEntries,
+  cacheFilterProgram,
   cacheFixupEntries,
+  cacheFixupProgram,
   cacheSplatEntries,
   cacheTilesEntries,
   cacheTraceEntries,
-} from '../../lighting/bounce/cache/cacheBindings.ts'
+  irradianceEntries,
+  irradianceProgram,
+  occlusionEntries,
+  raysEntries,
+  raysShader,
+  traceGiEntries,
+  traceGiProgram,
+  traceSceneEntries,
+  traceSceneShader,
+} from '../../modules/bounce/kit.fixture.ts'
 import {
   cacheBytes,
   cacheTempBytes,
@@ -22,15 +31,7 @@ import {
   fieldGatherEntries,
   fieldGatherProgram,
 } from '../../lighting/bounce/irradianceField/gatherWgsl.ts'
-import {
-  irradianceEntries,
-  irradianceProgram,
-  occlusionEntries,
-} from '../../lighting/bounce/irradianceField/mapsWgsl.ts'
-import { raysEntries, raysShader } from '../../lighting/bounce/screen/importanceWgsl.ts'
-import { traceMeshEntries } from '../../lighting/bounce/screen/traceMeshWgsl.ts'
-import { traceSceneEntries, traceSceneShader } from '../../lighting/bounce/screen/traceSceneWgsl.ts'
-import { traceGiEntries, traceGiProgram } from '../../lighting/translucencyGi/traceWgsl.ts'
+import { traceMeshEntries } from '../../lighting/rays/meshTrace/stageLayout.ts'
 import { lightWordsOf } from './lightWords.ts'
 import {
   WORD_LIGHT_FORMAT,

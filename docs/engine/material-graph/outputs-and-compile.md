@@ -70,6 +70,47 @@ stage's sixteen; textures: the colour slots of `Slots`, of the atlas's `MAX_TILE
 graph is drawn: the one written, an instance's own else its nearest parent's, else its first node's
 default) load the `materialGraph` family (`graphCode.ts`), so the compiler stays out of the CDN core.
 
+**The compiler on demand** (`graphCompiler.ts`). The passes that compile a graph they draw — a
+surface's program, the post-process pass, the light functions' atlas, the fog's voxels, the
+heterogeneous volumes, the decals — reach the compiler through one door, `compileHeld`, which reads
+it from the `materialGraph` family: a page whose scene holds no graph never downloads it. While it is
+absent (`compilerAbsent`) — on its way, or its round refused and the pause before the next running —
+`compileKept`, which every compile goes through and which keeps what a compile throws as the graph's
+refusal, answers none and reaches no compile: every domain reads that as a graph with no program
+yet, and what is kept is only ever a compile's answer.
+- A session's preparation starts its round, once a device is granted, where its scene holds a graph
+  in any domain — its surfaces, decals, fog objects, heterogeneous volumes, post-process materials,
+  lights' functions (`sceneGraphs.ts`) — and waits for that round before its first frame asks a
+  program (`graphsArriving`), so its first image wears every graph; an object joining waits for it
+  before it reads any program, its blend programs' included (`joinWebgpuSource`), and so do a world
+  DAG's roots whose actors wear a graph a page wrote on the scene's materials (`addWebgpuWorldRoots`);
+  a session closed, or a later write overtaking the join, during that wait ends it there, nothing of
+  it taken.
+- A surface read while it is absent — first read, or written in place — is read at once as one with
+  no graph, every other value it brings taken (`awaitCompiler`): before the compiler first arrived no
+  surface ever wore a compiled graph. Its record is written again at the first follow after it
+  arrived, held as any write in place is while its classes compile; the scene moves in place once
+  its rows took it, and the blend programs are built again where a blended surface's graph is not in
+  them (`followBlendGraphs`). A record the collector took no longer waits.
+- The post-process materials, the light functions' slots — the atlas's and those drawn apart from it
+  (`readyMaterial`) —, the decals, the fog's voxels and the heterogeneous volumes draw without their
+  graph meanwhile; the closures a pixel keeps are counted again once it arrived. A light function
+  waiting for it leaves no image waiting: a view at rest is not drawn again at each image meanwhile,
+  however long the family keeps failing, but by the arrival; the surface cache's light then settles
+  again over every page where a lamp it evaluates apart from the atlas becomes ready.
+- It is asked per session: by its preparation's or a join's wait, or by a pass inside one of its
+  frames (`enterGraphFrame`). Its round is followed at each frame's entry (`askGraphCompiler`) as a
+  pass slot's code is: waited for at the preparation, swapped in after it; a session that asked it is
+  told of its arrival, and of the end of a refused round's pause on the engine's clock, from its first frame on
+  (`frame/slots/arrivalTelling.ts`, shared with the pass slots), so a view at rest is drawn again; a
+  session that holds no graph neither waits, fetches nor draws again for it.
+- A family's refusal is never a graph's: the round refused is told once on the world's error
+  channel (`FAMILY_LOAD_FAILED`, `familyRefusals`), the preparation goes on, nothing is kept nor named of the graph, no round
+  is asked within the pause, and the first ask after it starts the round that compiles it.
+
+The tests that compile a graph with no session hold the compiler first
+(`materials/graph/compilerHeld.fixture.ts`, imported first by each).
+
 **The values** a compiled function reads are one uniform `MgValues`: `v`, a `vec4f` per parameter
 name (a scalar reads `.x`), then `t`, the colour-atlas slot of each texture, four to a `vec4u`
 (`materials/graph/layout.ts`, `Slots`). `Slots.fill(graph, buffer, offset, slotOf)` writes them;

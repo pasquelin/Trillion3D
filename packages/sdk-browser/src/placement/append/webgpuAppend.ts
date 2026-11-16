@@ -37,6 +37,7 @@ import type { SourceAsked, SourcePages } from '../engineSceneUpdates.ts'
 import { primitivePages } from '../../scene/manifestPageIndex.ts'
 import { awaitsPageBytes } from '../../geometry/rows/page/pageSlots.ts'
 import { objectClassesCompiled } from './classGate.ts'
+import { drawnGraphs, graphsArriving } from '../../materials/graph/graphCompiler.ts'
 import { wornWhileJoining } from '../../frame/prepare/lateGraphs.ts'
 import {
   catalogueRefusal,
@@ -49,8 +50,7 @@ import { growWebgpuPagePool } from '../../frame/io/memory.ts'
 import { fetchHostPages } from '../../frame/io/hostPages.ts'
 import { grantDepthLayers } from '../../frame/prepare/layerGrowth.ts'
 import { blendRefusal, prepareBlendGrowth } from '../../blend/growth.ts'
-import { prepareDeformationGrowth } from '../../deformation/growth.ts'
-import { deformationAhead } from '../../deformation/prepare.ts'
+import { deformationAhead, prepareDeformationGrowth } from '../../modules/deformation/engine.ts'
 import { byRenderOrder, pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { SESSION_CLOSED as CLOSED } from '../engineSceneUpdates.ts'
@@ -216,6 +216,17 @@ export async function joinWebgpuSource(
 ) {
   const { setup } = rt
   const ended = () => (closed(rt) ? CLOSED : watch?.overtaken() ? LET_GO : undefined)
+  // The material graph's compiler, where its surfaces wear a graph and it is absent, waited for
+  // before any of their programs is read — its classes' and the blend programs' its blended copies
+  // are drawn by (`prepareBlendGrowth`) —: the frames draw on meanwhile, the object not in them yet
+  // (`graphsArriving`). A close, or a later write overtaking it, during the round ends it there:
+  // nothing of its surface is taken.
+  const arriving = graphsArriving(drawnGraphs([source]), rt)
+  if (arriving) {
+    await arriving
+    const gone = ended()
+    if (gone) return gone
+  }
   await appendSurfaceTextures(rt, sourceSurface(source))
   let end = ended()
   if (end) return end
@@ -252,6 +263,7 @@ export function foreseeWebgpuManifest(
   const { gpu, vis } = rt
   if (shut(rt) || !gpu.device || vis.deformationCompute) return
   deformationAhead(
+    rt,
     gpu.device,
     metadata.primitives.some((primitive) => !!primitive.deformation),
   )

@@ -6,7 +6,7 @@ import {
   RAGDOLL_POSE_WORDS,
   RAGDOLL_STATUS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/mixer.ts'
+import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/index.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
 import { armAlone } from './ragdollHumanoid.fixture.ts'

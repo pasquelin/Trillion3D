@@ -1,5 +1,5 @@
 // The hold of the translucent object shadows: the tuple a frame's masks are made of, compared value by value (`objectShadowHoldKey`, `objectShadowHeldDrawn`).
-import type { ObjectShadowFrame } from './objectShadowFrame.ts'
+import type { ObjectShadowFrame } from '../../../modules/shadows/engine.ts'
 
 /**
  * The key the held projection of the masks compares for this frame (`vsmProjectionHold.ts`): the count of the times the frame's tuple moved, which is compared whole

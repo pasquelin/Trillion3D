@@ -8,7 +8,7 @@ import type { TranslucencyExtent } from './translucencyScale.ts'
  * THE SEPARATE TRANSLUCENCY, the target of everything see-through — the blends and the particles.
  * The translucent layers are not drawn into the lit image: they are drawn over the depth of the opaque
  * scene into targets of their own and composed onto the image once the depth of field has read it
- * (in its recombine, `post/effects/depthOfField/dofRecombineWgsl.ts`, or where it draws none, after
+ * (in its recombine, `modules/effects/depthOfField/dofRecombineWgsl.ts`, or where it draws none, after
  * it), so that no layer is blurred by it — but those of the pass before it, drawn and composed first,
  * which it blurs with the scene (`translucencyPhase.ts`). The layers of the pass after the motion blur
  * are drawn into a second set of targets (`late`), composed over the image once the temporal pass

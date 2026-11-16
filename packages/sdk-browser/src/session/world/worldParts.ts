@@ -14,16 +14,27 @@ import { createWorldFrames } from './frames/frames.ts'
 import { Scene } from './scene.ts'
 import { worldModelLoader } from './loader.ts'
 import type { WorldOptions } from './options.ts'
-import { controlsLoop, worldControlsHandle } from './controls/controlsHandle.ts'
+import { controlsLoop, controlsPawnSwitch, worldControlsHandle } from './controls/controlsHandle.ts'
 import { worldDiagnostic } from './handles.ts'
 import { worldPools } from './budget.ts'
 import { createWorldPhysics } from '../../physics/engine.ts'
 import { worldSwitches, type WorldSwitches } from './switches.ts'
-import { worldBenchmark as benchmarkOf } from './benchmarkSource.ts'
+import { benchmarkLife, worldBenchmark as benchmarkOf } from '../../modules/benchmark/engine.ts'
 import { worldMixerView } from './mixerView.ts'
 import { createWorldViews } from './views.ts'
 import { worldRuntimeOf, type WorldState } from './worldRuntime.ts'
 import { createWorldModules } from './worldModules.ts'
+import { createParticleSet } from '../../modules/particles/engine.ts'
+import { WorldListener } from '../../modules/audio/engine.ts'
+import { createWorldAnimation } from '../../modules/animation/engine.ts'
+import { createEffectsLife } from '../../modules/effects/world/engine.ts'
+import { createGuidesLife } from '../../modules/guides/engine.ts'
+import { createDeformationLife } from '../../modules/deformation/world/engine.ts'
+import { createFoliageLife } from '../../modules/foliage/life/engine.ts'
+import { createPartitionLife } from '../../modules/worldPartition/life/engine.ts'
+import { followSettingWord } from './settingWord.ts'
+import { createSlotLife } from './slotLife.ts'
+import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 
 /** The state a world starts in: a perspective camera, the display defaults, nothing animating. */
@@ -87,22 +98,30 @@ function diagnosticOf(
 }
 
 /** What a world draws with: its device (the page's, else the engine's one, `worldDevice`), a loss
- *  of it renewing the `runtime`'s session, and the quality's hardware benchmark run on it; for a
- *  headless world, its own and none. */
+ *  of it renewing the `runtime`'s session, and the quality's hardware benchmark run on it, with the
+ *  life its module (`modules`) stops and whose runs read its state — a world being disposed
+ *  (`state`) ends them with its own end; for a headless world, its own and none. */
 function worldDrawing(
   options: WorldOptions,
   headless: HeadlessParts | undefined,
+  state: WorldParts['state'],
   runtime: () => WorldParts['runtime'],
+  modules: () => WorldParts['modules'],
 ) {
   if (headless) return { device: headless.device, benchmark: undefined }
   const device = worldDevice(options.device, (lostAt) => runtime().renew('device-lost', lostAt))
-  return { device, benchmark: benchmarkOf(device) }
+  const life = benchmarkLife(
+    () => modules().page.state('benchmark'),
+    () => state.disposed,
+  )
+  return { device, benchmark: { life, quality: benchmarkOf(device, life) } }
 }
 
 /** The world's model loader (`loader.ts`), on its device, its signal and its page cache, telling
  *  the world what it reads: a model's manifest naming its scene's temporal anti-aliasing level, the
  *  `scene` setting — the first such model deciding —, and a manifest read while a session runs,
- *  what the model will draw with asked of the session now. */
+ *  what the model will draw with asked of the session now; its models deform as the deformation
+ *  module's word says (`deformationGate`), no code of it fetched ahead while it is off. */
 function worldLoaderOf(
   { device, options, pools }: Pick<WorldParts, 'device' | 'pools'> & { options: WorldOptions },
   runtime: () => WorldParts['runtime'],
@@ -119,6 +138,7 @@ function worldLoaderOf(
         if (level !== undefined) switches().sceneTemporalAntialiasing(level)
       },
       foreseen: (metadata) => runtime().explorer?.foreseeManifest(metadata),
+      deforms: () => switches().held.deformationGate.drawn,
     },
   )
 }
@@ -166,6 +186,333 @@ const worldPhysicsOf = (
     modules.bindPhysics,
   )
 
+/** The world's particle emitters (`createParticleSet`) on its held pools, stepping with its frames,
+ *  spawning at its effects quality; a change asks a frame as `world.invalidate` does, and their
+ *  release gives back what its open session holds of them on the GPU, the image after drawn
+ *  without them where it held some. A world being disposed releases nothing here: its session's
+ *  close gives them back, its held image dropped first. Made ahead of the world's modules, whose
+ *  particles module starts and stops their life from the modules' first start. */
+function worldParticlesOf(
+  {
+    switches,
+    frames,
+    state,
+    headless,
+  }: Pick<WorldParts, 'switches' | 'frames' | 'state' | 'headless'>,
+  runtime: () => WorldParts['runtime'],
+) {
+  return createParticleSet(
+    switches.held.particles,
+    {
+      quality: switches.quality,
+      clock: frames.worldClock,
+      beforeFrame: frames.before,
+      onFrame: frames.add,
+      invalidate: () => runtime().ask(),
+      release() {
+        if (state.disposed) return
+        const session = runtime().explorer
+        if (session?.engine.releaseParticles()) session.invalidate()
+      },
+    },
+    !!headless,
+  )
+}
+
+/** The life of the world's effect chain (`createEffectsLife`) over its gate (`effectsGate`): a
+ *  kind turned off gives back what its open session holds of it on the GPU, the image after drawn
+ *  without it where it held some — turned off while a session opens, as that session opens
+ *  (`EffectsLife.opened`). A world being disposed releases nothing here: its session's close gives
+ *  them back. */
+const worldEffectsOf = (
+  { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
+  runtime: () => WorldParts['runtime'],
+) =>
+  createEffectsLife(switches.held.effectsGate, switches.held.effects, (off) => {
+    if (state.disposed) return
+    const session = runtime().explorer
+    if (session?.engine.releaseEffects(off)) session.invalidate()
+  })
+
+/** The life of the world's guides (`createGuidesLife`) over its guide set: drawn no more — at the
+ *  turn, or as a session opens after it —, they give back what its open session holds of them on
+ *  the GPU, the image after drawn where it held some, so what was set aside goes with that image's
+ *  submission even where the set holds no guide to ask one. A world being disposed releases
+ *  nothing here: its session's close gives them back. */
+const worldGuidesOf = (
+  { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
+  runtime: () => WorldParts['runtime'],
+) =>
+  createGuidesLife(switches.held.guides, () => {
+    if (state.disposed) return
+    const session = runtime().explorer
+    if (session?.engine.releaseGuides()) session.invalidate()
+  })
+
+/** The life of the world's deformation (`createDeformationLife`) over its gate: at each turn, and
+ *  as a session opens after a turn none heard, its open session follows the word
+ *  (`Engine.followDeformation`) — off, its models held at rest and all the deformation's code holds
+ *  given back; on, its models deformed again —, an image asked where that changed what it draws;
+ *  none open, the turn is unheard. A world being disposed releases nothing here: its session's
+ *  close gives it back. */
+const worldDeformationOf = (
+  { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
+  runtime: () => WorldParts['runtime'],
+) =>
+  createDeformationLife(switches.held.deformationGate, () => {
+    if (state.disposed) return true
+    const session = runtime().explorer
+    if (!session) return false
+    if (session.engine.followDeformation()) session.invalidate()
+    return true
+  })
+
+/** What the life of a module behind a row of the pass slots is told at each turn (`on`): the
+ *  world's open session asked an image — on, its views drawn again once first
+ *  (`Engine.passSlotStarted`), so a view at rest, whose hold the gate's word does not move, reads
+ *  the word again, the row's code asked where the image wants it —, and, off, made first to give
+ *  back all that code holds (`Engine.releasePassSlot`), an image asked whether it held some or not:
+ *  a still image's predicates read the row's word. A session told as it `opened` while the module
+ *  is off read the gate as it was prepared: its views marked and an image asked only where it held
+ *  some (`releasePassSlot`'s `mark` false). A world being
+ *  disposed releases nothing here: its session's close gives it back. */
+const slotTurned =
+  (state: WorldState, runtime: () => WorldParts['runtime'], family: PassSlotFamily) =>
+  (on: boolean, opened = false) => {
+    if (state.disposed) return
+    const session = runtime().explorer
+    if (on) session?.engine.passSlotStarted()
+    const held = !on && !!session?.engine.releasePassSlot(family, !opened)
+    if (on || held || !opened) session?.invalidate()
+  }
+
+/** What the life of a module the renderer's own frame fills for — the light profiles', the light
+ *  functions', the rect light pictures', the virtual textures' streaming, the baked light's, which draw no row of the pass slots — is told at each turn:
+ *  the world's open session follows the word (`call`: `Engine.followLightProfiles`,
+ *  `Engine.followLightFunctions`, `Engine.followRectLightPictures`, `Engine.followVirtualTextures`,
+ *  `Engine.followBakedLight`) — off,
+ *  what it holds of the module given back; on, its views drawn again where the module has
+ *  something to draw — and is asked an image where the follow says it may change: a stop that held
+ *  nothing, a start with nothing to wear, a session told as it `opened` while the module is off
+ *  holding nothing ask none. A world being disposed releases nothing here: its session's close
+ *  gives it back. */
+const followTurned =
+  (
+    state: WorldState,
+    runtime: () => WorldParts['runtime'],
+    call:
+      | 'followLightProfiles'
+      | 'followLightFunctions'
+      | 'followRectLightPictures'
+      | 'followBakedLight'
+      | 'followVirtualTextures',
+  ) =>
+  () => {
+    if (state.disposed) return
+    const session = runtime().explorer
+    if (session?.engine[call]()) session.invalidate()
+  }
+
+/** The lives of the world's path tracer, of its heterogeneous volumes, of its decals, of its
+ *  subsurface scattering, of its sampled lighting, of its single-layer water, of its ambient
+ *  occlusion, of its hair strands, of its fog, of its automatic exposure, of its displaced relief and
+ *  of its instruments (`createSlotLife`), each over its gate (`pathTracingGate`, `volumesGate`,
+ *  `decalsGate`, `subsurfaceGate`, `sampledLightsGate`, `waterGate`, `ambientOcclusionGate`,
+ *  `hairGate`, `fogGate`, `autoExposureGate`, `displacementGate`, `instrumentsGate`), each turn told as a slot module's (`slotTurned`) — off
+ *  also as a session opens after the stop (`SlotLife.opened`) —, and the lives of its light
+ *  profiles, of its light functions, of its rect light pictures and of its virtual textures'
+ *  streaming over theirs (`lightProfilesGate`, `lightFunctionsGate`, `rectLightPicturesGate`,
+ *  `virtualTexturesGate`), and the life of its baked light over its own (`bakedLightGate`), each
+ *  turn followed by the open session (`followTurned`). */
+const worldSlotLivesOf = (
+  { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
+  runtime: () => WorldParts['runtime'],
+) => ({
+  pathTracing: createSlotLife(
+    switches.held.pathTracingGate,
+    slotTurned(state, runtime, 'pathTracing'),
+  ),
+  volumes: createSlotLife(switches.held.volumesGate, slotTurned(state, runtime, 'volumes')),
+  decals: createSlotLife(switches.held.decalsGate, slotTurned(state, runtime, 'decals')),
+  subsurface: createSlotLife(
+    switches.held.subsurfaceGate,
+    slotTurned(state, runtime, 'subsurface'),
+  ),
+  sampledLights: createSlotLife(
+    switches.held.sampledLightsGate,
+    slotTurned(state, runtime, 'sampledLights'),
+  ),
+  water: createSlotLife(switches.held.waterGate, slotTurned(state, runtime, 'water')),
+  ambientOcclusion: createSlotLife(
+    switches.held.ambientOcclusionGate,
+    slotTurned(state, runtime, 'ambientOcclusion'),
+  ),
+  hair: createSlotLife(switches.held.hairGate, slotTurned(state, runtime, 'hair')),
+  fog: createSlotLife(switches.held.fogGate, slotTurned(state, runtime, 'fog')),
+  autoExposure: createSlotLife(
+    switches.held.autoExposureGate,
+    slotTurned(state, runtime, 'autoExposure'),
+  ),
+  displacement: createSlotLife(
+    switches.held.displacementGate,
+    slotTurned(state, runtime, 'displacement'),
+  ),
+  lightProfiles: createSlotLife(
+    switches.held.lightProfilesGate,
+    followTurned(state, runtime, 'followLightProfiles'),
+  ),
+  lightFunctions: createSlotLife(
+    switches.held.lightFunctionsGate,
+    followTurned(state, runtime, 'followLightFunctions'),
+  ),
+  rectLightPictures: createSlotLife(
+    switches.held.rectLightPicturesGate,
+    followTurned(state, runtime, 'followRectLightPictures'),
+  ),
+  virtualTextures: createSlotLife(
+    switches.held.virtualTexturesGate,
+    followTurned(state, runtime, 'followVirtualTextures'),
+  ),
+  bakedLight: createSlotLife(
+    switches.held.bakedLightGate,
+    followTurned(state, runtime, 'followBakedLight'),
+  ),
+  instruments: createSlotLife(
+    switches.held.instrumentsGate,
+    slotTurned(state, runtime, 'debugViews'),
+  ),
+})
+
+/** The lives of the world's leaves of the lighting — its translucency lighting volume's, its
+ *  reflection captures', its planar reflections', its sorted translucency's, its traced
+ *  reflections', its light that bounces', its shadows' and its sky's (`createSlotLife`) — over
+ *  their gates (`translucencyVolumeGate`, `reflectionCapturesGate`, `planarReflectionsGate`,
+ *  `sortedTranslucencyGate`, `reflectionsGate`, `bounceGate`, `shadowsGate`, `skyGate`),
+ *  each turn told as a slot module's (`slotTurned`) — off also as a
+ *  session opens after the stop (`SlotLife.opened`) —, as those `worldSlotLivesOf` makes, beside
+ *  it, whose bound it holds. */
+const worldLeafLivesOf = (
+  { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
+  runtime: () => WorldParts['runtime'],
+) => ({
+  translucencyVolume: createSlotLife(
+    switches.held.translucencyVolumeGate,
+    slotTurned(state, runtime, 'translucencyVolume'),
+  ),
+  reflectionCaptures: createSlotLife(
+    switches.held.reflectionCapturesGate,
+    slotTurned(state, runtime, 'reflectionCaptures'),
+  ),
+  planarReflections: createSlotLife(
+    switches.held.planarReflectionsGate,
+    slotTurned(state, runtime, 'planarReflections'),
+  ),
+  sortedTranslucency: createSlotLife(
+    switches.held.sortedTranslucencyGate,
+    slotTurned(state, runtime, 'sortedTranslucency'),
+  ),
+  reflections: createSlotLife(
+    switches.held.reflectionsGate,
+    slotTurned(state, runtime, 'reflections'),
+  ),
+  bounce: createSlotLife(switches.held.bounceGate, slotTurned(state, runtime, 'bounce')),
+  shadows: createSlotLife(switches.held.shadowsGate, slotTurned(state, runtime, 'shadows')),
+  sky: createSlotLife(switches.held.skyGate, slotTurned(state, runtime, 'sky')),
+})
+
+/** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
+ *  line-of-sight queries asking its physics and its session once they exist; made idle — nothing
+ *  of the sound runs before a sound plays —, ahead of the world's modules, whose audio module starts
+ *  and stops its life from their first start. A headless world's plays nothing. */
+const worldListenerOf = (
+  { scene, frames, state, headless, physics }: ListenerParts,
+  runtime: () => WorldParts['runtime'],
+) =>
+  new WorldListener({
+    scene,
+    camera: () => state.camera,
+    frames,
+    clock: frames.worldClock,
+    physics: () => physics().session(),
+    engine: () => runtime().explorer?.engine,
+    silent: !!headless,
+  })
+
+/** What the world's listener is made of: its parts made before it, and its physics, made after. */
+type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'> & {
+  physics: () => WorldParts['physics']
+}
+
+/** The world's particles (`worldParticlesOf`), its listener (`worldListenerOf`) and its modules,
+ *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
+ *  (`worldGuidesOf`), its deformation's (`worldDeformationOf`), its path tracer's, its volumes',
+ *  its decals', its subsurface scattering's, its sampled lighting's, its water's, its ambient
+ *  occlusion's, its hair strands', its fog's, its translucency volume's, its reflection captures', its planar reflections' and its sorted translucency's (`worldLeafLivesOf`), its light profiles', its rect light pictures', its virtual textures', its baked light's and its instruments' (`worldSlotLivesOf`), its foliage's
+ *  (`createFoliageLife`) and its partition's over the feed its sessions read (`createPartitionLife`,
+ *  `partition`) among them —: a
+ *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
+ *  backdrop's picture written asks a frame (`pictured`). */
+function modulesWithLives(
+  parts: Pick<WorldParts, 'canvas' | 'switches'> &
+    ListenerParts & { benchmark: ReturnType<typeof worldDrawing>['benchmark'] },
+  runtime: () => WorldParts['runtime'],
+  pictured: () => void,
+) {
+  const particles = worldParticlesOf(parts, runtime)
+  const listener = worldListenerOf(parts, runtime)
+  const slots = worldSlotLivesOf(parts, runtime)
+  // What its sessions read of its streaming sources, filled by `world.partition()`, and of its
+  // partition module's word on the HLOD actors, which its life writes.
+  const partition: PartitionFeed = { revision: 0 }
+  const modules = createWorldModules({
+    canvas: parts.canvas,
+    changed: () => runtime().displayChanged(),
+    pictured,
+    particles: particles.life,
+    audio: listener._life,
+    // Started again, it asks a frame as a picture written does: the world's own ask. Held by its
+    // scene, where the physics' ragdolls read it.
+    animation: createWorldAnimation(pictured, parts.scene),
+    effects: worldEffectsOf(parts, runtime),
+    benchmark: parts.benchmark?.life,
+    guides: worldGuidesOf(parts, runtime),
+    deformation: worldDeformationOf(parts, runtime),
+    pathTracing: slots.pathTracing,
+    volumes: slots.volumes,
+    decals: slots.decals,
+    subsurface: slots.subsurface,
+    sampledLights: slots.sampledLights,
+    water: slots.water,
+    ambientOcclusion: slots.ambientOcclusion,
+    hair: slots.hair,
+    fog: slots.fog,
+    ...worldLeafLivesOf(parts, runtime),
+    autoExposure: slots.autoExposure,
+    lightProfiles: slots.lightProfiles,
+    lightFunctions: slots.lightFunctions,
+    rectLightPictures: slots.rectLightPictures,
+    displacement: slots.displacement,
+    virtualTextures: slots.virtualTextures,
+    bakedLight: slots.bakedLight,
+    instruments: slots.instruments,
+    // The copies that scale with the density written again at each turn, the surfaces its
+    // models hold let go at its stop.
+    foliage: createFoliageLife(
+      parts.switches.settings,
+      () => runtime().models,
+      () => parts.state.disposed,
+      () => modules.page.state('foliage').by,
+    ),
+    // The page's partition let go at its stop, the HLOD actors turned through the world's feed.
+    worldPartition: createPartitionLife(
+      partition,
+      () => runtime().invalidate(),
+      () => parts.state.disposed,
+    ),
+  })
+  return { particles, listener, modules, partition }
+}
+
 /** The parts of one world: its canvas, frames, pools, device (the page's, else the engine's one
  *  device of every world, `worldDevice`), scene, session runtime, physics and controls, built
  *  around one state. A `headless` world (`headless()`) holds no device and asks none, runs no
@@ -190,6 +537,13 @@ export function worldParts(
   }
 }
 
+/** The path tracer's and the sampled lighting's settings, the page's words on their modules: each
+ *  life asks the runtime an image. */
+function followModuleSettings({ switches, modules }: Pick<WorldParts, 'switches' | 'modules'>) {
+  followSettingWord(switches.settings, modules.page, 'pathTracing')
+  followSettingWord(switches.settings, modules.page, 'sampledLights')
+}
+
 /** `worldParts` on its canvas, each part that holds something once made filed in `taken`. */
 function builtParts(
   { canvas, releaseCanvas }: Pick<WorldParts, 'canvas' | 'releaseCanvas'>,
@@ -198,28 +552,28 @@ function builtParts(
   taken: { dispose(): void }[],
 ): WorldParts {
   const invalidate = () => runtime.invalidate()
-  const diagnostic = diagnosticOf(options, invalidate, () => runtime, headless)
+  // The runtime and the modules as they stand when read: what is made before them reads them late.
+  const lateRuntime = () => runtime
+  const lateModules = () => modules
+  const diagnostic = diagnosticOf(options, invalidate, lateRuntime, headless)
   taken.push({ dispose: () => diagnostic.close() }) // it hears every family's refusal until closed
   // Steps cause images (`world.diagnostic.why`); the world's time starts at its first step.
   const frames = createWorldFrames(diagnostic.why, options.fixedTimeStep)
   const pools = worldPools(options)
   const state = startingState()
-  const { device, benchmark } = worldDrawing(options, headless, () => runtime)
+  const { device, benchmark } = worldDrawing(options, headless, state, lateRuntime, lateModules)
   taken.push(device)
-  const loader = worldLoaderOf(
-    { device, options, pools },
-    () => runtime,
-    () => switches,
-  )
+  const loader = worldLoaderOf({ device, options, pools }, lateRuntime, () => switches)
   const scene = new Scene(loader)
   const guides = () => switches.guides
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
-  const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark)
+  const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark?.quality)
   taken.push(switches)
-  const changed = () => runtime.displayChanged()
-  const modules = createWorldModules({ canvas, changed, pictured: invalidate })
-  // What its sessions read of its streaming sources, filled by `world.partition()`.
-  const partition: PartitionFeed = { revision: 0 }
+  const { particles, listener, modules, partition } = modulesWithLives(
+    { canvas, switches, frames, state, headless, scene, physics: () => physics, benchmark },
+    () => runtime,
+    invalidate,
+  )
   const runtime = worldRuntimeOf({
     ...{ canvas, options, device, scene, state, frames, switches, pools, diagnostic, invalidate },
     views,
@@ -233,18 +587,20 @@ function builtParts(
   })
   taken.push(runtime)
   const physics = worldPhysicsOf({ runtime, scene, state, modules, headless }, options)
+  followModuleSettings({ switches, modules })
   const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
   adopt(state.camera)
   worldMixerView(scene, canvas, () => state.camera)
   const controls = worldControlsOf(options, state, canvas, invalidate, physics, guides, diagnostic)
   const loop = controlsLoop(controls)
+  modules.bindPawn(controlsPawnSwitch(controls))
   const ahead = (by: typeof controls | null) =>
-    (state.animating = frames.step(by && loop, scene, physics))
+    (state.animating = frames.step(by && loop, scene, physics, modules.animation))
   const live = liveOf(state, runtime)
   return {
     ...{ canvas, releaseCanvas, frames, pools, state, device, scene, invalidate, diagnostic },
     ...{ views, switches, modules, runtime, physics, adopt, controls, ahead, live, headless },
-    partition,
+    ...{ partition, particles, listener },
   }
 }
 /** What `worldParts` builds, each part by the type of what builds it. */
@@ -271,4 +627,8 @@ export interface WorldParts {
   headless: HeadlessParts | undefined
   /** What its sessions read of its streaming sources (`world.partition()`). */
   partition: PartitionFeed
+  /** Its particle emitters and their life (`createParticleSet`). */
+  particles: ReturnType<typeof createParticleSet>
+  /** Its ears (`world.listener`), whose life the audio module starts and stops. */
+  listener: WorldListener
 }

@@ -1,5 +1,5 @@
 //! `sparseVolumes.bin` and the manifest's `sparseVolumes` section, as the runtime reads them
-//! (`packages/sdk-browser/src/lighting/heterogeneousVolumes/sparseVolumeFile.ts`).
+//! (`packages/sdk-browser/src/modules/volumes/file/sparseVolumeFile.ts`).
 //!
 //! The file is the frames of the scene's volumes one after the other, each at the offset the
 //! section gives, a multiple of four bytes. A frame is little-endian words:

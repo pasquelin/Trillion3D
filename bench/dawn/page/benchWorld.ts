@@ -1,9 +1,9 @@
 // The world a page makes in the bench (`page.ts`, its `../runtime/engine.js` `createWorld`): the
 // engine's own, made with the page's options and what a run sets over them — the quality a browser
-// ran at (`../runs/benchQuality.ts`), the settings groups `BENCH_WORLD` names, the reference mode
+// ran at (`pageQuality.ts`), the settings groups `BENCH_WORLD` names, the reference mode
 // `BENCH_REFERENCE` asks —, all in place before the page's script goes on past `createWorld`, as a
 // browser's benchmark result is: what the page sets afterwards holds.
-import { keepPageSettings, qualityOptions } from '../runs/benchQuality.ts'
+import { keepPageSettings, qualityOptions } from './pageQuality.ts'
 
 /** The engine's `createWorld`, as the bench hands it the page's arguments. */
 type MakeWorld = (target: unknown, options: Record<string, unknown>, ...rest: unknown[]) => object

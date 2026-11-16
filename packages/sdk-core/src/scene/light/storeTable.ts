@@ -81,10 +81,10 @@ export interface LightTable extends LightLanes {
   /** The view's settings the lights' draw ranges are folded with (`writeDrawRange`). */
   readonly rangeView: LightRangeView
   /** Rises when a light that names a profile is added or removed, or a light's profile changes: what the profile
-   *  atlas's sync (`lighting/lightProfile/profileSync.ts`) waits on, so that it scans the lights only then. */
+   *  atlas's sync (`modules/lightProfiles/profileSync.ts`) waits on, so that it scans the lights only then. */
   profileEpoch: number
   /** Rises when a rect that names a source texture is added or removed, or a rect's texture changes: what the rectangle atlas's
-   *  sync (`lighting/rectLightAtlas/frame.ts`) waits on. */
+   *  sync (`modules/rectLightPictures/frame.ts`) waits on. */
   rectAtlasEpoch: number
 }
 

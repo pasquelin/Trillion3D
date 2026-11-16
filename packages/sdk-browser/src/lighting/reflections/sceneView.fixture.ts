@@ -3,14 +3,14 @@
 // layout as the engine writes it for a view whose lit image is the depth's own, and the deferred
 // lighting's.
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
-import { REFLECTION_VIEW_AT } from './viewLayout.ts'
+import { REFLECTION_VIEW_AT } from '../rays/view/viewLayout.ts'
 import {
   eyeToPixelSpread,
   screenRelativeThickness,
   screenSlabInto,
 } from '../../visibility/hiz/gpu/screenSlab.ts'
 import { REFLECTION_COUNTS } from './constants.ts'
-import { hitLightWord } from './hitLighting/constants.ts'
+import { hitLightWord } from '../rays/hit/constants.ts'
 import { hitLightFlags } from './viewWrite.ts'
 import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { imagesToForget } from '../bounce/screen/historyReady.ts'

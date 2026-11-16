@@ -5,6 +5,12 @@ import type { GpuRasterInput } from './types.ts'
 import { RASTER_PASS_MAIN, RASTER_PASS_POST } from './contract.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { FEATURE } from '../../gpu/core/gpuCaps.ts'
+import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
+import { tessellationPrograms } from '../../modules/displacement/engine.ts'
+
+// The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,
+// which the image draws from then on (`tessellationArrived`).
+await loadDisplacementCode()
 
 /** The binning's steps, none encoded: what a test of the raster alone leaves to the decode and the
  *  bins (`../passes/binning.ts`). */
@@ -66,5 +72,10 @@ export function rasterOf(tessellating: boolean, clipping = false, wide = false) 
     raster.encodeClose(encoder, input, [64, 64], true)
     return f.dispatches.map((d) => d.entryPoint)
   }
-  return { f, device, raster, frame, input }
+  /** Asks the tessellation's kernels, compiled off the frame, as the image's word asks them before a
+   *  session's first image (`../tessellation/ready.ts`): a frame binds them once they landed. */
+  const askKernels = () => {
+    for (const kernel of tessellationPrograms(device, clipping, NO_RASTERS) ?? []) kernel.ask()
+  }
+  return { f, device, raster, frame, input, askKernels }
 }

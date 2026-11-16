@@ -40,10 +40,9 @@ function eyeMove(before: ArrayLike<number>, now: ArrayLike<number>, orthographic
   return Math.sqrt(Math.max(whole * whole - along * along, 0))
 }
 
-/** @internal Whether a camera at `now` is one at `before` put elsewhere (column-major world
- *  matrices): its eye moved past `CAMERA_JUMP_METRES` (`eyeMove`), or its right, up or back axis
- *  turned past `CAMERA_JUMP_DEGREES`. A view reads it through its jump (`createCameraJump`);
- *  read by name by `cameraJump.test.ts`. */
+/** @internal Whether a camera at `now` is one at `before` put elsewhere (column-major world matrices): its
+ *  eye moved past `CAMERA_JUMP_METRES` (`eyeMove`), or its right, up or back axis turned past
+ *  `CAMERA_JUMP_DEGREES`. */
 export function cameraJumped(
   before: ArrayLike<number>,
   now: ArrayLike<number>,

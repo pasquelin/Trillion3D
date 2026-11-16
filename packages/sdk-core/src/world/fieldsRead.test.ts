@@ -1,13 +1,13 @@
 // A field the engine publishes is one it reads: those nothing could honour are gone from the
 // objects and refused by the parts, and a sun's near levels are what its classic cascades read
-// (`lighting/shadows/vsm/clipmapShadow.test.ts` proves that reading).
+// (`modules/shadows/vsm/clipmapShadow.test.ts` proves that reading).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { light } from './light/light.ts'
 import { Material } from './material/material.ts'
-import { resolveCloudPart } from '../modules/sky/clouds.ts'
+import { SKY_QUALITY_RULES } from '../modules/sky/engine.ts'
+import { resolveCloudPart } from '../modules/sky/kit.fixture.ts'
 import { resolveSettings } from '../contracts/settingRules.ts'
-import { SKY_QUALITY_RULES } from '../modules/sky/quality.ts'
 import { resolveLightShadow } from '../contracts/lightShadowOptions.ts'
 
 test('a light falls off by its inverse square or its exponent, and has no decay of its own', () => {

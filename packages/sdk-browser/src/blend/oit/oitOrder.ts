@@ -2,7 +2,7 @@ import type { CloudVertexText } from '../cloudVertexText.ts'
 import { ORDER_WORD } from '../vertexReadsWgsl.ts'
 
 /**
- * THE ORDER OF A PRIMITIVE IN THE PASS, which the combination sorts a pixel's fragments by (`oitWgsl.ts`): the order the reference's
+ * THE ORDER OF A PRIMITIVE IN THE PASS, which the combination sorts a pixel's fragments by (`oitCombineWgsl.ts`): the order the reference's
  * raster-ordered insertion sees them in, whatever order the fragments reach the buffer. The key is a pair of words. The vertex stage writes the
  * first flat in the fourth word of `words` (`ORDER_WORD`), in the programs that sort per pixel alone: the rank of the plan instance the vertex
  * belongs to (the index into the expanded list, `planInstances`, which the runs lay in paint order: slot after slot, entry after entry inside a

@@ -1,4 +1,4 @@
-import { skyTableMips } from '../pathTracing/skyWgsl.ts'
+import { skyTableMips } from './skyTableWgsl.ts'
 
 /** The sky's table: the radiance in floats, the density a float. */
 export const SKY_TABLE_TEXTURE_FORMAT = 'rgba32float' as const

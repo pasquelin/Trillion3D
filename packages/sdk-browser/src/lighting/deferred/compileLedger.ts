@@ -160,11 +160,11 @@ export function compiledOrSwapped(
   return false
 }
 
-/** The compiles in flight on each device through its sessions' handles (`sharedGpuDevice`), and
- *  what waits for each (`AHEAD`, `SWAPPED`, `HELD`, the most any session's ledger holds): what a
- *  wait on the device itself takes in (`pipelinesSettled`, `swapsSettled`). Nothing of a frame
- *  reads it. */
-const beneath = new WeakMap<GPUDevice, Map<Promise<unknown>, number>>()
+/** The compiles in flight on each device through its sessions' handles (`sharedGpuDevice`), what
+ *  waits for each (`AHEAD`, `SWAPPED`, `HELD`, the most any session's ledger holds) and the name it
+ *  is tracked under: what a wait on the device itself takes in (`pipelinesSettled`, `swapsSettled`)
+ *  and a trace on it names (`heldCompiles`). Nothing of a frame reads it. */
+const beneath = new WeakMap<GPUDevice, Map<Promise<unknown>, { waits: number; label: string }>>()
 
 /** `retry` called once, `ms` from now, off the frame — a view at rest tries a refused compile again as well, and a frame's entry does no work for it —, unless it was collected meanwhile: it is held weakly, so a pipeline nothing names takes its retry with it, and `lost` is called in its place (whoever waits for the retry is not left waiting for ever).
  *  A timer waits no process out (`unref`, where the host has one). */
@@ -226,6 +226,15 @@ export function track(
   enter(device, compile, held ? HELD : AHEAD, label)
 }
 
+/** `compile`, swapped in after the session's first image, in flight on `device` until it settles: no
+ *  frame waits for it, a page's read does (`swapsSettled`), as for a program followed to its landing
+ *  (`followLanding`) — a pass slot's code asked after the preparation (`../../frame/slots/run.ts`). */
+export const trackSwapped = (
+  device: GPUDevice,
+  compile: Promise<unknown> | undefined,
+  label: string,
+) => enter(device, compile, SWAPPED, label)
+
 /** `compile` in `device`'s ledger, `waits` what waits for it (`AHEAD`, `SWAPPED`, `HELD`): entered once, raised where more waits for it,
  *  named `label` where given, else as it was. A swap follows compiles asked as they started (`followLanding`): no ask of its own. */
 function enter(
@@ -247,20 +256,20 @@ function enter(
   } else if (known.waits >= waits) return
   const named = label ?? known?.label ?? UNNAMED
   ledger.compiles.set(compile, { waits, label: named })
-  noteBeneath(device, compile, waits)
+  noteBeneath(device, compile, waits, named)
   if (waits < HELD) return
   ledger.held++
   ledger.heldLabel = named
 }
 
-/** `compile`, tracked under a session's handle `device`, noted on the device behind it too
- *  (`beneath`) with the most that waits for it there. */
-function noteBeneath(device: GPUDevice, compile: Promise<unknown>, waits: number) {
+/** `compile`, tracked under a session's handle `device` as `label`, noted on the device behind it
+ *  too (`beneath`) with the most that waits for it there. */
+function noteBeneath(device: GPUDevice, compile: Promise<unknown>, waits: number, label: string) {
   const shared = sharedGpuDevice(device)
   if (shared === device) return
   let under = beneath.get(shared)
   if (!under) beneath.set(shared, (under = new Map()))
-  under.set(compile, Math.max(waits, under.get(compile) ?? AHEAD))
+  under.set(compile, { waits: Math.max(waits, under.get(compile)?.waits ?? AHEAD), label })
 }
 
 /** `compile` leaves `device`'s ledger, and the device's behind it: it settled, or its pipeline was
@@ -294,11 +303,20 @@ export const lastProgramAsked = (device: GPUDevice | undefined) =>
 export const heldCompileLabel = (device: GPUDevice | undefined) =>
   (device && ledgers.get(device)?.heldLabel) ?? null
 
-/** The labels of the compiles the frames of `device` wait for now, for a trace of why a frame was held. */
-export const heldCompiles = (device: GPUDevice | undefined) =>
-  [...(device ? (ledgers.get(device)?.compiles ?? []) : [])]
-    .filter(([, { waits }]) => waits === HELD)
-    .map(([, { label }]) => label)
+/** The labels of the compiles the frames of `device` wait for now, for a trace of why a frame was
+ *  held: on a device sessions draw on through their handles, those their frames wait for too
+ *  (`beneath`), as a wait on it takes them in — a page or a test that holds the device, not the
+ *  handle, names what holds its sessions' frames. A compile named once, the device's own name where
+ *  both hold it. */
+export function heldCompiles(device: GPUDevice | undefined) {
+  const labels: string[] = []
+  if (!device) return labels
+  const own = ledgers.get(device)?.compiles
+  for (const { waits, label } of own?.values() ?? []) if (waits === HELD) labels.push(label)
+  for (const [compile, { waits, label }] of beneath.get(device) ?? [])
+    if (waits === HELD && own?.get(compile)?.waits !== HELD) labels.push(label)
+  return labels
+}
 
 /** Whether a compile the frames drawn on `device` wait for is in flight: the frame gate reads it at
  *  every frame (`deviceAnswering`), so it allocates nothing. */
@@ -329,6 +347,6 @@ function settledFrom(device: GPUDevice | undefined, least: number) {
   if (!own?.size && !under?.size) return undefined
   const waits: Promise<unknown>[] = []
   if (own) for (const [compile, known] of own) if (known.waits >= least) waits.push(compile)
-  if (under) for (const [compile, waitsFor] of under) if (waitsFor >= least) waits.push(compile)
+  if (under) for (const [compile, known] of under) if (known.waits >= least) waits.push(compile)
   return waits.length ? Promise.allSettled(waits).then(() => undefined) : undefined
 }

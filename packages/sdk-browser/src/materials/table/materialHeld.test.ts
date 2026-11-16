@@ -3,6 +3,7 @@
 // new class landed (`materialHold.ts`): never a class drawn over a record laid out for another. A
 // record its material and its variants read is held with the rows of all of them, and what joins
 // wearing it waits for that hold to end. The slots it reads: `materialHeldSlots.test.ts`.
+import '../graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable } from './materialTable.ts'

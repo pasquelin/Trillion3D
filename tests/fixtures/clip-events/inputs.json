@@ -1,5 +1,5 @@
 {
-  "about": "Each entry of a clip's extras.events, in a clip 1.2 s long, and what each side makes of it, one table for both: `told`, why the compiler leaves it out (ANIMATION_EVENT_IGNORED), which the glTF export refuses too (`animation-event`); `tables`, the compiler's list, by time, the file's order at one time, one past the end moved onto it; `written`, the export's, in the clip's order. Read by packages/asset-compiler-rust/src/tests/scene/motion_tables.rs and packages/sdk-browser/src/session/saved/gltf/gltfAnimationEvents.test.ts.",
+  "about": "Each entry of a clip's extras.events, in a clip 1.2 s long, and what each side makes of it, one table for both: `told`, why the compiler leaves it out (ANIMATION_EVENT_IGNORED), which the glTF export refuses too (`animation-event`); `tables`, the compiler's list, by time, the file's order at one time, one past the end moved onto it; `written`, the export's, in the clip's order. Read by packages/asset-compiler-rust/src/tests/scene/motion_tables.rs and packages/sdk-browser/src/modules/gltfExport/gltfAnimationEvents.test.ts.",
   "length": 1.2,
   "inputs": [
     { "event": { "name": "w", "time": 0.5, "duration": 0.25 } },

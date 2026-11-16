@@ -1,13 +1,23 @@
 // The ambient occlusion's tables, passes and uniform, as the lighting composes them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AO_QUALITY_SHAPES, AO_RANDOM_BASIS, AO_SAMPLE_SETS } from '../ao/tables.ts'
-import { referenceNoiseBytes } from '../ao/reference.fixture.ts'
-import { aoExtentOf, aoPasses, aoTargetExtent, aoTargetRect } from '../ao/plan.ts'
-import { discMethod } from '../ao/discFrame.ts'
-import { aoViewBytes } from '../ao/view.ts'
-import { AO_PARAMS_BYTES } from '../ao/layout.ts'
-import { HEIGHT, settingsOf, uniformOf, WIDTH } from '../ao/scene.fixture.ts'
+import {
+  AO_PARAMS_BYTES,
+  AO_QUALITY_SHAPES,
+  AO_RANDOM_BASIS,
+  AO_SAMPLE_SETS,
+  HEIGHT,
+  WIDTH,
+  aoExtentOf,
+  aoPasses,
+  aoTargetExtent,
+  aoTargetRect,
+  aoViewBytes,
+  discMethod,
+  referenceNoiseBytes,
+  settingsOf,
+  uniformOf,
+} from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 
 test('the occlusion’s qualities, sample sets and noise directions are the reference’s', () => {

@@ -21,7 +21,7 @@ import { normalisedScale, preparedAccessors, type PreparedBinary } from './acces
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 
 /** The host's attribute names for the glTF semantics it knows; any other is lower-cased. A glTF
- *  export reads them the other way (`../../../session/saved/gltf/attributes.ts`). */
+ *  export reads them the other way (`../../../modules/gltfExport/attributes.ts`). */
 export const SEMANTIC_NAMES: Readonly<Record<string, string>> = {
   POSITION: 'position',
   NORMAL: 'normal',

@@ -16,7 +16,7 @@ import {
  * neighbouring pixels of the same profile by the profile's scattering — by default sampled, a few
  * samples a pixel drawn from the profile's own distribution and a variance-driven count (`'importance
  * sampling'`), or by two separable passes for a profile that asks for them —, then multiplied by the
- * surface's colour and added to the specular light again (`lighting/subsurface/`). The pass runs on the
+ * surface's colour and added to the specular light again (`modules/subsurface/`). The pass runs on the
  * lit image, before the sky, the fog and the transparents.
  *
  * Each setting has the default of the reference's fourth quality level (the one its engine starts at),

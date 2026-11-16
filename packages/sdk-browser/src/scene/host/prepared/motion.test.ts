@@ -8,8 +8,8 @@ import type { TableDocument } from '../../../../../sdk-core/src/scene/core/table
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
-import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
-import { installRich } from '../../../../../sdk-core/src/world/animation/mixerRich.ts'
+import { animation } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import { installRich } from '../../../../../sdk-core/src/world/animation/kit.fixture.ts'
 import { standardSurface } from '../graph/graph.fixture.ts'
 import { preparedGraph } from './graph.ts'
 

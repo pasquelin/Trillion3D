@@ -61,7 +61,9 @@ texture worn in two worlds is one slot: its picture sent once, its tail pinned o
 copied once, read by both; a tile one world landed is resident for every world, each told
 (`onColorChanged`), and counted as served for every world's cards (`SHARED_COUNTS`). A write to a
 texture is followed once and told to each world; a value written to a material reaches each
-world's record.
+world's record. The virtual textures module is a world's word on its own column alone
+(`SeatOptions.streams`): a world that switches it off asks, serves and grows nothing, and still
+reads the pages the others stream into.
 
 A slot is held by the seats that took it, each with its own source, and given back once none does:
 a world letting a texture go, or closing, keeps it resident for the others, a cooked chain then

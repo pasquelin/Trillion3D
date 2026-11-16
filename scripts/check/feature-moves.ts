@@ -4,7 +4,8 @@
 // may hold it only as core by nature, in its feature's `held` with what in the core needs it — a
 // move made to satisfy the folders, the same bytes kept, is refused by name. A cut takes the bytes
 // out instead.
-import { NOT_IN_CORE, covers, type NotInCore } from '../build/core-sources.ts'
+import { covers } from '../build/core-sources.ts'
+import { NOT_IN_CORE, type NotInCore } from '../build/not-in-core.ts'
 import { git } from '../git/git-paths.ts'
 
 /** A source's path under `dist`, of a repository path. */

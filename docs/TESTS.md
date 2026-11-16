@@ -49,6 +49,26 @@ of `scripts/check/validate-steps.ts`; the `unit` group is sharded (`TRILLION3D_T
 
 No graphics device. A test checks a result, never the literal text of a generated shader or report.
 
+One golden pins the renderer as a whole: the frame census (`packages/sdk-browser/src/frame/slots/`,
+`census.fixture.ts`). It runs whole sessions of the lit quad on the kit's device in the shapes a
+pass moved into a module must keep — the lit default, the ambient occlusion off, the bounce, a raw
+and a debug view, a view beside the main one, the sampled lighting, a sky word —, the ambient
+occlusion's own passes, the lit and blend programs of the contract keys and whether the occlusion
+draws under each combination of what decides it, and records the passes in order, the programs and
+layouts as hashes of their text, the resource at each binding, the queue's writes, the resources
+alive, the families asked and the metrics but their times, the CPU clock held still. Its lit view
+has the bounce off, the one the occlusion draws in; the engine's default, the bounce on, is a shape
+of its own. It is recorded once, on the code before a move, by `CENSUS_RECORD=1 node
+--experimental-strip-types --test packages/sdk-browser/src/frame/slots/census.test.ts`, at two
+levels: the committed `census.golden.json`, for each run and each part of it (a frame's commands,
+draws, writes; the programs; the live list…) a hash and a count, and beside it the untracked
+`census.detail.json`, the whole records under the same digest. Every later run is compared with
+the golden: a part that moved fails, named, and the detail of that golden, where it is there, names
+each fact that moved; a detail of another golden is never read, and the failure says how to record
+the right one. `censusFacts.test.ts`, `censusFiles.test.ts` and `censusHold.test.ts` prove both
+levels see each kind of fact, the two files hold what was recorded, and the clock and the families
+are held.
+
 ### A Headless World
 
 A test that needs a world but no image — this repository's, or one of an application built on the

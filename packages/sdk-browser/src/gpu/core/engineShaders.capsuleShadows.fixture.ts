@@ -1,52 +1,42 @@
 // The capsule shadows' WGSL texts of `ENGINE_SHADERS`: the shadow pass of each mode (the indirect one also over the meshes' distance-field
 // casters), the upsample draw with and without the second, ambient occlusion target, the pass that derives the light directions and the merge of the first-person self shadow into the masks, the ray traced shadow's kernel and its merge, the ray traced occlusion's kernel and its denoiser's passes, the shadow denoiser's, the diffuse denoiser's (the ray-traced sky light's), the sun's distance-field cascade's trace and upsample, and the translucent object shadows' projection into a local light's layer and a sun's.
 import {
-  capsuleShadowShader,
+  capsuleComposeShader,
+  capsuleHooks,
   type CapsuleMode,
-} from '../../lighting/capsuleShadows/capsuleShadowWgsl.ts'
-import { capsuleHooks } from '../../lighting/capsuleShadows/hooks.ts'
-import {
-  SELF_SHADOW_ENTRIES,
-  selfShadowProgram,
-} from '../../lighting/shadows/firstPerson/selfShadowWgsl.ts'
-import { lightDirectionShader } from '../../lighting/capsuleShadows/lightDirectionWgsl.ts'
-import {
+  capsuleShadowShader,
+  capsuleUpsampleShader,
   fieldShadowTraceProgram,
   fieldShadowUpsampleProgram,
-} from '../../lighting/shadows/classic/fieldShadow/fieldShadowWgsl.ts'
+  lightDirectionShader,
+  objectShadowLocalShader,
+  objectShadowSunShader,
+  rayTracedMergeProgram,
+  rayTracedProgram,
+  SELF_SHADOW_ENTRIES,
+  selfShadowMergeProgram,
+  selfShadowProgram,
+} from '../../modules/shadows/kit.fixture.ts'
 import {
   occlusionFinalWgsl,
   occlusionInjestWgsl,
   occlusionRejectionWgsl,
   occlusionTemporalWgsl,
-} from '../../lighting/shadows/denoise/occlusionDenoiseWgsl.ts'
+} from '../../lighting/denoise/occlusionDenoiseWgsl.ts'
 import {
   shadowFinalWgsl,
   shadowInjestWgsl,
   shadowSpatialWgsl,
-} from '../../lighting/shadows/denoise/shadowDenoiseSpatialWgsl.ts'
-import { shadowTemporalWgsl } from '../../lighting/shadows/denoise/shadowDenoiseTemporalWgsl.ts'
+} from '../../lighting/denoise/shadowDenoiseSpatialWgsl.ts'
+import { shadowTemporalWgsl } from '../../lighting/denoise/shadowDenoiseTemporalWgsl.ts'
 import {
   diffuseFinalWgsl,
   diffusePostFilterWgsl,
   diffusePreConvolveWgsl,
   diffuseReconstructWgsl,
   diffuseTemporalWgsl,
-} from '../../lighting/shadows/denoise/diffuseDenoiseWgsl.ts'
-import {
-  objectShadowLocalShader,
-  objectShadowSunShader,
-} from '../../lighting/shadows/perObject/objectShadowProjectWgsl.ts'
-import { selfShadowMergeProgram } from '../../lighting/shadows/firstPerson/selfShadowWgsl.ts'
-import { rayTracedAoProgram } from '../../lighting/ao/rayTraced/rayTracedAoWgsl.ts'
-import {
-  rayTracedMergeProgram,
-  rayTracedProgram,
-} from '../../lighting/shadows/rayTraced/rayTracedWgsl.ts'
-import {
-  capsuleComposeShader,
-  capsuleUpsampleShader,
-} from '../../lighting/capsuleShadows/upsampleWgsl.ts'
+} from '../../lighting/denoise/diffuseDenoiseWgsl.ts'
+import { rayTracedAoProgram } from '../../modules/ambientOcclusion/kit.fixture.ts'
 
 const MODES: readonly CapsuleMode[] = ['directional', 'point', 'indirect', 'skylight']
 const shadow = capsuleHooks('capsuleParams.depth')

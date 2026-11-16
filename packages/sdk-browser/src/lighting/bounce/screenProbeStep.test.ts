@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { placeShader } from './screen/placeWgsl.ts'
+import { placeShader } from '../../modules/bounce/kit.fixture.ts'
 
 /** The point of the screen at pixel `at` and device depth `z` (the inverse of the depth, metres): its pixel times a 200th of the
  *  depth, at minus the depth — a pixel's footprint 5 cm at 10 m. */

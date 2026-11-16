@@ -2,21 +2,21 @@ import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import type { VolumetricFogValues } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import type { ResolvedHeightFog } from '../../../../sdk-core/src/scene/core/fogHeight.ts'
 import { fogCubemapView, type createFogCubemap } from '../../lighting/fog/cubemapGpu.ts'
-import { createFogVolumeGpu, type FogVolumeGpu } from '../../lighting/fog/gpu.ts'
+import { fogVolumePass, type FogVolumeGpu } from '../../modules/fog/engine.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
 import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { litImageShown } from '../prepare/contractLight.ts'
+import { litImageShown } from '../prepare/lit.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { clearFogInputs, fogInputsOf } from './fogInputs.ts'
+import { frameRecord } from '../frameRecord.ts'
 import { fogSettingsOf, sceneMedium, sceneShownFog } from './fogSettings.ts'
 import { fogHiddenIn, publishFogView } from './fogView.ts'
 import { skyLightFogOf, type SkyLightFog } from './skyLightFog.ts'
-import { noticeVolumesUnseen } from './volumeFogNotice.ts'
 
-/** What a view holds of the scene's fog beyond the light buffer: the volume's passes, made once a
- *  scene turns the volume on; the cubemap's texture, made for the picture the fog holds; what the
- *  programs read the fog through; and the last image's camera cut. */
+/** What a view holds of the scene's fog beyond the light buffer: the volume's passes, made by the
+ *  fog's code once a scene turns the volume on (`../../modules/fog/volumePass.ts`); the cubemap's
+ *  texture, made for the picture the fog holds; what the programs read the fog through; and the
+ *  last image's camera cut. */
 export interface FogVolumeState {
   gpu?: FogVolumeGpu
   cube?: { texels: ArrayLike<number>; made: ReturnType<typeof createFogCubemap> }
@@ -37,6 +37,10 @@ const newState = (): FogVolumeState => ({
   },
 })
 
+/** What the view of `gpu` holds of the scene's fog, made at the first image or ask that needs it. */
+export const fogVolumeStateOf = (gpu: Pick<WebgpuGpuState, 'fogVolume'>) =>
+  (gpu.fogVolume ??= newState())
+
 /** The height fog this image shows over the lit image: the scene's, in a lit view of the lit image —
  *  the unlit view and the views that paint raw values show none. */
 function shownFog(rt: WebgpuPagesRuntime): ResolvedHeightFog | undefined {
@@ -56,30 +60,24 @@ export function fogVolumeMedium(rt: WebgpuPagesRuntime) {
   return fog && volumeMedium(rt, fog)
 }
 
+/** The medium of the image's fog volume as its pre-light step resolved it
+ *  (`resolveImageFogMedium`). */
+const imageMedium = frameRecord({ medium: undefined as ReturnType<typeof fogVolumeMedium> })
+
+/** The medium of the volume this image builds (`fogVolumeMedium`), resolved once by the pre-light
+ *  step ahead of the passes that stand before the fog's volume (the `beforeFog` point), which read
+ *  it as resolved (`imageFogMedium`). */
+export function resolveImageFogMedium(rt: WebgpuPagesRuntime) {
+  imageMedium.medium = fogVolumeMedium(rt)
+}
+
+/** The medium the image's pre-light step resolved (`resolveImageFogMedium`): what the passes of the
+ *  `beforeFog` point read of it. */
+export const imageFogMedium = () => imageMedium.medium
+
 /** Whether this image shows an atmosphere: the scene's, in a lit view of the lit image. */
 const airShown = (rt: WebgpuPagesRuntime) =>
   !!rt.lights.store.environment?.atmosphere && litImageShown(rt)
-
-/** The volume's GPU work made where there is none: its pipelines compile off the frame
- *  (`createFogVolumeGpu`). */
-function startVolume(rt: WebgpuPagesRuntime, device: GPUDevice, held: FogVolumeState) {
-  const failed = (error: unknown) => rt.diag.diagnosticFailure('fog-volume-program-failed', error)
-  held.gpu ??= createFogVolumeGpu(
-    device,
-    failed,
-    rt.gpu.deferred!.placeholders.fog,
-    rt.setup.localFog,
-  )
-}
-
-/** Starts the volume's GPU work once a scene turns the volume on, at a frame's entry: the frames
- *  wait for its pipelines. A scene with none makes nothing, and reads no setting; one that holds
- *  volume objects its fog shows nowhere says so (`noticeVolumesUnseen`). */
-export function askFogVolume(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const { gpu } = rt
-  noticeVolumesUnseen(rt)
-  if (gpu.deferred && fogVolumeMedium(rt)) startVolume(rt, device, (gpu.fogVolume ??= newState()))
-}
 
 /** What the programs read the fog through this image: the held object where nothing changed. */
 function readOf(
@@ -106,8 +104,11 @@ function skyReadOf(held: FogRead | undefined, read: FogRead, sky: SkyLightFog | 
   return same ? held : { ...read, cubemap: sky.cube }
 }
 
-/** This image's volume, built in the run `steps` where the scene turns it on, the passes are compiled and
- *  the lights are on the GPU: its integrated view, none otherwise — the view block then says so. */
+/** This image's volume, built in the run `steps` by the fog's code (`fogVolumePass`, lent as its
+ *  family loads it) where the scene turns it on, the passes are compiled and the lights are on the
+ *  GPU: its integrated view, none otherwise — while the code is absent too, as while its passes
+ *  compile —, and the view block then says so. A scene that turns none on lets the volume's
+ *  textures go. */
 function buildVolume(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -122,22 +123,10 @@ function buildVolume(
 ) {
   const medium = volumeMedium(rt, fog)
   const buffer = rt.lights.buffer
-  if (medium) startVolume(rt, device, held)
-  if (!medium || !buffer || !held.gpu?.ready) {
-    held.gpu?.reset()
-    if (buffer) publishFogView(rt, device, buffer, cam, undefined, settings, fog, sky)
-    return undefined
-  }
-  const cut = rt.run.gate.temporalRevision !== held.revision
-  held.revision = rt.run.gate.temporalRevision
-  const inputs = fogInputsOf(rt, cam, direct, device, buffer, { medium, settings, cubemap }, cut)
-  let volume: GPUTextureView | undefined
-  try {
-    volume = held.gpu.encode(steps, inputs)
-  } finally {
-    clearFogInputs()
-  }
-  publishFogView(rt, device, buffer, cam, volume && held.gpu.frame, settings, fog, sky)
+  if (!medium) held.gpu?.reset()
+  const volume =
+    medium && fogVolumePass(rt, device, steps, cam, direct, held, { medium, settings, cubemap })
+  if (buffer) publishFogView(rt, device, buffer, cam, volume && held.gpu?.frame, settings, fog, sky)
   return volume
 }
 
@@ -151,9 +140,9 @@ function buildVolume(
  * stand-ins; one that had them and no longer does lets them go. While the sky light lights the fog
  * the programs read its cube in the place of the fog's own cubemap (`FogVolumeState.skyRead`).
  * `direct` is what the light lists encoded
- * (`encodeDirectLights`), whose columns and rows the volume's lights are read from. Where the
- * passes are not compiled yet, or the lights are not on the GPU, the image shows the analytic fog
- * alone.
+ * (`encodeDirectLights`), whose columns and rows the volume's lights are read from. Where the fog's
+ * code has not arrived (`fogVolumePass`), its passes are not compiled yet, or the lights are not on
+ * the GPU, the image shows the analytic fog alone.
  */
 export function encodeFogVolume(
   rt: WebgpuPagesRuntime,
@@ -178,7 +167,7 @@ export function encodeFogVolume(
       publishFogView(rt, device, rt.lights.buffer, cam, undefined, settings, fog)
     return void (gpu.fogVolume && disposeFogVolume(gpu))
   }
-  const held = (gpu.fogVolume ??= newState())
+  const held = fogVolumeStateOf(gpu)
   const cubemap = fogCubemapView(device, held, fog.cubemap)
   const volume = buildVolume(rt, device, steps, cam, direct, held, fog, settings, cubemap, sky)
   const read = readOf(held, gpu.deferred!.placeholders.fog, cubemap, volume)

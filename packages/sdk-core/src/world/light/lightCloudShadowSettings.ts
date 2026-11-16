@@ -1,5 +1,5 @@
 import type { SceneLight } from '../../scene/light/contracts.ts'
-import { resolveCloudShadowLight } from '../../modules/sky/cloudShadow.ts'
+import { resolveCloudShadowLight } from '../../modules/sky/engine.ts'
 import { Color, type ColorInput } from '../math/color.ts'
 import type { Light } from './light.ts'
 import { defineReadonly, defineWritable, lightStates, scalarGroup } from './lightNumbers.ts'

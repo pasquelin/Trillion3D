@@ -5,13 +5,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SKY_SCHEMA } from './skySchema.ts'
 import type { SettingRule } from '../contracts/settingRules.ts'
-import { SUN_LIGHT_RULES } from '../modules/sky/sunPart.ts'
-import { LIGHT_SHAFT_LIGHT_RULES } from '../modules/sky/lightShafts.ts'
-import { CLOUD_SHADOW_LIGHT_RULES } from '../modules/sky/cloudShadow.ts'
-import { SKY_LIGHT_RULES } from '../modules/sky/skyLight.ts'
-import { CLOUD_RULES } from '../modules/sky/clouds.ts'
-import { CLOUD_MATERIAL_RULES } from '../modules/sky/cloudMaterial.ts'
-import { BACKDROP_RULES } from '../modules/sky/backdrop.ts'
+import {
+  SUN_LIGHT_RULES,
+  CLOUD_SHADOW_LIGHT_RULES,
+  SKY_LIGHT_RULES,
+  CLOUD_RULES,
+  CLOUD_MATERIAL_RULES,
+  BACKDROP_RULES,
+  resolveSky,
+  SKY_MODULE,
+  DEFAULT_SKY_QUALITY,
+} from '../modules/sky/engine.ts'
+import { LIGHT_SHAFT_LIGHT_RULES } from '../scene/light/lightShaftRules.ts'
 import {
   ATMOSPHERE_RULES,
   OZONE_LAYER_RULES,
@@ -33,8 +38,6 @@ import {
   FOG_SCREEN_SPACE_RULES,
   resolveFogScreenSpaceScattering,
 } from '../scene/core/fogScreenSpace.ts'
-import { resolveSky, SKY_MODULE } from '../modules/sky/descriptor.ts'
-import { DEFAULT_SKY_QUALITY } from '../modules/sky/quality.ts'
 import { mergeModuleParts, resolveModuleOption } from '../modules/descriptor.ts'
 import type { JsonSchemaProperty } from './types.ts'
 

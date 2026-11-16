@@ -14,7 +14,7 @@ the frame (`SceneLightStore.assignLightFunction`).
 
 ## Planning and the atlas
 
-Each image (`lighting/lightFunction/frame.ts`, `plan.ts`) maps lights to entries, one per material.
+Each image (`modules/lightFunctions/frame.ts`, `plan.ts`) maps lights to entries, one per material.
 `lightFunctionMaxLights` (atlas slots) drops the farthest lights; a sun counts as at the eye.
 
 - Table entries (`entries.ts`, `layout.ts`) per light: fade distance, kind, disabled brightness
@@ -36,11 +36,17 @@ Used by:
 
 - Opaque lighting, diffuse and specular (`declaredLight`, `declaredLightSplit`).
 - Volumetric fog: sun (`fogSun`; atlas, or own texture); local lights (`fogLocal`) where
-  `lightFunctionFog` is set.
+  `lightFunctionFog` is set. The sun's own texture drawn with other content than the image before
+  (another material, one written, another program, drawn where none was or none where one was —
+  its program, its maps or the material graph's compiler arrived) keeps a still view drawn for the
+  volume's history horizon, which blends it in (`sunFogWaiting`, `settling`); a clock the graph
+  reads restarts none of it.
 - Translucent layers where `lightFunctionTranslucent` is set; translucency volume injection where
   `lightFunctionDeferred` is.
 - Surface cache light term (`declaredIrradiance`, `irradianceTerm`): a light the function dims to
-  nothing casts none.
+  nothing casts none. The cache's light settles again when a slot it reads is drawn with new content
+  (`LightFunctionAtlas.drawnAnew`, `lightFunctionContent`: drawn at last, another material, one
+  written, another format or maps' slots — never a clock's nor a detail's redraw).
 - Where `lightFunctionBounce` is set: radiance cache trace (eye: cascades' uniform `BounceGrid.eye`)
   and screen probes' scene trace (`TRACE_SCENE_LIGHT_FUNCTION`, binding 16). Probes retrace
   (`restart`) when the atlas changes (`LightFunctionAtlas.changes`, `lightFunctionRevision`); a

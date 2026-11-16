@@ -2,14 +2,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  analyseKernel,
+  applyConstants,
   convolvedBySum,
+  planConvolution,
   testKernel,
   texelGrid,
   transformed,
-} from '../../post/effects/bloom/bloom.fixture.ts'
-import { analyseKernel, applyConstants } from '../../post/effects/bloom/convolution/kernelStats.ts'
-import { planConvolution } from '../../post/effects/bloom/convolution/plan.ts'
-import { transformLineOf } from '../../post/effects/bloom/convolution/convolutionPrograms.ts'
+  transformLineOf,
+} from '../../modules/effects/bloom/kit.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('the convolution plan and the kernel’s reading follow the reference’s numbers', () => {

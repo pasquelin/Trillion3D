@@ -16,9 +16,10 @@ import {
   REFLECTION_STAGES_ENTRY,
 } from './debugViewWgsl.ts'
 import type { ReflectionGrids } from './grids.ts'
-import { reflectionLightView } from './group.ts'
-import type { TraceInputs } from './trace/traceGroups.ts'
-import { REFLECTION_LIGHT_VIEW_BINDING, REFLECTION_VIEW_BINDING } from './viewLayout.ts'
+import { reflectionLightView } from '../rays/view/group.ts'
+import type { TraceInputs } from '../../modules/reflections/engine.ts'
+import { REFLECTION_LIGHT_VIEW_BINDING, REFLECTION_VIEW_BINDING } from '../rays/view/viewLayout.ts'
+import { reflectionDebugDrawn } from './frame.ts'
 
 const LABEL = 'Trillion3D reflection views'
 const FRAGMENT = 2
@@ -118,13 +119,6 @@ function groupsOf(
   return groups
 }
 
-/** Whether the image draws a view of the reflections' state over it (`encodeReflectionDebug`): its mode is one of the two and an image
- *  that traced made the grids it reads. Read where the image's target is chosen: such an image composes into the display colour, which
- *  is presented once the view is drawn over it. */
-export const reflectionDebugDrawn = ({ run, gpu }: Pick<WebgpuPagesRuntime, 'run' | 'gpu'>) =>
-  (run.diagnostic === 'reflection-stages' || run.diagnostic === 'reflection-history') &&
-  !!gpu.reflection?.gridsMade
-
 /** The render pixels a display pixel spans, written to the views' uniform. */
 const shown = new Float32Array(4)
 
@@ -147,8 +141,8 @@ export function encodeReflectionDebug(
   shown[0] = gpu.targetSize[0] / gpu.displaySize[0]
   shown[1] = gpu.targetSize[1] / gpu.displaySize[1]
   device.queue.writeBuffer(made.shown, 0, shown)
-  const { inputs, grids, uniform, trace } = reflection
-  const groups = groupsOf(device, made, grids, inputs, uniform, light)
+  const { inputs, grids, trace } = reflection.traced
+  const groups = groupsOf(device, made, grids, inputs, reflection.uniform, light)
   drawScreenPass(encoder, `${LABEL} ${rt.run.diagnostic}`, pipeline, gpu.displayView, [
     groups.own[trace.parity]!,
     groups.view,

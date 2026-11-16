@@ -7,28 +7,34 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { storageBufferCount } from '../../../gpu/core/stageLimits.fixture.ts'
 import { layoutProblems } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
-import { reflectionMeshKernel } from '../../reflections/trace/meshes.ts'
-import { reflectionTraceShader } from '../../reflections/trace/trace.ts'
+import {
+  reflectionMeshKernel,
+  reflectionTraceShader,
+} from '../../../modules/reflections/kit.fixture.ts'
 import { traceLayouts } from '../../reflections/trace/traceBindings.ts'
-import { reflectionLayout, reflectionSceneLayout } from '../../reflections/reflectionPipelines.ts'
+import { reflectionLayout, reflectionSceneLayout } from '../../rays/view/layouts.ts'
 import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { resourcesOn } from '../../rays/meshTrace/bindResources.fixture.ts'
 import { sceneLayoutEntries } from '../../distanceField/sceneBindings.ts'
 import {
-  meshStageKernel,
   meshStageOf,
   meshTraceSettingsOf,
   newMeshStageState,
-} from './meshStage.ts'
-import {
   REFLECTION_MESH_TRACE_STORAGE_BUFFERS,
   SCREEN_MESH_TRACE_STORAGE_BUFFERS,
+} from './meshStage.ts'
+import {
   TRACE_MESH_LIST,
   traceMeshEntries,
   traceMeshListEntries,
+} from '../../rays/meshTrace/stageLayout.ts'
+import {
+  meshStageKernel,
+  TRACE_SCENE_BINDINGS,
+  traceMeshSceneEntries,
   traceMeshShader,
-} from './traceMeshWgsl.ts'
-import { TRACE_SCENE_BINDINGS, traceMeshSceneEntries, traceSceneEntries } from './traceSceneWgsl.ts'
+  traceSceneEntries,
+} from '../../../modules/bounce/kit.fixture.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 const LIMITS = {

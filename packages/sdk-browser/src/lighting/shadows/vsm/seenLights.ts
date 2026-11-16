@@ -10,7 +10,7 @@ import {
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { lightDrawn, type LightDrawView } from '../../lightDrawRange.ts'
-import type { VsmFrameLight } from './frameSetup.ts'
+import type { VsmFrameLight } from '../../../modules/shadows/engine.ts'
 
 /** Relative room above what the lighting's f32 range test (`lampReach`, `distance>=range`)
  *  and the light's f32 position round: a few roundings of 2⁻²⁴ each, far below 2⁻¹⁶. */

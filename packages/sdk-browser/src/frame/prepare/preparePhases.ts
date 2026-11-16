@@ -1,6 +1,9 @@
 import { loadUnpaged } from '../../gpu/core/positions.ts'
 import { askGlobalPasses } from './globalPasses.ts'
-import { prepareDeformationCompute, prepareDeformationGeometry } from '../../deformation/prepare.ts'
+import {
+  prepareDeformationCompute,
+  prepareDeformationGeometry,
+} from '../../modules/deformation/engine.ts'
 import { prepareWebgpuBlend } from '../../blend/prepare.ts'
 import { createTransparentTable } from '../../blend/transparent/table.ts'
 import { holdItemRanks } from '../../blend/itemRanks.ts'
@@ -19,6 +22,7 @@ import { grantWebgpuPagesCache } from './cache.ts'
 import { type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { askFramePipelines, startProgramsAhead } from '../loop/framePipelines.ts'
+import { askSlotPrograms, slotsAsking } from '../slots/run.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { sessionClasses, tableRows } from '../../materials/table/tableClasses.ts'
 import { releaseSlot } from '../io/appendTexture.ts'
@@ -153,10 +157,15 @@ export async function finishPreparation(
   // What the first frame binds of the lit program once it landed — the compositions that finish its
   // image —, asked as a frame entry asks it.
   askFramePipelines(rt, true)
+  const asked = slotsAsking(rt)
   // And the compiles the first frame binds, those asked (`held`): it compiles none, nor is held.
   // A candidate only started (`started`) holds neither prepare nor a frame: it compiles on behind
   // the first images, and the pass that binds it draws once it landed.
   await pipelinesSettled(gpuDevice, true)
+  // A row's code that arrived during that wait, after the last ask, asks the programs the first
+  // image binds of it now, waited for as those were (`askSlotPrograms`): its round was among them.
+  // A row that asked at the last ask asks nothing again: no wait more for it.
+  if (askSlotPrograms(rt, gpuDevice, asked)) await pipelinesSettled(gpuDevice, true)
   // Then what no frame waits for (`startProgramsAhead`), issued once every program the first image
   // binds landed: it never shares the compiler with them.
   startProgramsAhead(rt)

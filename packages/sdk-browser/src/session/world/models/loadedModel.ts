@@ -2,7 +2,7 @@ import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { Box3, boxFromFlat } from '../../../../../sdk-core/src/world/math/box3.ts'
 import type { Light } from '../../../../../sdk-core/src/world/light/light.ts'
-import type { Clip } from '../../../../../sdk-core/src/world/animation/clip.ts'
+import type { Clip } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { lightFromRecord } from '../../../../../sdk-core/src/world/light/lightRecord.ts'
 import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geometry.ts'
 import { resolveCameraWorld } from '../../../camera/world.ts'
@@ -31,7 +31,9 @@ import type { RagdollAsset } from '../../../../../sdk-core/src/physics/ragdoll/e
 import type { Ragdoll, RagdollOptions } from '../../../physics/ragdoll/engine.ts'
 import { families } from '../../host/families.ts'
 import type { ModelCell } from './modelCellRead.ts'
-import type { ModelSurface } from '../../../foliage/modelSurface.ts'
+import type { ModelSurface } from '../../../modules/foliage/engine.ts'
+import { foliageWordsOf } from '../../../modules/foliage/world/engine.ts'
+import { loadModuleFamily, refuseModuleOff } from '../liveModuleState.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions, nor the ragdoll its tables
@@ -146,6 +148,9 @@ export type ModelImage =
 /** How many models of each record stand (`modelsStanding`). */
 const standing = new WeakMap<ModelRecord, number>()
 
+/** What a refusal calls a model's surface read (`surface`). */
+const SURFACE_READ = 'model.surface()'
+
 /** `index`, an image of `record` — the `image` of an entry of its manifest's `texturePreviews` —,
  *  refused by name (`UNKNOWN_IMAGE`) when it is none. */
 function knownImage(record: ModelRecord, index: number) {
@@ -223,13 +228,40 @@ export class LoadedModel extends Object3D {
    * collider at each node that places it, in its own frame — a mesh's collision cut, within its
    * tolerance of what is drawn —, read once for every placement of its model and held from then on
    * for `world.raycastNow` and `world.overlapNow`, which test it at once. Its code is a family of its
-   * own, fetched on the first call. Refused (`MODEL_SURFACE`) for a model compiled with no cook,
-   * cooked before its tiles held their surfaces, or whose every placement was destroyed before the
-   * read was through.
+   * own, fetched on the first call. A model under no world's scene is read whatever any world says.
+   * @throws `MODEL_SURFACE` for a model compiled with no cook, cooked before its tiles held their
+   *   surfaces, or whose every placement was destroyed while the read was on its way;
+   *   `MODULE_OFF` while the foliage module of the world whose scene holds it is off — before its
+   *   code is fetched, as its code arrives, where the module's stop cut the read short, and where
+   *   the read landed after the stop; `STALE_SCENE_NODE` for a model already destroyed when it is
+   *   called.
    * @example const { positions, indices } = await rock.surface() // the triangles a fill covers
    */
-  surface(): Promise<ModelSurface> {
-    return families.modelSurface.load().then(({ modelSurface }) => modelSurface(this))
+  async surface(): Promise<ModelSurface> {
+    // Its world found now, while it stands: destroyed during the read, its own refusal stands.
+    const words = foliageWordsOf(this)
+    const refuseOff = () => refuseModuleOff(SURFACE_READ, 'foliage', words())
+    const { modelSurface, releaseSurface } = await loadModuleFamily(
+      families.modelSurface,
+      refuseOff,
+    )
+    let surface: ModelSurface
+    try {
+      surface = await modelSurface(this)
+    } catch (error) {
+      // The module's stop cut the read short (`releaseSurface`): its refusal names the switch.
+      refuseOff()
+      throw error
+    }
+    try {
+      refuseOff()
+    } catch (error) {
+      // Switched off while the read was on its way, its stop not knowing the model yet — the
+      // scene's models are read at the frame —: the surface read is let go here.
+      releaseSurface(this)
+      throw error
+    }
+    return surface
   }
   /** Its material slots by rank — each table material one of its meshes wears, with its name —
    *  and what this placement wears in each (`setMaterial`), `null` for its file's. */

@@ -1,6 +1,7 @@
 // A world keeps an instance as an instance over one copy of its parent (`heldMaterialCopy`), and
 // writes the values of an instance, its own or its parent's, to its entry in place (`materials.ts`,
 // `writeValues`).
+import '../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'

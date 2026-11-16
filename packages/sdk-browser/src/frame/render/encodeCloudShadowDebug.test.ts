@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CLOUD_SHADOW_DEBUG_WGSL } from '../../modules/sky/clouds/shadowDebugWgsl.ts'
+import { CLOUD_SHADOW_DEBUG_WGSL } from '../../modules/sky/kit.fixture.ts'
 import { worldFromClip } from './encodeCloudShadowDebug.ts'
 
 test('a clip point goes to centimetres from the camera, then to metres from the scene origin', () => {

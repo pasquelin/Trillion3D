@@ -3,21 +3,16 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { effectsMoved } from '../render/encodeEffects.ts'
 import { blendablesAnimated } from '../render/encodeBlendables.ts'
 import { guidesMoved } from '../render/encodeGuides.ts'
-import { particlesMoved } from '../../particles/gpu/webgpuParticleFrame.ts'
-import { lightFunctionsWaiting } from '../../lighting/lightFunction/frame.ts'
-import { sunFogWaiting } from '../../lighting/fog/sunFunction/frame.ts'
-import { lightProfilesWaiting } from '../../lighting/lightProfile/frame.ts'
+import { particlesMoved } from '../../modules/particles/gpu/engine.ts'
+import { lightFunctionsWaiting } from '../../modules/lightFunctions/engine.ts'
+import { lightProfilesWaiting } from '../../modules/lightProfiles/engine.ts'
 import { ambientCubemapPending } from '../../lighting/deferred/ambientCubemapFrame.ts'
-import { heterogeneousVolumesPlaying } from '../../lighting/heterogeneousVolumes/liveShadingState.ts'
 import { lightShapesAnimating } from '../../lighting/lightShape/frame.ts'
 import { surfaceCacheBusy } from '../../lighting/surfaceCache/frame.ts'
-import { pathTracingAccumulating } from '../../lighting/pathTracing/frameState.ts'
-import { hairDebugShown } from '../../hair/debugView.ts'
-import { cloudsMoved } from '../render/encodeClouds.ts'
-import { skyCubemapsPending } from '../render/encodeCloudsSky.ts'
+import { slotDrawsAgain } from '../slots/run.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import { skyCaptureOwed } from '../render/skyLightState.ts'
 import { finishAnimated } from '../../post/finish/frame.ts'
-import { decalsWaiting } from '../../decals/decalFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import {
   forgetsViewBefore,
@@ -40,16 +35,17 @@ const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAni
  * The terms that draw a quiet view again all the same (`holdWebgpuFrame`), each by its name: guides
  * and effects that may still require drawing this quiet source; a surface cache that has captures
  * left (`surfaceCacheBusy`); a path-traced view with samples left to gather or a denoiser to run
- * (`pathTracingAccumulating`); a hair debug view (`hairDebugShown`); a surface — opaque or
- * translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
+ * (its row of the pass slots, `slotDrawsAgain`); a hair debug view (`hairDebug`, their row of the
+ * pass slots); the sun's light function drawn for the fog's volume while it waits or its graph reads a clock that moved
+ * (`fogSunLightFunction`, the fog's row of the pass slots); a surface — opaque or translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
  * or the world's while it is not paused); a heterogeneous volume that plays on while the world's time
- * moves (`heterogeneousVolumesPlaying`); a sky light whose cubemap is still
+ * moves (`heterogeneousVolumesPlaying`, its row of the pass slots); a sky light whose cubemap is still
  * being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved
  * (`skyCaptureOwed`); an ambient cubemap whose mips are (`ambientCubemapPending`); clouds that
  * drift or have not settled (`cloudsMoved`); and a view whose film grain is drawn: its pattern
  * follows the image's number (`finishAnimated`); a post-process material whose graph reads a
  * clock that moved; a decal whose program compiles, whose textures are not read at full detail or whose graph
- * reads a clock that moved (`decalsWaiting`). The temporal pass running (`taaConverging`) and the
+ * reads a clock that moved (`decalsWaiting`, their row of the pass slots). The temporal pass running (`taaConverging`) and the
  * frame-difference view are terms of the list too: `drawsEveryImage` names each by its index among
  * `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
  */
@@ -57,24 +53,25 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   taaConverging: (rt) => taaConverging(rt),
   frameDifference: (rt) => rt.run.diagnostic === 'frame-difference',
   surfaceCache: surfaceCacheBusy,
-  pathTracing: pathTracingAccumulating,
+  pathTracing: (rt) => slotDrawsAgain(rt, 'pathTracing'),
   guides: guidesMoved,
-  hairDebug: hairDebugShown,
+  hairDebug: (rt) => slotDrawsAgain(rt, 'hairDebug'),
   effects: effectsMoved,
   postProcessMaterialsAnimated: (rt) => clockMoves(rt, blendablesAnimated(rt)),
   particles: particlesMoved,
   lightFunctions: lightFunctionsWaiting,
-  fogSunLightFunction: sunFogWaiting,
+  fogSunLightFunction: (rt) => slotDrawsAgain(rt, 'fogSunLightFunction'),
   lightProfiles: lightProfilesWaiting,
   ambientCubemap: ambientCubemapPending,
   lightShapes: lightShapesAnimating,
   graphsAnimated: graphsMoving,
   blendGraphsAnimated: (rt) => clockMoves(rt, rt.vis.blendPipelines?.graphClocks ?? 0),
   fogVolumeAnimated: (rt) => clockMoves(rt, rt.gpu.fogVolume?.gpu?.animated ?? 0),
-  heterogeneousVolumesPlaying,
-  decals: decalsWaiting,
-  clouds: cloudsMoved,
-  skyCubemaps: skyCubemapsPending,
+  heterogeneousVolumesPlaying: (rt) => slotDrawsAgain(rt, 'heterogeneousVolumesPlaying'),
+  decals: (rt) => slotDrawsAgain(rt, 'decals'),
+  // The sky's code's: none while it is absent, which draws no cloud nor cube.
+  clouds: (rt) => skyCode()?.cloudsMoved(rt) === true,
+  skyCubemaps: (rt) => skyCode()?.skyCubemapsPending(rt) === true,
   skyCaptureOwed,
   finishAnimated,
 }

@@ -5,11 +5,16 @@ import assert from 'node:assert/strict'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { nearRelative } from '../../../../math/src/float/near.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { INTEGRATE_BINDINGS, integrateEntries } from './screen/integratePassWgsl.ts'
-import { kernelShapeOf, mipLevelOf, screenProbeSources } from './screen/kernels.ts'
+import {
+  INTEGRATE_BINDINGS,
+  integrateEntries,
+  kernelShapeOf,
+  mipLevelOf,
+  screenProbeSources,
+} from '../../modules/bounce/kit.fixture.ts'
 import { gatherMipSide } from './screen/screenProbeLayout.ts'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
-import { reflectionLayout } from '../reflections/reflectionPipelines.ts'
+import { reflectionLayout } from '../rays/view/layouts.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { limitOf, stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 

@@ -3,10 +3,13 @@ import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type {
   CineCamera as CineCameraClass,
   CineCameraOptions,
-} from '../../../sdk-core/src/world/camera/cine/cineCamera.ts'
-import type { SequenceCurve } from '../../../sdk-core/src/world/sequence/curve.ts'
-import type { CurveSpec } from '../../../sdk-core/src/world/sequence/keys.ts'
-import type { Sequence, SequenceSpec } from '../../../sdk-core/src/world/sequence/sequenceTypes.ts'
+} from '../../../sdk-core/src/world/camera/cine/engine.ts'
+import type {
+  CurveSpec,
+  Sequence,
+  SequenceCurve,
+  SequenceSpec,
+} from '../../../sdk-core/src/world/sequence/engine.ts'
 import { families } from '../session/host/families.ts'
 
 /** What the page's `animation` family (`animationFamily.ts`) adds to clips and mixers: sequences

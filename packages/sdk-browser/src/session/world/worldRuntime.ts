@@ -139,10 +139,12 @@ const waitingOf = (pawns: RuntimeNeeds['pawns']) => ({
 })
 
 /** A session the world opened: its device told, the switches changed since it was `given` its
- *  options applied, the world's diagnostic mode and views attached to it. */
+ *  options applied, what it holds of a module off now given back by that module's life
+ *  (`WorldModules.opened`), the world's diagnostic mode and views attached to it. */
 function openedIn(parts: RuntimeNeeds, explorer: MeasuredWorld, given: MeasuredWorldOptions) {
   parts.device.opened()
   parts.switches.apply(explorer, given)
+  parts.modules.opened()
   parts.diagnostic.apply(explorer)
   parts.views.attach(explorer)
 }
@@ -186,6 +188,8 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         ...switches.shading,
         ...sessionPools(pools),
         pawns: waitingOf(parts.pawns),
+        // What its animation module lets its frames wait for, read live.
+        animation: modules.animation,
         // The session's own loop runs the world's frame: its prologue and epilogue, as `render`.
         beforeFrame: () => runtime.beforeFrame(parts.step),
         worldClock: frames.clock,

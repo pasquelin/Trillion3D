@@ -22,7 +22,7 @@ import {
   REFLECTION_LINEAR_DEPTH_WGSL,
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
-} from '../../reflections/viewLayout.ts'
+} from '../../rays/view/viewLayout.ts'
 import { SCREEN_PROBE_FLAGS, SCREEN_PROBE_PARAMS } from './screenProbeLayout.ts'
 
 /** The parameters' struct, which every kernel declares (`sp`, `spParams`). */

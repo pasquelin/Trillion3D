@@ -24,7 +24,7 @@ import {
   surfaceVelocityShader,
 } from './surfaceVelocityWgsl.ts'
 import { TEXEL_TILE, VECTOR_FORMAT } from './velocityWgsl.ts'
-import { uniformBlock, uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { uniformBlock, uniformBuffer, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 
 const PASS: GPUComputePassDescriptor = { label: VELOCITY_PASS }
 
@@ -33,8 +33,9 @@ const PASS: GPUComputePassDescriptor = { label: VELOCITY_PASS }
  * (`PreparedPipeline.ask`, `askVelocityProgram`): the frames are held on them, so an image the stage
  * serves is never drawn without its program. One module, two pipelines: the stage of an image with no
  * displaced surface and, made only for the images that draw some (`tessellationWanted`), the one that
- * solves their texels' flat points (`DISPLACED`, `deformWgsl.ts`). A scene whose surfaces' offsets move
- * vertices (`wpo`) has a program that places a pixel's triangle on them, and a layout that binds the
+ * solves their texels' flat points (`DISPLACED`, `deformWgsl.ts`); the strands' patch and the
+ * layout of its group are made only where a session may draw strands (`hairPrograms`). A scene
+ * whose surfaces' offsets move vertices (`wpo`) has a program that places a pixel's triangle on them, and a layout that binds the
  * records of those surfaces, on the velocity passes' bindings (`velocityWpo`). Each is held by the
  * list of offsets it was made for, weakly — the session's (`GraphRasters.offsets`), which it names
  * from image to image —: an edit that gives the session another list lets this one's program go;
@@ -71,7 +72,32 @@ function makeProgram(device: GPUDevice, wpo: WpoSet) {
       },
     ],
   })
-  // The hair strands' velocity patch: the stage's group, then a group of the strands' samples (`surfaceVelocityShader`).
+  // The hair strands' patch, made at its first ask: a page that draws no strand compiles none of
+  // it.
+  let hair: ReturnType<typeof hairPrograms> | undefined
+  const water = preparedComputeStage(
+    device,
+    device.createPipelineLayout({ bindGroupLayouts: [layout, waterLayout] }),
+    module,
+    'waterVelocity',
+    undefined,
+    VELOCITY_PASS,
+  )
+  return {
+    layout,
+    flat: stage(),
+    displaced: stage({ DISPLACED: 1 }),
+    water,
+    waterLayout,
+    /** The strands' patch (`hairPrograms`), made at the first call. */
+    hair: () => (hair ??= hairPrograms(device, layout, module)),
+  }
+}
+
+/** The hair strands' velocity patch of the stage's `module`: the stage's group (`layout`), then a
+ *  group of the strands' samples (`surfaceVelocityShader`), its layout, and a pipeline by the way a
+ *  pixel takes its velocity from them (`HairVelocityInputs.type`). */
+function hairPrograms(device: GPUDevice, layout: GPUBindGroupLayout, module: GPUShaderModule) {
   const B = HAIR_VELOCITY_BINDINGS
   const visibility = GPUShaderStage.COMPUTE
   const hairLayout = device.createBindGroupLayout({
@@ -87,37 +113,39 @@ function makeProgram(device: GPUDevice, wpo: WpoSet) {
   const hairPipeline = device.createPipelineLayout({ bindGroupLayouts: [layout, hairLayout] })
   const hairStage = (entry: string, constants?: Record<string, number>) =>
     preparedComputeStage(device, hairPipeline, module, entry, constants, VELOCITY_PASS)
-  const hair = {
+  return {
+    layout: hairLayout,
     closest: hairStage('hairVelocity'),
     average: hairStage('hairVelocityOfSamples', { HAIR_VELOCITY_MAX: 0 }),
     max: hairStage('hairVelocityOfSamples', { HAIR_VELOCITY_MAX: 1 }),
   }
-  const water = preparedComputeStage(
-    device,
-    device.createPipelineLayout({ bindGroupLayouts: [layout, waterLayout] }),
-    module,
-    'waterVelocity',
-    undefined,
-    VELOCITY_PASS,
-  )
-  return {
-    layout,
-    flat: stage(),
-    displaced: stage({ DISPLACED: 1 }),
-    water,
-    waterLayout,
-    hair,
-    hairLayout,
-  }
 }
+
+/** The stage's two programs of `device` and `wpo` for the surfaces: the flat one, and the one for
+ *  images that draw displaced surfaces, which the image's tessellation waits for
+ *  (`../../visibility/tessellation/ready.ts`). */
+export const surfaceVelocityPrograms = (
+  device: GPUDevice,
+  wpo = NO_WPO,
+): Pick<ReturnType<typeof velocityProgram>, 'flat' | 'displaced'> => velocityProgram(device, wpo)
 
 /** Asks the stage's program of `device` — the one for images that draw displaced surfaces where
  *  `displaced` — compiled off the thread. */
 export const askVelocityProgram = (device: GPUDevice, displaced: boolean, wpo = NO_WPO) => {
   const programs = velocityProgram(device, wpo)
   programs.water.ask()
-  for (const mode of Object.values(programs.hair)) mode.ask()
   return (displaced ? programs.displaced : programs.flat).ask()
+}
+
+/** Asks the hair strands' patch of the stage's program of `device` and `wpo` (`hairPrograms`),
+ *  compiled off the thread, the frames held on it as on the stage's own: asked only where a
+ *  session may draw strands (`askStrandsVelocity`, by their row of the pass slots), so a page that
+ *  draws none makes none of it. */
+export function askHairVelocityProgram(device: GPUDevice, wpo = NO_WPO) {
+  const hair = velocityProgram(device, wpo).hair()
+  hair.closest.ask()
+  hair.average.ask()
+  hair.max.ask()
 }
 
 /** The uniform the stage reads (`TAA_VIEW`). */
@@ -181,13 +209,11 @@ function dispatchPatch(
   compute.dispatchWorkgroups(ceilDiv(last[0], TEXEL_TILE), ceilDiv(last[1], TEXEL_TILE))
 }
 
-/** The hair strands' patch of the vectors (`encodeHair`): their rule, the group of their samples
- *  kept for what it names — made again where it moved —, given back with the stage (`destroy`). */
-function hairPatch(
-  device: GPUDevice,
-  { hair: programs, hairLayout }: ReturnType<typeof velocityProgram>,
-) {
-  const rule = uniformBlock(device, 'Trillion3D hair velocity rule', 16)
+/** The hair strands' patch of the vectors (`encodeHair`): their rule, made by the first image
+ *  that patches them — a view that draws no strand holds none —, the group of their samples kept
+ *  for what it names — made again where it moved —, given back with the stage (`destroy`). */
+function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof velocityProgram>) {
+  let rule: UniformBlock | undefined
   let samples: GPUBindGroup | undefined, over: HairVelocityInputs | undefined
   const moved = (hair: HairVelocityInputs) =>
     !samples ||
@@ -202,12 +228,14 @@ function hairPatch(
       group: GPUBindGroup,
       last: readonly number[],
     ) {
+      const programs = programsOf()
+      rule ??= uniformBlock(device, 'Trillion3D hair velocity rule', 16)
       rule.words.f[0] = hair.coverageThreshold
       rule.words.f[1] = hair.threshold / (2 * Math.max(last[0]!, last[1]!))
       rule.send()
       if (moved(hair)) {
         samples = device.createBindGroup({
-          layout: hairLayout,
+          layout: programs.layout,
           entries: [
             { binding: HAIR_VELOCITY_BINDINGS.depth, resource: hair.depth },
             { binding: HAIR_VELOCITY_BINDINGS.rule, resource: { buffer: rule.buffer } },
@@ -221,7 +249,7 @@ function hairPatch(
       dispatchPatch(steps, programs[hair.type].get(), group, samples!, last)
     },
     forget: () => void (samples = over = undefined),
-    destroy: () => rule.buffer.destroy(),
+    destroy: () => rule?.buffer.destroy(),
   }
 }
 

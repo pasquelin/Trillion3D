@@ -3,52 +3,48 @@
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { TILE_CLASSES } from '../../lighting/deferred/tileClass.ts'
-import { clearResolvedWgsl } from '../../lighting/manyLightsSampled/clearResolvedWgsl.ts'
-import { filterHashWgsl, hashWgsl } from '../../lighting/manyLightsSampled/hashWgsl.ts'
-import { TILE_OVERLAY_WGSL } from '../../lighting/manyLightsSampled/debug/tileOverlay.ts'
-import { castersWgsl } from '../../lighting/manyLightsSampled/debug/casters/castersWgsl.ts'
-import { castersHairWgsl } from '../../lighting/manyLightsSampled/debug/casters/castersHairWgsl.ts'
-import { VISUALIZE_WGSL } from '../../lighting/manyLightsSampled/debug/visualizeWgsl.ts'
-import { clearSamplesWgsl, samplingWgsl } from '../../lighting/manyLightsSampled/samplingWgsl.ts'
-import { compactArgsWgsl, compactWgsl } from '../../lighting/manyLightsSampled/compactWgsl.ts'
-import { softwareTraceWgsl } from '../../lighting/manyLightsSampled/softwareTraceWgsl.ts'
-import { SUNS_LAYOUT } from '../../lighting/shadows/vsm/layout.fixture.ts'
-import { vsmSampleMarkingWgsl } from '../../lighting/manyLightsSampled/vsmSampleMarkingWgsl.ts'
-import { frontLightWgsl } from '../../lighting/manyLightsSampled/frontLightWgsl.ts'
-import { injectProgram } from '../../lighting/translucency/injectWgsl.ts'
 import {
-  volumeHashText,
-  volumeSampleText,
-  volumeTraceText,
-} from '../../lighting/manyLightsSampled/volumeText.ts'
-import {
-  volumeCompactArgsText,
-  volumeCompactResetText,
-  volumeCompactText,
-} from '../../lighting/manyLightsSampled/volumeTraceWgsl.ts'
-import { hairLightPassWgsl } from '../../hair/hairLightWgsl.ts'
-import { hairSurfaceTraceWgsl } from '../../lighting/manyLightsSampled/hairSurfaceTraceWgsl.ts'
-import { hairMaskWgsl, hairSampleWgsl } from '../../lighting/manyLightsSampled/hairWgsl.ts'
-import { powerDeltaWgsl } from '../../lighting/manyLightsSampled/powerDeltaWgsl.ts'
-import { spatialWgsl } from '../../lighting/manyLightsSampled/spatialWgsl.ts'
-import { temporalWgsl } from '../../lighting/manyLightsSampled/temporalWgsl.ts'
-import {
+  castersHairWgsl,
+  castersWgsl,
+  clearResolvedWgsl,
+  clearSamplesWgsl,
+  compactArgsWgsl,
+  compactWgsl,
   costWgsl,
-  HEATMAP_WGSL,
-} from '../../lighting/manyLightsSampled/debug/complexity/costWgsl.ts'
-import { replayWgsl } from '../../lighting/manyLightsSampled/debug/complexity/replayWgsl.ts'
-import { shadingWgsl } from '../../lighting/manyLightsSampled/shadingWgsl.ts'
-import { vsmTraceSamplesWgsl } from '../../lighting/manyLightsSampled/vsmTraceWgsl.ts'
-import { screenTraceWgsl } from '../../lighting/manyLightsSampled/screenTraceWgsl.ts'
-import {
+  filterHashWgsl,
+  frontLightWgsl,
   frontTileArgsWgsl,
   frontTileListWgsl,
-} from '../../lighting/manyLightsSampled/frontTilesWgsl.ts'
-import {
+  hairMaskWgsl,
+  hairSampleWgsl,
+  hairSurfaceTraceWgsl,
+  hashWgsl,
+  HEATMAP_WGSL,
+  powerDeltaWgsl,
+  replayWgsl,
+  samplingWgsl,
+  screenTraceWgsl,
+  shadingWgsl,
+  softwareTraceWgsl,
+  spatialWgsl,
+  temporalWgsl,
+  TILE_OVERLAY_WGSL,
   tileArgsWgsl,
   tileBitmaskWgsl,
   tileListsWgsl,
-} from '../../lighting/manyLightsSampled/tileWgsl.ts'
+  VISUALIZE_WGSL,
+  volumeCompactArgsText,
+  volumeCompactResetText,
+  volumeCompactText,
+  volumeHashText,
+  volumeSampleText,
+  volumeTraceText,
+  vsmTraceSamplesWgsl,
+} from '../../modules/sampledLights/kit.fixture.ts'
+import { SUNS_LAYOUT } from '../../lighting/shadows/vsm/layout.fixture.ts'
+import { vsmSampleMarkingWgsl } from '../../lighting/lightSampling/vsmSampleMarkingWgsl.ts'
+import { injectProgram } from '../../modules/translucencyVolume/kit.fixture.ts'
+import { hairLightPassWgsl } from '../../modules/hair/kit.fixture.ts'
 
 export const SAMPLED_LIGHTS_SHADERS: Record<string, string> = {
   SAMPLED_TILE_BITS: tileBitmaskWgsl(),

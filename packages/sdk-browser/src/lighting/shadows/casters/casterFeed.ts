@@ -1,6 +1,6 @@
 /**
  * THE CASTERS THE SHADOW RASTER DRAWS, as the engine's decode makes them drawable: the candidates
- * kernel (`../vsm/render/renderCandidatesWgsl.ts`) lists the clusters the main view's cut would draw
+ * kernel (`../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts`) lists the clusters the main view's cut would draw
  * there, whatever the frustum and the pyramid say — a shadow is of the world, not of the view —, in the
  * layout of the cut's list of visible clusters (`../../../geometry/dag/visible/layout.ts`: a page, a
  * placement, a tag); the decode of the visible clusters (`../../../visibility/decode/`) makes each its
@@ -16,31 +16,16 @@ import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { RASTER_PASS_MAIN, type RasterPass } from '../../../visibility/raster/contract.ts'
 import { createGpuDecode, type DecodeInputs } from '../../../visibility/decode/decode.ts'
-import { DECODE_ARGS_BYTES, DEFORM } from '../../../visibility/decode/contract.ts'
-import { PAGE_INFO } from '../../../visibility/pageInfo.ts'
+import { DECODE_ARGS_BYTES } from '../../../visibility/decode/contract.ts'
 import { visibleBytes } from '../../../geometry/dag/visible/layout.ts'
+import { workBytes } from './rowBuffers.ts'
+import { PAGE_INFO_STRIDE } from '../../../visibility/types.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { releaseCasterFeed } from './release.ts'
 
 /** The decode of the casters on `device`, compiled once and kept for every session of it: its groups
  *  follow the buffers they name, which only the casters use. */
 export const casterDecode = oncePerDevice(createGpuDecode)
-
-/** The decode compiled off the thread before the first lit frame, with the other shadow pipelines
- *  (`prepareVsmPipelines`): no frame waits for it. */
-export const prepareCasterDecode = (device: GPUDevice) =>
-  casterDecode(device)
-    .prepare()
-    .then(() => undefined)
-
-/** Bytes of a decoded cluster, and of the work buffer the decode keeps its lists in for `cap`
- *  clusters (its ranges, its deformation's list and dispatch). */
-const PAGE_BYTES = PAGE_INFO.words * 4
-const workBytes = (cap: number) => 4 * (DEFORM.at + DEFORM.list + cap)
-
-/** Bytes the casters hold for `cap` candidates: their list, their decoded clusters, the decode's
- *  work buffer and arguments. */
-export const casterFeedBytes = (cap: number) =>
-  visibleBytes(cap) + cap * PAGE_BYTES + workBytes(cap) + DECODE_ARGS_BYTES
 
 /** The casters' buffers, held for `cap` candidates at most. */
 export interface CasterFeed {
@@ -70,17 +55,11 @@ function createCasterFeed(device: GPUDevice, cap: number): CasterFeed {
     device,
     cap,
     list: make('list', visibleBytes(cap)),
-    pages: make('decoded clusters', cap * PAGE_BYTES),
+    pages: make('decoded clusters', cap * PAGE_INFO_STRIDE),
     work: make('decode work', workBytes(cap), storage | GPUBufferUsage.INDIRECT),
     args: make('decode arguments', DECODE_ARGS_BYTES, storage | GPUBufferUsage.INDIRECT),
     inputs: {} as DecodeInputs,
   }
-}
-
-/** Frees the casters' buffers. */
-export function releaseCasterFeed(feed: CasterFeed | undefined) {
-  if (!feed) return
-  for (const buffer of [feed.list, feed.pages, feed.work, feed.args]) buffer.destroy()
 }
 
 /** The roots' worlds the casters' decode named, replaced (`../../../placement/roots/rootWorlds.ts`,

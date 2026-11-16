@@ -14,7 +14,7 @@ import { NODE_MAX, NODE_MIN, NODE_SPHERE } from '../nodeLayout.ts'
 import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { boxGrownByDisplacement } from '../../../visibility/tessellation/patchWgsl.ts'
+import { boxGrownByDisplacement } from '../../../modules/displacement/kit.fixture.ts'
 
 type Reads = { sphere: number; url: number; parentError: number }
 

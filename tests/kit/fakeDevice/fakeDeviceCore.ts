@@ -15,7 +15,7 @@ import { refusing, texture, withGroups, writeTexels } from './fakeResources.ts'
 import { fakeBuffers } from './fakeBuffers.ts'
 import { createFakeCommandEncoderFactory, type EncoderRecords } from './fakeEncoder.ts'
 import '../../../packages/sdk-browser/src/gpu/noise/blueNoise.fixture.ts'
-import '../../../packages/sdk-browser/src/modules/sky/clouds/cloudTextureFiles.fixture.ts'
+import '../../../packages/sdk-browser/src/modules/sky/clouds/kit.fixture.ts'
 
 /**
  * THE GPU DEVICE OF THE TESTS, in Node (the SDK module left to the caller: `./fakeDevice.ts` loads

@@ -2,6 +2,7 @@
 // copy carries (`perInstanceRandom`, `perInstanceFadeAmount`), and the culls that judge a copy that
 // fades at its whole copy's centre. Every other entry of the inventory is a session's that draws
 // none, its texts naming nothing of a copy (`PAGE_INFO_STRUCT_WGSL` a default).
+import '../../materials/graph/compilerHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
@@ -10,18 +11,20 @@ import { rasterSource } from '../../visibility/raster/shader.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { decodeSource } from '../../visibility/decode/decodeWgsl.ts'
 import { sceneMaskProgramsOf } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { rayTracedProgram } from '../../lighting/shadows/rayTraced/rayTracedWgsl.ts'
-import { ptFinishProgram, ptTraceProgram } from '../../lighting/pathTracing/traceProgram.ts'
-import { shadeHitProgram } from '../../lighting/pathTracing/shadeHitWgsl.ts'
+import { rayTracedProgram, vsmRenderCandidatesWgsl } from '../../modules/shadows/kit.fixture.ts'
+import {
+  ptFinishProgram,
+  ptTraceProgram,
+  shadeHitProgram,
+} from '../../modules/pathTracing/kit.fixture.ts'
 import { blendShader } from '../../blend/shader.ts'
 import { blendFrontShader } from '../../blend/frontStageWgsl.ts'
 import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWgsl.ts'
 import { blendRadianceMarkShader } from '../../blend/radianceMarkWgsl.ts'
 import { transmitWgsl } from '../../blend/transmission/transmitWgsl.ts'
-import { waterWgsl } from '../../blend/water/waterStageWgsl.ts'
+import { waterWgsl } from '../../modules/water/stage/engine.ts'
 import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
 import { treeLeavesWgsl } from '../../placement/tree/treeLeavesWgsl.ts'
-import { vsmRenderCandidatesWgsl } from '../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
 
 /** The outputs of masked foliage: its mask its copy's fade. */
 function foliageRasters() {

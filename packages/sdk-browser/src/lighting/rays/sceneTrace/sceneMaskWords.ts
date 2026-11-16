@@ -8,12 +8,8 @@ import type { SurfaceSeen } from '../../../materials/table/materialState.ts'
 import type { RootWorn } from '../../../geometry/selection/types.ts'
 import { FLAG_HAS_COLOR, FLAG_HAS_MAP, FLAG_SAMPLED } from '../../../visibility/types.ts'
 import { mapUvSetOf } from '../../../visibility/mapUvSet.ts'
-import { attributed } from '../../pathTracing/hitPlacements.ts'
-import {
-  TRACED_MASK_FLAGS,
-  TRACED_MASK_SET_SHIFT,
-  type TracedMask,
-} from '../../reflections/translucency/materialWords.ts'
+import { attributed } from './attributedBlock.ts'
+import { TRACED_MASK_FLAGS, TRACED_MASK_SET_SHIFT, type TracedMask } from './materialWords.ts'
 
 /** The cutout of a surface, with the version, the atlases' epoch and the textures it was made for: made again when any moved, the material table not asked before. A surface worn in two sessions (two material tables) has a cutout in each, as each table's slots and textures name it. */
 const held = new WeakMap<

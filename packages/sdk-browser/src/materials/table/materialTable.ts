@@ -7,6 +7,7 @@ import { uploadMaterials } from './materialUpload.ts'
 import { takeRank, writeEntry } from './materialWrite.ts'
 import { readAhead, summarize, type Ahead } from './materialSummary.ts'
 import {
+  awaitCompiler,
   dropHolds,
   hold,
   holdEnded,
@@ -20,6 +21,7 @@ import {
   type TableClasses,
 } from './materialHold.ts'
 import { freeGraphBlock } from './graphRecord.ts'
+import { compilerAbsent } from '../graph/graphCompiler.ts'
 import {
   createMaterialRecords,
   surfaceSeen,
@@ -201,7 +203,8 @@ function recordOf(p: MaterialRecords, mat: MaterialSurface, layers: MaterialLaye
  * (`holdEnds`). `checked`: the hold of its record just ended, nothing more to wait on. What `mat`
  * brings to its rows is read once: what tells whether the write may hold the record
  * (`writeMayHold`), and what its rows take where it does not — a write that moves no class reads
- * no other wearer.
+ * no other wearer. A surface that wears a graph while the material graph's compiler is absent is
+ * read as one with no graph, and written again once it arrived (`awaitCompiler`).
  */
 function refresh(
   p: MaterialRecords,
@@ -212,6 +215,7 @@ function refresh(
 ) {
   let seen = p.seen.get(mat)
   const first = !seen
+  awaitCompiler(p, mat, entry)
   if (!seen) {
     seen = surfaceSeen(entry.rank)
     p.seen.set(mat, seen)
@@ -273,10 +277,12 @@ function endHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayer
   }
 }
 
-/** The written surfaces' records, every one's after a census; whether a summary moved since. The
- *  held records first, each released once nothing its wearers move into still compiles: a surface
- *  written again since is then not written twice. */
+/** The written surfaces' records, every one's after a census; whether a summary moved since. Those
+ *  read while the material graph's compiler was absent first, once it arrived (`followCompiled`);
+ *  then the held records, each released once nothing its wearers move into still compiles: a
+ *  surface written again since is then not written twice. */
 function follow(p: MaterialRecords, layers: MaterialLayers) {
+  if (p.compiling.size && !compilerAbsent()) followCompiled(p, layers)
   // By index, no iterator made: a hold that ended leaves the list, the next takes its place.
   for (let at = 0; at < p.waiting.length;) {
     const entry = p.waiting[at]
@@ -307,8 +313,25 @@ function follow(p: MaterialRecords, layers: MaterialLayers) {
   return moved
 }
 
-/** The places of a surface the collector took, handed out again. */
+/** The surfaces read wearing a graph while the material graph's compiler was absent, written now it
+ *  arrived (`awaitCompiler`): each held as a write in place is where its rows move into classes not
+ *  compiled yet; those whose rows took their new values at once handed to `followReleased`, as at a
+ *  hold's end — the scene moved in place, the shadow pages over them cut again. */
+function followCompiled(p: MaterialRecords, layers: MaterialLayers) {
+  for (const entry of p.compiling)
+    for (const worn of entry.wornBy) {
+      const mat = worn.deref()
+      if (!mat) continue
+      refresh(p, mat, entry, layers)
+      if (!isHeld(p, entry)) p.released.add(mat)
+    }
+  p.compiling.clear()
+}
+
+/** The places of a surface the collector took, handed out again; its record no longer waits for the
+ *  material graph's compiler (`compiling`). */
 function release(p: MaterialRecords, entry: MaterialEntry) {
+  p.compiling.delete(entry)
   p.freed.push(entry.rank)
   if (entry.lobes >= 0) p.lobesFreed.push(entry.lobes)
   freeGraphBlock(p, entry)

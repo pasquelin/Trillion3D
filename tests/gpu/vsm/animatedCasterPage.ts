@@ -18,7 +18,7 @@ import { createWorld } from '../../../packages/sdk-browser/src/session/world/wor
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
-import { animation } from '../../../packages/sdk-core/src/world/animation/family.ts'
+import { animation } from '../../../packages/sdk-core/src/world/animation/engine.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import { furnish, lamp, hopClip, poseOf, writePose, type Pose } from './animatedCasterLamp.ts'
 import { animationFrame } from '../../kit/device/frame.ts'

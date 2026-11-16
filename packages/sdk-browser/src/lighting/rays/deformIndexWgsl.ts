@@ -66,10 +66,10 @@ const DEFORM_SLOT_WGSL = wgslBlock(
  * WHERE THIS FRAME DEFORMED A PAGE, ON THE GPU. A deformed page's results lie where the one that
  * deforms it names them: its decoded cluster (`PageInfo.deformOutput`, `../../visibility/pageInfo.ts`)
  * or its blended span (`../../blend/transparent/spans.ts`), a placement's own block in the float pool
- * (`../../deformation/outputs.ts`). The index from a page to them is made from the clusters the
- * frame's decode wrote — the software ones from the bottom of the table, the hardware ones from its
- * top, as many as the list's header counts (`../../geometry/dag/visible/layout.ts`) — and the span
- * table as they stand, one thread a record, then an entry, into an open-addressed table of
+ * (`../../modules/deformation/outputs.ts`). The index from a page to them is made from the clusters
+ * the frame's decode wrote — the software ones from the bottom of the table, the hardware ones from
+ * its top, as many as the list's header counts (`../../geometry/dag/visible/layout.ts`) — and the
+ * span table as they stand, one thread a record, then an entry, into an open-addressed table of
  * `hashMask + 1` slots cleared before — each slot the page plus one, its results' word and its
  * cluster's identifier base (`DEFORM_SLOT_WORDS`). Only a deformed page takes a slot: every other page is
  * decoded from its record (`rayRecords.ts`), drawn or not. Made at each batch of rays, never kept.

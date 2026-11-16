@@ -3,11 +3,10 @@
 // Programs that compile draw nothing on: their landing draws the views (`viewChoice.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
-import { cloudsMoved } from './encodeClouds.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
+import { cloudsMoved, applySkyToRuntime, skyStateOf } from '../../modules/sky/kit.fixture.ts'
 import { STANDING_ASKS } from '../../diagnostic/why/names.ts'
-import { applySkyToRuntime, skyStateOf } from './encodeCloudsSky.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'
 
 test('the clouds drift and flash by the world’s clock: a paused world with wind or a storm reaches a held frame, a running one is drawn on', () => {

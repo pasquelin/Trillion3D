@@ -1,7 +1,7 @@
 # `sparseVolumes.bin`
 
 The sparse volume textures a scene's heterogeneous volumes read (`rust/sparse_volume`, read by
-`sdk-browser/src/lighting/heterogeneousVolumes/sparseVolumeFile.ts`). A source-scene node cites a
+`sdk-browser/src/modules/volumes/file/sparseVolumeFile.ts`). A source-scene node cites a
 `.vdb` file by the extension `TRILLION3D_sparse_volume` (`uri`, under the source folder); a name ending
 with a number makes the first frame of a sequence of the files that follow it. The manifest's
 `sparseVolumes` section holds `version` (1), `file`, `bytes`, and per volume its `node`, `uri`,

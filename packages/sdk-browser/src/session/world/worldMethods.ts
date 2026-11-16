@@ -5,24 +5,17 @@ import { worldBudget } from './budget.ts'
 import { worldTelemetry } from './telemetry.ts'
 import { worldMaterialMethods } from './materials/materialMethods.ts'
 import type { WorldParts } from './worldParts.ts'
-import { createParticleSet } from '../../particles/emitterSet.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { stampCause } from '../../diagnostic/why/record.ts'
 import { pageHidden, watchPageLeave } from './pageLeave.ts'
-import { WorldListener } from '../../audio/listener.ts'
-import { playSoundsThrough } from '../../../../sdk-core/src/world/object/sound.ts'
+import type { WorldListener } from '../../modules/audio/engine.ts'
+import { playSoundsThrough } from '../../../../sdk-core/src/modules/audio/engine.ts'
 import { trackPointerPivot } from './controls/pointerPivot.ts'
 import { worldPartition } from '../../api/partitionFamily.ts'
 
-/** The world's listener (`world.listener`), made idle — nothing of the sound runs before a sound
- *  plays —, and filed under its scene's link, the runtime's: the sounds and audio volumes entering
- *  the scene ask it (`playSoundsThrough`). */
-function worldListener({ scene, frames, state, physics, runtime, headless }: WorldParts) {
-  const engine = () => runtime.explorer?.engine
-  const camera = () => state.camera
-  const clock = frames.worldClock
-  const needs = { camera, frames, clock, physics: physics.session, engine, silent: !!headless }
-  const listener = new WorldListener(needs)
+/** The world's listener (`world.listener`, made with its parts), filed under its scene's link, the
+ *  runtime's: the sounds and audio volumes entering the scene ask it (`playSoundsThrough`). */
+function worldListener({ scene, listener }: WorldParts) {
   // The runtime linked the scene before the world's methods are made (`worldParts`).
   playSoundsThrough(scene._link!, listener._player)
   return listener
@@ -41,21 +34,6 @@ function worldClock({ frames, physics, diagnostic, invalidate }: WorldParts) {
   return clock
 }
 
-/** The world's particle emitters (`createParticleSet`), stepping with its frames, spawning at its
- *  effects quality. */
-const worldParticles = ({ switches, frames, runtime, headless }: WorldParts) =>
-  createParticleSet(
-    switches.held.particles,
-    {
-      quality: switches.quality,
-      clock: frames.worldClock,
-      beforeFrame: frames.before,
-      onFrame: frames.add,
-      invalidate: runtime.ask,
-    },
-    !!headless,
-  )
-
 /** The world's parts and methods: physics, budget, diagnostic, guides, materials, nodes, frames,
  *  pages, and its disposal. */
 export function worldMethods(parts: WorldParts) {
@@ -69,6 +47,8 @@ export function worldMethods(parts: WorldParts) {
     runtime,
     mainRect,
     switches.guides,
+    parts.modules.page,
+    () => parts.modules.runs('foliage'),
   )
   // The orbit's pivot at a press, under the pointer, from the rays cast while it hovered
   // (`pointerPivot.ts`).
@@ -82,13 +62,16 @@ export function worldMethods(parts: WorldParts) {
     diagnostic: diagnostic.handle,
     /** Particle emitters spawning and stepping with the world's frames (`ParticleHandle`). What
      *  the page does to an effect asks a frame as `world.invalidate` does: a world that holds
-     *  nothing else opens its session for it, and draws the particles alone. */
-    particles: worldParticles(parts),
+     *  nothing else opens its session for it, and draws the particles alone. The particles module
+     *  switched off (`world.modules.set('particles', false)`), an emitter is held declared and asks
+     *  nothing. */
+    particles: parts.particles.handle,
     /** Lines, points and helpers drawn over the image (`Guides`). */ guides: switches.guides,
     /** The world's ears and its sounds' clock and mix (`WorldListener`). */ listener,
     /** The world's partition (`WorldPartition`): streaming sources beside the camera, each grid's
      *  loading range, each cell's events, the streaming's completion; the same at every call, its
-     *  code fetched by the first. @example const partition = await world.partition() */
+     *  code fetched by the first. Refused (`MODULE_OFF`) while the world partition module is off,
+     *  before its code is fetched and as it arrives. @example const partition = await world.partition() */
     partition: () => worldPartition(parts),
     /** The world's clock: its time, its pause and its dilation, which every clocked part
      *  of it steps by (`WorldClock`). */

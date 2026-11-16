@@ -5,7 +5,7 @@
 // test run) — no list of a family's labels is kept by hand.
 import * as labels from './passLabels.ts'
 import { MIPS_PASSES } from '../../../materials/texture/mipsPass.ts'
-import { DEFORMATION_PASSES } from '../../../deformation/pass.ts'
+import { DEFORMATION_PASSES } from '../../../modules/deformation/labels/engine.ts'
 
 /** Every family, the virtual shadow maps' first. */
 export const FAMILIES = [

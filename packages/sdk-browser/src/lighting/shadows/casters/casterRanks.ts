@@ -21,8 +21,8 @@ import {
   type Renumbering,
 } from '../../../placement/ranks/rankMap.ts'
 import { renumberMoved } from '../../../placement/roots/rootMoves.ts'
-import { ROOT_SECTION } from './rootWordsWgsl.ts'
-import { CAST_STATE_WORDS, type CastChanges } from './castChanges.ts'
+import { CAST_STATE_WORDS, ROOT_SECTION } from './rowBuffers.ts'
+import type { CastChanges } from './castChanges.ts'
 
 /** The sections of the placements' buffer, a word a placement each. */
 const SECTIONS = Object.values(ROOT_SECTION)
