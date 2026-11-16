@@ -83,7 +83,8 @@ nor per-view state, no file read and no code fetched, the decals none laid nor a
 no uniform and no code fetched, the subsurface scattering no pass, nothing of it on the GPU and no
 code fetched, the sampled lighting no pass, no history, no program and no code fetched, the lights
 walked by the lit passes, the water no pass, no target nor mask of its passes and no code
-fetched (its passes' programs, once made, kept for a start), the deformation no record, no result, no pass and no code fetched, every deformed model
+fetched (its passes' programs, once made, kept for a start),
+the deformation no record, no result, no pass and no code fetched, every deformed model
 drawn at its rest pose, the ambient occlusion no pass, no target, no history and no code fetched, the
 lighting applying none, the hair no strand drawn, shadowed nor laid, nothing in their place, their
 file unread, nothing of theirs on the GPU and no code fetched. What a page declared for it stays
@@ -438,36 +439,35 @@ options, `world.singleLayerWater`), the explorer (`setSingleLayerWater`) or the 
 the setting off still turns the water off while the module runs. The gate is one record for the
 world's life, handed by reference to every session it opens (`EngineContext.waterGate`); one reader
 the row, the code and the reflections' front layer share (`waterRuns`) reads the gate and the
-setting as every layer resolves it — the module off, nothing of the water is asked nor drawn; on,
-or in a session no world opened, the setting decides. A water surface is the page's declaration — a material whose graph wires a water output —, so no
-call is refused. Off (`drawn` false), the row wants no image (`waterWanted`), so its code is never
-fetched, and a code that arrived before draws nothing: a water surface is drawn by no pass of its
-own, the scene seen where it lies, the image the switch off drew before the module. What other
-owners hold of it whatever the module says stays theirs: the blend program compiles the water's
-stage and pipelines on the scene's materials (its key the scene's, not the word's: a turn of the word
-builds no program again), the front layer draws the surface and the translucent shadows cast it,
-both cutting it by the session's exclusion table (`blendState.waterTable`), which no target of the
-water holds. The stop gives back at once, through the open session (`Engine.releasePassSlot`, the
-code's `releaseWater`), each view's mask of the sun's distance-field shadow on the water, the water's
-targets, the mask of the sun projected onto the water and the separated sun's stand-in, retired
-with the image that may still name them, asking an image where it held some — the passes' own
-programs stay, which the device keeps for its life whatever drops them (`cachedBuild`), so a start
-draws with them at once —;
-a session opened after the stop is told so as it opens (`SlotLife.opened`); a world being disposed
-leaves it to its session's close (`releaseSlotsHeld`). The start turns the gate on and has the open
-session draw its views again once (`Engine.passSlotStarted`). The passes' own programs and the
-blend program's water pipelines are made where the image wants the water, as one set swapped in
-(`waterProgramsLanded`, `compiledOrSwapped`): asked at the session's preparation, its first image
-waiting for them, and after it started with no frame held — a world that turns the water on later
-draws on without it, and the set's landing draws the view again once. A program the device refused
-for good leaves the set never landed: no water is drawn and the subgroup tile list is never started.
-The front layer's stage and the suns' projection over the water are swapped in the same way. Its
-doors: `world/engine.ts` is the
-core's (the gate), `engine.ts` the renderer's (its row and its read side: the predicates the frame
-decides by, the camera's place against the water, the surface it shaded, the blend program's water
-stage and pipelines, the exclusion volumes and their table, the bytes and close of its targets),
-`kit.fixture.ts` the tests' and the shader texts' (its passes' programs, its code as its family
-loads it).
+setting as every layer resolves it — the module off, nothing of the water is asked nor drawn; on, or
+in a session no world opened, the setting decides. A water surface is the page's declaration — a
+material whose graph wires a water output —, so no call is refused. Off (`drawn` false), the row
+wants no image (`waterWanted`), so its code is never fetched, and a code that arrived before draws
+nothing: a water surface is drawn by no pass of its own, the scene seen where it lies, the image the
+switch off drew before the module. What other owners hold of it whatever the module says stays
+theirs: the blend program compiles the water's stage and pipelines on the scene's materials (its key
+the scene's, not the word's: a turn of the word builds no program again), the front layer draws the
+surface and the translucent shadows cast it, both cutting it by the session's exclusion table
+(`blendState.waterTable`), which no target of the water holds. The stop gives back at once, through
+the open session (`Engine.releasePassSlot`, the code's `releaseWater`), each view's mask of the
+sun's distance-field shadow on the water, the water's targets, the mask of the sun projected onto
+the water and the separated sun's stand-in, retired with the image that may still name them, asking
+an image where it held some — the passes' own programs stay, which the device keeps for its life
+whatever drops them (`cachedBuild`), so a start draws with them at once —; a session opened after
+the stop is told so as it opens (`SlotLife.opened`); a world being disposed leaves it to its
+session's close (`releaseSlotsHeld`). The start turns the gate on and has the open session draw its
+views again once (`Engine.passSlotStarted`). The passes' own programs and the blend program's water
+pipelines are made where the image wants the water, as one set swapped in (`waterProgramsLanded`,
+`compiledOrSwapped`): asked at the session's preparation, its first image waiting for them, and
+after it started with no frame held — a world that turns the water on later draws on without it, and
+the set's landing draws the view again once. A program the device refused for good leaves the set
+never landed: no water is drawn and the subgroup tile list is never started. The front layer's stage
+and the suns' projection over the water are swapped in the same way. Its doors: `world/engine.ts` is
+the core's (the gate), `engine.ts` the renderer's (its row and its read side: the predicates the
+frame decides by, the camera's place against the water, the surface it shaded, the blend program's
+water stage and pipelines, the exclusion volumes and their table, the bytes and close of its
+targets), `kit.fixture.ts` the tests' and the shader texts' (its passes' programs, its code as its
+family loads it).
 
 The deformation keeps it so (`modules/deformation/`, the world's gate and its
 `createDeformationLife`): the skinned, morphed, wave-carried and soft geometry moved on the GPU, its
