@@ -121,6 +121,14 @@ export const VSM_RENDER_TIER_CURSOR = VSM_RENDER_TIER_RECORDS + VSM_RENDER_BINS
 export const VSM_RENDER_COUNT_WORDS = VSM_RENDER_TIER_CURSOR + VSM_RENDER_BINS
 /** The counters' words with `feedbackWords` words of feedback past them (none: the counters alone). */
 export const vsmCountWords = (feedbackWords = 0) => VSM_RENDER_COUNT_WORDS + feedbackWords
+/** The compute throttle's cluster counts past the counters: a header of the totals, then an entry
+ *  for each map slot (`../../../../modules/shadows/vsm/render/renderParamsWgsl.ts`,
+ *  `VSM_FEEDBACK_WGSL`). */
+export const VSM_FEEDBACK_HEADER_WORDS = 2
+export const VSM_FEEDBACK_ENTRY_WORDS = 2
+/** The words of the counts of `mapSlots` map slots. */
+export const vsmFeedbackWords = (mapSlots: number) =>
+  VSM_FEEDBACK_HEADER_WORDS + VSM_FEEDBACK_ENTRY_WORDS * mapSlots
 
 /** The views of the maps a view pass draws, laid after the sorted list's counts word
  *  (`vsmRenderLayViews`) for the software raster to read in place of the projection data it does not

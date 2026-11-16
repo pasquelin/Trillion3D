@@ -24,7 +24,7 @@ import {
 } from './throttle.ts'
 import { vsmThrottled } from '../../../lighting/shadows/vsm/throttleRules.ts'
 import { VSM_THROTTLE_PARAMS, vsmThrottleWords } from './throttleWgsl.ts'
-import { vsmFeedbackWords } from './render/renderParamsWgsl.ts'
+import { vsmFeedbackWords } from '../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { settings } from './throttle.fixture.ts'
 
 /** The most levels the throttle's kernels are told they may add to a sun's maps and to a local light's,

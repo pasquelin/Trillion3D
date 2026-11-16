@@ -24,7 +24,7 @@ import { vsmCountsClusters, vsmThrottled } from '../../../lighting/shadows/vsm/t
 import { VSM_PROJECTION_RECORD_BYTES } from '../../../lighting/shadows/vsm/constants.ts'
 import type { VsmFrame } from './frame/vsmProject.ts'
 import { STORAGE } from './render/renderLists.ts'
-import { vsmFeedbackWords } from './render/renderParamsWgsl.ts'
+import { vsmFeedbackWords } from '../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { vsmFrameParity, vsmFrameSetHeld, vsmPerFrameSet } from '../../../lighting/shadows/vsm/resources.ts'
 import type { VsmPerFrameSet, VsmResources } from '../../../lighting/shadows/vsm/resources.ts'
 import {
