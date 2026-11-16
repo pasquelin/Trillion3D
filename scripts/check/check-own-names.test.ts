@@ -50,6 +50,23 @@ test('a part of a coined name is caught in an identifier, an English word in pro
   assert.deepEqual(found(prose), [])
 })
 
+test("another engine's initials opening a name of code are caught, the same letters otherwise not", () => {
+  const code = [
+    'const hvView = HV_BINDING.view; struct HvVolume{}',
+    'fn tvSlab(); TvTexel; TV_SH_WGSL',
+    'let tv=t.tv_sec; const hv=h0; tvos; hvac; setHvView; MY_TV_X',
+    `const table = '${'HvQy5c' + 'A'.repeat(100)}'`,
+  ].join('\n')
+  assert.deepEqual(found(code), [
+    [1, 'HV initials'],
+    [1, 'HV initials'],
+    [1, 'HV initials'],
+    [2, 'TV initials'],
+    [2, 'TV initials'],
+    [2, 'TV initials'],
+  ])
+})
+
 test('the universal words of 3D are no hit', () => {
   const universal =
     'clipmap froxel hzb HZB_MIP distanceField finalGather bentNormal skyLight hairStrands ' +

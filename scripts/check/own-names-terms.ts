@@ -1,10 +1,10 @@
 // The names `check:own-names` refuses (`scripts/check/check-own-names.ts`): the products of another
-// engine's maker, its console variables and the names it gave its systems, "the reference" written
-// for that engine, and the symbols of its sources our comments cite; the names of the libraries we
-// read, which are none of them; and the few places that must name a product, each with why. The
-// universal words of 3D — clipmap, froxel, hierarchical Z, distance field, radiosity, reservoir,
-// final gather, bent normal, sky light, hair strands, light shafts, HLOD, virtual texturing,
-// cascades — are none of them.
+// engine's maker, its console variables, the names it gave its systems and their initials, "the
+// reference" written for that engine, and the symbols of its sources our comments cite; the names
+// of the libraries we read, which are none of them; and the few places that must name a product,
+// each with why. The universal words of 3D — clipmap, froxel, hierarchical Z, distance field,
+// radiosity, reservoir, final gather, bent normal, sky light, hair strands, light shafts, HLOD,
+// virtual texturing, cascades — are none of them.
 
 /** A forbidden term: its name in a report and in the baseline, and the spellings of its words.
  *  `plural`: its last word may end in `s`. `proper`: alone and in lower case it is an English word
@@ -110,6 +110,16 @@ const DOTTED = /(?<![\w$.])r\.[A-Z][A-Za-z0-9]*(?:\.(?:[A-Z][A-Za-z0-9]*|\*))+/
 const QUOTED = /(?<=[`'"])r\.[A-Z][A-Za-z0-9]+/
 export const CONSOLE_VARIABLE = new RegExp(`${DOTTED.source}|${QUOTED.source}`, 'g')
 export const CONSOLE_TERM = 'r.* console variable'
+
+/** The initials that engine's names give two of its systems, opening a name of code before a
+ *  capital: `hv`, `Hv` or `HV_` for its heterogeneous volume, our density volume (`hvView`,
+ *  `HV_BINDING`), and `tv`, `Tv` or `TV_` for its translucency volume, our translucent light volume
+ *  (`tvSlab`, `TvTexel`, `TV_SH_WGSL`). Before a small letter or `_`, or alone, the letters are
+ *  another word (`tv_sec`, a triangle's `tv`). */
+export const INITIALS: readonly { name: string; pattern: RegExp }[] = [
+  { name: 'HV initials', pattern: /(?<![\w$])(?:[hH]v[A-Z]|HV_[A-Z0-9])/g },
+  { name: 'TV initials', pattern: /(?<![\w$])(?:[tT]v[A-Z]|TV_[A-Z0-9])/g },
+]
 
 /** A backticked word of a comment or a doc citing a symbol of another engine's sources
  *  (`cited-symbols.ts`). */
