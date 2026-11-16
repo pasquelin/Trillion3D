@@ -42,7 +42,8 @@ interface Held {
   side: number
   atlases: TranslucentShadowAtlas[]
   texture: GPUTexture
-  /** What the frames are given, its slots written in place at each image (`null` past the image's subjects). */
+  /** What the frames are given, its slots written in place at each image, one a subject: cut to the image's count only where
+   *  it moves. */
   readonly given: {
     readonly atlases: TranslucentShadowAtlas[]
     readonly slots: (TranslucentShadowSlot | null)[]
@@ -167,7 +168,7 @@ export function objectShadowAtlasesOf(
     held.set(key, (kept = makeAtlases(device, side, packed.atlases)))
   }
   const { slots } = kept.given
-  for (let k = count; k < slots.length; k++) slots[k] = null
+  if (slots.length !== count) slots.length = count
   for (let k = 0; k < count; k++) slots[order[k]!.index] = packed.slots[k]!
   return kept.given
 }
