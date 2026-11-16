@@ -9,11 +9,11 @@ import {
   idleExpired,
   startHeldProbes,
   type ProbeFrame,
-  type ProbeHold,
 } from '../bounce/probes/hold.ts'
 import { screenProbeSettingsOf } from '../bounce/screen/settingsOf.ts'
 import { translucencyGiEndDistanceOf, translucencyGiSettings, wanted } from './settings.ts'
 import { translucencyGiMarkers } from './marker.ts'
+import { dropTranslucencyCache, type TranslucencyCacheHold } from './cacheHold.ts'
 import {
   clipmapsCovering,
   translucencyCacheSettings,
@@ -23,12 +23,6 @@ import {
 /** Whether the volume reads a cache of its own this image: it is made, reads a radiance cache and does not share the world's. */
 const ownCacheWanted = (rt: WebgpuPagesRuntime, v: TranslucencyGiValues) =>
   v.translucencyGiRadianceCache && !v.translucencyGiShareRadianceCacheWithOpaque && wanted(rt, v)
-
-/** What the volume keeps of its own cache between two images; its pool is marked from the cells' mark alone, no image surface. */
-export interface TranslucencyCacheHold extends ProbeHold {
-  /** The screen probes' settings object and the numbers (`INPUTS`) `shape`, `shapeKey` and `settings` were made from: made again when one moved. */
-  readonly followed: { screen: ScreenProbeSettings | undefined; inputs: Float64Array }
-}
 
 /** The numbers the cache's shape and settings are made of, in the order `inputsOf` writes them. */
 const INPUTS = 9
@@ -99,17 +93,6 @@ const keyOf = (shape: BounceShape) =>
     shape.probePool,
   ].join(':')
 
-/** The probes given back, and any being made forgotten (the making ends with `hold.making` changed). */
-function drop(hold: TranslucencyCacheHold) {
-  hold.probes?.dispose()
-  hold.probes = hold.key = hold.making = undefined
-}
-
-/** The cache given back, now. */
-export function releaseTranslucencyCache(bounce: WebgpuBounceState) {
-  if (bounce.translucency) drop(bounce.translucency)
-}
-
 /**
  * The probe pass of the volume's own cache, with the world's (the cells it marks are marked against this image's depth, as the world's are):
  * its levels follow the eye, the cells the volume marked last image (the mark alone: no image surface marks here) take probes, and the maps
@@ -128,14 +111,14 @@ export function encodeTranslucencyCache(
   const v = translucencyGiSettings(rt)
   const hold = translucencyCacheHold(bounce)
   if (!ownCacheWanted(rt, v)) {
-    if (idleExpired(hold)) drop(hold)
+    if (idleExpired(hold)) dropTranslucencyCache(hold)
     return
   }
   hold.idle = 0
   followSettings(hold, screenProbeSettingsOf(rt), v, translucencyGiEndDistanceOf(rt, v))
   const key = hold.shapeKey!
   if (hold.key !== key) {
-    drop(hold)
+    dropTranslucencyCache(hold)
     // The levels follow the eye before anything reads them; the world's moves of the placements restart them
     // (`restartTranslucencyCache`) instead of a read of their own.
     if (lights.buffer)

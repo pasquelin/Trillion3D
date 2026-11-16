@@ -50,9 +50,9 @@ import {
 } from '../../gpu/core/frameRetire.ts'
 import { bounceState } from '../backend/state/bounce.ts'
 import { viewTargetBytes } from '../backend/state/gpu.ts'
-import { releaseIrradianceField } from '../../lighting/bounce/irradianceField/cache.ts'
+import { releaseIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
 import { releaseScreenProbes } from '../../lighting/bounce/screen/settingsOf.ts'
-import { releaseTranslucencyCache } from '../../lighting/translucencyGi/cache.ts'
+import { releaseTranslucencyCache } from '../../lighting/translucencyGi/cacheHold.ts'
 import { disposeDistanceFields } from '../../lighting/distanceField/frame.ts'
 import { disposeSurfaceCache, surfaceCacheMetrics } from '../../lighting/surfaceCache/frame.ts'
 import {
