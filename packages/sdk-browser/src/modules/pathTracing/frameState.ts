@@ -20,7 +20,7 @@ export interface PathTracingState {
   refused?: { key: string; room: number }
   /** The clouds' map the budget refused: the run traces no clouds until the setting's side moves or the room grows past what the map asks. */
   cloudsRefused?: CloudMapRefusal
-  /** The bytes the budget was asked for the tracer's resources, but for its volume tables (`PathTracingGpu.volumeBytes`). */
+  /** The bytes the budget was asked for the tracer's resources, but for those made again in place: its volume tables and its placements (`PathTracingGpu.inPlaceBytes`). */
   bytes: number
   blocks?: PathTracingBlocks
   run?: PathTracingRun
@@ -64,7 +64,7 @@ const states = viewState<PathTracingState>((state) => {
   // remaking gives them back (`frameAdmit.ts`, `encodeDenoise.ts`).
   retireDisposable(
     device,
-    gpu && { bytes: state.bytes + gpu.volumeBytes(), dispose: () => gpu.destroy() },
+    gpu && { bytes: state.bytes + gpu.inPlaceBytes(), dispose: () => gpu.destroy() },
   )
   retireDisposable(device, denoised && { bytes: denoise.bytes, dispose: () => denoised.destroy() })
   denoise.gpu = undefined
