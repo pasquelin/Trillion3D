@@ -107,8 +107,7 @@ function closureCall(g: CompiledGraph, k: number, blend?: string): OutputCall {
 }
 
 /**
- * The model and the lobes closure `k` (past the first) keeps of its own, as the reference evaluates each of a pixel's BSDFs with its own parameters (its
- * deferred BSDF loop, one BSDF a closure, and its material reads, which take the anisotropy, the roughness and the normal per closure index): its specular, in the bits of the surface flags the first closure's specular takes, and the lobes of its slab (anisotropy,
+ * The model and the lobes closure `k` (past the first) keeps of its own: its specular, in the bits of the surface flags the first closure's specular takes, and the lobes of its slab (anisotropy,
  * coat, cloth), computed as the first closure's are (`graphLobes`, `physicalValues`) at the closure's own normal and left as one texel of the lobes target
  * and the mark of the lobe in the flags. The shading model and what it needs beyond the surface (`mgModel`) are the graph's, the pixel's. `wired` says which
  * outputs the closure's slab has; `sink` is where the flags and the lobes go (the resolve's stores, the path tracer's hit record).
@@ -206,7 +205,7 @@ const writers = new WeakMap<CompiledGraph, ClosureWriter | undefined>()
  * (the head's layers word names the first of those layers and the closures held; a view whose most is one closure holds none and the
  * writer does nothing). A closure is the attributes of its slab; a closure blended from several slabs is their mix (`blendBody`). The
  * coverage is the product of the closure's terms from the tree's root (a weight, a mix's share), times the blended subtree's own.
- * The closure offsets word follows, as the reference packs them: the slice of each closure, relative.
+ * The closure offsets word follows: the slice of each closure, relative.
  */
 export function closureWriter(g: CompiledGraph): ClosureWriter | undefined {
   if (!writers.has(g)) writers.set(g, writerOf(g))
@@ -236,7 +235,7 @@ function writerOf(g: CompiledGraph): ClosureWriter | undefined {
       : `closureOuts[${k}].coverage=closureCoverageWord(${share});`
     const weight = `saturate(${share})${layer ? '*mgLayer*mgLayer' : ''}`
     if (k === 0) {
-      // The first closure's emission is weighed by its coverage and what the tops leave it, as every closure's (the reference's emission is the BSDF's times its luminance weight, SubstrateExport.ush:200).
+      // The first closure's emission is weighed by its coverage and what the tops leave it, as every closure's.
       const own =
         share === '1.0' && !layer
           ? ''
@@ -254,7 +253,6 @@ function writerOf(g: CompiledGraph): ClosureWriter | undefined {
     // The closure's own specular weighs it in the choice where its slab wires one, the default otherwise.
     const slabSpecular = wiredBy(g, k)('specular') ? held.specular : '0.5'
     const bends = wires(k, 'normal')
-    // The closure's emission joins the pixel's, weighed by its coverage as the reference sums the emission of its BSDFs.
     const emits =
       held.emissive === 'vec3f(0.0)'
         ? ''

@@ -205,7 +205,7 @@ test('the GPU cut over the roots appended in place selects what a cut over every
   }
   const whole = packDagSelection(roots, capacity),
     grown = packDagSelection(roots.slice(0, 2), capacity)
-  // The render frame set before the reference is made: its worlds go up rebased. From 20 units
+  // From 20 units
   // the view holds the five placements, appended ones included, and a 1 px cut stops on them: the
   // finest pages' own error (0.01) is under a pixel there — from 5 units it is past one at every
   // level, and no page is cut at all.

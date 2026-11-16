@@ -1,7 +1,6 @@
 // The waits a request is watched by (`activityWatch.ts`), in the test's hands.
 import { mock, type TestContext } from 'node:test'
 
-/** The watch's wait, 30 s: Unreal's HTTP waits. */
 const WAIT_MS = 30_000
 
 /** A platform wait armed, and when it runs out. */

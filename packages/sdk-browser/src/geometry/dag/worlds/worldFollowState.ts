@@ -215,8 +215,7 @@ function writeState(s: Follow, at: number) {
   // not shown: the actors always loaded (`up < 0`) draw over it, and one a cell holds has no cell
   // shown to be drawn in. A cell only loaded whose child is activated — an activating source whose
   // grids leave out the parent's, or a parent's range below its child's — draws its actor over the
-  // child's content, as the reference shows an HLOD object while its own cell is not shown
-  //.
+  // child's content.
   const held = s.warmth.drawn,
     shown = held && drawsIn(s, at),
     within = up < 0 || (held && drawsIn(s, base + up)),

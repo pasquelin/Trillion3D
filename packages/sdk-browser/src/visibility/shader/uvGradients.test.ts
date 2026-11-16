@@ -139,7 +139,7 @@ function solveOracle(pixel: number[], v: number[][], n: number[][], clamp: boole
   return closest(pixel, c)
 }
 
-test('the closest point is held to the triangle, as the reference holds it, where the pixel lies past an edge', () => {
+test('the closest point is held to the triangle, where the pixel lies past an edge', () => {
   const corners = [
     [0, 0, 0],
     [1, 0, 0],

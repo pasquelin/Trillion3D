@@ -21,8 +21,6 @@ import type { PartitionScheme } from '../../../../sdk-core/src/contracts/partiti
 import { CENTIMETRES_PER_METRE } from '../../../../sdk-core/src/page/format.ts'
 import { NEARLY_ZERO_SQUARED_LENGTH } from './sourceShape.ts'
 
-/** How far apart two loose cells' distance ratios must lie for one to load first: the reference's
- *  tolerance on that ratio, which has no unit. */
 const RATIO_TOLERANCE = 1e-8
 
 /** A cell waiting to load, as the order ranks it: its key, the half side of the bounds it streams
@@ -43,8 +41,7 @@ export type LoadingCell = {
 }
 
 /** The order of `a` and `b` by `always` alone — one always loaded after one a view reaches, 0 when
- *  both or neither are —, then by their sources' priority, the higher first, as the reference's
- * cells sort: a cell ranked by no set of sources
+ *  both or neither are —, then by their sources' priority, the higher first: a cell ranked by no set of sources
  *  (`sourceSet.ts`) names none, and ties. */
 function alwaysLast(a: LoadingCell, b: LoadingCell) {
   const last = Number(!!a.always) - Number(!!b.always)

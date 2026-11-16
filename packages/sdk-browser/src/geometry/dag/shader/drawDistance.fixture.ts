@@ -102,12 +102,6 @@ export function carriedBounds(m: readonly number[], low: number[], high: number[
   return { low: lo, high: hi }
 }
 
-/**
- * The radius of the sphere of the box `low`–`high` under the pose `m`, found as the reference's
- * transformed bounding sphere is, by other means than the cut's: the box's half diagonal times the
- * greatest of the lengths of the pose's rows, held to the half diagonal of the box its eight
- * corners make (`carriedBounds`).
- */
 export function referenceSphereRadius(m: readonly number[], low: number[], high: number[]) {
   const half = [0, 1, 2].map((a) => 0.5 * (high[a] - low[a]))
   const rowLengths = [0, 1, 2].map((row) => Math.hypot(m[row], m[4 + row], m[8 + row]))

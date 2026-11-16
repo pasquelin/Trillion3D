@@ -282,8 +282,6 @@ test('a cell file is weighed against the blocking flag and the range of its own 
     },
   )
   assert.equal(quiet.weigh([0, 0, 0], wished, false).size, 0)
-  // A radius under the reference's tolerance (1e-10 m, the shape's own) gives the largest ratio, so
-  // the cell never blocks; over it, a cell the eye stands in does, however small the radius.
   const tiny = (range: number) => {
     const sized = [grid(range, true)],
       view = createStreamingSource(resolveWorldStreaming({}), {

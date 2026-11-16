@@ -1,7 +1,6 @@
 // Each HLOD cell in the state its sources ask (`hlodCells.ts`, `hlodWishes.ts`, `hlodPulls.ts`): a
 // cell wished while the sources split is only loaded — told so (`CELL_TOLD.dormant`) — unless a
-// source that asks the cells activated meets it or an activated cell pulls it in, as the reference
-// gives each cell of each runtime grid its sources' state (`ForEachStreamingCellsSources`).
+// source that asks the cells activated meets it or an activated cell pulls it in.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CHAIN_ACTOR } from '../../../../sdk-core/src/manifest/worldRoots.ts'

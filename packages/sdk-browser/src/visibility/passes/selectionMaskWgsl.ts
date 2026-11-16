@@ -18,8 +18,7 @@ export const SELECTION_SHOWN_ABOVE = 0.75
 
 /**
  * THE SELECTION'S MASK (`selectionMask.ts`), which the outline lines
- * (`../../modules/effects/outline/outlineWgsl.ts`), as Unreal's editor draws its selection again
- * (`Nanite::DrawEditorSelection`): the rows of the chosen roots
+ * (`../../modules/effects/outline/outlineWgsl.ts`): the rows of the chosen roots
  * the GPU cut submitted this image, listed apart (`selectionRowsWgsl.ts`: `selectionRows` holds the
  * command, then one entry an instance, `row · perRow + batch`, of `corners` corners), drawn again with
  * the camera's matrix, the image's jitter taken off, into a mask the size of the selection's
@@ -28,7 +27,7 @@ export const SELECTION_SHOWN_ABOVE = 0.75
  * covered pixel holds whether the scene shows its nearest selected surface there: the scene's texel
  * under it draws the selection (`selectionDraws`), or its depth, carried to the point, does not pass
  * it (`sceneDepthLimit`, with the image's jitter); the line is laid around the whole silhouette,
- * fainter where the scene hides it, as Unreal's.
+ * fainter where the scene hides it.
  *
  * `selection.clip` takes the jittered clip position to the rectangle's: `xy·clip.xy + clip.zw·w`
  * (`selectionClip`); `origin` is the rectangle's corner in display pixels, `sceneScale` the scene's

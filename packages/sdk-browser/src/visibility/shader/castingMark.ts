@@ -133,7 +133,6 @@ export const nodeCasting = (
     (switches.affectIndirectLighting === false ? NO_INDIRECT_ROOT : 0) |
     (switches.visibleInRayTracing === false ? NO_RAY_TRACING_ROOT : 0) |
     (standsFor ? WORLD_SPACE_ROOT : 0) |
-    // The reference reads the hidden shadow of an object that is no world-space representation alone.
     (switches.castHiddenShadow && !standsFor ? HIDDEN_SHADOW_ROOT : 0) |
     (switches.shadowCache === 'static' ? CACHE_STATIC_ROOT : 0) |
     (mobility === 'movable' ? MOVABLE_ROOT : mobility ? IMMOVABLE_ROOT : 0)

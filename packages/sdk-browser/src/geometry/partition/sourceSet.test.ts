@@ -1,8 +1,3 @@
-// Every streaming source of a partition at once (`sourceSet.ts`): the camera alone answers as its
-// own source does; a page's source wishes the cells around its node beside it, or alone once the
-// camera is no source; a source streams the grids it targets, by name, by the shapes it names; a
-// cell several sources wish ranks by the highest of their priorities, then as the reference merges
-// their distances; a page's source moving within a quantum keeps the plan.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
@@ -137,8 +132,6 @@ test("a source's shapes: a radius of its own, a point off its node, a sector alo
   frame(set, { revision: 11, sources: [ahead] })
   assert.equal(set.meets(box(0, -200), 0, grids[0]), true, '200 m ahead')
   assert.equal(set.meets(box(0, -141), 0, grids[0]), false, 'not where the pitch would put it')
-  // Projected in 2D as the reference's: a shape's own height dropped — it stands at
-  // its node's —, its axis turned by its yaw alone — one straight down heads the node's forward.
   const lifted = sourceAt(0, 7, 0, { shapes: [shape({ location: [0, 300, 0] })] })
   frame(set, { revision: 12, sources: [lifted] })
   assert.equal(set.others!.eyes[1], 7, "its node's height")
@@ -169,7 +162,7 @@ test('a cell several sources wish ranks by their highest priority, then their le
   assert.equal(shared.distance, Math.min(fromCamera, fromSource))
 })
 
-test("a square cell several sources wish: the reference's merge of their weighted distances", () => {
+test("a square cell several sources wish: the merge of their weighted distances", () => {
   const { set, camera } = setOf({}, 'spatialHash')
   // A source of a lower priority than the camera's, nearer the cell.
   const feed: PartitionFeed = { revision: 1, sources: [sourceAt(50, 0, 0, { priority: 200 })] }

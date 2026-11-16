@@ -9,7 +9,7 @@ const found = new WeakMap<
 
 /** The verdict while the roots are those it was made for (`rootIndex.revision`) — ranks of another index name other roots — and the main
  *  view was not cut since the image it tested (`gate.temporalRevision`, read while the main view is drawn): what the depth of the view
- *  before hid says nothing of this one, as the reference ignores its queries on a cut, and a verdict a few images late after a cut would
+ *  before hid says nothing of this one, and a verdict a few images late after a cut would
  *  leave out of the new view's first images the roots the old one hid. */
 function stood(rt: WebgpuPagesRuntime) {
   const verdict = found.get(rt)

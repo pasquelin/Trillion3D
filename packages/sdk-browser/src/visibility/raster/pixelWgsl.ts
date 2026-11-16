@@ -49,7 +49,7 @@ fn visKey(depth:f32,bias:u32)->u32{return min(bitcast<u32>(${wgslF32(DEPTH_NEAR)
 
 /**
  * The device depth of a pixel the surface's `pixelDepthOffset` moves (`maskGraphWgsl.ts`,
- * `depthOffsetValue`), the reference's way along the camera vector: \`depth\` is the plane's at the
+ * `depthOffsetValue`): \`depth\` is the plane's at the
  * pixel, \`w\` its clip w, \`offset\` the output (in the world's units, only a push away counts), and
  * \`pixel\` the pixel's centre. The offset is counted along the view axis — the output times the
  * cosine of the pixel's ray with it — and added to the view depth, the depth of the reversed
@@ -233,10 +233,7 @@ export const rasterPixelWgsl = (masks: MaskSet = NO_MASKS, wide = false) => {
 const CUT_KEEP = 'if(bitcast<f32>(key)<-1e30){visWrite(offset,key,0u,ids);}'
 
 /** The pixel stage with the test `keep` of a masked row; with `moves`, the depth a row's
- *  `pixelDepthOffset` moves the pixel to, in place of the plane's. An opaque row's depth phase
- *  writes its key without reading the pixel first (`cutout` false): the maximum keeps the nearer
- *  key whatever the word holds, so the read could only spare a write that changes nothing, at the
- *  price of a round trip the write then waits on — the reference's fixed-function write. A cutout
+ *  `pixelDepthOffset` moves the pixel to, in place of the plane's. A cutout
  *  row reads first, to leave before its mask; the identifier phase always does, its test being the
  *  write's condition. */
 const rasterPixelText = (keep: string, moves: boolean) => `

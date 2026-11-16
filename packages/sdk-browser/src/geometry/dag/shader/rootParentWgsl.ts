@@ -22,9 +22,8 @@ import {
  * not, nothing of the instance is visited and the group's own clusters, in the assembly's primitive,
  * draw in its stead: the same comparison, on the same ball, as the cut rule's on those clusters
  * (`clusterRule`, `error.ts`), so that once the pages are in one or the other draws. The verdict reads
- * no page residency, as the reference's visit of an instance reads none: while the assembly's own
- * pages stream in, the merged cluster stands in beside the open instances — the reference's streaming
- * leaf does as well —, a transient only an assembly with triangles of its own has. A placement that is
+ * no page residency: while the assembly's own
+ * pages stream in, the merged cluster stands in beside the open instances, a transient only an assembly with triangles of its own has. A placement that is
  * no instance of an assembly costs no load.
  *
  * A group of the placement tree holds the world ball its instances' groups are tested at, and the

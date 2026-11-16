@@ -21,7 +21,7 @@ const FALL = 0.97,
 
 /**
  * The streaming slots the pool's pressure reads the requests against: the slots its budget pays
- * for (`GeometryPool.budgetSlots`), as the reference reads them against its pool's pages, never
+ * for (`GeometryPool.budgetSlots`), never
  * against the scene's — a pool shrunk to a small scene, or not yet drawn again for a catalogue that
  * grew, is never pressed by asking for all it holds; one whose growth was refused draws the coarser
  * parents of what it cannot hold —; past the root region's grains, or past the root cover it holds

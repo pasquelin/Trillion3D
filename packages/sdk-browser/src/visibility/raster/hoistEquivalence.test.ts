@@ -152,9 +152,8 @@ function digest(...arrays: Uint32Array[]) {
 }
 
 // A triangle's pattern is its three edges' factors: the edge of factor n is cut in n pieces, so that
-// two triangles sharing an edge cut it alike and no crack opens. The table holds one for every
-// ordered triple up to 14, the pattern of the reference's table to the word.
-test('the tessellation table holds a pattern for each ordered triple of factors, the reference’s word for word', () => {
+// two triangles sharing an edge cut it alike and no crack opens.
+test('the tessellation table holds a pattern for each ordered triple of factors, word for word', () => {
   const { table } = tessTable()
   const at = (x: number, y: number, z: number) => 2 * patternIndex(x, y, z)
   let patterns = 0
@@ -188,7 +187,7 @@ test('the tessellation table holds a pattern for each ordered triple of factors,
       }
   assert.equal(patterns, 560)
   assert.equal(table.data.length, 43598)
-  // The tables' words, as the reference's own file holds them.
+  // The tables' words.
   assert.equal(digest(table.offsets, table.data), 0x8bd5821a)
 })
 

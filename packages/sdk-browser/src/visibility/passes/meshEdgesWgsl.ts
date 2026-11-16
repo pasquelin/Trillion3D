@@ -17,8 +17,7 @@ export const MESH_EDGES_UNIFORM_FLOATS = 16
  * each fragment the coverage of the triangle's edges at its barycentrics (`wireframeEdge`, an edge
  * about one pixel wide whatever the triangle's size), laid only where the scene's depth, carried to
  * the point (`sceneDepthLimit`, the guides' and the selection's rule), shows it: the edges of what a
- * nearer surface hides are left out, as the reference's wireframe of its cluster meshes reads its
- * visibility buffer. A line row is its own edge, laid whole. The colour is the uniform's, or, where
+ * nearer surface hides are left out. A line row is its own edge, laid whole. The colour is the uniform's, or, where
  * `surface` is set, the row's material base colour as the display shows it; the opacity, the
  * uniform's alpha, scales the coverage the pass blends with.
  */

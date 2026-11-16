@@ -138,7 +138,7 @@ function release(rt: WebgpuPagesRuntime) {
 /** The test's resources let go with the session. */
 export const disposeHzbOcclusion = release
 
-/** The world extent of `pixels` of the screen at a unit clip `w`, as the reference counts it: the inverse of the view-projection applied to the pixels' share of the view,
+/** The world extent of `pixels` of the screen at a unit clip `w`: the inverse of the view-projection applied to the pixels' share of the view,
  *  into `out` at `at` (three floats), none for no pixels. */
 function writeScreenGrowth(
   out: Float32Array,
@@ -193,7 +193,7 @@ function writeParams(
 /**
  * THE ROOTS' TEST AGAINST THE DEPTH PYRAMID (`hzbOcclusion`, off by default), encoded once the image's pyramid is built: the world box of every root, grown as the
  * settings ask, is projected and walked against the farthest depth of the pyramid, with the walk and the projection the transparent clusters are
- * tested with (the reference's, `createTransparentOcclusion`); the verdicts are copied for the CPU and come back a few images late
+ * tested with. The verdicts are copied for the CPU and come back a few images late
  * (`hzbOcclusionSubmitted`), the roots they find hidden are the ones the main view's cut leaves out (`hzbOccludedRanks`, `../../frame/render/cutViewSet.ts`). A root with no
  * box, outside the view or within `hzbOcclusionNeverTestDistance` is never rejected. Nothing while the setting is 0, the pyramid is not built or the
  * pipelines compile.
@@ -216,7 +216,7 @@ export function encodeHzbOcclusion(
     (readHizSetting(rt, 'hzbOcclusion') === 0 && !readHizSetting(rt, 'occlusionQueries'))
   )
     return release(rt)
-  // The depth pyramid's test stands in for the queries where it is on (the reference's order), and the queries are made once it is off.
+  // The depth pyramid's test stands in for the queries where it is on, and the queries are made once it is off.
   const pyramid = readHizSetting(rt, 'hzbOcclusion') !== 0
   let held = helds.get(rt)
   if (held && held.capacity < roots) {
@@ -229,7 +229,7 @@ export function encodeHzbOcclusion(
   // Without a fresh pyramid the test writes no verdict (it clears them): the last ones stand.
   if (!occlusion || !pipeline || (pyramid && !rt.run.hizPyramidFresh)) return
   fillOcclusionFrame(rt, cam, held.frame)
-  // The roots are tested by the image's own pyramid, whatever the cut does: no frozen cut's verdicts, the reference's walk.
+  // The roots are tested by the image's own pyramid, whatever the cut does: no frozen cut's verdicts.
   held.frame.cull = 'follow'
   held.frame.referenceTest = true
   writeParams(rt, device, held, cam, roots, pyramid)

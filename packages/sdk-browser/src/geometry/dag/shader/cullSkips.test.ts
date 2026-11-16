@@ -1,5 +1,5 @@
 // The frustum test of the DAG kernel tests the six planes of the view, a perspective view's far plane
-// being the plane every box passes (`frustum.ts`: no far plane, as the reference has none), and the
+// being the plane every box passes, and the
 // order a view's filter (`viewFilterWgsl.ts`) takes among the descent's tests, as the shipped kernel
 // runs it in JavaScript over tests that each cull in turn: a test that culls ends the step, the
 // tests after it never run; its clip plane has its own file (`clipPlaneCull.test.ts`).
