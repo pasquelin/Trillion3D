@@ -14,99 +14,126 @@ const DRAW: GPURenderPassDescriptor = { label: SUBSURFACE_PASS, colorAttachments
 
 /** A kernel's stage, its pipeline once compiled. */
 type Stage = { get(): GPUComputePipeline | undefined }
+type Groups = ReturnType<typeof subsurfaceGroups>
 
-/**
- * The kernels' dispatches, one compute pass after another: `run` dispatches a kernel over the image's groups — directly, or indirectly
- * from the arguments' buffer —, `build` a kernel that writes those arguments, and `end` closes the last pass. A build ends its pass: its
- * group binds the arguments' buffer as writable storage, which a dispatch that reads its arguments from that buffer may not see bound in
- * its own scope, so the dispatches after it run in a pass of their own, where it is bound no more. A stage not compiled is skipped, the
- * frame held for it (`pipelinesCompiling`).
- */
-function kernelPasses(encoder: GPUCommandEncoder, view: SubsurfaceView, g: ReturnType<typeof subsurfaceGroups>) {
-  let pass = encoder.beginComputePass(PASS)
-  const bind = (pipeline: GPUComputePipeline, textures: GPUBindGroup) => {
-    pass.setPipeline(pipeline)
-    pass.setBindGroup(0, g.common)
-    pass.setBindGroup(1, textures)
-    pass.setBindGroup(2, g.tiles)
-  }
-  return {
-    run(stage: Stage, textures: GPUBindGroup, args?: { slot: number } | { x: number; y: number }) {
-      const pipeline = stage.get()
-      if (!pipeline) return
-      bind(pipeline, textures)
-      if (args && 'slot' in args) pass.dispatchWorkgroupsIndirect(view.buffers.dispatch, args.slot * 12)
-      else if (args) pass.dispatchWorkgroups(args.x, args.y)
-    },
-    build(stage: Stage) {
-      const pipeline = stage.get()
-      if (!pipeline) return
-      bind(pipeline, g.none)
-      pass.setBindGroup(3, g.arguments)
-      pass.dispatchWorkgroups(1)
-      pass.end()
-      pass = encoder.beginComputePass(PASS)
-    },
-    end: () => pass.end(),
-  }
+interface Kernels {
+  encoder?: GPUCommandEncoder
+  view?: SubsurfaceView
+  groups?: Groups
+  pass?: GPUComputePassEncoder
+}
+/** The kernels' encoder, view, groups and open compute pass, rewritten by each image that scatters: the plain functions below read
+ *  them, so an image makes no closure nor record of its own. */
+const kernels: Kernels = frameRecord({})
+
+/** `pipeline` bound in the open pass over the image's groups, its textures `textures`. */
+function bind(pipeline: GPUComputePipeline, textures: GPUBindGroup) {
+  const pass = kernels.pass!,
+    g = kernels.groups!
+  pass.setPipeline(pipeline)
+  pass.setBindGroup(0, g.common)
+  pass.setBindGroup(1, textures)
+  pass.setBindGroup(2, g.tiles)
 }
 
-/** The compute passes: classification, clears, setup, mips, the scatterings and the variance update (`kernelPasses`). */
+/** A kernel dispatched over `x` by `y` groups; skipped while not compiled, the frame held for it (`pipelinesCompiling`). */
+function dispatch(stage: Stage, textures: GPUBindGroup, x: number, y: number) {
+  const pipeline = stage.get()
+  if (!pipeline) return
+  bind(pipeline, textures)
+  kernels.pass!.dispatchWorkgroups(x, y)
+}
+
+/** A kernel dispatched from the arguments' buffer at its `slot`; skipped while not compiled. */
+function dispatchIndirect(stage: Stage, textures: GPUBindGroup, slot: number) {
+  const pipeline = stage.get()
+  if (!pipeline) return
+  bind(pipeline, textures)
+  kernels.pass!.dispatchWorkgroupsIndirect(kernels.view!.buffers.dispatch, slot * 12)
+}
+
+/**
+ * A kernel that writes the arguments' buffer, ending its compute pass: its group binds that buffer as writable storage, which a
+ * dispatch that reads its arguments from it may not see bound in its own scope, so the dispatches after it run in a pass of their
+ * own, where it is bound no more. Skipped while not compiled.
+ */
+function build(stage: Stage) {
+  const pipeline = stage.get()
+  if (!pipeline) return
+  bind(pipeline, kernels.groups!.none)
+  const pass = kernels.pass!
+  pass.setBindGroup(3, kernels.groups!.arguments)
+  pass.dispatchWorkgroups(1)
+  pass.end()
+  kernels.pass = kernels.encoder!.beginComputePass(PASS)
+}
+
+/** The compute passes, one after another (`build`): classification, clears, setup, mips, the scatterings and the variance update. */
 export function encodeKernels(
   encoder: GPUCommandEncoder,
   view: SubsurfaceView,
-  g: ReturnType<typeof subsurfaceGroups>,
+  g: Groups,
   p: Pipelines,
   shape: { forceSeparable: boolean; half: boolean },
   history: number,
   image: SubsurfaceImage,
 ) {
-  const { run, build, end } = kernelPasses(encoder, view, g)
-  const [tilesX, tilesY] = image.tiles
-  run(p.mark, g.clearSetup, { x: tilesX, y: tilesY })
-  run(p.lists, g.clearSetup, { x: ceilDiv(tilesX, SSS_TILE), y: ceilDiv(tilesY, SSS_TILE) })
+  kernels.encoder = encoder
+  kernels.view = view
+  kernels.groups = g
+  kernels.pass = encoder.beginComputePass(PASS)
+  const tilesX = image.tiles[0],
+    tilesY = image.tiles[1]
+  dispatch(p.mark, g.clearSetup, tilesX, tilesY)
+  dispatch(p.lists, g.clearSetup, ceilDiv(tilesX, SSS_TILE), ceilDiv(tilesY, SSS_TILE))
   build(p.argsTiles)
-  run(p.clear, g.clearSetup, { x: tilesX, y: tilesY })
-  if (shape.half) run(p.clear, g.clearPassTwo, { slot: SSS_ARGS.clearPassTwo })
-  run(p.setupMain, g.setupMain, { slot: T.nonPassthrough })
-  run(p.setupPass, g.setupPass, { slot: T.passthrough })
+  dispatch(p.clear, g.clearSetup, tilesX, tilesY)
+  if (shape.half) dispatchIndirect(p.clear, g.clearPassTwo, SSS_ARGS.clearPassTwo)
+  dispatchIndirect(p.setupMain, g.setupMain, T.nonPassthrough)
+  dispatchIndirect(p.setupPass, g.setupPass, T.passthrough)
   if (!shape.forceSeparable) {
     build(p.argsScatter)
-    g.mips.forEach((mip, at) => run(p.mip, mip, { slot: SSS_ARGS.mip + at }))
+    for (let at = 0; at < g.mips.length; at++)
+      dispatchIndirect(p.mip, g.mips[at], SSS_ARGS.mip + at)
   }
-  run(p.clear, g.clearPassOne, { slot: SSS_ARGS.clearPassOne })
+  dispatchIndirect(p.clear, g.clearPassOne, SSS_ARGS.clearPassOne)
   const separable = shape.forceSeparable ? T.nonPassthrough : T.separable
-  if (!shape.forceSeparable) run(p.sampled, g.sampled[history], { slot: T.sampled })
-  run(p.horizontal, g.horizontal, { slot: separable })
-  run(p.vertical, g.vertical, { slot: separable })
-  if (!shape.forceSeparable) run(p.variance, g.variance[history], { slot: T.sampled })
-  end()
+  if (!shape.forceSeparable) dispatchIndirect(p.sampled, g.sampled[history], T.sampled)
+  dispatchIndirect(p.horizontal, g.horizontal, separable)
+  dispatchIndirect(p.vertical, g.vertical, separable)
+  if (!shape.forceSeparable) dispatchIndirect(p.variance, g.variance[history], T.sampled)
+  kernels.pass.end()
 }
 
-/** The recombine into the view's own image, then the copy back onto the lit image: tile quads drawn indirect over the `all` list. */
+/** Tile quads drawn indirect over the `all` list into `target` by `stage`, its textures `textures`; skipped while not compiled. */
+function drawTiles(
+  encoder: GPUCommandEncoder,
+  view: SubsurfaceView,
+  g: Groups,
+  target: GPUTextureView,
+  stage: { get(): GPURenderPipeline | undefined },
+  textures: GPUBindGroup,
+) {
+  const pipeline = stage.get()
+  if (!pipeline) return
+  drawTarget.view = target
+  const pass = encoder.beginRenderPass(DRAW)
+  pass.setPipeline(pipeline)
+  pass.setBindGroup(0, g.common)
+  pass.setBindGroup(1, textures)
+  pass.setBindGroup(2, g.rasterLists)
+  pass.drawIndirect(view.buffers.draw, T.all * 16)
+  pass.end()
+}
+
+/** The recombine into the view's own image, then the copy back onto the lit image (`drawTiles`). */
 export function drawRecombine(
   encoder: GPUCommandEncoder,
   view: SubsurfaceView,
-  g: ReturnType<typeof subsurfaceGroups>,
+  g: Groups,
   p: Pipelines,
   lit: GPUTextureView,
 ) {
-  const draw = (
-    target: GPUTextureView,
-    stage: { get(): GPURenderPipeline | undefined },
-    textures: GPUBindGroup,
-  ) => {
-    const pipeline = stage.get()
-    if (!pipeline) return
-    drawTarget.view = target
-    const pass = encoder.beginRenderPass(DRAW)
-    pass.setPipeline(pipeline)
-    pass.setBindGroup(0, g.common)
-    pass.setBindGroup(1, textures)
-    pass.setBindGroup(2, g.rasterLists)
-    pass.drawIndirect(view.buffers.draw, T.all * 16)
-    pass.end()
-  }
-  draw(view.textures.recombined, p.recombineTile, g.recombine)
-  draw(lit, p.copyTile, g.copy)
+  drawTiles(encoder, view, g, view.textures.recombined, p.recombineTile, g.recombine)
+  drawTiles(encoder, view, g, lit, p.copyTile, g.copy)
 }
