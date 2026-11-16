@@ -56,8 +56,9 @@ export async function prepareDeformationGrowth(
   const code = wanted ? await families.deformation.load() : undefined
   if (stopped(rt)) return false
   const deforms = () => !stopped(rt) && deformationOn(rt) && !vis.deformation?.still
-  // Switched off while the code came: no stage nor compute is built only to be given back.
-  await prepareDeformationCompute(rt, device, deforms() ? code : undefined, deforms)
+  // No code asked, or switched off while it came: no stage nor compute is built only to be given
+  // back — never the session's own code in place of the one not asked (`prepareDeformationCompute`).
+  if (code && deforms()) await prepareDeformationCompute(rt, device, code, deforms)
   return !!vis.vertexPool && placeFloatPages(vis.vertexPool, pages)
 }
 
