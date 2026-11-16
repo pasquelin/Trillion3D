@@ -124,6 +124,8 @@ function writeFrame(
   // The depth the last trace kept is the lit image's, where it is the same image.
   frame.depthKept = held.valid && reflection.depthImage === held.image
   frame.jitter = jitterOf(rt)
+  // The view of the stages drawn: each stage writes its colour in place of its ray's light (`stageViewWgsl.ts`).
+  frame.stageView = run.diagnostic === 'reflection-stages'
   // The engine's own stillness of the image, the velocity stage's, measured this image before the lighting (`imageStill`).
   const velocity = gpu.velocity
   frame.still = !!velocity?.measured && velocity.still

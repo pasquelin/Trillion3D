@@ -2,6 +2,7 @@
 // `shaderRun`): the stand-ins its tests share — the pixel and the ray it casts, the view's band, the grid's uniform, the meshes its cell lists.
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
+import { REFLECTION_COUNTS } from '../constants.ts'
 import { reflectionTraceShader } from './trace.ts'
 
 /** The reflection's program with the meshes' fields stage, as the device runs it. */
@@ -26,7 +27,8 @@ export const floatOf = (bits: number) => new Float32Array(new Uint32Array([bits]
  *  (`ReflectionView.fieldVoxel`, `fieldSlope`), the centimetres from its start the meshes of its cell meet it at (`meets`), and whether a card
  *  lights that hit (`carded`: none does, and the hit takes (0.7, 0.8, 0.9), `reflectionUncardedLight`). Its texel is its pixel (`texel`, (3, 4)),
  *  the screen missed it 2 cm on, the pixel's device depth is `z` (10 m along a perspective view by default) and the eye 10 m off; the grid's
- *  uniform is `msdf` (`MSDF`), the view's `view`, and `cellIndex` stands in for the cell's index, the shipped `msdfCellIndex` where left out. */
+ *  uniform is `msdf` (`MSDF`), the view's `view`, and `cellIndex` stands in for the cell's index, the shipped `msdfCellIndex` where left out;
+ *  `stages`: the view of the stages is drawn (`REFLECTION_STAGE_VIEW`). */
 export interface MeshRay {
   R: readonly number[]
   field: { fieldVoxel: number; fieldSlope: number }
@@ -37,6 +39,7 @@ export interface MeshRay {
   msdf?: object
   view?: object
   cellIndex?: (pixel: number[], depth: number) => number
+  stages?: boolean
 }
 
 /** The metres along the ray its trace starts at (`ReflectionView.reach.x`). */
@@ -77,7 +80,8 @@ export function meshRayRun(ray: MeshRay) {
       scMeshHit: () => ({ radiance: [0.1, 0.2, 0.3], valid: ray.carded ?? true }),
       reflectionUncardedLight: () => [0.7, 0.8, 0.9],
       reflectionHitSpread: () => 0,
-      reflectionDone: () => true,
+      reflectionDone: (bit: number) =>
+        !!ray.stages || bit !== REFLECTION_COUNTS.REFLECTION_STAGE_VIEW,
       reflectionFogged: (c: number[]) => c,
       reflectionSkylightLeak: () => [0, 0, 0],
       reflectionClampRay: (c: number[]) => c,

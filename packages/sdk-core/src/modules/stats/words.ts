@@ -728,6 +728,14 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'reflection ray',
     'The reflection ray of the pixel under the cursor, with its distance and light.',
   ),
+  'view.reflection-stages': word(
+    'reflection: stages',
+    'Which stage answered each reflection ray — red: the screen, green: the meshes, blue: the scene, cyan: the radiance cache, white: the screen past the scene, yellow: nothing met, magenta: unsettled.',
+  ),
+  'view.reflection-history': word(
+    'reflection: history',
+    'The state of each pixel’s reflection history — red: restarted, magenta: marked as reflecting a mover, blue: handed on, green: settled; else grey, dark young and white full.',
+  ),
   'view.radiance-cache-probes': word(
     'radiance cache: probes',
     'A sphere at each light probe, coloured by the light it holds.',

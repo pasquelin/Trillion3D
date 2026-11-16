@@ -33,6 +33,7 @@ import { reflectionSceneTraceWgsl } from '../sceneTrace.ts'
 import { reflectionSceneTraceHardwareWgsl } from '../sceneTraceHardware.ts'
 import type { SceneCompaction } from '../../bounce/screen/traceWgsl.ts'
 import { REFLECTION_MESH_ANSWERED, reflectionMeshesWgsl } from './meshesWgsl.ts'
+import { REFLECTION_STAGE_VIEW_WGSL } from '../stageViewWgsl.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { isFirstPerson } from '../../../materials/surface/surfaceModel.ts'
 import type { MarchLanes } from '../../../visibility/hiz/gpu/screenMarchLanes.ts'
@@ -183,7 +184,7 @@ fn traceScreenEnd(begun:ReflectionScreenTexel,marched:ScreenHit,g:vec2u)->Reflec
  let b=reflectionScreenEnd(begun.own.P,begun.own.topN,begun.stored.ray,begun.stored.cone,begun.aimed,marched,g);
  ${statistics ? 'countScreen(b.hit);countScreenEnded(begun,marched,b.hit,g);' : ''}
  if(b.hit){
-  textureStore(traceOut,vec2i(g),freshPack(b.radiance,b.distance,reflectionAnswerMoves(b.hit)));
+  textureStore(traceOut,vec2i(g),freshPack(reflectionShownBy(b.radiance,REFLECTION_STAGE_SCREEN),b.distance,reflectionAnswerMoves(b.hit)));
   return ReflectionMissed(vec2u(0u),false);
  }
  // The distance's lowest bit says the screen met a surface there (\`reflectionScreenMet\`): whoever reads the distance alone loses nothing of it.
@@ -281,7 +282,8 @@ fn traceSceneRay(missed:vec2u){
  // The screen's share of a ray it met near its border, blended into the stage's answer (\`reflectionMetBlend\`).
  let b=reflectionMetBlend(ended,reflectionMetShare,reflectionMetLight,reflectionMetAt);
  // @cut scene keep: if(f32(b.radiance.x)+f32(b.radiance.y)+f32(b.radiance.z)+f32(b.distance)+select(0.0,1.0,b.hit)+f32(own.P.x)+f32(stored.cone)<-1e30){textureStore(traceOut,texel,vec4u(1u));}
- textureStore(traceOut,texel,freshPack(${hardware ? 'makeFinite3(b.radiance)' : 'b.radiance'},b.distance,reflectionAnswerMoves(b.hit)));
+ // The stage that answered it, its colour in its light's place where the view of the stages is drawn (\`reflectionShownBy\`).
+ textureStore(traceOut,texel,freshPack(reflectionShownBy(${hardware ? 'makeFinite3(b.radiance)' : 'b.radiance'},reflectionAnswered),b.distance,reflectionAnswerMoves(b.hit)));
  // A ray that reads the radiance cache and met nothing within its distance is left to cacheReads: its distance kept as it was with its lowest bit set.
  if(reflectionCached&&!b.hit){textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(bitcast<u32>(-reflectionFar())|1u,0u,0u,0u));}
  // The field may have left the ray to cacheReads: the triangles met something, and their answer stands.
@@ -468,6 +470,7 @@ export const reflectionTraceShader = (
       REFLECTION_STORED_RAY_WGSL,
       REFLECTION_TILES_WGSL,
       REFLECTION_TEXEL_WGSL,
+      REFLECTION_STAGE_VIEW_WGSL,
       REFLECTION_SAMPLE_WGSL,
       blueNoiseWgsl(0, B.blue, true),
       REFLECTION_RESOLVE_WGSL,

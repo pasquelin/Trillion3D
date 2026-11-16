@@ -215,6 +215,10 @@ export function createScreenReflection(
       grids ??= createReflectionGrids(device, 'Trillion3D reflection grid', [width, height], true)
       return grids
     },
+    /** Whether an image that traced made the grids: what reads them for a view (`debugView.ts`) makes none. */
+    get gridsMade() {
+      return grids !== undefined
+    },
     /** The opaque surface's resolved pixels (`resolveWgsl.ts`); the front surface's are its own (`frontLayer.ts`). */
     resolvedView: resolved.createView(),
     uniform,
