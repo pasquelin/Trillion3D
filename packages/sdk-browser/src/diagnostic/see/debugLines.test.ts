@@ -10,7 +10,7 @@ test('a box is twelve edges, written relative to the eye', () => {
   // The first edge runs from the low corner (the eye's place) along x.
   assert.deepEqual([...lines.data.subarray(0, 3)], [0, 0, 0])
   assert.deepEqual([...lines.data.subarray(4, 7)], [1, 0, 0])
-  assert.equal(new Uint32Array(lines.data.buffer)[3], DEBUG_COLORS.red)
+  assert.equal(new Int32Array(lines.data.buffer)[3], DEBUG_COLORS.red, 'its word, read signed')
   assert.equal(lines.data[7], 0)
 })
 

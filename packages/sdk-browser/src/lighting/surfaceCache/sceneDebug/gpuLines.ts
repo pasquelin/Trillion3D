@@ -21,7 +21,8 @@ const LINE_BYTES = 32
 const LABEL = 'Trillion3D debug lines appended'
 
 /** A colour of a view as the bytes r, g, b, a of a word (`debugColor`), as a kernel writes it. */
-export const gpuLineColor = (r: number, g: number, b: number, a = 1) => `${debugColor(r, g, b, a)}u`
+export const gpuLineColor = (r: number, g: number, b: number, a = 1) =>
+  `${debugColor(r, g, b, a) >>> 0}u`
 
 /**
  * The lines a kernel appends, as it reads them: `lines` and `count` the bindings of the buffers (read and write storage), and the functions to write with. `gpuLineWorld` a segment between two

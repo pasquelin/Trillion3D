@@ -9,13 +9,15 @@ export const DEBUG_CPU_LINES = 16384
 /** The space of a line's ends: the world, relative to the eye, or the pixels of the display. */
 const SPACE = { world: 0, pixel: 1 } as const
 
-/** A colour of linear components in [0, 1] as the bytes r, g, b, a of a word. */
+/** A colour of linear components in [0, 1] as the bytes r, g, b, a of a word, read signed: the
+ *  same bits the lines' words take (`DebugLines.words`), held as a small integer the engine hands
+ *  from call to call with no number made — read unsigned, an opaque colour is past the small
+ *  integers and each call it crosses boxes it. A program's text writes it unsigned (`>>> 0`). */
 export const debugColor = (r: number, g: number, b: number, a = 1) =>
-  (Math.round(r * 255) |
-    (Math.round(g * 255) << 8) |
-    (Math.round(b * 255) << 16) |
-    (Math.round(a * 255) << 24)) >>>
-  0
+  Math.round(r * 255) |
+  (Math.round(g * 255) << 8) |
+  (Math.round(b * 255) << 16) |
+  (Math.round(a * 255) << 24)
 
 /** The colours of the views: the console's palette the reference prints and draws with. */
 export const DEBUG_COLORS = {

@@ -126,7 +126,8 @@ const boxCorners = wgslFn(
 }`,
 )
 
-const rgba = (color: number) => `${color}u`
+/** A colour word (`debugColor`, read signed) as a program's text writes it: unsigned. */
+const rgba = (color: number) => `${color >>> 0}u`
 
 /**
  * THE LINES THE GPU WRITES, each kernel a thread for one box, into its own lines of the buffer (`DEBUG_GPU_LINES`), which the host
