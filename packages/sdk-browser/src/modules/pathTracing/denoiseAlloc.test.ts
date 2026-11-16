@@ -34,7 +34,9 @@ test('an image of the denoiser, its three stages run, makes no group, no view an
     beginComputePass: () => pass,
     copyTextureToTexture() {},
   } as unknown as GPUCommandEncoder
-  const kernel = { pipeline: { get: () => ({}) }, layout: {} }
+  // A pipeline made once, as a compiled kernel's is: a getter that made one at each dispatch was the test's bytes.
+  const program = {}
+  const kernel = { pipeline: { get: () => program }, layout: {} }
   const pipelines = Object.fromEntries(
     ['mip', 'align', 'blur', 'merge', 'subtract', 'reject', 'resolve', 'fusion', 'prepass', 'texture', 'spatial'].map(
       (name) => [name, kernel],
