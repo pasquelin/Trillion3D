@@ -2,17 +2,22 @@
 // it: a turn off is a write of the world's gate, and the blend programs built without the stage that
 // collects land off the frame, a few images later. Meanwhile the row fetches no code for programs that
 // still collect (`SORTED_TRANSLUCENCY_SLOT.wanted`), and the object shadow's packed table reserves no
-// rows for a depth no pass will fold (`sortsFoldedDepth`) — as while `oitSortedPixels` is off.
+// rows for a depth no pass will fold (`sortsFoldedDepth`) — as while `oitSortedPixels` is off —, nor
+// while the sorting's code is absent: no pass collects then.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { heldCompiles, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
   sortsFoldedDepth,
   startDepthFold,
 } from '../../blend/objectShadow/objectShadowDepthFold.ts'
 import { SORTED_TRANSLUCENCY_SLOT } from './engine.ts'
+import { sortedTranslucencyArrived } from './kit.fixture.ts'
+
+/** The pass that folds the depth into the packed table, by its label. */
+const FOLD = 'Trillion3D translucent object shadow depth fold'
 
 /** A view whose blend programs still collect, its switch on, under the world's word `drawn`. */
 const collecting = (drawn: boolean) =>
@@ -33,7 +38,16 @@ test("the row wants the sorting's code only while the module runs and the progra
   assert.equal(SORTED_TRANSLUCENCY_SLOT.wanted(blending), false, 'no stage that collects')
 })
 
-test('the packed table reserves the depth’s rows only while the module runs, the fold compiled', async () => {
+test('the packed table reserves the depth’s rows only while the sorting’s code is there and the module runs, the fold compiled', async () => {
+  // The code absent — its family on its way, or refused —: no rows, and the fold's program not asked.
+  const absent = fakeDevice().device
+  assert.equal(sortsFoldedDepth(collecting(true), absent), false, 'no code: no rows reserved')
+  assert.deepEqual(
+    heldCompiles(absent).filter((label) => label === FOLD),
+    [],
+    'no code: the fold not asked',
+  )
+  await sortedTranslucencyArrived()
   const { device } = fakeDevice()
   startDepthFold(device)
   await pipelinesSettled(device)
