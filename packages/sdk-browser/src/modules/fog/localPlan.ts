@@ -70,9 +70,10 @@ const drawnAfter = (a: Planned, b: Planned) =>
  * priority — a lower one behind a higher —, then by distance of the centre to the eye — the farther
  * behind —, then by their place in the store, the later behind. Returns how many.
  */
-function sortLocalFog(volumes: Iterable<ResolvedLocalFogVolume>, eye: ArrayLike<number>) {
+function sortLocalFog(volumes: readonly ResolvedLocalFogVolume[], eye: ArrayLike<number>) {
   let n = 0
-  for (const volume of volumes) {
+  for (let i = 0; i < volumes.length; i++) {
+    const volume = volumes[i]!
     if (!shows(volume)) continue
     const p = (pool[n] ??= { volume, distance: 0, order: 0, radius: 0 })
     p.volume = volume
@@ -172,7 +173,7 @@ function putSun(out: Float32Array, slot: number, v: ArrayLike<number> | undefine
  */
 export function planLocalFog(
   out: Float32Array,
-  volumes: Iterable<ResolvedLocalFogVolume>,
+  volumes: readonly ResolvedLocalFogVolume[],
   view: LocalFogView,
   sun: LocalFogSun | undefined,
   settings: LocalFogPlanSettings,
