@@ -16,7 +16,10 @@ export interface TranslucencyCacheHold extends ProbeHold {
 /** The probes of `hold` let go now, a making under way forgotten (it ends with `hold.making`
  *  changed), and retired on `device` (`retireOrDestroy`): an image held may still bind them, and
  *  what the hold makes next is never given back with them. */
-export function retireTranslucencyCache(hold: TranslucencyCacheHold, device: GPUDevice | undefined) {
+export function retireTranslucencyCache(
+  hold: TranslucencyCacheHold,
+  device: GPUDevice | undefined,
+) {
   const { probes } = hold
   hold.probes = hold.key = hold.making = undefined
   if (probes) retireOrDestroy(device, { destroy: probes.dispose })
