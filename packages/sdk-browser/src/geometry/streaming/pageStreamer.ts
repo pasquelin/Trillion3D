@@ -5,7 +5,7 @@ import { createStreamingQueue } from './queue.ts'
 import type { StreamContext, Job, StreamPage, BatchRead, PageStreamerOptions } from './types.ts'
 import { createTransferQueue } from './queueRanges.ts'
 import { createReadFailures } from './failures.ts'
-import { cacheStats, createStreamingCache } from './cache.ts'
+import { createStreamingCache } from './cache.ts'
 import { asIndices } from './indexView.ts'
 import { manifestEntryBytes, manifestTableBytes } from './manifestTables.ts'
 import { createReadWatch } from './readWatch.ts'
@@ -183,27 +183,49 @@ async function requestBatch(
   for (const page of landed) if (page.status === 'rejected') throw page.reason
 }
 
-/** The counters of the streamer. */
-function streamerStats(context: StreamContext) {
+/** A record of the streamer's counters with nothing read yet, every field laid at once. */
+const noStreamerStats = () => ({
+  requested: 0,
+  loaded: 0,
+  hits: 0,
+  misses: 0,
+  bytesRead: 0,
+  loading: 0,
+  queued: 0,
+  transferInFlightBytes: 0,
+  resident: 0,
+  residentBytes: 0,
+  maxCachedBytes: 0,
+  /** CPU bytes held (manifest tables, transfers, the engine's tables, the cache's entries). */
+  cpuBytes: 0,
+  cpuBudgetBytes: 0,
+  evictions: 0,
+  /** Reads that failed and do not pass now: waiting their turn, or refused for good. */
+  failed: 0,
+  admissionBlocked: 0,
+})
+
+/** The counters of the streamer, written into `into` — the record the streamer keeps, the same at
+ *  each read, so the frame's read of them makes none — and returned. */
+function streamerStats(context: StreamContext, into: ReturnType<typeof noStreamerStats>) {
   const { state, queue, store, failures } = context
-  return {
-    requested: state.requested,
-    loaded: state.loaded,
-    hits: state.hits,
-    misses: state.misses,
-    bytesRead: state.bytesRead,
-    loading: state.active,
-    queued: queue.size,
-    transferInFlightBytes: state.activeBytes,
-    ...cacheStats(store),
-    /** CPU bytes held (manifest tables, transfers, the engine's tables, the cache's entries). */
-    cpuBytes: state.tableBytes + state.activeBytes + state.engineBytes + store.bytes,
-    cpuBudgetBytes: store.cpuBytes,
-    evictions: state.evictions,
-    /** Reads that failed and do not pass now: waiting their turn, or refused for good. */
-    failed: failures.count(),
-    admissionBlocked: state.admissionBlocked,
-  }
+  into.requested = state.requested
+  into.loaded = state.loaded
+  into.hits = state.hits
+  into.misses = state.misses
+  into.bytesRead = state.bytesRead
+  into.loading = state.active
+  into.queued = queue.size
+  into.transferInFlightBytes = state.activeBytes
+  into.resident = store.pageCount
+  into.residentBytes = store.bytes
+  into.maxCachedBytes = store.budgetBytes
+  into.cpuBytes = state.tableBytes + state.activeBytes + state.engineBytes + store.bytes
+  into.cpuBudgetBytes = store.cpuBytes
+  into.evictions = state.evictions
+  into.failed = failures.count()
+  into.admissionBlocked = state.admissionBlocked
+  return into
 }
 
 /** The streamer released: its reads ended, its pins and transfers given back. */
@@ -251,6 +273,7 @@ export function createPageStreamer(
   const { forget, keep } = reads
   const { read, watch } = createReadWatch(reads.subscribe)
   const { inBundle, cachedBytes, readBytes } = createBundleAccess(context, read)
+  const stats = noStreamerStats()
   return {
     /** How many times a read that failed is tried again, the setting the texture levels' reads share. */
     numRetries: options.numRetries,
@@ -290,7 +313,7 @@ export function createPageStreamer(
      *  settles once every read and `onPage` has, rejecting with the first failure in `urls` order. */
     request: (urls: readonly string[], options: BatchRead) =>
       requestBatch(context, readBytes, urls, options),
-    stats: () => streamerStats(context),
+    stats: () => streamerStats(context, stats),
     dispose: () => disposeStreamer(context, streaming),
   }
 }
