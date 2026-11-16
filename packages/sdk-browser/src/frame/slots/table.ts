@@ -9,6 +9,7 @@ import { SUBSURFACE_SLOT } from '../../modules/subsurface/engine.ts'
 import { SAMPLED_LIGHTS_SLOT } from '../../modules/sampledLights/engine.ts'
 import { FOG_PASS_SLOT } from '../../modules/fog/engine.ts'
 import { TRANSLUCENCY_VOLUME_SLOT } from '../../modules/translucencyVolume/engine.ts'
+import { SORTED_TRANSLUCENCY_SLOT } from '../../modules/sortedTranslucency/engine.ts'
 import { WATER_SLOT } from '../../modules/water/engine.ts'
 import { HAIR_SLOT } from '../../modules/hair/engine.ts'
 import { AUTO_EXPOSURE_SLOT } from '../../modules/autoExposure/engine.ts'
@@ -37,6 +38,7 @@ export const PASS_SLOTS: readonly PassSlot[] = [
   SAMPLED_LIGHTS_SLOT,
   FOG_PASS_SLOT,
   TRANSLUCENCY_VOLUME_SLOT,
+  SORTED_TRANSLUCENCY_SLOT,
   SUBSURFACE_SLOT,
   WATER_SLOT,
   DEBUG_VIEWS_SLOT,
