@@ -20,7 +20,7 @@ import type { DisplayFilter } from '../../../blend/display/displayFilter.ts'
 import type { TranslucencyTargets } from '../../../blend/translucency.ts'
 import type { TemporalAntialiasing } from '../../../post/taa/temporalAntialiasing.ts'
 import type { Velocity } from '../../../post/taa/velocity.ts'
-import type { ScreenProbeView } from '../../../lighting/bounce/screen/view.ts'
+import type { ScreenProbeView } from '../../../modules/bounce/screen/view.ts'
 import type { SubsurfaceReading } from '../../../lighting/subsurfaceProfile/viewProfiles.ts'
 import type { ExposureMeter } from '../../../post/exposure/meter.ts'
 import type { Finish } from '../../../post/finish/finish.ts'
@@ -172,7 +172,7 @@ export interface WebgpuGpuState {
    *  (`../../../post/taa/velocityFrame.ts`). */
   velocity: Velocity | undefined
   /** The view's screen probes — the pixels' indirect light, at the size its targets are made at —, made at the first image
-   *  that casts them and given back with a level `'off'` (`../../../lighting/bounce/screen/view.ts`). */
+   *  that casts them and given back with a level `'off'` (`../../../modules/bounce/screen/view.ts`). */
   screenProbes: ScreenProbeView | undefined
   /** The view's reading of the subsurface scattering — its settings and the profiles its materials name —, which the lighting
    *  reads whatever the subsurface module says (`../../../lighting/subsurfaceProfile/viewProfiles.ts`); the passes' own state is

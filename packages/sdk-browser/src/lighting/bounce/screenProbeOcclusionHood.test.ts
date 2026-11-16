@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { temporalShader } from './screen/temporalWgsl.ts'
+import { temporalShader } from '../../modules/bounce/screen/temporalWgsl.ts'
 import { LONGEST } from './temporalPixel.fixture.ts'
 
 type Surface = {

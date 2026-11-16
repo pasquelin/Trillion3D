@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { spatialFilterShader } from './screen/spatialWgsl.ts'
+import { spatialFilterShader } from '../../modules/bounce/screen/spatialWgsl.ts'
 
 /** The filter's program over a probe octahedron of 4 × 4 texels. */
 const SIDE = 4

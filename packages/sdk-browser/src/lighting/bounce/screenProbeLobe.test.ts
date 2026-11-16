@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { screenDataShader } from './screen/screenDataWgsl.ts'
+import { screenDataShader } from '../../modules/bounce/screen/screenDataWgsl.ts'
 
 type Vector = [number, number, number]
 

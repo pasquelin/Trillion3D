@@ -2,12 +2,12 @@
 // than the last image's, an input that comes back included: the groups held for the inputs that left are never handed out.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createScreenProbeGroups } from './screen/groups.ts'
-import type { ScreenProbeInputs } from './screen/groupParts.ts'
-import type { ScreenProbeKernels } from './screen/kernels.ts'
-import type { ScreenProbeResources } from './screen/resources.ts'
-import { TILE_OVERFLOW_BINDINGS } from './screen/integratePassWgsl.ts'
-import { YOUNG_BINDINGS, YOUNG_COPY_BINDINGS } from './screen/youngWgsl.ts'
+import { createScreenProbeGroups } from '../../modules/bounce/screen/groups.ts'
+import type { ScreenProbeInputs } from '../../modules/bounce/screen/groupParts.ts'
+import type { ScreenProbeKernels } from '../../modules/bounce/screen/kernels.ts'
+import type { ScreenProbeResources } from '../../modules/bounce/screen/resources.ts'
+import { TILE_OVERFLOW_BINDINGS } from '../../modules/bounce/screen/integratePassWgsl.ts'
+import { YOUNG_BINDINGS, YOUNG_COPY_BINDINGS } from '../../modules/bounce/screen/youngWgsl.ts'
 import { closureRegionOf } from '../../visibility/closureTiles/closureTilesWgsl.ts'
 
 /** Inputs whose every resource is an object of its own, tagged `tag`. */

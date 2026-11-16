@@ -9,7 +9,7 @@ import { createWebgpuDiagnostics } from '../../diagnostic/events/frameEvents.ts'
 import { createScaleControl } from '../../frame/scale/scaleControl.ts'
 import { createGpuHiz } from '../../visibility/hiz/gpu/factory.ts'
 import { createScreenReflection } from '../reflections/gpu.ts'
-import { placeScreenProbes, traceScreenProbes } from '../bounce/screen/frame.ts'
+import { placeScreenProbes, traceScreenProbes } from '../../modules/bounce/screen/frame.ts'
 import { createDeferredLighting } from './deferred.ts'
 import { gpuHarness } from './contractLighting.fixture.ts'
 

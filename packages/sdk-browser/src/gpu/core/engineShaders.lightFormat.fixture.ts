@@ -8,16 +8,16 @@ import {
   irradianceProgram,
   occlusionProgram,
 } from '../../modules/bounce/irradianceField/mapsWgsl.ts'
-import { raysShader } from '../../lighting/bounce/screen/importanceWgsl.ts'
-import { traceMeshShader } from '../../lighting/bounce/screen/traceMeshWgsl.ts'
-import { traceSceneShader } from '../../lighting/bounce/screen/traceSceneWgsl.ts'
+import { raysShader } from '../../modules/bounce/screen/importanceWgsl.ts'
+import { traceMeshShader } from '../../modules/bounce/screen/traceMeshWgsl.ts'
+import { traceSceneShader } from '../../modules/bounce/screen/traceSceneWgsl.ts'
 import { traceGiProgram } from '../../lighting/translucencyGi/traceWgsl.ts'
 import {
   cacheSplatProgramOf,
   cacheTraceProgramOf,
   cacheTracedProgramOf,
 } from '../../modules/bounce/cache/cacheTraceWgsl.ts'
-import { traceTracedShader } from '../../lighting/bounce/screen/traceTracedWgsl.ts'
+import { traceTracedShader } from '../../modules/bounce/screen/traceTracedWgsl.ts'
 import { reflectionTraceShader } from '../../modules/reflections/kit.fixture.ts'
 import { combineWgsl } from '../../lighting/surfaceCache/lighting/combineWgsl.ts'
 import { directProgramOf } from '../../lighting/surfaceCache/lighting/directWgsl.ts'

@@ -34,11 +34,11 @@ import {
   occlusionEntries,
   occlusionProgram,
 } from '../../modules/bounce/irradianceField/mapsWgsl.ts'
-import { raysEntries, raysShader } from '../../lighting/bounce/screen/importanceWgsl.ts'
-import { screenStageShader } from '../../lighting/bounce/screen/stageShader.ts'
+import { raysEntries, raysShader } from '../../modules/bounce/screen/importanceWgsl.ts'
+import { screenStageShader } from '../../modules/bounce/screen/stageShader.ts'
 import { traceMeshEntries } from '../../lighting/rays/meshTrace/stageLayout.ts'
-import { traceMeshShader } from '../../lighting/bounce/screen/traceMeshWgsl.ts'
-import { traceSceneEntries, traceSceneShader } from '../../lighting/bounce/screen/traceSceneWgsl.ts'
+import { traceMeshShader } from '../../modules/bounce/screen/traceMeshWgsl.ts'
+import { traceSceneEntries, traceSceneShader } from '../../modules/bounce/screen/traceSceneWgsl.ts'
 import { traceGiEntries, traceGiProgram } from '../../lighting/translucencyGi/traceWgsl.ts'
 import { lightWordsOf } from './lightWords.ts'
 import {

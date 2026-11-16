@@ -45,19 +45,19 @@ import {
   traceTracedEntries,
   traceTracedSceneEntries,
   traceTracedShader,
-} from './screen/traceTracedWgsl.ts'
+} from '../../modules/bounce/screen/traceTracedWgsl.ts'
 import {
   probeLitCompactProgram,
   probeLitDirectProgram,
   probeLitFinishProgram,
-} from './screen/hitLitWgsl.ts'
+} from '../../modules/bounce/screen/hitLitWgsl.ts'
 import {
   probeLitCompactLayout,
   probeLitDirectLayout,
   probeLitFinishKey,
   probeLitFinishLayout,
   probeLitSceneLayout,
-} from './screen/hitLitKernels.ts'
+} from '../../modules/bounce/screen/hitLitKernels.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const LIGHTS: LightAtlasFormat[] = ['r32uint', 'rg11b10ufloat', 'rgba16float', 'rgba32float']

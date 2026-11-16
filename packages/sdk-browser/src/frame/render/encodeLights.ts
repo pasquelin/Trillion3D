@@ -33,7 +33,7 @@ import {
 } from '../../modules/bounce/irradianceField/cache.ts'
 import { releaseIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
 import { screenProbesCast } from '../../lighting/bounce/screen/cast.ts'
-import { lastCastProbes } from '../../lighting/bounce/screen/frame.ts'
+import { lastCastProbes } from '../../modules/bounce/screen/frame.ts'
 import {
   encodeTranslucencyCache,
   restartTranslucencyCache,

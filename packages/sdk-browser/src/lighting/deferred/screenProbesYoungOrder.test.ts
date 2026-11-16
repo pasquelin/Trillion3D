@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { probesRuntime } from './screenProbesRuntime.fixture.ts'
-import { placeScreenProbes, traceScreenProbes } from '../bounce/screen/frame.ts'
+import { placeScreenProbes, traceScreenProbes } from '../../modules/bounce/screen/frame.ts'
 
 test('the words the last image set aside are laid back before the young tiles’ list is emptied: the copy back reads the list the last image left', async () => {
   const { h, rt, encode } = await probesRuntime()

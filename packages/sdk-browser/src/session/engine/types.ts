@@ -337,7 +337,7 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
  *  the screen-space subsurface scattering's (`../../../../sdk-core/src/contracts/subsurfaceScatteringOptions.ts`), written by
  *  `setSubsurfaceScattering`, read at each image by its passes (`../../modules/subsurface/frame.ts`);
  *  the screen probes' (`../../../../sdk-core/src/bounce/screenProbeOptions.ts`), written by
- *  `setIndirectLight`, read at each image by the probes (`../../lighting/bounce/screen/frame.ts`);
+ *  `setIndirectLight`, read at each image by the probes (`../../modules/bounce/screen/frame.ts`);
  *  the reflections' trace's (`../../../../sdk-core/src/contracts/reflectionOptions.ts`), written by
  *  `setReflections`, read at each image by the trace (`../../lighting/reflections/frame.ts`);
  *  the screen-space ambient occlusion's (`../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts`), written by

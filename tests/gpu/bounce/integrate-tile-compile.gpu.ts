@@ -9,11 +9,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { screenProbeSettings } from '../../../packages/sdk-core/src/bounce/screenProbeOptions.fixture.ts'
-import { CLASSIFIED_POINTS } from '../../../packages/sdk-browser/src/lighting/bounce/screen/integratePassWgsl.ts'
+import { CLASSIFIED_POINTS } from '../../../packages/sdk-browser/src/modules/bounce/screen/integratePassWgsl.ts'
 import {
   kernelShapeOf,
   screenProbeSources,
-} from '../../../packages/sdk-browser/src/lighting/bounce/screen/kernels.ts'
+} from '../../../packages/sdk-browser/src/modules/bounce/screen/kernels.ts'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import type { ProgramText } from './integrateTileCompilePage.ts'
 

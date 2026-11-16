@@ -451,7 +451,7 @@ function litPassResources(rt: WebgpuPagesRuntime, lit: boolean) {
     lit && rt.gpu.device ? followToonProfiles(rt.gpu.device, toonTexelsOf(rt), rt.run) : undefined
   // The ambient cubemap's cube, whole with its mips, and its colour (`../../lighting/deferred/ambientCubemapFrame.ts`).
   contractResources.ambientCubemap = ambientCubemapResources(rt, lit)
-  // What the screen probes left of the pixels' indirect light this image (`../../lighting/bounce/screen/frame.ts`).
+  // What the screen probes left of the pixels' indirect light this image (`../../modules/bounce/screen/frame.ts`).
   contractResources.screenIndirect = lit
     ? (rt.gpu.screenProbes?.indirect ?? indirectWordsView(rt))
     : undefined

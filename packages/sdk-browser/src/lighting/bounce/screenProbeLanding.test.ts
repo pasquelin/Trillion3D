@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
-import { createScreenProbeStore } from './screen/store.ts'
+import { createScreenProbeStore } from '../../modules/bounce/screen/store.ts'
 import { screenProbeStoreOf } from './screen/storeOf.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
@@ -45,12 +45,12 @@ test('kernels no image waited for, or that land for a device the store no longer
 
 test('the image marks what it drew without, and the view’s store moves the resources when they land', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-  assert.match(read('./screen/frame.ts'), /store\.drawnWithout \|\|= !kernels/)
+  assert.match(read('../../modules/bounce/screen/frame.ts'), /store\.drawnWithout \|\|= !kernels/)
   assert.match(
     read('./screen/storeOf.ts'),
     /rt\.run\.gate\.resourcesChanged\(CAUSE\.screenProbes\)[\s\S]*createScreenProbeStore\(\s*\(\) => kernelsLanded\(rt\),/,
   )
-  assert.doesNotMatch(read('./screen/frame.ts'), /createScreenProbeStore\(\)/, 'one store maker')
+  assert.doesNotMatch(read('../../modules/bounce/screen/frame.ts'), /createScreenProbeStore\(\)/, 'one store maker')
 })
 
 test('kernels the device refuses are said once to the store’s hearer, in the device’s words: no more for another set the owner refuses, none for a device it no longer serves', async () => {

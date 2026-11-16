@@ -3,9 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
-import { resetRayLists } from './encode.ts'
+import { resetRayLists } from '../../../modules/bounce/screen/encode.ts'
 import { meshStageKernel } from './meshStage.ts'
-import { traceSceneEntries } from './traceSceneWgsl.ts'
+import { traceSceneEntries } from '../../../modules/bounce/screen/traceSceneWgsl.ts'
 
 test('the meshes’ stage kernel is ready when its compaction and its trace are compiled, and says so live', async () => {
   // The trace reads the meshes' fields: more storage buffers than WebGPU's default, as the engine's device is granted.

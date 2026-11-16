@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { SP_QUANTIZE } from './screen/gatherWgsl.ts'
+import { SP_QUANTIZE } from '../../modules/bounce/screen/gatherWgsl.ts'
 import { MAX_HIT, code, decoded, encoded, sources } from './screenProbeUltra.fixture.ts'
 
 test('a gathered texel keeps its nearest hit as an 8-bit code of the square root of its share of the greatest distance, none as the code 0', () => {

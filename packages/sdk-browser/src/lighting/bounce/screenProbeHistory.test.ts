@@ -7,9 +7,9 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { spCommon } from './screen/commonWgsl.ts'
 import { spHistory } from './screen/historyWgsl.ts'
-import { probeFilterShader } from './screen/probeFilterWgsl.ts'
+import { probeFilterShader } from '../../modules/bounce/screen/probeFilterWgsl.ts'
 import { spVectors } from './screen/vectorsWgsl.ts'
-import { traceScreenShader } from './screen/traceWgsl.ts'
+import { traceScreenShader } from '../../modules/bounce/screen/traceWgsl.ts'
 import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
 
 /** The history of a 64 by 64 image run on the shipped text, seen at a perspective whose device depth is `A + B / w` (`slab` `[1, A, B, 1]`, the
