@@ -156,3 +156,12 @@ export function updateWavePages(
     else releasePageBoxes(rt, group.ranks)
   }
 }
+
+/** The boxes the waves held on the pages of `deformation`'s record sets given back
+ *  (`releasePageBoxes`): each set whose pages hold one is bounded by its rest box again, its rows
+ *  sent again — the deformation stopped (`restDeformation`), after which no frame bounds them. */
+export function releaseWavePages(rt: WebgpuPagesRuntime, deformation: SessionDeformation) {
+  const roots = rt.layout.selectionRoots
+  for (const group of groupsOf(rt.layout, deformation))
+    if (roots[group.ranks[0]].pages.some((rec) => rec.moved)) releasePageBoxes(rt, group.ranks)
+}

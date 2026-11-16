@@ -4,6 +4,7 @@ import { createDeformationFrame } from './frame.ts'
 import { deformedOf } from './source.ts'
 import { deformationRuntime, unitRoot } from './deformationRuntime.fixture.ts'
 import { updateWebgpuDeformation } from './webgpuFrame.ts'
+import { restDeformation } from './rest.ts'
 import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
 import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -94,4 +95,13 @@ test('a compaction of the ranks has the groups found again, the roots’ count t
   sea.setTime(1.3)
   assert.equal(draw(), true)
   assert.notDeepEqual(boxOf(rec), box, 'the pages the two others share bounded where they are now')
+})
+
+test('the deformation stopped, the sea’s pages are bounded by their rest box again', () => {
+  const { rec, rt, draw } = scene()
+  draw()
+  assert.ok(rec.moved, 'the waves bound them')
+  Object.assign(rt.setup, { deformationBlocks: [] })
+  restDeformation(rt)
+  assert.equal(rec.moved, undefined, 'no frame bounds them while it is off')
 })
