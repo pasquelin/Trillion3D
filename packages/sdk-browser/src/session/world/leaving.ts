@@ -8,8 +8,8 @@
  * with neither, nor one with both: the copy's resource is cut off the frame and joins the session
  * over the frames that follow (`joinNextFrame.test.ts`) — a model's join, the pages that cover it
  * loaded before its roots join the cut —, what it replaces drawn meanwhile. Once all it brought
- * draws, the set warms them as a world grid warms an HLOD before it shows it
- * (`HLODRuntimeSubsystem::PrepareToWarmup`): `WARMUP_FRAMES` frames at most, their missing pages
+ * draws, the set warms them as a world grid warms an HLOD before it shows it:
+ * `WARMUP_FRAMES` frames at most, their missing pages
  * asked meanwhile, then swapped — at once where every page of theirs is resident, else drawn coarse
  * first and refined as their pages land, never held longer for a page the pool may never hold. A
  * set waits `LIVE_MS` at most in all, on its frames' clock, as a hand-over waits
