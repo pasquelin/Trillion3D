@@ -133,6 +133,7 @@ test('the basic method’s local gain is the mean of the gain of each lane’s p
   const { lanes } = modelOf(settings, grid)
   const exposure = out[0][0],
     grey = out[1][2]
+  // Per lane the gain at the lane's own plain mean, averaged by the lane's texels.
   let sum = 0,
     count = 0
   for (const lane of lanes) {
