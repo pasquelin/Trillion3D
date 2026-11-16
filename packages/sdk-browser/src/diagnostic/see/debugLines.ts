@@ -59,18 +59,23 @@ function fillCorners(
   for (let corner = 0; corner < 8; corner++) {
     const x = corner & 1 ? high[0]! : low[0]!,
       y = corner & 2 ? high[1]! : low[1]!,
-      z = corner & 4 ? high[2]! : low[2]!
-    for (let k = 0; k < 3; k++)
-      corners[corner * 3 + k] = axes
-        ? axes[k]! * x + axes[3 + k]! * y + axes[6 + k]! * z
-        : [x, y, z][k]!
+      z = corner & 4 ? high[2]! : low[2]!,
+      at = corner * 3
+    if (!axes) {
+      corners[at] = x
+      corners[at + 1] = y
+      corners[at + 2] = z
+    } else
+      for (let k = 0; k < 3; k++)
+        corners[at + k] = axes[k]! * x + axes[3 + k]! * y + axes[6 + k]! * z
   }
 }
 
 /**
  * THE LINES A VIEW DRAWS ITSELF, kept for an image: segments between two points of the world (relative to the eye
  * `begin` was given) or of the display's pixels, each a colour, and the text written as segments (`debugFont.ts`).
- * `data` holds `count` lines of `DEBUG_LINE_FLOATS`; the lines past `DEBUG_CPU_LINES` are dropped.
+ * `data` holds `count` lines of `DEBUG_LINE_FLOATS`; the lines past `DEBUG_CPU_LINES` are dropped. A line is written
+ * component by component into `data`, nothing made: a view draws thousands at every image.
  */
 export class DebugLines {
   readonly data = new Float32Array(DEBUG_CPU_LINES * DEBUG_LINE_FLOATS)
@@ -79,35 +84,75 @@ export class DebugLines {
   private readonly eye = new Float64Array(3)
   private readonly corners = new Float64Array(24)
   private readonly inverse = new Float64Array(16)
+  /** The colour of the text being written, which its segments are drawn in (`textPut`). */
+  private textColor = 0
+  /** Draws a segment of the text being written, one function for every text: none made a call. */
+  private readonly textPut = (x0: number, y0: number, x1: number, y1: number) =>
+    this.pixel(x0, y0, x1, y1, this.textColor)
 
   /** Empties the list for an image seen from `from` (the world's points are written relative to it). */
   begin(from: ArrayLike<number>) {
     this.count = 0
-    this.eye.set([from[0]!, from[1]!, from[2]!])
+    const { eye } = this
+    eye[0] = from[0]!
+    eye[1] = from[1]!
+    eye[2] = from[2]!
   }
 
-  private put(a: ArrayLike<number>, b: ArrayLike<number>, color: number, space: number) {
+  /** The line from (`ax`, `ay`, `az`) to (`bx`, `by`, `bz`) in `space`, of colour `color`. */
+  private put(
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+    color: number,
+    space: number,
+  ) {
     if (this.count >= DEBUG_CPU_LINES) return
-    const at = this.count++ * DEBUG_LINE_FLOATS
-    this.data.set([a[0]!, a[1]!, a[2]!], at)
+    const { data } = this,
+      at = this.count++ * DEBUG_LINE_FLOATS
+    data[at] = ax
+    data[at + 1] = ay
+    data[at + 2] = az
     this.words[at + 3] = color
-    this.data.set([b[0]!, b[1]!, b[2]!, space], at + 4)
+    data[at + 4] = bx
+    data[at + 5] = by
+    data[at + 6] = bz
+    data[at + 7] = space
   }
 
-  /** A segment between two points of the world. */
-  world(a: ArrayLike<number>, b: ArrayLike<number>, color: number) {
+  /** A segment of the world between the points of `a` from `from` and of `b` from `to`, relative
+   *  to the eye. */
+  private span(
+    a: ArrayLike<number>,
+    from: number,
+    b: ArrayLike<number>,
+    to: number,
+    color: number,
+  ) {
     const { eye } = this
     this.put(
-      [a[0]! - eye[0]!, a[1]! - eye[1]!, a[2]! - eye[2]!],
-      [b[0]! - eye[0]!, b[1]! - eye[1]!, b[2]! - eye[2]!],
+      a[from]! - eye[0]!,
+      a[from + 1]! - eye[1]!,
+      a[from + 2]! - eye[2]!,
+      b[to]! - eye[0]!,
+      b[to + 1]! - eye[1]!,
+      b[to + 2]! - eye[2]!,
       color,
       SPACE.world,
     )
   }
 
+  /** A segment between two points of the world. */
+  world(a: ArrayLike<number>, b: ArrayLike<number>, color: number) {
+    this.span(a, 0, b, 0, color)
+  }
+
   /** A segment between two pixels of the display. */
   pixel(x0: number, y0: number, x1: number, y1: number, color: number) {
-    this.put([x0, y0, 0], [x1, y1, 0], color, SPACE.pixel)
+    this.put(x0, y0, 0, x1, y1, 0, color, SPACE.pixel)
   }
 
   /** The edges of the quad of the pixels (`x0`, `y0`) to (`x1`, `y1`). */
@@ -120,19 +165,21 @@ export class DebugLines {
 
   /** The quad of the pixels (`x0`, `y0`) to (`x1`, `y1`) filled: one line along its middle as wide as the quad (a colour of less than full alpha is laid over what is drawn). */
   filled(x0: number, y0: number, x1: number, y1: number, color: number) {
-    this.put([x0, (y0 + y1) / 2, Math.abs(y1 - y0)], [x1, (y0 + y1) / 2, 0], color, SPACE.pixel)
+    const y = (y0 + y1) / 2
+    this.put(x0, y, Math.abs(y1 - y0), x1, y, 0, color, SPACE.pixel)
   }
 
   /** `text` from the pixel (`x`, `y`), cells of `cell` pixels. */
   text(text: string, x: number, y: number, color: number, cell = 2) {
-    textSegments(text, x, y, cell, (x0, y0, x1, y1) => this.pixel(x0, y0, x1, y1, color))
+    this.textColor = color
+    textSegments(text, x, y, cell, this.textPut)
   }
 
   /** The twelve edges of the eight `corners` already placed. */
   private edges(color: number) {
     const { corners } = this
-    for (const [a, b] of EDGES)
-      this.world(corners.subarray(a * 3, a * 3 + 3), corners.subarray(b * 3, b * 3 + 3), color)
+    for (let edge = 0; edge < EDGES.length; edge++)
+      this.span(corners, EDGES[edge]![0] * 3, corners, EDGES[edge]![1] * 3, color)
   }
 
   /**

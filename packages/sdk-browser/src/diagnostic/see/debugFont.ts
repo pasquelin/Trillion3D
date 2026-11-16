@@ -54,6 +54,9 @@ const GLYPHS: Readonly<Record<string, readonly string[]>> = {
   ')': ['.#.', '..#', '..#', '..#', '.#.'],
 }
 
+/** The glyph `char` is drawn with: its capital's, a space's where it has none. */
+const glyphOf = (char: string) => GLYPHS[char.toUpperCase()] ?? GLYPHS[' ']!
+
 /** Cells a glyph is wide and tall, and the cells from one character to the next and one row of text to the next. */
 export const FONT_CELLS = { width: 3, height: 5, advance: 4, line: 7 } as const
 
@@ -62,19 +65,25 @@ export const DIGIT_GLYPH_BITS: readonly number[] = Array.from({ length: 10 }, (_
   glyphBits(String(digit)),
 )
 
-/** The segments of the glyph of `char` as runs of lit cells: for each, the row and the first and last cell. */
+/** The segments of each character drawn so far, made once a character (`runsOf`). */
+const RUNS = new Map<string, readonly number[]>()
+
+/** The segments of the glyph of `char` as runs of lit cells, three numbers each: the row, and the
+ *  first and last cell. Made at its first drawing and kept: a text drawn at every image makes none. */
 function runsOf(char: string) {
-  const rows = GLYPHS[char.toUpperCase()] ?? GLYPHS[' ']!
-  const runs: [row: number, from: number, to: number][] = []
-  rows.forEach((cells, row) => {
+  const known = RUNS.get(char)
+  if (known) return known
+  const runs: number[] = []
+  glyphOf(char).forEach((cells, row) => {
     for (let at = 0; at < cells.length; at++) {
       if (cells[at] !== '#') continue
       let end = at
       while (cells[end + 1] === '#') end++
-      runs.push([row, at, end])
+      runs.push(row, at, end)
       at = end
     }
   })
+  RUNS.set(char, runs)
   return runs
 }
 
@@ -99,10 +108,11 @@ export function textSegments(
       line++
       continue
     }
-    for (const [row, from, to] of runsOf(char)) {
-      const py = y + (line * FONT_CELLS.line + row + 0.5) * cell
+    const runs = runsOf(char)
+    for (let at = 0; at < runs.length; at += 3) {
+      const py = y + (line * FONT_CELLS.line + runs[at]! + 0.5) * cell
       const px = x + column * FONT_CELLS.advance * cell
-      put(px + (from + 0.5) * cell, py, px + (to + 0.5) * cell, py)
+      put(px + (runs[at + 1]! + 0.5) * cell, py, px + (runs[at + 2]! + 0.5) * cell, py)
     }
     column++
   }
@@ -111,9 +121,8 @@ export function textSegments(
 
 /** The lit cells of the glyph of `char` as the bits of a word: the cell of row `r` and column `c` is bit `r * 3 + c`. */
 export function glyphBits(char: string) {
-  const rows = GLYPHS[char.toUpperCase()] ?? GLYPHS[' ']!
   let bits = 0
-  rows.forEach((cells, row) => {
+  glyphOf(char).forEach((cells, row) => {
     for (let at = 0; at < cells.length; at++) if (cells[at] === '#') bits |= 1 << (row * 3 + at)
   })
   return bits
