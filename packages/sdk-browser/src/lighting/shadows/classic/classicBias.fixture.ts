@@ -11,14 +11,14 @@ export interface BiasLight {
 }
 
 const CASCADE_RANGE_FLOOR = 5000
-/** The nearest depth of a spot's or a point light's map (`MinLightW`). */
+/** The nearest depth of a spot's or a point light's map. */
 const LOCAL_NEAR = 0.1
 
 /** The depth range of a cascade bounded by a sphere of `radius` (rounded up to a whole unit): the sphere's, doubled, at least the clamp's either way. */
 export const cascadeDepthRange = (radius: number) =>
   2 * Math.max(Math.ceil(radius), CASCADE_RANGE_FLOOR)
 
-/** The slope of a receiver whose normal makes the cosine `nol` with the light's axis, held to `maxSlope` (`ShadowMaxSlopeScaleDepthBias`). */
+/** The slope of a receiver whose normal makes the cosine `nol` with the light's axis, held to `maxSlope`. */
 export const biasSlope = (nol: number, maxSlope: number) =>
   Math.min(
     Math.max(Math.abs(nol) > 0 ? Math.sqrt(Math.max(1 - nol * nol, 0)) / nol : maxSlope, 0),

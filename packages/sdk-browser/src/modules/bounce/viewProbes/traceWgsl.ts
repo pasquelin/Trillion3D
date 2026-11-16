@@ -135,7 +135,7 @@ fn spHitHistory(H:vec3f,hitPoint:vec3f,noise:f32)->SpHistoryHit{
  * THE FIXED-STEP CAST'S SHARED PARTS (`SP_FIXED_CAST`), for the passes that cast rays over the furthest depth from a point of the screen (the probes' fixed-step trace, the near occlusion's stochastic hemisphere): `ssFurthest`, the furthest depth of the pyramid at a view texture coordinate and mip of the chain that starts at half the image's size — the finished
  * depth's where the pyramid is built with the planes, else the culling layer's, the same depth —, `spFixedWide`, the world length of `pixels` of the image's width at a point's depth, and
  * `spFixedRay`, the screen-space ray (`SsRay`) from a point along a direction over at most `reach` (and 95 % of its depth toward the eye), its step taken back to the border of the image,
- * its tolerance `spFixedTolerance` with `slope` (`InitScreenSpaceRayFromWorldSpace`).
+ * its tolerance `spFixedTolerance` with `slope`.
  */
 export const SP_FIXED_CAST = wgslBlock(
   'SP_FIXED_CAST',

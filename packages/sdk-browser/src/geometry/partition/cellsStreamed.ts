@@ -116,7 +116,7 @@ function everyCell(z: StreamedState, asked: Asked, failed: (url: string) => bool
   if (!planned) return false
   const { meets, activates } = asked
   const cut = z.blockedIn?.deref()
-  // A cell one of them activates shown; one they only load placed (`GetStreamingCells`); one
+  // A cell one of them activates shown; one they only load placed; one
   // refused for good never placed, waiting for nothing. A file no HLOD 0 cell covers is met as the
   // plan met it: by its main grid's own range (`plan.ts`, `visit`). Every wished file of no layer is
   // one of these cells: the plan lists it here too.

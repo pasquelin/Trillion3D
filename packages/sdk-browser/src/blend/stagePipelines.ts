@@ -230,8 +230,7 @@ export const declaredBlendVariants = (
 }
 
 /** The blend pass's pipelines by plan rank — variant rank × 3 + cull rank, then the transmissive
- *  items' three (`plan/plan.ts`) —, read from its `ModePipelines`, each mode's three culls, and its
- *  `TransmitPipelines`. */
+ *  items' three (`plan/plan.ts`) —: each mode's three culls, and its `TransmitPipelines`. */
 export interface BlendModePipelines extends RankedPipelines {
   /** The display mask's, whose target is attachment `slot` (`routedPipelines.ts`). */
   readonly mask: RankedPipelines & { slot: number }

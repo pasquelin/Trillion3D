@@ -41,7 +41,7 @@ export function screenSlabInto(
 }
 
 /**
- * The angle one pixel spans at the eye (`eyeToPixelSpread`), the reference's `EyeToPixelSpreadAngle`: the arctangent of
+ * The angle one pixel spans at the eye (`eyeToPixelSpread`): the arctangent of
  * 2 · tan(half the horizontal field of view) over the image's HEIGHT in pixels — the horizontal field of view the
  * view-projection `m` (column-major) holds in its row x, the projection's horizontal scale —, none under an orthographic projection, which has no field of view.
  */

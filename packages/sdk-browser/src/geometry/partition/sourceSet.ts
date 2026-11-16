@@ -13,9 +13,9 @@
  * by the update's own `writePose` and rule (`streamingUpdate.ts`) and counted in `moves` once that
  * moved: a still camera wishes again once a source moved enough. `set` sets each member where it
  * stands with the camera. A cell is activated while a source that asks the cells activated meets
- * it, only loaded while those that meet it all ask it loaded (`activates`, `splits`, `weigh`): the
- * reference's `GetStreamingCells` puts each cell among the cells to activate or to load by the
- * target state of the sources that meet it; a state asked that moved moves the revision as a move
+ * it, only loaded while those that meet it all ask it loaded (`activates`, `splits`, `weigh`): each
+ * cell goes among the cells to activate or to load by the target state of the sources that meet
+ * it; a state asked that moved moves the revision as a move
  * does. Whether a member stands, by the same cut, where the last frame keyed it (`stale`) is what a
  * query of the streaming's completion reads.
  *
@@ -89,7 +89,7 @@ function settingsOf(streaming: WorldStreaming, shape: StreamingSourceShapeValues
   )
 }
 
-/** Whether a source of `record` streams a grid named `name` (`IsSourceAffectingGrid`): every grid
+/** Whether a source of `record` streams a grid named `name`: every grid
  *  when it names none to include; the names told apart without regard to case; a grid with no name — its root compiled before grids were named — named by no list. */
 function targets(record: SourceRecord, name: string | undefined) {
   const named = name?.toLowerCase()

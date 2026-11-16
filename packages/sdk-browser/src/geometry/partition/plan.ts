@@ -172,7 +172,7 @@ const visit = (
   const covered = !!record.hlod && !!leafBox
   const wished = p.source.meets(square, 0, p.grids[main], covered)
   if (wished) out.main.set(cell, square)
-  // Activated while a source that asks it meets it, the sources splitting (`GetStreamingCells`).
+  // Activated while a source that asks it meets it, the sources splitting.
   const lit = wished && p.split && p.source.activates!(square, 0, p.grids[main], covered)
   if (lit) p.activatedOwn.set(cell, square)
   if (p.pulls[main]) {

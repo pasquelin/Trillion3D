@@ -15,7 +15,7 @@ import type {
 } from '../../modules/bounce/engine.ts'
 
 /** What the diffuse grid keeps of its own cache of probes between two images (the second probe cache, as the translucent light volume
- *  keeps one); its pool is marked from the image's pixels (`MarkProbesUsedByGBuffer`: the image's depth and view, no view probes). */
+ *  keeps one); its pool is marked from the image's pixels (the image's depth and view, no view probes). */
 export interface DiffuseGridHold extends ProbeHold {
   /** The irradiance and occlusion atlases of the probes and the pass that makes them (`createFieldMaps`), made with the probes. */
   maps: FieldMaps | undefined

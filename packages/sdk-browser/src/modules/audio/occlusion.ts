@@ -14,7 +14,7 @@ const ownerOf = (voice: Voice): Object3D | null => {
 /**
  * THE OCCLUSION'S TRACES OF ONE FRAME, spread over frames under a budget: each audible voice whose
  * attenuation asks occlusion is traced once its `occlusionInterval` has passed since its last, from
- * the sound to the listener (`CheckOcclusion`), at most `budget` of them a frame, taken in turn from
+ * the sound to the listener, at most `budget` of them a frame, taken in turn from
  * where the last frame stopped so none waits for ever; all of them go in the tracer's one batch.
  * A trace answers a frame or so later: the voice's state flips then, and `heard` hears it again,
  * eased over its interpolation's seconds — but for its first answer, heard at once.

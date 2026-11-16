@@ -54,7 +54,7 @@ export const OCCLUSION_BINDINGS = {
   params: 3,
   raw: 4,
   occlusion: 5,
-  /** Whether each probe stands outside every surface (`RWProbeValid`), a word a probe by its slot. */
+  /** Whether each probe stands outside every surface, a word a probe by its slot. */
   valid: 6,
   /** The world field's six bindings, which the validity reads. */
   field: 7,
@@ -142,7 +142,7 @@ fn irradianceMaps(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_i
 }`
 
 /**
- * THE IRRADIANCE MAPS (`irradianceMaps`, `CalculateProbeIrradianceCS`): for every probe the frame queued, a workgroup, the irradiance of each texel of its irradiance map — `resolution` texels a
+ * THE IRRADIANCE MAPS (`irradianceMaps`): for every probe the frame queued, a workgroup, the irradiance of each texel of its irradiance map — `resolution` texels a
  * side and a border of one, the border the texel its wrap names (`octWrapBorder`) —: the probe's final radiance map (its first level, past its border), downsampled to 8 × 8 texels by their means,
  * summed over the directions in the hemisphere of the texel's direction, each weighed by its cosine, over the sum of the weights: the cosine-weighted mean radiance, not scaled by pi. The result is
  * the texel of the irradiance atlas at the probe's slot (`cacheTileOf`).
@@ -189,7 +189,7 @@ const probeOutsideWgsl = (filterableMip: boolean) =>
   )
 
 /**
- * THE OCCLUSION MAPS (`occlusionMaps`, `PrepareProbeOcclusionCS`, the unfiltered path): for every probe the frame queued, a workgroup, a texel of its occlusion map — `resolution` texels a side and a border of
+ * THE OCCLUSION MAPS (`occlusionMaps`, the unfiltered path): for every probe the frame queued, a workgroup, a texel of its occlusion map — `resolution` texels a side and a border of
  * one, the border the texel its wrap names — holds the distance the probe's ray in that direction went and its square, `(d, d²)`, the distance of a two-sided surface four times (a ray that met one is not an
  * occluder). The probe's validity is read from the global field, its coarse mip through the hardware's filter where `filterableMip`, as in the layout (`occlusionEntries`).
  */

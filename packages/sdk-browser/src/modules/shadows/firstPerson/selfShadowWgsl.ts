@@ -21,7 +21,7 @@ import {
 export const SELF_SHADOW_MAX_LIGHTS = 8
 /** The side of a workgroup, in threads. */
 export const SELF_SHADOW_GROUP = 8
-/** The hit distance, in pixels, that the half-resolution trace stores as the longest (`MaxPixelDistance`), and the share of one the longest is stored at. */
+/** The hit distance, in pixels, that the half-resolution trace stores as the longest, and the share of one the longest is stored at. */
 const MAX_PIXEL_DISTANCE = 64
 const MAX_VALID_HIT = 254 / 255
 

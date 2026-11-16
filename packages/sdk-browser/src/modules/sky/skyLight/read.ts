@@ -190,7 +190,7 @@ export const NO_SKY_LIGHT_OCCLUSION: SkyLightOcclusionUse = {
 }
 
 /** Which cube of the array a read takes, and how much of the next one it mixes in: the layer, and the
- *  blend's fraction of the destination cube at the layer after it (`SetCubemapBlend`), 0 for no blend. */
+ *  blend's fraction of the destination cube at the layer after it, 0 for no blend. */
 export interface SkyLightCubeUse {
   layer: number
   blend: number

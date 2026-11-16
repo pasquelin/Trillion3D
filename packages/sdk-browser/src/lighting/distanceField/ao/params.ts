@@ -111,7 +111,7 @@ function putMatrices(out: Float32Array, image: DfaoImage) {
 /** The tangent of the cones' half angle, worked out once. */
 const CONE_HALF_ANGLE_TAN = Math.tan(CONE_HALF_ANGLE)
 
-/** How the last image's view falls in the history (`HistoryScreenPositionScaleBias`, `HistoryUVMinMax`), in cells
+/** How the last image's view falls in the history, in cells
  *  of a grid of `grid`; with no last view the history is not read, and these are zeros. */
 function putHistoryView(out: Float32Array, last: DfaoHistory['lastView'], grid: readonly number[]) {
   const scale = DFAO_PARAMS.at.historyScale,

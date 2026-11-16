@@ -23,7 +23,7 @@ import { coerce, constantOf, type Value } from './value.ts'
  * then the tile, then the voxel of the attribute texture `attributes`.
  *
  * The sample reads the level below the asked one and the level above it, and blends them by the
- * fraction (`:16138-16150`, `SPARSE_VOLUME_TEXTURE_SOFTWARE_LINEAR_MIP_FILTERING`).
+ * fraction.
  */
 
 /** The address mode as the read takes it: the codes `SVTADDRESSMODE_*`. */

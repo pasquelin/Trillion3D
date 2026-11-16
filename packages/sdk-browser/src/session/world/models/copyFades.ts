@@ -101,7 +101,7 @@ const made = new WeakMap<
 /**
  * The table of the groups the decode reads, one word a group (its index): the start of its fade and
  * one over the distance it runs, both at the view's distance `scale`, as two half floats — 1 for an
- * end at or before its start (`CalcInstancingFadeOutParams`) —; group 0 none. The same table for
+ * end at or before its start —; group 0 none. The same table for
  * `session` while no group moved and its scale holds: it sends it again only when it is another.
  */
 export function fadeTable(scale: number, session: object) {

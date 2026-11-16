@@ -21,7 +21,7 @@ const b = FILTER_BINDING
  * texture the surfaces sample (`VOLUME_FORMAT`: the ambient light's four channels in one slab, the directional light's three in the next, `tvSlab`).
  *
  * `temporalMain`, where the temporal filter is on: the injected light is blended with the cell of the volume of the image
- * before that lies at the same point (the previous cascade's box, the cell the point falls in, `HistoryCoord`) by the
+ * before that lies at the same point (the previous cascade's box, the cell the point falls in) by the
  * history's weight, none where the history has no such cell (the point is outside the previous cascade, the camera cut it) and,
  * in the outer cascade, fading with the border (`tvBorder`) so that the border cells, which light everything past the volume,
  * take no history. The history was written multiplied by the pre-exposure of its own image: brought to this one by the

@@ -81,7 +81,7 @@ fn storeProbeOffset(entry:u32,slot:u32,offset:vec3f){
 }`
 
 /**
- * THE PROBES MOVED BY THE PIXELS NEAR THEM (`gbufferOffsets`, `ComputeProbeWorldOffsetsCS`, the gbuffer permutation): for every probe the frame queued, a workgroup. Its first thread looks at the pixel the probe
+ * THE PROBES MOVED BY THE PIXELS NEAR THEM (`gbufferOffsets`): for every probe the frame queued, a workgroup. Its first thread looks at the pixel the probe
  * projects to and the others at 63 pixels of a Hammersley pattern within 16 pixels of it; a pixel that shows a surface at least as near as the probe (less a twentieth of the cell) votes for the place a quarter of a cell
  * and three quarters off the surface (a fifth of the way along its normal and four fifths toward the eye) when that lies within a quarter of the cell of the cell's centre. The probe stands at the mean of the
  * places voted for, summed in whole units of a 64th of the cell's width so that integer atomics add them, and keeps the place it had when no pixel voted. The place is written to the slot (it lasts) and to the queue's entry
@@ -151,7 +151,7 @@ fn gbufferOffsets(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_i
 )
 
 /**
- * THE PROBES MOVED BY THE WORLD FIELD (`fieldOffsets`, `ComputeProbeWorldOffsetsCS`, the field permutation): for every probe the frame queued that stands within a twentieth of a cell of a surface, a workgroup that
+ * THE PROBES MOVED BY THE WORLD FIELD (`fieldOffsets`): for every probe the frame queued that stands within a twentieth of a cell of a surface, a workgroup that
  * tries 64 places of a 4 × 4 × 4 grid spanning a quarter of the cell round it, the best of each eight and then of those eight, and moves the probe there when that place is a twentieth of a cell off the surfaces or
  * more. The place is added to the offset the probe had, in the slot and in the queue's entry.
  */

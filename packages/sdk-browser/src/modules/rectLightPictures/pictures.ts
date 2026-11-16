@@ -130,8 +130,8 @@ function makePicture(device: GPUDevice, image: HostImage): HeldPicture {
 /**
  * The group the add pass reads the host picture `image` through on `layout`, its first level the
  * picture as it is now and each level past it the box average of the one above (a bilinear read at
- * the centre of 2 by 2 texels), for the atlas to read at the level a slot's size asks
- * (`SourceTextureMIPBias`): copied and drawn once an update (`Pictures.update`) whatever the slots
+ * the centre of 2 by 2 texels), for the atlas to read at the level a slot's size asks:
+ * copied and drawn once an update (`Pictures.update`) whatever the slots
  * that show it, into the texture it holds while the picture keeps its size — one made again (the
  * old retired) where the size moved —, the group made again only where the texture or `layout` did.
  * A live picture (a video, a canvas the host draws into) refreshed each image makes nothing.
