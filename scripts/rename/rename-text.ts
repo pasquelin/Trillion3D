@@ -2,7 +2,8 @@
 // tried at the start of every word as the own-names gate splits a text
 // (`scripts/check/check-own-names.ts`), the longest first, each matched whole — never inside a word
 // (`spawn` keeps its `pawn`), a plural `s` carried. A camel, Pascal or SCREAMING form fits the identifier it stands in; a prose form is
-// matched in every case and across `-`, `_`, spaces or a line's break.
+// matched in every case and across `-`, `_`, spaces or a line's break. An article before a renamed
+// word follows its new first sound (`a pawn` -> `an avatar`).
 
 import type { Span } from '../check/cited-symbols.ts'
 
@@ -36,6 +37,13 @@ const WORD = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g
 /** What may part two words of a prose form: a dash, an underscore, spaces, or a line's break and
  *  the comment mark that opens the next line. */
 const JOIN = String.raw`([ \t]*[-_][ \t]*|[ \t]*\r?\n[ \t]*(?:\/\/[\/!]?|\*|#+|>)?[ \t]*|[ \t]+)`
+/** An article at the end of a text, and what parts it from the word after it: spaces, or a line's
+ *  break and the comment mark that opens the next line, then the backtick that opens code. */
+const ARTICLE = new RegExp(
+  String.raw`(an|An|AN|a|A)([ \t]+|[ \t]*\r?\n[ \t]*(?:\/\/[\/!]?|\*|#+|>)?[ \t]*)(\`?)$`,
+)
+/** How far before a word its article is looked for. */
+const ARTICLE_REACH = 80
 /** A run this long of base-64 characters is encoded data, whose letters spell nothing. */
 const BLOB = /[A-Za-z0-9+/=]/
 const BLOB_LENGTH = 100
@@ -228,6 +236,56 @@ export function spanWalker(spans: readonly Span[]) {
   }
 }
 
+/** Whether `at` lies in one of the sorted `spans`. */
+function within(spans: readonly Span[], at: number) {
+  let [low, high] = [0, spans.length]
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (spans[middle]![1] <= at) low = middle + 1
+    else high = middle
+  }
+  return low < spans.length && spans[low]![0] <= at
+}
+
+/** Whether `word` opens with a vowel's letter, as the article before it is chosen by. */
+const opensWithVowel = (word: string) => /^[^A-Za-z]*[aeiou]/i.test(word)
+
+/** `article` agreeing with a word that opens with a vowel or not (`vowel`), in its case: one in
+ *  capitals before a word `after` in capitals, a title's, in capitals (`A CARD:` -> `AN
+ *  IMPRINT:`). */
+function agreedArticle(article: string, vowel: boolean, after: string) {
+  const word = vowel ? 'an' : 'a'
+  if (article === article.toLowerCase()) return word
+  if (article === 'A' ? /^[A-Z]{2,}\b/.test(after) : article === 'AN') return word.toUpperCase()
+  return capital(word)
+}
+
+/** The article before the word renamed from `from` to `to` at `start` — none before `last`, where
+ *  the text is already written out —, where the rename turns the word's first sound from a
+ *  consonant's to a vowel's or back (`a pawn` -> `an avatar`, `an irradiance field` -> `a diffuse
+ *  grid`) and the article agreed with the old word: its place, its length and its new spelling.
+ *  None else. */
+function articleBefore(
+  text: string,
+  last: number,
+  start: number,
+  [from, to]: Form,
+  prose: readonly Span[],
+) {
+  const vowel = opensWithVowel(to)
+  if (opensWithVowel(from) === vowel) return undefined
+  const found = ARTICLE.exec(text.slice(Math.max(last, start - ARTICLE_REACH), start))
+  if (!found) return undefined
+  const [, article = '', gap = '', tick = ''] = found
+  const at = start - tick.length - gap.length - article.length
+  if (at > 0 && /[\w$.-]/.test(text[at - 1]!)) return undefined
+  if (article.toLowerCase() !== (vowel ? 'a' : 'an')) return undefined
+  // Two words of code never stand parted by spaces alone, but a name may end a line above a
+  // comment: across a line's break, only an article of prose.
+  if (gap.includes('\n') && !within(prose, at)) return undefined
+  return { at, length: article.length, spelled: agreedArticle(article, vowel, tick ? '' : to) }
+}
+
 /** What a rename of a text did: its new text, its count, and the count per term. */
 export type Renamed = { text: string; count: number; terms: Map<string, number> }
 
@@ -264,6 +322,13 @@ export function renameText(
       if (isFrozen(start, end) || inBlob(text, start, end)) break
       const asProse = isProse(start) && !joinedAsCode(text, start, end, c.kind)
       const next = render(c, hit, text, end, place, asProse)
+      // The article before it follows the new word's first sound (`a pawn` -> `an avatar`).
+      const article =
+        next === hit[0] ? undefined : articleBefore(text, last, start, [hit[0], next], prose)
+      if (article) {
+        out += text.slice(last, article.at) + article.spelled
+        last = article.at + article.length
+      }
       out += text.slice(last, start) + next
       last = end
       word.lastIndex = end

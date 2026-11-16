@@ -124,6 +124,33 @@ test('a name joined by a dot is code even in a sentence: a label, a key, a membe
   )
 })
 
+test('an article follows the first sound of the word the rename gives', () => {
+  assert.equal(
+    renamed('// a pawn and A pawn, an apple, a card'),
+    '// an avatar and An avatar, an apple, an imprint',
+  )
+  assert.equal(renamed('// an irradiance field'), '// a diffuse grid')
+  assert.equal(
+    renamed('A pawn walks. A card is a `card`.', 'a.md'),
+    'An avatar walks. An imprint is an `imprint`.',
+  )
+  assert.equal(renamed('A CARD: the pages', 'a.md'), 'AN IMPRINT: the pages', 'a title in capitals')
+  assert.equal(
+    renamed("refuse('a card of negative extent')"),
+    "refuse('an imprint of negative extent')",
+  )
+  assert.equal(
+    renamed('/** what a\n *  pawn holds */'),
+    '/** what an\n *  avatar holds */',
+    'across a line of the comment',
+  )
+  // A word whose first sound stays keeps its article, a word ending in `a` is none, and a name of
+  // code that ends a line above a comment is no article.
+  assert.equal(renamed('// a screen probe'), '// a view probe')
+  assert.equal(renamed('// data pawn'), '// data avatar')
+  assert.equal(renamed('const x = a\n// pawn'), 'const x = a\n// avatar')
+})
+
 test("a folder moved among the GPU proofs takes their folders' kebab name", () => {
   // The proofs' convention (`bench/dawn/proofs.test.ts`): `tests/gpu/<area>/`, the area in kebab
   // case.
