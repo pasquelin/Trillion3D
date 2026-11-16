@@ -39,7 +39,7 @@ fn oitSceneDepth(pixel:vec2u)->f32{return textureLoad(oitDepth,vec2i(pixel),0);}
 )
 
 /**
- * @internal THE FRAGMENTS OF A PIXEL, PACKED (`oitLayout.ts` says where they lie): a fragment is its light (the colour it adds, already weighed by
+ * THE FRAGMENTS OF A PIXEL, PACKED (`oitLayout.ts` says where they lie): a fragment is its light (the colour it adds, already weighed by
  * its opacity), its transmittance (what it lets through, per channel) and its depth. The depth is the float's own bits; the two colours are
  * the engine's 11-11-10 word (`packLight`), which keeps the light of a layer to a few percent and costs one word each. `oitClean` is the
  * one hold the packing takes a light by: no NaN, from 0 to what a kept sample holds.
@@ -83,7 +83,7 @@ fn oitHidden(last:OitFrag,depth:f32,threshold:f32)->bool{return depth>last.depth
 )
 
 /** The parameters' struct and the address helpers both programs read the buffer by; each declares `oitParams`. */
-/** @internal Read by the combination's text (`oitCombineWgsl.ts`). */
+/** Read by the combination's text (`oitCombineWgsl.ts`). */
 export const OIT_ADDRESS_WGSL = wgslBlock(
   'OIT_ADDRESS_WGSL',
   [OIT_PACK_WGSL],

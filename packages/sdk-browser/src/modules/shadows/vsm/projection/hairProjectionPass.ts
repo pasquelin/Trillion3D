@@ -68,7 +68,7 @@ const masksFit = (
   (!sunLayers || (!!masks.suns && masks.sunLayers === sunLayers)) &&
   (!format || (!!masks.locals && masks.localFormat === format))
 
-/** @internal The masks of a set and the groups of the passes, kept on the set (`HAIR_STATES`). */
+/** The masks of a set and the groups of the passes, kept on the set (`HAIR_STATES`). */
 export interface HairProjectionHeld {
   masks?: VsmHairMasks & HeldSet
   suns: HeldGroup
