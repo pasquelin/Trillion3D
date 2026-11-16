@@ -4,8 +4,9 @@
 // before the layers drawn over it (`inTransparents`) —, the draws they encode counted with the
 // transparents', the surface they shaded handed to what the image held back for it (`showWater`),
 // and their own programs asked for the image that binds them, as the pass slots call them once the
-// family arrived (`frame/slots/run.ts`). What the frame reads of the water while this is absent —
-// its row, its predicates, the blend program's water stage — is its door's (`../engine.ts`).
+// family arrived (`frame/slots/run.ts`), and what they hold given back at the module's stop. What
+// the frame reads of the water while this is absent — its row, its predicates, the blend program's
+// water stage — is its door's (`../engine.ts`).
 import type { PassSlotCode } from '../../../frame/slots/passSlot.ts'
 import { heldDirectLightResources } from '../../../frame/prepare/contractLight.ts'
 import { countBlendDraws } from '../../../blend/draw.ts'
@@ -14,6 +15,7 @@ import { startWaterWaved } from './waterFrame.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { waterTargetsOf, waterWanted } from '../waterTargets.ts'
 import { showWater } from '../waterShown.ts'
+import { releaseWater } from './waterRelease.ts'
 
 export const passSlot: PassSlotCode = {
   encode(rt, point, { device, encoder }) {
@@ -36,4 +38,8 @@ export const passSlot: PassSlotCode = {
     if (!rt.vis.blendPipelines?.water || !waterWanted(rt)) return
     if (waterScenePipelines(device).ask()) startWaterWaved(rt, device)
   },
+  // The module stopped, or the session closing: all the passes hold of the session given back
+  // (`releaseWater`). A view keeps no share of its own but the field shadow's mask, which the
+  // cascade gives back with the view.
+  release: releaseWater,
 }
