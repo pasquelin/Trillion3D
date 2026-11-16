@@ -21,6 +21,7 @@ import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
 import { createExplorerRuleApi } from '../../api/ruleApi.ts'
+import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 /** The volume's own compute pass as the kit's device records it (`TRANSLUCENCY_VOLUME_PASS`). */
 const VOLUME_COMMAND = 'compute Trillion3D translucency volume'
@@ -32,11 +33,13 @@ const heldLabel = (label: string | undefined) =>
 
 /** The session of the grid's pane scene (or of the same scene without its pane, `pane` false),
  *  opened with `settings` and `context` over its own (a world's word on the module), not
- *  prepared. */
+ *  prepared; its device's compiles land a task after they are asked where `later`, as a browser's
+ *  do (`gateCompiles`, `auto`), at the call else, as a software adapter's. */
 export function volumeSession(
   settings: Record<string, unknown> = {},
   pane = true,
   context: Partial<EngineContext> = {},
+  later = false,
 ) {
   installGpuGlobals()
   const members = [MEMBERS.floor(), MEMBERS.caster()]
@@ -44,6 +47,7 @@ export function volumeSession(
   const scene = gridScene(members)
   const device = gridDevice(scene),
     { gpu } = device
+  if (later) gateCompiles(gpu.device, { auto: true })
   const lights = createSceneLightStore()
   lights.add(SUN)
   const made = trackSettings({
