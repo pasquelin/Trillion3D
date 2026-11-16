@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { fourRooksJitter } from '../../../../math/src/wgsl/sampling.ts'
 import { HIZ_OPAQUE_LAYER } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { LOBES_DECODE_WGSL } from '../direct/lobesWgsl.ts'
-import { lobeRoughness } from '../lobeAxisWgsl.ts'
+import { LOBE_AXIS_WGSL, lobeRoughness } from '../lobeAxisWgsl.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
 import { REFLECTION_TRACE_BINDINGS as B } from './trace/traceBindings.ts'
 import { REFLECTION_GROUP, reflectionBindingsWgsl, reflectionFrontWgsl } from './viewLayout.ts'
@@ -29,16 +29,12 @@ import { REFLECTION_RAY_FORMAT } from './grids.ts'
  * kernel after it reads, the resolve sampled (`surfaceRaysRead`): the depth of the picked pixel, negative where the texel casts no ray
  * (`reflectionRayTraces`), and the ray's direction and its cone angle, the inverse of its pdf, negative for a pixel of a first-person
  * object (`reflectionRayAt`, `reflectionRayStored`, `reflectionPdfOfCone`).
- * `reflectingPixelAt`: the surface `layer` at pixel `coord` as every kernel opens it —
- * its point, unit normal, direction to the eye and roughness, its depth as the view stores it (`z`,
- * `surfaceDepthAt`), its surface flags (`flags`), and the lobe it traces (`topN`, `top`):
- * its clear coat's normal and roughness where it carries one, its own elsewhere, the top layer — the
- * sharpest lobe the pixel shows, the one a ray is worth spending on —,
- * its physical lobes decoded (`lobesAt`) where `flags` carry them, none elsewhere. `surfaceTopAt`: that
- * lobe alone, its normal and roughness, of a pixel no kernel opens whole — a neighbour whose ray it
- * reuses, its roughness biased as it is traced, which the temporal accumulation reads; `surfaceTopRawAt`, the same with the roughness
+ * `surfaceTopAt`: the lobe a pixel traces (`REFLECTING_PIXEL_WGSL`), its normal and roughness, of a pixel no kernel opens whole — a
+ * neighbour whose ray it reuses, its roughness biased as it is traced, which the temporal accumulation reads; `surfaceTopRawAt`, the same with the roughness
  * unbiased, whose normal the accumulation compares a mirror's neighbours' by. The roughness of the lobe traced (\`top\`, the second's \`w\`)
  * is biased toward a mirror by the setting (\`reflectionSmoothed\`); the base roughness \`rough\`, which the lights read, is not.
+ * Nothing here decodes a pixel's lobes, whose state the lighting's library holds (\`lobesAt\`, \`REFLECTING_PIXEL_WGSL\`): a module that
+ * reads the surface alone — a pixel's flags, coat and roughness (\`reflectionPixelTraces\`) — declares every name it uses without it.
  */
 export const REFLECTION_SURFACES_WGSL = wgslBlock(
   'REFLECTION_SURFACES_WGSL',
@@ -46,8 +42,7 @@ export const REFLECTION_SURFACES_WGSL = wgslBlock(
     reflectionFrontWgsl(REFLECTION_GROUP),
     reflectionBindingsWgsl(REFLECTION_GROUP),
     REFLECTION_CONSTANTS_WGSL,
-    LOBES_DECODE_WGSL,
-    lobeRoughness,
+    LOBE_AXIS_WGSL,
     fourRooksJitter,
   ],
   `@group(0) @binding(${B.flags}) var surfaceFlags:texture_2d<u32>;
@@ -139,7 +134,28 @@ fn reflectionRayDepth(g:vec2i)->f32{return bitcast<f32>(textureLoad(surfaceRaysR
 fn reflectionPdfOfCone(cone:f32)->f32{return 1.0/abs(cone);}
 /** Whether a texel whose picked pixel's depth is \`depth\` casts a ray this image: it does where the depth is positive. */
 fn reflectionRayTraces(depth:f32)->bool{return depth>0.0;}
-struct ReflectingPixel{P:vec3f,N:vec3f,V:vec3f,rough:f32,topN:vec3f,top:f32,z:f32,flags:u32,}
+/** A ray's origin and the normal of the lobe it traces, which the scene stage alone needs of its pixel: the point from the depth and the top lobe's normal, none of the
+ *  lobes decoded (\`lobesAt\`), the roughness or the eye. */
+struct ReflectingPoint{P:vec3f,topN:vec3f,topRough:f32,}
+fn reflectingPointAt(layer:u32,coord:vec2i)->ReflectingPoint{
+ let top=surfaceTopRawAt(coord,surfaceFlagsAt(coord));
+ return ReflectingPoint(surfacePointAt(layer,coord),top.xyz,reflectionSmoothed(top.a));
+}`,
+)
+
+/**
+ * THE REFLECTING PIXEL AS EVERY KERNEL OPENS IT (`reflectingPixelAt`): the surface `layer` at pixel `coord` — its point, unit normal,
+ * direction to the eye and roughness, its depth as the view stores it (`z`, `surfaceDepthAt`), its surface flags (`flags`), and the lobe
+ * it traces (`topN`, `top`): its clear coat's normal and roughness where it carries one, its own elsewhere, the top layer — the sharpest
+ * lobe the pixel shows, the one a ray is worth spending on —, its physical lobes decoded (`lobesAt`) where `flags` carry them, none
+ * elsewhere. The lobes' state and setters are the lighting's (`LOBES_LIGHTING_WGSL`), which a program that opens a pixel so lists: apart
+ * from the surface's reads (`REFLECTION_SURFACES_WGSL`), so that a module reading a pixel's flags alone never holds a decoding whose
+ * state it does not declare — the views of the reflections' state held `lobesAt` without its setters, a module the device refuses.
+ */
+export const REFLECTING_PIXEL_WGSL = wgslBlock(
+  'REFLECTING_PIXEL_WGSL',
+  [REFLECTION_SURFACES_WGSL, LOBES_DECODE_WGSL, lobeRoughness],
+  `struct ReflectingPixel{P:vec3f,N:vec3f,V:vec3f,rough:f32,topN:vec3f,top:f32,z:f32,flags:u32,}
 fn reflectingPixelAt(layer:u32,coord:vec2i,flags:u32)->ReflectingPixel{
  let z=surfaceDepthAt(layer,coord);
  let P=worldAt(vec2f(coord)+vec2f(0.5),z);
@@ -159,12 +175,5 @@ fn reflectingPixelAt(layer:u32,coord:vec2i,flags:u32)->ReflectingPixel{
   let coatFloor=lobeRoughness(lobes.coatRough);lobes.coatAlpha=coatFloor*coatFloor;
  }
  return ReflectingPixel(P,N,V,normal.a,top.xyz,top.w,z,flags);
-}
-/** A ray's origin and the normal of the lobe it traces, which the scene stage alone needs of its pixel: the point from the depth and the top lobe's normal, none of the
- *  lobes decoded (\`lobesAt\`), the roughness or the eye. */
-struct ReflectingPoint{P:vec3f,topN:vec3f,topRough:f32,}
-fn reflectingPointAt(layer:u32,coord:vec2i)->ReflectingPoint{
- let top=surfaceTopRawAt(coord,surfaceFlagsAt(coord));
- return ReflectingPoint(surfacePointAt(layer,coord),top.xyz,reflectionSmoothed(top.a));
 }`,
 )

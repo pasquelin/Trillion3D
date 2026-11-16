@@ -19,7 +19,7 @@ import {
   REFLECTION_TILES_WGSL,
   REFLECTION_TRACE_BINDINGS as B,
 } from './trace/traceBindings.ts'
-import { REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
+import { REFLECTING_PIXEL_WGSL, REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 
 /** The disc of the reuse (`reflectionReuseSeed`, `reflectionReuseTap`): the seed of a pixel and the `k`-th of `taps` points of its stratified disc, which the
@@ -139,7 +139,7 @@ export const REFLECTION_RESOLVE_WGSL = wgslBlock(
   [
     REFLECTION_LAYER_WGSL,
     REFLECTION_TILES_WGSL,
-    REFLECTION_SURFACES_WGSL,
+    REFLECTING_PIXEL_WGSL,
     REFLECTION_TEXEL_WGSL,
     REFLECTION_PIXEL_TRACES_WGSL,
     REFLECTION_REUSE_WGSL,
