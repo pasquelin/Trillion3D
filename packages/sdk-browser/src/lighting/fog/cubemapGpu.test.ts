@@ -5,7 +5,9 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
 import { resolveFogCubemap } from '../../../../sdk-core/src/scene/core/fogCubemap.ts'
-import { createFogCubemap } from './cubemapGpu.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
+import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
+import { createFogCubemap, fogCubemapView } from './cubemapGpu.ts'
 
 /** The half floats a write of the queue holds. */
 const halves = (data: ArrayBufferView) =>
@@ -45,8 +47,7 @@ test('the cubemap’s texture: its sharpest level and its smallest written, the 
     assert.equal(faceOf(write), face)
     assert.deepEqual(halves(write.data), rgba(face + 0.15, 0.5, 2))
   })
-  made.destroy()
-  assert.ok(gpu.destroyed.includes(texture))
+  assert.equal(made.texture, texture, 'the texture given back, retired alone (`fogCubemapView`)')
 })
 
 test('the cubemap’s texels past what a half float holds are held to it, never an infinity', () => {
@@ -55,4 +56,19 @@ test('the cubemap’s texels past what a half float holds are held to it, never 
   createFogCubemap(gpu.device, resolveFogCubemap({ size: 1, texels }))
   const [first] = gpu.textureWrites
   assert.deepEqual(halves(first.data).slice(0, 3), Array(3).fill(toHalf(65504)))
+})
+
+test("a cubemap the fog no longer holds is retired with its texture's bytes, given back to the budget at once", () => {
+  const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 10_000 })
+  const held = {}
+  const texels = new Float32Array(6 * 3).fill(1)
+  fogCubemapView(device, held, resolveFogCubemap({ size: 1, texels }))
+  const live = ledger.bytes
+  assert.ok(live > 0, 'its texture counted live')
+  const image = openEncoder(device, () => device.createCommandEncoder())
+  fogCubemapView(device, held, undefined)
+  assert.deepEqual([ledger.bytes, ledger.room], [live, 10_000], 'live, its bytes given back')
+  destroyRetired(device, image)
+  assert.deepEqual([ledger.bytes, ledger.room], [0, 10_000], 'given back once')
 })

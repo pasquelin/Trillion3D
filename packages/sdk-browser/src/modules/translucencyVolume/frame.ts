@@ -160,7 +160,8 @@ function withVolume<T>(
 ) {
   const { gpu, lights } = rt
   const settings = settingsOf(rt)
-  if (!made(rt, settings)) return void (gpu.translucencyVolume && disposeTranslucencyVolume(gpu))
+  if (!made(rt, settings))
+    return void (gpu.translucencyVolume && disposeTranslucencyVolume(gpu, device))
   const held = (gpu.translucencyVolume ??= newState())
   start(rt, device, held, settings)
   const volume = held.gpu!

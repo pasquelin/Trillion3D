@@ -104,9 +104,9 @@ export function disposeViewPasses(gpu: WebgpuView['gpu'], device: GPUDevice | un
   // The table of the translucent object shadows its blends read, light profiles and all: a view let go
   // draws no blend again (a parked one keeps it, its return draws from it).
   releaseObjectShadowRead(gpu)
-  disposeFogVolume(gpu)
-  disposeFogSeparate(gpu)
-  disposeTranslucencyVolume(gpu)
+  disposeFogVolume(gpu, device)
+  disposeFogSeparate(gpu, device)
+  disposeTranslucencyVolume(gpu, device)
   disposeTranslucencyGi(gpu, device)
   disposeLocalFog(gpu, device)
   disposeLightShafts(gpu)
