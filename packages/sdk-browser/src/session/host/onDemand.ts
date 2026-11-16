@@ -3,6 +3,7 @@ import { HTTP_ATTEMPTS, pause } from '../../geometry/cluster/checked.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { FAMILY_LOAD_FAILED_ID } from './familyLoadFailedId.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
+import { later } from '../../frame/scheduling.ts'
 
 /** The refusal of a family's round: every attempt failed, the last `cause` kept. */
 const loadRefused = (family: string, cause: unknown) =>
@@ -19,15 +20,37 @@ const pauseLeft = (refusedAt: number) => RETRY_AFTER_CAP_MS - msSince(refusedAt)
 /** Who waits for a family's module (`waitArrival`): each holder held weakly, with what tells it — a
  *  function of the holder that captures none of it —, so a holder let go leaves a dead reference
  *  alone, dropped as another is added and at each round; told, then forgotten, at the round that
- *  brings the module. */
+ *  brings the module; told too at the end of each refused round's pause where it asks it
+ *  (`paused`), and kept waiting. */
 function arrivalWaiters<M>() {
-  let waiting: { holder: WeakRef<object>; tell(holder: object, module: M): void }[] = []
+  type Waiter = {
+    holder: WeakRef<object>
+    tell(holder: object, module: M): void
+    paused?(holder: object): void
+  }
+  let waiting: Waiter[] = []
   const prune = () => void (waiting = waiting.filter(({ holder }) => holder.deref()))
   return {
     prune,
-    add<H extends object>(holder: H, tell: (holder: H, module: M) => void) {
+    add<H extends object>(
+      holder: H,
+      tell: (holder: H, module: M) => void,
+      paused?: (holder: H) => void,
+    ) {
       prune()
-      waiting.push({ holder: new WeakRef(holder), tell: tell as (held: object, module: M) => void })
+      waiting.push({
+        holder: new WeakRef(holder),
+        tell: tell as Waiter['tell'],
+        paused: paused as Waiter['paused'],
+      })
+    },
+    /** A refused round's pause ended: each holder that asks it told (`paused`), kept waiting. */
+    pauseEnded() {
+      prune()
+      for (const { holder, paused } of waiting) {
+        const held = holder.deref()
+        if (held && paused) paused(held)
+      }
     },
     tell(module: M) {
       const told = waiting
@@ -91,6 +114,9 @@ export function onDemand<M>(
     refusedAt = cpuNow()
     refusal = loadRefused(family, cause)
     loading = undefined // the next ask tries again
+    // Its pause's end told to who waits for it (`waitArrival`'s `paused`): a view at rest asks the
+    // next round.
+    later(() => waiters.pauseEnded(), RETRY_AFTER_CAP_MS)
     refused(refusal)
   }
   const start = () => (loading ??= round())
@@ -103,9 +129,14 @@ export function onDemand<M>(
     /** The module once it arrived, `undefined` before: no import started. */
     held: (): M | undefined => module,
     /** `tell(holder, module)` once the module arrives, whichever round brings it — at once where it
-     *  has —, `holder` held weakly (`arrivalWaiters`); starts no import. */
-    waitArrival<H extends object>(holder: H, tell: (holder: H, module: M) => void) {
-      if (module === undefined) waiters.add(holder, tell)
+     *  has —, and `paused(holder)` at the end of each refused round's pause before, `holder` held
+     *  weakly (`arrivalWaiters`); starts no import. */
+    waitArrival<H extends object>(
+      holder: H,
+      tell: (holder: H, module: M) => void,
+      paused?: (holder: H) => void,
+    ) {
+      if (module === undefined) waiters.add(holder, tell, paused)
       else tell(holder, module)
     },
     /** Whether its last round was refused and the pause before the next still runs: no wait is owed. */

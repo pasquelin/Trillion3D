@@ -7,7 +7,6 @@
 // that drew none while it is absent.
 import { families, familiesArriving } from '../../session/host/families.ts'
 import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { destroyRetired, runAll } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -17,6 +16,7 @@ import type { EveryImageTerm, UnsettledReason } from '../../diagnostic/why/names
 import { frameRecord } from '../frameRecord.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import { PASS_SLOTS } from './table.ts'
+import { arrivalTelling } from './arrivalTelling.ts'
 import type {
   PassFrame,
   PassPoint,
@@ -71,22 +71,10 @@ export function encodePoint(
   }
 }
 
-/** The runtimes that will be told of each row's code's arrival, by the row's rank: one telling a
- *  runtime, whatever asks it after. */
-const awaiting = PASS_SLOTS.map(() => new WeakSet<WebgpuPagesRuntime>())
-
-/** What tells a runtime its row's code arrived: its resources move, so a view at rest draws again,
- *  the row taken in (`CAUSE.programLanded`). Captures nothing: the family holds the runtime weakly. */
-const tellLanded = (rt: WebgpuPagesRuntime) => rt.run.gate.resourcesChanged(CAUSE.programLanded)
-
-/** `rt` told once the code of the row of rank `at` arrives, whichever round brings it — its own, a
- *  capture's, another runtime's —: the family keeps it among those waiting, weakly, so a session
- *  closed before the code arrives leaves nothing (`onDemand`'s `waitArrival`). */
-function tellArrival(rt: WebgpuPagesRuntime, at: number) {
-  if (awaiting[at].has(rt)) return
-  awaiting[at].add(rt)
-  families[PASS_SLOTS[at].family].waitArrival(rt, tellLanded)
-}
+/** Each row's telling of its code's arrival, by the row's rank (`arrivalTelling`): a runtime told
+ *  once the code arrives, whichever round brings it — its own, a capture's, another runtime's —, and
+ *  at the end of each refused round's pause before, so a view at rest asks the next. */
+const telling = PASS_SLOTS.map(() => arrivalTelling())
 
 /** The programs the next image binds of each row whose code arrived, asked by that code
  *  (`PassSlotCode.ask`): at each frame's entry (`askPassSlots`), and once more at the preparation's
@@ -114,9 +102,10 @@ export function askSlotPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * preparation no frame waits for a code: the image draws on without the row, the round tracked as a
  * program swapped in (`trackSwapped`), which a page's read waits for (`swapsSettled`, a flush, a
  * capture's landings) so the image it reads is drawn with the row, and the code's arrival, whichever
- * round brings it, moves the view's resources (`tellArrival`), so the frame after it takes the row
+ * round brings it, moves the view's resources (`telling`), so the frame after it takes the row
  * in; a round refused is told once per round, and while its pause runs (`resting`) no round is asked
- * and nothing waits for it; the first entry after the pause asks the next round (`onDemand.ts`). The
+ * and nothing waits for it; its end moves them too, and the first entry after it asks the next round
+ * (`onDemand.ts`). The
  * last ask of a frame's entry (`askFramePipelines`).
  */
 export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) {
@@ -125,7 +114,7 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
     const slot = PASS_SLOTS[at]
     if (!wantedAbsent(slot, rt)) continue
     const family = families[slot.family]
-    if (!preparing) tellArrival(rt, at)
+    if (!preparing) telling[at](rt, family)
     // Refused within its pause: no round asked, nothing waits; the first ask after it starts one.
     if (family.resting()) continue
     family.get()
