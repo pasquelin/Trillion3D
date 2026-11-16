@@ -1,7 +1,8 @@
 // The water's programs are asked (`passSlot.ask`) in the lit variant of the session's own lights' key,
-// resolved at the ask (`directLightResources`): the key the frame holds shared (`heldDirectLightResources`)
-// is the last image's, any session's, and the preparation asks before this session resolved any — a
-// variant asked on it would be compiled for nothing, the preparation waiting on it.
+// read pure at the ask (`pickKeyOf`), the one its image draws with (`directLightResources`): the key
+// the frame holds shared (`heldDirectLightResources`) is the last image's, any session's, and the
+// preparation asks before this session resolved any — a variant asked on it would be compiled for
+// nothing, the preparation waiting on it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { servedFamily } from '../../../frame/slots/passSlot.fixture.ts'

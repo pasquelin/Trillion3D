@@ -21,10 +21,12 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 /** What a program's landing tells: the count of the times the view was drawn again. */
 const landings = { told: 0, resourcesChanged: () => void landings.told++ }
 
-/** A runtime whose programs cut water, its scene holding `items` water items, its setting `waveOps`. */
+/** A runtime whose programs cut water, its scene holding `items` water items, its setting `waveOps`;
+ *  no light declared, the image unlit: the lights' key its code asks the programs on (`pickKeyOf`). */
 const waterRt = (waveOps: boolean, items = 1, lit = { programs: [] }) =>
   ({
     run: { gate: landings },
+    lights: { store: { unlit: true } },
     // The blend program's water pipelines, none of them: the set is the passes' own; `lit`, its lit
     // variant's the passes bind (`litBlendPipelines`), the base's unless the test gives its own.
     vis: { blendPipelines: { water: { programs: [] }, lit: () => ({ water: lit }) } },
