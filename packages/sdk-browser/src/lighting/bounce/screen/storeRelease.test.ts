@@ -1,5 +1,4 @@
-// The bounce's stop gives back the meshes' grid the screen probes culled through
-// (`ScreenProbeStore.release`): the grid's buffers are retired each with its own bytes by the grid's
+// The bounce's stop gives back the meshes' grid its probes culled through (the store's `release`): the grid's buffers are retired each with its own bytes by the grid's
 // own dispose (`viewResources`), the one owner of them, and destroyed once the image that may name
 // them is submitted.
 import test from 'node:test'
