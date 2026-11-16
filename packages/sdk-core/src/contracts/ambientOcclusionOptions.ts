@@ -37,10 +37,15 @@ import {
  * and the two never meet, unless `ambientOcclusionWithViewProbes` is on and that occlusion is off, when it
  * occludes the probes' light and nothing else (`ambientOcclusionMode`).
  *
- * Run-time settings, as `./settingRules.ts`
+ * The four settings the quality levels write (the resolutions, the ceiling, the climb and the radius
+ * scale) default to the row of the top level, `max`, which then writes nothing.
+ *
+ * Lengths are in metres; a setting that is a share of the depth (the bias) or of the image keeps its
+ * own number. Run-time settings, as `./settingRules.ts`
  * says: read again at each image, never written in a manifest.
  */
 
+/** One metre is this many centimetres. */
 const CM = CENTIMETRES_PER_METRE
 
 /**
@@ -166,7 +171,9 @@ export type AmbientOcclusionOptions = SettingOptions<typeof AMBIENT_OCCLUSION_RU
 export type AmbientOcclusionValues = SettingValues<typeof AMBIENT_OCCLUSION_RULES>
 
 /**
- * `smooth` searches none (no occlusion), `balanced` and `fine` follow the quality at the
+ * What each quality level below the top writes: the resolutions, the ceiling of the quality, how fast
+ * the samples climb the depth pyramid and the scale of the radius. `smooth` searches none (no
+ * occlusion), `balanced` and `fine` follow the quality at the
  * larger radius; `max` writes nothing, the defaults (`runtime/qualityLevels.ts`); `cinematic` writes
  * its fifth row, the defaults again with the horizon search's four directions.
  */
@@ -257,6 +264,13 @@ const ambientOcclusionLevels = (levels: number, quality: number, compute: boolea
 const ambientOcclusionShaderQuality = (quality: number) =>
   +(quality > 75) + +(quality > 55) + +(quality > 25) + +(quality > 5)
 
+/**
+ * The numbers the passes run on, from the settings: the radius scaled and in centimetres, the quality
+ * the ceiling leaves, the resolutions and the samples it picks, and whether anything draws — on, with an
+ * intensity, a radius of at least a tenth of a centimetre and a resolution to search; the other
+ * clauses (a sky light, reflections, the base pass's share) all hold in every view this engine
+ * draws, so none is read.
+ */
 export function resolveAmbientOcclusion(values: AmbientOcclusionValues): AmbientOcclusionSettings {
   const quality = ambientOcclusionQuality(
     values.ambientOcclusionQuality,
