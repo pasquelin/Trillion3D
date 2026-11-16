@@ -1,4 +1,5 @@
 import { disposePlanarReflections } from '../render/encodePlanarReflection.ts'
+import { disposeReflectionCaptures } from '../render/encodeReflectionCapture.ts'
 import { disposeTiming } from '../prepare/timing.ts'
 import { disposeSkyMeshes } from '../render/encodeSkyMeshes.ts'
 import { disposeCustomDepth } from '../render/encodeCustomDepth.ts'
@@ -393,6 +394,7 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
     disposeLightGridDebug,
     disposeTranslucencyVolumeDebug,
     releaseAmbientCubemap,
+    disposeReflectionCaptures,
     releaseLightShapes,
     ({ run }) => releaseToonTables(run),
     ({ lights }) => (lights.buffer?.destroy(), (lights.buffer = undefined)),
