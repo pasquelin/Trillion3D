@@ -7,7 +7,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
-import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { SHADOWS_SLOT, shadowsAhead } from './engine.ts'
 
 /** A runtime as the row reads it: the session's shadow quality and the view's diagnostic mode. */
@@ -70,9 +71,14 @@ test('a session whose lights take no shadow fetches nothing and draws its lights
   const session = litSession({ shadowQuality: 0 } as Partial<EngineContext>)
   try {
     await session.backend.prepare()
-    await draw(session.backend, 2)
+    // Rendered one by one: each render draws its image, none held; a flush may draw more of its own.
+    for (let image = 0; image < 2; image++) {
+      const drawn = session.drawnImages()
+      session.backend.render(cameraAt(image * 0.02, 5))
+      assert.equal(session.drawnImages(), drawn + 1, 'every image drawn')
+    }
+    await session.backend.flush()
     assert.equal(served.asked(), 0, 'no code fetched')
-    assert.equal(session.drawnImages(), 2, 'every image drawn')
     const { store } = session.rt.lights
     for (let slot = 0; slot < store.count; slot++) assert.equal(store.sliceOf(slot), -1)
   } finally {
