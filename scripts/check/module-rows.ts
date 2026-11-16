@@ -1,0 +1,184 @@
+// The table of the engine modules whose work border `check-module-borders.ts` reads (#1527): each
+// module's name, its folders and whether it is held to its border now. The doors themselves, who may
+// import each and what crosses a border, are `module-doors.ts`', which re-exports this table.
+
+/** A module whose border is read: its name, its folders, each ending in `/`, and whether it is
+ *  held to it now — a crossing fails the check — or its crossings are counted and not failed on,
+ *  until they are gone, never with a list of debts beside it. */
+export interface BorderedModule {
+  readonly name: string
+  readonly folders: readonly string[]
+  readonly held: boolean
+}
+
+/**
+ * The modules whose border is read, every one through the same doors (`DOORS`). The physics' trees
+ * are where they stand today, beside its descriptor's folder: once they move, every module's
+ * folders are `modules/<name>/` in both packages, `sdk-browser/src` and `sdk-core/src`, and this
+ * table is read from those folders' names. The sky is not read yet.
+ */
+export const MODULES = [
+  {
+    name: 'stats',
+    folders: ['packages/sdk-browser/src/modules/stats/', 'packages/sdk-core/src/modules/stats/'],
+    held: true,
+  },
+  {
+    name: 'physics',
+    folders: [
+      'packages/sdk-browser/src/physics/',
+      'packages/sdk-core/src/physics/',
+      'packages/sdk-core/src/modules/physics/',
+    ],
+    held: true,
+  },
+  {
+    name: 'terrain',
+    folders: [
+      'packages/sdk-browser/src/modules/terrain/',
+      'packages/sdk-core/src/modules/terrain/',
+    ],
+    held: true,
+  },
+  {
+    name: 'particles',
+    folders: [
+      'packages/sdk-browser/src/modules/particles/',
+      'packages/sdk-core/src/modules/particles/',
+    ],
+    held: true,
+  },
+  {
+    name: 'audio',
+    folders: ['packages/sdk-browser/src/modules/audio/', 'packages/sdk-core/src/modules/audio/'],
+    held: true,
+  },
+  {
+    name: 'effects',
+    folders: [
+      'packages/sdk-browser/src/modules/effects/',
+      'packages/sdk-core/src/modules/effects/',
+    ],
+    held: true,
+  },
+  // The animation's trees stand where they are, named in place: the clips and mixers, the graph
+  // and the rich update in the core's `world/animation/`, the sequencer and the cine camera, their
+  // code chunks in the browser, and the module's own folders.
+  {
+    name: 'animation',
+    folders: [
+      'packages/sdk-browser/src/animation/',
+      'packages/sdk-browser/src/cinematics/',
+      'packages/sdk-browser/src/modules/animation/',
+      'packages/sdk-core/src/modules/animation/',
+      'packages/sdk-core/src/world/animation/',
+      'packages/sdk-core/src/world/camera/cine/',
+      'packages/sdk-core/src/world/sequence/',
+    ],
+    held: true,
+  },
+  {
+    name: 'benchmark',
+    folders: [
+      'packages/sdk-browser/src/modules/benchmark/',
+      'packages/sdk-core/src/modules/benchmark/',
+    ],
+    held: true,
+  },
+  {
+    name: 'guides',
+    folders: ['packages/sdk-browser/src/modules/guides/', 'packages/sdk-core/src/modules/guides/'],
+    held: true,
+  },
+  // The ambient occlusion, a drawing module behind the renderer's pass slots (`frame/slots/`): its
+  // code the `ambientOcclusion` family, its door the slots' row.
+  {
+    name: 'ambientOcclusion',
+    folders: ['packages/sdk-browser/src/modules/ambientOcclusion/'],
+    held: true,
+  },
+  // The single-layer water, a drawing module behind the renderer's pass slots too: its code the
+  // `water` family (`passes/`), its doors what the renderer reads of it and the world's word on its
+  // images (`world/`).
+  {
+    name: 'water',
+    folders: ['packages/sdk-browser/src/modules/water/', 'packages/sdk-core/src/modules/water/'],
+    held: true,
+  },
+  // The path tracing, a drawing module behind the renderer's pass slots too: its code the
+  // `pathTracing` family, its doors the slots' row and the world's word on its views.
+  {
+    name: 'pathTracing',
+    folders: [
+      'packages/sdk-browser/src/modules/pathTracing/',
+      'packages/sdk-core/src/modules/pathTracing/',
+    ],
+    held: true,
+  },
+  // The heterogeneous volumes, behind the renderer's pass slots too: their code the `volumes`
+  // family; their doors the slots' row with the read side the renderer binds, the world's word on
+  // them (`world/`) and a session's reader of their file (`file/`).
+  {
+    name: 'volumes',
+    folders: ['packages/sdk-browser/src/modules/volumes/', 'packages/sdk-core/src/modules/volumes/'],
+    held: true,
+  },
+  // The decals, behind the renderer's pass slots too: their code the `decals` family; their doors
+  // the slots' row and the world's word on them and its life (`world/`).
+  {
+    name: 'decals',
+    folders: ['packages/sdk-browser/src/modules/decals/', 'packages/sdk-core/src/modules/decals/'],
+    held: true,
+  },
+  // The subsurface scattering, behind the renderer's pass slots too: its code the `subsurface`
+  // family; its doors the slots' row and the world's word on it (`world/`).
+  {
+    name: 'subsurface',
+    folders: [
+      'packages/sdk-browser/src/modules/subsurface/',
+      'packages/sdk-core/src/modules/subsurface/',
+    ],
+    held: true,
+  },
+  // The sampled lighting, behind the renderer's pass slots too: its code the `sampledLights`
+  // family; its doors the slots' row with the read side the renderer reads, and the world's word
+  // on it (`world/`).
+  {
+    name: 'sampledLights',
+    folders: [
+      'packages/sdk-browser/src/modules/sampledLights/',
+      'packages/sdk-core/src/modules/sampledLights/',
+    ],
+    held: true,
+  },
+  // The browser compiler, its folder named in place: the native build writes its WebAssembly there
+  // (`build-compiler-wasm.ts`) and other repositories' scripts read it there. Its code is the
+  // `browserCompiler` family and its two workers' entries; its doors hold the page's names, the
+  // gate of a ragdoll's fit and a world of its own modules for tests.
+  {
+    name: 'compiler',
+    folders: ['packages/sdk-browser/src/compiler/', 'packages/sdk-core/src/modules/compiler/'],
+    held: true,
+  },
+  // The GPU deformation — skinned, morphed, wave-carried and soft geometry —: its code the
+  // `deformation` family; its doors the renderer's (`engine.ts`), the core's pass labels
+  // (`labels/`), the soft bodies' source (`soft/`) and the world's word on its sessions (`world/`).
+  {
+    name: 'deformation',
+    folders: [
+      'packages/sdk-browser/src/modules/deformation/',
+      'packages/sdk-core/src/modules/deformation/',
+    ],
+    held: true,
+  },
+  // The hair strands — grooms drawn strand by strand —, their folders named in place until their
+  // descriptor comes: the passes in the browser, their file's reader in the core. Their doors the
+  // renderer's (`engine.ts`), the passes' that read a drawn view (`view/`) and its words
+  // (`visibility/`), a session's reader of their file (`file/`), the ambient occlusion's pass over
+  // them (`skyAo/`) and the instruments' debug lines (`debugLines/`).
+  {
+    name: 'hair',
+    folders: ['packages/sdk-browser/src/hair/', 'packages/sdk-core/src/hair/'],
+    held: true,
+  },
+] as const satisfies readonly BorderedModule[]
