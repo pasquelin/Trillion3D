@@ -88,7 +88,8 @@ export const shadowLightSettingOf = (kind: number): HeterogeneousVolumeField =>
         : 'heterogeneousVolumesShadowsLightRect'
 
 /** The lights of the store that cast a shadow into the fog (the kernel skips the others): a directional light does by default. `kinds` says which kinds of
- *  light may cast a volumetric shadow (`SupportsShadowForLightType`, the `LIGHT_KIND` of the light). */
+ *  light may cast a volumetric shadow (`SupportsShadowForLightType`, the `LIGHT_KIND` of the light). Written into `out` by index, its records rewritten
+ *  and the list cut to their count only where it changed: a frame that holds it makes nothing. */
 export function shadowLightsOf(
   store: {
     readonly count: number
@@ -98,22 +99,38 @@ export function shadowLightsOf(
     light(id: string): { castsShadow?: boolean; shadowsFog?: boolean } | undefined
   },
   kinds: (kind: number) => boolean = () => true,
+  out: ShadowLight[] = [],
 ): ShadowLight[] {
-  const lights: ShadowLight[] = []
+  let count = 0
   for (let rank = 0; rank < store.count; rank++) {
     const directional = store.kindOf(rank) === LIGHT_KIND.directional
     const record = store.light(store.ids[rank])
     const slice = store.sliceOf(rank)
     if (
-      slice >= 0 &&
-      kinds(store.kindOf(rank)) &&
-      record?.castsShadow &&
-      (record.shadowsFog ?? directional)
+      !(
+        slice >= 0 &&
+        kinds(store.kindOf(rank)) &&
+        record?.castsShadow &&
+        (record.shadowsFog ?? directional)
+      )
     )
-      lights.push({ rank, slice, directional, faces: beerFacesOf(directional) })
+      continue
+    const faces = beerFacesOf(directional)
+    const light = out[count] as Mutable<ShadowLight> | undefined
+    if (light) {
+      light.rank = rank
+      light.slice = slice
+      light.directional = directional
+      light.faces = faces
+    } else out[count] = { rank, slice, directional, faces }
+    count++
   }
-  return lights
+  if (out.length !== count) out.length = count
+  return out
 }
+
+/** A light record as its list writes it again (`shadowLightsOf`). */
+type Mutable<T> = { -readonly [K in keyof T]: T[K] }
 
 /** What a build of one volume binds for the map of a light. */
 export interface BeerBind {

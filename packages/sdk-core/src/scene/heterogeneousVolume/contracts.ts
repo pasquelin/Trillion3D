@@ -163,15 +163,20 @@ export function resolveHeterogeneousVolume(
 
 /** The corners of a volume of `resolution` voxels in its own space: its lowest corner at the origin,
  *  or centred on it where it pivots at its centroid (`UHeterogeneousVolumeComponent::CalcBounds`,
- *  `HeterogeneousVolumeComponent.cpp:371-386`). */
+ *  `HeterogeneousVolumeComponent.cpp:371-386`). Written into `out`, which a frame may hold. */
 export function heterogeneousVolumeBounds(
   resolution: Vec3,
   pivotAtCentroid: boolean,
+  out: { min: [number, number, number]; max: [number, number, number] } = {
+    min: [0, 0, 0],
+    max: [0, 0, 0],
+  },
 ): { min: Vec3; max: Vec3 } {
-  const half = resolution.map((side) => side * 0.5) as unknown as Vec3
-  const centre = pivotAtCentroid ? [0, 0, 0] : half
-  return {
-    min: [centre[0] - half[0], centre[1] - half[1], centre[2] - half[2]],
-    max: [centre[0] + half[0], centre[1] + half[1], centre[2] + half[2]],
+  for (let k = 0; k < 3; k++) {
+    const half = resolution[k] * 0.5,
+      centre = pivotAtCentroid ? 0 : half
+    out.min[k] = centre - half
+    out.max[k] = centre + half
   }
+  return out
 }

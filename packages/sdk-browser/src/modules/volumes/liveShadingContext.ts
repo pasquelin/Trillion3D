@@ -21,15 +21,17 @@ import { vsmOrStandIns } from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
 import { publishHeterogeneousCamera } from './cameraMap.ts'
 import { createVolumeImage, downsampledSize } from './liveShadingGpu.ts'
 import { beerFormatOf } from './beerShadowMapGpu.ts'
+import { calcLod, type LodBounds } from './volumeLod.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { gridDebugModeOf, usesVoxelGrids } from './voxelGridSettings.ts'
 import { storageBuffersOf } from './liveShadingResources.ts'
-import { shadowSetup } from './liveShadingShadows.ts'
+import { shadowSetup, type ShadowSetup } from './liveShadingShadows.ts'
 import {
   type State,
   ensureStandIns,
   compiledOf,
   dropHeld,
-  type placementOf,
+  type Placement,
   placeVolumes,
   playbackSeconds,
   bufferOf,
@@ -88,8 +90,8 @@ export interface FrameContext {
   readonly vsm: ReturnType<typeof vsmOrStandIns>
   readonly velocity: ReturnType<typeof velocityTargetOf>
   readonly taaStand: GPUBuffer
-  readonly shadow: ReturnType<typeof shadowSetup>
-  readonly placed: ReturnType<typeof placementOf>[]
+  readonly shadow: ShadowSetup
+  readonly placed: Placement[]
   readonly holdoutTarget: ReturnType<typeof volumeHoldoutOf>
   readonly useExistence: boolean
   readonly cameraMaps: [GPUTexture, GPUTexture] | undefined
@@ -103,7 +105,7 @@ const drawnVolumes = (rt: WebgpuPagesRuntime) =>
   volumesDrawn(rt) ? rt.context.sceneHeterogeneousVolumes : undefined
 
 /** The state of the runtime for this image, none (and everything let go) where the scene has no volume, its module is off or the settings turn them off, or while the sparse
- *  volumes' file is read. */
+ *  volumes' file is read: its scene's part holds the volumes read then (`SceneState.sparse`). */
 function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
   const { gpu } = rt
   // The camera map is the image's own: made again by the image, or none.
@@ -111,8 +113,7 @@ function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
   let found = states.get(viewKey(gpu))
   // Every image of every view ticks the keeping delay of a scene part no view holds any more, whichever way its last holder left.
   dropIdleScene(rt)
-  const store = drawnVolumes(rt)
-  if (!store) {
+  if (!drawnVolumes(rt)) {
     // The scene's part is freed with the last view that held it, not by the first that turns the volumes off.
     releaseViewVolumes(gpu)
     return undefined
@@ -136,6 +137,7 @@ function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
     maps: [],
     animated: 0,
     released: 0,
+    placed: [],
   }
   states.set(viewKey(gpu), held)
   scene.holders.add(viewKey(gpu))
@@ -151,12 +153,13 @@ function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
         scene.failed = true
         rt.diag.diagnosticFailure('sparse-volumes-load-failed', error)
       })
-  return held.scene.sparse ? { held, sparse: held.scene.sparse, store } : undefined
+  return held.scene.sparse ? held : undefined
 }
 
 /** Lets go of the maps the last image built for the volumes' shadows. */
 function forgetShadows(rt: WebgpuPagesRuntime, held: State) {
-  held.maps = []
+  // An empty list kept: none made where there was none to forget.
+  if (held.maps.length) held.maps = []
   held.packedMaps = undefined
   publishHeterogeneousShadowBuffer(rt.gpu, undefined)
 }
@@ -220,16 +223,19 @@ function releaseSwitchedOff(held: State, settings: Settings, rt: WebgpuPagesRunt
   held.released = mask
 }
 
-/** The two images of the volumes at the downsampled size, made again where it moved. */
+/** The two images of the volumes at `factor` times fewer pixels a side than `size` (`downsampledSize`), made again where that moved. */
 function ensureTargets(
   held: State,
   device: GPUDevice,
-  scaled: readonly [number, number],
+  size: readonly [number, number],
   factor: number,
 ) {
-  if (!held.targets || held.targets.size[0] !== scaled[0] || held.targets.size[1] !== scaled[1]) {
+  const width = ceilDiv(size[0], factor),
+    height = ceilDiv(size[1], factor)
+  if (!held.targets || held.targets.size[0] !== width || held.targets.size[1] !== height) {
     // The image being encoded may still name them.
     if (held.targets) for (const image of held.targets.images) retire(device, image)
+    const scaled = downsampledSize(size, factor)
     held.targets = {
       size: scaled,
       factor,
@@ -242,109 +248,165 @@ function ensureTargets(
   return held.targets
 }
 
+/** The context of a view's images (`FrameContext`), written again at each: the volumes the store holds that are placed this image, by index, and
+ *  their distances to the eye where the setting sorts them; the two images of the camera's beer map. */
+interface HeldFrame extends Mutable<FrameContext> {
+  readonly volumes: ResolvedHeterogeneousVolume[]
+  readonly distances: number[]
+  readonly cameraPair: [GPUTexture, GPUTexture]
+}
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] }
+
+/** The contexts of the views, by their state: one record a view, its settings' reader made once. */
+const frames = new WeakMap<State, HeldFrame>()
+
+/** The context of the view `held`, made at its first image: every field the images write named, none of them yet. */
+function frameOf(held: State) {
+  let c = frames.get(held)
+  if (c) return c
+  const none = undefined as never
+  const made: HeldFrame = {
+    rt: none,
+    device: none,
+    encoder: none,
+    cam: none,
+    held,
+    sparse: none,
+    shadowed: false,
+    settings: none,
+    target: none,
+    scaled: none,
+    factor: 1,
+    clocks: none,
+    pre: none,
+    gi: undefined,
+    giView: undefined,
+    scalability: 0,
+    fogMode: 0,
+    indirectMode: 0,
+    fogRead: none,
+    vsm: none,
+    velocity: undefined,
+    taaStand: none,
+    shadow: none,
+    placed: held.placed,
+    holdoutTarget: undefined,
+    useExistence: false,
+    cameraMaps: undefined,
+    beerFormat: 'rgba16float',
+    first: true,
+    ping: 0,
+    volumes: [],
+    distances: [],
+    cameraPair: [none, none],
+  }
+  made.settings = (field) => readHeterogeneousVolumeSetting(made.rt, field) as number
+  frames.set(held, (c = made))
+  return c
+}
+
+/** The world's distance of a volume's origin from `eye`. */
+function distanceOf(volume: ResolvedHeterogeneousVolume, eye: ArrayLike<number>) {
+  const m = volume.matrix
+  return length3(m[12] - eye[0], m[13] - eye[1], m[14] - eye[2])
+}
+
+/** The first `count` volumes of `c` and their distances sorted nearest first, in place, the order of two at the same distance kept. */
+function sortByDistance(c: HeldFrame, count: number) {
+  const { volumes, distances } = c
+  for (let k = 1; k < count; k++) {
+    const volume = volumes[k],
+      distance = distances[k]
+    let at = k
+    for (; at > 0 && distances[at - 1] > distance; at--) {
+      volumes[at] = volumes[at - 1]
+      distances[at] = distances[at - 1]
+    }
+    volumes[at] = volume
+    distances[at] = distance
+  }
+}
+
+/** The volumes of `values` drawn, nearest first where the setting sorts them, placed for this image into the view's records (`placeVolumes`): the list
+ *  written by index and cut to their count only where it changed. */
+function placedVolumes(c: HeldFrame, values: readonly ResolvedHeterogeneousVolume[]) {
+  const { volumes, distances, sparse, cam } = c
+  const sorts = !!c.settings('heterogeneousVolumesDepthSort')
+  let count = 0
+  for (let k = 0; k < values.length; k++) {
+    const volume = values[k]
+    if (!volume.visible || !volume.graph || !sparse.volumeOfNode(volume.source)) continue
+    if (sorts) distances[count] = distanceOf(volume, cam.eye)
+    volumes[count++] = volume
+  }
+  if (volumes.length !== count) volumes.length = count
+  if (distances.length > count) distances.length = count
+  if (sorts) sortByDistance(c, count)
+  const dt = playbackSeconds(c.held.scene, c.clocks, count > 0)
+  c.placed = placeVolumes(c.held, sparse, volumes, dt)
+}
+
+/** The holdout the volumes that hold out add to, cleared once before the first of them: where the alpha holdout is in effect, a volume holds out and the
+ *  device lets the program bind its fifth storage texture. */
+function holdoutOf(c: HeldFrame) {
+  const { rt, device, placed } = c
+  let holds = false
+  for (let k = 0; !holds && k < placed.length; k++) holds = placed[k].volume.holdout
+  const target =
+    !c.shadowed && holds && device.limits.maxStorageTexturesPerShaderStage >= 5
+      ? volumeHoldoutOf(rt, device)
+      : undefined
+  if (target) clearVolumeHoldout(c.encoder, target)
+  return target
+}
+
+/** The held keys of the two images of the camera's beer map. */
+const CAMERA_BEER = ['camera beer 0', 'camera beer 1'] as const
+
+/** Composited with the translucency, the march also writes the beer map of the camera (two images that alternate like the volumes' own), which the
+ *  composition reads the transmittance at the scene's depth from (`HeterogeneousVolumesComposite.usf:26-35`, `:209`): the pair the view holds,
+ *  written in place. */
+function cameraMapsOf(c: HeldFrame) {
+  if (c.shadowed || !volumesUnderTransparents(c.rt) || c.beerFormat !== 'rgba16float')
+    return undefined
+  const pair = c.cameraPair
+  for (let k = 0; k < 2; k++)
+    pair[k] = stepImage(c.held, c.device, CAMERA_BEER[k], c.scaled, c.beerFormat)
+  return pair
+}
+
 /** The modes the scalability decides: below the highest the fog's in-scattering is the linear approximation and the indirect light the cache's (level 2) or none. */
-function scalabilityModes(
-  settings: Settings,
-  scalability: number,
-  giView: GPUTextureView | undefined,
-) {
-  const fogMode = scalability < 3 ? 2 : settings('heterogeneousVolumesFogInscattering')
-  const indirectMode = !giView
+function writeScalabilityModes(c: HeldFrame) {
+  const { settings, scalability } = c
+  c.fogMode = scalability < 3 ? 2 : settings('heterogeneousVolumesFogInscattering')
+  c.indirectMode = !c.giView
     ? 0
     : scalability === 3
       ? settings('heterogeneousVolumesIndirectLightingMode')
       : scalability === 2
         ? 1
         : 0
-  return { fogMode, indirectMode }
-}
-
-/** The volumes nearest first, where the setting sorts them, placed for this image. */
-function placedVolumes(
-  c: {
-    held: State
-    sparse: SparseVolumes
-    values: Iterable<ResolvedHeterogeneousVolume>
-    eye: ArrayLike<number>
-    clocks: { time: number }
-  },
-  settings: Settings,
-) {
-  const volumes = [...c.values].filter(
-    (volume) => volume.visible && volume.graph && c.sparse.volumeOfNode(volume.source),
-  )
-  const distance = (volume: ResolvedHeterogeneousVolume) => {
-    const m = volume.matrix
-    return length3(m[12] - c.eye[0], m[13] - c.eye[1], m[14] - c.eye[2])
-  }
-  if (settings('heterogeneousVolumesDepthSort')) volumes.sort((a, b) => distance(a) - distance(b))
-  const dt = playbackSeconds(c.held.scene, c.clocks, volumes.length > 0)
-  return placeVolumes(c.held, c.sparse, volumes, dt)
-}
-
-/** The holdout the volumes that hold out add to, cleared once before the first of them: where the alpha holdout is in effect, a volume holds out and the
- *  device lets the program bind its fifth storage texture. */
-function holdoutOf(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  placed: readonly ReturnType<typeof placementOf>[],
-  shadowed: boolean,
-) {
-  const target =
-    !shadowed &&
-    placed.some((item) => item.volume.holdout) &&
-    device.limits.maxStorageTexturesPerShaderStage >= 5
-      ? volumeHoldoutOf(rt, device)
-      : undefined
-  if (target) clearVolumeHoldout(encoder, target)
-  return target
-}
-
-/** Composited with the translucency, the march also writes the beer map of the camera (two images that alternate like the volumes' own), which the
- *  composition reads the transmittance at the scene's depth from (`HeterogeneousVolumesComposite.usf:26-35`, `:209`). */
-function cameraMapsOf(
-  held: State,
-  device: GPUDevice,
-  scaled: readonly [number, number],
-  beerFormat: GPUTextureFormat,
-  rt: WebgpuPagesRuntime,
-  shadowed: boolean,
-) {
-  return !shadowed && volumesUnderTransparents(rt) && beerFormat === 'rgba16float'
-    ? ([0, 1].map((i) => stepImage(held, device, `camera beer ${i}`, scaled, beerFormat)) as [
-        GPUTexture,
-        GPUTexture,
-      ])
-    : undefined
 }
 
 /** What the passes read of the scene besides the volumes: the fog, the lights' shadow maps, the velocity vectors where the image writes them (the highest
  *  scalability alone, `LiveShadingPipeline.usf:396`) and the stand-in of the velocity's view. */
-function sceneInputs(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  held: State,
-  settings: Settings,
-  scalability: number,
-  shadowed: boolean,
-) {
+function writeSceneInputs(c: HeldFrame) {
+  const { rt, settings } = c
   const placeholders = rt.gpu.deferred!.placeholders
-  return {
-    fogRead: fogReadOf(rt) ?? placeholders.fog,
-    vsm: vsmOrStandIns(directLightResources(rt).vsm, placeholders),
-    velocity:
-      scalability === 3 && !shadowed && settings('heterogeneousVolumesVelocity')
-        ? velocityTargetOf(rt)
-        : undefined,
-    taaStand: bufferOf(
-      held,
-      device,
-      'velocity view stand-in',
-      TAA_VIEW_BYTES,
-      GPUBufferUsage.UNIFORM,
-    ),
-  }
+  c.fogRead = fogReadOf(rt) ?? placeholders.fog
+  c.vsm = vsmOrStandIns(directLightResources(rt).vsm, placeholders)
+  c.velocity =
+    c.scalability === 3 && !c.shadowed && settings('heterogeneousVolumesVelocity')
+      ? velocityTargetOf(rt)
+      : undefined
+  c.taaStand = bufferOf(
+    c.held,
+    c.device,
+    'velocity view stand-in',
+    TAA_VIEW_BYTES,
+    GPUBufferUsage.UNIFORM,
+  )
 }
 
 /**
@@ -352,23 +414,16 @@ function sceneInputs(
  * on a device with 8 storage buffers a stage cannot. Where one volume cannot, every map of the image is a Beer map (the setting's fallback), and the
  * engine's diagnostics say so.
  */
-function adaptiveFits(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  placed: readonly ReturnType<typeof placementOf>[],
-  settings: Settings,
-) {
-  if (settings('heterogeneousVolumesShadowsType') !== 0) return true
-  const fits = placed.every((item) => {
-    const compiled = compiledOf(item.volume)
-    return (
-      !compiled ||
-      storageBuffersOf(compiled.uses.textures, 'avsm') <=
-        device.limits.maxStorageBuffersPerShaderStage
-    )
-  })
+function adaptiveFits(c: HeldFrame) {
+  if (c.settings('heterogeneousVolumesShadowsType') !== 0) return true
+  const most = c.device.limits.maxStorageBuffersPerShaderStage
+  let fits = true
+  for (let k = 0; fits && k < c.placed.length; k++) {
+    const compiled = compiledOf(c.placed[k].volume)
+    fits = !compiled || storageBuffersOf(compiled.uses.textures, 'avsm') <= most
+  }
   if (!fits)
-    rt.diag.diagnosticFailure(
+    c.rt.diag.diagnosticFailure(
       'heterogeneous-volume-adaptive-shadows-unavailable',
       new Error(
         'the device binds too few storage buffers a stage for the adaptive shadow map of a textured volume: the Beer map is used',
@@ -377,50 +432,78 @@ function adaptiveFits(
   return fits
 }
 
-/** The volumes one image of `phase` encodes, placed, with the state, the settings and the clocks
- *  they are read with (`beginFrame`); none where the scene holds none to draw, the settings cast no
- *  shadow and build no voxel grid in the shadows' phase, or none is placed. */
-function frameVolumes(rt: WebgpuPagesRuntime, cam: EngineCamera, phase: 'shadows' | 'image') {
-  const entered = heldStateOf(rt, phase)
-  if (!entered) return undefined
-  const { held, sparse, store } = entered
-  const shadowed = phase === 'shadows'
-  const settings: Settings = (field) => readHeterogeneousVolumeSetting(rt, field) as number
+/** What the level of detail of a placed volume reads (`calcLod`), written for each: one record, where each volume made its own. */
+const lodAsk = {
+  view: {
+    eye: [0, 0, 0] as ArrayLike<number>,
+    viewProjection: [] as ArrayLike<number>,
+    tanHalfFov: 1,
+    orthographic: false,
+    viewWidth: 1,
+    downsample: 1,
+    near: 0,
+  },
+  bounds: undefined as unknown as LodBounds,
+  voxelsMin: 1,
+  mipBias: 0,
+  bias: 0,
+  enabled: false,
+}
+
+/** The level of detail of each placed volume in the image (`Placement.lod`), from the camera, its world box and its fewest voxels along an axis: one
+ *  for the volume's every pass of the image, the voxel grids' and the image's alike. */
+function writeLods(c: HeldFrame) {
+  const { cam, placed } = c
+  const { view } = lodAsk
+  view.eye = cam.eye
+  view.viewProjection = cam.viewProjection
+  view.tanHalfFov = 1 / Math.abs(cam.projection[0])
+  view.orthographic = cam.perspective === 0
+  view.viewWidth = c.rt.gpu.targetSize[0]
+  view.downsample = c.factor
+  view.near = cam.near
+  lodAsk.bias = c.settings('heterogeneousVolumesCLODBias')
+  lodAsk.enabled = !!c.settings('heterogeneousVolumesCLOD')
+  for (let k = 0; k < placed.length; k++) {
+    const item = placed[k]
+    const resolution = item.entry.resolution
+    lodAsk.bounds = item.world
+    lodAsk.voxelsMin = Math.min(resolution[0], resolution[1], resolution[2])
+    lodAsk.mipBias = item.volume.streamingMipBias
+    calcLod(lodAsk, item.lod)
+  }
+}
+
+/** The volumes one image of `c`'s phase encodes, placed, with the state, the settings and the clocks they are read with (`beginFrame`); none where
+ *  the settings cast no shadow and build no voxel grid in the shadows' phase, or none is placed. */
+function frameVolumes(c: HeldFrame, values: readonly ResolvedHeterogeneousVolume[]) {
+  const { rt, held, shadowed, settings } = c
   if (shadowed) forgetShadows(rt, held)
   // The maps of the volumes' shadows are made where the setting asks them.
   // (The voxel grids are built whatever the volumes cast: a diagnostic view of their transmittance reads them.)
   if (shadowed && !settings('heterogeneousVolumesShadows') && !usesVoxelGrids(settings))
-    return undefined
+    return false
   releaseSwitchedOff(held, settings, rt)
-  const clocks = rt.run.graphClocks ?? { time: 0, realTime: 0 }
-  const placed = placedVolumes(
-    { held, sparse, values: store.values, eye: cam.eye, clocks },
-    settings,
-  )
-  if (!placed.length) return undefined
-  return { held, sparse, shadowed, settings, clocks, placed }
+  c.clocks = rt.run.graphClocks
+  placedVolumes(c, values)
+  return c.placed.length > 0
 }
 
-/** The targets of one image of the volumes at the downsample factor the settings ask, and the
- *  stand-ins of the beer maps' format (`beginFrame`). */
-function targetsOf(
-  held: State,
-  device: GPUDevice,
-  size: readonly [number, number],
-  settings: Settings,
-) {
-  const factor = settings('heterogeneousVolumesDownsampleFactor')
-  const scaled = downsampledSize(size, factor)
-  const target = ensureTargets(held, device, scaled, factor)
-  const beerFormat = beerFormatOf(settings('heterogeneousVolumesShadowsPrecision'))
-  ensureStandIns(held, device, beerFormat)
-  return { factor, scaled, target, beerFormat }
+/** The targets of one image of the volumes at the downsample factor the settings ask, and the stand-ins of the beer maps' format (`beginFrame`). */
+function writeTargets(c: HeldFrame) {
+  const { held, device, settings } = c
+  c.factor = settings('heterogeneousVolumesDownsampleFactor')
+  c.target = ensureTargets(held, device, c.rt.gpu.targetSize, c.factor)
+  c.scaled = c.target.size
+  c.beerFormat = beerFormatOf(settings('heterogeneousVolumesShadowsPrecision'))
+  ensureStandIns(held, device, c.beerFormat)
 }
 
 /**
- * The context of one image of the volumes, none where there is nothing to encode: the state, the volumes placed, the camera's numbers (`frameView`),
- * the shadows' set-up, the holdout the volumes that hold out add to (cleared once before the first of them, where the alpha holdout is in effect and
- * the device lets the program bind its fifth storage texture) and, composited with the translucency, the two images of the camera's beer map.
+ * The context of one image of the volumes, none where there is nothing to encode: the state, the volumes placed and their levels of detail, the
+ * camera's numbers (`frameView`), the shadows' set-up, the holdout the volumes that hold out add to (cleared once before the first of them, where the
+ * alpha holdout is in effect and the device lets the program bind its fifth storage texture) and, composited with the translucency, the two images of
+ * the camera's beer map. The view's one record, written again at each image (`frameOf`): an image makes nothing once its records stand.
  */
 export function beginFrame(
   rt: WebgpuPagesRuntime,
@@ -429,51 +512,33 @@ export function beginFrame(
   cam: EngineCamera,
   phase: 'shadows' | 'image',
 ): FrameContext | undefined {
-  const { gpu } = rt
-  const volumes = frameVolumes(rt, cam, phase)
-  if (!volumes) return undefined
-  const { held, sparse, shadowed, settings, clocks, placed } = volumes
-  const { factor, scaled, target, beerFormat } = targetsOf(held, device, gpu.targetSize, settings)
+  const held = heldStateOf(rt, phase)
+  if (!held) return undefined
+  const c = frameOf(held)
+  c.rt = rt
+  c.device = device
+  c.encoder = encoder
+  c.cam = cam
+  c.sparse = held.scene.sparse!
+  c.shadowed = phase === 'shadows'
+  if (!frameVolumes(c, rt.context.sceneHeterogeneousVolumes!.values)) return undefined
+  const { settings } = c
+  writeTargets(c)
+  writeLods(c)
   // The translucency volume of this image, where one is made (a view without lighting makes none): the indirect light is read from it.
-  const gi = rt.views.active.overrides.lighting ? gpu.translucencyGi?.published : undefined
-  const scalability = settings('heterogeneousVolumesScalability')
+  c.gi = rt.views.active.overrides.lighting ? rt.gpu.translucencyGi?.published : undefined
+  c.giView = c.gi?.fogView
+  c.scalability = settings('heterogeneousVolumesScalability')
   writeFrameView(cam)
-  const holdoutTarget = holdoutOf(rt, device, encoder, placed, shadowed)
-  const cameraMaps = cameraMapsOf(held, device, scaled, beerFormat, rt, shadowed)
-  return {
-    rt,
-    device,
-    encoder,
-    cam,
-    held,
-    sparse,
-    shadowed,
-    settings,
-    target,
-    scaled,
-    factor,
-    clocks,
-    pre: preExposureOf(rt),
-    gi,
-    giView: gi?.fogView,
-    scalability,
-    ...scalabilityModes(settings, scalability, gi?.fogView),
-    ...sceneInputs(rt, device, held, settings, scalability, shadowed),
-    shadow: shadowSetup(
-      held,
-      device,
-      rt,
-      shadowed ? placed : undefined,
-      settings,
-      beerFormat,
-      adaptiveFits(rt, device, placed, settings),
-    ),
-    placed,
-    holdoutTarget,
-    useExistence: !!settings('heterogeneousVolumesUseExistenceMask'),
-    cameraMaps,
-    beerFormat,
-    first: true,
-    ping: 0,
-  }
+  c.holdoutTarget = holdoutOf(c)
+  c.cameraMaps = cameraMapsOf(c)
+  c.pre = preExposureOf(rt)
+  writeScalabilityModes(c)
+  writeSceneInputs(c)
+  const shadowed = c.shadowed ? c.placed : undefined
+  c.shadow = shadowSetup(held, device, rt, shadowed, settings, c.beerFormat, adaptiveFits(c))
+  c.useExistence = !!settings('heterogeneousVolumesUseExistenceMask')
+  c.first = true
+  c.ping = 0
+  return c
 }
