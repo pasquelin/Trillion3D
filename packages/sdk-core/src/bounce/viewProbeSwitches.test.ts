@@ -7,12 +7,10 @@ import { viewProbeSettings } from './viewProbeOptions.fixture.ts'
 test('a switch off, or an occlusion of no strength, leaves its pass out; a value a rule does not take is refused', () => {
   assert.equal(viewProbeSettings({ viewProbeSpatialFilter: false }).spatialFilterPasses, 0)
   assert.equal(viewProbeSettings({ viewProbeSpatialFilterPasses: 5 }).spatialFilterPasses, 5)
-  // The reference's filter runs where its kernel is above zero: the number of passes is not capped.
   assert.equal(viewProbeSettings({ viewProbeSpatialFilterKernel: 0 }).spatialFilterPasses, 0)
   assert.equal(viewProbeSettings({ viewProbeSpatialFilterPasses: 12 }).spatialFilterPasses, 12)
   assert.equal(viewProbeSettings({ viewProbeNearOcclusion: false }).occlusion, false)
   assert.equal(viewProbeSettings({ viewProbeOcclusionIntensity: 0 }).occlusion, false)
-  // Where the reference takes any value, so does the setting: no invented range.
   assert.equal(
     viewProbeSettings({ viewProbeAdaptiveFraction: 2 }).values.viewProbeAdaptiveFraction,
     2,
@@ -48,7 +46,7 @@ test('a switch off, or an occlusion of no strength, leaves its pass out; a value
     assert.throws(() => viewProbeSettings(refused as never), TypeError, JSON.stringify(refused))
 })
 
-test("the probe cache: its maps' side and its probes' budget are a level's row (the update speed taken in, from a half to four), the reference's settings its options, and no level that casts none reads it", () => {
+test("the probe cache: its maps' side and its probes' budget are a level's row (the update speed taken in, from a half to four), its settings its options, and no level that casts none reads it", () => {
   const rows = (level: 'high' | 'ultra' | 'cinematic') => {
     const { resolution, budget } = viewProbeSettings({ viewProbes: level }).cache
     return [resolution, budget]
@@ -113,7 +111,7 @@ test("the probe cache: its maps' side and its probes' budget are a level's row (
     assert.throws(() => viewProbeSettings(refused as never), TypeError, JSON.stringify(refused))
 })
 
-test('the options the reference leaves off carry its defaults: the probes’ temporal filter and extra ambient occlusion are off, the gather holds one level, the hair and unlit hits are kept', () => {
+test('the options left off carry their defaults: the probes’ temporal filter and extra ambient occlusion are off, the gather holds one level, the hair and unlit hits are kept', () => {
   const { values } = viewProbeSettings()
   assert.deepEqual(
     [

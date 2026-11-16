@@ -83,10 +83,7 @@ export interface JointOptions {
   /** N·m of torque past which the joint breaks, a pure twist or bend included (a point, a
    *  distance, a pulley, a gear and a rack and pinion hold none); left out, never. */
   breakTorque?: number
-  /** Whether its two bodies still collide with each other while it holds; `false` lets them
-   *  pass through each other — an object welded into a hand —, as Unreal's constraint disables
-   *  collision between the bodies it joins; a body so jointed to a ragdoll's part passes through
-   *  every part of that ragdoll, as Unreal's attached object ignores the skeleton it hangs from.
+  /**
    *  @defaultValue true */
   collide?: boolean
 }

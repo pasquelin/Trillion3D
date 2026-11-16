@@ -1,4 +1,3 @@
-// The view probes' levels: the default, each level's row, the detail trace over a level that allows it, the quality and update speed as the reference rounds them.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -77,7 +76,6 @@ test('the view probes default to their ultra level with every pass on, and a lev
     ],
     [4, 0.4, 0.005, 0.02, 50, -1, -1, -1, -1, 1],
   )
-  // The reference's own defaults of the interpolation and the occlusion's search, units of the engine.
   assert.deepEqual(
     [
       values.viewProbeInterpolationDepthWeight,
@@ -166,7 +164,7 @@ test('the near occlusion on the pixels with backface diffuse light is 0.7 at eve
   )
 })
 
-test('the quality scales the rays and the tile, the update speed the history, each as the reference truncates and rounds it', () => {
+test('the quality scales the rays and the tile, the update speed the history, each truncated and rounded', () => {
   assert.equal(viewProbeSettings({ viewProbeQuality: 4 }).tracingResolution, 16)
   assert.equal(viewProbeSettings({ viewProbeQuality: 100 }).tracingResolution, 16)
   assert.equal(viewProbeSettings({ viewProbeQuality: 0.05 }).tracingResolution, 4)
@@ -187,7 +185,6 @@ test('the quality scales the rays and the tile, the update speed the history, ea
   assert.equal(viewProbeSettings({ viewProbeUpdateSpeed: 4 }).maxFramesAccumulated, 5)
   assert.equal(viewProbeSettings({ viewProbeUpdateSpeed: 1000 }).maxFramesAccumulated, 4)
   assert.equal(viewProbeSettings({ viewProbeUpdateSpeed: 0.001 }).maxFramesAccumulated, 14)
-  // A history longer than fifteen frames is the reference's too: the count is coded as a share of it in four bits.
   assert.equal(
     viewProbeSettings({ viewProbeMaxFramesAccumulated: 30, viewProbeUpdateSpeed: 0.5 })
       .maxFramesAccumulated,

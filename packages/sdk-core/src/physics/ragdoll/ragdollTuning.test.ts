@@ -54,7 +54,7 @@ test("the get-up, the writhe, the stagger and the fall's landing fit the body: t
   const child = scaledTuning(defaultTuning(), { height: 0.875, leg: 0.465, arm: 0.385 })
   const [speed, time] = [rankOf('stagger.speed'), rankOf('stagger.time')]
   const [adult, small] = [reference[speed], child[speed]]
-  assert.ok(Math.abs(adult - 2) < 1e-6, `2 m/s on the reference body: ${adult}`)
+  assert.ok(Math.abs(adult - 2) < 1e-6, `2 m/s on the standard body: ${adult}`)
   assert.ok(Math.abs(small - 1) < 1e-6, `1 m/s on one half as tall: ${small}`)
   assert.equal(child[time], reference[time], 'a time is a time')
 })

@@ -8,9 +8,8 @@ const BASE_EFFECTS = {
   multiScatterSamples: 15,
 } as const
 
-/** What the presets below the top write, by quality group: the reference's levels 0, 1 and 2;
- *  `max`, the level 3, writes nothing (`runtime/qualityLevels.ts`); `cinematic` writes the fifth
- *  level. The effects levels write the atmosphere's eleven settings, the image effects' the light
+/**
+ *  The effects levels write the atmosphere's eleven settings, the image effects' the light
  *  shafts' switch, the indirect light's the sky light's intensity factor. Built in a call marked
  *  pure: its spreads would keep it in a bundle that never reads it. */
 export const SKY_PRESET_LEVELS = /* @__PURE__ */ (() =>

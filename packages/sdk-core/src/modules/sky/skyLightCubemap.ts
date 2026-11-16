@@ -66,8 +66,7 @@ export function resolveSkyLightCubemap(
 }
 
 /** `cube` is given again, its texels written in place since: its next reading reads them through
- *  again and is another cube, so what the engine made of the old one is made again — the
- *  reference's `SetCubemap` captures its light again. */
+ *  again and is another cube, so what the engine made of the old one is made again. */
 export const renewSkyLightCubemap = (cube: SkyLightCubemap) => renewCube(cube.texels)
 
 /** A blend checked: its destination a cubemap, its fraction a finite number. */

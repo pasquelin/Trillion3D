@@ -1,10 +1,7 @@
 /**
  * A PARTICLE POOL'S SHAPE (`ParticlePoolSpec`): its capacity, its births an image and the space its
  * particles live in, checked as one, and the move of its particles' frame when the space switches
- * (`ParticlePool.reshape`). Niagara reallocates an emitter's data in place when its maximum count
- * changes, the live particles kept where they fit, and re-expresses them when its simulation space
- * does: the renderer does the same at its next image (`modules/particles/gpu/poolReshape.ts`), so an effect
- * edited while it plays never leaves the screen.
+ * (`ParticlePool.reshape`).
  */
 import {
   conjugateQuaternion,

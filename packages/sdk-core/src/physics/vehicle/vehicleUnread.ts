@@ -48,9 +48,7 @@ const NO_DIFFERENTIAL = unread('its engine drives its tracks, through no differe
 ])
 
 /**
- * The options each kind of vehicle never reads (`vehicleSettings.cpp`), and why: what a form leaves
- * out of a kind's fields, as the reference's details panel hides a property its edit condition
- * closes. A kind given one of its own refuses it by name (`RangeError` from `vehicle.*`, from
+ * A kind given one of its own refuses it by name (`RangeError` from `vehicle.*`, from
  * `vehicle.set`, and in a wheel's `wheelSpecs`), never made with the option silently dropped.
  */
 export const VEHICLE_UNREAD_OPTIONS: {

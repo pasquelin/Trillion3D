@@ -129,7 +129,7 @@ export type SoundOptions = Partial<SoundFields> & {
 }
 
 /**
- * A sound placed on a node: an `AudioComponent` of the reference editor. It plays its buffer from where
+ * It plays its buffer from where
  * it stands, heard by the world's listener (`world.listener`) through its attenuation; the engine
  * places it at each frame where it moved, the page copies nothing. It plays only in a world: added
  * under the scene it starts (`autoplay`) or waits for `play()`; taken off the scene it stops.

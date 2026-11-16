@@ -151,8 +151,8 @@ export const VIEW_PROBE_LEVEL_KNOBS: Readonly<Record<CastingLevel, LevelKnobs>> 
 }
 
 /**
- * What each level of the global illumination holds of the surface atlas's settings (`../contracts/surfaceAtlasOptions.ts`), the
- * reference's scalability rows: the settings' own defaults are the `'ultra'` row, `'cinematic'` holds the same, `'high'` a smaller
+ * What each level of the global illumination holds of the surface atlas's settings (`../contracts/surfaceAtlasOptions.ts`): the
+ * settings' own defaults are the `'ultra'` row, `'cinematic'` holds the same, `'high'` a smaller
  * atlas and imprints, fewer lights a tile, a slower update and coarser, fewer radiosity probes (the medium level's still smaller atlas is the `balanced` preset's, `VIEW_PROBE_PRESET_LEVELS`); `'off'` lights nothing with it and holds none. A setting
  * a host names keeps its value over the row (`resolveSurfaceAtlasSettings`).
  */
@@ -176,11 +176,6 @@ export const SURFACE_ATLAS_LEVEL_ROWS: Readonly<Record<ViewProbeLevel, SurfaceAt
 /** Whether `level` casts view probes. */
 export const castsProbes = (level: ViewProbeLevel): level is CastingLevel => level !== 'off'
 
-/**
- * What no level sets and no setting reads: the numbers that are literals of the passes, as the reference writes them
- * (a weight under which a probe or a texel is not read, the scale of a plane test in an exponent, the period of a
- * tile's jitter), the defaults the rules take, and the one refinement the importance sampling has.
- */
 export const VIEW_PROBE_CONSTANTS = {
   /** The share of the uniform probes an adaptive placement may add. */
   adaptiveFractionDefault: 0.5,
@@ -207,10 +202,7 @@ export const VIEW_PROBE_CONSTANTS = {
   radianceProbeMinTraceScale: 1,
   /** The inverse of the cells a level fades over at its edge. */
   radianceInvLevelFadeSize: 1,
-  /** The furthest a probe's ray distance is held to, metres: the half float's largest, in the reference's centimetres. */
   radianceMaxHitDistance: 655.04,
-  /** The furthest a probe-cache probe's ray distance is held to, and the distance a ray that met no surface reads back as, metres: one
-   *  hundredth of a metre under the half float's largest, in the reference's centimetres (65503). */
   probeCacheMaxHitDistance: 655.03,
   /** Frames the temporal pass takes before a pixel's history is as heavy as it gets, at an update speed of 1. */
   maxFramesAccumulated: 10,

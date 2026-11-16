@@ -12,10 +12,7 @@ import {
 import { isTexture, type Texture } from '../../texture/contract.ts'
 
 /**
- * THE BACKDROP PART OF THE SKY MODULE: a picture of the surroundings — a photograph, a painted sky
- * or a film, equirectangular, its centre facing -z, ahead of a camera not turned, as Unreal's
- * long-lat cubemap faces its -Y — as Unreal's Sky Picture shows one: the image
- * behind every surface, and the sky light's picture (`skyLightSource`). It is drawn at infinity
+ * It is drawn at infinity
  * where no surface is, with no mesh: no parallax, no distance past which a surface is hidden, in
  * every view, orthographic ones included, the fog and the clouds laid over it as over a sky
  * material. A part with no `map` shows nothing. Run-time settings, as

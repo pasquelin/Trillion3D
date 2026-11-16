@@ -57,7 +57,7 @@ function apply(cache: SurfaceAtlas, ops: Parameters<typeof applySceneOps>[1]) {
 
 const bits = (value: number) => new Uint32Array(Float32Array.of(value).buffer)[0]!
 
-test('the GPU update is off by default, as the reference', () => {
+test('the GPU update is off by default', () => {
   assert.equal(defaults.surfaceAtlasGpuDrivenUpdate, false)
 })
 

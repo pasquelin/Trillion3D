@@ -12,11 +12,6 @@ import {
   type MeshImprintsInstance,
 } from './imprintTypes.ts'
 
-/**
- * THE RECORDS THE GPU READS of the imprints: for each imprint and each mesh imprints instance a record of
- * words, in the layouts below — the same fields the reference keeps, in a word layout of our own.
- */
-
 /** Floats and words of one buffer of records. */
 export interface ImprintWords {
   readonly f32: Float32Array

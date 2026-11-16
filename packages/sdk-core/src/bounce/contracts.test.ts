@@ -85,7 +85,7 @@ test('the update speed scales the budget the levels hold, within its range', () 
 const reflections = (options: object) =>
   resolveReflections(resolveSettings(REFLECTION_RULES, options), viewProbeSettings(options))
 
-test('the reflections trace with the reference’s budgets: 50 screen iterations, a far trace of 16 steps and 2 000 m, the scene marched through the field', () => {
+test('the reflections trace with its budgets: 50 screen iterations, a far trace of 16 steps and 2 000 m, the scene marched through the field', () => {
   const values = resolveSettings(REFLECTION_RULES, {})
   assert.equal(values.reflectionScreenSteps, 50)
   assert.equal(values.reflectionDistantScreenSteps, 16)
@@ -120,10 +120,8 @@ test('the reflections trace with the reference’s budgets: 50 screen iterations
     { reflectionReconstructionRoughnessScale: 0 },
   ])
     assert.throws(() => resolveSettings(anyRules, refused), TypeError, JSON.stringify(refused))
-  // The iterations have no upper bound: the reference takes any count.
   assert.equal(reflections({ reflectionScreenSteps: 300 }).screenSteps, 300)
   assert.equal(reflections({ reflectionDistantScreenSteps: 1000 }).distantSteps, 1000)
-  // The march is never given up for want of lanes by default, as the reference's minimum occupancy of 0.
   assert.equal(reflections({}).screenMinimumOccupancy, 0)
   assert.equal(reflections({ reflectionScreenMinimumOccupancy: 8 }).screenMinimumOccupancy, 8)
   // The bilateral filter's boost: zero turns it off, and it never passes the images a history holds; its depth weight is 10 000.
@@ -144,7 +142,7 @@ test('the reflections trace with the reference’s budgets: 50 screen iterations
   )
 })
 
-test('the reflections have the reference’s levels: off, then the rows medium, high, ultra — the default — and cinematic', () => {
+test('the reflections have their levels: off, then the rows medium, high, ultra — the default — and cinematic', () => {
   const rows = (options: object) => {
     const s = reflections(options)
     return [s.level, s.enabled, s.block, s.reconstructionSamples, s.reconstructionMinWeight]
@@ -152,7 +150,7 @@ test('the reflections have the reference’s levels: off, then the rows medium, 
   assert.deepEqual(
     rows({}),
     ['ultra', true, 1, 5, 0],
-    'a ray every pixel: the reference’s default row',
+    'a ray every pixel: the default row',
   )
   assert.deepEqual(rows({ reflectionQuality: 'medium' }), ['medium', true, 2, 3, 1])
   // The medium level is the screen's reflections alone: no scene march, no far trace, no probe cache.

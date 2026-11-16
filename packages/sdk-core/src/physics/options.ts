@@ -106,20 +106,20 @@ export interface PhysicsBodyOptions {
    *  made: set `obj.physics` again to change it. @defaultValue {"linear": 0.01, "angular": 0} */
   damping?: { linear?: number; angular?: number }
   /** Fastest the body spins, rad/s: a faster spin is cut to it each step; above 0. Set when the
-   *  body is made. 20π by default, ten turns a second (Unreal's 3,600°/s).
+   *  body is made. 20π by default, ten turns a second.
    *  @defaultValue 62.83185307179586 @unit radiansPerSecond */
   maxAngularVelocity?: number
   /**
    * A dynamic body's centre of mass moved off its shape's by this offset, `[x, y, z]` metres in the
    * object's own frame before its scale (as the shape's sizes): a boat's ballast, a car's low engine.
-   * The body turns about it, its inertia taken there by the parallel-axis theorem (Unreal's
-   * `COMNudge`). Set when the body is made. @defaultValue [0, 0, 0]
+   * The body turns about it, its inertia taken there by the parallel-axis theorem.
+   * Set when the body is made. @defaultValue [0, 0, 0]
    * @unit metres
    */
   centerOfMassOffset?: readonly [number, number, number]
   /**
    * A dynamic body's inertia as if its shape were stretched by `[x, y, z]` along the object's axes
-   * at the same mass (Unreal's `InertiaTensorScale`): above 1 the body is harder to turn about the
+   * at the same mass: above 1 the body is harder to turn about the
    * other two axes, below 1 easier; each above 0. Set when the body is made. @defaultValue [1, 1, 1]
    */
   inertiaScale?: readonly [number, number, number]
@@ -240,10 +240,8 @@ export const DEFAULT_PHYSICS_BUDGET: Readonly<PhysicsBudget> = Object.freeze({
   softVertices: 16384,
 })
 
-/** The bounds of each envelope, as Unreal clamps a setting (`ClampMin`): a whole number — of at
- *  least 1, or of at least 0 for the kinds a world may hold none of (decorative bodies, ragdolls,
- *  soft vertices) —, the bodies under the slots an engine id names (`BODY_INDEX`), the memory's
- *  bytes from the module's own (`PHYSICS_MODULE_BYTES`) within the 4 GiB it addresses. Read by
+/**
+ *  Read by
  *  every write (`physicsBudgetValue`) and published with the field
  *  (`OBJECT_DEFAULTS_SCHEMA.fields.PhysicsFields.budget`). */
 export const PHYSICS_BUDGET_RULES = /* @__PURE__ */ (() =>
