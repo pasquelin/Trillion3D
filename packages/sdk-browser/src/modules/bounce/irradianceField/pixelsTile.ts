@@ -19,10 +19,16 @@ export const feedbackTileSize = (asked: number) => nextPow2(clamp(asked, 1, 256)
  * The pixel of a tile of `tile` pixels a side that reports the misses at the frame `frame`: the frame's rank in the tile's `tile²` pixels, its bits reversed, the two coordinates the even and the odd
  * places of that address — every pixel of the tile reports in turn, spread over the tile (`GetFeedbackBufferTileJitter`, `IrradianceFieldGather.cpp:374-386`).
  */
-export function feedbackTileJitter(tile: number, frame: number): readonly [number, number] {
+export const feedbackTileJitter = (tile: number, frame: number): readonly [number, number] => [
+  feedbackTileJitterAlong(tile, frame, 0),
+  feedbackTileJitterAlong(tile, frame, 1),
+]
+
+/** The coordinate along x (`axis` 0) or y (1) of the pixel `feedbackTileJitter` names: a number, nothing made. */
+export function feedbackTileJitterAlong(tile: number, frame: number, axis: 0 | 1) {
   const log2 = Math.log2(tile)
-  if (log2 === 0) return [0, 0]
+  if (log2 === 0) return 0
   const index = frame % (tile * tile)
   const address = reverseBits32(index) >>> (32 - 2 * log2)
-  return [compactBits(address), compactBits(address >>> 1)]
+  return compactBits(address >>> axis)
 }

@@ -19,7 +19,7 @@ import {
   fieldGatherProgram,
 } from '../../../lighting/bounce/irradianceField/gatherWgsl.ts'
 import type { FieldMaps } from './maps.ts'
-import { feedbackTileSize, feedbackTileJitter } from './pixelsTile.ts'
+import { feedbackTileSize, feedbackTileJitterAlong } from './pixelsTile.ts'
 
 /** The surfaces' view of the normals and roughness, which the gather and the move of the probes read. */
 export const NORMALS_VIEW = viewOf('normalRough')
@@ -82,14 +82,16 @@ function writeGatherWords(
   words[6] = settings.probeResolution
   words[7] = settings.mipmaps
   const tile = feedbackTileSize(settings.feedbackTile)
-  const [jitterX, jitterY] = feedbackTileJitter(tile, frame)
   words[8] = settings.adaptivePlacement ? 1 : 0
   words[9] = tile - 1
-  words[10] = jitterX
-  words[11] = jitterY
+  words[10] = feedbackTileJitterAlong(tile, frame, 0)
+  words[11] = feedbackTileJitterAlong(tile, frame, 1)
 }
 
 /** The gather over the reduced image: its group, then the reflection group. */
+/** The gather's pass descriptor: one, never one an image. */
+const GATHER_PASS: GPUComputePassDescriptor = { label: 'Trillion3D irradiance field gather' }
+
 function dispatchGather(
   encoder: GPUCommandEncoder,
   pipeline: GPUComputePipeline,
@@ -97,7 +99,7 @@ function dispatchGather(
   reflection: GPUBindGroup,
   reduced: readonly [number, number],
 ) {
-  const pass = encoder.beginComputePass({ label: 'Trillion3D irradiance field gather' })
+  const pass = encoder.beginComputePass(GATHER_PASS)
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, group)
   pass.setBindGroup(1, reflection)
