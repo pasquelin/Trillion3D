@@ -86,6 +86,7 @@ const LISENT_LA_POSE: Record<string, string> = {
   'physics/view.ts': 'the eye, facing and range the physics worker is sent, once they change',
   'modules/terrain/terrainCode.ts':
     'the eye a terrain chooses its levels and streams by, before each frame',
+  'modules/gltfExport/cameras.ts': 'the pose a glTF export writes the page’s camera at, resolved',
 }
 
 const RECEVEUR = String.raw`[A-Za-z_$]*[Cc]am[A-Za-z_$]*`

@@ -90,7 +90,6 @@ function collect(tops: readonly Object3D[], children: (o: Object3D) => readonly 
  *  buffer, and what it skipped. Every mesh's vertices are read first, a loaded one's included. */
 async function documentOf(root: Object3D, options: GltfExportOptions) {
   root.updateWorldMatrix(true, true)
-  options.camera?.updateWorldMatrix(true, false)
   const children = exportedChildren()
   const tops = (root as { isScene?: boolean }).isScene ? children(root) : [root]
   const exported = collect(tops, children)

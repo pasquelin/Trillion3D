@@ -8,6 +8,7 @@
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { drawnZoom, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
 import { decomposeMatrix4 } from '../../../../math/src/matrix/matrix4Trs.ts'
+import { resolveCameraWorld } from '../../camera/world.ts'
 import type { GltfNode } from './document.ts'
 import type { ExportContext } from './context.ts'
 
@@ -39,13 +40,14 @@ export function cameraOf(context: ExportContext, camera: Camera) {
   return context.writer.json.cameras!.push(named) - 1
 }
 
-/** A node of its own for `camera`, standing where it stands in the world: the view a page draws
- *  from (`world.camera`), which no scene holds. */
+/** A node of its own for `camera`, standing where it stands in the world (its pose resolved by the
+ *  camera's contract, its rig's included): the view a page draws from (`world.camera`), which no
+ *  scene holds. */
 export function cameraNode(context: ExportContext, camera: Camera): GltfNode {
   const t = [0, 0, 0],
     r = [0, 0, 0, 1],
     s = [1, 1, 1]
-  decomposeMatrix4(camera.matrixWorld.elements, t, r, s)
+  decomposeMatrix4(resolveCameraWorld(camera).matrixWorld.elements, t, r, s)
   return {
     name: camera.name || 'Camera',
     translation: t,
