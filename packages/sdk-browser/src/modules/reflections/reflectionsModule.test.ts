@@ -123,6 +123,8 @@ test('an image wants the code only where it would trace: the module on, a lit vi
   const { device } = fakeDevice()
   passSlot.ask?.(viewed(false), device)
   assert.equal(pipelinesCompiling(device), false, 'a raw view asks no kernel')
+  passSlot.ask?.(viewed(true, glass), device)
+  assert.equal(pipelinesCompiling(device), false, 'the see-through surfaces alone: none either')
 })
 
 test("the module off resolves the reflections' settings as `reflectionQuality: 'off'`, whatever the setting says; on, the setting decides", () => {
