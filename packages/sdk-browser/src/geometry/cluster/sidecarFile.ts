@@ -59,27 +59,27 @@ export type ForgettingReader<T> = (() => Promise<T>) & { forget(): void }
 
 /**
  * A read its module lets go of when it stops: `read` made at the first call, under a signal of its
- * own that `signal` aborts too, and kept — a rejection too —, until `forget` lets that read go, what
- * it read with it, and aborts it where it is still under way: the next call reads again, the one read
- * then under way.
+ * own that `signal` aborts too — both made then: a reader never read makes neither —, and kept — a
+ * rejection too —, until `forget` lets that read go, what it read with it, and aborts it where it is
+ * still under way: the next call reads again, the one read then under way.
  */
 export function forgettingRead<T>(
   read: (signal: AbortSignal) => Promise<T>,
   signal: AbortSignal | undefined,
 ): ForgettingReader<T> {
-  const reading = () => {
+  let current: { own: AbortController; read: Promise<T> } | undefined
+  const reader = () => {
+    if (current) return current.read
     const own = new AbortController()
-    const signals = signalWith(own.signal, signal)
-    let held: Promise<T> | undefined
-    return { read: () => (held ??= read(signals)), own }
+    current = { own, read: read(signalWith(own.signal, signal)) }
+    return current.read
   }
-  let current = reading()
-  return Object.assign(() => current.read(), {
+  return Object.assign(reader, {
     forget() {
-      // A read under way stops: its rejection lands where its asker, gone, says nothing.
-      current.own.abort(ABANDONED)
-      // What announced it still does: a read let go is made again.
-      current = reading()
+      // A read under way stops: its rejection lands where its asker, gone, says nothing. What
+      // announced it still does: a read let go is made again at the next call.
+      current?.own.abort(ABANDONED)
+      current = undefined
     },
   })
 }
