@@ -31,40 +31,44 @@ export interface GraphSlot {
   readonly textured: boolean
 }
 
-/** The graph of `material` compiled under the name `key` with the footprints `derivatives` give, once for each shape of the
- *  graph (a light function has no world position, so the compile refuses a node that reads one); none for a material with no
- *  graph; a refusal, naming the node, for a graph that does not compile — named by the frame that asks it (`nameRefusal`,
- *  `frame.ts`), not with the surfaces'. */
+/** The slot `graph` compiles to with the footprints `derivatives` give (`compiledSlotOf`). */
+function compileSlot(graph: MaterialGraph, derivatives: Derivatives): GraphSlot {
+  const compiled = compileHeld(graph, { sample: SHADOW_COLOR_SAMPLE_WGSL, derivatives })
+  return {
+    compiled,
+    bytes: HEAD_BYTES + compiled.slots.bytes,
+    animated: timeReadOf(compiled.uses),
+    textured: compiled.uses.textures,
+  }
+}
+
+/** The compiles of the atlas's slots and of the pass apart from it: one function each, handed the
+ *  graph (`compileKept`), so an ask at each image makes no closure. */
+const compileAtlasSlot = (graph: MaterialGraph) => compileSlot(graph, 'screen')
+const compileStandaloneSlot = (graph: MaterialGraph) => compileSlot(graph, 'neighbours')
+
+/** The graph of `material` compiled under the name `key` by `make`, once for each shape of the graph (a light function has no
+ *  world position, so the compile refuses a node that reads one); none for a material with no graph; a refusal, naming the
+ *  node, for a graph that does not compile — named by the frame that asks it (`nameRefusal`, `frame.ts`), not with the
+ *  surfaces'. */
 function compiledSlotOf(
   material: Material,
   key: string,
-  derivatives: Derivatives,
+  make: (graph: MaterialGraph) => GraphSlot,
 ): GraphSlot | GraphRefusal | undefined {
   const graph = material.graph as MaterialGraph | undefined
   if (!graph) return undefined
-  return compileKept(
-    graph,
-    key,
-    () => {
-      const compiled = compileHeld(graph, { sample: SHADOW_COLOR_SAMPLE_WGSL, derivatives })
-      return {
-        compiled,
-        bytes: HEAD_BYTES + compiled.slots.bytes,
-        animated: timeReadOf(compiled.uses),
-        textured: compiled.uses.textures,
-      }
-    },
-    false,
-  )
+  return compileKept(graph, key, make, false)
 }
 
 /** The graph of `material`, compiled for the atlas: a fragment program, whose texture reads take the screen's derivatives. */
-export const graphSlotOf = (material: Material) => compiledSlotOf(material, 'atlas', 'screen')
+export const graphSlotOf = (material: Material) =>
+  compiledSlotOf(material, 'atlas', compileAtlasSlot)
 
 /** The graph of `material`, compiled for the pass that evaluates it at a point apart from the atlas (`standaloneMaskWgsl.ts`):
  *  a compute program, whose texture reads find their footprint at the points beside (`mgNeighbour`). */
 const graphStandaloneOf = (material: Material) =>
-  compiledSlotOf(material, 'standalone', 'neighbours')
+  compiledSlotOf(material, 'standalone', compileStandaloneSlot)
 
 /** A compiled slot, none where there is no graph or it is refused. */
 const usable = (slot: GraphSlot | GraphRefusal | undefined) =>
