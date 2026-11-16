@@ -16,7 +16,7 @@ import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { joinDeformation } from './growth.ts'
 import { deformationStages } from './stages.ts'
-import { follow, morphed, sessionOf, still } from './deformationSession.fixture.ts'
+import { follow, joiningRoot, morphed, sessionOf, still } from './deformationSession.fixture.ts'
 
 test('off, nothing is asked of the stage; on, a session whose roots deform nothing deforms at once', async () => {
   const { device } = fakeDevice()
@@ -29,7 +29,7 @@ test('off, nothing is asked of the stage; on, a session whose roots deform nothi
   assert.deepEqual([vis.deformationCode, families.deformation.arrived], [undefined, false])
   assert.deepEqual([session.deformation().still, setup.deformationBlocks.length], [true, 0])
   // A source that joins at rest: no result of its own, no record, held by its rank all the same.
-  const joining = { pages: [morphed()], world: {} } as (typeof session.roots)[number]
+  const joining = joiningRoot()
   session.roots.push(joining)
   joinDeformation(session.rt as never, [joining] as never, 1)
   assert.deepEqual([joining.deformationOutputs, session.deformation().rowWord(1)], [undefined, 0])
@@ -105,7 +105,7 @@ test('a deforming source that joins a running session with no code joins at rest
   assert.equal(session.deformation().still, true)
   gate.drawn = true
   assert.equal(follow(session.rt), false)
-  const joining = { pages: [morphed()], world: {} } as (typeof session.roots)[number]
+  const joining = joiningRoot()
   session.roots.push(joining)
   joinDeformation(session.rt as never, [joining] as never, 1)
   assert.deepEqual([joining.deformationOutputs, session.deformation().rested], [undefined, true])
