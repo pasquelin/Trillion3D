@@ -107,6 +107,6 @@ test('the ray-traced occlusion is wanted where allowed, on and of an intensity, 
   )
   // It is drawn for the scene with the search switched off, and with the bounce on it is not drawn.
   const rayTraced = settings({ rayTracedAmbientOcclusion: 'on', ambientOcclusion: false })
-  assert.equal(ambientOcclusionMode(rayTraced, { bounce: false, shortRange: true }), 'scene')
-  assert.equal(ambientOcclusionMode(rayTraced, { bounce: true, shortRange: false }), 'none')
+  assert.equal(ambientOcclusionMode(rayTraced, { bounce: false, nearOcclusion: true }), 'scene')
+  assert.equal(ambientOcclusionMode(rayTraced, { bounce: true, nearOcclusion: false }), 'none')
 })

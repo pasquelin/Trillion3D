@@ -199,13 +199,13 @@ test('the ambient occlusion draws where no global illumination is on, or occlude
   const off = resolveAmbientOcclusion(
     resolveSettings(AMBIENT_OCCLUSION_RULES, { ambientOcclusionIntensity: 0 }),
   )
-  assert.equal(ambientOcclusionMode(on, { bounce: false, shortRange: true }), 'scene')
-  assert.equal(ambientOcclusionMode(on, { bounce: false, shortRange: false }), 'scene')
+  assert.equal(ambientOcclusionMode(on, { bounce: false, nearOcclusion: true }), 'scene')
+  assert.equal(ambientOcclusionMode(on, { bounce: false, nearOcclusion: false }), 'scene')
   // With the global illumination on, at whatever level of the view probes, the probes' near occlusion replaces it: nothing, by default.
-  assert.equal(ambientOcclusionMode(on, { bounce: true, shortRange: true }), 'none')
-  assert.equal(ambientOcclusionMode(on, { bounce: true, shortRange: false }), 'none')
+  assert.equal(ambientOcclusionMode(on, { bounce: true, nearOcclusion: true }), 'none')
+  assert.equal(ambientOcclusionMode(on, { bounce: true, nearOcclusion: false }), 'none')
   // Asked, and the probes' own occlusion off, it occludes their light; their own on, never.
-  assert.equal(ambientOcclusionMode(asked, { bounce: true, shortRange: false }), 'probes')
-  assert.equal(ambientOcclusionMode(asked, { bounce: true, shortRange: true }), 'none')
-  assert.equal(ambientOcclusionMode(off, { bounce: false, shortRange: false }), 'none')
+  assert.equal(ambientOcclusionMode(asked, { bounce: true, nearOcclusion: false }), 'probes')
+  assert.equal(ambientOcclusionMode(asked, { bounce: true, nearOcclusion: true }), 'none')
+  assert.equal(ambientOcclusionMode(off, { bounce: false, nearOcclusion: false }), 'none')
 })

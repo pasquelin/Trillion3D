@@ -133,7 +133,7 @@ fn screenOcclusion(base:vec3f,occlusion:f32,foliage:bool)->vec3f{
  return mix(vec3f(1.0),intensity,select(1.0,view.viewProbes.x,foliage));
 }
 /** The factor of the sky light's irradiance where the view probes left their occlusion alone (\`viewProbes.w\` 1); none elsewhere. */
-fn screenShortRange(base:vec3f,seen:vec4f,foliage:bool)->vec3f{
+fn screenNearOcclusion(base:vec3f,seen:vec4f,foliage:bool)->vec3f{
  return select(vec3f(1.0),screenOcclusion(base,seen.a,foliage),seen.a>0.0&&screenOcclusionOnly());
 }
 /** The diffuse radiance of a pixel the view probes read: their irradiance \`seen.rgb\` (the material's occlusion already in it) on its diffuse colour \`diffuse\` (\`rgb\`, and the metalness in \`w\`)
@@ -158,7 +158,7 @@ fn screenDiffuse(base:vec3f,diffuse:vec4f,seen:vec4f,foliage:bool)->vec3f{
  * gathers no light, or an image they did not run in), the lighting takes the sky light's irradiance instead. How the history is read is the view's
  * `viewProbes` words (`writeViewProbes`): `x` the strength the near occlusion applies at on a pixel with backface diffuse light (`viewProbeOcclusionFoliageStrength`),
  * `y` the albedo the multi-bounce is capped at, `z` the intensity of the near occlusion and `w` the mode — bit 0 set, the
- * probes' occlusion alone, over the sky light's irradiance (`screenShortRange`), else their light (`screenLights`); bit 1 set, a level that
+ * probes' occlusion alone, over the sky light's irradiance (`screenNearOcclusion`), else their light (`screenLights`); bit 1 set, a level that
  * gathers no light at the back of a thin surface (`screenBackGathered`); bit 2 set, the probes' integration applied the near occlusion to their light
  * already (`viewProbeNearOcclusionApplyDuringIntegration`), which the lighting then leaves as it is (`screenAppliedInIntegration`); bit 3 set, the probes
  * gathered every closure a pixel holds (`SCREEN_INDIRECT_CLOSURES_WGSL`).
