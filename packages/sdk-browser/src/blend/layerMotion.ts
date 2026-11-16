@@ -1,7 +1,6 @@
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { taaWanted } from '../frame/backend/state/gpu.ts'
 import { createLayerMotionTarget, heldLayerMotion } from './layerMotionHeld.ts'
-import { viewKey } from '../frame/backend/state/viewKey.ts'
 import { matrixAtRenderOrigin } from '../../../math/src/projection/renderOrigin.ts'
 import { packDoubles } from '../../../math/src/float/splitDouble.ts'
 import {
@@ -52,16 +51,17 @@ function layerMotionOf(
   worlds: GPUTextureView,
   previous: GPUTextureView,
 ) {
-  const key = viewKey(rt.gpu)
-  let made = heldLayerMotion.get(key)
+  let made = heldLayerMotion.get(rt.gpu)
   if (!made || made.device !== device) {
+    // One made on another device is given back first.
+    heldLayerMotion.release(rt.gpu)
     const view = device.createBuffer({
       label: 'Trillion3D layers motion view',
       size: LAYER_MOTION_VIEW_BYTES,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
     made = { device, view, group: undefined, worlds: undefined, previous: undefined }
-    heldLayerMotion.set(key, made)
+    heldLayerMotion.set(rt.gpu, made)
   }
   if (!made.group || made.worlds !== worlds || made.previous !== previous) {
     made.group = device.createBindGroup({
