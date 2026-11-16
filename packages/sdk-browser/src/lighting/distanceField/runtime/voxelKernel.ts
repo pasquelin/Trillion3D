@@ -69,6 +69,8 @@ async function pipelineOf(device: GPUDevice) {
 /** The pipelines asked, one a device, compiled once: a refusal is the device's answer, never asked again at each image that starts
  *  what no frame waits for. */
 const pipelines = new WeakMap<GPUDevice, Promise<GPUComputePipeline>>()
+/** The devices whose pipeline landed, made or refused. */
+const landed = new WeakSet<GPUDevice>()
 
 /** The kernel's pipeline on `device`, asked the first time: ahead, with what no frame waits for where meshes made at run time get
  *  fields (`startVoxelKernel`), else by the first build. A refusal asked ahead is no unhandled rejection: each build that awaits it
@@ -77,9 +79,18 @@ function programOf(device: GPUDevice) {
   let pipeline = pipelines.get(device)
   if (!pipeline) {
     pipelines.set(device, (pipeline = pipelineOf(device)))
-    pipeline.catch(() => undefined)
+    const done = () => void landed.add(device)
+    pipeline.then(done, done)
   }
   return pipeline
+}
+
+/** A kernel's program as its builds read it: `ready()` once a build goes to the device without waiting — its pipeline landed, made or
+ *  refused, or the session's images are the world's clock, whose builds wait for it so as to land in the same images run after run —;
+ *  `program` held once it landed, never rejecting. While it is not ready, the workers measure builds whole (`runtimeFields.ts`). */
+export interface KernelProgram {
+  ready(): boolean
+  readonly program: Promise<unknown>
 }
 
 /** The kernel's pipeline on `device` asked ahead, no frame waiting for it: the first build finds it made
@@ -164,14 +175,21 @@ const FLIGHT = 4
  *  where each began again at 64 workgroups and doubled at most, so a mesh of some 80 000 voxels, the mirror chart's, was over before
  *  its chunks were of the share's size. A session on the world's clock flies one chunk at a time, landed in its image. A
  *  `VoxelKernelRefused` for a scene past one binding of the device; rejects when the device fails, or with the reason of `signal` once
- *  it is aborted: what it made is freed, its mappings in flight let go. */
+ *  it is aborted: what it made is freed, its mappings in flight let go. Its program is told (`KernelProgram`). */
 export function createVoxelKernel(
   device: GPUDevice,
   pace: VoxelPace,
   signal?: AbortSignal,
-): VoxelKernel {
+): VoxelKernel & KernelProgram {
   const sizing: Sizing = { times: noChunkTimes(), threadVoxelMs: 0, largest: 0 }
-  return async (job: VoxelJob, land) => {
+  const program: KernelProgram = {
+    ready: () => landed.has(device) || pace.shareMs() === Infinity,
+    program: programOf(device).then(
+      () => undefined,
+      () => undefined,
+    ),
+  }
+  const measure: VoxelKernel = async (job: VoxelJob, land) => {
     const sceneBytes = job.words.byteLength
     if (sceneBytes > device.limits.maxStorageBufferBindingSize)
       throw new VoxelKernelRefused(
@@ -205,4 +223,5 @@ export function createVoxelKernel(
       chunks.free()
     }
   }
+  return Object.assign(measure, program)
 }

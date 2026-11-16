@@ -146,6 +146,11 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
             // A field built is a resource landed: a held view is drawn again to place it, and
             // the histories that trace it follow it from that image (`imagesSinceChange`).
             () => rt.run.gate.resourcesChanged(CAUSE.distanceFieldBuilt),
+            // Where a build's time went, told once it ended: a diagnostic record, nothing an image.
+            (record) =>
+              rt.diag.engineDiagnostic('runtime-distance-field-build', 'A run-time field built', {
+                ...record,
+              }),
           )).fieldOf(root)
         : undefined,
     ),

@@ -1,0 +1,121 @@
+import type { MeshDistanceField } from '../../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type {
+  Measured,
+  PreparedField,
+  VoxelKernel,
+} from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
+import type { RayTracingTree } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import type { FieldTaskRun } from '../../../geometry/work/workCode.ts'
+import type { BuildClock, FieldBuildRecord } from './buildClock.ts'
+import type { KernelProgram } from './voxelKernel.ts'
+
+/**
+ * THE LINE OF A PAGE'S RUN-TIME FIELD BUILDS (`runtimeFields.ts`): what its builds share, what one is, and how one ends.
+ */
+
+/** What a step's end is to whoever waits for it, whatever it was. */
+export const ENDED = () => undefined
+
+/** The two halves of a build that run off the page's thread, as `run` says and told what they took (the triangles are nine floats each);
+ *  the requests the workers hold queued; how many builds they may measure whole at once while the device cannot — none by default. */
+export interface RuntimeFieldTasks {
+  plan(
+    positions: Float32Array,
+    doubleSided: boolean,
+    run?: FieldTaskRun,
+  ): Promise<PreparedField | undefined>
+  finish(
+    mesh: number,
+    positions: Float32Array,
+    doubleSided: boolean,
+    measured: Measured,
+    run?: FieldTaskRun,
+  ): Promise<MeshDistanceField | undefined>
+  waiting?(): number
+  cpuRoom?(): number
+}
+
+/** A build asked: its tree and the material's two-sidedness, where its field goes, its clock, its triangles and its plan once asked, its
+ *  field's number once an assembly is asked, what withdraws the workers' whole measure of it, whether it ended, and its end told. */
+export interface Build {
+  readonly tree: RayTracingTree
+  readonly doubleSided: boolean
+  readonly into: { field?: MeshDistanceField }
+  readonly clock: BuildClock
+  positions?: Float32Array
+  plan?: Promise<PreparedField | undefined>
+  number?: number
+  withdraw?: AbortController
+  closed?: boolean
+  readonly end: () => void
+}
+
+/** What the builds of `createRuntimeFields` share. */
+export interface Fields {
+  readonly abort: AbortController
+  readonly kernel: VoxelKernel & Partial<KernelProgram>
+  readonly tasks: RuntimeFieldTasks
+  readonly failed: (error: unknown) => void
+  readonly built: () => void
+  readonly timed?: (record: FieldBuildRecord) => void
+  /** The builds asked and not measured yet, in order, and whether the device goes through them; `resume` sets it going if not. */
+  readonly line: Build[]
+  measuring: boolean
+  readonly resume: () => void
+  /** The builds the workers measure whole, by when each lands, and in order, those the device takes again once its program is ready. */
+  readonly cpu: Map<Build, Promise<void>>
+  readonly raced: Build[]
+  /** Wakes the device waiting for its program or the workers, with nothing else to take (`waitsFor`). */
+  wake?: () => void
+  /** Held once every build asked so far ended. */
+  ended: Promise<unknown>
+  /** The halves in the workers, each held till it lands, whatever it answers (`settled`). */
+  readonly working: Set<Promise<void>>
+  version: number
+  /** The builds asked and not ended (`building`). */
+  queued: number
+  /** The next field's number: below every compiled mesh's, which start at 0. */
+  mesh: number
+}
+
+/** Whether the device takes a build without waiting for the kernel's program (`KernelProgram.ready`); a kernel that tells none, ever. */
+export const ready = ({ kernel }: Fields) => kernel.ready?.() ?? true
+
+/** `half`, held among the halves in the workers of `fields` till it lands. */
+export function inWorkers<T>({ working }: Fields, half: Promise<T>) {
+  const landed = half.then(ENDED, ENDED)
+  working.add(landed)
+  void landed.then(() => working.delete(landed))
+  return half
+}
+
+/** The number of `build`'s field, taken by its first assembly asked. */
+export const numberOf = (fields: Fields, build: Build) => (build.number ??= fields.mesh--)
+
+/** The assembly of `build` asked at `began` landed, `run` telling the worker's own time — of the device's results, or of the workers'
+ *  whole measure (`cpu`) —: told on its record where it is the first to land, which closes it. */
+export function finished(build: Build, began: number, run: FieldTaskRun, cpu: boolean) {
+  if (build.closed) return
+  build.clock.record.finishMs = performance.now() - began
+  build.clock.record.finishTaskMs = run.taskMs ?? NaN
+  build.clock.record.cpu = cpu
+}
+
+/** `build` ended with `field`, or none — once: the workers' whole measure of it withdrawn, its record told. */
+export function close(fields: Fields, build: Build, field?: MeshDistanceField) {
+  if (build.closed) return
+  build.closed = true
+  build.withdraw?.abort()
+  try {
+    if (fields.abort.signal.aborted) return
+    build.into.field = field
+    fields.version++
+    if (field) fields.built()
+    build.clock.record.mesh = field?.mesh ?? NaN
+    build.clock.record.totalMs = performance.now() - build.clock.asked
+    fields.timed?.(build.clock.record)
+  } finally {
+    fields.queued--
+    build.end()
+  }
+}
