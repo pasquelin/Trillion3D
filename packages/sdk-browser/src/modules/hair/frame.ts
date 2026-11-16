@@ -404,7 +404,7 @@ function fillInputs(rt: WebgpuPagesRuntime, cam: EngineCamera, inputs: HairFrame
 /** Encodes the strands' work for this image on `encoder`, in the frame's order: after the base pass,
  *  before the shadows' pages are marked (the pass slots' `afterToneTable` point, `./hairCode.ts`).
  *  Returns the strands of the image, none when it has none to show; none drawn and all given back
- *  while the image may draw none (`hairWanted`). */
+ *  once while the image may draw none (`hairWanted`). */
 export function encodeHairStrands(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -412,7 +412,8 @@ export function encodeHairStrands(
   cam: EngineCamera,
 ): HairVisibilityView | undefined {
   if (!hairWanted(rt)) {
-    releaseHairStrands(rt)
+    // Given back once: the images after find nothing to give, and walk no view for it.
+    if (rt.hair) releaseHairStrands(rt)
     return undefined
   }
   const state = (rt.hair ??= { failed: false })
