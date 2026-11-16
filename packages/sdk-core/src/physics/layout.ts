@@ -145,7 +145,7 @@ export const PART_WORDS = 11
  * ray, or a sphere (radius `a`), box (half extents `a, b, c`) or capsule (half height `a`, radius
  * `b`) swept along `travel`, through the body whose engine id is `ignored` (`NO_INDEX`,
  * `../../../math/src/constants.ts`: none) or, where `ignored set` is not 0, through every body of
- * that ignore set,
+ * that ignore set (`jolt_ignore_set`: an avatar's bodies),
  * `ignored` then unread; a buffer of zeros is no set. What stops it is
  * `stop` (`CAST_STOP`): by `channel`, what blocks its channel as it answers channels
  * (`FILTER_WORDS`); by `objectTypes`, the bodies whose channel is among the object types (a mask of
@@ -278,11 +278,15 @@ export const engineId = (index: number, generation: number) =>
  * radius and a tapered cylinder's bottom radius (0: none). A mass of 0 takes `density × volume`.
  * A primitive's 3 or 12 data words, a cooked shape's past its handle, are its mass frame: the
  * centre of mass it turns about, then a dynamic body's inertia about it (nine, column-major).
+ * A dynamic body's centre of mass is then moved by the offset (body frame, metres) and its inertia
+ * scaled per body axis (`commands.cpp` massOf); an offset of 0
+ * and scales of 1 leave the mass properties the module computes.
  */
 export const ADD_WORDS = 32
 /** The word each field ADD carries past its counts is at (`commands.cpp` reads `w + n`): the
  *  fastest spin, then the first of the centre of mass offset's and the inertia scale's three. */
 export const ADD_AT = { maxAngularVelocity: 25, centerOfMassOffset: 26, inertiaScale: 29 } as const
+/** Fastest a body spins, rad/s, when it sets none: ten turns a second, 3,600°/s. */
 export const MAX_ANGULAR_VELOCITY = 10 * TAU
 export const LINEAR_DAMPING = 0.01
 export const ANGULAR_DAMPING = 0

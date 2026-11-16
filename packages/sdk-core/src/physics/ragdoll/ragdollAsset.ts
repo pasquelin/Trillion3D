@@ -1,5 +1,7 @@
 /**
- * The compiler fits them to the skin
+ * A RAGDOLL'S PARTS, as a compiled model carries them: a capsule for each
+ * bone that counts, the joint to its parent part with its limits, its mass, and its role in a body,
+ * which the reflexes read (pelvis, spine, head, arms, legs). The compiler fits them to the skin
  * (`packages/asset-compiler-rust`); a page or the editor may write its own; the physics builds Jolt's
  * ragdoll from them (`JPH::RagdollSettings`, one swing-twist constraint a joint).
  *
@@ -8,6 +10,11 @@
  * turn in the model at rest without its scale, in metres at model scale 1; the model's own scale
  * applies on top. The contract the compiler writes and the physics reads: both sides change it
  * together.
+ *
+ * Its types are JSON's, as a file holds them — a role a string, a side a number, a vector a list of
+ * numbers —, so an asset read from a file or copied through JSON (`JSON.parse(JSON.stringify(asset))`)
+ * is one as it stands: the engine checks every value before it makes or swaps a ragdoll
+ * (`checkRagdollAsset`, `ragdoll.check`), never the type system.
  */
 import type { RAGDOLL_ROLE } from './ragdollLayout.ts'
 import type { RagdollTuningPatch } from './ragdollTuning.ts'
@@ -22,7 +29,7 @@ export type RagdollVector = readonly number[]
  *  for a part no role names (a cape, an animal's trunk): simulated, read by no reflex. */
 export type RagdollRole = keyof typeof RAGDOLL_ROLE
 
-/**
+/** The joint that holds a part to its parent part: a swing-twist joint.
  *  Twist turns the part about `twistAxis`, within
  *  [`twistMin`, `twistMax`]; swing tilts the twist axis within an elliptic cone, `planeHalfCone`
  *  about `planeAxis` and `normalHalfCone` about the axis normal to both. */
@@ -51,7 +58,8 @@ export interface RagdollJoint {
    *  `planeAxis` — the turn `planeHalfCone` swings about, its twist axis toward
    *  `planeAxis × twistAxis` —: the part at the cone's middle is the part at rest turned by
    *  `R(planeAxis, planeCentre) · R(n, normalCentre)`, `n = twistAxis × planeAxis`, the right turn
-   *  first, in its bone frame at rest; its twist range is counted from there.
+   *  first, in its bone frame at rest; its twist range is counted from there. A knee that bends
+   *  140° one way and none the other is a cone of 70° whose middle is 70° into its bend.
    *  From -π to π, the cone
    *  within a half turn of the rest pose. @defaultValue 0 */
   readonly planeCentre?: number
@@ -60,6 +68,8 @@ export interface RagdollJoint {
    *  `planeCentre`'s (`R(planeAxis, planeCentre) · R(n, normalCentre)`). From -π to π, the cone
    *  within a half turn of the rest pose. @defaultValue 0 */
   readonly normalCentre?: number
+  /** Its soft limit: left out, the limits
+   *  alone stop it, hard. */
   readonly soft?: RagdollSoftLimit
 }
 
@@ -82,8 +92,8 @@ export interface RagdollPart {
   /** The skeleton rank of the bone it moves (`ModelBone.index`): what it is bound by when it names
    *  none (`boneName`). */
   readonly bone: number
-  /**
-   *  Left out, `bone` alone binds it. */
+  /** The name of the bone it moves: what it is bound by on any skeleton, whatever rank the bone
+   *  has there — a file saved again ranks its nodes anew —. Left out, `bone` alone binds it. */
   readonly boneName?: string
   /** The part it hangs from, by its rank in `parts`, always before it; -1 for the root. */
   readonly parent: number
