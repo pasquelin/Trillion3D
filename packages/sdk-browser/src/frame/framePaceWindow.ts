@@ -1,8 +1,7 @@
 // The frame pace's window (`framePace.ts`): the drawn frames and their costs of the last two
 // seconds, in typed arrays, and what the pace reads of them.
 
-/** The span of drawn frames the pace is judged over, ms: `FRAME_DURATION_SAMPLE_SECONDS` of the
- *  frame pacer the reference ships for its mobile RHIs. */
+/** The span of drawn frames the pace is judged over, ms. */
 export const SAMPLE_MS = 2000
 /** The entries a window holds: two seconds of frames up to 500 Hz, the fastest display sought
  *  (`refreshClock.ts`); past it the oldest go first. */
@@ -53,7 +52,7 @@ function add(ring: Ring, i: number, sign: number) {
 }
 
 /** The entries before `now − SAMPLE_MS` go, but the newest of them: the window spans the sample
- *  time once it has lived it, as the reference's pacer's (`FrameDurations::add`). */
+ *  time once it has lived it. */
 export function slide(ring: Ring, now: number) {
   while (ring.count >= 2 && now - ring.at[slot(ring, 1)] > SAMPLE_MS) drop(ring)
 }

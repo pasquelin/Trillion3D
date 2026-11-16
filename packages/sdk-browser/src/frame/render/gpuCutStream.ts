@@ -85,7 +85,7 @@ export function dispatchCut(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) 
  * arrived. The selection is sent in a command buffer of its own; no draw pass goes with it.
  *
  * The send is the image's one submission, timed as any image's is (`createImagePart`, `sampleSubmitted`): a frame the initial
- * load draws as this has a duration, as the reference's profiler gives every frame its bounds. The roots' pass that precedes the cut is a part of
+ * load draws as this has a duration. The roots' pass that precedes the cut is a part of
  * the same image (the encoder is held as the frame's while the cut encodes), and an image with nothing to send is opened for nothing:
  * dropped without a trace (`cancelUnused`) — unless the roots' part already reached the queue: the image is then closed with it (`sampleSubmitted`).
  *

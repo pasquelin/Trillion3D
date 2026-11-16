@@ -32,8 +32,7 @@ const changedGreatly = (before: number, now: number) => {
 
 /**
  * The colours of the sun and of the sky light this image against the last — the sky light's as it
- * gives it (`effectiveSkyLightColor`: a backdrop's intensity, a cubemap's rescale, as Unreal's
- * `UpdateGlobalLightingState` reads `GetEffectiveLightColor`), none while the sky is not shown
+ * gives it, none while the sky is not shown
  * (`skyShown`: the image is of no sky, its light comes whole at the landing): a change of either by more than four
  * times, up or down, is a big change of the lighting, and the probes it left are of a lighting that
  * was. Where the setting allows (`surfaceAtlasPropagateGlobalLightingChange`), the cache the probes

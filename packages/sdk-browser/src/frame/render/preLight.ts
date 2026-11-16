@@ -80,7 +80,7 @@ export function encodePreLight(
   // fog's view block, so after the volume's block is.
   encodeLightShaftOcclusion(rt, device, encoder, cam)
   // The shadow of each direct light, projected per light once the indirect light is composed and just before the light itself is
-  // lit, as the reference does. Nothing before reads the result: the resolve alone does.
+  // lit. Nothing before reads the result: the resolve alone does.
   const projection = compute.begin(encoder)
   shadowsCode()?.encodeHeldPagedShadowProjection(rt, projection)
   projection.end()
@@ -143,7 +143,7 @@ function encodeIndirectLight(
   // The probe pass held for the placement: it marks the cells the probes just placed stand in — from the last image's, where they cast none this image —,
   // before the probe cache's update that follows fills every cell they read.
   encodeQueuedBounce(rt, encoder, placed?.marks)
-  // The translucent light volume's marks no pass drew with the probe cache's: the reference's mark pass runs when only the volume is marked too.
+  // The translucent light volume's marks no pass drew with the probe cache's.
   drawHeldVolumeMarks(rt, device, encoder)
   // The probes' rays, traced over the cells just filled, and the pixels' integration of them.
   code?.traceViewProbes(rt, encoder, placed)
@@ -158,7 +158,7 @@ function encodeIndirectLight(
   const screen = screenReflectionsAsked(rt, reflects(overrides), !!reflections)
   if (screen) encodeScreenSpaceReflections(rt, device, encoder, cam)
   else reflectionsCode(rt)?.traceReflections(rt, encoder, reflections)
-  // The planar reflections laid over them, winning over the rest, as the reference lays them over its screen reflections.
+  // The planar reflections laid over them, winning over the rest.
   encodePlanarReflections(rt, device, encoder, cam, screen ? 'screen' : reflections && 'scene')
   // The passes of the `occlusion` point (`../slots/table.ts`) — the ambient occlusion, where no global illumination is on (or,
   // asked, over the probes' light): from the depth pyramid this image built, before the lighting, which applies the texture it leaves.

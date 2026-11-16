@@ -1,4 +1,4 @@
-// The convolution bloom's plan and the transform's passes, against a direct sum and the reference's numbers.
+// The convolution bloom's plan and the transform's passes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -13,7 +13,7 @@ import {
 } from '../../modules/effects/bloom/kit.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
-test('the convolution plan and the kernel’s reading follow the reference’s numbers', () => {
+test('the convolution plan and the kernel’s reading follow the numbers', () => {
   const at = (percent: number) =>
     planConvolution({ view: [1920, 1080], percent, size: 1, bufferScale: 0.133 }, LIMITS)
   assert.deepEqual(

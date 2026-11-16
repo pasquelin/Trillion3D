@@ -1,6 +1,3 @@
-// The dynamic resolution's settings, each the reference's (`dynamicResolutionOptions.ts`) with its
-// default: the heuristic reads them at each GPU time (`dynamicResolution.ts`), the page's frame
-// time budget replaces the frame cap's interval, and a time pairs with the edge fraction in force.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scaleControl.ts'
@@ -12,14 +9,9 @@ import {
   type SettingOptions,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
-// The heuristic's settings, each the reference's (`dynamicResolutionOptions.ts`): the numbers are
-// those the formulas give by hand, the render scale's budget 10 ms and a fraction of 1.
 /** The shadow raster's budget, none named, at a fraction of 1: the heuristic moves it, so each fraction has its own. */
 const noPagedShadow = () => ({ pagedShadow: 1, pagedShadowBudgetMs: 0 })
 
-/** The heuristic after the GPU times `times` (ms, oldest first, at a fraction of 1 and the CPU time
- *  `cpu`), the settings `options` over the reference's defaults, `since` refreshes after its last
- *  change — 8, one allowed now —: its state and the parts the render scale settled on. */
 function fitted(
   options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULES>,
   times: number[],
@@ -142,7 +134,7 @@ test('a frame time budget the page names replaces the frame cap’s interval; th
     return control.wanted()
   }
   assert.ok(run(0) < 1, '20 ms over the 120 Hz display’s 8.3 ms')
-  assert.equal(run(33.3), 1, '20 ms under the 33.3 ms of the reference')
+  assert.equal(run(33.3), 1, '20 ms under 33.3 ms')
   // 28 ms under 33.3 ms; over the 26.6 ms a headroom of a fifth leaves of it.
   assert.equal(run(33.3, 0, 28), 1, 'under the whole budget')
   assert.ok(run(33.3, 20, 28) < 1, 'over the budget less its over-budget headroom')

@@ -165,7 +165,7 @@ export function noteToneSource(rt: WebgpuPagesRuntime, view: GPUTextureView, acc
  *  allocates no list for it. */
 const replacing: ChainedBlendable[] = frameRecord([])
 
-/** The material in the place of the tone mapper (`replacingTonemapper`), as Unreal runs it: one, the
+/** The material in the place of the tone mapper (`replacingTonemapper`): one, the
  *  first of the chain's order whose graph is not refused, never a chain — each one's display colour
  *  would be read by the next as linear light. It reads the linear image the composition read, the
  *  one `noteToneSource` noted, and writes the display colour, at the display's size; the image it

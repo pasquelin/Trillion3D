@@ -167,7 +167,7 @@ test('a time of 0 asks for the most a fraction may be, a time of no timing is le
   for (let i = 0; i < 12; i++) assert.equal(unmeasured.image(NO_TIMING), low, 'left out')
   const zero = lowered()
   for (let i = 0; i < 12; i++) zero.image(0)
-  assert.equal(zero.control.edge.now, 1, 'a time of 0: the most, as the reference gives it')
+  assert.equal(zero.control.edge.now, 1, 'a time of 0: the most')
 })
 
 test('over its budget twice in a row, the render scale moves both fractions at once, the edge scale alone waits', () => {

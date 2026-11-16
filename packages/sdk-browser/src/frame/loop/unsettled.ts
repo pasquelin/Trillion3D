@@ -103,8 +103,7 @@ function loadMask(rt: WebgpuPagesRuntime) {
  *  settings not yet shown (`exposureChanged`), or the finishing's settings or composition not yet
  *  shown (`finishMoving`). While the world's clock stands (a reference's hold), which never moves
  *  the adaptation on, only the exposure's or the finishing's settings not yet shown: a reason of
- *  its own, `finishing`. A paused world's adaptation stands with its time (`worldTimeMoved`), as
- *  the reference's eye adaptation steps by the world's delta: only its settings not yet shown are asked
+ *  its own, `finishing`. A paused world's adaptation stands with its time (`worldTimeMoved`): only its settings not yet shown are asked
  *  then. The settings' test, which lists the curves anew, is left while the adaptation draws. */
 function exposureMask(rt: WebgpuPagesRuntime) {
   if (rt.run.gate.hold.asks === ALL_ASKS) {

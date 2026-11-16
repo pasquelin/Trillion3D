@@ -51,8 +51,7 @@ export interface OrbitCameraControls extends PivotCameraControls {
    */
   autoRotate: number
   /**
-   * The point a turn turns about, apart from `target` (the reference editor's orbit about the selection, or about the point under the
-   * pointer): the eye and `target` turn about it rigidly together, so `target` stays on the line of sight and the pan and the dolly keep
+   * The point a turn turns about, apart from `target`: the eye and `target` turn about it rigidly together, so `target` stays on the line of sight and the pan and the dolly keep
    * reading it. `null`, the default, turns about `target` itself. It is read at each step of a turn, so a page may set it as a press
    * begins.
    */

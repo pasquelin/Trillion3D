@@ -21,7 +21,7 @@ export const debugColor = (r: number, g: number, b: number, a = 1) =>
   (Math.round(b * 255) << 16) |
   (Math.round(a * 255) << 24)
 
-/** The colours of the views: the console's palette the reference prints and draws with. */
+/** The colours of the views. */
 export const DEBUG_COLORS = {
   white: debugColor(1, 1, 1),
   red: debugColor(1, 0, 0),

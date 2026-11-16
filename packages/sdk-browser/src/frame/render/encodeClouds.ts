@@ -53,7 +53,7 @@ function layAtmosphere(
  *  and the sky, the haze marched on the surfaces (`air` again), then the clouds over them. The temporal pass measures the
  *  lit image first (`measureBeforeTranslucency`), before any of them lies on it. Where the thin water is shaded over
  *  the image (`waterWanted`), the clouds are traced here but the sky, the fog, the haze and the clouds' composition wait for the water,
- *  which is shaded over the lit image unfogged and without sky, as the reference orders them (`encodeAfterWater`). */
+ *  which is shaded over the lit image unfogged and without sky. */
 export function encodeSkyAndClouds(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -101,8 +101,7 @@ export function encodeCloudDebugView(rt: WebgpuPagesRuntime) {
   held.compose()
 }
 
-/** What the image held back for the water, in the reference's order after it: the sky, the fog, the haze, then the clouds' composition
- *  (`water` as `composeDeferredClouds` has it). Nothing where nothing was held, so the stage that finds the water done and the one
+/** Nothing where nothing was held, so the stage that finds the water done and the one
  *  that closes the image can both call it: it plays once. */
 export function encodeAfterWater(rt: WebgpuPagesRuntime, water?: GPUTextureView) {
   const held = afterWater.get(rt)
