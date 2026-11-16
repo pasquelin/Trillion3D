@@ -20,8 +20,8 @@ named twice, a module that requires itself and data in no field of its parts.
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
 stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucencyVolume, reflectionCaptures, planarReflections, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, pawn, worldPartition, sortedTranslucency, reflections, bounce), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
-module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
-whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
+module manager. It imports descriptors only, each held module's through its `engine.ts` door: a
+descriptor draws in nothing past the core.
 
 **The manager and its hooks.** `sdk-core/modules/manager.ts` holds one decision per source and runs
 what is on. A module starts after the modules it requires, otherwise in the table's order; stops
@@ -1304,7 +1304,10 @@ light — `modules/bakedLight/` in the browser and in the core, no row of its ow
 the renderer, its file and word parts with doors of their own (above) —, the instruments —
 `modules/instruments/` in the browser and in the core, behind the pass slots too, their word part
 with a door of its own (above) —, the shadows — `modules/shadows/`, behind the pass slots too, the
-displaced relief's chain's part `vsm/` with a door of its own (below) — and the animation, whose
+displaced relief's chain's part `vsm/` with a door of its own (below) —, the sky — `modules/sky/` in
+the browser and in the core, behind the pass slots too, its read side `read/`, its word `world/` and
+the clouds' and sky light's parts other families compose, `clouds/` and `skyLight/`, with doors of
+their own (below) — and the animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
 
@@ -1768,8 +1771,15 @@ is absent: no source is set, and the lighting reads the sky light's stand-in. Th
 all a session holds of the sky (`releaseSky`, `modules/sky/life.ts`). The atmosphere, the light
 shafts and the sky pass's surfaces are no part of it, nor the read side the lighting binds whatever
 the module says, which stays in `modules/sky/` and in the renderer's chunk (the sky's group of
-`scripts/build/not-in-renderer-lighting.ts`); its crossings are counted by `check:module-borders`,
-not held, as that read side and the core's descriptor are read in place. The ray-traced sky light's
+`scripts/build/not-in-renderer-lighting.ts`), read through its own door (`modules/sky/read/engine.ts`),
+as the core's descriptor, quality settings and light fields are through the core's
+(`sdk-core/src/modules/sky/engine.ts`). The other families compose what they share of the sky's
+code through the doors of its parts, which no frame of the renderer reads: the path tracer the
+clouds' material and the instruments the clouds' maps' debug text (`modules/sky/clouds/engine.ts`),
+the reflection captures and the planar reflections the sky light's capture
+(`modules/sky/skyLight/engine.ts`) — files shared with the sky's family, none reaching its entry, so
+a world whose sky is off never fetches the sky's family for them. Tests read the rest through the
+kits (`kit.fixture.ts`, `clouds/kit.fixture.ts`), and `check:module-borders` holds the border. The ray-traced sky light's
 passes (`modules/sky/skyLightTraced/`) and the sky light's distance-field occlusion's encode
 (`modules/sky/frame/encodeSkyOcclusion.ts`) draw only where the sky's code set a light, so they are
 the family's too; their settings and gates, which the lit key, the surface cache and the fog read,
