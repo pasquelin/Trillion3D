@@ -35,16 +35,19 @@ const contactView: ContactShadowView = { ...NO_CONTACT_SHADOW_VIEW }
 const shadowView = { ...NO_LIGHT_SHADOW_VIEW, dynamicShadows: true }
 const intensities = new Float32Array(3)
 
-/** A direction's clip position written into `out`: `viewProjection` (column-major) times `(x, y, z, 0)`, each row
- *  summed as `transformPointRowOf` sums, its translation's term the entry times 0 (a NaN or a −0
- *  of it kept). */
+/** The clip position a sun's march starts from, written into `out`: `viewProjection` (column-major)
+ *  times `(-d, 0)`, `d` the sun's direction (a missing component 0), each row summed as
+ *  `transformPointRowOf` sums, its translation's term the entry times 0 (a NaN or a −0 of it
+ *  kept). The direction is handed as its list and negated here: a negated 0 is −0, which a call
+ *  not inlined would box at each image. */
 function directionClip(
   out: [number, number, number, number],
   m: ArrayLike<number>,
-  x: number,
-  y: number,
-  z: number,
+  d: ArrayLike<number | undefined>,
 ) {
+  const x = -(d[0] ?? 0),
+    y = -(d[1] ?? 0),
+    z = -(d[2] ?? 0)
   out[0] = transformPointRowOf(m[0], m[4], m[8], m[12] * 0, x, y, z)
   out[1] = transformPointRowOf(m[1], m[5], m[9], m[13] * 0, x, y, z)
   out[2] = transformPointRowOf(m[2], m[6], m[10], m[14] * 0, x, y, z)
@@ -144,13 +147,7 @@ function marchedLights(
     const into = marching[count++]!
     into.id = light.id
     into.rank = rank
-    directionClip(
-      into.projection,
-      cam.viewProjection,
-      -(sun.direction[0] ?? 0),
-      -(sun.direction[1] ?? 0),
-      -(sun.direction[2] ?? 0),
-    )
+    directionClip(into.projection, cam.viewProjection, sun.direction)
     writeWhole(into, width, height)
   }
   const suns = count
