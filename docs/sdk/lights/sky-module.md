@@ -25,14 +25,14 @@ out-of-range value, is refused (`INVALID_MODULE_OPTION`, `INVALID_SCENE_ENVIRONM
 changes. The stats overlay is the second module (`world.modules.set('stats', true)`; tabs and panel
 are its parts), the physics the third; `world.modules.list()` names them all ([Modules](../modules.md)).
 
-| Part | What it is | Defaults, the level's |
-| - | - | - |
-| `atmosphere` | Planet's air ([Atmosphere part](atmosphere-part.md#atmosphere-part)). | Component's: Earth-like. |
-| `sun` | Directional light, the air's first, with shadows, light shafts, cloud shadow map. | `intensity` 6 lux, `useTemperature` on at `temperatureKelvin` 6500, `angle` 0.7357°, `rotation` `[-16.2856, 43.7319, 112.3607]` (pitch, yaw, roll degrees; negative pitch shines down), `shadowDistance` 200 m, `castShadow`, `shadowsAir`, `shadowsClouds`, `shaftOcclusion` on. A `light.directional(...)` you add has the light's defaults (10 lux, disk 0.5357°, shadows to 400 m, no temperature, no shadow on air or clouds). |
-| `skyLight` | Sky light captured from air and clouds. | `realTimeCapture` on, `mobility: 'movable'`, `lowerHemisphereIsSolidColor` off. |
-| `heightFog` | Fog thinning with height ([Height fog part](height-fog-part.md#height-fog-part)); volume = `volumetric`. | `baseDensity` 0.00436 per metre at `baseHeight` −68.5 m. |
-| `clouds` | One cloud layer ([Clouds part](clouds-part.md#clouds-part)). | Layer and material defaults. Four sample scales 1 (`viewSamplesScale`, `reflectionSamplesScale`, `shadowSamplesScale`, `reflectionShadowSamplesScale`): a view ray takes 96 samples, a shadow ray 10, capped by sky quality (`cloudViewSamplesMax` 768, `cloudReflectionSamplesMax` 80, `cloudShadowSamplesMax` 80, `cloudReflectionShadowSamplesMax` 24). |
-| `backdrop` | A picture of the surroundings drawn at infinity behind every surface, the sky light's sky (Unreal's HDRI Backdrop). | `intensity` 1, `rotation` 0°, `visible` on; shows nothing until given a `map`. |
+| Part         | What it is                                                                                                          | Defaults, the level's                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `atmosphere` | Planet's air ([Atmosphere part](atmosphere-part.md#atmosphere-part)).                                               | Component's: Earth-like.                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `sun`        | Directional light, the air's first, with shadows, light shafts, cloud shadow map.                                   | `intensity` 6 lux, `useTemperature` on at `temperatureKelvin` 6500, `angle` 0.7357°, `rotation` `[-16.2856, 43.7319, 112.3607]` (pitch, yaw, roll degrees; negative pitch shines down), `shadowDistance` 200 m, `castShadow`, `shadowsAir`, `shadowsClouds`, `shaftOcclusion` on. A `light.directional(...)` you add has the light's defaults (10 lux, disk 0.5357°, shadows to 400 m, no temperature, no shadow on air or clouds). |
+| `skyLight`   | Sky light captured from air and clouds.                                                                             | `realTimeCapture` on, `mobility: 'movable'`, `lowerHemisphereIsSolidColor` off.                                                                                                                                                                                                                                                                                                                                                     |
+| `heightFog`  | Fog thinning with height ([Height fog part](height-fog-part.md#height-fog-part)); volume = `volumetric`.            | `baseDensity` 0.00436 per metre at `baseHeight` −68.5 m.                                                                                                                                                                                                                                                                                                                                                                            |
+| `clouds`     | One cloud layer ([Clouds part](clouds-part.md#clouds-part)).                                                        | Layer and material defaults. Four sample scales 1 (`viewSamplesScale`, `reflectionSamplesScale`, `shadowSamplesScale`, `reflectionShadowSamplesScale`): a view ray takes 96 samples, a shadow ray 10, capped by sky quality (`cloudViewSamplesMax` 768, `cloudReflectionSamplesMax` 80, `cloudShadowSamplesMax` 80, `cloudReflectionShadowSamplesMax` 24).                                                                          |
+| `backdrop`   | A picture of the surroundings drawn at infinity behind every surface, the sky light's sky (Unreal's HDRI Backdrop). | `intensity` 1, `rotation` 0°, `visible` on; shows nothing until given a `map`.                                                                                                                                                                                                                                                                                                                                                      |
 
 **The backdrop.** `backdrop: { map, intensity, rotation, visible }` shows an equirectangular picture
 where no surface is: no mesh, no radius, no parallax, nothing hidden however far, in every view
@@ -174,16 +174,16 @@ rest — its work held to what runs three iterations in it, its iterations stopp
 would end past it. A group reads the graphics index against
 three thresholds; `min` groups read the lower of the two (no processor index: graphics):
 
-| Group | Index | Thresholds of levels 1, 2 and 3 |
-| - | - | - |
-| `viewDistance` | min | 18, 42, 105 |
-| `shadows` | min | 18, 42, 105 |
-| `effects` | min | 18, 42, 105 |
-| `edgeSmoothing` | graphics | 18, 42, 115 |
-| `indirectLight` | graphics | 18, 42, 115 |
-| `imageEffects` | graphics | 18, 42, 115 |
-| `textures` | graphics | 18, 42, 115 |
-| `foliage` | graphics | 18, 42, 115 |
+| Group           | Index    | Thresholds of levels 1, 2 and 3 |
+| --------------- | -------- | ------------------------------- |
+| `viewDistance`  | min      | 18, 42, 105                     |
+| `shadows`       | min      | 18, 42, 105                     |
+| `effects`       | min      | 18, 42, 105                     |
+| `edgeSmoothing` | graphics | 18, 42, 115                     |
+| `indirectLight` | graphics | 18, 42, 115                     |
+| `imageEffects`  | graphics | 18, 42, 115                     |
+| `textures`      | graphics | 18, 42, 115                     |
+| `foliage`       | graphics | 18, 42, 115                     |
 
 Levels 0 to 3 are `smooth` to `max`: the benchmark never chooses `cinematic`. Resolution stays the
 page's `renderScale` or `quality.resolution`, else the display-based default. No GPU timestamps, or
@@ -240,13 +240,13 @@ Settings are re-read each image; a change rebuilds only what it needs (a program
 `cloudShadowMap: false` stops the shadow map passes; a preset writes only the settings its level
 names. Sky settings the levels write, besides the atmosphere's eleven (`SKY_PRESET_LEVELS.effects`):
 
-| Preset | `lightShafts` | `skyLightIntensityScale` |
-| - | - | - |
-| `smooth` | off | 0.8 |
-| `balanced` | off | 1 |
-| `fine` | on | 1 |
-| `max` | the default (on) | 1 |
-| `cinematic` | on | 1 |
+| Preset      | `lightShafts`    | `skyLightIntensityScale` |
+| ----------- | ---------------- | ------------------------ |
+| `smooth`    | off              | 0.8                      |
+| `balanced`  | off              | 1                        |
+| `fine`      | on               | 1                        |
+| `max`       | the default (on) | 1                        |
+| `cinematic` | on               | 1                        |
 
 No quality level writes a cloud setting.
 
