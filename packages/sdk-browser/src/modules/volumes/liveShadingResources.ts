@@ -68,6 +68,9 @@ export interface VolumeResources {
   atlas: Atlas
   valuesBuffer: GPUBuffer
   slotsBuffer: GPUBuffer
+  /** The key the volume's occlusion is held by, and its label (`ambientOcclusionOf`). */
+  readonly aoKey: string
+  readonly aoLabel: string
 }
 
 /** What a view holds of one volume, made at its first image: the answer, the record of each slot
@@ -111,6 +114,8 @@ function heldOf(state: State, id: string) {
         atlas: undefined,
         valuesBuffer: undefined as unknown as GPUBuffer,
         slotsBuffer: undefined as unknown as GPUBuffer,
+        aoKey: `ao:${id}:`,
+        aoLabel: `${id} occlusion`,
       },
       reads: [],
       nodes: [],
