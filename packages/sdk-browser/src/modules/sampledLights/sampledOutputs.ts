@@ -173,8 +173,10 @@ export const sampledHairLit: SampledLent['hairReady'] = (rt, device, voxel) =>
 
 /** The strands' draws (`SampledLent.encodeHair`): encoded only where `sampledHairLit` holds, so
  *  never while the code is absent. */
-export const encodeHairSamples = (...call: Parameters<SampledLent['encodeHair']>) =>
-  lent?.encodeHair(...call)
+export const encodeHairSamples: (
+  ...call: Parameters<SampledLent['encodeHair']>
+) => SampledHair | undefined = (rt, device, encoder, nodes, viewBuffer, eye, voxels, fibre) =>
+  lent?.encodeHair(rt, device, encoder, nodes, viewBuffer, eye, voxels, fibre)
 
 /** Forgets every record `rt` holds here (the module's stop); answers whether its last lit pass ran
  *  the sampled lighting, the image after then drawn again by the walked lights. */
