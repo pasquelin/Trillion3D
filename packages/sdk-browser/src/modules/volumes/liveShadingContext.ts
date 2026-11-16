@@ -145,19 +145,29 @@ function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
   }
   states.set(viewKey(gpu), held)
   scene.holders.add(viewKey(gpu))
-  if (!held.scene.reading && !held.scene.failed)
-    held.scene.reading = reader()
-      .then((sparse) => {
-        if (scene.closed) return
-        scene.sparse = sparse
-        rt.run.gate.resourcesChanged(CAUSE.volumeGrid)
-      })
-      .catch((error: unknown) => {
-        if (scene.closed) return
-        scene.failed = true
-        rt.diag.diagnosticFailure('sparse-volumes-load-failed', error)
-      })
-  return held.scene.sparse ? held : undefined
+  if (!scene.reading && !scene.failed) readSparse(rt, scene, reader)
+  return scene.sparse ? held : undefined
+}
+
+/** The sparse volumes' file read for the scene's part (`SceneState.sparse`), the view drawn again
+ *  once it lands. Apart from `heldStateOf`: the closures that hear the read capture what they write,
+ *  and a call holding them made its scope at each image, the file read or not. */
+function readSparse(
+  rt: WebgpuPagesRuntime,
+  scene: State['scene'],
+  reader: NonNullable<WebgpuPagesRuntime['context']['sparseVolumesFile']>,
+) {
+  scene.reading = reader()
+    .then((sparse) => {
+      if (scene.closed) return
+      scene.sparse = sparse
+      rt.run.gate.resourcesChanged(CAUSE.volumeGrid)
+    })
+    .catch((error: unknown) => {
+      if (scene.closed) return
+      scene.failed = true
+      rt.diag.diagnosticFailure('sparse-volumes-load-failed', error)
+    })
 }
 
 /** Lets go of the maps the last image built for the volumes' shadows. */
@@ -267,10 +277,17 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] }
 /** The contexts of the views, by their state: one record a view, its settings' reader made once. */
 const frames = new WeakMap<State, HeldFrame>()
 
-/** The context of the view `held`, made at its first image: every field the images write named, none of them yet. */
+/** The context of the view `held`, made at its first image (`newFrame`, apart: its settings' reader
+ *  captures the record, and a call holding it made its scope at each image, the record standing or
+ *  not). */
 function frameOf(held: State) {
   let c = frames.get(held)
-  if (c) return c
+  if (!c) frames.set(held, (c = newFrame(held)))
+  return c
+}
+
+/** The record of `frameOf`: every field the images write named, none of them yet. */
+function newFrame(held: State) {
   const none = undefined as never
   const made: HeldFrame = {
     rt: none,
@@ -309,8 +326,7 @@ function frameOf(held: State) {
     swept: -1,
   }
   made.settings = (field) => readDensityVolumeSetting(made.rt, field) as number
-  frames.set(held, (c = made))
-  return c
+  return made
 }
 
 /** The world's distance of a volume's origin from `eye`. */
