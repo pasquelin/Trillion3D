@@ -812,7 +812,8 @@ browser, named in place, where the native build writes its WebAssembly —, the 
 `modules/deformation/`, its doors the renderer's `engine.ts`, the core's pass labels
 `labels/engine.ts`, the soft bodies' source `soft/engine.ts` and the world's word on its sessions
 `world/engine.ts` ([GPU deformation](gpu-deformation.md)) —, the hair strands — `modules/hair/`,
-behind them too, and their file's reader `hair/` in the core, named in place (below) —, the fog —
+behind them too, and their file's format and parser `hair/` in the core, named in place (below) —,
+the fog —
 `modules/fog/` in the browser and in the core, behind them too (below) — and the
 animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
@@ -820,8 +821,8 @@ trees are named in place: `world/animation/`, `world/sequence/` and `world/camer
 
 **The hair strands' border.** The grooms drawn strand by strand are the hair module's folders:
 their passes, `sdk-browser/src/modules/hair/`, their descriptor, `sdk-core/src/modules/hair/`, and
-their file's reader, `sdk-core/src/hair/` (`hairStrandsFile.ts`, which the passes read inside the
-module), named in place. Their doors
+their file's format and parser, `sdk-core/src/hair/` (`hairStrandsFile.ts`, which the session's
+reader, `modules/hair/strandsLoad.ts`, parses the file with inside the module), named in place. Their doors
 follow the bundles that read them, so that no door moves a file into a bundle that did not hold it
 and none closes a ring: the renderer's, `engine.ts` — their row of the pass slots (`HAIR_SLOT`,
 its rule `hairWanted`) and their shadow over the surfaces as the shadow maps' projection calls it
