@@ -182,7 +182,7 @@ test('the same fragment marks the translucent light volume before a medium retur
   // A transmissive layer reads the cache whatever lighting mode it names (`surfaceReflection`): its stage reads none.
   assert.match(stage, /let own=thin;/)
   const kept = stage.indexOf('blendFragmentKept(')
-  const volume = stage.indexOf('if(tv.marks.x!=0u){markVolumeVoxels(in.view);}')
+  const volume = stage.indexOf('if(lv.marks.x!=0u){markVolumeVoxels(in.view);}')
   const medium = stage.indexOf('if(!own&&translucencyMedium(flags)){return;}')
   const cache = stage.indexOf('markTranslucent(in.position.xy,in.view)')
   assert.ok(kept >= 0 && kept < volume && volume < medium && medium < cache, 'in this order')

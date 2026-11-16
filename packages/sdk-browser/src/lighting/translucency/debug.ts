@@ -17,8 +17,8 @@ import {
   DEBUG_COUNT_WORDS,
   DEBUG_CULL_PLANES,
   DEBUG_CULL_WORDS,
-  TV_DEBUG_BOXES_WGSL,
-  TV_DEBUG_CULL_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_DEBUG_BOXES_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL,
   debugGroupSide,
 } from './debugWgsl.ts'
 import { translucentLightVolumeTableAsked } from '../../modules/instruments/engine.ts'
@@ -42,8 +42,8 @@ const BOX_LINE_CAPACITY = 1 << 19
 /** The table's backdrop: black, a quarter opaque. */
 const BACKDROP = debugColor(0, 0, 0, 0.25)
 
-const cullKernel = autoKernel(`${LABEL} debug cells`, TV_DEBUG_CULL_WGSL, 'tvDebugCull')
-const boxesKernel = autoKernel(`${LABEL} debug boxes`, TV_DEBUG_BOXES_WGSL, 'tvDebugBoxes')
+const cullKernel = autoKernel(`${LABEL} debug cells`, TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL, 'lvDebugCull')
+const boxesKernel = autoKernel(`${LABEL} debug boxes`, TRANSLUCENT_LIGHT_VOLUME_DEBUG_BOXES_WGSL, 'lvDebugBoxes')
 
 interface DebugState {
   readonly text: ReturnType<typeof createTextOverlay>
@@ -243,7 +243,7 @@ function describeCells(
 
 /**
  * THE TRANSLUCENT LIGHT VOLUME'S BOXES AND TABLE OVER THE IMAGE (`translucentLightVolumeDebug`), from the volume this image built: the box of
- * each cascade, the box of each marked cell and a table of each cascade's size, cells in view and cells marked (`TV_DEBUG_CULL_WGSL`, read back
+ * each cascade, the box of each marked cell and a table of each cascade's size, cells in view and cells marked (`TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL`, read back
  * a few images late). Its spheres are drawn into the lit image (`debugSpheres.ts`). Nothing is drawn, and nothing is held, while it is not
  * asked or the volume is not made.
  */

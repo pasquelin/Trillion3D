@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { depthOfLogSlice, logSliceOfDepth, uvToNdc } from '../../../../math/src/wgsl/projection.ts'
 import { TEXTURE_FORMATS_TIER1_WGSL } from '../../gpu/core/textureFormatsTier.ts'
 import { DITHER_WGSL, quantizationErrorsOf } from '../../post/taa/colorSpaceWgsl.ts'
-import { STACKED_SAMPLE_WGSL, TV_SH_WGSL } from '../translucency/frameWgsl.ts'
+import { STACKED_SAMPLE_WGSL, TRANSLUCENT_LIGHT_VOLUME_SH_WGSL } from '../translucency/frameWgsl.ts'
 import { TRANSLUCENT_BOUNCE_FRAME } from './layout.ts'
 
 /** The frame's structure (`TranslucentBounceFrame`), which the program declares as `gi`. */
@@ -95,10 +95,10 @@ fn giSampleVolume(volume:texture_3d<f32>,smp:sampler,uvw:vec3f,slices:f32)->mat2
 
 /**
  * THE LIGHT A VOLUME HOLDS, as the surfaces take it (`giIrradiance`: the ambient light in the first column, the directional in the second,
- * `tvIrradiance` of them). The integration keeps the directional light as the luminance of each linear coefficient.
+ * `lvIrradiance` of them). The integration keeps the directional light as the luminance of each linear coefficient.
  */
 export const GI_LIGHT_WGSL = wgslBlock(
   'GI_LIGHT_WGSL',
-  [TV_SH_WGSL],
-  `fn giIrradiance(light:mat2x3f,N:vec3f,single:bool)->vec3f{return tvIrradiance(light[0],light[1],N,single);}`,
+  [TRANSLUCENT_LIGHT_VOLUME_SH_WGSL],
+  `fn giIrradiance(light:mat2x3f,N:vec3f,single:bool)->vec3f{return lvIrradiance(light[0],light[1],N,single);}`,
 )
