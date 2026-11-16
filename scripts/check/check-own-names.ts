@@ -99,7 +99,7 @@ export function ownNameHits(file: string, text: string): Hit[] {
     word.lastIndex = from
     return word.exec(text)
   }
-  for (let token = next(0); token; ) {
+  for (let token = next(0); token;) {
     const term = termAt(text, token, next)
     if (term) found.push({ index: token.index, term: term.name })
     token = next(term ? term.end : token.index + token[0].length)
