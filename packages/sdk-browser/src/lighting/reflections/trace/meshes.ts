@@ -27,6 +27,7 @@ import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../../sdk-core/sr
 import { reflectionLayout } from '../../rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace.ts'
 import type { TraceLayouts } from './traceGroups.ts'
+import { screenProbeStoreHeld } from '../../bounce/screen/storeOf.ts'
 
 /**
  * @internal THE KERNELS OF THE MESHES' FIELDS STAGE of the reflections (`meshesWgsl.ts`) for the surface cache's final light stored in `light`: the first compaction and the trace, both from one module of the
@@ -128,7 +129,8 @@ export function reflectionMeshesOf(
   const trace = meshTraceSettingsOf(rt, device)
   if (!rays || !wantsReflectionMeshes(trace, settings.sceneTraces)) return undefined
   // The view's one grid: the screen probes' (where they keep one), so the meshes are culled once for both.
-  if (rt.bounce.screen) state.grid = rt.bounce.screen.meshes.grid
+  const screen = screenProbeStoreHeld(rt)
+  if (screen) state.grid = screen.meshes.grid
   let kernel = kernels.get(stages.layouts)
   if (!kernel)
     kernels.set(

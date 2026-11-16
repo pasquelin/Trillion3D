@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { createScreenProbeStore } from './screen/store.ts'
-import { screenProbeStoreOf } from './screen/settingsOf.ts'
+import { screenProbeStoreOf } from './screen/storeOf.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 
@@ -47,7 +47,7 @@ test('the image marks what it drew without, and the view’s store moves the res
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
   assert.match(read('./screen/frame.ts'), /store\.drawnWithout \|\|= !kernels/)
   assert.match(
-    read('./screen/settingsOf.ts'),
+    read('./screen/storeOf.ts'),
     /rt\.run\.gate\.resourcesChanged\(CAUSE\.screenProbes\)[\s\S]*createScreenProbeStore\(\s*\(\) => kernelsLanded\(rt\),/,
   )
   assert.doesNotMatch(read('./screen/frame.ts'), /createScreenProbeStore\(\)/, 'one store maker')
