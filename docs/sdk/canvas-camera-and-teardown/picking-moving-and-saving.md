@@ -234,6 +234,9 @@ Calls during a read run in order, each replacing the last.
 placed where the scene shows it, as a binary glTF 2.0 file another tool reads back — an editor's
 `Models/<stem>.glb`, a viewer, another engine — and resolves to `{ glb, skipped }`: `glb` the file's
 bytes (`Uint8Array`), `skipped` what it left out or wrote otherwise than the engine draws it.
+The export is the glTF export module's ([Engine modules](../modules.md), `gltfExport`, on by
+default): while the world's module is off, `exportGlb` and `exportGltf` of its scene are refused
+(`MODULE_OFF`), nothing fetched.
 `animations` (none unset) writes clips as the file's animations, each track on the node the mixer
 that plays it binds it to — `{ clip, root }` under its mixer's root (two models' `hip` apart), a
 clip alone under `root` —, each clip as long as its `duration` and its events in its animation's
