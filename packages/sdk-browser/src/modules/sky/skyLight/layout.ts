@@ -71,7 +71,8 @@ export const BLOCK_STRIDE =
   ceilDiv(Math.max(FRAME_LAYOUT.words * 4, CLOUD_TRACE_LAYOUT.words * 4), uniformStride()) *
   uniformStride()
 
-/** The mip the harmonics are summed from: the one of side 16. */
+/** The mip the harmonics are summed from: the one of side 16.
+ * It is computed as an unsigned number, so a cube under 16 wraps past every level, which a read clamps to the last. */
 export const irradianceMip = (width: number) =>
   (Math.log2(width) - Math.log2(IRRADIANCE_SOURCE_SIDE)) >>> 0
 
