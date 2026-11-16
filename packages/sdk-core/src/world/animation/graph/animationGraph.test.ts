@@ -128,6 +128,7 @@ test('a fade interrupted keeps blending under the next one, the weights summing 
   mixer.update(0.5)
   graph.set('speed', 5)
   mixer.update(0.25)
+  // The state weights: the first fade at 0.75 under the second at 0.25.
   close(graph.stateWeight('idle'), 0.25 * 0.75)
   close(graph.stateWeight('walk'), 0.75 * 0.75)
   close(graph.stateWeight('run'), 0.25)

@@ -80,6 +80,9 @@ type RichState = {
   position: Blend
   quaternion: Blend
   move: Move
+  /** The root motion of the updates logged while this one was on its way, summed (`walkLog`), and
+   *  whether it is owed: what the first update after them publishes ahead of its own — a seek
+   *  publishes no root motion. */
   logged: Move
   owes: boolean
   /** Whether the last update's root motion moved; the bone it was found for and the node. */
@@ -145,8 +148,12 @@ function cut<T>(order: T[], keys: number[], count: number) {
   return order
 }
 
-/** The playing actions, the lowest layer first, in their order within a layer (`insertBy`).
- */
+/** The playing actions, the lowest layer first, in their order within a layer (`insertBy`). One
+ *  not playing that holds windows of its clip open — a pause between two updates — closes them
+ *  (`endWindows`), the frame of a paused action gathering none:
+ *  by an update, never by a seek's pose (`seeking`), which moves no clock — so a seek or a scrub
+ *  tells no other action's close while the action it poses stands playing for its pose, and the
+ *  seek of a log, which sets every action aside but those it poses (`poseSeek`), closes nothing. */
 function ordered({ order, keys }: RichState, actions: readonly Action[], seeking: boolean) {
   let count = 0
   for (let i = 0; i < actions.length; i++) {
@@ -159,6 +166,8 @@ function ordered({ order, keys }: RichState, actions: readonly Action[], seeking
   return cut(order, keys, count)
 }
 
+/** The sums of the layer above the base a blend gathers this update: that layer's weighted
+ *  samples and their weight, gathered before they are laid over the pose under. */
 type Over = { layer: number; sum: Float64Array; weight: number; filled: boolean; frame: number }
 
 /** Adds one sample of an action of `layer`, above the base, counted `handed[WEIGHED]`
@@ -344,7 +353,8 @@ const facing = new Float64Array(4),
  * group by group: each update walked (`walkUpdate`) and what it passed told at its end, from
  * `from` on in `told` (`dispatch`), each seek posed again (`poseSeek`) — both, a group folded past
  * the cap —; then the windows an action it walked holds open left where its clock stands now
- * (`leaveWhereNow`).
+ * (`leaveWhereNow`). Whether an update it walked moved the root: their moves summed in
+ * `state.logged`, which the first update after them publishes ahead of its own (`publishRoot`).
  */
 function walkLog(
   mixer: Mixer,
@@ -520,6 +530,14 @@ function byLayer(state: RichState, log: Log, head: number, end: number) {
 }
 
 /**
+ * One update of `mixer`, `seconds` long: the seeks and updates it made while this update was on
+ * its way walked first, in the order it made them (`walkLog`), then its drivers ticked, its fades
+ * moved (neither in a seek or an `evaluate`), each playing action, the lowest layer first,
+ * advanced and sampled, the layers folded and the blends written; the root motion it took
+ * published, after that of the updates walked — by an update, never by a seek, which leaves
+ * `mixer.rootMotion` as it stands —; what its clocks and fades passed, held meanwhile (`hold`),
+ * told last (`dispatch`), its events, laps and closes, then its ends, so a listener that seeks or
+ * updates finds this update whole.
  * Whether a clock, a fade or a driver still moves: an action held (`timeScale` 0), a graph on a
  * held pose, ask no frame.
  */

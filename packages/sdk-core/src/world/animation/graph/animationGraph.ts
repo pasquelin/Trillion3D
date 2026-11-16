@@ -1,4 +1,5 @@
-// Each update, ahead of the
+// AN ANIMATION GRAPH: a state machine of clips and blend grids driving a mixer's actions, whose
+// pose the mixer blends. Each update, ahead of the
 // mixer's (`MixerDriver`), the graph reads its parameters, takes the ways whose rules hold, moves
 // its fades, then gives each state that counts its weight and moves its clips; the mixer then
 // samples and blends them as any actions, by their layer and bones, with their root motion. Its

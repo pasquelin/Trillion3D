@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+// Fades and cross-fades of the mixer's actions, and the montage: blend in, blend out at the end.
 import { animation } from './family.ts'
 import { Mixer, playingOn, richUpdate, type Action } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
