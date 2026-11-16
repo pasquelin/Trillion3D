@@ -2,8 +2,9 @@
 // pause before the next running. No compile is reached meanwhile — a surface's graph has no program, a
 // post-process material is left out —, nothing is kept nor named of the graph: a family's refusal is
 // never a graph's, and the round that lands compiles it. A runtime is told of its arrival from its
-// first frame on, so a view at rest whose pass asked it inside a frame is drawn again. No fixture
-// holds the compiler here: the family is the test's own (`servedFamily`).
+// first frame on, so a view at rest whose pass asked it inside a frame is drawn again; one whose
+// compiler came in through a check alone, no pass asking it, is not. No fixture holds the compiler
+// here: the family is the test's own (`servedFamily`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -11,7 +12,9 @@ import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { heard } from '../../frame/slots/passSlotRun.fixture.ts'
-import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
+import { stillClock, trackFamilies } from '../../frame/slots/censusHold.fixture.ts'
+import { settledNow } from '../table/materialTable.fixture.ts'
+import { material as pageMaterial } from '../../api/materialFamily.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { usablePostProgram } from '../../post/materials/postProgram.ts'
@@ -36,7 +39,25 @@ function postMaterial() {
   return material.postProcess({ graph })
 }
 
-// First in its file: no pass has asked the compiler of this process before it.
+// First in its file: no pass has asked the compiler of this process before it, nor does one here.
+test('a compiler that came in through a check, no pass asking it, tells no runtime it arrived', async () => {
+  const served = servedFamily('materialGraph', graphCode)
+  served.open()
+  const causes: number[] = []
+  const rt = heard(causes) as unknown as WebgpuPagesRuntime
+  try {
+    askGraphCompiler(rt, {} as GPUDevice, false)
+    assert.equal(served.asked(), 0, 'no pass asked it: no round')
+    // The page's check fetches the compiler; no pass asks it.
+    await pageMaterial.check(tinted())
+    assert.equal(served.demand.arrived, true)
+    assert.deepEqual(causes, [], 'no view drawn again for it')
+  } finally {
+    served.restore()
+  }
+})
+
+// Second: the test above asked no pass either.
 test('a runtime is told once the compiler arrived, from its first frame, though a pass asked it after that frame’s entry', async () => {
   const served = servedFamily('materialGraph', graphCode)
   const causes: number[] = []
@@ -76,6 +97,18 @@ test('the compiler refused: within its pause no compile is reached, no round ask
     assert.equal(graphsArriving([surface.graph]), undefined, 'nothing to wait for within the pause')
     assert.equal(served.asked(), HTTP_ATTEMPTS, 'no round asked within the pause')
     assert.deepEqual(takeGraphRefusals(), [], 'no graph named refused')
+    // Every ask within the pause again, the frame's entry's among them: none starts a round.
+    const rounds = trackFamilies({ materialGraph: served.demand })
+    try {
+      programOf(surface)
+      usablePostProgram(post)
+      graphsArriving([surface.graph])
+      askGraphCompiler(heard([]) as unknown as WebgpuPagesRuntime, {} as GPUDevice, false)
+      assert.deepEqual(rounds.names(), [], 'no round asked within the pause')
+    } finally {
+      rounds.restore()
+    }
+    assert.equal(await settledNow(served.demand.settled()), true, 'no round under way')
     const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
     try {
       assert.equal(programOf(surface), undefined, 'the first ask after the pause starts the next round')
