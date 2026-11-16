@@ -1,4 +1,5 @@
 // The control picks as any caller picks a guide (`../guidePick.ts`), its own guides alone.
+// The handle under the pointer, and within a few pixels of it: a thin shaft is taken a few pixels off, the nearest handle winning.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
