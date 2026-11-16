@@ -151,8 +151,8 @@ export const directionVector = (index: number): Vec3 => DIRECTIONS[index]
 /** Whether `imprint` is in the atlas: it has a mip made. */
 export const imprintIsAllocated = (imprint: Imprint) => imprint.minResLevel <= imprint.maxResLevel
 
-/**
- *  Any other is dropped there, and asks nothing of a still view. */
+/** Whether a finer page of `imprint` at `resLevel` is one the update serves: an imprint the view keeps, a level above its coarsest made — the
+ *  hi-res pages to map. Any other is dropped there, and asks nothing of a still view. */
 export const servesFinePage = (imprint: Imprint, resLevel: number) =>
   imprint.visible && resLevel > imprint.minResLevel
 

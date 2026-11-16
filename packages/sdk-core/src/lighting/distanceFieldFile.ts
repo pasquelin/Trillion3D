@@ -29,6 +29,9 @@ import {
  * an indirection table — one `u32` for each cell of bricks, the rank of its brick or
  * `NO_DISTANCE_BRICK` where the cell lies beyond the band — and the bricks stored, 8 × 8 × 8
  * bytes each, a voxel the distance to the surface quantised to a byte over `[-band, band]`.
+ * A mip's `scaleBias` maps that byte to a distance in the mesh's volume space (the box scaled to
+ * half-extents of at most 1), `volumeToVirtualUv` a volume position to the mip's virtual texture
+ * coordinate.
  */
 
 /** What a cell of an indirection table holds when its brick is not stored. */

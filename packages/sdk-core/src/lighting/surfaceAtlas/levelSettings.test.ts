@@ -1,3 +1,5 @@
+// The surface atlas's settings at a level of the global illumination (`levelSettings.ts`): the rows of the levels over
+// the settings' defaults, which a setting a host names overrides.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {

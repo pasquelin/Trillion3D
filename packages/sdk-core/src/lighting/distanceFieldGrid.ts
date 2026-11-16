@@ -21,6 +21,7 @@ import { maxOf } from '../../../math/src/sequence/lists.ts'
  * rounded up; a voxel's border of the volume all round, the band four voxels either side. A brick is 8³ voxels, 7 of them its own.
  */
 
+/** What a field is built with, each at its default (`DISTANCE_FIELD_RULES`). */
 export type DistanceFieldBuildSettings = Pick<
   SettingValues<typeof DISTANCE_FIELD_RULES>,
   | 'distanceFieldScale'
