@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
 import { releaseEveryView } from '../../frame/backend/state/view.ts'
-import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import type { PathTracingBlocks } from './blocks.ts'
 import type { CloudMapRefusal } from './cloudFrame.ts'
 import { pathTracingOn } from './enabled.ts'
@@ -57,12 +57,18 @@ export interface PathTracingState {
  * its module stopped.
  */
 const states = viewState<PathTracingState>((state) => {
-  const release = () => {
-    state.gpu?.destroy()
-    releaseDenoise(state.denoise)
-  }
-  const device = state.gpu?.device ?? state.denoise.gpu?.device
-  retireOrDestroy(device, { destroy: release })
+  const { gpu, denoise } = state
+  const denoised = denoise.gpu
+  const device = gpu?.device ?? denoised?.device
+  // Each retired whole with the bytes the budget was asked for it (`retireDisposable`), as their
+  // remaking gives them back (`frameAdmit.ts`, `encodeDenoise.ts`).
+  retireDisposable(
+    device,
+    gpu && { bytes: state.bytes + gpu.volumeBytes(), dispose: () => gpu.destroy() },
+  )
+  retireDisposable(device, denoised && { bytes: denoise.bytes, dispose: () => denoised.destroy() })
+  denoise.gpu = undefined
+  releaseDenoise(denoise)
 })
 
 /** The state of the view `rt` draws, made at its first image. */
