@@ -19,6 +19,7 @@ import { worldPartsOf } from '../session/world/session.ts'
 import { WORLD_CLOCK_RULES, WorldClock } from '../session/world/frames/worldClock.ts'
 import { LISTENER_RULES, WorldListener } from '../modules/audio/engine.ts'
 import { knownName } from '../../../sdk-core/src/world/fields/fieldWrite.ts'
+import { renamed } from '../../../sdk-core/src/contracts/renamedNames.ts'
 import { ruleFields } from '../../../sdk-core/src/contracts/settingRules.ts'
 import type { Fields } from './fieldsFamily.ts'
 
@@ -52,15 +53,19 @@ export const MEMBER_FIELDS = /* @__PURE__ */ (() => {
 const memberOf = (target: unknown) => MEMBER_FIELDS.find(({ made }) => target instanceof made)
 
 /** Writes `target`'s field `name`: a member's through its setter, its name refused where it takes
- *  none of it; an object's by its table (`writeField`). */
-function setField(target: object, name: unknown, value: unknown) {
+ *  none of it; an object's by its table (`writeField`). A field named as it was before it was
+ *  renamed is written under its new name. */
+function setField(target: object, given: unknown, value: unknown) {
+  const name = renamed('key', given)
   const member = memberOf(target)
   if (!member) return writeField(target, ownerOf(target), name, value)
   ;(target as Record<string, unknown>)[knownName(name, member.written, member.what)] = value
 }
 
-/** `target`'s field `name`: a member's as its getter reads it, an object's by its table. */
-function getField(target: object, name: unknown) {
+/** `target`'s field `name`: a member's as its getter reads it, an object's by its table; one named
+ *  as it was before it was renamed read under its new name. */
+function getField(target: object, given: unknown) {
+  const name = renamed('key', given)
   const member = memberOf(target)
   if (!member) return readField(target, ownerOf(target), name)
   return (target as Record<string, unknown>)[knownName(name, member.read, member.what)]
@@ -75,7 +80,8 @@ const partsOf = (world: unknown, what: string) =>
 export const fields = {
   set: setField,
   get: getField,
-  defaultOf: (target: object, name: unknown) => defaultOf(target, ownerOf(target), name),
+  defaultOf: (target: object, name: unknown) =>
+    defaultOf(target, ownerOf(target), renamed('key', name)),
   settings: {
     set: (world: object, family: unknown, field: unknown, value: unknown) =>
       setSetting(partsOf(world, 'settings'), family, field, value),
