@@ -149,8 +149,8 @@ test("the summary's hints hold the frame's details: counts, bounds, held, stutte
   const limited = panel
     .byClass('t3s-line')
     .find((line) => line.children[0].textContent === 'Limited by')!
-  assert.equal(limited.children[1].textContent, 'display refresh', "the frame's own bound")
-  assert.match(hint('Limited by'), /An image every refresh: the display's own rate/)
+  assert.equal(limited.children[1].textContent, 'display pacing', "the frame's own bound")
+  assert.match(hint('Limited by'), /Neither processor: the display's refresh/)
   panel.stop()
 })
 
