@@ -54,8 +54,10 @@ import { releaseIrradianceField } from '../../lighting/bounce/irradianceField/ca
 import { releaseTranslucencyCache } from '../../lighting/translucencyGi/cache.ts'
 import { disposeDistanceFields } from '../../lighting/distanceField/frame.ts'
 import { disposeSurfaceCache, surfaceCacheMetrics } from '../../lighting/surfaceCache/frame.ts'
-import { disposeVolumetricLightmap } from '../../modules/bakedLight/frame.ts'
-import { disposeVolumetricLightmapVisualize } from '../../modules/bakedLight/visualize.ts'
+import {
+  disposeVolumetricLightmap,
+  disposeVolumetricLightmapVisualize,
+} from '../../modules/bakedLight/engine.ts'
 import { disposeSkyModule } from '../render/encodeCloudsSky.ts'
 import { releaseUnlitLights } from '../render/captureLights.ts'
 import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'

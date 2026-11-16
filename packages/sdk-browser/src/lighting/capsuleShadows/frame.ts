@@ -11,7 +11,7 @@ import { namedEntries, wholeBuffer } from '../../gpu/core/computeBindings.ts'
 import { hizLevelZeroBindEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
 import type { MeshFieldScene } from '../distanceField/meshFieldScene.ts'
-import type { VolumetricLightmapGpu } from '../../modules/bakedLight/gpu.ts'
+import type { VolumetricLightmapGpu } from '../../modules/bakedLight/engine.ts'
 import {
   CAPSULE_BINDINGS as B,
   LIGHT_DIRECTION_BINDINGS as L,

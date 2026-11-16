@@ -29,7 +29,7 @@ import {
   CAPTURE_COPY_CODE,
   CAPTURE_DIFFUSE_CODE,
 } from '../../lighting/reflectionCapture/captureWgsl.ts'
-import { VLM_VISUALIZE_WGSL } from '../../modules/bakedLight/visualizeWgsl.ts'
+import { VLM_VISUALIZE_WGSL } from '../../modules/bakedLight/kit.fixture.ts'
 import { VOLUMETRIC_LIGHT_WGSL } from '../../lighting/deferred/volumetricLightWgsl.ts'
 import { lightFunctionRenderWgsl } from '../../lighting/lightFunction/renderWgsl.ts'
 import { graphSlotWgsl, graphSlotOf } from '../../lighting/lightFunction/graphSlot.ts'
