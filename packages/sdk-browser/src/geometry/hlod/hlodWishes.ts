@@ -6,8 +6,7 @@
  * meets the bounds it streams by (`StreamingSource.meets`), or while a wished cell of a grid that
  * asks it pulls it in (`hlodPulls.ts`). While the sources split (`StreamingSource.splits`), a
  * cell wished is only loaded (`dormant`) unless a source that asks the cells activated meets it or
- * an activated cell pulls it in, as the reference's runtime grids give each cell the state its
- * sources ask (`ForEachStreamingCellsSources`). Each frame (`measure`) the cells entering or leaving
+ * an activated cell pulls it in. Each frame (`measure`) the cells entering or leaving
  * a grid's range, or whose state moved, alone are told again; one wished no more loses its turn to
  * load, its children's loads weighed again, and keeps its last state. A reach that moved files the
  * cells again, and the cells are measured again from an eye that stood when the view's shape turns

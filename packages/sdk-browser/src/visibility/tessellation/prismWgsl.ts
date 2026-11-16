@@ -52,8 +52,7 @@ const prismTriangle = wgslFn(
  * The point of the flat triangle `tri` of `page` that the displaced pixel at `at` stands over: the
  * weights the prism solve gives the pixel (`prismValue`) on the corners, taken into the world.
  * `at` is the pixel's position and `translation` the placement's, both relative to the same origin
- * (the world's, or the eye's); `w` is one. The solve is the reference's, as it is: a position on no
- * prism, a placement that does not invert, a pixel with no depth give the weights they give.
+ * (the world's, or the eye's); `w` is one.
  */
 export const displacedFlat = wgslFn(
   'displacedFlat',

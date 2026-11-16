@@ -41,8 +41,7 @@ export const SELECTION_HEAD_WGSL = wgslProgram(
 
 /**
  * THE ROWS OF THE CHOSEN ROOTS this image decoded, listed apart for the selection's mask
- * (`selectionMask.ts`), as Unreal draws the instances of its selection again with the main view's
- * visibility (`Nanite::DrawEditorSelection`). `selectionRowsHead` (`SELECTION_HEAD_WGSL`) writes the
+ * (`selectionMask.ts`). `selectionRowsHead` (`SELECTION_HEAD_WGSL`) writes the
  * command's head — the corners an instance draws, none counted — and the rows' dispatch, a thread a
  * row the image listed, not a row the list has room for; then one thread a row of the visible list — its
  * software clusters from the bottom, `[0, VIS_SW)`, its hardware ones from the top,

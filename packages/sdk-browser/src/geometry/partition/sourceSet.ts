@@ -1,20 +1,8 @@
 /**
  * EVERY STREAMING SOURCE OF A PARTITION AT ONCE: the camera (`source.ts`), on while the settings
- * say so (`worldStreamingCameraSource`, the reference's player controller's
- *), and the page's own (`world.partition()`, `addSource`: the reference's
- *), each of their shapes a
+ * say so, and the page's own, each of their shapes a
  * source of `source.ts`'s own over the settings as they stand, its shape's written over them
- * (`settingsOf`): a page's source asks no velocity and blocks no load, as the reference's component
- * asks neither. The set answers as one source does (`StreamingSource`): a cell is wished while any
- * of them that targets its grid meets it — a source names the grids it streams by their names,
- * told apart without regard to case (`targetGrids`, `targetBehavior`, `FStreamingSourceShapeHelper::
- * IsSourceAffectingGrid`); a grid a root compiled before grids were named names none of them —,
- * a grid reaches as far as the farthest of them, the shape turns while one turns, and a cell
- * several wish ranks as the reference's cell merges its sources
- * (the spatial hash's
- * `MergeStreamingSourceInfo`): by the highest priority among those that meet it (`LoadingCell.source`),
- * then, on a loose grid, the least distance ratio, on a square one the least of the highest
- * priority's least modulated distance and the priority-weighted mean of them all. The distinct
+ * (`settingsOf`): a page's source asks no velocity and blocks no load. The distinct
  * eyes of the page's sources — a source's shapes standing at one place share one — are walked
  * beside the camera's (`others`, `cellIndex.ts`, `../hlod/hlodBuckets.ts`).
  *
@@ -102,8 +90,7 @@ function settingsOf(streaming: WorldStreaming, shape: StreamingSourceShapeValues
 }
 
 /** Whether a source of `record` streams a grid named `name` (`IsSourceAffectingGrid`): every grid
- *  when it names none to include; the names told apart without regard to case, as the reference's
- *  are; a grid with no name — its root compiled before grids were named — named by no list. */
+ *  when it names none to include; the names told apart without regard to case; a grid with no name — its root compiled before grids were named — named by no list. */
 function targets(record: SourceRecord, name: string | undefined) {
   const named = name?.toLowerCase()
   const listed =
@@ -175,9 +162,6 @@ const keeps = (key: Float64Array) => {
   return true
 }
 
-/** The cell `out` ranks by, of the bounds `bounds` at `at` of `grid`, merged over the sources of
- *  `ranks` that meet it, else over every one of them: their highest priority, and their least
- *  distance — on a square grid the reference's merge of priority-weighted distances. */
 function merge(
   loose: boolean,
   ranks: readonly Rank[],
@@ -440,8 +424,7 @@ export function createSourceSet(
       }
     },
     /** What the sources ask of the cells this frame, the camera asking the settings' target state:
-     *  whether one that streams asks them activated, as the reference activates a cell any source
-     *  activates; the camera's own while it is the one. Whether they split is read here
+     *  whether one that streams asks them activated; the camera's own while it is the one. Whether they split is read here
      *  (`splits`); once that or the camera's state moved, so did what `activates` and the cells'
      *  states read, and `revision` with them: a still view tests its cells again. */
     weigh() {
