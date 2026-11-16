@@ -109,6 +109,30 @@ function release(st: ScratchState, id: number) {
   st.entries.delete(id)
 }
 
+/** `drop` of the cache: the built working textures a copy read, or that feedback `frame` of the seat
+ *  `by` that asked them, newer than their ask, passed over, let go; every built one without a frame. */
+function dropBuilt(st: ScratchState, frame: number, by?: object) {
+  for (const [id, entry] of st.entries)
+    if (
+      entry.state === 'built' &&
+      (entry.read || (entry.frame < frame && (frame === Infinity || entry.by === by)))
+    )
+      release(st, id)
+}
+
+/** The seat `by` at rest or leaving (the virtual textures module off, or its session closed): every
+ *  working texture it asked or had built let go, the live ones kept, so another seat's asks find
+ *  room in the pass (`MAX_SCRATCHES`). Whether it held one. */
+function forgetSeat(st: ScratchState, by: object) {
+  let held = false
+  for (const [id, entry] of st.entries)
+    if (entry.state !== 'live' && entry.by === by) {
+      release(st, id)
+      held = true
+    }
+  return held
+}
+
 /** `refresh` of the cache: the working texture of `id` refilled or built, turned live, `copy` encoded. */
 function refreshLive(
   st: ScratchState,
@@ -221,14 +245,9 @@ export function createScratches(
     /** End of pass `frame` of the seat `by`: frees the built working textures a copy read, or that
      *  feedback of the seat that asked them, newer than their ask, passed over — another seat's
      *  frames count another clock —; every built one without a frame. */
-    drop(frame = Infinity, by?: object) {
-      for (const [id, entry] of entries)
-        if (
-          entry.state === 'built' &&
-          (entry.read || (entry.frame < frame && (frame === Infinity || entry.by === by)))
-        )
-          release(st, id)
-    },
+    drop: (frame = Infinity, by?: object) => dropBuilt(st, frame, by),
+    /** The seat `by` at rest or leaving: what it asked or had built let go (`forgetSeat`). */
+    forget: (by: object) => forgetSeat(st, by),
     get building() {
       return st.building
     },
