@@ -8,11 +8,15 @@ import type { PathRenamer } from './rename-paths.ts'
 /** A public name the map renames: what it is (a module, a setting family...), old and new. */
 export type PublicName = { kind: string; from: string; to: string }
 
+/** A key of a cooked format kept as it is: in every file, or only in the files whose paths start
+ *  with one of `in` (`rename-kept.ts`). */
+export type KeptKey = string | { key: string; in: readonly string[] }
+
 /** `own-names-map.json`: see its `about`. */
 export type RenameMap = {
   contentRoots: readonly string[]
   contentTypes: readonly string[]
-  exclude: readonly string[]
+  exclude: { paths: readonly string[]; keys: readonly KeptKey[] }
   folders: readonly Form[]
   files: readonly Form[]
   keep: readonly string[]
@@ -66,6 +70,8 @@ export type Plan = {
   /** What a second pass would change again: nothing, or the map is not idempotent. */
   repeat: string[]
   allowed: Allowed[]
+  /** The names kept in every file for the cooked formats (`rename-kept.ts`). */
+  kept: ReadonlySet<string>
 }
 
 /** A module of the tree at `root`, or null where it is missing or does not load. */

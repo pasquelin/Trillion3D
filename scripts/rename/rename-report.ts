@@ -5,6 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { renameText } from './rename-text.ts'
+import { exportedNames } from './rename-kept.ts'
 import { importFrom, NEVER, type Edit, type Plan, type PublicName } from './rename-map.ts'
 
 /** The public names that change, and why a source of them could not be read. */
@@ -15,21 +16,6 @@ const MODULES = 'packages/sdk-core/src/modules/table.ts'
 const DIAGNOSTICS = 'packages/sdk-core/src/diagnostic/views.ts'
 const SDK = /^packages\/sdk\/.*\.m?ts$/
 
-const EXPORTED =
-  /export\s+(?:declare\s+)?(?:abstract\s+)?(?:type|interface|const|function\*?|class|enum|let)\s+([A-Za-z_$][\w$]*)/g
-const EXPORT_LIST = /export\s+(?:type\s+)?\{([^}]*)\}/g
-
-/** The names a facade file exports. */
-function exportedNames(text: string) {
-  const names = [...text.matchAll(EXPORTED)].map((found) => found[1]!)
-  for (const list of text.matchAll(EXPORT_LIST))
-    for (const part of list[1]!.split(',')) {
-      const name = part.replace(/^\s*type\s+/, '').split(/\s+as\s+/).at(-1)!.trim()
-      if (/^[A-Za-z_$][\w$]*$/.test(name)) names.push(name)
-    }
-  return names
-}
-
 /** Every public name the run changes: the setting families and keys, the modules, the diagnostic
  *  modes, the SDK facade's exports, read from the tree before the rename, and the map's own. */
 export async function publicDelta(plan: Plan): Promise<Delta> {
@@ -37,7 +23,7 @@ export async function publicDelta(plan: Plan): Promise<Delta> {
   const notes: string[] = []
   const add = (kind: string, from: string) => {
     const to = renameText(plan.matcher, from, { file: 'public' }).text
-    if (to !== from) rows.set(`${kind}\0${from}`, { kind, from, to })
+    if (to !== from && !plan.kept.has(from)) rows.set(`${kind}\0${from}`, { kind, from, to })
   }
   const read = async (file: string, name: string) => {
     const value = (await importFrom(plan.root, file))?.[name]
@@ -83,13 +69,13 @@ export function writeDelta(root: string, delta: Delta) {
 }
 
 /** The identifiers two old names would share after the rename, or an old one already holds:
- *  `old, old -> new`. In a tree renamed in part, a name and its own rename both present show here
- *  too. */
+ *  `old, old -> new`, the names kept for the cooked formats apart. In a tree renamed in part, a
+ *  name and its own rename both present show here too. */
 export function collisions(plan: Plan) {
   const tokens = new Set<string>()
   for (const text of plan.texts.values())
     for (const [token] of text.matchAll(/[A-Za-z_$][\w$]*/g))
-      if (/[A-Z_0-9]/.test(token)) tokens.add(token)
+      if (/[A-Z_0-9]/.test(token) && !plan.kept.has(token)) tokens.add(token)
   const into = new Map<string, string[]>()
   for (const token of tokens) {
     const next = renameText(plan.matcher, token, { file: '' }).text
@@ -169,6 +155,7 @@ function detail(plan: Plan, delta: Delta, clashes: readonly string[], what: stri
     citations: () => perFile('citations'),
     unmatched: () => plan.unmatched,
     collisions: () => [...clashes],
+    kept: () => [...plan.kept].sort(),
     public: () => delta.rows.map(({ kind, from, to }) => `${kind}: ${from} -> ${to}`),
   }
   return lists[what]?.() ?? [`--list takes ${Object.keys(lists).join(', ')}, residue.`]
@@ -190,6 +177,9 @@ export async function printPlan(
   say(`2. Names: ${sum('names')}; citations deleted: ${sum('citations')}.`)
   for (const [term, n] of [...plan.terms].sort((a, b) => b[1] - a[1])) say(`   ${n}\t${term}`)
   say(`3. Paths: relative ${sum('specs')}; rooted ${sum('repoPaths')}; partial ${sum('partial')}.`)
+  const { paths, keys } = plan.map.exclude
+  const scoped = keys.filter((key) => typeof key !== 'string').length
+  say(`Kept for the cooked formats: ${paths.length} paths, ${plan.kept.size} names, ${scoped} scoped.`)
   say(`Map entries this tree gives nothing to rename, skipped: ${plan.unmatched.length}.`)
   for (const line of plan.unmatched) say(`   ${line}`)
   const repeat = plan.repeat.slice(0, 20).join(', ')

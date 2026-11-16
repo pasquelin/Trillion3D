@@ -32,7 +32,7 @@ test('camel, Pascal and SCREAMING forms are renamed inside identifiers, prose as
       '// the paged shadow maps and the view probes',
     ].join('\n'),
   )
-  assert.equal(renamed('fn card_representation() {}', 'a.rs'), 'fn panel_representation() {}')
+  assert.equal(renamed('fn card_representation() {}', 'a.rs'), 'fn imprint_representation() {}')
   assert.equal(renamed('pawns, Pawn, PAWN_SPEED', 'a.md'), 'avatars, Avatar, AVATAR_SPEED')
 })
 
@@ -79,7 +79,7 @@ function fixture(files: Record<string, string>) {
 const SMALL: RenameMap = {
   contentRoots: ['src/', 'docs/'],
   contentTypes: ['.ts', '.md'],
-  exclude: [],
+  exclude: { paths: [], keys: [] },
   folders: [['src/bounce/screen', 'src/bounce/viewProbes']],
   files: [],
   keep: [],
@@ -144,4 +144,67 @@ test('a second run changes nothing; a file merged in with old names is renamed a
     merged.edits.map((edit) => [edit.from, edit.text]),
     [['src/frame/late.ts', "import { viewProbeRays } from '../bounce/viewProbes/viewProbeRays.ts'\n"]],
   )
+})
+
+/** A map that keeps a cooked format: the compiler's crate and the contract it prints untouched, the
+ *  product's file name everywhere, the manifest's section name in its reader. */
+const COOKED: RenameMap = {
+  contentRoots: ['crate/', 'src/', 'docs/'],
+  contentTypes: ['.rs', '.ts', '.md'],
+  exclude: {
+    paths: ['crate/', 'src/abi.ts'],
+    keys: ['meshCards.bin', { key: 'meshCards', in: ['src/cards/load.ts'] }],
+  },
+  folders: [['crate/src/card_representation', 'crate/src/imprint_representation']],
+  files: [],
+  keep: [],
+  identifiers: [
+    {
+      term: 'card',
+      forms: [
+        ['meshCard', 'meshImprint'],
+        ['MESH_CARD', 'MESH_IMPRINT'],
+        ['card', 'imprint'],
+        ['Card', 'Imprint'],
+      ],
+    },
+  ],
+  public: [],
+}
+
+const COOKED_TREE = {
+  'crate/src/card_representation/encode.rs':
+    '/// The `meshCards` section.\npub fn report(cards: &[Card]) -> Value {\n' +
+    '    json!({"meshCards": {"file": "meshCards.bin", "cards": cards.len()}})\n}\n',
+  'src/abi.ts': "export const MESH_CARDS_FILE = 'meshCards.bin'\n",
+  'src/cards/load.ts':
+    "import { MESH_CARDS_FILE } from '../abi.ts'\n" +
+    "// The manifest's `meshCards` section names `meshCards.bin`.\n" +
+    "export const loadCards = (m: object) => [m['meshCards'], MESH_CARDS_FILE]\n",
+  'src/frame.ts': 'export const meshCards: string[] = []\n',
+  'docs/cards.md': 'The cards of `meshCards.bin`.\n',
+}
+
+test('an excluded Rust file, the names of an excluded module and a serde key stay', async (t) => {
+  const root = fixture(COOKED_TREE)
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const plan = await planRename(root, COOKED)
+  assert.deepEqual([plan.repeat, plan.blocked], [[], []])
+  assert.deepEqual([...plan.kept].sort(), ['MESH_CARDS_FILE', 'meshCards.bin'])
+  applyPlan(plan)
+  const read = (file: string) => readFileSync(join(root, file), 'utf8')
+  const rust = 'crate/src/card_representation/encode.rs'
+  assert.equal(read(rust), COOKED_TREE[rust])
+  assert.equal(existsSync(join(root, 'crate/src/imprint_representation')), false)
+  assert.equal(read('src/abi.ts'), COOKED_TREE['src/abi.ts'])
+  assert.equal(
+    read('src/imprints/load.ts'),
+    "import { MESH_CARDS_FILE } from '../abi.ts'\n" +
+      "// The manifest's `meshCards` section names `meshCards.bin`.\n" +
+      "export const loadImprints = (m: object) => [m['meshCards'], MESH_CARDS_FILE]\n",
+  )
+  assert.equal(read('src/frame.ts'), 'export const meshImprints: string[] = []\n')
+  assert.equal(read('docs/imprints.md'), 'The imprints of `meshCards.bin`.\n')
+  const again = await planRename(root, COOKED)
+  assert.deepEqual([again.moves, again.edits, again.repeat], [[], [], []])
 })
