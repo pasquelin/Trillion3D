@@ -59,12 +59,23 @@ test('the custom depth given back names neither its depth nor what its group bou
   const device = gpu.device as unknown as GPUDevice
   const image = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM })
   const depth = createHairCustomDepth(device, image)
-  // An image whose pipeline still compiles: the pass clears the depth and draws no tile.
+  // An image whose pipeline still compiles: the pass clears the depth and draws no tile. The pass's
+  // descriptor read as the custom depth hands it, where the device's records keep a copy taken at
+  // the call (`taking`).
   const targets = {} as Parameters<typeof depth.encode>[4]
-  depth.encode(device, device.createCommandEncoder(), {} as HairTiles, {} as HairNodes, targets, [4, 4], 0.5)
-  const pass = gpu.passDescriptors.at(-1) as GPURenderPassDescriptor
-  assert.ok(pass.depthStencilAttachment?.view, 'the image cleared its depth')
+  const recorded = device.createCommandEncoder()
+  const begun: { pass?: GPURenderPassDescriptor } = {}
+  const encoder = {
+    beginRenderPass: (descriptor: GPURenderPassDescriptor) =>
+      recorded.beginRenderPass((begun.pass = descriptor)),
+  } as unknown as GPUCommandEncoder
+  depth.encode(device, encoder, {} as HairTiles, {} as HairNodes, targets, [4, 4], 0.5)
+  assert.ok(begun.pass?.depthStencilAttachment?.view, 'the image cleared its depth')
   depth.release()
   assert.equal(depth.view, undefined, 'the texture given back')
-  assert.equal(pass.depthStencilAttachment?.view, undefined, "the pass's depth names the retired view no more")
+  assert.equal(
+    begun.pass?.depthStencilAttachment?.view,
+    undefined,
+    "the pass's depth names the retired view no more",
+  )
 })
