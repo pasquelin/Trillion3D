@@ -120,8 +120,9 @@ export interface WebgpuVisState {
   /** The keys of the graph classes the path tracer shades its hits with and the resolve may not hold (a blended surface's graph): kept from release while the tracer places them. */
   pathTracedClasses: readonly number[]
   gpuHiz: GpuHiz | undefined
-  /** The reflection's trace kernels, asked by the traced reflections' code once it arrived
-   *  (`askReflectionKernels`, `../../../modules/reflections/reflectionStages.ts`): none before. */
+  /** The reflection's trace kernels, made by the traced reflections' code with the Hi-Z at the
+   *  preparation (`makeReflectionKernels`), else asked by it once it arrived (`askReflectionKernels`,
+   *  `../../../modules/reflections/reflectionStages.ts`): none before. */
   reflectionPipelines: ReflectionPipelines | undefined
   /** The visibility buffer both rasters write and the software raster
    *  (`../../../visibility/raster/raster.ts`). */

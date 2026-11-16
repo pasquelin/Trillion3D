@@ -1,3 +1,4 @@
+import { prepareReflectionKernels } from '../../modules/reflections/engine.ts'
 import { closuresOf } from './closures.ts'
 import { createWebgpuVisibilityShaders } from '../../visibility/passes/shaders.ts'
 import { NO_RASTERS, graphRastersOf } from '../../materials/graph/graphRasters.ts'
@@ -103,9 +104,10 @@ async function createHizFor(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
     hiz?.dispose()
     throw new Error('WEBGPU_HIZ_UNAVAILABLE')
   }
-  // The reflections march its pyramid, the whole depth: their kernels are their code's ask, asked
-  // by the preparation's end, which the first image waits for (`askReflectionKernels`).
   rt.vis.gpuHiz = hiz
+  // The reflections march its pyramid, the whole depth: their kernels come with it, made by their
+  // code, or a device that cannot run the trace refuses the scene (`prepareReflectionKernels`).
+  await prepareReflectionKernels(rt, gpuDevice)
 }
 
 /** The decode and the bins are the one draw path: a device that refuses a stage of them refuses the

@@ -14,7 +14,7 @@
  */
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { families } from '../../session/host/families.ts'
+import { families, familiesArriving } from '../../session/host/families.ts'
 import { reflectionsRun } from './world/gate.ts'
 
 export type { ReflectionPipelines } from './reflectionStages.ts'
@@ -28,12 +28,29 @@ export type { HardwareGroups } from './trace/traceHardwareGroups.ts'
 export const reflectionsCode = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   reflectionsRun(rt.context) ? families.reflections.held() : undefined
 
+/**
+ * The trace's kernels of the session `rt` made on `device` for its first image where its
+ * preparation makes the depth pyramid they march, beside the visibility programs, as the
+ * preparation made them before the trace was a module (`frame/prepare/visibility.ts`): the code
+ * awaited, then the kernels made by it (`makeReflectionKernels`). A device that cannot make them
+ * refuses the scene (`WEBGPU_REFLECTIONS_UNAVAILABLE`): the device's verdict, read here by the
+ * preparation, whatever the code that compiled them. Nothing while the module is off — no code
+ * fetched, no verdict read —; a code refused leaves the kernels to the row's ask once it arrives
+ * (`askReflectionKernels`).
+ */
+export async function prepareReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (!reflectionsRun(rt.context)) return
+  await familiesArriving(['reflections'], { signal: rt.signal })?.catch(() => undefined)
+  await reflectionsCode(rt)?.makeReflectionKernels(rt, device)
+}
+
 /** The traced reflections' row of the pass slots: at no point of the frame — its code is called by
  *  the pre-light step, the transparents and the view's staging where the renderer called it
  *  (`reflectionsCode`) —, wanted by every session where the module runs (`reflectionsRun`), whose
- *  preparation made the trace's kernels whatever its settings say: its kernels are its code's ask
- *  (`PassSlotCode.ask`). A SUPERSET of what the code draws, read from the module's word alone. No
- *  lit resource, switch nor metric: while the code is absent the view is staged and traced by none. */
+ *  preparation makes the trace's kernels whatever its settings say (`prepareReflectionKernels`),
+ *  else its code's ask (`PassSlotCode.ask`). A SUPERSET of what the code draws, read from the
+ *  module's word alone. No lit resource, switch nor metric: while the code is absent the view is
+ *  staged and traced by none. */
 export const REFLECTIONS_SLOT: PassSlot = {
   family: 'reflections',
   points: [],
