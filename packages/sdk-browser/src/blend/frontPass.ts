@@ -172,7 +172,8 @@ export function startFrontStages(rt: WebgpuPagesRuntime) {
  * (`holdFront`). None without transparents or a depth pyramid, and none unless a feature reads the layer it
  * writes: the front layer's reflections (`reflectionFrontLayer`), the depth pyramid's fold of the transparents
  * (`hizFoldTransparents`), the shadow pages the translucent surfaces mark (`shadowTranslucentQuality` 1,
- * `markingFrontLayer`) or the traced translucency, which casts its rays where the layer covers the opaque depth (`tracedTranslucencyTraced`); a stage still compiling is asked, off the frame, the frames held until it lands.
+ * `markingFrontLayer`) or the traced translucency, which casts its rays where the layer covers the opaque depth (`tracedTranslucencyTraced`); a stage still compiling is swapped in (`compiledOrSwapped`): asked before the session's first image, the
+ * frames held for it, and started after it, no frame held, no front pass drawn until it lands, its landing drawing the view again.
  * Drawn once an image: before the lights where the marking has no front layer of the image before to
  * read (`drawsFrontBeforeMarking`, `encodeMarkedLayers`), the call after them then draws nothing. A
  * device that holds fewer colour bytes a sample than the lit layer's targets take draws that layer in
