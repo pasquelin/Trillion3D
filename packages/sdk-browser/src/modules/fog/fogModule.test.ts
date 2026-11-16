@@ -82,6 +82,18 @@ test('off, the row wants no image whatever the scene holds', () => {
   assert.equal(FOG_PASS_SLOT.wanted(rt), false)
 })
 
+test('on, the row wants no image for local volumes the settings draw none of', () => {
+  const context: Record<string, unknown> = { sceneLocalFog: { count: 1 }, localFogVolumes: false }
+  const rt = {
+    context,
+    setup: { localFog: true },
+    lights: { store: {} },
+  } as unknown as WebgpuPagesRuntime
+  assert.equal(FOG_PASS_SLOT.wanted(rt), false, 'the code would publish none')
+  context.localFogVolumes = true
+  assert.equal(FOG_PASS_SLOT.wanted(rt), true, 'drawn by the settings: wanted')
+})
+
 test('on: the volume and the local volume drawn; off: all given back, the block empty, the height fog drawn; on again: drawn', async (t) => {
   const world = fogWorld(t)
   const fog = world.open()
