@@ -48,10 +48,16 @@ interface HeldSetup extends ShadowSetup {
 
 const setups = new WeakMap<State, HeldSetup>()
 
-/** The setup of the view `held`, made at its first ask. */
+/** The setup of the view `held`, made at its first ask (`newSetup`, apart: its closures capture the
+ *  record, and a call holding them made its scope at each image, the setup standing or not). */
 function setupOf(held: State, device: GPUDevice) {
   let setup = setups.get(held)
-  if (setup) return setup
+  if (!setup) setups.set(held, (setup = newSetup(held, device)))
+  return setup
+}
+
+/** The setup of `setupOf`, made once a view. */
+function newSetup(held: State, device: GPUDevice) {
   const made = {
     lights: [],
     resolution: 0,
@@ -83,8 +89,7 @@ function setupOf(held: State, device: GPUDevice) {
       GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     )
   made.kinds = (kind) => !!made.settings(shadowLightSettingOf(kind))
-  setups.set(held, (setup = made))
-  return setup
+  return made
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] }
