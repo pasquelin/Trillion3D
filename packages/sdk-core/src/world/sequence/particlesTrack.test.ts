@@ -1,8 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// A particles track drives its effect as Unreal's Niagara System track: cleared and stopped before
-// its section, started again at its start, stopped past its end — or cleared, or left —; its age
-// on the world's time, or set by the head: paused, stepped to the head, restarted on a jump back.
 import { sequenceOf } from './sequence.fixture.ts'
 import type { ParticlesTrack, SequenceParticleEffect } from './particlesTrack.ts'
 

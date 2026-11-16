@@ -1,15 +1,12 @@
-// What a page writes to make a sequence, and what it plays it by: Unreal's Level Sequence — its
-// range, settings and tracks (properties, transforms, colours, steps, events, sound, animation,
-// camera cuts, particles) and its player; types alone, played by the cinematics family.
 import type { Clip } from '../animation/clip.ts'
 import type { ParticlesTrack } from './particlesTrack.ts'
 import type { Camera } from '../camera/camera.ts'
 import type { Object3D } from '../object/object3d.ts'
 import type { CurveSpec, StepSpec } from './keys.ts'
 
-/** What a track leaves once its sequence stops or ends: the values its last frame wrote
- *  (`'keep'`, Unreal's Keep State), or those it found before it first wrote (`'restore'`, Unreal's
- *  Restore State, its project default and this one's). A sequence paused at its end keeps both. */
+/** What a track leaves once its sequence stops or ends: the values its last frame wrote,
+ *  or those it found before it first wrote.
+ *  A sequence paused at its end keeps both. */
 export type Completion = 'keep' | 'restore'
 
 /** A property a track writes: an object and the path of a field under it, `'intensity'`,
@@ -23,7 +20,7 @@ export interface PropertyBinding {
   completion?: Completion
 }
 
-/** A number written from a curve (Unreal's Float and Double tracks): `light.intensity`,
+/** A number written from a curve: `light.intensity`,
  *  `camera.focalLength`, `material.opacity`. */
 export interface NumberTrack extends PropertyBinding {
   /** The track's kind, `'number'`: a curve of numbers. */
@@ -32,7 +29,7 @@ export interface NumberTrack extends PropertyBinding {
   channel: CurveSpec
 }
 
-/** A boolean held from key to key (Unreal's Bool track): `visible`, `castShadow`. */
+/** A boolean held from key to key: `visible`, `castShadow`. */
 export interface BoolTrack extends PropertyBinding {
   /** The track's kind, `'bool'`: a value that is true or false over time. */
   readonly kind: 'bool'
@@ -40,7 +37,7 @@ export interface BoolTrack extends PropertyBinding {
   channel: StepSpec<boolean>
 }
 
-/** One value of a list held from key to key (Unreal's Byte and Enum tracks): a property that
+/** One value of a list held from key to key: a property that
  *  takes a name or a number of a list. */
 export interface EnumTrack extends PropertyBinding {
   /** The track's kind, `'enum'`: one of a fixed set of values over time. */
@@ -51,7 +48,7 @@ export interface EnumTrack extends PropertyBinding {
   channel: StepSpec<string | number>
 }
 
-/** A colour of three curves (Unreal's Color track), linear: a light's or a material's `color`. A
+/** A colour of three curves, linear: a light's or a material's `color`. A
  *  channel left out keeps the colour's own component. */
 export interface ColorTrack extends PropertyBinding {
   /** The track's kind, `'color'`: a colour over time. */
@@ -67,7 +64,7 @@ export interface AxisCurves {
   /** The third component's curve. */ z?: CurveSpec
 }
 
-/** A node's place, turn and size of nine curves (Unreal's 3D Transform track). */
+/** A node's place, turn and size of nine curves. */
 export interface TransformTrack {
   /** The track's kind, `'transform'`: the position, rotation and scale of an object over time. */
   readonly kind: 'transform'
@@ -75,7 +72,6 @@ export interface TransformTrack {
   target: Object3D
   /** Its position, in its parent's frame. */
   position?: AxisCurves
-  /** Its rotation's three angles, in degrees as Unreal keys them, in the node's Euler order. */
   rotation?: AxisCurves
   /** Its scale. */
   scale?: AxisCurves
@@ -90,7 +86,7 @@ export interface SequenceEventKey {
   /** What it hands the listener, as it is. */ payload?: unknown
 }
 
-/** An event told at every frame the head stands within a span (Unreal's Event Repeater section). */
+/** An event told at every frame the head stands within a span. */
 export interface SequenceEventRepeater {
   /** Its first second. */ start: number
   /** Its last second. */ end: number
@@ -98,8 +94,8 @@ export interface SequenceEventRepeater {
   /** What it hands the listener, as it is. */ payload?: unknown
 }
 
-/** Events the head tells as it plays past them (Unreal's Event track, trigger and repeater
- *  sections): a key is told once each time the head sweeps over it, in the order played. */
+/** Events the head tells as it plays past them:
+ *  a key is told once each time the head sweeps over it, in the order played. */
 export interface EventTrack {
   /** The track's kind, `'event'`: points in time at which an event fires. */
   readonly kind: 'event'
@@ -107,9 +103,7 @@ export interface EventTrack {
   keys: readonly SequenceEventKey[]
   /** The events of a span. */
   repeaters?: readonly SequenceEventRepeater[]
-  /** Whether playing forwards tells them; true by default, as Unreal's. */
   fireForwards?: boolean
-  /** Whether playing backwards tells them; true by default, as Unreal's. */
   fireBackwards?: boolean
 }
 
@@ -128,7 +122,7 @@ export interface SequenceSoundVoice {
   readonly clock?: number
 }
 
-/** One sound of an audio track (Unreal's Audio section). */
+/** One sound of an audio track. */
 export interface AudioSection {
   /** Its first second. */ start: number
   /** Its last second: the sound stops there. */ end: number
@@ -142,7 +136,7 @@ export interface AudioSection {
   /** Seconds its volume falls over to its end; 0 by default. */ easeOut?: number
 }
 
-/** Sounds played on the sequence's clock (Unreal's Audio track): heard while the head plays
+/** Sounds played on the sequence's clock: heard while the head plays
  *  forwards inside a section, from the right place, again from a jump's; silent when paused. */
 export interface AudioTrack {
   /** The track's kind, `'audio'`: a sound played over time. */
@@ -173,7 +167,7 @@ export interface SequenceMixer {
   _forget?(action: SequenceAction): void
 }
 
-/** One clip of an animation track (Unreal's Skeletal Animation section). */
+/** One clip of an animation track. */
 export interface AnimationSection {
   /** The clip. */ clip: Clip
   /** Its first second. */ start: number
@@ -187,14 +181,14 @@ export interface AnimationSection {
   /** Whether it starts again past the cut clip's end, else holds it; by default when the section
    *  lasts longer than the cut clip at its speed. */
   loop?: boolean
-  /** Seconds its weight rises over from its start (Unreal's ease in, linear); 0 by default. */
+  /** Seconds its weight rises over from its start; 0 by default. */
   easeIn?: number
   /** Seconds its weight falls over to its end; 0 by default. */ easeOut?: number
-  /** Its weight curve, 1 where it gives none (Unreal's Weight channel). */ weight?: CurveSpec
+  /** Its weight curve, 1 where it gives none. */ weight?: CurveSpec
 }
 
 /**
- * Clips on a model's mixer at the head (Unreal's Skeletal Animation track): each section's clip at
+ * Clips on a model's mixer at the head: each section's clip at
  * its time, weighted by its ease and weight, on a layer over the model's own animation — weight 0
  * between sections and around them gives the model its own animation back. Never the mixer's clock:
  * the pose depends on the head alone, so a scrub, a step and a render agree.
@@ -226,7 +220,7 @@ export interface SequenceView {
   camera: Camera
 }
 
-/** The cameras a view looks through (Unreal's Camera Cut track): the shot under the head, the
+/** The cameras a view looks through: the shot under the head, the
  *  view's own camera between shots, and given back when the sequence stops or ends. */
 export interface CameraCutTrack {
   /** The track's kind, `'cameraCut'`: a switch to a camera at a point in time. */
@@ -253,8 +247,8 @@ export type SequenceTrack =
   | CameraCutTrack
   | ParticlesTrack
 
-/** A sequence as a page writes it: its playback range and settings, and its tracks
- * (Unreal's Level Sequence and its). */
+/** A sequence as a page writes it: its playback range and settings, and its tracks.
+ */
 export interface SequenceSpec {
   /** The playback range's first second; 0 by default. */
   start?: number
@@ -274,7 +268,7 @@ export interface SequenceSpec {
 export type SequenceEventListener = (name: string, payload: unknown, time: number) => void
 
 /**
- * A sequence and its player (Unreal's): a head on the sequence's clock, which
+ * A sequence and its player: a head on the sequence's clock, which
  * the world under whose scene `root` hangs moves by its own frame's seconds — paused with it, on its
  * fixed step, before its clips — while it plays, and which writes every track at the head. Nothing
  * is evaluated while it is paused: a paused sequence leaves its objects to the page.

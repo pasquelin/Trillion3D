@@ -1,4 +1,4 @@
-// A node's place, turn and size from nine curves (Unreal's 3D Transform track): each vector set in
+// A node's place, turn and size from nine curves: each vector set in
 // one write, a component without a curve kept as the node holds it, the rotation keyed in degrees.
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import type { Euler } from '../math/euler.ts'

@@ -1,4 +1,4 @@
-// A camera cut track: the view looks through the shot under the head (Unreal's Camera Cut track),
+// A camera cut track: the view looks through the shot under the head,
 // through its own camera between shots, and gets it back once the sequence stops or ends where the
 // track restores. A shot's end is its own: the next shot's start takes over on the same frame.
 import type { Camera } from '../camera/camera.ts'

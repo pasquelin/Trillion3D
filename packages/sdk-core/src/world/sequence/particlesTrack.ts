@@ -1,8 +1,4 @@
-// A particle effect's life on a sequence's clock: Unreal's Niagara System track and its spawn section
-// — before the section the effect is cleared and spawns
-// nothing; at its start it starts again from its beginning (`Activate`); inside it, it spawns
-// (`ActivateIfInactive`); past its end it spawns no more and its particles live out
-// (`SetSystemInactive`), or are cleared (`Deactivate`), or it runs on. Its age follows the world's
+// Its age follows the world's
 // time (`TickDeltaTime`), or the head (`DesiredAge`): paused on the world's time, stepped to the head,
 // restarted and stepped again when the head goes back, so a scrub replays the same effect.
 import { invalidSequence } from './keys.ts'
@@ -23,15 +19,11 @@ export interface SequenceParticleEffect {
   readonly restarts?: number
 }
 
-/** What an effect does once the head passes its section's end (`ParticlesTrack.endBehavior`):
- *  Unreal's `SetSystemInactive`, `Deactivate` and `None`. */
 export const PARTICLES_END_BEHAVIORS = ['inactive', 'clear', 'none'] as const
-/** How an effect's age follows the head (`ParticlesTrack.ageUpdate`): Unreal's `TickDeltaTime` and
- *  `DesiredAge`. */
 export const PARTICLES_AGE_UPDATES = ['tick', 'desiredAge'] as const
 
-/** A particle effect's life on the sequence's clock (Unreal's Niagara System track, its one spawn
- *  section): cleared and spawning nothing before `start`, started again from its beginning there,
+/** A particle effect's life on the sequence's clock:
+ *  cleared and spawning nothing before `start`, started again from its beginning there,
  *  spawning until `end`. */
 export interface ParticlesTrack {
   /** Always `'particles'`: the track's kind. */
@@ -74,7 +66,6 @@ class ParticlesRun implements TrackRun {
       { effect, start, end, ageUpdate } = this.track
     const phase = t < start ? BEFORE : t < end ? INSIDE : AFTER
     if (phase !== this.phase) this.enter(phase)
-    // The head sets the age from the section's start on, past its end too, as Unreal's.
     if (ageUpdate !== 'desiredAge' || phase === BEFORE) return
     const desired = t - start
     // Emptied under it — the page's own `restart`, its pool woken from a cull to clear, the

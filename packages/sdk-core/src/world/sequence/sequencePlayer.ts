@@ -1,7 +1,4 @@
-// A sequence and its player: Unreal's — a head on the sequence's
-// clock, moved by its world's frames while it plays (`../animation/sequenceSteps.ts`), its laps
-// (`LoopCount`), its end (`FinishPlaybackInternal`), and every track written at the
-// head. Events are told as the head sweeps over them; a jump tells none. Nothing is allocated per
+// Events are told as the head sweeps over them; a jump tells none. Nothing is allocated per
 // frame: the head is one object rewritten, the tracks read their channels from their last key.
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { createListeners } from '../../runtime/listeners.ts'
@@ -52,9 +49,6 @@ export class SequencePlayer implements Sequence {
   #reversed = false
   /** Laps played since the last play from an end. */
   #laps = 0
-  /** Whether the next sweep tells an event standing on the head itself: the head is new there — a
-   *  run starting, a jump, a stop, a lap — as Unreal's position whose last evaluation was reset
-   *a play on from a pause or a play to told it already. */
   #inclusive = true
   readonly #head: Head = { playing: false, jumped: false }
   readonly #runs: readonly TrackRun[]
@@ -89,8 +83,8 @@ export class SequencePlayer implements Sequence {
   playReverse() {
     this.#begin(true)
   }
-  /** Plays in the direction `reversed` says, from an end it already stands on again from the other
-   *  — a jump, as Unreal's `PlayInternal` rewinds. Its world, which draws on demand, is asked a
+  /**
+   *  Its world, which draws on demand, is asked a
    *  frame. */
   #begin(reversed: boolean) {
     this.#moves++
@@ -250,8 +244,6 @@ export class SequencePlayer implements Sequence {
     }
     head.jumped = false
   }
-  /** Completes every track, the last first: two on one property give back what the first found, as
-   *  Unreal restores its pre-animated state in reverse. */
   #release() {
     const runs = this.#runs
     for (let i = runs.length - 1; i >= 0; i--) runs[i].release()
