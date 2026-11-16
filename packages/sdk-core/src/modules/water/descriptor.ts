@@ -10,7 +10,7 @@ import { defineModule } from '../descriptor.ts'
  * it (a saved scene, the page, the explorer, the editor) decides, as before the module. Off, a
  * water surface is drawn by no pass of its own whatever the setting says — the scene is seen where
  * it lies, as with that setting off —, nothing of its code is fetched and its passes hold no
- * target, mask nor program; the blend program still holds the water's stage, compiled on the
+ * target nor mask (their programs, once made, are kept for a start); the blend program still holds the water's stage, compiled on the
  * scene's materials whatever the module says, and the front layer and the translucent shadows read
  * the surface as they do then. Its settings stay as written, read again when it is switched back
  * on. It has no parts.

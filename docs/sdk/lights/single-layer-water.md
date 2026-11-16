@@ -28,7 +28,7 @@ scene, the explorer); `world.modules.set('water', false)` turns the water off wh
 Off, a water surface is drawn by no pass of its own — the scene behind it is seen where it lies,
 with neither volume, refraction nor reflection —, the front layer and the translucent shadows still
 draw and cast it, and the passes' code is never fetched; switched off, every view gives back the
-water's targets, masks and programs, and the first image after it is back on makes them again. The
+water's targets and masks — its programs are kept —, and the first image after it is back on makes them again. The
 settings stay as written. `world.modules.state('water').enabled` says whether the module runs.
 
 ## Reflection hit lighting
