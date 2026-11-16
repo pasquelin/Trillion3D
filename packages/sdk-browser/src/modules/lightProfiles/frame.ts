@@ -1,7 +1,6 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { readLightProfileSetting } from '../../../../sdk-core/src/contracts/lightProfileOptions.ts'
-import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { followAtlasModule } from '../../frame/slots/moduleFollow.ts'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 import { createLightProfileAtlas, type LightProfileAtlas } from './profileAtlas.ts'
 import type { LightProfileResources } from '../../lighting/lightProfile/profileBindings.ts'
@@ -135,14 +134,13 @@ export function releaseLightProfiles(rt: Rt) {
 }
 
 /** The module stopped: every lamp's slice let go (each shines as a lamp with no profile), then the atlas retired — destroyed at
- *  once, outside any frame, where no encoder still names it — and the profiles read from the cache let go with the frame's record.
- *  Whether the session held them. */
+ *  once by the follow (`followAtlasModule`) — and the profiles read from the cache let go with the frame's record. Whether the
+ *  session held them. */
 function stopLightProfiles(rt: Rt) {
   if (!rt.lights.lightProfile) return false
   const { store } = rt.lights
   for (let slot = 0; slot < store.count; slot++) store.assignLightProfile(slot, -1)
   releaseLightProfiles(rt)
-  if (rt.gpu.device) destroyRetired(rt.gpu.device)
   return true
 }
 
@@ -153,8 +151,10 @@ function stopLightProfiles(rt: Rt) {
  * image asking the files the lamps name and making the atlas anew, as a session's first. Whether its image may change: the
  * module's life asks one then.
  */
-export function followLightProfiles(rt: Rt) {
-  const changed = lightProfilesOn(rt) ? rt.lights.store.profiled > 0 : stopLightProfiles(rt)
-  if (changed) settingsWritten(rt.context)
-  return changed
-}
+export const followLightProfiles = (rt: Rt) =>
+  followAtlasModule(
+    rt,
+    lightProfilesOn(rt),
+    () => rt.lights.store.profiled > 0,
+    () => stopLightProfiles(rt),
+  )

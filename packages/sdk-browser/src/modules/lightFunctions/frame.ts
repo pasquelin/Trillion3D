@@ -12,8 +12,7 @@ import type { AtlasFormat } from '../../lighting/lightFunction/renderWgsl.ts'
 import { mapsOf } from '../../lighting/lightFunction/maps.ts'
 import { graphSlotOf } from '../../lighting/lightFunction/graphSlot.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
-import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { followAtlasModule } from '../../frame/slots/moduleFollow.ts'
 import {
   lightsWearing,
   planLightFunctions,
@@ -257,23 +256,22 @@ export function releaseLightFunctions(rt: Rt) {
  * of lamps that wear none; on, its views drawn again once where a lamp wears a function, the next image asking the materials'
  * programs and drawing the atlas anew, as a session's first. Whether its image may change: the module's life asks one then.
  */
-export function followLightFunctions(rt: Rt) {
-  const changed = lightFunctionsOn(rt)
-    ? rt.lights.store.lightFunctionCount > 0
-    : stopLightFunctions(rt)
-  if (changed) settingsWritten(rt.context)
-  return changed
-}
+export const followLightFunctions = (rt: Rt) =>
+  followAtlasModule(
+    rt,
+    lightFunctionsOn(rt),
+    () => rt.lights.store.lightFunctionCount > 0,
+    () => stopLightFunctions(rt),
+  )
 
 /** The module stopped: the mark of a lamp apart from the atlas left waiting dropped — no image evaluates one while it is off, so
  *  none would clear it and a still view would be drawn again for ever —, every lamp's entry set to none where the atlas gave some,
- *  then the atlas given back and destroyed at once, outside any frame, where no encoder still names it. Whether the session held it. */
+ *  then the atlas given back, destroyed at once by the follow (`followAtlasModule`). Whether the session held it. */
 function stopLightFunctions(rt: Rt) {
   standalonePending.delete(rt)
   const frame = rt.lights.lightFunction
   if (!frame) return false
   if (frame.active) clearIndices(rt)
   releaseLightFunctions(rt)
-  if (rt.gpu.device) destroyRetired(rt.gpu.device)
   return true
 }
