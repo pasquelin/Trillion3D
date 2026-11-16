@@ -216,8 +216,11 @@ function highest(s: QueueState, room: number) {
     }
   }
   s.more = candidates > heap.size
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each update.
   const chosen = s.chosen
-  chosen.length = 0
-  while (heap.size) chosen.push(heap.take()!)
+  let n = 0
+  while (heap.size) chosen[n++] = heap.take()!
+  if (chosen.length !== n) chosen.length = n
   return chosen.reverse()
 }
