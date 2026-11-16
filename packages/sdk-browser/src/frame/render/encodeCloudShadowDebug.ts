@@ -37,7 +37,7 @@ const scratch = new Float64Array(16)
 /** Gives the lines of a runtime back; whether it held them. */
 export function disposeCloudShadowDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
-  state?.text.dispose()
+  state?.text.dispose(rt.gpu.device)
   state?.lines.dispose()
   return states.delete(rt)
 }

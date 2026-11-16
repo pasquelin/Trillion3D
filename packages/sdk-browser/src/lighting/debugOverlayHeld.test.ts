@@ -77,4 +77,10 @@ test('an overlay released with no device left destroys its picture and its buffe
     [true, true],
     'nothing left on the device',
   )
+  const text = gpu.buffers.filter((made) => made.label?.includes('debug lines'))
+  assert.ok(text.length > 0, 'its text made its lines')
+  assert.ok(
+    text.every((made) => gpu.destroyed.includes(made)),
+    'its text by the same rule: no device, given back at once',
+  )
 })

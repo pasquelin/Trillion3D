@@ -23,6 +23,6 @@ export function disposeVsmVisualizeView(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
   if (!state) return
   retireOrDestroy(rt.gpu.device, state.params)
   retireOrDestroy(rt.gpu.device, state.copy)
-  state.overlay.dispose()
+  state.overlay.dispose(rt.gpu.device)
   visualizeViewStates.delete(rt)
 }

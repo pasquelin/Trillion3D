@@ -108,7 +108,7 @@ function stateOf(rt: object, device: GPUDevice) {
 export function disposePageStats(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
   const state = states.get(rt)
   if (!state) return false
-  state.overlay.dispose()
+  state.overlay.dispose(rt.gpu.device)
   state.ring.destroy()
   retireOrDestroy(rt.gpu.device, state.stats)
   return states.delete(rt)

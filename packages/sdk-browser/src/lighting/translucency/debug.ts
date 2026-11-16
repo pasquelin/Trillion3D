@@ -64,7 +64,7 @@ const states = new WeakMap<WebgpuPagesRuntime, DebugState>()
 export function disposeTranslucencyVolumeDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
   if (!state) return false
-  state.text.dispose()
+  state.text.dispose(rt.gpu.device)
   state.lines.dispose()
   retireOrDestroy(rt.gpu.device, state.counts)
   state.reader.dispose()

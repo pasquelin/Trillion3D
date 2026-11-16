@@ -59,8 +59,8 @@ export const CASTER_LEGEND: readonly (readonly [string, number])[] = [
 const overlays = new WeakMap<object, ReturnType<typeof createTextOverlay>>()
 
 /** Gives the lines of a runtime's shadow caster view back; whether it held them. */
-export function disposeShadowCasterBounds(rt: object) {
-  overlays.get(rt)?.dispose()
+export function disposeShadowCasterBounds(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
+  overlays.get(rt)?.dispose(rt.gpu.device)
   return overlays.delete(rt)
 }
 
