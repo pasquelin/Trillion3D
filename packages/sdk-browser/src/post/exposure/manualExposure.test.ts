@@ -12,7 +12,16 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { beginPreExposure, preExposureOf } from './pre.ts'
 import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
-import { NO_CURVE, settingsOf, within } from '../../modules/autoExposure/kit.fixture.ts'
+import {
+  NO_CURVE,
+  loadAutoExposureCode,
+  settingsOf,
+  within,
+} from '../../modules/autoExposure/kit.fixture.ts'
+
+// The automatic exposure's code loaded, as a session's preparation waits for it: until it lends its
+// measure, an automatic exposure is held as the manual method holds it (`heldExposureOf`).
+await loadAutoExposureCode()
 
 test('the manual exposure is the camera’s: its EV100, the bias and the curve it reads at that EV100', () => {
   const settings = settingsOf()

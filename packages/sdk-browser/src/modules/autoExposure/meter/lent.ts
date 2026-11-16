@@ -1,8 +1,7 @@
 // The automatic exposure's measure as the view's meter makes it (`post/exposure/meter.ts`): lent by
 // the `autoExposure` family's code as it loads (`../autoExposureCode.ts`), none before. Read side,
-// always loaded: while the code is absent no meter holds a measure and none is ready, so the image
-// is shown at the exposure the CPU knows over its pre-exposure, as while the measure's programs
-// compile (`encodeExposure`).
+// always loaded: while the code is absent no meter holds a measure and none is ready, and an
+// automatic exposure is held as the manual method holds it (`exposureMeasureLent`, `heldExposureOf`).
 import type { MeterRead, MeterRun } from '../../../post/exposure/meterRun.ts'
 import type { createMeasured } from '../measured.ts'
 import type { exposureProgramsReady } from '../meterPrograms.ts'
@@ -25,6 +24,10 @@ export const exposureMeasureOf = (
   run: MeterRun,
   read: MeterRead,
 ) => lent?.measured(device, exposure, run, read)
+
+/** Whether the code lent its measure: until it has, no view can measure, and its exposure is held
+ *  as the manual method holds it (`heldExposureOf`). */
+export const exposureMeasureLent = () => lent !== undefined
 
 /** Whether the programs of the method `basic` or not are compiled: never while the code is absent. */
 export const exposureMeasureReady = (device: GPUDevice, basic: boolean) =>
