@@ -34,8 +34,8 @@ const M = MIP_BINDINGS.at
 /**
  * THE FINEST LEVEL OF THE FILTERED RADIANCE WITH ITS BORDER (`fixup`, every image, whatever `viewProbeGatherNumMips`): each texel of a probe's square of
  * `gatherMipSide(gather, mips, 0)` texels, the border of `2 ** (mips - 1)` texels included, holds the filtered radiance of the texel its wrap names
- * (`octWrapBorder`: a border texel is its mirror inside the octahedron), quantized as the 11-11-10 target of the reference is, dithered by a hash of the texel and
- * the frame; a probe on no lit surface holds zero. A thread a texel.
+ * (`octWrapBorder`: a border texel is its mirror inside the octahedron), quantized, dithered by a hash of the texel and the frame; a probe on no lit surface holds
+ * zero. A thread a texel.
  */
 const SP_FIXUP = wgslBlock(
   'SP_FIXUP',
@@ -56,9 +56,8 @@ fn fixup(@builtin(global_invocation_id) id:vec3u){
 )
 
 /**
- * A COARSER LEVEL OF THE FILTERED RADIANCE (`mip`, the level `SP_MIP_LEVEL`): each texel is the mean of the two by two texels of the level before that lie under
- * it (a load each, no filtering), quantized as the 11-11-10 target of the reference is, dithered by a hash of the texel, the frame and the level plus thirteen. A thread
- * a texel of the level.
+ * A COARSER LEVEL OF THE FILTERED RADIANCE (`mip`, the level `SP_MIP_LEVEL`): each texel is the mean of the two by two texels of the level before that lie under it (a
+ * load each, no filtering), quantized, dithered by a hash of the texel, the frame and the level plus thirteen. A thread a texel of the level.
  */
 const SP_MIP = wgslBlock(
   'SP_MIP',

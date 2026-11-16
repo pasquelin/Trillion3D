@@ -213,9 +213,9 @@ fn spPickedIrradiance(picked:SpPicked,N:vec3f,ao:f32)->vec3f{
 }`,
   )
 
-/** The `samples` of a pixel's rough specular: four, the reference's count. */
+/** The `samples` of a pixel's rough specular: four. */
 const ROUGH_SAMPLES = 4
-/** The `samples` of a pixel's diffuse light where its BRDF is sampled: eight, the reference's count. */
+/** The `samples` of a pixel's diffuse light where its BRDF is sampled: eight. */
 const DIFFUSE_SAMPLES = 8
 
 /**
@@ -314,7 +314,7 @@ const SP_ROUGH_MIN:f32=0.2;
 const SP_ROUGH_BIAS:f32=0.9;`
 
 /** The level of detail a sample reads, and the tonemap its sum is taken in. */
-const ROUGH_LEVEL_WGSL = `/** The level of detail the cone of one of the samples reads, the nearest (the reference's sampler takes a point filter between the levels): the cone is the
+const ROUGH_LEVEL_WGSL = `/** The level of detail the cone of one of the samples reads, the nearest: the cone is the
  *  solid angle of a quarter of the sphere's half, its width in texels of the gather the square root of its share of the sphere. */
 fn spRoughLevel()->u32{
  let solidAngle=1.0/f32(SP_ROUGH_SAMPLES);

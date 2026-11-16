@@ -30,9 +30,6 @@ import { CONVOLUTION_INPUT_BYTES, CONVOLUTION_INPUT_WGSL, INPUT_BINDINGS } from 
 import { planConvolution, type ConvolutionPlan } from './plan.ts'
 import { twiddleTable } from './twiddles.ts'
 
-/** The longest line a transform holds: the largest power of two that two floats a value fit in the
- *  workgroup memory of a device with `bytes`, 4096 at most — the reference's longest —, and no fewer
- *  than a workgroup's threads. */
 function longestLine(bytes: number) {
   let line = FFT_LANES
   while (line * 2 * 8 <= bytes && line < 4096) line *= 2

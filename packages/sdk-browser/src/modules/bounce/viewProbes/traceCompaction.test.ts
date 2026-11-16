@@ -1,4 +1,4 @@
-// The rays the screen left are listed for the scene stage in the order of the threads' lanes, as the reference's wave-operations compaction does.
+// The rays the screen left are listed for the scene stage in the order of the threads' lanes.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'

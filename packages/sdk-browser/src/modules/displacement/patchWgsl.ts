@@ -55,13 +55,10 @@ export const patchBarycentrics = wgslFn(
  * a quarter of that where the edge lies farther than `lowDistance` (above 0), past which the
  * displacement has faded. `world` holds the three corners in the world, `depth` their depths.
  *
- * An edge in front of the near plane at both ends is counted whole over the depth of its nearer end, as above. One that crosses the near plane or lies
- * behind it (`nearer` short of `near`) is counted otherwise, in a perspective view: the reference counts its whole length over the near plane's depth, so that
- * a patch behind the plane, which nothing of is drawn, asks for as many pieces as its length over that depth and is cut again and again until the queue is
- * full and patches are lost; this is a deliberate departure from it. The edge counted is the part in front of the plane the dicing keeps (`diceNear`), the corners
- * being those of the undisplaced surface, which the displacement moves by `reach` at most along the depth: the plane is taken `reach` nearer the eye for
- * them, an edge wholly behind it is cut in nothing (0, which the pattern rounds to one piece), and the depth it is measured at is no less than `near +
- * reach` — a surface displaced through the near plane has points of every depth down to it, whose projection grows without bound.
+ * An edge in front of the near plane at both ends is counted whole over the depth of its nearer end, as above. The edge counted is the part in front of the plane
+ * the dicing keeps (`diceNear`), the corners being those of the undisplaced surface, which the displacement moves by `reach` at most along the depth: the plane is
+ * taken `reach` nearer the eye for them, an edge wholly behind it is cut in nothing (0, which the pattern rounds to one piece), and the depth it is measured at is
+ * no less than `near + reach` — a surface displaced through the near plane has points of every depth down to it, whose projection grows without bound.
  */
 export const edgeFactors = wgslFn(
   'edgeFactors',

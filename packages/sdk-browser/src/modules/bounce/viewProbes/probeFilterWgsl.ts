@@ -33,17 +33,17 @@ const PLANE_SCALE = -10000
 const PLANE_MIN_WEIGHT = 0.1
 
 /**
- * THE TEMPORAL FILTER OF THE PROBES (`probeFilter`, `viewProbeTemporalFilterProbes`): the radiance a probe's rays composited, blended with the
- * radiance history of the probes round where its surface stood in the last image. A thread a texel of a probe's octahedron. The probe's point goes to
- * where it was in the last image (its own motion, `spMotionOf`, or, still, the camera's alone, the change of sub-pixel jitter between the two images taken
- * out, `stillPast`); inside that image, the four uniform probes round it, in the tiles of
- * the last image's jitter, are read at the same texel — each only where it stands on the probe's plane (`exp2(-10000 · (distance / depth)²)` over a tenth); the
- * probes' radiance is not pre-exposed, so it needs no scaling by the exposure between the images —: their mean, and the fewest images their
- * history holds (`spHistoryRadiance`, none where no probe stood there). The new radiance enters at the engine's accumulation share of the images the
- * history holds (`accumulationShare`), held to `sp.screen.y` images (`probeHistoryMost` of `viewProbeTemporalFilterProbesHistoryWeight`): a young
- * history weighs as many images as it holds, a settled one keeps the setting's share. The result is quantized as the 11-11-10 target of the reference is,
- * dithered by a hash of the texel and the frame's rank plus ten, and written twice: with the code of the texel's nearest hit for the spatial filter, with
- * the images its history now holds (a whole number a half float holds exactly) for the next image. Without a history the radiance is kept as it is, one image.
+ * THE TEMPORAL FILTER OF THE PROBES (`probeFilter`, `viewProbeTemporalFilterProbes`): the radiance a probe's rays composited, blended with the radiance history
+ * of the probes round where its surface stood in the last image. A thread a texel of a probe's octahedron. The probe's point goes to where it was in the last
+ * image (its own motion, `spMotionOf`, or, still, the camera's alone, the change of sub-pixel jitter between the two images taken out, `stillPast`); inside
+ * that image, the four uniform probes round it, in the tiles of the last image's jitter, are read at the same texel — each only where it stands on the probe's
+ * plane (`exp2(-10000 · (distance / depth)²)` over a tenth); the probes' radiance is not pre-exposed, so it needs no scaling by the exposure between the images
+ * —: their mean, and the fewest images their history holds (`spHistoryRadiance`, none where no probe stood there). The new radiance enters at the engine's
+ * accumulation share of the images the history holds (`accumulationShare`), held to `sp.screen.y` images (`probeHistoryMost` of
+ * `viewProbeTemporalFilterProbesHistoryWeight`): a young history weighs as many images as it holds, a settled one keeps the setting's share. The result is
+ * quantized, dithered by a hash of the texel and the frame's rank plus ten, and written twice: with the code of the texel's nearest hit for the spatial filter,
+ * with the images its history now holds (a whole number a half float holds exactly) for the next image. Without a history the radiance is kept as it is, one
+ * image.
  *
  * THE MOVING PROBES' HISTORY, without the setting (#1598, `spMovingHistory`): a probe some of whose rays meet what moves against it
  * (`probeMoving` above none: a probe on the road beside a car, one on the car) keeps a history of its texels of its own. Round a moving car

@@ -6,16 +6,14 @@
  * block this image: this frame's, at the second the track's clock draws, then the last frame's, at
  * the second it drew — the pose the temporal pass reprojects by.
  *
- * The steps are the reference's. The two keys a second lies between: the first key at or before
- * the track's start and for a bake of one key; the last one at or past its end, its length the
- * bake's frames less one over its rate; else the key before it, the one after — itself at
- * the last key —, and the fraction between, zero when the run-time setting
- * `animationBankInterpolation` is off. Each key's rotation is normalized (the identity for one of no
- * length); the two are blended — the translation linearly, the rotation along the shorter way,
- * normalized —, or the one key is taken where the fraction is none or whole. The joint's palette is
- * its pose's rigid matrix times its inverse bind: the three rows of a 3×4 affine
- * (`PALETTE_FLOATS`), as the CPU writes a skeleton's (`Skeleton.palette`). A track no root reads this image is not
- * posed (`used` in its row).
+ * The two keys a second lies between: the first key at or before the track's start and for a bake of one key; the
+ * last one at or past its end, its length the bake's frames less one over its rate; else the key before it, the
+ * one after — itself at the last key —, and the fraction between, zero when the run-time setting
+ * `animationBankInterpolation` is off. Each key's rotation is normalized (the identity for one of no length); the
+ * two are blended — the translation linearly, the rotation along the shorter way, normalized —, or the one key is
+ * taken where the fraction is none or whole. The joint's palette is its pose's rigid matrix times its inverse
+ * bind: the three rows of a 3×4 affine (`PALETTE_FLOATS`), as the CPU writes a skeleton's (`Skeleton.palette`). A
+ * track no root reads this image is not posed (`used` in its row).
  *
  * The banks' floats (`banks`): per bake, each joint's inverse bind as three rows of four floats
  * (`ANIMATION_BANK_INVERSE_FLOATS`), then for each frame each joint's key — translation x y z,
