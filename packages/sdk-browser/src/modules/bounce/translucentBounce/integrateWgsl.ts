@@ -4,7 +4,7 @@ import { luminance } from '../../../../../math/src/wgsl/color.ts'
 import { PI } from '../../../../../math/src/wgsl/constants.ts'
 import { equalAreaDecode } from '../../../../../math/src/wgsl/octahedral.ts'
 import { SP_REFLECTION } from '../../../lighting/bounce/screen/commonWgsl.ts'
-import { TV_SH_WGSL } from '../../../lighting/translucency/frameWgsl.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_SH_WGSL } from '../../../lighting/translucency/frameWgsl.ts'
 import {
   giQuantizeWgsl,
   GI_SAMPLE_WGSL,
@@ -35,7 +35,7 @@ fn giProject(cell:vec3u)->GiHarmonics{
  let res=u32(gi.trace.x);
  for(var y=0u;y<res;y++){for(var x=0u;x<res;x++){
   let light=textureLoad(cones,vec3i(vec2i(cell.xy*res+vec2u(x,y)),i32(cell.z)),0).xyz*gi.trace.w;
-  let basis=tvBasis(equalAreaDecode((vec2f(f32(x),f32(y))+vec2f(0.5))/f32(res)));
+  let basis=lvBasis(equalAreaDecode((vec2f(f32(x),f32(y))+vec2f(0.5))/f32(res)));
   for(var k=0;k<4;k++){sh.c[k]+=light*basis[k];}
  }}
  let scale=PI/f32(res*res);
@@ -100,7 +100,7 @@ const integrateGiWgsl = (ambientFormat: GPUTextureFormat) =>
       GI_VISIBLE_WGSL,
       GI_SAMPLE_WGSL,
       giQuantizeWgsl(ambientFormat),
-      TV_SH_WGSL,
+      TRANSLUCENT_LIGHT_VOLUME_SH_WGSL,
       equalAreaDecode,
       luminance,
       PI,

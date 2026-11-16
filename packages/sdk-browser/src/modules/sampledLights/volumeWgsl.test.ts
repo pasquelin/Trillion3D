@@ -64,7 +64,7 @@ test('the sampled lighting’s volume is sampled and hashed apart from the fog, 
   )
   const injection = injectProgram(true)
   assert.ok(
-    injection.includes('fn mlTake(') && injection.includes('tvInjectWeighted('),
+    injection.includes('fn mlTake(') && injection.includes('lvInjectWeighted('),
     'the translucent light volume’s injection reads the samples',
   )
   assert.ok(!injectProgram(false).includes('mlTake('), 'and the plain one does not')

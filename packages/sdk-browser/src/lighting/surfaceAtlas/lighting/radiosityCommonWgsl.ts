@@ -5,7 +5,7 @@ import { PI, TWO_PI } from '../../../../../math/src/wgsl/constants.ts'
 import { fastAtan2, sinFromCosUnclamped } from '../../../../../math/src/wgsl/geometry.ts'
 import { PAGE_SIZE } from '../../../../../sdk-core/src/lighting/surfaceAtlas/imprintResolution.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
-import { TV_SH_WGSL } from '../../translucency/frameWgsl.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_SH_WGSL } from '../../translucency/frameWgsl.ts'
 import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { indirectWordsWgsl } from '../indirectWords.ts'
 import { lightingCommonWgsl, lightingLayersWgsl, surfaceTexelWgsl } from './commonWgsl.ts'
@@ -40,7 +40,7 @@ const CONSTANTS = wgslConsts({
 
 const RADIOSITY_WGSL = wgslBlock(
   'RADIOSITY_WGSL',
-  [TWO_PI, TV_SH_WGSL],
+  [TWO_PI, TRANSLUCENT_LIGHT_VOLUME_SH_WGSL],
   `
 fn radTileSize()->u32{return select(LG_TILE,lp.spacing,lp.spacing>=4u);}
 fn radTileProbes()->u32{return radTileSize()/lp.spacing;}

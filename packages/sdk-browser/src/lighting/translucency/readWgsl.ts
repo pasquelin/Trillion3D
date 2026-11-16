@@ -2,7 +2,7 @@ import { wgslBlock, type WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { blueNoiseWgsl } from '../../gpu/noise/blueNoiseWgsl.ts'
 import { BLEND_TRACE_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import { TRANSLUCENCY_SLABS } from './layout.ts'
-import { STACKED_SAMPLE_WGSL, TV_SH_WGSL, TV_TEXEL_WGSL } from './frameWgsl.ts'
+import { STACKED_SAMPLE_WGSL, TRANSLUCENT_LIGHT_VOLUME_SH_WGSL, TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL } from './frameWgsl.ts'
 import { LIT_FROM_CODES_WGSL, litFromCodeOf } from './modeWgsl.ts'
 import { pixelModelOf } from '../../materials/surface/pixelModel.ts'
 
@@ -10,18 +10,18 @@ import { pixelModelOf } from '../../materials/surface/pixelModel.ts'
 const volumeFetchText = (
   sampler: string,
 ) => `/** The cascade's ambient light at the point \`uvw\` of its box (0 to 1 along each axis): one filtered sample. */
-fn tvAmbient(cascade:u32,uvw:vec3f)->vec4f{
- return stackedSample(translucentLightVolume,${sampler},uvw,uni.volumeRead.x,f32(tvSlab(cascade,0u)),${TRANSLUCENCY_SLABS}.0);
+fn lvAmbient(cascade:u32,uvw:vec3f)->vec4f{
+ return stackedSample(translucentLightVolume,${sampler},uvw,uni.volumeRead.x,f32(lvSlab(cascade,0u)),${TRANSLUCENCY_SLABS}.0);
 }
 /** The cascade's directional light at the point \`uvw\` of its box: one filtered sample. */
-fn tvDirectional(cascade:u32,uvw:vec3f)->vec3f{
- return stackedSample(translucentLightVolume,${sampler},uvw,uni.volumeRead.x,f32(tvSlab(cascade,1u)),${TRANSLUCENCY_SLABS}.0).xyz;
+fn lvDirectional(cascade:u32,uvw:vec3f)->vec3f{
+ return stackedSample(translucentLightVolume,${sampler},uvw,uni.volumeRead.x,f32(lvSlab(cascade,1u)),${TRANSLUCENCY_SLABS}.0).xyz;
 }`
 
 /** The noise moving the point a pixel reads the volume at. */
 const VOLUME_OFFSET_TEXT = `/** The noise moving the point a pixel reads the volume at, cells (zero where the settings ask none): the blue noise of the
  *  pixel and the image, centred. */
-fn tvPointOffset(pixel:vec2f)->vec3f{
+fn lvPointOffset(pixel:vec2f)->vec3f{
  let radius=uni.volumeRead.y;
  if(radius<=0.0){return vec3f(0.0);}
  let frame=u32(uni.volumeRead.z);
@@ -31,16 +31,16 @@ fn tvPointOffset(pixel:vec2f)->vec3f{
 
 /** The cascades read at a point, the part of a surface's light the plain read and the one that takes its object's shadow (`VOLUME_SELF_TEXT`) share: nothing where the volume is not made, else `ambient`, `directional` and `offset`. */
 const VOLUME_SAMPLES_TEXT = ` if(uni.volumeRead.x==0.0){return vec3f(0.0);}
- let offset=tvPointOffset(pixel);
+ let offset=lvPointOffset(pixel);
  let inner=(P+offset*uni.volumeScale[0].w-uni.volumeCorner[0].xyz)*uni.volumeScale[0].xyz;
  let outer=(P+offset*uni.volumeScale[1].w-uni.volumeCorner[1].xyz)*uni.volumeScale[1].xyz;
  // How much of the inner cascade counts: one inside it, zero at its edge, over a sixth of its size.
  let ramp=saturate((vec3f(0.5)-abs(inner-vec3f(0.5)))*6.0);
  let share=ramp.x*ramp.y*ramp.z;
  // Both cascades are always read and blended, the outer one fading in as the point nears the inner one's edge.
- let ambient=mix(tvAmbient(1u,outer),tvAmbient(0u,inner),share);
+ let ambient=mix(lvAmbient(1u,outer),lvAmbient(0u,inner),share);
  var directional=vec3f(0.0);
- if(mode!=LIT_VOLUME_AMBIENT){directional=mix(tvDirectional(1u,outer),tvDirectional(0u,inner),share);}
+ if(mode!=LIT_VOLUME_AMBIENT){directional=mix(lvDirectional(1u,outer),lvDirectional(0u,inner),share);}
 `
 
 /** The light a surface gives back of the two cascades. */
@@ -49,7 +49,7 @@ const VOLUME_LIGHT_TEXT = `/** What a surface at \`P\`, of diffuse colour \`rgb\
 fn translucentLightVolumeLight(rgb:vec3f,metal:f32,N:vec3f,P:vec3f,mode:u32,pixel:vec2f)->vec3f{
 ${VOLUME_SAMPLES_TEXT} // The light is written multiplied by the image's pre-exposure; the surface's colour is multiplied by it again when written.
  let diffuse=rgb*(1.0-metal)/uni.preExposure;
- return diffuse*tvIrradiance(ambient.rgb,directional,N,mode==LIT_VOLUME_AMBIENT);
+ return diffuse*lvIrradiance(ambient.rgb,directional,N,mode==LIT_VOLUME_AMBIENT);
 }`
 
 /**
@@ -67,7 +67,7 @@ ${VOLUME_SAMPLES_TEXT} // The light is written multiplied by the image's pre-exp
  * inside it, going to zero at its edge over a sixth of its size, the rest the outer cascade's. That is two samples a pixel, four where the
  * light has a direction. The light the volume holds is the surface's normal times the harmonic: the ambient constant band
  * times its band's share, the three linear bands, their colour the constant band's, times those of the normal,
- * never negative (`TV_SH_WGSL`); `volumeAmbient` takes the constant band alone, whatever the normal.
+ * never negative (`TRANSLUCENT_LIGHT_VOLUME_SH_WGSL`); `volumeAmbient` takes the constant band alone, whatever the normal.
  * The surface's diffuse colour — its colour, none for a metal — times that light is what the surface gives back,
  * divided by the pre-exposure the volume was written multiplied by (the colour the fragment writes is multiplied
  * by it again, `preExposedClipped`).
@@ -76,8 +76,8 @@ export const translucentLightVolumeReadWgsl = (binding: number, sampler: string)
   wgslBlock(
     `translucentLightVolumeReadWgsl(${binding}, ${sampler})`,
     [
-      TV_SH_WGSL,
-      TV_TEXEL_WGSL,
+      TRANSLUCENT_LIGHT_VOLUME_SH_WGSL,
+      TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL,
       STACKED_SAMPLE_WGSL,
       LIT_FROM_CODES_WGSL,
       litFromCodeOf,
@@ -98,7 +98,7 @@ const VOLUME_SELF_TEXT = `/** What a surface at \`P\`, of diffuse colour \`rgb\`
  *  scattered toward a viewer who looks at it, squared shadowing, a lobe of the material's exponent and the energy of a tighter lobe. */
 fn translucentLightVolumeLightSelf(rgb:vec3f,metal:f32,N:vec3f,P:vec3f,mode:u32,pixel:vec2f,V:vec3f,subsurface:vec3f,thin:bool,record:u32)->vec3f{
 ${VOLUME_SAMPLES_TEXT} let diffuse=rgb*(1.0-metal)/uni.preExposure;
- let volume=tvIrradiance(ambient.rgb,directional,N,mode==LIT_VOLUME_AMBIENT);
+ let volume=lvIrradiance(ambient.rgb,directional,N,mode==LIT_VOLUME_AMBIENT);
  if(record==0u){return diffuse*volume;}
  let r=selfRecordAt(record-1u);
  // A shadow faded out completely leaves the light as the volume holds it.

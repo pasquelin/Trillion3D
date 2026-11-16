@@ -147,7 +147,7 @@ fn radiosityToSh(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups
   for(var r=0u;r<rays;r++){
    let ray=vec2u(r%lp.hemisphere,r/lp.hemisphere);
    let radiance=select(traceAt(own,ray),${filteredLight('p*rays+r')},lgFlag(FLAG_FILTER));
-   let basis=tvBasis(radiosityRay(texel.normal,texel.temporal,texel.imprintCoord>>vec2u(lp.spacingShift),ray))*(TWO_PI/f32(rays));
+   let basis=lvBasis(radiosityRay(texel.normal,texel.temporal,texel.imprintCoord>>vec2u(lp.spacingShift),ray))*(TWO_PI/f32(rays));
    red+=basis*radiance.x;green+=basis*radiance.y;blue+=basis*radiance.z;
   }
  }

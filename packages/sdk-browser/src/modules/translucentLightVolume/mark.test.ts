@@ -51,7 +51,7 @@ test('the marks are one word a cell of either cascade, stacked as the volume sta
 test('the marked injection reads the list and the count the arguments kernel counts the groups of', () => {
   assert.ok(INJECT_PROGRAM.includes('fn injectMarkedMain('))
   assert.ok(
-    INJECT_PROGRAM.includes(`@binding(${INJECT_BINDING.marked}) var<storage,read> tvMarked`),
+    INJECT_PROGRAM.includes(`@binding(${INJECT_BINDING.marked}) var<storage,read> lvMarked`),
   )
   assert.ok(INJECT_PROGRAM.includes('fn injectMain('), 'the unmarked injection stays')
   assert.ok(ARGS_PROGRAM.includes(`/${MARKED_WORKGROUP}u`))
@@ -64,10 +64,10 @@ test('the marked injection reads the list and the count the arguments kernel cou
 })
 
 test('both filters empty a cell no mark reaches, and the temporal one reads the marks of the image before', () => {
-  assert.equal(FILTER_PROGRAM.split('tv.marks.x!=0u&&!tvMarkedIn(tvMarks,').length - 1, 2)
-  assert.ok(FILTER_PROGRAM.includes('tv.marks.y!=0u&&!tvMarkedIn(tvHistoryMarks,'))
+  assert.equal(FILTER_PROGRAM.split('lv.marks.x!=0u&&!lvMarkedIn(lvMarks,').length - 1, 2)
+  assert.ok(FILTER_PROGRAM.includes('lv.marks.y!=0u&&!lvMarkedIn(lvHistoryMarks,'))
   assert.ok(
-    FILTER_PROGRAM.includes(`@binding(${FILTER_BINDING.marks}) var tvMarks:texture_3d<u32>`),
+    FILTER_PROGRAM.includes(`@binding(${FILTER_BINDING.marks}) var lvMarks:texture_3d<u32>`),
   )
 })
 
@@ -84,14 +84,14 @@ test('the marks’ passes each name their entry point', () => {
 test('the dilation marks the cell and the eight corners of the cube round it, 255 each, the gathering one add a cell', () => {
   assert.ok(DILATE_PROGRAM.includes('255u'))
   assert.ok(DILATE_PROGRAM.includes('for(var i=0u;i<8u;i++)'))
-  assert.ok(GATHER_PROGRAM.includes('atomicAdd(&tvCount[0],1u)'))
+  assert.ok(GATHER_PROGRAM.includes('atomicAdd(&lvCount[0],1u)'))
 })
 
 test('a surface marks the eight cells of a trilinear fetch in each cascade it reads', () => {
   const text = wgslModule(translucentLightVolumeMarkWgsl(1, 2, 3))
-  assert.ok(text.includes('@group(1) @binding(2) var<uniform> tv:TranslucencyFrame'))
-  assert.ok(text.includes('@group(1) @binding(3) var tvMarks:texture_storage_3d<r32uint,write>'))
-  assert.ok(text.includes('floor(uvw*f32(tv.mode.x)-vec3f(0.5))'))
+  assert.ok(text.includes('@group(1) @binding(2) var<uniform> lv:TranslucencyFrame'))
+  assert.ok(text.includes('@group(1) @binding(3) var lvMarks:texture_storage_3d<r32uint,write>'))
+  assert.ok(text.includes('floor(uvw*f32(lv.mode.x)-vec3f(0.5))'))
   assert.ok(text.includes('if(share>0.0){markVolumeTrilinear(0u,inner);}'))
   assert.ok(text.includes('if(share<1.0){markVolumeTrilinear(1u,outer);}'))
 })

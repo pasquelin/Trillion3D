@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { PI } from '../../../../../math/src/wgsl/constants.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
-import { TV_SH_WGSL } from '../../translucency/frameWgsl.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_SH_WGSL } from '../../translucency/frameWgsl.ts'
 import { VIEW_RAY_WGSL, VIEW_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { BOUNCE_CM_WGSL } from '../../bounce/tracedHitWgsl.ts'
 import { lightingCommonWgsl, lightingLayersWgsl, surfaceTexelWgsl } from '../lighting/commonWgsl.ts'
@@ -142,12 +142,12 @@ struct Shaded{@location(0) colour:vec4f,@builtin(frag_depth) depth:f32}
  var shown=vec3f(1.0,0.0,1.0);
  if(in.valid!=0u){
   let normal=normalize(hit-in.sphere.xyz);
-  let transfer=tvBasis(normal)*vec4f(TV_L0,TV_L1,TV_L1,TV_L1);
+  let transfer=lvBasis(normal)*vec4f(LV_LOBE_L0,LV_LOBE_L1,LV_LOBE_L1,LV_LOBE_L1);
   let at=vec2i(in.atlas);
   let irradiance=max(vec3f(dot(textureLoad(probeHarmonics,at,0,0),transfer),dot(textureLoad(probeHarmonics,at,1,0),transfer),dot(textureLoad(probeHarmonics,at,2,0),transfer)),vec3f(0.0));
   shown=saturate(visualizeTonemap(irradiance/PI*probeDraw.invPreExposure*view.preExposure.x,true));
  }
  return Shaded(vec4f(shown,1.0),depth);
 }`,
-  [PI, TV_SH_WGSL, PROBE_CUBE_WGSL, visualizeTonemapWgsl(D.tone)],
+  [PI, TRANSLUCENT_LIGHT_VOLUME_SH_WGSL, PROBE_CUBE_WGSL, visualizeTonemapWgsl(D.tone)],
 )
