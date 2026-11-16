@@ -7,7 +7,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { heldDirectLightResources } from '../../frame/prepare/contractLight.ts'
+import {
+  directLightResources,
+  heldDirectLightResources,
+} from '../../frame/prepare/contractLight.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { SAMPLED_LIGHTS_SLOT } from './engine.ts'
@@ -28,6 +31,10 @@ test('an image whose row is not wanted binds no light another session left', asy
     await lighting.backend.prepare()
     await draw(lighting.backend, 3)
     assert.ok(heldDirectLightResources().sampledLight, 'the light the lighting session left')
+    assert.ok(
+      directLightResources(lighting.rt).sampledLight,
+      'a resolve of its lit resources fills the light its code left the view',
+    )
     await walking.backend.prepare()
     walking.backend.render(cameraAt(0.4, 5))
     await walking.backend.flush()
@@ -56,6 +63,7 @@ test("a session no world opened, its setting turned off, gives its view's lighti
     backend.render(cameraAt(0.4, 5))
     await backend.flush()
     assert.equal(surfaceOf(), undefined, "the view's lighting given back")
+    assert.equal(directLightResources(rt).sampledLight, undefined, 'and no light of it filled')
   } finally {
     session.close()
     served.restore()
