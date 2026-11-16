@@ -11,7 +11,8 @@ import {
   CLOUD_SHADOW_DEBUG_WGSL,
 } from '../../modules/sky/clouds/shadowDebugWgsl.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { cloudShadowOf, cloudShadowSourceOf } from './encodeCloudShadow.ts'
+import { cloudShadowOf } from './encodeCloudShadow.ts'
+import { cloudShadowMapAsked, cloudSkyMapAsked } from '../../diagnostic/views/wanted.ts'
 
 /**
  * THE CLOUD MAPS OVER THE IMAGE (`cloudShadowMapDebug`, `cloudSkyAODebug`): the first light's shadow map and the sky occlusion map each drawn as their frustum (orange, blue) and, for every
@@ -91,10 +92,9 @@ export function encodeCloudShadowDebug(
   cam: EngineCamera,
 ) {
   const { gpu } = rt
-  const quality = cloudShadowSourceOf(rt)?.part.quality
   const set = cloudShadowOf(rt)
-  const shadow = quality?.cloudShadowMapDebug ? set?.frames?.[0] : undefined
-  const sky = quality?.cloudSkyAODebug ? set?.skyFrame : undefined
+  const shadow = cloudShadowMapAsked(rt) ? set?.frames?.[0] : undefined
+  const sky = cloudSkyMapAsked(rt) ? set?.skyFrame : undefined
   if (!shadow && !sky) return void disposeCloudShadowDebug(rt)
   if (!set || !gpu.displayView) return
   let state = states.get(rt)
