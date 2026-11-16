@@ -6,7 +6,6 @@ import { disposeTranslucencyVolume } from '../../../lighting/translucency/read.t
 import { disposeTranslucencyGi } from '../../../lighting/translucencyGi/frame.ts'
 import { disposeLocalFog } from '../../render/localFogGpu.ts'
 import { disposeLightShafts } from '../../../lighting/lightShafts/frame.ts'
-import { skyCode } from '../../../modules/sky/engine.ts'
 import { releaseSlotViews } from '../../slots/run.ts'
 import { releaseScreenSpaceTracing } from '../../../lighting/screenSpaceTracing/stage.ts'
 import { releaseShadowDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
@@ -78,8 +77,8 @@ export function onView<T, A = undefined>(
  *  subsurface scattering, the screen-space traces, the shadow denoiser, the traced lights, the
  *  indirect words, the light grid, the reservoir gather, the volumes' holdout, the first-person
  *  self shadow and the traced translucency, what the pass slots' code holds for it (the
- *  heterogeneous volumes', the hair strands'), the translucent object shadows' table its blends
- *  read, and the view's fog, translucency, light shafts and clouds. */
+ *  heterogeneous volumes', the hair strands', the sky's clouds), the translucent object shadows'
+ *  table its blends read, and the view's fog, translucency and light shafts. */
 export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   gpu.temporal?.dispose()
   gpu.velocity?.dispose()
@@ -95,7 +94,8 @@ export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   releaseScreenSpaceTracing(gpu)
   // What the pass slots' code holds for the view: the heterogeneous volumes', the hair strands',
   // the sampled lighting's, the subsurface scattering's, the shadows' (the ray-traced local
-  // shadows', the first-person shadow's, the field shadows', the per-object shadows').
+  // shadows', the first-person shadow's, the field shadows', the per-object shadows'), the sky's
+  // (the view's clouds, its ray-traced sky light).
   releaseSlotViews(gpu)
   // The states the stages keep by view (`viewState`) go, each by its own disposer: the ambient occlusion's among them.
   disposeViewStates(gpu)
@@ -109,8 +109,6 @@ export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   disposeTranslucencyGi(gpu)
   disposeLocalFog(gpu)
   disposeLightShafts(gpu)
-  // The view's clouds, the sky's code's: none made while it is absent.
-  skyCode()?.disposeCloudView(gpu)
 }
 
 /** Releases the targets of `view`, which is not the main one, its own pyramid, history, effect
