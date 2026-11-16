@@ -12,9 +12,10 @@
 // where the view passes' lists kept the lights of a frame that drew more than the next; and red
 // where the projection's image kept its context, masks, source, grid, the strands', the self
 // shadow's and the rays' inputs, or its denoise the image's depth, normals and camera.
-import test from 'node:test'
+import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { families } from '../../../../session/host/families.ts'
 import { commitSubmitted, dropSubmitted } from '../../../../gpu/core/frameRetire.ts'
 import { abandonFrameEncoder, openFrameEncoder } from '../../../../frame/render/encoder.ts'
 import { makerDevice, submitting } from '../../../../frame/render/encoder.fixture.ts'
@@ -27,6 +28,13 @@ import { finishVsmFrame, vsmImageDropped } from './vsmFrameEnd.ts'
 import { vsmViewPasses } from '../../../../lighting/shadows/vsm/render/renderViewPasses.ts'
 import { projectionDenoise, projectionImage } from './projectionImage.ts'
 import type { VsmViewLight } from '../../../../lighting/shadows/vsm/mapViews.ts'
+
+// The shadows' code held, as a session that planned a frame holds it: an image dropped reaches its
+// frame end's drop through the family (`shadowsCode`, `abandonFrameEncoder`).
+const shadowsFamily = families.shadows
+const table = families as Record<'shadows', unknown>
+before(() => void (table.shadows = { ...shadowsFamily, held: () => ({ vsmImageDropped }) }))
+after(() => void (table.shadows = shadowsFamily))
 
 /** The views the feedback copies of the frame ends were tagged with, in turn. */
 const tagged: string[] = []
