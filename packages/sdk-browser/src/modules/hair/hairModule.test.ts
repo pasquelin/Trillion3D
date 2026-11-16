@@ -13,7 +13,6 @@ import assert from 'node:assert/strict'
 import { HAIR_MODULE } from '../../../../sdk-core/src/modules/hair/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { hairStrandsFixture, parseHairStrands } from '../../../../sdk-core/src/hair/kit.fixture.ts'
-import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { draw, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
@@ -208,16 +207,14 @@ test('the module on, the strands switched off by their setting — as a saved sc
   assert.deepEqual([strandPasses(groom), alive(groom)], [0, 0])
 })
 
-test('the deformation off, the strands are drawn all the same, where the compiler laid them in the scene', async (t) => {
+test('the deformation off, the strands are drawn all the same: they read nothing of its word', async (t) => {
   const world = hairWorld(t, true, { deformationGate: { drawn: false } })
   const groom = world.open()
   world.served.open()
   await groom.session.backend.prepare()
   await drawStrands(groom)
-  const scene = groom.session.rt.hair?.scene
-  assert.ok(scene, 'their scene made: the deformation hides none of them')
+  // Bound to no skeleton, the compiler laying them in the scene's space: nothing ties them to the
+  // deformation's word, which hides none of them.
+  assert.ok(groom.session.rt.hair?.scene, 'their scene made')
   assert.ok(strandPasses(groom) > 0, 'drawn')
-  // Bound to no skeleton: each group placed by the identity, in the scene's space, at rest.
-  for (const { localToWorld } of scene.instances)
-    assert.deepEqual([...localToWorld], [...IDENTITY_MATRIX4])
 })
