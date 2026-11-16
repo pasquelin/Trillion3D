@@ -19,11 +19,9 @@ import { RASTER_PASS_MAIN, type RasterPass } from '../../../visibility/raster/co
 import { createGpuDecode, type DecodeInputs } from '../../../visibility/decode/decode.ts'
 import { DECODE_ARGS_BYTES } from '../../../visibility/decode/contract.ts'
 import { visibleBytes } from '../../../geometry/dag/visible/layout.ts'
-import { casterFeedBytes, workBytes } from './rowBuffers.ts'
-import { ledgerReplacing } from '../../../gpu/core/deviceLedger.ts'
+import { workBytes } from './rowBuffers.ts'
 import { PAGE_INFO_STRIDE } from '../../../visibility/types.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { releaseCasterFeed } from './release.ts'
 
 /** The decode of the casters on `device`, compiled once and kept for every session of it: its groups
  *  follow the buffers they name, which only the casters use. */
@@ -77,21 +75,21 @@ export function letCasterWorldsGo(feed: CasterFeed) {
 /**
  * The casters held for `need` candidates at least: made at the first frame that casts, and again,
  * larger by the engine's one growth, when the clusters that may cast outgrow them — what they held is
- * rewritten every frame, nothing is copied. The ones replaced are retired: the image encoded may
- * still bind them, so they go after its submit — at once where their device was replaced. A device
- * that refuses the allocation throws, as any shadow allocation does (`constructGpuResources`,
- * `vsmGrant.ts`).
+ * rewritten every frame, nothing is copied. The ones replaced are retired, their bytes given back
+ * to the budget at once (`GpuDeviceLedger.retiring`): the image encoded may still bind them, so
+ * they go after its submit — at once where their device was replaced. A device that refuses the
+ * allocation throws, as any shadow allocation does (`constructGpuResources`, `vsmGrant.ts`).
  */
 export function ensureCasterFeed(rt: WebgpuPagesRuntime, device: GPUDevice, need: number) {
   const { lights } = rt
   const held = lights.casters
   if (held && held.device === device && held.cap >= need) return held
-  // The casters held on this device, which the new ones grow from and replace on the budget.
-  const previous = held?.device === device ? held : undefined
-  const cap = grownLength(previous?.cap ?? 0, Math.max(FLOOR, need))
-  if (held) retire(held.device, { destroy: () => releaseCasterFeed(held) }, !previous)
-  const replaced = previous ? casterFeedBytes(previous.cap) : 0
-  return (lights.casters = ledgerReplacing(device, replaced, () => createCasterFeed(device, cap)))
+  const same = held?.device === device
+  const cap = grownLength(same && held ? held.cap : 0, Math.max(FLOOR, need))
+  if (held)
+    for (const buffer of [held.list, held.pages, held.work, held.args])
+      retire(held.device, buffer, !same)
+  return (lights.casters = createCasterFeed(device, cap))
 }
 
 /**

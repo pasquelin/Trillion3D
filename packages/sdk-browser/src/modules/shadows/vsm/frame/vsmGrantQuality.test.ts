@@ -16,6 +16,7 @@ import { webgpuPagesEngine } from '../../../../frame/backend/pages.ts'
 import { createTextureCaches } from '../../../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../../../geometry/streaming/pageCache.ts'
 import { POOL } from './vsmGrant.fixture.ts'
+import type { ActiveGpuMemory } from '../../../../session/memory/activeMemory.ts'
 
 function quadRun(settings: Record<string, unknown>) {
   const gpu = fakeDevice({ ...BACKEND, limits: SHADOW_LIMITS })
@@ -36,7 +37,7 @@ function quadRun(settings: Record<string, unknown>) {
     await backend.flush()
     return backend.metrics().shadowVsmLights
   }
-  return { sceneLights, fixture, context, backend, pools, freed, frame }
+  return { gpu, sceneLights, fixture, context, backend, pools, freed, frame }
 }
 
 /** The sun's shadow set of a quality that toggles 3 -> 0 -> 5, with `mode` for what quality 0 does
@@ -100,5 +101,45 @@ test('shadowCache and shadowUseReceiverMaskLocal change the set the sun is drawn
     } finally {
       disposeQuadRun(backend, fixture)
     }
+  }
+})
+
+test('a set made again under a budget that holds one set but not two is granted whole and draws the sun that frame', async () => {
+  installGpuGlobals()
+  const MIB = 2 ** 20
+  // The session's ceiling, none until the sun's first set is made.
+  const ceiling: { bytes?: number } = {}
+  const admitGpuMemory = Object.assign(
+    (active: ActiveGpuMemory) => ({
+      geometryPoolBytes: active.geometryMinimum + 2 * MIB,
+      texturePoolBytes: active.textureMinimum + 64 * MIB,
+    }),
+    { limit: () => ceiling.bytes },
+  )
+  const { gpu, fixture, context, backend, pools, freed, frame } = quadRun({
+    shadowQuality: 3,
+    admitGpuMemory,
+  })
+  /** The bytes of the pools alive, each slice's. */
+  const livePools = () =>
+    gpu.buffers
+      .filter((buffer) => buffer.label?.startsWith(POOL) && !gpu.destroyed.includes(buffer))
+      .map((buffer) => buffer.size)
+  try {
+    await backend.prepare()
+    assert.ok(await frame(), 'the sun casts')
+    assert.ok(await frame())
+    const made = pools()
+    const first = livePools()
+    const pool = first.reduce((sum, bytes) => sum + bytes, 0)
+    // What the session holds and a quarter of the pool: one set, never a second pool beside it.
+    ceiling.bytes = backend.metrics().gpuAllocatedBytes! + pool / 4
+    assert.ok(await frame(), 'the budget holds the set it has')
+    context.shadowCache = false
+    assert.ok(await frame(), 'the new set draws the sun the frame it is made')
+    assert.equal(freed(), made, 'the first set freed after its submit')
+    assert.deepEqual(livePools(), first, 'the new pool as large as the first: none drawn short')
+  } finally {
+    disposeQuadRun(backend, fixture)
   }
 })

@@ -90,8 +90,7 @@ export function regrowEngineVsm(
   )
   const room = ledgerRoom(device)
   const beside = bytesBeside(rt, device, list, heldListBytes(vsm))
-  const held = engineVsmBytes(vsm)
-  const pool = vsmPoolWithin(room + held - beside, options)
+  const pool = vsmPoolWithin(room + engineVsmBytes(vsm) - beside, options)
   const grown = pool?.layout.poolPages ?? 0
   if (grown <= pages) return vsm
   if (pool!.allocatedBytes + engineVsmSideBytes(device.limits) <= room)
@@ -105,13 +104,13 @@ export function regrowEngineVsm(
     } catch {
       return vsm
     }
-  // Retired first: the larger set, else the held size again, neither held back by a refusal, each
-  // the replacement of the held set's bytes on the budget.
+  // Retired first, its bytes given back to the budget: the larger set, else the held size again,
+  // neither held back by a refusal.
   lights.vsmRefusal = undefined
   let made = grantEngineVsm(rt, device, list, fullMapCapacity, asked, pages)
   if (!made) {
     lights.vsmRefusal = undefined
-    made = grantEngineVsm(rt, device, list, fullMapCapacity, pages, pages, 0, held)
+    made = grantEngineVsm(rt, device, list, fullMapCapacity, pages, pages)
   }
   return made
 }
