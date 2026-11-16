@@ -14,7 +14,7 @@
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import { hairWanted } from './wanted.ts'
 
-export type { HairFrameState } from './frame.ts'
+export type { HairFrameState } from './frameState.ts'
 export { hairSurfaceShadow } from './surfaceShadowLent.ts'
 
 /** The hair strands' row of the pass slots: their visibility once the tone table is baked
