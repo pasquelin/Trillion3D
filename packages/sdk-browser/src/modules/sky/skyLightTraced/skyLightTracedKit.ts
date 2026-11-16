@@ -12,7 +12,7 @@ import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { SUBSURFACE_FORMAT } from '../../../materials/surface/subsurface.ts'
 import { hizLevelZeroEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
-import { skyLightDiffuseLayoutEntries } from '../read/engine.ts'
+import { skyLightDiffuseLayoutEntries } from '../skyLight/read.ts'
 import {
   REFLECTION_DEPTH_BINDING,
   REFLECTION_LIGHT_VIEW_BINDING,

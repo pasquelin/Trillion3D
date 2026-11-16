@@ -209,8 +209,8 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     name: 'the sky',
     under: ['sdk-browser/src/modules/sky/'],
     // Its row of the pass slots, the fetch of its code, the word kept for it and the reading of it
-    // once its family arrived, which the renderer calls where it called it before (`engine.js`);
-    // the world's gate on its images, which the core holds and the row reads (`world/gate.js`);
+    // once its family arrived, which the renderer calls where it called it before (`engine.js`,
+    // the word and the reading kept in `given.js`); the world's gate on its images, which the core holds and the row reads (`world/gate.js`);
     // whether its parts are shown, which every reader of them consults (`shown.js`);
     // and the read side every lit pass, ray, cache and blend binds whatever the module says — the
     // sky light's read, layout, cube texts and stand-in, the `ambientCubemap` setting's cube and its
@@ -219,6 +219,7 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/sky/world/gate.js',
       'sdk-browser/src/modules/sky/engine.js',
+      'sdk-browser/src/modules/sky/given.js',
       'sdk-browser/src/modules/sky/shown.js',
       'sdk-browser/src/modules/sky/skyLight/read.js',
       'sdk-browser/src/modules/sky/skyLight/layout.js',
