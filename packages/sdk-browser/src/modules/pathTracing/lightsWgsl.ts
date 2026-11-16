@@ -130,8 +130,8 @@ fn ptRectBasis(light:PtLight)->mat3x3f{
  return mat3x3f(cross(light.axis.xyz,light.tangent.xyz),light.tangent.xyz,light.axis.xyz);
 }
 /** The part of a rectangle with barn doors (\`size.zw\`, \`rectShownSpan\`) a point \`toCentre\` from its centre sees: its centre's offset along the
- *  basis's two axes and its half sides, of no length where the doors hide it all — as the reference clips the rectangle by its doors
- *  (\`PathTracingRectLight.ush\`, \`GetRect\`). A rectangle whose doors shade nothing (\`size.z\` 0) is never asked: one compare. */
+ *  basis's two axes and its half sides, of no length where the doors hide it all. A rectangle whose doors shade nothing (\`size.z\` 0) is never
+ *  asked: one compare. */
 fn ptRectShown(light:PtLight,toCentre:vec3f,basis:mat3x3f)->vec4f{
  return rectShownSpan(toCentre,light.axis.xyz,basis[0]*(0.5*light.size.x),basis[1]*(0.5*light.size.y),light.size.zw);
 }

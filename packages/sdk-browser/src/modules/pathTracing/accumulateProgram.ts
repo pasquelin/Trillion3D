@@ -32,15 +32,14 @@ export const PT_ACCUMULATE_ENTRIES = {
 } as const
 
 /**
- * THE END OF A SAMPLE, once every bounce has run: the pixels the sample traced (the bit `ptStorePath` set, cleared here) are written to the images that accumulate.
- * `ptResolveVariance` first (it reads the state's bit): the variance's first level takes the luminance of the pixel's radiance and its square, blended by one over the samples
- * gathered (the weights of a running mean), and the count. `ptResolve` then blends the radiance, with its alpha, the albedo and the normal into the image before, by the blend factor of the
- * image (one over the samples, `limits.w`) or, with adaptive sampling, the pixel's own (one over its count): the first sample of a restart (`iteration` 0) reads nothing of the image before, which holds
- * what the last accumulation left. Two textures of each image, one read and one written, because a storage texture is not read and written by one kernel on every device
- * and the albedo and normal and the variance cannot all be written by one dispatch of four storage textures — each entry is bound by a layout of its own writes
- * (`accumulateStages`); the pixels a sample did not trace are copied across by the host.
- * The depth of the camera's hit (`PtPath.depth`, the device depth the frame stores, 0 where the ray escaped) accumulates by the nearest of the samples (the largest, the depth being reversed), as the
- * reference keeps it. `ptAdaptiveStart` fills the list of the first bounce with the pixels that still need samples (`ptSampleFactor` over the variance's chain above 1) and counts them.
+ * THE END OF A SAMPLE, once every bounce has run: the pixels the sample traced (the bit `ptStorePath` set, cleared here) are written to the images that accumulate. `ptResolveVariance` first (it reads
+ * the state's bit): the variance's first level takes the luminance of the pixel's radiance and its square, blended by one over the samples gathered (the weights of a running mean), and the count.
+ * `ptResolve` then blends the radiance, with its alpha, the albedo and the normal into the image before, by the blend factor of the image (one over the samples, `limits.w`) or, with adaptive sampling,
+ * the pixel's own (one over its count): the first sample of a restart (`iteration` 0) reads nothing of the image before, which holds what the last accumulation left. Two textures of each image, one
+ * read and one written, because a storage texture is not read and written by one kernel on every device and the albedo and normal and the variance cannot all be written by one dispatch of four storage
+ * textures — each entry is bound by a layout of its own writes (`accumulateStages`); the pixels a sample did not trace are copied across by the host. The depth of the camera's hit (`PtPath.depth`, the
+ * device depth the frame stores, 0 where the ray escaped) accumulates by the nearest of the samples (the largest, the depth being reversed). `ptAdaptiveStart` fills the list of the first bounce with
+ * the pixels that still need samples (`ptSampleFactor` over the variance's chain above 1) and counts them.
  */
 export const PT_ACCUMULATE_WGSL = wgslProgram(
   `@group(0) @binding(${B.view}) var<uniform> ptView:PtView;

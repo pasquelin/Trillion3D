@@ -1,8 +1,8 @@
 // A mesh shape's triangles as the step reads them (`spawnWgsl.ts`): three `vec4f` a triangle, its
 // corners, with Vose's alias table over the triangles' areas in the spare words — the first
 // corner's `w` the share of its slot its own triangle keeps, the second's the triangle the rest
-// goes to —, so a newborn picks a triangle by its area in one read, whatever the count
-// (Niagara's static mesh sampling keeps the same table). Built once a shape, never per image.
+// goes to —, so a newborn picks a triangle by its area in one read, whatever the count. Built
+// once a shape, never per image.
 import type { ParticleMeshShape } from '../../../../../sdk-core/src/modules/particles/particleModules.ts'
 import { length3 } from '../../../../../math/src/vector/vector.ts'
 

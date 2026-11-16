@@ -46,7 +46,7 @@ export interface PathTracingState {
   placementsPending: boolean
   /** Whether the next image still has samples to gather or a denoiser to run: a quiet view is drawn again while it does. */
   accumulating: boolean
-  /** The clouds' time the run was begun at: the paths of a run all see the clouds of one instant, or the accumulation would smear them (the reference's restart holds no time and its clouds smear). */
+  /** The clouds' time the run was begun at: the paths of a run all see the clouds of one instant, or the accumulation would smear them. */
   cloudTime?: number
   /** The image of the ping-pong that holds the latest accumulation, none before the first sample of the run. */
   latest: 0 | 1 | undefined

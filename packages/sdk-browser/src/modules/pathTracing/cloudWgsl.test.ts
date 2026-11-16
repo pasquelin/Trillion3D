@@ -94,7 +94,7 @@ test('the clouds add bindings at their own places, and the trace stays within th
   )
 })
 
-test('the march follows the reference: voxel walk, slabs, spectral distance, reservoir events, octaves of the approximation', () => {
+test('the march holds: voxel walk, slabs, spectral distance, reservoir events, octaves of the approximation', () => {
   const trace = ptTraceProgram(undefined, true)
   assert.match(trace, /ptAirSampleDistance\(ptRand1\(&\(\*path\)\.rand\),bar,thr\)/)
   assert.match(trace, /if\(t\+dist<stretchEnd\)\{/)
@@ -103,7 +103,7 @@ test('the march follows the reference: voxel walk, slabs, spectral distance, res
   assert.match(trace, /if\(roughness>ptCloud\.march\.w\)\{return none;\}/)
 })
 
-test('the cloud code names no word of the reference and holds no backtick in its WGSL code', () => {
+test('the cloud code holds no product name and no backtick in its WGSL code', () => {
   for (const text of [
     ptTraceProgram(undefined, true),
     ptFinishProgram(undefined, true),

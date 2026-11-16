@@ -117,7 +117,7 @@ export function shownImage(
     input.exposure = preExposureOf(rt).now / run.baseExposure
     denoised = encodeDenoise(input)
   }
-  // The display counts the sample just traced itself (its shader adds one to the sample it is given), as the reference passes the index before it moves.
+  // The display counts the sample just traced itself (its shader adds one to the sample it is given).
   const { shown } = state
   const display = shown.display
   display.iteration = counters.iteration

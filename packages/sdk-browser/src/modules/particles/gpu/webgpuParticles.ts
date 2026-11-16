@@ -67,12 +67,11 @@ type ImageScope = {
 /**
  * The WebGPU particle step: one compute pass, timed under `PARTICLES_PASS`, where the moving pools
  * take their steps of the image (`poolStep.ts`) — one, or as many as the time asked ahead needs —,
- * every pool of one arena (`arena.ts`) and one set of modules (`moduleSet.ts`) at once, as Niagara's
- * GPU dispatch steps the instances of one emitter script together: round after round, each arena's
- * plan lays its sets' windows in workgroups, each set's live windows step in one dispatch — its
- * workgroups the plan's, read by the GPU (`dispatchWorkgroupsIndirect`), never by the CPU —, each
- * set's births in one, and one `bound` folds every pool's into the window the draw reads its
- * indirect arguments from (`stepWgsl.ts`, folded by subgroup where the device has them;
+ * every pool of one arena (`arena.ts`) and one set of modules (`moduleSet.ts`) at once: round after
+ * round, each arena's plan lays its sets' windows in workgroups, each set's live windows step in one
+ * dispatch — its workgroups the plan's, read by the GPU (`dispatchWorkgroupsIndirect`), never by the
+ * CPU —, each set's births in one, and one `bound` folds every pool's into the window the draw reads
+ * its indirect arguments from (`stepWgsl.ts`, folded by subgroup where the device has them;
  * `stepEncode.ts`); a counted pool's live slots tallied by its last step (`poolCount.ts`); then the
  * sorted pools' sorts (`poolSort.ts`). The dispatches grow with the arenas and their sets of
  * modules, not with the pools. Every step's words are an entry of one buffer, written once an image
@@ -80,12 +79,12 @@ type ImageScope = {
  * its window emptied by the queue first — the latter its slots cleared too, ahead of the pass. A
  * pool's place is taken in an arena the first time it moves — one past what one arena binds is
  * refused by name (`PARTICLE_CAPACITY`), told once —, none while the view culls it to clear
- * (`ParticlePool.cleared`), given back then. The births are drawn on the
- * GPU from their numbers: the processor writes the steps' words alone, and the modules' words when
- * the page changed them (`poolModules.ts`). The pipelines compile in the background; until a pool's
- * arrive it is not taken, so its births and its time ahead wait. `fail` hears a pipeline that could
- * not be made, and the pools that need it are then `refused`. `clipping`, the way the draw cuts at a
- * view's plane (`../../../gpu/core/clipDistances.ts`).
+ * (`ParticlePool.cleared`), given back then. The births are drawn on the GPU from their numbers: the
+ * processor writes the steps' words alone, and the modules' words when the page changed them
+ * (`poolModules.ts`). The pipelines compile in the background; until a pool's arrive it is not
+ * taken, so its births and its time ahead wait. `fail` hears a pipeline that could not be made, and
+ * the pools that need it are then `refused`. `clipping`, the way the draw cuts at a view's plane
+ * (`../../../gpu/core/clipDistances.ts`).
  */
 export function createWebgpuParticles(
   device: GPUDevice,
@@ -152,8 +151,8 @@ export function createWebgpuParticles(
  *  taken, its window emptied at a restart, its place brought to the capacity the page last gave the
  *  pool — one no arena binds left to the plan, which refuses the pool — and its particles listed
  *  for re-expression where its space switched (`poolReshape.ts`), its modules brought to the page's
- *  last change; its place given back where the view culls it to clear (`ParticlePool.cleared`), as
- *  Niagara frees a culled instance's data. Returns the state it still holds. */
+ *  last change; its place given back where the view culls it to clear (`ParticlePool.cleared`).
+ *  Returns the state it still holds. */
 function readyPool(scope: ImageScope, pool: ParticlePool, kept: PoolState | undefined) {
   if (!kept) {
     if (scope.seen) cullUnheld(pool, scope.view)
