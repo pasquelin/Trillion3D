@@ -23,7 +23,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
-import { compileMatcher, type Form, type Group, type Matcher, type Span } from './rename-text.ts'
+import { compileMatcher, renameText, type Form, type Group, type Matcher, type Span } from './rename-text.ts'
 import { addDeclared, deleteCitations, regionsOf, type Known } from './rename-regions.ts'
 import {
   anchorRenamer,
