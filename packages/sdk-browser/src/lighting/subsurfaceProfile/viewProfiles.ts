@@ -3,7 +3,10 @@ import {
   resolveSubsurfaceScattering,
   type SubsurfaceScatteringSettings,
 } from '../../../../sdk-core/src/contracts/subsurfaceScatteringOptions.ts'
-import { settingsWatch } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  settingsWatch,
+  type SettingsWatch,
+} from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { SubsurfaceProfile } from '../../../../sdk-core/src/lighting/subsurfaceProfile/profile.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { registeredSubsurfaceProfiles } from './registry.ts'
@@ -16,7 +19,7 @@ import { registeredSubsurfaceProfiles } from './registry.ts'
  * GPU state (`WebgpuGpuState.subsurface`), CPU values alone: no byte of the GPU.
  */
 export interface SubsurfaceReading {
-  readonly watch: ReturnType<typeof settingsWatch<typeof SUBSURFACE_SCATTERING_RULES>>
+  readonly watch: SettingsWatch<typeof SUBSURFACE_SCATTERING_RULES>
   settings: SubsurfaceScatteringSettings
   profiles: readonly SubsurfaceProfile[]
   profilesRevision: number
