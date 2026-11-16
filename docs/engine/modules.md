@@ -7,7 +7,7 @@ heterogeneous volumes, the decals, the subsurface scattering, the sampled lighti
 single-layer water, the GPU deformation, the ambient occlusion, the hair strands, the fog, the
 translucency lighting volume, the reflection captures, the planar reflections, the light profiles, the light functions, the automatic exposure, the rect light pictures, the
 displaced relief, the virtual textures' streaming, the baked light, the foliage, the instruments, the glTF export, the pawn, the world
-partition's page control, the sorted translucency, the traced reflections, the light that bounces. Each
+partition's page control, the sorted translucency, the traced reflections, the light that bounces, the shadows. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -18,7 +18,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucencyVolume, reflectionCaptures, planarReflections, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, pawn, worldPartition, sortedTranslucency, reflections, bounce), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucencyVolume, reflectionCaptures, planarReflections, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, pawn, worldPartition, sortedTranslucency, reflections, bounce, shadows), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door: a
 descriptor draws in nothing past the core.
@@ -56,7 +56,7 @@ its modules and bound to its controls once they are made, `bindPawn`).
 The manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
 volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion,
-the hair, the fog, the translucency volume, the reflection captures, the planar reflections, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the pawn, the world partition, the sorted translucency, the traced reflections, the light that bounces) runs from the world's creation, its start building and fetching nothing then, so a word
+the hair, the fog, the translucency volume, the reflection captures, the planar reflections, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the pawn, the world partition, the sorted translucency, the traced reflections, the light that bounces, the shadows) runs from the world's creation, its start building and fetching nothing then, so a word
 that switches it off stops it. A stop written while a session opens is honoured as it opens: no
 session was open to give back through, and the session's preparation made what the module held
 then. The
@@ -130,6 +130,22 @@ deformation moves) and is read again when it starts. The rule, the same for ever
 - One switch, its word (`world.modules`); a feature's existing switch becomes the page's word on
   it (below). A feature that worked before without being switched on is a module on by default, so
   a page that says nothing is unchanged.
+
+The stats keep it so (`modules/stats/startStats.ts`, `startStats`): off by default, the module is the
+profiler overlay and the report behind it, each tab's numbers (`page`, `gpu`, `cpu`, `shadows`, `memory`,
+`scene`, `why`) and the `panel` a part, each switched alone (`statsParts`). Its start files the world's
+frames at once (`fileStats`) and, with the part `panel` on and a parent to mount in, loads the `statsPanel` family
+in the background; a page with no panel never downloads it. The module has no `update`: it is stopped and
+started again on a change of its parts. Its stop takes off the frame hook, the panel and the CPU step
+window, and a panel still loading is not mounted; `ready` settles once the panel is mounted and rejects
+when its family failed to load. Without a world or a panel nothing could read what it files, so nothing is filed.
+
+The physics keeps it so (`physics/worldPhysics.ts`, `PhysicsLife`): off by default, its word is the page's
+`world.physics.enabled` (below). Its code is the `physics` family, the physics worker and the two
+WebAssembly files (`joltPhysics.wasm`, `joltPhysicsThreads.wasm`), fetched only while it runs. Off, no session,
+worker or WebAssembly exists and nothing is fetched; what the page declared stays and is simulated again at the start.
+The calls that need the running simulation are refused with the physics' own `PHYSICS_OFF`, not `MODULE_OFF`. A
+fatal failure ends the session while the module stays on, and `enabled` reads false until it is written true again.
 
 The terrain keeps it so (`modules/terrain/worldTerrains.ts`, `WorldTerrains`): each terrain and
 grass its family makes holds itself among the world's terrains, and forgets itself once disposed.
@@ -989,13 +1005,13 @@ editor's export of a project that switched it off, a site whose every world leav
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
 benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
 water, the deformation, the ambient occlusion, the hair, the fog, the translucency volume, the reflection captures, the planar reflections, the light profiles, the light functions, the automatic exposure, the rect light pictures, the
-displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the pawn, the world partition, the sorted translucency, the traced reflections or the light that bounces, is off only where a word switches it off: a site that says nothing of it keeps its files).
+displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the pawn, the world partition, the sorted translucency, the traced reflections, the light that bounces or the shadows, is off only where a word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
 (`WORKERS`) and resources (`RESOURCES`, `build-bundle.ts`) it alone asks, named as those lists
 name them. The physics: the `physics` family, `physicsWorker.js`, `joltPhysics.wasm` and
-`joltPhysicsThreads.wasm`; the stats: the `statsPanel` family; the sky: `cloudPattern.bin` and
-`cloudNoise.bin`; the terrain: the `terrain` and `terrainGrass` families; the particles: the
+`joltPhysicsThreads.wasm`; the stats: the `statsPanel` family; the sky: the `sky` family, `cloudPattern.bin` and
+`cloudNoise.bin`, which only its code reads; the terrain: the `terrain` and `terrainGrass` families; the particles: the
 `particles` family; the audio: the `audio` family, its alone — `loader.sound` decodes through
 the page's audio, a family no module declares; the animation: none, as the graph's and the
 cinematics' families are fetched by the page's own `animation.graph`, `animation.sequence`,
@@ -1054,7 +1070,10 @@ preparation of every session starts while its module runs (`reflectionsAhead`, `
 that bounces: the `bounce` family — the probes and their pool, the radiance cache, the screen
 probes, the irradiance field, the reservoir gather and the translucency volume's making —, asked as
 the preparation of a session starts while its module runs and its host asks the bounce
-(`bounceAhead`, `BOUNCE_SLOT`); the light
+(`bounceAhead`, `BOUNCE_SLOT`); the shadows: the `shadows` family — the shadow maps, the classic atlas and
+the field shadows, the capsule, contact, first-person, per-object and ray-traced shadows —, asked as the
+preparation of a session where a light takes a shadow starts while its module runs
+(`shadowsAhead`, `SHADOWS_SLOT`); the light
 profiles: none, as the frame fills their atlas inside the renderer and the cache's profile files
 are no build's, the IES reader — the `lightProfile` family — fetched by the page's
 `loader.lightProfile`, which names no world, whatever the module says; the light functions: none,
@@ -1084,7 +1103,7 @@ says.
 A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
-terrain's `terrainModule.test.ts`, the particles' `particlesModule.test.ts`, the audio's
+terrain's `terrainModuleSwitch.test.ts`, the particles' `particlesModule.test.ts`, the audio's
 `audioModule.test.ts`, the animation's `animationModule.test.ts`, the effects'
 `effectsModule.test.ts`, the benchmark's `benchmarkModule.test.ts` and `benchmarkWorld.test.ts`,
 the guides' `guidesModule.test.ts`, the path tracing's `pathTracingModule.test.ts`, the compiler's `compilerModule.test.ts`, the volumes' `volumesModule.test.ts` and
@@ -1308,7 +1327,7 @@ with a door of its own (above) —, the shadows — `modules/shadows/`, behind t
 displaced relief's chain's part `vsm/` with a door of its own (below) —, the sky — `modules/sky/` in
 the browser and in the core, behind the pass slots too, its read side `read/`, its word `world/` and
 the clouds' and sky light's parts other families compose, `clouds/` and `skyLight/`, with doors of
-their own (below) — and the animation, whose
+their own (below) — the foliage — `modules/foliage/` in the browser and in the core, with `world/` and `life/` doors of its own —, the glTF export — `modules/gltfExport/` in the browser and in the core, with a `world/` door —, the pawn — `modules/pawn/` in the browser and in the core, with `life/` —, the world partition — `modules/worldPartition/` in the browser and in the core, with `world/` and `life/` — and the animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
 
