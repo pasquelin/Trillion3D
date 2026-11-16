@@ -69,10 +69,13 @@ import { POST_MATERIAL_SHADERS } from './engineShaders.postMaterial.fixture.ts'
 import { DECAL_SHADERS } from './engineShaders.decal.fixture.ts'
 import { PREVIEW_SHADERS } from './engineShaders.preview.fixture.ts'
 import { BLEND_SHADER } from './shaderTexts.fixture.ts'
-import { waterCopyShader, waterMaskShader } from '../../modules/water/passes/waterPassWgsl.ts'
+import {
+  SUN_SHADOW_WGSL,
+  waterCopyShader,
+  waterMaskShader,
+  waterTileKernels,
+} from '../../modules/water/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { SUN_SHADOW_WGSL } from '../../modules/water/passes/waterSunShadow.ts'
-import { waterTileKernels } from '../../modules/water/passes/waterTileWgsl.ts'
 import { cacheFilterProgram } from '../../lighting/bounce/cache/cacheFilterWgsl.ts'
 import { cacheFixupProgram } from '../../lighting/bounce/cache/cacheFixupWgsl.ts'
 import { indirectWordsProgram } from '../../lighting/bounce/screen/indirectWordsWgsl.ts'

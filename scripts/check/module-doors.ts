@@ -128,6 +128,13 @@ export const MODULES = [
     folders: ['packages/sdk-browser/src/lighting/ao/'],
     held: true,
   },
+  // The single-layer water, a drawing module behind the renderer's pass slots too, its descriptor to
+  // come: its code the `water` family (`passes/`), its door what the renderer reads of it.
+  {
+    name: 'water',
+    folders: ['packages/sdk-browser/src/modules/water/'],
+    held: true,
+  },
   // The path tracing, a drawing module behind the renderer's pass slots too: its code the
   // `pathTracing` family, its doors the slots' row and the world's word on its views.
   {

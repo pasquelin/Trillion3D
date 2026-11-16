@@ -5,7 +5,7 @@ import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWg
 import { blendFrontShader, blendFrontSplitShader } from '../../blend/frontStageWgsl.ts'
 import { DIAGNOSTIC_BLEND_WGSL } from '../../diagnostic/experiments/gpuVariant.ts'
 import { transmitWgsl } from '../../blend/transmission/transmitWgsl.ts'
-import { waterWgsl } from '../../modules/water/waterStageWgsl.ts'
+import { waterWgsl } from '../../modules/water/engine.ts'
 import { blendShader, DEFAULT_TRANSLUCENT_SCENE } from '../../blend/shader.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
