@@ -5,6 +5,7 @@
 // `../irradianceField/fieldPixelsAlloc.test.ts`): once their kernels landed, the device's queue
 // writes nothing and an encoder records nothing, so a measure counts the engine's code alone.
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { trackSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
@@ -23,7 +24,10 @@ export function silentEncoder() {
   return { beginComputePass: () => pass } as unknown as GPUCommandEncoder
 }
 
-/** A runtime of `context` over a fake device, its frame's resources stand-ins, the view 64 × 64. */
+/** A runtime of `context` over a fake device, its frame's resources stand-ins, the view 64 × 64.
+ *  As the session's: its context tracked (`trackSettings`), read once and held until a write; its
+ *  depth pyramid answering the one depth it holds; its buffers both uniform and storage, as the
+ *  passes bind the lights' (storage) and the tests lend them where either is read. */
 export function tileRuntime(context: Record<string, unknown>) {
   const { device } = fakeDevice()
   noteFirstImage(device)
@@ -37,10 +41,15 @@ export function tileRuntime(context: Record<string, unknown>) {
       })
       .createView()
   const buffer = (label: string) =>
-    device.createBuffer({ label, size: 256, usage: GPUBufferUsage.UNIFORM })
+    device.createBuffer({
+      label,
+      size: 256,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE,
+    })
   const frames = [texture('base'), texture('normals'), texture('emissive'), texture('flags')]
   const identity: unknown[] = []
   const reflectionGroup = { label: 'reflection' } as unknown as GPUBindGroup
+  const hizDepth = {}
   const lobes = { skylightLeakColor: [0, 0, 0], maxRoughnessEvaluateFoliage: 1, hit: {} }
   const viewProjection = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
   const reflection = {
@@ -55,7 +64,7 @@ export function tileRuntime(context: Record<string, unknown>) {
     settings: () => lobes,
   }
   const rt = {
-    context: { freezeTemporalSequences: true, ...context },
+    context: trackSettings({ freezeTemporalSequences: true, ...context }),
     bounce: {},
     run: {
       frame: 1,
@@ -72,7 +81,7 @@ export function tileRuntime(context: Record<string, unknown>) {
       targetSize: [64, 64],
       allocatedSize: [64, 64],
     },
-    vis: { gpuHiz: { depth: () => ({}) } },
+    vis: { gpuHiz: { depth: () => hizDepth } },
     lights: { buffer: buffer('lights') },
     blendState: { waterItems: [] },
     views: { active: { overrides: { lighting: true, skyLighting: true } } },
