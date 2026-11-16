@@ -63,6 +63,24 @@ test('a world that comes to make the volume draws on without its code, and a rea
   }
 })
 
+test('the cells the surfaces read are marked through the call the code lends the light step, its marks emptied each image', async () => {
+  const served = servedFamily('translucencyVolume', loadTranslucencyVolumeCode)
+  served.open()
+  const session = volumeSession({ translucencyVolumeMarkVoxels: true })
+  try {
+    await session.backend.prepare()
+    await untilBuilt(session)
+    for (let image = 0; image < 50 && session.dispatched('clearMain') === 0; image++) {
+      await session.draw(1)
+      await new Promise((land) => setTimeout(land, 1))
+    }
+    assert.ok(session.dispatched('clearMain') > 0, 'the marks prepared (`translucencyVolumeMarks`)')
+  } finally {
+    await session.close()
+    served.restore()
+  }
+})
+
 test("a scene with no surface lit from the volume runs its frames and never loads the volume's code", async () => {
   const served = servedFamily('translucencyVolume', loadTranslucencyVolumeCode)
   served.open()
