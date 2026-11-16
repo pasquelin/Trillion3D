@@ -133,11 +133,14 @@ function probeApi(
     uniform: uniform.buffer,
     /** The radiance cache: the maps of the light by direction in every probe, which the screen probes read. */
     cache,
-    /** The cell table, which the passes that look for the probe of a cell read (`../../../lighting/bounce/atlas.ts`); what it weighs. */
+    /** The cell table, which the passes that look for the probe of a cell read (`../../../lighting/bounce/atlas.ts`). */
     table: rig.view,
-    tableBytes: tableBytes(rig.extent),
+    /** What the probes weigh, as the budget funds them: the cell table's bytes. A part (`HeldAllocation`) with `dispose`:
+     *  its release retires it whole with them (`retireDisposable`). */
+    bytes: tableBytes(rig.extent),
     /** After the image's submit: its pool statistics. */
     submitted: () => pool.submitted(),
+    /** Destroys the pool, the cache and the cell table at once. */
     dispose: () => (pool.dispose(), cache.dispose(), rig.release()),
   }
 }

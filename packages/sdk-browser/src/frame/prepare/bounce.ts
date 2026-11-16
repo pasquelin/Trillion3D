@@ -204,7 +204,7 @@ function publish(rt: WebgpuPagesRuntime) {
     probes: probes?.cascades.probes ?? null,
     liveProbes: probes?.stats.live ?? null,
     refusedMarks: probes?.stats.refused ?? null,
-    tableBytes: probes?.tableBytes ?? null,
+    tableBytes: probes?.bytes ?? null,
     // The probes a frame traces, those never traced first, and the last duration of the pass.
     probesPerFrame: screenProbeSettingsOf(rt).cache.budget,
     passMs: probes ? bounce.passMs : null,

@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import {
   releaseTranslucencyCache,
   retireTranslucencyCache,
@@ -42,4 +43,19 @@ test('the cache given back is let go whole, and with no device its probes go at 
   const bounce = { translucency: heldCache(given) }
   releaseTranslucencyCache(bounce, undefined)
   assert.deepEqual([bounce.translucency, given], [undefined, ['probes']])
+})
+
+// Caught: the probes wrapped in a resource of no bytes, which the ledger counts 0 given back until
+// the image's submit (`room` 28, not 128).
+test("the probes retired give their bytes back to the budget at once, though live till the image's submit", () => {
+  const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 128 })
+  const made = device.createBuffer({ size: 100, usage: GPUBufferUsage.STORAGE })
+  const hold = heldCache([])
+  hold.probes = { bytes: 100, dispose: () => made.destroy() } as never
+  const encoder = openEncoder(device, () => device.createCommandEncoder())
+  releaseTranslucencyCache({ translucency: hold }, device)
+  assert.deepEqual([ledger.bytes, ledger.room], [100, 128], 'live, given back')
+  destroyRetired(device, encoder)
+  assert.deepEqual([ledger.bytes, ledger.room], [0, 128], 'destroyed once')
 })
