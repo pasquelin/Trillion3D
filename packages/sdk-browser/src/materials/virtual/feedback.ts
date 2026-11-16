@@ -115,10 +115,13 @@ type Staged = {
  */
 export function createHeardLists(capacity: number) {
   type Slot = { read: Uint32Array; hits: MutableHits }
+  // The lists landed and heard are written in place, cut to their count: emptied by `length = 0`,
+  // each gave its store back and the next write made one, at each image.
   const landed: Slot[] = [],
     handed: Slot[] = [],
     spare: Slot[] = [],
     heard: FeedbackHits[] = []
+  let landings = 0
   const freshSlot = (): Slot => {
     const read = new Uint32Array(Math.max(4, 1 + 2 * capacity))
     return {
@@ -135,20 +138,22 @@ export function createHeardLists(capacity: number) {
     land(view: Uint32Array) {
       const slot = spare.pop() ?? freshSlot()
       const count = Math.min(view[0]!, capacity)
-      slot.read.set(view.subarray(0, 1 + count))
-      slot.read.set(view.subarray(1 + capacity, 1 + capacity + count), 1 + capacity)
+      // Copied word by word: a view of the copy (`subarray`) was made at each landing.
+      const { read } = slot
+      for (let k = 0; k <= count; k++) read[k] = view[k]!
+      for (let k = 1 + capacity; k < 1 + capacity + count; k++) read[k] = view[k]!
       slot.hits.count = count
-      landed.push(slot)
+      landed[landings++] = slot
     },
     /** The lists landed since the last take, in order; those handed then were read and go spare. */
     take(): readonly FeedbackHits[] {
       while (handed.length) spare.push(handed.pop()!)
-      heard.length = 0
-      for (const slot of landed) {
-        handed.push(slot)
-        heard.push(slot.hits)
+      for (let k = 0; k < landings; k++) {
+        handed.push(landed[k])
+        heard[k] = landed[k].hits
       }
-      landed.length = 0
+      if (heard.length !== landings) heard.length = landings
+      landings = 0
       return heard
     },
   }
