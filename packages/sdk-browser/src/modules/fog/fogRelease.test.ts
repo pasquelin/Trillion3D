@@ -15,6 +15,9 @@ import type { FogRead } from '../../lighting/fog/read.ts'
 import { loadFogCode } from './kit.fixture.ts'
 import { drawnUntil, fogSession } from './fogSession.fixture.ts'
 import { disposeLocalFog, type LocalFogGpu } from '../../frame/render/localFogGpu.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 
 /** Draws images of `fog`'s session until its view holds the lists' buffer (`drawnUntil`). */
 const drawnUntilTiled = (fog: ReturnType<typeof fogSession>) =>
@@ -66,6 +69,27 @@ test("the fog's stop gives back the volume's GPU work whole, and what the progra
   assert.equal(state.read.volume, none.volume, 'the stand-in volume read')
   assert.equal(state.read.cubemap, cubemap, "the fog's cubemap read still")
   assert.equal(passSlot.release!(rt as unknown as WebgpuPagesRuntime), false)
+})
+
+test("the fog's stop gives the volume's bytes back to the budget at once, though they stand till the image's submit", async () => {
+  installGpuGlobals()
+  const { passSlot } = await loadFogCode()
+  const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 10_000 })
+  const buffer = device.createBuffer({ size: 100, usage: GPUBufferUsage.STORAGE })
+  const none = { volume: {}, cubemap: {} } as unknown as FogRead
+  const gpu = {
+    device,
+    deferred: { placeholders: { fog: none } },
+    fogVolume: { gpu: { bytes: 100, dispose: () => buffer.destroy() } },
+  }
+  const view = {}
+  const rt = { gpu, views: { active: view, main: view, persistent: [] } }
+  const image = openEncoder(device, () => device.createCommandEncoder())
+  assert.equal(passSlot.release!(rt as unknown as WebgpuPagesRuntime), true)
+  assert.deepEqual([ledger.bytes, ledger.room], [100, 10_000], 'live, its bytes given back')
+  destroyRetired(device, image)
+  assert.deepEqual([ledger.bytes, ledger.room], [0, 10_000], 'given back once')
 })
 
 test("a session's close gives back what its views hold of the fog's code", async () => {
