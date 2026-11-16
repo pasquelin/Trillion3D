@@ -12,7 +12,7 @@ import {
   type LocalRayTraced,
   type SunRayTraced,
 } from '../../rayTraced/rayTracedLocal.ts'
-import { runRayTracedShadow } from '../../rayTraced/rayTracedKit.ts'
+import { runRayTracedShadow, type RayTracedJob } from '../../rayTraced/rayTracedKit.ts'
 import { shadowDenoiseReady } from '../../../../lighting/denoise/shadowDenoiseFrame.ts'
 import {
   rayTracedDenoised,
@@ -24,6 +24,7 @@ import { projectedLightRect } from '../projection/perLightScissor.ts'
 import { sunCount } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
 import { rankOf } from './vsmLightRank.ts'
 import type { VsmFrame } from './vsmProject.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** The lights that cast their shadow by rays this image: the scene trace the lighting made for it, and the rays a pixel casts to each light of the frame (0 for none). */
 export interface RayTracedPlan {
@@ -37,7 +38,20 @@ export interface RayTracedPlan {
   locals: boolean
 }
 
-/** The plan of the frame's `lights`; none while no light casts by rays or the lighting made no scene trace for this image (the lights keep their shadow maps). */
+/** The image's plan (`rayTracedPlan`), the one record every image that traces writes in place, its lists written by index to the
+ *  image's lights and never shortened: a reader reads them for the lights of its frame alone. Its scene trace is let go at the
+ *  frame's end (`letGoRayTracedPlan`). */
+const imagePlan: RayTracedPlan = frameRecord({
+  rays: undefined as never,
+  samples: [],
+  denoised: [],
+  canDenoise: false,
+  suns: false,
+  locals: false,
+})
+
+/** The plan of the frame's `lights`, written in place (`imagePlan`); none while no light casts by rays or the lighting made no
+ *  scene trace for this image (the lights keep their shadow maps). */
 export function rayTracedPlan(
   frame: VsmFrame,
   shadows: ShadowValues,
@@ -47,22 +61,50 @@ export function rayTracedPlan(
   const rays = sceneRaysOf(rt.surfaceCache?.lighting, rt.run.frame)
   if (!rays) return undefined
   const suns = sunCount(lights)
-  const stored = lights.map((_, k) => rt.lights.store.light(plan.projected[k]!.id))
-  const samples = stored.map((light) => (light ? rayTracedSamples(shadows, light) : 0))
-  const denoised = stored.map((light) => !!light && rayTracedDenoised(shadows, light))
-  const canDenoise = denoised.includes(true) && shadowDenoiseReady(rt)
-  const traced = { rays, samples, denoised, canDenoise, suns: false, locals: false }
-  samples.forEach((count, k) => {
-    if (count > 0) traced[k < suns ? 'suns' : 'locals'] = true
-  })
-  return traced.suns || traced.locals ? traced : undefined
+  const traced = imagePlan
+  const { samples, denoised } = traced
+  traced.suns = traced.locals = false
+  let anyDenoised = false
+  for (let k = 0; k < lights.length; k++) {
+    const light = rt.lights.store.light(plan.projected[k]!.id)
+    const count = light ? rayTracedSamples(shadows, light) : 0
+    const lightDenoised = !!light && rayTracedDenoised(shadows, light)
+    samples[k] = count
+    denoised[k] = lightDenoised
+    anyDenoised ||= lightDenoised
+    if (count > 0 && k < suns) traced.suns = true
+    else if (count > 0) traced.locals = true
+  }
+  traced.canDenoise = anyDenoised && shadowDenoiseReady(rt)
+  if (!traced.suns && !traced.locals) return undefined
+  traced.rays = rays
+  return traced
+}
+
+/** The image's plan lets go of its scene trace at the frame's end (`endFrameScratch`), written again by the next image that
+ *  traces before any reads it: a stretch of images without rays, or a session closed, kept the scene's rays alive. */
+export function letGoRayTracedPlan() {
+  imagePlan.rays = undefined as never
 }
 
 /** The rectangle a light reaches, written by `projectedLightRect`. */
 const lightRect = new Int32Array(4)
 
+/** The suns of the image whose ray traced shadow is denoised (`encodeRayTracedSuns`): records kept once made and written in place,
+ *  the list cut to the image's count — the same from image to image, its store kept. */
+const denoisedSuns: SunRayTraced[] = frameRecord([])
+
+/** A sun's plain trace (`runRayTracedShadow`), written in place at each sun. */
+const plainSun: { -readonly [K in keyof RayTracedJob]: RayTracedJob[K] } = frameRecord({
+  rank: 0,
+  samples: 0,
+  output: undefined as never,
+  layerBase: 0,
+})
+
 /** The suns' ray traced shadow, after the projection wrote the suns' mask: each sun that casts by rays takes its into its layer of `sunMask` by the minimum (a denoised sun goes through the denoiser where it can run this image, through the
- *  plain minimum where it cannot, so that its shadow is never lost). */
+ *  plain minimum where it cannot, so that its shadow is never lost). Its jobs are kept records written in place, the mask named by
+ *  none past the call. */
 export function encodeRayTracedSuns(
   frame: VsmFrame,
   encoder: GPUCommandEncoder,
@@ -72,33 +114,55 @@ export function encodeRayTracedSuns(
   sunMask: GPUTextureView,
   views: readonly GPUTextureView[],
 ) {
-  const denoised: SunRayTraced[] = []
+  const denoised = denoisedSuns
+  let count = 0
   for (let k = 0; k < suns; k++) {
     const rank = rankOf(frame, k)
     if (traced.samples[k]! <= 0 || rank < 0) continue
     if (traced.denoised[k] && traced.canDenoise) {
-      denoised.push({
-        rank,
-        samples: traced.samples[k]!,
-        key: frame.plan.projected[k]!.id,
-        mask: sunMask,
-        slot: k,
-      })
+      const job = (denoised[count++] ??= { rank: 0, samples: 0, key: 0, mask: sunMask, slot: 0 })
+      job.rank = rank
+      job.samples = traced.samples[k]!
+      job.key = frame.plan.projected[k]!.id
+      job.mask = sunMask
+      job.slot = k
       continue
     }
-    runRayTracedShadow(
-      frame.rt,
-      encoder,
-      settings,
-      traced.rays,
-      { rank, samples: traced.samples[k]!, output: sunMask, layerBase: k },
-      views,
-    )
+    plainSun.rank = rank
+    plainSun.samples = traced.samples[k]!
+    plainSun.output = sunMask
+    plainSun.layerBase = k
+    runRayTracedShadow(frame.rt, encoder, settings, traced.rays, plainSun, views)
   }
+  plainSun.output = undefined as never
+  if (denoised.length !== count) denoised.length = count
   encodeSunRayTraced(frame.rt, encoder, frame.cam, settings, traced.rays, denoised, views)
+  for (let k = 0; k < count; k++) denoised[k]!.mask = undefined as never
 }
 
-/** The local lights' ray traced shadow on the one-pass path, taken into the capsule layers the projection reads, a view each light of the frame. */
+/** A local light's trace on the one-pass path (`encodeOnePassLocalRayTraced`), kept once made and written in place, the pixels
+ *  it reaches a rectangle of its own (`reach`, its `rect`). */
+type OnePassLocalRayTraced = LocalRayTraced & { readonly reach: [number, number, number, number] }
+
+/** The one-pass path's local lights traced this image: records kept once made, the list cut to the image's count. */
+const onePassLocals: OnePassLocalRayTraced[] = frameRecord([])
+
+/** A record of `onePassLocals`, its rectangle its own. */
+function onePassLocal(): OnePassLocalRayTraced {
+  const reach: [number, number, number, number] = [0, 0, 0, 0]
+  return {
+    rank: 0,
+    samples: 0,
+    target: undefined as never,
+    format: 'r8unorm',
+    denoise: undefined,
+    reach,
+    rect: reach,
+  }
+}
+
+/** The local lights' ray traced shadow on the one-pass path, taken into the capsule layers the projection reads, a view each light
+ *  of the frame. Its jobs are kept records written in place (`onePassLocals`), their layers named by none past the call. */
 export function encodeOnePassLocalRayTraced(
   frame: VsmFrame,
   encoder: GPUCommandEncoder,
@@ -107,8 +171,11 @@ export function encodeOnePassLocalRayTraced(
   layers: readonly GPUTextureView[],
   views: readonly GPUTextureView[],
 ) {
-  const jobs: LocalRayTraced[] = []
-  const [width, height] = frame.rt.gpu.targetSize
+  const jobs = onePassLocals
+  let count = 0
+  // Read by index: a destructured pair walks an iterator, which the image would make.
+  const width = frame.rt.gpu.targetSize[0],
+    height = frame.rt.gpu.targetSize[1]
   for (let k = sunCount(lights); k < Math.min(lights.length, layers.length); k++) {
     const rank = rankOf(frame, k)
     const light = lights[k]!
@@ -128,15 +195,18 @@ export function encodeOnePassLocalRayTraced(
       )
     )
       continue
-    jobs.push({
-      rank,
-      samples: traced.samples[k]!,
-      target: layers[k]!,
-      format: 'r8unorm',
-      denoise: traced.denoised[k] ? frame.plan.projected[k]!.id : undefined,
-      rect: [lightRect[0]!, lightRect[1]!, lightRect[2]!, lightRect[3]!],
-    })
+    const job = (jobs[count++] ??= onePassLocal())
+    job.rank = rank
+    job.samples = traced.samples[k]!
+    job.target = layers[k]!
+    job.denoise = traced.denoised[k] ? frame.plan.projected[k]!.id : undefined
+    const { reach } = job
+    reach[0] = lightRect[0]!
+    reach[1] = lightRect[1]!
+    reach[2] = lightRect[2]!
+    reach[3] = lightRect[3]!
   }
+  if (jobs.length !== count) jobs.length = count
   encodeLocalRayTraced(
     frame.rt,
     encoder,
@@ -147,6 +217,7 @@ export function encodeOnePassLocalRayTraced(
     jobs,
     views,
   )
+  for (let k = 0; k < count; k++) jobs[k]!.target = undefined as never
 }
 
 /** The local lights' ray traced shadow on the per-light path, as the callback a light's projection takes (`PerLightInputs.afterMask`): taken into the light's layer of

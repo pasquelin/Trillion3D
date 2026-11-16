@@ -16,26 +16,35 @@ import type { VsmProjectionLight } from '../projection/projectionPass.ts'
 import { sunCount } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
 import { rankOf } from './vsmLightRank.ts'
 import type { VsmFrame } from './vsmProject.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 
-/** Which kinds of light give the first-person objects a self shadow this image. The textures of the feature are not let go here: their keeping windows (`keepFirstPersonSelfShadow`, once an image of the view) let them go after a run of images without an ask, so a toggle for an image keeps them. */
+/** Which kinds of light give the first-person objects a self shadow this image (`selfShadowLights`), the one record every image
+ *  writes in place. */
+const given = frameRecord({ suns: false, locals: false })
+
+/** Which kinds of light give the first-person objects a self shadow this image, written in place (`given`). The textures of the feature are not let go here: their keeping windows (`keepFirstPersonSelfShadow`, once an image of the view) let them go after a run of images without an ask, so a toggle for an image keeps them. */
 export function selfShadowLights(
   rt: WebgpuPagesRuntime,
   shadows: ShadowValues,
   lights: readonly VsmProjectionLight[],
-) {
+): { readonly suns: boolean; readonly locals: boolean } {
   const suns = sunCount(lights)
-  const given = {
-    suns: suns > 0 && firstPersonSelfShadowOn(rt, shadows),
-    // Only a local light that reaches the first-person objects gets a self shadow: the masks stand held, the capsule layers unmade, where none does.
-    locals:
-      lights.length > suns &&
-      firstPersonLocalSelfShadowOn(rt, shadows) &&
-      localLightsReachFirstPerson(rt, lights, suns),
-  }
+  given.suns = suns > 0 && firstPersonSelfShadowOn(rt, shadows)
+  // Only a local light that reaches the first-person objects gets a self shadow: the masks stand held, the capsule layers unmade, where none does.
+  given.locals =
+    lights.length > suns &&
+    firstPersonLocalSelfShadowOn(rt, shadows) &&
+    localLightsReachFirstPerson(rt, lights, suns)
   return given
 }
 
-/** The local lights' self shadow on the one-pass path, taken into the capsule layers the projection reads, a view each light of the frame (`capsuleLocalLayers`). */
+/** The one-pass path's local lights given a self shadow this image (`encodeOnePassLocalSelfShadow`): records kept once made and
+ *  written in place, the list cut to the image's count. */
+const onePassLocals: LocalSelfShadow[] = frameRecord([])
+
+/** The local lights' self shadow on the one-pass path, taken into the capsule layers the projection reads, a view each light of
+ *  the frame (`capsuleLocalLayers`). Its jobs are kept records written in place (`onePassLocals`), their lights and layers named by
+ *  none past the call. */
 export function encodeOnePassLocalSelfShadow(
   frame: VsmFrame,
   encoder: GPUCommandEncoder,
@@ -43,12 +52,27 @@ export function encodeOnePassLocalSelfShadow(
   layers: readonly GPUTextureView[],
   views: readonly GPUTextureView[],
 ) {
-  const jobs: LocalSelfShadow[] = []
+  const jobs = onePassLocals
+  let count = 0
   for (let k = sunCount(lights); k < Math.min(lights.length, layers.length); k++) {
     const rank = rankOf(frame, k)
-    if (rank >= 0) jobs.push({ light: lights[k]!, rank, target: layers[k]!, format: 'r8unorm' })
+    if (rank < 0) continue
+    const job = (jobs[count++] ??= {
+      light: undefined as never,
+      rank: 0,
+      target: undefined as never,
+      format: 'r8unorm',
+    })
+    job.light = lights[k]!
+    job.rank = rank
+    job.target = layers[k]!
   }
+  if (jobs.length !== count) jobs.length = count
   encodeLocalSelfShadows(frame.rt, encoder, frame.vsm.state.maps.shadows, jobs, views)
+  for (let k = 0; k < count; k++) {
+    const job = jobs[k]!
+    job.light = job.target = undefined as never
+  }
 }
 
 /** The local lights' self shadow on the per-light path, as the callback a light's projection takes (`PerLightInputs.afterMask`): taken into the light's layer of

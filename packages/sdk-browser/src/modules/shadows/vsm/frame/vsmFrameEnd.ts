@@ -9,7 +9,7 @@ import { vsmDescentRequestsSubmitted } from '../../../../lighting/shadows/vsm/tr
 import { commitOnSubmit, onSettled } from '../../../../gpu/core/frameRetire.ts'
 import { letGoViewPassLights } from '../../../../lighting/shadows/vsm/render/renderViewPasses.ts'
 import { letGoAfterMasks, letGoProjectionImage } from './projectionImage.ts'
-import { letGoRayTracedLayers } from './vsmRayTraced.ts'
+import { letGoRayTracedLayers, letGoRayTracedPlan } from './vsmRayTraced.ts'
 import { letGoSelfShadowLayers } from './vsmSelfShadow.ts'
 import { endCapsuleImage } from '../../capsuleShadows/host.ts'
 
@@ -68,7 +68,7 @@ function holdFrameEnd(vsm: EngineVsm, encoder: GPUCommandEncoder) {
  *  lights its raster drew and what the raster's frame named, the lights its view passes were taken
  *  in (`letGoViewPassLights`), what the projection's image named — its context, masks, source, grid,
  *  the strands', the self shadow's and the rays' inputs, the denoise and the depth and normals its
- *  view read (`letGoProjectionImage`) —, what the per-light layers' callbacks of its frame were handed —
+ *  view read (`letGoProjectionImage`), the scene trace of the rays' plan (`letGoRayTracedPlan`) —, what the per-light layers' callbacks of its frame were handed —
  *  the lights, the rays' plan, the surfaces' views and the added shadows' callbacks (`letGoAfterMasks`,
  *  `letGoSelfShadowLayers`, `letGoRayTracedLayers`) —, the image's targets, light lists and masks the
  *  projection's source and target and the marking's view read (`letGoImageInputs`) — is let go,
@@ -84,6 +84,7 @@ function endFrameScratch(vsm: Pick<EngineVsm, 'frameScratch' | 'rasterScene'> | 
   // The view passes' lists and the projection's image are the modules', whichever set drew.
   letGoViewPassLights()
   letGoProjectionImage()
+  letGoRayTracedPlan()
   const raster = vsm?.rasterScene?.frame
   if (raster) {
     raster.device = undefined as never

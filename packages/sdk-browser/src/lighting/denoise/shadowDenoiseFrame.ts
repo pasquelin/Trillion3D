@@ -65,6 +65,8 @@ import { viewKey } from '../../frame/backend/state/viewKey.ts'
 export interface ShadowDenoiseJob {
   key: string | number
   rank: number
+  /** Read during the call alone: the passes and the history work over a copy of their own (`clampRect`), so a caller may write
+   *  the rect it hands in place from image to image. */
   rect?: SelfShadowRect
   visibility: GPUTextureView
   hits: GPUTextureView

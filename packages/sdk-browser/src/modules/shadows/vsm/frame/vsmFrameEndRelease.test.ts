@@ -11,7 +11,12 @@ import { vsmViewPasses } from '../../../../lighting/shadows/vsm/render/renderVie
 import { afterMasksOf, projectionDenoise, projectionImage } from './projectionImage.ts'
 import type { VsmViewLight } from '../../../../lighting/shadows/vsm/mapViews.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'
-import { perLightRayTraced, type RayTracedPlan } from './vsmRayTraced.ts'
+import { perLightRayTraced, rayTracedPlan, type RayTracedPlan } from './vsmRayTraced.ts'
+import {
+  SHADOW_RULES,
+  type ShadowValues,
+} from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import { resolveSettings } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import { perLightSelfShadow } from './vsmSelfShadow.ts'
 import type { VsmFrame } from './vsmProject.ts'
 import { drawnScratch } from './vsmFrameEnd.fixture.ts'
@@ -99,4 +104,33 @@ test('a frame end lets go what its per-light layers’ callbacks were handed: th
   const named = handedCallbacks(scratch.frame as unknown as VsmFrame)
   finishVsmFrame({ lights: { vsm: { frameScratch: scratch } } } as never, {} as GPUCommandEncoder)
   assert.ok(await collectUntil(() => named.every((held) => !held.deref())), 'every one collected')
+})
+
+/** An image whose lamp casts its shadow by rays (`rayTracedPlan`): the plan, written in place, naming
+ *  the scene trace the lighting made for it, held weakly. */
+function tracedImage() {
+  const rays = { frame: 1 }
+  const frame = {
+    rt: {
+      surfaceCache: { lighting: { rays } },
+      run: { frame: 1 },
+      lights: { store: { light: () => ({ id: 'lamp', kind: 'point' }) } },
+    },
+    plan: { projected: [{ id: 'lamp' }] },
+  } as unknown as VsmFrame
+  const shadows = resolveSettings(SHADOW_RULES, {
+    rayTracedShadows: true,
+    rayTracedShadowsDenoiser: false,
+  } as never) as ShadowValues
+  const plan = rayTracedPlan(frame, shadows, [{ type: 'point' } as VsmProjectionLight])
+  assert.equal(plan?.rays, rays, 'the lamp traced')
+  return new WeakRef(rays)
+}
+
+// Fails where the rays' plan, one record every image that traces writes in place, keeps its scene
+// trace past the frame's end: a stretch of images without rays, or a session closed, kept it alive.
+test('a frame end lets go the scene trace the rays’ plan named', async () => {
+  const rays = tracedImage()
+  finishVsmFrame({ lights: {} } as never, {} as GPUCommandEncoder)
+  assert.ok(await collectUntil(() => !rays.deref()), 'the scene trace collected')
 })
