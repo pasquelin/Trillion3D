@@ -9,13 +9,11 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { LIGHT_PROFILES_MODULE } from '../../../../sdk-core/src/modules/lightProfiles/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
-import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
-import { draw, litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { litSession, settleImages, sunAnd } from '../../frame/slots/passSlot.fixture.ts'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { pickKeyOf } from '../../frame/prepare/contractLight.ts'
 import { followLightProfiles, profiledLights } from './frame.ts'
@@ -73,11 +71,8 @@ function profiledWorld(t: TestContext, read = ANSWERED) {
   })
   /** The session the world opens now, told it opened (`WorldModules.opened`). */
   const open = () => {
-    const sceneLights = createSceneLightStore()
-    sceneLights.add(SUN)
-    sceneLights.add(PROFILED)
     session = litSession({
-      sceneLights,
+      sceneLights: sunAnd(PROFILED),
       lightProfilesGate: gate,
       lightProfileFile: (id, signal) => {
         reads++
@@ -88,14 +83,6 @@ function profiledWorld(t: TestContext, read = ANSWERED) {
     return session
   }
   return { gate, followed, modules, open, reads: () => reads }
-}
-
-/** `count` images drawn, the profiles' reads settled between them. */
-async function settle(session: Session, count = 4) {
-  for (let image = 0; image < count; image++) {
-    await draw(session.backend, 1)
-    await turn()
-  }
 }
 
 test('the light profiles module is on by default, with no part; their settings are its own', () => {
@@ -145,7 +132,7 @@ test('on: the profile read and worn; off: every slice, the atlas and the profile
   const world = profiledWorld(t)
   const session = world.open()
   await session.backend.prepare()
-  await settle(session)
+  await settleImages(session)
   assert.equal(world.reads(), 1, 'the profile read from the cache')
   assert.equal(atlases(session), 1, 'its atlas made')
   assert.ok(sliceOf(session) >= 0, 'the lamp wears it')
@@ -156,10 +143,10 @@ test('on: the profile read and worn; off: every slice, the atlas and the profile
   assert.equal(sliceOf(session), -1, 'the lamp shines as one with none')
   assert.equal(session.rt.lights.lightProfile, undefined, 'the profiles read let go')
   assert.equal(pickKeyOf(session.rt).profileless, true, 'the lit program of a scene with none')
-  await settle(session)
+  await settleImages(session)
   assert.deepEqual([world.reads(), atlases(session), sliceOf(session)], [1, 0, -1], 'off: none')
   world.modules.page.set('lightProfiles', true)
-  await settle(session)
+  await settleImages(session)
   assert.deepEqual(world.followed, [true, true], 'the start followed, its views drawn again')
   assert.equal(world.reads(), 2, 'back on: read again')
   assert.equal(atlases(session), 1, 'back on: an atlas made again')
@@ -177,15 +164,15 @@ test('a profile read under way at the stop is aborted and its end told nowhere; 
   const session = world.open()
   const failed = t.mock.method(session.rt.diag, 'diagnosticFailure', () => {})
   await session.backend.prepare()
-  await settle(session, 2)
+  await settleImages(session, 2)
   assert.deepEqual([signals.length, signals[0]?.aborted], [1, false], 'asked once, under way')
   world.modules.page.set('lightProfiles', false)
   assert.equal(signals[0].aborted, true, 'the read under way aborted')
-  await settle(session, 2)
+  await settleImages(session, 2)
   const told = failed.mock.calls.filter(({ arguments: [code] }) => code === 'light-profile-failed')
   assert.equal(told.length, 0, 'its end told nowhere')
   world.modules.page.set('lightProfiles', true)
-  await settle(session, 2)
+  await settleImages(session, 2)
   assert.deepEqual([signals.length, signals[1]?.aborted], [2, false], 'back on: asked anew')
 })
 
@@ -195,7 +182,7 @@ test('a session opened after the stop honours it from its first image: nothing a
   const session = world.open()
   assert.deepEqual(world.followed, [false], 'told as it opened, holding nothing')
   await session.backend.prepare()
-  await settle(session)
+  await settleImages(session)
   assert.deepEqual([world.reads(), atlases(session), sliceOf(session)], [0, 0, -1])
   assert.equal(profiledLights(session.rt), 0, 'its programs asked as for a scene that names none')
 })

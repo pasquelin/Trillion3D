@@ -10,14 +10,10 @@ import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { PAWN_MODULE } from '../../../../sdk-core/src/modules/pawn/engine.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { handWorld, linked, told } from '../../session/world/controls/controlsHand.fixture.ts'
 import { controlsLoop, controlsPawnSwitch } from '../../session/world/controls/controlsHandle.ts'
 import { armOf } from '../../session/world/controls/possession.ts'
-import { canvasOf } from '../../session/world/engineWorld.fixture.ts'
-import { createWorld } from '../../session/world/world.ts'
+import { pageWorld, quietPage } from '../../session/world/drawingWorld.fixture.ts'
 
 test('the stop gives back the pawn’s controller and its sweep, the pawn kept in hand; the start makes them again', () => {
   const unprobed: Object3D[] = []
@@ -109,17 +105,11 @@ test('while off a kind makes no controller of the character; another kind is nei
 })
 
 test('a world’s word on the pawn reaches its own controls alone; on by default, no part, no settings family', (t) => {
-  t.mock.method(console, 'error', () => {})
-  t.mock.method(console, 'warn', () => {})
-  installGpuGlobals()
-  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
+  const gpu = quietPage(t)
   const { enabledByDefault, requires, parts } = PAWN_MODULE
   assert.deepEqual([enabledByDefault, requires, parts], [true, [], []])
   assert.equal(Object.values(MODULE_SETTING_FAMILIES).includes('pawn'), false)
-  const gpu = fakeDevice(BACKEND)
-  const worlds = [0, 1].map(() =>
-    createWorld(canvasOf(gpu.device), { interactive: false, device: gpu.device }),
-  )
+  const worlds = [0, 1].map(() => pageWorld(gpu))
   t.after(() => worlds.forEach((world) => world.dispose()))
   const loops = worlds.map((world) => controlsLoop(world.controls))
   for (const world of worlds) world.controls.possess({ body: new Object3D() })
