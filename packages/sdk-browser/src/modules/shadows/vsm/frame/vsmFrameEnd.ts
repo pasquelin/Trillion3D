@@ -177,13 +177,18 @@ export function finishVsmFrame(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
   vsm.overflow.drain((line) => rt.diag.engineDiagnostic('shadow-overflow', line, {}))
 }
 
-/** The image is dropped unsubmitted (`abandonFrameEncoder`) with a plan no frame end took: its encode
- *  threw between the two — a mirrored view's is caught and the page goes on (`drawMirrored`) —, its
- *  raster's marks and the ids it moved standing for pages the GPU never drew. They are forgotten as a
- *  frame end dropped is (`forgetVsmPages`), and the plan with them, so that no later frame end keeps
- *  it: the next frame that shadows draws every light uncached, in every view. An image dropped after
- *  its frame end left no plan: its end's own hooks forget (`holdFrameEnd`). */
-export function vsmImageDropped(rt: { lights: { vsm?: EngineVsm } }) {
+/** The image is dropped unsubmitted (`abandonFrameEncoder`): what the capsule shadows' passes were
+ *  handed of it is let go as a frame end lets it go (`endCapsuleImage`), whether or not a plan stands,
+ *  so that no record keeps the dropped image's sources, jobs and targets. With a plan no frame end
+ *  took, its encode threw between the two — a mirrored view's is caught and the page goes on
+ *  (`drawMirrored`) —, its raster's marks and the ids it moved standing for pages the GPU never drew. They are forgotten as a frame end dropped is
+ *  (`forgetVsmPages`), and the plan with them, so that no later frame end keeps it: the next frame
+ *  that shadows draws every light uncached, in every view. An image dropped after its frame end left
+ *  no plan: its end's own hooks forget (`holdFrameEnd`). */
+export function vsmImageDropped(
+  rt: { lights: { vsm?: EngineVsm } } & Parameters<typeof endCapsuleImage>[0],
+) {
+  endCapsuleImage(rt)
   const vsm = rt.lights.vsm
   if (!vsm?.plan) return
   forgetVsmPages(vsm)
