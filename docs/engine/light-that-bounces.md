@@ -156,6 +156,13 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
   pixel its ray enters, and the change would move it back, one image in two, onto the surface the
   ray passed in front of. Frames drawn with the antialiasing's jitter or a reference sample's offset
   bounce the light of steady ones.
+- The screen casts no ray into its probe's own surface, below the probe's plane (`spScreenBegin`,
+  #1598; hair excepted, a sheet's back as before): that ray meets the surface at once, a crossing the
+  march's untested first step hides, and the march gave it the face the image shows behind it — the
+  probe's own a few pixels from a convex edge, the face across the edge a pixel or two from it. The
+  pixels across the edge read the probe within their plane's tolerance (`spBehind`), so a tall box's
+  lit side bled into its dark front, at rest. The scene stage answers it from its start a bias off
+  along the normal and the ray: past a convex edge within that bias, the surface elsewhere.
 - Ray marched through global distance field from where screen lost it (two biases back) to range
   radiance cache is trusted (`spLocalReachBiased`); hit gives surface cache final light at point
   (`scGlobalHit`; hit light fades in over first 1.5 voxels).
