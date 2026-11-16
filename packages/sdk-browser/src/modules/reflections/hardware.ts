@@ -5,9 +5,8 @@ import {
   REFLECTION_HIT_GROUP,
 } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { ReflectionTrace } from '../../lighting/reflections/traceState.ts'
-import { reflectionSceneRays } from '../../lighting/reflections/frame.ts'
+import type { reflectionSceneRays } from '../../lighting/reflections/frame.ts'
 import {
   hardwareKernelKey,
   hardwareReflectionKernels,
@@ -25,17 +24,18 @@ interface HardwareReflections {
 /** What `hardwareReflections` answers, written in place each image. */
 const answer = frameRecord({ rays: undefined, stage: undefined } as unknown as HardwareReflections)
 
-/** The scene trace of this image and the compiled scene stage that casts the reflections' rays through it, none where the image's rays are
- *  marched through the field instead: the settings or the view say so, the lighting made no scene trace for them (the scene has no acceleration
- *  structures, its buffers do not fit), or the program is still compiling. One record written in place, read within the image. */
+/** The scene trace of this image `rays` (`reflectionSceneRays`, read once an image by its staging)
+ *  and the compiled scene stage that casts the reflections' rays through it, none where the image's
+ *  rays are marched through the field instead: the settings or the view say so, the lighting made no
+ *  scene trace for them (the scene has no acceleration structures, its buffers do not fit), or the
+ *  program is still compiling. One record written in place, read within the image. */
 export function hardwareReflections(
   rt: WebgpuPagesRuntime,
   reflection: ReflectionTrace,
-  settings: ReflectionSettings,
+  rays: ReturnType<typeof reflectionSceneRays>,
   light: LightAtlasFormat,
   lit: boolean,
 ) {
-  const rays = reflectionSceneRays(rt, settings)
   if (!rays) return undefined
   const key = hardwareKernelKey(light, lit)
   const stage = rays.sceneTrace.maskHold.use(

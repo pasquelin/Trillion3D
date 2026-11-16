@@ -1,7 +1,7 @@
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ScreenReflection } from '../../lighting/reflections/gpu.ts'
-import { reflectionSceneRays, type StagedReflections } from '../../lighting/reflections/frame.ts'
+import type { StagedReflections } from '../../lighting/reflections/frame.ts'
 import {
   reflectionField,
   reflectionGroup,
@@ -111,11 +111,10 @@ function hitLightingOf(
   staged: StagedReflections,
   grid: readonly [number, number],
 ) {
-  const { reflection, stages, depth, lightView, settings } = staged
+  const { reflection, stages, depth, lightView, settings, sceneRays } = staged
   const { traced } = reflection
-  const lit =
-    !!reflectionSceneRays(rt, settings) && hitLightingFits(reflection.device, settings.hit, grid)
-  const hardware = hardwareReflections(rt, traced, settings, stages.light, lit)
+  const lit = !!sceneRays && hitLightingFits(reflection.device, settings.hit, grid)
+  const hardware = hardwareReflections(rt, traced, sceneRays, stages.light, lit)
   traced.inputs.rays = hardware?.rays
   const hitRun = hitLightingRun(
     traced,

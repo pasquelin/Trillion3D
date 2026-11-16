@@ -322,9 +322,16 @@ function writeParams(
 type SceneRays = NonNullable<ReturnType<typeof sceneRaysOf>>
 
 /** The trace's kernel over the graph masks the scene trace `rays` holds, for the surface cache's
- *  final light in `light`, once it, the denoising's and the composition's are compiled — all three
- *  asked of the device at each call —; none before, the raster drawing the surfaces meanwhile. */
-function readyTrace(rays: SceneRays, device: GPUDevice, light: LightAtlasFormat) {
+ *  final light in `light`, once it, the denoising's `denoise` and the composition's `compose` are
+ *  compiled — all three asked of the device at each call —; none before, the raster drawing the
+ *  surfaces meanwhile. */
+function readyTrace(
+  rays: SceneRays,
+  device: GPUDevice,
+  light: LightAtlasFormat,
+  denoise: ReturnType<typeof denoiseKernels>,
+  compose: ReturnType<typeof composePipelines>,
+) {
   const trace = rays.sceneTrace.maskHold.use(
     'translucency reflections',
     light,
@@ -332,8 +339,6 @@ function readyTrace(rays: SceneRays, device: GPUDevice, light: LightAtlasFormat)
     stagesReady,
     stagesPending,
   )?.kernel
-  const denoise = denoiseKernels(device)
-  const compose = composePipelines(device)
   // Both draws compiled: nothing asked, no list made; else asked (`chainReady`).
   const ready =
     trace?.stages.ready &&
@@ -524,14 +529,16 @@ function encodeTraceAndDenoise(
   denoised.end()
 }
 
-/** The composition into the image's colour `colour`: the image times the throughput, then the
- *  radiance laid over it, over the final textures of `state`, for a view of `size`. */
+/** The composition into the image's colour `colour` by its draws `compose`: the image times the
+ *  throughput, then the radiance laid over it, over the final textures of `state`, for a view of
+ *  `size`. */
 function encodeCompose(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   state: TracedTranslucencyState,
   colour: GPUTextureView,
   size: readonly [number, number],
+  compose: ReturnType<typeof composePipelines>,
 ) {
   const textures = state.textures!
   const { next: composeNext } = state.composeIdentity
@@ -551,7 +558,7 @@ function encodeCompose(
   })
   pass.setViewport(0, 0, size[0], size[1], 0, 1)
   pass.setBindGroup(0, state.composeGroup!)
-  for (const draw of composePipelines(device)) {
+  for (const draw of compose) {
     pass.setPipeline(draw.get()!)
     pass.draw(3)
   }
@@ -593,7 +600,10 @@ export function encodeTracedTranslucency(
   )
     return false
   const light = surfaceCacheLightOf(rt, device)
-  const trace = readyTrace(rays, device, light)
+  // The device's denoising kernels and composition draws, read once an image.
+  const denoise = denoiseKernels(device),
+    compose = composePipelines(device)
+  const trace = readyTrace(rays, device, light, denoise, compose)
   if (!trace) return false
   const state = stateOf(rt, device)
   const size = gpu.targetSize
@@ -609,10 +619,9 @@ export function encodeTracedTranslucency(
     rays.sceneTrace,
     TRACE_TRACED_SCENE.first,
   )
-  const denoise = denoiseKernels(device)
   bindDenoise(device, state, reflection.front.views.normals, denoise)
   encodeTraceAndDenoise(encoder, state, trace, denoise, traceGroups, size)
-  encodeCompose(device, encoder, state, gpu.hdrView, size)
+  encodeCompose(device, encoder, state, gpu.hdrView, size, compose)
   run.gpuDrawCalls += 2
   state.turn = (1 - state.turn) as 0 | 1
   state.lastFrame = run.frame
