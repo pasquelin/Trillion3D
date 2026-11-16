@@ -92,8 +92,8 @@ export function grainOn(film: FilmValues) {
 }
 
 /** The dither's step: one level of the display's channel, or of `quantizationDitheringBits` where
- *  the setting names some (above 0), 1/(2^bits − 1): always added, as the reference adds it, the
- *  step of 32 bits too small to change a colour the display holds. */
+ *  the setting names some (above 0), 1/(2^bits − 1): always added, the step of 32 bits too small
+ *  to change a colour the display holds. */
 function ditherStep(film: FilmValues) {
   const bits = film.quantizationDitheringBits
   return 1 / (2 ** (bits > 0 ? bits : DISPLAY_BITS) - 1)
@@ -158,9 +158,9 @@ function writeGrain(words: Float32Array, { film, size, frame }: FilmInput) {
 
 /**
  * Writes the film's words of the finishing's uniform (`FINISH`, `finishLayout.ts`) into `words`:
- * the vignette, the tint, the fringe, the dither and, where it is drawn, the grain, each as the
- * reference reads its settings, from `input`. A word of an effect that is off stays at the 0 the
- * caller cleared, or is 0 here, which the shader tests once.
+ * the vignette, the tint, the fringe, the dither and, where it is drawn, the grain, each, from
+ * `input`. A word of an effect that is off stays at the 0 the caller cleared, or is 0 here,
+ * which the shader tests once.
  */
 export function writeFilmParams(words: Float32Array, input: FilmInput) {
   const { film, frame } = input

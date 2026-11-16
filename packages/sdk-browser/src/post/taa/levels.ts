@@ -33,8 +33,8 @@ export type AnalysisStep = 1 | 2
  *  measuring low frequencies only (boxes, blurs, medians over a neighbourhood). */
 export const analysisStepOf = ({ thin }: Pick<AnalysisWork, 'thin'>): AnalysisStep => (thin ? 1 : 2)
 /** The analysis of a level running the flicker measure as asked: the thin geometry detection off
- *  (`work`), the reference's default — it relaxes the history only where geometry is thinner than a
- *  pixel, and costs every image the finding of where —, and on (`thinWork`). */
+ *  (`work`) — it relaxes the history only where geometry is thinner than a pixel, and costs every
+ *  image the finding of where —, and on (`thinWork`). */
 const analysisOf = (flicker: boolean) => ({
   work: { flicker, thin: false },
   thinWork: { flicker, thin: true },

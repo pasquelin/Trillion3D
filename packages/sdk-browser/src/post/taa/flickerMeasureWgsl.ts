@@ -35,13 +35,8 @@ const KEPT_STEPS = 63
 const CARRIED_SHIFT = KEPT_STEPS + 1
 
 /**
- * The flicker history's gradient word in its eight bits (`keptWordOf`; `keptGradientOf` reads it, with
- * one where it was carried): `127 + 127·g` in 255ths as the reference writes it, the gradient held to
- * ±`KEPT_STEPS` steps, `CARRIED_SHIFT` steps further out where it was carried over an image without a
- * swing — the words the reference spent on gradients past half the range, two swings of which fill
- * the total's eight bits —, so the word says whether the luma stood since (#1598). A gradient of none
- * is never marked. `periodHoldsTwo`: whether the flicker period, rounded to whole images, holds two
- * (`FLICKER_TWO_IMAGES_RATE`, read on the count's rate).
+ * A gradient of none is never marked. `periodHoldsTwo`: whether the flicker period, rounded to whole
+ * images, holds two (`FLICKER_TWO_IMAGES_RATE`, read on the count's rate).
  */
 const keptGradientText = ({ F, V2 }: RejectionTypes) => {
   const step = (n: number) => wgslF32(n / 127)
@@ -152,9 +147,6 @@ const replayText = (rows: LaneRows, { F, V2, V4, rcp, cast }: RejectionTypes) =>
    within=within&&!thinRegion[r];
   }
   flickered[r]=select(${F}(1.0),${F}(0.0),g*pg>0.0||within||view.params.x!=0.0);
-  // An image whose gradient is within its rounding did not swing: the gradient kept is carried over
-  // it once where the period holds two images, dropped else — a step held past the period, a shadow
-  // leaving a still road, meets none of its arrival, which the reference carries until it fades.
   let swung=abs(g)>=${wgslF32(GRADIENT_EPSILON)};
   let carries=swung||(stored.y==0.0&&periodHoldsTwo());
   carriedOver[r]=carries&&!swung;
@@ -184,37 +176,13 @@ const replayText = (rows: LaneRows, { F, V2, V4, rcp, cast }: RejectionTypes) =>
 }
 
 /**
- * THE FLICKER MEASURE, the first stage of the shading rejection's entry (`rejectionWgsl.ts`), over its
- * tile and its network (`rejectionNetworkWgsl.ts`), as the reference runs it: run only where the level
- * rejects by it (`view.quality.x`) or an analysis view is shown (`flickerMeasured`), else the
- * rejection's flicker error is none. The flicker luma measured on the scene before the translucency, in
- * eight bits (`measureFlickerLumaShader`, `flickerLumaWgsl.ts`), how far the translucency and the
- * rounding modified it — against the scene the composed image held before its layers
- * (`beforeLayers`) —, and the flicker history at the place the texel's surface had in the last
- * image (`flickerAt`, `back`, `analysisHistoriesWgsl.ts`); the rejection's heuristic on that one
- * channel — the input and the history each held onto the other, blurred, the box — relaxed toward
- * the history by the thin geometry's weight —, the clamp error (in the responsive mode widened by the blur of the lesser total
- * variation of the input's change and of the input), the energy past it against the delta,
- * its median then its maximum and minimum —; the history update replayed on it and its gradient,
- * less the luma's modification, against a ghosting update (`FLICKER_GHOSTING`); a flicker where the
- * gradient and the accumulated one have opposite signs past their rounding — or in a thin geometry
- * region, any gradient —, never across a cut, the accumulated one carried over an image whose
- * gradient is within its rounding once where the flicker period holds two images (`periodHoldsTwo`),
- * dropped else: a flicker is a swing back within the period, and a step held past it — a shadow
- * leaving a still road, a lamp switched — meets none, its history rejected as any changed shading's,
- * where the reference carries the gradient of the change before it until it fades (#1598); its swing
- * and its count, none where the texel moves, spread by their 3×3 maxima twice, added to the
- * history's faded totals (none where the texel moves or is disoccluded); the gradient kept as far as
- * the texel is still, so the surface a mover leaves reads its change against none of the mover's
- * (#1598); the error, the mean swing plus the count's rounding, faded in over the flicker period,
- * kept to still texels less the luma's modification.
- * Where every texel is still and its luma swings at every image within ±63/127 (`KEPT_STEPS`), the
- * measure is the reference's, bit for bit.
- * It takes the lanes' texels as the rejection loaded them (`pixel` the texel read, `place` the one
- * written, `writes` whether this workgroup writes it, the reprojection `word`, the scene colour
- * `opaque` before the translucency's layers and `composed` after, the `layers`), the thin geometry's
- * relaxation, and returns the error and the count of each texel of the tile — the ones it only
- * reads too —, writing the flicker history of the texels the workgroup writes.
+ * THE FLICKER MEASURE, the first stage of the shading rejection's entry (`rejectionWgsl.ts`), over its tile and its network
+ * (`rejectionNetworkWgsl.ts`): run only where the level rejects by it (`view.quality.x`) or an analysis view is shown
+ * (`flickerMeasured`), else the rejection's flicker error is none. It takes the lanes' texels as the rejection loaded them
+ * (`pixel` the texel read, `place` the one written, `writes` whether this workgroup writes it, the reprojection `word`, the
+ * scene colour `opaque` before the translucency's layers and `composed` after, the `layers`), the thin geometry's relaxation,
+ * and returns the error and the count of each texel of the tile — the ones it only reads too —, writing the flicker history of
+ * the texels the workgroup writes.
  */
 export const flickerMeasureWgsl = (
   t: RejectionTypes,

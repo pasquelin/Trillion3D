@@ -22,17 +22,16 @@ import { REPROJECTED_FLAGS_WGSL } from './reprojectWgsl.ts'
 import { ANALYSIS_READ_WGSL } from './analysisGridWgsl.ts'
 
 /**
- * The kernel of the current image around render texel `k`, the display pixel's centre `ko` off it
- * in render pixels: five samples — `k`, its neighbours toward the pixel on each axis, and, where
- * the level moves the far neighbour (`view.quality.z`), for each axis the corner toward the pixel
- * where the pixel lies a quarter texel or more off `k` on it, else that axis' far neighbour, the
- * corner counted once; else each axis' far neighbour, a plus. Each weighs its spatial weight at its offset
- * `d − ko` at the footprint `factor` (`taaWindow`, a minimal contribution of 0.005) times its tone
- * weight; the five's box is the clamp box. Every sample is held below the largest small float, as
- * the stored history is; the display layers follow the colour's weights, their boxes the five's.
- * The five are placed each where it lies, one after the other, as the reference's kernel does:
- * every lane runs the same five, whatever its pixel — a 3 × 3 walk that skips four would run all
- * nine on a wave whose lanes skip different ones.
+ * The kernel of the current image around render texel `k`, the display pixel's centre `ko` off it in
+ * render pixels: five samples — `k`, its neighbours toward the pixel on each axis, and, where the level
+ * moves the far neighbour (`view.quality.z`), for each axis the corner toward the pixel where the pixel
+ * lies a quarter texel or more off `k` on it, else that axis' far neighbour, the corner counted once; else
+ * each axis' far neighbour, a plus. Each weighs its spatial weight at its offset `d − ko` at the footprint
+ * `factor` (`taaWindow`, a minimal contribution of 0.005) times its tone weight; the five's box is the
+ * clamp box. Every sample is held below the largest small float, as the stored history is; the display
+ * layers follow the colour's weights, their boxes the five's. The five are placed each where it lies, one
+ * after the other: every lane runs the same five, whatever its pixel — a 3 × 3 walk that skips four would
+ * run all nine on a wave whose lanes skip different ones.
  *
  * A sample of another surface than the one the pixel follows (`otherSurface`) boxes as the kernel's
  * centre, as far as it is another: on a moving edge the box holds the pixel's own surface alone,
@@ -363,7 +362,7 @@ const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
  // The validity counts one whole history at most: a history that reaches further is whole.
  let validity=min(ceil(255.0*(currentWeight+prevWeight))/255.0,1.0);
  // @cut clamp keep: if(f32(blended.x)+f32(blended.y)+f32(blended.z)+f32(validity)+f32(prevWeight)+f32(currentWeight)+f32(stable)+f32(filtered.x)+f32(nowLuma)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
- // The blend's weights in 32 bits, as the reference keeps them against extreme differences.
+ // The blend's weights in 32 bits.
  let wh=f32(prevWeight*toneWeightOfLuma4${S}(prevLuma));let wc=f32(currentWeight*toneWeightOfLuma4${S}(nowLuma));
  let blendScale=safeRcp(wh+wc);
  let whScaled=${F}(wh*blendScale);let wcScaled=${F}(wc*blendScale);

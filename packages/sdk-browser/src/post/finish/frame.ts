@@ -88,12 +88,11 @@ export function askLocalExposure(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** Whether the finishing's film grain is drawn: its pattern follows the image's number, so a view
- *  that rests is drawn again at each image, as the reference draws every one
- *  (`../../frame/loop/hold.ts`). The dither's pattern follows it too, on every image that is
- *  drawn; a view that rests keeps the pattern of its last image. Its held image holds the 8-bit
+ *  that rests is drawn again at each image. The dither's pattern follows it too, on every image that
+ *  is drawn; a view that rests keeps the pattern of its last image. Its held image holds the 8-bit
  *  values that dither made, and a new noise added to them would average, over the images, to those
- *  values and not to the light (`film.test.ts` runs the two); a new pattern at rest needs the
- *  image composed again from its light, which is what a session opened with `drawConverged` does. */
+ *  values and not to the light (`film.test.ts` runs the two); a new pattern at rest needs the image
+ *  composed again from its light, which is what a session opened with `drawConverged` does. */
 export const finishAnimated = (rt: WebgpuPagesRuntime) => wanted(rt) && grainOn(filmSettings(rt))
 
 /**
@@ -188,7 +187,7 @@ export function beginFinishScene(
   if (!exposureMeasured(rt) && !wanted(rt)) return undefined
   const finish = (gpu.finish ??= createFinish(device))
   const wide = readTemporalSetting(rt, 'temporalDownsampleQuality') === 'high'
-  // The basic exposure method's setup goes into the chain as the reference's does, so that one chain serves every reader.
+  // The basic exposure method's setup goes into the chain, so that one chain serves every reader.
   const settings = exposureSettings(rt)
   const basic = exposureMeasured(rt) && settings.exposureMethod === 'basic'
   const meter = basic ? (gpu.exposure ??= createExposureMeter(device, true)) : undefined
@@ -252,11 +251,11 @@ export function encodeFinish(
 /**
  * The group the composition reads to finish the image: the local exposure's layers, the bloom's
  * `blend` the effect chain left — its glow, the dirt mask over it, what it leaves of the image's
- * light —, the grain's texture where the grain is drawn, and the uniform
- * written from the settings of the image (`encodeFinish` read them once) and its number, which the
- * grain's pattern and the dither follow. The dither is always drawn, as the reference always
- * draws it: a lit image is never composed plain. None while the composition that carries the
- * finishing compiles (`finishPending`: the image is drawn without it, and drawn again once it has).
+ * light —, the grain's texture where the grain is drawn, and the uniform written from the settings
+ * of the image (`encodeFinish` read them once) and its number, which the grain's pattern and the
+ * dither follow. The dither is always drawn: a lit image is never composed plain. None while the
+ * composition that carries the finishing compiles (`finishPending`: the image is drawn without it,
+ * and drawn again once it has).
  */
 export function finishedGroup(
   rt: WebgpuPagesRuntime,

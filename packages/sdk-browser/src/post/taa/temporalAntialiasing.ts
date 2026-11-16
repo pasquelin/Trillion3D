@@ -293,17 +293,13 @@ function passMembers(
 }
 
 /**
- * Temporal antialiasing pass: the history's frames, each a colour and its validity at the
- * history's size (`historyTargets.ts`, `historyFrames.ts`), one read as the last image's — and,
- * with the resurrection, another as the frame a pixel may be resurrected from — and one written
- * each frame, and, where the history is larger than the display's, the resolve that brings it down
- * to the colour composition reads (`historyResolve.ts`); and the histories of the analysis
- * (`analysis.ts`) on the grid its shading analysis runs on — the shading history of each frame, the
- * flicker measure's —, read first and written last. The histories follow the display size and the
- * level's percent, the analysis the render targets' and its grid's step (`resize`). The analysis
- * runs over the rendered size, then the history update (`historyUpdate.ts`), a compute dispatch over the history,
- * one program for every render scale (`resolveWgsl.ts`), as `execution` runs it (`waveOps.ts`): the
- * device's wave variants at the reference's defaults where none is given.
+ * Temporal antialiasing pass: the history's frames, each a colour and its validity at the history's size
+ * (`historyTargets.ts`, `historyFrames.ts`), one read as the last image's — and, with the resurrection, another
+ * as the frame a pixel may be resurrected from — and one written each frame, and, where the history is larger
+ * than the display's, the resolve that brings it down to the colour composition reads (`historyResolve.ts`); and
+ * the histories of the analysis (`analysis.ts`) on the grid its shading analysis runs on — the shading history of
+ * each frame, the flicker measure's —, read first and written last. The histories follow the display size and the
+ * level's percent, the analysis the render targets' and its grid's step (`resize`).
  */
 export async function createTemporalAntialiasing(
   device: GPUDevice,

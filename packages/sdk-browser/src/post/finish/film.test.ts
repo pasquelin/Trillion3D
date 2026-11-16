@@ -70,7 +70,7 @@ test('the colour fringe reads the red and the green nearer the centre by their w
   near([red, green], [read(611.3), read(549.1)], 'edge', 1e-6)
 })
 
-test('the dither is the reference’s triangular noise of one display step, its pattern following the image', () => {
+test('the dither is a triangular noise of one display step, its pattern following the image', () => {
   const dither = (film: FilmSettings, input: Partial<FinishInput> = {}) =>
     filmRun<{ ditherOf: (uv: number[]) => number }>(film, ['ditherOf'], {}, input).ditherOf
   // The sine hash fract(sin(x + y · 543.31) · 493013) at the image's offset, made triangular.
@@ -123,7 +123,6 @@ test('the grain multiplies the light by its texture times its decode, by the sha
   const scope = { grainImage: 'grain', grainSampler: 'repeat', textureSampleLevel: () => raw }
   const { grained, finish } = filmRun<Grain>(film, ['grained'], scope)
   near(finish.grainLevels, [0.1, 0.5, 0.2, 0], 'the zones', 1e-7)
-  // The luminance the reference reads: the grading gamut's matrix applied to its luminance row.
   near(GRAIN_LUMA, [0.040555, 0.73297, -0.031568], 'luminance', 1e-5)
   for (const [at, share] of Object.entries({ 0: 0.1, 0.3: 0.5, 2: 0.2 })) {
     const light = GRAIN_LUMA.map(() => Number(at) / GRAIN_LUMA.reduce((sum, w) => sum + w))
@@ -167,7 +166,6 @@ test('an effect the settings leave off is a word the shader tests once: the defa
       finish.dither[0],
     ]
   }
-  // The reference's default: the vignette and the dither on, the rest off.
   const [tint, colour, fringe, grain, step] = flags({})
   assert.deepEqual([tint, colour, fringe, grain], [0, 0, 0, [0, 0, 0, 0]])
   near(step as number, 1 / 255, 'step', 1e-9)
@@ -233,7 +231,7 @@ test('the grain’s texture decodes to a mean of 1 a channel, the dither’s law
   assert.equal(grainTexels(), grainTexels(), 'generated once')
 })
 
-test('the grain’s texture is generated to the measured statistics of the reference’s: spread, skew, channels that follow each other, texels that follow their neighbours, a repeat with no seam', () => {
+test('the grain’s texture is generated to the measured statistics: spread, skew, channels that follow each other, texels that follow their neighbours, a repeat with no seam', () => {
   const { bytes, decode } = grainTexels()
   const side = 128,
     count = side * side
