@@ -203,7 +203,9 @@ export const ENGINE_SHADERS: Record<string, string> = {
   CLOSURE_FLAGS: closureFlagsWgsl(),
   // The classification of the tiles of a closure past the first over its overflow tiles (`modules/reflections/trace/closureClassify.ts`).
   CLOSURE_CLASSIFY: closureClassifyWgsl(),
-  // The screen probes' integration of the overflow tiles of the closures past the first (`lighting/bounce/screen`).
+  // The screen probes' integration of the overflow tiles of the closures past the first: their
+  // classification and their integration (`tileShader`, `integrateShader`,
+  // `modules/bounce/screen/integratePassWgsl.ts`).
   SCREEN_PROBE_TILE_OVERFLOW: tileShader(1, 0, [4, 4], true),
   SCREEN_PROBE_INTEGRATE_OVERFLOW: integrateShader(1, 1, 0, [4, 4], false, false, 1, true, true),
   MATERIAL_MIP_WGSL,
