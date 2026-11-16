@@ -11,7 +11,7 @@ import {
 /**
  * The run-time settings of the animation the GPU plays: the screen size under which an instanced
  * skinned object is drawn in its rest pose, and how the scene's animation banks play their tracks
- * (`packages/sdk-browser/src/deformation/bankTracks.ts`). Run-time settings, as
+ * (`packages/sdk-browser/src/modules/deformation/bankTracks.ts`). Run-time settings, as
  * `./settingRules.ts` says. An object's own screen size, when its job names one, is its
  * `skinnedInstance.animationMinScreenSize` (`./objectOptions.ts`).
  */

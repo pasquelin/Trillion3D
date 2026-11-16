@@ -6,7 +6,7 @@ import type {
   DeformationCompute,
   DeformedEntries,
   SessionDeformation,
-} from '../../../deformation/engine.ts'
+} from '../../../modules/deformation/engine.ts'
 import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import { SHADE_UNIFORM_WORDS } from '../../../visibility/shader/request.ts'
 import type { GpuHiz } from '../../../visibility/hiz/gpu/types.ts'
@@ -43,11 +43,12 @@ import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geomet
 /** GPU resources of the visibility-buffer path: raster and shade pipelines, their bind groups, the
  *  concatenated geometry, the page table and the material atlases. */
 export interface WebgpuVisState {
-  /** Deformation's code, loaded by a session that deforms (`../../../deformation/prepare.ts`). */
+  /** Deformation's code, loaded by a session that deforms
+   *  (`../../../modules/deformation/prepare.ts`). */
   deformationCode?: typeof DeformationCode
   deformationCompute?: DeformationCompute
   pooledDeformation?: { table: GPUBuffer; count: number }
-  /** The transparent clusters' deformation rows (`../../../deformation/blendedRows.ts`). */
+  /** The transparent clusters' deformation rows (`../../../modules/deformation/blendedRows.ts`). */
   deformedEntries?: DeformedEntries
   /** An opaque cluster has shown a surface as-is: the image's flags are read (`../../../geometry/clusters/infoWrite.ts`). */
   asIsShown: boolean

@@ -20,7 +20,7 @@ shadow view both keep is deformed once an image, as a bank track's block is for 
 playing it. The casters' dispatch is timed with the shadow pass that holds it, outside
 `metrics.gpuDeformationMs`.
 
-**Where it lives.** The deformation is one folder, `sdk-browser/src/deformation/`, held to a
+**Where it lives.** The deformation is one folder, `sdk-browser/src/modules/deformation/`, held to a
 module's doors ([Modules](modules.md), `check:module-borders`) ahead of its descriptor. Its stage —
 the compute, the bank pass, the per-image records and their encoding — is the `deformation` family
 (`deformationCode.ts`), fetched by the first session that deforms. The renderer reads the rest

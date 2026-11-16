@@ -163,10 +163,10 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     // The GPU deformation: its stage fetched with the deformation family by the first session that
     // deforms, the rest of it in the renderer's chunk.
     name: 'the deformation',
-    under: ['sdk-browser/src/deformation/'],
+    under: ['sdk-browser/src/modules/deformation/'],
     // The labels the core's pass table files the stage's time by, which the core reads through
     // the deformation's light door to it (`deformation/labels/engine.ts`).
-    held: ['sdk-browser/src/deformation/labels/pass.js'],
+    held: ['sdk-browser/src/modules/deformation/labels/pass.js'],
   },
   {
     // The heterogeneous volumes: their passes, programs, tables and per-view state, fetched with

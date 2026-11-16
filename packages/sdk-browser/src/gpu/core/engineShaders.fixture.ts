@@ -1,4 +1,7 @@
-import { ANIMATION_BANK_WGSL, DEFORMATION_COMPUTE_WGSL } from '../../deformation/kit.fixture.ts'
+import {
+  ANIMATION_BANK_WGSL,
+  DEFORMATION_COMPUTE_WGSL,
+} from '../../modules/deformation/kit.fixture.ts'
 import {
   OCCLUSION_BOX_WGSL,
   OCCLUSION_VERDICT_WGSL,

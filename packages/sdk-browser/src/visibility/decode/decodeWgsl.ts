@@ -227,7 +227,7 @@ ${copies ? COPY_TEXT : ''} pages[v]=page;
  * the object says: zero when the object does not evaluate the surface's offset, unless the surface
  * always does. A blended cluster has no record here, the blend pass draws it from its own: its slot is left empty (`leaveEmpty`). A cluster
  * whose vertices a deformation moves is listed for the deformation, which runs between the decode
- * and the rasters (`../../deformation/computeWgsl.ts`).
+ * and the rasters (`../../modules/deformation/computeWgsl.ts`).
  */
 export const decodeSource = (copies = false) =>
   wgslProgram(
