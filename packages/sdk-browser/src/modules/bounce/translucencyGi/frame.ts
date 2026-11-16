@@ -30,7 +30,7 @@ import {
   type TranslucencyGiGridInto,
 } from '../../../lighting/translucencyGi/layout.ts'
 import { trianglesStageOf } from './trianglesStage.ts'
-import { createGiResources, resourcesKey } from '../../../lighting/translucencyGi/resources.ts'
+import { createGiResources, resourcesFit } from '../../../lighting/translucencyGi/resources.ts'
 import { idleExpired } from '../probes/hold.ts'
 import {
   translucencyGiEndDistanceOf,
@@ -110,8 +110,8 @@ function resourcesFor(
   tracing: number,
   coneFormat: GPUTextureFormat,
 ) {
-  const key = resourcesKey(grid, tracing, coneFormat)
-  if (held.resources?.key === key) return held.resources
+  if (held.resources && resourcesFit(held.resources, grid, tracing, coneFormat))
+    return held.resources
   retireDisposable(device, held.resources)
   held.resources = createGiResources(device, grid, tracing, coneFormat)
   held.groups = held.traceGroup = undefined

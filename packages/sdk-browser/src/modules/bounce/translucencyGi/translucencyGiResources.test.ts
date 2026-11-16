@@ -9,7 +9,7 @@ import { withinDefaults } from '../../../gpu/core/stageLimits.fixture.ts'
 import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import { translucencyGiKernels } from './kernels.ts'
 import { translucencyGiView } from '../../../lighting/translucencyGi/frame.ts'
-import { createGiResources } from '../../../lighting/translucencyGi/resources.ts'
+import { createGiResources, resourcesFit } from '../../../lighting/translucencyGi/resources.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { writeGiFrame, type GiCacheRead, type TranslucencyGiState } from './gpu.ts'
 import {
@@ -144,4 +144,16 @@ test('the kernels fit WebGPU’s default limits and are built on their layouts',
     assert.deepEqual(Object.keys(kernels).sort(), ['filter', 'integrate', 'mark', 'trace'])
   }
   withinDefaults(layouts, 'the translucency global illumination volume')
+})
+
+// Caught: a key string built at each image to find the resources held (`resourcesKey`), and a
+// comparison that misses a moved grid, rays or format.
+test('the volume keeps its textures while the grid, the cones a cell side and their format stand', () => {
+  const { device } = fakeDevice()
+  const grid = { x: 4, y: 3, z: 8, shift: 0, logZScale: 1, logZOffset: 0, zScale: 1 }
+  const resources = createGiResources(device as unknown as GPUDevice, grid, 3, 'rgba16float')
+  assert.equal(resourcesFit(resources, { ...grid }, 3, 'rgba16float'), true)
+  assert.equal(resourcesFit(resources, { ...grid, z: 9 }, 3, 'rgba16float'), false, 'the grid')
+  assert.equal(resourcesFit(resources, grid, 4, 'rgba16float'), false, 'the cones a side')
+  assert.equal(resourcesFit(resources, grid, 3, 'rgba32float'), false, 'their format')
 })
