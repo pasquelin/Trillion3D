@@ -46,11 +46,8 @@ import { wpoShaders } from './engineShaders.wpo.fixture.ts'
 import { SKY_SHADERS } from './engineShaders.sky.fixture.ts'
 import { LIGHTING_SHADERS, LIT_PASS_SHADERS } from './engineShaders.lighting.fixture.ts'
 import { TAA_SHADERS } from './engineShaders.taa.fixture.ts'
-import { closureTilesWgsl } from '../../visibility/climport {
-  integrateShader,
-  tileShader,
-} from '../../modules/bounce/kit.fixture.ts'
-osureTiles/closureTilesWgsl.ts'
+import { closureTilesWgsl } from '../../visibility/closureTiles/closureTilesWgsl.ts'
+import { integrateShader, tileShader } from '../../modules/bounce/kit.fixture.ts'
 import { closureFlagsWgsl } from '../../lighting/reflections/closureFlags.ts'
 import { vsmVariants } from './engineShaders.vsm.fixture.ts'
 import { BLEND_SHADERS } from './engineShaders.blend.fixture.ts'
