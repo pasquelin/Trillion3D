@@ -7,13 +7,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { AMBIENT_OCCLUSION_SLOT } from '../../modules/ambientOcclusion/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { createWebgpuBounceState } from '../backend/state/bounce.ts'
 import { combinationInto, combinationNamed, occlusionOracle } from './censusOcclusion.fixture.ts'
 
 /** A runtime as the row reads it, holding the combination `has` (`combinationInto`): a lit store. */
 function runtimeOf(has: Parameters<typeof combinationInto>[1]) {
   const rt = {
     context: {},
-    bounce: { wanted: false },
+    // The session's own bounce state: the host's word the combination writes (`asked`) is read through the image's.
+    bounce: createWebgpuBounceState(false, {}),
     run: { diagnostic: 'beauty' },
     lights: { store: { unlit: false } },
     views: { active: { overrides: { lighting: true } } },

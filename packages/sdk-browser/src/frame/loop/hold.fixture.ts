@@ -24,6 +24,7 @@ import { taaForgettingImages } from '../../post/taa/landing.ts'
 import { createWhyRecord } from '../../diagnostic/why/record.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { newHeldCensus } from '../../diagnostic/why/heldCensus.ts'
+import { createWebgpuBounceState } from '../backend/state/bounce.ts'
 
 /** No simple light: a store's own, which a test may fill. */
 const noSimpleLights = () => ({ capacity: 0, count: 0 })
@@ -169,6 +170,14 @@ export function settledRt() {
     diag: { traceEnabled: false },
   }
   return rt as unknown as WebgpuPagesRuntime & typeof rt
+}
+
+/** `rt` given the session's own bounce state (`createWebgpuBounceState`), the host's word `asked`: the
+ *  image's word (`wanted`) is then read from the host's and the module's, as the frame reads it, where
+ *  the stand-in of `settledRt` names the image's word alone. */
+export function sessionBounce(rt: ReturnType<typeof settledRt>, asked: boolean) {
+  Object.assign(rt, { bounce: createWebgpuBounceState(asked, rt.context) })
+  return rt
 }
 
 /** The image the frame entry ends on (`../render/gpuCut.ts`): its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */
