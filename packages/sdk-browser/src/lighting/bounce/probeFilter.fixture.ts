@@ -4,6 +4,7 @@
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { historyReads } from './probeHistory.fixture.ts'
+import { compositeShader } from './screen/gatherWgsl.ts'
 import { probeFilterShader } from './screen/probeFilterWgsl.ts'
 import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
 
@@ -11,6 +12,35 @@ import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
 export const GATHER = 8
 /** The temporal filter of the probes' program, over probes of `GATHER` texels a side. */
 export const PROBE_FILTER = probeFilterShader(GATHER, [4, 2])
+/** The composite's program over the same probes, one ray a texel, and what it adds to the code of a texel beside a mover's. */
+export const COMPOSITE = compositeShader(GATHER, GATHER, [4, 2])
+export const BESIDE_MOVER = Number(/const SP_BESIDE_MOVER:f32=(\d+)\.0;/.exec(COMPOSITE)![1])
+
+/** Whether a texel of a probe stands beside one a mover's ray fell in, `marked` saying which, by the shipped composite (`spBesideMover`: its
+ *  eight neighbours across the octahedron's folds). */
+export function besideOf(marked: (t: number[]) => boolean) {
+  const { spBesideMover } = shaderRun<{ spBesideMover: (t: number[]) => boolean }>(
+    COMPOSITE,
+    ['spBesideMover'],
+    {
+      spTexelMoving: (lane: number) =>
+        marked([lane % GATHER, Math.floor(lane / GATHER)]) ? 255 : 0,
+    },
+  )
+  return spBesideMover
+}
+
+/** The composite's texels `fresh` as the filter reads them: the code of one beside a texel a mover's ray met (its code negative) with
+ *  `BESIDE_MOVER` on it, its sign kept (`spCompositeTexel`). */
+function composited(fresh: (t: number[]) => Texel) {
+  const beside = besideOf((t) => fresh(t)[3]! < 0)
+  return (t: number[]): Texel => {
+    const texel = fresh(t)
+    if (!beside(t)) return texel
+    const w = texel[3]!
+    return [...texel.slice(0, 3), w < 0 ? w - BESIDE_MOVER : w + BESIDE_MOVER]
+  }
+}
 
 /** The probe the filter runs on: on a wall toward +z, its point half a metre on, of depth `depth`, its surface moving at `speed`. */
 export const wallProbe = (depth: number, speed = 0) => ({
@@ -91,10 +121,12 @@ export type Texels = Map<string, Texel>
  *  the others hold no history). */
 type MemoryDraw = { speed?: number; at?: number[]; longest?: number; grid?: number[] }
 
-/** One image of the shipped temporal filter of the probes over every texel of a wall probe drawn as `draw` says, `fresh` the composite's
- *  texel at each and `history` the last image's words of the probe: what it writes for the spatial filter and for the next image. */
+/** One image of the shipped temporal filter of the probes over every texel of a wall probe drawn as `draw` says, `fresh` the texel its
+ *  rays gave at each (its code negative where one met what moves; the composite's mark of the texels beside those, `composited`, laid on)
+ *  and `history` the last image's words of the probe: what it writes for the spatial filter and for the next image. */
 export function memoryImage(fresh: (t: number[]) => Texel, history: Texels, draw: MemoryDraw = {}) {
   const { speed = 0, at = [0, 0], longest = LONGEST, grid = MEMORY_PARAMS.grid } = draw
+  const read = composited(fresh)
   const composite = {},
     historyRadiance = {},
     historyInfo = {},
@@ -119,7 +151,7 @@ export function memoryImage(fresh: (t: number[]) => Texel, history: Texels, draw
       spHistoryTile: () => [...at, 1],
       spTargetDither: () => 0.5,
       textureLoad: (texture: object, at: number[]) => {
-        if (texture === composite) return fresh(at)
+        if (texture === composite) return read(at)
         if (texture === historyInfo) return [0, 0, 0.5, 1]
         return history.get(String(at)) ?? [0, 0, 0, 0]
       },

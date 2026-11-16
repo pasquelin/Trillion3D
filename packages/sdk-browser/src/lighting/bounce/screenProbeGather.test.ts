@@ -111,8 +111,8 @@ test('the composite writes the dithered light, the code of the nearest hit, and 
   )
   assert.match(
     composite,
-    /out=vec4f\(spQuantize\(light,e\),select\(1\.0,-1\.0,moving>0\.0\)\*spHitCode\(nearest\)\);/,
-    'the code negative where a ray of the texel met what moves',
+    /out=vec4f\(spQuantize\(light,e\),select\(1\.0,-1\.0,spTexelMoving\(texelLane\)>0\.0\)\*\(spHitCode\(nearest\)\+select\(0\.0,SP_BESIDE_MOVER,beside\)\)\);/,
+    'the code negative where a ray of the texel met what moves, the mark beside one on it (`compositeBeside.test.ts`)',
   )
   assert.match(
     composite,

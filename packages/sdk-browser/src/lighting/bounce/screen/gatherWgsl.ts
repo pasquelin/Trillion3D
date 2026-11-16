@@ -64,17 +64,24 @@ const ACCUMULATED = 6
 const HIT_WORD = 4
 const MOVING_WORD = 5
 
+/** What the composite adds to the code of a texel beside one a mover's ray met (`SP_BESIDE_MOVER`): past every hit's code (255 at
+ *  most), a whole number the half float holds exactly with it. */
+const BESIDE_MOVER = 256
+
 /**
  * WHAT A TARGET OF 11-11-10 BITS HOLDS, and the 8-bit code of a hit distance. The gathered texels are kept in a half-float texture, which holds
  * what the 11-11-10 target holds exactly: `spQuantize` is a colour dithered by the number `e` of [0, 1) and rounded to that format's mantissas, or, with the light kept at more precision (`lightingDataFormat` other than `r11g11b10`, `SP_FLAG_EXACT_LIGHT`), the colour as it is. The
  * gathered texel's hit distance is kept as the whole number `spHitCode` makes of it, the square root of its share of the greatest
  * (`SCREEN_PROBE_CONSTANTS.radianceMaxHitDistance`) in the 254 steps above the first, rounded to the 255 an 8-bit unsigned normalised target has — the distance
- * `-1` of a texel no ray fell in is the code 0, the greatest distance the code 255 —, and `spHitFromCode` is the filter's reading of it.
+ * `-1` of a texel no ray fell in is the code 0, the greatest distance the code 255 —, and `spHitFromCode` is the filter's reading of it. The
+ * composite adds `SP_BESIDE_MOVER` to the code of a texel beside one a mover's ray met, which the probes' temporal filter alone reads and
+ * takes off (`probeFilterWgsl.ts`).
  */
 export const SP_QUANTIZE = wgslBlock(
   'SP_QUANTIZE',
   [unpackLight, packLight, ditherLight],
   `const SP_PROBE_MAX_HIT:f32=${wgslF32(SCREEN_PROBE_CONSTANTS.radianceMaxHitDistance)};
+const SP_BESIDE_MOVER:f32=${BESIDE_MOVER}.0;
 fn spQuantize(c:vec3f,e:f32)->vec3f{return select(unpackLight(packLight(ditherLight(c,e))),c,spFlag(SP_FLAG_EXACT_LIGHT));}
 // A ratio of no weight is not a number, which the reference's eight-bit store writes as zero; WGSL leaves a clamp of it to the
 // implementation, so its bits are read.
@@ -151,7 +158,12 @@ fn spCompositeRay(atlas:vec2u,index:u32,t:vec2u){
  * its rays gave, the sum of their weights, zero where none fell, as an 11-11-10 target holds it (`spQuantize`, dithered by a hash of the
  * texel and the frame); the code is written negative where a ray of the texel met what moves (`spHitMoves`), the mark the temporal filter of
  * the probes reads, which writes it whole for the passes after it. A texel's share of moving light is its rays' moving weights, held to an unsigned normalised byte; a probe keeps beside it
- * (`probeMoving`) the mean of its texels' bytes, as a byte too. A probe on no lit surface holds zero light and the greatest distance. With the extra
+ * (`probeMoving`) the mean of its texels' bytes, as a byte too. A TEXEL BESIDE A MOVER'S — one of the eight round a texel a mover's ray fell in,
+ * across the octahedron's folds (`spBesideMover`, the landing's wrap) — carries `SP_BESIDE_MOVER` on its code, whether a ray fell in it or not:
+ * a ray lands in one of the four texels round its point, so a texel's history holds the light of the directions up to a texel from its
+ * centre, a mover's among them, and the one ray that fell in it this image vouches for its own direction alone (#1598: where a box left, the
+ * texels round the directions it filled kept its red at a tenth an image, 0.5 level over the floor's light at the first image). The
+ * probe's bytes are summed first, so a probe no mover's ray met reads no neighbour. A probe on no lit surface holds zero light and the greatest distance. With the extra
  * ambient occlusion, a texel keeps beside them how near its nearest hit lies, as an eight-bit number (`spExtraAoStored`): the distance over the furthest that counts
  * (`sp.screen.z`) to the power `sp.screen.w`, one where no ray fell in it and on a probe on no surface.
  */
@@ -162,6 +174,38 @@ const spComposite = (extraAo: boolean) =>
     `@group(0) @binding(${C.gather}) var gatherOut:texture_storage_2d<${F.gather},write>;
 ${extraAo ? `@group(0) @binding(${C.ao}) var aoOut:texture_storage_2d<${F.extraAo},write>;\n` : ''}@group(0) @binding(${C.moving}) var<storage,read_write> probeMoving:array<f32>;
 var<workgroup> movingBytes:atomic<u32>;
+/** The byte of moving light of the probe's texel \`texelLane\`, its rays composited: above zero where one of them met what moves. */
+fn spTexelMoving(texelLane:u32)->f32{
+ return round(saturate(f32(atomicLoad(&accumulated[texelLane*${ACCUMULATED}u+${MOVING_WORD}u]))*(f32(SP_RAYS)/4294967295.0))*255.0);
+}
+/** Whether a ray that met what moves fell in one of the eight texels beside the texel \`t\`, across the octahedron's folds (\`octWrapBorder\`, the landing's wrap). */
+fn spBesideMover(t:vec2u)->bool{
+ for(var k=0u;k<9u;k++){
+  if(k==4u){continue;}
+  let beside=octWrapBorder(t+vec2u(k%3u,k/3u),SP_GATHER+2u,1u);
+  if(spTexelMoving(beside.y*SP_GATHER+beside.x)>0.0){return true;}
+ }
+ return false;
+}
+/** The texel \`texelLane\` of the probe at \`atlas\` written from its rays composited, the probe \`valid\` (on a lit surface), \`moved\` where a
+ *  ray of it met what moves. */
+fn spCompositeTexel(atlas:vec2u,texelLane:u32,valid:bool,moved:bool){
+ let own=vec2u(texelLane%SP_GATHER,texelLane/SP_GATHER);
+ let texel=atlas*SP_GATHER+own;
+ var out=vec4f(0.0,0.0,0.0,255.0);
+${extraAo ? ' var ao=1.0;\n' : ''} if(valid){
+  let base=texelLane*${ACCUMULATED}u;
+  let unscale=spMaxRay()*(f32(SP_RAYS)/4294967295.0);
+  let light=vec3f(f32(atomicLoad(&accumulated[base])),f32(atomicLoad(&accumulated[base+1u])),f32(atomicLoad(&accumulated[base+2u])))*unscale;
+  let e=spTargetDither(texel,0);
+  let nearest=select(-1.0,bitcast<f32>(atomicLoad(&accumulated[base+${HIT_WORD}u])),atomicLoad(&accumulated[base+3u])>0u);
+  // A texel some ray of which met what moves carries its code negative: the mark the memory of its direction reads; one beside such a
+  // texel carries \`SP_BESIDE_MOVER\` on its code.
+  let beside=moved&&spBesideMover(own);
+  out=vec4f(spQuantize(light,e),select(1.0,-1.0,spTexelMoving(texelLane)>0.0)*(spHitCode(nearest)+select(0.0,SP_BESIDE_MOVER,beside)));
+${extraAo ? '  ao=select(1.0,pow(saturate(nearest/sp.screen.z),sp.screen.w),nearest>=0.0);\n' : ''} }
+ textureStore(gatherOut,vec2i(texel),out);
+${extraAo ? ' textureStore(aoOut,vec2i(texel),vec4f(spExtraAoStored(ao),0.0,0.0,0.0));\n' : ''}}
 @compute @workgroup_size(SP_TRACE,SP_TRACE)
 fn composite(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
  let atlas=group.xy;
@@ -177,24 +221,12 @@ fn composite(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index)
  workgroupBarrier();
  if(valid){spCompositeRay(atlas,index,t);}
  workgroupBarrier();
- for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){
-  let texel=atlas*SP_GATHER+vec2u(texelLane%SP_GATHER,texelLane/SP_GATHER);
-  var out=vec4f(0.0,0.0,0.0,255.0);
-${extraAo ? '  var ao=1.0;\n' : ''}  if(valid){
-   let base=texelLane*${ACCUMULATED}u;
-   let unscale=spMaxRay()*(f32(SP_RAYS)/4294967295.0);
-   let light=vec3f(f32(atomicLoad(&accumulated[base])),f32(atomicLoad(&accumulated[base+1u])),f32(atomicLoad(&accumulated[base+2u])))*unscale;
-   let e=spTargetDither(texel,0);
-   let nearest=select(-1.0,bitcast<f32>(atomicLoad(&accumulated[base+${HIT_WORD}u])),atomicLoad(&accumulated[base+3u])>0u);
-   let moving=round(saturate(f32(atomicLoad(&accumulated[base+${MOVING_WORD}u]))*(f32(SP_RAYS)/4294967295.0))*255.0);
-   // A texel some ray of which met what moves carries its code negative: the mark the memory of its direction reads.
-   out=vec4f(spQuantize(light,e),select(1.0,-1.0,moving>0.0)*spHitCode(nearest));
-${extraAo ? '   ao=select(1.0,pow(saturate(nearest/sp.screen.z),sp.screen.w),nearest>=0.0);\n' : ''}   atomicAdd(&movingBytes,u32(moving));
-  }
-  textureStore(gatherOut,vec2i(texel),out);
-${extraAo ? '  textureStore(aoOut,vec2i(texel),vec4f(spExtraAoStored(ao),0.0,0.0,0.0));\n' : ''} }
+ // The probe's moving bytes before any texel is written: none, no texel stands beside a mover's.
+ for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){atomicAdd(&movingBytes,u32(spTexelMoving(texelLane)));}
  workgroupBarrier();
+ let moved=atomicLoad(&movingBytes)>0u;
  if(lane==0u){probeMoving[index]=select(0.0,select(round(f32(atomicLoad(&movingBytes))/f32(SP_TEXELS))/255.0,1.0,spFlag(SP_FLAG_FORCE_MOVING)),valid);}
+ for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){spCompositeTexel(atlas,texelLane,valid,moved);}
 }`,
   )
 

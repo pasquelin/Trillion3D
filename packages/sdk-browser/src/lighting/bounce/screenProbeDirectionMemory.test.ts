@@ -10,6 +10,7 @@ import {
   GATHER,
   LONGEST,
   MEMORY_PARAMS as PARAMS,
+  besideOf,
   draws,
   memoryImage as image,
   type Texels,
@@ -82,20 +83,36 @@ for (const [speed, step] of [
       assert.equal(left[at], left[at + 1], 'the still light again')
   })
 
-test('a direction no mover touches averages as many images as a pixel’s history did, the column passing elsewhere changing none of it', () => {
+/** The texels the column crossing at `step` texels an image for `images` images never covers nor stands beside (`besideOf`, the
+ *  composite's mark: a ray lands in one of the four texels round its point, so a texel beside the column may hold its light). */
+function untouched(step: number, images: number) {
+  const touched = new Set<string>()
+  for (let k = 0; k < images; k++) {
+    const beside = besideOf((t) => covers(t, k, step))
+    for (let i = 0; i < GATHER * GATHER; i++) {
+      const t = [i % GATHER, Math.floor(i / GATHER)]
+      if (covers(t, k, step) || beside(t)) touched.add(String(t))
+    }
+  }
+  return Array.from({ length: GATHER * GATHER }, (_, i) =>
+    String([i % GATHER, Math.floor(i / GATHER)]),
+  ).filter((key) => !touched.has(key))
+}
+
+test('a direction no mover touches nor stands beside averages as many images as a pixel’s history did, the column passing elsewhere changing none of it', () => {
   const deviation = 0.02
   const images = 400
   const crossed = crossing(0.15, images, deviation)
   const alone = crossing(0, images, deviation)
+  const far = untouched(0.15, images)
+  // The rows under five, and across the folds the side columns' lower rows, stand beside the column's four rows at some image.
+  assert.equal(far.length, 18, `${far}`)
   const deviations: number[] = []
   for (let k = 3 * LONGEST; k < images; k++) {
-    for (let y = 4; y < GATHER; y++) {
-      for (let x = 0; x < GATHER; x++) {
-        const key = String([x, y])
-        const filtered = crossed[k]!.get(key)!
-        assert.deepEqual(filtered, alone[k]!.get(key), `image ${k}, texel ${key}: bit for bit`)
-        deviations.push(filtered[1]! - 0.4)
-      }
+    for (const key of far) {
+      const filtered = crossed[k]!.get(key)!
+      assert.deepEqual(filtered, alone[k]!.get(key), `image ${k}, texel ${key}: bit for bit`)
+      deviations.push(filtered[1]! - 0.4)
     }
   }
   const mean = deviations.reduce((a, b) => a + b, 0) / deviations.length
