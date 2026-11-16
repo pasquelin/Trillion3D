@@ -32,7 +32,7 @@ const glass = () => G.standardSurface({ transparent: true, opacity: 0.5, graph: 
 
 /** How many graphs the blend programs of `rt` hold. */
 const blendGraphs = (rt: Awaited<ReturnType<typeof session>>['rt']) =>
-  rt.vis.blendPipelines?.graphs.length ?? 0
+  rt.vis.blendPipelines?.graphs?.length ?? 0
 
 test('a glass wearing a graph joins once the compiler arrived: its blend programs hold the graph', async () => {
   const served = servedFamily('materialGraph', graphCode)
