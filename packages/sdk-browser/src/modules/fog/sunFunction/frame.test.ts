@@ -7,7 +7,8 @@
 // while a reference stands it (`clockMoves`) â€”; a world resumed after a paused image draws it again;
 // a view that draws no light function, or a world whose light functions module is off, none; and an
 // image whose sun wears none any more gives its texture and its material's block back at once, the
-// view drawn while the volume takes the stand-in in, then the rest of the view's state.
+// view drawn while the volume takes the stand-in in, then the rest of the view's state, its
+// programs kept by the device: worn again, it is drawn at once.
 import '../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -143,9 +144,15 @@ test('an image whose sun wears none any more gives its texture and its materialâ
   assert.equal(sunFogWaiting(rt), false, 'taken in: at rest')
   destroyAllRetired(gpu.device)
   assert.deepEqual(held(), [0, 0, 0], 'all given back')
+  // Worn again: its program, kept by the device beyond the view's state, draws it at the first image, none compiled again.
+  const compiled: string[] = []
+  const compile = gpu.device.createShaderModule.bind(gpu.device)
+  gpu.device.createShaderModule = (descriptor) => {
+    if (descriptor.label?.startsWith('Trillion3D fog sun light function')) compiled.push(descriptor.label)
+    return compile(descriptor)
+  }
   Object.assign(rt.context, { lightFunctionsGate: { drawn: true } })
   image()
-  await landed()
-  image()
-  assert.deepEqual(held(), [1, 1, 1], 'worn again: made again')
+  assert.deepEqual(held(), [1, 1, 1], 'worn again: made again and drawn at once')
+  assert.deepEqual(compiled, [], 'its program kept: none compiled again')
 })
