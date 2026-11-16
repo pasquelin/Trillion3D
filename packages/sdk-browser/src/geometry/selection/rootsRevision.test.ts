@@ -193,6 +193,8 @@ const WRITES = [
   'sdk-browser/src/modules/stats/panel/pick.ts control.hidden',
   'sdk-browser/src/modules/stats/panel/pick.ts dash.hidden',
   'sdk-browser/src/modules/stats/panel/pick.ts dash.hidden',
+  // A density volume's record the view writes in place at each image: whether it plays on.
+  'sdk-browser/src/modules/volumes/liveShadingState.ts into.moving',
   'sdk-browser/src/physics/session/sessionFrame.ts s.moving',
   'sdk-browser/src/physics/session/sessionFrame.ts s.moving',
   'sdk-browser/src/physics/session/sessionFrame.ts s.moving',
