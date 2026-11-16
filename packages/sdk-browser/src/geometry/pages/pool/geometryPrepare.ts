@@ -43,7 +43,8 @@ export function placeFloatPages(pool: Pick<VertexPool, 'place'>, pages: readonly
 /** What the packing keeps: the deformation, the blocks placed after the records, and the pool. */
 interface Packing {
   device: GPUDevice
-  deformation: SessionDeformation | undefined
+  /** The session's deformation as it stands: made anew by a turn of its module. */
+  deformation: () => SessionDeformation | undefined
   grown: ((update: VertexPoolGrowth) => void) | undefined
   geometryBlocks: GeometryBlocks
   pooled: ReturnType<PooledRowsOf>
@@ -57,12 +58,13 @@ interface Packing {
  *  growth's table is written into the one placed before it while that holds it, the rows that
  *  changed alone, else replaces it, which is freed. */
 const placePooled = (g: Packing, count: number) => {
-  g.deformation?.place(count * 3)
-  g.recordFloats = g.deformation?.floats ?? 0
+  const deformation = g.deformation()
+  deformation?.place(count * 3)
+  g.recordFloats = deformation?.floats ?? 0
   const held = g.pooledDeformation
   g.pooledDeformation = g.pooled.upload(
     g.device,
-    count * 3 + (g.deformation?.floats ?? 0),
+    count * 3 + (deformation?.floats ?? 0),
     (attributes) => g.geometryBlocks.get(attributes)!,
     held,
   )
@@ -91,7 +93,8 @@ const extendPool = (
   code: PooledRowsOf = pooledRows,
   whole = false,
 ) => {
-  const { deformation, vertexPool } = g
+  const { vertexPool } = g,
+    deformation = g.deformation()
   const next = code(deformation, blocks)
   if (!placeFloatPages(vertexPool, pages)) return false
   const before = g.pooled,
@@ -114,7 +117,8 @@ const extendPool = (
  * clusters needs one: that is the whole point of reading a page in place. The float pool it makes
  * (`./geometryPool.ts`) grows its room in place: `grown` hears each growth with the wider
  * buffers and the deformation block re-placed after them. `pooledRows` places the result blocks of
- * the placements (`blocks`), the code of a session that deforms.
+ * the placements (`blocks`), the code of a session that deforms; `deformation` answers the
+ * session's deformation as it stands, read at each layout.
  *
  * `extend` is the same layout drawn again for what a source added to the session brings: the
  * float geometries of its pages placed in the pool's room, the records the session gained and the
@@ -125,7 +129,7 @@ export function prepareWebgpuGeometry(
   device: GPUDevice,
   allPages: PageRec[],
   geometryBlocks: GeometryBlocks,
-  deformation?: SessionDeformation,
+  deformation: () => SessionDeformation | undefined = () => undefined,
   grown?: (update: VertexPoolGrowth) => void,
   pooledRows: PooledRowsOf = noPooledRows,
   /** The result blocks the passes write, which lie after the records (`assignDeformationOutputs`);
@@ -140,7 +144,7 @@ export function prepareWebgpuGeometry(
     deformation,
     grown,
     geometryBlocks,
-    pooled: pooledRows(deformation, blocks),
+    pooled: pooledRows(deformation(), blocks),
     pooledDeformation: undefined,
     recordFloats: 0,
     vertexPool: undefined as unknown as VertexPool,
@@ -164,7 +168,7 @@ export function prepareWebgpuGeometry(
     capacity,
     coloured,
     geometryBlocks,
-    (deformation?.floats ?? 0) + g.pooled.floats,
+    (deformation()?.floats ?? 0) + g.pooled.floats,
     (count) => regrow(g, count),
     secondUv,
   ))

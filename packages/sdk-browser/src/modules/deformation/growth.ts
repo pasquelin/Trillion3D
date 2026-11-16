@@ -16,22 +16,33 @@
  * Cost of a source of A' placements bringing F' floats of records and P' float vertices:
  * O(A' + F' + P') written, the tail drawn again over the records held (O(F) words, a doubling of
  * the tail only when it is full, amortised O(1) a float).
+ *
+ * A TURN OF THE DEFORMATION MODULE is followed by the same functions, run on every root the
+ * session holds (`followDeformationGate`): its deformation made anew, at rest or deforming, and the
+ * pool's tail drawn again for it.
  */
-import { loadDeformationCode, prepareDeformationCompute } from './prepare.ts'
+import {
+  deformationOn,
+  loadDeformationCode,
+  prepareDeformationCompute,
+  remakeDeformation,
+} from './prepare.ts'
+import { families } from '../../session/host/families.ts'
 import { placeFloatPages } from '../../geometry/pages/pool/geometryPrepare.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
-import { assignDeformationOutputs } from './outputs.ts'
-import { deformsAny } from './session.ts'
+import { assignDeformationOutputs, restOutputs } from './outputs.ts'
+import { deformsAny, type SessionDeformation } from './session.ts'
 import { markWebgpuLost, stopped } from '../../frame/io/lost.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 
 /**
  * The session can move what `roots` bring, the float geometries of the `pages` that read them
  * placed in the pool: the stage's code loaded for them by the open's rule (`deformsAny`) and its
- * compute made when the session was opened with none. False where the device or the pool refuses
- * (no room).
+ * compute made when the session was opened with none — none while the module is off
+ * (`deformationOn`). False where the device or the pool refuses (no room).
  */
 export async function prepareDeformationGrowth(
   rt: WebgpuPagesRuntime,
@@ -39,7 +50,7 @@ export async function prepareDeformationGrowth(
   roots: readonly ClusterRoot<PageRec>[],
   pages: readonly PageRec[],
 ) {
-  await loadDeformationCode(rt.vis, deformsAny(roots))
+  await loadDeformationCode(rt.vis, deformationOn(rt) && deformsAny(roots))
   if (stopped(rt)) return false
   await prepareDeformationCompute(rt, device)
   return !!rt.vis.vertexPool && placeFloatPages(rt.vis.vertexPool, pages)
@@ -47,20 +58,29 @@ export async function prepareDeformationGrowth(
 
 /**
  * The records of the roots `added` join the session's, behind the others'; `firstRank` is the rank
- * of the first root in the cut.
+ * of the first root in the cut. They join at rest where the session's deformation is (its module
+ * off), and where the stage's code was not loaded for them — their source prepared while the module
+ * was off, joining after it started —: the session's deformation is then made again once the code
+ * arrived (`followDeformationGate`).
  */
 export function joinDeformation(
   rt: WebgpuPagesRuntime,
   added: readonly ClusterRoot<PageRec>[],
   firstRank: number,
 ) {
-  const { deformation } = rt.vis
+  const { deformation, deformationCode } = rt.vis
   if (!deformation) return
   if (deformation.ranks !== firstRank) throw new Error('DEFORMATION_RANKS')
+  const atRest = deformation.still || (!deformationCode && deformsAny(added))
   // Each root's pages get results of their own, a row cloned from another's included, and the
   // blocks of the tracks they can play that no root of their page list made yet.
-  appendAll(rt.setup.deformationBlocks, assignDeformationOutputs(added, deformation.tracks.shared))
-  deformation.append(added)
+  if (atRest) restOutputs(added)
+  else {
+    const blocks = assignDeformationOutputs(added, deformation.tracks.shared)
+    appendAll(rt.setup.deformationBlocks, blocks)
+  }
+  deformation.append(added, atRest)
+  if (atRest && !deformation.still) followDeformationGate(rt)
 }
 
 /**
@@ -91,4 +111,75 @@ export function placeDeformation(rt: WebgpuPagesRuntime, whole = false) {
   const pooledRows = vis.deformationCode?.pooledDeformationRows
   if (!vis.extendGeometry([], pooledRows, whole))
     markWebgpuLost(rt, { reason: 'geometry-pool', message: 'GEOMETRY_POOL_DEVICE_LIMIT' })
+}
+
+/** The sessions whose deformation is made again for the module's start, each with the deformation
+ *  the start was asked over: a turn that made another meanwhile asks its own
+ *  (`followDeformationGate`). */
+const restarting = new WeakMap<WebgpuPagesRuntime, SessionDeformation>()
+
+/**
+ * The session `rt`'s deformation made again for the module's start, once the stage's code and its
+ * compute stand (`prepareDeformationCompute`), over every root it holds then — those that joined
+ * while the code was on its way among them —, as its preparation makes it, and the pool's tail
+ * drawn again for it (`placeDeformation`, whole): the frames meanwhile draw on at rest, and the one
+ * after it deforms. Nothing is made where the session closed, the module stopped again or another
+ * turn made its deformation anew before the code arrived; a stop that came while the compute was
+ * made finds the session at rest, which then gives back what was made for it (`restDeformation`).
+ */
+async function restartDeformation(rt: WebgpuPagesRuntime, asked: SessionDeformation) {
+  const { vis, gpu } = rt
+  const stands = () => !stopped(rt) && deformationOn(rt) && vis.deformation === asked
+  while (stands() && !vis.deformationCompute && deformsAny(rt.layout.selectionRoots)) {
+    const code = await families.deformation.load()
+    if (!stands() || !gpu.device) break
+    vis.deformationCode ??= code
+    await prepareDeformationCompute(rt, gpu.device)
+  }
+  if (stands()) {
+    remakeDeformation(rt, false)
+    placeDeformation(rt, true)
+  } else if (!stopped(rt) && !deformationOn(rt) && vis.deformation?.still)
+    vis.deformationCode?.restDeformation(rt)
+}
+
+/** The start's restart of `rt` (`restartDeformation`), its refusal said and the session left at
+ *  rest, held where a page's read waits for it (`trackSwapped`): the image it reads deforms. */
+function askRestart(rt: WebgpuPagesRuntime, asked: SessionDeformation) {
+  restarting.set(rt, asked)
+  const made = restartDeformation(rt, asked)
+    .catch((error: unknown) => rt.diag.diagnosticFailure('deformation-unavailable', error))
+    .finally(() => {
+      if (restarting.get(rt) === asked) restarting.delete(rt)
+    })
+  if (rt.gpu.device) trackSwapped(rt.gpu.device, made, 'the deformation stage')
+}
+
+/**
+ * The deformation module's word followed by the open session `rt` (`Engine.followDeformation`),
+ * outside any frame, as its world's life tells it of a turn or of its opening
+ * (`createDeformationLife`), and as a source joins it at rest while the module runs. Off, a
+ * session whose deformation is not at rest gives back all the stage's code holds of it and holds
+ * its models at rest (`restDeformation`, the code's) — one whose code never arrived holds none of
+ * it, and is only made at rest (`remakeDeformation`). On, a session whose deformation is at rest,
+ * or holds roots that joined at rest, deforms them again: at once where none deforms, else once the
+ * code arrived (`restartDeformation`). Returns whether the session's image may change: the world
+ * then asks one.
+ */
+export function followDeformationGate(rt: WebgpuPagesRuntime) {
+  const { deformation, deformationCode } = rt.vis
+  if (!deformation || stopped(rt)) return false
+  if (!deformationOn(rt)) {
+    if (deformation.still) return false
+    if (deformationCode) deformationCode.restDeformation(rt)
+    else remakeDeformation(rt, true)
+    return true
+  }
+  if (!deformation.rested || restarting.get(rt) === deformation) return false
+  if (!deformsAny(rt.layout.selectionRoots)) {
+    remakeDeformation(rt, false)
+    return false
+  }
+  askRestart(rt, deformation)
+  return true
 }

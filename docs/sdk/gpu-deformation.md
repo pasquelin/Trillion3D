@@ -72,3 +72,9 @@ by itself, from the scene's load: no mixer moves it
 The GPU deforms vertices before culling and drawing
 ([ENGINE.md](../engine/gpu-deformation.md#gpu-deformation)). `metrics.gpuDeformationMs` is the
 latest measured WebGPU deformation time, `null` without a timestamp sample.
+
+The GPU deformation is a module, on by default: `world.modules.set('deformation', false)` draws
+every deformed model at its rest pose, fetches and runs nothing of it and gives back what the GPU
+held; the skeletons, mixers, morph weights and waves stay as written, and the models are deformed
+again once it is back on ([Modules](modules.md)). The mixers advance whatever it says: that is the
+`animation` module's word.
