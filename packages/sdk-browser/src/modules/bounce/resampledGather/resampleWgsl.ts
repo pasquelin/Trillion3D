@@ -25,7 +25,7 @@ export const resampleEntries = () => [
 
 /**
  * THE JACOBIAN of a neighbour's sample for the pixel in hand (`rsJacobian`): the ratio of the solid angles the hit subtends from the neighbour's point and from this one — the cosine at the hit over
- * the squared distance, new over old —, zero where it is not a number or lies outside a tenth to ten (the fireflies of extreme reweights); one for a ray that missed.
+ * the squared distance, new over old —, zero where it is not a number or lies outside a tenth to ten (the fireflies of extreme reweights); one for a ray that missed. A miss is not told by a normal of zero, which a real normal can sum to; the sample says it hit.
  */
 const JACOBIAN_WGSL = wgslBlock(
   'RESERVOIR_JACOBIAN_WGSL',
@@ -117,6 +117,7 @@ fn ${RESAMPLE_ENTRIES.temporal}(@builtin(global_invocation_id) id:vec3u){
     h.s.radiance*=rs.exposure.y;
     h.s.pdf*=rs.exposure.y;
     h.m=min(h.m,20.0);
+    // The weight is the sample's density alone: the Jacobian of the temporal merge makes fireflies.
     rsMerge(&r,h,h.s.pdf,noise);
     break;
    }

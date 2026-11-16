@@ -51,7 +51,7 @@ test('the grid is made of cells of 32 pixels, slices on the logarithm of the dis
     80,
   )
   assert.deepEqual([odd.x, odd.y, odd.shift], [40, 23, 5])
-  // A cell’s footprint is read in the pyramid’s texel two cells across, four where a cell is a pixel.
+  // A cell’s footprint is read in the pyramid’s texel two cells across (half the image's size, one level above the cell's), four where a cell is a pixel.
   assert.deepEqual([5, 1, 0].map(translucentBounceFootprintLevel), [6, 2, 2])
   // No span, one slice.
   assert.equal(translucentBounceGrid(values, 64, 64, 0.1, 0.05).z, 1)
@@ -204,6 +204,7 @@ test('a trace workgroup’s block of cone texels touches no more cells a side th
 
 test('the quality presets write the rows of the volume: cells of 128, 64 and 32 pixels, the march from the third level, four cones at the top', () => {
   const levels = TRANSLUCENT_BOUNCE_PRESET_LEVELS
+  // The default level, the one that writes nothing, is the third row: cells of 32 pixels, the march on, three cones a side.
   assert.deepEqual(levels.smooth, {})
   assert.deepEqual(levels.balanced, {
     translucentBounceGridPixelSize: 128,

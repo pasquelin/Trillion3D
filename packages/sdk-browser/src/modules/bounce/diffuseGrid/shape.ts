@@ -5,6 +5,8 @@ import type {
   ViewProbeSettings,
 } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 
+/** The frames a probe of the diffuse grid's cache that no pixel marks is kept before it is given back: the cache's own default,
+ *  the field sharing every other setting of the probe caches. */
 const FRAMES_TO_KEEP_PROBES = 8
 
 /**

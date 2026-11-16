@@ -78,6 +78,8 @@ export const SP_QUANTIZE = wgslBlock(
   [unpackLight, packLight, ditherLight],
   `const SP_PROBE_MAX_HIT:f32=${wgslF32(VIEW_PROBE_CONSTANTS.radianceMaxHitDistance)};
 fn spQuantize(c:vec3f,e:f32)->vec3f{return select(unpackLight(packLight(ditherLight(c,e))),c,spFlag(SP_FLAG_EXACT_LIGHT));}
+// A ratio of no weight is not a number, which an eight-bit store writes as zero; WGSL leaves a clamp of it to the
+// implementation, so its bits are read.
 fn spExtraAoCode(ao:f32)->f32{return select(round(saturate(ao)*255.0),0.0,(bitcast<u32>(ao)&0x7fffffffu)>0x7f800000u);}
 fn spExtraAoStored(ao:f32)->f32{return spExtraAoCode(ao)/255.0;}
 // The occlusion the spatial filter writes is kept as the 11-11-10 target of the light holds its first channel (six bits of mantissa), not as the eight-bit code.
@@ -223,6 +225,8 @@ ${
 }
  }`
 
+/** The same projection by the subgroups, the sum of a thread a texel over the lanes of its subgroup (`subgroupAdd`, the sums of the subgroups then added in the
+ *  workgroup's memory, `SP_WAVES` of `SP_WAVE` lanes): the wave sums' order of addition differs from the serial sum's. */
 const waveProjection = (extraAo: boolean) => ` if(lane<SP_TEXELS){
   let wave=lane/SP_WAVE;
   for(var k=0u;k<9u;k++){
@@ -352,6 +356,8 @@ ${
  * zero. With the extra ambient occlusion, the texels' occlusion (`ao`, one where the texel received no ray: `aoWeight` zero) is projected on the same basis, with the weight of the texels that hold one, and the alpha of the irradiance's
  * block of the octahedron's side and border holds, at each normal, the first evaluated with the cosine lobe (`spCosine`) over the second's, as its eight-bit code (`spExtraAoCode`): the occlusion the probe finds there; zero on a probe on
  * no lit surface. The block of a probe then holds its harmonics, where they are the format, in its first nine texels (`spCoefficientTexel`): the one texture carries both, a sampled texture of the integration spared.
+ * The projection's sums are wave sums where `waves` is not zero, the lanes a subgroup holds (`subgroupAdd` of the thread a texel, the subgroups' sums added in the
+ * workgroup's memory); else the same sums, one thread a coefficient adding the texels in turn.
  */
 const spConvert = (extraAo: boolean, waves: number) =>
   wgslBlock(
