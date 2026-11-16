@@ -47,7 +47,8 @@ const skyLightLights = (rt: WebgpuPagesRuntime) => {
 
 /** Whether this image has what the bounce lights it with: a lamp, a sky light that lights it or a surface that gives light (`ShadeCensus.lights`), the
  *  reference's global illumination having no lamp term and lighting from emissive surfaces, or the probes one of them rigged, which stay. With none of them no
- *  probe is rigged, and no pixel would read one; nor where the rig was refused, for good. */
+ *  probe is rigged, and no pixel would read one; nor where the rig was refused (`reason`): for good where the device refused it, until
+ *  a later round of the code arrives where its round was refused (`askBounce`). */
 export const bounceHasLight = (rt: WebgpuPagesRuntime) =>
   !rt.bounce.reason &&
   !lamplessCapture(rt) &&
