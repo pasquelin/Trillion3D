@@ -142,7 +142,11 @@ test('the measure’s work is the stepped one, held to what runs three iteration
   const share = probed / 1000 / GPU_METHODS.length
   const measures = GPU_METHODS.map(() => ({ total: share, normalized: 1 }))
   const least = 1 + 1.1 + 1.2
-  assert.equal(boundedWorkScale(1000, measures, 1.5, 10, 100), 1000, 'time enough: the stepped work')
+  assert.equal(
+    boundedWorkScale(1000, measures, 1.5, 10, 100),
+    1000,
+    'time enough: the stepped work',
+  )
   const held = boundedWorkScale(1000, measures, 1.5, 10, 2)
   assert.equal(held, Math.floor(2 / (0.001 * least)), 'three iterations in 2 s')
   assert.ok(held * least * 0.001 <= 2 && (held + 1) * least * 0.001 > 2)
