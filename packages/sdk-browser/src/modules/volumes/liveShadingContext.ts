@@ -159,6 +159,15 @@ function forgetShadows(rt: WebgpuPagesRuntime, held: State) {
   publishHeterogeneousShadowBuffer(rt.gpu, undefined)
 }
 
+/** The held keys of the shadows' lists, of their beer maps, of the preshading's baked textures and
+ *  boxes, and of the existence masks: what `releaseSwitchedOff` lets go of by its option. */
+const listKey = (key: string) => key.startsWith('avsm ')
+const beerMapKey = (key: string) =>
+  /^beer \d/.test(key) || /^beer map (\d|pack)/.test(key) || key === 'beer maps packed'
+const preshadingKey = (key: string) =>
+  key.startsWith('bake:') || key.startsWith('min:') || key.includes(' sparse ')
+const maskKey = (key: string) => key.startsWith('mask:') || key.startsWith('dilated:')
+
 /**
  * Lets go of what an option that is now off left held: the baked textures and the boxes' hierarchy of the preshading, the voxel grids and the lists of the
  * shadows, the existence masks. (The occlusion's texture is let go of by its own pass.)
@@ -170,20 +179,16 @@ function releaseSwitchedOff(held: State, settings: Settings, rt: WebgpuPagesRunt
   const masks = !!settings('heterogeneousVolumesUseExistenceMask')
   const adaptive = settings('heterogeneousVolumesShadowsType') === 0
   const camera = volumesUnderTransparents(rt)
-  const lists = (key: string) => key.startsWith('avsm ')
-  const beerMaps = (key: string) =>
-    /^beer \d/.test(key) || /^beer map (\d|pack)/.test(key) || key === 'beer maps packed'
   if (!grids) held.voxelGrids = undefined
   dropHeld(
     held,
     (key) =>
       (!grids && key.startsWith('grid ')) ||
-      (!shadows && (lists(key) || beerMaps(key))) ||
-      (shadows && !adaptive && lists(key)) ||
+      (!shadows && (listKey(key) || beerMapKey(key))) ||
+      (shadows && !adaptive && listKey(key)) ||
       (!camera && key.startsWith('camera beer')) ||
-      (!preshading &&
-        (key.startsWith('bake:') || key.startsWith('min:') || key.includes(' sparse '))) ||
-      (!masks && (key.startsWith('mask:') || key.startsWith('dilated:'))),
+      (!preshading && preshadingKey(key)) ||
+      (!masks && maskKey(key)),
   )
 }
 
