@@ -2,11 +2,11 @@
 // a run measured can be looked at, and two runs compared pixel for pixel.
 import { writeFileSync } from 'node:fs'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import { readTexture } from '../../../tests/kit/device/computeReadback.ts'
 
 /** Reads `texture` (8-bit RGBA or BGRA) back as RGBA rows, `width` × `height`, uncounted. */
-export async function readRgba(gpu: BenchGpu, device: GPUDevice, texture: GPUTexture) {
+export async function readRgba(gpu: CaptureGpu, device: GPUDevice, texture: GPUTexture) {
   const { width, height, format } = texture
   // The reads' commands are encoded in the call's synchronous part, so `quiet` keeps them uncounted.
   const rows = await gpu.quiet(() => readTexture(device, texture, 4))
@@ -26,7 +26,7 @@ export async function readRgba(gpu: BenchGpu, device: GPUDevice, texture: GPUTex
 
 /** Writes the canvas's current image as a PNG at `path`; returns its size. */
 export async function captureCanvas(
-  gpu: BenchGpu,
+  gpu: CaptureGpu,
   device: GPUDevice,
   texture: GPUTexture,
   path: string,

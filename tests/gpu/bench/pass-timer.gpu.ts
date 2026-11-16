@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import type { FrameGpu } from '../../../bench/dawn/passes/passSpans.ts'
+import type { FrameGpu } from '../../../bench/dawn/capture/frameGpu.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openBenchDevice } from '../../kit/device/benchDevice.ts'
 import { kernelOn } from '../../kit/device/computeReadback.ts'

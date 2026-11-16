@@ -8,7 +8,7 @@
 // image's search, the history's own and what the lighting reads (`bounceHistory`, over the view's
 // textures). `bouncePixelReport.ts` says which gate cut the history and by how much.
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import { BOUNCE_AT as A, BOUNCE_WORDS, bounceLines, type BounceRead } from './bouncePixelReport.ts'
 import { imageNumber } from './imageNumbers.ts'
 import { segmentsOf } from './instrumentSegments.ts'
@@ -142,7 +142,7 @@ function pipelines(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime): M
 /** Reads the pixel of display pixel `display` (of a canvas `canvas`) from what the image left, in one submit after its work, uncounted:
  *  the pick in a pass, the history in the next (the integrated texel is the pick's group's storage), or why it read none. */
 function readBounce(
-  io: { gpu: BenchGpu; device: GPUDevice },
+  io: { gpu: CaptureGpu; device: GPUDevice },
   engine: Engine,
   rt: WebgpuPagesRuntime,
   display: readonly number[],

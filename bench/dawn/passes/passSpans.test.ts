@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Counts } from '../machine/device.ts'
+import type { Counts } from '../capture/captureGpu.ts'
 import type { FrameRecord } from '../capture/frames.ts'
 import { misreadOf } from '../report/bottlenecks.ts'
 import { buildInsights, insightsText } from '../report/insights.ts'

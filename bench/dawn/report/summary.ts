@@ -9,7 +9,7 @@ import {
   passOwnMs,
 } from '../../../packages/sdk-browser/src/diagnostic/time/stage/mapping.ts'
 import { MATERIAL_SHADING_PASS_PREFIX } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
-import { COUNTS, type Counts } from '../machine/device.ts'
+import { COUNTS, type Counts } from '../capture/captureGpu.ts'
 import type { FrameRecord } from '../capture/frames.ts'
 import { WATCHED } from '../page/watched.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'

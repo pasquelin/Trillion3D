@@ -3,31 +3,11 @@
 // textures it binds (the most it can read). Facts of the encoding, not guesses of the GPU: the
 // floors the report sets against a pass's time start from them.
 
+import type { PassWork } from '../capture/frameGpu.ts'
 import { hookAfter, onMade, type Proto } from '../page/hook.ts'
 import { describeTexture, describeView, textures, views, workgroupSize } from './passSizes.ts'
 
-/** What one pass encoded. `calls`: direct dispatches and draws of some size. `indirect`: indirect
- *  ones, and render bundles executed, whose size only the GPU knows — the bench reads no bundle's
- *  draws, and the engine's draw only counts the GPU writes (`RenderBundles`): like an indirect
- *  call, a bundle may draw nothing. `unsized`: encodings whose size is not known at all —
- *  those, a render bundle, a workgroup size or a texture format the bench cannot read — so the
- *  floors of the pass are lower bounds only. `boundBytes`: every distinct buffer and texture it bound,
- *  whole — an upper bound of what it reads. `attachBytes`: its attachments' pixels it stores.
- *  `programs`: the distinct pipelines it set — more than one in a compute pass, its time and its
- *  bytes are several programs' together: the steps of a run (`ComputeRun`), timed as one pass under
- *  its first step's label, or a module's kernels. */
-export type PassWork = {
-  calls: number
-  indirect: number
-  batches: number
-  unsized: number
-  groups: number
-  invocations: number
-  vertices: number
-  attachBytes: number
-  boundBytes: number
-  programs: number
-}
+/** A pass that encoded nothing (`PassWork`, `../capture/frameGpu.ts`). */
 export const emptyWork = (): PassWork => ({
   calls: 0,
   indirect: 0,

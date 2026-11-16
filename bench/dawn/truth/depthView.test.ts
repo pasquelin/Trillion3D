@@ -7,14 +7,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sampleOffsets } from '../../../packages/sdk-browser/src/frame/reference/referenceSamples.ts'
-import {
-  cameraMatrices,
-  cameraRecord,
-  depthMetres,
-  readDepthView,
-  writeDepth,
-  type CameraRecord,
-} from './depthView.ts'
+import { cameraMatrices, cameraRecord, type CameraRecord } from '../capture/cameraRecord.ts'
+import { depthMetres, readDepthView, writeDepth } from './depthView.ts'
 
 /** A camera at `[x, 0, 0]` looking down −z, a field of 90° on a picture twice as wide as high. */
 const camera = (x = 0, jitter: [number, number] = [0, 0]): CameraRecord => ({

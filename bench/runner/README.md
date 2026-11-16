@@ -93,7 +93,7 @@ A page's script that waits on its world's own time
 running clock, a counted and printed number of frames the same at every play, refused by name past
 1200 (`bench/dawn/page/pageScript.ts`). `BENCH_QUALITY` pins the preset over the page's (a preset's name, or `auto`: the
 hardware benchmark in Node); `BENCH_QUALITY_GROUPS='{"shadows":"fine",…}'` sets the levels a browser
-ran some groups at over it, as a page sets one (`bench/dawn/runs/benchQuality.ts`), which no
+ran some groups at over it, as a page sets one (`bench/dawn/page/pageQuality.ts`), which no
 benchmark changes; a play prints every group's level it ran at (`[bench] quality: … levels`). The
 site play prints both for the levels a page ran at in Chrome, a line to paste ("Site pages in
 Chrome", the report's levels).

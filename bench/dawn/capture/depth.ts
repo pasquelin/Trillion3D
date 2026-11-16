@@ -7,7 +7,7 @@
 // (`frame/prepare/targets.ts`): nothing of the target is changed by the read.
 import { hookAfter, type Proto } from '../page/hook.ts'
 import { alignUp } from '../../../packages/math/src/scalar/integers.ts'
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 
 /** The label of the engine's opaque depth target, before its session's mark (`@t3d:n`). */
 const DEPTH_LABEL = 'Trillion3D opaque depth'
@@ -35,7 +35,7 @@ export function watchDepth() {
  * The engine's reversed depth of each pixel of a `width × height` picture, rows top first: the
  * newest depth target of that size read back. Refused by name where none was watched or made.
  */
-export async function readDepth(gpu: BenchGpu, device: GPUDevice, width: number, height: number) {
+export async function readDepth(gpu: CaptureGpu, device: GPUDevice, width: number, height: number) {
   const texture = made?.findLast((each) => each.width === width && each.height === height)
   if (!texture)
     throw new Error(
