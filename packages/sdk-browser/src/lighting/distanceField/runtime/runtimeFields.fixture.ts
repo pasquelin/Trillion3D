@@ -1,11 +1,17 @@
-import { rayTracingTreeOf } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import {
+  rayTracingTreeOf,
+  soupIndices,
+  treeTriangles,
+  type RayTracingTree,
+} from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
+import { planKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.fixture.ts'
+import { planOf } from '../../../../../sdk-core/src/lighting/distanceFieldPlan.ts'
 import type { TrackedRoot } from '../objectTable.ts'
 import {
   finishDistanceField,
   prepareDistanceField,
 } from '../../../../../sdk-core/src/lighting/distanceFieldBuild.ts'
-import { soupIndices } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { RuntimeFieldTasks } from './fieldLine.ts'
 
 /** A tetrahedron of `size` metres, four triangles wound outward. */
@@ -39,6 +45,12 @@ export const tasksIn = (sides: boolean[] = []): RuntimeFieldTasks => ({
 /** A kernel that gives every voxel up as dropped, so the CPU measures them all. */
 export const dropping: VoxelKernel = async (job, land) =>
   land(0, new Uint32Array(2 * job.count).fill(0xffffffff))
+
+/** A kernel that measures the voxels of `tree`'s field as the device does (`planKernel`): the CPU measures again only those it doubts. */
+export function measuring(tree: RayTracingTree, doubleSided: boolean) {
+  const { positions } = treeTriangles(tree)
+  return planKernel(planOf(positions, soupIndices(positions), { doubleSided })!)
+}
 
 /** Lets the queued builds run. */
 export const settle = () => new Promise((resolve) => setTimeout(resolve, 50))

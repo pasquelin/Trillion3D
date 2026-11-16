@@ -3,6 +3,7 @@ import { echoOfBits, type VoxelJob, type VoxelKernel } from './distanceFieldGpu.
 import { cellOf, frameOf, gridOf, reached, volumeOf } from './distanceFieldGrid.ts'
 import { sceneOf, signedDistance } from './distanceFieldScene.ts'
 import { DISTANCE_FIELD_KERNEL_ECHO_SHIFT } from './distanceFieldKernel.ts'
+import type { Plan } from './distanceFieldPlan.ts'
 
 /** The scene, grid, rays and bricks a build of `mesh` measures, as `buildDistanceField` makes them. */
 export function kernelPlanOf(
@@ -31,14 +32,23 @@ export function kernelPlanOf(
   return { scene, grid, directions, touched }
 }
 
-/** A kernel that measures as the device does, from the points it is sent: the distance in double precision at the point rounded to
- *  single, the echo of the point it read; `spoil` may drop or mislabel a voxel. */
-export function stubKernel(
+/** What a voxel's two words become: `spoil` may drop or mislabel a voxel. */
+type Spoil = (at: number, value: [number, number]) => [number, number]
+
+/** A kernel that measures as the device does `mesh`'s voxels, from the points it is sent (`planKernel`); `spoil` may drop or mislabel a
+ *  voxel. */
+export const stubKernel = (
   mesh: { positions: number[]; indices: number[] },
-  spoil: (at: number, value: [number, number]) => [number, number] = (_, value) => value,
+  spoil?: Spoil,
   doubleSided = false,
+) => planKernel(kernelPlanOf(mesh, doubleSided), spoil)
+
+/** A kernel that measures as the device does the voxels of the build `plan` names, from the points it is sent: the distance in double
+ *  precision at the point rounded to single, the echo of the point it read; `spoil` may drop or mislabel a voxel. */
+export function planKernel(
+  { scene, grid, directions }: Plan,
+  spoil: Spoil = (_, value) => value,
 ): VoxelKernel {
-  const { scene, grid, directions } = kernelPlanOf(mesh, doubleSided)
   const origin = [0, 1, 2].map((k) => 0.5 * (scene.low[k] + scene.high[k]))
   const volumes = grid.mips.map((mip) => Float64Array.from(volumeOf(mip).flat()))
   return async (job: VoxelJob, land) => {
