@@ -28,10 +28,12 @@ test('the scene stage is cast from the grid texel like the screen stage, and onl
         'reflectionSceneStage(own.P,own.topN,stored.ray,bitcast<f32>(missed.y),g,stored.cone,stored.firstPerson)',
       ),
     )
-  assert.ok(field.includes('freshPack(b.radiance,b.distance,reflectionAnswerMoves(b.hit))'))
-  assert.ok(
-    hardware.includes('freshPack(makeFinite3(b.radiance),b.distance,reflectionAnswerMoves(b.hit))'),
-  )
+  // The light written is the stage's answer, shown by the stage that answered it where the view of the stages is drawn (`reflectionShownBy`).
+  const written = (radiance: string) =>
+    `freshPack(reflectionShownBy(${radiance},reflectionAnswered),b.distance,reflectionAnswerMoves(b.hit))`
+  assert.ok(field.includes(written('b.radiance')))
+  assert.ok(!field.includes('makeFinite3(b.radiance)'))
+  assert.ok(hardware.includes(written('makeFinite3(b.radiance)')))
 })
 
 test('a coat’s biased roughness takes its width with it, the pixel’s lobes carrying one lobe', () => {
