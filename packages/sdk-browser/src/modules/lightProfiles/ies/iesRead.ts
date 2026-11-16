@@ -127,12 +127,20 @@ function header(text: Text) {
   }
 }
 
-/** `count` numbers, none below the one before. */
+/** The next number of the angle grid. @throws Error where the file ends before it: a truncated file is refused, never read with
+ *  zeros. */
+function gridNumber(text: Text) {
+  text.skipSpace()
+  if (text.done) throw new Error('the file ends inside the angle grid')
+  return text.float()
+}
+
+/** `count` numbers of the grid, none below the one before. */
 function ascending(text: Text, count: number, why: string) {
   const out = new Float32Array(count)
   let least = -FLOAT32_MAX
   for (let k = 0; k < count; k++) {
-    const value = text.float()
+    const value = gridNumber(text)
     if (value < least) throw new Error(why)
     out[k] = least = value
   }
@@ -155,16 +163,17 @@ export function parseIes(file: Uint8Array): Photometry {
   // The units, the luminous opening, the ballast, the future-use word and the input watts: read to be stepped over.
   text.integer()
   for (let k = 0; k < 6; k++) text.float()
-  // A grid needs at least a byte a number and one to part it from the next: a count beyond what the file can hold is refused
-  // before anything is allocated for it.
-  if (!vertical || !horizontal || vertical + horizontal + vertical * horizontal > file.length)
+  // A grid needs at least a byte a number and one to part it from the next: a count beyond what the bytes left can hold is
+  // refused before anything is allocated for it.
+  const numbers = vertical + horizontal + vertical * horizontal
+  if (!vertical || !horizontal || 2 * numbers - 1 > text.bytes.length - text.at)
     throw new Error('the angle grid is empty or larger than the file')
   const vAngles = ascending(text, vertical, 'the vertical angles are not ascending')
   const hAngles = ascending(text, horizontal, 'the horizontal angles are not ascending')
   const candela = new Float32Array(vertical * horizontal)
   let maxCandela = 0
   for (let k = 0; k < candela.length; k++) {
-    candela[k] = text.float() * multiplier
+    candela[k] = gridNumber(text) * multiplier
     maxCandela = maxCandela >= candela[k] ? maxCandela : candela[k]
   }
   text.skipSpace()

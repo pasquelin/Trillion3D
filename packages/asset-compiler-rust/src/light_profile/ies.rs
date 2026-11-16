@@ -168,11 +168,13 @@ pub(super) fn parse(file: &[u8]) -> Result<Photometry, &'static str> {
     }
     let (vertical, horizontal) = (vertical_count as usize, horizontal_count as usize);
     // A grid needs at least a byte a number and one to part it from the next: a count beyond what
-    // the file can hold is refused before anything is allocated for it.
+    // the bytes left can hold is refused before anything is allocated for it.
     let numbers = vertical
         .checked_add(horizontal)
-        .and_then(|angles| angles.checked_add(vertical.checked_mul(horizontal)?));
-    if vertical == 0 || horizontal == 0 || numbers.is_none_or(|n| n > file.len()) {
+        .and_then(|angles| angles.checked_add(vertical.checked_mul(horizontal)?))
+        .and_then(|n| n.checked_mul(2));
+    let left = text.bytes.len().saturating_sub(text.at);
+    if vertical == 0 || horizontal == 0 || numbers.is_none_or(|n| n > left + 1) {
         return Err("the angle grid is empty or larger than the file");
     }
     let v_angles = ascending(&mut text, vertical, "the vertical angles are not ascending")?;
@@ -181,9 +183,9 @@ pub(super) fn parse(file: &[u8]) -> Result<Photometry, &'static str> {
         horizontal,
         "the horizontal angles are not ascending",
     )?;
-    let candela: Vec<f32> = (0..vertical * horizontal)
-        .map(|_| text.float() * candela_multiplier)
-        .collect();
+    let candela = (0..vertical * horizontal)
+        .map(|_| grid_number(&mut text).map(|value| value * candela_multiplier))
+        .collect::<Result<Vec<f32>, _>>()?;
     text.skip_space();
     if !text.done() {
         if text.next(true) == b"END" {
@@ -220,12 +222,22 @@ fn header(text: &mut Text) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// The next number of the angle grid, or why not: a file that ends before it is truncated, and
+/// refused, never read with zeros.
+fn grid_number(text: &mut Text) -> Result<f32, &'static str> {
+    text.skip_space();
+    if text.done() {
+        return Err("the file ends inside the angle grid");
+    }
+    Ok(text.float())
+}
+
 /// `count` numbers, none below the one before.
 fn ascending(text: &mut Text, count: usize, why: &'static str) -> Result<Vec<f32>, &'static str> {
     let mut least = f32::MIN;
     (0..count)
         .map(|_| {
-            let value = text.float();
+            let value = grid_number(text)?;
             if value < least {
                 return Err(why);
             }

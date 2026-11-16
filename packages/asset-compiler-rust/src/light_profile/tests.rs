@@ -70,11 +70,28 @@ fn a_file_with_another_tilt_unordered_angles_or_trailing_text_is_refused() {
     }
 }
 
-// Behaviour: a count the file cannot hold is refused before it is allocated.
+// Behaviour: a count the file cannot hold is refused before it is allocated: two bytes a number,
+// less the last's separator, against the bytes left.
 #[test]
 fn an_angle_count_larger_than_the_file_is_refused() {
     let text = SMALL.replace("3 1 1 2", "2000000000 2000000000 1 2");
     assert!(parse(text.as_bytes()).is_err());
+    // Thirteen numbers need 25 bytes: 24 are left.
+    let text = SMALL.replace("3 1 1 2", "6 1 1 2");
+    assert_eq!(
+        parse(text.as_bytes()).err(),
+        Some("the angle grid is empty or larger than the file")
+    );
+}
+
+// Behaviour: a file that ends before its grid is refused, never read with zeros.
+#[test]
+fn a_truncated_grid_is_refused() {
+    let text = SMALL.replace("100 50 0\nEND\n", "100 50\n");
+    assert_eq!(
+        parse(text.as_bytes()).err(),
+        Some("the file ends inside the angle grid")
+    );
 }
 
 // Behaviour: a file whose greatest candela is not above 0 has the default brightness, and a texture

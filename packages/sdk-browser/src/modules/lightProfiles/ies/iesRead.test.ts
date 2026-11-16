@@ -62,6 +62,9 @@ test('a file the reader does not understand is refused, whole, saying why', () =
     [SMALL.replace('3 1 1 2', '-3 1 1 2'), /angle count is negative/],
     [SMALL.replace('3 1 1 2', '0 1 1 2'), /empty or larger than the file/],
     [SMALL.replace('3 1 1 2', '2000000000 2000000000 1 2'), /empty or larger than the file/],
+    // Thirteen numbers need 25 bytes, two a number less the last's separator: 24 are left.
+    [SMALL.replace('3 1 1 2', '6 1 1 2'), /empty or larger than the file/],
+    [SMALL.replace('100 50 0\nEND\n', '100 50\n'), /ends inside the angle grid/],
     [SMALL.replace('0 90 180', '0 180 90'), /vertical angles are not ascending/],
     [
       'TILT=NONE\n1 1000 1 2 2 1 2 0 0 0 1 1 100\n0 90\n90 0\n10 20 30 40\n',
