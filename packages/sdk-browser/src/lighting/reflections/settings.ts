@@ -41,7 +41,8 @@ type ReflectionReadOptions = ReflectionOptions &
  * resolve as `reflectionQuality: 'off'` whatever it says — the trace, the front layer's, the march
  * through the field and the lobes as that level holds them —, and as written once it runs again.
  * A reader made for a session's images (`traceReady`, `reflectionsTraceReady`) reads them so too
- * until the trace's code is held and its kernels landed: the module turned on after the first image
+ * until the trace's code is held and its kernels landed (and the front stage its front layer is
+ * drawn with, where it traces one): the module turned on after the first image
  * draws the image of the module off, no frame held, until the kernels' landing, told once
  * (`askReflectionKernels`), swaps the trace in — never a view lit from a reflection no ray traced. A
  * reader made with none (`wordSettingsOf`: the row's wanted, the kernels' ask, the programs' choice
