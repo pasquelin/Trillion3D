@@ -8,37 +8,16 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { WebgpuBounceState } from '../../../frame/backend/state/bounce.ts'
 import { indirectSourceOf } from '../screen/cast.ts'
 import { waterFrontOf } from '../../../modules/water/engine.ts'
+import { dropIrradianceField, type IrradianceFieldHold } from '../irradianceFieldHold.ts'
 import { createMarkSurface, type MarkSurface } from '../pool/pool.ts'
-import {
-  encodeHeldProbes,
-  idleExpired,
-  startHeldProbes,
-  type ProbeFrame,
-  type ProbeHold,
-} from '../probes/hold.ts'
+import { encodeHeldProbes, idleExpired, startHeldProbes, type ProbeFrame } from '../probes/hold.ts'
 import { screenProbeSettingsOf } from '../screen/settingsOf.ts'
 import { encodeFieldOcclusion } from '../screen/frame.ts'
 import { writeIndirectWords } from '../screen/indirectWords.ts'
-import { createFieldMaps, type FieldMaps } from './maps.ts'
-import { createProbeOffsets, type ProbeOffsets } from './offsets.ts'
-import { NORMALS_VIEW, createFieldPixels, type FieldPixels } from './pixels.ts'
+import { createFieldMaps } from './maps.ts'
+import { createProbeOffsets } from './offsets.ts'
+import { NORMALS_VIEW, createFieldPixels } from './pixels.ts'
 import { irradianceFieldCacheSettings, irradianceFieldShape } from './shape.ts'
-
-/** What the irradiance field keeps of its own cache of probes between two images (the second radiance cache, as the translucency volume
- *  keeps one); its pool is marked from the image's pixels (`MarkProbesUsedByGBuffer`: the image's depth and view, no screen probes). */
-export interface IrradianceFieldHold extends ProbeHold {
-  /** The irradiance and occlusion atlases of the probes and the pass that makes them (`createFieldMaps`), made with the probes. */
-  maps: FieldMaps | undefined
-  /** The move of the probes off the surfaces before they are traced (`radianceCacheIrradianceProbeOffsetMode`), none where the mode is none. */
-  offsets: ProbeOffsets | undefined
-  /** The pixels' gather (`createFieldPixels`), at the size of the image and the reduction it was made for. */
-  pixels: FieldPixels | undefined
-  pixelsKey: string | undefined
-  /** The screen probes' settings object the shape and settings were made from: made again when it moved. */
-  followed: ScreenProbeSettings | undefined
-  /** The format the cache's final maps, and the irradiance made from them, are stored in. */
-  light: LightAtlasFormat | undefined
-}
 
 const newHold = (): IrradianceFieldHold => ({
   probes: undefined,
@@ -100,27 +79,6 @@ function followLeak(rt: WebgpuPagesRuntime, hold: IrradianceFieldHold) {
   for (let channel = 0; channel < 3; channel++) leak[channel] = color?.[channel] ?? 0
 }
 
-/** The probes given back, and any being made forgotten (the making ends with `hold.making` changed). */
-function drop(hold: IrradianceFieldHold) {
-  hold.probes?.dispose()
-  hold.maps?.dispose()
-  hold.offsets?.dispose()
-  hold.pixels?.dispose()
-  hold.probes =
-    hold.maps =
-    hold.offsets =
-    hold.pixels =
-    hold.pixelsKey =
-    hold.key =
-    hold.making =
-      undefined
-}
-
-/** The cache given back, now. */
-export function releaseIrradianceField(bounce: WebgpuBounceState) {
-  if (bounce.irradianceField) drop(bounce.irradianceField)
-}
-
 /** The probes of the shape `key` made, off the frame: the levels first centred on the origin, then following the eye. */
 function start(rt: WebgpuPagesRuntime, device: GPUDevice, hold: IrradianceFieldHold, key: string) {
   const maps = createFieldMaps(
@@ -173,7 +131,7 @@ export function encodeIrradianceField(
   const hold = fieldHold(bounce)
   const screen = screenProbeSettingsOf(rt)
   if (!irradianceFieldWanted(screen) || indirectSourceOf(rt) !== 'field') {
-    if (idleExpired(hold)) drop(hold)
+    if (idleExpired(hold)) dropIrradianceField(hold)
     return
   }
   hold.idle = 0
@@ -181,7 +139,7 @@ export function encodeIrradianceField(
   followLeak(rt, hold)
   const key = hold.shapeKey!
   if (hold.key !== key) {
-    drop(hold)
+    dropIrradianceField(hold)
     if (lights.buffer) start(rt, device, hold, key)
   }
   if (!hold.probes) return
