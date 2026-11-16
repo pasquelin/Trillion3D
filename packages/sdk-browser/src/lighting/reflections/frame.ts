@@ -132,9 +132,9 @@ function writeFrame(
   frame.layersOwn = layersOwnMotion(rt)
   // The movers' list of the image where it traces and accumulates (`moverListRun`: a pose moved, the list is made before the meshes' fields
   // stage and the accumulation read it), which the view tells them of; none elsewhere, and nothing of it is read.
-  reflection.inputs.moverRun =
+  reflection.traced.inputs.moverRun =
     traced && settings.temporal ? moverListRun(rt, reflection.device) : undefined
-  frame.moversListed = !!reflection.inputs.moverRun
+  frame.moversListed = !!reflection.traced.inputs.moverRun
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
   // The depth bias the hits of rays through the scene's triangles read the cards with, from the scene trace the lighting made for the image.

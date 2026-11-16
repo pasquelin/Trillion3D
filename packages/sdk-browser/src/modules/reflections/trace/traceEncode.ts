@@ -42,7 +42,7 @@ import {
   type TraceResources,
 } from './traceGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
-import { encodeMoverList } from '../../movers/moverList.ts'
+import { encodeMoverList } from '../../../lighting/movers/moverList.ts'
 
 /** The kernels' entries on their module, the opaque surface's then the front one's, each compiled for its surface's layer (`REFLECTION_LAYER_WGSL`): what reads the surface's block of pixels (`reflectionBlock`) reads its own. */
 const ENTRIES = {

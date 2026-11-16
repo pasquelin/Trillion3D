@@ -5,7 +5,7 @@ import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import type { HeldComponent } from './component.ts'
 import type { TerrainSamples } from './samples.ts'
 import type { FrameClock } from '../../geometry/integration/frameBudget.ts'
-import { reportUncaught } from '../../diagnostic/events/thrown.ts'
+import { reportUncaught } from '../../session/thrown.ts'
 
 /** What a page's streaming listener threw, which the terrain goes past (`reportUncaught`). */
 const reportStreamingThrown = (error: unknown) =>
