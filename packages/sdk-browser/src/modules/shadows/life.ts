@@ -21,6 +21,7 @@ import {
 } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { releaseObjectShadowDepths } from '../../blend/objectShadow/objectShadowDraw.ts'
 import { releaseObjectShadowRead } from '../../blend/objectShadow/objectShadowSelf.ts'
+import { releaseCapsuleShadows } from './capsuleShadows/host.ts'
 import { releaseFieldShadow } from './classic/fieldShadow/fieldShadowKit.ts'
 import { releaseFirstPersonSelfShadow } from './firstPerson/selfShadow.ts'
 import { releaseObjectShadows } from './perObject/objectShadowFrame.ts'
@@ -82,7 +83,7 @@ export function releaseShadowsView(gpu: { viewKey?: object }) {
  * the blends read kept where it folds them, as the per-object shadows off keep it; the maps with
  * their pool, tables, mask and readbacks, the casters' words, diff and feed, each retired with the
  * image that may still name it; the denoise's scratch, tile lists and uniform ring, the contact
- * shadows' march, the maps' debug view —; and
+ * shadows' march, the capsule shadows' view, layers and factors, the maps' debug view —; and
  * the maps' programs forgotten, an ask under way with them, so the module's next start asks them
  * again (`askShadowPrograms`). Whether it held any: the image after is then drawn again.
  */
@@ -109,6 +110,7 @@ export function releaseShadows(rt: WebgpuPagesRuntime) {
   if (device) {
     disposeDenoise(device)
     dropBendTarget(rt, device)
+    releaseCapsuleShadows(rt, device)
   }
   disposeVsmVisualizeView(rt)
   return held

@@ -527,3 +527,21 @@ export function encodeCapsuleIndirectFactors(
   )
   drawn.set(rt, { frame: rt.run.frame, buffer: made.buffer })
 }
+
+/**
+ * All the session `rt` holds of the capsule shadows given back on its handle of the device `device`, retired where an image may still name
+ * it — the view the passes draw through (`CapsuleView`), the local lights' layers the one-pass projection reads, the indirect factors' texture
+ * and buffer —, and the factors this image drew forgotten: the shadows module's stop (`releaseShadows`). Only the shadows' code makes them and
+ * only a shadowed image reads them; the next image that draws a capsule shadow makes them anew.
+ */
+export function releaseCapsuleShadows(rt: object, device: GPUDevice) {
+  drawn.delete(rt)
+  const h = held.get(rt)
+  held.delete(rt)
+  h?.state.view?.dispose()
+  const layers = h?.layers
+  if (layers) retire(device, { destroy: () => layers.texture.destroy() })
+  const made = factors.get(rt)
+  factors.delete(rt)
+  if (made) retire(device, { destroy: () => (made.texture.destroy(), made.buffer.destroy()) })
+}
