@@ -1,6 +1,6 @@
 import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
 import { readRectLightAtlasSetting } from '../../../../sdk-core/src/contracts/rectLightAtlasOptions.ts'
-import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { followAtlasModule } from '../../frame/slots/moduleFollow.ts'
 import {
   NO_RECT_ATLAS_SLOT,
   type RectAtlasSlot,
@@ -10,7 +10,7 @@ import {
   sourceTextureScaleOf,
 } from '../../../../sdk-core/src/scene/light/lightSourceTexture.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { destroyRetired, retire } from '../../gpu/core/frameRetire.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createRectLightAtlasManager, type AtlasConfig, type AtlasUpdate } from './manager.ts'
@@ -215,8 +215,8 @@ export function releaseRectLightAtlas(rt: Rt) {
 }
 
 /** The module stopped: every rectangle that names a picture given its lanes' none (each lit as a plain rectangle), then the atlas
- *  retired — destroyed at once, outside any frame, where no encoder still names it — with the slots and the pictures' record the frame
- *  held. Whether the session held them. */
+ *  retired — destroyed at once by the follow (`followAtlasModule`) — with the slots and the pictures' record the frame held. Whether
+ *  the session held them. */
 function stopRectLightPictures(rt: Rt) {
   if (!rt.lights.rectAtlas) return false
   const { store } = rt.lights
@@ -224,7 +224,6 @@ function stopRectLightPictures(rt: Rt) {
     if (store.light(store.ids[at])?.sourceTexture !== undefined)
       store.assignRectAtlasSlot(at, NO_RECT_ATLAS_SLOT)
   releaseRectLightAtlas(rt)
-  if (rt.gpu.device) destroyRetired(rt.gpu.device)
   // The atlas's programs (`gpu.ts`, `pictures.ts`), made once a device, stay: the device's own cache of pipelines holds them anyway.
   return true
 }
@@ -236,8 +235,10 @@ function stopRectLightPictures(rt: Rt) {
  * image making the atlas anew from the pictures the host registered, as a session's first. Whether its image may change: the
  * module's life asks one then.
  */
-export function followRectLightPictures(rt: Rt) {
-  const changed = rectLightPicturesOn(rt) ? picturedRectLights(rt) > 0 : stopRectLightPictures(rt)
-  if (changed) settingsWritten(rt.context)
-  return changed
-}
+export const followRectLightPictures = (rt: Rt) =>
+  followAtlasModule(
+    rt,
+    rectLightPicturesOn(rt),
+    () => picturedRectLights(rt) > 0,
+    () => stopRectLightPictures(rt),
+  )

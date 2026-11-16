@@ -1,5 +1,5 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { settingsWritten } from '../../../../../sdk-core/src/contracts/settingRules.ts'
+import { followAtlasModule } from '../../../frame/slots/moduleFollow.ts'
 
 /**
  * Whether the virtual textures module lets the session stream its textures: the world's word, read
@@ -31,8 +31,10 @@ function restTextures(rt: WebgpuPagesRuntime) {
  * that write the feedback and its passes serving what it names, as a session's first. Whether its
  * image may change: the module's life asks one then.
  */
-export function followVirtualTextures(rt: WebgpuPagesRuntime) {
-  const changed = texturesStream(rt) || restTextures(rt)
-  if (changed) settingsWritten(rt.context)
-  return changed
-}
+export const followVirtualTextures = (rt: WebgpuPagesRuntime) =>
+  followAtlasModule(
+    rt,
+    texturesStream(rt),
+    () => true,
+    () => restTextures(rt),
+  )
