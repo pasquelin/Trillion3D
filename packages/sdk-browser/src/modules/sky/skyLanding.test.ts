@@ -16,6 +16,7 @@ import { skyBackdropPending } from './frame/skyBackdrop.ts'
 import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
 import { createSkyGate } from './world/engine.ts'
 import {
+  NO_LABEL,
   backdropDrawn,
   picture,
   programsHeld,
@@ -104,7 +105,7 @@ test('a program of the sky refused keeps it hidden no longer: the sky lands with
   served.open()
   const gate = createSkyGate()
   const session = litSession({ skyGate: gate })
-  const { hold, land } = programsHeld(session, /$^/, /cloud view tracing/)
+  const { hold, land } = programsHeld(session, NO_LABEL, /cloud view tracing/)
   try {
     await session.backend.prepare()
     await draw(session.backend, 2)
@@ -164,7 +165,7 @@ test("a stage of the clouds' shadow maps refused keeps the sky hidden no longer:
   served.open()
   const gate = createSkyGate()
   const session = litSession({ skyGate: gate })
-  const { hold, land } = programsHeld(session, /$^/, /cloud shadow trace/)
+  const { hold, land } = programsHeld(session, NO_LABEL, /cloud shadow trace/)
   try {
     await session.backend.prepare()
     await draw(session.backend, 2)
