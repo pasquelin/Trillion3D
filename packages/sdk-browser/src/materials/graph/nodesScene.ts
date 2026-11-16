@@ -4,19 +4,10 @@ import { graphError } from '../../../../sdk-core/src/world/material/graph/valueT
 import type { SceneTextureId } from '../../../../sdk-core/src/world/material/postProcessMaterial.ts'
 import { coordinate } from './nodesInput.ts'
 import { coerce, type Value } from './value.ts'
+import { SCENE_TEXTURE_NUMBERS } from './sceneTextures.ts'
 import type { State } from './state.ts'
 
 type Handler = (s: State, node: GraphNode) => Value
-
-/** The number each scene texture goes by in the post-process pass (`ppScene`, `ppSceneSize`): the reference's own numbering of the images
- *  a material reads, so a pass written for either reads the same ids. */
-export const SCENE_TEXTURE_NUMBERS: Readonly<Record<SceneTextureId, number>> = {
-  sceneColor: 0,
-  sceneDepth: 1,
-  customDepth: 13,
-  postProcessInput0: 14,
-  customStencil: 25,
-}
 
 /** The number of the scene texture a node names, refused outside the post-process domain, the only one that has an image to read. */
 function sceneTextureOf(s: State, n: GraphNode) {

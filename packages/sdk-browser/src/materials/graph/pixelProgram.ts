@@ -2,7 +2,7 @@ import { maskOf } from './maskProgram.ts'
 import type { RasterProgram } from './outputProgram.ts'
 import { depthOffsetOf } from './pdoProgram.ts'
 import { displacementOf } from './displacementProgram.ts'
-import { mergeUses, noUses } from './state.ts'
+import { mergeUses, noUses } from './uses.ts'
 import type { SurfaceProgram } from './surfaceProgram.ts'
 
 /**

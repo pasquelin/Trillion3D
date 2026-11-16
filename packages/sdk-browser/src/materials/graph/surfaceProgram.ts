@@ -3,10 +3,9 @@ import type { GraphBlend } from '../../../../sdk-core/src/world/material/graph/o
 import type { Blending } from '../../../../sdk-core/src/world/constants/index.ts'
 import { TILE_REQUEST_WGSL } from '../virtual/requestWgsl.ts'
 import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
-import { compileGraph, readingKey, type CompileOptions, type CompiledGraph } from './compile.ts'
+import { compileGraph, type CompileOptions, type CompiledGraph } from './compile.ts'
 import { clampClosureLimit } from '../closures/closureLimit.ts'
-import { compileKept, isRefusal, type GraphRefusal } from './kept.ts'
-import { COMPILES_KEPT } from './compileOnce.ts'
+import { compileKept, COMPILES_KEPT, isRefusal, readingKey, type GraphRefusal } from './kept.ts'
 import { askedLast } from '../../../../math/src/sequence/askedLast.ts'
 
 /**
