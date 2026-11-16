@@ -103,7 +103,9 @@ type MeasureNeeds = {
 }
 
 /**
- * A store that refuses keeps nothing.
+ * One measure on `drawing`, stopped by `stopped`, once the measure of the adapter before it ended
+ * (`before`): it waits for the device's work to finish, fetches its code, runs the benchmark on
+ * that device and keeps its result for the adapter (`createPageStore`). A store that refuses keeps nothing.
  */
 async function measureOn(
   { drawing, store, load, found }: MeasureNeeds,
