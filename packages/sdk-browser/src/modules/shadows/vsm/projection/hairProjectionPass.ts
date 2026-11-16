@@ -29,6 +29,7 @@ import { vsmProjectionReserve } from './projectionStore.ts'
 import { sunCount } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
 import { HAIR_STATES, releaseVsmHairProjection } from '../../../../lighting/shadows/vsm/setHeld.ts'
 import {
+  groupExtras,
   passGroupFor,
   projectsLocals,
   type VsmProjectionFrame,
@@ -154,6 +155,20 @@ interface HairProjectionCommon {
   readonly pass: GPUComputePassEncoder
 }
 
+/** The extras of a strands' pass's group (`groupExtras`): the strands, and the grid of the local
+ *  lights' or the prefiltered distant shadow of the suns'. */
+function hairExtras(
+  hair: HairShadowSource,
+  lightGrid: GPUBuffer | undefined,
+  filterableMerged: GPUBuffer | undefined,
+) {
+  const asked = groupExtras()
+  asked.strands = hair
+  asked.lightGrid = lightGrid
+  asked.filterableMerged = filterableMerged
+  return asked
+}
+
 /** The suns' projection onto the strands, into `mask`. */
 function encodeHairSuns(
   { device, state, held, p, frame, source, hair, pass }: HairProjectionCommon,
@@ -172,10 +187,7 @@ function encodeHairSuns(
       frame.hizDepth,
       source,
       mask,
-      {
-        filterableMerged: res.filterable?.merged,
-        strands: hair,
-      },
+      hairExtras(hair, undefined, res.filterable?.merged),
     ),
   )
   pass.dispatchWorkgroupsIndirect(hair.dispatchArgs, HAIR_ALL_TILES_DISPATCH)
@@ -192,10 +204,16 @@ function encodeHairLocals(
   pass.setPipeline(pipeline)
   pass.setBindGroup(
     1,
-    passGroupFor(device, state, held.locals, groupLayout, frame.hizDepth, source, mask, {
-      lightGrid,
-      strands: hair,
-    }),
+    passGroupFor(
+      device,
+      state,
+      held.locals,
+      groupLayout,
+      frame.hizDepth,
+      source,
+      mask,
+      hairExtras(hair, lightGrid, undefined),
+    ),
   )
   pass.dispatchWorkgroupsIndirect(hair.dispatchArgs, HAIR_ALL_TILES_DISPATCH)
 }
