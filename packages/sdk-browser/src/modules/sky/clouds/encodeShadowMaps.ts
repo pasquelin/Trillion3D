@@ -38,7 +38,7 @@ const pair = frameRecord<Pair>([undefined, undefined])
  *  each index and the unit direction toward it; none for an index without a light. One array,
  *  rewritten at each call. */
 function cloudShadowLightsOf(store: WebgpuPagesRuntime['lights']['store']): Pair {
-  for (const index of [0, 1] as const) {
+  for (let index = 0; index < pair.length; index++) {
     const light = store.atmosphereLight(index)
     let input = light && inputs.get(light)
     if (light?.direction && !input) {
@@ -87,10 +87,15 @@ function overWhat(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera, 
 }
 
 /** Whether `source` asks a map: the sky light its sky occlusion map, or one of the air's lights
- *  `asked` its shadow map. */
-const mapsAsked = (source: CloudShadowSource, asked: Pair) =>
-  cloudSkyOcclusionWanted(source.part.quality, source.skyLight) ||
-  asked.some((input) => cloudShadowWanted(source.part.quality, input?.light))
+ *  `asked` its shadow map. Allocation-free: read at every image. */
+function mapsAsked({ part, skyLight }: CloudShadowSource, asked: Pair) {
+  const { quality } = part
+  return (
+    cloudSkyOcclusionWanted(quality, skyLight) ||
+    cloudShadowWanted(quality, asked[0]?.light) ||
+    cloudShadowWanted(quality, asked[1]?.light)
+  )
+}
 
 /** Whether the clouds' shadow maps of `rt` hold the sky's landing back no more
  *  (`followSkyLanding`): none asked, or their run made and its programs' compiles ended, compiled
