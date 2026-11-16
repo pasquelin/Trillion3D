@@ -14,9 +14,10 @@ const MODULES = [
   ['guides', 'guides'],
 ] as const
 
-/** The rows of modules off by default (the path tracer, the sampled lighting): a session opened is
- *  told of them as of any module off, and gives nothing back, their code never asked. */
-const OFF_BY_DEFAULT = ['pathTracing', 'sampledLights']
+/** The rows of modules off by default (the path tracer, the sampled lighting, the sky's code): a
+ *  session opened is told of them as of any module off, and gives nothing back, their code never
+ *  asked. */
+const OFF_BY_DEFAULT = ['pathTracing', 'sampledLights', 'sky']
 
 /** A stand-in world whose off-by-default rows' code never arrived; what its own modules were told. */
 function worldOff(t: Parameters<typeof standInWorld>[0]) {
