@@ -6,6 +6,8 @@ import type { TerrainState } from '../state.ts'
 import type { CheckedGrass } from './grassOptions.ts'
 import { pieceCells, type GrassPiece } from './grassBuild.ts'
 
+/** The guard bands: a variety's copies grown within 1.3 times its end cull distance of
+ *  an eye, let go past 1.4 times: between the two, as they are. */
 export const GROW_BAND = 1.3,
   DISCARD_BAND = 1.4
 

@@ -7,7 +7,10 @@ import type { TerrainSamples } from './samples.ts'
 import { spanWithin } from './grid.ts'
 
 /**
- * Each held component wears an instance of the terrain's material holding its own textures
+ * THE WEIGHTS A COMPONENT IS DRAWN WITH: one RGBA texture of `grain + 1` texels a side per four
+ * layers, a texel a sample, read by the surface at the vertex's own
+ * texel coordinate (`levelMesh.ts`) under the texture parameters `terrainWeights0`,
+ * `terrainWeights1`… the terrain's material names (`blendLayers`). Each held component wears an instance of the terrain's material holding its own textures
  * (`material.instance`): one program, no compile. A material that names none is worn as it is.
  */
 

@@ -151,7 +151,10 @@ function drawScale(v: CheckedVariety, next: Random, scale: Float64Array) {
 const scale = new Float64Array(3)
 
 /**
- * On level ground an unturned copy stands as its model.
+ * Copy `k`'s matrix into `out`, column after column, of a copy of `v` standing where `at` was
+ * sampled at `(x, z)`: scaled (`drawScale`), turned about its up by a drawn angle — scale then
+ * angle, drawn in that order —, its up along its triangle's normal when aligned (its x
+ * square to the terrain's z), then set down. On level ground an unturned copy stands as its model.
  */
 function writeCopy(
   out: Float32Array,
@@ -195,7 +198,10 @@ function writeCopy(
   out[o + 15] = 1
 }
 
-/** A pause after each column. */
+/** The copies of `v` on `piece`'s jittered grid: each cell's point jittered by two
+ *  numbers drawn, kept or not by the third (`keeps`); then each kept copy's matrix
+ *  (`writeCopy`) and the two numbers drawn for its random, cell after cell along z
+ *  within each column along x. A pause after each column. */
 function* gridCopies(
   data: TerrainSamples,
   layer: number,

@@ -1,4 +1,8 @@
-// Each write of heights, weights or holes counts one more on the components it meets, what grown
+// What a terrain's grass is told, checked before anything grows: a grass variety's
+// defaults (400 copies a 100 m², a jittered grid, 100 m cull distances, every
+// weight, uniform scale 1, turned and aligned, shadowed), its layer by name or rank, and every field
+// out of its range or of another kind refused by name; a model that cannot be copied refused as
+// `object.instances` refuses it. Each write of heights, weights or holes counts one more on the components it meets, what grown
 // grass reads to grow again.
 import test from 'node:test'
 import assert from 'node:assert/strict'

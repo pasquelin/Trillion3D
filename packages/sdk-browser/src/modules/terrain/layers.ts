@@ -3,6 +3,7 @@ import { checkedRegion, terrainRefusal, type TerrainRegion } from './grid.ts'
 import { MAX_TERRAIN_LAYERS } from '../../../../sdk-core/src/modules/terrain/terrainOptions.ts'
 import type { TerrainSamples } from './samples.ts'
 
+/** What a quad is made of for the physics, rays and contacts: the physical material of a layer. */
 export type TerrainPhysicalMaterial = {
   /** Its name, which `surfaceAt` gives back at the point a ray or a contact met: a footstep's
    *  sound, a tyre's grip. */
