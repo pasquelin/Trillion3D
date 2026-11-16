@@ -112,17 +112,25 @@ export function lightProfileResources(rt: Rt): LightProfileResources | undefined
   const profiled = !!frame && store.profiled > 0
   if (!profiled && !rect) return undefined
   const device = rt.gpu.device!
-  const profiles = profiled
-    ? { view: frame.atlas.view, sampler: frame.atlas.sampler }
-    : lightProfileStandIn(device)
+  const profiles = profiled ? frame.atlas : lightProfileStandIn(device)
   const pictures = rect ?? rectAtlasStandIn(device)
-  return {
-    view: profiles.view,
-    sampler: profiles.sampler,
-    rectView: pictures.view,
-    rectSampler: pictures.sampler,
-  }
+  const { view, sampler } = profiles
+  const held = resourcesHeld.get(rt)
+  if (
+    held?.view === view &&
+    held.sampler === sampler &&
+    held.rectView === pictures.view &&
+    held.rectSampler === pictures.sampler
+  )
+    return held
+  const made = { view, sampler, rectView: pictures.view, rectSampler: pictures.sampler }
+  resourcesHeld.set(rt, made)
+  return made
 }
+
+/** What each session's programs last bound of the light profiles: the same record while it names
+ *  the same views and samplers, read by every lit pass of every image. */
+const resourcesHeld = new WeakMap<Rt, LightProfileResources>()
 
 /** Hands the atlas to the retire list and aborts the files still read for it: the session's end, or the module's stop. */
 export function releaseLightProfiles(rt: Rt) {
