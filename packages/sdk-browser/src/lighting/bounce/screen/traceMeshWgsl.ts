@@ -15,12 +15,8 @@ import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { spProbeRecords } from './probesWgsl.ts'
 import { SCREEN_PROBE_FORMATS as F } from './screenProbeLayout.ts'
-import {
-  SP_MESH_HIT,
-  TRACE_SCENE_BINDINGS,
-  spListedRays,
-  traceSceneShader,
-} from './traceSceneWgsl.ts'
+import { SP_MESH_HIT, spListedRays } from './listedRaysWgsl.ts'
+import { TRACE_SCENE_BINDINGS, traceSceneShader } from './traceSceneWgsl.ts'
 import { spCompact, type SceneCompaction } from './traceWgsl.ts'
 
 /** The group the meshes' stage binds what it reads of the meshes' fields in: the fields' bindings but their bounds, then the grid's uniform and its cells and lists (`MESH_TRACE_BINDING`). The scene stage's group is 0, the reflection group 1. */
