@@ -16,6 +16,10 @@ page's value holds over the quality preset; a write applies next frame.
 
 A patch past either capacity is lost for the image; capacities beyond one storage buffer binding
 are scaled down. Shadow settings do nothing while `tessellation` is off or no material is displaced.
+The settings are read beneath the `displacement` module ([Modules](../modules.md)):
+`world.modules.set('displacement', false)` draws every displaced material flat whatever they say,
+the image of `tessellation: false`, and fetches none of the tessellation's code; on, the default,
+they decide.
 
 ```js
 const world = createWorld('viewer', { tessellationDicingRate: 2 })
