@@ -789,8 +789,10 @@ set (`ProgramSet`, `lighting/deferred/programSet.ts`): asked before the session'
 waits for them, so that image tessellates; after it swapped in (`compiledOrSwapped`), no frame held —
 a material that starts displacing, the module or the setting turned on —, the word off and the
 displaced clusters drawn flat, the velocity's flat program swapped in too, until the whole set
-landed, its landing drawing the view again once (`programLanded`). The shadow maps' chain swaps its
-programs in the same way, its casters flat meanwhile. The stop gives back at once, through the open session
+landed, its landing drawing the view again once (`programLanded`). The shadow maps' chain's
+programs are in that set where a kind of light casts tessellated shadows and the maps hold a raster
+context (`tessellationShadowPrograms`); a context made later swaps its chain in on its own, its
+casters flat meanwhile. The stop gives back at once, through the open session
 (`Engine.releasePassSlot`, the code's `release`), every view's instance — the drawn one's, the main
 one's and those drawn beside it, by their share of the visibility group —, retired with the image
 that may still name it (`GpuRaster.releaseTessellation`), the shadow maps' chain forgetting the

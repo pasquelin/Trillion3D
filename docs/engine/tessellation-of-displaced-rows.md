@@ -16,7 +16,8 @@ shadow maps their chain as it loads. Every reader of the image's tessellation re
 image (`tessellationWanted`, `visibility/tessellation/wanted.ts`), written at the frame's entry
 (`followTessellationReady`, `ready.ts`): the module runs, the setting is on, a surface is displaced
 and the code arrived (`tessellationDrawable`), and every program the image binds of the
-tessellation — the kernels, the displaced shading variants, the velocity's displaced program — is
+tessellation — the kernels, the displaced shading variants, the shadow maps' chain, the velocity's
+displaced program — is
 compiled; before a session's first image they are asked, the image waiting for them, after it
 swapped in as one set, no frame held, their landing drawing the view again once. Otherwise — the
 module off, its code on its way or its programs compiling — displaced rows are drawn flat by the
