@@ -3,15 +3,15 @@
 // answers where it hits, where it leaves the scene and where the trace stopped short.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import type { Vec3 } from '../../../../math/src/vector/vectorTuple.ts'
-import { MISS, type Hit } from '../rays/sceneTrace/sceneTraceHit.fixture.ts'
-import type { ProbeRayModule } from './probeRay.fixture.ts'
-import { CACHE_TRACED_HIT, CACHE_TRACED_SCENE } from '../../modules/bounce/cache/cacheBindings.ts'
-import { cacheTracedProgramOf } from '../../modules/bounce/cache/cacheTraceWgsl.ts'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
+import type { Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
+import { MISS, type Hit } from '../../../lighting/rays/sceneTrace/sceneTraceHit.fixture.ts'
+import type { ProbeRayModule } from '../../../lighting/bounce/probeRay.fixture.ts'
+import { CACHE_TRACED_HIT, CACHE_TRACED_SCENE } from './cacheBindings.ts'
+import { cacheTracedProgramOf } from './cacheTraceWgsl.ts'
 import { probeRayTracedWgsl } from './probeRayTracedWgsl.ts'
-import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
+import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 const CACHE_TRACED_PROGRAM = cacheTracedProgramOf(WORD_LIGHT_FORMAT)
 
 /** `probeRay` from the world point [11, 2, 3] along +x over `[0.3, 20]` metres, the eye at [10, 0, 0], where the trace answers `hit`

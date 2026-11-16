@@ -2,15 +2,15 @@ import {
   NO_SCENE_MASKS,
   sceneMaskKey,
   type SceneMaskPrograms,
-} from '../rays/sceneTrace/sceneMaskPrograms.ts'
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { sceneMaskWgsl } from '../rays/sceneTrace/sceneMaskWgsl.ts'
-import { sceneTraceWgsl } from '../rays/sceneTrace/sceneTraceWgsl.ts'
-import { CACHE_LIT_MARKING_WGSL } from '../../modules/bounce/cache/cacheLitMark.ts'
-import type { SurfaceHitBindings } from '../surfaceCache/hitWgsl.ts'
-import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
-import { PROBE_RAY_WGSL } from './probeRayWgsl.ts'
-import { tracedHitLightWgsl } from './tracedHitWgsl.ts'
+} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { sceneMaskWgsl } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
+import { sceneTraceWgsl } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
+import { CACHE_LIT_MARKING_WGSL } from './cacheLitMark.ts'
+import type { SurfaceHitBindings } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
+import { PROBE_RAY_WGSL } from '../../../lighting/bounce/probeRayWgsl.ts'
+import { tracedHitLightWgsl } from '../../../lighting/bounce/tracedHitWgsl.ts'
 
 /** What a hit brings back: the light of its cards, or, where it is marked for the hit lighting's passes, its mark. */
 const hitAnswer = (hitLit: boolean) =>
