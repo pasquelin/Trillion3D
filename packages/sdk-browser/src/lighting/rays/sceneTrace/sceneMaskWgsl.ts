@@ -28,11 +28,7 @@ import {
 } from '../../../materials/virtual/wgsl.ts'
 import { graphFrameEntry } from '../../../visibility/shader/graphFrameWgsl.ts'
 import { maskGraphWgsl, maskReadsCopyWgsl } from '../../../visibility/shader/maskGraphWgsl.ts'
-import {
-  TRACED_MASK_FLAGS,
-  TRACED_MASK_SET_SHIFT,
-  TRACED_MATERIAL_AT,
-} from './materialWords.ts'
+import { TRACED_MASK_FLAGS, TRACED_MASK_SET_SHIFT, TRACED_MATERIAL_AT } from './materialWords.ts'
 import { CORNER_WORD } from './sceneHitCornersWgsl.ts'
 import { SCENE_COPY_WGSL } from './sceneCopyWgsl.ts'
 import { NO_SCENE_MASKS, sceneMaskKey, type SceneMaskPrograms } from './sceneMaskPrograms.ts'
