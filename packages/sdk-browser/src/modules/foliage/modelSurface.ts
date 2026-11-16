@@ -229,13 +229,14 @@ async function readHeld(model: Model, signal: AbortSignal) {
   }
 }
 
-/** `model`'s record let go of, the last of its placements destroyed (`LoadedModel`): a read of its
- *  surface on its way stops — no tree more is built, no file more fetched — and rejects by name
- *  (`MODEL_SURFACE`); the surface held goes, read again by the next ask. */
-export function releaseSurface(model: Model) {
+/** `model`'s record let go of, the last of its placements destroyed (`LoadedModel`) or its world's
+ *  foliage module stopped: a read of its surface on its way stops — no tree more is built, no file
+ *  more fetched — and rejects with `reason`, by default the destroyed placements' (`MODEL_SURFACE`);
+ *  the surface held goes, read again by the next ask. */
+export function releaseSurface(model: Model, reason?: Error) {
   const { record } = model
   const why = 'its every placement was destroyed before its surface was read'
-  reading.get(record)?.abort.abort(refused(model, why))
+  reading.get(record)?.abort.abort(reason ?? refused(model, why))
   reading.delete(record)
   held.delete(record)
 }

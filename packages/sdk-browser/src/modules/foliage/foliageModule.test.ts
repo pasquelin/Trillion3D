@@ -25,7 +25,7 @@ import { loadedModel, meshLinks } from '../../session/world/models/models.fixtur
 import { createFoliageLife } from './life/engine.ts'
 import { foliageDrawnIn } from './world/engine.ts'
 import { refuseModuleOff } from '../../session/world/liveModuleState.ts'
-import { heldSurface } from './modelSurface.ts'
+import { heldSurface, modelSurface } from './modelSurface.ts'
 import { copiesOf } from './surfaceCopies.fixture.ts'
 import { served } from './surface.fixture.ts'
 
@@ -37,7 +37,8 @@ await families.modelCopies.load()
 function foliageWorld(t: TestContext, scene: object) {
   const settings = createWorldSettings()
   const held = new Set<LoadedModel>()
-  const life = createFoliageLife(settings, () => held, () => false)
+  const offBy = () => modules.page.state('foliage').by
+  const life = createFoliageLife(settings, () => held, () => false, offBy)
   const modules = createWorldModules({ canvas: {} as never, changed: () => {}, foliage: life })
   t.after(() => modules.dispose())
   const parts = { switches: { settings } } as unknown as WorldParts
@@ -156,4 +157,18 @@ test('switched off while a read is on its way, its stop not knowing the model ye
   world.modules.page.set('foliage', false)
   await assert.rejects(reading, { code: 'MODULE_OFF' })
   assert.equal(heldSurface(loaded), undefined, 'the surface read let go')
+})
+
+test('a read the stop cuts short is refused by the stop’s own word, naming who switched it off', async (t) => {
+  await families.modelSurface.load()
+  served(t, { delay: 5 })
+  const { loaded } = loadedModel(meshLinks(1))
+  const scene = new Object3D()
+  scene.add(loaded)
+  const world = foliageWorld(t, scene)
+  world.held.add(loaded)
+  const reading = modelSurface(loaded)
+  await new Promise((done) => setTimeout(done, 1))
+  world.modules.page.set('foliage', false)
+  await assert.rejects(reading, { code: 'MODULE_OFF', details: { module: 'foliage' } })
 })
