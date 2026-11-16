@@ -1,7 +1,8 @@
 import type { CloudMaterial } from '../../../../../sdk-core/src/modules/sky/cloudMaterial.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
 import { CLOUD_MATERIAL_FLOATS, packCloudMaterial } from './materialWgsl.ts'
-import { cloudSampler, createCloudTextures, type CloudTextures } from './textures.ts'
+import { cloudSampler, createCloudTextures } from './textures.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 
 /**
@@ -20,8 +21,8 @@ export interface CloudMaterialGpu {
   /** Makes the sampler again with `maxAnisotropy` reads at most (`textureMaxAnisotropy`) and the
    *  bindings with it; true when it moved, the bindings then a new array. */
   setAnisotropy(maxAnisotropy: number): boolean
-  /** Releases the block, the textures and the sampler's place; a generation still in flight lands
-   *  released. */
+  /** Gives back the block and every texture made, each retired with the image that may still bind
+   *  it; a texture of a generation still in flight goes as it is made. */
   dispose(): void
 }
 
@@ -40,22 +41,32 @@ export function createCloudMaterialGpu(
   const held = new Float32Array(CLOUD_MATERIAL_FLOATS)
   let written = false,
     disposed = false,
-    textures: CloudTextures | undefined,
     entries: readonly GPUBindGroupEntry[] | undefined
   const views: GPUTextureView[] = []
+  // Each texture as it is made, the material's from then on: one made once it was let go is bound
+  // by no image and goes at once.
+  const owned: GPUTexture[] = []
+  const own = (texture: GPUTexture) => void (disposed ? texture.destroy() : owned.push(texture))
   const bind = () => sequentialEntries([{ buffer: block }, ...views, sampler])
-  createCloudTextures(device).then((made) => {
-    if (disposed) return made.destroy()
-    textures = made
-    views.push(
-      made.noise.createView(),
-      made.pattern.createView(),
-      made.profile.createView(),
-      made.mask.createView(),
-      made.lightning.createView(),
-    )
-    entries = bind()
-  }, failed)
+  createCloudTextures(device, own).then(
+    (made) => {
+      if (disposed) return
+      views.push(
+        made.noise.createView(),
+        made.pattern.createView(),
+        made.profile.createView(),
+        made.mask.createView(),
+        made.lightning.createView(),
+      )
+      entries = bind()
+    },
+    (error: unknown) => {
+      // Never bound: those made go at once.
+      for (const texture of owned) texture.destroy()
+      owned.length = 0
+      failed(error)
+    },
+  )
   return {
     get entries() {
       return entries
@@ -77,8 +88,10 @@ export function createCloudMaterialGpu(
     dispose() {
       disposed = true
       entries = undefined
-      textures?.destroy()
-      block.destroy()
+      // Retired: an image still being encoded may bind them.
+      for (const texture of owned) retire(device, texture)
+      owned.length = 0
+      retire(device, block)
     },
   }
 }

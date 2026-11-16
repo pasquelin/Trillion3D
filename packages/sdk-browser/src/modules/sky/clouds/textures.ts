@@ -32,33 +32,25 @@ export const cloudSampler = (maxAnisotropy: number): GPUSamplerDescriptor => ({
   maxAnisotropy,
 })
 
-/** The five textures, made; the caller releases them with `destroy`. Where one fails (a file that does
- *  not arrive or is of another size), those already made are released and the first failure thrown. */
-export async function createCloudTextures(device: GPUDevice) {
+/** The five textures, made. Each is handed to `landed` as it is made, before the others: the
+ *  caller owns it from then on and gives it back, the textures already made included where the
+ *  material is let go while the others are still made or one failed (a file that does not arrive or
+ *  is of another size), whose first failure is thrown. */
+export async function createCloudTextures(
+  device: GPUDevice,
+  landed: (texture: GPUTexture) => void,
+) {
+  const handed = (texture: GPUTexture) => (landed(texture), texture)
   const made = await Promise.allSettled([
-    createNoiseVolume(device),
-    createLayoutPattern(device),
-    createHeightProfile(device),
-    createGlobalMask(device),
-    createLightningVolume(device),
+    createNoiseVolume(device).then(handed),
+    createLayoutPattern(device).then(handed),
+    createHeightProfile(device).then(handed),
+    createGlobalMask(device).then(handed),
+    createLightningVolume(device).then(handed),
   ])
   const textures = made.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
-  if (textures.length < made.length) {
-    for (const texture of textures) texture.destroy()
+  if (textures.length < made.length)
     throw made.find((result) => result.status === 'rejected')?.reason
-  }
   const [noise, pattern, profile, mask, lightning] = textures
-  return {
-    noise,
-    pattern,
-    profile,
-    mask,
-    lightning,
-    destroy() {
-      for (const texture of [noise, pattern, profile, mask, lightning]) texture.destroy()
-    },
-  }
+  return { noise, pattern, profile, mask, lightning }
 }
-
-/** What `createCloudTextures` made. */
-export type CloudTextures = Awaited<ReturnType<typeof createCloudTextures>>
