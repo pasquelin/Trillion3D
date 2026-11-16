@@ -6,10 +6,11 @@
 // frames at least whatever the load:
 //
 //  - the pace's rule (`packages/sdk-browser/src/frame/paceGridRule.fixture.ts`): (b) every image
-//    shown the same refreshes after its frame began, at the two whole intervals about the spacing,
-//    none shown twice, left unshown or out of order; (c) and (d) 95 % of the images a second its GPU
-//    time allows (`1000 / (gpu + 1 ms)`, the display's at most) — listed under it down to the
-//    floor, never under the floor —, no frame holding its submit past a refresh;
+//    shown the same refreshes after its frame began, every interval the same whole number of
+//    refreshes, none shown twice, left unshown or out of order; (c) and (d) 95 % of the images a
+//    second the whole cadence its GPU time allows (`hz / ceil((gpu + 1 ms) / refresh)`, the
+//    display's at most) — listed under it down to the floor, never under the floor —, no frame
+//    holding its submit past a refresh;
 //  - smooth motion: every frame steps the world by the display's time from the frame before's
 //    start to its own, a whole number of refreshes (the display's grid, `frames/frameGrid.ts`), and
 //    that is the time the display shows its image after the one before: the car's speed read from
