@@ -4,7 +4,8 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { askedComputeStage } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
+import { cloudShadowStages } from './shadow.ts'
 import { CLOUD_SHADOW_FORMAT } from './shadowLayout.ts'
 import {
   SKY_OCCLUSION_FILTER_BINDING as F,
@@ -33,17 +34,20 @@ const skyOcclusionFilterEntries = (): GPUBindGroupLayoutEntry[] => [
   computeStorageTextureEntry(F.destination, CLOUD_SHADOW_FORMAT),
 ]
 
-/** The filter's layout and pipeline, asked now, off the frame; `failed` hears a failure to
- *  compile. */
-export function createSkyOcclusionPasses(device: GPUDevice, failed: (error: unknown) => void) {
+/** The filter's layout and pipeline, compiled now, off the frame, as the shadow maps' own are
+ *  (`cloudShadowStages`: asked before the session's first image, swapped in after it, `gate` told
+ *  at its landing); `failed` hears a failure to compile. */
+export function createSkyOcclusionPasses(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  gate: LandingGate,
+) {
   const filter = device.createBindGroupLayout({ entries: skyOcclusionFilterEntries() })
-  const pipeline = askedComputeStage(
-    device,
+  const pipeline = cloudShadowStages(device, failed, gate)(
     [filter],
     SKY_OCCLUSION_FILTER_PROGRAM,
     SKY_OCCLUSION_FILTER_ENTRY,
     'Trillion3D cloud sky occlusion filter',
-    failed,
   )
   return { filter, filtering: pipeline }
 }
