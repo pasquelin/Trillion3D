@@ -10,7 +10,7 @@ import { debugColor } from '../../../diagnostic/see/debugLines.ts'
 
 /**
  * THE LINES THE GPU APPENDS, one mechanism for every view that draws what a kernel finds: the kernel appends lines (`gpuLineSink`) to a buffer of its own with one atomic count, a
- * last kernel turns the count into the arguments of an indirect draw, and the debug lines pass draws that many (`../../../hair/debugLinesPass.ts`). The host's list holds 16384 lines;
+ * last kernel turns the count into the arguments of an indirect draw, and the debug lines pass draws that many (`../../../hair/debugLines/engine.ts`). The host's list holds 16384 lines;
  * this one `GPU_LINE_CAPACITY` unless the view asks for more, and no line is written, nor read back, while no view that draws is shown.
  */
 
