@@ -1,4 +1,4 @@
-// The march takes at most the iterations it is given, on every ray: 10⁵ mirror rays of generated floors seen at 0.5° to 89° from
+// The march takes at most the iterations it is given (`reflectionScreenSteps`), on every ray: 10⁵ mirror rays of generated floors seen at 0.5° to 89° from
 // their plane, flat and under waves, before a wall, the shipped WGSL run as JavaScript
 // (`scene.fixture.ts`). The mean and the 99th percentile of the cells it reads are published.
 import test from 'node:test'

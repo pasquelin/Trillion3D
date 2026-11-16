@@ -1,7 +1,13 @@
 /**
  * THE DIFF OF THE INSTANCES' BOXES (`castDiff.ts`): one thread a placement listed (`castDiffList.ts`), comparing the box and the
  * word it has now with the ones it was last seen with, and appending to the shadow changes
- * (`castChanges.ts`) the boxes whose pages are stale. A placement cached as dynamic is a box of casters already
+ * (`castChanges.ts`) the boxes whose pages are stale: a
+ * placement that moved appends the box of its previous pose, in the layer it was cached in, and the
+ * box of its new one, in the layer it is cached in now; one that began to cast, or arrived, its new
+ * box; one that stopped casting, or left, its previous; one whose cache state or far-shadow flags
+ * changed where it stands, its box once; one that arrived where it was seen cast (a row seated on another mesh is another primitive,
+ * removed and added: its previous box in the layer it was cached in, its new one in the layer it is cached in now) both, whatever
+ * its box. A placement cached as dynamic is a box of casters already
  * moving (sign `-1`): the static layer never held it; so is one that deforms. Beside the sign, a box
  * carries the placement's offset facts (it wears an offset that invalidates its shadows, one that
  * always evaluates, and the square of the distance past which its object stops evaluating it), from
@@ -26,7 +32,11 @@
  *   castChanges array<atomic>   the list (`castChanges.ts`)
  *   diff        uniform         whether this diff only remembers, the views, whether any placement arrived
  *   ranks       array<u32>      the placements the walk lists, increasing, each once
- **/
+ *
+ * A box is the placement's oriented box: its centre and three half axes, rounded to single precision and widened
+ * by `BOX_SLACK` of their magnitudes, so that no rounding leaves a page out; one that bounds nothing finite is the box
+ * holding the world (`UNBOUNDED_EXTENT`), as the CPU's boxes are (`../../../modules/shadows/pagedShadow/invalidation/castBoxes.ts`).
+ */
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
@@ -314,7 +324,7 @@ fn worldDigest(r:u32)->vec2u{
  }
  if(staleSwept&&sweptBeyond(swept,cur)){emitTrail(swept,roots.word,roots.disableSq);}
 }
-/** The instances' cache state per view, one thread a placement (
+/** The instances' cache state per view, one thread a placement:
  *  one word a placement: bits 0..15 the views it was cached as dynamic in, bits 16..31 the views
  *  that tracked it, at \`castState\` word 10). Its deforming flag is its cached-as-dynamic state in
  *  every view; a tracked placement whose state turned has its transition bit set, and one that

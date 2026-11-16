@@ -23,7 +23,7 @@ const B = SCREEN_SPACE_BINDINGS
  * averages it by groups of 2 by 2 and 4 by 4 into the chain's first two levels (alpha the sum of the weights). The second pass (reduceLower)
  * reduces the second level with the furthest depth of the pyramid into the last three. The chain is rgba16f, the alpha in the colour's fourth
  * channel (one texture and not two, as the storage textures of a stage are four) and the workgroup memory holds floats, not halves.
- * A pass reads its neighbours' results only past a barrier.
+ * A pass reads its neighbours' results only past a barrier: the reads and writes of one level overlap in the same memory.
  */
 const REDUCTION_COMMON = `
 var<workgroup> reducedColor:array<vec4f,${SCREEN_SPACE_GROUP_THREADS}>;

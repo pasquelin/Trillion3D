@@ -63,6 +63,9 @@ test('a set of roots grown writes every word again, and keeps the state', () => 
   assert.equal(held()[7], MOBILITY_MOVING)
 })
 
+// The arrays grow by doubling, and a placement added is uploaded alone into them: a growth past the room makes a buffer twice
+// as large, the growths that follow take its room in place — no buffer made, the words of the new
+// placements alone written, and the count after the sections, which every program reads them by.
 test('roots grown within the room the words hold write the new ones alone into the same buffer, and their count', () => {
   const { rt, roots, held, reach, sent, shape, upload } = twin(),
     { mobility } = rt.lights

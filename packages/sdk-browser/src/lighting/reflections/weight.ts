@@ -36,7 +36,8 @@ fn reflectionLook(light:vec3f)->vec3f{
 
 /**
  * What a lit surface keeps of the radiance it reflects (`reflectionWeighWgsl`). `reflectionWeight`
- * is the energy terms of its GGX lobe at its roughness as it is and N·V held to [0, 1], on its reflectance `f0`: `surfaceF0` of its colour and metalness, a dielectric's on a coat, the water's own,
+ * is the energy terms of its GGX lobe at its roughness as it is and N·V held to [0, 1] (`energyTerms`, in every
+ * lighting program; the table's own clamp is the only floor), on its reflectance `f0`: `surfaceF0` of its colour and metalness, a dielectric's on a coat, the water's own,
  * and its grazing value `f90`, by the rule of the pass (`reflectionF90`): the green channel's for the opaque composite (`envBrdfF90`), the greatest
  * channel's for the forward fragments and the sky's own light (`slabF90`).
  * `Reflected` is what its lobes reflect, the radiance of each: the base lobe's and, where the surface
@@ -260,6 +261,8 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
    * light it stands for, `reflectionWeight`); what the screen and the trace of the scene answered, hits of the
    * scene and not the sky, is left as it is. Both go under the occlusion of the material and the screen (`ambientSpecularOcclusion`).
    * The tints are added after the look and the weight of the lights: they stand for light the weight has already been applied to.
+   * The coat's rough share is the same, under the coat's own pair (`coatSpecular`, `coatAdd`): the coat's sky light is gathered with the coat's reflection
+   * direction and roughness, so its sky occlusion and tint are another pair than the base lobe's, the tint weighed by the coat's share of the layers (one minus `coatLayerKeep`).
    */
   const resolvedReflectionOccludedWgsl = wgslBlock(
     `resolvedReflectionOccludedWgsl(${local.name})`,

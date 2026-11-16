@@ -1,3 +1,7 @@
+// A light's sharpening of its classic shadow (`SceneLight.shadowSharpen`) in order: the filtered visibility sharpened,
+// then squared by the over-blur correction, then
+// a sun's cascades blended and faded — the shipped chain of every kind run in JavaScript (`shaderRun`), its map reads stubbed to a
+// filter that lets 0.6 of the light through.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'

@@ -1,5 +1,6 @@
 /**
  * THE DEPTH BIASES OF A CLASSIC SHADOW, in the distance they come to (`classicTraceWgsl.ts` computes the closed forms; this file computes each both ways, so that a test says they are one).
+ * The biases are given in the depth range of each map — the cascade's, the spot's, the point light's cube — and the shadow's depth is normalised by it.
  * All lengths are centimetres.
  */
 
@@ -10,6 +11,7 @@ export interface BiasLight {
   readonly userSlope: number
 }
 
+/** The half of a cascade's depth range kept at least, either way from the light's plane. */
 const CASCADE_RANGE_FLOOR = 5000
 /** The nearest depth of a spot's or a point light's map. */
 const LOCAL_NEAR = 0.1
@@ -25,6 +27,7 @@ export const biasSlope = (nol: number, maxSlope: number) =>
     maxSlope,
   )
 
+/** A cascade's biases through the normalised depth range. */
 export function cascadeBiasThroughRange(
   radius: number,
   resolution: number,
@@ -109,6 +112,7 @@ export function pointBiasInDepth(
   return (depth + (1 - nol) * slope) / z
 }
 
+/** How far toward the light the point light's receiver is moved: the depth of the receiver plus its bias, brought back to a distance by bisection. */
 export function pointShiftThroughDepth(z: number, radius: number, bias: number) {
   const target = pointFaceDepth(z, radius) + bias
   let near = LOCAL_NEAR

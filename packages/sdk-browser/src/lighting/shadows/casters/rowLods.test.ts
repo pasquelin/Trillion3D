@@ -1,4 +1,7 @@
-// A still scene pays no thread; a memory made anew walks every
+// The diff of the instances' boxes (`castDiff.ts`) is asked when the event it follows may
+// have happened — a placement's world was written, its word was written, the roots grew — and never otherwise; the
+// first diff of a memory made anew only remembers; what it followed is remembered when it is
+// encoded, and not before its kernel is compiled. A still scene pays no thread; a memory made anew walks every
 // placement, a frame after it the placements its lists name (`castDiffList.ts`). And what it names: the box a placement leaves in the layer it was cached
 // in, the box it enters in the layer it is cached in now (`castDiffWgsl.ts`, run in JavaScript).
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
