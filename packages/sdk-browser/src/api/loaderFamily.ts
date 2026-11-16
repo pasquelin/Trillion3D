@@ -13,11 +13,11 @@ const rawBitmap = (url: string) => fetchDecoded(url, undefined)
  * a picture is decoded by the engine's one decoder: the pixels the file stores, neither
  * colour-converted nor premultiplied, as every image the engine samples.
  *
- * A picture file's first row is its top, as glTF and Unreal read an image. A glTF's coordinates
- * run down from that row (v = 0 at the top), and the scene importer reads its pictures as they
- * are; a page's geometry runs its coordinates up (`geometry.*`: v = 1 at the top), so every
- * picture these loaders make — colour or data — is read turned (`flipY`): a normal map loaded
- * beside its colour map lies on the same coordinates as it.
+ * A picture file's first row is its top. A glTF's coordinates run down from that row (v = 0 at
+ * the top), and the scene importer reads its pictures as they are; a page's geometry runs its
+ * coordinates up (`geometry.*`: v = 1 at the top), so every picture these loaders make — colour
+ * or data — is read turned (`flipY`): a normal map loaded beside its colour map lies on the
+ * same coordinates as it.
  */
 export const loader = {
   /**
@@ -62,9 +62,9 @@ export const loader = {
     return (await families.pageAudio.load()).decodeSound(bytes)
   },
   /**
-   * Reads an IES photometric file (IESNA LM-63) into a light profile any point or spot light wears (`light.iesProfile = profile`), as
-   * Unreal's IES Texture: read by the rules the compiler reads a scene's profiles with, the reader fetched by the first file. A file
-   * the reader refuses is refused by name (`INVALID_SCENE_LIGHT`).
+   * Reads an IES photometric file (IESNA LM-63) into a light profile any point or spot light wears (`light.iesProfile = profile`):
+   * read by the rules the compiler reads a scene's profiles with, the reader fetched by the first file. A file the reader refuses is
+   * refused by name (`INVALID_SCENE_LIGHT`).
    * @param source - Where the file is, or its bytes.
    * @example spot.iesProfile = await loader.lightProfile('/lamps/downlight.ies');
    */

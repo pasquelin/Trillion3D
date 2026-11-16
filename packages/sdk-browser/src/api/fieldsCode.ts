@@ -4,9 +4,7 @@
  * bounds, printed from their declarations and rules, and an object's defaults by kind — and the
  * checks a write by name passes before the write a page's code makes, at the call: an object's (a
  * material, a light, a mesh, an effect pass), a world's members' (`world.clock`, `world.listener`),
- * its settings, its running physics', a partitioned model's grid's and a page's streaming
- * source's. As Unreal keeps a property's editor metadata out of a shipping build: a page that names
- * no field never downloads it.
+ * its settings, its running physics', a partitioned model's grid's and a page's streaming source's.
  */
 import { refusal } from '../../../sdk-core/src/contracts/nameMatch.ts'
 import { FIELD_OWNER_CLASSES } from '../../../sdk-core/src/world/fields/fieldOwners.ts'

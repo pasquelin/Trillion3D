@@ -16,9 +16,8 @@ import { families } from '../session/host/families.ts'
  *  and their curves, whose code — the cinematics family — is fetched by the first of them. */
 export interface SequenceCalls {
   /**
-   * A sequence played under `root` (Unreal's Level Sequence and its player): its tracks compiled
-   * against the objects they write, its head at its start, paused. Once it plays, the frames of the
-   * world whose scene holds `root` move it.
+   * A sequence played under `root`: its tracks compiled against the objects they write, its head at
+   * its start, paused. Once it plays, the frames of the world whose scene holds `root` move it.
    * @param root - The node, under a world's scene, whose world moves it; `world.scene` mostly.
    * @param spec - Its playback range and settings, and its tracks.
    * @returns The sequence.
@@ -35,16 +34,16 @@ export interface SequenceCalls {
   curve(spec: CurveSpec): Promise<SequenceCurve>
 }
 
-/** A perspective camera with a lens and a film (`camera.cine`), Unreal's Film Camera: its class,
- *  fetched with the cinematics family, never held by the core. */
+/** A perspective camera with a lens and a film (`camera.cine`): its class, fetched with the
+ *  cinematics family, never held by the core. */
 export type FilmCamera = FilmCameraClass
 
 /** What the page's `camera` family adds: a camera with a lens, fetched with the cinematics family. */
 export interface CineCalls {
   /**
-   * A perspective camera with a lens and a film (Unreal's Film Camera): its focal length, aperture,
-   * focus, filmback and lens limits carried by the camera, animatable, its field of view the film's
-   * height through the lens, its depth of field pass, when given, handed the lens.
+   * A perspective camera with a lens and a film: its focal length, aperture, focus, filmback and
+   * lens limits carried by the camera, animatable, its field of view the film's height through the
+   * lens, its depth of field pass, when given, handed the lens.
    * @param options - The lens fields, the focus method, the pass, the near and far planes.
    * @returns The camera.
    * @throws TypeError naming a field out of its range.

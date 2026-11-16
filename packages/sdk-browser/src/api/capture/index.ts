@@ -62,11 +62,7 @@ export const capture = {
     return page.convertToBlob({ type: p.type ?? 'image/png' })
   },
   /**
-   * An image of a compiled model alone, taken in the world that holds it without changing its view,
-   * as the reference's thumbnail of a mesh: its box's sphere framed by a camera of its own — a field
-   * of 30°, from the reference's thumbnail orbit or along `direction` —, lit as the world lights it,
-   * every other object left out of it and of its shadows, top row first. Its code is a family of
-   * its own (`modelCapture`), fetched by the first call.
+   * Its code is a family of its own (`modelCapture`), fetched by the first call.
    * @param world - The world that holds the model.
    * @param model - The model, shown in the world (a camera's `hidden` list keeps it out of the view).
    * @param options - The width and height (256 a side) and the way the camera looks.

@@ -13,11 +13,10 @@ import type { LoadedModel } from '../session/world/models/loadedModel.ts'
 import type { WorldParts } from '../session/world/worldParts.ts'
 
 /**
- * A streaming source of the page's own (`WorldGrid.addSource`), the reference's streaming
- * source component on a node: the cells of every partitioned model stream around it, beside the
- * camera. Each member is read at the next frame, checked by the rule `addSource` checks it by — the
- * same `TypeError` naming it —; `null` gives it back its default. Its code is the partition
- * family's (`../modules/worldGrid/partitionCode.ts`).
+ * A streaming source of the page's own (`WorldGrid.addSource`): the cells of every partitioned
+ * model stream around it, beside the camera. Each member is read at the next frame, checked by the
+ * rule `addSource` checks it by — the same `TypeError` naming it —; `null` gives it back its
+ * default. Its code is the partition family's (`../modules/worldGrid/partitionCode.ts`).
  */
 export interface PartitionSource {
   /** Always `true`: tells a source apart from any other object (`Fields.partitionSource`). */
@@ -58,12 +57,7 @@ export interface PartitionSource {
 export interface StreamingGrid {
   /** Always `true`: tells a grid apart from any other object (`Fields.partitionGrid`). */
   readonly isStreamingGrid: true
-  /** Its name, what a source targets it by (`targetGrids`), told apart without regard to case: a
-   *  main grid's the job's (`partitionGrids`; a first that names none, `MainPartition` under
-   *  `hashSet`, `MainGrid` under `spatialHash`); an HLOD grid's, under `hashSet`, its main grid's
-   *  and its first layer's (`main:layer`), under `spatialHash` `HLOD<level>_<cell side>m_<loading
-   *  range>m`, a fraction of a metre printed — the reference's runtime grid names. `null` for a
-   *  model compiled before grids were named: no source's list names it. */
+  /** `null` for a model compiled before grids were named: no source's list names it. */
   readonly name: string | null
   /** Its rank among the model's grids: the main grids first, in the order the job lists them
    *  (`partitionGrids`), then the HLOD grids. */
@@ -84,23 +78,19 @@ export interface StreamingGrid {
 }
 
 /**
- * A world's partition (`world.partition()`): what the reference's world grid subsystem gives a
- * game over the partitioned models a world draws — streaming sources beside the camera, each
- * grid's loading range at run time, each cell's state changes, and whether the streaming is
- * complete. The camera stays a source while `worldStreamingCameraSource` is on, as the reference's
- * player controller is by default; off, the cells stream around the page's sources alone. It is the
- * world grid module's (`world.modules`, `'worldGrid'`, on by default): switched off, its
- * sources, its grids' ranges and its cells' listeners are let go — the camera streams the cells by
- * the compiled ranges, as for a page that never asked —, and `addSource`, `grids`, a grid's
- * `loadingRange` moved, `isStreamingComplete` and `onCell` are refused (`MODULE_OFF`) until it is
- * back on; back on, nothing comes back by itself: the page adds its sources again.
+ * The camera stays a source while `worldStreamingCameraSource` is on; off, the cells stream around
+ * the page's sources alone. It is the world grid module's (`world.modules`, `'worldGrid'`, on by
+ * default): switched off, its sources, its grids' ranges and its cells' listeners are let go — the
+ * camera streams the cells by the compiled ranges, as for a page that never asked —, and
+ * `addSource`, `grids`, a grid's `loadingRange` moved, `isStreamingComplete` and `onCell` are
+ * refused (`MODULE_OFF`) until it is back on; back on, nothing comes back by itself: the page adds
+ * its sources again.
  */
 export interface WorldGrid {
   /**
-   * Adds a streaming source (the reference's streaming source component, registered): the cells
-   * of every partitioned model stream around its node from the next frame — a cell is wished while
-   * any source wishes it —, its node read at each frame the world draws. A write of a member that
-   * changes nothing asks nothing.
+   * Adds a streaming source: the cells of every partitioned model stream around its node from the
+   * next frame — a cell is wished while any source wishes it —, its node read at each frame the
+   * world draws. A write of a member that changes nothing asks nothing.
    * @throws TypeError naming an option it takes none of, or a value out of what one takes.
    * @example const avatarSource = partition.addSource({ object: avatar, priority: 64 })
    */
@@ -118,14 +108,13 @@ export interface WorldGrid {
    */
   grids(model: LoadedModel): readonly StreamingGrid[]
   /**
-   * Whether the session that draws streamed what `sources` wish — every source, the camera's
-   * among them, when none are given —, as its last frame left it: every cell they reach in the
-   * state they ask (shown, or placed where they ask only to load), no page of the cell index
-   * waiting within their reach (the reference's `IsStreamingCompleted`). A source added, written
-   * or moved off since waits for a frame; one disabled or not this world's waits for nothing. With
-   * `worldStreamingLocationQuantization` 0, a camera moved at each tick before the call is never
-   * complete until it stands.
-   * With no session drawing, false while a partitioned model waits for one.
+   * Whether the session that draws streamed what `sources` wish — every source, the camera's among
+   * them, when none are given —, as its last frame left it: every cell they reach in the state
+   * they ask (shown, or placed where they ask only to load), no page of the cell index waiting
+   * within their reach. A source added, written or moved off since waits for a frame; one disabled
+   * or not this world's waits for nothing. With `worldStreamingLocationQuantization` 0, a camera
+   * moved at each tick before the call is never complete until it stands. With no session drawing,
+   * false while a partitioned model waits for one.
    * @example if (partition.isStreamingComplete([avatarSource])) teleport(avatar)
    */
   isStreamingComplete(sources?: readonly PartitionSource[]): boolean

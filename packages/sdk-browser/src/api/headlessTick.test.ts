@@ -1,9 +1,8 @@
-// A headless world's `render()` is its tick, as Unreal's test world is ticked by hand
-//: it lives one frame at once — its clock, its clips, its hooks
-// before and after — and draws nothing. Frame by frame, it lives what a world that draws lives: the
-// same hooks in the same order, the same deltas and times on a fixed time step, the same clip
-// advanced, as a normal world on the mock device draws them. Its controller steps as a world that
-// draws steps it: by its own loop, never by `render()` where its page leads it (`interactive: false`).
+// A headless world's `render()` is its tick: it lives one frame at once — its clock, its clips, its
+//hooks before and after — and draws nothing. Frame by frame, it lives what a world that draws lives:
+//the same hooks in the same order, the same deltas and times on a fixed time step, the same clip
+//advanced, as a normal world on the mock device draws them. Its controller steps as a world that draws
+//steps it: by its own loop, never by `render()` where its page leads it (`interactive: false`).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { animation } from '../../../sdk-core/src/world/animation/engine.ts'

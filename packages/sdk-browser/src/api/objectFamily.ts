@@ -18,11 +18,10 @@ export type {
  *  fetched by the first of them (`splineMesh`). */
 export interface SplineCalls {
   /**
-   * A mesh laid along a curve, Unreal's landscape spline meshes: copies of `source` bent along each
-   * segment between two control points — a road, a bank, a fence —, widened, banked and stretched
-   * as the points say, each segment a mesh drawn and met by rays as any, and a static body of its
-   * triangles. Baked on the CPU: a still spline costs nothing a frame; an edit bakes again only the
-   * segments it changes.
+   * A mesh laid along a curve: copies of `source` bent along each segment between two control
+   * points — a road, a bank, a fence —, widened, banked and stretched as the points say, each
+   * segment a mesh drawn and met by rays as any, and a static body of its triangles. Baked on the
+   * CPU: a still spline costs nothing a frame; an edit bakes again only the segments it changes.
    * @param source - The mesh laid, wearing a page's material: its geometry bent, its material and
    *   fields worn by every segment; a compiled model's geometry is laid as `object.mesh(geometry,
    *   material)`, its vertices fetched first.
