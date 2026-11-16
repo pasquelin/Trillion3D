@@ -272,13 +272,20 @@ export const inputGroupEntries = (
 export const inputDeps = (inputs: ScreenSpaceInputs, color: GPUTextureView) =>
   inputDepsInto([], inputs, color)
 
-/** `inputDeps` written over `out`, emptied first — a list its caller holds from image to image —, and returned. */
+/** `inputDeps` written over `out` in place, cut to its count — a list its caller holds from image to
+ *  image: emptied by `length = 0`, it gave its store back and the next write made one —, and returned. */
 export function inputDepsInto(out: unknown[], inputs: ScreenSpaceInputs, color: GPUTextureView) {
-  out.length = 0
-  out.push(inputs.view)
+  let n = 0
+  out[n++] = inputs.view
   const { resources } = inputs.depth
-  for (let at = 0; at < resources.length; at++) out.push(resources[at])
-  out.push(inputs.normals, inputs.flags, inputs.lobes, inputs.vectors, inputs.sampler, color)
+  for (let at = 0; at < resources.length; at++) out[n++] = resources[at]
+  out[n++] = inputs.normals
+  out[n++] = inputs.flags
+  out[n++] = inputs.lobes
+  out[n++] = inputs.vectors
+  out[n++] = inputs.sampler
+  out[n++] = color
+  if (out.length !== n) out.length = n
   return out
 }
 
