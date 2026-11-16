@@ -1186,20 +1186,22 @@ const newState = (k: Kit): SampledKitState => ({
   },
 })
 
-/** The view's groups over the family, made again (the old ones let go) when the family changed. */
+/** The view's groups over the family, made again (the old ones let go) when the family changed. It
+ *  holds no closure: one capturing its arguments made the call's scope at each image, the groups
+ *  standing or not. */
 function samplingGroupsOf(k: Kit, state: SampledKitState, family: SamplingFamily): SamplingGroups {
   if (state.sampling?.family === family) return state.sampling
   releaseSamplingGroups(state)
-  const groupsOf = (layouts: Map<TileClass, GPUBindGroupLayout>) =>
-    new Map(
-      [...layouts].map(([tileClass, layout]) => [tileClass, createPassGroup(k.device, layout)]),
-    )
   return (state.sampling = {
     family,
-    sample: groupsOf(family.layouts),
-    shade: groupsOf(family.shadingLayouts),
+    sample: classGroupsOf(k.device, family.layouts),
+    shade: classGroupsOf(k.device, family.shadingLayouts),
   })
 }
+
+/** A group a tile class over its layout of `layouts`. */
+const classGroupsOf = (device: GPUDevice, layouts: Map<TileClass, GPUBindGroupLayout>) =>
+  new Map([...layouts].map(([tileClass, layout]) => [tileClass, createPassGroup(device, layout)]))
 
 function releaseSamplingGroups({ sampling }: SampledKitState) {
   sampling?.sample.forEach((group) => group.release())
@@ -1611,9 +1613,15 @@ function bindsOf(c: EncodeContext): Binds {
   }
 }
 
-/** The view's context of `state`, made at its first image: the record the image writes over (`encodeImage`). */
+/** The view's context of `state`, made at its first image: the record the image writes over (`encodeImage`). The record
+ *  is made apart (`newContext`): its dispatch closure captures it, and a call holding that closure made its scope at each
+ *  image, the record standing or not. */
 function contextOf(k: Kit, state: SampledKitState) {
-  if (state.context) return state.context
+  return (state.context ??= newContext(k, state))
+}
+
+/** The record of `contextOf`, made once a view. */
+function newContext(k: Kit, state: SampledKitState) {
   const none = undefined as never
   const c: EncodeContext = {
     device: k.device,
@@ -1654,7 +1662,7 @@ function contextOf(k: Kit, state: SampledKitState) {
     b: none,
   }
   ;(c as { b: EncodeContext['b'] }).b = bindsOf(c)
-  return (state.context = c)
+  return c
 }
 
 /** What the image's context names of it let go, once its passes are encoded: no record of the view names the image's inputs, pass and
