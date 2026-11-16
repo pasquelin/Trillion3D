@@ -10,6 +10,20 @@ test('the sections: all, 1 or a list holding clusters show the table; none, basi
     assert.equal(showsClusterStats(off), false, off)
 })
 
+test('the sections are read without making a string', () => {
+  const { split, trim, toLowerCase } = String.prototype
+  const refuse = () => {
+    throw new Error('a string made')
+  }
+  Object.assign(String.prototype, { split: refuse, trim: refuse, toLowerCase: refuse })
+  try {
+    assert.equal(showsClusterStats('basic'), false)
+    assert.equal(showsClusterStats('Pages, CLUSTERS'), true)
+  } finally {
+    Object.assign(String.prototype, { split, trim, toLowerCase })
+  }
+})
+
 test('a map’s clusters are its hardware and software raster’s, summed', () => {
   const words = new Uint32Array([9, 9, 1, 2, 0, 0, 5, 7])
   assert.deepEqual(mapClusterCounts(words, 3), [3, 0, 12])
