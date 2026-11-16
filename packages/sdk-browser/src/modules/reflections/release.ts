@@ -54,7 +54,5 @@ export function releaseReflections(rt: WebgpuPagesRuntime) {
   forgetRefusedKernels(rt.vis)
   // The store lends its grid to the reflections alone once the bounce is off: theirs to give back.
   const lent = bounceRuns(rt.context) ? undefined : rt.bounce.screen
-  return releaseEveryView(rt, (share) =>
-    releaseView(rt.gpu.device, share as WebgpuView['gpu'], lent),
-  )
+  return releaseEveryView(rt, (gpu) => releaseView(rt.gpu.device, gpu, lent))
 }

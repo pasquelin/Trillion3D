@@ -83,8 +83,7 @@ export function releaseBounce(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
   const grid = rt.bounce.screen?.meshes.grid
   let gridCulled = false
-  const views = releaseEveryView(rt, (share) => {
-    const gpu = share as WebgpuView['gpu']
+  const views = releaseEveryView(rt, (gpu) => {
     gridCulled ||= !!grid?.view && gpu.reflection?.traced.meshes.grid === grid
     return releaseView(device, gpu)
   })

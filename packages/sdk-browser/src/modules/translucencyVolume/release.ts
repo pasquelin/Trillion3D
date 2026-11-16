@@ -5,7 +5,7 @@
 // volume the blends bind, the view's words on it — stays; the programs on the session's handle of
 // the device stay with it, found made by the next volume that asks them.
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
+import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { holdVolumeMarks } from '../../blend/radianceMark.ts'
 import { disposeTranslucencyVolume } from '../../lighting/translucency/read.ts'
 import { releaseTranslucencyVolumeSpheres } from './debugSpheres.ts'
@@ -18,9 +18,7 @@ import { releaseTranslucencyVolumeSpheres } from './debugSpheres.ts'
  *  image after is then drawn again. */
 export function releaseTranslucencyVolume(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
-  const held = releaseEveryView(rt, (share) =>
-    disposeTranslucencyVolume(share as WebgpuView['gpu'], device),
-  )
+  const held = releaseEveryView(rt, (gpu) => disposeTranslucencyVolume(gpu, device))
   const spheres = releaseTranslucencyVolumeSpheres(rt, device)
   if (device) holdVolumeMarks(rt, device, undefined)
   return held || spheres
