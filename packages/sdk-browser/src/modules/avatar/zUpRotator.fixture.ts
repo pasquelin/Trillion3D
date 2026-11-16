@@ -30,7 +30,7 @@ function zUpQuaternion([pitch, yaw, roll]: Rotator): Quat {
   ]
 }
 
-/** `current` turned toward `target` by the fraction `speed × delta` (all of it with no speed, or once within 1e-4), the shorter way. */
+/** A z-up quaternion as a rotator in degrees: pitch, yaw, roll. */
 export function rotatorOfZUp([x, y, z, w]: Quat): Rotator {
   const test = z * x - w * y
   const yawY = 2 * (w * z + x * y),
