@@ -7,7 +7,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
   translucentCastersOf,
-  wearsTranslucent,
+  translucentNodesOf,
 } from '../../lighting/shadows/perObject/translucentCasters.ts'
 import { castingScene, setup } from '../../blend/objectShadow/objectShadowPublish.fixture.ts'
 import { releaseShadows } from './life.ts'
@@ -23,8 +23,8 @@ test("the stop lets go of the translucent casters' nodes; the next read finds th
   const casters = translucentCastersOf(rt, false)
   assert.equal(casters.length, 1, 'the root that asks its shadow casts')
   const { node } = casters[0]!
-  assert.equal(wearsTranslucent(rt, node), true)
+  assert.equal(translucentNodesOf(rt).has(node), true)
   releaseShadows(rt)
-  assert.equal(wearsTranslucent(rt, node), false, 'no node held')
+  assert.equal(translucentNodesOf(rt).has(node), false, 'no node held')
   assert.equal(translucentCastersOf(rt, false)[0]?.node, node, 'found again')
 })
