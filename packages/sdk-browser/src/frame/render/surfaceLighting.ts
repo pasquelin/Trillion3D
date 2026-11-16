@@ -459,9 +459,6 @@ function encodeVolumeAndScattering(
 ) {
   encodeTranslucencyVolume(rt, device, volumeRun.begin(encoder), cam)
   volumeRun.end()
-  // The view's subsurface settings read where the passes read them, their code arrived or not: the
-  // lighting reads them too.
-  followSubsurfaceSettings(rt)
   encodePoint(rt, 'beforeSky', device, encoder, cam)
 }
 
@@ -544,6 +541,9 @@ export function encodeSurfaceLighting(
     throw new Error('DEFERRED_UNAVAILABLE')
   // The camera of the image before, kept once for the histories that reproject by it (`beginCamera`).
   beginCamera(rt, cam)
+  // The view's subsurface settings read once for the image, ahead of all that reads them, their code
+  // arrived or not: the profiles' rows of the lights, the lit program's switches, the passes.
+  followSubsurfaceSettings(rt)
   // The rows standing at the surfaces the resolve wrote, before any pass reads them: the decals laid
   // over them.
   encodePoint(rt, 'writtenSurfaces', device, encoder, cam)

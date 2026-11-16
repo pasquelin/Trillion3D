@@ -48,8 +48,8 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   pass (`prepareLighting`); `underTransparents` over the lit image, the sky and the fog on it, before
   the transparents (`drawOverLit`), and `overTransparents` once they are on it; `beforeSky` over
   the lit image once the hair and the translucency volume are lit, before the sky, the fog and the
-  transparents (`encodeVolumeAndScattering`), the view's subsurface settings read ahead of it
-  whether a code arrived or not; `overImage` over the composed image, among the debug views
+  transparents (`encodeVolumeAndScattering`), the view's subsurface settings read once at the head
+  of the lit image whether a code arrived or not; `overImage` over the composed image, among the debug views
   (`encodeOverImage`), the sampled lighting's under the subsurface scattering's by the table's
   order; `markedLayers` among the transparents' layers the sun's page marking reads, their groups
   bound over the lights resolved ahead of it, before their front pass (`encodeMarkedLayers`), and

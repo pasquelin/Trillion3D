@@ -249,7 +249,7 @@ function scatteringState(rt: WebgpuPagesRuntime, reading: SubsurfaceReading) {
 
 /**
  * THE SCREEN-SPACE SUBSURFACE SCATTERING OF THE IMAGE (`encodeSubsurfaceScattering`), after the lighting and before the sky, the fog
- * and the transparents — the `beforeSky` point of the renderer's pass slots, whose site reads the view's settings first
+ * and the transparents — the `beforeSky` point of the renderer's pass slots, the view's settings read at the head of the lit image
  * (`followSubsurfaceSettings`): the lit image rewritten at the pixels of the subsurface-profile model by their scattered diffuse light.
  * 1. The tiles that hold such a pixel are found and listed (`sssMark`, `sssLists`, `sssArgsTiles`); the setup (`sssSetupMain`,
  *    `sssSetupPass`) writes their diffuse light, depth and profile at the scattering's resolution and lists the tiles by how they scatter

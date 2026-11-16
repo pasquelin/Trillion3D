@@ -36,11 +36,12 @@ reconstruction is drawn, over the whole image.
 **A module behind a pass slot.** The passes, their programs, the view's state (`subsurfaceStates`,
 kept under the view's key) and the debug views are the `subsurface` family (`subsurfaceCode.ts`),
 fetched by the first image that wants it (`subsurfaceWanted`: the module runs, the view's surfaces
-may carry the model — made or asked by the resident clusters —, the settings leave the pass on, now
-or as the view last read them). What the lighting reads stays loaded, whatever the module says: the
+may carry the model — made or asked by the resident clusters —, the settings leave the pass on). What the lighting reads stays loaded, whatever the module says: the
 lit programs' hook (`SSS_LIT_WGSL`), the profiles the materials name (`registry.ts`) and their rows
 in the light buffer (`litRows.ts`), and the view's reading of the settings and profiles
-(`viewProfiles.ts`, `WebgpuGpuState.subsurface`, read ahead of the `beforeSky` point), all in
+(`viewProfiles.ts`, `WebgpuGpuState.subsurface`: made from the session's settings, read again once
+at the head of each lit image, so the lights' rows, the lit program's switches and the passes read
+one value in the same image), all in
 `lighting/subsurfaceProfile/`. While the code is absent or the module off, the lit program is given
 no switch of the scattering (`PassSlotCode.switches`): a pixel of the model is lit as a plain
 surface, as with `subsurfaceScattering` off. The module's stop gives back every view's state, the
