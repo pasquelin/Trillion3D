@@ -83,7 +83,7 @@ import type { VsmBoundLight } from '../../../../lighting/shadows/vsm/mapViews.ts
 import type { EngineVsm } from './engineVsm.ts'
 import type { VsmProjectionSource, VsmProjectionTarget } from '../projection/projectionPass.ts'
 import type { VsmFrameScratch } from './vsmEncode.ts'
-import type { VsmThrottleState } from '../../../../lighting/shadows/vsm/throttle.ts'
+import type { VsmThrottleState } from '../throttle.ts'
 import { createProjectionLight, writeProjectionLight } from './vsmPlan.ts'
 import { createSunCascades, sunCascadesOf } from './classicSunCascades.ts'
 import {

@@ -15,7 +15,7 @@ import {
   disposeQuadRun,
   quadBackend,
 } from '../../../../frame/backend/testScenes.fixture.ts'
-import { VsmCacheManager } from '../../../../lighting/shadows/vsm/cacheManager.ts'
+import { VsmCacheManager } from '../cacheManager.ts'
 import { dropEngineVsmCache, type EngineVsm } from './engineVsm.ts'
 import { createVsmEngineStats } from '../../../../lighting/shadows/vsm/frame/vsmStats.ts'
 import { createVsmViewSettles } from '../../../../frame/backend/state/vsmSettle.ts'

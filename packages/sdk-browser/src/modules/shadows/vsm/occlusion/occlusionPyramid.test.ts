@@ -1,5 +1,5 @@
 // The occlusion pyramid of the shadow pool (`occlusionWgsl.ts`): its build, page by page, and
-// its rebuild of the pages drawn since. Split from `../../../../lighting/shadows/vsm/rasterSkips.test.ts` by subject, as the bound
+// its rebuild of the pages drawn since. Split from `../rasterSkips.test.ts` by subject, as the bound
 // on a test file's lines asks.
 
 import { mulberry32 } from '../../../../../../math/src/sequence/random.ts'

@@ -9,7 +9,7 @@ import type { ViewOriginCast } from '../../../../physics/engine.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { NO_INDEX } from '../../../../../../math/src/constants.ts'
-import type { VsmFrameLight } from '../frameSetup.ts'
+import type { VsmFrameLight } from '../../../../modules/shadows/vsm/frameSetup.ts'
 import { setViewOriginCast, viewOriginTarget } from './vsmViewOrigin.ts'
 
 type OnHit = (hit: Uint32Array) => void

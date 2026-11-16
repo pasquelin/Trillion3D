@@ -83,7 +83,7 @@ import {
   encodeVsmDescentRequests,
   vsmDescentPeakNodes,
 } from '../../../../lighting/shadows/vsm/traversal/requests.ts'
-import type { VsmThrottleState } from '../../../../lighting/shadows/vsm/throttle.ts'
+import type { VsmThrottleState } from '../throttle.ts'
 import { viewsNodeBudget } from '../../../../geometry/dag/flagSections.ts'
 import { viewWord } from '../../../../geometry/dag/viewLayout.ts'
 

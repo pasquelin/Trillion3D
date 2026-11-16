@@ -3,7 +3,7 @@ import { landedSoFar } from '../../../../lighting/surfaceCache/surfacesChanged.t
 import { clockMoves } from '../../../../materials/graph/clocks.ts'
 import { presentMask } from '../../../../gpu/core/presentClasses.ts'
 import type { CastDiffAsk } from '../../../../lighting/shadows/casters/castDiff.ts'
-import type { VsmCacheManager } from '../../../../lighting/shadows/vsm/cacheManager.ts'
+import type { VsmCacheManager } from '../cacheManager.ts'
 
 /** The numbers of the world a plan reads (`VsmWorldWatch.note`), rewritten by each: those every view
  *  reads alike, and the view's own — its view revision, then its camera. */

@@ -15,7 +15,7 @@ import type { HairNodes, HairVoxelSet, HairVoxelSettings } from '../hair/view/en
 import type {
   VsmMarkingFrontSamples,
   VsmMarkingSamples,
-} from '../../lighting/shadows/vsm/markingPass.ts'
+} from '../shadows/vsm/markingPass.ts'
 import type { Cascade } from '../translucencyVolume/engine.ts'
 import { SAMPLED_GROUP } from '../../lighting/lightSampling/layout.ts'
 import type { SampledSamples } from './sampledLights.ts'

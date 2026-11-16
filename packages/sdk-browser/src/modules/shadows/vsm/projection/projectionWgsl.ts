@@ -73,7 +73,7 @@ import { TILE_SLICE_WGSL, pixelCellWgsl, tileSliceWgsl } from '../../../../light
 import { SHADOW_SLICE_WGSL } from '../../../../lighting/direct/shadowSlice.ts'
 import { VIEW_WGSL } from '../../../../lighting/deferred/worldAtWgsl.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
-import { VSM_OVERFLOW_WGSL } from '../../../../lighting/shadows/vsm/overflowWgsl.ts'
+import { VSM_OVERFLOW_WGSL } from '../overflowWgsl.ts'
 import { ONE_PASS_MASK_WGSL, type onePassMaskFormat, VSM_SUN_MASK_FORMAT } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 
 /** The projection's groups along `pixels`. */

@@ -22,7 +22,7 @@ total is `shadowPoolBytes` (`lighting/shadows/vsm/frame/vsmStats.ts`). Rules a c
   change. A set the device refuses is undone whole and asked again only for other lights.
 - **Coarser, then finer again.** A pool the GPU budget drew short of the setting (no part of the reference) grows back to it once the room holds it, at most
   every `VSM_PRESSURE_CALM_FRAMES` (`shadow-pool-regrown`). A full pool raises a global resolution
-  bias (`VsmCacheManager.readPoolFeedback`, `vsm/cacheManager.ts`).
+  bias (`VsmCacheManager.readPoolFeedback`, `modules/shadows/vsm/cacheManager.ts`).
 - **Said, never hidden.** `shadowResolutionBias` is the pool's halvings from the one asked plus that bias, which reads
   `0` once its fall has stalled under `VSM_PRESSURE_BIAS_NONE` (a bias no level feels); above `0` the reference mode
   refuses its capture (`REFERENCE_SHADOWS_REDUCED`).

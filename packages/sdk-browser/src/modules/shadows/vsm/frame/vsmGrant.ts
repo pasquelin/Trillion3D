@@ -2,7 +2,7 @@
 // page pool — coarser shadows — when memory is short, no shadow when not even its eighth fits, and
 // never an allocation the budget refuses, which would stop every later frame (`deviceLedger.ts`).
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import type { VsmFrameLight } from '../../../../lighting/shadows/vsm/frameSetup.ts'
+import type { VsmFrameLight } from '../frameSetup.ts'
 import { VSM_PRESSURE_CALM_FRAMES } from '../../../../lighting/shadows/vsm/constants.ts'
 import { ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
 import { deviceMadeNow } from '../../../../gpu/core/errorScope.ts'
@@ -26,7 +26,7 @@ import {
 } from '../../../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
 import { vsmLayout, type VsmResourceOptions } from '../../../../lighting/shadows/vsm/layout.ts'
 import { vsmResourceBytes } from '../../../../lighting/shadows/vsm/layoutBytes.ts'
-import { vsmPoolDraw, vsmPoolFloor, vsmPoolWithin } from '../../../../lighting/shadows/vsm/poolDraw.ts'
+import { vsmPoolDraw, vsmPoolFloor, vsmPoolWithin } from '../poolDraw.ts'
 import { bytesBeside, heldListBytes } from '../../../../lighting/shadows/vsm/frame/vsmBeside.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { settleKeyOf } from '../../../../frame/backend/state/vsmSettle.ts'

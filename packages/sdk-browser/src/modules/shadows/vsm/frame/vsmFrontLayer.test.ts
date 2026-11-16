@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
-import { viewMarking } from '../../../../lighting/shadows/vsm/markingPass.ts'
+import { viewMarking } from '../markingPass.ts'
 import { marksWater } from './vsmFrontLayer.ts'
 
 const runtime = (context: object, water = true) =>

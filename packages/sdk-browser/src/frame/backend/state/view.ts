@@ -182,7 +182,7 @@ export interface WebgpuView {
    *  it holds as it was. */
   toneDrawn?: { values: ColorGradingValues; rank: number }
   /** What a cache kept per view keys it by — its suns' shadow clipmaps among them
-   *  (`../../../lighting/shadows/vsm/cacheManager.ts`): a persistent view's own; the main view and a capture, which
+   *  (`../../../modules/shadows/vsm/cacheManager.ts`): a persistent view's own; the main view and a capture, which
    *  draws from the main view's, share `''`. */
   readonly id: string
   /** What the view is to the engine (`VIEW_ROLE`), set where it is made, and its place among the

@@ -196,7 +196,7 @@ An instance is invalidated by its oriented local bounds: the
 roots pass writes the box's three half axes (`ROOT_BOX_DOUBLES`, doubles 11-15 of a root's record,
 `placement/compose/gpuComposeDerivedWgsl.ts`); the diff remembers them (`CAST_STATE_WORDS`); a
 change record is a centre, a sign, three half axes and the views it stales (`CAST_RECORD_WORDS`,
-`casters/castChanges.ts`); the stale is `vsmStaleBoxPages` (`vsm/invalidationWgsl.ts`). A page the
+`casters/castChanges.ts`); the stale is `vsmStaleBoxPages` (`modules/shadows/vsm/invalidationWgsl.ts`). A page the
 box lies behind in the previous frame's depth pyramid is not staled (`shadowCacheInvalidateUseHzb`,
 true; rect nudged `1e-8` nearer); a one-page map has its static layer staled only. `castBoxes.ts`
 writes the CPU's boxes in the same format.
@@ -348,6 +348,6 @@ A static caster writes the static slice alone
 (hardware `vsmRenderJoin`, software `vsmRenderSoftwareStatic`, or, on a device with nine storage
 buffers a stage, `vsmRenderSoftware` for both layers). Pages whose static layer was drawn or
 cleared this frame, in a seen map of a cached view, are listed (`vsmSelectMerges`) and the deeper
-layer becomes the dynamic one (`vsmMergePages`, `lighting/shadows/vsm/physicalPagesWgsl.ts`), the
+layer becomes the dynamic one (`vsmMergePages`, `modules/shadows/vsm/physicalPagesWgsl.ts`), the
 layer every reader samples. Each raster list holds
 `cutMaxVisibleClusters x shadowRasterIndirectionMultiplier` records (1.5).
