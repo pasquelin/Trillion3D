@@ -1,5 +1,4 @@
 import { DEG2RAD } from '../../../../../../math/src/constants.ts'
-import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { sameValues } from '../../../../../../math/src/matrix/matrixElements.ts'
 import { normalizeVector3OrZero } from '../../../../../../math/src/vector/vector.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
@@ -157,9 +156,10 @@ export function cascadeSuns(
     if (!fieldCascade(cascadeInput, entry.cascade)) continue
     entry.layer = k
     entry.block = count++
-    // The sun's angle, a full angle, is held to the reference's bounds before the tangent.
+    // The sun's angle, a full angle, is held between `MIN_ANGLE` and `MAX_ANGLE` before the tangent,
+    // clamped here: a number handed back from a call the optimiser leaves in place is boxed.
     entry.tanLight = Math.tan(
-      clamp(2 * (light.angularRadius ?? 0), MIN_ANGLE * DEG2RAD, MAX_ANGLE * DEG2RAD),
+      Math.min(MAX_ANGLE * DEG2RAD, Math.max(MIN_ANGLE * DEG2RAD, 2 * (light.angularRadius ?? 0))),
     )
     for (let c = 0; c < 3; c++) entry.toLight[c] = -direction[c]
     entry.traceDistance = own.distanceFieldShadowTraceDistance

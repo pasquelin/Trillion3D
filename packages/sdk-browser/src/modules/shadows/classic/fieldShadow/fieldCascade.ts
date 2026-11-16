@@ -1,4 +1,3 @@
-import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import {
   CascadeSphere,
   cascadeCount,
@@ -65,11 +64,12 @@ export function fieldCascade(
   into: Written<FieldCascade> = createFieldCascade(),
 ): FieldCascade | undefined {
   const count = cascadeCount(sun, view)
-  // The cascades' distance where there are cascades (they are, so the view allows some), else the view's near plane.
+  // The cascades' distance where there are cascades (they are, so the view allows some), else the view's near plane; the clamps
+  // worked here: a number handed back from a call the optimiser leaves in place is boxed.
   const near = count > 0 ? cascadesDistance(sun, view) : view.near
   if (!(count > 0 ? reach > near : reach > 0)) return undefined
-  const transition = sun.transitionFraction * clamp(view.transitionScale, 0, 2)
-  const fadeLength = (reach - near) * transition * clamp(farTransitionScale, 0, 1)
+  const transition = sun.transitionFraction * Math.min(2, Math.max(0, view.transitionScale))
+  const fadeLength = (reach - near) * transition * Math.min(1, Math.max(0, farTransitionScale))
   let nearFadeLength = 0
   if (count > 0) {
     cascadeRange(sun, view, count - 1, last)
