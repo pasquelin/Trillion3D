@@ -129,10 +129,11 @@ export interface CompilerLife extends ModuleLife {
   signal(): AbortSignal
 }
 
-/** What the foliage module starts and stops: the world's copies that scale with the density written
- *  again at each turn, the surfaces its models hold let go at its stop (`createFoliageLife`). The
- *  module's word is read where it is asked (`world.modules.state('foliage')`). Declared here,
- *  beside the hooks that call it, as the physics' is. */
+/** What the foliage module starts and stops: its word on the world's copies that scale with the
+ *  density, turned and those copies written again at each turn, the surfaces its models hold let go
+ *  at its stop (`createFoliageLife`); a call that needs the module reads the world's own word
+ *  (`world.modules.state('foliage')`). Declared here, beside the hooks that call it, as the
+ *  physics' is. */
 export interface FoliageLife extends ModuleLife {
   /** The copies that scale with the density drawn again at the world's density. */
   start(): void

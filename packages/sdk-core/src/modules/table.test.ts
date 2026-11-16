@@ -52,6 +52,7 @@ test('the table names each module once, requires only its own, and each module i
       'displacement',
       'virtualTextures',
       'bakedLight',
+      'foliage',
     ],
     'every module, in its order',
   )

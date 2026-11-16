@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light —, each with its
+ *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -401,6 +401,23 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/bakedLight/world/gate.js',
       'sdk-core/src/modules/bakedLight/descriptor.js',
+    ],
+  },
+  {
+    // The foliage: a compiled model's surface, its tree and file, and the queries at once over the
+    // surfaces held and the copies, fetched with the `modelSurface` family by the first
+    // `model.surface()` of a world whose foliage runs.
+    name: 'the foliage',
+    under: ['sdk-browser/src/modules/foliage/', 'sdk-core/src/modules/foliage/'],
+    // The module's price, which the core reads through its light doors (`modules/foliage/engine.ts`,
+    // `world/engine.ts`, `life/engine.ts`, `sdk-core/src/modules/foliage/engine.ts`): the checks of a
+    // query's inputs made at the call, the one reading of the module's word, its life in a world and
+    // the descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/foliage/surfaceInputs.js',
+      'sdk-browser/src/modules/foliage/world/word.js',
+      'sdk-browser/src/modules/foliage/life/life.js',
+      'sdk-core/src/modules/foliage/descriptor.js',
     ],
   },
 ]
