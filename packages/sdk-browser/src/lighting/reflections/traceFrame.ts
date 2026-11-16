@@ -87,6 +87,55 @@ function closuresOf(rt: WebgpuPagesRuntime, surfaces: ClosureInputs['surfaces'])
   return closureInputs
 }
 
+/** This image's hit lighting where it runs, over the grid `grid` it uses: the scene trace and the
+ *  compiled scene stage its rays are cast through (`hardwareReflections`), none where they are
+ *  marched through the field; `lit`, whether the hit lighting is asked and fits the device. */
+function hitLightingOf(
+  rt: WebgpuPagesRuntime,
+  staged: StagedReflections,
+  grid: readonly [number, number],
+) {
+  const { reflection, stages, depth, lightView, settings } = staged
+  const { traced } = reflection
+  const lit =
+    !!reflectionSceneRays(rt, settings) && hitLightingFits(reflection.device, settings.hit, grid)
+  const hardware = hardwareReflections(rt, traced, settings, stages.light, lit)
+  traced.inputs.rays = hardware?.rays
+  const hitRun = hitLightingRun(
+    traced,
+    settings.hit,
+    hardware?.rays,
+    stages.light,
+    lit && hardware?.rays
+      ? reflectionHitGroup(reflection, depth, lightView, skyLightReadOf(rt))
+      : undefined,
+    lightGridOf(rt.gpu, reflection.device),
+    rt.lights.store,
+    rt.run.frame,
+  )
+  // The scene stage made with the hit lighting's code while its kernels compile: the view tells it nothing is lit this image, so it meets no translucent surface and marks no hit.
+  if (lit && hardware && !hitRun) {
+    reflection.frame.hitUnlit = true
+    reflection.writeView(reflection.frame, reflection.lit.held)
+  }
+  return { lit, hardware, hitRun }
+}
+
+/** What the image's trace asked of the hit lighting's state, recorded for the one fold at the image's end (`keepReflectionGrids`). */
+function recordLitAsk(
+  ask: { set: boolean; grid: [number, number]; vertices: number },
+  lit: boolean,
+  grid: readonly [number, number],
+  vertices: number,
+) {
+  // A copy: the scratch grid is the module's, refilled by the next runtime's trace before this image's fold reads the ask.
+  ask.set = lit
+  if (!lit) return
+  ask.grid[0] = grid[0]
+  ask.grid[1] = grid[1]
+  ask.vertices = vertices
+}
+
 /** The image's reflections traced, over the view it staged (`stageReflections`) and the vectors the screen probes made of this image, into the trace's own state (`ReflectionTrace`). */
 export function traceReflections(
   rt: WebgpuPagesRuntime,
@@ -110,27 +159,7 @@ export function traceReflections(
   grid[1] = usedAxis(size[1], settings.blockY, settings.frontBlock[1])
   reconstructs[0] = settings.reconstruction
   reconstructs[1] = settings.frontReconstruction
-  const lit =
-    !!reflectionSceneRays(rt, settings) && hitLightingFits(reflection.device, settings.hit, grid)
-  const hardware = hardwareReflections(rt, traced, settings, stages.light, lit)
-  traced.inputs.rays = hardware?.rays
-  const hitRun = hitLightingRun(
-    traced,
-    settings.hit,
-    hardware?.rays,
-    stages.light,
-    lit && hardware?.rays
-      ? reflectionHitGroup(reflection, depth, lightView, skyLightReadOf(rt))
-      : undefined,
-    lightGridOf(rt.gpu, reflection.device),
-    rt.lights.store,
-    rt.run.frame,
-  )
-  // The scene stage made with the hit lighting's code while its kernels compile: the view tells it nothing is lit this image, so it meets no translucent surface and marks no hit.
-  if (lit && hardware && !hitRun) {
-    reflection.frame.hitUnlit = true
-    reflection.writeView(reflection.frame, reflection.lit.held)
-  }
+  const { lit, hardware, hitRun } = hitLightingOf(rt, staged, grid)
   // The rays count this image's alone: the counters emptied before the trace, copied after it.
   reflection.census.clear(encoder)
   // The meshes' fields stage of the opaque rays (`trace/meshes.ts`): none while the trace is off.
@@ -165,14 +194,7 @@ export function traceReflections(
   reflection.depthImage = reflection.frame.image ?? NEVER_SEEN
   reflection.census.copy(encoder, rt.run.frame)
   writes?.feedback.end(encoder, writes.cache)
-  // A copy: the scratch grid is the module's, refilled by the next runtime's trace before this image's fold reads the ask.
-  const ask = traced.litAsk
-  ask.set = !!lit
-  if (lit) {
-    ask.grid[0] = grid[0]
-    ask.grid[1] = grid[1]
-    ask.vertices = settings.hit.vertices
-  }
+  recordLitAsk(traced.litAsk, lit, grid, settings.hit.vertices)
 }
 
 /** The grids' keeping windows, folded once at the end of every image the grids live — traced, screen-marched or staged for none —, with what the image's trace asked of the hit lighting's state (`litAsk`, none where it did not run): the state and the hits' buffer of each surface are let go once a window of images has asked for less than they hold. */
