@@ -35,11 +35,12 @@ test('a slot whose graph reads the world’s time draws the view again while it 
   /** A plan of one slot, worn by `worn`. */
   const planOf = (worn: typeof pulse) =>
     ({
-      slots: [{ material: worn, x: 0, y: 0 }],
+      slots: [{ material: worn, cell: 0, x: 0, y: 0 }],
       entryOf: [1],
       table: new Float32Array(AT.side * 4),
       rows: 1,
       skipped: 0,
+      version: 0,
     }) as LightFunctionPlan
   const { device } = fakeDevice()
   const clocks = newGraphClocks()
@@ -88,4 +89,39 @@ test('a slot whose graph reads the world’s time draws the view again while it 
   view.step()
   Object.assign(rt.run, { gate: { hold: { asks: STANDING_ASKS } } })
   assert.equal(asked(), false, 'the world’s clock stands: nothing asks')
+})
+
+test('a material that left the plan is let go of: back in its cell, it is drawn anew', async () => {
+  const at: AtlasShape = { edge: 2, slot: 8, side: 16 }
+  const worn = [0.5, 1].map((level) => {
+    const graph = material.graph('lightFunction')
+    graph.output('emissive', graph.constant(level, level, level))
+    return material.lightFunction({ graph })
+  })
+  /** A plan holding `materials`, each in the cell of its rank in `worn`. */
+  const planOf = (...materials: typeof worn) =>
+    ({
+      slots: materials.map((held) => {
+        const cell = worn.indexOf(held)
+        return { material: held, cell, x: cell % 2, y: 0 }
+      }),
+      entryOf: [1, 2],
+      table: new Float32Array(at.side * 4),
+      rows: 1,
+      skipped: 0,
+      version: 0,
+    }) as LightFunctionPlan
+  const { device } = fakeDevice()
+  const atlas = createLightFunctionAtlas(device, newGraphClocks())
+  const live = { context: {}, run: {} } as unknown as WebgpuPagesRuntime
+  const image = (plan: LightFunctionPlan) =>
+    atlas.encode(device.createCommandEncoder(), plan, at, 'colour', MAPS, live)
+  for (const held of worn) atlas.ask(held, at, 'colour')
+  await landed()
+  image(planOf(...worn))
+  assert.equal(atlas.drawnAnew, 2)
+  image(planOf(worn[0]!))
+  assert.equal(atlas.drawnAnew, 2, 'the one that stays is not drawn again')
+  image(planOf(...worn))
+  assert.equal(atlas.drawnAnew, 3, 'the one back is drawn anew: nothing of it was held')
 })

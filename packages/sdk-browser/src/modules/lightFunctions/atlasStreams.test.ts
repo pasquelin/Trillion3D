@@ -23,11 +23,12 @@ test('a slot drawn while the textures stream nothing is drawn again once they st
   graph.output('emissive', graph.constant(1, 1, 1))
   const worn = material.lightFunction({ graph })
   const plan = {
-    slots: [{ material: worn, x: 0, y: 0 }],
+    slots: [{ material: worn, cell: 0, x: 0, y: 0 }],
     entryOf: [1],
     table: new Float32Array(AT.side * 4),
     rows: 1,
     skipped: 0,
+    version: 0,
   } as LightFunctionPlan
   const { device } = fakeDevice()
   const atlas = createLightFunctionAtlas(device, newGraphClocks())

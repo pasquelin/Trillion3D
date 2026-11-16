@@ -71,7 +71,7 @@ interface SlotGroups {
   entries?: readonly GPUBindGroupEntry[]
 }
 
-/** What the atlas holds: its texture, its programs, the slots it drew, the buffer of their
+/** What the atlas holds: its texture, its programs, the slots it drew by cell, the buffer of their
  *  parameters (one aligned stride a slot), whether the last image left a slot undrawn and the
  *  clocks its slots read; and what each image fills anew: the slots due, the places of the slot
  *  read, the parameters written and the groups bound. */
@@ -79,7 +79,9 @@ interface Atlas {
   readonly device: GPUDevice
   readonly texture: AtlasTexture
   readonly programs: SlotPrograms
-  readonly drawn: Map<number, Drawn>
+  /** By the cell of the grid (`AtlasSlot.cell`), none where the plan holds no material: a material keeps its cell from plan to
+   *  plan, so a slot is drawn again only where its content moved, never where the lights' order did. */
+  readonly drawn: (Drawn | undefined)[]
   readonly align: number
   /** The clocks the graphs of its slots read: the image's (`WebgpuRun.graphClocks`). */
   readonly clocks: GraphClocks
@@ -184,7 +186,7 @@ function dueSlots(
       missing = (places[t] = maps.slotOf(textures[t]!)) === undefined || missing
     const warm = maps.warm(material, at.slot)
     const animated = usableGraphSlot(material)?.animated ?? 0
-    const kept = atlas.drawn.get(index)
+    const kept = atlas.drawn[plan.slots[index]!.cell]
     const same =
       holds(kept, material, format, places) &&
       (kept!.warm || !warm || !streams) &&
@@ -206,7 +208,7 @@ function drawSlot(
   maps: LightFunctionMaps,
   { index, places, warm }: Due,
 ) {
-  const { material, x, y } = plan.slots[index]!
+  const { material, cell, x, y } = plan.slots[index]!
   const graph = usableGraphSlot(material)
   const bytes = graph?.bytes ?? GIVEN_BYTES
   const group = groupOf(atlas, maps, bytes, places.length > 0)
@@ -236,7 +238,7 @@ function drawSlot(
   pass.draw(3)
   // New content — a slot drawn where none was, another material, one written, another format or other maps' slots —, never a
   // clock's nor a detail's redraw: what caches the light the slot gives settles again (`drawnAnew`).
-  const kept = atlas.drawn.get(index)
+  const kept = atlas.drawn[cell]
   if (!holds(kept, material, format, places)) atlas.anew++
   const drawn = kept ?? { material, version: material.version, format, places: [], warm }
   drawn.material = material
@@ -244,7 +246,7 @@ function drawSlot(
   drawn.format = format
   drawn.warm = warm
   copyInto(drawn.places, places)
-  if (!kept) atlas.drawn.set(index, drawn)
+  if (!kept) atlas.drawn[cell] = drawn
 }
 
 /** The one dynamic offset of the slot `index`'s group, written in place. */
@@ -289,6 +291,17 @@ function passOf(atlas: Atlas, view: GPUTextureView) {
   return atlas.pass
 }
 
+/** Forgets what `drawn` kept of the cells `plan` holds no material of — of every cell where the texture is `fresh` —: a material
+ *  that left the plan is held no more. */
+function forgetCells(drawn: (Drawn | undefined)[], plan: LightFunctionPlan, fresh: boolean) {
+  const { slots } = plan
+  let next = 0
+  for (let cell = 0; cell < drawn.length; cell++) {
+    if (!fresh && slots[next]?.cell === cell) next++
+    else drawn[cell] = undefined
+  }
+}
+
 /** Fits the atlas to `plan` and draws the slots that need it. */
 function encodeAtlas(
   atlas: Atlas,
@@ -301,7 +314,7 @@ function encodeAtlas(
 ) {
   fitAtlasTexture(atlas.texture, plan, at)
   const { fresh } = atlas.texture
-  if (fresh) atlas.drawn.clear()
+  forgetCells(atlas.drawn, plan, fresh)
   if (atlas.texture.wrote) atlas.changes++
   dueSlots(atlas, plan, at, format, maps, fresh, rt)
   const { view } = atlas.texture
@@ -323,7 +336,7 @@ function newAtlas(device: GPUDevice, clocks: GraphClocks): Atlas {
     device,
     texture: createAtlasTexture(device),
     programs: createSlotPrograms(device),
-    drawn: new Map(),
+    drawn: [],
     align,
     clocks,
     givenSlots: 0,

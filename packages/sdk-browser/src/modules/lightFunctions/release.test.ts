@@ -32,11 +32,12 @@ async function drawnAtlas(gpu: ReturnType<typeof fakeDevice>) {
   atlas.ask(worn, AT, 'colour')
   await new Promise((landed) => setTimeout(landed, 20))
   const plan = {
-    slots: [{ material: worn, x: 0, y: 0 }],
+    slots: [{ material: worn, cell: 0, x: 0, y: 0 }],
     entryOf: [1],
     table: new Float32Array(AT.side * 4),
     rows: 1,
     skipped: 0,
+    version: 0,
   } as LightFunctionPlan
   atlas.encode(gpu.device.createCommandEncoder(), plan, AT, 'colour', MAPS, live)
   return live
