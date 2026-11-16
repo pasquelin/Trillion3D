@@ -154,8 +154,10 @@ function makeView(device: GPUDevice, spec: SubsurfaceViewSpec, bytes: number): S
     identity: createWebgpuBindIdentity(4),
     groups: [],
     bytes,
-    dispose: () =>
-      retire(device, { destroy: () => made.forEach((resource) => resource.destroy()) }),
+    // Each retired with its bytes: the image being encoded may still name it.
+    dispose: () => {
+      for (const resource of made) retire(device, resource)
+    },
   }
 }
 

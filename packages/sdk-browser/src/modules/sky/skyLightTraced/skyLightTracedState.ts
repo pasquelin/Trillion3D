@@ -122,7 +122,7 @@ export function releaseSkyLightDenoise(gpu: { viewKey?: object }, view: SkyLight
   releaseDiffuseDenoise(gpu)
   if (!view.denoised) return
   const { texture } = view.denoised
-  retire(view.device, { destroy: () => texture.destroy() })
+  retire(view.device, texture)
   view.denoised = undefined
 }
 

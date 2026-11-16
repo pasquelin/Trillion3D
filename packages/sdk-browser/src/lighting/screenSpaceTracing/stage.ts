@@ -339,7 +339,7 @@ export function screenSpaceFrameInputs(
   // Made on another device (the view moved): its uniform goes with it, the inputs are written again on this one.
   if (mine && mine.device !== device) {
     const old = mine
-    retire(old.device, { destroy: () => old.view.destroy() }, true)
+    retire(old.device, old.view, true)
     mine = undefined
   }
   if (!mine) mine = sides[side] = { device, view: createScreenSpaceViewBuffer(device) }
@@ -575,7 +575,7 @@ export function releaseBesideInputs(
   const sides = beside.get(key)
   const mine = sides?.[side]
   if (!sides || !mine) return
-  retire(mine.device, { destroy: () => mine.view.destroy() }, replaced)
+  retire(mine.device, mine.view, replaced)
   delete sides[side]
   if (!sides.traces && !sides.kept) beside.delete(key)
 }

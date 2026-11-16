@@ -191,7 +191,7 @@ export function createFieldPixels(
       return true
     },
     dispose() {
-      retire(device, { destroy: () => (diffuse.destroy(), specular.destroy(), params.destroy()) })
+      for (const resource of [diffuse, specular, params]) retire(device, resource)
     },
   }
 }
