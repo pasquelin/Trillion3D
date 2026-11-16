@@ -187,7 +187,7 @@ const maskShadowWgsl = ({ sun, local, fallback, volumeShadow }: MaskShadowOption
  if(shadowSliceIsSun(slice)){return pagedShadowSunFactor(shadowSliceRecord(slice));}${
    local === undefined ? '\n return 1.0;' : '\n return pagedShadowLocalFactor(slice,P);'
  }`
-          : // The share of the light times the transmittance of the volumes toward it (DensityVolumesShadowMask.usf).
+          : // The share of the light times the transmittance of the volumes toward it.
             `
  var share=1.0;
  if(shadowSliceIsSun(slice)){share=pagedShadowSunFactor(shadowSliceRecord(slice));}${
