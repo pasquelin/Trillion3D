@@ -96,29 +96,53 @@ export interface SampledTranslucencyImage extends Omit<
 
 /** The depth buffer's map to a view depth, rewritten each image. */
 const depthMap: [number, number] = [0, 0]
-const ceil3 = (v: readonly [number, number, number], by: readonly [number, number, number]) =>
-  [ceilDiv(v[0], by[0]), ceilDiv(v[1], by[1]), ceilDiv(v[2], by[2])] as const
+/** `v` divided by `by`, rounded up, axis by axis, written into `into`. */
+function ceil3(
+  v: readonly [number, number, number],
+  by: readonly [number, number, number],
+  into: [number, number, number],
+) {
+  into[0] = ceilDiv(v[0], by[0])
+  into[1] = ceilDiv(v[1], by[1])
+  into[2] = ceilDiv(v[2], by[2])
+  return into
+}
 
-/** What differs between the two domains once the settings are read: the grid, its downsample, its samples, the weights and the place a voxel's samples are taken at. */
+/** What differs between the two domains once the settings are read: the grid, its downsample, its samples, the weights and the place a voxel's samples are taken at.
+ *  One a domain, written again at each image (`fogShape`, `translucencyShape`). */
 interface DomainShape {
-  grid: readonly [number, number, number]
+  readonly grid: [number, number, number]
   pixel: number
   shift: number
   per: readonly [number, number, number]
-  law: { b: number; o: number; s: number }
+  readonly law: { b: number; o: number; s: number }
   minWeight: number
   guide: boolean
   worldTraces: boolean
   culled: boolean
-  jitter: readonly [number, number, number]
+  readonly jitter: [number, number, number]
   anisotropy: number
   biasScale: number
 }
 
-/** The samples' texture and the two sets of hashes of a grid. */
+const createShape = (): DomainShape => ({
+  grid: [0, 0, 0],
+  pixel: 0,
+  shift: 0,
+  per: [0, 0, 0],
+  law: { b: 0, o: 0, s: 0 },
+  minWeight: 0,
+  guide: false,
+  worldTraces: false,
+  culled: false,
+  jitter: [0, 0, 0],
+  anisotropy: 0,
+  biasScale: 0,
+})
+
+/** The samples' texture and the two sets of hashes of a grid, with the grid, downsample and samples a voxel it was made for. */
 function createGridResources(
   device: GPUDevice,
-  key: string,
   shape: DomainShape,
   down: readonly [number, number, number],
   tiles: readonly [number, number, number],
@@ -142,7 +166,9 @@ function createGridResources(
     device.createBuffer({ label, size, usage: GPUBufferUsage.STORAGE | usage })
   const hashBytes = tiles[0] * tiles[1] * tiles[2] * VOLUME_HASH_WORDS * 4
   return {
-    key,
+    grid: [shape.grid[0], shape.grid[1], shape.grid[2]] as const,
+    shift: shape.shift,
+    per: shape.per,
     samples,
     rays,
     sampleSize,
@@ -177,36 +203,39 @@ function writeWords(
   history: boolean,
 ) {
   const { settings } = input
-  u.set(
-    [
-      ...shape.grid,
-      shape.pixel,
-      ...down,
-      shape.shift,
-      ...shape.per,
-      shape.per[0] * shape.per[1] * shape.per[2],
-    ],
-    0,
-  )
-  u.set(
-    [
-      shape.guide ? 1 : 0,
-      history ? 1 : 0,
-      shape.worldTraces ? 1 : 0,
-      settings.sampledLightsMergeRays ? 1 : 0,
-      settings.sampledLightsDirectional ? 1 : 0,
-      input.frame >>> 0,
-      input.ratios ? 1 : 0,
-      shape.culled ? 1 : 0,
-      ...tiles,
-      0,
-      settings.sampledLightsVolumeUnified && settings.sampledLightsTranslucencyVolume ? 1 : 0,
-      domain,
-      input.lightCells[0],
-      input.lightCells[1],
-    ],
-    12,
-  )
+  u[0] = shape.grid[0]
+  u[1] = shape.grid[1]
+  u[2] = shape.grid[2]
+  u[3] = shape.pixel
+  u[4] = down[0]!
+  u[5] = down[1]!
+  u[6] = down[2]!
+  u[7] = shape.shift
+  u[8] = shape.per[0]
+  u[9] = shape.per[1]
+  u[10] = shape.per[2]
+  u[11] = shape.per[0] * shape.per[1] * shape.per[2]
+  u[12] = shape.guide ? 1 : 0
+  u[13] = history ? 1 : 0
+  u[14] = shape.worldTraces ? 1 : 0
+  u[15] = settings.sampledLightsMergeRays ? 1 : 0
+  u[16] = settings.sampledLightsDirectional ? 1 : 0
+  u[17] = input.frame >>> 0
+  u[18] = input.ratios ? 1 : 0
+  u[19] = shape.culled ? 1 : 0
+  u[20] = tiles[0]!
+  u[21] = tiles[1]!
+  u[22] = tiles[2]!
+  u[23] = 0
+  u[24] = settings.sampledLightsVolumeUnified && settings.sampledLightsTranslucencyVolume ? 1 : 0
+  u[25] = domain
+  u[26] = input.lightCells[0]
+  u[27] = input.lightCells[1]
+}
+
+/** The 16 floats of `matrix` written into `f` from `at`. */
+function putMatrix(f: Float32Array, at: number, matrix: ArrayLike<number>) {
+  for (let k = 0; k < 16; k++) f[at + k] = matrix[k]!
 }
 
 /** The weights and the places of the uniform's float words: the depth law, the weights, the jitter, the camera and the cascades. */
@@ -217,66 +246,56 @@ function writeFloats(
   cascades: SampledTranslucencyImage['cascades'] | undefined,
 ) {
   const { settings, camera } = input
-  f.set(
-    [
-      shape.law.b,
-      shape.law.o,
-      shape.law.s,
-      1 / shape.grid[2],
-      shape.minWeight,
-      sampledMinSampleWeightEstimate(settings),
-      settings.sampledLightsHiddenWeight,
-      settings.sampledLightsHiddenWeightOnHistoryMiss,
-      directionalRatio(settings.sampledLightsDirectionalFraction),
-      settings.sampledLightsDirectionalMinClampWeight,
-      settings.sampledLightsMaxShadingWeight,
-      settings.sampledLightsMaxShadingWeightHidden,
-      ...shape.jitter,
-      shape.anisotropy,
-      shape.biasScale,
-      0,
-      0,
-      input.sunRank,
-    ],
-    28,
-  )
-  f.set(
-    Array.from(input.previousViewProjection, (v) => Math.fround(v)),
-    48,
-  )
+  f[28] = shape.law.b
+  f[29] = shape.law.o
+  f[30] = shape.law.s
+  f[31] = 1 / shape.grid[2]
+  f[32] = shape.minWeight
+  f[33] = sampledMinSampleWeightEstimate(settings)
+  f[34] = settings.sampledLightsHiddenWeight
+  f[35] = settings.sampledLightsHiddenWeightOnHistoryMiss
+  f[36] = directionalRatio(settings.sampledLightsDirectionalFraction)
+  f[37] = settings.sampledLightsDirectionalMinClampWeight
+  f[38] = settings.sampledLightsMaxShadingWeight
+  f[39] = settings.sampledLightsMaxShadingWeightHidden
+  f[40] = shape.jitter[0]
+  f[41] = shape.jitter[1]
+  f[42] = shape.jitter[2]
+  f[43] = shape.anisotropy
+  f[44] = shape.biasScale
+  f[45] = 0
+  f[46] = 0
+  f[47] = input.sunRank
+  // A float array rounds each double it is given, as `Math.fround` would.
+  putMatrix(f, 48, input.previousViewProjection)
   writeClipDepth(depthMap, camera.projection)
-  f.set(
-    [
-      camera.eye[0]!,
-      camera.eye[1]!,
-      camera.eye[2]!,
-      1,
-      camera.forward[0]!,
-      camera.forward[1]!,
-      camera.forward[2]!,
-      0,
-      input.width,
-      input.height,
-      camera.perspective ? 0 : 1,
-      input.preExposure,
-      depthMap[0],
-      depthMap[1],
-      0,
-      0,
-    ],
-    64,
-  )
-  f.set(
-    Array.from(camera.viewProj, (v) => Math.fround(v)),
-    80,
-  )
-  f.set(
-    Array.from(camera.inverseViewProj, (v) => Math.fround(v)),
-    96,
-  )
-  cascades?.forEach(({ corner, cell }, i) =>
-    f.set([corner[0]!, corner[1]!, corner[2]!, cell], 112 + i * 8),
-  )
+  f[64] = camera.eye[0]!
+  f[65] = camera.eye[1]!
+  f[66] = camera.eye[2]!
+  f[67] = 1
+  f[68] = camera.forward[0]!
+  f[69] = camera.forward[1]!
+  f[70] = camera.forward[2]!
+  f[71] = 0
+  f[72] = input.width
+  f[73] = input.height
+  f[74] = camera.perspective ? 0 : 1
+  f[75] = input.preExposure
+  f[76] = depthMap[0]
+  f[77] = depthMap[1]
+  f[78] = 0
+  f[79] = 0
+  putMatrix(f, 80, camera.viewProj)
+  putMatrix(f, 96, camera.inverseViewProj)
+  if (!cascades) return
+  for (let i = 0; i < cascades.length; i++) {
+    const { corner, cell } = cascades[i]!
+    const at = 112 + i * 8
+    f[at] = corner[0]!
+    f[at + 1] = corner[1]!
+    f[at + 2] = corner[2]!
+    f[at + 3] = cell
+  }
 }
 
 /** One domain's resources. */
@@ -294,7 +313,17 @@ function createDomain(device: GPUDevice, domain: 0 | 1) {
   let made: GridResources | undefined
   let turn = 0
   let lastImage = -2
+  /** The binding of the image, none while the domain holds no grid; `held` is the one record it is written into. */
   let binding: SampledVolumeBinding | undefined
+  let held: SampledVolumeBinding | undefined
+  // What an image writes, in place: the shape, the downsampled grid, the hash's tiles, the uniform's words.
+  const shape = createShape()
+  const down: [number, number, number] = [0, 0, 0]
+  const tiles: [number, number, number] = [0, 0, 0]
+  const by: [number, number, number] = [1, 1, 1]
+  const words = new ArrayBuffer(VOLUME_PARAMS_WORDS * 4)
+  const u = new Uint32Array(words)
+  const f = new Float32Array(words)
   const release = () => {
     binding = undefined
     if (!made) return
@@ -303,33 +332,41 @@ function createDomain(device: GPUDevice, domain: 0 | 1) {
     retire(device, made.compactData)
     retire(device, made.compactCount)
     retire(device, made.compactArgs)
-    for (const buffer of made.hash) retire(device, buffer)
+    retire(device, made.hash[0]!)
+    retire(device, made.hash[1]!)
     made = undefined
   }
+  /** Whether `made` was made for the grid, downsample and samples a voxel of `shape`. */
+  const fits = (grid: GridResources) =>
+    grid.grid[0] === shape.grid[0] &&
+    grid.grid[1] === shape.grid[1] &&
+    grid.grid[2] === shape.grid[2] &&
+    grid.shift === shape.shift &&
+    grid.per === shape.per
   return {
     release,
     current: () => binding,
+    /** The shape the next `prepare` reads, written by the caller (`fogShape`, `translucencyShape`). */
+    shape,
     prepare(
       input: SampledVolumeImage | SampledTranslucencyImage,
-      shape: DomainShape,
-      extra: { cascades?: SampledTranslucencyImage['cascades'] },
+      cascades: SampledTranslucencyImage['cascades'] | undefined,
     ): SampledVolumeBinding {
-      const down = ceil3(shape.grid, [1 << shape.shift, 1 << shape.shift, 1 << shape.shift])
-      const tiles = ceil3(shape.grid, VOLUME_HASH_TILE)
-      const key = `${shape.grid}|${shape.shift}|${shape.per}`
+      by[0] = by[1] = by[2] = 1 << shape.shift
+      ceil3(shape.grid, by, down)
+      ceil3(shape.grid, VOLUME_HASH_TILE, tiles)
       let history = lastImage === input.image - 1 && !input.cut && shape.guide
-      if (!made || made.key !== key) {
+      if (!made || !fits(made)) {
         release()
-        made = createGridResources(device, key, shape, down, tiles)
+        made = createGridResources(device, shape, down, tiles)
         history = false
       }
       lastImage = input.image
       turn ^= 1
-      const words = new ArrayBuffer(VOLUME_PARAMS_WORDS * 4)
-      writeWords(new Uint32Array(words), input, shape, domain, down, tiles, history)
-      writeFloats(new Float32Array(words), input, shape, extra.cascades)
+      writeWords(u, input, shape, domain, down, tiles, history)
+      writeFloats(f, input, shape, cascades)
       device.queue.writeBuffer(params, 0, words)
-      binding = {
+      const into = (held ??= {
         params,
         samplesWrite: made.writeView,
         samplesRead: made.readView,
@@ -338,15 +375,27 @@ function createDomain(device: GPUDevice, domain: 0 | 1) {
         compactCount: made.compactCount,
         compactArgs: made.compactArgs,
         sampleSize: made.sampleSize,
-        hashHistory: made.hash[turn ^ 1]!,
-        hashCurrent: made.hash[turn]!,
-        ratios: input.ratios ?? standIn,
+        hashHistory: made.hash[0]!,
+        hashCurrent: made.hash[0]!,
+        ratios: standIn,
         downSize: down,
         hashTiles: tiles,
-        image: input.image,
+        image: -1,
         drawn: -1,
-      }
-      return binding
+      })
+      into.samplesWrite = made.writeView
+      into.samplesRead = made.readView
+      into.rays = made.raysView
+      into.compactData = made.compactData
+      into.compactCount = made.compactCount
+      into.compactArgs = made.compactArgs
+      into.sampleSize = made.sampleSize
+      into.hashHistory = made.hash[turn ^ 1]!
+      into.hashCurrent = made.hash[turn]!
+      into.ratios = input.ratios ?? standIn
+      into.image = input.image
+      into.drawn = -1
+      return (binding = into)
     },
     dispose() {
       // What the commands of this image already encoded may still name is retired, never destroyed at once.
@@ -357,58 +406,54 @@ function createDomain(device: GPUDevice, domain: 0 | 1) {
   }
 }
 
-/** The fog grid's shape: a froxel grid on the screen's pixels, its depth law from the view's range. */
-function fogShape(input: SampledVolumeImage): DomainShape {
+/** The fog grid's shape, written into `shape`: a froxel grid on the screen's pixels, its depth law from the view's range. */
+function fogShape(input: SampledVolumeImage, shape: DomainShape) {
   const { settings } = input
   const pixel = settings.sampledLightsVolumeGridPixelSize
-  const grid = [
-    ceilDiv(input.width, pixel),
-    ceilDiv(input.height, pixel),
-    settings.sampledLightsVolumeGridSizeZ,
-  ] as const
+  shape.grid[0] = ceilDiv(input.width, pixel)
+  shape.grid[1] = ceilDiv(input.height, pixel)
+  shape.grid[2] = settings.sampledLightsVolumeGridSizeZ
   const near = Math.max(input.near, 1e-3)
-  return {
-    grid,
-    pixel,
-    shift: sampledVolumeDownsampleFactor(settings) === 2 ? 1 : 0,
-    per: sampledSamplesPerVoxel3d(settings.sampledLightsVolumeSamplesPerVoxel),
-    law: sliceParams(
-      near,
-      Math.max(input.far, near + 1e-3),
-      settings.sampledLightsVolumeDepthDistributionScale,
-      grid[2],
-    ),
-    minWeight: settings.sampledLightsVolumeMinSampleWeight,
-    guide: settings.sampledLightsVolumeGuideByHistory,
-    worldTraces: settings.sampledLightsVolumeWorldSpaceTraces,
-    culled: settings.sampledLightsVolumeHzbOcclusionTest,
-    jitter: [
-      halton(input.frame & 1023, 2),
-      halton(input.frame & 1023, 3),
-      halton(input.frame & 1023, 5),
-    ],
-    anisotropy: input.anisotropy,
-    biasScale: input.lampSoftening,
-  }
+  shape.pixel = pixel
+  shape.shift = sampledVolumeDownsampleFactor(settings) === 2 ? 1 : 0
+  shape.per = sampledSamplesPerVoxel3d(settings.sampledLightsVolumeSamplesPerVoxel)
+  sliceParams(
+    near,
+    Math.max(input.far, near + 1e-3),
+    settings.sampledLightsVolumeDepthDistributionScale,
+    shape.grid[2],
+    shape.law,
+  )
+  shape.minWeight = settings.sampledLightsVolumeMinSampleWeight
+  shape.guide = settings.sampledLightsVolumeGuideByHistory
+  shape.worldTraces = settings.sampledLightsVolumeWorldSpaceTraces
+  shape.culled = settings.sampledLightsVolumeHzbOcclusionTest
+  shape.jitter[0] = halton(input.frame & 1023, 2)
+  shape.jitter[1] = halton(input.frame & 1023, 3)
+  shape.jitter[2] = halton(input.frame & 1023, 5)
+  shape.anisotropy = input.anisotropy
+  shape.biasScale = input.lampSoftening
 }
 
-/** The translucency grid's shape: the cascades' cells, no depth law, no jitter. */
-function translucencyShape(input: SampledTranslucencyImage): DomainShape {
+/** The translucency grid's shape, written into `shape`: the cascades' cells, no depth law, no jitter. */
+function translucencyShape(input: SampledTranslucencyImage, shape: DomainShape) {
   const { settings } = input
-  return {
-    grid: [input.dim, input.dim, 2 * input.dim],
-    pixel: 0,
-    shift: settings.sampledLightsTranslucencyVolumeDownsample === 2 ? 1 : 0,
-    per: sampledSamplesPerVoxel3d(settings.sampledLightsTranslucencyVolumeSamplesPerVoxel),
-    law: { b: 0, o: 1, s: 1 },
-    minWeight: settings.sampledLightsTranslucencyVolumeMinSampleWeight,
-    guide: settings.sampledLightsTranslucencyVolumeGuideByHistory,
-    worldTraces: settings.sampledLightsVolumeWorldSpaceTraces,
-    culled: false,
-    jitter: [0.5, 0.5, 0.5],
-    anisotropy: 0,
-    biasScale: 0,
-  }
+  shape.grid[0] = input.dim
+  shape.grid[1] = input.dim
+  shape.grid[2] = 2 * input.dim
+  shape.pixel = 0
+  shape.shift = settings.sampledLightsTranslucencyVolumeDownsample === 2 ? 1 : 0
+  shape.per = sampledSamplesPerVoxel3d(settings.sampledLightsTranslucencyVolumeSamplesPerVoxel)
+  shape.law.b = 0
+  shape.law.o = 1
+  shape.law.s = 1
+  shape.minWeight = settings.sampledLightsTranslucencyVolumeMinSampleWeight
+  shape.guide = settings.sampledLightsTranslucencyVolumeGuideByHistory
+  shape.worldTraces = settings.sampledLightsVolumeWorldSpaceTraces
+  shape.culled = false
+  shape.jitter[0] = shape.jitter[1] = shape.jitter[2] = 0.5
+  shape.anisotropy = 0
+  shape.biasScale = 0
 }
 
 /** The sampled lighting's volumes of a device. */
@@ -423,7 +468,8 @@ export function createSampledVolume(device: GPUDevice) {
         fog.release()
         return undefined
       }
-      return fog.prepare(input, fogShape(input), {})
+      fogShape(input, fog.shape)
+      return fog.prepare(input, undefined)
     },
     /** The translucency volume's own volume of this image (where it does not share the fog's), its cells' centres the samples' places. */
     prepareTranslucency(input: SampledTranslucencyImage): SampledVolumeBinding | undefined {
@@ -436,7 +482,8 @@ export function createSampledVolume(device: GPUDevice) {
         translucency.release()
         return undefined
       }
-      return translucency.prepare(input, translucencyShape(input), { cascades: input.cascades })
+      translucencyShape(input, translucency.shape)
+      return translucency.prepare(input, input.cascades)
     },
     /** The fog's volume released: the settings leave the lights to the walk of their lists. */
     releaseFog: fog.release,
