@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { noteFirstImage } from '../../lighting/deferred/compileLedger.ts'
 import { skyLightStandIn } from '../../modules/sky/skyLight/standIn.ts'
-import { encodeSkyCapture } from './encodeSkyLight.ts'
+import { encodeSkyCapture } from '../../modules/sky/skyLight/encodeCapture.ts'
 import { readyLight } from './skyFollow.fixture.ts'
 import {
   replaceCapture,
