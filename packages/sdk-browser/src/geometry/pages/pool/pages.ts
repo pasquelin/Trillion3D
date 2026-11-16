@@ -11,7 +11,13 @@ import {
   resizedBytes,
   type GrownPages,
 } from './resize.ts'
-import { disposePageCache, pageCacheStats, resizeBehind, unloadPage } from './cacheOps.ts'
+import {
+  disposePageCache,
+  noPageCacheStats,
+  pageCacheStats,
+  resizeBehind,
+  unloadPage,
+} from './cacheOps.ts'
 import type { PageHomes, PageUnitsOf } from './homes.ts'
 import { createEviction } from './eviction.ts'
 import { createPlacement, NO_ROOT_SLOTS, type RootSlots } from './placement.ts'
@@ -60,6 +66,7 @@ export function createGpuPageCache(
   const context = pageContext(device, source, options)
   const pinning = createGpuPagePins(context)
   const load = createGpuPageLoader(context, pinning.pin)
+  const stats = noPageCacheStats()
   return joined(
     {
       /** The pool buffer: a new identity after `resize`. */
@@ -75,7 +82,7 @@ export function createGpuPageCache(
     pinning,
     {
       unload: (key: string) => unloadPage(context, key),
-      stats: () => pageCacheStats(context),
+      stats: () => pageCacheStats(context, stats),
       dispose: () => disposePageCache(context),
     },
   )
