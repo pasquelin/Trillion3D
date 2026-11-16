@@ -43,6 +43,11 @@ export const deformationStages = oncePerDevice(async (device: GPUDevice) => {
   return { ...layouts, pipeline, listedPipeline, bankPipeline }
 })
 
+/** The stage's layouts and pipelines `device` holds let go, its module off for the session that
+ *  owns the device (a session's handle): its next ask makes them again, a pipeline the device keeps
+ *  for the engine (`pipelineCache.ts`) found made. */
+export const forgetDeformationStages = (device: GPUDevice) => deformationStages.forget(device)
+
 /** The stage's pipelines asked of `device` ahead of its compute, which binds them once made
  *  (`createDeformationCompute`): nothing awaits them here, and a refusal is the compute's to say
  *  when it asks them again. */

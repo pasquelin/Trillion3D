@@ -12,7 +12,7 @@ import { worldStretch } from '../../geometry/selection/rootWorld.ts'
 import { remakeDeformation } from './prepare.ts'
 import { placeDeformation } from './growth.ts'
 import { releaseWavePages } from './wavePages.ts'
-import { deformationStages } from './stages.ts'
+import { forgetDeformationStages } from './stages.ts'
 
 /** Every root a deformation moved reaches nothing more: its bounds back to its rest box, for the
  *  CPU cut and the GPU's (`holdReach`), and its shadows staled over the most it reached
@@ -32,7 +32,7 @@ function restReaches(rt: WebgpuPagesRuntime) {
  * The session `rt` at rest: the stage's compute — its dispatch record, the banks' table and
  * buffers — and the transparent clusters' rows retired with the image that may still name them
  * (`retire`), and the stage's layouts and pipelines the session's device held let go
- * (`deformationStages`: a pipeline the device keeps for the engine, `pipelineCache.ts`, is found
+ * (`forgetDeformationStages`: a pipeline the device keeps for the engine, `pipelineCache.ts`, is found
  * made by the next start, never compiled again); every root's reach given back (`restReaches`),
  * and the boxes the waves held on a sea's pages (`releaseWavePages`); its deformation made at rest
  * (`remakeDeformation`), no record, no track and no result left, the float pool's tail laid out
@@ -47,7 +47,7 @@ export function restDeformation(rt: WebgpuPagesRuntime) {
   if (gpu.device) {
     if (compute) retire(gpu.device, { destroy: () => compute.dispose() })
     if (rows) retire(gpu.device, rows)
-    deformationStages.forget(gpu.device)
+    forgetDeformationStages(gpu.device)
   }
   vis.deformationCompute = undefined
   vis.deformedEntries = undefined
