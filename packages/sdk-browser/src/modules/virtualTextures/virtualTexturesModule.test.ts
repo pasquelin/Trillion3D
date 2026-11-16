@@ -71,6 +71,9 @@ test('the stop has the session let go of what its seat asked, and answers whethe
   assert.equal(followVirtualTextures(runtime(off)), false, 'nothing asked, no target written')
   assert.equal(followVirtualTextures(runtime(off, true)), true, 'asks let go')
   assert.equal(followVirtualTextures(runtime(off, false, true)), true, 'a target to give back')
+  const kept = runtime(off, false, true)
+  Object.assign(kept.context, { feedbackTargetAB: true })
+  assert.equal(followVirtualTextures(kept), false, 'a target the feedback A/B keeps: none to give back')
   let rested = false
   const on = runtime({ drawn: true })
   on.vis.textures = { rest: () => (rested = true) } as never
