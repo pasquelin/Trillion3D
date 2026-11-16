@@ -156,7 +156,7 @@ test('the key of the whole shape tells the settings that share the kernels from 
     { screenProbes: 'high' as const },
   ])
     assert.notEqual(key(other), key({}), JSON.stringify(other))
-  // The memory of the probes' light runs wherever the history is read: a flag of the parameters, no kernel of its own.
+  // The pixels' memory of the light runs wherever the history is read: a flag of the parameters, no kernel of its own.
   assert.equal(key({ screenProbeTemporal: false }), key({}), 'the memory a flag')
   assert.equal(raysKey({ side: 8, samples: [4, 2], heightFog: false }), '8x4x2|false')
   assert.notEqual(
