@@ -17,7 +17,11 @@ import {
   type PrepareStep,
 } from './preparePhases.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { deformationAhead, deformsAny } from '../../modules/deformation/engine.ts'
+import {
+  deformationAhead,
+  deformsAny,
+  followDeformationGate,
+} from '../../modules/deformation/engine.ts'
 import { mainCanvasImage } from '../io/displayRead.ts'
 
 /** Builds every GPU resource an image needs, once; `gpuDevice` is then kept as `gpu.device`. A
@@ -38,6 +42,9 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   await prepareGeometryAndBlend(rt, gpuDevice, step)
   await prepareMaterials(rt, gpuDevice, step)
   await finishPreparation(rt, gpuDevice, step)
+  // The deformation module's word as it stands now: one turned while the session was prepared,
+  // which read it at its geometry's step, is followed before its first image.
+  followDeformationGate(rt)
 }
 
 /** The scene's light buffer, then the lit and antialiasing programs, each kept as built. */
