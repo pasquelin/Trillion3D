@@ -80,7 +80,7 @@ const yaw = new Float64Array(4),
   out = new Float64Array(3)
 
 /** `clip`, `made`'s ragdoll's get-up clip for the side it lies on, posed at its first frame and
- *  played once, as Unreal plays a get-up montage: over the model's own animation — on the mixer
+ *  played once: over the model's own animation — on the mixer
  *  playing on the model —, whole at once, blended out into it at its end. Nothing animating the
  *  model, on a mixer of its own, its last frame kept. */
 function startClip(made: Made, clip: Clip) {

@@ -1,5 +1,4 @@
-// Carry (bodies jointed to parts, `collide: false` — Unreal's attached object and constraint
-// set-up —, `ragdollReflexes.cpp` measureParts, `ragdollGrab.cpp`): a box welded to both hands is
+// Carry (bodies jointed to parts, `collide: false`, `ragdollReflexes.cpp` measureParts, `ragdollGrab.cpp`): a box welded to both hands is
 // held before the chest, its weight counted in the balance; cuffed wrists stay together through a
 // fall; a crate gripped by both hands goes where the hands go until let go. Realism: a person
 // holding 10 kg before the chest leans back to stand still and the arms hold it steady; a crate

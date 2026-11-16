@@ -1,5 +1,5 @@
 /**
- * The ragdolls' level of detail, as Unreal's significance manager and physics LOD do: of the
+ * The ragdolls' level of detail: of the
  * ragdolls the page asks to simulate (`'active'`, `'limp'`), the nearest `budget` to the eye
  * within `reach` are simulated; the others are let go (`Ragdoll.demoted`) — an `'active'` one moved
  * by the animation, a `'limp'` one asleep where it lies (`ragdollMade.ts` `sentMode`) — until they

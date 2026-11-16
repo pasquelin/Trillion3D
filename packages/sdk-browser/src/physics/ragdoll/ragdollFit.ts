@@ -62,7 +62,7 @@ function parentIn(skeleton: RagdollSkeleton, rank: number, asset: RagdollAsset |
 /**
  * `fitted`'s part on bone `rank` of `skeleton`, as it joins `asset`: its `parent` the rank in
  * `asset` of the part on the nearest bone above it, -1 for none; `RangeError` when the fit made
- * none — a bone no vertex of the skin weighs on, as Unreal makes no body for one.
+ * none — a bone no vertex of the skin weighs on.
  */
 function partOfFit(
   skeleton: RagdollSkeleton,

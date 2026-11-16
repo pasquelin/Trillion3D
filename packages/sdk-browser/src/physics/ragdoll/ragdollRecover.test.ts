@@ -72,8 +72,8 @@ test('recover blends the fallen pose back into the animation, which it is at the
 })
 
 // A clip writes the bones before the ragdoll's frame, every frame: a ragdoll at rest draws its
-// bodies over it all the same (Unreal's physics blend runs after the animation), and its recovery
-// starts from the pose last drawn (Unreal's `SnapshotPose`), not from the clip's.
+// bodies over it all the same, and its recovery
+// starts from the pose last drawn, not from the clip's.
 test('under a playing clip a ragdoll at rest stays drawn, and its recovery starts from the pose drawn without a jump', async () => {
   const world = await ragdollWorld()
   const { ragdoll, model } = world.place()

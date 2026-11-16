@@ -24,8 +24,7 @@ const NONE = new Uint32Array(0)
 /**
  * The bodies a possessed avatar's arm sweeps through: every body under its node — the node's own and
  * its children's, a group whose meshes have physics, a model's cooked bodies, a ragdoll's parts,
- * each found by its node (`bodiesOf`, `BodySlots.bodiesOf`) —, as Unreal's
- * ignores each component of the arm's owner. They are
+ * each found by its node (`bodiesOf`, `BodySlots.bodiesOf`). They are
  * read again only once a body under the node was made or one of them let go of (`heard`, told by
  * the session's body slots), or the tree under it changed (`moved`), never per sweep nor per
  * change elsewhere in the scene; read again unchanged, nothing is made nor sent. One body is named

@@ -96,8 +96,7 @@ export const cookedHref = (model: Model, url: string) => new URL(url, model.reco
  *  held from `shapes` (`SharedShapes`) by every placement of it: once per tile, by their count,
  *  once every placement is read — a file that throws holds nothing. An instance a node drawing
  *  through a skin placed — its skin at rest, which a cook made before a skinned model's collision
- *  was its ragdoll held as ground — places none: a skinned model collides by its ragdoll alone,
- *  as Unreal's skeletal mesh by its physics asset, whatever cooked its file. */
+ *  was its ragdoll held as ground — places none: a skinned model collides by its ragdoll alone, whatever cooked its file. */
 export function placedOf(
   model: Model,
   cooked: CookedPhysics,

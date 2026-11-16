@@ -3,7 +3,7 @@
  * animation read from its bones' nodes — what a clip or the page wrote there, never what the
  * ragdoll drew itself —, its parts' targets in the world, and the drawn pose: each part's bone
  * between the animation and its body by the part's weight, in its parent's frame, its children
- * following as the animation poses them (Unreal's physics blend). The bones are its skeleton's
+ * following as the animation poses them. The bones are its skeleton's
  * nodes (`RagdollSkeleton.node`) — a compiled model's placement's own, or the joints of skinned
  * meshes —, written quietly and told to the world in one batch (`SceneLink.posed`), which poses
  * them as it does a clip's (`writeModelNode`): the GPU skinning reads its bones as it reads an
@@ -247,7 +247,7 @@ export function createRagdollPose(rig: RagdollRig, root: Object3D) {
       for (let k = 0; k < partAt.length; k++) drawOver(rig.nodes[partAt[k]], on ? held[k] : null)
     },
     /** Keeps each part's bone as the ragdoll last drew it, whatever a clip wrote over it since:
-     *  what a recovery blends back from, the pose shown (Unreal's `SnapshotPose`). */
+     *  what a recovery blends back from, the pose shown. */
     snap() {
       for (let k = 0; k < partAt.length; k++)
         copyPose(snapshot.at[k], written.at[k].p, written.at[k].q)

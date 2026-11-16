@@ -1,13 +1,12 @@
 /**
- * THE SKELETON A RAGDOLL IS MADE ON (`RagdollSkeleton`), as Unreal's physics asset simulates on any
- * skeletal mesh component, each body on the component's bone of its name (`USkeletalMeshComponent::
+ * THE SKELETON A RAGDOLL IS MADE ON (`RagdollSkeleton`), each body on the component's bone of its name (`USkeletalMeshComponent::
  * InstantiatePhysicsAsset`): a root node and its bones by rank and by the name their file gives
  * them, whatever the loader made of it (`sourceName`) — what an asset binds its parts by
  * (`ragdollBind.ts`) —, each bone's node and its frame at rest. A compiled model's are its file's
  * nodes at their rest pose (`LoadedModel.skeleton`, `LoadedModel.bone`); any other root's, the
  * joints of the skinned meshes below it, ranked as their skeleton says (`Skeleton.ranks`), at
  * their bind pose — the inverse of their inverse bind matrices, in the root's frame, which their
- * meshes were bound in, as Unreal's reference pose is a mesh's bind pose. Read at each make, check
+ * meshes were bound in. Read at each make, check
  * and fit, O(bones): nothing here runs per frame.
  */
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'

@@ -2,8 +2,7 @@
  * A ragdoll's parts as the page holds them (`RagdollPartControl`): each part's asks — its strength,
  * blend and pose, its ragdoll's by index — and its frame now. An asset swapped (`Ragdoll.setAsset`)
  * makes them again, each part moving a bone a part of the last asset moved keeping that part's
- * asks and frame — the very part, when its bone keeps its rank —, as Unreal keeps a body's physical
- * animation and pose by its bone's name when its physics asset changes; a part on a bone none moved
+ * asks and frame — the very part, when its bone keeps its rank —; a part on a bone none moved
  * starts with the defaults, framed by none.
  */
 import {

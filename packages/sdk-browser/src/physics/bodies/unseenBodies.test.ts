@@ -1,5 +1,4 @@
-// Game code reads where a body is whatever the view, as Unreal writes every awake body's transform
-// to its component at each frame (`report.cpp`): a body behind the camera, and one the page hides,
+// Game code reads where a body is whatever the view: a body behind the camera, and one the page hides,
 // read the same pose and velocity as their twin in view. Run whole, page and worker, on the
 // module built with the rule (`liveWorld.fixture.ts`).
 import test from 'node:test'

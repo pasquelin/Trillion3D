@@ -124,9 +124,7 @@ export function leaveAll(c: LeaveParts, step: number) {
 /**
  * Hands a tick's `count` contact records, from word `first` of `words`, to both bodies' listeners
  * (`ContactParts`), each at its page's step, one word each from word `steps` (`eventStepsAt`):
- * `objectOf` names what the other side is told, as a scene query names it — the model of a cooked
- * or a ragdoll's body, as Unreal's hit names the skeletal mesh component a physics asset's body is
- * of, the camera the character carries for its inner capsule —; either `null` once that body left.
+ * `objectOf` names what the other side is told, as a scene query names it; either `null` once that body left.
  * A blow a ragdoll's reflexes answered goes to that ragdoll (`EVENT.struck`, `struck`). The leaves
  * queued before it are told at `step`, the page's step the tick left the world at.
  */
