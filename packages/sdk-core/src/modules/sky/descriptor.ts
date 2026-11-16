@@ -27,9 +27,12 @@ type SkyPartName = (typeof SKY_PARTS)[number]
  * switches it on (`scene.sky`, `world.modules`): off, it holds no light, draws no pass and
  * allocates nothing. Light shafts are settings of the sun, the volumetric fog a setting of the
  * height fog. Its data, read by identity: the texels of the sky light's cube, of the cube it blends
- * to and of the height fog's cube (`./skyLightCubemap.ts`, `sameSceneFog`).
+ * to and of the height fog's cube (`./skyLightCubemap.ts`, `sameSceneFog`). Made in a call marked
+ * pure where it is made: the bundler does not drop a call to another file's function for the mark
+ * on that function (`defineModule`'s `@__NO_SIDE_EFFECTS__`), and a maths-only bundle reaches this
+ * file without reading the descriptor.
  */
-export const SKY_MODULE = defineModule({
+export const SKY_MODULE = /* @__PURE__ */ defineModule({
   name: 'sky',
   summary:
     'The air, the sun, the sky light, the height fog, the clouds and a backdrop of a world, each a part switched alone.',
