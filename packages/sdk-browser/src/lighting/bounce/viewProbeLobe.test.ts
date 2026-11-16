@@ -1,5 +1,3 @@
-// The directions a pixel asks light from, summed over a probe's footprint, are the reference's: the cosine lobe of the normal as the
-// spherical-harmonic transfer of the diffuse lobe (bands scaled by π, 2π/3 and π/4), or the constant term alone for a pixel lit from both sides.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -8,8 +6,6 @@ import { screenDataShader } from '../../modules/bounce/kit.fixture.ts'
 
 type Vector = [number, number, number]
 
-/** The nine coefficients of the diffuse transfer of a normal (exponent one) and the nine harmonics of a direction, in the order and signs
- *  of the reference's three-band basis (a `y`, `z`, `x` first band). */
 const REFERENCE = {
   basis: ([x, y, z]: Vector) => [
     0.282095,
@@ -37,7 +33,7 @@ const unit = (v: Vector): Vector => {
 }
 const dot = (a: number[], b: number[]) => a.reduce((sum, value, k) => sum + value * b[k], 0)
 
-test('a pixel facing a normal asks the diffuse transfer of it: each coefficient the reference’s up to the sign of its harmonic, and the same density in every direction', () => {
+test('a pixel facing a normal asks the diffuse transfer of it: each coefficient up to the sign of its harmonic, and the same density in every direction', () => {
   for (const n of [
     unit([0.3, -0.5, 0.8]),
     unit([1, 0, 0]),

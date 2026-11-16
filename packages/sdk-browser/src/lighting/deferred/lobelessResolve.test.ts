@@ -115,7 +115,7 @@ fn skyFront(sky:vec3f)->vec3f{return environmentLightingFrom(vec3f(0.5,0.25,1.0)
     PI: Math.PI,
   })
   const sky = [2, 4, 8]
-  // The back equals subsurface * light, the front's diffuse colour * the same light: the reference's two terms.
+  // The back equals subsurface * light, the front's diffuse colour * the same light.
   near(run.skyBack(sky, [0, 1, 0]), [1, 1, 8], 'the back', 1e-6)
   near(run.skyFront(sky), [1, 1, 8], 'the front', 1e-6)
 })

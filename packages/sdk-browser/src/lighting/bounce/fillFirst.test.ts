@@ -11,9 +11,6 @@ test('the probes that hold nothing fill before any refresh: every new probe in t
   // A budget of ten probes: the cells that hold nothing are not throttled by it, the queue is.
   const queued = pool.image({ rank: 2, eye, budget: 10 })
   assert.equal(queued.length, queueFor(10), 'the queue the budget names fills past a budget of ten')
-  // The reference sorts a probe made this frame into the first bucket of its priorities whatever its level and its distance
-  // (its last trace never): the queue takes new probes in the order the kernel meets them, never one already traced, and
-  // only the cells the image read, each within the read block about the eye at its own level.
   assert.ok(
     queued.every((entry) => entry.fresh),
     'only probes that hold nothing',
@@ -69,7 +66,7 @@ test('an eye that jumps leaves the cells it lands among empty, and they fill bef
     'the cells that left are given back',
   )
   assert.ok(pool.tally().unfilled >= 0)
-  // What holds nothing before any refresh, in the first bucket whatever its distance, as the reference sorts a new probe.
+  // What holds nothing before any refresh, in the first bucket whatever its distance.
   assert.ok(queued.length > 0, 'the landed cells queue their new probes')
   assert.ok(
     queued.every((entry) => entry.fresh),

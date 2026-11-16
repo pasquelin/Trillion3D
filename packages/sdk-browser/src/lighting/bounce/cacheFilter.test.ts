@@ -130,9 +130,8 @@ test('a neighbour’s light weighs in the filter by the angle its ray makes seen
   assert.equal(weight(100, 100, [3, 5], false, true), open)
 })
 
-test('a neighbour allocated but not traced yet, whose map still holds the light of the probe that had its slot before, weighs nothing in the filter: the reference reads it, and reads a light made at another place', () => {
-  // The reference allocates a probe for every cell the image reads, and marks it valid at once, then traces it only as far as the trace list
-  // holds it: a probe whose rank in the list is past the most probes traced is written to no trace data, nor its last traced frame. The
+test('a neighbour allocated but not traced yet, whose map still holds the light of the probe that had its slot before, weighs nothing in the filter', () => {
+  // The
   // probes of the first bucket, the new ones, are all traced, those over the budget downsampled, and the list holds no more than the temporary
   // atlas does, so that more new probes than that leave the surplus valid and untraced. The filter runs over the traced probes alone and
   // gathers their neighbours by their validity alone, reading each one's atlas at the probe's own texel: the depth, the radiance and the
@@ -154,13 +153,10 @@ test('a neighbour allocated but not traced yet, whose map still holds the light 
   const add = (a: number[], b: number[]) => a.map((v, i) => v + b[i])
   const scale = (a: number[], k: number) => a.map((v) => v * k)
   const dot = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v * b[i], 0)
-  // The reference's arccosine: Eberly's polynomial of degree one.
   const acosFast = (x: number) => {
     const res = (-0.156583 * Math.abs(x) + 0.5 * Math.PI) * Math.sqrt(1 - Math.abs(x))
     return x >= 0 ? res : Math.PI - res
   }
-  // The reference's filter for the texel, the one neighbour (+x), every ray of both maps
-  // 100 m and facing, so that the depth read at any texel is 100.
   const reference = (valid: boolean) => {
     let lighting = ownLight
     let total = 1
@@ -215,10 +211,8 @@ test('a neighbour allocated but not traced yet, whose map still holds the light 
     [0, 0, 0],
     [1, 0, 0],
   ])
-  // The reference's neighbour is valid (allocated, slot plus one 2); ours is not published, as only a probe the queue holds is.
   assert.equal(gate(allocated), 2)
   assert.equal(gate(traced), 0)
-  // The reference's twin weighs the stale neighbour (the angle its ray makes with the probe's own, seen from the probe), and as the shader does.
   const { light, total } = reference(true)
   const shaderWeight = weight(100, 100, texel)
   assert.ok(total > 0, `weight ${total}`)
@@ -233,7 +227,6 @@ test('a neighbour allocated but not traced yet, whose map still holds the light 
   // Ours is the light of the probe and of the neighbours that were traced, exactly the result without the stale one.
   assert.equal(ours(gate(traced)), reference(false).light)
   assert.equal(ours(gate(traced)), ownLight)
-  // Traced, the neighbour weighs as the reference's twin does: the filter's weight is the reference's.
   assert.ok(Math.abs(ours(gate(allocated)) - light) < 1e-6, `${ours(gate(allocated))} ${light}`)
 })
 

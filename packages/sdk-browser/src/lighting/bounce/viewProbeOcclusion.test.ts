@@ -189,7 +189,7 @@ test('the screen trace gives a ray up when few lanes of its subgroup are still m
   assert.notEqual(native.key, none.key)
 })
 
-test('the near occlusion keeps a visibility bitmask of 32 sectors a slice where asked, the reference’s step: the sample’s front and back angles, ored, and a slice’s visibility the sectors left open', () => {
+test('the near occlusion keeps a visibility bitmask of 32 sectors a slice where asked: the sample’s front and back angles, ored, and a slice’s visibility the sectors left open', () => {
   const plain = casting(kernelShapeOf(viewProbeSettings({})))
   assert.doesNotMatch(plain.occlusion.code, /spOccludedSectors|SP_SECTOR_COUNT/)
   const shape = kernelShapeOf(viewProbeSettings({ viewProbeOcclusionVisibilityBitmask: true }))

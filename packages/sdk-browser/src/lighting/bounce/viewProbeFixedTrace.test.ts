@@ -1,4 +1,4 @@
-// The fixed-step screen trace of the probes: the tolerance of a sample, in a perspective and an orthographic projection, against the reference's formula.
+// The fixed-step screen trace of the probes: the tolerance of a sample, in a perspective and an orthographic projection.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,9 +11,6 @@ import { SP_FIXED_TOLERANCE } from './screen/traceFeatureWgsl.ts'
 const apply = (m: readonly number[], v: readonly number[]) =>
   [0, 1, 2, 3].map((row) => v.reduce((sum, x, column) => sum + m[column * 4 + row] * x, 0))
 
-/** The reference's tolerance of a ray from clip point `start` (`InitScreenSpaceRayFromWorldSpace`, SSRTRayCast.ush:93-119): the clip depth moved a view
- *  distance `span` along the view's depth axis by the projection (`ViewToClip * (0, 0, span, 0)`), the screen depth it gives, then the perspective's or the
- *  orthographic projection's rule. */
 function reference(
   projection: readonly number[],
   perspective: boolean,
@@ -31,7 +28,7 @@ function reference(
     : Math.max(0, (startZ - depthZ) * slope)
 }
 
-test('the fixed-step tolerance is the reference’s, under a perspective and under an orthographic projection', () => {
+test('the fixed-step tolerance holds under a perspective and under an orthographic projection', () => {
   const height = 720
   const near = 0.1
   const f = 1.7

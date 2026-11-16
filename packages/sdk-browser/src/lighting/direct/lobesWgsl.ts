@@ -28,10 +28,6 @@ import {
  *
  * Anisotropic GGX: αt = α(1 + s) along the direction T, αb = α(1 − s) across it (`../lobeAxisWgsl.ts`),
  * the distribution 1 / (π αt αb |(T·H/αt, B·H/αb, N·H)|⁴) and its height-correlated visibility.
- * A clear coat is the reference's clear coat model (`clearCoatWgsl.ts`): a pixel whose coat is above zero is lit
- * by `coatedPoint`, `coatedLamp` and the rectangle's `coatedRect`, which replace the base's lobes whole; the indirect
- * light sees its base through the coat's absorption (`coatRemap`, by `clothDiffuse` for the diffuse colour and
- * `indirectF0` for the specular's) and its reflections as the two layers' mix (`coatLayerKeep`).
  * A cloth (`setCloth`, the cloth model has no coat and no anisotropy) is a fuzz of fibres over its base
  * (`sheenLobeWgsl.ts`): each light adds the fuzz lobe's light (`sheenFuzz`, its colour times the cloth
  * amount, the light's energy and the lobe's albedo) and leaves the base's diffuse and specular one minus the cloth amount

@@ -17,7 +17,7 @@ test('the field’s gather is a module a device takes, its bindings the layout h
   assert.ok(code.includes('fn fieldGather('))
 })
 
-test('a probe weighs by its wrap shading, the Chebyshev bound of its occlusion, the crush of a small weight and its trilinear share, as the reference does', () => {
+test('a probe weighs by its wrap shading, the Chebyshev bound of its occlusion, the crush of a small weight and its trilinear share', () => {
   const code = fieldGatherProgram()
   assert.match(code, /var weight=wrap\*wrap\+0\.2;/)
   assert.match(code, /chebyshev=max\(visible\*visible\*visible,0\.0\);/)
@@ -33,7 +33,7 @@ test('a probe weighs by its wrap shading, the Chebyshev bound of its occlusion, 
   assert.match(code, /diffuse=mean\*mean;/)
 })
 
-test('a probe the validity calls inside a surface weighs a thousandth, and a pixel past the field’s levels takes the sky light as the reference does', () => {
+test('a probe the validity calls inside a surface weighs a thousandth, and a pixel past the field’s levels takes the sky light', () => {
   const code = fieldGatherProgram()
   assert.match(
     code,

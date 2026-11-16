@@ -1,4 +1,4 @@
-// The adaptive placement's dispatch counts every tile of the image, rounded up as the uniform probes' are: the reference rounds down and loses a row or a column of adaptive samples.
+// The adaptive placement's dispatch counts every tile of the image, rounded up as the uniform probes' are.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
