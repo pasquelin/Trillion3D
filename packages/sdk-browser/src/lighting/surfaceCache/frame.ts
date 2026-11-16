@@ -305,14 +305,30 @@ export function surfaceHitReads(
   into?: SurfaceHitReads,
   light = surfaceCacheLightOf(rt, device),
 ): SurfaceHitReads {
-  const standIns = hitStandIns(device)
-  const field = rt.distanceFields?.scene ?? standIns.field
-  const hit = (rt.surfaceCache?.hit ?? standIns.hit).resources(rt, light)
+  const field = surfaceFieldOf(rt, device)
+  const hit = surfaceHitOf(rt, device, light)
   if (!into) return { field, hit }
   into.field = field
   into.hit = hit
   return into
 }
+
+/** The global field a pass's rays are marched through (`surfaceHitReads`' `field`), the reads of an
+ *  empty field where the scene has none: read alone, no record made. */
+export const surfaceFieldOf = (
+  rt: Pick<WebgpuPagesRuntime, 'distanceFields'>,
+  device: GPUDevice,
+): SurfaceHitReads['field'] => rt.distanceFields?.scene ?? hitStandIns(device).field
+
+/** The cache's tables and layers a pass's rays read at their hits in the format `light`
+ *  (`surfaceHitReads`' `hit`), the stand-ins of a hit where the cache is not made: read alone, no
+ *  record made. */
+export const surfaceHitOf = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  light = surfaceCacheLightOf(rt, device),
+): SurfaceHitReads['hit'] =>
+  (rt.surfaceCache?.hit ?? hitStandIns(device).hit).resources(rt, light)
 
 /** Whether the cache has work left or an atlas view is shown: a frame that is still is not held. The view
  *  follows the cache's own clocks — the age of a page —, which an image advances. */
