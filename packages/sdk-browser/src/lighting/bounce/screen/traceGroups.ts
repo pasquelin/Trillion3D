@@ -110,6 +110,7 @@ const sharedSceneEntries = ({
     cacheFinal: inputs.cacheFinal,
     cacheRaw: inputs.cacheRaw,
     cacheSky: inputs.cacheSky,
+    cacheRecord: r.cacheRecord,
     ...buffers({
       bounceGrid: inputs.bounceGrid,
       pixels: r.pixels,

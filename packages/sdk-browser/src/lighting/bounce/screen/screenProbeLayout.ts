@@ -55,6 +55,9 @@ export const SCREEN_PROBE_FORMATS = {
   /** A coarser level of the probes' filtered radiance (`screenProbeGatherNumMips`): the mean of two by two texels of the level before, in the octahedron with its
    *  border (`spMipSide`). */
   radianceMip: 'rgba16float',
+  /** The gather of the radiance cache a probe's rays share (`SP_CACHE_RECORD`), two texels a probe along x: the eight world probes' slots plus one, the
+   *  level held plus one in the high byte of the last. */
+  cacheRecord: 'rgba32uint',
   /** What the lighting reads of a pixel (`SCREEN_INDIRECT_WGSL`), four words accumulated over the images: its irradiance, its rough
    *  specular light and the irradiance of its backface (each `packLight`), and its short-range occlusion with the direction of the
    *  open sky, the bent normal times the amount (`spBentPack`). A pixel on no lit surface, or that read nothing and held nothing, is zero. */
