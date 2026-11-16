@@ -181,22 +181,23 @@ export const subsurfacePrograms = oncePerDevice((device: GPUDevice) => {
 /** The pipelines of a shape. */
 export type ShapePipelines = ReturnType<ReturnType<typeof subsurfacePrograms>['shapes']['of']>
 
-/** Whether the programs of `shape` are compiled, asking for them (the frame is held until they are). */
+/** 1 where `stage` is not compiled yet, asking for it (the frame is held until it is), 0 where it is. */
+const missing = (stage: { ask(): { readonly ready: boolean } }) => (stage.ask().ready ? 0 : 1)
+
+/** Whether the programs of `shape` are compiled, asking for each of them (the frame is held until they are); a frame's ask makes
+ *  nothing. */
 export function subsurfaceReady(shape: SubsurfaceShape, p: ShapePipelines) {
-  const needed = [
-    p.mark,
-    p.lists,
-    p.clear,
-    p.setupMain,
-    p.setupPass,
-    p.argsTiles,
-    p.recombineTile,
-    p.copyTile,
-    ...(shape.forceSeparable ? [] : [p.mip, p.sampled, p.variance, p.argsScatter]),
-    p.horizontal,
-    p.vertical,
-  ]
-  let ready = true
-  for (const pipeline of needed) ready = pipeline.ask().ready && ready
-  return ready
+  let left =
+    missing(p.mark) +
+    missing(p.lists) +
+    missing(p.clear) +
+    missing(p.setupMain) +
+    missing(p.setupPass) +
+    missing(p.argsTiles) +
+    missing(p.recombineTile) +
+    missing(p.copyTile)
+  if (!shape.forceSeparable)
+    left += missing(p.mip) + missing(p.sampled) + missing(p.variance) + missing(p.argsScatter)
+  left += missing(p.horizontal) + missing(p.vertical)
+  return left === 0
 }
