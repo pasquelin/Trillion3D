@@ -280,7 +280,7 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   askAtmosphere(rt, device)
   noticeVolumesUnseen(rt)
   // The translucency volume's kernels, the bounce's code's: none asked while it is absent.
-  bounceCode()?.askTranslucencyGi(rt, device)
+  bounceCode(rt)?.askTranslucencyGi(rt, device)
   askBlueNoise(rt, device)
   askFinish(rt, device, preparing)
   askEffectPrograms(rt, device, preparing)

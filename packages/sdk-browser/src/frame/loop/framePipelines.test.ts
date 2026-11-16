@@ -67,7 +67,7 @@ test('a stable scene whose pipelines are compiled stays held across the frame en
 
 test('the bounce is asked only once its inputs exist, and a missing one records no refusal', () => {
   const { rt, device } = armed()
-  Object.assign(rt.bounce, { wanted: true, reason: null, pending: undefined })
+  Object.assign(rt.bounce, { asked: true, wanted: true, reason: null, pending: undefined })
   Object.assign(rt.lights.store, { unlit: false, count: 1 })
   // The lamp is not on the GPU yet: nothing is rigged, nothing refused for good.
   askBounce(rt, device)

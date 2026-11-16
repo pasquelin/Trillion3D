@@ -205,14 +205,14 @@ export const RENDERER_MODULES = [
   },
   // The light that bounces — the probes and their pool, the radiance cache, the screen probes, the
   // irradiance field, the reservoir gather and the translucency volume —, behind the renderer's pass
-  // slots too, ahead of its descriptor: its code the `bounce` family. Its door the renderer's
-  // (`engine.ts`: its row, the fetch of its code and the reading of it the renderer calls where it
-  // called it before, and the types of what the lighting and the frame hold for it); tests, proofs
-  // and the bench read the rest through the kit. The read side stays in `lighting/bounce/` and
+  // slots too: its code the `bounce` family. Its doors the renderer's (`engine.ts`: its row, the
+  // fetch of its code and the reading of it the renderer calls where it called it before, and the
+  // types of what the lighting and the frame hold for it) and the world's word on its images
+  // (`world/`); tests, proofs and the bench read the rest through the kit. The read side stays in `lighting/bounce/` and
   // `lighting/translucencyGi/`.
   {
     name: 'bounce',
-    folders: ['packages/sdk-browser/src/modules/bounce/'],
+    folders: ['packages/sdk-browser/src/modules/bounce/', 'packages/sdk-core/src/modules/bounce/'],
     held: true,
   },
   // The rect light pictures, the atlas the rectangle lights' pictures are drawn into: their passes

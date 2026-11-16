@@ -5,7 +5,7 @@
  * word on the views, the volumes module's word on the heterogeneous volumes, the decals module's word
  * on the scenes' decals, the subsurface module's word on the images, the water module's word on
  * their single-layer water, the ambient occlusion module's word on their occlusion, the hair
- * module's word on their strands, the fog module's word on their fog volumes, the translucency volume module's word on their translucency lighting volume, the reflection captures module's word on their captures, the planar reflections module's word on their mirrors, the sorted translucency module's word on their layers' sorting, the traced reflections module's word on their traced reflections, the light profiles module's word on their lamps' profiles, the rect light pictures module's word on their rectangles' pictures, the automatic exposure module's word on their exposure, the displacement module's word on their displaced surfaces, the virtual textures module's word on their textures' streaming, the baked light module's word on their lightmap, the instruments module's word on their debug views, the deformation module's word on the sessions, the guides, the
+ * module's word on their strands, the fog module's word on their fog volumes, the translucency volume module's word on their translucency lighting volume, the reflection captures module's word on their captures, the planar reflections module's word on their mirrors, the sorted translucency module's word on their layers' sorting, the traced reflections module's word on their traced reflections, the bounce module's word on their bounced light, the light profiles module's word on their lamps' profiles, the rect light pictures module's word on their rectangles' pictures, the automatic exposure module's word on their exposure, the displacement module's word on their displaced surfaces, the virtual textures module's word on their textures' streaming, the baked light module's word on their lightmap, the instruments module's word on their debug views, the deformation module's word on the sessions, the guides, the
  * ambient cubemap's cube and the particle pools;
  * the switches with a setting of the registry of their own, the render scale the world's quality
  * writes, the ambient cubemap, and the switches the open session answers.
@@ -30,6 +30,7 @@ import { createReflectionCapturesGate } from '../../modules/reflectionCaptures/w
 import { createPlanarReflectionsGate } from '../../modules/planarReflections/world/engine.ts'
 import { createSortedTranslucencyGate } from '../../modules/sortedTranslucency/world/engine.ts'
 import { createReflectionsGate } from '../../modules/reflections/world/engine.ts'
+import { createBounceGate } from '../../modules/bounce/world/engine.ts'
 import { createLightProfilesGate } from '../../modules/lightProfiles/world/engine.ts'
 import { createLightFunctionsGate } from '../../modules/lightFunctions/world/engine.ts'
 import { createAutoExposureGate } from '../../modules/autoExposure/world/engine.ts'
@@ -179,6 +180,8 @@ export function heldSwitches(
     // whether their views trace what their surfaces reflect, which its life turns; on until the
     // module stops.
     reflectionsGate: createReflectionsGate(),
+    // The bounce module's word on the world's images, read live: on until the module stops.
+    bounceGate: createBounceGate(),
     guides: createGuideSet(invalidate),
     // The ambient cubemap's cube as the page last gave it, at creation or since
     // (`ambientCubemapAccessors`): what every session opens with.

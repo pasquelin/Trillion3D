@@ -1,6 +1,7 @@
 import { bounceRigOwed } from './lit.ts'
 import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
 import { bounceCode } from '../../modules/bounce/engine.ts'
+import { bounceRuns } from '../../modules/bounce/world/engine.ts'
 import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import { restartIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
@@ -31,21 +32,22 @@ const BOUNCE_APPROXIMATIONS = [
 const BOUNCE_OFF = 'the bounce is switched off; create the explorer with bounce: true'
 
 /**
- * Turns bouncing light on or off during the session. Off, the pool stops being traced and read,
+ * Turns bouncing light on or off during the session (the host's word, `asked`). Off, the pool stops being traced and read,
  * and is kept; on again, it is rigged at the next image that carries a lamp, a sky light or an emissive surface (`ensureBounce`) or
- * read again as it stands — no program, table or pool is rebuilt either way.
+ * read again as it stands — no program, table or pool is rebuilt either way. The bounce module's stop is what gives the pool back
+ * (`releaseBounce`).
  */
 export function setWebgpuBounce(rt: WebgpuPagesRuntime, on: boolean) {
   const { bounce } = rt
-  if (bounce.wanted === on) return
-  bounce.wanted = on
+  if (bounce.asked === on) return
+  bounce.asked = on
   if (on && bounce.reason === BOUNCE_OFF) bounce.reason = null
   rt.run.gate.resourcesChanged(CAUSE.bounceSwitched)
 }
 
 /** Why the bounce cannot be rigged yet, or null: the host switched it off, the lamps are not in their buffer, the deferred lighting is not made. */
 function missingInput(rt: WebgpuPagesRuntime) {
-  if (!rt.bounce.wanted) return BOUNCE_OFF
+  if (!rt.bounce.asked) return BOUNCE_OFF
   if (!rt.lights.buffer) return 'the declared-light buffer is unavailable'
   if (!rt.gpu.deferred) return 'the deferred lighting is unavailable'
   return null
@@ -57,7 +59,8 @@ function missingInput(rt: WebgpuPagesRuntime) {
  */
 export function ensureBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { bounce } = rt
-  if (bounce.probes || bounce.pending || bounce.reason) return
+  // The bounce module off rigs nothing and records nothing: its start rigs them again.
+  if (bounce.probes || bounce.pending || bounce.reason || !bounceRuns(rt.context)) return
   const missing = missingInput(rt)
   if (!missing) return rig(rt, device)
   bounce.reason = missing
@@ -80,7 +83,7 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { bounce, lights } = rt
   // The placements' extent is the cut's: rigged at the first image that has one.
   const selection = rt.run.gpuSelection
-  const code = bounceCode()
+  const code = bounceCode(rt)
   if (!selection || !code) return
   selection.placementBoxes()
   const rigging = code.createGpuBounceProbes(
@@ -92,7 +95,8 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
     { phase: () => lightingPhase(rt) },
   )
     .then((probes) => {
-      if (rt.gpu.device !== device) {
+      // Made for a device that is gone, or for a bounce its module's stop gave back meanwhile (`releaseBounce`): kept by none.
+      if (rt.gpu.device !== device || bounce.pending !== rigging) {
         probes.dispose()
         forget()
         return
@@ -103,7 +107,7 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
       publish(rt)
     })
     .catch((error: unknown) => {
-      if (rt.gpu.device !== device) return forget()
+      if (rt.gpu.device !== device || bounce.pending !== rigging) return forget()
       bounce.reason = `bounce unavailable: ${String(error)}`
       rt.diag.diagnosticFailure('bounce-unavailable', error)
       publish(rt)
@@ -122,6 +126,20 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
  */
 export function askBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (bounceRigOwed(rt) && !rt.bounce.pending && !missingInput(rt)) rig(rt, device)
+}
+
+/**
+ * A bounce module started after the session's preparation read it off, or after its stop gave back what the bounce held
+ * (`WebgpuBounceState.waking`), woken once its code holds what its images bounce by: the probes rigged, refused, or none owed —
+ * no lamp, sky light nor surface that gives light, a view that draws none, the host's word off. The images before drew the module
+ * off's, no frame held; the waking is told once, as a resource change, so a view at rest draws again, bounced. Asked by the bounce's
+ * code at each frame's entry, after the rig it asks (`askBounce`): nothing where the session is not waking.
+ */
+export function wakeBounce(rt: WebgpuPagesRuntime) {
+  const { bounce } = rt
+  if (!bounce.waking || !bounceRuns(rt.context) || bounceRigOwed(rt)) return
+  bounce.waking = false
+  if (bounce.asked) rt.run.gate.resourcesChanged(CAUSE.bounceSwitched)
 }
 
 /** What the bounce actually obtained: placements, grid, budget. Never an estimate. */
@@ -158,7 +176,7 @@ export function syncBouncePlacements(rt: WebgpuPagesRuntime) {
   rt.bounce.sceneEpoch = epoch
   // The volume's own cache reads no placements of its own: it follows the moves the world's probes saw.
   if (probes.sync()) {
-    bounceCode()?.restartTranslucencyCache(rt.bounce)
+    bounceCode(rt)?.restartTranslucencyCache(rt.bounce)
     restartIrradianceField(rt.bounce)
   }
 }

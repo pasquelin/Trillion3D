@@ -15,7 +15,9 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import { indirectSourceOf } from '../../lighting/bounce/screen/cast.ts'
+import { bounceAsked } from '../../frame/backend/state/bounce.ts'
 import { families } from '../../session/host/families.ts'
+import { bounceRuns } from './world/gate.ts'
 
 export type { CacheHitLighting } from './cache/cacheHitLit.ts'
 export type { FieldMaps } from './irradianceField/maps.ts'
@@ -31,18 +33,22 @@ export type { ScreenProbeKernelStore } from './screen/kernelStore.ts'
 export type { ScreenProbeView } from './screen/view.ts'
 export type { TranslucencyGiState } from './translucencyGi/gpu.ts'
 
-/** The bounce's code once its family arrived, none before: read by what the family holds, never by
- *  an ask — a read starts no fetch. Allocation-free. */
-export const bounceCode = () => families.bounce.held()
+/** The bounce's code for the session of `rt`: the code once its family arrived, none before, nor
+ *  while the module is off (`bounceRuns`, the world's word read live) — its code stays loaded, and an
+ *  image of the module off calls none of it. Read by what the family holds, never by an ask — a read
+ *  starts no fetch. Allocation-free. */
+export const bounceCode = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  bounceRuns(rt.context) ? families.bounce.held() : undefined
 
-/** Whether the image would run the bounce's code: the bounce asked (`rt.bounce.wanted`: its probes
- *  rigged, the screen probes cast, the irradiance field made), or the reservoirs gather its pixels,
- *  whose kernels compile from the first image whatever the bounce does (`encodeReservoirGather`). A
- *  superset of what the code draws: where it is false the code draws nothing, and the pre-light step
- *  tells the lighting the probes left it nothing (`leaveToSkyLight`) as their pass does. Read from
- *  the settings alone, allocation-free. */
+/** Whether the image would run the bounce's code: the module runs and the bounce is asked
+ *  (`bounceAsked`, its code's readiness aside: its probes rigged, the screen probes cast, the
+ *  irradiance field made), or the reservoirs gather its pixels, whose kernels compile from the first
+ *  image whatever the bounce does (`encodeReservoirGather`). A superset of what the code draws: where
+ *  it is false the code draws nothing, and the pre-light step tells the lighting the probes left it
+ *  nothing (`leaveToSkyLight`) as their pass does. Read from the settings and the module's word
+ *  alone, allocation-free. */
 const bounceWanted = (rt: WebgpuPagesRuntime) =>
-  rt.bounce.wanted || indirectSourceOf(rt) === 'reservoirs'
+  bounceRuns(rt.context) && (bounceAsked(rt) || indirectSourceOf(rt) === 'reservoirs')
 
 /** The bounce's code fetched as the preparation of the session `rt` starts, where the image would
  *  run it (`bounceWanted`): the code is on its way before the step whose frame entry rigs the

@@ -112,6 +112,15 @@ import type { EngineModuleName } from './table.ts'
  * (`reflectionContrast`, `reflectionSpecularScale`), the lobes the lighting resolves and the rows the
  * screen probes share are read all the same, as they are at `reflectionQuality: 'off'`, the image
  * the module off draws.
+ * The bounce's (`indirectLight`: the screen probes, the final gather's method, the radiance cache,
+ * the reservoirs and the irradiance field) is no module's: the bounce module is a switch over the
+ * `bounce` switch and these settings, and while it is off the rows the reflections share with the
+ * screen probes (the scene trace's switch, the bias, the longest ray) and the short-range occlusion
+ * the ambient occlusion reads are read all the same. The translucency volume's light
+ * (`translucencyGi`, the family whole) is the bounce module's: the volume, its own radiance cache,
+ * its trace, filter and format are made by the bounce's code alone, only where the bounce lights the
+ * image, and the see-through surfaces read the volume's stand-in where none is made; while it is
+ * off none is made and no row of the family changes an image.
  * Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */
@@ -129,4 +138,5 @@ export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, Engine
   tessellation: 'displacement',
   volumetricLightmap: 'bakedLight',
   reflectionCapture: 'reflectionCaptures',
+  translucencyGi: 'bounce',
 }

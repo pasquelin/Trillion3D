@@ -1,0 +1,61 @@
+// THE BOUNCE'S RELEASE (`PassSlotCode.release`): what the light that bounces holds of a session given
+// back, every view's, retired with the image that may still name it — the module's stop
+// (`Engine.releasePassSlot`), and the session's close once its views let theirs go
+// (`releaseSlotsHeld`). What `bounce: false` keeps — the probes and their radiance cache, the
+// irradiance field's and the translucency volume's own caches, the screen probes' kernels and the
+// field's occlusion — goes too, and a session that holds any wakes for its code again
+// (`WebgpuBounceState.waking`): the module started, its images draw the module off's until the
+// probes are rigged again, converging as after a first rig. What the lighting holds whatever the
+// bounce does — the screen probes' store, its settings, stand-ins and meshes' grid, the views'
+// words — stays.
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
+import { dropIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
+import { dropTranslucencyCache } from '../../lighting/translucencyGi/cacheHold.ts'
+import { disposeTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
+import { releaseReservoirGather } from './reservoirGather/frame.ts'
+
+/** What the view of `gpu` holds of the bounce given back, retired on `device`: its screen probes,
+ *  its translucency volume and its reservoirs. Whether it held any. */
+function releaseView(device: GPUDevice | undefined, gpu: WebgpuView['gpu']) {
+  const screen = gpu.screenProbes
+  const volume = !!gpu.translucencyGi
+  gpu.screenProbes = undefined
+  screen?.dispose()
+  disposeTranslucencyGi(gpu, device)
+  return releaseReservoirGather(gpu) || !!screen || volume
+}
+
+/** What the session's bounce state `bounce` holds on `device` given back, retired: the probes —
+ *  and one rig under way, forgotten: its landing keeps nothing (`rig`) —, the irradiance field's
+ *  and the translucency volume's own caches, the screen probes' kernels and the field's occlusion.
+ *  The holds are let go whole, so the next image that wants one makes it anew. Whether it held any. */
+function releaseState(device: GPUDevice | undefined, bounce: WebgpuPagesRuntime['bounce']) {
+  const { probes, irradianceField, translucency, screen } = bounce
+  const held = !!(probes || bounce.pending || irradianceField || translucency)
+  bounce.probes = bounce.pending = bounce.queued = undefined
+  bounce.irradianceField = bounce.translucency = undefined
+  bounce.sceneEpoch = -1
+  bounce.probesUpdated = 0
+  if (probes) retireOrDestroy(device, { destroy: probes.dispose })
+  if (irradianceField)
+    retireOrDestroy(device, { destroy: () => dropIrradianceField(irradianceField) })
+  if (translucency) retireOrDestroy(device, { destroy: () => dropTranslucencyCache(translucency) })
+  if (!screen || (!screen.kernels && !screen.fieldOcclusion)) return held
+  screen.fieldOcclusion?.dispose()
+  screen.kernels?.dispose()
+  screen.fieldOcclusion = screen.kernels = undefined
+  return true
+}
+
+/** The bounce's stop: all the session `rt` holds of it given back, each view's — the drawn one, the
+ *  main one and those drawn beside it (`releaseEveryView`) — and the session's own, each retired
+ *  with the image that may still name it; the session waking for its code at the module's next start.
+ *  Whether it held any: the image after is then drawn again. */
+export function releaseBounce(rt: WebgpuPagesRuntime) {
+  const device = rt.gpu.device
+  const views = releaseEveryView(rt, (share) => releaseView(device, share as WebgpuView['gpu']))
+  rt.bounce.waking = true
+  return releaseState(device, rt.bounce) || views
+}

@@ -57,7 +57,7 @@ const tracesTriangles = (rt: WebgpuPagesRuntime, device: GPUDevice, frame: Surfa
     (radianceCacheTraced(rt) ||
       screenProbesTraced(rt) ||
       occlusionTraced(rt) ||
-      !!bounceCode()?.translucencyGiTraced(rt, device, frame.cam)))
+      !!bounceCode(rt)?.translucencyGiTraced(rt, device, frame.cam)))
 
 /** Lights the surface cache for this image on `encoder`. */
 export function lightSurfaceCache(

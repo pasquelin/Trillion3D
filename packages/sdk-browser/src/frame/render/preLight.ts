@@ -103,7 +103,7 @@ function encodeIndirectWords(
   cam: EngineCamera,
 ) {
   const source = indirectSourceOf(rt)
-  const code = bounceCode()
+  const code = bounceCode(rt)
   if (source === 'reservoirs') return code?.encodeReservoirGather(rt, device, encoder)
   code?.idleReservoirGather(rt)
   if (source === 'field') return code?.encodeFieldPixels(rt, device, encoder)
@@ -139,7 +139,7 @@ function encodeIndirectLight(
   const reflections = stageReflections(rt, reflects(overrides))
   // The pixels' indirect light, from the probes placed on the image: after the reflection view is staged, and before the lighting, which reads them.
   // Where the bounce's code is absent no probe is placed, and the lighting is told so, as the probes' pass tells it where they cast none.
-  const code = bounceCode()
+  const code = bounceCode(rt)
   const placed = code?.placeScreenProbes(rt, encoder)
   if (!code) leaveToSkyLight(rt, screenProbeSettingsOf(rt))
   // The probe pass held for the placement: it marks the cells the probes just placed stand in — from the last image's, where they cast none this image —,

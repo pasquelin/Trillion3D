@@ -12,13 +12,15 @@
 // `translucencyGiTraced`, `encodeTranslucencyGi`, `encodeTranslucencyCache`,
 // `restartTranslucencyCache`, `translucencyGiMarkers`) —; the probes' rig and the screen probes' kernels,
 // asked at each frame's entry, and the screen probes' convergence, as the pass slots call them once
-// the family arrived (`frame/slots/run.ts`). What the frame
+// the family arrived (`frame/slots/run.ts`), and the module's stop gives back all it holds
+// (`releaseBounce`). What the frame
 // reads of the bounce whatever it does — its settings, the rules of what casts, the marks' shapes,
 // the writer of the lighting's words, the holds' releases — is the lighting's (`lighting/bounce/`):
 // while this is absent no probe is rigged and the lighting reads the sky light's irradiance, as for
 // `bounce: false`.
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
-import { askBounce } from '../../frame/prepare/bounce.ts'
+import { askBounce, wakeBounce } from '../../frame/prepare/bounce.ts'
+import { releaseBounce } from './release.ts'
 import { askScreenProbes, screenProbesSettling } from './screen/frame.ts'
 
 export { flushRadianceCache } from './cache/cacheFrame.ts'
@@ -38,11 +40,16 @@ export { translucencyGiMarkers } from './translucencyGi/marker.ts'
 export const passSlot: PassSlotCode = {
   // At each frame's entry and once more at the preparation's end: the probes rigged once a lamp, a
   // sky light or a surface that gives light is there, and the screen probes' kernels once the level
-  // casts them, each compiled off the frame.
+  // casts them, each compiled off the frame; a session waking for the code after the module's start
+  // woken once the probes stand (`wakeBounce`), its images drawn as the module off's until then.
   ask(rt, device) {
     askBounce(rt, device)
     askScreenProbes(rt, device)
+    wakeBounce(rt)
   },
   // The screen probes' history, built over the frames it holds at most.
   settling: screenProbesSettling,
+  // The module's stop and the session's close: the probes, their caches, the screen probes, the
+  // translucency volume and the reservoirs given back, retired, every view's.
+  release: releaseBounce,
 }

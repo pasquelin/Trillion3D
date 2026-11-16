@@ -1,0 +1,81 @@
+// A world whose bounce module a test turns, the lit quad's session it opens with the bounce asked,
+// and what the session holds of the bounce: read by the module's test (`bounceModule.test.ts`).
+import type { TestContext } from 'node:test'
+import { createWorldModules } from '../../session/world/worldModules.ts'
+import { createSlotLife } from '../../session/world/slotLife.ts'
+import { litSession, servedFamily, settleImages } from '../../frame/slots/passSlot.fixture.ts'
+import { createBounceGate } from './world/engine.ts'
+
+export type Session = ReturnType<typeof litSession>
+
+/** The room the probes' pool and tables take on the kit's device (`ensureBounceFits`). */
+const ROOM = { maxStorageBufferBindingSize: 1 << 30, maxBufferSize: 1 << 30 }
+
+/** What the bounce's code makes on the device, by the start of its label: the probes' pool, tables
+ *  and queue, and the radiance cache's maps. */
+const LABELS = ['Trillion3D bounce', 'Trillion3D radiance cache']
+
+/** The lit quad's session opened with the bounce asked and `settings` over it, under a world's gate
+ *  on its bounce, its modules over the bounce's life (`createSlotLife`) told as a world tells its open
+ *  session — `session`, once opened: on, its views drawn again; off, what it holds given back —, the
+ *  family served by the test behind its gate. */
+export function bouncedWorld(t: TestContext, settings: Record<string, unknown> = {}) {
+  const served = servedFamily('bounce', () => import('./bounceCode.ts'))
+  const gate = createBounceGate()
+  const released: boolean[] = []
+  let session: Session | undefined
+  const life = createSlotLife(gate, (on) => {
+    if (on) session?.backend.passSlotStarted()
+    else if (session) released.push(session.backend.releasePassSlot('bounce'))
+  })
+  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, bounce: life })
+  t.after(() => {
+    modules.dispose()
+    session?.close()
+    served.restore()
+  })
+  /** The session the world opens now, told it opened (`WorldModules.opened`). */
+  const open = () => {
+    const opened = (session = litSession(
+      { bounce: true, ...settings, bounceGate: gate },
+      undefined,
+      ROOM,
+    ))
+    modules.opened()
+    return opened
+  }
+  return { served, gate, released, modules, open }
+}
+
+/** What `session` holds of the bounce: its buffers and textures the bounce's code made and not
+ *  destroyed, whether its probes are rigged, its view's screen probes made, and its word on the
+ *  bounce as its images read it. */
+export function held({ rt, gpu }: Session) {
+  const alive = (made: readonly { label?: string }[]) =>
+    made.filter(
+      (resource) =>
+        LABELS.some((label) => resource.label?.startsWith(label)) &&
+        !gpu.destroyed.includes(resource),
+    ).length
+  return {
+    resources: alive(gpu.buffers) + alive(gpu.textures),
+    rigged: !!rt.bounce.probes,
+    screen: !!rt.gpu.screenProbes,
+    wanted: rt.bounce.wanted,
+  }
+}
+
+/** Images of `session` drawn, a turn of the event loop after each, so what it asks lands, until its
+ *  probes are rigged or fifty; at each image, whether its word on the bounce bounced while no probe
+ *  stood — never, where it draws the module off's until they do —, and the compiles its frames
+ *  waited for. */
+export async function untilRigged(session: Session) {
+  const bouncedBare: number[] = []
+  const waited: string[] = []
+  for (let image = 0; image < 50 && !session.rt.bounce.probes; image++) {
+    if (session.rt.bounce.wanted && !session.rt.bounce.probes) bouncedBare.push(image)
+    await settleImages(session, 1)
+    for (const label of session.waitedFor()) waited.push(label)
+  }
+  return { bouncedBare, waited }
+}

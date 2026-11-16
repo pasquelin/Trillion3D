@@ -108,17 +108,17 @@ interface Marking {
 const markings = new WeakMap<WebgpuPagesRuntime, Marking>()
 
 /** The bounce's code where the image works probes: they are its own making (`createGpuBounceProbes`), so it arrived before any
- *  was rigged. */
-const probesCode = () => bounceCode()!
+ *  was rigged, and the module runs while the image works them (`WebgpuBounceState.wanted`). */
+const probesCode = (rt: WebgpuPagesRuntime) => bounceCode(rt)!
 
 /** The marks of the cells the image's lit passes read: the translucency volume's (while it marks), the strands' and the eye's (while the scene view reads the probes). */
 function markersOf(rt: WebgpuPagesRuntime): readonly PoolMarker[] {
   let held = markings.get(rt)
   if (!held)
-    markings.set(rt, (held = { hair: probesCode().hairMarker(rt), eye: eyeMarker(rt), list: [] }))
+    markings.set(rt, (held = { hair: probesCode(rt).hairMarker(rt), eye: eyeMarker(rt), list: [] }))
   const { list } = held
   list.length = 0
-  appendAll(list, probesCode().translucencyGiMarkers(rt, 'shared'))
+  appendAll(list, probesCode(rt).translucencyGiMarkers(rt, 'shared'))
   list.push(held.hair, held.eye)
   return list
 }
@@ -135,7 +135,7 @@ function drawnSurface(rt: WebgpuPagesRuntime, device: GPUDevice, prepared: boole
   drawn.view = opaque ? gpu.deferred!.uniform : undefined
   drawn.size[0] = gpu.targetSize[0]
   drawn.size[1] = gpu.targetSize[1]
-  drawn.probes = opaque ? probesCode().lastCastProbes(gpu.screenProbes) : undefined
+  drawn.probes = opaque ? probesCode(rt).lastCastProbes(gpu.screenProbes) : undefined
   drawn.markers = opaque ? markersOf(rt) : NO_MARKERS
   return drawn
 }
@@ -428,7 +428,7 @@ function restartOnLightChange(
     bounce.lightEpoch = epoch
     bounce.lightFunctions = functions
     probes.restart()
-    probesCode().restartTranslucencyCache(bounce)
+    probesCode(rt).restartTranslucencyCache(bounce)
     restartIrradianceField(bounce)
   }
 }
@@ -525,14 +525,14 @@ function encodeBouncePass(
   )
   bounce.probesUpdated = probes.lastProbes
   // The volume's own cache is worked beside the world's, its cells marked against this image's depth as theirs are.
-  probesCode().encodeTranslucencyCache(rt, encoder, {
+  probesCode(rt).encodeTranslucencyCache(rt, encoder, {
     reads,
     rays,
     viewpoint,
     forward: orthographic ? viewForward : undefined,
   })
   // The irradiance field's cache, where it gathers the pixels' light: its cells marked from this image's pixels, as the world's are.
-  probesCode().encodeIrradianceField(rt, encoder, {
+  probesCode(rt).encodeIrradianceField(rt, encoder, {
     reads,
     rays,
     viewpoint,
