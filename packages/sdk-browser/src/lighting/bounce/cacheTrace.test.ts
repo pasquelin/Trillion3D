@@ -96,6 +96,8 @@ test('the tiles of a probe: a level a whole map; the setting’s level, half pas
       )
     })
   }
+  // The tiles never reach past the trace resolution, so no test is needed: for every
+  // map side and level, the tiles of a probe cover at most `trace` texels along a side (a side not a multiple of sixteen leaves some untraced, in both).
   for (const resolution of [8, 16, 24, 32, 40, 48, 64])
     for (const level of [0, 1, 2]) {
       const { kit, lanes } = scene([0, 0, 0, 0], { level: 1, resolution })

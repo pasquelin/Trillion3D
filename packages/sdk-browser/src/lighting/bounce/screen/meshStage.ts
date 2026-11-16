@@ -50,7 +50,7 @@ function sayMeshTraceRefused(
   rt.diag.engineDiagnostic('mesh-trace-refused', why, { kind: 'warning', ...details })
 }
 
-/** The settings of the meshes' fields trace of the view. */
+/** The settings of the meshes' fields trace of the view (`meshFieldTrace*`, off by default). */
 export function meshTraceSettingsOf(
   rt: Pick<WebgpuPagesRuntime, 'context' | 'diag'>,
   device: Pick<GPUDevice, 'limits'>,

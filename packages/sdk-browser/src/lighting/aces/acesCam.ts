@@ -100,6 +100,8 @@ export const yToJ = (y: number) => {
  * The tone scale for a display of peak luminance `peak` (nits): a Michaelis–Menten curve of the
  * scene-referred light `x` — 1 is the reference white — with a flare toe, fitted so that 18 %
  * grey lands on the display's grey and the light that hits the roof (`hit`) lands on its peak.
+ * `n` is the peak, `nr` the reference white, `g` the contrast, `t1` the toe, `ct` the grey's
+ * luminance as a share of the reference, `s2` and `m2` the curve's own scale and gain.
  */
 export function toneScaleOf(peak: number) {
   const [nr, g, grey, greyNits, greyShift, t1] = [100, 1.15, 0.18, 10.013, 0.14, 0.04]

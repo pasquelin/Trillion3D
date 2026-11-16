@@ -5,6 +5,7 @@ import {
   lightViewCode,
 } from '../../visibility/shader/shadeMode.ts'
 
+/** The diffuse colour the lighting view shows every surface with, as WGSL text: the default brightness of a lighting-only view, 0.3. */
 export const LIGHTING_ONLY_BRIGHTNESS = '0.3'
 
 /** The codes of the views of the lit image a lighting program tests (`LIT_VIEWS`, `lightViewCode`; zero the lit image itself): the reflection

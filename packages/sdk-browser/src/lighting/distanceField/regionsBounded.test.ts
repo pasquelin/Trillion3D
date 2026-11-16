@@ -118,6 +118,7 @@ test('a clipmap holds at most MAX_PARTIAL_REGIONS regions whatever a frame names
   const { state, plans } = planned(120, () => trees)
   for (const memory of state.clipmaps)
     for (const held of memory.modified) assert.ok(held.length <= MAX_PARTIAL_REGIONS * 6)
+  // The rule on the regions named since its last update that reach it: past 1024, whole.
   const wholes = []
   for (let index = 0; index < clipmaps; index++) {
     const before = nextUpdate(plans, index, 60).frame

@@ -238,7 +238,8 @@ test('the diffuse method picks the irradiance of the probes, the pixel’s BRDF 
 })
 
 test('the light at the back of a thin sheet is the probes’ irradiance behind it whatever the diffuse method: the sampled branch leaves it zero', () => {
-  // Here it is taken after the method, for every method and every mode.
+  // The back light is accumulated in the preintegrated branch and the numerical one, never in the one that samples the BRDF: a sheet of foliage lit through
+  // its back would lose it there. Here it is taken after the method, for every method and every mode.
   for (const viewProbeDiffuseIntegralMethod of [0, 1, 2]) {
     const sources = viewProbeSources(
       kernelShapeOf(

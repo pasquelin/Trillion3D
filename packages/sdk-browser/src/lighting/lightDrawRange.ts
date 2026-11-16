@@ -36,6 +36,7 @@ import { LIGHT_BUFFER_AT } from '../frame/backend/state/lightBufferLayout.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
 import { horizontalFieldOfView } from '../frame/render/drawDistanceView.ts'
 
+/** The field of view a factor of 1 is: the default camera's, in degrees. */
 const DEFAULT_FIELD_OF_VIEW = 90
 
 /** The view's setting of its draw range (`ShadowValues`). */

@@ -78,6 +78,8 @@ fn occlusionRejection(@builtin(global_invocation_id) gid:vec3u){
 
 /**
  * THE ACCUMULATION IN TIME OF THE OCCLUSION (`occlusionTemporal`, a thread a pixel): the pre-convolved sample of this image (the source, taken as one sample) blended with the history, the last image's result.
+ *  - where the pixel stood, and the history gathered there, as the shadow's (`historyWgsl`), but the surface is the pixel's own placed where it stood (its point and depth in the last image, its
+ *    normal), each tap weighed by the plane distance and the normals' agreement within three times the reach of the two pixels;
  *  - its rejection: the neighbourhood's moments (the second source, the rejection pre-convolution) taken over a rotated three by three (the offsets 2x - y, x + 2y), each weighed by the same weight within the
  *    reach of the pixel's own radius, bound the history's share to the mean plus or minus 6 deviations; the history keeps the weight it had less what the bounding moved the share by, and a tenth of a sample
  *    at least where the neighbourhood holds one; an unlit pixel keeps none;
