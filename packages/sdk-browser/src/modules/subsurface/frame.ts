@@ -9,7 +9,7 @@ import {
 import { viewState } from '../../frame/backend/state/viewState.ts'
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
 import type { Velocity } from '../../post/taa/velocity.ts'
 import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import {
@@ -109,7 +109,7 @@ function createSubsurfaceScattering(device: GPUDevice): SubsurfaceScattering {
     bytes: 0,
     dispose() {
       state.view?.dispose()
-      if (state.table) retire(device, state.table)
+      retireDisposable(device, state.table)
       const pixel = state.pixel
       if (pixel) retire(device, { destroy: pixel.dispose })
       state.view = state.table = state.pixel = undefined
@@ -217,7 +217,7 @@ function refreshProfileTable(
     state.table.samplingChannel === samplingChannel
   )
     return state.table
-  state.table?.destroy()
+  state.table?.dispose()
   const { profiles, registeredRevision } = reading
   const table = createProfileTable(device, profiles, registeredRevision, samplingChannel)
   state.table = table

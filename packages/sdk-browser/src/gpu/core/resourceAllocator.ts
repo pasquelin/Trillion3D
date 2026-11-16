@@ -157,10 +157,15 @@ export function gpuAllocator(device: GPUDevice, label: string) {
     },
     /** Bytes of all that was made. */
     bytes: () => bytes,
+    /** The same, as a retire of the allocator whole declares them to the ledger (`retire`), which
+     *  counts none of a resource it did not make itself. */
+    get retiredBytes() {
+      return bytes
+    },
     destroy() {
       for (const resource of made) resource.destroy()
     },
-  } satisfies ResourceAllocator & { bytes(): number; destroy(): void }
+  } satisfies ResourceAllocator & { bytes(): number; destroy(): void; retiredBytes: number }
 }
 
 /** The allocator that makes nothing and counts what it is asked. */

@@ -3,6 +3,7 @@ import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { bufferEntries, computeBufferEntries } from '../../gpu/core/computeBindings.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
 import { heldGroup } from '../../gpu/bind/bindIdentity.ts'
+import { madeBytesOf } from '../../gpu/core/textureBytes.ts'
 import { RASTER_PASSES, type RasterPass } from '../raster/contract.ts'
 import { DECODE_ARGS_BYTES, decodeArgsAt, visWorkLayout } from '../decode/contract.ts'
 import { BIN_PARAMS, binsSource } from './binsWgsl.ts'
@@ -112,6 +113,8 @@ export type GpuBins = {
   clear(encoder: GPUCommandEncoder): void
   /** `pass`'s bins in `compute`, once its decode (`../decode/decode.ts`) and its deformation. */
   encode(compute: GPUComputePassEncoder, pass: RasterPass, inputs: BinInputs): void
+  /** The bytes its buffers hold: what a retire of the bins gives back (`retireDisposable`). */
+  readonly bytes: number
   dispose(): void
 }
 
@@ -278,6 +281,14 @@ export function createGpuBins(
     },
     encode: (compute, pass, inputs) =>
       encodeBinPass(device, stages, buffers, group, groups, compute, pass, inputs),
+    bytes: madeBytesOf([
+      instanceBuffer,
+      indirectBuffer,
+      slotOffsetBuffer,
+      workBuffer,
+      argsBuffer,
+      uniform,
+    ]),
     dispose() {
       instanceBuffer.destroy()
       indirectBuffer.destroy()
