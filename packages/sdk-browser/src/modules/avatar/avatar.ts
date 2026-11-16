@@ -36,6 +36,9 @@ export interface Avatar {
   /** An avatar the page moves itself (a boat, a drone, a script): hears the player's move each frame
    *  the controls step, and the seconds it lived. */
   drive?(input: Readonly<AvatarInput>, delta: number): void
+  /** The avatar's own arm camera settings (`ARM_CAMERA_DEFAULTS` for the
+   *  ones it leaves out), read when it is first possessed; while it is, `world.controls.arm…` reads
+   *  and writes it, and it is kept for the next time. */
   readonly arm?: Partial<ArmCameraSettings>
   /** Told when the player takes it. */
   onPossessed?(): void

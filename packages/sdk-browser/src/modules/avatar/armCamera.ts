@@ -7,6 +7,7 @@ import { lagRotation, quaternionRotator, rotatorQuaternion } from './armRotation
 import { lagLocation } from './armLag.ts'
 import { createLagMarkers } from './armMarkers.ts'
 
+/** The floor of a lag's sub-step: no sub-step shorter. */
 const LEAST_STEP = 1 / 200
 
 /** A turn the arm reads, as a rotator (`[pitch, yaw, roll]`, `armRotation.ts`) and as the
@@ -33,6 +34,10 @@ export interface ArmPose {
   origin: Float64Array
 }
 
+/**
+ * What the arm works out of its settings when one is written (`ArmCamera.heard`), never in a frame:
+ * the flags a frame branches on.
+ */
 export interface ArmPlan {
   /** It reads the rotators of its turns — an axis held, or its rotation lagging —; else it takes
    *  the quaternion it follows as is. */
@@ -47,6 +52,7 @@ export interface ArmPlan {
   still: boolean
   /** Its markers show: `armDrawLagMarkers` on a lagging arm. */
   marks: boolean
+  /** The longest sub-step of a lag: `armLagMaxTimeStep`, never under 1/200 s. */
   step: number
 }
 
@@ -175,7 +181,7 @@ function createArmSweep(changed: () => void) {
 }
 
 /** The arm's plan worked out again after a write; a lag turned on starts from where the arm stood
- *  the frame before. */
+ *  the frame before, whether it lags or not. */
 function hearArm(state: ArmState, s: ArmCameraSettings, { mount, armPose }: ArmBuffers) {
   const { plan } = state,
     { reads, lags } = plan
@@ -220,7 +226,8 @@ function placeArm(
 }
 
 /**
- * It reads `settings` live, and works out what a frame branches on when one is written (`heard`);
+ * ONE ARM CAMERA for any body (`ArmCameraSettings`): hung where `buffers.mount` says, it writes the camera
+ * into `buffers.armPose`. It reads `settings` live, and works out what a frame branches on when one is written (`heard`);
  * `changed` is told when an answer of the probe moves the camera, `guides` is where its lag markers
  * are drawn.
  */

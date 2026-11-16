@@ -1,3 +1,4 @@
+// The rotator on our axes and its interpolation: the arithmetic the arm camera turns with.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lagRotation, quaternionRotator, rotatorQuaternion } from './armRotation.ts'

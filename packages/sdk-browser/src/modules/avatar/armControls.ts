@@ -21,6 +21,8 @@ export interface ArmControls {
   armChanged(): void
   /** Let go: what the avatar held of the player's input is released (an avatar's alone). */
   release?(): void
+  /** Writes into `out` the eyes of the avatar: the character's eye, unbobbed, a avatar's body's origin;
+   *  `false` before it has one. */
   eyes(out: Float64Array): boolean
   /** The world's camera changed: the character keeps its body, an avatar its keys, its look and its
    *  arm, and each places `camera` — now while in hand (`placed`), where it placed the last; once

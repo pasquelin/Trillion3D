@@ -8,10 +8,14 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { HALF_PI, PI, TAU } from '../../../../math/src/constants.ts'
 
 /**
- * An arm camera turns in rotators : its inherited axes are picked one by one, its rotation lag steps
+ * A ROTATOR ON OUR AXES: a turn as three angles, radians, `[pitch, yaw, roll]`: the yaw about world +Y from −Z
+ * towards −X, then the pitch about the turned X, positive looking up, then the roll about the view axis — the
+ * quaternion `Ry · Rx · Rz` on a y-up frame. A z-up rotator (X forward, Y right, Z up) is `(pitch, −yaw, −roll)`
+ * of it, and its quaternion of ours `(x, y, z, w)` is `(z, −x, −y, w)`. An arm camera turns in rotators : its inherited axes are picked one by one, its rotation lag steps
  * the difference of two of them.
  */
 
+/** The tolerance of, and the time under which, a lag's sub-steps stop. */
 export const SMALL_TOLERANCE = 1e-4
 
 /** Under this cosine follows the arc, above it the chord. */
