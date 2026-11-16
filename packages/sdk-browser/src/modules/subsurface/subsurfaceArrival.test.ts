@@ -19,8 +19,12 @@ import {
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
-import { createSubsurfaceGate } from './world/engine.ts'
-import { scatteredUntilDrawn, scatterings, sheetSession } from './subsurfaceSession.fixture.ts'
+import {
+  scatteredUntilDrawn,
+  scatterings,
+  sheetSession,
+  sheetSessionOff,
+} from './subsurfaceSession.fixture.ts'
 import { loadSubsurfaceCode } from './kit.fixture.ts'
 
 /** The round of its code on the compile ledger (`askPassSlots`). */
@@ -47,9 +51,7 @@ test('a session whose surfaces carry the model draws on without its code, never 
 
 test('a view whose module comes on draws on without the code, never held, and a read waits for it and reads it drawn', async () => {
   const served = servedFamily('subsurface', loadSubsurfaceCode)
-  const gate = createSubsurfaceGate()
-  gate.drawn = false
-  const session = sheetSession(gate)
+  const { gate, session } = sheetSessionOff()
   try {
     await session.backend.prepare()
     await draw(session.backend, 3)
@@ -68,9 +70,7 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
   // pause: the frames below ask no new round, and nothing waits for one.
   const served = servedFamily('subsurface', () => new Promise(() => {}), HTTP_ATTEMPTS)
   served.open()
-  const gate = createSubsurfaceGate()
-  gate.drawn = false
-  const session = sheetSession(gate)
+  const { gate, session } = sheetSessionOff()
   const before = stillClock(1000)
   try {
     // An image with the module off writes the clusters' records; the module turned on, the next
@@ -96,9 +96,7 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
 test('a world whose subsurface module is off runs its frames and never loads its code', async () => {
   const served = servedFamily('subsurface', loadSubsurfaceCode)
   served.open()
-  const gate = createSubsurfaceGate()
-  gate.drawn = false
-  const session = sheetSession(gate)
+  const { session } = sheetSessionOff()
   try {
     await session.backend.prepare()
     await draw(session.backend, 3)
