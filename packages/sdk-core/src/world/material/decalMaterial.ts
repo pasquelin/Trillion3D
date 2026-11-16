@@ -5,7 +5,7 @@ import type { Blending } from '../constants/index.ts'
 export const DECAL_MATERIAL_KIND = 'deferredDecal'
 
 /**
- * THE DECAL DOMAIN (Unreal's `MD_DeferredDecal`): a material made as `material.deferredDecal` is
+ * THE DECAL DOMAIN: a material made as `material.deferredDecal` is
  * worn by a mesh that draws no surface of its own. The box of its geometry, placed by its pose,
  * is projected along its own `-z` onto the opaque surfaces it holds: at each of their pixels inside
  * the box, its outputs are laid over the surface's own before the lighting reads them — the base
@@ -19,7 +19,7 @@ export const DECAL_MATERIAL_KIND = 'deferredDecal'
  */
 
 /** The ways a decal lays its outputs over a surface, by the material's `blending`: `'normal'`
- *  mixes each output with the surface's by its opacity (Unreal's `BLEND_Translucent`);
+ *  mixes each output with the surface's by its opacity;
  *  `'alphaComposite'` adds outputs already multiplied by their opacity to the surface's times one
  *  minus it (`BLEND_AlphaComposite`), and never writes a normal. Any other blending is drawn as
  *  `'normal'`. */

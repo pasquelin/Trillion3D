@@ -5,7 +5,7 @@ import { EffectChain } from './chain.ts'
 import { material } from '../material/index.ts'
 import { blendableOf, STENCIL_COMPARES } from '../material/postProcessMaterial.ts'
 
-test('a post-process material starts from the reference defaults', () => {
+test('a post-process material starts from its defaults', () => {
   const m = material.postProcess()
   assert.equal(m.domain, 'postProcess')
   assert.deepEqual(blendableOf(m), {

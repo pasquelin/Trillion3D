@@ -56,7 +56,6 @@ interface State {
 }
 const STATES = new WeakMap<Light, State>()
 
-/** The state of `light`, made with the reference's defaults on its first use. */
 function stateOf(light: Light): State {
   let state = STATES.get(light)
   if (!state) {

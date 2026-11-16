@@ -144,21 +144,21 @@ export const object = {
     return volume
   },
   /**
-   * A mirror the scene is drawn in again (`PlanarReflection`, Unreal's Planar Reflection): the surfaces near its plane — the node's
+   * A mirror the scene is drawn in again: the surfaces near its plane — the node's
    * local XZ, facing its local +y, 20 metres times its scale along x and z — read it as their reflection, sharp.
    * @param settings - Its settings (`PlanarReflectionSettings`): `hidden`, `screenPercentage`… each left out at its default.
    * @example const mirror = object.planarReflection({ hidden: [lake] }); mirror.position.y = 1; world.scene.add(mirror);
    */
   planarReflection: (settings: PlanarReflectionSettings = {}) => new PlanarReflection(settings),
   /**
-   * A place the scene is captured from into a cube (`CubeCapture`, Unreal's Sphere or Box Cube Capture), which the
+   * A place the scene is captured from into a cube, which the
    * surfaces around it read as their distant light: a sphere of `influenceRadius`, or a box of the node's scale as half extents.
    * @param settings - Its settings (`CubeCaptureSettings`): `shape`, `influenceRadius`… each left out at its default.
    * @example const hall = object.cubeCapture({ shape: 'box' }); hall.scale.set(10, 4, 20); world.scene.add(hall);
    */
   cubeCapture: (settings: CubeCaptureSettings = {}) => new CubeCapture(settings),
   /**
-   * A sphere of fog placed in the scene (`FogSphere`, Unreal's Fog Sphere): five metres times the node's largest scale
+   * A sphere of fog placed in the scene: five metres times the node's largest scale
    * in radius, densest at its centre and thinning with its height along the node's up.
    * @param settings - Its settings (`FogSphereSettings`): `radialDensity`, `heightDensity`… each left out at its default.
    * @example const mist = object.fogSphere({ albedo: [0.8, 0.9, 1] }); mist.scale.setScalar(4); world.scene.add(mist);

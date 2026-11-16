@@ -14,9 +14,8 @@ export type MaterialInstance = Material & {
   readonly isMaterialInstance: true
   /** Its graph: an instance of its parent's (`GraphInstance`), none while the parent wears none. */
   readonly graph: GraphInstance | undefined
-  /** Its own name, as an Unreal Material Instance has one: its parent's name followed by `_Inst`
-   *  where it is made — the parent's kind for a parent with none —, never following the parent's
-   *  since. The one field it writes: nothing drawn changes, no wearer hears it. */
+  /**
+   *  The one field it writes: nothing drawn changes, no wearer hears it. */
   name: string
 }
 
@@ -60,7 +59,7 @@ const fieldRefused = (field: string) =>
   )
 
 /**
- * AN INSTANCE OF A MATERIAL (Unreal's Material Instance): every field of `parent`, read where the
+ * AN INSTANCE OF A MATERIAL: every field of `parent`, read where the
  * parent holds it — a write to the parent is the instance's too —, and a graph that is an instance
  * of the parent's (`GraphInstance`), its parameter values `values` written over the parent's. Its
  * program is the parent's: it costs no compile and no pipeline; a value written to its graph

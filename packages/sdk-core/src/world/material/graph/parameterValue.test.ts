@@ -1,6 +1,3 @@
-// The value a parameter takes where its graph is drawn (`parameterValue`, the page's `material.parameterValue`), as Unreal's
-// GetScalarParameterValue, GetVectorParameterValue and GetTextureParameterValue read it: the one an
-// instance writes, else its parents', else the default of the parameter's node.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../index.ts'

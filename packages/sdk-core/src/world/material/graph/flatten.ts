@@ -23,7 +23,7 @@ interface Bound {
 const placedPins = (inputs: Record<string, Pin>, map: (pin: Pin) => Pin) =>
   Object.fromEntries(Object.entries(inputs).map(([name, pin]) => [name, map(pin)]))
 
-/** What a function input of a called function reads (Unreal's `FunctionInput::Compile`): the
+/** What a function input of a called function reads: the
  *  call's wire, else its preview where it is a default, else nothing, refused once reached. */
 function boundInput(node: GraphNode, inputs: Record<string, Pin>, bound: Bound) {
   const wired = bound.pins[node.props.name as string]

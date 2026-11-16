@@ -120,9 +120,6 @@ let unheld: readonly string[] | undefined
  *  (`Material[HOLD]`) writes, past the check of a page's write. */
 const SELF: unique symbol = Symbol('material')
 
-/** The key of a material's held write (`Material[HOLD]`), the engine's alone: what a copy, a
- *  world's repaint and an animation write past the check every write of a page passes, as Unreal's
- *  own code sets a property without its editor's metadata. */
 export const HOLD: unique symbol = Symbol('hold')
 
 /** Each parameter `material` has, as `[name, value]`: its own fields but its kind and its
@@ -264,8 +261,6 @@ export class Material {
    */
   constructor(kind: string, parameters: MaterialParameters = {}) {
     this.kind = kind
-    // Every field held from the start, unset where nothing writes it, as Unreal's material holds
-    // each of its properties: one made with options and one written after share one V8 map.
     unheld ??= Object.keys(FIELD_KINDS.Material).filter((field) => !(field in this))
     for (const field of unheld) this[field] = undefined
     const changed = this.heard

@@ -67,7 +67,7 @@ function give(reader: Reader, collection: ParameterCollection, name: string) {
 }
 
 /**
- * A PARAMETER COLLECTION (Unreal's Material Parameter Collection): named values that every graph
+ * A PARAMETER COLLECTION: named values that every graph
  * which reads them (`graph.collectionParameter(collection, name)`) takes, a write of one reaching
  * each of them at the next image. A graph reads a collection by its name: one made after the graph
  * is read from then on, and two collections never hold one name at once (`dispose` frees it).

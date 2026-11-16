@@ -23,8 +23,8 @@ const unary = spec(['input'], ['input'])
 const pair = (constA: number, constB: number) => spec(['a', 'b'], [], { constA, constB })
 const both = spec(['a', 'b'], ['a', 'b'])
 const COLOUR = ['rgb', 'r', 'g', 'b', 'a', 'rgba']
-/** The pins of a vector parameter: the reference's — its rgb first, its rgba last —, then its first
- *  two components, the whole value of a parameter of two numbers. Each reads its slot of four —
+/**
+ *  Each reads its slot of four —
  *  zeros past two numbers, an alpha of 1 after three —, a wire made by rank included; a page's call
  *  for a pin past the numbers it holds is refused (`declaredWidth`). */
 const PARAMETER = [...COLOUR, 'rg']
@@ -54,7 +54,7 @@ export const NOISE_FUNCTIONS = [
 /** The name of a noise function of a `noise` node. */
 export type NoiseFunction = (typeof NOISE_FUNCTIONS)[number]
 
-/** The functions of a `vectorNoise` node (Unreal's): a random colour for each
+/** The functions of a `vectorNoise` node: a random colour for each
  *  unit cell of the lattice (`cellnoise`, `VNF_CellnoiseALU`), and the point nearest among the points
  *  jittered in the cells with its distance (`voronoi`, `VNF_VoronoiALU`) — the same point for every
  *  position of one Voronoi cell, the cell's identifier. */
