@@ -43,8 +43,8 @@ export interface WebgpuBounceState {
   /** What the host asked (the `bounce` switch, `setWebgpuBounce`). */
   asked: boolean
   /** Whether the bounce module was started after this session's preparation read it off, or after
-   *  its stop gave back what the bounce held (`releaseBounce`), and its code has not yet rigged the
-   *  probes it owes: the image is then the module off's (`wanted` false), no frame held, until the
+   *  its stop gave back what the bounce held (`releaseBounce`), or its code had not arrived as the
+   *  preparation ended (`followBounceCode`), and its code has not yet rigged the probes it owes: the image is then the module off's (`wanted` false), no frame held, until the
    *  code's ask finds them made, refused or owed none (`wakeBounce`) and tells it once. */
   waking: boolean
   /** The session's word on the bounce, read by every image: what the host asked (`asked`), while the

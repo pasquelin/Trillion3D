@@ -18,6 +18,7 @@ test('an image of the bounce asked while its code is absent tells the lighting t
   await draw(session.backend, 1)
   const { rt } = session
   assert.ok(served.asked() > 0, 'the bounce was asked: its code was fetched')
+  assert.equal(rt.bounce.wanted, false, "the module off's image while its code is absent")
   const deferred = rt.gpu.deferred
   assert.ok(deferred, 'the image is lit')
   const told: number[] = []

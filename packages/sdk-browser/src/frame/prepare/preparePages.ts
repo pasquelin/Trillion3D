@@ -24,7 +24,7 @@ import {
 } from '../../modules/deformation/engine.ts'
 import { mainCanvasImage } from '../io/displayRead.ts'
 import { reflectionsAhead } from '../../modules/reflections/engine.ts'
-import { bounceAhead } from '../../modules/bounce/engine.ts'
+import { bounceAhead, followBounceCode } from '../../modules/bounce/engine.ts'
 import { shadowsAhead } from '../../modules/shadows/engine.ts'
 import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
 
@@ -63,6 +63,9 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // The deformation module's word as it stands now: one turned while the session was prepared,
   // which read it at its geometry's step, is followed before its first image.
   followDeformationGate(rt)
+  // The bounce's code as the preparation leaves it: absent, the session wakes for it, its images the
+  // module off's until it arrived (`followBounceCode`).
+  followBounceCode(rt)
 }
 
 /** The scene's light buffer, then the lit and antialiasing programs, each kept as built. */
