@@ -653,6 +653,7 @@ heights>`), read 2 s by default; `idle[:<seconds>]` does nothing;
       node bench/runner/sitePlay/sitePlay.ts --chart cadence --passes 1 --paths \
         set:gpuLoad=0+cpuLoad=0,set:gpuLoad=0+cpuLoad=8,set:gpuLoad=0+cpuLoad=36,set:gpuLoad=64+cpuLoad=0,set:gpuLoad=64+cpuLoad=8,set:gpuLoad=64+cpuLoad=36,set:gpuLoad=256+cpuLoad=0,set:gpuLoad=256+cpuLoad=8,set:gpuLoad=256+cpuLoad=36
       node bench/runner/charts/cadenceCheck.ts .mesure/out/site-play/<stamp>-cadence.json
+
 - **Passes.** Every path in turn, `--passes` times (3), all in the one page load (`--reload` loads the
   page again before each later pass). A device loss (`WEBGPU_LOST` on the console), a crash,
   `--timeout` or any refusal stops the play at once: what was read is written, the panel's report of
