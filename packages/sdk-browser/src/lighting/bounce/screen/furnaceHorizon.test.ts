@@ -2,19 +2,23 @@
 // whatever a ray into that surface brings back (the meshes' fields meet it at once and read its own light, `below`): every pixel's
 // irradiance is π whatever lies below. Run on the shipped WGSL of the rays' probabilities (`spRayPdf`, the horizon cut `spPdfWanted`,
 // the lobes `spCosine` and the ball `spPdfBallWords` the screen data writes), of the ray directions (`equalAreaDecode`), of the
-// composite's landing (`octWrapBorder`), of the projection's basis (`spBasis`) and of the irradiance (`spIrradianceAt`); the sort,
-// the merges (`spRefine`: the lowest by threes, each refining the most probable into four), the composite's sum (each ray's light times
-// its share of the sphere, landing in the four texels round its point by their bilinear odds: the expectation of its noise) and the
-// projection's (four pi over the texels) are written here as the shipped code does them, over 64 images of the rays' jitter. The light's
-// share of the probabilities is left out (`lit` false): it only scales probabilities the lobes hold over the minimum.
-// The law before the cut (502e82bcd7) is the shipped one with every direction asked: it traces a fifth of a flat probe's rays below
-// its plane (the lobes' spill over the 0.005 minimum, 13° under the horizon and 33° round straight in), and their light enters through
-// the order-two kernel's positive lobes there: the irradiance reads 1 + 0.03 · `below`. On a lit floor `below` is the floor's own
-// light, its direct light's share of it: the 12 % the cut took off the floor was that leak.
+// composite's landing (`octWrapBorder`, and the horizon `spFillHorizon`, `spLanding`: a ray of a texel the horizon cuts, or bound
+// for one, lands in its own), of the projection's basis (`spTexelBasis`: a texel the horizon cuts projected by its part above it) and
+// of the irradiance (`spIrradianceAt`); the sort, the merges (`spRefine`: the lowest by threes, each refining the most probable into
+// four), the composite's sum (each ray's light times its share of the sphere, landing in the four texels round its point by their
+// bilinear odds: the expectation of its noise) and the projection's (four pi over the texels) are written here as the shipped code does
+// them, over 64 images of the rays' jitter. The light's share of the probabilities is left out (`lit` false): it only scales
+// probabilities the lobes hold over the minimum.
+// Read at the texels' centres, a flat probe along the octahedron's axis read 0.937 under either law: sixteen texels straddle its
+// horizon corner to corner, their centres on it, and the light of their halves above was read at z = 0 (none of the cosine's) and at
+// 3z² − 1 = −1; the landing spread the light of the grazing directions into them and under them. The law with every direction asked
+// (502e82bcd7's) traces a fifth of a flat probe's rays below its plane (the lobes' spill over the 0.005 minimum): what lies below then
+// leaks into the texels the horizon cuts.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
 import { SCREEN_PROBE_CONSTANTS } from '../../../../../sdk-core/src/bounce/screenProbeLevels.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { builtins } from '../../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { compositeShader, convertShader } from './gatherWgsl.ts'
@@ -33,15 +37,10 @@ const rays = raysShader(SIDE, SIDE, [4, 2])
 const convert = convertShader(SIDE, SIDE, [4, 2])
 type Shared = {
   equalAreaDecode: (uv: number[]) => Vec3
-  spBasis: (d: Vec3) => number[]
   spCosine: (n: Vec3) => number[]
   octWrapBorder: (texel: number[], side: number, border: number) => number[]
 }
-const shared = shaderRun<Shared>(
-  rays,
-  ['equalAreaDecode', 'spBasis', 'spCosine', 'octWrapBorder'],
-  {},
-)
+const shared = shaderRun<Shared>(rays, ['equalAreaDecode', 'spCosine', 'octWrapBorder'], {})
 const ball = shaderRun<{
   spPdfCentre: (m: Vec3) => Vec3
   spPdfBallWords: (centre: Vec3, farthest: number, spherical: boolean) => number[]
@@ -56,7 +55,7 @@ function record(normals: readonly Vec3[]) {
   const words = [0, 1, 2, 3, 4].map((w) => builtins.pack2x16float([mean[2 * w]!, mean[2 * w + 1]!]))
   const m = [0, 1, 2].map((k) => normals.reduce((sum, n) => sum + n[k]!, 0) / normals.length)
   const centre = ball.spPdfCentre(m as Vec3)
-  const farthest = Math.max(...normals.map((n) => Math.hypot(...n.map((c, k) => c - centre[k]!))))
+  const farthest = maxOf(normals.map((n) => Math.hypot(...n.map((c, k) => c - centre[k]!))))
   return [...words, ...ball.spPdfBallWords(centre, farthest, false)]
 }
 
@@ -116,6 +115,16 @@ function furnace(
       mover: boolean,
     ) => number
   }>(rays, ['spRayPdf'], cut ? scope : { ...scope, spPdfWanted: () => true })
+  // The probe's horizon on its octahedron, as the composite's and the conversion's workgroup make it.
+  const horizon = shaderRun<{
+    spFillHorizon: (index: number, valid: boolean, lane: number) => void
+    spLanding: (texel: number[], picked: number[]) => number[]
+    spTexelBasis: (index: number, t: number[]) => number[]
+  }>(convert, ['spFillHorizon', 'spLanding', 'spTexelBasis'], {
+    brdfSh: scope.brdfSh,
+    spCornerWanted: [],
+  })
+  for (let lane = 0; lane < RAYS; lane++) horizon.spFillHorizon(0, true, lane)
   const gather = new Float64Array(RAYS)
   for (let image = 0; image < JITTERS * JITTERS; image++) {
     const j = [((image % JITTERS) + 0.5) / JITTERS, (Math.floor(image / JITTERS) + 0.5) / JITTERS]
@@ -134,7 +143,8 @@ function furnace(
         [1, 1],
       ] as const) {
         const odds = [sx, sy].map((s, k) => (s ? point[k]! - floor[k]! : 1 - point[k]! + floor[k]!))
-        const landed = shared.octWrapBorder([floor[0]! + sx + 1, floor[1]! + sy + 1], SIDE + 2, 1)
+        const picked = shared.octWrapBorder([floor[0]! + sx + 1, floor[1]! + sy + 1], SIDE + 2, 1)
+        const landed = horizon.spLanding(point, picked)
         const texel = landed[1]! * SIDE + landed[0]!
         gather[texel] = gather[texel]! + light * odds[0]! * odds[1]!
       }
@@ -142,9 +152,7 @@ function furnace(
   }
   const coefficients = Array.from({ length: 9 }, () => [0, 0, 0])
   gather.forEach((light, s) => {
-    const basis = shared.spBasis(
-      shared.equalAreaDecode([((s % SIDE) + 0.5) / SIDE, (Math.floor(s / SIDE) + 0.5) / SIDE]),
-    )
+    const basis = horizon.spTexelBasis(0, [s % SIDE, Math.floor(s / SIDE)])
     for (let k = 0; k < 9; k++) {
       const c = (basis[k]! * light * 4 * Math.PI) / RAYS / JITTERS / JITTERS
       coefficients[k] = coefficients[k]!.map((x) => x + c)
@@ -171,7 +179,7 @@ for (const [name, N] of [
   ['along the octahedron’s axis', [0, 0, 1]],
   ['tilted', unit([0.36, 0.48, 0.8])],
 ] as const)
-  test(`a flat probe ${name} reads 1 whatever its rays into the surface bring back; before the cut it read 1 + 0.03 of it`, () => {
+  test(`a flat probe ${name} reads 1 whatever its rays into the surface bring back; were every direction asked, what lies below would leak in`, () => {
     const open = (d: Vec3) => dot(d, N) > 0
     const read = (cut: boolean, below: number) => furnace([N, N, N], cut, below, open, [N])[0]!
     const shipped = [0, 1, 5].map((below) => read(true, below))
@@ -179,11 +187,14 @@ for (const [name, N] of [
       shipped.every((e) => e === shipped[0]),
       `nothing below the plane counts: ${shipped}`,
     )
-    // The 8 × 8 octahedron's quadrature of the horizon's step, the same for both laws.
-    assert.ok(Math.abs(shipped[0]! - 1) < 0.05, `the furnace: ${shipped[0]}`)
+    // The 8 × 8 octahedron's quadrature: the centres of the texels the horizon does not cut, sixteen directions of those it cuts.
+    assert.ok(Math.abs(shipped[0]! - 1) < 0.025, `the furnace: ${shipped[0]}`)
     const before = [0, 5].map((below) => read(false, below))
-    assert.ok(Math.abs(before[0]! - 1) < 0.05, `black below, the law before: ${before[0]}`)
-    assert.ok(before[1]! - before[0]! > 0.08, `the law before leaked what lies below: ${before}`)
+    assert.ok(Math.abs(before[0]! - 1) < 0.025, `black below, every direction asked: ${before[0]}`)
+    assert.ok(
+      before[1]! - before[0]! > 0.08,
+      `every direction asked, what lies below leaks: ${before}`,
+    )
   })
 
 test('a probe astride a box’s edge, its pixels on both faces: the cut keeps every direction a face sees, the two laws read alike', () => {
