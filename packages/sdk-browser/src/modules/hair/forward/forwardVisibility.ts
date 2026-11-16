@@ -181,10 +181,11 @@ export function encodeHairForward(
   )
   encodeHairNodeArgs(device, pass, programs.compact, nodes)
   // The samples are control points, not the pixels of a sorted list: no coverage is updated over them.
+  materialAlone.material = programs.material.material
   encodeHairMaterial(
     device,
     pass,
-    { material: programs.material.material, coverage: undefined },
+    materialAlone,
     gpu.materialBinds,
     nodes,
     drawn,
@@ -194,6 +195,12 @@ export function encodeHairForward(
   pass.end()
   return true
 }
+
+/** The material's pipeline without the coverage's (`encodeHairForward`), written in place by each image. */
+const materialAlone = frameRecord({ coverage: undefined } as {
+  -readonly [K in keyof MaterialPipelines]: MaterialPipelines[K]
+})
+type MaterialPipelines = Parameters<typeof encodeHairMaterial>[2]
 
 /**
  * The colour raster of an image drawn by the forward raster, once the points are lit (`light` is the grid they were lit on): the segments shaded into the
