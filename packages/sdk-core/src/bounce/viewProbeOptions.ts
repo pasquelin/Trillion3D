@@ -1447,8 +1447,7 @@ interface ProbeCacheSettings {
   light: LightingDataFormat
   /** The scale of the nearest a probe's ray starts at, over its cell's diagonal. */
   minTraceScale: number
-  /** Whether the cache makes irradiance maps beside its radiance (the diffuse grid's: `CalculateIrradiance`), which adds the sky light's leaking to the rays cast through the scene's triangles
-   * (`SkylightLeaking`). */
+  /** Whether the cache makes irradiance maps beside its radiance (the diffuse grid's), which adds the sky light's leaking to the rays cast through the scene's triangles. */
   calculatesIrradiance: boolean
   /** The roughness the leaking sky light is read at (`viewProbeSkylightLeakingRoughness`), the inverse of the distance it leaks whole at, per metre, and its share by channel, the view's (the image
    *  writes it before the cache reads it: zero until then). */

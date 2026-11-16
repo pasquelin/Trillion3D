@@ -6,7 +6,7 @@
  * Twenty `vec4`, written by the CPU when the atmosphere or the suns change (`packAtmosphere`),
  * the slots below by number. The sun is the directional light that lights the air: its direction
  * toward it, its illuminance outside the air, the luminance of its disk, and the transmittance of
- * the air toward it at the ground (what tints the light surfaces receive, `SunLight`). The air
+ * the air toward it at the ground (what tints the light surfaces receive). The air
  * holds a second light in the same four, a moon or a second sun: its disk slot says, by its last
  * lane, whether there is one; where there is none, the programs read nothing of it.
  */

@@ -71,7 +71,7 @@ const layerProperty = (): JsonSchemaProperty => ({
       maximum: 1,
       default: 0,
       description:
-        'The least weight, 0 to 1, that lets it dominate a quad for the physics (MinimumCollisionRelevanceWeight).',
+        'The least weight, 0 to 1, that lets it dominate a quad for the physics.',
     },
   },
   required: ['name'],
