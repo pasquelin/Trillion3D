@@ -17,6 +17,7 @@ import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import { draw, litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
+import { pickKeyOf } from '../../frame/prepare/contractLight.ts'
 import { profiledLights } from './frame.ts'
 import { PROFILE_SIDE } from './profileCodec.ts'
 import { createLightProfilesGate } from './world/engine.ts'
@@ -133,18 +134,22 @@ test('on: the profile read and worn; off: every slice, the atlas and the profile
   assert.equal(world.reads(), 1, 'the profile read from the cache')
   assert.equal(atlases(session), 1, 'its atlas made')
   assert.ok(sliceOf(session) >= 0, 'the lamp wears it')
+  assert.equal(pickKeyOf(session.rt).profileless, false, 'its lit program reads the profiles')
   world.modules.page.set('lightProfiles', false)
   assert.deepEqual(world.followed, [true], 'followed once, holding them')
   assert.equal(atlases(session), 0, 'the atlas given back')
   assert.equal(sliceOf(session), -1, 'the lamp shines as one with none')
   assert.equal(session.rt.lights.lightProfile, undefined, 'the profiles read let go')
+  assert.equal(pickKeyOf(session.rt).profileless, true, 'the lit program of a scene with none')
   await settle(session)
   assert.deepEqual([world.reads(), atlases(session), sliceOf(session)], [1, 0, -1], 'off: none')
   world.modules.page.set('lightProfiles', true)
   await settle(session)
+  assert.deepEqual(world.followed, [true, true], 'the start followed, its views drawn again')
   assert.equal(world.reads(), 2, 'back on: read again')
   assert.equal(atlases(session), 1, 'back on: an atlas made again')
   assert.ok(sliceOf(session) >= 0, 'back on: worn again')
+  assert.equal(pickKeyOf(session.rt).profileless, false, 'back on: read by the lit program')
 })
 
 test('a session opened after the stop honours it from its first image: nothing asked, nothing made', async (t) => {
