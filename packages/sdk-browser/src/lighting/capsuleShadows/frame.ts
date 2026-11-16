@@ -149,6 +149,27 @@ function kept(view: CapsuleView, key: string, over: unknown[], make: () => GPUBi
   return group
 }
 
+/**
+ * @internal The light directions' group over the volumetric lightmap where the image reads one, else over none: one entry of the
+ * view's groups, so the lightmap the baked light module's stop retired — its record holding the file's bytes — is let go by the next
+ * image that derives the directions, never kept beside the group of none.
+ */
+export function lightmapGroupOf(
+  view: CapsuleView,
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  programs: Pick<ReturnType<typeof capsulePrograms>, 'noLightmapLayout'>,
+  lightmap: VolumetricLightmapGpu | undefined,
+) {
+  return kept(view, 'lightmap', lightmap ? [lightmap] : [], () =>
+    device.createBindGroup(
+      lightmap
+        ? { label: `${LABEL} lightmap`, layout, entries: lightmap.entries(0) }
+        : { label: `${LABEL} no lightmap`, layout: programs.noLightmapLayout, entries: [] },
+    ),
+  )
+}
+
 /** Everything one pass shares, worked out once. */
 interface Pass {
   readonly device: GPUDevice
@@ -287,21 +308,7 @@ function deriveDirections(pass: Pass, programs: ReturnType<typeof capsuleProgram
       ],
     }),
   )
-  const lightmapGroup = lightmap
-    ? kept(view, 'lightmap', [lightmap], () =>
-        device.createBindGroup({
-          label: `${LABEL} lightmap`,
-          layout: lightmapLayout,
-          entries: lightmap.entries(0),
-        }),
-      )
-    : kept(view, 'no lightmap', [], () =>
-        device.createBindGroup({
-          label: `${LABEL} no lightmap`,
-          layout: programs.noLightmapLayout,
-          entries: [],
-        }),
-      )
+  const lightmapGroup = lightmapGroupOf(view, device, lightmapLayout, programs, lightmap)
   const skyGroup = kept(view, 'sky', [sky.harmonics, sky.params], () =>
     device.createBindGroup({
       label: `${LABEL} sky`,
