@@ -50,6 +50,7 @@ export type {
 } from '../../sdk-browser/src/geometry/pages/pool/homes.ts'
 export { page } from '../../sdk-browser/src/geometry/runtime/index.ts'
 export type { PageStreamer, WorldPageSource } from '../../sdk-browser/src/geometry/runtime/index.ts'
+export type { PageCacheStats } from '../../sdk-browser/src/geometry/pages/pool/cacheOps.ts'
 export type { PageMaterials, PageMesh } from '../../sdk-browser/src/geometry/pages/pageMesh.ts'
 export type { PageSurface, SurfaceFacts } from '../../sdk-browser/src/geometry/pages/surface.ts'
 export type { RangeAsk, ReadRange } from '../../sdk-browser/src/geometry/cluster/ranged.ts'
