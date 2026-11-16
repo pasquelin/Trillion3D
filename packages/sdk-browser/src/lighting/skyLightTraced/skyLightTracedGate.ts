@@ -124,15 +124,18 @@ export function skyLightHairVoxels(
 ) {
   const hair = rt.gpu.hair
   const set = hair?.voxel.set
+  const key = viewKey(rt.gpu)
   if (
     !settings.rayTracedSkyLightHairVoxel ||
     !hair?.visible ||
     !set ||
     !hair.inputs.voxel ||
     !grantsStageStorage(device, 'compute', SKY_TRACE_STORAGE_WITH_HAIR)
-  )
+  ) {
+    // The voxels the view held — given back with the strands at their stop — are not kept.
+    hairVoxelsOf.delete(key)
     return undefined
-  const key = viewKey(rt.gpu)
+  }
   let held = hairVoxelsOf.get(key)
   if (!held) {
     held = { set, jitter: 0, density: 0, stepping: 1, occlusion: 1 }
