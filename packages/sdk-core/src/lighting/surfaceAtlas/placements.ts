@@ -248,6 +248,7 @@ export function removePlacement(cache: SurfaceAtlas, id: number) {
 export function invalidatePlacement(cache: SurfaceAtlas, id: number) {
   const placement = cache.placements.get(id)
   if (!placement || placement.meshImprints < 0) return
+  // The setting gates what a change of a mesh asks, never what a page read that landed (`recaptureInvalidated`): the refresh follows only what changed every imprint, and a landing has no other way to its readers.
   if (!cache.settings.surfaceAtlasImprintCaptureEnableInvalidation) return
   const instance = cache.meshImprints.at(placement.meshImprints)
   for (let at = instance.firstImprint; at < instance.firstImprint + instance.numImprints; at++) {
