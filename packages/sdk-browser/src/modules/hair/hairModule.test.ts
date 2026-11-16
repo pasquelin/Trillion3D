@@ -3,10 +3,11 @@
 // page or the editor write it — still turns them off while the module runs.
 // Off, no strand is drawn and nothing stands in their place: the row wants no image, so their code
 // is never asked, their file is not read, and the stop gives back what the session holds of them
-// through the retire list, destroyed at once outside a frame; the start draws them again from the
-// file the session read. A session opened while the module is off is told so, and draws none. The
-// strands follow no deformation: the deformation module off, they are drawn as the compiler laid
-// them in the scene's space, the head they grow on drawn at rest.
+// through the retire list, destroyed at once outside a frame, and lets go of their file, which the
+// start reads again — a read the stop found under way tells no failure. A session opened while the
+// module is off is told so, and draws none. The strands follow no deformation: the deformation
+// module off, they are drawn as the compiler laid them in the scene's space, the head they grow on
+// drawn at rest.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { HAIR_MODULE } from '../../../../sdk-core/src/modules/hair/descriptor.ts'
@@ -64,11 +65,16 @@ async function drawStrands(groom: Groom, before = strandPasses(groom)) {
   }
 }
 
-/** A groom of `STRANDS`, `on` as its setting says, opened under a world's gate on the strands, its
- *  modules over the strands' life (`createSlotLife`) told as a world tells its open session — on,
- *  its views drawn again; off, what it holds given back —, the family served by the test behind
- *  its gate. */
-function hairWorld(t: TestContext, on = true, context: Partial<EngineContext> = {}) {
+/** A groom of `strands` (`STRANDS`, or the read that gives them), `on` as its setting says, opened
+ *  under a world's gate on the strands, its modules over the strands' life (`createSlotLife`) told
+ *  as a world tells its open session — on, its views drawn again; off, what it holds given back —,
+ *  the family served by the test behind its gate. */
+function hairWorld(
+  t: TestContext,
+  on = true,
+  context: Partial<EngineContext> = {},
+  strands: Parameters<typeof groomSession>[2] = STRANDS,
+) {
   const served = servedFamily('hair', loadHairCode)
   const gate = createHairGate()
   const released: boolean[] = []
@@ -85,7 +91,7 @@ function hairWorld(t: TestContext, on = true, context: Partial<EngineContext> = 
   })
   /** The session the world opens now, told it opened (`WorldModules.opened`). */
   const open = () => {
-    const opened = (groom = groomSession(on, { ...context, hairGate: gate }, STRANDS, ROOM))
+    const opened = (groom = groomSession(on, { ...context, hairGate: gate }, strands, ROOM))
     modules.opened()
     return opened
   }
@@ -152,9 +158,30 @@ test('on: the strands drawn; off: all the session held given back, none drawn no
   assert.equal(groom.reads(), 1, 'off: their file not read again')
   world.modules.page.set('hair', true)
   await drawStrands(groom, drawn)
-  assert.ok(rt.hair?.scene, 'back on: their scene made again from the file the session read')
+  assert.ok(rt.hair?.scene, 'back on: their scene made again')
+  assert.equal(groom.reads(), 2, 'back on: their file, let go at the stop, read again')
   assert.ok(strandPasses(groom) > drawn, 'back on: drawn again')
   assert.ok(alive(groom) > 0, 'back on: held again')
+})
+
+test('a stop while their file is read tells no failure of the read it let go, and the start reads it again', async (t) => {
+  let abandon: (reason: unknown) => void = () => {}
+  // A read that lands only when let go, as the session's reader's download aborted by its stop.
+  const pending = () => new Promise<never>((_, reject) => (abandon = reject))
+  const world = hairWorld(t, true, {}, pending)
+  const groom = world.open()
+  world.served.open()
+  await groom.session.backend.prepare()
+  for (let image = 0; image < 50 && !groom.reads(); image++) await draw(groom.session.backend, 1)
+  assert.equal(groom.reads(), 1, 'their file asked')
+  const failed = t.mock.method(groom.session.rt.diag, 'diagnosticFailure', () => {})
+  world.modules.page.set('hair', false)
+  abandon(new Error('the read was let go'))
+  await turn()
+  assert.equal(failed.mock.callCount(), 0, 'no failure told')
+  world.modules.page.set('hair', true)
+  await draw(groom.session.backend, 2)
+  assert.equal(groom.reads(), 2, 'the start reads it again')
 })
 
 test('a session opened after the stop is told so, asks no code, reads no file and draws no strand', async (t) => {

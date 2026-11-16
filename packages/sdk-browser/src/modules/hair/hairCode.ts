@@ -14,7 +14,7 @@
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
 import { askStrandsVelocity } from '../../post/taa/velocityFrame.ts'
 import { encodeHairDebug, hairDebugShown } from './debugView.ts'
-import { encodeHairStrands, releaseHairStrands, releaseHairView } from './frame.ts'
+import { encodeHairStrands, releaseHairView, stopHairStrands } from './frame.ts'
 import { composeHairStrands, encodeHairLighting } from './lighting.ts'
 import { encodeHairSurfaceShadow } from './surfaceShadowPass.ts'
 import { lendHairSurfaceShadow } from './surfaceShadowLent.ts'
@@ -34,7 +34,7 @@ export const passSlot: PassSlotCode = {
     if (hairWanted(rt)) askStrandsVelocity(rt, device)
   },
   drawsAgain: hairDebugShown,
-  release: releaseHairStrands,
+  release: stopHairStrands,
   releaseView: releaseHairView,
 }
 
