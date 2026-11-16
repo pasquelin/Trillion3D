@@ -11,7 +11,7 @@ import { layoutEntries, FOG_PROGRAMS } from '../modules/fog/kit.fixture.ts'
 
 const SCATTERS = ['scatter', 'scatterSky', 'scatterSampled', 'scatterSkySampled'] as const
 
-test('the setting is off by default, as the reference has it', () => {
+test('the setting is off by default', () => {
   assert.equal(VOLUMETRIC_FOG_RULES.volumetricFogRectLightTexture.default, false)
 })
 

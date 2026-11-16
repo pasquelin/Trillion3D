@@ -22,7 +22,7 @@ const defaults = () =>
 const settings = (values: Partial<MeshFieldTraceValues> = {}) =>
   resolveMeshFieldTrace({ ...defaults(), ...values })
 
-test('the trace is off by default, as the reference leaves it, and on once switched', () => {
+test('the trace is off by default, and on once switched', () => {
   assert.equal(settings().enabled, false)
   assert.equal(settings({ meshFieldTrace: true }).enabled, true)
   assert.equal(

@@ -1,6 +1,5 @@
 // The distance fields' objects are listed for a view by their draw distances as the cut culls
-// them: at the view distance's scale (the reference's `MaxCullDistance * ViewDistanceScale`,
-//), and a copy of a model's instances that fades at its whole
+// them: at the view distance's scale, and a copy of a model's instances that fades at its whole
 // copy's centre (`copyCullWgsl.ts`), its bounds centred there and grown to hold its mesh; an
 // instance's distances only while the host keeps their cull on (`cutDrawDistanceCulling`). The
 // shadows, the occlusion and the meshes' trace of a copy then last as long as the copy is drawn,

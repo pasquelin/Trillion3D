@@ -6,10 +6,6 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 export type SceneCompaction = 'native' | 'polyfill'
 
 /**
- * THE RANK OF A THREAD AMONG THE THREADS OF ITS WORKGROUP THAT WANT A PLACE IN THE LIST (`spCompact`), in the order of the threads — the
- * ordered compaction of the reference's wave-operations path (`ViewProbeCompactTracesCS`, `WavePrefixCountBits`): the ranks of a subgroup are the prefix count of
- * its lanes that want one, and the subgroups take theirs from the group's count in turn (`native`); the scan, for a device with no subgroups, ranks the
- * threads of the whole group in the order of their lanes (`polyfill`: a Hillis-Steele scan, `SP_TRACE` squared threads, every thread in uniform control flow).
  * `spCompactTotal` is the group's count once every thread has ranked. The group is `threads` threads (a WGSL expression, `SP_TRACE` squared by default, `WORKGROUP_THREADS` for a kernel over a list).
  */
 export const spCompact = (compaction: SceneCompaction, threads = 'SP_TRACE*SP_TRACE') =>

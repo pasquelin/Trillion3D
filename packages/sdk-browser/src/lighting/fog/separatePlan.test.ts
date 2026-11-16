@@ -42,7 +42,7 @@ test('the fog is drawn into textures of its own where the scene asks for the sca
   )
 })
 
-test('the scattering defaults are the reference fog values', () => {
+test('the scattering defaults are the fog values', () => {
   assert.deepEqual(heightFogOf({ screenSpaceScattering: true }).screenSpaceScattering, {
     sceneColorScatteringAmountScale: 1,
     sceneColorScatteringAmountPower: 1,

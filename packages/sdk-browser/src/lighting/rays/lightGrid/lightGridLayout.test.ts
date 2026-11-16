@@ -13,7 +13,7 @@ test('a rank takes the fewest bytes the lights allow', () => {
   assert.deepEqual([1, 256, 257, 65536, 65537].map(rankBytes), [1, 1, 2, 2, 4])
 })
 
-test('the reference defaults, with few lights: the lists keep every light, whole words', () => {
+test('the defaults, with few lights: the lists keep every light, whole words', () => {
   const plan = planLightGrid(5, 1, 6, SETTINGS, 8192)
   assert.equal(plan.resolution, 256)
   assert.equal(plan.maxCount, 5)
@@ -26,7 +26,7 @@ test('the reference defaults, with few lights: the lists keep every light, whole
   assert.equal(plan.all, false)
 })
 
-test('the settings are clamped as the reference does: 1 to 2048 cells, 1 to the local lights', () => {
+test('the settings are clamped: 1 to 2048 cells, 1 to the local lights', () => {
   const plan = planLightGrid(3, 0, 3, { resolution: 99999, maxCount: 0, axis: 1 }, 1 << 20)
   assert.deepEqual([plan.resolution, plan.maxCount, plan.axis], [2048, 1, 1])
 })

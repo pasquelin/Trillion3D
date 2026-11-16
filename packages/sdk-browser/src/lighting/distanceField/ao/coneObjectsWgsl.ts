@@ -36,7 +36,7 @@ export interface ConeObjectsShape {
  * where the global field traces the rest; with it the cone starts 2 cm out). Climbing the mips: where the
  * distance passes the band of the mip, the next step reads the coarser; where it is within a quarter of it, the
  * distance is drawn back six times the volume's surface bias and the next step reads the finer. The mip a cone ends
- * on is the next cone's first, as the reference's loops carry it.
+ * on is the next cone's first.
  */
 const TRACE_OBJECT = (shape: ConeObjectsShape) => `
 fn dfaoTraceObject(object:u32,cell:u32,position:vec3f,normal:vec3f,axes:DfaoAxes){
