@@ -1,4 +1,4 @@
-import { functionsOf } from '../../materials/texture/shaderRule.fixture.ts'
+import { functionAt } from '../../materials/texture/shaderRule.fixture.ts'
 
 /** What a WGSL text declares of one binding: its group, number, name and the layout entry kind it needs. */
 export interface DeclaredBinding {
@@ -83,27 +83,50 @@ export function declaredBindings(text: string): DeclaredBinding[] {
 
 const STAGE_BIT = { vertex: 1, fragment: 2, compute: 4 } as const
 
-/** Per entry point, its stage and the (group, binding) pairs its code names, its calls followed. */
-function reachedBindings(text: string) {
-  const functions = new Set(Array.from(text.matchAll(/\bfn (\w+)\(/g), (m) => m[1]))
-  const globals = new Map(declaredBindings(text).map((d) => [d.name, d] as const))
-  return Array.from(text.matchAll(/@(vertex|fragment|compute)\b[^{]*?\bfn (\w+)\(/g), (m) => {
+/** What one function of a WGSL text names: the names it declares itself (its locals and
+ *  parameters), and every word of its code. */
+type NamedIn = { own: ReadonlySet<string>; words: readonly string[] }
+
+/** The functions of `code` (a WGSL text without its comments) by name, each read once: what it
+ *  names (`NamedIn`). The first of a name is kept. */
+function functionsIn(code: string) {
+  const functions = new Map<string, NamedIn>()
+  for (const header of code.matchAll(/\bfn (\w+)\(/g)) {
+    if (functions.has(header[1])) continue
+    const body = functionAt(code, header.index)
+    // A name the function declares itself (a local or a parameter) is not the global of the same name.
+    const own = new Set([
+      ...Array.from(body.matchAll(/\b(?:let|var(?:<[^>]*>)?|const)\s+(\w+)/g), (n) => n[1]),
+      ...Array.from(
+        body.slice(0, body.indexOf('{')).matchAll(/[(,]\s*(?:@\w+(?:\([^)]*\))?\s*)*(\w+)\s*:/g),
+        (n) => n[1],
+      ),
+    ])
+    functions.set(header[1], { own, words: body.match(/(?<![.\w])[A-Za-z_]\w*/g) ?? [] })
+  }
+  return functions
+}
+
+/** An entry point of a WGSL text: its stage, its name and the bindings its code names, its calls
+ *  followed. */
+type ReachedEntry = {
+  stage: keyof typeof STAGE_BIT
+  entry: string
+  used: ReadonlySet<DeclaredBinding>
+}
+
+/** Per entry point of `text`, what it reaches (`ReachedEntry`): the code alone read, its comments
+ *  left out — a word or a brace in a comment names nothing —, each function read once. */
+function reachedIn(text: string): readonly ReachedEntry[] {
+  const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+  const functions = functionsIn(code)
+  const globals = new Map(declaredBindings(code).map((d) => [d.name, d] as const))
+  return Array.from(code.matchAll(/@(vertex|fragment|compute)\b[^{]*?\bfn (\w+)\(/g), (m) => {
     const reached = new Set([m[2]])
     const used = new Set<DeclaredBinding>()
     for (const name of reached) {
-      // The code alone: a word in a comment names nothing.
-      const body = functionsOf(text, [name])
-        .replace(/\/\*[\s\S]*?\*\//g, '')
-        .replace(/\/\/.*$/gm, '')
-      // A name the function declares itself (a local or a parameter) is not the global of the same name.
-      const own = new Set([
-        ...Array.from(body.matchAll(/\b(?:let|var(?:<[^>]*>)?|const)\s+(\w+)/g), (n) => n[1]),
-        ...Array.from(
-          body.slice(0, body.indexOf('{')).matchAll(/[(,]\s*(?:@\w+(?:\([^)]*\))?\s*)*(\w+)\s*:/g),
-          (n) => n[1],
-        ),
-      ])
-      for (const word of body.match(/(?<![.\w])[A-Za-z_]\w*/g) ?? []) {
+      const { own, words } = functions.get(name)!
+      for (const word of words) {
         // A name the function declares itself is no call and no global.
         if (own.has(word)) continue
         if (functions.has(word)) reached.add(word)
@@ -113,6 +136,18 @@ function reachedBindings(text: string) {
     }
     return { stage: m[1] as keyof typeof STAGE_BIT, entry: m[2], used }
   })
+}
+
+/** What each WGSL text the kit read reaches (`reachedIn`), by the text: a shader module is read
+ *  once, whatever the pipelines made on it ask of it. */
+const reachedByText = new Map<string, readonly ReachedEntry[]>()
+
+/** Per entry point of `text`, its stage and the bindings its code names, its calls followed: read
+ *  once a text (`reachedByText`). */
+function reachedBindings(text: string) {
+  let reached = reachedByText.get(text)
+  if (!reached) reachedByText.set(text, (reached = reachedIn(text)))
+  return reached
 }
 
 /** The layout entry kind a declared binding needs, as a device counts it against a stage's limits. */
