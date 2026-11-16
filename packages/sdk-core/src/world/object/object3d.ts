@@ -432,8 +432,14 @@ export class Object3D extends TransformNode {
     return null
   }
   /**
-   * Read, whether the node holds them all so.
-   * The views still draw it, and `world.raycast` meets it.
+   * Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is
+   * worked with, never its content —: written `true`, it and its subtree cast no shadow and give no
+   * indirect light, and the captures of the scene that light it, the rays traced through it and the
+   * distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`,
+   * `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`,
+   * each back to its default. A light among them keeps its own shadows: its `castShadow` is the
+   * light's, never a body's. Read, whether the node holds them all so. The views still draw it, and
+   * `world.raycast` meets it.
    * @defaultValue false
    */
   get editorHelper() {

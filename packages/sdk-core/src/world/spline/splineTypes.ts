@@ -38,10 +38,12 @@ export interface SplineMeshOptions {
   forwardAxis?: SplineAxis
   /** The source's axis kept up. @defaultValue "y" */
   upAxis?: SplineAxis
-  /** Copies of the source laid end to end along each segment, or one stretched over it.
+  /** Copies of the source laid end to end along each segment, as many as its length holds — 20 at
+   *  most, each stretched a little to fit; `false`, one copy stretched over each segment.
    *  @defaultValue true */
   tile?: boolean
-  /** Whether a point's width scales the source's height too. @defaultValue true */
+  /** Whether a point's width scales the source's height with its width and length; `false` keeps
+   *  its height. @defaultValue true */
   scaleHeight?: boolean
   /** Whether each segment is a static body of its triangles. @defaultValue true */
   collision?: boolean
