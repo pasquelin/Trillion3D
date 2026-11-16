@@ -96,7 +96,8 @@ yet, and what is kept is only ever a compile's answer.
   (`readyMaterial`) —, the decals, the fog's voxels and the heterogeneous volumes draw without their
   graph meanwhile; the closures a pixel keeps are counted again once it arrived. A light function
   waiting for it leaves no image waiting: a view at rest is not drawn again at each image meanwhile,
-  however long the family keeps failing, but by the arrival.
+  however long the family keeps failing, but by the arrival; the surface cache's light then settles
+  again over every page where a lamp it evaluates apart from the atlas becomes ready.
 - It is asked per session: by its preparation's or a join's wait, or by a pass inside one of its
   frames (`enterGraphFrame`). Its round is followed at each frame's entry (`askGraphCompiler`) as a
   pass slot's code is: waited for at the preparation, swapped in after it; a session that asked it is

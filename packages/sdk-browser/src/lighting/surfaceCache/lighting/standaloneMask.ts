@@ -42,7 +42,8 @@ import { maxOf } from '../../../../../math/src/sequence/lists.ts'
  * A light whose program is not compiled yet, whose texture has not joined the colour atlas of the maps, or whose map the atlas
  * lacks is left out of the image (`pending`): it is lit as one with no light function until it is ready, and the frame is not
  * held meanwhile (`markStandalonePending`). A map not yet read at the detail its slot of the atlas would show keeps its light in,
- * read at the detail there is.
+ * read at the detail there is. A light joining or leaving those marked (`moved`) settles the cache's light again
+ * (`standaloneUploaded`).
  */
 
 /** What the pass keeps from one image to the next: the bits that mark the lights, and the buffer of the blocks. */
@@ -59,6 +60,9 @@ export interface StandaloneState {
   /** The bytes last written to the blocks' buffer and the ones the next image makes (they take turns too); the buffer is written when they differ. */
   blocksHeld: Uint8Array<ArrayBuffer>
   blocksNext: Uint8Array<ArrayBuffer>
+  /** Whether the last image marked other lights than the image before (`writeLightBits`): a light joined or left the lights evaluated
+   *  apart — its material ready at last, its function taken off —, which moves the light its pages hold. */
+  moved: boolean
 }
 
 export function createStandaloneState(device: GPUDevice): StandaloneState {
@@ -72,6 +76,7 @@ export function createStandaloneState(device: GPUDevice): StandaloneState {
     givenSize: 0,
     blocksHeld: new Uint8Array(0),
     blocksNext: new Uint8Array(0),
+    moved: false,
   }
 }
 
@@ -252,7 +257,7 @@ export function readyStandalone(
   return { ready, pending }
 }
 
-/** Writes the bits that mark the lights of `ready`, one a light's slot, where they changed. */
+/** Writes the bits that mark the lights of `ready`, one a light's slot, where they changed (`moved`). */
 function writeLightBits(
   state: StandaloneState,
   rt: WebgpuPagesRuntime,
@@ -269,7 +274,8 @@ function writeLightBits(
   }
   const bits = state.flagsNext.fill(0)
   for (const { light } of ready) bits[light.slot >> 5] |= 1 << (light.slot & 31)
-  if (bits.some((word, at) => word !== state.flagsHeld[at])) {
+  state.moved = bits.some((word, at) => word !== state.flagsHeld[at])
+  if (state.moved) {
     device.queue.writeBuffer(state.flags, 0, bits)
     state.flagsNext = state.flagsHeld
     state.flagsHeld = bits

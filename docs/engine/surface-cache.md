@@ -124,7 +124,10 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
     light, plus emission, times the cached lighting pre-exposure; written after the direct light and
     again after the radiosity.
 
-  Probe atlases: 64 + 24 MiB at 4096. Lighting settles in 256 images.
+  Probe atlases: 64 + 24 MiB at 4096. Lighting settles in 256 images, again from an image whose
+  pages were captured or copied, whose lights' transport moved, or where a lamp whose function the
+  cache evaluates apart from the atlas joins or leaves those it marks — its material ready at last,
+  its graph's compiler arrived (`standaloneUploaded`) —: a still view is drawn until it settled.
 
 - **Who reads the cache.** The reflections' and screen probes' scene stages, the radiance cache's
   trace, the world probes' update and the radiosity read the final light at a global-field hit with

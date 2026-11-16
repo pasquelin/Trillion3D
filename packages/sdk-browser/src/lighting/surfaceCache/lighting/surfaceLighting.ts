@@ -63,6 +63,7 @@ import {
   disposeStandaloneState,
   readyStandalone,
   uploadStandalone,
+  type ReadyLight,
   type StandaloneState,
 } from './standaloneMask.ts'
 import {
@@ -911,11 +912,28 @@ function encodingOf(step: LightingStep, parts: LightingParts): Encoding {
   }
 }
 
+/**
+ * @internal The light functions apart from the atlas written for the image (`uploadStandalone`). A light that joins or leaves them —
+ * its material ready at last, its graph's compiler arrived, its function taken off — moves the light its pages hold, which no
+ * transport epoch says: the light settles again from that image (`settle`), so a still view is drawn till every page took it, once.
+ */
+export function standaloneUploaded(
+  state: SurfaceLightingState,
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  settings: SurfaceCacheSettings,
+  ready: readonly ReadyLight[],
+) {
+  const standalone = (state.standalone ??= createStandaloneState(device))
+  const prepared = uploadStandalone(standalone, rt, device, ready)
+  if (standalone.moved) state.settle = settleImages(settings)
+  return prepared
+}
+
 /** The image lit over `step`: the scene trace and the materials of the light functions apart prepared, the parameters uploaded, the placements the rays can meet chosen, then the passes. */
 function lightStep(step: LightingStep) {
   const { state, rt, device, encoder, cache, settings, atlases, inputs, shape, format } = step
   // The light functions the atlas holds no slot of: those ready have their masks made by the program of their material.
-  const standalone = (state.standalone ??= createStandaloneState(device))
   const apart = readyStandalone(rt, device, format, lightFunctionSlotSize(rt, device))
   markStandalonePending(rt, apart.pending)
   const { traced, scene, rays } = tracedOf(
@@ -953,7 +971,7 @@ function lightStep(step: LightingStep) {
     scene,
     stochastic,
     // The light functions apart make masks: none where the image has none (the direct light off).
-    standalone: uploadStandalone(standalone, rt, device, traced || field ? apart.ready : []),
+    standalone: standaloneUploaded(state, rt, device, settings, traced || field ? apart.ready : []),
   })
   const runs = stillRuns(rt, state, settings, historyLost, !!stochastic)
   return runLightingPasses(state, settings, shape, encoding, runs)
