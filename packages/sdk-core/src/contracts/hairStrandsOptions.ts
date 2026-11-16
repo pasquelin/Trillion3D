@@ -27,7 +27,9 @@ import {
  * gate the strands of a new project (the feature's presence, the whole hair system, the strands
  * among its forms): the last two are on and add no state of their own, the first is off until a
  * scene asks for the feature, so the switch is off. The hair that is a card or a mesh is a
- * surface this engine already draws.
+ * surface this engine already draws. The hair module (`world.modules`, `hair`, on by default) is a
+ * switch over it, never in its place: off, no strand is drawn whatever it says, nothing in their
+ * place, and these settings stay as written; on, it decides.
  *
  * THE VISIBILITY. The strands are drawn into a buffer that holds several samples a pixel.
  * `hairVisibilitySamplesPerPixel` is the most a pixel holds: 2, 4 or 8, a value between rounded up

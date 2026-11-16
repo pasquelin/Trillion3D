@@ -284,11 +284,11 @@ const slotTurned =
   }
 
 /** The lives of the world's path tracer, of its heterogeneous volumes, of its decals, of its
- *  subsurface scattering, of its sampled lighting, of its single-layer water and of its ambient
- *  occlusion (`createSlotLife`), each over its gate (`pathTracingGate`, `volumesGate`,
- *  `decalsGate`, `subsurfaceGate`, `sampledLightsGate`, `waterGate`, `ambientOcclusionGate`), each
- *  turn told as a slot module's (`slotTurned`) — off also as
- *  a session opens after the stop (`SlotLife.opened`). */
+ *  subsurface scattering, of its sampled lighting, of its single-layer water, of its ambient
+ *  occlusion and of its hair strands (`createSlotLife`), each over its gate (`pathTracingGate`,
+ *  `volumesGate`, `decalsGate`, `subsurfaceGate`, `sampledLightsGate`, `waterGate`,
+ *  `ambientOcclusionGate`, `hairGate`), each turn told as a slot module's (`slotTurned`) — off
+ *  also as a session opens after the stop (`SlotLife.opened`). */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
@@ -312,6 +312,7 @@ const worldSlotLivesOf = (
     switches.held.ambientOcclusionGate,
     slotTurned(state, runtime, 'ambientOcclusion'),
   ),
+  hair: createSlotLife(switches.held.hairGate, slotTurned(state, runtime, 'hair')),
 })
 
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
@@ -340,8 +341,8 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
 /** The world's particles (`worldParticlesOf`), its listener (`worldListenerOf`) and its modules,
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
  *  (`worldGuidesOf`), its deformation's (`worldDeformationOf`), its path tracer's, its volumes',
- *  its decals', its subsurface scattering's, its sampled lighting's, its water's and its ambient
- *  occlusion's (`worldSlotLivesOf`) among them —: a
+ *  its decals', its subsurface scattering's, its sampled lighting's, its water's, its ambient
+ *  occlusion's and its hair strands' (`worldSlotLivesOf`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
 function modulesWithLives(
@@ -373,6 +374,7 @@ function modulesWithLives(
     sampledLights: slots.sampledLights,
     water: slots.water,
     ambientOcclusion: slots.ambientOcclusion,
+    hair: slots.hair,
   })
   return { particles, listener, modules }
 }

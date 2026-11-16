@@ -4,9 +4,9 @@
  * draws as asked, the effect chain and the effects module's word on it, the path tracing module's
  * word on the views, the volumes module's word on the heterogeneous volumes, the decals module's word
  * on the scenes' decals, the subsurface module's word on the images, the water module's word on
- * their single-layer water, the ambient occlusion module's word on their occlusion, the
- * deformation module's word on the sessions, the guides, the ambient cubemap's cube and the
- * particle pools;
+ * their single-layer water, the ambient occlusion module's word on their occlusion, the hair
+ * module's word on their strands, the deformation module's word on the sessions, the guides, the
+ * ambient cubemap's cube and the particle pools;
  * the switches with a setting of the registry of their own, the render scale the world's quality
  * writes, the ambient cubemap, and the switches the open session answers.
  */
@@ -23,6 +23,7 @@ import { createDeformationGate } from '../../modules/deformation/world/engine.ts
 import { createSampledLightsGate } from '../../modules/sampledLights/world/engine.ts'
 import { createWaterGate } from '../../modules/water/world/engine.ts'
 import { createAmbientOcclusionGate } from '../../modules/ambientOcclusion/world/engine.ts'
+import { createHairGate } from '../../modules/hair/world/engine.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/engine.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
@@ -48,6 +49,38 @@ export interface SwitchedRuntime {
   readonly settingsRead?: boolean
   invalidate(): void
 }
+
+/** The words of the modules behind the pass slots — the path tracing's, the volumes', the decals',
+ *  the subsurface scattering's, the sampled lighting's, the water's, the ambient occlusion's, the
+ *  hair's — and the deformation module's, one each for the world's life, held with its switches
+ *  and handed by reference to every session it opens (`heldSwitches`). */
+const slotGates = () => ({
+  // The path tracing module's word on the world's views, every session reading it live: whether
+  // they are drawn by the path tracer, which its life writes; off until the module starts.
+  pathTracingGate: createPathTracingGate(),
+  // The volumes module's word on the world's heterogeneous volumes, every session reading it live:
+  // whether they draw, which its life turns; on until the module stops.
+  volumesGate: createVolumesGate(),
+  // The decals module's word on the scenes' decals, every session reading it live: whether they
+  // draw, which its life turns; on until the module stops.
+  decalsGate: createDecalsGate(),
+  // The subsurface module's word on the world's images, every session reading it live: whether
+  // their views scatter the light under the subsurface-profile surfaces, which its life turns; on
+  // until the module stops.
+  subsurfaceGate: createSubsurfaceGate(),
+  // The deformation module's word on the world's sessions: whether they draw their models
+  // deformed, which its life turns and each follows when told; on until the module stops.
+  deformationGate: createDeformationGate(),
+  // The sampled lights module's word on the world's images, every session reading it live:
+  // whether their views are lit by the sampled lighting, which its life turns; off until the
+  // module starts.
+  sampledLightsGate: createSampledLightsGate(),
+  // The water module's word on the world's images, every session reading it live: whether their
+  // views shade their single-layer water, which its life turns; on until the module stops.
+  waterGate: createWaterGate(),
+  ambientOcclusionGate: createAmbientOcclusionGate(),
+  hairGate: createHairGate(),
+})
 
 /** What the world holds for the sessions it opens: the registry's resolved values, read where a
  *  session opens; the render scale, the frame cap and whether it draws as asked; the effect chain
@@ -80,30 +113,7 @@ export function heldSwitches(
     // The effects module's word on the chain, every session reading it live: the kinds it lets
     // draw, which its hooks write, and the view's settings of each, read from the world's.
     effectsGate: createEffectsGate((field) => settings.get(field as never)),
-    // The path tracing module's word on the world's views, every session reading it live: whether
-    // they are drawn by the path tracer, which its life writes; off until the module starts.
-    pathTracingGate: createPathTracingGate(),
-    // The volumes module's word on the world's heterogeneous volumes, every session reading it live:
-    // whether they draw, which its life turns; on until the module stops.
-    volumesGate: createVolumesGate(),
-    // The decals module's word on the scenes' decals, every session reading it live: whether they
-    // draw, which its life turns; on until the module stops.
-    decalsGate: createDecalsGate(),
-    // The subsurface module's word on the world's images, every session reading it live: whether
-    // their views scatter the light under the subsurface-profile surfaces, which its life turns; on
-    // until the module stops.
-    subsurfaceGate: createSubsurfaceGate(),
-    // The deformation module's word on the world's sessions: whether they draw their models
-    // deformed, which its life turns and each follows when told; on until the module stops.
-    deformationGate: createDeformationGate(),
-    // The sampled lights module's word on the world's images, every session reading it live:
-    // whether their views are lit by the sampled lighting, which its life turns; off until the
-    // module starts.
-    sampledLightsGate: createSampledLightsGate(),
-    // The water module's word on the world's images, every session reading it live: whether their
-    // views shade their single-layer water, which its life turns; on until the module stops.
-    waterGate: createWaterGate(),
-    ambientOcclusionGate: createAmbientOcclusionGate(),
+    ...slotGates(),
     guides: createGuideSet(invalidate),
     // The ambient cubemap's cube as the page last gave it, at creation or since
     // (`ambientCubemapAccessors`): what every session opens with.
