@@ -1,6 +1,7 @@
 # Light that bounces
 
-Dynamic, on by default (`bounce: false` turns it off). World probes hold a radiance cache: a
+Dynamic, on by default (`bounce: false` turns it off; the `bounce` module, on by default, is a
+switch over it: off, the image `bounce: false` draws, and nothing of it fetched or held). World probes hold a radiance cache: a
 per-probe direction map of light, traced through the global distance field with surface-cache light
 at hits (`bounce/cache/`, `bounce/probeRayWgsl.ts`, `lighting/surfaceCache/hitWgsl.ts`), a budget of
 probes per frame (level's `radianceProbeBudget` × `screenProbeUpdateSpeed`, `bounce/`). Screen
@@ -21,6 +22,16 @@ stand-ins), the meshes' stage the reflections run too (`screen/meshStage.ts`) �
 `lighting/translucencyGi/` — the volume's texture or its stand-in the blends and the fog bind, its
 layout, settings and read texts. Tests, proofs and the bench read the module's interior through its
 kit (`modules/bounce/kit.fixture.ts`).
+
+The module's word (`world.modules.set('bounce', …)`, the world's gate read live, `bounceRuns`) folds
+into the session's word every image reads (`rt.bounce.wanted` = the host's `bounce` word, while the
+module runs and the session is not waking for its code). `bounce: false` keeps the pool for a
+switch back; the module's stop gives back everything (`modules/bounce/release.ts`): the probes and
+their radiance cache, the irradiance field's and the translucency volume's own caches, each view's
+screen probes, translucency volume and reservoirs, the screen probes' kernels and the field's
+occlusion, retired. Started again after the first image, the images are the module off's, no frame
+held, until the code rigged the probes again (`wakeBounce`), then bounce, converging as after a
+first rig ([Modules](modules.md)).
 
 ## Where probes are
 
