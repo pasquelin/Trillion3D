@@ -191,15 +191,20 @@ interface GroupsKept {
   made: DfaoGroups
 }
 
-/** The identity the groups of one parity of the history are made over. */
-const identityOf = (sources: DfaoSources, view: DfaoView) => [
-  sources.depth,
-  sources.surfaceNormals,
-  sources.vectors,
-  sources.field?.readGeneration,
-  sources.objects?.generation,
-  view,
-]
+/** The identity the groups of one parity of the history are asked over, written over at each ask and
+ *  let go after it: a copy kept with the groups made (`dfaoGroups`). */
+const asked: unknown[] = [undefined, undefined, undefined, undefined, undefined, undefined]
+
+/** Writes into `asked` the identity the groups of one parity of the history are made over. */
+function identityOf(sources: DfaoSources, view: DfaoView) {
+  asked[0] = sources.depth
+  asked[1] = sources.surfaceNormals
+  asked[2] = sources.vectors
+  asked[3] = sources.field?.readGeneration
+  asked[4] = sources.objects?.generation
+  asked[5] = view
+  return asked
+}
 
 /**
  * The groups of the image's passes over `sources`, for the history at `parity` (the texture that holds the last
@@ -216,9 +221,14 @@ export function dfaoGroups(
   const kept = ((view.groups as GroupsKept[] | undefined) ??= [])
   const over = identityOf(sources, view)
   const held = kept[parity]
-  if (held && sameValues(held.over, over)) return held.made
-  const textures = [view.history[0].view, view.history[1].view] as const
-  const made = makeGroups(device, programs, view, sources, [textures[parity], textures[1 - parity]])
-  kept[parity] = { over, made }
+  const same = !!held && sameValues(held.over, over)
+  const made = same
+    ? held.made
+    : makeGroups(device, programs, view, sources, [
+        view.history[parity].view,
+        view.history[1 - parity].view,
+      ])
+  if (!same) kept[parity] = { over: over.slice(), made }
+  over.fill(undefined)
   return made
 }

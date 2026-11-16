@@ -69,27 +69,53 @@ const RELAXED_DIRECTIONS = [
 
 /** The jitter of the cone grid at the image `sampleIndex` (0 to 3), in pixels of the normals grid: the offset
  *  times the trace's downsample factor; none without jitter. */
-export function coneGridJitter(sampleIndex: number, useJitter: boolean, useHistory: boolean) {
-  if (!useJitter || !useHistory) return [0, 0] as const
-  const [x, y] = JITTER_OFFSETS[sampleIndex % JITTER_IMAGES]
-  return [x * CONE_TRACE_DOWNSAMPLE, y * CONE_TRACE_DOWNSAMPLE] as const
+export function coneGridJitter(
+  sampleIndex: number,
+  useJitter: boolean,
+  useHistory: boolean,
+  out: [number, number] = [0, 0],
+) {
+  const offset = JITTER_OFFSETS[sampleIndex % JITTER_IMAGES]
+  const on = useJitter && useHistory
+  out[0] = on ? offset[0] * CONE_TRACE_DOWNSAMPLE : 0
+  out[1] = on ? offset[1] * CONE_TRACE_DOWNSAMPLE : 0
+  return out
 }
+
+/** The directions of the cones, one triple each, as `coneDirections` writes them. */
+export type ConeDirections = [number, number, number][]
+
+/** A list of `CONE_DIRECTIONS` directions, each made zero. */
+export const coneDirectionList = (): ConeDirections =>
+  Array.from({ length: CONE_DIRECTIONS }, () => [0, 0, 0])
 
 /** The directions of the cones at image `frame`: the set, each turned about the normal by an angle of the
  *  Halton sequence of the frame where the jitter is on. */
-export function coneDirections(relaxed: boolean, jitter: boolean, frame: number) {
+export function coneDirections(
+  relaxed: boolean,
+  jitter: boolean,
+  frame: number,
+  out: ConeDirections = coneDirectionList(),
+) {
   const set = relaxed ? RELAXED_DIRECTIONS : ORIGINAL_DIRECTIONS
-  const angle = halton(frame & 1023, 2) * TAU
+  const angle = jitter ? halton(frame & 1023, 2) * TAU : 0
   const cos = Math.cos(angle)
   const sin = Math.sin(angle)
-  return set.map(([x, y, z]) =>
-    jitter ? ([x * cos - y * sin, x * sin + y * cos, z] as const) : ([x, y, z] as const),
-  )
+  for (let i = 0; i < set.length; i++) {
+    const from = set[i],
+      x = from[0],
+      y = from[1]
+    const d = out[i]
+    d[0] = jitter ? x * cos - y * sin : x
+    d[1] = jitter ? x * sin + y * cos : y
+    d[2] = from[2]
+  }
+  return out
 }
 
 /** The factor that brings the sum of the cones' directions, all unoccluded, to unit length (zero where the
  *  sum is nil). */
-export function bentNormalNormalizeFactor(directions: readonly (readonly number[])[]) {
+function bentNormalNormalizeFactor(directions: readonly (readonly number[])[]) {
   let x = 0
   let y = 0
   let z = 0
@@ -102,32 +128,51 @@ export function bentNormalNormalizeFactor(directions: readonly (readonly number[
   return average ? 1 / average : 0
 }
 
+/** The factor of each set (`bentNormalNormalizeFactor`), worked out once: a turn about the normal
+ *  (`coneDirections`' jitter) keeps the sum's length, so the image's directions have their set's. */
+const BENT_FACTORS = [
+  bentNormalNormalizeFactor(ORIGINAL_DIRECTIONS),
+  bentNormalNormalizeFactor(RELAXED_DIRECTIONS),
+] as const
+
+/** The factor of the directions of the `relaxed` set or the original one, turned or not. */
+export const bentNormalFactorOf = (relaxed: boolean) => BENT_FACTORS[relaxed ? 1 : 0]
+
 /** Writes the directions as `vec4f`s into `out` from word `at` (`CONE_DIRECTIONS` of them). */
 export function putConeDirections(
   out: Float32Array,
   at: number,
   directions: readonly (readonly number[])[],
 ) {
-  directions.forEach((d, i) => putVec4(out, at + i * 4, d[0], d[1], d[2]))
+  for (let i = 0; i < directions.length; i++) {
+    const d = directions[i]
+    putVec4(out, at + i * 4, d[0], d[1], d[2])
+  }
 }
 
 /** The sizes of the buffers over a scene extent: the normals and depths grid, and the grid the cones are traced on. */
-export function occlusionBuffers(extent: readonly [number, number]) {
-  const grid = [
-    Math.floor(extent[0] / AO_DOWNSAMPLE),
-    Math.floor(extent[1] / AO_DOWNSAMPLE),
-  ] as const
-  const cones = [
-    Math.max(Math.floor(grid[0] / CONE_TRACE_DOWNSAMPLE), 1),
-    Math.max(Math.floor(grid[1] / CONE_TRACE_DOWNSAMPLE), 1),
-  ] as const
-  return { grid, cones }
+export function occlusionBuffers(
+  extent: readonly [number, number],
+  out: OcclusionBuffers = { grid: [0, 0], cones: [0, 0] },
+) {
+  const { grid, cones } = out
+  grid[0] = Math.floor(extent[0] / AO_DOWNSAMPLE)
+  grid[1] = Math.floor(extent[1] / AO_DOWNSAMPLE)
+  cones[0] = Math.max(Math.floor(grid[0] / CONE_TRACE_DOWNSAMPLE), 1)
+  cones[1] = Math.max(Math.floor(grid[1] / CONE_TRACE_DOWNSAMPLE), 1)
+  return out
+}
+
+/** The grid and the cones' sizes over an extent (`occlusionBuffers`), written over by a caller that holds them. */
+export interface OcclusionBuffers {
+  readonly grid: [number, number]
+  readonly cones: [number, number]
 }
 
 /** The tiles, along each side, the objects' culling cuts a view of `width × height` pixels into: its half,
  *  over the tile's side. */
-export const tileCounts = (width: number, height: number) =>
-  [
-    ceilDiv(Math.max(Math.floor(width / AO_DOWNSAMPLE), 1), TILE_SIZE),
-    ceilDiv(Math.max(Math.floor(height / AO_DOWNSAMPLE), 1), TILE_SIZE),
-  ] as const
+export function tileCounts(width: number, height: number, out: [number, number] = [0, 0]) {
+  out[0] = ceilDiv(Math.max(Math.floor(width / AO_DOWNSAMPLE), 1), TILE_SIZE)
+  out[1] = ceilDiv(Math.max(Math.floor(height / AO_DOWNSAMPLE), 1), TILE_SIZE)
+  return out
+}

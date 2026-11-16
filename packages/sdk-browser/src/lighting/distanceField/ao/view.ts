@@ -52,7 +52,7 @@ export interface DfaoView {
   /** The texture of `history` that holds the last image's result, and whether it is to be read. */
   historyAt: 0 | 1
   historyValid: boolean
-  lastView: readonly [number, number] | undefined
+  lastView: [number, number] | undefined
   /** The bind groups the passes were made over, kept while what they name is the same (`frame.ts`). */
   groups: unknown
   readonly bytes: number

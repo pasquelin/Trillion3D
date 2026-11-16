@@ -1,6 +1,5 @@
-import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { clipPlanesFromMatrix } from '../../../../math/src/geometry/frustum/frustum.ts'
-import { dotVector3 } from '../../../../math/src/vector/vector.ts'
+import { dotVector3, length3 } from '../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../sdk-core/src/page/format.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 
@@ -36,12 +35,15 @@ const PLANE_SLOTS = [1, 0, 2, 3, 4, 5]
 export function putPlanes(out: Float32Array, at: number, clip: ArrayLike<number>) {
   clipPlanesFromMatrix(rawPlanes, clip)
   let count = 0
-  for (const slot of PLANE_SLOTS) {
+  // Indexed, and the length by the engine's rule (`length3`), whose small readers the optimiser
+  // inlines: a walk of the slots made an iterator, a call to `hypot3` boxed its numbers, at each view.
+  for (let k = 0; k < PLANE_SLOTS.length; k++) {
+    const slot = PLANE_SLOTS[k]
     const a = rawPlanes[4 * slot],
       b = rawPlanes[4 * slot + 1],
       c = rawPlanes[4 * slot + 2],
       d = rawPlanes[4 * slot + 3]
-    const length = hypot3(a, b, c)
+    const length = length3(a, b, c)
     if (length < 1e-12) continue
     putVec4(out, at + count * 4, -a / length, -b / length, -c / length, d / length)
     count++
@@ -49,25 +51,50 @@ export function putPlanes(out: Float32Array, at: number, clip: ArrayLike<number>
   return count
 }
 
-/** The eye's frame, x right, y up, z forward, in centimetres: the axes of the camera's world matrix `m` (metres), and the eye. */
-export function eyeFrame(m: ArrayLike<number>) {
-  const axes = [
-    [m[0], m[1], m[2]],
-    [m[4], m[5], m[6]],
-    [-m[8], -m[9], -m[10]],
-  ]
-  return { axes, eye: [m[12] * CM, m[13] * CM, m[14] * CM] }
+/** The eye's frame (`eyeFrame`): its three axes and the eye. */
+export interface EyeFrame {
+  readonly axes: readonly [number[], number[], number[]]
+  readonly eye: number[]
 }
+
+/** A frame of zeros, for `eyeFrame` to write. */
+export const eyeFrameRecord = (): EyeFrame => ({
+  axes: [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+  ],
+  eye: [0, 0, 0],
+})
+
+/** The eye's frame, x right, y up, z forward, in centimetres: the axes of the camera's world matrix `m` (metres), and the eye,
+ *  written into `out`. */
+export function eyeFrame(m: ArrayLike<number>, out: EyeFrame = eyeFrameRecord()) {
+  const { axes } = out
+  const x = axes[0],
+    y = axes[1],
+    z = axes[2]
+  for (let k = 0; k < 3; k++) {
+    x[k] = m[k]
+    y[k] = m[4 + k]
+    z[k] = -m[8 + k]
+    out.eye[k] = m[12 + k] * CM
+  }
+  return out
+}
+
+/** The frame `putWorldToView` writes from, written over. */
+const viewFrame = eyeFrameRecord()
 
 /** Writes the world-to-view matrix of the camera's world matrix `world` at `at` of `out`. */
 export function putWorldToView(out: Float32Array, at: number, world: ArrayLike<number>) {
-  writeWorldToView(out, at, eyeFrame(world))
+  writeWorldToView(out, at, eyeFrame(world, viewFrame))
 }
 
 export function writeWorldToView(
   out: Float32Array,
   at: number,
-  { axes, eye }: ReturnType<typeof eyeFrame>,
+  { axes, eye }: EyeFrame,
 ) {
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) out[at + c * 4 + r] = axes[r][c]

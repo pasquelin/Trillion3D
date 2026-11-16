@@ -82,6 +82,8 @@ export const dfaoPrograms = oncePerDevice((device: GPUDevice) => {
     (shape: ConeObjectsShape) => stage('coneObjects', coneObjectsKey(shape), 'dfaoConeObjects'),
     coneObjectsKey,
   )
+  /** Each shape's program, found by its place (`global` 1, `traverseMips` 2): no key's name made at an image. */
+  const byShape: ReturnType<typeof coneObjects.of>[] = []
   const scatter = scatterPipeline(device, pipelineLayout('scatter'))
   const sphere = sphereBuffers(device, LABEL)
   return {
@@ -89,7 +91,11 @@ export const dfaoPrograms = oncePerDevice((device: GPUDevice) => {
     noVectors: standInTexture(device, `${LABEL} no vectors`, 'r32uint').createView(),
     single,
     coneGlobal: (objects: boolean) => coneGlobal.of(objects),
-    coneObjects: (shape: ConeObjectsShape) => coneObjects.of(shape),
+    coneObjects: (global: boolean, traverseMips: boolean) =>
+      (byShape[(global ? 1 : 0) | (traverseMips ? 2 : 0)] ??= coneObjects.of({
+        global,
+        traverseMips,
+      })),
     countTiles: scatter('dfaoObjectCullCount'),
     writeTiles: scatter('dfaoObjectCullWrite'),
     sphere,
@@ -100,13 +106,8 @@ export const dfaoPrograms = oncePerDevice((device: GPUDevice) => {
 /** The occlusion's pipelines of a device (`dfaoPrograms`). */
 export type DfaoPrograms = ReturnType<typeof dfaoPrograms>
 
-/** What an image draws, which decides the pipelines it needs. */
-export interface DfaoUse {
-  /** The cones are traced against the global field. */
-  global: boolean
-  /** They are traced against the meshes' fields, in `shape`. */
-  objects: ConeObjectsShape | undefined
-}
+/** The single stages' names, listed once. */
+const SINGLE_NAMES = Object.keys(SINGLE) as (keyof typeof SINGLE)[]
 
 /** The single stages that only the meshes' fields need: their culling, tile lists and offsets. */
 const OBJECT_STAGES: readonly (keyof DfaoPrograms['single'])[] = [
@@ -117,13 +118,22 @@ const OBJECT_STAGES: readonly (keyof DfaoPrograms['single'])[] = [
 
 /** Asks the pipelines an image of `use` draws with, off the frame, and whether all are compiled: the frames wait for them
  *  (`PreparedPipeline.ask`), so that none is compiled on the frame that binds it. */
-export function dfaoProgramsReady(programs: DfaoPrograms, use: DfaoUse) {
-  const single = Object.entries(programs.single).filter(
-    ([name]) => use.objects || !OBJECT_STAGES.includes(name as keyof DfaoPrograms['single']),
-  )
-  const wanted: { ask(): { readonly ready: boolean } }[] = single.map(([, stage]) => stage)
-  if (use.global) wanted.push(programs.coneGlobal(!!use.objects))
-  if (use.objects)
-    wanted.push(programs.coneObjects(use.objects), programs.countTiles, programs.writeTiles)
-  return wanted.map((pipeline) => pipeline.ask()).every((pipeline) => pipeline.ready)
+export function dfaoProgramsReady(
+  programs: DfaoPrograms,
+  global: boolean,
+  objects: boolean,
+  traverseMips: boolean,
+) {
+  // Every one asked, none left unasked behind one that is not ready; nothing made (`SINGLE_NAMES`).
+  let ready = true
+  for (let k = 0; k < SINGLE_NAMES.length; k++) {
+    const name = SINGLE_NAMES[k]
+    if (!objects && OBJECT_STAGES.includes(name)) continue
+    if (!programs.single[name].ask().ready) ready = false
+  }
+  if (global && !programs.coneGlobal(objects).ask().ready) ready = false
+  if (!objects) return ready
+  if (!programs.coneObjects(global, traverseMips).ask().ready) ready = false
+  if (!programs.countTiles.ask().ready) ready = false
+  return programs.writeTiles.ask().ready && ready
 }
