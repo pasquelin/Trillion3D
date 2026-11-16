@@ -1,11 +1,5 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { sampleCone } from '../../../../../math/src/wgsl/coneSampling.ts'
-import { sampleSphereEven } from '../../../../../math/src/wgsl/sampling.ts'
-import {
-  buildSphericalRect,
-  sampleSphericalRect,
-} from '../../../../../math/src/wgsl/sphericalRect.ts'
 import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { MODEL_FLAG, SURFACE_MODEL_MASK } from '../../../materials/surface/surfaceModelWord.ts'
 import { isFirstPerson } from '../../../materials/surface/surfaceModel.ts'
@@ -14,11 +8,10 @@ import { SUBSURFACE_FLAG } from '../../../materials/surface/subsurface.ts'
 import { channelsOfFlags } from '../../../materials/surface/surfaceChannels.ts'
 import { SHADOW_HIT_INVALID, SHADOW_HIT_MISS } from '../../denoise/shadowDenoiseCommonWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
-import { lightChannelsOf, lightTraits } from '../../direct/lightReachWgsl.ts'
-import { LIGHT_CAPSULE_WGSL } from '../../lightSampling/lightTraceWgsl.ts'
-import { RECT_BARN_DOORS_WGSL } from '../../direct/rectBarnDoorsWgsl.ts'
+import { lightChannelsOf } from '../../direct/lightReachWgsl.ts'
 import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { PT_RANDOM_WGSL } from '../../randomWgsl.ts'
+import { RAY_WGSL } from '../../rays/lightRayWgsl.ts'
 import { RAY_ORIGIN_WGSL } from '../../rays/rayOriginWgsl.ts'
 import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneMaskWgsl } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
@@ -48,9 +41,6 @@ export const RAY_TRACED_BINDINGS = {
 const B = RAY_TRACED_BINDINGS
 
 export const RAY_TRACED_ENTRY = 'rayTracedShadow'
-
-/** The reach of a sun's ray: the sun has no end to be stopped at. */
-export const RAY_TRACED_SUN_REACH = '1.0e27'
 
 /**
  * THE RAY TRACED SHADOW (`rayTracedShadow`, a thread a pixel of the window, for the light of the run): for each lit pixel the light reaches (`lightReaches`: its range, a spot's cone,
@@ -99,64 +89,6 @@ const PARAMS_WGSL = wgslBlock(
 @group(0) @binding(${B.lights}) var<storage,read> directLights:DirectLights;
 @group(0) @binding(${B.hits}) var hitDistances:texture_storage_2d_array<r32float,write>;
 @group(0) @binding(${B.subsurface}) var subsurfaceColor:texture_2d<f32>;`,
-)
-
-export const RAY_WGSL = wgslBlock(
-  'RAY_TRACED_RAY_WGSL',
-  [
-    sampleCone,
-    sampleSphereEven,
-    buildSphericalRect,
-    sampleSphericalRect,
-    lightTraits,
-    LIGHT_CAPSULE_WGSL,
-    RECT_BARN_DOORS_WGSL,
-  ],
-  `struct RtRay{direction:vec3f,reach:f32,valid:bool,}
-fn rtLamp(light:DirectLight,P:vec3f,e:vec2f)->RtRay{
- let toLight=light.positionRange.xyz-P;
- let radius=light.shape.x;
- let distance2=dot(toLight,toLight);
- if(distance2<=radius*radius){
-  let onSphere=light.positionRange.xyz+sampleSphereEven(e)*radius;
-  let toPoint=onSphere-P;
-  let reach=max(length(toPoint),1e-6);
-  return RtRay(toPoint/reach,reach,true);
- }
- let away=sqrt(distance2);
- let sin2=radius*radius/distance2;
- let sampled=sampleCone(e,sin2,toLight*(1.0/(away+1e-4)),true);
- let cosTheta=dot(sampled.xyz,toLight/away);
- return RtRay(sampled.xyz,away*(cosTheta-sqrt(max(sin2-(1.0-cosTheta*cosTheta),0.0))),true);
-}
-fn rtTube(light:DirectLight,P:vec3f,e:vec2f)->RtRay{
- let sampled=sampleCapsule(light.positionRange.xyz-P,emitterAxisOf(light),light.shape.x,2.0*tubeHalfLengthOf(light),e);
- return RtRay(sampled.xyz,sampled.w,sampled.w>0.0);
-}
-fn rtRect(light:DirectLight,P:vec3f,e:vec2f)->RtRay{
- let across=light.shape.xyz;
- let sides=vec2f(length(across),light.shape.w);
- let axis=light.directionCone.xyz;
- let along=across/max(sides.x,1e-12);
- let up=normalize(cross(along,axis));
- let o=light.positionRange.xyz-P;
- // The part of the face its barn doors leave the point; one they hide whole gives no ray.
- let shown=rectShownSpan(o,axis,across,up*sides.y,light.traits.yz);
- if(!(shown.z*shown.w>0.0)){return RtRay(normalize(o),length(o),false);}
- let rect=buildSphericalRect(o+along*shown.x+up*shown.y,along,up,-axis,shown.zw);
- let sampled=sampleSphericalRect(e,rect);
- return RtRay(sampled.direction,sampled.distance,dot(sampled.direction,axis)<=0.0);
-}
-fn rtSun(light:DirectLight,e:vec2f)->RtRay{
- let sampled=sampleCone(e,light.traits.z*light.traits.z,-light.directionCone.xyz,false);
- return RtRay(sampled.xyz,${RAY_TRACED_SUN_REACH},true);
-}
-fn rtSample(light:DirectLight,P:vec3f,e:vec2f)->RtRay{
- if(isSun(light)){return rtSun(light,e);}
- if(isRect(light)){return rtRect(light,P,e);}
- if(tubeHalfLengthOf(light)>0.0){return rtTube(light,P,e);}
- return rtLamp(light,P,e);
-}`,
 )
 
 const TRACE_WGSL = `

@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { FOG_TRACED_WORD_BITS } from '../../lighting/fog/layout.ts'
 import { FOG_HIDDEN_WGSL } from './planWgsl.ts'
-import { RAY_TRACED_SUN_REACH } from '../../lighting/shadows/rayTraced/rayTracedWgsl.ts'
+import { RAY_TRACED_SUN_REACH } from '../../lighting/rays/lightRayWgsl.ts'
 import { sceneMaskKey, type SceneMaskPrograms } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneMaskWgsl } from '../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneOccludedWgsl, sceneTraceWgsl } from '../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'

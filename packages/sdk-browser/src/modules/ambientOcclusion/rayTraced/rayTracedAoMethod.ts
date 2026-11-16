@@ -18,11 +18,11 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import { perViewRuns } from '../../../gpu/core/encoderUniforms.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
-import { sceneMaskStageOf } from '../../../lighting/shadows/rayTraced/rayTracedKit.ts'
 import { releaseOcclusionDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
 import { reflectionGroup, reflectionLightView } from '../../../lighting/rays/view/group.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { sceneMaskStageOf } from '../../../lighting/rays/sceneTrace/sceneMaskStage.ts'
 import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import {

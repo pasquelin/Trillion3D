@@ -10,7 +10,6 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { startedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { perViewRuns } from '../../../gpu/core/encoderUniforms.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { arrayView } from '../../../gpu/core/textureViews.ts'
@@ -18,8 +17,8 @@ import { viewKey } from '../../../frame/backend/state/viewKey.ts'
 import { groupFor } from '../../../gpu/bind/cachedGroup.ts'
 import { reflectionGroup, reflectionLightView } from '../../rays/view/group.ts'
 import { reflectionLayout } from '../../rays/view/layouts.ts'
-import { sceneMaskKey, type SceneMaskPrograms } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
 import { isPending, isReady } from '../../rays/sceneTrace/sceneMaskHold.ts'
+import { sceneMaskStageOf } from '../../rays/sceneTrace/sceneMaskStage.ts'
 import { sceneMaskedLayoutEntries } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceGroupBinder } from '../../rays/sceneTrace/sceneTraceGroup.ts'
 import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
@@ -39,31 +38,6 @@ const LEAST_BIAS_CM = 0.01
 const LIGHT_AT = 16
 const LOD_AT = LIGHT_AT + 4
 const PARAM_WORDS = LOD_AT + 4
-
-/** The stage of each set of graph masks a ray traced kernel is cut by, started once and kept for the programs it was asked for. */
-export function sceneMaskStageOf(
-  device: GPUDevice,
-  layouts: () => GPUBindGroupLayout[],
-  programOf: (programs: SceneMaskPrograms) => string,
-  entry: string,
-  label: string,
-) {
-  const stages = new WeakMap<SceneMaskPrograms, ReturnType<typeof startedComputeStage>>()
-  return (programs: SceneMaskPrograms) => {
-    let stage = stages.get(programs)
-    if (!stage) {
-      stage = startedComputeStage(
-        device,
-        layouts(),
-        programOf(programs),
-        entry,
-        `${label} ${sceneMaskKey(programs)}`,
-      )
-      stages.set(programs, stage)
-    }
-    return stage
-  }
-}
 
 /** What the kernel is made of on a device: its group 0 layout, the stage of each set of graph masks (started once, off the frame), the scene trace's binder. */
 const kitOf = oncePerDevice((device: GPUDevice) => {
