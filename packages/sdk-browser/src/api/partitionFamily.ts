@@ -91,7 +91,7 @@ export interface StreamingGrid {
  * world partition module's (`world.modules`, `'worldPartition'`, on by default): switched off, its
  * sources, its grids' ranges and its cells' listeners are let go — the camera streams the cells by
  * the compiled ranges, as for a page that never asked —, and `addSource`, `grids`, a grid's
- * `loadingRange` written, `isStreamingComplete` and `onCell` are refused (`MODULE_OFF`) until it is
+ * `loadingRange` moved, `isStreamingComplete` and `onCell` are refused (`MODULE_OFF`) until it is
  * back on; back on, nothing comes back by itself: the page adds its sources again.
  */
 export interface WorldPartition {
