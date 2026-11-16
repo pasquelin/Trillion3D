@@ -19,7 +19,7 @@ import {
   resolveExposureCurve,
 } from '../../../../sdk-core/src/contracts/exposureCurve.ts'
 import { createExposureMeter } from './meter.ts'
-import { askExposurePrograms, exposureProgramsReady } from './meterPrograms.ts'
+import { askExposurePrograms, exposureProgramsReady } from '../../modules/autoExposure/meterPrograms.ts'
 import type { PreExposure } from './pre.ts'
 import type { MeterInput } from './meterRun.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'

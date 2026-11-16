@@ -1,12 +1,12 @@
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { EXPOSURE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { filterPrograms } from '../filters/filterPrograms.ts'
+import { filterPrograms } from '../../post/filters/filterPrograms.ts'
 import { BASIC_GRID_LEVEL, createBasicSetup } from './basicSetup.ts'
 import type { MeterBuffers } from './meterBuffers.ts'
 import { createMeterMask } from './meterMask.ts'
 import { meterPrograms, type MeterPrograms } from './meterPrograms.ts'
-import type { MeterInput } from './meterRun.ts'
+import type { MeterInput } from '../../post/exposure/meterRun.ts'
 
 const PASS = { label: EXPOSURE_PASS }
 

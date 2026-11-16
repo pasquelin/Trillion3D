@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { BASIC_SETUP_WGSL } from './basicWgsl.ts'
-import { luminanceReading } from './meterParams.ts'
+import { luminanceReading } from '../../post/exposure/meterParams.ts'
 import { MEASURE_WGSL } from './meterWgsl.ts'
 import {
   SIZE,

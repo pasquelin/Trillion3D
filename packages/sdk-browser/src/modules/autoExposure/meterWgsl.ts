@@ -6,8 +6,14 @@ import {
 } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import { BASIC_MEASURE_WGSL } from './basicWgsl.ts'
 import { curveWgsl } from './curveWgsl.ts'
-import { LOCAL_LOG_WGSL } from './localLogWgsl.ts'
-import { BASIC_LANES, METER_LANES, METER_PARAMS, METER_WORDS, WEIGHT_ONE } from './meterLayout.ts'
+import { LOCAL_LOG_WGSL } from '../../post/exposure/localLogWgsl.ts'
+import {
+  BASIC_LANES,
+  METER_LANES,
+  METER_PARAMS,
+  METER_WORDS,
+  WEIGHT_ONE,
+} from '../../post/exposure/meterLayout.ts'
 import { METER_LIGHT_WGSL } from './meterLightWgsl.ts'
 
 const BUCKETS = EXPOSURE_HISTOGRAM_BUCKETS

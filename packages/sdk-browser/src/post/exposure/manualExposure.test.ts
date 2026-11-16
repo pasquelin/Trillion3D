@@ -12,7 +12,7 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { beginPreExposure, preExposureOf } from './pre.ts'
 import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
-import { NO_CURVE, settingsOf, within } from './meter.fixture.ts'
+import { NO_CURVE, settingsOf, within } from '../../modules/autoExposure/meter.fixture.ts'
 
 test('the manual exposure is the camera’s: its EV100, the bias and the curve it reads at that EV100', () => {
   const settings = settingsOf()
