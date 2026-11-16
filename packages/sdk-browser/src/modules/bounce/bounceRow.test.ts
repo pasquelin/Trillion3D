@@ -1,6 +1,6 @@
 // The bounce's row of the pass slots (`BOUNCE_SLOT`, `./engine.ts`): it wants every image the
-// bounce's code would run in — the bounce asked, or the reservoirs gathering the pixels, whose
-// kernels compile whatever the bounce does — and no other; the preparation fetches the code as it
+// bounce's code would run in — the bounce asked, whatever gathers the pixels — and no other: the
+// reservoirs gather none without the bounce; the preparation fetches the code as it
 // starts where it is wanted (`bounceAhead`), and nowhere else.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -27,13 +27,10 @@ test('the row wants every image the bounce is asked in, whatever gathers its pix
   assert.equal(BOUNCE_SLOT.wanted(runtimeOf(true, { ...RESERVOIRS })), true)
 })
 
-test('without the bounce the row wants an image only where the reservoirs gather its pixels', () => {
+test('without the bounce the row wants no image, whatever gathers its pixels: the reservoirs gather none', () => {
   assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false)), false)
   assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false, { finalGatherMethod: 'irradianceField' })), false)
-  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false, { ...RESERVOIRS })), true)
-  // Through no triangle the reservoirs give way to the probes: nothing of the code runs.
-  const untraced = { ...RESERVOIRS, screenProbeHardwareRayTracing: false }
-  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false, untraced)), false)
+  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false, { ...RESERVOIRS })), false)
 })
 
 test('the preparation fetches the code as it starts where the image would run it, and nowhere else', () => {
