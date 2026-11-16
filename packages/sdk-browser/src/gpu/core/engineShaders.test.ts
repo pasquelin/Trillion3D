@@ -6,7 +6,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { ENGINE_SHADERS } from './engineShaders.fixture.ts'
-import { reservedNames, topLevelNames, unbalanced, unresolvedNames } from './wgslNames.fixture.ts'
+import {
+  reservedNames,
+  strayTemplates,
+  topLevelNames,
+  unbalanced,
+  unresolvedNames,
+} from './wgslNames.fixture.ts'
 import { PAGE_GEOMETRY_WGSL } from '../../visibility/shader/pageGeometryWgsl.ts'
 import { PAGE_BINDING, PAGE_INFO_STRUCT_WGSL } from '../../visibility/shader/pageWgsl.ts'
 import { VIS_SHADER } from '../../visibility/shader/visShader.fixture.ts'
@@ -228,6 +234,21 @@ test('a member type, a case selector, a size attribute and code after a comment 
   const choice = 'fn f(v:u32)->u32{switch v {case Gone:{return 1u;} default:{return 0u;}}}'
   assert.deepEqual(unresolvedNames(choice), ['Gone'])
   assert.deepEqual(unresolvedNames('// a/*b\nfn f()->u32{return gone;}\n/* c */'), ['gone'])
+})
+
+test('no WGSL text the engine and its proofs compile holds a comparison a device reads as a template list', () => {
+  // `select(a>0.0,b<0.0,c>0.5)`: WGSL closes the `<` after the name `b` at the first `>` at its
+  // depth of brackets and the device refuses the module ("parsed as template list"), as the
+  // contact shadows' wavefront kernel was; parentheses about the comparison give it up.
+  const shaders = { ...ENGINE_SHADERS, CLUSTER_DECODING_SHADER }
+  const stray = Object.entries(shaders)
+    .map(([name, code]) => [name, strayTemplates(code)] as const)
+    .filter(([, names]) => names.length)
+  assert.deepEqual(Object.fromEntries(stray), {})
+  assert.deepEqual(strayTemplates('fn f(){let c=select(a>0.0,b<0.0,d>0.5);}'), ['b'])
+  const sound =
+    'var<private> v:array<vec2<f32>,4>;fn f(p:ptr<function,array<u32,4>>){let c=select(a>0.0,(b<0.0),d>0.5);let k=a<b&&c>d;let m=x[i<j]>y;}'
+  assert.deepEqual(strayTemplates(sound), [])
 })
 
 test('every float literal of the engine WGSL is a finite f32: a compiler refuses one past its greatest value', () => {
