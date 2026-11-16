@@ -13,12 +13,8 @@ import { namedEntries } from '../../../../gpu/core/computeBindings.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { vsmPerFrameSet, type VsmResources } from '../resources.ts'
 import { VSM_PROJECTION_BINDING } from './projectionWgsl.ts'
-import {
-  pipelinesFor,
-  sunsPipeline,
-  tablesGroup,
-  VSM_PROJECTION_PASS,
-} from './projectionPipelines.ts'
+import { VSM_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
+import { pipelinesFor, sunsPipeline, tablesGroup } from './projectionPipelines.ts'
 import { vsmProjectionReserve, vsmWaterState } from './projectionStore.ts'
 import { VSM_SUN_MASK_FORMAT } from './maskFormat.ts'
 import { sunCount } from './projectionView.ts'

@@ -26,8 +26,8 @@ import type { HairShadowSource } from '../../../../modules/hair/view/engine.ts'
 import { VSM_PROJECTION_BINDING, vsmProjectionGroups } from './projectionWgsl.ts'
 import { vsmPerFrameSet, type VsmResources } from '../resources.ts'
 import type { ClassicViewInputs } from '../../classic/classicView.ts'
+import { VSM_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import {
-  VSM_PROJECTION_PASS,
   localsPipeline,
   sunsHairPass,
   pipelinesFor,
