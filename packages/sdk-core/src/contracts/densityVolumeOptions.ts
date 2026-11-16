@@ -15,66 +15,62 @@ import {
  * medium is read by the sample. Run-time settings, as `./settingRules.ts` says; the quality levels
  * write none of them.
  *
- * `densityVolumes`, on — whether the volumes are drawn at all (
- * ). `densityVolumesAllowed`, on — whether the device profile
- * allows them (`:26`, a scalability switch: a profile turns it
- * off where the volumes are too dear); both must be on (`IsDensityVolumesEnabled`, `:358`).
- * `densityVolumesShadows`, off — whether the volumes cast shadows onto the scene
- * (`:33`). `densityVolumesTranslucency`, off — whether the
+ * `densityVolumes`, on — whether the volumes are drawn at all. `densityVolumesAllowed`, on — whether the device profile
+ * allows them (a scalability switch: a profile turns it
+ * off where the volumes are too dear); both must be on.
+ * `densityVolumesShadows`, off — whether the volumes cast shadows onto the scene. `densityVolumesTranslucency`, off — whether the
  * volumes are composited with the translucent surfaces, the order of the two being the volumes'
- * own (`:40`); off, the volumes are composited after the
- * translucency (`GetDensityVolumesComposition`, `:403`). The beer shadow map the cast shadows are read from
+ * own; off, the volumes are composited after the
+ * translucency. The beer shadow map the cast shadows are read from
  * has a face of `…ShadowsResolution` texels a side, 512, a
  * `…ShadowsPrecision` of 0 (16 bits a channel) or 1 (32 bits), rays starting
  * `…ShadowsNearClippingDistance` from a local light, 1, and marched by `…ShadowsStepSize`
  * local units, 2.
  *
  * `densityVolumesComposition`, 0 — where the volumes are composited relative to the translucency, 0 before it, 1 after it; it counts
- * only while `densityVolumesTranslucency` is on, else the volumes are composited after the translucency (`GetDensityVolumesComposition`, `:403`).
+ * only while `densityVolumesTranslucency` is on, else the volumes are composited after the translucency.
  * `densityVolumesVelocity`, off — whether the pixel where a volume turns opaque writes the velocity of the point it
- * shows, for the temporal pass (read `:761`; only at the highest
+ * shows, for the temporal pass (only at the highest
  * scalability).
  *
  * `…AmbientOcclusion`, off — whether the indirect light is darkened by an occlusion computed in the volume, at
- * a voxel resolution of the volume's over `…AmbientOcclusionDownsampleFactor`, 4 (`:30`), by `…RayCountX` x `…RayCountY` rays, 4 x 4 (`:37`, `:44`),
- * each marched to `…MaxTraceDistance`, 1000 (`:51`), in at most `…MaxStepCount` steps, 64 (`:58`);
- * the occlusion's rays count 1 to 8 a side, its downsample is held to 0.125-32 (`:61`), its
- * farthest ray to `…MaxShadowTraceDistance` (`:76`) and its most steps to `…MaxStepCount` (`:81`);
+ * a voxel resolution of the volume's over `…AmbientOcclusionDownsampleFactor`, 4, by `…RayCountX` x `…RayCountY` rays, 4 x 4,
+ * each marched to `…MaxTraceDistance`, 1000, in at most `…MaxStepCount` steps, 64;
+ * the occlusion's rays count 1 to 8 a side, its downsample is held to 0.125-32, its
+ * farthest ray to `…MaxShadowTraceDistance` and its most steps to `…MaxStepCount`;
  * the continuous level of detail, `…CLOD`, on, coarsens a volume's lighting cache, its occlusion, its baked grid
- * and its march's steps with its distance, biased by `…CLODBias`, 0 (`:347`); `…VolumeResolutionX`, `…Y`, `…Z`, 0, each override the resolution
- * the preshading, the lighting and the occlusion take from the volume where above 0 (`:200-226`, `GetVolumeResolution` `:594`);
- * the preshading, `…Preshading`, off (`:186`), bakes the volume's material into three 3D textures, its extinction, albedo and emission, before the
+ * and its march's steps with its distance, biased by `…CLODBias`, 0; `…VolumeResolutionX`, `…Y`, `…Z`, 0, each override the resolution
+ * the preshading, the lighting and the occlusion take from the volume where above 0;
+ * the preshading, `…Preshading`, off, bakes the volume's material into three 3D textures, its extinction, albedo and emission, before the
  * march reads them in place of the material; `…PreshadingMipLevel`, 0, the level they are
  * read at; `…PreshadingPixelFormat`, 2, the texels they keep: 0 the red channel alone, 1 to 3 three or four channels;
- * `…PreshadingCLOD`, 1, the baked grid's resolution: 0 the volume's, 1 over the level of detail's factor, 2 the lighting cache's (`:1295`);
+ * `…PreshadingCLOD`, 1, the baked grid's resolution: 0 the volume's, 1 over the level of detail's factor, 2 the lighting cache's;
  * the kinds of light that light the volumes, `…LightDirectional`, `…LightPoint`, `…LightSpot`, `…LightRect`, all
- * on (`SupportsLightType` `:189`);
+ * on;
  * the image rendered below the view's size is brought back by `…Upsample`, 2 — 0 off, 1 nearest, 2
- * bilinear (`:73`) —, then smoothed by `…Filter`, 2 — 0 off, 1 bilateral, 2 Gaussian 3x3, 3
- * Gaussian 5x5 (`:83`) — of `…FilterWidth`, 3, the bilateral kernel's width (`:94`, held to 0-11).
+ * bilinear —, then smoothed by `…Filter`, 2 — 0 off, 1 bilateral, 2 Gaussian 3x3, 3
+ * Gaussian 5x5 — of `…FilterWidth`, 3, the bilateral kernel's width (held to 0-11).
  *
- * The voxel grid pipeline's settings (`:234-260`):
+ * The voxel grid pipeline's settings:
  * `…ShadowsPipeline`, 0 — 0 shades the volumes live for their shadows, 1 builds the voxel grids and traces the shadows through them
  * —; the frustum grid, `…FrustumGrid` on, its `…ShadingRate` 4 pixels, `…NearPlaneDistance` 1,
- * `…FarPlaneDistance` -1 (the volumes' own), `…DepthSliceCount` 512 (`:65-98`); the ortho grid, `…OrthoGrid` on and its
- * `…ShadingRate` 4 (`:107-114`); the grids' cells, `…BottomLevelGridResolution` 4 (held to 1-4, `:155`) with an indirection grid
- * of `…IndirectionGridResolution` 4 (`:204-218`) when `…IndirectionGrid` is on; the smallest voxel, `…MinimumVoxelSizeInFrustum` 0.1
- * and `…MinimumVoxelSizeOutsideFrustum` 100 (`:169-183`); `…FarPlaneAutoTransition` on (`:218`); `…TopLevelBitmask` off (`:225`);
- * `…MajorantGrid` on and `…MajorantGridMax` off (`:232-239`). The sparse voxels, `…SparseVoxel` off, its `…GenerationMipBias` 0
+ * `…FarPlaneDistance` -1 (the volumes' own), `…DepthSliceCount` 512; the ortho grid, `…OrthoGrid` on and its
+ * `…ShadingRate` 4; the grids' cells, `…BottomLevelGridResolution` 4 (held to 1-4) with an indirection grid
+ * of `…IndirectionGridResolution` 4 when `…IndirectionGrid` is on; the smallest voxel, `…MinimumVoxelSizeInFrustum` 0.1
+ * and `…MinimumVoxelSizeOutsideFrustum` 100; `…FarPlaneAutoTransition` on; `…TopLevelBitmask` off;
+ * `…MajorantGrid` on and `…MajorantGridMax` off. The sparse voxels, `…SparseVoxel` off, its `…GenerationMipBias` 0
  * (held to 0-10), `…PerTileCulling` off and `…Refinement` off. The volumetric shadow map built
  * from the grids: `…ShadowsCameraDownsampleFactor` 2, `…ShadowsMaxSampleCount` 8, `…ShadowsAbsoluteErrorThreshold` 0,
  * `…ShadowsRelativeErrorThreshold` 0.05, `…ShadowsUseAdaptiveVolumeShadowCompression` on, `…ShadowsDebugTweak` 0, `…ShadowsShadingRate` 1,
  * `…ShadowsOutOfFrustumShadingRate` 2, `…ShadowsJitter` off.
- * The bottom level's memory, `…OrthoGridMaxBottomLevelMemoryInMegabytes` and `…FrustumGridMaxBottomLevelMemoryInMegabytes`, 128 each (`:130`, `:100`); a region of a
+ * The bottom level's memory, `…OrthoGridMaxBottomLevelMemoryInMegabytes` and `…FrustumGridMaxBottomLevelMemoryInMegabytes`, 128 each; a region of a
  * bottom level whose extinction hardly varies is stored as one voxel, `…BottomLevelGridHomogeneousAggregation` on, below the relative error
- * `…BottomLevelGridHomogeneousAggregationThreshold`, 0.001 (`:190-197`). The kinds of light that cast a volumetric shadow,
- * `…ShadowsLightDirectional`, `…ShadowsLightPoint`, `…ShadowsLightSpot`, `…ShadowsLightRect`, all on (`:322-361`, `SupportsShadowForLightType`
- * `:557`). `…Debug`, 0 — 1 to 9 replace the volumes' image by the transmittance through the ortho and frustum grids, by one of nine ways of
+ * `…BottomLevelGridHomogeneousAggregationThreshold`, 0.001. The kinds of light that cast a volumetric shadow,
+ * `…ShadowsLightDirectional`, `…ShadowsLightPoint`, `…ShadowsLightSpot`, `…ShadowsLightRect`, all on. `…Debug`, 0 — 1 to 9 replace the volumes' image by the transmittance through the ortho and frustum grids, by one of nine ways of
  * marching them: 1 the walk through the grid (DDA), 2 to 5 by samples (steps, the majorant, the greatest majorant, the majorant walked by DDA),
- * 6 to 9 by tracking (delta, ratio, spectral ratio, the majorant walked by DDA) (`:1145`).
+ * 6 to 9 by tracking (delta, ratio, spectral ratio, the majorant walked by DDA).
  *
- * `…ShadowsType`, 1 — the map the volumes' cast shadows are kept in: 0 the adaptive volumetric shadow map (a list of samples a texel,
- * ), 1 the beer shadow map. `…HardwareRayTracing`, off (`:123`) — with the preshading on, the march
+ * `…ShadowsType`, 1 — the map the volumes' cast shadows are kept in: 0 the adaptive volumetric shadow map (a list of samples a texel), 1 the beer shadow map. `…HardwareRayTracing`, off — with the preshading on, the march
  * visits only the spans of the sparse voxels a ray meets, found in a hierarchy of boxes built over them (no ray tracing hardware is
  * needed: the hierarchy is walked by a compute pass).
  */

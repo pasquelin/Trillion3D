@@ -2862,8 +2862,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       type: { type: 'string', description: "The kind of node, `'Sound'`." },
       autoplay: {
         type: 'boolean',
-        description:
-          "Whether it starts as soon as it enters a world, as an `AudioComponent`'s auto activation.",
+        description: 'Whether it starts as soon as it enters a world.',
       },
       loop: {
         type: 'boolean',

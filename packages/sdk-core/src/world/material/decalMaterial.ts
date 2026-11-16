@@ -21,7 +21,7 @@ export const DECAL_MATERIAL_KIND = 'deferredDecal'
 /** The ways a decal lays its outputs over a surface, by the material's `blending`: `'normal'`
  *  mixes each output with the surface's by its opacity;
  *  `'alphaComposite'` adds outputs already multiplied by their opacity to the surface's times one
- *  minus it (`BLEND_AlphaComposite`), and never writes a normal. Any other blending is drawn as
+ *  minus it, and never writes a normal. Any other blending is drawn as
  *  `'normal'`. */
 export const DECAL_BLENDS = ['normal', 'alphaComposite'] as const satisfies readonly Blending[]
 /** A way a decal lays its outputs over a surface. */

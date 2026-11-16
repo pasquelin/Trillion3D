@@ -468,7 +468,7 @@ export function writeDrawRange(
     at = slot * DRAW_LANES
   draw[at + DRAW_SHARE] = sun ? 0 : drawShareOf(drawRadiusOf(light), view)
   draw[at + DRAW_FARTHEST] = sun ? 0 : maxDrawDistanceFor(maxDrawDistanceOf(light), view)
-  // Scaled as the draw distance it ends at (`GetLightFadeFactor`).
+  // Scaled as the draw distance it ends at.
   draw[at + DRAW_FADE_RANGE] = sun
     ? 0
     : maxDistanceFadeRangeOf(light) * view.lightMaxDrawDistanceScale

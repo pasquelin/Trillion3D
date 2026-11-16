@@ -1,7 +1,6 @@
-// Along one parameter, the two samples around the reading, linearly
-// (`GetSamples1D`); along two, the triangle of a Delaunay triangulation of the samples holding the
-// reading, by its barycentric coordinates, and outside them the nearest point of their hull
-// (`GetSamples2D`).
+// Along one parameter, the two samples around the reading, linearly;
+// along two, the triangle of a Delaunay triangulation of the samples holding the
+// reading, by its barycentric coordinates, and outside them the nearest point of their hull.
 // The triangulation is made once; a reading makes nothing.
 import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 

@@ -1,8 +1,8 @@
 // The ways out of the current state are weighed in priority order and the first whose rule holds
-// is taken, up to three a frame (`MaxTransitionsPerFrame`); each taken way pushes a cross-fade on a
-// stack, and a state's weight is read off the stack (`GetStateWeight`): an interrupted fade keeps
+// is taken, up to three a frame; each taken way pushes a cross-fade on a
+// stack, and a state's weight is read off the stack: an interrupted fade keeps
 // blending under the new one. A fade into a state that already counts is shortened by the part it
-// already holds (`CalculateInverseAlpha`). The stack's entries are kept and reused.
+// already holds. The stack's entries are kept and reused.
 import type { GraphParameters } from './graphParameters.ts'
 import type { GraphCondition, GraphTransition } from './graphTypes.ts'
 import type { StateRun } from './graphStates.ts'

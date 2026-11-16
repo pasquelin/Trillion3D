@@ -22,8 +22,8 @@ import {
  *
  * - `distanceFieldDistanceScale` (1, from 0.0001 to 10 000): the factor on every light's
  *   `fieldShadowDistance`;
- * - `distanceFieldShadowing` (on): whether a sun's distance-field cascade is allowed at all, the master switch of the feature (
- * ); off, no cascade is laid, whatever the quality and the light say;
+ * - `distanceFieldShadowing` (on): whether a sun's distance-field cascade is allowed at all, the master switch of the feature;
+ *   off, no cascade is laid, whatever the quality and the light say;
  * - `fieldShadowQuality` (3, from 0 to 3): the steps of a ray, 0 none (no cascade laid),
  *   1 twenty, 2 thirty-two, 3 sixty-four; `fieldShadowTileSize` (2 metres): the side, on
  *   the plane across the light, of the tiles the meshes are listed in;

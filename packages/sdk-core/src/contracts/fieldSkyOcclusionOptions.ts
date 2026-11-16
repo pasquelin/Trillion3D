@@ -137,11 +137,11 @@ const LARGEST_VIEW_DISTANCE = 65000
 
 /** What the passes read of the settings. */
 export interface FieldSkyOcclusionSettings {
-  /** Whether it is allowed at all: the switch on and a quality of 1 or more (`UseDistanceFieldAO`). */
+  /** Whether it is allowed at all: the switch on and a quality of 1 or more. */
   allowed: boolean
-  /** Whether the meshes' fields are traced: the switch on and the high quality (`UseAOObjectDistanceField`). */
+  /** Whether the meshes' fields are traced: the switch on and the high quality. */
   objects: boolean
-  /** Whether the history's stability pass runs: its switch and the high quality (`UseAOHistoryStabilityPass`). */
+  /** Whether the history's stability pass runs: its switch and the high quality. */
   stabilityPass: boolean
   stepExponentScale: number
   /** The farthest a pixel is lit by it, held to 65000 cm. */

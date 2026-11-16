@@ -20,8 +20,8 @@ const MIN_ALPHA = 0.001
 /**
  * The four values of the texel (`column` the roughness, `row` the anisotropy): for each view cosine `k / 3`, `π / max` of the lobe's
  * value `D` over `samples` visible normals of the Owen-scrambled Sobol sequence of the texel (`owenSobolPoint`, the texel's place the
- * pixel, the view its frame), the visible normals drawn from the view stretched by the lobe's two axes, none bounded to the reflection
- * (`ImportanceSampleVisibleGGX`), held to [0, 1]; a view whose normals all face away holds 1.
+ * pixel, the view its frame), the visible normals drawn from the view stretched by the lobe's two axes, none bounded to the reflection,
+ * held to [0, 1]; a view whose normals all face away holds 1.
  */
 export function ggxMaxTexel(column: number, row: number, samples = GGX_MAX_SAMPLES) {
   const roughness = Math.max(column / (GGX_MAX_SIZE - 1), MIN_ROUGHNESS)
@@ -77,7 +77,7 @@ function ggxMaxSpecTable(samples = GGX_MAX_SAMPLES) {
 const held = (v: number) => unorm16(v) / 65535
 
 /**
- * The factor the toon specular is multiplied by (`GGXMaxEnergyLookup`): the table read at the texel of `roughness` and `|anisotropy|`
+ * The factor the toon specular is multiplied by: the table read at the texel of `roughness` and `|anisotropy|`
  * by a bilinear filter that clamps at the edge (the texel coordinates `(r, a) · 31`: the table maps its first and last texel centres to 0 and 1), the
  * four values blended by the distance of `noV` to the view cosines over `GGX_MAX_VIEW_STEP`, times π. The CPU twin of the shader's read (`toonPeak`).
  */

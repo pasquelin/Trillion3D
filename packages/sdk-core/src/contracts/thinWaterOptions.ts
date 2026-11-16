@@ -66,10 +66,6 @@ import {
  * plane's corner of it. A camera possibly in the water has the clouds composed into the scene copy behind the water as well; a camera under water
  * has the sky, the fog and the clouds composed before the water, not after it. `thinWaterUnderwaterTest` turns the test off: no camera is
  * ever in the water.
- *
- * Not ported:,
- * and (a mobile renderer and a
- * render-thread parallelism this engine does not have).
  */
 
 const WATER_REFLECTIONS = ['enabled', 'disabled', 'captures', 'screenSpace'] as const

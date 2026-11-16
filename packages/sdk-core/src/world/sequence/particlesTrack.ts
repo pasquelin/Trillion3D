@@ -1,5 +1,5 @@
 // Its age follows the world's
-// time (`TickDeltaTime`), or the head (`DesiredAge`): paused on the world's time, stepped to the head,
+// time, or the head: paused on the world's time, stepped to the head,
 // restarted and stepped again when the head goes back, so a scrub replays the same effect.
 import { invalidSequence } from './keys.ts'
 import { registers, TIME } from './registers.ts'
