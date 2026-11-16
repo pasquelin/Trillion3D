@@ -2,7 +2,7 @@ import type {
   PooledTable,
   pooledDeformationRows,
   SessionDeformation,
-} from '../../../deformation/engine.ts'
+} from '../../../modules/deformation/engine.ts'
 import { hasPage } from '../../rows/page/pageSlots.ts'
 
 import type { PageRec, DeformationOutput } from '../../selection/types.ts'

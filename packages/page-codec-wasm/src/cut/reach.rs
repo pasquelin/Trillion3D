@@ -9,7 +9,7 @@ use crate::min_ball::point_sphere;
 use trillion3d_math::geometry::sphere::farthest;
 
 /// Whether an influence of weight `weight` may move its vertex: a weight that is not zero, the one
-/// test the GPU's blend skips an influence by (`deformSkin`, `sdk-browser/src/deformation/
+/// test the GPU's blend skips an influence by (`deformSkin`, `sdk-browser/src/modules/deformation/
 /// deformWgsl.ts`: `if(weight!=0.0)`). A weight the compiler admits is finite and never below zero
 /// (`compiler/pages/record/deform.rs`), so it moves its vertex when it is positive. The voxel
 /// stage carries a triangle by the joints it weighs by it (`voxel/stage/surface.rs`).

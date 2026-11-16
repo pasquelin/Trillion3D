@@ -133,7 +133,7 @@ const resCollect = await measure({
   fichier: 'packages/sdk-browser/src/geometry/selection/collect.ts',
   cas,
   calculation: passeCollect,
-  motif: 'time only — correctness in packages/sdk-browser/src/deformation/bounds.test.ts',
+  motif: 'time only — correctness in packages/sdk-browser/src/modules/deformation/bounds.test.ts',
   options: { tours: 40, budgetMs: 1500 },
 })
 

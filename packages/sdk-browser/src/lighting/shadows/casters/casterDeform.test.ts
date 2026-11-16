@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dispatchedEntries } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
-import { DEFORMATION_BINDING, deformationCode } from '../../../deformation/kit.fixture.ts'
+import { DEFORMATION_BINDING, deformationCode } from '../../../modules/deformation/kit.fixture.ts'
 import { DEFORM } from '../../../visibility/decode/contract.ts'
 import { RASTER_PASS_MAIN, RASTER_PASS_POST } from '../../../visibility/raster/contract.ts'
 import {

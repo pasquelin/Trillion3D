@@ -14,7 +14,7 @@ import {
   createDeformationFrame,
   deformedOf,
   recordLayout,
-} from '../../../deformation/kit.fixture.ts'
+} from '../../../modules/deformation/kit.fixture.ts'
 
 test('a compiled morph clip writes the exact weights its placement uploads, the others left', () => {
   const geometry = new Geometry()

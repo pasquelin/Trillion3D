@@ -46,7 +46,7 @@ export const families = {
   /** WebGPU transmission: the stages every transmissive surface draws through, and its distortion. */
   transmission: family('transmission', () => import('../../blend/transmission/family.ts')),
   /** WebGPU skinning, morphing and the waves of `mesh.waves`. */
-  deformation: family('deformation', () => import('../../deformation/deformationCode.ts')),
+  deformation: family('deformation', () => import('../../modules/deformation/deformationCode.ts')),
   /** The effect chain's passes. */
   effects: family('effects', () => import('../../modules/effects/effectCode.ts')),
   /** The guide passes, and the pick of what they draw (`world.raycast` asked its `guides`). */

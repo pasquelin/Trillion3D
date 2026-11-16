@@ -1,6 +1,9 @@
 import { loadUnpaged } from '../../gpu/core/positions.ts'
 import { askGlobalPasses } from './globalPasses.ts'
-import { prepareDeformationCompute, prepareDeformationGeometry } from '../../deformation/engine.ts'
+import {
+  prepareDeformationCompute,
+  prepareDeformationGeometry,
+} from '../../modules/deformation/engine.ts'
 import { prepareWebgpuBlend } from '../../blend/prepare.ts'
 import { createTransparentTable } from '../../blend/transparent/table.ts'
 import { holdItemRanks } from '../../blend/itemRanks.ts'

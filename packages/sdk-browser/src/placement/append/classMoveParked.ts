@@ -118,7 +118,8 @@ function countVolumeReaders(blendState: WebgpuPagesRuntime['blendState'], by: nu
 
 /** A park or a move back told to what skips the retired items and roots: the object shadows' walks
  *  (`WebgpuBlendState.retireRevision`), the deformed transparent clusters' rows, written again
- *  without the retired items' (`DeformedEntries.stale`, `../../deformation/blendedRows.ts`). */
+ *  without the retired items' (`DeformedEntries.stale`,
+ *  `../../modules/deformation/blendedRows.ts`). */
 function retiredMoved(rt: WebgpuPagesRuntime) {
   rt.blendState.retireRevision++
   if (rt.vis.deformedEntries) rt.vis.deformedEntries.stale = true

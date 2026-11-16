@@ -36,11 +36,12 @@ export const WPO_ROW_MOVES = 1,
   WPO_ROW_VELOCITY = 2,
   WPO_ROW_ALWAYS = 4
 /** The address bits of `PageInfo.deformOutput`: the results' first word in the float pool plus
- *  one, wherever their source lies (`../deformation/outputs.ts`). */
+ *  one, wherever their source lies (`../modules/deformation/outputs.ts`). */
 export const DEFORM_ADDRESS = 0x3fffffff
 /** The bit of `PageInfo.deformOutput` above its address: the results are a bank track's, shared by
  *  every row of the placements playing it, the first row to reach a vertex in an image deforming
- *  it for all (`../deformation/computeWgsl.ts`). Every reader of the address masks it away. */
+ *  it for all (`../modules/deformation/computeWgsl.ts`). Every reader of the address masks it
+ *  away. */
 export const DEFORM_SHARED = 0x40000000
 export const FLAG_LIT = 1,
   FLAG_DOUBLE = 2,

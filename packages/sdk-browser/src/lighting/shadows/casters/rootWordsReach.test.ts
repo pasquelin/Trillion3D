@@ -13,7 +13,7 @@ import {
   createDeformationFrame,
   deformationRuntime,
   unitRoot,
-} from '../../../deformation/kit.fixture.ts'
+} from '../../../modules/deformation/kit.fixture.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
 import { A, diffKernel } from './castDiffKernel.fixture.ts'

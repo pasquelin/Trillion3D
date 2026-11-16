@@ -26,7 +26,7 @@ import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import { forgetRowRoots } from '../update.ts'
 import { compactCatalogue } from './compactCatalogue.ts'
 import { giveBackKeys } from './compactKeys.ts'
-import { placeDeformation } from '../../deformation/engine.ts'
+import { placeDeformation } from '../../modules/deformation/engine.ts'
 import { followItemRanks } from '../../blend/itemRanks.ts'
 import {
   compactList,

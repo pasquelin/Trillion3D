@@ -2,7 +2,7 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createChangedRuns } from '../residency/ranges.ts'
 import type { DeformationOutput } from '../selection/types.ts'
 import type { RootOffsetRow } from '../rows/page/offsetRow.ts'
-import { deformCountWord, deformOutputWord } from '../../deformation/engine.ts'
+import { deformCountWord, deformOutputWord } from '../../modules/deformation/engine.ts'
 import {
   NO_OUTPUTS,
   PLACEMENT_EVALUATE,
@@ -206,7 +206,7 @@ const remakeAll = (s: InfoTables, placements: number) => {
  *  again is compared with, the point a copy is culled at among them (`make`) —, the marks at their
  *  new ranks, and the count the placements that stay. The results are laid out again and every
  *  record made again once the lists follow, by the float pool's tail laid out whole
- *  (`../../deformation/outputs.ts`, `followPooledBlocks`). */
+ *  (`../../modules/deformation/outputs.ts`, `followPooledBlocks`). */
 const renumberInfo = (s: InfoTables, r: Renumbering) => {
   compactRuns(s.words, r, PLACEMENT_INFO_WORDS)
   renumberMarks(s.dirty, r)

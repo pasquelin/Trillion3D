@@ -1,11 +1,11 @@
 /**
  * THE CLOCK OF A SCENE'S ANIMATION BANKS: the second each of its items — tracks — draws, on the
- * CPU, the GPU evaluating every joint of a track at it (`packages/sdk-browser/src/deformation/`).
- * Every instance of one item is in one pose. A track starts at its item's second and advances by
- * its play rate times the world's seconds times `timeScale` (the run-time setting
- * `animationBankTimeScale`, written by the session that draws it); a looping track wraps into its
- * length, another holds at its ends. Its length is its bake's frames less one over its rate: the
- * last key is where it ends.
+ * CPU, the GPU evaluating every joint of a track at it
+ * (`packages/sdk-browser/src/modules/deformation/`). Every instance of one item is in one pose. A
+ * track starts at its item's second and advances by its play rate times the world's seconds times
+ * `timeScale` (the run-time setting `animationBankTimeScale`, written by the session that draws
+ * it); a looping track wraps into its length, another holds at its ends. Its length is its bake's
+ * frames less one over its rate: the last key is where it ends.
  *
  * The step order is the reference's: a frame draws the second the track held when the frame began,
  * then the track advances by that frame's seconds — so each step first takes the pending second

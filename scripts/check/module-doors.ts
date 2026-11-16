@@ -188,7 +188,7 @@ export const MODULES = [
   // (`engine.ts`), the core's pass labels (`labels/`) and the soft bodies' source (`soft/`).
   {
     name: 'deformation',
-    folders: ['packages/sdk-browser/src/deformation/'],
+    folders: ['packages/sdk-browser/src/modules/deformation/'],
     held: true,
   },
   // The hair strands — grooms drawn strand by strand —, their folders named in place until their

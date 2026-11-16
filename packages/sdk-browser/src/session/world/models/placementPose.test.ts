@@ -15,7 +15,7 @@ import {
   createSkinPalettes,
   placementDeformation,
   type Deformed,
-} from '../../../deformation/kit.fixture.ts'
+} from '../../../modules/deformation/kit.fixture.ts'
 import { rowDrawDistance } from '../../../placement/rows/rows.ts'
 import { NO_RAY_TRACING_ROOT } from '../../../visibility/shader/castingMark.ts'
 import {

@@ -225,7 +225,7 @@ export function replayRewrites(rt: WebgpuPagesRuntime, added: readonly ClusterRo
 /** Roots `ranks`, the placements of one record set, hold those pages' boxes of `boxes`
  *  (`BOX_VALUES` a page, page `k` its `k`-th, local): the rows of the pages whose box moved travel
  *  again, every placement's, as a rewrite's (`noteRewritten`) — where the waves carry a sea's pages
- *  (`../../deformation/wavePages.ts`). */
+ *  (`../../modules/deformation/wavePages.ts`). */
 export function holdPageBoxes(
   rt: WebgpuPagesRuntime,
   ranks: readonly number[],
