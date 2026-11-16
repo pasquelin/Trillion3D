@@ -9,7 +9,15 @@ import type { FieldTaskRun } from '../../../geometry/work/workCode.ts'
 import type { FieldBuildRecord } from './buildClock.ts'
 import type { RuntimeFieldTasks } from './fieldLine.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
-import { dropping, root, settle, tasksIn, treeOf, uncounted } from './runtimeFields.fixture.ts'
+import {
+  dropping,
+  measuring,
+  root,
+  settle,
+  tasksIn,
+  treeOf,
+  uncounted,
+} from './runtimeFields.fixture.ts'
 import type { KernelProgram } from './voxelKernel.ts'
 
 /** A kernel whose program lands when the test says (`land`), measuring as `measure` does once it is. */
@@ -74,34 +82,48 @@ test('a build’s record tells the workers’ queue when it planned, its plan, i
     assert.ok(record[part] >= 0, part)
 })
 
-// Mutant: `if (await cpuTakes(fields, build)) return measureOnCpu(fields, build, prepared)` dropped from `measureOne`, red: the device
-// waits for its program and no field lands.
-test('while the program is not ready, the workers measure a build whole: the field the device’s dropped voxels give, as long work', async () => {
-  const runs: FieldTaskRun[] = []
-  const records: FieldBuildRecord[] = []
-  const { kernel } = compiling()
-  const tasks = wholeIn(1, (run, finish) => {
-    runs.push(run)
-    return finish()
-  })
-  const fields = createRuntimeFields(
-    () => kernel,
-    tasks,
-    assert.ifError,
-    uncounted,
-    (record) => records.push(record),
-  )
-  const placed = root(treeOf(1))
-  fields.fieldOf(placed)
-  await settle()
-  const reference = createRuntimeFields(() => dropping, tasksIn(), assert.ifError, uncounted)
-  reference.fieldOf(root(treeOf(1)))
-  await settle()
-  assert.deepEqual(fields.fieldOf(placed), reference.fieldOf(root(treeOf(1))), 'to the byte')
-  assert.equal(runs.length, 1)
-  assert.ok(runs[0].long && runs[0].signal, 'long work its caller may withdraw')
-  assert.ok(records[0].cpu && records[0].chunks === 0)
-  assert.equal(fields.building, false)
+// The field may not depend on the path that measured it, or the image changes between a cold load and a warm one: the reference is the
+// device's, its voxels measured as the device measures them and only those it doubts measured again. (Red at e9f08404f2 by the test
+// alone: the reference was read with a tree of its own, a build asked and none landed, `undefined`.) Mutants, each red: `if (await
+// cpuTakes(fields, build)) return measureOnCpu(fields, build, prepared)` dropped from `measureOne` (the device waits for its program and
+// no field lands); `doubleSided` as `false` in `measureOnCpu`'s `finish` (the two-sided field differs); `run: FieldTaskRun = { long:
+// true, signal: withdraw.signal }` as `{}` (neither long nor withdrawable).
+test('while the program is not ready, the workers measure a build whole: the device’s field to the byte, as long work', async () => {
+  for (const doubleSided of [false, true]) {
+    const runs: FieldTaskRun[] = []
+    const records: FieldBuildRecord[] = []
+    const { kernel } = compiling()
+    const tasks = wholeIn(1, (run, finish) => {
+      runs.push(run)
+      return finish()
+    })
+    const fields = createRuntimeFields(
+      () => kernel,
+      tasks,
+      assert.ifError,
+      uncounted,
+      (record) => records.push(record),
+    )
+    const tree = treeOf(1)
+    const placed = { ...root(tree), doubleSided }
+    const device = createRuntimeFields(
+      () => measuring(tree, doubleSided),
+      tasksIn(),
+      assert.ifError,
+      uncounted,
+    )
+    fields.fieldOf(placed)
+    device.fieldOf(placed)
+    await settle()
+    const theirs = fields.fieldOf(placed)
+    assert.ok(theirs, `the workers' field, double-sided ${doubleSided}`)
+    assert.deepEqual(theirs, device.fieldOf(placed), `to the byte, double-sided ${doubleSided}`)
+    assert.equal(runs.length, 1)
+    assert.ok(runs[0].long && runs[0].signal, 'long work its caller may withdraw')
+    assert.ok(records[0].cpu && records[0].chunks === 0)
+    assert.equal(fields.building, false)
+    device.dispose()
+  }
 })
 
 // Mutants, each red: the device never racing a build the workers measure (`ready(fields) ? fields.raced.shift() : undefined` as
