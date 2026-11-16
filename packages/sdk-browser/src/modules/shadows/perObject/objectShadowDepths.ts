@@ -345,38 +345,28 @@ export function encodeObjectShadowDepths(
   frame: ObjectShadowFrame,
 ) {
   frame.drawn = false
-  const ready = drawReady(rt, device)
-  if (!ready) return 0
-  const { state, pipeline, cut } = ready
-  const { subjects, atlases } = frame
+  const state = drawReady(rt, device)
+  const pipelines = rt.vis.blendPipelines
+  const pipeline = state && pipelines?.objectShadow.at(0)
+  if (!state || !pipeline) return 0
+  const cut = pipelines!.objectShadowCut
   const scene = rt.run.gate.revisions.scene
   const resources = rt.run.gate.revisions.resources
   const water = cut ? waterExclusionRevision(rt, device) : 0
   // The atlases as the last image drew them (the same subjects, light frames, slots, casting, scene, resources, atlas texture, pipeline and water volumes, no graph reading a clock that moved): nothing is
   // drawn or copied again, the records are made as ever. The hold's tuple is taken once, after the decision.
-  if (
-    atlasesAsDrawn(state, {
-      animated: atlasGraphsMove(rt),
-      epoch: frame.hold.epoch,
-      heldDrawn: objectShadowHeldDrawn(frame),
-      scene,
-      resources,
-      atlas: atlases.texture,
-      pipeline,
-      water,
-    })
-  ) {
+  if (atlasesAsDrawn(state, drawnKeyOf(rt, state, frame, scene, resources, pipeline, water))) {
     frame.drawn = true
     publishObjectShadowRead(rt, device, encoder, frame, readInput(rt, state), false)
     return 0
   }
   state.drawnEpoch = -1
-  const { draws, group } = drawsGroupOf(device, state, subjects.length)
+  const group = drawsGroupOf(device, state, frame.subjects.length)
   const encoded = drawAtlases(rt, device, encoder, frame, state, pipeline, group, cut)
   // The subjects' uniforms, all at once.
   if (encoded)
     device.queue.writeBuffer(
-      draws,
+      state.draws!,
       0,
       state.drawFloats,
       0,
@@ -411,9 +401,9 @@ function noteDrawn(
   state.drawnWater = water
 }
 
-/** The stage's state and pipeline, its objects and their materials written, ready to draw the atlases with, and whether its variant
- *  cuts the water's surface; none where the transparents were not prepared for this image, the stage is still compiling (asked here,
- *  the last resort) or the items and their materials do not exist yet (`encodeObjectShadowDepths`). */
+/** The stage's state, its objects and their materials written, ready to draw the atlases with once its pipeline is there; none where
+ *  the transparents were not prepared for this image, the stage is still compiling (asked here, the last resort) or the items and
+ *  their materials do not exist yet (`encodeObjectShadowDepths`). */
 function drawReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { blendState, vis, run } = rt
   if (blendState.preparedFrame !== run.frame || !vis.blendPipelines) return undefined
@@ -427,13 +417,11 @@ function drawReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!writeObjects(rt, device, state)) return undefined
   // No draw until the items and their materials exist.
   if (!writeMaterials(rt, device, state) || !state.materials) return undefined
-  const pipeline = set.at(0)
-  if (!pipeline) return undefined
-  return { state, pipeline, cut: blendPipelines.objectShadowCut }
+  return state
 }
 
-/** The buffer of the subjects' draws, sized for `subjects` of them, and the group that binds it with the materials' table: made
- *  again where the buffer grew. */
+/** The group that binds the buffer of the subjects' draws (`state.draws`), sized for `subjects` of them, with the materials' table:
+ *  made again where the buffer grew. */
 function drawsGroupOf(device: GPUDevice, state: ObjectShadowDrawState, subjects: number) {
   state.drawFloats = resized(state.drawFloats, Math.max(1, subjects) * SLOT_FLOATS)
   const draws = sizedBuffer(
@@ -447,7 +435,7 @@ function drawsGroupOf(device: GPUDevice, state: ObjectShadowDrawState, subjects:
     state.draws = draws
     state.group = undefined
   }
-  const group = (state.group ??= device.createBindGroup({
+  return (state.group ??= device.createBindGroup({
     label: 'Trillion3D translucent object shadow depth',
     layout: objectShadowDrawLayout(device),
     entries: [
@@ -458,7 +446,6 @@ function drawsGroupOf(device: GPUDevice, state: ObjectShadowDrawState, subjects:
       { binding: OBJECT_SHADOW_MATERIALS_BINDING, resource: { buffer: state.materials! } },
     ],
   }))
-  return { draws, group }
 }
 
 /** Draws each atlas that holds a slot, a pass each, its subjects in their slots, their draws written into `state.drawFloats`; the
@@ -480,23 +467,21 @@ function drawAtlases(
   const { vertexShift, maxVertexWords } = rt.blendState
   const { drawFloats } = state
   let encoded = 0
-  atlases.atlases.forEach((atlas, index) => {
-    if (!atlases.slots.some((slot) => slot?.atlas === index)) return
-    const pass = encoder.beginRenderPass({
-      label: 'Trillion3D translucent object shadow depth',
-      colorAttachments: attachmentsOf(atlas.views),
-    })
+  for (let index = 0; index < atlases.atlases.length; index++) {
+    if (!holdsSlot(atlases.slots, index)) continue
+    const pass = encoder.beginRenderPass(passOf(atlases.atlases[index]!.views))
     frame.drawn = true
     pass.setPipeline(pipeline)
     pass.setBindGroup(0, items)
     if (cut) pass.setBindGroup(WATER_GROUP, waterTableGroup(rt, device))
-    subjects.forEach((subject, k) => {
+    for (let k = 0; k < subjects.length; k++) {
       const slot = atlases.slots[k]
-      if (slot?.atlas !== index) return
+      if (slot?.atlas !== index) continue
+      const subject = subjects[k]!
       const place = subject.place
       const first = state.ranges[place * 2]!
       const held = state.ranges[place * 2 + 1]!
-      if (!held) return
+      if (!held) continue
       const p = subject.projection
       const at = encoded * SLOT_FLOATS
       objectShadowClipMatrix(p, drawFloats, at)
@@ -508,35 +493,114 @@ function drawAtlases(
       pass.setBindGroup(1, group, [encoded * SLOT_BYTES])
       pass.draw(maxVertexWords, held, first << vertexShift, 0)
       encoded++
-    })
+    }
     pass.end()
-  })
+  }
   return encoded
 }
 
-/** The clearing attachments of an atlas's views, made once for the views (kept by them). */
-const attachments = new WeakMap<object, GPURenderPassColorAttachment[]>()
-function attachmentsOf(views: readonly GPUTextureView[]) {
-  let held = attachments.get(views)
+/** Whether a subject's slot lies in atlas `index`. */
+function holdsSlot(slots: ObjectShadowFrame['atlases']['slots'], index: number) {
+  for (const slot of slots) if (slot?.atlas === index) return true
+  return false
+}
+
+/** The pass that clears and draws an atlas's views, made once for the views (kept by them). */
+const passes = new WeakMap<object, GPURenderPassDescriptor>()
+function passOf(views: readonly GPUTextureView[]) {
+  let held = passes.get(views)
   if (!held)
-    attachments.set(
+    passes.set(
       views,
-      (held = views.map((view) => ({
-        view,
-        loadOp: 'clear' as const,
-        clearValue: { r: 0, g: 0, b: 0, a: 0 },
-        storeOp: 'store' as const,
-      }))),
+      (held = {
+        label: 'Trillion3D translucent object shadow depth',
+        colorAttachments: views.map((view) => ({
+          view,
+          loadOp: 'clear' as const,
+          clearValue: { r: 0, g: 0, b: 0, a: 0 },
+          storeOp: 'store' as const,
+        })),
+      }),
     )
   return held
 }
 
-/** What the depth pass tells the table of the translucent surfaces' own shadow of the items. */
-const readInput = (rt: WebgpuPagesRuntime, state: ObjectShadowDrawState) => ({
-  casting: state.casting,
-  count: rt.blendState.blendGpu.length,
-  materialRank: (i: number) =>
-    rt.blendState.itemInts![i * rt.blendState.itemWords + ITEM_MATERIAL_WORD]! &
-    FACING_MATERIAL_MASK,
-  materialWords: state.materialWords,
-})
+/** What the depth pass tells the table of the translucent surfaces' own shadow of the items (`publishObjectShadowRead`): the casting,
+ *  the items' count and the materials' rows, and each item's material rank read from the item records (`ints`, `words` a record). */
+interface ReadInput {
+  casting: Uint32Array
+  count: number
+  materialWords: Float32Array
+  ints: Uint32Array
+  words: number
+  readonly materialRank: (item: number) => number
+}
+
+/** What a view's pass hands on at each image, held by its state and refilled: the key its atlases are compared by
+ *  (`atlasesAsDrawn`) and what the translucent surfaces' own shadow is told (`ReadInput`). */
+interface Handed {
+  readonly key: { -readonly [K in keyof DrawnKey]: DrawnKey[K] }
+  readonly input: ReadInput
+}
+const handed = new WeakMap<ObjectShadowDrawState, Handed>()
+
+/** The record `state` hands on, made at its first image. */
+function handedOf(state: ObjectShadowDrawState) {
+  let h = handed.get(state)
+  if (!h) {
+    const input: ReadInput = {
+      casting: state.casting,
+      count: 0,
+      materialWords: state.materialWords,
+      ints: new Uint32Array(0),
+      words: 0,
+      materialRank: (i) =>
+        input.ints[i * input.words + ITEM_MATERIAL_WORD]! & FACING_MATERIAL_MASK,
+    }
+    const key: Handed['key'] = {
+      animated: false,
+      epoch: -1,
+      heldDrawn: false,
+      scene: -1,
+      resources: -1,
+      atlas: undefined,
+      pipeline: undefined,
+      water: -1,
+    }
+    handed.set(state, (h = { key, input }))
+  }
+  return h
+}
+
+/** The key of this image's atlases (`DrawnKey`), held by `state` and refilled. */
+function drawnKeyOf(
+  rt: WebgpuPagesRuntime,
+  state: ObjectShadowDrawState,
+  frame: ObjectShadowFrame,
+  scene: number,
+  resources: number,
+  pipeline: GPURenderPipeline,
+  water: number,
+) {
+  const { key } = handedOf(state)
+  key.animated = atlasGraphsMove(rt)
+  key.epoch = frame.hold.epoch
+  key.heldDrawn = objectShadowHeldDrawn(frame)
+  key.scene = scene
+  key.resources = resources
+  key.atlas = frame.atlases.texture
+  key.pipeline = pipeline
+  key.water = water
+  return key
+}
+
+/** What the depth pass tells the table of the translucent surfaces' own shadow of the items, held by `state` and refilled. */
+function readInput(rt: WebgpuPagesRuntime, state: ObjectShadowDrawState) {
+  const { input } = handedOf(state)
+  input.casting = state.casting
+  input.count = rt.blendState.blendGpu.length
+  input.materialWords = state.materialWords
+  input.ints = rt.blendState.itemInts!
+  input.words = rt.blendState.itemWords
+  return input
+}
