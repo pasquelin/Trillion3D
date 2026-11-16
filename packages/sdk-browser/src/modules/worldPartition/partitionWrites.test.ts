@@ -3,7 +3,7 @@
 // through its members, by their rules, refused by name.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fields } from './fieldsCode.ts'
+import { fields } from '../../api/fieldsCode.ts'
 import { node, refusalOf, worldOf } from './partitionCode.fixture.ts'
 
 test('a write that changes nothing moves nothing: no revision, no frame asked', () => {
