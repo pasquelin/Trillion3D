@@ -25,7 +25,7 @@ export const DEFAULT_FOV = 55,
    *  each (`STREAMING_PAGE_BYTES`), so the bytes in flight never bound them either
    *  (`../../geometry/streaming/pageStreamer.ts`). */
   DEFAULT_PAGE_TRANSFER_BYTES = DEFAULT_STREAMING_MAX_PENDING_PAGES * STREAMING_PAGE_BYTES,
-  /** Root pages the geometry pool's root region opens with, the reference's first allocation,
+  /** Root pages the geometry pool's root region opens with,
    *  within the root pages the catalogue has; it grows past them as HLOD cells hold theirs
    *  (`../../frame/prepare/rootCover.ts`, `rootRegionOf`). */
   DEFAULT_INITIAL_ROOT_PAGES = 2048,
