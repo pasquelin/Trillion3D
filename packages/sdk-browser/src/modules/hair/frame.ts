@@ -120,10 +120,14 @@ function shadowInputs(rt: WebgpuPagesRuntime, cam: EngineCamera): HairShadowInpu
     readShadowSetting(rt, 'shadowQuality') <= 0
   )
     return undefined
-  castingLights.length = 0
-  for (const entry of frameLights(rt, 'plan', cam))
-    if (vsmShadowed(entry)) castingLights.push(entry.light)
-  if (!castingLights.length) return undefined
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  const lights = frameLights(rt, 'plan', cam)
+  let n = 0
+  for (let k = 0; k < lights.length; k++)
+    if (vsmShadowed(lights[k])) castingLights[n++] = lights[k].light
+  if (castingLights.length !== n) castingLights.length = n
+  if (!n) return undefined
   shadowRecord.distance = readHairStrandsSetting(rt, 'hairOutOfViewShadowDistance')
   return shadowRecord
 }
