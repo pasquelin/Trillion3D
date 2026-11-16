@@ -54,7 +54,10 @@ export function capsuleGrid(
   atLeastOne: boolean,
   out: CapsuleGrid = { width: 0, height: 0, tilesAcross: 0, tilesDown: 0 },
 ) {
-  const [width, height] = capsuleFactorsSize(size, downsample, factors)
+  capsuleFactorsSize(size, downsample, factors)
+  // Read by index: a list taken apart walks an iterator, made at each pass.
+  const width = factors[0],
+    height = factors[1]
   const across = ceilDiv(width, CAPSULE_TILE)
   const down = ceilDiv(height, CAPSULE_TILE)
   out.width = width
