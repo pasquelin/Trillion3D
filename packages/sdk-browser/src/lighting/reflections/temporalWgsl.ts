@@ -99,7 +99,8 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   histories, is carried for the next image with the light the clamp left the history at: its spread round its own luminance kept,
  *   round the clamped one's — a light that changed is never taken for the history's noise, which the last filter reads
  *   (`bilateralTop`) and the box at rest reaches.
- * - BLEND: the count of the history chosen (the surface's past 0.5 of it) times that
+ * - BLEND: the count of the history chosen (the surface's past 0.5 of it) — one at least: a restart's history, written where none was
+ *   kept, counts none for the last filter but holds the image it was written on — times that
  *   trust, plus one, the history's images at most (`ACCUMULATION_WGSL`, `temporalMostImages`) — the setting's; at full
  *   resolution the short law, two lerped to the setting's by the lobe's roughness over `REFLECTION_MIRROR_ROUGHNESS`
  *   (`reflectionHistoryLaw`), but for a near mirror's known hit's history read at rest, a still view's one texel, which softens nothing:
@@ -709,7 +710,10 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let clamped=temporalHeldTo(hitY,surfaceY,alpha,temporalBox(window,spread,scatter,mirrorShare));
    let least=vec3f(REFLECTION_CLAMP_FLOOR/max(view.preExposure.x,REFLECTION_EPSILON));
    let trust=0.75*saturate(1.0-length(abs(clamped-history)/max(extent,least)))+0.25;
-   let chosen=select(fromHit.count,fromSurface.count,surfaceChosen);
+   // A history counts at least the image that wrote it: one a restart wrote (no history kept there) counts none, the last filter's
+   // youngest (\`bilateralTop\`), yet holds that image's light. Counted as none, the fresh light was taken whole and the image the pixel
+   // restarted on dropped: its block's jitter pixel one image's rays, its neighbours four fifths of the last, a grain behind a mover.
+   let chosen=max(select(fromHit.count,fromSurface.count,surfaceChosen),1.0);
    // Whichever history is chosen, no more images than the hit's read can hold: the count never flips with the chooser.
    let most=min(temporalMostImages(top.w,known&&fromHit.still&&!surfaceChosen),held);
    // Settled: read at rest, the hit not followed moving, the surface's own stillness told (the front surface's where its layer moves
