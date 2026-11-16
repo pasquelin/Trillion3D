@@ -12,8 +12,20 @@ export type Session = ReturnType<typeof litSession>
 const ROOM = { maxStorageBufferBindingSize: 1 << 30, maxBufferSize: 1 << 30 }
 
 /** What the bounce's code makes on the device, by the start of its label: the probes' pool, tables
- *  and queue, and the radiance cache's maps. */
-const LABELS = ['Trillion3D bounce', 'Trillion3D radiance cache']
+ *  and queue, the radiance cache's maps, the screen probes' views and kernels' resources, the
+ *  translucency volume, the reservoirs, the irradiance field and its occlusion, and the stand-ins the
+ *  screen probes bind where what they read does not exist. */
+const LABELS = [
+  'Trillion3D bounce',
+  'Trillion3D radiance cache',
+  'Trillion3D screen probe',
+  'Trillion3D translucency GI',
+  'Trillion3D reservoir',
+  'Trillion3D irradiance field',
+  'Trillion3D empty surface vectors',
+  'Trillion3D empty poses',
+  'Trillion3D empty radiance cache',
+]
 
 /** The lit quad's session opened with the bounce asked and `settings` over it, under a world's gate
  *  on its bounce, its modules over the bounce's life (`createSlotLife`) told as a world tells its open
