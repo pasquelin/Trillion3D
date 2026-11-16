@@ -41,7 +41,8 @@ test('a cube too large for the budget is made at the largest side the room holds
   assert.equal(lut.bytes, 40 ** 3 * 8)
   assert.match(lut.why ?? '', /room for 40 texels a side of the tone table, not 1024/)
   const held = toneTableMetrics(lut)
-  assert.deepEqual(held, { side: 40, bytes: 40 ** 3 * 8, why: lut.why })
+  // Read field by field: an assertion on `held` itself would narrow it for the reads below.
+  assert.deepEqual([held?.side, held?.bytes, held?.why], [40, 40 ** 3 * 8, lut.why])
   destroyRetired(device)
   assert.ok(
     ledger.bytes <= limit,
