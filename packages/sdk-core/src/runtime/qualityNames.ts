@@ -35,10 +35,8 @@ export const RESOLUTION_MODE_NAMES = Object.keys(RESOLUTION_MODES) as readonly R
  *  lengthened with the ratio (`upscalePhases`). */
 export const MIN_RENDER_SCALE = minOf(Object.values(RESOLUTION_MODES))
 
-/** The engine's own resolution, the one a page that asks no render scale draws at: the display's
- *  default fraction (`displayResolutionFraction`), as the reference's screen percentage follows
- *  the display's resolution, held while it shows 30 images a second — whole sixteenths of it under
- *  it below (the engine's guard). Read where the page asked none; written, it clears the page's
+/**
+ *  Read where the page asked none; written, it clears the page's
  *  scale. */
 export const STANDARD_RESOLUTION = { mode: 'native', standard: true } as const
 

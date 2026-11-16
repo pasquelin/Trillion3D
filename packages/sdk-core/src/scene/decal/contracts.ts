@@ -8,7 +8,7 @@ import {
 } from '../volume/objectFields.ts'
 
 /**
- * A DECAL OF THE SCENE (`SceneDecal`, Unreal's deferred decal): a placed box projected along its
+ * A DECAL OF THE SCENE: a placed box projected along its
  * own `-z` onto the opaque surfaces inside it, its outputs laid over theirs before they are lit
  * (`../../world/material/decalMaterial.ts`). A mesh whose material is of the decal domain is one
  * (`material.deferredDecal`); a host declares one too (`addDecal`). It costs only the pixels its
@@ -38,7 +38,7 @@ export interface SceneDecal {
   /** How it lays its outputs over the surfaces (`DECAL_BLENDS`): `'normal'` by default. */
   blend?: DecalBlend
   /** Which of two decals over one pixel is laid last, over the other: the greater; 0 by default,
-   *  ties in the order they were added (the reference's `SortOrder`). */
+   *  ties in the order they were added. */
   sortOrder?: number
   /** A graph of the decal domain (`material.graph('deferredDecal')`) that computes, at each
    *  pixel of a surface inside the box, the outputs it lays (`DECAL_OUTPUTS`) in place of the

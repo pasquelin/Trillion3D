@@ -21,8 +21,7 @@ export interface BasicLightEntry {
   /** The radius, in metres, beyond which it lights nothing. */
   radius: number
   /** The light's colour times its strength, linear RGB, three numbers of at least 0. Under the
-   *  inverse square (`exponent` 0) a colour of 1 is a strength of 1e-4 candela, the scale the
-   *  reference's particle lights are written in with distances in centimetres; with an
+   *  inverse square (`exponent` 0) a colour of 1 is a strength of 1e-4 candela; with an
    *  `exponent`, it is a brightness scale in no unit. */
   color: [number, number, number]
   /** The exponent of the fall-off: 0, the inverse square windowed by the radius; above 0, one less the
@@ -51,14 +50,11 @@ export interface BasicLightEntry {
   lightId?: { localId: number; sourcePrimitiveId: number }
 }
 
-/** What a light of no size and no range reaches: the reference's smallest radius, 1e-4 cm. */
 const SMALLEST_RADIUS = 1e-6
-/** A colour of 1 under the inverse square, in candelas: the reference scales it by the square of 100 cm a metre. */
 const CANDELAS_PER_COLOUR = 1e-4
 
 /** The slot a light that holds no shadow map has (`storeTable.ts`). */
 const NO_SHADOW_SLICE = -1
-/** The setting `sampledSimpleLights` as the reference has it: the lights that allow it. */
 const DEFAULT_SAMPLED_MODE = 1
 /** The slots the first list of lights reserves. */
 const MIN_SLOTS = 8
@@ -161,7 +157,6 @@ function recordOf(entry: BasicLightEntry): SceneLight {
   }
 }
 
-/** Whether an entry can light anything: the reference leaves out a light whose radius and colour are both nothing. */
 const lights = (entry: BasicLightEntry) =>
   entry.radius > 1e-4 || Math.max(entry.color[0], entry.color[1], entry.color[2]) > 1e-4
 

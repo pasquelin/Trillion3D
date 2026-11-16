@@ -10,11 +10,7 @@ import {
 /**
  * A DENSITY VOLUME (`SceneDensityVolume`): a placed volume whose medium is a sparse
  * volume texture the compiler wrote (`sparseVolumes.bin`, a node of the scene that cites a `.vdb`
- * file), read by the sample in place of the fog's constant box (`../volume/contracts.ts`). Its
- * fields are the reference component's (defaults
- *): its place, the frame it plays or the animation that
- * picks it, the streaming bias, whether it pivots at its centroid, the step factors of its march
- * and of its shadows, and the downsample of its lighting.
+ * file), read by the sample in place of the fog's constant box (`../volume/contracts.ts`).
  */
 
 /** What a vector of three numbers is. */
@@ -113,8 +109,6 @@ function flag(id: string, name: string, value: unknown, fallback: boolean) {
 }
 
 /**
- * The volume `volume` declares with every field set: the reference component's defaults where it
- * names none, the identity placement, frames held at or above zero and the end not before the start.
  * @throws EngineError `INVALID_SCENE_DENSITY_VOLUME` naming the field that is not what it
  * expects.
  */

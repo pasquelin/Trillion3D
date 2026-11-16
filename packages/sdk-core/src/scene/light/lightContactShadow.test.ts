@@ -1,8 +1,3 @@
-// A light's contact shadows and its indirect lighting factor, from the record to the GPU's seventh
-// `vec4`, folded on the CPU with the view's settings as the reference builds a light's data: the length
-// negative in metres and doubled in screen units, each override that is 0 or more in place of the
-// light's own, no ray with the switch off; the lanes are written again when the view moves; the store
-// counts the lights that cast a ray of their own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LIGHT_FIELD, baseOf } from './fields.ts'
@@ -98,7 +93,7 @@ test('the view folds the lights’ lanes: the switch, each override, a length wi
   assert.equal(lanes(store, 'later')[0], Math.fround(0.2))
 })
 
-test('an intensity override above 1 is held to 1: the reference’s `1 − intensity` would light negatively', () => {
+test('an intensity override above 1 is held to 1: `1 − intensity` would light negatively', () => {
   const store = createSceneLightStore()
   store.add({ ...LAMP, contactShadowLength: 0.05 })
   store.setContactShadowView(

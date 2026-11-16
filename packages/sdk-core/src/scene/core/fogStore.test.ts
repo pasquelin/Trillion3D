@@ -194,8 +194,7 @@ test('one default per object: `{}` of the module’s height fog is the level’s
   // A resolved fog without the keys of the cubemap and the volume that a fog without them leaves undefined.
   const resolved = (fog: SceneFog) => ({ ...heightFogOf(fog as SceneHeightFog) })
   const bare = (fog: SceneHeightFog) => JSON.parse(JSON.stringify(heightFogOf(fog)))
-  // The module's part: nothing named, `true` and `{}`, is the fog the level places, 0.0436 of the
-  // reference's centimetre numbers at 68.5 m below the origin.
+  // The module's part: nothing named, `true` and `{}`, is the fog the level places, at 68.5 m below the origin.
   assert.deepEqual(part({}), part(true))
   assert.deepEqual(part(true), { baseDensity: 0.00436, baseHeight: -68.5 })
   // Naming the level's own numbers changes nothing; naming a density keeps the level's place.

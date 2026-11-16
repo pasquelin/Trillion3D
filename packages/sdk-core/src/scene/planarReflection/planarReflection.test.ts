@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { resolvePlanarReflection } from './contracts.ts'
 import { createScenePlanarReflectionStore } from './store.ts'
 
-test('a planar reflection: the reference defaults in metres, each field held to its range, a wrong field refused', () => {
+test('a planar reflection: the defaults in metres, each field held to its range, a wrong field refused', () => {
   const bare = resolvePlanarReflection({ id: 'a' })
   assert.deepEqual(
     { ...bare, matrix: undefined },

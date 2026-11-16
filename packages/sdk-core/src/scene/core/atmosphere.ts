@@ -147,8 +147,8 @@ const LINEAR_RANGE = /* @__PURE__ */ atLeast(0)
  * (`colourSetting`), the scattering and absorption coefficients and the luminance factors linear
  * per-channel quantities no picker holds (`linearRgbSetting`), the planet's place two plain
  * numbers —, its default, an Earth-like planet, and the range
- * `validateSceneAtmosphere` holds it to. The anisotropy's open `(−1, 1)` is held off its ends by the
- * 0.999 the reference's slider stops at: no value the rule takes is refused. The one source of the
+ * `validateSceneAtmosphere` holds it to.
+ * The one source of the
  * defaults (`ATMOSPHERE_DEFAULTS`) and of the kinds the schema publishes (`../../llm/skySchema.ts`).
  */
 export const ATMOSPHERE_RULES = /* @__PURE__ */ (() =>

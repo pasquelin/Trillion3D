@@ -1,5 +1,3 @@
-// A lamp's units: the conversion between them is the reference's, a lamp naming no intensity holds the
-// light of 8 candelas in its unit, and the store packs the number the lighting reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LIGHT_FIELD, baseOf, brightnessOf, defaultIntensityOf } from './fields.ts'
@@ -7,7 +5,7 @@ import { LIGHT_UNITS, lightUnitsFactor } from './lightUnits.ts'
 import { createSceneLightStore } from './store.ts'
 import type { SceneLight } from './contracts.ts'
 
-test("the unit conversion is the reference's, and a lamp naming no intensity is the light of 8 candelas in its unit", () => {
+test("the unit conversion is fixed, and a lamp naming no intensity is the light of 8 candelas in its unit", () => {
   // Unitless 16 per 100² candelas; a lumen over 2π (1 − cos); a nit 1; EV the candela's scale.
   const near = (a: number, b: number, why: string) =>
     assert.ok(Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b)), `${why}: ${a} against ${b}`)
@@ -29,8 +27,7 @@ test("the unit conversion is the reference's, and a lamp naming no intensity is 
     8 * 2 * Math.PI * (1 - Math.cos(0.6)),
     'spot lumens',
   )
-  // An inner cone as wide as the outer one takes the outer cone a milliradian past it, as the
-  // reference clamps.
+  // An inner cone as wide as the outer one takes the outer cone a milliradian past it.
   const sharp = {
     kind: 'spot',
     outerConeAngle: 0.6,

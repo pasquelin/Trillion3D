@@ -18,11 +18,7 @@ export const ATMOSPHERE_SUN_INDICES = [0, 1] as const
 export type AtmosphereSunIndex = (typeof ATMOSPHERE_SUN_INDICES)[number]
 /** The ways a light may move and be lit (`SceneLight.mobility`). */
 export const LIGHT_MOBILITY = ['static', 'stationary', 'movable'] as const
-/** How one light may move and be lit (`SceneLight.mobility`), as Unreal's mobility: `'static'`
- *  baked and never changed, `'stationary'` fixed in place, its colour and intensity free,
- *  `'movable'` free in all. */
 export type LightMobility = (typeof LIGHT_MOBILITY)[number]
-/** The mobility of a light that names none: every kind's, the reference's actors' default. */
 export const DEFAULT_LIGHT_MOBILITY: LightMobility = 'stationary'
 
 /**
@@ -115,10 +111,7 @@ export interface SceneLight
    *  a factor on its colour there, `0` leaving it out of both; absent, `1`. It does not change
    *  the light on surfaces. */
   fogScattering?: number
-  /** How the light is meant to move and be lit: `static` (baked into the lightmaps, it neither moves nor
-   *  changes and casts no dynamic shadow), `stationary` (it does not move, its colour and intensity
-   *  may change: its direct light on static surfaces is baked, its dynamic shadows are cast) or
-   *  `movable` (fully dynamic); absent, `stationary`, the reference's default of every light kind.
+  /**
    *  The baked light volume reads it (`mobilityOf`). */
   mobility?: LightMobility
   /** Whether its shadow also shadows the volumetric fog, where it casts a shadow: absent, a
@@ -343,7 +336,7 @@ export const LIGHT_FLAG = /* @__PURE__ */ (() =>
     shadowsFog: 2 * LIGHT_KIND_SPAN,
     transmission: 4 * LIGHT_KIND_SPAN,
   }) as const)()
-/** The values of a light's shadowed value (`shadowedBitsOf`): the reference's shadowed bits (`GetShadowedBits`).
+/**
  *  @property none - No shadow, no light pattern. @property static - It casts, or wears a light pattern without a slot.
  *  @property dynamic - It casts a dynamic shadow and the view's dynamic shadows are on. */
 export const LIGHT_SHADOWED = { none: 0, static: 1, dynamic: 3 } as const

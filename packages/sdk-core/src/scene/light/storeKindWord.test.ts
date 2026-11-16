@@ -30,7 +30,7 @@ import { NO_LIGHT_SHADOW_VIEW } from './shadowedBits.ts'
 import { kindWord, rankAndFlags, LIGHT } from './store.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
-test('a light’s kind word holds its shadowed bits as the reference gives them: 3 casting, 1 casting without the dynamic shadows or wearing a function with no slot, else 0', () => {
+test('a light’s kind word holds its shadowed bits: 3 casting, 1 casting without the dynamic shadows or wearing a function with no slot, else 0', () => {
   const { none, static: staticBits, dynamic } = LIGHT_SHADOWED
   const store = createSceneLightStore()
   const bits = (id: string) => (kindWord(store, id) >>> LIGHT_SHADOWED_SHIFT) & dynamic

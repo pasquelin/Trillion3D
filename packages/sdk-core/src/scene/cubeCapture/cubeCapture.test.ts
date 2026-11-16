@@ -9,7 +9,7 @@ import { resolveSettings } from '../../contracts/settingRules.ts'
 import { cubeCaptureRadius, resolveCubeCapture } from './contracts.ts'
 import { createSceneCubeCaptureStore } from './store.ts'
 
-test('a cube capture: the reference defaults in metres, each field held to its range, a wrong field refused', () => {
+test('a cube capture: the defaults in metres, each field held to its range, a wrong field refused', () => {
   const bare = resolveCubeCapture({ id: 'a' })
   assert.deepEqual(
     { ...bare, matrix: undefined },
@@ -70,7 +70,7 @@ test('the store: names unique, a change bumps the revision, the same value chang
   assert.throws(() => store.set('zz', {}), { code: 'UNKNOWN_SCENE_CUBE_CAPTURE' })
 })
 
-test('the settings: the reference defaults, the cube side the power of two at or below the resolution', () => {
+test('the settings: the defaults, the cube side the power of two at or below the resolution', () => {
   const s = resolveSettings(CUBE_CAPTURE_RULES, {})
   assert.deepEqual(s, {
     cubeCaptures: true,

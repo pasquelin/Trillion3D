@@ -43,9 +43,7 @@ const LIGHT_PROFILE_FIELDS = [
  * for a light whose `useIesBrightness` is on and that carries its profile's brightness in candelas
  * (`iesBrightness`), the brightness times the light's scale. In EV the brightness is a luminance and the intensity its
  * logarithm to the base 2, so that the unit's conversion gives the brightness back (a profile is
- * read in candelas, whatever the unit the intensity is written in). A brightness of 0 (a scale of 0) is, in EV, the logarithm of the least
- * positive number, not minus infinity as the reference's conversion gives (`LuminanceToEV100` of 0), which the unit's conversion and
- * the products after it would turn into a NaN: the light is as dark, to the precision of a float.
+ * read in candelas, whatever the unit the intensity is written in).
  */
 export function profiledIntensityOf(
   light: Pick<

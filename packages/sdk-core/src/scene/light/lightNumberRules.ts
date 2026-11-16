@@ -1,9 +1,5 @@
 /**
- * THE BOUNDS OF A LIGHT'S NUMBERS, declared beside their names as Unreal declares a light
- * component's `ClampMin` and `ClampMax` beside its property: one rule a number whose bounds are
- * fixed, read by the light's validation (`validateRuledNumber`, a number past its rule refused,
- * naming it) and published with the light's fields (`FIELD_RANGES.Light`, the LLM kit's
- * `OBJECT_DEFAULTS_SCHEMA.fields.Light`) — the one source of both. A group's own numbers are its
+ * A group's own numbers are its
  * module's (`LIGHT_PATTERN_RULES`, `BARN_DOOR_RULES`, `LIGHT_PROFILE_RULES`); a bound that depends
  * on another field (a source's radius under the light's range) stays its validator's.
  */

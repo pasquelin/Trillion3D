@@ -51,8 +51,8 @@ export const NO_CONTACT_SHADOW_VIEW: Readonly<ContactShadowView> = /* @__PURE__ 
 })
 
 /** The intensity a light's shadow has at a surface: the view's override when it is 0 or more, else the light's own, held to
- *  1. The reference takes an override of any size and lights with `1 − intensity` (`ContactShadow = 1.0 -
- *  ContactShadowOcclusion`, `DeferredLightingCommon.ush:196-217`): above 1 that is negative light, a defect not carried over. */
+ *  1.
+ */
 const held = (override: number, own: number) => (override >= 0 ? Math.min(1, override) : own)
 const casting = (own: LightContactShadow, view: ContactShadowView) =>
   held(view.contactShadowOverrideCastingIntensity, own.contactShadowCastingIntensity)
@@ -71,12 +71,7 @@ function rays(own: LightContactShadow, view: ContactShadowView) {
 }
 
 /**
- * Writes at `at` of `packed` a light's contact shadow (`own`, its settings) as the lit passes read it
- * (`LIGHT_FIELD.contactGi`: three lanes), its settings replaced by the view's as the reference builds a
- * light's data: the length, negative when it is in metres and doubled when it is in screen units — the
- * shader multiplies it by the tangent of half the field times the depth, which spans half the screen's
- * height, so a screen length is a share of the whole height —, then the intensity at a surface that
- * casts contact shadows and at one that does not (`held`). The length that of the view's override when it is 0
+ * The length that of the view's override when it is 0
  * or more, with the override's unit. With the switch off, or no intensity above 0, no ray: a length of 0
  * (the intensities 1 and 0 with the switch off).
  */
