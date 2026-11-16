@@ -18,7 +18,8 @@ import { deepShadowLights, type HairDeepShadowSettings } from './deepShadowMath.
 import { voxelPageResolution } from './voxelMath.ts'
 import { HAIR_RASTER_DEFAULTS } from './rasterModes.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
-import { createHairScene, encodeHairScene, planHairView, type HairScene } from './scene.ts'
+import { createHairScene, encodeHairScene, planHairView } from './scene.ts'
+import type { HairFrameState } from './frameState.ts'
 import type { HairShadowInputs, HairShadowLight } from './shadowCasters.ts'
 import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { frameLights } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
@@ -33,28 +34,20 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { hairWanted } from './wanted.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
-/**
- * THE HAIR STRANDS IN THE FRAME. While the strands are on (`hairStrands`) and the cache carries
- * some (`EngineContext.hairStrandsFile`), the first image asks the file and the image that finds it read
- * puts its groups on the GPU (`createHairScene`); each image after, after the surfaces are drawn and
- * before the shadows' pages are marked, encodes the strands' work for its view: the tangents of the
- * groups that have none, the visible instances gathered into macro groups (`encodeHairScene`), and
- * the bounds and voxel sizes of those, and then their visibility (`encodeHairVisibility`): the
- * transmittance, the tiles, the samples of a pixel and their compaction.
- *
- * What is the scene's — the file read, the groups, the instances and the tangents — is on the
- * runtime (`HairFrameState`). What depends on the camera is the view's (`HairViewGpu`, `gpu.hair`),
- * one for each view drawn, switched with it (`VIEW_GPU_KEYS`): a view drawn aside has strands of its
- * own, or none. The image's strands are what `encodeHairStrands` returns, valid for that image alone;
- * the passes of the frame that come after read them as `gpu.hair.visible`.
- * Switched off, the strands' buffers are given back.
- */
-export interface HairFrameState {
-  scene?: HairScene
-  /** The read in flight or done, started once, and whether it failed (said once, never asked again). */
-  reading?: Promise<void>
-  failed: boolean
-}
+// THE HAIR STRANDS IN THE FRAME. While the strands are on (`hairStrands`) and the cache carries
+// some (`EngineContext.hairStrandsFile`), the first image asks the file and the image that finds it read
+// puts its groups on the GPU (`createHairScene`); each image after, after the surfaces are drawn and
+// before the shadows' pages are marked, encodes the strands' work for its view: the tangents of the
+// groups that have none, the visible instances gathered into macro groups (`encodeHairScene`), and
+// the bounds and voxel sizes of those, and then their visibility (`encodeHairVisibility`): the
+// transmittance, the tiles, the samples of a pixel and their compaction.
+//
+// What is the scene's — the file read, the groups, the instances and the tangents — is on the
+// runtime (`HairFrameState`, `./frameState.ts`). What depends on the camera is the view's
+// (`HairViewGpu`, `gpu.hair`), one for each view drawn, switched with it (`VIEW_GPU_KEYS`): a view
+// drawn aside has strands of its own, or none. The image's strands are what `encodeHairStrands` returns, valid for that image alone;
+// the passes of the frame that come after read them as `gpu.hair.visible`.
+// Switched off, the strands' buffers are given back.
 
 /** Asks the strands of the cache and puts them on `device` when read. A throw while they are put
  *  there is told as a failed read is. */
