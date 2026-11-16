@@ -14,8 +14,8 @@ import {
   SKY_LIGHT_READ_WORDS,
   type SkyLightReadSet,
   skyLightStandIn,
+  skyShown,
 } from '../../modules/sky/read/engine.ts'
-import { skyShown } from '../../modules/sky/shown.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { holdSkyLight } from './skyLightHeld.ts'

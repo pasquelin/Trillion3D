@@ -17,7 +17,7 @@ import { grantsStageStorage } from '../../gpu/core/stageStorage.ts'
 import { skyLightReady, skyLightStateOf } from '../../frame/render/skyLightState.ts'
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
-import { skyShown } from '../../modules/sky/shown.ts'
+import { skyShown } from '../../modules/sky/read/engine.ts'
 
 /** The storage buffers a stage of the trace binds with the strands' voxels: the six it binds without them and the voxels' three. */
 export const SKY_TRACE_STORAGE_WITH_HAIR = 9

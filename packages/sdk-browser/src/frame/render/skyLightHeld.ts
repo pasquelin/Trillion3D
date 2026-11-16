@@ -1,5 +1,5 @@
-import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import { skyShown } from '../../modules/sky/shown.ts'
+import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { skyShown } from '../../modules/sky/read/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** The sky light each runtime holds, written where it is set (`setSkyLightSource`) and read by whoever needs only the
