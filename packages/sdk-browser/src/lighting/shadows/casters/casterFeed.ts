@@ -16,9 +16,9 @@ import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { RASTER_PASS_MAIN, type RasterPass } from '../../../visibility/raster/contract.ts'
 import { createGpuDecode, type DecodeInputs } from '../../../visibility/decode/decode.ts'
-import { DECODE_ARGS_BYTES, DEFORM } from '../../../visibility/decode/contract.ts'
-import { PAGE_INFO } from '../../../visibility/pageInfo.ts'
+import { DECODE_ARGS_BYTES } from '../../../visibility/decode/contract.ts'
 import { visibleBytes } from '../../../geometry/dag/visible/layout.ts'
+import { PAGE_BYTES, workBytes } from './rowBuffers.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 /** The decode of the casters on `device`, compiled once and kept for every session of it: its groups
@@ -31,16 +31,6 @@ export const prepareCasterDecode = (device: GPUDevice) =>
   casterDecode(device)
     .prepare()
     .then(() => undefined)
-
-/** Bytes of a decoded cluster, and of the work buffer the decode keeps its lists in for `cap`
- *  clusters (its ranges, its deformation's list and dispatch). */
-const PAGE_BYTES = PAGE_INFO.words * 4
-const workBytes = (cap: number) => 4 * (DEFORM.at + DEFORM.list + cap)
-
-/** Bytes the casters hold for `cap` candidates: their list, their decoded clusters, the decode's
- *  work buffer and arguments. */
-export const casterFeedBytes = (cap: number) =>
-  visibleBytes(cap) + cap * PAGE_BYTES + workBytes(cap) + DECODE_ARGS_BYTES
 
 /** The casters' buffers, held for `cap` candidates at most. */
 export interface CasterFeed {

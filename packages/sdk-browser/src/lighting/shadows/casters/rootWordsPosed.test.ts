@@ -8,7 +8,8 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
-import { ROOT_SECTION, ROOT_WORDS_WGSL, rootWordsLength } from './rootWordsWgsl.ts'
+import { ROOT_WORDS_WGSL } from './rootWordsWgsl.ts'
+import { ROOT_SECTION, rootWordsLength } from './rowBuffers.ts'
 
 const ROOTS = 4
 const NONE = [0, 0, 0, 0, 0, 0]

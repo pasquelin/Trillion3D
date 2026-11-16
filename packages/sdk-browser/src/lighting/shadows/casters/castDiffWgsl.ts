@@ -70,7 +70,8 @@ import {
   CAST_VIEWS_WORD,
 } from './castChanges.ts'
 import { CAST_EMIT_WGSL } from './castChangesWgsl.ts'
-import { ROOT_SECTION, ROOT_WORDS_WGSL } from './rootWordsWgsl.ts'
+import { ROOT_WORDS_WGSL } from './rootWordsWgsl.ts'
+import { ROOT_SECTION } from './rowBuffers.ts'
 
 /** The share of a bound's magnitude a box is widened by: the single rounding of a double, and of the
  *  centre and extent a record is made of, with room to spare. */
