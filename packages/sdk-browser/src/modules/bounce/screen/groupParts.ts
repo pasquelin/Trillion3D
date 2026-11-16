@@ -75,6 +75,8 @@ export interface GroupParts {
 /** The uniforms of the passes of the spatial filter, the first word of each its rank, and the call that destroys them together. */
 export interface PassRanks {
   buffers: GPUBuffer[]
+  /** The bytes of the buffers, which a retire of the whole gives back (`retire`). */
+  readonly retiredBytes: number
   destroy(): void
 }
 
@@ -86,7 +88,8 @@ export function passRanks(device: GPUDevice, passes: number): PassRanks {
     device.queue.writeBuffer(buffer, 0, new Uint32Array([rank]))
     return buffer
   })
-  return { buffers, destroy: () => allocator.destroy() }
+  // Retired whole (`retire`), the bytes of its buffers declared.
+  return { buffers, retiredBytes: allocator.bytes(), destroy: () => allocator.destroy() }
 }
 
 /** Buffers named as bindings read them. */
