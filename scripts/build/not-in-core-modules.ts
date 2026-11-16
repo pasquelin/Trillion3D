@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the translucency lighting volume, the reflection captures, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the world partition's page control —, each with its
+ *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the translucency lighting volume, the reflection captures, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the world partition's page control, the sorted translucency —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -509,6 +509,21 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
       'sdk-browser/src/modules/worldPartition/world/word.js',
       'sdk-browser/src/modules/worldPartition/life/life.js',
       'sdk-core/src/modules/worldPartition/descriptor.js',
+    ],
+  },
+  {
+    // The sorted translucency: its row, its buffers, its combination and its programs, fetched with
+    // the renderer and their family by the first image of a session whose blend programs collect the
+    // layers a pixel sorts, while their module runs.
+    name: 'the sorted translucency',
+    under: ['sdk-browser/src/modules/sortedTranslucency/', 'sdk-core/src/modules/sortedTranslucency/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/sortedTranslucency/world/engine.ts`, `sdk-core/src/modules/sortedTranslucency/engine.ts`):
+    // the world's gate on its images and its one reading, which its life
+    // (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/sortedTranslucency/world/gate.js',
+      'sdk-core/src/modules/sortedTranslucency/descriptor.js',
     ],
   },
 ]

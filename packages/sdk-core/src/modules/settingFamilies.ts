@@ -102,6 +102,11 @@ import type { EngineModuleName } from './table.ts'
  * cells by its rows whatever the world partition module says — the streaming is the engine's, the
  * module the page's control of it —, and its `hlodEnabled`, over which the module's part `hlod` is
  * a switch, still turns the HLOD actors off while the part runs.
+ * The sorted translucency's (`orderIndependentTranslucency`) is no module's: its row `oitDebug`
+ * asks the debug views' family whatever the sorted translucency module says, as it does while
+ * `oitSortedPixels` is off, the image the module off draws; its other rows act through the stage
+ * that collects and the sorting's passes alone, none while it is off — `oitSortedPixels` shapes the
+ * blend programs only while it runs —; the module is a switch over that setting, not that setting.
  * Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */
