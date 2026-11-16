@@ -8,6 +8,7 @@
  * is in the two, proved on the CPU.
  */
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { seriesValue } from './benchmarkSeries.ts'
 
 /** The work a run asks by default: ten runs of each processor test, and the graphics passes at ten
@@ -182,5 +183,5 @@ export function boundedWorkScale(
   for (let i = 0; i < MIN_GPU_ITERATIONS; i++) least += iterationWorkScale(i, 1)
   const unitSeconds = probed > 0 ? measured / probed : 0
   const fits = unitSeconds > 0 ? Math.floor(Math.max(0, seconds) / (unitSeconds * least)) : stepped
-  return Math.max(1, Math.min(stepped, fits))
+  return clampLowWins(fits, 1, stepped)
 }
