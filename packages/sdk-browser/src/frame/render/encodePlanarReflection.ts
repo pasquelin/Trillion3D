@@ -226,9 +226,9 @@ function heldFor(
  *  after the park, never from those. A view that stops drawing runs no image to trim its shadow
  *  state: it lets go of the traced lights', the denoiser's, the self shadow's, the field cascade's
  *  and every pass slot row's share of it (`releaseSlotViews`) — the heterogeneous volumes' memory
- *  and its place among the scene's holders, the path tracer's accumulation, the sampled lighting's
- *  and the subsurface scattering's histories — when it parks: a mirror coming back makes them again
- *  and reconverges, as its denoiser already does. */
+ *  and its place among the scene's holders, the path tracer's accumulation, the hair strands'
+ *  view, the sampled lighting's and the subsurface scattering's histories — when it parks: a mirror
+ *  coming back makes them again and reconverges, as its denoiser already does. */
 function park(view: WebgpuView, parked: boolean) {
   if (view.parked && !parked) {
     if (view.cut) view.cut.adopted = undefined
