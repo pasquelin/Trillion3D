@@ -63,7 +63,12 @@ function sessionOf(device: GPUDevice, gate: SlotGate, pages: object[]) {
       laid.push({ code, whole }) > 0
   }
   const deformation = () =>
-    rt.vis.deformation as { still: boolean; rested: boolean; rowWord(rank: number): number }
+    rt.vis.deformation as {
+      still: boolean
+      rested: boolean
+      base: number
+      rowWord(rank: number): number
+    }
   return { rt, roots, failed, laid, prepared, deformation }
 }
 
@@ -87,9 +92,11 @@ test('off, nothing is asked of the stage; on, a session whose roots deform nothi
   assert.deepEqual([joining.deformationOutputs, session.deformation().rowWord(1)], [undefined, 0])
   assert.equal(follow(session.rt), false, 'off and at rest: nothing to follow')
   session.roots.pop()
+  const { base } = session.deformation()
   gate.drawn = true
   assert.equal(follow(session.rt), false, 'nothing deforms: nothing to draw otherwise')
   assert.deepEqual([session.deformation().still, session.deformation().rested], [false, false])
+  assert.ok(base > 0 && session.deformation().base === base, 'its block where the tail lies')
   assert.deepEqual([families.deformation.arrived, session.laid.length], [false, 0], 'none fetched')
 })
 
@@ -141,4 +148,17 @@ test('a stop before the code arrived leaves the session at rest, nothing made', 
   await swapsSettled(gpu.device)
   assert.equal(session.deformation().still, true)
   assert.deepEqual([session.roots[0].deformationOutputs, session.laid.length], [undefined, 0])
+})
+
+test('a deforming source that joins a running session with no code joins at rest, then deforms', async () => {
+  const gpu = fakeDevice()
+  const session = sessionOf(gpu.device, { drawn: true }, [still()])
+  await session.prepared()
+  const joining = { pages: [morphed()], world: {} } as (typeof session.roots)[number]
+  session.roots.push(joining)
+  joinDeformation(session.rt as never, [joining] as never, 1)
+  assert.deepEqual([joining.deformationOutputs, session.deformation().rested], [undefined, true])
+  await swapsSettled(gpu.device)
+  assert.ok(joining.deformationOutputs?.[0], 'made again once its code arrived')
+  assert.deepEqual([session.deformation().rested, session.laid.length], [false, 1])
 })

@@ -8,6 +8,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFORMATION_MODULE } from '../../../../sdk-core/src/modules/deformation/descriptor.ts'
+import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { animation } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
@@ -37,9 +38,10 @@ function worldOf(t: TestContext) {
   return { gate, modules, open, runs: animations.runs, told: () => told }
 }
 
-test('the deformation module is on by default, with no part', () => {
+test('the deformation module is on by default, with no part; the animation settings are its own', () => {
   const { name, enabledByDefault, requires, parts } = DEFORMATION_MODULE
   assert.deepEqual([name, enabledByDefault, requires, parts], ['deformation', true, [], []])
+  assert.equal(MODULE_SETTING_FAMILIES.animation, 'deformation', 'the banks read them alone')
 })
 
 test('its word turns the gate and is told; a turn no session heard is told to the next one opened', (t) => {
