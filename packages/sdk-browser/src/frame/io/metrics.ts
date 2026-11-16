@@ -50,6 +50,7 @@ import {
 import { bounceState } from '../backend/state/bounce.ts'
 import { viewTargetBytes } from '../backend/state/gpu.ts'
 import { releaseIrradianceField } from '../../lighting/bounce/irradianceField/cache.ts'
+import { releaseScreenProbes } from '../../lighting/bounce/screen/settingsOf.ts'
 import { releaseTranslucencyCache } from '../../lighting/translucencyGi/cache.ts'
 import { disposeDistanceFields } from '../../lighting/distanceField/frame.ts'
 import { disposeSurfaceCache, surfaceCacheMetrics } from '../../lighting/surfaceCache/frame.ts'
@@ -350,7 +351,7 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
     ({ bounce }) => (bounce.probes?.dispose(), (bounce.probes = undefined)),
     ({ bounce }) => releaseTranslucencyCache(bounce),
     ({ bounce }) => releaseIrradianceField(bounce),
-    ({ bounce }) => (bounce.screen?.dispose(), (bounce.screen = undefined)),
+    ({ bounce }) => releaseScreenProbes(bounce),
     (rt) => rt.compose?.gpu?.dispose(),
     disposeRootWorlds,
     disposeRootBoxes,

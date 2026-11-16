@@ -103,16 +103,16 @@ function sceneSettingsOf(rt: Pick<WebgpuPagesRuntime, 'context'>) {
 }
 
 /** The probes' debug settings as the context holds them, read into one record at each ask where
- *  the session holds no store of them: none of it leaves the ask. */
+ *  the session holds no reader of them: none of it leaves the ask. */
 const probeSettings = {} as Record<(typeof PROBE_DEBUG_FIELDS)[number], unknown>
 
-/** The probes' debug settings of `rt`: as the session's store of their settings resolves them
+/** The probes' debug settings of `rt`: as the session's reader of their settings resolves them
  *  where it stands — made by the first image at the latest (`encodeOverImage`) —, else as the
- *  context holds them (`probeSettings`), the store never made here, ahead of the image that makes
+ *  context holds them (`probeSettings`), the reader never made here, ahead of the image that makes
  *  it. */
 function probeValuesOf(rt: WebgpuPagesRuntime): ProbeDebugValues {
-  const store = rt.bounce.screen
-  if (store) return store.read(rt.context).values
+  const read = rt.bounce.screenSettings
+  if (read) return read(rt.context).values
   for (let at = 0; at < PROBE_DEBUG_FIELDS.length; at++) {
     const field = PROBE_DEBUG_FIELDS[at]!
     probeSettings[field] = readScreenProbeSetting(rt, field)

@@ -4,16 +4,12 @@ import {
   MARCH_VIRTUAL_LANES,
   type MarchLanes,
 } from '../../../visibility/hiz/gpu/screenMarchLanes.ts'
-import { settingsWatch } from '../../../../../sdk-core/src/contracts/settingRules.ts'
-import {
-  LIGHTING_DATA_FORMAT_RULES,
-  type LightingDataFormatOptions,
+import type {
+  LightingDataFormatOptions,
 } from '../../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
-import {
-  SCREEN_PROBE_RULES,
-  resolveScreenProbes,
-  type ScreenProbeOptions,
-  type ScreenProbeSettings,
+import type {
+  ScreenProbeOptions,
+  ScreenProbeSettings,
 } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { ScreenProbeFrameMetrics } from '../../../../../sdk-core/src/contracts/shadowMetrics.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
@@ -29,6 +25,7 @@ import {
   type MeshStageState,
 } from './meshStage.ts'
 import { createStandIns, type NoCache } from './standIns.ts'
+import { createSettingsReader, type ScreenProbeSettingsReader } from './settingsReader.ts'
 import { startedScreenStage, type ScreenProbeStage, type StartedScreenStage } from './stage.ts'
 import {
   compileScreenProbeKernels,
@@ -205,20 +202,6 @@ function createShapes() {
   }
 }
 
-/** The settings of the probes, read again where an option moved. */
-function createSettingsReader() {
-  const watch = settingsWatch(SCREEN_PROBE_RULES)
-  const lightWatch = settingsWatch(LIGHTING_DATA_FORMAT_RULES)
-  let settings: ScreenProbeSettings | undefined
-  return (options: Parameters<ScreenProbeStore['read']>[0]) => {
-    const values = watch.read(options)
-    const { lightingDataFormat } = lightWatch.read(options)
-    if (watch.moved || lightWatch.moved || !settings)
-      settings = resolveScreenProbes(values, lightingDataFormat)
-    return settings
-  }
-}
-
 /** The methods of the store that make the kernels of the scene's stages, each kept by the shape it is made for. */
 function sceneKernels(
   own: (device: GPUDevice) => void,
@@ -295,11 +278,13 @@ const askerOf = (
 
 /** A store with no kernel and no settings read. `landed` is told when kernels it asked off the frame land on the device that owns it
  *  after an image was drawn without them (`drawnWithout`): what that image showed was the sky light's stand-in, and nothing else moves
- *  for it, so the hearer moves a revision and a view at rest draws again (`settingsOf.ts`, `screenProbeStoreOf`). `refused` is told why
- *  the first time a device that owns it refuses kernels it asked: the hearer says it (`screen-probes-refused`). */
+ *  for it, so the hearer moves a revision and a view at rest draws again (`storeOf.ts`, `screenProbeStoreOf`). `refused` is told why
+ *  the first time a device that owns it refuses kernels it asked: the hearer says it (`screen-probes-refused`). `read` is the reader of
+ *  the settings the store reads through: the view's own (`screenProbeSettingsReaderOf`), else one of its own. */
 export function createScreenProbeStore(
   landed: () => void = () => {},
   refused: (why: string) => void = () => {},
+  read: ScreenProbeSettingsReader = createSettingsReader(),
 ): ScreenProbeStore {
   let owner: GPUDevice | undefined
   const caches = createKernelCaches()
@@ -321,7 +306,7 @@ export function createScreenProbeStore(
     drawnWithout: false,
     metrics: undefined,
     inputs: undefined,
-    read: createSettingsReader(),
+    read,
     kernelsFor(device, wanted, light, overflow) {
       own(device)
       const asked = lightShapeOf(shapeOf(wanted), light, overflow)
