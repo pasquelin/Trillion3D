@@ -21,7 +21,7 @@ import {
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
-import { destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { destroyAllRetired, destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 
 /** The round of their code on the compile ledger (`askPassSlots`). */
 const CODE = 'debugViews code'
@@ -146,6 +146,33 @@ test('the release gives back what the views hold of the session, retired, holds 
     assert.equal(passSlot.release!(session.rt), false, 'nothing held after')
     const madeAgain = () => colours().length > 1
     assert.ok(await drawnUntil(session, madeAgain), 'made again by the next image')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test("the release retires the surface cache views' parts whole with the image that may name them", async () => {
+  const served = servedFamily('debugViews', loadCode)
+  served.open()
+  const session = viewSession()
+  const { passSlot } = await loadCode()
+  const { buffers, destroyed } = session.gpu
+  /** The material view's own buffers (its readback's free buffers, which no image names, aside). */
+  const parts = () =>
+    buffers.filter((buffer) => /material properties (query|result)$/.test(buffer.label ?? ''))
+  const given = (made: readonly object[]) => made.filter((one) => destroyed.includes(one)).length
+  try {
+    await session.backend.prepare()
+    session.backend.setDiagnostic('material-properties')
+    assert.ok(await drawnUntil(session, () => parts().length === 2), "the view's part made")
+    const made = parts()
+    const device = session.rt.gpu.device!
+    openEncoder(device, () => device.createCommandEncoder())
+    assert.equal(passSlot.release!(session.rt), true, 'it held the view')
+    assert.equal(given(made), 0, 'none destroyed while an image may name them')
+    destroyAllRetired(device)
+    assert.equal(given(made), 2, 'all destroyed once none may')
   } finally {
     session.close()
     served.restore()
