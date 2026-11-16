@@ -40,6 +40,7 @@ test('a perspective view’s pixel reads the picture along its own ray from the 
   near(backdropDir([2, 2]), [0, 0, -1], 'the centre looks down the view')
   const corner = 1 / Math.sqrt(3)
   near(backdropDir([0, 0]), [-corner, corner, -corner], 'the top left corner')
+  // The long-lat mapping: the centre ahead of a camera not turned (−z), u growing to its right.
   near(backdropUv([0, 0, -1]), [0.5, 0.5], 'the centre, ahead')
   near(backdropUv([1, 0, 0]), [0.75, 0.5], 'a quarter turn to the right')
   near(backdropUv([0, 1, 0]), [0.5, 1], 'its top row straight up')

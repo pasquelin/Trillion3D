@@ -16,7 +16,10 @@ import { SKY_MAX_RADIANCE } from '../../../lighting/atmosphere/layout.ts'
  *   scene direction `d`, read turned, at the mip whose texels span a cube's of `1 / inverseSide`
  *   texels a side (a quarter of the picture's width a face side): what the sky light's faces and its
  *   copy of a specified cubemap read (`backdropFaceMain`, `copyPanoramaFaceMain`);
- * Straight up is the picture's top row where it is read turned (`flipY`: a picture file), the last
+ * - `backdropUv(d)`: the place of the unit scene direction `d` in an equirectangular picture, its
+ *   centre (u 0.5) facing -z — where a camera not turned looks —, u growing toward +x, to the right
+ *   of a view looking at its centre, v 1 straight up: the long-lat mapping (`atan2(x, -z)`), its -Y the scene's -z.
+ *   Straight up is the picture's top row where it is read turned (`flipY`: a picture file), the last
  *   row of raw texels (`texture.data`, whose first row is at v 0, straight down, as on a dome's
  *   sphere).
  */
