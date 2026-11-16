@@ -1,5 +1,5 @@
 //! A clip's events, as its animation's `extras` lays them (`EVENTS_EXTRA`): a name,
-//! a time in seconds of the clip, and a `Duration` for a notify state, the layout the engine's glTF export writes (`modules/gltfExport/animations.ts`,
+//! a time in seconds of the clip, and a `Duration` for an event that lasts, the layout the engine's glTF export writes (`modules/gltfExport/animations.ts`,
 //! `docs/compiler/clip-events.md`). The scene tables carry them on the animation, by time
 //! (`"events"`), only for a clip that has one; one at or past the clip's end is moved onto it.
 //! An event laid out otherwise is
