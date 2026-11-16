@@ -45,7 +45,7 @@ import {
 } from '../markingWgsl.ts'
 import { NO_MIN_LEVEL } from '../markingWgsl.ts'
 import { SHADOW_SLICE_WGSL } from '../../../direct/shadowSlice.ts'
-import { VSM_BOX_VIEW_WGSL } from '../invalidation/boxCullWgsl.ts'
+import { VSM_BOX_VIEW_WGSL } from '../../../../modules/shadows/vsm/invalidation/boxCullWgsl.ts'
 import type { VsmLayout } from '../layout.ts'
 import { FROXEL_LIST_HEADER_WORDS, FROXEL_MARK_GROUP, VSM_FROXEL_GRID_WGSL } from './froxelGrid.ts'
 

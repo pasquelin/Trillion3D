@@ -15,7 +15,7 @@ import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
  * the shadow changes' (`invalidation/castInvalidationWgsl.ts`), from the list's records.
  */
 import { MOBILITY_OFFSET_ALWAYS, MOBILITY_OFFSET_INVALIDATES } from '../mobilityBits.ts'
-import { VSM_BOX_CULL_WGSL, VSM_OFFSET_GROWS_WGSL } from './invalidation/boxCullWgsl.ts'
+import { VSM_BOX_CULL_WGSL, VSM_OFFSET_GROWS_WGSL } from '../../../modules/shadows/vsm/invalidation/boxCullWgsl.ts'
 import { VSM_CONSTANTS_WGSL } from './constants.ts'
 import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_TABLE_ORIGIN_WGSL } from './pageTableWgsl.ts'
 import {

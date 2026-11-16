@@ -117,7 +117,7 @@ const HANDED_IN = new Set([
   'lighting/atmosphere/opaqueHaze.ts',
   'lighting/atmosphere/resources.ts',
   'lighting/distanceField/globalPipelines.ts',
-  'lighting/shadows/vsm/invalidation/castStale.ts',
+  'modules/shadows/vsm/invalidation/castStale.ts',
   'lighting/shadows/vsm/markingPass.ts',
   'lighting/shadows/vsm/passKit.ts',
   'lighting/shadows/vsm/pageManagementPass.ts',

@@ -29,7 +29,7 @@
  * load: the cull's eight storage buffers are spent.
  */
 import { wgslBlock, type WgslDecl } from '../../../../../../math/src/wgsl/decl.ts'
-import { VSM_BOX_VIEW_WGSL, VSM_CASTER_BOX_CULL_WGSL } from '../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
+import { VSM_BOX_VIEW_WGSL, VSM_CASTER_BOX_CULL_WGSL } from '../invalidation/boxCullWgsl.ts'
 import {
   VSM_CONSTANTS_WGSL,
   VSM_KEPT_RECTS_WIDTH,
@@ -44,7 +44,7 @@ const VSM_OCCLUSION_GROUP = 2
 /**
  * The pyramid read at one page's place (`vsmPageVisibleHzb`) and the group it reads through
  * (`VSM_OCCLUSION_GROUP`): what the cull's tests (`VSM_OCCLUSION_TEST_WGSL`) and the cache
- * invalidation's (`../../../../lighting/shadows/vsm/invalidation/castInvalidationWgsl.ts`) share.
+ * invalidation's (`../invalidation/castInvalidationWgsl.ts`) share.
  */
 const pagesDeclarations = [
   VSM_CONSTANTS_WGSL,

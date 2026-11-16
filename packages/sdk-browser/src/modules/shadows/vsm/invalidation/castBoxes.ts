@@ -9,9 +9,9 @@
  * Its centre rounded to an f32, `-1` after it when its casters already move, else `1`; then its
  * three half axes, the world's axes scaled by the half extent per axis, that axis's rounding added,
  * rounded up in turn (`f32Up`), and the bits of the views it stales the maps of, all: the list the
- * diff appends holds the same records (`../../casters/castChanges.ts`).
+ * diff appends holds the same records (`../../../../lighting/shadows/casters/castChanges.ts`).
  */
-import type { VsmCacheManager } from '../cacheManager.ts'
+import type { VsmCacheManager } from '../../../../lighting/shadows/vsm/cacheManager.ts'
 import { UNBOUNDED_EXTENT } from '../../../../geometry/dag/placement/rootReach.ts'
 import { boxCenter } from '../../../../../../math/src/geometry/box.ts'
 import { grownLength } from '../../../../../../math/src/sequence/resized.ts'

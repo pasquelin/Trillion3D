@@ -36,7 +36,7 @@ import type {
   VsmProjectionTarget,
 } from '../projection/projectionPass.ts'
 import { markVirtualShadowRendered, type VsmLightAllocation } from '../frameSetup.ts'
-import { encodeCastInvalidation, endCastInvalidation } from '../invalidation/castInvalidation.ts'
+import { encodeCastInvalidation, endCastInvalidation } from '../../../../modules/shadows/vsm/invalidation/castInvalidation.ts'
 import { createCastChanges } from '../../casters/castChanges.ts'
 import { encodeCastDiff } from '../../casters/castDiff.ts'
 import { denseOf } from './vsmDense.ts'

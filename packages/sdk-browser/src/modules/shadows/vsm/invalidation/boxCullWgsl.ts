@@ -1,12 +1,12 @@
-import { VSM_PAGE_MARKS_GATHER_WGSL } from '../pageGatherWgsl.ts'
+import { VSM_PAGE_MARKS_GATHER_WGSL } from '../../../../lighting/shadows/vsm/pageGatherWgsl.ts'
 import { wgslBlock, wgslFn, wgslVariants } from '../../../../../../math/src/wgsl/decl.ts'
 import { FLOAT32_MAX } from '../../../../../../math/src/wgsl/constants.ts'
 import { perspectiveDivide } from '../../../../../../math/src/wgsl/projection.ts'
 import { floorLog2 } from '../../../../../../math/src/wgsl/integer.ts'
-import { VSM_CONSTANTS_WGSL } from '../constants.ts'
-import { VSM_PAGE_ADDRESS_WGSL, VSM_TABLE_ORIGIN_WGSL } from '../pageTableWgsl.ts'
-import { squaredDistanceBetweenBoxes } from '../../../distanceField/aabbWgsl.ts'
-import { prefilteredDeps } from '../prefilteredWgsl.ts'
+import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_PAGE_ADDRESS_WGSL, VSM_TABLE_ORIGIN_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import { squaredDistanceBetweenBoxes } from '../../../../lighting/distanceField/aabbWgsl.ts'
+import { prefilteredDeps } from '../../../../lighting/shadows/vsm/prefilteredWgsl.ts'
 /** Whether a map allows an offset that `applies` (the offset's own conditions: a placement's may
  *  invalidate its shadows; a surface wears one its placement evaluates): it is evaluated `always`,
  *  whatever the distance says, or the map's level (`wpoThreshold`) is not past the square of the
@@ -25,7 +25,7 @@ export const VSM_OFFSET_GROWS_WGSL = wgslFn(
 /** A map's lens at mip `mip`: the pixels a unit spans at depth one (an orthographic view's a
  *  unit), its near plane (none for an orthographic view) and whether it is a perspective view — the
  *  `lens` of `vsmRenderEdgeScales`. The cull's, the shadow views'
- *  descent's and the patches' (`../../../../modules/displacement/shadows/shadowViewWgsl.ts`). */
+ *  descent's and the patches' (`../../../displacement/shadows/shadowViewWgsl.ts`). */
 export const VSM_VIEW_LENS_WGSL = wgslBlock(
   'VSM_VIEW_LENS_WGSL',
   [VSM_CONSTANTS_WGSL],
@@ -40,8 +40,8 @@ fn vsmViewLens(viewToClip:mat4x4f,mip:u32)->VsmViewLens{
 /**
  * The frustum cull of a box given in clip space, the pixels it covers and the mip level covering a
  * rect, which read no page table nor mark: the part of `VSM_BOX_CULL_WGSL` that the patches of a
- * displaced surface in a shadow map are judged by too (`../../../../modules/displacement/shadows/shadowViewWgsl.ts`) and the
- * occlusion's test (`../../../../modules/shadows/vsm/occlusion/occlusionTestWgsl.ts`).
+ * displaced surface in a shadow map are judged by too (`../../../displacement/shadows/shadowViewWgsl.ts`) and the
+ * occlusion's test (`../occlusion/occlusionTestWgsl.ts`).
  */
 export const VSM_BOX_VIEW_WGSL = wgslBlock(
   'VSM_BOX_VIEW_WGSL',
@@ -148,7 +148,7 @@ fn vsmLevelHoldingRect(r:vec4i,spanTexels:i32)->i32{
  * shifted-to-clip matrix (a direction, w = 0) and handed with the extent one (`vsmBoxInView` reads
  * the edges as extent times axis). The cull's point is the centre, or the corner the centre less the
  * three half axes when a perspective map clips at the near plane (`vsmBoxCullPoint`). The cull of the
- * shadow views' descent (`../../../../modules/shadows/vsm/traversal/traversalWgsl.ts`) is this one, on a node's box.
+ * shadow views' descent (`../traversal/traversalWgsl.ts`) is this one, on a node's box.
  */
 export const VSM_CASTER_BOX_CULL_WGSL = wgslBlock(
   'VSM_CASTER_BOX_CULL_WGSL',
@@ -167,8 +167,8 @@ fn vsmCasterPastRange(center:vec3f,a0:vec3f,a1:vec3f,a2:vec3f,range:f32)->bool{
 )
 
 /**
- * The cull of a box and of its pages that the cache invalidation (`../invalidationWgsl.ts`) and the
- * render cull (`../../../../modules/shadows/vsm/render/renderCullWgsl.ts`) share: the frustum cull of a box given in clip space, its rect
+ * The cull of a box and of its pages that the cache invalidation (`../../../../lighting/shadows/vsm/invalidationWgsl.ts`) and the
+ * render cull (`../render/renderCullWgsl.ts`) share: the frustum cull of a box given in clip space, its rect
  * in pixels, the mip level covering a rect, the flags of a page rect and their mask test, the
  * clip-space radius of a bounding sphere and the fine-caster threshold, and whether any valid page
  * overlaps a page rect.

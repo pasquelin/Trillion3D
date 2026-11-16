@@ -15,7 +15,7 @@ import {
 } from '../../../visibility/tessellation/contract.ts'
 import { TESS_STATE_WGSL, TESS_WORD4_WGSL } from '../queueWgsl.ts'
 import { DRAW_LIFT_WGSL, atlasTileWgsl } from '../../shadows/classic/atlas/atlasTileWgsl.ts'
-import { VSM_VIEW_LENS_WGSL } from '../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
+import { VSM_VIEW_LENS_WGSL } from '../../shadows/vsm/invalidation/boxCullWgsl.ts'
 import { VSM_PROJECTION_DATA_WGSL } from '../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 import { VSM_RENDER_RECORD_WGSL, VSM_VIEW_WORDS_WGSL } from '../../shadows/vsm/render/renderParamsWgsl.ts'
 import { VSM_RENDER_PAGE_ORIGIN_WGSL } from '../../shadows/vsm/render/renderRasterWgsl.ts'

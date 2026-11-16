@@ -16,7 +16,7 @@ import { maskGraphSets } from './engineShaders.mask.fixture.ts'
 import {
   CAST_ARGS_WGSL,
   castInvalidationWgsl,
-} from '../../lighting/shadows/vsm/invalidation/castInvalidationWgsl.ts'
+} from '../../modules/shadows/vsm/invalidation/castInvalidationWgsl.ts'
 import {
   vsmMarkingClears,
   vsmResetPageTableWgsl,

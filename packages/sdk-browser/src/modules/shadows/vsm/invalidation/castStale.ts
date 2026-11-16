@@ -26,11 +26,11 @@ import {
   CAST_INVALIDATION_ENTRY,
   castInvalidationWgsl,
 } from './castInvalidationWgsl.ts'
-import { VSM_CAST_PARAMS_BYTES } from '../bytes/passStateBytes.ts'
-import { VSM_INVALIDATION_SPECS } from '../invalidationWgsl.ts'
-import { frameParity, vsmOcclusionEntries } from '../../../../modules/shadows/vsm/occlusion/occlusionPass.ts'
-import type { VsmLayout } from '../layout.ts'
-import { vsmComputePipe } from '../passKit.ts'
+import { VSM_CAST_PARAMS_BYTES } from '../../../../lighting/shadows/vsm/bytes/passStateBytes.ts'
+import { VSM_INVALIDATION_SPECS } from '../../../../lighting/shadows/vsm/invalidationWgsl.ts'
+import { frameParity, vsmOcclusionEntries } from '../occlusion/occlusionPass.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import { vsmComputePipe } from '../../../../lighting/shadows/vsm/passKit.ts'
 import {
   vsmBindGroupLayoutEntries,
   vsmFrameSetHeld,
@@ -38,7 +38,7 @@ import {
   vsmSpecGroup,
   type VsmPerFrameSet,
   type VsmResources,
-} from '../resources.ts'
+} from '../../../../lighting/shadows/vsm/resources.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
 
