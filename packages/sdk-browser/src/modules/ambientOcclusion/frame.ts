@@ -7,6 +7,7 @@ import {
   type IndirectLightState,
 } from '../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import { settingsWatch } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import type { AmbientOcclusionFrameMetrics } from '../../../../sdk-core/src/contracts/shadowMetrics.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { imagesSinceChange } from '../../frame/render/noiseFrame.ts'
@@ -84,6 +85,8 @@ export interface AmbientOcclusion extends JoinedObject {
   revision: number
   /** Bytes the textures hold. */
   readonly bytes: number
+  /** What the frame's metrics publish of it, refilled at each read (`ambientOcclusionMetrics`). */
+  readonly metrics: AmbientOcclusionFrameMetrics
   /** Gives the textures back. */
   dispose(): void
 }
@@ -122,6 +125,7 @@ function createAmbientOcclusion(): AmbientOcclusion {
     why: undefined,
     refusal: undefined,
     revision: -1,
+    metrics: { method: settings.method, drawn: false, bytes: 0, why: null },
     get bytes() {
       return state.view?.bytes ?? 0
     },
@@ -345,11 +349,14 @@ function imageOf(
 }
 
 /** What the frame's metrics publish of the occlusion: which method, whether the image drew it, the bytes it holds and, where a
- *  view could not be made, the budget's reason. */
-export const ambientOcclusionMetrics = (state: AmbientOcclusion | undefined) =>
-  state && {
-    method: state.settings.method,
-    drawn: state.output !== undefined,
-    bytes: state.bytes,
-    why: state.why ?? null,
-  }
+ *  view could not be made, the budget's reason — written into the record the state holds (`AmbientOcclusion.metrics`), the same
+ *  one at each read, so a read makes none. */
+export function ambientOcclusionMetrics(state: AmbientOcclusion | undefined) {
+  if (!state) return undefined
+  const { metrics } = state
+  metrics.method = state.settings.method
+  metrics.drawn = state.output !== undefined
+  metrics.bytes = state.bytes
+  metrics.why = state.why ?? null
+  return metrics
+}
