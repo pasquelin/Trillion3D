@@ -10,6 +10,7 @@ import type { FieldBuildRecord } from './buildClock.ts'
 import type { RuntimeFieldTasks } from './fieldLine.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
 import {
+  boxTree,
   dropping,
   measuring,
   root,
@@ -86,48 +87,56 @@ test('a build’s record tells when it was asked, the workers’ queue when it p
 })
 
 // The field may not depend on the path that measured it, or the image changes between a cold load and a warm one: the reference is the
-// device's, its voxels measured as the device measures them and only those it doubts measured again. (Red at e9f08404f2 by the test
-// alone: the reference was read with a tree of its own, a build asked and none landed, `undefined`.) Mutants, each red: `if (await
-// cpuTakes(fields, build)) return measureOnCpu(fields, build, prepared)` dropped from `measureOne` (the device waits for its program and
-// no field lands); `doubleSided` as `false` in `measureOnCpu`'s `finish` (the two-sided field differs); `run: FieldTaskRun = { long:
-// true, signal: withdraw.signal }` as `{}` (neither long nor withdrawable).
+// device's, its voxels measured as the device measures them — the kernel's rays and doubts (`planKernel`) — and only those it leaves in
+// doubt measured again; on the tetrahedron and on a box, whose edges and corners lie on voxel centres, as every box's grid puts them. (Red
+// at e9f08404f2 by the test alone: the reference was read with a tree of its own, a build asked and none landed, `undefined`; red at
+// 3feefaa141 by its stand-in: it settled the sign of a voxel on the tetrahedron's edges at the point it read, rounded onto the edge, where
+// the device leaves that voxel to the CPU — some twenty voxels 127 against 128.) Mutants, each red: `if (await cpuTakes(fields, build))
+// return measureOnCpu(fields, build, prepared)` dropped from `measureOne` (the device waits for its program and no field lands);
+// `doubleSided` as `false` in `measureOnCpu`'s `finish` (the two-sided field differs); `run: FieldTaskRun = { long: true, signal:
+// withdraw.signal }` as `{}` (neither long nor withdrawable); in `landVoxels`, `(second & DOUBTFUL) === 0 &&` dropped (the device's
+// voxels in doubt taken as settled: the tetrahedron's edges).
 test('while the program is not ready, the workers measure a build whole: the device’s field to the byte, as long work', async () => {
-  for (const doubleSided of [false, true]) {
-    const runs: FieldTaskRun[] = []
-    const records: FieldBuildRecord[] = []
-    const { kernel } = compiling()
-    const tasks = wholeIn(1, (run, finish) => {
-      runs.push(run)
-      return finish()
-    })
-    const fields = createRuntimeFields(
-      () => kernel,
-      tasks,
-      assert.ifError,
-      uncounted,
-      (record) => records.push(record),
-    )
-    const tree = treeOf(1)
-    const placed = { ...root(tree), doubleSided }
-    const device = createRuntimeFields(
-      () => measuring(tree, doubleSided),
-      tasksIn(),
-      assert.ifError,
-      uncounted,
-    )
-    fields.fieldOf(placed)
-    device.fieldOf(placed)
-    await settle()
-    const theirs = fields.fieldOf(placed)
-    assert.ok(theirs, `the workers' field, double-sided ${doubleSided}`)
-    assert.deepEqual(theirs, device.fieldOf(placed), `to the byte, double-sided ${doubleSided}`)
-    assert.equal(runs.length, 1)
-    assert.ok(runs[0].long && runs[0].signal, 'long work its caller may withdraw')
-    assert.ok(records[0].cpu && records[0].chunks === 0)
-    assert.equal(fields.building, false)
-    fields.dispose()
-    device.dispose()
-  }
+  for (const [mesh, tree] of [
+    ['tetrahedron', treeOf(1)],
+    ['box', boxTree()],
+  ] as const)
+    for (const doubleSided of [false, true]) {
+      const said = `${mesh}, double-sided ${doubleSided}`
+      const runs: FieldTaskRun[] = []
+      const records: FieldBuildRecord[] = []
+      const { kernel } = compiling()
+      const tasks = wholeIn(1, (run, finish) => {
+        runs.push(run)
+        return finish()
+      })
+      const fields = createRuntimeFields(
+        () => kernel,
+        tasks,
+        assert.ifError,
+        uncounted,
+        (record) => records.push(record),
+      )
+      const placed = { ...root(tree), doubleSided }
+      const device = createRuntimeFields(
+        () => measuring(tree, doubleSided),
+        tasksIn(),
+        assert.ifError,
+        uncounted,
+      )
+      fields.fieldOf(placed)
+      device.fieldOf(placed)
+      await settle()
+      const theirs = fields.fieldOf(placed)
+      assert.ok(theirs, `the workers' field, ${said}`)
+      assert.deepEqual(theirs, device.fieldOf(placed), `to the byte, ${said}`)
+      assert.equal(runs.length, 1, said)
+      assert.ok(runs[0].long && runs[0].signal, 'long work its caller may withdraw')
+      assert.ok(records[0].cpu && records[0].chunks === 0, said)
+      assert.equal(fields.building, false, said)
+      fields.dispose()
+      device.dispose()
+    }
 })
 
 // Mutants, each red: the device never racing a build the workers measure (`ready(fields) ? fields.raced.shift() : undefined` as

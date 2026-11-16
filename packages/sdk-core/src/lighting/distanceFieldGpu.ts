@@ -85,7 +85,7 @@ const DOUBTFUL = DISTANCE_FIELD_KERNEL_DOUBTFUL
 
 /** @internal The echo of the point whose four floats' bits start at `k` of `bits`, mixed, as the kernel forms it from the point it read
  *  (`second` of `field.wgsl`), so a value measured at another point, or written at another voxel's place, is never taken. Read by name
- *  by `distanceFieldGpu.fixture.ts`, whose kernel echoes the points it is sent. */
+ *  by `distanceFieldVoxel.fixture.ts`, whose kernel echoes the points it is sent. */
 export function echoOfBits(bits: Uint32Array, k = 0) {
   const mixed =
     (Math.imul(bits[k], 0x9e3779b1) ^
