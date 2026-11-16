@@ -214,6 +214,9 @@ export function madeLater(
     get unavailable() {
       return made?.unavailable ?? false
     },
+    get ended() {
+      return made?.ended ?? false
+    },
     get: () => of().get(),
   }
   return later
