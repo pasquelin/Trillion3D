@@ -55,7 +55,7 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   the transparents (`drawOverLit`), and `overTransparents` once they are on it, the translucency
   volume's spheres there over the heterogeneous volumes by the table's order; `beforeSky` over the
   lit image once the hair is lit, before the sky, the fog and the transparents
-  (`encodeVolumeAndScattering`), the translucency volume built there before the subsurface
+  (`encodeSurfaceLighting`), the translucency volume built there before the subsurface
   scattering by the table's order, the view's subsurface settings read once at the head
   of the lit image whether a code arrived or not; `overImage` over the composed image, among the debug views
   (`encodeOverImage`), the hair strands' under the sampled lighting's and the sampled lighting's
