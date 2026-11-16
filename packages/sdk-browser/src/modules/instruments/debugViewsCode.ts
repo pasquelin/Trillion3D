@@ -25,6 +25,7 @@ import {
   encodeClusterStats,
 } from '../../lighting/shadows/vsm/debug/clusterStats.ts'
 import { disposeOitDebugView, encodeOitDebug } from '../../blend/oit/oitDebugView.ts'
+import { disposeOitDebug } from '../../blend/oit/oitDebug.ts'
 import {
   disposeCloudShadowDebug,
   encodeCloudShadowDebug,
@@ -58,7 +59,8 @@ import { runAll } from '../../gpu/core/frameRetire.ts'
 import { instrumentsRuns } from './world/gate.ts'
 
 /** What each view holds of a session, given back — its text, lines, readbacks, buffers and
- *  textures, a texture or a buffer an image being encoded may name retired with it —, each
+ *  textures, the sorted pass's readback of the cursor's pixel among them, a texture or a buffer an
+ *  image being encoded may name retired with it —, each
  *  answering whether it held any; the shadow casters' false colour gives back its uniform and
  *  pipeline on the session's device too. The other programs made once a device stay. */
 const RELEASES: readonly ((rt: WebgpuPagesRuntime) => boolean)[] = [
@@ -67,6 +69,7 @@ const RELEASES: readonly ((rt: WebgpuPagesRuntime) => boolean)[] = [
   disposeClipmapVirtualSpace,
   disposeClipmapStats,
   disposeOitDebugView,
+  disposeOitDebug,
   disposeClusterStats,
   disposeCloudShadowDebug,
   disposeLightGridDebug,

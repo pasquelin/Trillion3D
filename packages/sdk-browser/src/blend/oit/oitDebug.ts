@@ -97,7 +97,7 @@ export function copyOitPixel(
   { pool, pixels, nodes, samples, low }: OitBuffers,
   cursor: number,
 ) {
-  if (!oitDebugAsked(rt)) return disposeOitDebug(rt)
+  if (!oitDebugAsked(rt)) return void disposeOitDebug(rt)
   if (cursor === OIT_NO_CURSOR) return
   const state = readbacks.of(device, rt)
   if (state.taken) return
@@ -123,7 +123,5 @@ export function oitDebugSubmitted(rt: WebgpuPagesCore) {
   readbacks.submitted(rt)
 }
 
-/** Gives the figures' readback back. */
-export function disposeOitDebug(rt: WebgpuPagesCore) {
-  readbacks.dispose(rt)
-}
+/** Gives the figures' readback back: its ring of staging buffers. Whether it held one. */
+export const disposeOitDebug = (rt: WebgpuPagesCore) => !!readbacks.dispose(rt)
