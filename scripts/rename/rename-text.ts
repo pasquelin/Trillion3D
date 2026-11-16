@@ -191,7 +191,9 @@ function render(
     return plural(c.to, mark)
   }
   if (c.kind === 'camel' && /^[a-z]+$/.test(c.from)) {
-    const separator = separatorAround(text, start, end, place.style)
+    // A Markdown file's name is in kebab case (`own-names-map.json`'s `files`), and so is the name
+    // that cites it (`[sdk/sequencer.md]`).
+    const separator = text.startsWith('.md', end) ? '-' : separatorAround(text, start, end, place.style)
     const words = c.to.match(WORD) ?? [c.to]
     if (separator) return plural(words.map((word) => word.toLowerCase()).join(separator), mark)
   }
