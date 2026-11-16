@@ -1785,9 +1785,12 @@ gives back its share, its per-object depth pass among it (`releaseShadowsView`).
 
 **The sky.** The sky light's capture, the clouds and their shadow maps, the backdrop and the sky
 meshes' capture are the sky module's code, behind a row of the pass slots (`SKY_SLOT`,
-`modules/sky/engine.ts`) wanted where the module runs (`skyRuns`, its world's gate, off by default,
-on in a session no world opened). The code is the `sky` family (`modules/sky/skyCode.ts`), fetched
-as the preparation of a session whose module runs starts (`skyAhead`); the word the world gives
+`modules/sky/engine.ts`) wanted where the view draws the lit image and the module runs
+(`skyWanted`: `drawsLit` and `skyRuns`, its world's gate, off by default, on in a session no world
+opened); a raw view wants none, as no row wants more than its code draws in the view. The code is
+the `sky` family (`modules/sky/skyCode.ts`), fetched as the preparation of a session whose image
+would draw with it starts (`skyAhead`), or by the first lit image after a raw one, the sky landing
+then as any sky turned on after the first image; the word the world gives
 after the preparation (`Engine.applySky`) is kept by the door (`giveSky`) and taken by the code at
 once where it arrived, at each frame's entry otherwise (`PassSlotCode.ask`). A sky given after the
 first image to a session that does not show one — the module turned on, the code arrived late —

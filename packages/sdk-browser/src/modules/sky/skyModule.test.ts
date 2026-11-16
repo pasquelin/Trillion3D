@@ -32,13 +32,17 @@ const skyLive = (gpu: Parameters<typeof liveOf>[0]) =>
 /** The sky's family served by the test, behind its gate: the engine's own code. */
 const servedSky = () => servedFamily('sky', () => import('./skyCode.ts'))
 
-test("the row wants an image where the module runs: off by default in a world, on where no world opened the session", () => {
+test("the row wants a lit view's image where the module runs: off by default in a world, on where no world opened the session; a raw view's never", () => {
   const gate = createSkyGate()
-  const of = (context: object) => ({ context }) as unknown as WebgpuPagesRuntime
+  const of = (context: object, diagnostic = 'beauty') =>
+    ({ context, run: { diagnostic } }) as unknown as WebgpuPagesRuntime
   assert.equal(SKY_SLOT.wanted(of({ skyGate: gate })), false, 'a world whose sky is off')
   gate.drawn = true
   assert.equal(SKY_SLOT.wanted(of({ skyGate: gate })), true, 'a world whose sky runs')
   assert.equal(SKY_SLOT.wanted(of({})), true, 'no world')
+  // A raw view draws none of the sky: its code is not fetched for it.
+  assert.equal(SKY_SLOT.wanted(of({ skyGate: gate }, 'clusters')), false, 'a raw view')
+  assert.equal(SKY_SLOT.wanted(of({}, 'clusters')), false, 'a raw view, no world')
 })
 
 test('a world whose sky is off fetches none of its code and makes nothing of the sky', async () => {

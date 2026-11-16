@@ -269,9 +269,9 @@ export const families = {
   shadows: family('shadows', () => import('../../modules/shadows/shadowsCode.ts')),
   /** The sky's code — the sky light's capture, the clouds, their shadow maps, the backdrop and the
    *  sky meshes' capture — (`../../modules/sky/skyCode.ts`), behind its row of the renderer's pass
-   *  slots (`../../frame/slots/table.ts`), fetched as the preparation of a session whose world's sky
-   *  module runs starts (`skyAhead`), or by the first image after the module is turned on: a world
-   *  whose sky is off downloads none of it. */
+   *  slots (`../../frame/slots/table.ts`), fetched as the preparation of a session whose view draws
+   *  the lit image and whose world's sky module runs starts (`skyAhead`), or by the first such image
+   *  after: a world whose sky is off, or a raw view, downloads none of it. */
   sky: family('sky', () => import('../../modules/sky/skyCode.ts')),
   /** The hair strands' passes — their visibility, lighting, composition, shadow over the surfaces
    *  and debug views — (`../../modules/hair/hairCode.ts`), behind their row of the renderer's pass
