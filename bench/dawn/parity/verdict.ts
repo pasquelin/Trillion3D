@@ -1,11 +1,11 @@
-// The verdict of one measure of the reference matrix (#1598): ours against the reference, where a
+// The verdict of one measure of the parity matrix (#1598): ours against the compared run, where a
 // lower value is better (a frame time, a noise share, a trail, images to settle). Equal within a
-// share of the reference's value or a fixed amount, whichever is larger, so a tiny value is not
+// share of the compared run's value or a fixed amount, whichever is larger, so a tiny value is not
 // called twice as bad for a hair; else better or worse, by the ratio of the two.
 
 type Verdict = 'better' | 'equal' | 'worse'
 
-/** A measure judged: the two values, ours over the reference's, and the verdict; `null` where one
+/** A measure judged: the two values, ours over the compared run's, and the verdict; `null` where one
  *  side has no value. */
 export type Judged = {
   ours: number | null
@@ -14,7 +14,7 @@ export type Judged = {
   verdict: Verdict | null
 }
 
-/** How far apart two values may be and still be equal: a share of the reference's, or an amount. */
+/** How far apart two values may be and still be equal: a share of the compared run's, or an amount. */
 type Tolerance = { relative: number; absolute: number }
 
 /** The tolerance of each measure: a frame time within 5 % or 0.3 ms; a noise share within 15 % or
@@ -26,7 +26,7 @@ export const TOLERANCES = {
   frames: { relative: 0, absolute: 2 },
 } as const satisfies Record<string, Tolerance>
 
-/** Ours against the reference where lower is better. */
+/** Ours against the compared run where lower is better. */
 export function judgeLower(
   ours: number | null | undefined,
   reference: number | null | undefined,

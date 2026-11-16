@@ -1,6 +1,6 @@
-// The reference matrix's report (#1598): every cell of the parity file, in its groups' order, from
-// the digests both engines' runs left under one root (`digest.ts`): side by side at each key image of
-// each view (ours on the left, the reference on the right), each measure judged, one line per cell
+// The parity matrix's report (#1598): every cell of the parity file, in its groups' order, from
+// the digests the runs left under one root (`digest.ts`): side by side at each key image of
+// each view, each measure judged, one line per cell
 // and view; `matrix.json` and `matrix.md` under `--out`, the side-by-side pictures beside them.
 // A cell or view a run did not reach is said, never left out.
 //   node bench/dawn/parity/compare.ts --paths <parity-paths.json> --root <digest root> --out <folder>
@@ -19,7 +19,7 @@ type Engine = 'ours' | 'reference'
 type DigestCell = {
   metrics: CellMetrics
   pictures: Record<string, Record<string, string>>
-  /** What our run of the view drew at (`CellTiming.resolved`); absent from the reference's. */
+  /** What our run of the view drew at (`CellTiming.resolved`); absent from the compared run's. */
   resolved?: CellTiming['resolved']
 }
 type Digest = { folder: string; cells: Record<string, DigestCell> }
@@ -42,8 +42,8 @@ function readDigest(root: string, engine: Engine, view: string, group: string): 
   return digestsRead.get(folder)!
 }
 
-/** The timing runs' cells of one engine for `group`, by quality level (`timingFile`): ours one, the
- *  reference one a level it was timed at; empty where none ran. */
+/** The timing runs' cells of one side for `group`, by quality level (`timingFile`): ours one, the
+ *  compared run one a level it was timed at; empty where none ran. */
 function readTiming(root: string, engine: Engine, group: string) {
   const folder = join(root, engine, 'timing')
   const levels: Record<string, Record<string, CellTiming>> = {}
@@ -62,7 +62,7 @@ const cellLevels = (levels: Record<string, Record<string, CellTiming>>, name: st
 
 const picture = (digest: Digest, file: string) => decodePng(readFileSync(join(digest.folder, file)))
 
-/** Ours and the reference side by side at each key image both kept, written under `out`. */
+/** Ours and the compared run side by side at each key image both kept, written under `out`. */
 function sideBySides(cell: MatrixCell, view: string, ours: Digest, reference: Digest, out: string) {
   const written: string[] = []
   for (const frame of cell.keyShots) {

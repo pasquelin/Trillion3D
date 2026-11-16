@@ -1,7 +1,6 @@
-// What the reference matrix (#1598) reads beside the images: the cells of the parity file (`PARITY_PATHS`,
-// written by the reference project's path maker — the same rows both engines play), and the captures
-// one run took, from either engine: our bench's report (each segment a cell, each capture under its
-// image's number) or the reference's run folder (`layout.json`, `shots/<cell>_fNNNNN.png`).
+// What the parity matrix (#1598) reads beside the images: the cells of the parity file (`PARITY_PATHS`),
+// and the captures one run took: our bench's report (each segment a cell, each capture under its
+// image's number) or a run folder (`layout.json`, `shots/<cell>_fNNNNN.png`).
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Share } from './regions.ts'

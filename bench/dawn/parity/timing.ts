@@ -1,8 +1,7 @@
 // The frame time of each cell of the reference matrix (#1598) and its cost by family of passes, the
-// same families for both engines: our bench's report (a timing run, no capture: each measured segment
+// same families for both runs: our bench's report (a timing run, no capture: each measured segment
 // a cell, its GPU time per image and its passes' medians, filed by the stage each pass declares), and
-// the reference's per-cell file (`cells.json`, written by the reference project's profile parser from
-// its CSV, its own columns filed in the same families there).
+// a per-cell file (`cells.json`).
 import { readFileSync } from 'node:fs'
 
 /** The families a frame's cost is set side by side in. */
@@ -55,7 +54,7 @@ export type CellTiming = {
   families: Partial<Record<Family, number>>
   images: number | null
   /** What the run drew at: ours as the page resolved it (`resolvedRun`, `../runs/benchQuality.ts`),
-   *  `null` where the report holds none (the reference's level is its file's, `timingLevel`). */
+   *  `null` where the report holds none (the compared run's level is its file's, `timingLevel`). */
   resolved?: {
     preset: unknown
     renderScale: unknown
@@ -88,7 +87,7 @@ export function oursTiming(report: string): Record<string, CellTiming> {
   return cells
 }
 
-/** The reference's per-cell file as cells' timings; a cell its parser could not read is left out. */
+/** The compared run's per-cell file as cells' timings; a cell its parser could not read is left out. */
 export function referenceTiming(file: string): Record<string, CellTiming> {
   const json = JSON.parse(readFileSync(file, 'utf8'))
   const cells: Record<string, CellTiming> = {}
@@ -108,13 +107,13 @@ export function referenceTiming(file: string): Record<string, CellTiming> {
   return cells
 }
 
-/** The quality level a reference run was timed at, as its per-cell file names it (`scalability`: 3
- *  Epic, 4 Cinematic): `sg<n>`, empty where the run named none. */
+/** The quality level a compared run was timed at, as its per-cell file names it (`scalability`):
+ *  `sg<n>`, empty where the run named none. */
 export const timingLevel = (scalability: unknown) =>
   Number.isInteger(scalability) ? `sg${scalability}` : ''
 
-/** The file a timing run of `group` at `level` is kept in: one a level, so a group timed at Epic and
- *  at Cinematic keeps both. */
+/** The file a timing run of `group` at `level` is kept in: one a level, so a group timed at two
+ *  levels keeps both. */
 export const timingFile = (group: string, level: string) =>
   `${group}${level ? `-${level}` : ''}.json`
 
