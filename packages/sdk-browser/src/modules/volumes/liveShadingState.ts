@@ -373,7 +373,7 @@ export function programOf(
     code: liveShadingProgram(compiled, beer, holdout, variant),
   })
   program.module = module
-  askKernels(rt, device, program, module)
+  askKernels(rt, device, held.scene, program, module)
   return program
 }
 
@@ -393,10 +393,12 @@ const kernelsOf = (variant: HvVariant): readonly (readonly [PipelineSlot, string
       ]
 
 /** Asks the compute pipelines of `made`'s kernels, of `module`, off the frame: each that lands
- *  draws the image again, a held one included. */
+ *  draws the image again, a held one included — none landing once `scene`, the part that holds the
+ *  program, was dropped (a stop, a device replaced): written nowhere, it draws nothing. */
 function askKernels(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
+  scene: SceneState,
   made: Program,
   module: GPUShaderModule,
 ) {
@@ -411,6 +413,7 @@ function askKernels(
         compute: { module, entryPoint },
       })
       .then((pipeline) => {
+        if (scene.closed) return
         made[slot] = pipeline
         rt.run.gate.resourcesChanged(CAUSE.volumePrograms)
       }, failed)
@@ -464,7 +467,8 @@ const composePipelines = (format: GPUTextureFormat) =>
     },
   ] as const
 
-/** The composition's pipelines over one module (`composePipelines`), asked off the frame. */
+/** The composition's pipelines over one module (`composePipelines`), asked off the frame; one that
+ *  lands once the scene's part was dropped is written nowhere and draws nothing. */
 export function composeOf(
   held: State,
   rt: WebgpuPagesRuntime,
@@ -478,7 +482,8 @@ export function composeOf(
     beerLayout: device.createBindGroupLayout({ entries: compositeBeerLayoutEntries() }),
   }
   const compose: NonNullable<SceneState['compose']> = { ...layouts, format }
-  held.scene.compose = compose
+  const { scene } = held
+  scene.compose = compose
   const module = device.createShaderModule({
     label: 'Trillion3D heterogeneous volume compose',
     code: compositeProgram(),
@@ -495,6 +500,7 @@ export function composeOf(
         primitive: { topology: 'triangle-list' },
       })
       .then((pipeline) => {
+        if (scene.closed) return
         compose[slot] = pipeline
         rt.run.gate.resourcesChanged(CAUSE.volumePrograms)
       }, failed)
