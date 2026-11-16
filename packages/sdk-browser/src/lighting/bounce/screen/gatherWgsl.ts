@@ -112,8 +112,10 @@ var<workgroup> accumulated:array<atomic<u32>,SP_ACCUMULATED_WORDS>;
 fn spCompositeRay(atlas:vec2u,index:u32,t:vec2u){
  let at=vec2i(atlas*SP_TRACE+t);
  let word=textureLoad(rayWords,at,0).r;
- let hitWord=textureLoad(hitIn,at,0).r;
  let imported=spFlag(SP_FLAG_IMPORTANCE);
+ // A ray cast nowhere (a direction no pixel asks, \`SP_RAY_NONE\`) adds nothing: neither light nor a landing.
+ if(imported&&spRayNone(word)){return;}
+ let hitWord=textureLoad(hitIn,at,0).r;
  let coord=select(t,spRayCoord(word),imported);
  let mip=f32(select(SP_TRACE,spRayMip(spRayLevel(word),SP_TRACE),imported));
  let weight=(f32(SP_GATHER)/mip)*(f32(SP_GATHER)/mip);
