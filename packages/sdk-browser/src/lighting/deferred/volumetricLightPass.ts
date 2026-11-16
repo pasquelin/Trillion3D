@@ -1,4 +1,9 @@
-import { retire } from '../../gpu/core/frameRetire.ts'
+import {
+  releaseSized,
+  sizedTexture,
+  type SizedTexture,
+  type SizedTextureSpec,
+} from '../../gpu/core/sizedTexture.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import {
@@ -58,41 +63,12 @@ function lightPipeline(
   return pipeline
 }
 
-/** The texture the light is left in. */
-function lightTarget(device: GPUDevice, width: number, height: number) {
-  return device.createTexture({
-    label: 'Trillion3D volumetric lightmap light',
-    size: [width, height],
-    format: VOLUMETRIC_LIGHT_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
-}
-
-/** The pass's target, made for the image's size, kept while the size holds and made again when it
- *  changes, the one replaced retired with the image that may still name it. */
-function sizedTarget(device: GPUDevice) {
-  let target: GPUTexture | undefined, view: GPUTextureView | undefined
-  return {
-    /** The target's view for `width` × `height` pixels. */
-    of(width: number, height: number) {
-      if (!target || target.width !== width || target.height !== height) {
-        if (target) retire(device, target)
-        target = lightTarget(device, width, height)
-        view = target.createView()
-      }
-      return view!
-    },
-    /** Gives the target back, retired with the image that may still name it. */
-    retired() {
-      if (target) retire(device, target)
-      target = view = undefined
-    },
-    /** Gives the target back, destroyed at once. */
-    destroyed() {
-      target?.destroy()
-      target = view = undefined
-    },
-  }
+/** The texture the light is left in (`sizedTexture`): `GPUTextureUsage.RENDER_ATTACHMENT |
+ *  TEXTURE_BINDING`, written in the clear as `fragment` is. */
+const LIGHT_TARGET: SizedTextureSpec = {
+  label: 'Trillion3D volumetric lightmap light',
+  format: VOLUMETRIC_LIGHT_FORMAT,
+  usage: 0x10 | 0x04,
 }
 
 /**
@@ -114,7 +90,9 @@ export function createVolumetricLightPass(
   const { target: attachment, descriptor } = clearedColourTarget(VOLUMETRIC_LIGHT_PASS)
   /** What the group is made of, named again at each draw: allocates nothing. */
   const named: unknown[] = [undefined, undefined, undefined]
-  const target = sizedTarget(device)
+  /** The image's size, written in place at each draw (`sizedTexture` keeps a copy). */
+  const size: [number, number] = [0, 0]
+  let target: SizedTexture | undefined
   return {
     /** Whether the pipeline is compiled. */
     get ready() {
@@ -123,7 +101,8 @@ export function createVolumetricLightPass(
     /** The pipeline, which the baked light's programs ask or start with the others as one set. */
     pipeline,
     /** Leaves the light of `lightmap` on the `width` × `height` pixels of `surface` (seen from `depth`) and
-     *  returns the texture it left it in, the indirect pass's. */
+     *  returns the texture it left it in, the indirect pass's: none where the size passes the
+     *  device's texture edge. */
     draw(
       encoder: GPUCommandEncoder,
       surface: SurfaceBuffer,
@@ -132,7 +111,11 @@ export function createVolumetricLightPass(
       width: number,
       height: number,
     ) {
-      const targetView = target.of(width, height)
+      size[0] = width
+      size[1] = height
+      target = sizedTexture(device, target, size, LIGHT_TARGET)
+      if (!target) return undefined
+      const targetView = target.view
       const [colours, words] = surface.stores()
       named[0] = surface
       named[1] = depth
@@ -150,12 +133,13 @@ export function createVolumetricLightPass(
     releaseTarget() {
       group.release()
       named.fill(undefined)
-      target.retired()
+      target = releaseSized(device, target)
       attachment.view = undefined as unknown as GPUTextureView
     },
     release() {
       group.release()
-      target.destroyed()
+      target?.texture.destroy()
+      target = undefined
     },
   }
 }
