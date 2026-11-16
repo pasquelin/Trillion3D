@@ -1,7 +1,13 @@
 import { ledgerAdmitted, ledgerRoom } from '../../gpu/core/deviceLedger.ts'
 import { DN_FLAG_HAS_VARIANCE, DN_SPATIAL_PASSES } from './denoiseSpatialWgsl.ts'
 import { DN_FLAG_RANKED, DN_FLAG_SINGLE_CHANNEL } from './denoisePrepassWgsl.ts'
-import { DenoiseGpu, denoiseBytes, denoiseKey, type DenoiseNeeds } from './denoiseGpu.ts'
+import {
+  DenoiseGpu,
+  denoiseBytes,
+  denoiseKey,
+  type DenoiseMotion,
+  type DenoiseNeeds,
+} from './denoiseGpu.ts'
 import { estimateMotion, fillPyramid, type MotionContext } from './denoiseMotion.ts'
 import {
   blendingFactors,
@@ -10,7 +16,6 @@ import {
   wantsVarianceMap,
   wantsVarianceTexture,
 } from './denoiseParams.ts'
-import { levelView } from '../../gpu/core/textureViews.ts'
 import { DenoisePasses } from './denoisePasses.ts'
 import type { DenoisePipelines } from './denoisePipelines.ts'
 import type { PathTracingFrame, PathTracingSettings } from './framePlan.ts'
@@ -25,9 +30,26 @@ export interface DenoiseState {
   finished?: 0 | 1
   /** The index of the last denoised image in `DenoiseGpu.frames`, none before the first. */
   last?: number
+  /** The dispatches of the denoiser, kept from image to image (`DenoisePasses.reset`). */
+  passes?: DenoisePasses
+  /** What the last image's denoiser did and what its views draw, rewritten by each (`encodeDenoise`): the view's own, read when its
+   *  lit image is drawn, after any other view's image was encoded. */
+  readonly views: { motion: GPUTextureView; history: GPUTextureView }
+  readonly outcome: {
+    denoised: boolean
+    views: DenoiseViews | undefined
+    shown: GPUTexture | undefined
+  }
 }
 
-export const newDenoiseState = (): DenoiseState => ({ bytes: 0 })
+export const newDenoiseState = (): DenoiseState => ({
+  bytes: 0,
+  views: {
+    motion: undefined as unknown as GPUTextureView,
+    history: undefined as unknown as GPUTextureView,
+  },
+  outcome: { denoised: false, views: undefined, shown: undefined },
+})
 
 /** The history of the denoiser forgotten: the next denoised image has no earlier one (a restart, a new size). */
 export function forgetDenoiseHistory(state: DenoiseState) {
@@ -47,10 +69,11 @@ export const denoiseNeedsOf = (settings: PathTracingSettings): DenoiseNeeds => (
     : 1,
 })
 
-/** Lets the denoiser's resources go. */
+/** Lets the denoiser's resources go, and its dispatches with what they bound. */
 export function releaseDenoise(state: DenoiseState) {
   state.gpu?.destroy()
   state.gpu = undefined
+  state.passes = undefined
   state.bytes = 0
   forgetDenoiseHistory(state)
 }
@@ -120,177 +143,187 @@ function encodePrepass(input: DenoiseImage, passes: DenoisePasses) {
   const { pipelines, dgpu, state, settings, frame, gpu, image, iteration } = input
   if (!wantsVarianceMap(settings)) return undefined
   const images = gpu.images[image]
-  const [width, height] = dgpu.size
+  const width = dgpu.size[0],
+    height = dgpu.size[1]
   let working = state.finished
   if (frame.needsMoreRays) {
     state.working ??= state.finished === 0 ? 1 : 0
     working = state.working
     const single = settings.pathTracingDenoiserVarianceType === 1
-    const flags =
+    passes.params.iteration = iteration
+    passes.params.flags =
       (single ? DN_FLAG_SINGLE_CHANNEL : 0) |
       (single && settings.pathTracingDenoiserRankedLuminanceVariance ? DN_FLAG_RANKED : 0)
-    passes.run(
-      pipelines.prepass,
-      { iteration, flags },
-      [
-        { binding: 1, resource: images.radiance.createView() },
-        { binding: 2, resource: images.albedo.createView() },
-        { binding: 3, resource: images.normal.createView() },
-        { binding: 4, resource: { buffer: dgpu.varianceMaps[working] } },
-      ],
-      width,
-      height,
+    passes.bind(
+      images.radianceView,
+      images.albedoView,
+      images.normalView,
+      dgpu.varianceBindings[working],
     )
+    passes.run(pipelines.prepass, width, height)
   }
-  if (wantsVarianceTexture(settings) && working !== undefined)
-    passes.run(
-      pipelines.texture,
-      { iteration: Math.min(iteration, frame.maxSamples - 1) },
-      [
-        { binding: 1, resource: { buffer: dgpu.varianceMaps[working] } },
-        { binding: 2, resource: dgpu.varianceTexture.createView() },
-      ],
-      width,
-      height,
-    )
+  if (wantsVarianceTexture(settings) && working !== undefined) {
+    passes.params.iteration = Math.min(iteration, frame.maxSamples - 1)
+    passes.bind(dgpu.varianceBindings[working], dgpu.varianceView)
+    passes.run(pipelines.texture, width, height)
+  }
   return working
 }
 
-/** The spatial stage: the filter run in `DN_SPATIAL_PASSES` passes, the radiance in, the denoised image `into` out, the scratch between. */
-function encodeSpatial(
-  input: DenoiseImage,
-  passes: DenoisePasses,
-  into: GPUTexture,
-  variance: boolean,
-) {
+/** The spatial stage: the filter run in `DN_SPATIAL_PASSES` passes, the radiance in, the denoised image `into` (a frame of the
+ *  denoiser) out, the scratch between. */
+function encodeSpatial(input: DenoiseImage, passes: DenoisePasses, into: number, variance: boolean) {
   const { pipelines, dgpu, gpu, image, settings } = input
   const images = gpu.images[image]
-  const [width, height] = dgpu.size
-  const normals = settings.pathTracingDenoiserNormalSpace !== 0 ? gpu.cameraNormals : images.normal
+  const width = dgpu.size[0],
+    height = dgpu.size[1]
+  const normalView =
+    settings.pathTracingDenoiserNormalSpace !== 0 ? gpu.cameraNormalsView : images.normalView
   const flags =
     (variance ? DN_FLAG_HAS_VARIANCE : 0) |
     (settings.pathTracingDenoiserVarianceType === 1 ? DN_FLAG_SINGLE_CHANNEL : 0)
-  const radianceView = images.radiance.createView()
-  const scratchView = dgpu.scratch.createView()
-  const intoView = into.createView()
-  const albedoView = images.albedo.createView()
-  const normalView = normals.createView()
-  const varianceView = dgpu.varianceTexture.createView()
-  for (let at = 0; at < DN_SPATIAL_PASSES; at++)
-    passes.run(
-      pipelines.spatial,
-      { iteration: at, flags },
-      [
-        { binding: 1, resource: at === 0 ? radianceView : at % 2 === 1 ? scratchView : intoView },
-        { binding: 2, resource: albedoView },
-        { binding: 3, resource: normalView },
-        { binding: 4, resource: varianceView },
-        { binding: 5, resource: at % 2 === 0 ? scratchView : intoView },
-      ],
-      width,
-      height,
+  const { scratchView } = dgpu
+  const intoView = dgpu.frameViews[into]!
+  for (let at = 0; at < DN_SPATIAL_PASSES; at++) {
+    passes.params.iteration = at
+    passes.params.flags = flags
+    passes.bind(
+      at === 0 ? images.radianceView : at % 2 === 1 ? scratchView : intoView,
+      images.albedoView,
+      normalView,
+      dgpu.varianceView,
+      at % 2 === 0 ? scratchView : intoView,
     )
+    passes.run(pipelines.spatial, width, height)
+  }
 }
 
-/** The textures the motion is estimated on: by `...Source`, the last denoised image against the new, the normals, the albedo, the raw radiance, or the fusion of the variances. */
+/** The views the motion is estimated on: by `...Source`, the last denoised image (the frame `older`) against the new (`newer`), the
+ *  normals, the albedo, the raw radiance, or the fusion of the variances; none where they are not held. */
 function motionImages(
   input: DenoiseImage,
   passes: DenoisePasses,
-  older: GPUTexture,
-  newer: GPUTexture,
+  older: number,
+  newer: number,
   variance: 0 | 1 | undefined,
-) {
+): readonly [GPUTextureView, GPUTextureView] | undefined {
   const { dgpu, gpu, image, settings, state, pipelines } = input
   const images = gpu.images[image]
-  const { history, motion } = dgpu
+  const { historyViews: history, motion } = dgpu
+  const pair = PAIR as [GPUTextureView, GPUTextureView]
   switch (settings.pathTracingTemporalDenoiserSource) {
     case 0:
-      return [older, newer] as const
+      pair[0] = dgpu.frameViews[older]!
+      pair[1] = dgpu.frameViews[newer]!
+      return pair
     case 1:
-      return history && ([history.normal, images.normal] as const)
+      if (!history) return undefined
+      pair[0] = history.normal
+      pair[1] = images.normalView
+      return pair
     case 2:
-      return history && ([history.albedo, images.albedo] as const)
+      if (!history) return undefined
+      pair[0] = history.albedo
+      pair[1] = images.albedoView
+      return pair
     case 3:
-      return history && ([history.radiance, images.radiance] as const)
+      if (!history) return undefined
+      pair[0] = history.radiance
+      pair[1] = images.radianceView
+      return pair
     default: {
-      const [width, height] = dgpu.size
-      if (variance === undefined || !motion?.fusedOlder || !motion.fusedNewer) return undefined
-      passes.run(
-        pipelines.fusion,
-        {},
-        [
-          { binding: 1, resource: { buffer: dgpu.varianceMaps[state.finished ?? variance] } },
-          { binding: 2, resource: { buffer: dgpu.varianceMaps[variance] } },
-          { binding: 3, resource: motion.fusedOlder.createView() },
-          { binding: 4, resource: motion.fusedNewer.createView() },
-        ],
-        width,
-        height,
+      const width = dgpu.size[0],
+        height = dgpu.size[1]
+      const fusedOlder = motion?.views.fusedOlder,
+        fusedNewer = motion?.views.fusedNewer
+      if (variance === undefined || !fusedOlder || !fusedNewer) return undefined
+      passes.bind(
+        dgpu.varianceBindings[state.finished ?? variance],
+        dgpu.varianceBindings[variance],
+        fusedOlder,
+        fusedNewer,
       )
-      return [motion.fusedOlder, motion.fusedNewer] as const
+      passes.run(pipelines.fusion, width, height)
+      pair[0] = fusedOlder
+      pair[1] = fusedNewer
+      return pair
     }
   }
 }
 
-/** The temporal stage: the motion from the last denoised image to `newer`, then the blend of the warped history into `newer`, patch by patch, into `final`. */
+/** The two views the motion is estimated on, written by `motionImages` for the image that reads them. */
+const PAIR: [GPUTextureView | undefined, GPUTextureView | undefined] = [undefined, undefined]
+
+/** The temporal stage: the motion from the last denoised image (the frame `older`) to the frame `newer`, then the blend of the warped
+ *  history into `newer`, patch by patch, into the frame `final`. */
 function encodeTemporal(
   input: DenoiseImage,
   passes: DenoisePasses,
-  older: GPUTexture,
-  newer: GPUTexture,
-  final: GPUTexture,
+  older: number,
+  newer: number,
+  final: number,
   variance: 0 | 1 | undefined,
 ): DenoiseViews | undefined {
   const { dgpu, settings, pipelines } = input
   const motion = dgpu.motion
   if (!motion) return undefined
-  const images = motionImages(input, passes, older, newer, variance)
-  if (!images) return undefined
-  const context: MotionContext = { passes, pipelines, dgpu, motion, settings }
-  fillPyramid(context, motion.older, images[0])
-  fillPyramid(context, motion.newer, images[1])
-  const { kappa, eta, alpha } = blendingFactors(settings)
+  const sources = motionImages(input, passes, older, newer, variance)
+  if (!sources) return undefined
+  const context = contextOf(passes, pipelines, dgpu, motion, settings)
+  fillPyramid(context, motion.views.older, sources[0])
+  fillPyramid(context, motion.views.newer, sources[1])
+  const { kappa, eta, alpha } = blendingFactors(settings, FACTORS)
   const cutoff = Math.max(1, settings.pathTracingTemporalDenoiserDeltaEHighFrequency)
   const patchCount = settings.pathTracingTemporalDenoiserPatchCount
-  const [width, height] = dgpu.size
-  const at = levelView(motion.offsets, 0)
-  const olderView = older.createView()
-  const newerView = newer.createView()
-  const rejectView = motion.reject.createView()
+  const width = dgpu.size[0],
+    height = dgpu.size[1]
+  const at = motion.views.offsets[0]!
+  const olderView = dgpu.frameViews[older]!
+  const newerView = dgpu.frameViews[newer]!
+  const rejectView = motion.views.reject
   let from = newerView
   for (let patchId = 0; patchId < patchCount; patchId++) {
     estimateMotion(context, patchId)
-    passes.run(
-      pipelines.reject,
-      { cutoff },
-      [
-        { binding: 1, resource: at },
-        { binding: 2, resource: olderView },
-        { binding: 3, resource: newerView },
-        { binding: 4, resource: rejectView },
-      ],
-      width,
-      height,
-    )
+    passes.params.cutoff = cutoff
+    passes.bind(at, olderView, newerView, rejectView)
+    passes.run(pipelines.reject, width, height)
     const last = patchId + 1 === patchCount
-    const into = (last ? final : motion.sums[patchId % 2]!).createView()
-    passes.run(
-      pipelines.resolve,
-      { patchId, patchCount, kappa, eta, alpha, cutoff },
-      [
-        { binding: 1, resource: at },
-        { binding: 2, resource: olderView },
-        { binding: 3, resource: from },
-        { binding: 4, resource: rejectView },
-        { binding: 5, resource: newerView },
-        { binding: 6, resource: into },
-      ],
-      width,
-      height,
-    )
+    const into = last ? dgpu.frameViews[final]! : motion.views.sums[patchId % 2]!
+    const { params } = passes
+    params.patchId = patchId
+    params.patchCount = patchCount
+    params.kappa = kappa
+    params.eta = eta
+    params.alpha = alpha
+    params.cutoff = cutoff
+    passes.bind(at, olderView, from, rejectView, newerView, into)
+    passes.run(pipelines.resolve, width, height)
     from = into
   }
-  return { motion: at, history: olderView }
+  const { views } = input.state
+  views.motion = at
+  views.history = olderView
+  return views
+}
+
+/** The temporal stage's blending factors, rewritten by each image that runs it. */
+const FACTORS = { kappa: 0, eta: 0, alpha: 0 }
+
+/** What the motion estimate of an image runs with, rewritten by each. */
+const CONTEXT = {} as { -readonly [K in keyof MotionContext]: MotionContext[K] }
+function contextOf(
+  passes: DenoisePasses,
+  pipelines: DenoisePipelines,
+  dgpu: DenoiseGpu,
+  motion: DenoiseMotion,
+  settings: PathTracingSettings,
+): MotionContext {
+  CONTEXT.passes = passes
+  CONTEXT.pipelines = pipelines
+  CONTEXT.dgpu = dgpu
+  CONTEXT.motion = motion
+  CONTEXT.settings = settings
+  return CONTEXT
 }
 
 /** The first of the three frames below `count` that is neither the last shown nor `taken`, none where none is. */
@@ -314,51 +347,51 @@ export function encodeDenoise(
   const { device, encoder, dgpu, state, settings, frame, gpu, image } = input
   const images = gpu.images[image]
   const frames = dgpu.frames
-  if (!frame.stages.includes('denoiserPrepass'))
-    return { denoised: false, views: undefined, shown: lastShown(state, frames) }
+  const { outcome } = state
+  if (!frame.stages.includes('denoiserPrepass')) return undenoised(state, frames)
   const target = freeFrame(state.last, -1, frames.length)!
   const final = freeFrame(state.last, target, frames.length)
   const spatial = settings.pathTracingSpatialDenoiser
   if (frame.denoise && !spatial)
-    encoder.copyTextureToTexture(
-      { texture: images.radiance },
-      { texture: frames[target]! },
-      dgpu.size,
-    )
-  const passes = new DenoisePasses(device, encoder, dgpu, input.exposure)
+    encoder.copyTextureToTexture(images.radianceCopy, dgpu.frameCopies[target]!, dgpu.size)
+  const passes = (state.passes ??= new DenoisePasses())
+  passes.reset(device, encoder, dgpu, input.exposure)
   const variance = encodePrepass(input, passes)
   let views: DenoiseViews | undefined
   let shown = target
   if (frame.denoise) {
     if (spatial)
-      encodeSpatial(
-        input,
-        passes,
-        frames[target]!,
-        variance !== undefined && wantsVarianceTexture(settings),
-      )
-    const older = state.last === undefined ? undefined : frames[state.last]
-    if (frame.stages.includes('temporalDenoiser') && older && final !== undefined) {
-      views = encodeTemporal(input, passes, older, frames[target]!, frames[final]!, variance)
+      encodeSpatial(input, passes, target, variance !== undefined && wantsVarianceTexture(settings))
+    const older = state.last
+    if (frame.stages.includes('temporalDenoiser') && older !== undefined && final !== undefined) {
+      views = encodeTemporal(input, passes, older, target, final, variance)
       if (views) shown = final
     }
   }
   passes.finish()
-  if (!frame.denoise) return { denoised: false, views: undefined, shown: lastShown(state, frames) }
-  const history = dgpu.history
+  if (!frame.denoise) return undenoised(state, frames)
+  const history = dgpu.historyCopies
   if (history) {
-    encoder.copyTextureToTexture(
-      { texture: images.radiance },
-      { texture: history.radiance },
-      dgpu.size,
-    )
-    encoder.copyTextureToTexture({ texture: images.albedo }, { texture: history.albedo }, dgpu.size)
-    encoder.copyTextureToTexture({ texture: images.normal }, { texture: history.normal }, dgpu.size)
+    encoder.copyTextureToTexture(images.radianceCopy, history.radiance, dgpu.size)
+    encoder.copyTextureToTexture(images.albedoCopy, history.albedo, dgpu.size)
+    encoder.copyTextureToTexture(images.normalCopy, history.normal, dgpu.size)
   }
   state.last = shown
   if (wantsVarianceMap(settings)) {
     state.finished = state.working ?? state.finished
     state.working = undefined
   }
-  return { denoised: true, views, shown: frames[shown] }
+  outcome.denoised = true
+  outcome.views = views
+  outcome.shown = frames[shown]
+  return outcome
+}
+
+/** The outcome of an image the denoiser made no denoised image of: the last one shown. */
+function undenoised(state: DenoiseState, frames: readonly GPUTexture[]) {
+  const { outcome } = state
+  outcome.denoised = false
+  outcome.views = undefined
+  outcome.shown = lastShown(state, frames)
+  return outcome
 }

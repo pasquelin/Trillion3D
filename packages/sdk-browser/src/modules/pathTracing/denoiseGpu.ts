@@ -1,5 +1,11 @@
 import { DN_FINGERPRINT_BYTES } from './denoiseResolveWgsl.ts'
 import { DN_MIPS, DN_SLICES, denoiseMips } from './denoiseParams.ts'
+import {
+  arrayLevelView,
+  arrayView,
+  layerLevelView,
+  levelView,
+} from '../../gpu/core/textureViews.ts'
 
 const F32 = 'rgba32float' as const
 const H16 = 'rgba16float' as const
@@ -61,6 +67,62 @@ export interface DenoiseMotion {
   readonly sums: readonly GPUTexture[]
   readonly fusedOlder: GPUTexture | undefined
   readonly fusedNewer: GPUTexture | undefined
+  /** The views the passes bind, made with the textures: each level of the pyramids and of the motion, the distances whole, by level
+   *  and by layer and level, and the textures read or written whole. */
+  readonly views: {
+    readonly offsets: readonly GPUTextureView[]
+    readonly merged: readonly GPUTextureView[]
+    readonly own: readonly GPUTextureView[]
+    readonly older: readonly GPUTextureView[]
+    readonly newer: readonly GPUTextureView[]
+    readonly blur: readonly GPUTextureView[]
+    readonly olderWhole: GPUTextureView
+    readonly newerWhole: GPUTextureView
+    readonly distances: GPUTextureView
+    readonly distanceLevels: readonly GPUTextureView[]
+    /** By layer, then by level. */
+    readonly distanceLayers: readonly (readonly GPUTextureView[])[]
+    readonly reject: GPUTextureView
+    readonly sums: readonly GPUTextureView[]
+    readonly fusedOlder: GPUTextureView | undefined
+    readonly fusedNewer: GPUTextureView | undefined
+  }
+}
+
+/** `motion` with its views (`motionViews`). */
+const withViews = (motion: Omit<DenoiseMotion, 'views'>): DenoiseMotion => ({
+  ...motion,
+  views: motionViews(motion),
+})
+
+/** Each level of `texture`, alone. */
+const levelsOf = (texture: GPUTexture) =>
+  Array.from({ length: texture.mipLevelCount }, (_, level) => levelView(texture, level))
+
+/** The views of the motion's textures (`DenoiseMotion.views`). */
+function motionViews(motion: Omit<DenoiseMotion, 'views'>): DenoiseMotion['views'] {
+  const mips = motion.distances.mipLevelCount
+  return {
+    offsets: levelsOf(motion.offsets),
+    merged: levelsOf(motion.merged),
+    own: levelsOf(motion.own),
+    older: levelsOf(motion.older),
+    newer: levelsOf(motion.newer),
+    blur: levelsOf(motion.blur),
+    olderWhole: motion.older.createView(),
+    newerWhole: motion.newer.createView(),
+    distances: arrayView(motion.distances),
+    distanceLevels: Array.from({ length: mips }, (_, level) =>
+      arrayLevelView(motion.distances, level),
+    ),
+    distanceLayers: Array.from({ length: DN_SLICES }, (_, layer) =>
+      Array.from({ length: mips }, (_, level) => layerLevelView(motion.distances, layer, level)),
+    ),
+    reject: motion.reject.createView(),
+    sums: motion.sums.map((sum) => sum.createView()),
+    fusedOlder: motion.fusedOlder?.createView(),
+    fusedNewer: motion.fusedNewer?.createView(),
+  }
 }
 
 /** The resources of the denoiser of a view of `size`, made for `needs`, remade where either moves. */
@@ -77,6 +139,25 @@ export class DenoiseGpu {
   /** A texture of zeros, for the motion before there is one. */
   readonly empty: GPUTexture
   readonly history: { radiance: GPUTexture; albedo: GPUTexture; normal: GPUTexture } | undefined
+  /** The views the passes bind, made with the textures: the variance, the scratch, each denoised image, the zeros and the history,
+   *  and a binding of each variance map. */
+  readonly varianceView: GPUTextureView
+  readonly scratchView: GPUTextureView
+  readonly frameViews: readonly GPUTextureView[]
+  readonly emptyView: GPUTextureView
+  readonly historyViews:
+    | { radiance: GPUTextureView; albedo: GPUTextureView; normal: GPUTextureView }
+    | undefined
+  readonly varianceBindings: readonly [GPUBufferBinding, GPUBufferBinding]
+  /** The denoised images and the history as a copy names them. */
+  readonly frameCopies: readonly GPUTexelCopyTextureInfo[]
+  readonly historyCopies:
+    | {
+        radiance: GPUTexelCopyTextureInfo
+        albedo: GPUTexelCopyTextureInfo
+        normal: GPUTexelCopyTextureInfo
+      }
+    | undefined
   readonly motion: DenoiseMotion | undefined
   readonly params: GPUBuffer
   /** The view of the motion's drawing: its size, origin and exposure. */
@@ -143,6 +224,22 @@ export class DenoiseGpu {
           normal: texture('last normal', H16),
         }
       : undefined
+    this.varianceView = this.varianceTexture.createView()
+    this.scratchView = this.scratch.createView()
+    this.frameViews = this.frames.map((frame) => frame.createView())
+    this.emptyView = this.empty.createView()
+    this.historyViews = this.history && {
+      radiance: this.history.radiance.createView(),
+      albedo: this.history.albedo.createView(),
+      normal: this.history.normal.createView(),
+    }
+    this.varianceBindings = [{ buffer: this.varianceMaps[0] }, { buffer: this.varianceMaps[1] }]
+    this.frameCopies = this.frames.map((frame) => ({ texture: frame }))
+    this.historyCopies = this.history && {
+      radiance: { texture: this.history.radiance },
+      albedo: { texture: this.history.albedo },
+      normal: { texture: this.history.normal },
+    }
     this.view = buffer('views', 32, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST)
     const mips = denoiseMips(size)
     this.slotBytes = slotBytesOf(device)
@@ -155,7 +252,7 @@ export class DenoiseGpu {
       GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     )
     this.motion = motionOn
-      ? {
+      ? withViews({
           offsets: texture('motion', F32, mips),
           merged: texture('merged motion', F32, mips),
           own: texture('own motion', F32, mips),
@@ -169,7 +266,7 @@ export class DenoiseGpu {
           ),
           fusedOlder: needs.fusion ? texture('fused older', F32) : undefined,
           fusedNewer: needs.fusion ? texture('fused newer', F32) : undefined,
-        }
+        })
       : undefined
   }
 
