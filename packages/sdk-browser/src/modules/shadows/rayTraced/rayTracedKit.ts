@@ -1,6 +1,10 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
-import { dagReadLayoutEntries, dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import {
+  dagReadLayoutEntries,
+  dagReadGroupEntries,
+  type DagReadTables,
+} from '../../../geometry/dag/shader/bindings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
@@ -14,7 +18,7 @@ import { perViewRuns } from '../../../gpu/core/encoderUniforms.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { arrayView } from '../../../gpu/core/textureViews.ts'
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
-import { groupFor } from '../../../gpu/bind/cachedGroup.ts'
+import { groupFor, type GroupCache } from '../../../gpu/bind/cachedGroup.ts'
 import { reflectionGroup, reflectionLightView } from '../../../lighting/rays/view/group.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
@@ -66,6 +70,29 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
     usage: GPUTextureUsage.STORAGE_BINDING,
   })
   const words = new ArrayBuffer(PARAM_WORDS * 4)
+  /** What a run's group binds, refilled at each run: the group's entries are read from it when it is made again, and the
+   *  resources it was made with are compared through `deps`. */
+  const bound = {
+    params: undefined as unknown as GPUBuffer,
+    normals: undefined as unknown as GPUTextureView,
+    flags: undefined as unknown as GPUTextureView,
+    output: undefined as unknown as GPUTextureView,
+    lights: undefined as unknown as GPUBuffer,
+    hits: undefined as unknown as GPUTextureView,
+    subsurface: undefined as unknown as GPUTextureView,
+    tables: undefined as unknown as DagReadTables,
+    deps: [] as unknown[],
+  }
+  const entries = (): GPUBindGroupEntry[] => [
+    { binding: B.params, resource: { buffer: bound.params } },
+    { binding: B.normals, resource: bound.normals },
+    { binding: B.flags, resource: bound.flags },
+    { binding: B.mask, resource: bound.output },
+    { binding: B.lights, resource: { buffer: bound.lights } },
+    { binding: B.hits, resource: bound.hits },
+    { binding: B.subsurface, resource: bound.subsurface },
+    ...dagReadGroupEntries(bound.tables),
+  ]
   /** The stage of each set of graph masks the rays cut by (the programs `maskHold.use` returns), started once: two sessions of a device with different sets each find their own, none is started again at every call. No frame waits for a candidate: the one the image binds is asked by `get`. */
   const stageOf = sceneMaskStageOf(
     device,
@@ -84,8 +111,17 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
     ints: new Uint32Array(words),
     floats: new Float32Array(words),
     stageOf,
+    bound,
+    entries,
   }
 })
+
+/** The kernel's pass, the same at every run. */
+const PASS: GPUComputePassDescriptor = { label: 'vsm.rayTracedShadow' }
+
+/** The name of the group of the run of uniform `index`, made once an index. */
+const runNames: string[] = []
+const runName = (index: number) => (runNames[index] ??= `run${index}`)
 
 /** The uniforms and the bind groups of the runs of an encode, a pair a view: the groups kept while what they bind is the same, the dependencies the view's, so the views of a device neither overwrite each other's uniforms nor evict each other's groups. */
 const runsOf = perViewRuns('Trillion3D ray traced shadow params', PARAM_WORDS * 4)
@@ -102,6 +138,16 @@ export function releaseRayTracedGroups(gpu: { viewKey?: object }) {
   runsOf.release(viewKey(gpu))
 }
 
+/** A run of the kernel (`runRayTracedShadow`): the light, its rays a pixel, the layers it writes and its window. */
+export interface RayTracedJob {
+  readonly rank: number
+  readonly samples: number
+  readonly output: GPUTextureView
+  readonly hits?: GPUTextureView | undefined
+  readonly layerBase?: number
+  readonly rect?: SelfShadowRect | undefined
+}
+
 /**
  * THE RAY TRACED SHADOW KERNEL (`rayTracedWgsl.ts`) run for the light of rank `job.rank`, `job.samples` rays a pixel, into layer `job.layerBase` of `job.output` (a storage
  * array of `r32float`), over `job.rect` (the drawn image by default), the rays cast through the scene's triangles of this image
@@ -114,14 +160,7 @@ export function runRayTracedShadow(
   encoder: GPUCommandEncoder,
   settings: ShadowValues,
   rays: SceneRays,
-  job: {
-    rank: number
-    samples: number
-    output: GPUTextureView
-    hits?: GPUTextureView
-    layerBase?: number
-    rect?: SelfShadowRect
-  },
+  job: RayTracedJob,
   views: readonly GPUTextureView[],
 ) {
   const { device } = rt.gpu
@@ -138,73 +177,22 @@ export function runRayTracedShadow(
   if (!pipeline) return false
   // Stamped only once the pipeline exists: a view that never got one has nothing to let go.
   tracedAt.set(viewKey(rt.gpu), rt.run.frame)
-  const [width, height] = rt.gpu.targetSize
-  const [x0, y0, x1, y1] = job.rect ?? [0, 0, width, height]
-  const { ints: words, floats } = kit
-  words.set([width, height, 0, job.layerBase ?? 0], 0)
-  words.set([x0, y0, x1, y1], 4)
-  floats.set(
-    [
-      Math.max(settings.rayTracedShadowsNormalBias, LEAST_BIAS_CM) * CM,
-      settings.rayTracedShadowsAvoidSelfIntersectionTraceDistance * CM,
-      LEAST_BIAS_CM * CM,
-      0,
-    ],
-    8,
-  )
-  words.set(
-    [
-      noiseFrame(rt),
-      settings.rayTracedShadowsTwoSidedGeometry ? 1 : 0,
-      settings.rayTracedShadowsAcceptFirstHit ? 1 : 0,
-      job.hits ? 1 : 0,
-    ],
-    12,
-  )
-  floats.set([job.rank, job.samples, 0, 0], LIGHT_AT)
-  floats.set(
-    [
-      settings.rayTracedShadowsLODTransitionStart * CM,
-      settings.rayTracedShadowsLODTransitionEnd * CM,
-      settings.rayTracedShadowsDirectionalLightTraceDistance * CM,
-      0,
-    ],
-    LOD_AT,
-  )
+  writeRunWords(kit, rt, settings, job)
   const { uniforms, groups: cache } = runsOf.of(viewKey(rt.gpu), device)
   const params = uniforms.next(device, encoder)
   device.queue.writeBuffer(params.buffer, 0, kit.words)
-  const { nodes, frames, worlds, tree } = rays.views
-  const group = groupFor(
+  const group = runGroup(
+    kit,
     device,
     cache,
-    `run${params.index}`,
-    kit.layout,
-    [
-      params.buffer,
-      views[1],
-      views[3],
-      job.output,
-      lightBuffer,
-      job.hits ?? kit.idle,
-      surfaces.subsurfaceView,
-      nodes,
-      frames,
-      worlds,
-      tree,
-    ],
-    () => [
-      { binding: B.params, resource: { buffer: params.buffer } },
-      { binding: B.normals, resource: views[1]! },
-      { binding: B.flags, resource: views[3]! },
-      { binding: B.mask, resource: job.output },
-      { binding: B.lights, resource: { buffer: lightBuffer } },
-      { binding: B.hits, resource: job.hits ?? kit.idle },
-      { binding: B.subsurface, resource: surfaces.subsurfaceView },
-      ...dagReadGroupEntries(rays.views),
-    ],
+    params,
+    job,
+    views,
+    lightBuffer,
+    surfaces.subsurfaceView,
+    rays.views,
   )
-  const pass = encoder.beginComputePass({ label: 'vsm.rayTracedShadow' })
+  const pass = encoder.beginComputePass(PASS)
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, group)
   pass.setBindGroup(1, reflectionGroup(rt.gpu.reflection, hiz, lightView, skyLightReadOf(rt)))
@@ -212,7 +200,80 @@ export function runRayTracedShadow(
     RAY_TRACED_SCENE.group,
     kit.sceneGroup(kit.scene, rays.sceneTrace, RAY_TRACED_SCENE.first),
   )
-  pass.dispatchWorkgroups(ceilDiv(x1 - x0, RAY_TRACED_GROUP), ceilDiv(y1 - y0, RAY_TRACED_GROUP), 1)
+  // The window as the run's words hold it.
+  const { ints } = kit
+  pass.dispatchWorkgroups(
+    ceilDiv(ints[6]! - ints[4]!, RAY_TRACED_GROUP),
+    ceilDiv(ints[7]! - ints[5]!, RAY_TRACED_GROUP),
+    1,
+  )
   pass.end()
   return true
+}
+
+/** The words of a run written into the kit's (`kit.ints`, `kit.floats`), word by word: the image's size and the job's layer, its window
+ *  (`job.rect`, the drawn image by default), the biases, the noise and the switches, the light and its samples, the LOD's distances.
+ *  The window is read back by the dispatch. */
+function writeRunWords(
+  kit: ReturnType<typeof kitOf>,
+  rt: WebgpuPagesRuntime,
+  settings: ShadowValues,
+  job: RayTracedJob,
+) {
+  const { ints: words, floats } = kit
+  const [width, height] = rt.gpu.targetSize
+  const { rect } = job
+  words[0] = width
+  words[1] = height
+  words[2] = 0
+  words[3] = job.layerBase ?? 0
+  words[4] = rect ? rect[0] : 0
+  words[5] = rect ? rect[1] : 0
+  words[6] = rect ? rect[2] : width
+  words[7] = rect ? rect[3] : height
+  floats[8] = Math.max(settings.rayTracedShadowsNormalBias, LEAST_BIAS_CM) * CM
+  floats[9] = settings.rayTracedShadowsAvoidSelfIntersectionTraceDistance * CM
+  floats[10] = LEAST_BIAS_CM * CM
+  floats[11] = 0
+  words[12] = noiseFrame(rt)
+  words[13] = settings.rayTracedShadowsTwoSidedGeometry ? 1 : 0
+  words[14] = settings.rayTracedShadowsAcceptFirstHit ? 1 : 0
+  words[15] = job.hits ? 1 : 0
+  floats[LIGHT_AT] = job.rank
+  floats[LIGHT_AT + 1] = job.samples
+  floats[LIGHT_AT + 2] = 0
+  floats[LIGHT_AT + 3] = 0
+  floats[LOD_AT] = settings.rayTracedShadowsLODTransitionStart * CM
+  floats[LOD_AT + 1] = settings.rayTracedShadowsLODTransitionEnd * CM
+  floats[LOD_AT + 2] = settings.rayTracedShadowsDirectionalLightTraceDistance * CM
+  floats[LOD_AT + 3] = 0
+}
+
+/** The group 0 of a run over uniform `params`: kept while what it binds is the same (`groupFor`), the kit's `bound` refilled to compare
+ *  and to make it from. */
+function runGroup(
+  kit: ReturnType<typeof kitOf>,
+  device: GPUDevice,
+  cache: GroupCache,
+  params: { buffer: GPUBuffer; index: number },
+  job: RayTracedJob,
+  views: readonly GPUTextureView[],
+  lights: GPUBuffer,
+  subsurface: GPUTextureView,
+  tables: DagReadTables,
+) {
+  const { bound } = kit
+  bound.params = params.buffer
+  bound.normals = views[1]!
+  bound.flags = views[3]!
+  bound.output = job.output
+  bound.lights = lights
+  bound.hits = job.hits ?? kit.idle
+  bound.subsurface = subsurface
+  bound.tables = tables
+  const { deps } = bound
+  deps.length = 0
+  deps.push(bound.params, bound.normals, bound.flags, bound.output, lights, bound.hits, subsurface)
+  deps.push(tables.nodes, tables.frames, tables.worlds, tables.tree)
+  return groupFor(device, cache, runName(params.index), kit.layout, deps, kit.entries)
 }
