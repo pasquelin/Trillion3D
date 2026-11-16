@@ -10,6 +10,14 @@ import type { HairNodes } from './compactionPass.ts'
 import type { HairTiles } from './tilesPass.ts'
 import { HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
 import { OVER_ALPHA_KEPT } from '../../materials/surface/materialBlending.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
+
+/** The lit image the strands are laid on, and the composition's pass: written in place by each image. */
+const compositionTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
+const COMPOSITION: GPURenderPassDescriptor = frameRecord({
+  label: `${HAIR_STRANDS_PASS_PREFIX}composition`,
+  colorAttachments: [compositionTarget],
+})
 
 /** The strands' own group of the composition: the image block, the tiles, the descriptors, the coverage, the light, the
  *  count of samples and the nearest strand's depth. */
@@ -134,10 +142,8 @@ export function encodeHairComposition(
   target: GPUTextureView,
   size: readonly [number, number],
 ) {
-  const pass = encoder.beginRenderPass({
-    label: `${HAIR_STRANDS_PASS_PREFIX}composition`,
-    colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
-  })
+  compositionTarget.view = target
+  const pass = encoder.beginRenderPass(COMPOSITION)
   pass.setViewport(0, 0, size[0], size[1], 0, 1)
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, fogGroup)

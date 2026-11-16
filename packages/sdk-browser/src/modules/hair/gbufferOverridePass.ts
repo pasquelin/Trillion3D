@@ -15,6 +15,8 @@ import { HAIR_ALL_TILES_DISPATCH, HAIR_ALL_TILES_DRAW } from './visibilityMath.t
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 const LABEL = `${HAIR_STRANDS_PASS_PREFIX}g-buffer override`
+/** The override's compute pass. */
+const COMPUTE_PASS: GPUComputePassDescriptor = { label: LABEL }
 
 /** The kernel that writes the strands into the surfaces, one for each way (`HAIR_GBUFFER_WRITE`). */
 const kernels = preparedPipelines(
@@ -147,7 +149,7 @@ export function encodeHairGbufferOverride(
   if (!pipeline || (full && (!depthDraw || !depth))) return
   const made = groupsOf(device, view, pipeline, full)
   const { tiles } = record.buffers
-  const compute = encoder.beginComputePass({ label: LABEL })
+  const compute = encoder.beginComputePass(COMPUTE_PASS)
   compute.setPipeline(pipeline)
   compute.setBindGroup(0, made.compute!)
   compute.dispatchWorkgroupsIndirect(tiles.dispatchArgs, HAIR_ALL_TILES_DISPATCH)

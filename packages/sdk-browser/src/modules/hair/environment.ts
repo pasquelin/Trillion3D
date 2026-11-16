@@ -5,6 +5,8 @@ import { startedComputeStages } from '../../gpu/core/computeStages.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { computeBufferEntry, sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { boundGroups } from '../../gpu/bind/boundGroups.ts'
+import type { HairNodes } from './compactionPass.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { litProbes } from '../../frame/prepare/lit.ts'
@@ -68,6 +70,8 @@ interface EnvironmentExtra {
   /** Whether the grid holds the static light of the volumetric lightmap (`encodeHairStaticLight`): the sky pass adds it to the sky light's. */
   staticLit: boolean
   readonly stages: Partial<Record<HairEnvironmentMode, ScreenProbeStage>>
+  /** The static light's groups (`staticLightBinds`). */
+  readonly staticBinds: ReturnType<typeof staticLightBinds>
 }
 
 /** The strands' environment light of a view, kept with it (`HairViewGpu.environment`). */
@@ -183,6 +187,7 @@ function makeEnvironment(
       ran: false,
       staticLit: false,
       stages: {},
+      staticBinds: staticLightBinds(),
     }),
   ).resources)
 }
@@ -276,6 +281,8 @@ function startedSkyKernel(device: GPUDevice, mode: HairEnvironmentMode) {
   )
   return {
     empty: device.createBindGroup({ layout: empty, entries: [] }),
+    /** The kernel's own pass. */
+    pass: { label } as GPUComputePassDescriptor,
     get ready() {
       return stages.ready
     },
@@ -314,9 +321,7 @@ export function encodeHairEnvironment(
   let kernel = byMode.get(env.mode)
   if (!kernel) byMode.set(env.mode, (kernel = startedSkyKernel(device, env.mode)))
   if (!kernel.ready) return
-  const pass = encoder.beginComputePass({
-    label: `${HAIR_STRANDS_PASS_PREFIX}environment ${env.mode} sky`,
-  })
+  const pass = encoder.beginComputePass(kernel.pass)
   pass.setPipeline(kernel.pipeline())
   pass.setBindGroup(0, kernel.empty)
   pass.setBindGroup(
@@ -363,6 +368,8 @@ function startedStaticKernel(device: GPUDevice) {
   )
   return {
     own,
+    /** The kernel's own pass. */
+    pass: { label } as GPUComputePassDescriptor,
     get ready() {
       return stages.ready
     },
@@ -389,36 +396,48 @@ export function encodeHairStaticLight(
   if (!kernel) staticKernels.set(device, (kernel = startedStaticKernel(device)))
   if (!kernel.ready) return
   const nodes = view.record.nodes
-  const G = HAIR_STATIC_GROUP
   const pipeline = kernel.pipeline()
-  const pass = encoder.beginComputePass({ label: `${HAIR_STRANDS_PASS_PREFIX}static light` })
+  const binds = env.staticBinds
+  const pass = encoder.beginComputePass(kernel.pass)
   pass.setPipeline(pipeline)
-  pass.setBindGroup(
-    0,
-    device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: lightmap.entries(HAIR_STATIC_LIGHTMAP_FIRST),
-    }),
-  )
-  pass.setBindGroup(
+  pass.setBindGroup(0, binds.lightmap(device, pipeline, lightmap, undefined, undefined))
+  pass.setBindGroup(1, binds.own(device, pipeline, env, nodes, view.lut.view, uniform))
+  pass.dispatchWorkgroupsIndirect(nodes.nodeArgs, 0)
+  pass.end()
+  env.staticLit = true
+}
+
+/** The groups of the static light's kernel (`encodeHairStaticLight`), kept by the environment while what they name stays
+ *  (`boundGroups`): the lightmap's, and its own over the samples, the table, the parameters, the view block and the grid. */
+const staticLightBinds = () => ({
+  lightmap: boundGroups<{ entries(first: number): GPUBindGroupEntry[] }, undefined, undefined>(
     1,
+    (device, pipeline, lightmap) =>
+      device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: lightmap.entries(HAIR_STATIC_LIGHTMAP_FIRST),
+      }),
+  ),
+  own: boundGroups<
+    ReturnType<typeof allocateEnvironment>,
+    HairNodes,
+    GPUTextureView,
+    GPUBuffer
+  >(1, (device, _pipeline, env, nodes, lut, uniform) =>
     device.createBindGroup({
-      layout: kernel.own,
+      layout: staticKernels.get(device)!.own,
       entries: [
         ...sequentialEntries([
           { buffer: nodes.nodeCoord },
           { buffer: nodes.nodeData },
           { buffer: nodes.nodeCounter },
-          view.lut.view,
+          lut,
           hairLutSampler(device),
           { buffer: env.params },
         ]),
-        { binding: G.view, resource: { buffer: uniform } },
-        { binding: G.out, resource: env.grid },
+        { binding: HAIR_STATIC_GROUP.view, resource: { buffer: uniform } },
+        { binding: HAIR_STATIC_GROUP.out, resource: env.grid },
       ],
     }),
-  )
-  pass.dispatchWorkgroupsIndirect(nodes.nodeArgs, 0)
-  pass.end()
-  env.staticLit = true
-}
+  ),
+})

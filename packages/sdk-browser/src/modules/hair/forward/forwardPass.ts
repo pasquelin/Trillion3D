@@ -8,6 +8,7 @@ import { dispatchRows } from '../../../gpu/dispatch/grid.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from '../compactionPass.ts'
 import type { DrawnInstance } from '../ribbonBinds.ts'
+import type { HairInstance } from '../scene.ts'
 import { FORWARD_BIN_WGSL, FORWARD_DEPTH_GRID_WGSL } from './forwardBinWgsl.ts'
 import { FORWARD_CLEAR_WGSL } from './forwardClearWgsl.ts'
 import { FORWARD_PARAM_WORDS } from './forwardCommonWgsl.ts'
@@ -22,6 +23,8 @@ import {
 import { FORWARD_COLOR_FORMAT, forwardRasterWgsl } from './forwardRasterWgsl.ts'
 
 const label = (name: string) => `${HAIR_STRANDS_PASS_PREFIX}forward ${name}`
+/** The colour raster's own pass (`encodeForwardColor`). */
+const COLOR_PASS: GPUComputePassDescriptor = { label: label('colour raster') }
 const kernels = {
   cull: autoKernel(label('cull'), FORWARD_CULL_WGSL, 'forwardCull'),
   depthGrid: autoKernel(label('depth grid'), FORWARD_DEPTH_GRID_WGSL, 'forwardDepthGrid'),
@@ -240,17 +243,11 @@ export function clearForward(encoder: GPUCommandEncoder, f: ForwardResources) {
   encoder.clearBuffer(f.counters)
 }
 
-/** The instance whose curves the cull reads: its group's curves and their count. */
-export interface ForwardMember {
-  readonly drawn: DrawnInstance
-  readonly curves: GPUBuffer
-  readonly curveCount: number
-}
-
 /**
  * The visibility stage, in `pass`: the image's targets emptied, every control point of the drawn instances made a sample (the cull), the furthest opaque
  * depth of each tile of 32 pixels, the segments binned into the tiles, the lists of a tile gathered and ordered by depth, and the depth raster, which
- * writes the transmittance, the depth of the nearest strand and the coverage of each pixel.
+ * writes the transmittance, the depth of the nearest strand and the coverage of each pixel. The cull reads each member's group's curves, the
+ * member drawn by the instance of `drawn` at its place.
  */
 export function encodeForwardVisibility(
   device: GPUDevice,
@@ -258,7 +255,8 @@ export function encodeForwardVisibility(
   p: ForwardPipelines,
   f: ForwardResources,
   s: Sources,
-  members: readonly ForwardMember[],
+  members: readonly Pick<HairInstance, 'group'>[],
+  drawn: readonly DrawnInstance[],
   size: readonly [number, number],
 ) {
   const { binds, layout } = f
@@ -266,7 +264,8 @@ export function encodeForwardVisibility(
   pass.setBindGroup(0, binds.clear(device, p.clear, f, s, f.params))
   pass.dispatchWorkgroups(ceilDiv(size[0], 8), ceilDiv(size[1], 8))
   pass.setPipeline(p.cull)
-  for (const { drawn, curves, curveCount } of members) {
+  for (let at = 0; at < members.length; at++) {
+    const { curves, curveCount } = members[at]!.group
     let curveBinds = binds.cull.get(curves)
     if (!curveBinds)
       binds.cull.set(
@@ -284,7 +283,7 @@ export function encodeForwardVisibility(
           1,
         )),
       )
-    pass.setBindGroup(0, drawn.group(p.cull))
+    pass.setBindGroup(0, drawn[at]!.group(p.cull))
     pass.setBindGroup(1, curveBinds(device, p.cull, f, s, curves))
     dispatchRows(pass, ceilDiv(curveCount, FORWARD_THREADS))
   }
@@ -310,7 +309,7 @@ export function encodeForwardColor(
   f: ForwardResources,
   s: Sources,
 ) {
-  const pass = encoder.beginComputePass({ label: label('colour raster') })
+  const pass = encoder.beginComputePass(COLOR_PASS)
   pass.setPipeline(p.color)
   pass.setBindGroup(0, f.binds.color(device, p.color, f, s, f.params))
   pass.dispatchWorkgroups(f.layout.numRasterizers)

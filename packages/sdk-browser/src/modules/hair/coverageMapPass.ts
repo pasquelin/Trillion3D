@@ -10,6 +10,17 @@ import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import type { DrawnInstance } from './ribbonBinds.ts'
 import { SEGMENT_VERTICES } from './transmittanceWgsl.ts'
 import { HAIR_TILE_SIZE } from './visibilityMath.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
+
+/** The opaque depth the count is tested against, and the count's pass: written in place by each image. */
+const countDepth = { depthReadOnly: true } as GPURenderPassDepthStencilAttachment
+const COUNT_PASS: GPURenderPassDescriptor = frameRecord({
+  label: `${HAIR_STRANDS_PASS_PREFIX}coverage count`,
+  colorAttachments: [],
+  depthStencilAttachment: countDepth,
+})
+/** The mapping's pass. */
+const MAP_PASS: GPUComputePassDescriptor = { label: `${HAIR_STRANDS_PASS_PREFIX}coverage mapping` }
 
 const countModule = oncePerDevice((device) =>
   device.createShaderModule({ code: HAIR_COVERAGE_COUNT_WGSL }),
@@ -104,11 +115,8 @@ export function encodeCoverageMapping(
   const y0 = tiles[1] * HAIR_TILE_SIZE,
     y1 = Math.min(size[1], tiles[3] * HAIR_TILE_SIZE)
   encoder.clearBuffer(counts, y0 * size[0] * 8, (y1 - y0) * size[0] * 8)
-  const pass = encoder.beginRenderPass({
-    label: `${HAIR_STRANDS_PASS_PREFIX}coverage count`,
-    colorAttachments: [],
-    depthStencilAttachment: { view: frame.depthView, depthReadOnly: true },
-  })
+  countDepth.view = frame.depthView
+  const pass = encoder.beginRenderPass(COUNT_PASS)
   pass.setViewport(0, 0, size[0], size[1], 0, 1)
   pass.setScissorRect(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1])
   pass.setPipeline(pipelines.count)
@@ -121,7 +129,7 @@ export function encodeCoverageMapping(
     pass.draw(instance.pointCount * SEGMENT_VERTICES)
   }
   pass.end()
-  const map = encoder.beginComputePass({ label: `${HAIR_STRANDS_PASS_PREFIX}coverage mapping` })
+  const map = encoder.beginComputePass(MAP_PASS)
   map.setPipeline(pipelines.map)
   map.setBindGroup(
     0,
