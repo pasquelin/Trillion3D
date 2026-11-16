@@ -341,16 +341,18 @@ export const viewGroup = <G extends ViewGroup>(
 export const viewGpu = (rt: Pick<WebgpuPagesRuntime, 'gpu' | 'views'>, view: WebgpuView) =>
   viewGroup(rt, view, 'gpu')
 
-/** `release` run on every view of `rt`, each by its share of the GPU group (`viewGpu`): the one
- *  drawn, the main one and each drawn beside it — what a module's stop gives back of a session.
- *  Whether one of them held something. */
+/** `release` run once on every view of `rt`, each by its share of the GPU group (`viewGpu`): the
+ *  one drawn, by the runtime's own share, then the main one and each drawn beside it, by theirs
+ *  where they are not the one drawn — what a module's stop gives back of a session. Whether one of
+ *  them held something. */
 export function releaseEveryView(
   rt: Pick<WebgpuPagesRuntime, 'gpu' | 'views'>,
   release: (gpu: { viewKey?: object }) => boolean,
 ) {
+  const { active, main, persistent } = rt.views
   let held = release(rt.gpu)
-  held = release(viewGpu(rt, rt.views.main)) || held
-  for (const view of rt.views.persistent) held = release(viewGpu(rt, view)) || held
+  if (main !== active) held = release(main.gpu) || held
+  for (const view of persistent) if (view !== active) held = release(view.gpu) || held
   return held
 }
 
