@@ -47,7 +47,6 @@ test('a copy whose pages never land is swapped in coarse `WARMUP_FRAMES` frames 
   const led = await pageFrames(world, () => [model, copy], draws, SLOWLY)
   handedOn(led, model, copy, 'never whole')
   const drawnAt = led.findIndex(({ live }) => live?.[0] === copy) + 1
-  // Five frames, as Unreal warms an HLOD (`wp.Runtime.HLOD.WarmupNumFrames`).
   assert.equal(drawnAt - joined, 5, 'swapped once warmed')
   assert.equal(draws(copy), 'part', 'drawn coarse')
   assert.deepEqual(world.said.refused, [], 'nothing refused')

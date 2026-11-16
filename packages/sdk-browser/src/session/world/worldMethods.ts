@@ -94,8 +94,7 @@ export function worldMethods(parts: WorldParts) {
 }
 
 /** The world's frames as its page asks them: its hooks, a frame asked of its loop or drawn at once,
- *  and its canvas's size. A headless world (`worldParts`) has no loop: its `render()` is its tick,
- * as Unreal's test world is ticked by hand, its controller
+ *  and its canvas's size. A headless world (`worldParts`) has no loop: its `render()` is its tick, its controller
  *  stepped as a loop steps it — never where its page leads it (`HeadlessParts.steps`) —, then its
  *  clips and hooks, drawing nothing. */
 function worldLoop(parts: WorldParts) {

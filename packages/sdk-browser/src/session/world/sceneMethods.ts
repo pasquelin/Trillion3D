@@ -126,8 +126,7 @@ const surfaceQueries = (
   foliageRuns: () => boolean,
 ) => ({
   /**
-   * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once — as
-   * the reference's line trace against complex collision, which a foliage brush places by —: each
+   * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once: each
    * model shown whose surface was read (`await model.surface()`), either face, the helper marks
    * passed by unless asked, and what the physics holds no body of (a placement whose `collision`
    * is false — a model's instances, which hold none, are met all the same —, a node set to collide
@@ -150,9 +149,7 @@ const surfaceQueries = (
     return surfaces.arrived ? surfaces.get()!.raycastNow(runtime.models, query) : null
   },
   /**
-   * The first triangle a world box meets of the surfaces the scene's models hold, at once — as
-   * the reference's `OverlapBlockingTestByChannel` against complex collision, which a foliage
-   * type's collision with the world tests —: each model as `raycastNow` tests it, its surface
+   * The first triangle a world box meets of the surfaces the scene's models hold, at once: each model as `raycastNow` tests it, its surface
    * read first; `null` for none. First in the walk, not in rank: of several copies the box meets,
    * the one named is the first the walk of their boxes reaches.
    * @param box - Its `center`, `halfExtents` and `rotation` (a quaternion, made unit; none, the

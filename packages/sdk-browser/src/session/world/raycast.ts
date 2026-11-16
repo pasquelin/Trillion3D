@@ -56,7 +56,7 @@ export interface RaycastOptions {
   lineThreshold?: number
   /** How near a line the ray must pass to hit it, in CSS pixels of the view it is cast through —
    *  the world's camera over its canvas or its rectangle (`world.viewport`) —, the same on the
-   *  screen at every distance, as Unreal reads its hit proxies around the pointer: a line, a lamp
+   *  screen at every distance: a line, a lamp
    *  body's outline, taken a few pixels off. Added to `lineThreshold`, a number of 0 or more
    *  (`INVALID_RAYCAST_REACH` otherwise); a guide's own pixels (`guides`). @defaultValue 0 */
   linePixels?: number
@@ -88,7 +88,7 @@ const drawn: ViewRect = { x: 0, y: 0, width: 0, height: 0 }
  * the point is read in that rectangle and the picture is that view's, as three.js's
  * `TransformControls` reads its viewport: four views on one canvas each cast their own rays. A
  * camera that keeps its own shape (`Camera.constrainAspectRatio`) is read in its picture, inside
- * the black bars (`drawnRect`), as Unreal deprojects in its constrained view rectangle.
+ * the black bars (`drawnRect`).
  */
 export function canvasRay(
   camera: Camera,

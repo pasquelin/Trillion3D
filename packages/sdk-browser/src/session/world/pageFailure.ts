@@ -5,7 +5,7 @@ import type { LoadedModel } from './models/loadedModel.ts'
  * What `world.awaitPages` rejects with when a page its view reads cannot arrive — read past its
  * tries (`../../geometry/streaming/failures.ts`), its request given up once it brought nothing for
  * the loader's wait (`../../geometry/cluster/activityWatch.ts`) —: the read's failure, named by the
- * model whose page it is, as Unreal's streaming names the package a request failed for. A page is
+ * model whose page it is. A page is
  * a model's when it lies in the folder the model's files are read against (`ModelRecord.base`), the
  * deepest such folder among `models`. Any other error, and a page of no model, as it came.
  */

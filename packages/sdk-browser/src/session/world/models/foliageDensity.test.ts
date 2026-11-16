@@ -1,8 +1,8 @@
-// The foliage's quality group (the reference's `sg.FoliageQuality`): its levels write the share of
+// The foliage's quality group: its levels write the share of
 // the copies that scale with the density drawn and the grass's density (`foliage.DensityScale`,
 // `grass.DensityScale`: 0, 0.4, 0.8, then 1), the benchmark reading its own row; a model's instances
 // that scale with it draw copy `i` only where its random number is not
-// above the density of their world, as the reference's cluster build keeps an instance, a new
+// above the density of their world, a new
 // density writing those copies again and nothing else (`copyDensity.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -34,7 +34,7 @@ function copies(settings = createWorldSettings()) {
   return { grass, models, rows, told, drawn, settings }
 }
 
-test('the foliage levels write its two densities as the reference rows, and the page’s holds', () => {
+test('the foliage levels write its two densities by level, and the page’s holds', () => {
   const { settings, quality: q } = quality()
   const rows = { smooth: 0, balanced: 0.4, fine: 0.8, max: 1, cinematic: 1 }
   for (const [preset, scale] of Object.entries(rows)) {
@@ -98,7 +98,7 @@ test('a query reads the density of copies never placed and follows none: destroy
   assert.deepEqual(told, [], 'no density followed it')
 })
 
-test('the benchmark gives the foliage the reference’s graphics row, 18 42 115', () => {
+test('the benchmark gives the foliage its graphics row, 18 42 115', () => {
   const result = { cpuIndex: null, cpuSteps: [], gpuSteps: [], workScale: 1, gpuWorkScale: 1 }
   const at = (gpu: number) =>
     resultLevels({ ...result, gpuIndex: gpu, gpuMultiplier: 1 })!.groups.foliage
@@ -131,7 +131,7 @@ test('copies that scale with the density draw those it keeps; a new density writ
   density(0)
   assert.deepEqual(told.at(-1), [0, 7], 'every copy that may be drawn written again')
   models.pose(grass, true)
-  assert.deepEqual(drawn(), Array(8).fill(0), 'none at 0, as the reference builds none')
+  assert.deepEqual(drawn(), Array(8).fill(0), 'none at 0')
   // A seed whose first number is 0: that copy too is drawn at no density. Its row carries the
   // middle of the first part, the number every pass reads of it, 0 held to its part.
   grass.instancingRandomSeed = -1768226079

@@ -4,10 +4,9 @@ import { log } from '../../../diagnostic/events/log.ts'
 import type { ModelInstances } from './modelInstances.ts'
 
 /**
- * THE FADE GROUPS OF THE COPIES OF MODELS' INSTANCES, the reference's `InstancingFadeOutParams` of a
- * primitive: each pair of distances a model's instances fade between — `instanceStartCullDistance`
+ * THE FADE GROUPS OF THE COPIES OF MODELS' INSTANCES: each pair of distances a model's instances fade between — `instanceStartCullDistance`
  * to `maxDrawDistance` — is one group, shared by every object of that pair and counted; group 0 is
- * none — no end, no fade, as the reference's —, and so is every group past `PLACEMENT_FADE_GROUPS`.
+ * none, and so is every group past `PLACEMENT_FADE_GROUPS`.
  * A copy's row names its object's group (`PlacementRows.instanceData`), its placement's record
  * carries it (`PlacementInfo.markedDepth`), and the decode reads the group's word in the table the
  * session sends (`fadeTable`): the start and the scale of its fade, at the view's distance scale.

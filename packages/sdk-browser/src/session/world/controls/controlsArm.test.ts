@@ -120,13 +120,13 @@ test('with `armLag` the pivot lags the eye by `armLagSpeed`, at most `armLagMaxD
   controls.dispose()
 })
 
-test('at the eye a lagging arm lags as Unreal’s at no length; stretched, it goes on from where the lag held the origin', () => {
+test('at the eye a lagging arm lags at no length; stretched, it goes on from where the lag held the origin', () => {
   const { camera, surface, controls, live } = standing()
   Object.assign(controls, { armCollision: false, armLag: true, armLagSpeed: 4 })
   live(1 / 60)
   surface.key('keydown', { code: 'KeyW' })
   live(1)
-  // Walking down −z at 6 m/s, the camera trails the eye, as Unreal lags a `TargetArmLength` of 0.
+  // Walking down −z at 6 m/s, the camera trails the eye.
   const trail = camera.position.z - controls.feet.z
   assert.ok(trail > 1, `the camera trails the eye by ${trail} m`)
   const held = camera.position.z

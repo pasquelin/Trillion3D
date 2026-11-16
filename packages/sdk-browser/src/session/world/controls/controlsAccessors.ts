@@ -74,9 +74,7 @@ export interface ControlSettings {
    *  cast. */
   pivotAtPointer: Settings['pivotAtPointer']
   /** Whether the controller steps by the real seconds rather than the world's: it moves while the
-   *  world's clock is paused (`world.clock.paused`) and at the real pace whatever its dilation, as
-   *  Unreal's debug camera ticks even when paused and ignores the time dilation
-   *. `null`, the default, is its kind's: true for a
+   *  world's clock is paused (`world.clock.paused`) and at the real pace whatever its dilation. `null`, the default, is its kind's: true for a
    *  camera's controller (`'orbit'`, `'fly'`, `'firstPerson'`, `'trackball'`, `'panZoom'`), false for a
    *  avatar's (`'character'`, `'vehicle'`, a possessed `'avatar'`), which stands and slows with its world.
    *  @defaultValue null */

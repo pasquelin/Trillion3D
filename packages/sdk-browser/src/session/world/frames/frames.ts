@@ -32,8 +32,7 @@ export interface FrameInfo {
    *  integrated —, one running interval after a pause of the loop; 0 on the first, and while the
    *  world's clock is paused; each real second `world.clock.timeDilation` of them. */
   delta: number
-  /** Real seconds since the previous frame, whatever the world's clock (Unreal's
-   *): the display's interval, one running interval after a pause of the loop,
+  /** Real seconds since the previous frame, whatever the world's clock: the display's interval, one running interval after a pause of the loop,
    *  or the fixed time step; 0 on the first. What a page's own camera or interface steps by while the
    *  world is paused or dilated. */
   realDelta: number
@@ -226,7 +225,7 @@ function advance(state: FramesState) {
   grid.frame()
   // The first frame of all spans nothing; one after a pause, one running interval (`loopPace.ts`):
   // a held key, a cruising camera or a playing clip never leaps over the time the loop slept. On a
-  // fixed time step, each step spans the step, as the reference's `-FixedTimeStep` ticks: two runs of
+  // fixed time step, each step spans the step: two runs of
   // one sequence of frames live one sequence of times.
   stepSeconds(state)
   if (!steps.first && pace.paused) grid.restart()
@@ -280,9 +279,7 @@ function prepare(state: FramesState, seconds: number) {
  * places a camera on an arm where they put what it hangs from — a avatar's body, a bone
  * —, the early hooks run. What they move is written to the engine after them, so it is drawn in
  * this frame. The physics' view — its simulated range, the ragdolls' levels of detail — reads the
- * camera the controller placed the frame before, as Unreal's physics and significance precede its
- * camera manager; its streaming reads the avatar of this frame, as Unreal's streaming source is the
- * view target's eyes, read after its camera. A clip that advanced or a body that moved is noted as
+ * camera the controller placed the frame before; its streaming reads the avatar of this frame, read after its camera. A clip that advanced or a body that moved is noted as
  * a cause of the image (`stampCause`).
  * @returns Whether a clip still plays or a body still moves, and asks for the next frame.
  */
@@ -302,7 +299,7 @@ function step(
   physics?.time(seconds)
   const stepped = controls?.autoUpdate ? controls : null
   // A controller on the real time moves while the world is paused, at the real pace whatever its
-  // dilation (Unreal's), handed the real seconds' own
+  // dilation, handed the real seconds' own
   // kept box (`handedReal`). Read only where the clock maps the step to other seconds: an untouched
   // one never asks.
   if (stepped && steps.real !== world && stepped.realTime) {

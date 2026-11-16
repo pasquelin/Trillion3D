@@ -1,5 +1,4 @@
-// Every placement of a compiled model owns its node state, as Unreal's components own theirs over
-// a read-only asset: its pose — its rows and its joint matrices —, its flags and switches; the
+// Every placement of a compiled model owns its node state: its pose — its rows and its joint matrices —, its flags and switches; the
 // graph its placements share is the file's, never written.
 import '../../../wasm/sdkWasm.fixture.ts'
 import test from 'node:test'

@@ -120,7 +120,7 @@ test('how the motion blur is drawn is the page’s setting, applied once each', 
   assert.deepEqual(
     [switches.motionBlur.motionBlurQuality, switches.motionBlur.motionBlurHalfResInput],
     ['medium', true],
-    'the page’s quality, the reference’s default for the rest',
+    'the page’s quality, the default for the rest',
   )
   openOnce(switches, rec, 'motionBlurQuality', 'medium')
   switches.motionBlur = { motionBlurQuality: 'off' }
@@ -134,8 +134,7 @@ test('how the motion blur is drawn is the page’s setting, applied once each', 
   switches.motionBlur = { motionBlurQuality: true }
   assert.equal(switches.motionBlur.motionBlurQuality, 'veryHigh')
   assert.throws(() => (switches.motionBlur = { motionBlurQuality: 'ultra' as never }), /ultra/)
-  // The directions are one or two, one by default; the scale and the overrides have the reference's
-  // defaults and ranges.
+  // The directions are one or two, one by default.
   const at = (...fields: (keyof typeof switches.motionBlur)[]) =>
     fields.map((field) => switches.motionBlur[field])
   assert.deepEqual(
@@ -160,7 +159,7 @@ test('how the ambient occlusion is set is the page’s setting, applied once eac
       switches.ambientOcclusion.ambientOcclusionRadius,
     ],
     [0.8, 2],
-    'the page’s intensity, the reference’s default (200 cm) for the radius, in metres',
+    'the page’s intensity, the default (200 cm) for the radius, in metres',
   )
   openOnce(switches, rec, 'ambientOcclusionIntensity', 0.8)
   switches.ambientOcclusion = { ambientOcclusionPower: 3 }

@@ -1,8 +1,7 @@
 // A batch handed to the session grows its rows once its join landed, never while it is on its way:
 // the roots the join brings read the rows it was handed with, and rows grown under them would be read
 // by no root — the meshes seated on them never drawn, the hand-over to them waiting `LIVE_MS` (30 s)
-// to show nothing. Unreal adds and removes primitives in the update that opens a frame
-//never resizing a scene array an add still reads. Here a
+// to show nothing. Here a
 // second mesh takes the material a first just joined with, its resource the same — a terrain dressed
 // anew, its drawn mesh and the keeper of its level landing apart (`Terrain.material`): both are drawn
 // in it within two frames (`batches.ts`, `growHeldBatches`, `landed`). The engine's own session over

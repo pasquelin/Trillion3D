@@ -1,8 +1,4 @@
 /**
- * THE REFERENCE SKELETON OF A COMPILED MODEL: every node of its file the model holds, its parent
- * and its pose at rest, and the skins its meshes bend by — what Unreal's reference skeleton and a
- * skeletal mesh's inverse bind matrices say (`RefBasesInvMatrix`).
- *
  * The graph its loader built is its file's, read-only once loaded: each placement poses nodes of
  * its own (`modelNodes.ts`, `placementPose.ts`), never the graph. The rest is read off the graph at
  * the first ask of the skeleton (`holdRest`), once a record; a model never asked keeps nothing.
