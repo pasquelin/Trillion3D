@@ -3,7 +3,7 @@ import { flagSetting as flag, nonNegativeSetting as nonNegative, rulesOf } from 
 /**
  * THE TRANSLUCENT OBJECT SHADOWS: the per-object shadows a translucent surface casts into a light's shadow, a Fourier series of the
  * opacity along the light, added into two float atlases and read back where the light's shadow is projected
- * (`packages/sdk-browser/src/lighting/shadows/perObject/`). A blended surface that asks its shadow (`Material.transparentShadow`)
+ * (`packages/sdk-browser/src/modules/shadows/perObject/`). A blended surface that asks its shadow (`Material.transparentShadow`)
  * casts one under any shadow maps, by its opacity alone; the volumetric ones are cast into the classic maps (`shadowVirtualEnable` off).
  * Four settings, one place each:
  *

@@ -14,13 +14,13 @@ import {
   objectShadowCastersOf,
   translucentCastersOf,
   volumetricShadowsOn,
-} from '../../lighting/shadows/perObject/objectShadowFeed.ts'
+} from '../../modules/shadows/perObject/objectShadowFeed.ts'
 import { asksTransparentShadow } from '../../materials/surface/transparentShadow.ts'
 import {
   objectShadowHeldDrawn,
   objectShadowHoldKey,
-} from '../../lighting/shadows/perObject/objectShadowHold.ts'
-import type { ObjectShadowFrame } from '../../lighting/shadows/perObject/objectShadowFrame.ts'
+} from '../../modules/shadows/perObject/objectShadowHold.ts'
+import type { ObjectShadowFrame } from '../../modules/shadows/perObject/objectShadowFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { objectShadowDrawLayout } from './objectShadowStage.ts'
 import {

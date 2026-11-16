@@ -57,7 +57,7 @@ export const castsIntoMaps = (rec: {
 /** Whether a blended surface asks its shadow: `transparentShadow` on a normal-blended surface that
  *  does not transmit. Water, a sky and a shadow catcher cast nothing. A surface that wears a graph
  *  or a displacement casts as the blended pass draws it, its opacity its graph's. Its
- *  shadow is a translucent object shadow (`../../lighting/shadows/perObject/objectShadowFeed.ts`),
+ *  shadow is a translucent object shadow (`../../modules/shadows/perObject/objectShadowFeed.ts`),
  *  under any shadow maps: its opacity filtered into the light's mask, as dark as the surface is
  *  opaque, the same at every image; the surface itself casts nothing into the maps. */
 export const asksTransparentShadow = (s: ShadowAsker | undefined) =>

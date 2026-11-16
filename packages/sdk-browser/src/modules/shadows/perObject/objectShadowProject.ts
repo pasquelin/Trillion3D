@@ -12,14 +12,14 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
-import { preparedPipeline } from '../../deferred/fullscreen.ts'
+import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import {
   hizLevelZeroBindEntries,
   hizLevelZeroEntries,
 } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
-import { capsuleDepthTerms } from '../capsuleShadows/plan.ts'
-import { VSM_SUN_MASK_FORMAT } from '../vsm/projection/maskFormat.ts'
+import { capsuleDepthTerms } from '../../../lighting/shadows/capsuleShadows/plan.ts'
+import { VSM_SUN_MASK_FORMAT } from '../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import {
   OBJECT_SHADOW_PARAM_FLOATS,
   OBJECT_SHADOW_PROJECT_BINDINGS as B,

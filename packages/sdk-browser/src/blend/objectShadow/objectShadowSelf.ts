@@ -16,8 +16,8 @@ import {
 } from '../../gpu/core/objectShadowRead.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { ObjectShadowFrame } from '../../lighting/shadows/perObject/objectShadowFrame.ts'
-import { writeShadowTile } from '../../lighting/shadows/perObject/transmissionAtlas.ts'
+import type { ObjectShadowFrame } from '../../modules/shadows/perObject/objectShadowFrame.ts'
+import { writeShadowTile } from '../../modules/shadows/perObject/transmissionAtlas.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import { deviceMade } from '../../gpu/core/errorScope.ts'
 import { budgetRefused, ledgerTentative } from '../../gpu/core/deviceLedger.ts'
@@ -35,7 +35,7 @@ import {
   type DepthFoldState,
 } from './objectShadowDepthFold.ts'
 import { copyBufferToTableRows, packedTableSize, writeTableRows } from './objectShadowTable.ts'
-import { objectShadowCastersOf } from '../../lighting/shadows/perObject/objectShadowFeed.ts'
+import { objectShadowCastersOf } from '../../modules/shadows/perObject/objectShadowFeed.ts'
 
 /**
  * THE RESOURCES OF THE TRANSLUCENT SURFACES' OWN SHADOW (`objectShadowSelfWgsl.ts`), a view's: once the depth pass has drawn the subjects, each item whose object

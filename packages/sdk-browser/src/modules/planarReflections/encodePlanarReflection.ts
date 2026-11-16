@@ -19,7 +19,7 @@ import { screenSpaceFrameInputs } from '../../lighting/screenSpaceTracing/stage.
 import { releaseShadowDenoise } from '../../lighting/denoise/shadowDenoiseFrame.ts'
 import { releaseFirstPersonSelfShadow } from '../shadows/firstPerson/selfShadow.ts'
 import { releaseRayTracedLocal } from '../shadows/rayTraced/rayTracedLocal.ts'
-import { releaseObjectShadows } from '../../lighting/shadows/perObject/objectShadowFrame.ts'
+import { releaseObjectShadows } from '../shadows/perObject/objectShadowFrame.ts'
 import { releaseFieldShadow } from '../../lighting/shadows/classic/fieldShadow/fieldShadowKit.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
 import {
