@@ -58,12 +58,27 @@ const HAIR_DEEP_SHADOW_LAYER_DISTRIBUTION = 0.5
 /**
  * The depths of the four layers of a deep shadow, in the clip space before it is reversed: the fifths of
  * the range, raised to an exponent that goes from 1 (an even spread) to 6.2 (layers gathered near the front)
- * with `distribution`.
+ * with `distribution`. Written into `into` from `at` where given (an image's block, which makes
+ * nothing), else into a list of their own.
  */
-export function deepShadowLayerDepths(distribution: number): [number, number, number, number] {
+export function deepShadowLayerDepths(distribution: number): number[]
+export function deepShadowLayerDepths<T extends { [at: number]: number }>(
+  distribution: number,
+  into: T,
+  at?: number,
+): T
+export function deepShadowLayerDepths(
+  distribution: number,
+  into: { [at: number]: number } = [0, 0, 0, 0],
+  at = 0,
+) {
   const exponent = clamp(distribution, 0, 1) * 5.2 + 1
-  return [0.2, 0.4, 0.6, 0.8].map((depth) => depth ** exponent) as [number, number, number, number]
+  for (let layer = 0; layer < 4; layer++) into[at + layer] = LAYER_FIFTHS[layer]! ** exponent
+  return into
 }
+
+/** The fifths of the range the four layers lie at before the exponent (`deepShadowLayerDepths`). */
+const LAYER_FIFTHS = [0.2, 0.4, 0.6, 0.8] as const
 
 /** Whether `source` draws a deep shadow (`castHairDeepShadow`). */
 const castsDeepShadow = (source: SceneLight) => !!(source as DeepShadowSource).castHairDeepShadow

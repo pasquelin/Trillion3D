@@ -19,6 +19,7 @@ import { HAIR_NODE_GROUP_SIZE } from './visibilityMath.ts'
 import { deepShadowIndexOf, strandLightOf, type HairDeepShadowLight } from './deepShadowMath.ts'
 import {
   deepShadowMaskBinds,
+  deepShadowOffset,
   deepShadowPipelines,
   encodeDeepShadowMask,
   type DeepShadowMaskTarget,
@@ -713,10 +714,9 @@ function tracedLights(
     // The local lights the sampled lighting draws are traced per draw, not per sample and light.
     if (sampled && !light.directional) continue
     const index = deep.get(source.id)
-    const drawn =
-      index === undefined ? undefined : shadows?.lights.find((entry) => entry.light === index)
-    if (!drawn && !voxelized) continue
-    found.push({ rank: rt.lights.store.slotOf(source.id), light, deepOffset: drawn?.offset })
+    const deepOffset = index === undefined ? undefined : deepShadowOffset(shadows, index)
+    if (deepOffset === undefined && !voxelized) continue
+    found.push({ rank: rt.lights.store.slotOf(source.id), light, deepOffset })
   }
   return found
 }

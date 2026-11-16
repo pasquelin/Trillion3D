@@ -16,6 +16,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairViewGpu } from './viewGpu.ts'
 import { deepShadowIndexOf, deepShadowLayerDepths, strandLightOf } from './deepShadowMath.ts'
+import { deepShadowOffset } from './deepShadowPass.ts'
 import {
   HAIR_SURFACE_KIND,
   HAIR_SURFACE_LIGHT_WORDS,
@@ -152,6 +153,16 @@ function makeSurfaceShadowSet(
   return (view.surfaceShadow = made.resources)
 }
 
+/** The light of `entries` named `id`, none where none is: a walk, where a map of them was made at each image. */
+function lightNamed<L extends { readonly id: string }>(
+  entries: readonly { readonly light: L }[],
+  id: string,
+) {
+  for (let at = 0; at < entries.length; at++)
+    if (entries[at]!.light.id === id) return entries[at]!.light
+  return undefined
+}
+
 /** The record of each light: how the strands shade the surfaces for it, and where it stands. */
 function writeLightRecords(
   rt: WebgpuPagesRuntime,
@@ -162,30 +173,31 @@ function writeLightRecords(
   lightIds: readonly string[],
   count: number,
 ) {
-  const { settings, deepSettings, shadows, voxels } = shadingOf(view)
+  const settings = view.inputs.voxel
+  const deepSettings = view.inputs.deepShadow?.settings
+  const shadows = view.deepShadows
+  const voxels = view.voxel.set
   const entries = frameLights(rt, 'plan', cam)
   const deepIndex = deepShadowIndexOf(entries, cam.eye)
-  const byId = new Map(entries.map(({ light }) => [light.id, light]))
   const { u, f } = set.lightWords
   u.fill(0)
   for (let k = 0; k < count; k++) {
-    const source = byId.get(lightIds[k]!)
+    const source = lightNamed(entries, lightIds[k]!)
     const strand = source && source.castsShadow ? strandLightOf(source, cam.eye) : undefined
     if (!strand) continue
     const at = k * HAIR_SURFACE_LIGHT_WORDS
     const index = deepIndex.get(lightIds[k]!)
-    const drawn =
-      index === undefined ? undefined : shadows?.lights.find((entry) => entry.light === index)
+    const deepOffset = index === undefined ? undefined : deepShadowOffset(shadows, index)
     f[at] = strand.vector[0]
     f[at + 1] = strand.vector[1]
     f[at + 2] = strand.vector[2]
     f[at + 3] = strand.directional ? 0 : 1
-    f.set(deepShadowLayerDepths(strand.layerDistribution), at + 4)
+    deepShadowLayerDepths(strand.layerDistribution, f, at + 4)
     f[at + 15] = 1
     f[at + 16] = strand.range
-    if (drawn && shadows && deepSettings) {
+    if (deepOffset !== undefined && shadows && deepSettings) {
       u[at + 8] = HAIR_SURFACE_KIND.deep
-      u[at + 9] = drawn.offset / 4
+      u[at + 9] = deepOffset / 4
       u[at + 10] = view.inputs.surfaceShadow?.kernelType ?? 0
       u[at + 11] = shadows.set.resolution
       f[at + 12] = deepSettings.depthBiasScale
@@ -218,15 +230,6 @@ function writeParams(
   writeChanged(device, set.params, params.u, 0, HAIR_SURFACE_PARAM_WORDS)
 }
 
-/** What shades the surfaces of a view: the volume, the deep shadows and the settings of each. */
-function shadingOf(view: HairViewGpu) {
-  return {
-    voxels: view.voxel.set,
-    settings: view.inputs.voxel,
-    shadows: view.deepShadows,
-    deepSettings: view.inputs.deepShadow?.settings,
-  }
-}
 
 /** The bind group of the pass, kept while the resources it names stay. A volume or deep shadows the frame has not made are stood in for by blank buffers: no light of the kind reads them. */
 function bindSurfaceShadow(
@@ -237,7 +240,8 @@ function bindSurfaceShadow(
   depth: GPUTextureView,
   normals: GPUTextureView,
 ) {
-  const { voxels, shadows } = shadingOf(view)
+  const voxels = view.voxel.set
+  const shadows = view.deepShadows
   const targets = view.record!.targets
   const { next } = set.identity
   next[0] = pipeline
@@ -299,8 +303,12 @@ export function encodeHairSurfaceShadow(
   const view = gpu.hair
   const depth = gpu.depthView
   if (!view?.visible || !view.record || !depth || !lightIds.length) return undefined
-  const { voxels, settings, shadows, deepSettings } = shadingOf(view)
-  if (!(shadows && deepSettings) && !(voxels && settings)) return undefined
+  // What shades the surfaces: the deep shadows or the volume, each with its settings.
+  if (
+    !(view.deepShadows && view.inputs.deepShadow?.settings) &&
+    !(view.voxel.set && view.inputs.voxel)
+  )
+    return undefined
   const pipeline = pipelineOf(device).get()
   if (!pipeline) return undefined
   const [width, height] = gpu.allocatedSize
