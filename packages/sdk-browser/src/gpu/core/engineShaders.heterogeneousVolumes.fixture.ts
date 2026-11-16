@@ -36,7 +36,7 @@ import {
 } from '../../modules/volumes/kit.fixture.ts'
 
 /** A volume whose extinction and emission are a read of the sparse volume texture of the scene's node 0, its albedo a read of node 1's. */
-const compiled = (() => {
+export const compiled = (() => {
   const g = material.graph('volume')
   const read = g.sparseVolumeTextureSample(0)
   g.output('subsurfaceColor', g.channel(read, 'rgb'))
