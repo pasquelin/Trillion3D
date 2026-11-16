@@ -113,7 +113,7 @@ export function followSkyCubemaps(
   }
   const wanted = [source, destinationData].filter((cube) => cube !== undefined)
   held.measuring = followMeasured(device, held, held.measuring, wanted)
-  if (wanted.length > 0) prepareCubeHalf(device)
+  prepareCubeHalf(device)
   // A cube not held yet keeps its float cube on the GPU until it is converted from it.
   const unconverted = (cube: SkyLightCubemap) =>
     held.source?.data !== cube && held.destination?.data !== cube
