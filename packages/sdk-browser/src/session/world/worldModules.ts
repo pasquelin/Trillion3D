@@ -922,6 +922,10 @@ export function createWorldModules(host: ModulesHost) {
     scene: (value: ModuleOption) => write('scene', 'sky', value),
     /** The page's words (`world.modules`, `pageWords`), the editor's among them. */
     page,
+    /** Whether module `name` runs now (`ModuleManager.runs`), read with no allocation: the one
+     *  word a call made at every pointer move reads before the words are asked to refuse it
+     *  (the foliage's queries at once, `worldSceneMethods`). */
+    runs: manager.runs,
     /** The world the stats module watches, once the world is made. */
     bind(world: StatsSource) {
       context.world = world
