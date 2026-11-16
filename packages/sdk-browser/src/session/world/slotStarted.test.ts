@@ -4,7 +4,8 @@
 // start marks it once, a stop none — the stop's own release marks the views, held or not (`mark`),
 // and the world asks the session an image; a session opened while the module is off is released
 // with no mark (no setting written: `../../frame/slots/passSlotRelease.test.ts`) and asked an image
-// only where it held some. The session is a stand-in (`standInWorld`).
+// only where it held some; and each stop gives back its own row's family, no other. The session is
+// a stand-in (`standInWorld`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { standInWorld } from './standInSession.fixture.ts'
@@ -31,6 +32,19 @@ for (const [name, onByDefault] of SLOT_MODULES)
     assert.equal(told.started, 1, 'the start marks the views')
     world.modules.set(name, true)
     assert.equal(told.started, 1, 'a word that turns nothing marks nothing')
+  })
+
+// A real world's word reaches its own row: the world's life of each slot module (`worldParts.ts`,
+// `worldSlotLivesOf`) has the open session give back the family of that module's row, and only it
+// (`Engine.releasePassSlot`); each family's own proof counts what its code gives back then.
+for (const [name] of SLOT_MODULES)
+  test(`the ${name} module's stop has the open session give back its own row's family`, (t) => {
+    const { world, told } = standInWorld(t)
+    t.after(() => world.dispose())
+    world.modules.set(name, true)
+    const said = told.said.length
+    world.modules.set(name, false)
+    assert.deepEqual(told.said.slice(said), [name], 'its row given back once, no other')
   })
 
 test("a slot module's stop marks the open session's views and asks an image even where it held nothing; a session opened while it is off, neither", (t) => {
