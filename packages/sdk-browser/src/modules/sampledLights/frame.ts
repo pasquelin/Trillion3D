@@ -274,6 +274,9 @@ export function encodeSampledLights(
     made && kitState?.kit.encode(kitState.state, encoder, made.inputs, done ? 'traces' : 'all')
   holdLit(rt, !!result)
   direct.sampledLight = result?.composite
+  // What the row fills the next resolve of the lit resources with (`passSlot.resources`).
+  const record = rt.gpu.device && findRecord(rt.gpu, rt.gpu.device)
+  if (record) record.light = result?.composite
   if (result) rememberSampled(rt, rt.run.frame, result)
   return result
 }
@@ -405,6 +408,7 @@ function releaseKitStates(gpu: { viewKey?: object }, device: GPUDevice, frame: n
   if (!record) return
   releasePart(record, 'surface')
   releasePart(record, 'front')
+  record.light = undefined
   record.litAt ??= frame
   if (!idleTooLong(frame, record.litAt)) return
   releasePart(record, 'power')

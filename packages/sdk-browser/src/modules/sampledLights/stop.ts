@@ -5,7 +5,6 @@
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
-import { heldDirectLightResources } from '../../frame/prepare/contractLight.ts'
 import { disposeSampledDebug } from './debug/frame.ts'
 import { disposeSampledLights } from './frame.ts'
 import { disposeSampledHair } from './hairFrame.ts'
@@ -27,12 +26,11 @@ function releaseFrontLit(gpu: { viewKey?: object }) {
  * every view's record (the lights' power and ranks, both layers' histories and targets, the
  * volumes), the kits, the volumes' programs and the hair strands' draws (`disposeSampledLights`).
  * Each buffer and texture an image being encoded may still name is retired; what it left the other
- * owners is forgotten (`forgetSampled`), so the next image's key walks the lights, and the light it
- * left the lit pass's resources is none, the next image binding no texture it gave back. Whether it
- * held any: the image after is then drawn again.
+ * owners is forgotten (`forgetSampled`), so the next image's key walks the lights; with the records
+ * gone, the next resolve of the lit resources fills no light it left (its row's `fills`), so no
+ * image binds a texture it gave back. Whether it held any: the image after is then drawn again.
  */
 export function releaseSampledLights(rt: WebgpuPagesRuntime) {
-  heldDirectLightResources().sampledLight = undefined
   let held = forgetSampled(rt)
   held = releaseEveryView(rt, releaseFrontLit) || held
   held = disposeSampledDebug(rt) || held

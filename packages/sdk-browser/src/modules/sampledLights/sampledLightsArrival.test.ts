@@ -9,7 +9,10 @@
 // module's hooks write it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { heldDirectLightResources } from '../../frame/prepare/contractLight.ts'
+import {
+  directLightResources,
+  heldDirectLightResources,
+} from '../../frame/prepare/contractLight.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import {
   draw,
@@ -142,9 +145,9 @@ test('a stop gives back every history it holds, and the first image after a star
     assert.equal(backend.releasePassSlot('sampledLights'), true, 'the stop held something')
     assert.equal(stateOf(), undefined, 'no record of the view kept')
     assert.equal(
-      heldDirectLightResources().sampledLight,
+      directLightResources(rt).sampledLight,
       undefined,
-      'the next lit pass binds no light it gave back',
+      'the next resolve of the lit resources fills no light it gave back',
     )
     const destroyed = new Set(gpu.destroyed)
     assert.deepEqual(

@@ -30,6 +30,9 @@ export interface SampledView {
   frontUsed?: number
   /** The last image the sampled lighting ran for the view (or the first it was found off), for the power and volumes to be freed once it stays off. */
   litAt?: number
+  /** The light the surfaces' kit left the local lights' pass at the view's last lit image, a view
+   *  of its composite (`PassSlotCode.resources`); none where that image was not lit by it. */
+  light?: GPUTextureView
   volumes?: ViewVolumes
   /** What frees each part above, added as it is made. */
   readonly cleanups: Map<string, () => void>
