@@ -40,8 +40,14 @@ type ReflectionReadOptions = ReflectionOptions &
  * `reflectionQuality` read here and nowhere else: while it is off (`reflectionsRun`) the settings
  * resolve as `reflectionQuality: 'off'` whatever it says — the trace, the front layer's, the march
  * through the field and the lobes as that level holds them —, and as written once it runs again.
+ * A reader made for a session's images (`traceReady`, `reflectionsTraceReady`) reads them so too
+ * until the trace's code is held and its kernels landed: the module turned on after the first image
+ * draws the image of the module off, no frame held, until the kernels' landing, told once
+ * (`askReflectionKernels`), swaps the trace in — never a view lit from a reflection no ray traced. A
+ * reader made with none — the programs' choice at the preparation (`tracesFrontLayer`) — reads the
+ * module's word alone: what the session's images trace once it holds them.
  */
-export function createReflectionSettingsReader() {
+export function createReflectionSettingsReader(traceReady?: () => boolean) {
   const own = settingsWatch(REFLECTION_RULES)
   const probes = settingsWatch(SCREEN_PROBE_RULES)
   let held: ReflectionSettings | undefined, heldWater: WaterFrontSettings | undefined
@@ -49,7 +55,7 @@ export function createReflectionSettingsReader() {
   return (options: ReflectionReadOptions, water?: WaterFrontSettings) => {
     const values = own.read(options)
     const shared = probes.read(options)
-    const runs = reflectionsRun(options)
+    const runs = reflectionsRun(options) && (traceReady?.() ?? true)
     if (!held || own.moved || probes.moved || runs !== heldRuns || !sameWater(water, heldWater)) {
       heldRuns = runs
       const read = runs ? values : { ...values, reflectionQuality: 'off' as const }
