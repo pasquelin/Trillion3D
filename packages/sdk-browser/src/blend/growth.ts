@@ -124,6 +124,35 @@ export function blendWorldLanding(rt: WebgpuPagesRuntime) {
   return following.get(rt)?.catch(() => undefined)
 }
 
+/** The runtimes whose blend programs may no longer draw the items they hold as they now are
+ *  (`followBlendGraphs`): checked again at the next image's entry (`followBlendWorld`). */
+const uncovered = new WeakSet<WebgpuPagesRuntime>()
+
+/** Whether the programs of `rt` draw the items it holds as they are, as far as is known: those of a
+ *  runtime marked (`uncovered`) checked once more (`programsCover`), the mark dropped once they do. */
+function covered(rt: WebgpuPagesRuntime) {
+  if (!uncovered.has(rt)) return true
+  if (!programsCover(rt, rt.blendState.blendGpu)) return false
+  uncovered.delete(rt)
+  return true
+}
+
+/**
+ * Surfaces whose rows took new values in place (`MaterialTable.followReleased`): where one of them is
+ * an item the transparent pass holds, its programs are checked against the items at the next image's
+ * entry and built again over them where they no longer draw them (`followBlendWorld`) — a graph a
+ * blended surface came to wear once the material graph's compiler arrived, which it joined without
+ * (`../materials/table/materialTable.ts`, `followCompiled`), drawn by programs that hold it.
+ */
+export function followBlendGraphs(rt: WebgpuPagesRuntime, surfaces: ReadonlySet<object>) {
+  const items = rt.blendState.blendGpu
+  for (let at = 0; at < items.length; at++)
+    if (surfaces.has(items[at].surface)) {
+      uncovered.add(rt)
+      return
+    }
+}
+
 /**
  * Keeps the programs in step with the world, at an image's entry: a water exclusion volume that appears or goes while the session runs, or the switch
  * `translucentObjectShadows` or `oitSortedPixels` turned on or off, asks the programs built again over the items the session holds (`buildGranted`), off the
@@ -131,12 +160,13 @@ export function blendWorldLanding(rt: WebgpuPagesRuntime) {
  * blended at once, `oitAsked`). A change of either switch builds the group layouts again with them (the read's bindings are in the layouts of the programs that
  * read, their form following the sorting's), and the groups are listed again (`voidStaleBlendGroups`). They land only if nothing replaced the programs meanwhile (a feedback variant, a grant,
  * a drop): else they are asked again at the next image, and the image is drawn again once they are in place.
- * The feedback variant compiling aside waits for its install, which carries the verdict it was built for (`followFeedback`).
+ * The feedback variant compiling aside waits for its install, which carries the verdict it was built for (`followFeedback`). So are
+ * programs that no longer draw the items as they are (`followBlendGraphs`), built again over them the same way.
  */
 export function followBlendWorld(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis, blendState } = rt,
     before = vis.blendPipelines
-  if (!before || followsWorld(rt) || following.has(rt) || vis.feedbackAside) return
+  if (!before || (followsWorld(rt) && covered(rt)) || following.has(rt) || vis.feedbackAside) return
   const asks = worldVariant(rt),
     plan = blendState.planPass,
     refused = refusedFor.get(rt)
@@ -183,6 +213,31 @@ async function grantTransmission(
   return true
 }
 
+/** Whether the blend programs in place draw `items` as they are built for them (`grantGraphs`): they
+ *  hold the programs of the graphs the items wear, and read what the items ask of the clouds, the
+ *  fog, the contact shadows, the translucency volume, the water and the shadows. */
+function programsCover(rt: WebgpuPagesRuntime, items: ReturnType<typeof itemsOf>) {
+  const programs = rt.vis.blendPipelines,
+    held = new Set(programs?.graphs)
+  const reads = programs?.reads
+  return (
+    graphProgramsOf(items, limitOf(rt.vis)).every((program) => held.has(program.id)) &&
+    (!!reads?.clouds || !cloudFogOf(items)) &&
+    (!!reads?.fog || !fogVertexOf(items)) &&
+    (!!programs?.scene?.contact || !contactShadowsOf(items)) &&
+    (!!programs?.translucencyVolume || !translucencyVolumeOf(items)) &&
+    (!!programs?.water || !items.some((item) => item.surface.water)) &&
+    followsExclusion(rt) &&
+    coversTranslucentShadow(
+      programs?.translucentShadow,
+      translucentShadowOf(
+        items,
+        readSingleLayerWaterSetting(rt, 'singleLayerWaterShadersSupportVsmFiltering'),
+      ),
+    )
+  )
+}
+
 /**
  * The blend programs of a session that holds none of the graphs the copies wear, made again with
  * theirs in their modules (`graphProgramsOf`), as the transmissive stages are granted: the programs
@@ -202,26 +257,8 @@ async function grantGraphs(
   copies: readonly BlendCopy[],
 ) {
   const { vis } = rt,
-    items = itemsOf(rt, copies),
-    held = new Set(vis.blendPipelines?.graphs)
-  const reads = vis.blendPipelines?.reads
-  if (
-    graphProgramsOf(items, limitOf(rt.vis)).every((program) => held.has(program.id)) &&
-    (!!reads?.clouds || !cloudFogOf(items)) &&
-    (!!reads?.fog || !fogVertexOf(items)) &&
-    (!!vis.blendPipelines?.scene?.contact || !contactShadowsOf(items)) &&
-    (!!vis.blendPipelines?.translucencyVolume || !translucencyVolumeOf(items)) &&
-    (!!vis.blendPipelines?.water || !items.some((item) => item.surface.water)) &&
-    followsExclusion(rt) &&
-    coversTranslucentShadow(
-      vis.blendPipelines?.translucentShadow,
-      translucentShadowOf(
-        items,
-        readSingleLayerWaterSetting(rt, 'singleLayerWaterShadersSupportVsmFiltering'),
-      ),
-    )
-  )
-    return true
+    items = itemsOf(rt, copies)
+  if (programsCover(rt, items)) return true
   const built = await buildGranted(rt, device, items)
   if (!built) return false
   vis.blendPipelines = built.blendPipelines

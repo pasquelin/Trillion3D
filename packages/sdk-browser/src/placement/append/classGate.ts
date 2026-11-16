@@ -5,7 +5,6 @@ import type { ShadeClasses } from '../../visibility/passes/shadePipelines.ts'
 import { displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { followGraphRasters } from '../../frame/prepare/lateGraphs.ts'
-import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
 
 /**
  * @internal THE ENTRY OF AN OBJECT INTO THE GPU SCENE WAITS FOR ITS RESOLVE CLASSES, as a render proxy is
@@ -71,16 +70,13 @@ export function joiningClasses(
 /** The classes of the opaque `pages` of a source about to join, compiled before it does: those its
  *  rows will carry, as the material table holds them (`tableRows`), its graphs' over the session's
  *  rasters once those hold their cutouts and offsets, and the set that writes the emission layer
- *  where it brings the first surface that needs it (`joiningClasses`), once the material graph's
- *  compiler arrived where one of them wears a graph. A record one of its surfaces
+ *  where it brings the first surface that needs it (`joiningClasses`) — the material graph's
+ *  compiler waited for before (`joinWebgpuSource`). A record one of its surfaces
  *  reads that a write in place holds (`../../materials/table/materialHold.ts`) is waited out first,
  *  and again where one came to be held while its classes compiled: its rows never carry values
  *  ahead of a record laid out for the classes worn. */
 export async function objectClassesCompiled(rt: WebgpuPagesRuntime, pages: readonly PageRec[]) {
   const { vis, gpu } = rt
-  // A graph its surfaces wear is compiled once the material graph's compiler arrived: the frames
-  // draw on meanwhile, the object not in them yet (`graphsArriving`).
-  await graphsArriving(pages.map((page) => page.material.graph))
   for (;;) {
     const device = gpu.device
     if (!vis.shadeClasses || !device) return

@@ -37,6 +37,7 @@ import type { SourceAsked, SourcePages } from '../engineSceneUpdates.ts'
 import { primitivePages } from '../../scene/manifestPageIndex.ts'
 import { awaitsPageBytes } from '../../geometry/rows/page/pageSlots.ts'
 import { objectClassesCompiled } from './classGate.ts'
+import { drawnGraphs, graphsArriving } from '../../materials/graph/graphCompiler.ts'
 import { wornWhileJoining } from '../../frame/prepare/lateGraphs.ts'
 import {
   catalogueRefusal,
@@ -215,6 +216,12 @@ export async function joinWebgpuSource(
 ) {
   const { setup } = rt
   const ended = () => (closed(rt) ? CLOSED : watch?.overtaken() ? LET_GO : undefined)
+  // The material graph's compiler, where its surfaces wear a graph and it is absent, waited for
+  // before any of their programs is read — its classes' and the blend programs' its blended copies
+  // are drawn by (`prepareBlendGrowth`) —: the frames draw on meanwhile, the object not in them yet
+  // (`graphsArriving`).
+  const arriving = graphsArriving(drawnGraphs([source]))
+  if (arriving) await arriving
   await appendSurfaceTextures(rt, sourceSurface(source))
   let end = ended()
   if (end) return end
