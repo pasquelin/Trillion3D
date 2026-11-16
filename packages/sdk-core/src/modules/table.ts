@@ -1,6 +1,7 @@
 import { AMBIENT_OCCLUSION_MODULE } from './ambientOcclusion/engine.ts'
 import { ANIMATION_MODULE } from './animation/engine.ts'
 import { AUDIO_MODULE } from './audio/engine.ts'
+import { AUTO_EXPOSURE_MODULE } from './autoExposure/engine.ts'
 import { BENCHMARK_MODULE } from './benchmark/engine.ts'
 import { COMPILER_MODULE } from './compiler/engine.ts'
 import { DECALS_MODULE } from './decals/engine.ts'
@@ -9,6 +10,7 @@ import { EFFECTS_MODULE } from './effects/engine.ts'
 import { FOG_MODULE } from './fog/engine.ts'
 import { GUIDES_MODULE } from './guides/engine.ts'
 import { HAIR_MODULE } from './hair/engine.ts'
+import { LIGHT_FUNCTIONS_MODULE } from './lightFunctions/engine.ts'
 import { LIGHT_PROFILES_MODULE } from './lightProfiles/engine.ts'
 import { PARTICLES_MODULE } from './particles/engine.ts'
 import { PATH_TRACING_MODULE } from './pathTracing/engine.ts'
@@ -51,6 +53,8 @@ export const ENGINE_MODULES = Object.freeze([
   HAIR_MODULE,
   FOG_MODULE,
   LIGHT_PROFILES_MODULE,
+  LIGHT_FUNCTIONS_MODULE,
+  AUTO_EXPOSURE_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */

@@ -96,11 +96,16 @@ export function localCurvesSet(rt: Pick<WebgpuPagesRuntime, 'context'>) {
 const meterMaskOf = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   rt.context.exposureMeterMask ?? undefined
 
-/** Whether the view's exposure is the meter's measure: the automatic one, by a method that
- *  measures the image. A fixed exposure, a number, and the manual method are held, not measured
- *  (`heldExposureOf`). The one rule of the automatic exposure's row of the pass slots
- *  (`AUTO_EXPOSURE_SLOT`), its code's asks and the frame's exposure. Allocation-free. */
+/** Whether the view's exposure is the meter's measure: the automatic exposure module runs
+ *  (`EngineContext.autoExposureGate`, the world's word read live — on where no world opened the
+ *  session), and the exposure is the automatic one, by a method that measures the image. A fixed
+ *  exposure, a number, and the manual method are held, not measured (`heldExposureOf`); so is the
+ *  automatic one while the module is off — held as the manual method holds it, the module a switch
+ *  over the scene's exposure and `exposureMethod`, never in their place. The one reading of the
+ *  module's word, and the one rule of its row of the pass slots (`AUTO_EXPOSURE_SLOT`), its code's
+ *  asks and the frame's exposure. Allocation-free. */
 export const exposureMeasured = (rt: Pick<WebgpuPagesRuntime, 'lights' | 'context'>) =>
+  rt.context.autoExposureGate?.drawn !== false &&
   environmentExposure(rt.lights.store?.environment) === 'auto' &&
   exposureSettings(rt).exposureMethod !== 'manual'
 

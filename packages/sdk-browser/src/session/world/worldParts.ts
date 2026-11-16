@@ -284,28 +284,34 @@ const slotTurned =
     if (on || held || !opened) session?.invalidate()
   }
 
-/** What the life of the light profiles module is told at each turn: the world's open session follows
- *  the word (`Engine.followLightProfiles`) — off, every lamp's slice, the atlas and the profiles read
- *  given back; on, its views drawn again — and is asked an image at every turn, but for a session
- *  told as it `opened` while the module is off, which read the gate as it was prepared: asked one
- *  only where it held some. A world being disposed releases nothing here: its session's close gives
- *  it back. */
-const lightProfilesTurned =
-  (state: WorldState, runtime: () => WorldParts['runtime']) =>
+/** What the life of a module the renderer's own frame fills for — the light profiles', the light
+ *  functions', which draw no row of the pass slots — is told at each turn: the world's open session
+ *  follows the word (`call`: `Engine.followLightProfiles`, `Engine.followLightFunctions`) — off,
+ *  what it holds of the module given back; on, its views drawn again — and is asked an image at
+ *  every turn, but for a session told as it `opened` while the module is off, which read the gate
+ *  as it was prepared: asked one only where it held some. A world being disposed releases nothing
+ *  here: its session's close gives it back. */
+const followTurned =
+  (
+    state: WorldState,
+    runtime: () => WorldParts['runtime'],
+    call: 'followLightProfiles' | 'followLightFunctions',
+  ) =>
   (_on: boolean, opened = false) => {
     if (state.disposed) return
     const session = runtime().explorer
-    if (session?.engine.followLightProfiles() || !opened) session?.invalidate()
+    if (session?.engine[call]() || !opened) session?.invalidate()
   }
 
 /** The lives of the world's path tracer, of its heterogeneous volumes, of its decals, of its
  *  subsurface scattering, of its sampled lighting, of its single-layer water, of its ambient
- *  occlusion, of its hair strands and of its fog (`createSlotLife`), each over its gate
- *  (`pathTracingGate`, `volumesGate`, `decalsGate`, `subsurfaceGate`, `sampledLightsGate`,
- *  `waterGate`, `ambientOcclusionGate`, `hairGate`, `fogGate`), each turn told as a slot module's (`slotTurned`) — off
- *  also as a session opens after the stop (`SlotLife.opened`) —, and the life of its light
- *  profiles over theirs (`lightProfilesGate`), each turn followed by the open session
- *  (`lightProfilesTurned`). */
+ *  occlusion, of its hair strands, of its fog and of its automatic exposure (`createSlotLife`), each
+ *  over its gate (`pathTracingGate`, `volumesGate`, `decalsGate`, `subsurfaceGate`,
+ *  `sampledLightsGate`, `waterGate`, `ambientOcclusionGate`, `hairGate`, `fogGate`,
+ *  `autoExposureGate`), each turn told as a slot module's (`slotTurned`) — off
+ *  also as a session opens after the stop (`SlotLife.opened`) —, and the lives of its light
+ *  profiles and of its light functions over theirs (`lightProfilesGate`, `lightFunctionsGate`),
+ *  each turn followed by the open session (`followTurned`). */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
@@ -331,9 +337,17 @@ const worldSlotLivesOf = (
   ),
   hair: createSlotLife(switches.held.hairGate, slotTurned(state, runtime, 'hair')),
   fog: createSlotLife(switches.held.fogGate, slotTurned(state, runtime, 'fog')),
+  autoExposure: createSlotLife(
+    switches.held.autoExposureGate,
+    slotTurned(state, runtime, 'autoExposure'),
+  ),
   lightProfiles: createSlotLife(
     switches.held.lightProfilesGate,
-    lightProfilesTurned(state, runtime),
+    followTurned(state, runtime, 'followLightProfiles'),
+  ),
+  lightFunctions: createSlotLife(
+    switches.held.lightFunctionsGate,
+    followTurned(state, runtime, 'followLightFunctions'),
   ),
 })
 
@@ -398,7 +412,9 @@ function modulesWithLives(
     ambientOcclusion: slots.ambientOcclusion,
     hair: slots.hair,
     fog: slots.fog,
+    autoExposure: slots.autoExposure,
     lightProfiles: slots.lightProfiles,
+    lightFunctions: slots.lightFunctions,
   })
   return { particles, listener, modules }
 }

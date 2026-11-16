@@ -206,6 +206,15 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  off, every lamp shines as one with no profile; on or absent (a measurement's session), the
    *  lamps wear the profiles they name. */
   lightProfilesGate?: SlotGate
+  /** The light functions module's word on the world's images (`SlotGate`), read live by the frame:
+   *  off, every lamp shines as one that wears none; on or absent (a measurement's session), the
+   *  lamps wear the light functions they name. */
+  lightFunctionsGate?: SlotGate
+  /** The automatic exposure module's word on the world's images (`SlotGate`), read live by the
+   *  frame and by the code it asks: off, an automatic exposure is held as the manual method holds
+   *  it, nothing measured; on or absent (a measurement's session), the scene's exposure and the
+   *  session's own `exposureMethod` say. */
+  autoExposureGate?: SlotGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */

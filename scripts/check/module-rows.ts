@@ -213,13 +213,28 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The light functions, the atlas the lamps' function materials are drawn into: their pass drawn
+  // inside the lights' step, their code riding with the renderer. Their doors the renderer's
+  // (`engine.ts`), which the fog's sun function and the surface cache read too, and the world's
+  // word on their images (`world/`).
+  {
+    name: 'lightFunctions',
+    folders: [
+      'packages/sdk-browser/src/modules/lightFunctions/',
+      'packages/sdk-core/src/modules/lightFunctions/',
+    ],
+    held: true,
+  },
   // The automatic exposure — the measure of the image the exposure adapts to —, behind the
-  // renderer's pass slots too, ahead of its descriptor: its code the `autoExposure` family. Its
-  // doors the renderer's (`engine.ts`: its row) and the view's meter's (`meter/`: the measure its
-  // code lends); tests read the rest through the kit.
+  // renderer's pass slots too: its code the `autoExposure` family. Its doors the renderer's
+  // (`engine.ts`: its row), the view's meter's (`meter/`: the measure its code lends) and the
+  // world's word on its images (`world/`); tests read the rest through the kit.
   {
     name: 'autoExposure',
-    folders: ['packages/sdk-browser/src/modules/autoExposure/'],
+    folders: [
+      'packages/sdk-browser/src/modules/autoExposure/',
+      'packages/sdk-core/src/modules/autoExposure/',
+    ],
     held: true,
   },
 ] as const satisfies readonly BorderedModule[]
