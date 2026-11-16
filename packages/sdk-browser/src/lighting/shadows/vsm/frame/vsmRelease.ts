@@ -2,6 +2,7 @@
 // (`../setHeld.ts`), with their mask and readbacks — what the session's close and the plan call,
 // whatever the maps draw. No pass.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
+import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import {
   releaseVsmHairProjection,
   releaseVsmInvalidation,
@@ -14,7 +15,7 @@ import {
 import type { EngineVsm } from '../../../../modules/shadows/engine.ts'
 import { destroyMask } from './vsmMask.ts'
 
-export function destroyEngineVsm(vsm: EngineVsm) {
+function destroyEngineVsm(vsm: EngineVsm) {
   vsm.marking.destroy()
   vsm.feedback.destroy()
   releaseVsmRender(vsm.res)
@@ -32,9 +33,18 @@ export function destroyEngineVsm(vsm: EngineVsm) {
   vsm.accumulate.destroy()
 }
 
-/** Frees the maps `lights` hold and forgets them: the next frame that shadows makes them anew,
- *  their cache restarted. */
-export function releaseEngineVsm(lights: WebgpuPagesRuntime['lights']) {
-  if (lights.vsm) destroyEngineVsm(lights.vsm)
+/** The set `vsm` — its pool, tables, mask and readbacks — retired on `device` (`retireOrDestroy`):
+ *  an image encoded and not yet submitted may still bind it, so it is destroyed after that image's
+ *  submit; with no device, at once. Whoever held it forgets it. */
+export function retireEngineVsm(device: GPUDevice | undefined, vsm: EngineVsm) {
+  retireOrDestroy(device, { destroy: () => destroyEngineVsm(vsm) })
+}
+
+/** Lets go of the maps `rt`'s lights hold (`retireEngineVsm`) and forgets them: the next frame that
+ *  shadows makes them anew, their cache restarted. */
+export function releaseEngineVsm(rt: Pick<WebgpuPagesRuntime, 'lights' | 'gpu'>) {
+  const { lights } = rt,
+    { vsm } = lights
   lights.vsm = undefined
+  if (vsm) retireEngineVsm(rt.gpu.device, vsm)
 }

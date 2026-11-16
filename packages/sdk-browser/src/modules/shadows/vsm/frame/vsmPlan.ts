@@ -138,7 +138,7 @@ function planNoShadows(rt: WebgpuPagesRuntime) {
     { vsm } = lights
   forgetSetMove(lights)
   if (vsm) {
-    if (readShadowSetting(rt, 'shadowDynamicDeallocationMode') === 1) releaseEngineVsm(lights)
+    if (readShadowSetting(rt, 'shadowDynamicDeallocationMode') === 1) releaseEngineVsm(rt)
     else dropEngineVsmCache(vsm, rt.run.frame)
   }
   shadowlessLights(lights)
