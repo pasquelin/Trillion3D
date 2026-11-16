@@ -56,7 +56,12 @@ const DOMAINS: Record<string, () => { context: Partial<EngineContext>; usable?: 
   },
   lamp() {
     const lamp = material.lightFunction({ graph: constant('lightFunction', 'emissive') })
-    const sceneLights = sunAnd({ ...SUN, id: 'lamp', lightFunction: lightFunctionIdOf(lamp) })
+    const sceneLights = sunAnd({
+      ...SUN,
+      id: 'lamp',
+      castsShadow: false,
+      lightFunction: lightFunctionIdOf(lamp),
+    })
     return { context: { sceneLights }, usable: () => !!usableGraphSlot(lamp) }
   },
 }
