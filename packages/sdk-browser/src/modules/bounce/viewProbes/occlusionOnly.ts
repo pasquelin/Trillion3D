@@ -91,6 +91,16 @@ export function ensureFieldOcclusion(
   )
     return held
   if (held) held.dispose()
+  return newFieldOcclusion(device, size, settings)
+}
+
+/** The resources of `ensureFieldOcclusion` made anew, in a function of their own: the scope their `dispose` captures, made where it
+ *  was built, was made at every image that found the held ones. */
+function newFieldOcclusion(
+  device: GPUDevice,
+  size: readonly [number, number],
+  settings: ViewProbeSettings,
+): FieldOcclusion {
   const params = device.createBuffer({
     label: 'Trillion3D diffuse grid occlusion parameters',
     size: VIEW_PROBE_PARAMS_BYTES,
