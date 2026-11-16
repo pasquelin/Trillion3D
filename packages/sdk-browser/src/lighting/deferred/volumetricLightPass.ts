@@ -128,8 +128,9 @@ export function createVolumetricLightPass(
       drawFullscreenTriangle(encoder, descriptor, pipeline.get(), bound, width, height)
       return targetView
     },
-    /** Gives back the target and the group that names it, the target retired with the image that may still name it,
-     *  the pipeline kept: the next draw makes them again. */
+    /** Gives back the target, retired with the image that may still name it, and the group the draw binds — it names the
+     *  surface, the depth and the lightmap, the target being the pass's attachment —, the pipeline kept: the next draw
+     *  makes them again. */
     releaseTarget() {
       group.release()
       named.fill(undefined)
