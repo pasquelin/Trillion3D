@@ -7,17 +7,11 @@ import type { ScreenReflection } from './gpu.ts'
 import { skyLightReadBindEntries, type SkyLightReadSet } from '../../modules/sky/read/engine.ts'
 import { heldProgramGroup, keptProgramGroup } from '../../gpu/bind/programGroups.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
-import { oncePerSharedDeviceKey } from '../../gpu/core/deviceTenure.ts'
-import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
 import {
   grantsTranslucentReflection,
   translucentReflectionLight,
 } from '../../gpu/core/translucentReflection.ts'
-import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
-import { BOUNCE_ATLAS_FORMAT } from '../bounce/atlas.ts'
-import { radianceCacheFormats } from '../bounce/cache/cacheLayout.ts'
-import { BOUNCE_GRID_BYTES } from '../bounce/uniform.ts'
-import { SCREEN_PROBE_PARAMS_BYTES } from '../bounce/screen/screenProbeLayout.ts'
+import { noRadianceCache } from '../bounce/screen/standIns.ts'
 import { RADIANCE_CACHE_BINDINGS, RADIANCE_CACHE_PROBES } from './radianceCache/wgsl.ts'
 import { reflectionForwardLayout } from './forwardLayout.ts'
 import { reflectionLightView, type ReflectionHost } from '../rays/view/group.ts'
@@ -41,28 +35,6 @@ interface ForwardScene {
   sky: GPUTextureView
 }
 
-/** The resources a forward program binds in place of the radiance cache where it is not made, whose levels cover no point (the grid's zeroes): the cache's
- *  parameters, the levels' uniform, the cell table and the three maps in the formats the cache keeps them in (`light`). One for the device and format. */
-const noCache = oncePerSharedDeviceKey((device: GPUDevice, light: LightAtlasFormat) => {
-  const F = radianceCacheFormats(light)
-  const uniform = GPUBufferUsage.UNIFORM
-  return {
-    params: standInBuffer(
-      device,
-      'Trillion3D cache none parameters',
-      SCREEN_PROBE_PARAMS_BYTES,
-      uniform,
-    ),
-    grid: standInBuffer(device, 'Trillion3D cache none levels', BOUNCE_GRID_BYTES, uniform),
-    table: standInTexture(device, 'Trillion3D cache none table', BOUNCE_ATLAS_FORMAT, {
-      dimension: '2d',
-    }).createView({ dimension: '2d-array' }),
-    final: standInTexture(device, 'Trillion3D cache none final', F.final).createView(),
-    raw: standInTexture(device, 'Trillion3D cache none raw', F.raw).createView(),
-    sky: standInTexture(device, 'Trillion3D cache none sky', F.sky).createView(),
-  }
-})
-
 /** The scene each reflection's forward programs read, one object a reflection made once and set again at each bind (nothing is allocated by a bind). */
 const sceneOf = new WeakMap<ScreenReflection, ForwardScene>()
 
@@ -80,7 +52,7 @@ function forwardSceneResources(
   const cache = probes?.cache.views
   const screen = rt.gpu.screenProbes
   const params = screen?.indirect && screen.resources.params
-  const none = noCache(device, light)
+  const none = noRadianceCache(device, light)
   const real = !!probes && !!cache && !!params && cache.light === light
   let scene = sceneOf.get(reflection)
   if (!scene) sceneOf.set(reflection, (scene = { ...none, image: reflection.lit.image.view }))
