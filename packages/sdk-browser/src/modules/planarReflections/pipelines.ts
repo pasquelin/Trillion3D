@@ -5,7 +5,7 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { askedPipelines } from '../../modules/sky/skyLight/askedPipelines.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { inputEntries } from '../screenSpaceTracing/pipelines.ts'
+import { inputEntries } from '../../lighting/screenSpaceTracing/pipelines.ts'
 import {
   PLANAR_COMPOSITE_BINDING,
   PLANAR_COMPOSITE_CODE,
