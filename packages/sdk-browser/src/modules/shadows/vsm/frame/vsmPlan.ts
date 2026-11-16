@@ -238,16 +238,14 @@ function handleMapOverflow(
 /** The lights, the set and the pipelines the frame plans over; none, the lights unshadowed, where the set is not held or a pipeline compiles. */
 function readyVsm(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
   const { store } = rt.lights
-  const list = frameLights(rt, 'plan', cam)
-  const vsm = heldVsm(rt, device, list)
+  const vsm = heldVsm(rt, device, cam)
   if (!vsm) {
     unshadowLights(store)
     return undefined
   }
   // The settings the frame plans and draws with (`planMapSettings`: a set held for a move keeps its
-  // own), and the lights read again under them where a move held the set from this frame on: the
-  // same list, rewritten in place.
-  frameLights(rt, 'plan', cam)
+  // own), and the lights as the set was sized for under them: the last reading of `heldVsm`.
+  const list = frameLights(rt, 'plan', cam)
   vsm.state.maps = planMapSettings(rt)
   // What a cached page holds moved (a setting of the pages, the tessellation's capacity, the scale of the level of detail): the cache is emptied here, before any page of this frame is marked or kept.
   followCacheContent(rt, vsm.state.maps.shadows)
