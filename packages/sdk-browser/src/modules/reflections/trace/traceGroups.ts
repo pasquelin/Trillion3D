@@ -341,9 +341,11 @@ function recordGroupInputs(reflection: TraceResources, stages: object, inputs: T
   next.push(inputs.layerMotion)
   const { hit } = inputs
   next.push(hit.tables, hit.depth, hit.final, hit.feedback, hit.grid, hit.instances)
-  for (const side of reflection.closureSides?.sides ?? [])
-    next.push(side.flagsView, side.resolvedView, side.targetView, side.grids)
-  appendAll(next, inputs.closureNormals ?? [])
+  const sides = reflection.closureSides?.sides
+  if (sides)
+    for (const side of sides)
+      next.push(side.flagsView, side.resolvedView, side.targetView, side.grids)
+  if (inputs.closureNormals) appendAll(next, inputs.closureNormals)
 }
 
 /** The bind groups of `reflection`'s trace over `inputs` on `layouts`, made again when a resource

@@ -30,6 +30,9 @@ export type HardwareGroups = {
   closures: ({ surface: GPUBindGroup; hits: GPUBindGroup } | undefined)[]
 }
 
+/** The closure sides of a view that has none past the first: one list, never written. */
+const NO_SIDES: NonNullable<TraceResources['closureSides']>['sides'] = []
+
 /** The textures of a surface's pixels both groups of a surface bind. */
 type SurfacePixels = { flags: GPUTextureView; normals: GPUTextureView; lobes: GPUTextureView }
 
@@ -38,17 +41,18 @@ type SurfacePixels = { flags: GPUTextureView; normals: GPUTextureView; lobes: GP
  * (`hardwareSceneLayout`) — the surface's pixels, its rays, the lights, the fog's cubemap, the surfaces' vectors and the last image's depth, the fresh grid, the
  * rays missed and what a hit reads of the surface cache —, and the scene trace's
  * (`hardwareTraceLayout`): the surfaces' made again only when a resource they name is not the one they were made over, the scene trace's
- * by its own binder (`sceneTraceGroupBinder`), which keeps it while its layout and buffers stay. `hits`: whether the stage keeps the key of a hit's
- * material (`lit`) and the grid the image uses, which size the hits' buffers.
+ * by its own binder (`sceneTraceGroupBinder`), which keeps it while its layout and buffers stay. `lit`: whether the stage keeps the key of a hit's
+ * material; `grid`, the grid the image uses: both size the hits' buffers.
  */
 export function hardwareTraceGroups(
   reflection: TraceResources,
   inputs: TraceInputs,
   rays: SceneRays,
   light: LightAtlasFormat,
-  hits: { lit: boolean; grid: readonly [number, number] },
+  lit: boolean,
+  grid: readonly [number, number],
 ): HardwareGroups {
-  const words = reflectionHitWords(hits.lit)
+  const words = reflectionHitWords(lit)
   const { device, grids, trace } = reflection
   const layout = hardwareSceneLayout(device, light)
   const { identity } = trace.hardware
@@ -61,12 +65,12 @@ export function hardwareTraceGroups(
   next.push(inputs.fog.cubemap, inputs.fog.sampler)
   next.push(inputs.vectors, reflection.depthView)
   next.push(hit.tables, hit.depth, hit.final, hit.feedback, hit.instances)
-  next.push(grids.hits(words, hits.grid))
-  const sides = reflection.closureSides?.sides ?? []
+  next.push(grids.hits(words, grid))
+  const sides = reflection.closureSides?.sides ?? NO_SIDES
   for (const side of sides)
     next.push(
       side.flagsView,
-      side.grids.hits(words, hits.grid),
+      side.grids.hits(words, grid),
       inputs.closureNormals?.[side.closure - 1],
     )
   // The cut's tables the trace of the rays binds (`dagReadGroupEntries`).
@@ -106,7 +110,7 @@ export function hardwareTraceGroups(
         ...rayFogBindEntries(REFLECTION_FOG_BINDINGS, true, inputs.fog),
         {
           binding: REFLECTION_TRACE_BINDINGS.hits,
-          resource: { buffer: own.hits(words, hits.grid) },
+          resource: { buffer: own.hits(words, grid) },
         },
       ],
     })
@@ -122,7 +126,7 @@ export function hardwareTraceGroups(
           rays: own.rays,
           lights: { buffer: inputs.lights },
           pendingIn: { buffer: own.refined },
-          hits: { buffer: own.hits(words, hits.grid) },
+          hits: { buffer: own.hits(words, grid) },
         }),
         ...dagReadGroupEntries(views),
       ],

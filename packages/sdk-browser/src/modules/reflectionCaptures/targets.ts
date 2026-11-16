@@ -199,17 +199,18 @@ export function createCaptureTargets(
         ),
     },
     resultMips,
-    destroy() {
-      for (const texture of [captured, filtered, temporary]) texture.destroy()
-      for (const buffer of [
-        harmonics,
-        filterBlock,
-        copyBlock,
-        referenceBlock,
-        mipBlock,
-        ...shBlocks,
-      ])
-        buffer.destroy()
+    /** Every texture and buffer the targets hold, each handed to `give` (the retire list, where an image still being encoded may
+     *  name it), so the device's books count each one given back. */
+    release(give: (held: GPUTexture | GPUBuffer) => void) {
+      give(captured)
+      give(filtered)
+      give(temporary)
+      give(harmonics)
+      give(filterBlock)
+      give(copyBlock)
+      give(referenceBlock)
+      give(mipBlock)
+      for (const block of shBlocks) give(block)
     },
   }
 }
