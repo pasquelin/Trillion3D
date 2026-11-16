@@ -51,7 +51,19 @@ test('a setting whose family acts through one module alone names it; every other
     if (module) families.add(`${module}: ${family}`)
   assert.deepEqual(
     [...families],
-    ['effects: motionBlur', 'effects: depthOfField', 'effects: bloom', 'sky: skyQuality'],
+    [
+      'deformation: animation',
+      'lightProfiles: lightProfile',
+      'pathTracing: pathTracing',
+      'hair: hairStrands',
+      'volumes: heterogeneousVolumeRendering',
+      'displacement: tessellation',
+      'effects: motionBlur',
+      'effects: depthOfField',
+      'effects: bloom',
+      'ambientOcclusion: ambientOcclusion',
+      'sky: skyQuality',
+    ],
   )
   assert.equal(WORLD_SETTINGS_SCHEMA.cloudsOn!.module, 'sky')
   // The motion blur's, the depth of field's and the bloom's act through their passes alone; the
