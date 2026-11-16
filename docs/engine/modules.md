@@ -1638,8 +1638,9 @@ them then is told once to the session (`reflection-kernels-refused`) and the ref
 compiles them again — nor does the following of the light format, its own kept the same way — until
 the format of the surface cache's final light moves or the module starts again. Until the code is held
 and the kernels landed — and, where the settings trace the transparents' front layer over a view
-that holds transparents, the front stage its reflecting surface is drawn with too, swapped in beside
-them —, the one reader of the session's views resolves the settings as `reflectionQuality: 'off'`
+that holds transparents, the front stage its reflecting surface is drawn with too, asked by each
+frame's entry (`askTraceFrontStage`), so the preparation waits for it beside the kernels and no
+first image is held on it, swapped in after the first image —, the one reader of the session's views resolves the settings as `reflectionQuality: 'off'`
 as well (`reflectionsTraceReady`, read with the module's word): the image of the module off, never
 a view lit from a reflection no ray traced nor traced behind glass with no covering depth, then the
 trace swapped in at the last landing, told once. What the lighting, the screen probes, the forward programs and the
