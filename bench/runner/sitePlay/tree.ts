@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { commitEngine, engineRoot, gitSays } from '../../dawn/page/engineRoot.ts'
 import { CHART_FOLDER, type EngineChoice } from './options.ts'
-import { buildRuntime } from './runtime.ts'
+import { buildRuntime, ENGINE_SCRIPTS } from './runtime.ts'
 import { buildChartPage } from './chartPage.ts'
 
 /** The built site's runtime: the one entry a scratch tree builds instead of linking. */
@@ -74,7 +74,8 @@ function present(path: string) {
 /**
  * The tree a play of `site` with `engine` serves, named `stamp`: the built site itself for the
  * site's own runtime; else a scratch tree (`linkPlan`) whose runtime is built from the checkout
- * (refused dirty unless asked, `engineRoot`) or the commit (`commitEngine`), and, for a `chart`,
+ * (refused dirty unless asked, `engineRoot`) or the commit (`commitEngine`, with the build's lists
+ * the runtime reads, `ENGINE_SCRIPTS`), and, for a `chart`,
  * that engine's chart's page beside (`buildChartPage`, under `CHART_FOLDER`), built first: a chart
  * its index does not list is refused before the runtime's build. A tree made half way is removed
  * before the error goes on; `remove` takes off the links first, so nothing past them is ever
@@ -99,7 +100,7 @@ export async function pageTree(
     const source =
       engine.kind === 'checkout'
         ? engineRoot(engine.dir, engine.dirty)
-        : commitEngine(engine.ref, join(scratch, 'engine'))
+        : commitEngine(engine.ref, join(scratch, 'engine'), ENGINE_SCRIPTS)
     if (chart) await buildChartPage(source.root, chart, join(tree, CHART_FOLDER))
     mkdirSync(tree, { recursive: true })
     for (const { link, target } of plan) symlinkSync(target, link)
