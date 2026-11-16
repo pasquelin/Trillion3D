@@ -17,22 +17,24 @@ import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { resourcesOn } from '../../rays/meshTrace/bindResources.fixture.ts'
 import { sceneLayoutEntries } from '../../distanceField/sceneBindings.ts'
 import {
-  meshStageKernel,
   meshStageOf,
   meshTraceSettingsOf,
   newMeshStageState,
-} from './meshStage.ts'
-import {
   REFLECTION_MESH_TRACE_STORAGE_BUFFERS,
   SCREEN_MESH_TRACE_STORAGE_BUFFERS,
-  traceMeshShader,
-} from '../../../modules/bounce/screen/traceMeshWgsl.ts'
+} from './meshStage.ts'
 import {
   TRACE_MESH_LIST,
   traceMeshEntries,
   traceMeshListEntries,
 } from '../../rays/meshTrace/stageLayout.ts'
-import { TRACE_SCENE_BINDINGS, traceMeshSceneEntries, traceSceneEntries } from '../../../modules/bounce/screen/traceSceneWgsl.ts'
+import {
+  meshStageKernel,
+  TRACE_SCENE_BINDINGS,
+  traceMeshSceneEntries,
+  traceMeshShader,
+  traceSceneEntries,
+} from '../../../modules/bounce/kit.fixture.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 const LIMITS = {

@@ -17,11 +17,6 @@ import {
 } from './traceSceneWgsl.ts'
 import { spCompact, type SceneCompaction } from '../../../lighting/rays/compactWgsl.ts'
 
-/** The storage buffers the widest stage of the screen probes that traces the meshes binds in all (`meshStageKernel`). */
-export const SCREEN_MESH_TRACE_STORAGE_BUFFERS = 9
-/** The same of the reflections (`reflectionMeshKernel`). */
-export const REFLECTION_MESH_TRACE_STORAGE_BUFFERS = 10
-
 /** The list the meshes' stage traces: as the first compaction appends to it, and as the trace is dispatched over it. */
 const MESH_RAYS = { name: 'meshRays', group: TRACE_MESH_LIST, fn: 'spListedMesh' }
 

@@ -56,7 +56,8 @@ import {
 } from './encode.ts'
 import { createScreenProbeGroups, type ScreenProbeGroups } from './groups.ts'
 import { passRanks, type ScreenProbeInputs } from './groupParts.ts'
-import type { ScreenProbeStore } from './store.ts'
+import type { ScreenProbeStore } from '../../../lighting/bounce/screen/store.ts'
+import { screenProbeKernelsOf, type ScreenProbeKernelStore } from './kernelStore.ts'
 import { screenProbeStoreOf } from '../../../lighting/bounce/screen/storeOf.ts'
 import { SCREEN_CLOSURES_GATHERED, type ScreenProbeGeometry } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 import {
@@ -314,7 +315,7 @@ function writeImageParameters(
 /**
  * The scene stage that casts the rays the screen left through the scene's triangles, or none where this image marches them through the
  * global distance field: the level casts probes with scene traces and `screenProbeHardwareRayTracing` on, the lighting made the scene
- * trace for this image (`sceneRaysOf`) and the stage's program is compiled (`ScreenProbeStore.tracedMakerFor`, not waited for). The scene trace it
+ * trace for this image (`sceneRaysOf`) and the stage's program is compiled (`ScreenProbeKernelStore.tracedMakerFor`, not waited for). The scene trace it
  * answers with is the one the image's parameters are written for.
  */
 function tracedSceneOf(
@@ -356,8 +357,8 @@ function tracedSceneOf(
     }
   const kernel = rays.sceneTrace.maskHold.use(
     'screen bounce',
-    store.tracedKeyOf(settings, light),
-    store.tracedMakerFor(device, settings, light),
+    screenProbeKernelsOf(store).tracedKeyOf(settings, light),
+    screenProbeKernelsOf(store).tracedMakerFor(device, settings, light),
     isReady,
     isPending,
   )?.kernel
@@ -373,7 +374,7 @@ function tracedSceneOf(
 
 /**
  * The meshes' fields stage of this image (`wantsMeshStage`, `meshStageOf`): the scene's meshes culled to the view's grid and the stage's pipeline and group, or none while the trace is off, the scene stage
- * casts through triangles, or any resource is not ready (`ScreenProbeStore.meshesFor`, not waited for).
+ * casts through triangles, or any resource is not ready (`ScreenProbeKernelStore.meshesFor`, not waited for).
  */
 function meshesOf(
   rt: WebgpuPagesRuntime,
@@ -388,7 +389,7 @@ function meshesOf(
 ) {
   const trace = meshTraceSettingsOf(rt, device)
   if (!wantsMeshStage(trace, settings.values.screenProbeSceneTraces, traced)) return undefined
-  const kernel = store.meshesFor(device, settings, kernels)
+  const kernel = screenProbeKernelsOf(store).meshesFor(device, settings, kernels)
   return meshStageOf(rt, device, encoder, store.meshes, kernel, trace, viewProjection, rays)
 }
 
@@ -534,7 +535,7 @@ function placeProbes(
 function fieldOcclusionGroup(
   device: GPUDevice,
   run: FieldOcclusion,
-  kernel: NonNullable<ReturnType<ScreenProbeStore['occlusionFor']>>,
+  kernel: NonNullable<ReturnType<ScreenProbeKernelStore['occlusionFor']>>,
   surfaces: Needed['surfaces'],
   noise: Needed['noise'],
 ) {
@@ -578,7 +579,7 @@ function encodeTileOcclusion(
   const needed = neededOf(rt)
   if (!needed) return undefined
   const { device, reflection, depth, lightView, surfaces, noise } = needed
-  const kernel = store.occlusionFor(device, settings)
+  const kernel = screenProbeKernelsOf(store).occlusionFor(device, settings)
   if (!kernel) return undefined
   const size = rt.gpu.targetSize
   const run = (store.fieldOcclusion = ensureFieldOcclusion(
@@ -638,7 +639,7 @@ function stageOf(
 ) {
   const added = rt.bounce.stage
   if (!added || !rt.bounce.probes?.cache) return undefined
-  const started = store.stageFor(device, settings, kernels, added)
+  const started = screenProbeKernelsOf(store).stageFor(device, settings, kernels, added)
   return started.ready
     ? { pipeline: started.pipeline(), encode: (pass: GPUComputePassEncoder) => added.encode(pass) }
     : undefined
@@ -690,7 +691,7 @@ export function placeScreenProbes(
   }
   const needed = neededOf(rt)
   if (!needed) return skip(noiseWhy(gpu.device) ?? 'no lit image to cast the probes on')
-  const kernels = store.kernelsFor(
+  const kernels = screenProbeKernelsOf(store).kernelsFor(
     needed.device,
     settings,
     cacheLightOf(rt, needed.device, settings),
@@ -763,7 +764,7 @@ export function askScreenProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!screenProbesCast(rt)) return
   const store = screenProbeStoreOf(rt)
   const settings = store.read(rt.context)
-  store.kernelsFor(
+  screenProbeKernelsOf(store).kernelsFor(
     device,
     settings,
     cacheLightOf(rt, device, settings),

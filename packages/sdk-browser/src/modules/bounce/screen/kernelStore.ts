@@ -4,28 +4,17 @@ import {
   MARCH_VIRTUAL_LANES,
   type MarchLanes,
 } from '../../../visibility/hiz/gpu/screenMarchLanes.ts'
-import type {
-  LightingDataFormatOptions,
-} from '../../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
-import type {
-  ScreenProbeOptions,
-  ScreenProbeSettings,
-} from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
-import type { ScreenProbeFrameMetrics } from '../../../../../sdk-core/src/contracts/shadowMetrics.ts'
+import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
 import { groupWidth } from '../../../gpu/dispatch/grid.ts'
 import { track } from '../../../lighting/deferred/compileLedger.ts'
-import type { ScreenProbeInputs } from './groupParts.ts'
-import type { FieldOcclusion } from './occlusionOnly.ts'
-import {
-  meshStageKernel,
-  newMeshStageState,
-  type MeshStageKernel,
-  type MeshStageState,
-} from '../../../lighting/bounce/screen/meshStage.ts'
-import { createStandIns, type NoCache } from './standIns.ts'
-import { createSettingsReader, type ScreenProbeSettingsReader } from '../../../lighting/bounce/screen/settingsReader.ts'
+import type { MeshStageKernel } from '../../../lighting/bounce/screen/meshStage.ts'
+import type {
+  ScreenProbeHearers,
+  ScreenProbeStore,
+} from '../../../lighting/bounce/screen/store.ts'
+import { meshStageKernel } from './meshStageKernel.ts'
 import { startedScreenStage, type ScreenProbeStage, type StartedScreenStage } from './stage.ts'
 import {
   compileScreenProbeKernels,
@@ -79,23 +68,14 @@ interface ShapeOf {
   tracedKey: string
   /** The sources of its kernels, written once and kept until the set is made. */
   sources?: [string, KernelSource<string>][]
-  /** The same shape for a radiance cache stored in another format, and for a view of several closures, by the format and whether it has them (`ScreenProbeStore.kernelsFor`). */
+  /** The same shape for a radiance cache stored in another format, and for a view of several closures, by the format and whether it has them (`ScreenProbeKernelStore.kernelsFor`). */
   byLight?: Map<string, ShapeOf>
 }
 
-/** The state the screen probes keep for a device: the settings' watch, the kernels (each compiled once for what its code depends
- *  on, off the frame, the image drawn without the probes while they compile), what the last image counted and the surfaces'
- *  stand-in. */
-export interface ScreenProbeStore {
-  /** Why the probes could not be made, when they could not. */
-  reason: string | null
-  /** Whether an image was drawn without the probes since kernels were last asked, because they were compiling (`placeScreenProbes`):
-   *  their landing then tells the store's hearer (`createScreenProbeStore`'s `landed`), so that a view at rest draws its real image. */
-  drawnWithout: boolean
-  /** What the last image counted (`BounceFrameMetrics.screen`), none while none was drawn. */
-  metrics: ScreenProbeFrameMetrics | undefined
-  /** The settings `options` hold, read again at each image and resolved only where a value moved. */
-  read(options: ScreenProbeOptions & LightingDataFormatOptions): ScreenProbeSettings
+/** The screen probes' kernels a store keeps for the device that owns it (`ScreenProbeStore.kernels`),
+ *  each compiled once for what its code depends on, off the frame, the image drawn without the
+ *  probes while they compile. */
+export interface ScreenProbeKernelStore {
   /** The kernels `settings` need on `device`, asked of it off the frame, for a radiance cache whose final maps are stored in the format `light`, with those of the overflow tiles where the view holds several
    *  closures a pixel (`overflow`): none while any is compiling or refused. */
   kernelsFor(
@@ -119,8 +99,6 @@ export interface ScreenProbeStore {
     settings: ScreenProbeSettings,
     kernels: ScreenProbeKernels,
   ): MeshStageKernel
-  /** What the meshes' stage keeps between two images (the grid's resources and its group). */
-  meshes: MeshStageState
   /** The kernel of a stage a pass of the frame adds to the probes' pass (`ScreenProbeStage`) for the probes of `settings`, compiled off the frame on the first ask: read once `ready`. */
   stageFor(
     device: GPUDevice,
@@ -131,16 +109,7 @@ export interface ScreenProbeStore {
   /** The kernel of the short-range occlusion alone for the probes of `settings` on `device`, compiled off the frame on the first ask (the irradiance field's pass: none of the probes' other kernels is
    *  made for it): none while it compiles or if the device refused it. */
   occlusionFor(device: GPUDevice, settings: ScreenProbeSettings): Kernel<'occlusion'> | undefined
-  /** The irradiance field's short-range occlusion, its parameters and its texture, once an image searched it (`encodeFieldOcclusion`). */
-  fieldOcclusion: FieldOcclusion | undefined
-  /** What the groups name of the image being cast, written over at each image (`inputsOf`, `frame.ts`): none before the first. */
-  inputs: ScreenProbeInputs | undefined
-  /** What the kernels bind for the surfaces' vectors where the image drew none: a texel of zero. */
-  noVectors(device: GPUDevice): GPUTextureView
-  /** What the kernels bind for the radiance cache where there is none: texels of zero. */
-  noCache(device: GPUDevice, light: LightAtlasFormat): NoCache
-  /** What the kernels bind for the poses of the cut where the image holds none: a texel of zero. */
-  noPoses(device: GPUDevice): GPUTextureView
+  /** Forgets every kernel and the device that owned them (`ScreenProbeStore.dispose`). */
   dispose(): void
 }
 
@@ -207,7 +176,7 @@ function sceneKernels(
   own: (device: GPUDevice) => void,
   shapeOf: (wanted: ScreenProbeSettings) => ShapeOf,
   caches: ReturnType<typeof createKernelCaches>,
-): Pick<ScreenProbeStore, 'tracedMakerFor' | 'tracedKeyOf' | 'meshesFor' | 'stageFor'> {
+): Pick<ScreenProbeKernelStore, 'tracedMakerFor' | 'tracedKeyOf' | 'meshesFor' | 'stageFor'> {
   const { traced, tracedMakers, meshStages, stages } = caches
   const tracedKeyOf = (wanted: ScreenProbeSettings, light: LightAtlasFormat) =>
     `${shapeOf(wanted).tracedKey}|${light}`
@@ -250,42 +219,38 @@ function sceneKernels(
 }
 
 /** What kernels asked of a device answer to (`askerOf`). */
-type Asker = { landed(): void; refused(why: string): void }
+type Asker = ScreenProbeHearers
 
-/** What kernels asked of `device` answer to while it still owns `store` (`ownerOf`): their landing, told to `landed` once where an image
- *  was drawn without them meanwhile (`ScreenProbeStore.drawnWithout`), and their refusal, the store's reason, told to `refused` the first
- *  time the owner refuses — no frame asks for them again and every image is lit without the probes, which the metrics alone held. A device
- *  that no longer owns the store tells nothing. */
+/** What kernels asked of `device` answer to while it still owns `store` (`ownerOf`): their landing, told to the store's `landed` once
+ *  where an image was drawn without them meanwhile (`ScreenProbeStore.drawnWithout`), and their refusal, the store's reason, told to its
+ *  `refused` the first time the owner refuses — no frame asks for them again and every image is lit without the probes, which the
+ *  metrics alone held. A device that no longer owns the store tells nothing. */
 const askerOf = (
   store: ScreenProbeStore,
   device: GPUDevice,
   ownerOf: () => GPUDevice | undefined,
-  landed: () => void,
-  refused: (why: string) => void,
 ): Asker => ({
   landed() {
     if (ownerOf() !== device || !store.drawnWithout) return
     store.drawnWithout = false
-    landed()
+    store.hearers.landed()
   },
   refused(why) {
     if (ownerOf() !== device) return
     const first = store.reason === null
     store.reason = why
-    if (first) refused(why)
+    if (first) store.hearers.refused(why)
   },
 })
 
-/** A store with no kernel and no settings read. `landed` is told when kernels it asked off the frame land on the device that owns it
- *  after an image was drawn without them (`drawnWithout`): what that image showed was the sky light's stand-in, and nothing else moves
- *  for it, so the hearer moves a revision and a view at rest draws again (`storeOf.ts`, `screenProbeStoreOf`). `refused` is told why
- *  the first time a device that owns it refuses kernels it asked: the hearer says it (`screen-probes-refused`). `read` is the reader of
- *  the settings the store reads through: the view's own (`screenProbeSettingsReaderOf`), else one of its own. */
-export function createScreenProbeStore(
-  landed: () => void = () => {},
-  refused: (why: string) => void = () => {},
-  read: ScreenProbeSettingsReader = createSettingsReader(),
-): ScreenProbeStore {
+/** The screen probes' kernels of `store` (`ScreenProbeStore.kernels`), made at the first ask: a
+ *  store that holds them makes none. */
+export const screenProbeKernelsOf = (store: ScreenProbeStore) =>
+  (store.kernels ??= createKernelStore(store))
+
+/** The kernels of `store`, none made: each made for the device that owns them, what was made for
+ *  another dropped, and the store's reason with it. */
+function createKernelStore(store: ScreenProbeStore): ScreenProbeKernelStore {
   let owner: GPUDevice | undefined
   const caches = createKernelCaches()
   const { kernels, sets } = caches
@@ -299,14 +264,8 @@ export function createScreenProbeStore(
     shapes.reset()
     store.reason = null
   }
-  const askedBy = (device: GPUDevice) => askerOf(store, device, () => owner, landed, refused)
-  const stands = createStandIns()
-  const store: ScreenProbeStore = {
-    reason: null,
-    drawnWithout: false,
-    metrics: undefined,
-    inputs: undefined,
-    read,
+  const askedBy = (device: GPUDevice) => askerOf(store, device, () => owner)
+  return {
     kernelsFor(device, wanted, light, overflow) {
       own(device)
       const asked = lightShapeOf(shapeOf(wanted), light, overflow)
@@ -314,30 +273,19 @@ export function createScreenProbeStore(
       if (set) return set
       return assemble(device, kernels, sets, asked, askedBy(device))
     },
-    meshes: newMeshStageState(),
     ...sceneKernels(own, shapeOf, caches),
     occlusionFor(device, wanted) {
       own(device)
       return fieldOcclusionKernel(store, device, shapeOf(wanted).shape, kernels, askedBy)
     },
-    fieldOcclusion: undefined,
-    noVectors: stands.vectors,
-    noCache: stands.cache,
-    noPoses: stands.poses,
     dispose() {
-      store.fieldOcclusion?.dispose()
-      store.fieldOcclusion = undefined
       caches.clear()
-      store.meshes = newMeshStageState()
       owner = undefined
-      store.inputs = undefined
-      stands.dispose()
     },
   }
-  return store
 }
 
-/** The field's short-range occlusion kernel of `shape` (`ScreenProbeStore.occlusionFor`), asked of
+/** The field's short-range occlusion kernel of `shape` (`ScreenProbeKernelStore.occlusionFor`), asked of
  *  `device` (`askedBy`) where it is not compiled yet: none until it lands, the image that asks it
  *  drawn without it meanwhile (`drawnWithout`). */
 function fieldOcclusionKernel(
