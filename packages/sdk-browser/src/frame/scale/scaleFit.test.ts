@@ -34,18 +34,17 @@ for (const g of [6, 8, 10, 14]) {
   })
 }
 
-test('a 2/3 refresh mix at the floor: the clock reads the refresh, the scale stays at the floor', () => {
+test('a 2/3 refresh mix at the floor: the clock reads the refresh, the pace holds three refreshes there and the scale rises to fill them', () => {
   const control = refreshControl('auto'),
-    // At the floor, 15 and 18 ms in turn: two refreshes, then three.
+    // At the floor, 15 and 18 ms in turn: two refreshes, then three — every third refresh with the
+    // margin, whole (`../framePaceLaw.ts`). Their spare goes to the image: the scale's budget is
+    // those three refreshes (`scaleAim.ts`), 22.5 ms with the headroom, the costlier 72 · s² under 25.
     { shown, scales } = simulate(control, RUN, { gpu: (s, f) => (f % 2 ? 60 : 72) * s * s })
   assert.ok(Math.abs(control.refreshMs! - HZ120) < 1e-6, `${control.refreshMs}`)
-  assert.deepEqual(new Set(tail(shown, 120)), new Set([2, 3]))
+  assert.deepEqual(new Set(tail(shown, 120)), new Set([3]))
   const floor = scales.indexOf(0.5)
   assert.ok(floor >= 0, 'the floor is reached')
-  assert.ok(
-    scales.slice(floor).every((s) => s === 0.5),
-    'and never left: no slower budget raises it',
-  )
+  assert.ok(scales.at(-1)! > 0.5, `${scales.at(-1)}: risen from it`)
 })
 
 /** A controller converged on a 10 ms page at 120 Hz, and the clock it ran on. */

@@ -109,13 +109,15 @@ export function createDynamicResolution(
 
 export type DynamicResolution = ReturnType<typeof createDynamicResolution>
 
-/** What the heuristic reads and moves: the render scale's fraction `s`, within the bounds; the edge
+/** What the heuristic reads and moves: the render scale's fraction `s`, within the bounds and no
+ *  lower than `floor` (an automatic scale's step, `scaleAim.ts`; 0 for none); the edge
  *  scale's `edge`, within `edgeMin` and 1, fitted while `edgeBudgetMs` is above 0; the shadow raster's
  *  `vsm`, within 0 and 1, fitted while `vsmBudgetMs` is above 0; the settings, and the CPU time of the
  *  engine's last image. */
 interface Fraction {
   s: number
   bounds: { min: number; max: number }
+  floor: number
   edge: number
   edgeBudgetMs: number
   edgeMin: number
@@ -208,7 +210,7 @@ function modelOf(h: DynamicResolution, f: Fraction, b: number) {
     m.threshold = rules.dynamicResolutionChangePercentThreshold / 100
     m.amortization = rules.dynamicResolutionIncreaseAmortization
     m.current = f.s
-    m.min = f.bounds.min
+    m.min = Math.max(f.bounds.min, f.floor)
     m.max = f.bounds.max
     m.top = scaleTop(rules, f.bounds)
   } else if (b === EDGE_SCALE) linearModel(m, f.edgeBudgetMs, f.edge, f.edgeMin)
