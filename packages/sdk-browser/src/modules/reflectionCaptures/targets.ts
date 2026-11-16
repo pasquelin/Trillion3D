@@ -22,6 +22,7 @@ import {
   captureMipCount,
 } from '../../lighting/reflectionCapture/layout.ts'
 import type { ReflectionCapturePipelines } from './pipelines.ts'
+import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
 
 /** The dispatches of one capture that read the filter block at a dynamic offset: the mips and the filter of every level. */
 const FILTER_SLOTS = 64
@@ -55,7 +56,7 @@ const arrayMip = (texture: GPUTexture, mip: number) =>
  *   and, with the diffuse light on, its four smallest mips by the diffuse programs;
  * - the temporary cube of 8 texels the exhaustive diffuse light is convolved into and halved in, before it is copied;
  * - the capture's harmonics, seven vectors, and the blocks of the passes;
- * and the bind groups of the filter and the diffuse passes over them. The filter's are the sky light's (`filterBindGroup`).
+ * and the bind groups of the face copy, the filter and the diffuse passes over them. The filter's are the sky light's (`filterBindGroup`).
  */
 export function createCaptureTargets(
   device: GPUDevice,
@@ -160,6 +161,13 @@ export function createCaptureTargets(
     cubes: wholeCubeArray(filtered),
     faceTargets: cubeFaceTargets(captured),
     groups: {
+      /** The face copy's block, read at each face's offset (`copyFace`). */
+      copy: device.createBindGroup({
+        layout: own.layouts.copy,
+        entries: [
+          { binding: 0, resource: { buffer: copyBlock, size: CAPTURE_COPY_LAYOUT.words * 4 } },
+        ],
+      }),
       downsample: range.map((mip) =>
         mip === 0
           ? undefined
