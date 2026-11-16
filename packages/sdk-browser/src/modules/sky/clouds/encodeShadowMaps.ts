@@ -82,7 +82,8 @@ const over = frameRecord({
 const eyeFromPlanetKm = [0, 0, 0]
 
 /** What an image tells the run (`CloudShadowRun.encode`), read during the call alone: written in
- *  place at each image, its air and its eye from the planet's centre with it. */
+ *  place at each image, its air and its eye from the planet's centre with it, and let go after the
+ *  call, as the air's frame is (`over`). */
 const runInput: Written<CloudShadowRunInput> = frameRecord({
   part: undefined as unknown as CloudPart,
   lights: pair,
@@ -183,4 +184,7 @@ export function encodeCloudShadow(
   runInput.keepsState = rt.views.active === rt.views.main
   runInput.skyLight = source.skyLight
   state.set = state.run.encode(encoder, runInput)
+  runInput.part = runInput.material = runInput.eye = undefined as never
+  runAir.buffer = runAir.frame = traced.frame = undefined as never
+  runInput.skyLight = undefined
 }
