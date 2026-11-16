@@ -38,7 +38,7 @@ test('the plan’s reserve between two frames of the forced window keeps the pac
 })
 
 // Suns of no ray keep their occluder's distance past their shares (`occluders`, `../../../../modules/shadows/vsm/projection/projectionEntryWgsl.ts`), which
-// the penumbra their disk spreads reads (`../denoise/penumbraWgsl.ts`): twice their layers, and the reserve asks the same.
+// the penumbra their disk spreads reads (`../../../../modules/shadows/vsm/denoise/penumbraWgsl.ts`): twice their layers, and the reserve asks the same.
 test('the suns’ array of suns of no ray holds an occluder’s layer past each sun’s; of suns that trace rays, their shares alone', () => {
   const { device } = fakeDevice()
   const vsm = { mask: undefined } as unknown as EngineVsm

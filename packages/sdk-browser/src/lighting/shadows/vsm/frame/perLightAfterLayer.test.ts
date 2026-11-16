@@ -12,7 +12,7 @@ import {
   VSM_DENOISE_TILES_PASS,
 } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { arrayView, eachLayerView } from '../../../../gpu/core/textureViews.ts'
-import { SHADOW_MAP_DEFAULTS_FOR_TEST } from '../denoise/denoise.fixture.ts'
+import { SHADOW_MAP_DEFAULTS_FOR_TEST } from '../../../../modules/shadows/vsm/denoise/denoise.fixture.ts'
 import { PER_LIGHT_MASK_FORMAT } from '../projection/maskFormat.ts'
 import type { VsmProjectionLight } from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
 import { perLightAfterLayer, type MaskContributor } from './maskContributors.ts'

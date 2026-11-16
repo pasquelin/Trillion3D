@@ -1,8 +1,8 @@
-// The penumbra the suns' disk spreads their shadow by where they trace no ray (`../denoise/penumbraWgsl.ts`): what the
+// The penumbra the suns' disk spreads their shadow by where they trace no ray (`../../../../modules/shadows/vsm/denoise/penumbraWgsl.ts`): what the
 // frame hands its pass of each of its first suns — the direction toward it and the tangent of its angular radius.
 import { length3 } from '../../../../../../math/src/vector/vector.ts'
-import { PENUMBRA_SUNS } from '../denoise/denoiseWgsl.ts'
-import { PENUMBRA_SUN_WORDS, type DenoisePenumbra } from '../denoise/denoisePass.ts'
+import { PENUMBRA_SUNS } from '../../../../modules/shadows/vsm/denoise/denoiseWgsl.ts'
+import { PENUMBRA_SUN_WORDS, type DenoisePenumbra } from '../../../../modules/shadows/vsm/denoise/denoisePass.ts'
 import type { VsmProjectionLight } from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
 
 /** The one record every frame writes in place. */
