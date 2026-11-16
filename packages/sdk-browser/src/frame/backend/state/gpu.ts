@@ -223,7 +223,7 @@ export interface WebgpuGpuState {
    *  (`../../../modules/translucencyVolume/frame.ts`). */
   translucencyVolume?: TranslucencyVolumeState
   /** The translucency global illumination volume, made once a scene's see-through surfaces could read it
-   *  (`../../../lighting/translucencyGi/frame.ts`). */
+   *  (`../../../modules/bounce/translucencyGi/frame.ts`; read through `../../../lighting/translucencyGi/frame.ts`). */
   translucencyGi?: TranslucencyGiState
   /** The lists of the local fog volumes over each tile of the view, in a buffer made for its tile grid
    *  while a view draws a volume (`../../render/localFogGpu.ts`). */

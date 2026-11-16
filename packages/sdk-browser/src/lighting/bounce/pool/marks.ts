@@ -41,7 +41,7 @@ export type MarkSurface = {
   size: [number, number]
   /** The screen probes the last image cast, none where it cast none. */
   probes: MarkProbes | undefined
-  /** The marks the engine's other passes add (the translucency volume's, `../../translucencyGi/frame.ts`), none while they have none. */
+  /** The marks the engine's other passes add (the translucency volume's, `modules/bounce/translucencyGi/marker.ts`), none while they have none. */
   markers: readonly PoolMarker[]
   /** The translucent surfaces' mark, none while the scene draws none. */
   translucent: TranslucentMarker | undefined
