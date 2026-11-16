@@ -5,7 +5,7 @@ the sky, the stats overlay, the physics, the terrain, the particles, the audio, 
 post effects, the hardware benchmark, the guides, the path tracing, the browser compiler, the
 heterogeneous volumes, the decals, the subsurface scattering, the sampled lighting, the
 single-layer water, the GPU deformation, the ambient occlusion, the hair strands, the fog, the
-translucency lighting volume, the reflection captures, the light profiles, the light functions, the automatic exposure, the rect light pictures, the
+translucency lighting volume, the reflection captures, the planar reflections, the light profiles, the light functions, the automatic exposure, the rect light pictures, the
 displaced relief, the virtual textures' streaming, the baked light, the foliage, the instruments, the glTF export, the pawn, the world
 partition's page control, the sorted translucency. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
@@ -18,7 +18,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucencyVolume, reflectionCaptures, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, pawn, worldPartition, sortedTranslucency), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucencyVolume, reflectionCaptures, planarReflections, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, pawn, worldPartition, sortedTranslucency), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -44,7 +44,7 @@ world's guides, `GuidesLife`, made with the world's parts over its guide set; th
 world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of its
 subsurface scattering, the life of its sampled lighting, the life of its single-layer water, the
 life of its ambient occlusion, the life of its hair strands, the life of its fog, the life of its
-translucency lighting volume, the life of its reflection captures, the life of its sorted translucency, the life of its light profiles, the life of its light functions, the life of its automatic exposure, the life of its rect light pictures, the life of its displaced relief, the life of its virtual textures' streaming, the life of its baked light and the life of its instruments, each a `SlotLife` (`createSlotLife`, the one
+translucency lighting volume, the life of its reflection captures, the life of its planar reflections, the life of its sorted translucency, the life of its light profiles, the life of its light functions, the life of its automatic exposure, the life of its rect light pictures, the life of its displaced relief, the life of its virtual textures' streaming, the life of its baked light and the life of its instruments, each a `SlotLife` (`createSlotLife`, the one
 life of a module behind a row of the pass slots, and of the light profiles, the light
 functions, the rect light pictures, the virtual textures' streaming and the baked light, which have no row: their turn has the open session follow the word,
 `Engine.followLightProfiles`, `Engine.followLightFunctions`, `Engine.followRectLightPictures`, `Engine.followVirtualTextures`, `Engine.followBakedLight`, through `followTurned`, each the one follow of `frame/slots/moduleFollow.ts`, `followAtlasModule`: on, whether something is worn again; off, the module's own stop, what it retired destroyed at once outside a frame; the settings written, and an image asked, only where the image may change), made with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
@@ -56,7 +56,7 @@ its modules and bound to its controls once they are made, `bindPawn`).
 The manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
 volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion,
-the hair, the fog, the translucency volume, the reflection captures, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the pawn, the world partition, the sorted translucency) runs from the world's creation, its start building and fetching nothing then, so a word
+the hair, the fog, the translucency volume, the reflection captures, the planar reflections, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the pawn, the world partition, the sorted translucency) runs from the world's creation, its start building and fetching nothing then, so a word
 that switches it off stops it. A stop written while a session opens is honoured as it opens: no
 session was open to give back through, and the session's preparation made what the module held
 then. The
@@ -64,7 +64,7 @@ lives the hooks switch are held together in the context (`Lives`), and a session
 tells each that hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through
 `WorldModules.opened`, which walks them): the particles', the effects', the guides', the volumes',
 the decals', the subsurface scattering's, the sampled lighting's, the water's, the ambient
-occlusion's, the hair strands', the fog's, the translucency volume's, the reflection captures', the sorted translucency's, the light profiles', the light functions', the automatic exposure's, the rect light pictures', the displaced relief's, the virtual textures', the baked light's and the instruments' give back what that session holds of
+occlusion's, the hair strands', the fog's, the translucency volume's, the reflection captures', the planar reflections', the sorted translucency's, the light profiles', the light functions', the automatic exposure's, the rect light pictures', the displaced relief's, the virtual textures', the baked light's and the instruments' give back what that session holds of
 their module while it is off — every effect kind off —, through their own release, and do nothing while it runs. The
 deformation's is told only after
 a turn no session heard: a session reads its word as it is prepared, not at each frame, so the one
@@ -99,12 +99,12 @@ file unread, nothing of theirs on the GPU and no code fetched, the fog no volume
 fog volume drawn — the light buffer holding none —, nothing of theirs on the GPU and no code fetched,
 the height fog's analytic law drawn all the same, the translucency volume no volume made, nothing
 of it on the GPU and no code fetched, the surfaces lit from it reading black, the reflection captures no
-capture made, nothing of them on the GPU and no code fetched, the lighting reading none, the sorted translucency no layer sorted, nothing of it on the GPU and no code fetched, every layer blended in drawing order, the light profiles no atlas, no profile file
+capture made, nothing of them on the GPU and no code fetched, the lighting reading none, the planar reflections no mirrored view drawn nor laid, nothing of them on the GPU and no code fetched, the image a scene holding none draws, the sorted translucency no layer sorted, nothing of it on the GPU and no code fetched, every layer blended in drawing order, the light profiles no atlas, no profile file
 asked and no profile read held, every lamp shining as one with none, the light functions no atlas
 drawn, no program asked and no function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, no measure, buffer nor readback held and no code fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn and none of its programs asked, every rectangle shining as one that names no picture, the displacement nothing tessellated, no raster holding an instance and no code fetched, the displaced surfaces drawn flat and cast flat, the virtual textures no feedback written, read back nor heard, no tile read nor copied, no warm-up asked and no pool grown, every texture drawn from what its pages hold, the baked light no lightmap read from the cache nor made and none held, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, its code never fetched, the instruments no debug view drawn over the image, nothing copied, kept nor marked for one and no code fetched, the glTF export no export written and its writer never fetched, the pawn no controller of the character nor of a pawn made, the camera standing where it stood, and its code neither fetched nor waited for, the world partition none of the page's sources, grids' ranges nor cells' listeners held, no HLOD cell held, read nor drawn and its code never fetched. What a page declared for it stays
 declared (the physics' bodies, joints and settings, the terrains' nodes and what was written into
 them, the sounds and what was asked of them,
-the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the scene's fog, its local fog volumes and the fog's settings, the surfaces lit from the translucency volume and its settings, the scene's reflection captures and their settings, the sorted translucency's settings, the lamps' profiles and the atlas's settings, the scene's exposure and the exposure's settings, the rectangles' pictures, the pictures the host registered and the atlas's settings, the displaced materials and the tessellation's settings, the textures the materials wear, the memory budgets and the texture filtering's settings, the cache's lightmap and its settings, the diagnostic mode and the debug settings, the controls' kind, the pawn in hand and the spring arm's settings, the skeletons, morph weights, waves and soft bodies the
+the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the scene's fog, its local fog volumes and the fog's settings, the surfaces lit from the translucency volume and its settings, the scene's reflection captures and their settings, the scene's planar reflections, the sorted translucency's settings, the lamps' profiles and the atlas's settings, the scene's exposure and the exposure's settings, the rectangles' pictures, the pictures the host registered and the atlas's settings, the displaced materials and the tessellation's settings, the textures the materials wear, the memory budgets and the texture filtering's settings, the cache's lightmap and its settings, the diagnostic mode and the debug settings, the controls' kind, the pawn in hand and the spring arm's settings, the skeletons, morph weights, waves and soft bodies the
 deformation moves) and is read again when it starts. The rule, the same for every module:
 
 - A synchronous declaration is accepted while it is off — a field on a node, a scene's data, a
@@ -957,6 +957,8 @@ volume's `translucencyVolume`, which a saved scene, a quality level and the page
 reflection captures module over their `reflectionCaptures`, which a saved scene and the page wrote before it, and the
 sorted translucency module over the project switch `oitSortedPixels`, which a saved scene and the page wrote before it. The light profiles had no switch before
 their module: its word is their one switch, over the atlas's settings (`lightProfileAtlas…`). The
+planar reflections had none either: its word is their one switch, each mirror's own settings
+(`screenPercentage`, `hidden`…) staying the page's words on how it is drawn. The
 light functions module is a switch over their settings (`lightFunction…`, `lightFunctionAtlas` among
 them) and beside a view's own word (`ViewOverrides.lightFunctions`), never in their place. The
 automatic exposure module is a switch over the scene's exposure (`'auto'`) and `exposureMethod`,
@@ -981,7 +983,7 @@ while it runs.
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
 benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
-water, the deformation, the ambient occlusion, the hair, the fog, the translucency volume, the reflection captures, the light profiles, the light functions, the automatic exposure, the rect light pictures, the
+water, the deformation, the ambient occlusion, the hair, the fog, the translucency volume, the reflection captures, the planar reflections, the light profiles, the light functions, the automatic exposure, the rect light pictures, the
 displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the pawn, the world partition or the sorted translucency, is off only where a word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
@@ -1035,7 +1037,10 @@ and its module runs (`translucencyVolumeWanted`), or by blended layers lit from 
 (`translucencyVolumeAhead`); the reflection captures: the `reflectionCaptures` family — the captures
 made and kept, their schedule, records, targets and programs —, asked only by an image of a session
 whose scene holds a capture while their setting makes them and their module runs
-(`reflectionCapturesWanted`); the sorted translucency: the `sortedTranslucency` family — the buffers a
+(`reflectionCapturesWanted`); the planar reflections: the `planarReflections` family — the
+mirrored views, their prefilter and composite, their images and programs —, asked only by an image
+of a session whose scene holds a planar reflection while their module runs
+(`planarReflectionsWanted`); the sorted translucency: the `sortedTranslucency` family — the buffers a
 pixel's layers are collected in, their grants, the combination and its programs, the frame's asks —,
 asked only by an image of a session whose blend programs collect the layers a pixel sorts while its
 module runs (`sortedTranslucencyWanted`); the light
@@ -1080,7 +1085,8 @@ and `waterArrival.test.ts`, the deformation's `deformationModule.test.ts` and
 `passSlotArrival.test.ts`, the hair's `hairModule.test.ts` and `hairArrival.test.ts`, the fog's
 `fogModule.test.ts` and `fogArrival.test.ts`, the translucency volume's
 `translucencyVolumeModule.test.ts` and `translucencyVolumeArrival.test.ts`, the reflection captures'
-`reflectionCapturesModule.test.ts` and `reflectionCapturesArrival.test.ts`, the sorted translucency's
+`reflectionCapturesModule.test.ts` and `reflectionCapturesArrival.test.ts`, the planar reflections'
+`planarReflectionsModule.test.ts` and `planarReflectionsArrival.test.ts`, the sorted translucency's
 `sortedTranslucencyModule.test.ts`, the light profiles' `lightProfilesModule.test.ts`, the light functions' `lightFunctionsModule.test.ts`, the automatic exposure's `autoExposureModule.test.ts`, the rect light pictures' `rectLightPicturesModule.test.ts`, the displacement's
 `displacementModule.test.ts` and `displacementArrival.test.ts`, the virtual textures'
 `virtualTexturesModule.test.ts`, `virtualTexturesSeat.test.ts` and `virtualTexturesSession.test.ts`,
@@ -1176,6 +1182,8 @@ module's: their switch, their cubes' side, supersampling and near plane, the lig
 them and their diffuse light are read by the captures' code alone as it makes them and writes their
 records; while it is off no capture is made and no row of it changes an image, and its field
 `reflectionCaptures` stays the captures' own switch beneath the module's word.
+The planar reflections have no family: each mirror's settings are fields of its own object in
+the scene's store (`ScenePlanarReflection`), kept declared while their module is off.
 The sorted translucency's (`orderIndependentTranslucency`) is no module's: its row `oitDebug` asks
 the debug views' family whatever the sorted translucency module says, as it does while
 `oitSortedPixels` is off — the image the module off draws —, though its other rows act through the
@@ -1250,7 +1258,8 @@ the fog —
 `modules/fog/` in the browser and in the core, behind them too (below) —, the translucency
 lighting volume — `modules/translucencyVolume/` in the browser and in the core, behind them too
 (below) —, the reflection captures — `modules/reflectionCaptures/` in the browser and in the core,
-behind them too (below) —, the sorted translucency — `modules/sortedTranslucency/` in the browser and
+behind them too (below) —, the planar reflections — `modules/planarReflections/` in the browser and
+in the core, behind them too (below) —, the sorted translucency — `modules/sortedTranslucency/` in the browser and
 in the core, behind them too (below) —, the light profiles —
 `modules/lightProfiles/` in the browser and in the core, no row of theirs, their code riding with
 the renderer (above) —, the light functions — `modules/lightFunctions/` in the browser and in
@@ -1455,6 +1464,43 @@ lighting binds whatever the captures do stays outside (`lighting/reflectionCaptu
 and its stand-in, the composite's and the local light's program text, the layout), and so does
 what a runtime holds of them (`frame/render/reflectionCaptureState.ts`: the held captures, their
 host, the count the lit key reads). Its settings family is its own (above).
+
+**The planar reflections.** The mirrors' own passes are the planar reflections module
+(`sdk-core/src/modules/planarReflections/`, the world's `SlotGate` and its `createSlotLife`), on by
+default, and stand behind a row of the pass slots (`PLANAR_REFLECTIONS_SLOT`,
+`modules/planarReflections/engine.ts`), held to its doors (`check:module-borders`: the renderer's
+`engine.ts`, the core's `world/engine.ts`, the tests' kit). They had no switch before it: a world
+that says nothing draws its scene's mirrors exactly as before the module. The gate is one record
+for the world's life, handed by reference to every session it opens
+(`EngineContext.planarReflectionsGate`, held beside the other slot modules' words, as its life is
+made among the world's leaf lives, `worldLeafLivesOf`); its one reader (`planarReflectionsRun`,
+`world/gate.ts`) is read by the row's `wanted` and by the code's drawing of the mirrored views
+(`renderPlanarReflections`), which reads the scene's planar reflections as none while it is off:
+no mirrored view is drawn nor laid over the main view's reflection — the image a scene holding no
+planar reflection draws, the surfaces reading the screen's and the environment's reflection —, and
+no mirror is in view, so a reference capture is not refused for one (`REFERENCE_PLANAR_MIRROR`). No
+call is refused: a planar reflection (`object.planarReflection`, `addPlanarReflection`) is a
+declaration, kept in the scene's store while it is off — added, changed and removed as before —
+and drawn again at its start. The stop gives back at once, through the open session
+(`Engine.releasePassSlot`, the code's `releasePlanarReflections`), every mirrored view, as when the
+scene holds none: it leaves the session's persistent views at once, and its image and blocks are
+retired once the device answered what the view asked; the pipelines stay on the session's handle of
+the device, found made by the next mirror. A session opened after the stop is told so as it opens
+(`SlotLife.opened`); the start turns the gate on and has the open session draw its views again
+once (`Engine.passSlotStarted`). The session's close gives them back as before
+(`disposePlanarReflections`, then `releaseSlotsHeld`). Their code is the `planarReflections` family
+(`modules/planarReflections/planarReflectionsCode.ts`) — the mirrored views, their geometry, blocks
+and held images, the prefilter and the composite, their programs and their text —, fetched by the
+first image of a session whose scene holds a planar reflection while the module runs (the row's
+`wanted`), so the renderer's chunk holds none of it (`scripts/build/not-in-renderer.ts`) but the
+row and the four calls the renderer makes where it made them before they moved, each the code's
+once its family arrived, nothing before (`engine.ts`: `renderPlanarReflections` before the main
+view, `encodePlanarReflections` once the main view's reflections are traced, `planarMirrorInView`
+for a reference, `disposePlanarReflections` at the session's close). The row stands at no point of
+an image; their programs, started after the session's first image, hold no frame. While the code
+is absent no mirrored view is drawn. No other pass reads them whatever they do: the folder moved
+whole, the scene's store staying the core's (`sdk-core/src/scene/planarReflection/`). They have no
+settings family (above).
 
 **The sorted translucency.** The per-pixel sorting's own passes are the sorted translucency module
 (`sdk-core/src/modules/sortedTranslucency/`, the world's `SlotGate` and its `createSlotLife`), on by
