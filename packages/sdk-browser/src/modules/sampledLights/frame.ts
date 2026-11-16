@@ -11,10 +11,15 @@ import { surfaceHitReads } from '../../lighting/surfaceCache/frame.ts'
 import { blueNoiseNow } from '../../gpu/noise/blueNoiseTextures.ts'
 import { CUTS, FULL_CONTRACT, type ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
-import { createLightPower } from './lightPower.ts'
+import { createLightPower, type LightPowerImage } from './lightPower.ts'
 import { createPreviousRanks } from './previousRanks.ts'
 import { lightFunctionResources } from '../lightFunctions/engine.ts'
-import { createSampledLights, type SampledSamples, type SampledSurface } from './sampledLights.ts'
+import {
+  createSampledLights,
+  type SampledLightsInputs,
+  type SampledSamples,
+} from './sampledLights.ts'
+import type { HairVoxelSet, HairVoxelSettings } from '../hair/view/engine.ts'
 import { followSampledLights, marksPagesFromSamples } from './sampledRead.ts'
 import type { SampledLightsSettings } from '../../lighting/lightSampling/parameters.ts'
 import {
@@ -50,10 +55,18 @@ const CUT_FIELDS = [
   ...CUTS.filter((cut) => cut !== 'sampled' && cut !== 'sampledSun' && cut !== 'volumeShadow'),
 ] as const
 
+/** The frame's key, written again at each ask (`keyOf`): the passes of a layer read it before the next layer's ask. */
+const frameKey: ContractKey = { ...FULL_CONTRACT, sampled: false, sampledSun: false }
+
 /** The frame's key, every cut the lit image's resources name, the missing ones taken as the program with every code path (a cut the contract leaves out, `captureless`, keeps its code: false). */
 const keyOf = (direct: DirectLightResources): ContractKey => {
-  const key: ContractKey = { ...FULL_CONTRACT, sampled: false, sampledSun: false }
-  for (const cut of CUT_FIELDS) key[cut] = direct[cut] ?? key[cut] ?? false
+  const key = Object.assign(frameKey, FULL_CONTRACT)
+  key.sampled = false
+  key.sampledSun = false
+  for (let at = 0; at < CUT_FIELDS.length; at++) {
+    const cut = CUT_FIELDS[at]!
+    key[cut] = direct[cut] ?? key[cut] ?? false
+  }
   return key
 }
 
@@ -81,68 +94,101 @@ function sampledInputs(
   rt: WebgpuPagesRuntime,
   direct: DirectLightResources,
   values: SampledLightsSettings,
-  target?: { surface: SampledSurface; depth: GPUTextureView; tiles?: FrontTiles },
-) {
+  target?: FrontTarget['target'],
+): SampledLightsInputs | undefined {
   const { device, surfaces, deferred, depthView } = rt.gpu
   if (!device || !surfaces || !deferred || !depthView || !direct.lights) return undefined
   const noise = blueNoiseNow(device)
   const power = powerOf(rt)
   if (!noise || !power) return undefined
   const key = keyOf(direct)
-  const reflection = reflectionOf(rt)
-  const [width, height] = rt.gpu.targetSize
-  return {
-    device,
-    inputs: {
-      surface: target?.surface ?? surfaces,
-      depth: target?.depth ?? depthView,
-      frontTiles: target?.tiles,
-      view: deferred.uniform,
-      lights: direct.lights,
-      ...litBinds(direct, deferred.placeholders),
-      texturedRects: readRectLightAtlasSetting(rt, 'sampledLightsTexturedRectLights'),
-      noise: noise.view,
-      reflection,
-      vsm: direct.vsm,
-      image: rt.run.frame,
-      // The kind of the maps the frame draws (`planMapSettings`: a set held for a move keeps its own).
-      classicShadows: !planMapSettings(rt).shadows.shadowVirtualEnable,
-      field: surfaceHitReads(rt, device).field,
-      // The nearest translucent layer has no motion vectors: it is reprojected by the camera's motion alone.
-      vectors: target ? undefined : screenProbeVectors(rt),
-      previousViewProjection: (previousCameraOf(rt).image > 0 ? previousCameraOf(rt) : NO_CAMERA)
-        .viewProjection,
-      key,
-      stochasticClosures:
-        key.closures === true && readClosureSetting(rt, 'stochasticClosureLighting'),
-      settings: values,
-      input: target ? ('frontTranslucency' as const) : ('surface' as const),
-      width,
-      height,
-      frame: noiseFrame(rt),
-      lightCount: sampledLightSlots(rt),
-      liveLights: rt.lights.store.count + rt.lights.store.simple.count,
-      power,
-      hairVoxels: hairVoxelsOf(rt, values),
-      debugPixels: target ? undefined : debugPixelsOf(rt, device, values, width, height),
-      // The light complexity view replays the weighing of the pixel under the cursor and costs every pixel, while it shows this input.
-      complexity: complexityRequest(rt, device, values, target ? 'front' : 'surface'),
-    },
-  }
+  const width = rt.gpu.targetSize[0],
+    height = rt.gpu.targetSize[1]
+  const previous = previousCameraOf(rt)
+  const { placeholders } = deferred
+  // Each layer's inputs one record of the runtime, written again at each image: the layer's passes read it before the next ask.
+  const held = heldOf(rt)
+  const inputs = target ? held.front : held.surface
+  inputs.surface = target?.surface ?? surfaces
+  inputs.depth = target?.depth ?? depthView
+  inputs.frontTiles = target?.tiles
+  inputs.view = deferred.uniform
+  inputs.lights = direct.lights
+  // What the lit image binds that the sampling reads too, each the lighting's stand-in where the image binds none.
+  inputs.tiles = direct.tiles ?? placeholders.tiles
+  inputs.sunRanks = direct.sunRanks ?? placeholders.sunRanks
+  inputs.toonTables = direct.toonTables ?? placeholders.toonTables
+  inputs.lightFunction = direct.lightFunction ?? placeholders.lightFunction
+  inputs.lightProfile = direct.lightProfile ?? placeholders.lightProfile
+  inputs.texturedRects = readRectLightAtlasSetting(rt, 'sampledLightsTexturedRectLights')
+  inputs.noise = noise.view
+  inputs.reflection = reflectionOf(rt)
+  inputs.vsm = direct.vsm
+  inputs.image = rt.run.frame
+  // The kind of the maps the frame draws (`planMapSettings`: a set held for a move keeps its own).
+  inputs.classicShadows = !planMapSettings(rt).shadows.shadowVirtualEnable
+  inputs.field = surfaceHitReads(rt, device).field
+  // The nearest translucent layer has no motion vectors: it is reprojected by the camera's motion alone.
+  inputs.vectors = target ? undefined : screenProbeVectors(rt)
+  inputs.previousViewProjection = (previous.image > 0 ? previous : NO_CAMERA).viewProjection
+  inputs.key = key
+  inputs.stochasticClosures =
+    key.closures === true && readClosureSetting(rt, 'stochasticClosureLighting')
+  inputs.settings = values
+  inputs.input = target ? 'frontTranslucency' : 'surface'
+  inputs.width = width
+  inputs.height = height
+  inputs.frame = noiseFrame(rt)
+  inputs.lightCount = sampledLightSlots(rt)
+  inputs.liveLights = rt.lights.store.count + rt.lights.store.simple.count
+  inputs.power = power
+  inputs.hairVoxels = hairVoxelsOf(rt, values)
+  inputs.debugPixels = target ? undefined : debugPixelsOf(rt, device, values, width, height)
+  // The light complexity view replays the weighing of the pixel under the cursor and costs every pixel, while it shows this input.
+  inputs.complexity = complexityRequest(rt, device, values, target ? 'front' : 'surface')
+  return inputs
 }
 
-/** What the lit image binds (`direct`) that the sampling reads too, each the lighting's stand-in
- *  where the image binds none. */
-const litBinds = (
-  direct: DirectLightResources,
-  placeholders: NonNullable<WebgpuPagesRuntime['gpu']['deferred']>['placeholders'],
-) => ({
-  tiles: direct.tiles ?? placeholders.tiles,
-  sunRanks: direct.sunRanks ?? placeholders.sunRanks,
-  toonTables: direct.toonTables ?? placeholders.toonTables,
-  lightFunction: direct.lightFunction ?? placeholders.lightFunction,
-  lightProfile: direct.lightProfile ?? placeholders.lightProfile,
-})
+/** What a runtime's images hand the sampled lighting, written again at each image: the surfaces'
+ *  inputs and the nearest translucent layer's (`sampledInputs`), the layer as it reads it
+ *  (`frontTarget`), the light power's (`encodeLightPower`), the strands' voxels (`hairVoxelsOf`).
+ *  The runtime's own, so a closed session's resources go with it. */
+interface HeldInputs {
+  readonly surface: SampledLightsInputs
+  readonly front: SampledLightsInputs
+  readonly power: LightPowerImage
+  readonly layer: FrontTarget
+  readonly hair: { set: HairVoxelSet; settings: HairVoxelSettings }
+}
+const heldInputs = new WeakMap<WebgpuPagesRuntime, HeldInputs>()
+
+function heldOf(rt: WebgpuPagesRuntime): HeldInputs {
+  let held = heldInputs.get(rt)
+  if (held) return held
+  const layer = {
+    stores: [undefined, undefined] as unknown as [GPUTextureView, GPUTextureView],
+  } as FrontTarget
+  const views = () => layer.opaque.views()
+  const stores = () => layer.stores
+  layer.target = {
+    depth: undefined as unknown as GPUTextureView,
+    surface: {
+      stores,
+      views,
+      subsurfaceView: undefined as unknown as GPUTextureView,
+      lobesView: undefined as unknown as GPUTextureView,
+    },
+  }
+  held = {
+    surface: {} as SampledLightsInputs,
+    front: {} as SampledLightsInputs,
+    power: {} as LightPowerImage,
+    layer,
+    hair: {} as HeldInputs['hair'],
+  }
+  heldInputs.set(rt, held)
+  return held
+}
 
 /** The traced reflections' group the sampling's rays read, where the image traces them. */
 function reflectionOf(rt: WebgpuPagesRuntime) {
@@ -175,34 +221,52 @@ export function hairVoxelsOf(rt: WebgpuPagesRuntime, values: SampledLightsSettin
   const hair = rt.gpu.hair
   const set = hair?.voxel.set
   const settings = hair?.inputs.voxel
-  return values.sampledLightsHairVoxelTraces && hair?.visible && set && settings
-    ? { set, settings }
-    : undefined
+  if (!values.sampledLightsHairVoxelTraces || !hair?.visible || !set || !settings) return undefined
+  // The runtime's one record, written again at each ask.
+  const voxels = heldOf(rt).hair
+  voxels.set = set
+  voxels.settings = settings
+  return voxels
 }
 
 /** The sampled lighting of the nearest translucent layer, a device's own (its histories are the layer's). */
 const frontKits = new WeakMap<GPUDevice, ReturnType<typeof createSampledLights>>()
 
-/** The layer as the sampled lighting reads it, where the front pass wrote it this image as a surface (`FrontLayer.surfaceFrom`). */
-function frontTarget(rt: WebgpuPagesRuntime) {
+/** The nearest translucent layer as the sampled lighting reads it (`frontTarget`): the layer, its surface, the opaque surfaces whose views it shares, its colours and words, and what the passes read. */
+interface FrontTarget {
+  front: NonNullable<NonNullable<WebgpuPagesRuntime['gpu']['reflection']>['front']>
+  surface: NonNullable<FrontTarget['front']['surface']>
+  opaque: NonNullable<WebgpuPagesRuntime['gpu']['surfaces']>
+  readonly stores: [GPUTextureView, GPUTextureView]
+  target: {
+    depth: GPUTextureView
+    tiles?: FrontTiles
+    readonly surface: {
+      stores(): readonly [GPUTextureView, GPUTextureView]
+      views(): readonly GPUTextureView[]
+      subsurfaceView: GPUTextureView
+      lobesView: GPUTextureView
+    }
+  }
+}
+
+/** The layer as the sampled lighting reads it, where the front pass wrote it this image as a surface (`FrontLayer.surfaceFrom`): the runtime's one record, written again at each ask. */
+function frontTarget(rt: WebgpuPagesRuntime): FrontTarget | undefined {
   const front = rt.gpu.reflection?.front
   const surface = front?.surface
   const opaque = rt.gpu.surfaces
   if (!front || !surface || !opaque || front.surfaced !== frontStamp(rt.run.frame)) return undefined
-  return {
-    front,
-    surface,
-    target: {
-      depth: front.views.depth,
-      tiles: front.tiles,
-      surface: {
-        stores: () => [surface.coloursView, surface.wordsView] as const,
-        views: () => opaque.views(),
-        subsurfaceView: opaque.subsurfaceView,
-        lobesView: front.views.lobes,
-      },
-    },
-  }
+  const layer = heldOf(rt).layer
+  layer.front = front
+  layer.surface = surface
+  layer.opaque = opaque
+  layer.stores[0] = surface.coloursView
+  layer.stores[1] = surface.wordsView
+  layer.target.depth = front.views.depth
+  layer.target.tiles = front.tiles
+  layer.target.surface.subsurfaceView = opaque.subsurfaceView
+  layer.target.surface.lobesView = front.views.lobes
+  return layer
 }
 
 /** The layer's own kit, made at its first image. */
@@ -228,16 +292,23 @@ function kitStateOf(
 ): SampledLayer {
   const record = viewRecord(rt.gpu, device)
   if (layer === 'front') record.frontUsed = rt.run.frame
-  return partOf(
-    record,
-    layer,
-    () => {
-      const kit = layer === 'front' ? frontKitOf(rt, device) : kitOf(rt, device)
-      return { kit, state: kit.newState() }
-    },
-    ({ kit, state }) => kit.release(state),
+  // Held, nothing is made: the maker and its free are made only with the part.
+  return (
+    record[layer] ??
+    partOf(
+      record,
+      layer,
+      () => {
+        const kit = layer === 'front' ? frontKitOf(rt, device) : kitOf(rt, device)
+        return { kit, state: kit.newState() }
+      },
+      releaseLayer,
+    )
   )
 }
+
+/** A layer's state given back to its kit (`partOf`'s free). */
+const releaseLayer = ({ kit, state }: SampledLayer) => kit.release(state)
 
 /**
  * The samples phase of the sampled lighting, encoded BEFORE the shadow maps are marked and drawn (`encodeDirectLights`), where the samples mark the pages of the maps of
@@ -251,18 +322,19 @@ export function encodeSampledSamples(
 ) {
   const values = followSampledLights(rt)
   if (!marksPagesFromSamples(values)) return
-  const made = sampledInputs(rt, direct, values)
-  if (made) {
-    const { kit, state } = kitStateOf(rt, made.device, 'surface')
-    const samples = kit.encode(state, encoder, made.inputs, 'samples')
-    if (samples) holdEarlySamples(rt, 'surface', made.inputs.frame, samples)
+  const inputs = sampledInputs(rt, direct, values)
+  // Inputs made, the runtime holds a device.
+  if (inputs) {
+    const { kit, state } = kitStateOf(rt, rt.gpu.device!, 'surface')
+    const samples = kit.encode(state, encoder, inputs, 'samples')
+    if (samples) holdEarlySamples(rt, 'surface', inputs.frame, samples)
   }
   const layer = values.sampledLightsFrontLayer && frontTarget(rt)
-  const madeFront = layer && sampledInputs(rt, direct, values, layer.target)
-  if (!madeFront) return
-  const { kit, state } = kitStateOf(rt, madeFront.device, 'front')
-  const samples = kit.encode(state, encoder, madeFront.inputs, 'samples')
-  if (samples) holdEarlySamples(rt, 'front', madeFront.inputs.frame, samples)
+  const front = layer && sampledInputs(rt, direct, values, layer.target)
+  if (!front) return
+  const { kit, state } = kitStateOf(rt, rt.gpu.device!, 'front')
+  const samples = kit.encode(state, encoder, front, 'samples')
+  if (samples) holdEarlySamples(rt, 'front', front.frame, samples)
 }
 
 /**
@@ -288,11 +360,11 @@ export function encodeSampledLights(
     if (record) record.litAt = rt.run.frame
     releaseIdleFront(rt, rt.gpu.device)
   }
-  const made = sampledInputs(rt, direct, values)
+  const inputs = sampledInputs(rt, direct, values)
   const done = sampledMarkingSamples(rt)
-  const kitState = made && kitStateOf(rt, made.device, 'surface')
+  const kitState = inputs && kitStateOf(rt, rt.gpu.device!, 'surface')
   const result =
-    made && kitState?.kit.encode(kitState.state, encoder, made.inputs, done ? 'traces' : 'all')
+    inputs && kitState?.kit.encode(kitState.state, encoder, inputs, done ? 'traces' : 'all')
   holdLit(rt, !!result)
   direct.sampledLight = result?.composite
   // What the row fills the next resolve of the lit resources with (`passSlot.resources`).
@@ -316,14 +388,14 @@ export function encodeSampledFront(
   const values = followSampledLights(rt)
   const layer = values.sampledLights && values.sampledLightsFrontLayer && frontTarget(rt)
   if (!layer) return
-  const made = sampledInputs(rt, direct, values, layer.target)
-  if (!made) return
-  const { kit, state } = kitStateOf(rt, made.device, 'front')
+  const inputs = sampledInputs(rt, direct, values, layer.target)
+  if (!inputs) return
+  const { kit, state } = kitStateOf(rt, rt.gpu.device!, 'front')
   const result = kit.encode(
     state,
     encoder,
-    made.inputs,
-    earlyFrontFrame(rt) === made.inputs.frame ? 'traces' : 'all',
+    inputs,
+    earlyFrontFrame(rt) === inputs.frame ? 'traces' : 'all',
   )
   const mark =
     FRONT_MARK.lit +
@@ -337,27 +409,33 @@ export function encodeSampledFront(
       result.composite,
       layer.surface.wordsView,
       layer.front.views.traced,
-      [made.inputs.width, made.inputs.height],
+      rt.gpu.targetSize,
       mark,
     )
 }
 
 /** A view's light power and previous ranks, made at its first ask and freed with its record. */
 function powerPartOf(rt: WebgpuPagesRuntime, device: GPUDevice, record: SampledView) {
-  return partOf(
-    record,
-    'power',
-    () => ({
-      power: createLightPower(device, (error) =>
-        rt.diag.diagnosticFailure('sampled-lights-program-failed', error),
-      ),
-      ranks: createPreviousRanks(device),
-    }),
-    (held) => {
-      held.power.dispose()
-      held.ranks.dispose()
-    },
+  return (
+    record.power ??
+    partOf(
+      record,
+      'power',
+      () => ({
+        power: createLightPower(device, (error) =>
+          rt.diag.diagnosticFailure('sampled-lights-program-failed', error),
+        ),
+        ranks: createPreviousRanks(device),
+      }),
+      disposePower,
+    )
   )
+}
+
+/** A view's light power and previous ranks given back (`partOf`'s free). */
+const disposePower = (held: NonNullable<SampledView['power']>) => {
+  held.power.dispose()
+  held.ranks.dispose()
 }
 
 /** Whether anything reads the ranks the lights had in the image before: a guide by history of the surfaces, of the fog volume or of the translucency volume. */
@@ -382,20 +460,26 @@ export function encodeLightPower(
   if (!values.sampledLights || !device || !deferred || !buffer) return
   const record = viewRecord(rt.gpu, device)
   const held = powerPartOf(rt, device, record)
-  const ratios = held.power.encode(encoder, {
-    previous: held.ranks.encode(rt.lights.store, rt.run.frame, readsRanks(values)),
-    image: rt.run.frame,
-    lights: buffer,
-    lightCount: sampledLightSlots(rt),
-    lightFunction:
-      lightFunctionResources(rt, 'lightFunctionDeferred') ?? deferred.placeholders.lightFunction,
-    eye,
-    preExposure: pre.now,
-    exposure: pre.exposure,
-    measured: values.sampledLightsPowerDelta,
-    lightFunctions: values.sampledLightsPowerDeltaLightFunctions,
-  })
-  record.ratios = ratios ? { image: rt.run.frame, buffer: ratios } : undefined
+  const input = heldOf(rt).power
+  input.previous = held.ranks.encode(rt.lights.store, rt.run.frame, readsRanks(values))
+  input.image = rt.run.frame
+  input.lights = buffer
+  input.lightCount = sampledLightSlots(rt)
+  input.lightFunction =
+    lightFunctionResources(rt, 'lightFunctionDeferred') ?? deferred.placeholders.lightFunction
+  input.eye = eye
+  input.preExposure = pre.now
+  input.exposure = pre.exposure
+  input.measured = values.sampledLightsPowerDelta
+  input.lightFunctions = values.sampledLightsPowerDeltaLightFunctions
+  const ratios = held.power.encode(encoder, input)
+  // The record's ratios are written in place: none is this image's where the pass made none.
+  if (!ratios) {
+    if (record.ratios) record.ratios.image = -1
+  } else if (record.ratios) {
+    record.ratios.image = rt.run.frame
+    record.ratios.buffer = ratios
+  } else record.ratios = { image: rt.run.frame, buffer: ratios }
 }
 
 /** The ratios of this image's lights' power, none before they are measured. */
