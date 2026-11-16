@@ -101,8 +101,8 @@ test('no pass turns its noise on an image count of its own, so that a view at re
   for (const path of [
     '../../../frame/render/effectsFrame.ts',
     '../../../frame/render/encodeFogSeparate.ts',
-    '../../skyLightTraced/skyLightTracedDenoise.ts',
-    '../../skyLightTraced/skyLightTracedFrame.ts',
+    '../../../modules/sky/skyLightTraced/skyLightTracedDenoise.ts',
+    '../../../modules/sky/skyLightTraced/skyLightTracedFrame.ts',
     '../../../modules/reflections/translucency/stage.ts',
   ])
     assert.doesNotMatch(read(path), /run\.frame\s*[%&]|const frame = rt\.run\.frame/, path)
