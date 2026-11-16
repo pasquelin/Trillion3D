@@ -66,3 +66,52 @@ test("a code refused at the preparation: the programs of the module off's image 
   assert.equal(session.backend.metrics().imagesHeldEmpty, 0, 'the first image is drawn, never held')
   await session.backend.flush()
 })
+
+/** `session`'s preparation, and the rounds of the frame's asks it made after the first image's
+ *  programs settled (`finishPreparation`, which says `render-capabilities` last): each round reads
+ *  the scene's volume count once (`noticeVolumesUnseen`), which `volumes` counts. */
+async function roundsAfterFirstImage(
+  session: ReturnType<typeof litSession>,
+  volumes: { reads: number },
+) {
+  let after = NaN
+  const said = session.rt.diag.engineDiagnostic
+  session.rt.diag.engineDiagnostic = (phase, ...rest) => {
+    if (phase === 'render-capabilities') after = volumes.reads
+    said(phase, ...rest)
+  }
+  await session.backend.prepare()
+  return volumes.reads - after
+}
+
+/** A store of no volume object counting its count's reads (`roundsAfterFirstImage`). */
+function countedVolumes() {
+  const volumes = {
+    reads: 0,
+    values: [],
+    get count() {
+      volumes.reads++
+      return 0
+    },
+  }
+  return volumes
+}
+
+// A session that asks no bounce wakes for its code as one whose round was refused
+// (`followBounceCode`), but its images bind the programs the preparation already waited for: no
+// round more. One whose bounce is asked asks the module off's programs once more, its own asks
+// having made the bounce's.
+test('a preparation that asks no bounce makes no round of asks after the first image’s; one whose bounce code was refused makes one', async (t) => {
+  const served = servedFamily('bounce', async () => ({ passSlot: {} }), 1_000)
+  t.after(served.restore)
+  served.open()
+  const off = countedVolumes()
+  const unasked = litSession({ bounce: false, sceneVolumes: off as never })
+  t.after(unasked.close)
+  assert.equal(await roundsAfterFirstImage(unasked, off), 0, 'no round more')
+  assert.equal(unasked.rt.bounce.waking, true, 'it wakes for the code all the same')
+  const on = countedVolumes()
+  const refused = litSession({ bounce: true, sceneVolumes: on as never })
+  t.after(refused.close)
+  assert.equal(await roundsAfterFirstImage(refused, on), 1, "the module off's programs asked")
+})
