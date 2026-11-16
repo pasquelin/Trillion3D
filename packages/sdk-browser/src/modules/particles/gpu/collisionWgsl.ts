@@ -36,7 +36,10 @@ fn scenePoint(texel: vec2i, size: vec2f, s: Step) -> vec4f {
  * velocity), `dead`, and `dt`, the particle's place before the move `p.position.xyz`: the depth one
  * radius — the sprite's half width times `params.collide.z`, plus `params.collide.w` — ahead along
  * the move, within `params.collideBounds` of the particle's own along the view and of its two
- * neighbours' (a silhouette's edge is no plane); the plane through it, facing the view. One wholly
+ * neighbours' (a silhouette's edge is no plane); the plane through it, facing the view. A sphere whose far side is in front of
+ * the plane before the move and whose near side reaches it after, heading to it, takes the reflected velocity — its part along the
+ * plane times `params.collide.y` (one less the friction), its part across reversed times `params.collide.x` (the restitution) —,
+ * moves to where its near side meets the plane, then on with it for the rest of the step; `params.collideKill` kills it there. One wholly
  * behind the plane before the move and after dies.
  */
 export const COLLISION_TEXT = /* wgsl */ `{
@@ -61,6 +64,7 @@ export const COLLISION_TEXT = /* wgsl */ `{
       n = select(n, -n, dot(n, forward) > 0.0);
       let distance = dot(n, x0 - at.xyz);
       let toward = dot(n, moved);
+      // \`d_back\` and \`d_front\`: the far side before the move, the near side after it.
       let rear = distance + radius;
       let lead = distance + toward - radius;
       if (rear >= 0.0 && lead <= 0.0 && toward < 0.0) {
