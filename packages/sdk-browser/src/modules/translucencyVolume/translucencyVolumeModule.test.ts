@@ -211,7 +211,7 @@ test("its setting off, then the module off, the sampled lighting gives back the 
   assert.equal(sampledGrids(session), 0, 'the module off: given back')
 })
 
-test("the volume sharing the fog's samples again, the sampled lighting gives back those of its own cells, retired", async (t) => {
+test("the volume sharing the fog's samples again, none drawn, the sampled lighting gives back those of its own cells, retired", async (t) => {
   const world = volumeWorld(t, OWN_SAMPLES)
   const session = world.open()
   world.served.open()
@@ -219,9 +219,12 @@ test("the volume sharing the fog's samples again, the sampled lighting gives bac
   await until(session, () => sampledGrids(session) > 0)
   const own = liveGrids(session)
   assert.ok(own.length > 0, "the volume's own cells sampled")
-  // The fog's samples drawn for it from now on, under the same labels: its own grids are followed.
-  session.shareSamples(true)
+  // The volume's word that it shares the fog's samples, the fog's sampled volume itself off: no
+  // fog's samples are drawn for it to read in place of its own, so that word alone gives them back.
+  session.writeSampledLights('sampledLightsVolume', false)
+  session.writeSampledLights('sampledLightsVolumeUnified', true)
   await session.draw(3)
+  assert.equal(sampledVolumes(session), 0, "no fog's sampled volume drawn")
   const { destroyed } = session.gpu
   assert.equal(own.filter((grid) => !destroyed.includes(grid)).length, 0, 'its own given back')
 })
