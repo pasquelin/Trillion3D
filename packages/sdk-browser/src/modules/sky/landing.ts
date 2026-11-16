@@ -31,14 +31,10 @@ function airSettled(rt: WebgpuPagesRuntime, air: SkyAirWanted) {
   const { atmosphere } = rt.gpu
   if (!atmosphere) return true
   return (
-    (!air.separate || variantEnded(atmosphere.variant('hazeSeparate'))) &&
-    (!air.capture360 || variantEnded(atmosphere.variant('capture360')))
+    (!air.separate || atmosphere.variant('hazeSeparate').ended) &&
+    (!air.capture360 || atmosphere.variant('capture360').ended)
   )
 }
-
-/** Whether a variant's compile ended: compiled, or refused. */
-const variantEnded = (variant: { readonly ready: boolean; readonly refused: boolean }) =>
-  variant.ready || variant.refused
 
 /** Whether the image of the session `rt`, its sky not shown (`skyShown`), reads the sky's parts
  *  for its landing: the main view's, a word followed, no landing due yet. What the view's clouds

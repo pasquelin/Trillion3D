@@ -153,3 +153,22 @@ test('a refused compile that lands on a retry is heard, a first compile is not: 
   stop()
   takeRefusals(device)
 })
+
+// What a part that waits for its programs before it shows reads (the sky's landing): a compile
+// that ended, landed or refused, never one in flight nor one not started.
+test("a compile ended once it landed or was refused, a retry's wait included", async () => {
+  const landing = fakeDevice()
+  const landed = preparedComputePipeline(landing.device, computeDescriptor)
+  assert.equal(landed.ended, false, 'not started')
+  landed.start()
+  assert.equal(landed.ended, false, 'in flight')
+  await pipelinesSettled(landing.device)
+  assert.equal(landed.ended, true, 'landed')
+  const refusing = fakeDevice()
+  refusing.device.createComputePipelineAsync = (() =>
+    Promise.reject(new Error('NO'))) as typeof refusing.device.createComputePipelineAsync
+  const refused = preparedComputePipeline(refusing.device, computeDescriptor)
+  refused.start()
+  await pipelinesSettled(refusing.device)
+  assert.equal(refused.ended, true, 'refused')
+})

@@ -117,6 +117,7 @@ const built = (pipeline: GPUComputePipeline): Built => {
     pending: false,
     refused: false,
     unavailable: false,
+    ended: true,
     get: () => pipeline,
   }
   return made
