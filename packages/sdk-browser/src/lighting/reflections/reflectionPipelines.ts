@@ -17,7 +17,7 @@ import {
   hardwareSceneLayout,
   hardwareTraceLayout,
 } from './trace/traceBindings.ts'
-import type { HitLitMode } from './hitLighting/constants.ts'
+import type { HitLitMode } from '../rays/hit/constants.ts'
 
 /** The scene stage's program through the scene's triangles, compiled once a device, a set of mask programs, a format of the cache's light and a mode (`HitLitMode`): the trace's own (`none`, no hit lighting code in it), the one that also marks the hits to light again and holds the hit lighting's first pass (`direct`), or the one whose cards are read for their indirect light, for the second (`finish`). */
 const traceModulesOver = oncePerDeviceOverPrograms(

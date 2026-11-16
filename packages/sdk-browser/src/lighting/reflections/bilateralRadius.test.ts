@@ -10,7 +10,7 @@ import {
   REFLECTION_BILATERAL_WGSL,
   REFLECTION_YOUNG_FILTER_WGSL,
 } from './bilateralWgsl.ts'
-import { HIT_LIGHT, hitLightWord } from './hitLighting/constants.ts'
+import { HIT_LIGHT, hitLightWord } from '../rays/hit/constants.ts'
 
 /** The hit lighting's mode, its shadow mode and bounces set by each test. */
 const MODE = {

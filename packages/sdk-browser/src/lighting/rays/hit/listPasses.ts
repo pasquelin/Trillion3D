@@ -1,4 +1,4 @@
-import type { LightGridHolder } from '../../rays/lightGrid/lightGridFrame.ts'
+import type { LightGridHolder } from '../lightGrid/lightGridFrame.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { keptOrMade } from '../../../gpu/core/keptOrMade.ts'
 import { gpuAllocator } from '../../../gpu/core/resourceAllocator.ts'

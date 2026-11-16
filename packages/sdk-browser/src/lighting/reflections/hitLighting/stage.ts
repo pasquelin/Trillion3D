@@ -33,7 +33,7 @@ import {
   type LitListArgs,
   type LitListGroups,
   type LitListKernels,
-} from './listPasses.ts'
+} from '../../rays/hit/listPasses.ts'
 
 /** The hit lighting of an image: its kernels, and whether the traces are sorted by material. The one run a view keeps (`hitLightingRun`), written over each image. */
 export interface HitLightingRun {

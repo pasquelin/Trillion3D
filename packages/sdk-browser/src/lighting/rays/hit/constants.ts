@@ -2,6 +2,9 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import type { HitLightingSettings } from '../../../../../sdk-core/src/contracts/hitLightingOptions.ts'
 
+/** How far a path starts past the surface it left, in metres (0.05 cm). */
+export const TRACED_PATH_OFFSET = 0.0005
+
 /** The bits of `ReflectionView.translucent.z`: the hit lighting runs, and it lights every hit (not only the ones the surface cache cannot light). */
 export const HIT_LIGHT = { on: 1, forced: 2 } as const
 

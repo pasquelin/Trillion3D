@@ -14,7 +14,7 @@ import {
   singleBounceLightWord,
   type LitListGroups,
   type LitListResources,
-} from '../../reflections/hitLighting/listPasses.ts'
+} from '../../rays/hit/listPasses.ts'
 import { deviceRefusal, retryDue, type Refusal } from '../../../gpu/core/refusal.ts'
 import { lightProfileBindEntries } from '../../lightProfile/profileBindings.ts'
 import type { LightProfileResources } from '../../lightProfile/profileBindings.ts'

@@ -23,8 +23,8 @@ import {
   HIT_LIGHT_WGSL,
   REFLECTION_HIT_LIT,
   REFLECTION_HIT_MATERIAL_WORD,
-} from './hitLighting/constants.ts'
-import { LIT_MATERIAL_WGSL } from './hitLighting/pathWgsl.ts'
+} from '../rays/hit/constants.ts'
+import { LIT_MATERIAL_WGSL } from '../rays/hit/pathWgsl.ts'
 
 /** The bits of a hit's first word in the hits' buffer: the trace met a triangle, and its walk was whole (no bound ended it). */
 const REFLECTION_HIT_FOUND = 1
