@@ -5,6 +5,8 @@ import { REFLECTION_TRACE_BINDINGS as B } from './trace/traceBindings.ts'
 import { REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { YCOCG_WGSL } from '../../post/taa/ycocgWgsl.ts'
+import { REFLECTION_FRESH_IN_WGSL } from './resolveWgsl.ts'
+import { REFLECTION_NEIGHBOUR_EDGE_WGSL } from './neighbourEdgeWgsl.ts'
 
 /** The border of the resolved pixels a tile of the accumulation stages around its own, the
  *  neighbourhood's reach (a 5 × 5 window's half), and the side of what it stages. */
@@ -20,7 +22,13 @@ const SHARED = REFLECTION_SIDE + 2 * TEMPORAL_BORDER
  */
 export const REFLECTION_TEMPORAL_WINDOW_WGSL = wgslBlock(
   'REFLECTION_TEMPORAL_WINDOW_WGSL',
-  [REFLECTION_SURFACES_WGSL, REFLECTION_TEXEL_WGSL, YCOCG_WGSL],
+  [
+    REFLECTION_SURFACES_WGSL,
+    REFLECTION_TEXEL_WGSL,
+    YCOCG_WGSL,
+    REFLECTION_FRESH_IN_WGSL,
+    REFLECTION_NEIGHBOUR_EDGE_WGSL,
+  ],
   `@group(0) @binding(${B.temporalIn}) var temporalIn:texture_2d<u32>;
 /** The tile's resolved pixels and their border, denoised, in YCoCg, their weight in \`w\`, as halves. */
 var<workgroup> temporalShared:array<vec2u,${SHARED * SHARED}>;
@@ -68,5 +76,38 @@ fn temporalWindow(local:vec2u,centre:vec3f)->TemporalWindow{
  }
  let m=sum/n;
  return TemporalWindow(m,reflectionView.denoise.y*sqrt(max(square/n-m*m,vec3f(0.0))),low,high);
+}
+/** The spread of the light this image's rays round the pixel at \`coord\` brought (\`freshIn\`), on its surface \`layer\` — its point \`P\`, its
+ *  lobe of roughness \`rough\` —, a variance of luminance in the denoiser's space: the rays of the 3 × 3 blocks round its own, each traced
+ *  from its block's picked pixel (\`reflectionPickedPixel\`) and weighed by that pixel's edge on the pixel's surface
+ *  (\`reflectionNeighbourEdge\`, at the young filter's half angle): nothing across an edge. Each block casts its own ray, drawn apart from
+ *  its neighbours', so their spread is one ray's noise: never under the noise of the resolved light, which weighs one ray or several —
+ *  where the resolved pixels share their rays, the spread of the window's own (\`temporalWindow\`'s extent) lies far under it. None where
+ *  one ray alone weighs. What a history that restarts holds of its own noise before its images tell it (\`temporalPixel\`). */
+fn temporalRaysSpread(coord:vec2i,layer:u32,P:vec3f,rough:f32)->f32{
+ let N=normalize(surfaceNormalAt(coord).xyz);
+ let depth=surfaceLinearDepth(P);
+ let halfAngle=reflectionLobeHalfAngle(rough,1.0);
+ let block=vec2i(reflectionBlock());
+ let last=(vec2i(reflectionViewport())-vec2i(1))/block;
+ let own=coord/block;
+ var sum=0.0;
+ var square=0.0;
+ var total=0.0;
+ for(var k=0;k<9;k++){
+  let g=own+vec2i(k%3-1,k/3-1);
+  if(any(g<vec2i(0))||any(g>last)){continue;}
+  let t=textureLoad(freshIn,g,0).xy;
+  if(!freshValid(t)){continue;}
+  let w=reflectionNeighbourEdge(vec2i(reflectionPickedPixel(vec2u(g))),layer,P,N,depth,halfAngle);
+  if(!(w>0.0)){continue;}
+  let l=luminance(reflectionDenoised(texelRadiance(t)));
+  sum+=w*l;
+  square+=w*l*l;
+  total+=w;
+ }
+ if(!(total>0.0)){return 0.0;}
+ let mean=sum/total;
+ return max(square/total-mean*mean,0.0);
 }`,
 )

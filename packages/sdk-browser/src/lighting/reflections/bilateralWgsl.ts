@@ -1,9 +1,6 @@
 import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
-import { PI } from '../../../../math/src/wgsl/constants.ts'
-import { fastAcos, fastAtan } from '../../../../math/src/wgsl/geometry.ts'
 import { slabPerspective } from '../../../../math/src/wgsl/projection.ts'
 import {
-  edgeWeight,
   weightedTonemap,
   weightedUntonemap,
   youngRadius,
@@ -23,6 +20,7 @@ import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { REFLECTION_PROBES_LEFT_WGSL, reflectionEnvironmentLobesWgsl } from './weight.ts'
 import { REFLECTION_GROUP, reflectionBindingsWgsl } from './viewLayout.ts'
 import { HIT_LIGHT_WGSL } from './hitLighting/constants.ts'
+import { REFLECTION_NEIGHBOUR_EDGE_WGSL } from './neighbourEdgeWgsl.ts'
 
 /**
  * THE YOUNG HISTORY'S LAW of a last filter, the reflections' (\`bilateralTop\`) and the traced translucency's
@@ -140,15 +138,12 @@ export const REFLECTION_BILATERAL_WGSL = wgslBlock(
     REFLECTING_PIXEL_WGSL,
     REFLECTION_TEXEL_WGSL,
     REFLECTION_REUSE_WGSL,
-    PI,
-    fastAcos,
-    fastAtan,
     slabPerspective,
     REFLECTION_YOUNG_FILTER_WGSL,
     BILATERAL_HIT_NOISY,
     weightedTonemap,
     weightedUntonemap,
-    edgeWeight,
+    REFLECTION_NEIGHBOUR_EDGE_WGSL,
     // The resolved pixels and the history, as the resolve and the accumulation declare them.
     REFLECTION_RESOLVE_WGSL,
     REFLECTION_TEMPORAL_WGSL,
@@ -201,7 +196,7 @@ fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
  if(!(radius>=1.0)){return texelRadiance(held.xy);}
  let taps=reflectionFilterTaps(share,frames);
  // The lobe's half angle, a normal weighs nothing past it: widened four times as the history is young.
- let halfAngle=clamp((fastAtan(reflectionLobeTangent(own.top))+0.01)*mix(1.0,4.0,share),0.01,0.5*PI);
+ let halfAngle=reflectionLobeHalfAngle(own.top,share);
  // A quiet young pixel's neighbours weigh the square of its share, fading out as its own images grow; a noisy one's, whole.
  let reach=select(share*share,1.0,noisy);
  let size=vec2i(reflectionViewport());
@@ -214,20 +209,17 @@ fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
   if(any(tap<vec2i(0))||any(tap>=size)){continue;}
   let n=textureLoad(bilateralIn,tap,0);
   if(!historyValid(n)){continue;}
-  // A neighbour with no surface's normal holds no surface of the pixel's: the front surface absent there this image, its history handed
-  // on for the next image (\`temporalHeld\`), its depth none.
-  let normal=surfaceNormalAt(tap).xyz;
-  if(!(dot(normal,normal)>0.0)){continue;}
-  // Depth and normal: the neighbour's distance from the pixel's plane over the pixel's depth, and the angle between the two normals
-  // over the lobe's half angle (\`edgeWeight\`).
-  let off=abs(dot(surfacePointAt(layer,tap)-own.P,own.N))/depth;
-  let angle=fastAcos(saturate(dot(own.N,normalize(normal))));
-  let across=1.0-saturate(angle/halfAngle);
+  // Its edge on the pixel's surface (\`reflectionNeighbourEdge\`): depth and normal, the neighbour's distance from the pixel's plane over
+  // the pixel's depth and the angle between the two normals over the lobe's half angle; none where it holds no surface's normal — the
+  // front surface absent there this image, its history handed on for the next image (\`temporalHeld\`), its depth none. A neighbour that
+  // weighs nothing is read no further: it added nothing.
+  let edge=reflectionNeighbourEdge(tap,layer,own.P,own.N,depth,halfAngle);
+  if(!(edge>0.0)){continue;}
   let theirs=reflectionDenoised(texelRadiance(n.xy));
   // Luminance weight: a neighbour as far from the pixel as its own spread weighs half, whole as the history is young, where the
   // history's spread says nothing yet.
   let near=mix(exp2(-abs(lum-luminance(theirs))/max(deviation,0.001)),1.0,share);
-  let w=edgeWeight(-reflectionView.reach.w,off,across)*near*reach;
+  let w=edge*near*reach;
   sum+=w*weightedTonemap(theirs,share);
   total+=w;
  }

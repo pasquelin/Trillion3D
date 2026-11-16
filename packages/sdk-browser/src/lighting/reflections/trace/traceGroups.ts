@@ -275,6 +275,7 @@ function resolvingGroups(
     temporal: parities((p) =>
       group(layouts.temporal, {
         tiles: resolve,
+        freshIn: grids.fresh,
         temporalIn: resolved,
         vectors,
         layerMotion,

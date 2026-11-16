@@ -68,7 +68,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
  let mine=temporalShare(vec2i(local)+vec2i(${TEMPORAL_BORDER}));
  if(mine.w<0.5){return temporalHeld(coord,layer);}
  var lighting=fromYcocg(mine.xyz);
- // The fresh second moment: the resolved luminance squared, in the denoiser's space.
+ // The fresh second moment: the resolved luminance squared, in the denoiser's space; a restart's carries its rays' spread too (below).
  var moment=luminance(lighting)*luminance(lighting);
  // The lobe as it is traced: its roughness biased toward a mirror (\`reflectionSmoothed\`), the rays', the resolve's and the last filter's.
  let top=surfaceTopAt(coord,surfaceFlagsAt(coord));
@@ -231,6 +231,16 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let clampedLuminance=luminance(fromYcocg(clamped));
    moment=mix(heldSpread+clampedLuminance*clampedLuminance,moment,fresh);
    lighting=temporalBlend(fromYcocg(clamped),lighting,fresh,top.w);
+  }
+  else if(top.w>0.0){
+   // A restart, no history kept: its moment holds the noise this image's rays round it show (\`temporalRaysSpread\`), a rough lobe's —
+   // none for a true mirror, whose rays carry no lobe's noise, a share between by the roughness over \`REFLECTION_MIRROR_ROUGHNESS\`.
+   // Seeded with its light alone, its spread none, a restarted history at rest was held within the window's extent alone, which the
+   // centre of pixels sharing their rays swings past at every image: clamped at every image by more than the extent, its trust a
+   // quarter, its count held at 4 / 3 — one image's light and the clamp's — and its moment learning the clamped light's spread alone,
+   // never its own noise: a grain behind every place a mover left, until chance let it through, about a second. Its own images measure
+   // the spread down (the seed's share falls as one over the count) and the last filter reads it noisy while it holds (\`bilateralTop\`).
+   moment+=temporalRaysSpread(coord,layer,P,top.w)*saturate(top.w/REFLECTION_MIRROR_ROUGHNESS);
   }
  }
  // Neither an infinity nor a NaN reaches the history: the radiance and its moment are made finite, then held above zero.

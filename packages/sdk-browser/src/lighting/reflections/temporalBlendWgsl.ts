@@ -23,7 +23,8 @@ import { REFLECTION_TEMPORAL_WINDOW_WGSL } from './temporalWindowWgsl.ts'
  *   less it is trusted, `0.75 · saturate(1 − d) + 0.25`. The history's second moment of luminance, by the same share of the two
  *   histories, is carried for the next image with the light the clamp left the history at: its spread round its own luminance kept,
  *   round the clamped one's — a light that changed is never taken for the history's noise, which the last filter reads
- *   (`bilateralTop`) and the box at rest reaches.
+ *   (`bilateralTop`) and the box at rest reaches. A restart's moment holds the spread of the rays round it (`temporalRaysSpread`), its
+ *   noise before its own images measure it: a young history at rest is held no nearer the centre than that noise either.
  * - BLEND: the count of the history chosen (the surface's past 0.5 of it) — one at least: a restart's history, written where none was
  *   kept, counts none for the last filter but holds the image it was written on — times that
  *   trust, plus one, the history's images at most (`ACCUMULATION_WGSL`, `temporalMostImages`) — the setting's; at full

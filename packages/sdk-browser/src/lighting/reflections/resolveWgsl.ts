@@ -22,6 +22,14 @@ import {
 import { REFLECTING_PIXEL_WGSL, REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 
+/** The fresh grid as the kernels after the trace read it, a texel a block's ray (`freshPack`): the resolve's, and the accumulation's where a
+ *  history restarts (`temporalRaysSpread`). */
+export const REFLECTION_FRESH_IN_WGSL = wgslBlock(
+  'REFLECTION_FRESH_IN_WGSL',
+  [],
+  `@group(0) @binding(${B.freshIn}) var freshIn:texture_2d<u32>;`,
+)
+
 /** The disc of the reuse (`reflectionReuseSeed`, `reflectionReuseTap`): the seed of a pixel and the `k`-th of `taps` points of its stratified disc, which the
  *  last pass of the traced translucency filters over as well. */
 export const REFLECTION_DISC_WGSL = wgslBlock(
@@ -144,11 +152,11 @@ export const REFLECTION_RESOLVE_WGSL = wgslBlock(
     REFLECTION_PIXEL_TRACES_WGSL,
     REFLECTION_REUSE_WGSL,
     REFLECTION_TOP_LOBE_WGSL,
+    REFLECTION_FRESH_IN_WGSL,
     ndcToPixel,
     surfaceReflects,
   ],
-  `@group(0) @binding(${B.freshIn}) var freshIn:texture_2d<u32>;
-/** The world point a traced texel \`g\`'s ray left, from its pixel \`source\` of depth \`depth\`, its direction and its pdf. */
+  `/** The world point a traced texel \`g\`'s ray left, from its pixel \`source\` of depth \`depth\`, its direction and its pdf. */
 struct ReflectionRayData{Q:vec3f,d:vec3f,pdf:f32,}
 fn reflectionRayData(g:vec2i,source:vec2i,depth:f32)->ReflectionRayData{
  let ray=reflectionRayAt(g);
