@@ -422,8 +422,10 @@ function translucentShadows(
   const depth = rt.vis.gpuHiz?.depth()
   const translucent = objectShadowFrameOf(rt, device, cam, translucentLights, depth, objectShadows)
   if (translucent) encodeObjectShadowDepths(rt, device, steps.apart(), translucent)
-  contributors.length = 0
-  if (translucent) contributors.push(objectShadowContributor(translucent))
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  if (translucent) contributors[0] = objectShadowContributor(translucent)
+  if (contributors.length !== (translucent ? 1 : 0)) contributors.length = translucent ? 1 : 0
 }
 
 /** The ranks, in the light buffer, of the context's lights, indexed as they are (`takePerLightPath`). */
