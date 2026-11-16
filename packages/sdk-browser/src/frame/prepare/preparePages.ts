@@ -28,6 +28,8 @@ import { bounceAhead, followBounceCode } from '../../modules/bounce/engine.ts'
 import { shadowsAhead } from '../../modules/shadows/engine.ts'
 import { skyAhead } from '../../modules/sky/engine.ts'
 import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
+import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { askFramePipelines } from '../loop/framePipelines.ts'
 import { sceneGraphs } from '../../materials/graph/sceneGraphs.ts'
 
 /** Builds every GPU resource an image needs, once; `gpuDevice` is then kept as `gpu.device`. A
@@ -73,8 +75,13 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // which read it at its geometry's step, is followed before its first image.
   followDeformationGate(rt)
   // The bounce's code as the preparation leaves it: absent, the session wakes for it, its images the
-  // module off's until it arrived (`followBounceCode`).
-  followBounceCode(rt)
+  // module off's until it arrived (`followBounceCode`) — the programs those images bind, which the
+  // asks above made for the bounce, asked now and waited for as the first image's were, so it is
+  // neither held nor swapped on them.
+  if (followBounceCode(rt)) {
+    askFramePipelines(rt, true)
+    await pipelinesSettled(gpuDevice, true)
+  }
 }
 
 /** The scene's light buffer, then the lit and antialiasing programs, each kept as built. */

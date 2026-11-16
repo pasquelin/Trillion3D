@@ -17,7 +17,8 @@ light's image whatever the final gather says); its ask rigs the probes and asks 
 kernels at each frame entry. While it is absent no probe is rigged, the pre-light step tells the
 lighting the probes left it nothing and the metrics count none (`castNoProbes`): the image of
 `bounce: false`. A session whose preparation ended without the code wakes for it
-(`followBounceCode`), and a round refused is told once (`bounce-unavailable`, the bounce's reason, none
+(`followBounceCode`), the preparation asking the programs of the module off's images and waiting
+for them, so its first image is neither held nor swapped on them, and a round refused is told once (`bounce-unavailable`, the bounce's reason, none
 while the module is off), forgotten by the first ask of the code a later round brings, which rigs the
 probes (`askBounce`). So does one whose rig comes to be owed after its first image with none in place —
 the host's word on with the code loaded, a view that draws light after one that drew none, a lamp, a

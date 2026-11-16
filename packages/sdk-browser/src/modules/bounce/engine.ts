@@ -66,9 +66,13 @@ export function bounceAhead(rt: WebgpuPagesRuntime) {
  *  session wakes for it (`WebgpuBounceState.waking`), so its images are the module off's, no frame
  *  held, until the code arrived and rigged what they bounce by (`wakeBounce`): never an image that
  *  bounces with no code, the lighting left the sky light's while every other reader of the bounce's
- *  word took it for on. The preparation's own reads of that word are as before: they came first. */
+ *  word took it for on. The preparation's own reads of that word came first: whether it woke the
+ *  session now, which they read as not waking — the preparation then asks the programs of the
+ *  module off's images and waits for them (`prepareWebgpuPages`). */
 export function followBounceCode(rt: WebgpuPagesRuntime) {
-  if (!families.bounce.arrived) rt.bounce.waking = true
+  if (families.bounce.arrived || rt.bounce.waking) return false
+  rt.bounce.waking = true
+  return true
 }
 
 /** The bounce's row of the pass slots: at no point of the frame — its code is called by the
