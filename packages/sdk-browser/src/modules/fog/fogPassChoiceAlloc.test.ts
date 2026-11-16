@@ -41,7 +41,10 @@ test('the scatter an image runs is chosen allocating nothing, whichever it is', 
     { field },
     {},
   ] as unknown as FogPassInputs[]
-  const names = inputs.map((input) => (scatterOf(context, input).program as { name: string }).name)
+  // The stand-in programs carry their names, which a fog program has none of.
+  const names = inputs.map(
+    (input) => (scatterOf(context, input).program as unknown as { name: string }).name,
+  )
   assert.deepEqual(names, ['sampled sky', 'sampled', 'sky', 'plain'])
   assert.equal(scatterOf(context, inputs[0]!), scatterOf(context, inputs[3]!), 'one record')
   const bytes = grown((i) => void scatterOf(context, inputs[i & 3]!))
