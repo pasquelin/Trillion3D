@@ -182,3 +182,27 @@ test("a stage of the clouds' shadow maps refused keeps the sky hidden no longer:
     served.restore()
   }
 })
+
+test("a sky not shown keeps none of the view's clouds a sky shown before drew: they are given back", async () => {
+  const served = servedFamily('sky', () => import('./skyCode.ts'))
+  served.open()
+  const gate = createSkyGate()
+  const session = litSession({ skyGate: gate })
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    start(session, gate)
+    await untilShown(session)
+    await draw(session.backend, 1)
+    assert.equal(session.rt.gpu.clouds?.last.drawn, true, 'its clouds drawn')
+    // The word taken away: the sky not shown, its clouds in the view no more.
+    session.backend.applySky(undefined)
+    session.backend.render(cameraAt(0.4, 5))
+    await turn()
+    assert.equal(skyShown(session.rt), false)
+    assert.equal(session.rt.gpu.clouds, undefined, "the view's clouds given back")
+  } finally {
+    await session.close()
+    served.restore()
+  }
+})
