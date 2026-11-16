@@ -211,13 +211,20 @@ function dispatchPatch(
 
 /** The hair strands' patch of the vectors (`encodeHair`): their rule, made by the first image
  *  that patches them — a view that draws no strand holds none —, the group of their samples kept
- *  for what it names — made again where it moved —, given back with the stage (`destroy`). */
+ *  for what it names — made again where it moved —, given back with the stage (`destroy`). What
+ *  the group names is copied (`over`): the caller's inputs are a record it writes in place. */
 function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof velocityProgram>) {
   let rule: UniformBlock | undefined
-  let samples: GPUBindGroup | undefined, over: HairVelocityInputs | undefined
+  let samples: GPUBindGroup | undefined
+  const over: {
+    depth?: GPUTextureView
+    coverageMap?: GPUTextureView
+    nodeIndex?: GPUTextureView
+    nodes?: GPUBuffer
+  } = {}
   const moved = (hair: HairVelocityInputs) =>
     !samples ||
-    over?.depth !== hair.depth ||
+    over.depth !== hair.depth ||
     over.coverageMap !== hair.coverageMap ||
     over.nodeIndex !== hair.nodeIndex ||
     over.nodes !== hair.nodes
@@ -244,11 +251,17 @@ function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof ve
             { binding: HAIR_VELOCITY_BINDINGS.nodes, resource: { buffer: hair.nodes } },
           ],
         })
-        over = hair
+        over.depth = hair.depth
+        over.coverageMap = hair.coverageMap
+        over.nodeIndex = hair.nodeIndex
+        over.nodes = hair.nodes
       }
       dispatchPatch(steps, programs[hair.type].get(), group, samples!, last)
     },
-    forget: () => void (samples = over = undefined),
+    forget() {
+      samples = over.depth = over.coverageMap = over.nodeIndex = undefined
+      over.nodes = undefined
+    },
     destroy: () => rule?.buffer.destroy(),
   }
 }
