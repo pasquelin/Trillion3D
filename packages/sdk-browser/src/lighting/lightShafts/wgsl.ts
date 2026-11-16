@@ -1,5 +1,5 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { LIGHT_SHAFT_BLUR_SAMPLES } from '../../../../sdk-core/src/modules/sky/lightShafts.ts'
+import { LIGHT_SHAFT_BLUR_SAMPLES } from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 
