@@ -7,7 +7,6 @@ import { imagePart, waitsForSlot } from './encoder.ts'
 import { encodeShadingFurnace } from '../../lighting/deferred/furnaceFrame.ts'
 import { viewUniformCopy } from '../../lighting/deferred/viewCopy.ts'
 import { encodeLightShapes } from '../../lighting/lightShape/frame.ts'
-import { prepareLocalFog } from '../../modules/fog/encodeLocalFog.ts'
 import { finishVsmFrame } from '../../lighting/shadows/vsm/frame/vsmFrameEnd.ts'
 import { composesOffscreen } from '../../diagnostic/experiments/gpuVariant.ts'
 import { encodeTaaPass, taaRenderJitter } from '../../post/taa/frame.ts'
@@ -471,9 +470,10 @@ function prepareLighting(
   // An image cut at its fills goes on in the part its last cut opened (`imageCut.ts`).
   encoder = imagePart(rt, encoder)
   const direct = directTiles()
-  // The local fog volumes of the view in the light buffer just pushed, and the buffer of their lists,
-  // made before any group binds the fog's resources.
-  prepareLocalFog(rt, device, cam)
+  // The passes of the `lightsPushed` point (`../slots/table.ts`): the local fog volumes of the view
+  // in the light buffer just pushed, and the buffer of their lists, made before any group binds the
+  // fog's resources.
+  encodePoint(rt, 'lightsPushed', device, encoder, cam)
   for (let i = 0; i < 4; i++) cameraWorldArray[i] = cam.viewPoint[i]
   // The transparents bound for the image, and their front pass drawn: their nearest depth and the
   // surface the trace reads.

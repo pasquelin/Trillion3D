@@ -7,6 +7,7 @@ import { PATH_TRACING_SLOT } from '../../modules/pathTracing/engine.ts'
 import { VOLUMES_SLOT } from '../../modules/volumes/engine.ts'
 import { SUBSURFACE_SLOT } from '../../modules/subsurface/engine.ts'
 import { SAMPLED_LIGHTS_SLOT } from '../../modules/sampledLights/engine.ts'
+import { FOG_PASS_SLOT } from '../../modules/fog/engine.ts'
 import { WATER_SLOT } from '../../modules/water/engine.ts'
 import { HAIR_SLOT } from '../../modules/hair/engine.ts'
 import { DEBUG_VIEWS_SLOT } from '../../diagnostic/views/engine.ts'
@@ -17,7 +18,9 @@ import type { PassSlot } from './passSlot.ts'
  *  before the subsurface scattering's, so over the composed image (`overImage`) the sampled
  *  lighting's debug views lie under the scattering's, as they were before either moved; the hair
  *  strands' before both, so their debug views lie under them, as they did before the strands
- *  moved. */
+ *  moved; the fog's after the sampled lighting's, so before the fog's volume (`beforeFog`) the
+ *  sampled lighting of the volumes is encoded before the sun's light function for the fog, as it
+ *  was before the fog moved. */
 export const PASS_SLOTS: readonly PassSlot[] = [
   AMBIENT_OCCLUSION_SLOT,
   DECALS_SLOT,
@@ -25,6 +28,7 @@ export const PASS_SLOTS: readonly PassSlot[] = [
   VOLUMES_SLOT,
   HAIR_SLOT,
   SAMPLED_LIGHTS_SLOT,
+  FOG_PASS_SLOT,
   SUBSURFACE_SLOT,
   WATER_SLOT,
   DEBUG_VIEWS_SLOT,

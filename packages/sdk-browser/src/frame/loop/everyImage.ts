@@ -5,7 +5,6 @@ import { blendablesAnimated } from '../render/encodeBlendables.ts'
 import { guidesMoved } from '../render/encodeGuides.ts'
 import { particlesMoved } from '../../modules/particles/gpu/engine.ts'
 import { lightFunctionsWaiting } from '../../lighting/lightFunction/frame.ts'
-import { sunFogWaiting } from '../../modules/fog/sunFunction/frame.ts'
 import { lightProfilesWaiting } from '../../lighting/lightProfile/frame.ts'
 import { ambientCubemapPending } from '../../lighting/deferred/ambientCubemapFrame.ts'
 import { lightShapesAnimating } from '../../lighting/lightShape/frame.ts'
@@ -33,7 +32,8 @@ const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAni
  * and effects that may still require drawing this quiet source; a surface cache that has captures
  * left (`surfaceCacheBusy`); a path-traced view with samples left to gather or a denoiser to run
  * (its row of the pass slots, `slotDrawsAgain`); a hair debug view (`hairDebug`, their row of the
- * pass slots); a surface — opaque or translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
+ * pass slots); the sun's light function drawn for the fog's volume while it waits or its graph reads a clock that moved
+ * (`fogSunLightFunction`, the fog's row of the pass slots); a surface — opaque or translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
  * or the world's while it is not paused); a heterogeneous volume that plays on while the world's time
  * moves (`heterogeneousVolumesPlaying`, its row of the pass slots); a sky light whose cubemap is still
  * being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved
@@ -56,7 +56,7 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   postProcessMaterialsAnimated: (rt) => clockMoves(rt, blendablesAnimated(rt)),
   particles: particlesMoved,
   lightFunctions: lightFunctionsWaiting,
-  fogSunLightFunction: sunFogWaiting,
+  fogSunLightFunction: (rt) => slotDrawsAgain(rt, 'fogSunLightFunction'),
   lightProfiles: lightProfilesWaiting,
   ambientCubemap: ambientCubemapPending,
   lightShapes: lightShapesAnimating,

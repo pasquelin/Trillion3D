@@ -38,7 +38,12 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  translucent layers (`drawLayers`); `afterLayers`: the translucent layers composed, before the
  *  cloud tracing's debug view (`encodeBlend`); `overImageLate`: over the composed image once the
  *  `overImage` rows and the shadow maps' views lie on it, last of what lies over it
- *  (`encodeOverImage`). */
+ *  (`encodeOverImage`); `lightsPushed`: the light buffer pushed and the image cut at its fills,
+ *  before the transparents' groups are bound (`../render/surfaceLighting.ts`, `prepareLighting`);
+ *  `depthPyramidBuilt`: the depth's pyramid complete and the suns' contact shadows drawn over it,
+ *  before the sky light's occlusion (`../render/preLight.ts`); `skyLightWritten`: the sky light's
+ *  read uniform written again with this image's occlusion, before the indirect light
+ *  (`encodePreLight`). */
 export type PassPoint =
   | 'occlusion'
   | 'litImage'
@@ -60,6 +65,9 @@ export type PassPoint =
   | 'beforeLayers'
   | 'afterLayers'
   | 'overImageLate'
+  | 'lightsPushed'
+  | 'depthPyramidBuilt'
+  | 'skyLightWritten'
 
 /** What a point hands the passes encoded at it: one record, refilled at each call. */
 export interface PassFrame {
