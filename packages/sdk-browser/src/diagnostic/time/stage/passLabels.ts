@@ -191,7 +191,7 @@ export const TRANSLUCENCY_VOLUME_PASS = 'Trillion3D translucency volume'
 /** The debug view that draws a sphere for each cell of the volume, into the lit image (`../../../modules/translucencyVolume/debugSpheres.ts`). */
 export const TRANSLUCENCY_VOLUME_SPHERES_PASS = 'Trillion3D translucency volume spheres'
 /** The translucency global illumination volume: the cones of every cell of the view-fitted grid traced, filtered and integrated into the
- *  harmonics the see-through surfaces read their indirect light from (`../../../lighting/translucencyGi/gpu.ts`). */
+ *  harmonics the see-through surfaces read their indirect light from (`../../../modules/bounce/translucencyGi/gpu.ts`). */
 export const TRANSLUCENCY_GI_PASS = 'Trillion3D translucency global illumination'
 /** The traced translucency: the rays through the see-through surfaces, their denoising, and their composition onto the lit image
  *  (`../../../modules/reflections/translucency/stage.ts`). */

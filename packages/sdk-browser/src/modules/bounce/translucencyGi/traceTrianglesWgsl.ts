@@ -2,31 +2,31 @@ import {
   NO_SCENE_MASKS,
   sceneMaskKey,
   type SceneMaskPrograms,
-} from '../rays/sceneTrace/sceneMaskPrograms.ts'
-import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { equalAreaDecode } from '../../../../math/src/wgsl/octahedral.ts'
-import { dagReadLayoutEntries } from '../../geometry/dag/shader/bindings.ts'
-import { computeStorageTextureEntry } from '../../gpu/core/computeBindings.ts'
+} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { equalAreaDecode } from '../../../../../math/src/wgsl/octahedral.ts'
+import { dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
+import { computeStorageTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import {
   WORD_LIGHT_FORMAT,
   withLightAtlasEntry,
   type LightAtlasFormat,
-} from '../../gpu/core/lightAtlasFormat.ts'
-import { blueNoiseWgsl } from '../../gpu/noise/blueNoiseWgsl.ts'
-import { atlasEntry } from '../bounce/atlas.ts'
-import { bounceBindingsWgsl } from '../bounce/gridWgsl.ts'
-import { spCacheRead } from '../bounce/screen/cacheReadWgsl.ts'
-import { spCommon } from '../bounce/screen/commonWgsl.ts'
-import { spReach } from '../../modules/bounce/screen/probesWgsl.ts'
-import { bindingTable } from '../bounce/screen/screenProbeLayout.ts'
-import { TRACE_TRACED_HIT, TRACE_TRACED_SCENE } from '../rays/sceneTrace/tracedBindings.ts'
-import { tracedHitLightWgsl } from '../bounce/tracedHitWgsl.ts'
-import { sceneTraceAvoidWgsl } from '../rays/sceneTrace/avoidWgsl.ts'
-import { sceneMaskedLayoutEntries } from '../rays/sceneTrace/sceneMaskWgsl.ts'
-import { surfaceHitCardsLayoutEntries } from '../surfaceCache/hitWgsl.ts'
-import { giFormatWgsl, giQuantizeWgsl, GI_VISIBLE_WGSL } from './frameWgsl.ts'
-import { TRANSLUCENCY_GI_GROUP } from './layout.ts'
+} from '../../../gpu/core/lightAtlasFormat.ts'
+import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
+import { atlasEntry } from '../../../lighting/bounce/atlas.ts'
+import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
+import { spCacheRead } from '../../../lighting/bounce/screen/cacheReadWgsl.ts'
+import { spCommon } from '../../../lighting/bounce/screen/commonWgsl.ts'
+import { spReach } from '../screen/probesWgsl.ts'
+import { bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import { TRACE_TRACED_HIT, TRACE_TRACED_SCENE } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
+import { tracedHitLightWgsl } from '../../../lighting/bounce/tracedHitWgsl.ts'
+import { sceneTraceAvoidWgsl } from '../../../lighting/rays/sceneTrace/avoidWgsl.ts'
+import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
+import { surfaceHitCardsLayoutEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import { giFormatWgsl, giQuantizeWgsl, GI_VISIBLE_WGSL } from '../../../lighting/translucencyGi/frameWgsl.ts'
+import { TRANSLUCENCY_GI_GROUP } from '../../../lighting/translucencyGi/layout.ts'
 import { GI_PARAMS_WGSL, GI_SHARED_WGSL, TRACE_GI_LIGHT } from './traceWgsl.ts'
 
 /**

@@ -29,6 +29,7 @@ export type { ScreenProbeResources } from './screen/resources.ts'
 export type { ScreenProbeStage } from './screen/stage.ts'
 export type { ScreenProbeKernelStore } from './screen/kernelStore.ts'
 export type { ScreenProbeView } from './screen/view.ts'
+export type { TranslucencyGiState } from './translucencyGi/gpu.ts'
 
 /** The bounce's code once its family arrived, none before: read by what the family holds, never by
  *  an ask — a read starts no fetch. Allocation-free. */

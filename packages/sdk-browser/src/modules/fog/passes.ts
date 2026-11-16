@@ -60,7 +60,7 @@ export interface FogPassInputs {
   /** The sky light's harmonics and uniform, or the stand-in that gives none. */
   sky: SkyLightReadSet
   /** The translucency volume this image made, whose light the cells read in the place of the sky light's: its cells and the slices'
-   *  law as the surfaces read them (`published` of `translucencyGi/gpu.ts`), and the light itself (`fogView`); none where no volume is
+   *  law as the surfaces read them (`published` of `modules/bounce/translucencyGi/gpu.ts`), and the light itself (`fogView`); none where no volume is
    *  made, the stand-in volume then. */
   translucencyGi?: {
     readonly grid: ArrayLike<number>

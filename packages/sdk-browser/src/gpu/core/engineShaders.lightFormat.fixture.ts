@@ -11,7 +11,7 @@ import {
 import { raysShader } from '../../modules/bounce/screen/importanceWgsl.ts'
 import { traceMeshShader } from '../../modules/bounce/screen/traceMeshWgsl.ts'
 import { traceSceneShader } from '../../modules/bounce/screen/traceSceneWgsl.ts'
-import { traceGiProgram } from '../../lighting/translucencyGi/traceWgsl.ts'
+import { traceGiProgram } from '../../modules/bounce/translucencyGi/traceWgsl.ts'
 import {
   cacheSplatProgramOf,
   cacheTraceProgramOf,

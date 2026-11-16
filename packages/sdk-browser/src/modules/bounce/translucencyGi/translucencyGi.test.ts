@@ -2,23 +2,23 @@
 // cache, the quality presets and when the volume is made.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   TRANSLUCENCY_GI_PRESET_LEVELS,
   TRANSLUCENCY_GI_RULES,
-} from '../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
-import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+} from '../../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { integrateGiProgram } from './integrateWgsl.ts'
-import { GI_LIGHT_WGSL } from './frameWgsl.ts'
-import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { translucencyGiEndDistanceOf, wanted } from './settings.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { GI_LIGHT_WGSL } from '../../../lighting/translucencyGi/frameWgsl.ts'
+import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
+import { translucencyGiEndDistanceOf, wanted } from '../../../lighting/translucencyGi/settings.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import {
   clipmapsCovering,
   translucencyCacheSettings,
   translucencyCacheShape,
 } from './cacheShape.ts'
-import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
+import { screenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import {
   TRANSLUCENCY_GI_GROUP,
   traceExtent,
@@ -27,8 +27,8 @@ import {
   translucencyGiJitter,
   TRANSLUCENCY_GI_SLOT_SIDE,
   volumeExtent,
-} from './layout.ts'
-import { maxOf } from '../../../../math/src/sequence/lists.ts'
+} from '../../../lighting/translucencyGi/layout.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 const values = resolveSettings(TRANSLUCENCY_GI_RULES, {})
 

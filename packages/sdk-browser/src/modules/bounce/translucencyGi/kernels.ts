@@ -4,22 +4,22 @@ import {
   computeStorageTextureEntry,
   computeTextureEntry,
   computeUniformEntry,
-} from '../../gpu/core/computeBindings.ts'
-import { type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
-import { buildComputeStages } from '../../gpu/core/computeStages.ts'
-import { validatedOrWhy } from '../../gpu/core/errorScope.ts'
-import { checkShaderModule } from '../../gpu/core/shaderModule.ts'
-import { track } from '../deferred/compileLedger.ts'
-import { reflectionLayout } from '../rays/view/layouts.ts'
+} from '../../../gpu/core/computeBindings.ts'
+import { type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
+import { buildComputeStages } from '../../../gpu/core/computeStages.ts'
+import { validatedOrWhy } from '../../../gpu/core/errorScope.ts'
+import { checkShaderModule } from '../../../gpu/core/shaderModule.ts'
+import { track } from '../../../lighting/deferred/compileLedger.ts'
+import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { FILTER_GI_BINDING, filterGiProgram } from './filterWgsl.ts'
 import { INTEGRATE_GI_BINDING, integrateGiProgram } from './integrateWgsl.ts'
 import {
   TRANSLUCENCY_GI_VOLUME_FORMAT,
   translucencyGiAmbientFormat,
   translucencyGiVolumeFormat,
-} from './layout.ts'
+} from '../../../lighting/translucencyGi/layout.ts'
 import { MARK_GI_BINDING, MARK_GI_PROGRAM } from './markWgsl.ts'
-import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
+import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
 import { traceGiEntries, traceGiProgram } from './traceWgsl.ts'
 
 /** A kernel: its group 0's layout and its pipelines by entry point. */

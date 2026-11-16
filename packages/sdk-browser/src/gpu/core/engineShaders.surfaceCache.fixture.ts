@@ -13,10 +13,10 @@ import {
   DILATE_PROGRAM,
   GATHER_PROGRAM,
 } from '../../lighting/translucency/markWgsl.ts'
-import { MARK_GI_PROGRAM } from '../../lighting/translucencyGi/markWgsl.ts'
-import { traceGiProgram } from '../../lighting/translucencyGi/traceWgsl.ts'
-import { filterGiProgram } from '../../lighting/translucencyGi/filterWgsl.ts'
-import { integrateGiProgram } from '../../lighting/translucencyGi/integrateWgsl.ts'
+import { MARK_GI_PROGRAM } from '../../modules/bounce/translucencyGi/markWgsl.ts'
+import { traceGiProgram } from '../../modules/bounce/translucencyGi/traceWgsl.ts'
+import { filterGiProgram } from '../../modules/bounce/translucencyGi/filterWgsl.ts'
+import { integrateGiProgram } from '../../modules/bounce/translucencyGi/integrateWgsl.ts'
 import {
   COMPOSE_DUAL_WGSL,
   COMPOSE_WGSL,
