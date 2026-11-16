@@ -98,7 +98,7 @@ test('the volume the surfaces read is one texture twice as deep as the grid, the
     )
     const [fog] = named('fog volume')
     assert.deepEqual([fog.format, fog.depthOrArrayLayers], ['rgba16float', 52])
-    resources.destroy()
+    resources.dispose()
   }
 })
 
