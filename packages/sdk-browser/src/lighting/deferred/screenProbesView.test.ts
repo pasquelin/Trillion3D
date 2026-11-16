@@ -81,6 +81,7 @@ test('a view whose pixels hold several closures runs the pixel passes again for 
   Object.assign((rt.vis.closures ??= {} as NonNullable<typeof rt.vis.closures>), {
     census: -1,
     shapes: 0,
+    compiler: false,
     summed: { frame: -1, revision: -1, shapes: 0 },
     applied: undefined,
     limit: 4,
