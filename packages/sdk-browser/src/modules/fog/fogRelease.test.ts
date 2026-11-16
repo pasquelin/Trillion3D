@@ -8,7 +8,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { passSlotEngine } from '../../frame/slots/run.ts'
-import { destroyAllRetired, destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
+import {
+  destroyAllRetired,
+  destroyRetired,
+  openEncoder,
+  retireDisposable,
+} from '../../gpu/core/frameRetire.ts'
 import { disposeViewPasses } from '../../frame/backend/state/viewSwitch.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
@@ -18,6 +23,10 @@ import { disposeLocalFog, type LocalFogGpu } from '../../frame/render/localFogGp
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
+import { createFogVolumeGpu } from './gpu.ts'
+import { createFogVolumeResources } from './resources.ts'
+import { createVoxelBuffers } from './voxelGpu.ts'
+import { createSceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
 
 /** Draws images of `fog`'s session until its view holds the lists' buffer (`drawnUntil`). */
 const drawnUntilTiled = (fog: ReturnType<typeof fogSession>) =>
@@ -90,6 +99,46 @@ test("the fog's stop gives the volume's bytes back to the budget at once, though
   assert.deepEqual([ledger.bytes, ledger.room], [100, 10_000], 'live, its bytes given back')
   destroyRetired(device, image)
   assert.deepEqual([ledger.bytes, ledger.room], [0, 10_000], 'given back once')
+})
+
+test("the volume's GPU work counts every byte it holds — its passes' textures and buffers, its voxelisation's —, so its retire gives the budget all of them back at once", () => {
+  installGpuGlobals()
+  const { device } = fakeDevice()
+  const limit = 1 << 30
+  const ledger = installGpuDeviceLedger(device, { limit: () => limit })
+  // What the passes are made of: the frame's buffer, both stand-ins and the traced lights' buffer.
+  let before = ledger.bytes
+  const resources = createFogVolumeResources(device, () => {})
+  void resources.bakedStandIn
+  void resources.tracedStandIn
+  resources.tracedHeld(new Uint32Array(4), 4)
+  assert.equal(resources.bytes, ledger.bytes - before, "the passes' every byte counted")
+  // The voxelisation's: its frame, and the records and spans of an object written.
+  before = ledger.bytes
+  const voxel = createVoxelBuffers(device)
+  const store = createSceneFogVolumeStore()
+  store.add({ id: 'smoke' })
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const settings = {
+    volumetricFogVoxelizationSlicesPerPass: 8,
+    volumetricFogVoxelizationShowOnlyPass: -1,
+  }
+  const camera = { depthViewProj: identity, world: identity, eye: [0, 0, 0] }
+  assert.equal(voxel.write(store, camera, settings as never, { farEnd: 1000 } as never), 1)
+  assert.equal(voxel.bytes, ledger.bytes - before, "the voxelisation's every byte counted")
+  resources.dispose()
+  voxel.dispose()
+  // The volume's work whole, retired while an image may name it.
+  before = ledger.bytes
+  const none = { volume: {}, cubemap: {} } as unknown as FogRead
+  const made = createFogVolumeGpu(device, () => {}, none)
+  assert.ok(made.bytes > 0, 'its frames made with it')
+  assert.equal(made.bytes, ledger.bytes - before, 'every byte it holds counted')
+  const image = openEncoder(device, () => device.createCommandEncoder())
+  retireDisposable(device, made)
+  assert.equal(ledger.room, limit - before, 'all given back to the budget at once')
+  destroyRetired(device, image)
+  assert.equal(ledger.bytes, before, 'all destroyed once the image settled')
 })
 
 test("a session's close gives back what its views hold of the fog's code", async () => {

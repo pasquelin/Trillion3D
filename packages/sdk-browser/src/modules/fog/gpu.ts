@@ -349,9 +349,11 @@ export function createFogVolumeGpu(
       for (const pipeline of pipelines) if (!pipeline.ready) return false
       return true
     },
-    /** Bytes of the textures the volume holds. */
+    /** Bytes of all the volume holds on the device — its passes' textures and buffers and its
+     *  voxelisation's —: what its dispose frees, given back whole when it is retired
+     *  (`retireDisposable`, `release.ts`). */
     get bytes() {
-      return resources.bytes
+      return resources.bytes + parts.voxel.bytes
     },
     /** The words of the frame the last built image wrote: what the view block is made from. */
     get frame() {
