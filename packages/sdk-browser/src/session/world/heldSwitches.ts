@@ -1,17 +1,15 @@
 /**
  * WHAT A WORLD HOLDS FOR THE SESSIONS IT OPENS, and the accessors over it (`switches.ts`,
  * `worldSwitches`): the registry's resolved values, the render scale, the frame cap and whether it
- * draws as asked, the effect chain and the effects module's word on it, the path tracing module's
- * word on the views, the volumes module's word on the heterogeneous volumes, the decals module's word
- * on the scenes' decals, the subsurface module's word on the images, the water module's word on
- * their single-layer water, the ambient occlusion module's word on their occlusion, the hair
- * module's word on their strands, the fog module's word on their fog volumes, the translucency volume module's word on their translucency lighting volume, the reflection captures module's word on their captures, the planar reflections module's word on their mirrors, the sorted translucency module's word on their layers' sorting, the traced reflections module's word on their traced reflections, the bounce module's word on their bounced light, the shadows module's word on their lights' shadows, the light profiles module's word on their lamps' profiles, the rect light pictures module's word on their rectangles' pictures, the automatic exposure module's word on their exposure, the displacement module's word on their displaced surfaces, the virtual textures module's word on their textures' streaming, the baked light module's word on their lightmap, the instruments module's word on their debug views, the deformation module's word on the sessions, the guides, the
- * ambient cubemap's cube and the particle pools;
+ * draws as asked, the effect chain, each module's word on the world's sessions (`slotGates`,
+ * `WorldModuleGates`), the guides, the ambient cubemap's cube and the particle pools;
  * the switches with a setting of the registry of their own, the render scale the world's quality
  * writes, the ambient cubemap, and the switches the open session answers.
  */
 import type { MeasuredWorld } from '../explorer.ts'
 import type { WorldOptions } from './options.ts'
+import type { WorldModuleGates } from '../moduleGates.ts'
+import type { SlotGate } from './worldModules.ts'
 import { createWorldEffects } from '../../../../sdk-core/src/world/effect/defaultChain.ts'
 import { createEffectsGate } from '../../modules/effects/world/engine.ts'
 import { createGuideSet } from '../../modules/guides/engine.ts'
@@ -67,70 +65,41 @@ export interface SwitchedRuntime {
   invalidate(): void
 }
 
-/** The words of the modules behind the pass slots — the path tracing's, the volumes', the decals',
- *  the subsurface scattering's, the sampled lighting's, the water's, the ambient occlusion's, the
- *  hair's, the fog's, the automatic exposure's, the displacement's —, the light profiles module's, the rect light pictures module's, the virtual textures module's, the baked light module's, the instruments module's and the deformation module's, one each for the world's life, held with its switches
- *  and handed by reference to every session it opens (`heldSwitches`). */
-const slotGates = () => ({
-  // The path tracing module's word on the world's views, every session reading it live: whether
-  // they are drawn by the path tracer, which its life writes; off until the module starts.
-  pathTracingGate: createPathTracingGate(),
-  // The volumes module's word on the world's heterogeneous volumes, every session reading it live:
-  // whether they draw, which its life turns; on until the module stops.
-  volumesGate: createVolumesGate(),
-  // The decals module's word on the scenes' decals, every session reading it live: whether they
-  // draw, which its life turns; on until the module stops.
-  decalsGate: createDecalsGate(),
-  // The subsurface module's word on the world's images, every session reading it live: whether
-  // their views scatter the light under the subsurface-profile surfaces, which its life turns; on
-  // until the module stops.
-  subsurfaceGate: createSubsurfaceGate(),
-  // The deformation module's word on the world's sessions: whether they draw their models
-  // deformed, which its life turns and each follows when told; on until the module stops.
-  deformationGate: createDeformationGate(),
-  // The sampled lights module's word on the world's images, every session reading it live:
-  // whether their views are lit by the sampled lighting, which its life turns; off until the
-  // module starts.
-  sampledLightsGate: createSampledLightsGate(),
-  // The water module's word on the world's images, every session reading it live: whether their
-  // views shade their single-layer water, which its life turns; on until the module stops.
-  waterGate: createWaterGate(),
-  // The ambient occlusion module's word on the world's images, every session reading it live:
-  // whether their views draw the occlusion, which its life turns; on until the module stops.
-  ambientOcclusionGate: createAmbientOcclusionGate(),
-  // The hair module's word on the world's images, every session reading it live: whether their
-  // views draw the hair strands, which its life turns; on until the module stops.
-  hairGate: createHairGate(),
-  // The fog module's word on the world's images, every session reading it live: whether their
-  // views draw the volumetric fog's volume and the local fog volumes, which its life turns; on
-  // until the module stops.
-  fogGate: createFogGate(),
-  // The light profiles module's word on the world's images, every session reading it live:
-  // whether their lamps wear the profiles they name, which its life turns and each follows when
-  // told; on until the module stops.
-  lightProfilesGate: createLightProfilesGate(),
-  // The light functions module's word on the world's images, every session reading it live:
-  // whether their lamps wear the light functions they name, which its life turns and each
-  // follows when told; on until the module stops.
-  lightFunctionsGate: createLightFunctionsGate(),
-  // The rect light pictures module's word on the world's images, every session reading it live:
-  // whether their rectangle lights wear the pictures they name, which its life turns and each
-  // follows when told; on until the module stops.
-  rectLightPicturesGate: createRectLightPicturesGate(),
-  // The automatic exposure module's word on the world's images, every session reading it live:
-  // whether their exposure may be measured, which its life turns; on until the module stops.
-  autoExposureGate: createAutoExposureGate(),
-  // The displacement module's word on the world's images, every session reading it live: whether
-  // their displaced surfaces are tessellated, which its life turns; on until the module stops.
-  displacementGate: createDisplacementGate(),
-  // The virtual textures module's word on the world's images, every session reading it live:
-  // whether they stream the tiles their textures are read at, which its life turns and each
-  // follows when told; on until the module stops.
-  virtualTexturesGate: createVirtualTexturesGate(),
-  // The baked light's and the instruments' words, read live: its lightmap, its debug views.
-  bakedLightGate: createBakedLightGate(),
-  instrumentsGate: createInstrumentsGate(),
-})
+/** Each module's word on the world's sessions but the effects' (`WorldModuleGates`, which says
+ *  what each holds), one for the world's life, held with its switches and handed by reference to
+ *  every session it opens (`heldSwitches`), which reads it live; written in place by the module's
+ *  life (`createSlotLife`, `createDeformationLife`). Each starts at its module's default: on, but
+ *  the path tracer's and the sampled lighting's, off until their module starts. Held to the list:
+ *  a gate the sessions read that the world makes none of is refused by the types. */
+const slotGates = () =>
+  ({
+    pathTracingGate: createPathTracingGate(),
+    volumesGate: createVolumesGate(),
+    decalsGate: createDecalsGate(),
+    subsurfaceGate: createSubsurfaceGate(),
+    deformationGate: createDeformationGate(),
+    sampledLightsGate: createSampledLightsGate(),
+    waterGate: createWaterGate(),
+    ambientOcclusionGate: createAmbientOcclusionGate(),
+    hairGate: createHairGate(),
+    fogGate: createFogGate(),
+    lightProfilesGate: createLightProfilesGate(),
+    lightFunctionsGate: createLightFunctionsGate(),
+    rectLightPicturesGate: createRectLightPicturesGate(),
+    autoExposureGate: createAutoExposureGate(),
+    displacementGate: createDisplacementGate(),
+    virtualTexturesGate: createVirtualTexturesGate(),
+    bakedLightGate: createBakedLightGate(),
+    instrumentsGate: createInstrumentsGate(),
+    translucencyVolumeGate: createTranslucencyVolumeGate(),
+    reflectionCapturesGate: createReflectionCapturesGate(),
+    planarReflectionsGate: createPlanarReflectionsGate(),
+    sortedTranslucencyGate: createSortedTranslucencyGate(),
+    reflectionsGate: createReflectionsGate(),
+    bounceGate: createBounceGate(),
+    shadowsGate: createShadowsGate(),
+    skyGate: createSkyGate(),
+  }) satisfies Record<Exclude<keyof WorldModuleGates, 'effectsGate'>, SlotGate>
 
 /** What the world holds for the sessions it opens: the registry's resolved values, read where a
  *  session opens; the render scale, the frame cap and whether it draws as asked; the effect chain
@@ -164,29 +133,6 @@ export function heldSwitches(
     // draw, which its hooks write, and the view's settings of each, read from the world's.
     effectsGate: createEffectsGate((field) => settings.get(field as never)),
     ...slotGates(),
-    // The translucency volume module's word on the world's images, every session reading it live:
-    // whether their views make the translucency lighting volume, which its life turns; on until the
-    // module stops. Beside the other slot modules' words (`slotGates`), whose bound it holds.
-    translucencyVolumeGate: createTranslucencyVolumeGate(),
-    // The reflection captures module's word on the world's images, every session reading it live:
-    // whether they make the scene's captures, which its life turns; on until the module stops.
-    reflectionCapturesGate: createReflectionCapturesGate(),
-    // The planar reflections module's word on the world's images, every session reading it live:
-    // whether they draw the scene's mirrors, which its life turns; on until the module stops.
-    planarReflectionsGate: createPlanarReflectionsGate(),
-    // The sorted translucency module's word on the world's images, every session reading it live:
-    // whether their views sort the layers a pixel collects, which its life turns; on until the
-    // module stops.
-    sortedTranslucencyGate: createSortedTranslucencyGate(),
-    // The traced reflections module's word on the world's images, every session reading it live:
-    // whether their views trace what their surfaces reflect, which its life turns; on until the
-    // module stops.
-    reflectionsGate: createReflectionsGate(),
-    // The bounce module's word on the world's images, read live: on until the module stops.
-    bounceGate: createBounceGate(),
-    // The shadows module's word on the world's images, read live: on until the module stops.
-    shadowsGate: createShadowsGate(),
-    skyGate: createSkyGate(),
     guides: createGuideSet(invalidate),
     // The ambient cubemap's cube as the page last gave it, at creation or since
     // (`ambientCubemapAccessors`): what every session opens with.
