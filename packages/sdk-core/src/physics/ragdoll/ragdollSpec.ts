@@ -84,6 +84,12 @@ export const RAGDOLL_REFLEXES = {
 /** A reflex's name (`RAGDOLL_REFLEXES`). */
 export type RagdollReflexName = keyof typeof RAGDOLL_REFLEXES
 
+/**
+ * A ragdoll's damping (`Ragdoll.damping`) and a whole body's
+ * tumble damping: each part's body loses `linear` of its speed and `angular` of its spin a second; the
+ * whole body's spin about its centre of mass — a somersault, a cartwheel — loses `tumble` of what
+ * it has past `tumbleAbove` rad/s a second.
+ */
 export const RAGDOLL_DAMPING = {
   /** The share of its speed each part's body loses a second. */
   linear: { default: 0.05, minimum: 0, maximum: 100 },
@@ -186,6 +192,9 @@ export const RAGDOLL_EVENT_MEANINGS: Readonly<Record<(typeof RAGDOLL_EVENTS)[num
     'a moving body of a type it is struck by (struckBy) struck a part hard enough for its reflexes to answer (tuning.bump, tuning.stagger.struck), told with that part and what struck it; a touch too light is none',
 }
 
+/** The colours a ragdoll's guides are drawn in by default (`helper.ragdoll`,
+ *  `RagdollHelperColours`): the capsules orange, the joints' cones sky blue, the one selected in
+ *  the editor's selection blue, the one hovered in the yellow of a hovered handle. */
 export const RAGDOLL_GUIDE_COLOURS = {
   capsule: '#ff8800',
   joint: '#00ccff',
