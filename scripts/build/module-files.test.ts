@@ -143,17 +143,20 @@ test("the compiler's row is its family, its two workers and its WebAssembly, the
   assert.deepEqual(roots.modules.compiler, own)
   assert.ok(roots.always.includes('ragdoll.js'), "the ragdolls' family is no module's")
   // The build's graph a ragdoll's fit makes: the entry (the code families) asks the compiler's
-  // chunk, the ragdolls' and the physics'; the ragdolls' chunk shares a chunk with the compiler's.
+  // chunk, the ragdolls' and the physics'; the ragdolls' chunk shares a chunk with the compiler's,
+  // and the physics' chunk shares another with it and asks the compiler's family too.
   const outputs: Record<string, BuiltFile> = {
     'entry.js': output([], ['browserCompiler.js', 'ragdoll.js', 'physics.js']),
     'ragdoll.js': output(['entry.js', 'shared.js']),
-    'browserCompiler.js': output(['entry.js', 'shared.js', 'compilerOnly.js']),
+    'browserCompiler.js': output(['entry.js', 'shared.js', 'withPhysics.js', 'compilerOnly.js']),
     'compilerOnly.js': output([]),
     'shared.js': output([]),
-    'physics.js': output(['entry.js']),
+    'withPhysics.js': output([]),
+    'physics.js': output(['entry.js', 'withPhysics.js'], ['browserCompiler.js']),
   }
   const listed = filesOfModules(outputs, roots)
   for (const file of [...own, 'compilerOnly.js'])
     assert.deepEqual(listed[file], ['compiler'], `${file}: the compiler's alone, left out with it`)
   assert.equal(listed['shared.js'], undefined, 'what the ragdolls share with it is always asked')
+  assert.deepEqual(listed['withPhysics.js'], ['compiler', 'physics'], 'kept while either runs')
 })
