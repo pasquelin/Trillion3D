@@ -3,7 +3,8 @@
 // the setting, as every layer resolves it, still turns them off while the module runs. Off, no
 // capture is made — the row wants no image, so their code is never asked, and a code that arrived
 // makes none —; the stop gives back what the session holds of the captures, through the retire
-// list, destroyed at once outside a frame, and the start makes them again; a page's ask to capture
+// list, destroyed at once outside a frame, and the start makes them again; their setting turned off,
+// the look at an image gives them back through the retire list too; a page's ask to capture
 // again draws nothing. A turn of the word is told to the world (`turned`, which a world binds to its
 // open session's release and image, `slotTurned`), and a session opened while the module is off is
 // told so, as a stop is, and makes none. Turned on after the session's first image, no frame waits
@@ -16,7 +17,15 @@ import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
-import { capturesSession, drawnUntil } from './capturesSession.fixture.ts'
+import { capturesSession, drawnUntil, HALL } from './capturesSession.fixture.ts'
+import { createSceneReflectionCaptureStore } from '../../../../sdk-core/src/scene/reflectionCapture/store.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { heldReflectionCaptures } from '../../frame/render/reflectionCaptureState.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { createReflectionCaptures } from './capture.ts'
+import { reflectionCapturesSubmitted } from './encodeReflectionCapture.ts'
 import { recaptureReflections } from './engine.ts'
 import { loadReflectionCapturesCode } from './kit.fixture.ts'
 import { createReflectionCapturesGate } from './world/engine.ts'
@@ -171,4 +180,25 @@ test("off, a page's ask to capture again draws nothing; on, the main view once",
   word.drawn = true
   recaptureReflections(rt)
   assert.deepEqual(broken, [CAUSE.reflectionRecapture], 'on: the main view drawn once')
+})
+
+test("their setting turned off, the look at an image gives the captures back through the retire list, never destroyed under an image", () => {
+  installGpuGlobals()
+  const { device, destroyed } = fakeDevice()
+  const store = createSceneReflectionCaptureStore()
+  store.add(HALL)
+  const rt = {
+    context: { sceneReflectionCapture: store, reflectionCaptures: false },
+    gpu: { device },
+  } as unknown as WebgpuPagesRuntime
+  const quiet = () => {}
+  const hearers = { failed: quiet, landed: quiet, captured: quiet, due: quiet }
+  heldReflectionCaptures.set(rt, createReflectionCaptures(device, hearers))
+  const theirs = () =>
+    destroyed.filter(({ label }) => label?.startsWith('Trillion3D reflection capture')).length
+  assert.equal(reflectionCapturesSubmitted(rt), false, 'none due')
+  assert.equal(heldReflectionCaptures.has(rt), false, 'let go')
+  assert.equal(theirs(), 0, 'retired: an image still being encoded may name them')
+  destroyRetired(device)
+  assert.ok(theirs() > 0, 'destroyed once no image may name them')
 })
