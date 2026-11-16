@@ -1414,7 +1414,9 @@ go while a pawn is in hand is disposed, that part of the controls forgotten — 
 controller in place, its listeners off the canvas, the loop holding nothing of it; the pawn stays in
 hand, told nothing, and nothing of it is on the GPU. The start makes the controller of the kind in
 place again as if made then — the family fetched where it has not come — and asks its first frame;
-a pawn's body that left the world meanwhile is let go of at its first step. Controls of any other
+a pawn whose body left the world meanwhile is let go of first, as its step would have (`lost`:
+`onUnpossessed` told, the controls back to the kind before), no controller nor sweep made for it.
+Controls of any other
 kind are neither made nor disposed by a turn, and a world whose controls drive neither holds nothing
 of it. No settings family is its own: the spring arm's, the character's and the controllers'
 settings are `world.controls`' own. Its doors: `engine.ts` the core's (whether a kind is the
