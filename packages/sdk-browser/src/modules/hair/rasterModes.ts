@@ -56,28 +56,62 @@ export interface HairRasterPlan {
   readonly classification: boolean
 }
 
-export function hairRasterPlan({
-  naive,
-  tileCompaction,
-  classification,
-}: HairRasterSettings): HairRasterPlan {
-  const tiles = !naive
-  const lists: HairRasterList[] = classification
-    ? [HAIR_LIST_HARDWARE, ...(naive ? [HAIR_LIST_SOFTWARE as HairRasterList] : [])]
-    : naive
-      ? [HAIR_LIST_ALL]
-      : []
-  return {
-    naive: lists,
-    tiles,
-    compaction: tiles && tileCompaction,
-    classification,
-  }
+/** A plan written in place (`hairRasterPlan`'s `into`). */
+export interface HairRasterPlanRecord extends HairRasterPlan {
+  readonly naive: HairRasterList[]
+  tiles: boolean
+  compaction: boolean
+  classification: boolean
 }
 
-/** What picks the programs of a plan. */
-export const hairRasterPlanKey = (plan: HairRasterPlan) =>
-  `${plan.naive.join('')}|${plan.tiles}|${plan.compaction}|${plan.classification}`
+/** A plan that draws nothing yet, to be written (`hairRasterPlan`). */
+export const blankRasterPlan = (): HairRasterPlanRecord => ({
+  naive: [],
+  tiles: false,
+  compaction: false,
+  classification: false,
+})
+
+/** The plan of `settings`, written into `into` (an image's record: its list rewritten in place, nothing made while the settings
+ *  stand) or a plan of its own. */
+export function hairRasterPlan(
+  { naive, tileCompaction, classification }: HairRasterSettings,
+  into: HairRasterPlanRecord = blankRasterPlan(),
+): HairRasterPlan {
+  const tiles = !naive
+  const lists = into.naive
+  let count = 0
+  if (classification) {
+    lists[count++] = HAIR_LIST_HARDWARE
+    if (naive) lists[count++] = HAIR_LIST_SOFTWARE
+  } else if (naive) lists[count++] = HAIR_LIST_ALL
+  lists.length = count
+  into.tiles = tiles
+  into.compaction = tiles && tileCompaction
+  into.classification = classification
+  return into
+}
+
+/** A copy of `plan` its programs keep, which the image's plan is compared with (`sameRasterPlan`). */
+export const copyRasterPlan = (plan: HairRasterPlan): HairRasterPlan => ({
+  naive: plan.naive.slice(),
+  tiles: plan.tiles,
+  compaction: plan.compaction,
+  classification: plan.classification,
+})
+
+/** Whether `a` and `b` pick the same programs: compared field by field, making nothing. */
+export function sameRasterPlan(a: HairRasterPlan, b: HairRasterPlan) {
+  if (
+    a.tiles !== b.tiles ||
+    a.compaction !== b.compaction ||
+    a.classification !== b.classification ||
+    a.naive.length !== b.naive.length
+  )
+    return false
+  for (let at = 0; at < a.naive.length; at++) if (a.naive[at] !== b.naive[at]) return false
+  return true
+}
 
 /** `value` rounded down, then held between `least` and `most`. */
 export const clampInt = (value: number, least: number, most: number) =>
