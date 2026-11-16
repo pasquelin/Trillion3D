@@ -10,13 +10,16 @@ import { VELOCITY_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { loadHairCode } from './kit.fixture.ts'
 import { groomSession } from './hairSession.fixture.ts'
 
-/** The pipelines of the strands' velocity patch and the layouts of their group `gpu` made. */
+/** The pipelines of the strands' velocity patch and the layouts of their group `gpu` made. The
+ *  device takes a descriptor as it is at the call, its label tagged with the session that made it
+ *  (`sessionHandle`, `… @t3d:N`): a layout is the patch's by the start of its label. */
 function strandsVelocity(gpu: ReturnType<typeof litSession>['gpu']) {
   return {
     pipelines: gpu.computePipelines.filter(({ compute }) =>
       compute.entryPoint?.startsWith('hairVelocity'),
     ).length,
-    layouts: gpu.bindGroupLayouts.filter(({ label }) => label === `${VELOCITY_PASS} hair`).length,
+    layouts: gpu.bindGroupLayouts.filter(({ label }) => label?.startsWith(`${VELOCITY_PASS} hair`))
+      .length,
   }
 }
 
