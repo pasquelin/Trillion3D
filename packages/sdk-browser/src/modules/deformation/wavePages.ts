@@ -72,6 +72,10 @@ const plans = new WeakMap<SessionDeformation, { roots: number; epoch: number; gr
 const boundable = (rec: PageRec) =>
   (rec.level ?? 0) === 0 && rec.parentError == null && !rec.drawSource?.dynamic
 
+/** Whether a page of `pages` holds a box the waves bound (`PageRec.moved`). */
+const holdsBox = (rec: PageRec) => !!rec.moved,
+  holdsBoxes = (pages: readonly PageRec[]) => pages.some(holdsBox)
+
 /** The page sets of `before` that are none of `now`'s: no frame bounds them any more, so the boxes
  *  the waves held on them are given back (`releasePageBoxes`), over the placements drawing them now
  *  (`byPages`). Only those sets: a rewritten geometry's pages hold boxes of their own. */
@@ -84,7 +88,7 @@ function releaseDropped(
   const kept = new Set(now.map((group) => group.pages))
   for (const { pages } of before) {
     const ranks = byPages.get(pages)
-    if (!kept.has(pages) && ranks && pages.some((rec) => rec.moved)) releasePageBoxes(rt, ranks)
+    if (!kept.has(pages) && ranks && holdsBoxes(pages)) releasePageBoxes(rt, ranks)
   }
 }
 
@@ -184,5 +188,5 @@ export function updateWavePages(
  *  sent again — the deformation stopped (`restDeformation`), after which no frame bounds them. */
 export function releaseWavePages(rt: WebgpuPagesRuntime, deformation: SessionDeformation) {
   for (const group of groupsOf(rt, deformation))
-    if (group.pages.some((rec) => rec.moved)) releasePageBoxes(rt, group.ranks)
+    if (holdsBoxes(group.pages)) releasePageBoxes(rt, group.ranks)
 }

@@ -92,9 +92,9 @@ export function decalProgramOf(decal: Pick<ResolvedDecal, 'graph' | 'blend'>) {
   return compileKept(graph, `decal:${blend}`, () => programOfGraph(graph, blend))
 }
 
-/** The program of `decal` where it compiles, else none: none either while the material graph's
- *  compiler its graph is compiled by is absent (`compileKept`), the decal not laid until it
- *  arrived. */
+/** @internal The program of `decal` where it compiles, else none: none either while the material
+ *  graph's compiler its graph is compiled by is absent (`compileKept`), the decal not laid until
+ *  it arrived — as the frame's walk reads it (`decalFrame.ts`, `walkOf`). */
 export function usableDecalProgram(decal: Pick<ResolvedDecal, 'graph' | 'blend'>) {
   const made: DecalProgram | GraphRefusal | undefined = decalProgramOf(decal)
   return isRefusal(made) ? undefined : made

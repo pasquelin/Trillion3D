@@ -8,11 +8,11 @@ import { GRAPH_CONTEXT, VIEW_FORWARD_WGSL } from '../../materials/graph/programT
 import { colorSampleWgsl, tileDeclarations, tilePoolWgsl } from '../../materials/virtual/wgsl.ts'
 
 /**
- * THE DECAL PASS'S PROGRAM (`../../../sdk-core/src/world/material/decalMaterial.ts`): the box of a
- * decal drawn by its back faces alone — a pixel the box covers is drawn once whether the camera
- * stands outside it or in it —, each of its fragments reading the scene's depth there, the point
- * of the opaque surface it finds placed in the box's unit space (`decalPoint`), and kept only
- * inside it. Three fragment stages share it: `decalFade`, which multiplies the surface's targets by
+ * THE DECAL PASS'S PROGRAM (`../../../../sdk-core/src/world/material/decalMaterial.ts`): the box
+ * of a decal drawn by its back faces alone — a pixel the box covers is drawn once whether the
+ * camera stands outside it or in it —, each of its fragments reading the scene's depth there, the
+ * point of the opaque surface it finds placed in the box's unit space (`decalPoint`), and kept
+ * only inside it. Three fragment stages share it: `decalFade`, which multiplies the surface's targets by
  * one minus the decal's opacity, then `decalLay`, which adds its outputs times its opacity (as they
  * are, for a premultiplied decal) — together the decal laid over the surface, a write mask a
  * target keeping what the decal does not write —, and `decalEmit`, which adds its emission to the

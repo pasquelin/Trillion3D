@@ -15,6 +15,7 @@ import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { DECAL_BINDINGS, DECAL_MAPS, DECAL_SAMPLER, DECAL_VIEW } from './decalWgsl.ts'
 import { decalMasks, type DecalProgram } from './decalProgram.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The label of the decals' passes. */
 const LABEL = 'Trillion3D decals'
@@ -25,6 +26,12 @@ export const NOTHING: ReadonlySet<string> = new Set()
 
 /** The stages of a decal (`decalWgsl.ts`): the fade and the lay over the surfaces, the emission. */
 export type DecalStage = 'fade' | 'lay' | 'emit'
+/** The stages a decal draws, held once — a frame makes no list of them: the lay's (the fade then
+ *  the lay), the emission's, both, and none. */
+export const LAID: readonly DecalStage[] = ['fade', 'lay'],
+  EMITTED: readonly DecalStage[] = ['emit'],
+  LAID_EMITTED: readonly DecalStage[] = ['fade', 'lay', 'emit'],
+  NO_STAGE: readonly DecalStage[] = []
 
 /** The surface targets' blend of the fade: the target times the source's alpha (one minus the
  *  decal's opacity), the source added to nothing; of the lay and the emission: the source added. */
@@ -67,12 +74,17 @@ export function decalTargets(program: DecalProgram, stage: DecalStage): GPUColor
   }))
 }
 
+/** A resource of the colour atlas a textured decal binds, in its bindings' order (`DECAL_MAPS`,
+ *  `DECAL_SAMPLER`): a lane's view, the page table's buffer, the sampler — each itself, so that its
+ *  group's identity moves only where one of them did (`decalGroups`). */
+export type DecalMap = GPUTextureView | GPUBuffer | GPUSampler
+
 /** What a decal draws with this image: its program, its uniform and the resources of its group —
  *  the colour atlas and its sampler where its graph reads a texture. */
 export interface DecalDraw {
   readonly program: DecalProgram
   readonly given: UniformBlock
-  readonly maps?: readonly GPUBindingResource[]
+  readonly maps?: readonly DecalMap[]
 }
 
 /** The resources every decal of an image reads: the view's uniform and the scene's depth. */
@@ -142,10 +154,13 @@ function decalGroups(device: GPUDevice, kit: DecalLayouts, view: UniformBlock) {
         { binding: DECAL_BINDINGS.view, resource: { buffer: view.buffer } },
         { binding: DECAL_BINDINGS.given, resource: { buffer: draw.given.buffer } },
         { binding: DECAL_BINDINGS.depth, resource: scene.depth },
-        ...(draw.maps ?? []).map((resource, at) => ({
-          binding: DECAL_BINDINGS.depth + 1 + at,
-          resource,
-        })),
+        ...(draw.maps ?? []).map((resource, at) => {
+          const binding = DECAL_BINDINGS.depth + 1 + at
+          // The page table is bound by its buffer, the views and the sampler as they are.
+          return binding === DECAL_MAPS.pages
+            ? { binding, resource: { buffer: resource as GPUBuffer } }
+            : { binding, resource: resource as GPUTextureView | GPUSampler }
+        }),
       ],
     })
   return {
@@ -166,6 +181,18 @@ function decalGroups(device: GPUDevice, kit: DecalLayouts, view: UniformBlock) {
   }
 }
 
+/** Whether `program`'s pipelines for `stages` are compiled, each asked where it is not: all of them
+ *  at once, so that none waits for another's compile. */
+function stagesReady(
+  pipelines: ReturnType<typeof decalPipelines>,
+  program: DecalProgram,
+  stages: readonly DecalStage[],
+) {
+  let ready = true
+  for (const stage of stages) ready = !!pipelines.of(program, stage) && ready
+  return ready
+}
+
 /** Draws `stages` of each of `draws` whose pipelines landed into `pass`, then ends it: the draws
  *  encoded. */
 function drawAll(
@@ -181,11 +208,10 @@ function drawAll(
   pass.setScissorRect(0, 0, width, height)
   let drawn = 0
   for (const draw of draws) {
-    const made = stages.map((stage) => pipelines.of(draw.program, stage))
-    if (made.some((pipeline) => !pipeline)) continue
+    if (!stagesReady(pipelines, draw.program, stages)) continue
     pass.setBindGroup(0, groups.of(draw, scene))
-    for (const pipeline of made) {
-      pass.setPipeline(pipeline!)
+    for (const stage of stages) {
+      pass.setPipeline(pipelines.of(draw.program, stage)!)
       pass.draw(BOX_VERTICES)
       drawn++
     }
@@ -194,12 +220,17 @@ function drawAll(
   return drawn
 }
 
-/** A pass of `label` over `targets`, each loaded and stored. */
-const passOver = (encoder: GPUCommandEncoder, label: string, targets: GPUTextureView[]) =>
-  encoder.beginRenderPass({
-    label,
-    colorAttachments: targets.map((view) => ({ view, loadOp: 'load', storeOp: 'store' })),
-  })
+/** A target of a decals' pass, loaded and stored, its view set by the image that begins it. */
+const loaded = (): GPURenderPassColorAttachment => ({
+  view: undefined as unknown as GPUTextureView,
+  loadOp: 'load',
+  storeOp: 'store',
+})
+
+/** The decals' two passes, their views refilled in place for each image (`frameRecord`): the lay's
+ *  over the surfaces' base and normal targets, the emission's over the lit image. */
+const layPass = frameRecord({ label: LABEL, colorAttachments: [loaded(), loaded()] }),
+  emitPass = frameRecord({ label: `${LABEL} emission`, colorAttachments: [loaded()] })
 
 /** The uniforms of the decals on `device`, by decal id: `given` the one of a decal of `bytes` bytes,
  *  made, or made again where its bytes moved — the old one let go with its group —; `keep` lets go
@@ -255,10 +286,9 @@ export function createDecalGpu(device: GPUDevice) {
   return {
     /** The view's uniform, which the frame writes once an image (`DECAL_VIEW`). */
     view,
-    /** Whether `program`'s pipelines for `stages` are compiled, each asked where it is not: all
-     *  of them at once, so that none waits for another's compile. */
+    /** Whether `program`'s pipelines for `stages` are compiled (`stagesReady`). */
     ready: (program: DecalProgram, stages: readonly DecalStage[]) =>
-      stages.map((stage) => !!pipelines.of(program, stage)).every(Boolean),
+      stagesReady(pipelines, program, stages),
     /** The uniform of decal `id`, of `bytes` bytes (`decalUniforms`). */
     given: uniforms.given,
     keep,
@@ -276,8 +306,9 @@ export function createDecalGpu(device: GPUDevice) {
       scene: DecalScene,
       draws: readonly DecalDraw[],
     ) {
-      const pass = passOver(encoder, LABEL, [base, normal])
-      return drawAll(pass, scene, draws, ['fade', 'lay'], pipelines, groups)
+      layPass.colorAttachments[0].view = base
+      layPass.colorAttachments[1].view = normal
+      return drawAll(encoder.beginRenderPass(layPass), scene, draws, LAID, pipelines, groups)
     },
     /** The emission of each of `draws` added to the lit image `lit`. */
     emit(
@@ -286,8 +317,8 @@ export function createDecalGpu(device: GPUDevice) {
       scene: DecalScene,
       draws: readonly DecalDraw[],
     ) {
-      const pass = passOver(encoder, `${LABEL} emission`, [lit])
-      return drawAll(pass, scene, draws, ['emit'], pipelines, groups)
+      emitPass.colorAttachments[0].view = lit
+      return drawAll(encoder.beginRenderPass(emitPass), scene, draws, EMITTED, pipelines, groups)
     },
   }
 }

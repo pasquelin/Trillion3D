@@ -5,10 +5,10 @@
  * `joinDeformation`, `rebindDeformedWorlds`, `placeDeformation`) —, the session following a turn of
  * the module (`followDeformationGate`), the words a row and a blended span name a placement's
  * results by (`deformOutputWord`, `deformCountWord`, `writeSpanDeformation`), and the types of
- * what a session holds of it. The stage's code loads
- * behind the code families (`deformationCode.ts`, read here as a type alone); the core reads the
- * pass labels alone, through `labels/engine.ts`, and the physics the soft source through
- * `soft/engine.ts`, so that neither reaches the files behind this door (`check:module-borders`).
+ * what a session holds of it. The stage's code loads behind the code families
+ * (`deformationCode.ts`, read here as a type alone); the core reads the pass labels alone, through
+ * `labels/engine.ts`, and the physics the soft source through `soft/engine.ts`, so that neither
+ * reaches the files behind this door (`check:module-borders`).
  */
 export {
   deformationAhead,

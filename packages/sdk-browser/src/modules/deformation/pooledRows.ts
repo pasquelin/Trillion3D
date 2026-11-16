@@ -45,7 +45,7 @@ const tableBuffer = (device: GPUDevice, bytes: number, held?: GPUBuffer) =>
 
 /**
  * Setup-only layout of the float-pool blocks of the pages drawn from it (`pooled`,
- * `../deformation/outputs.ts`): rows of the table the stage dispatches after the page rows, one
+ * `outputs.ts`): rows of the table the stage dispatches after the page rows, one
  * pass of its group each, which deform every vertex of the geometry once for all the pages that
  * read it. Such a row reads no source header — its vertices are the pool's floats — and keeps the
  * owner and image tags of a slot's tail, so a dynamic geometry's last image is its previous one.
