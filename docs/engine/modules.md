@@ -1105,7 +1105,7 @@ the baked light's `bakedLightModule.test.ts`, the foliage's `foliageModule.test.
 `worldPartitionModule.test.ts` and `worldPartitionHlod.test.ts`, the traced reflections'
 `reflectionsModule.test.ts`, the light that bounces' `bounceModule.test.ts`);
 the ragdolls' families
-are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
+are not the physics', as `model.ragdoll()`, `ragdoll.catalogue()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
 does not list, fails the type check; a worker or a resource it does not list, or a name two modules
 declare, fails `module-files.test.ts`. `moduleRoots` names a build's roots from it — always asked:

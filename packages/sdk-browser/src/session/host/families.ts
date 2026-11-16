@@ -32,6 +32,14 @@ export const families = {
   physics: family('physics', () => import('../../physics/session/session.ts')),
   /** The ragdolls (`model.ragdoll`, `helper.ragdoll`): made, driven, drawn, and their guides. */
   ragdoll: family('ragdoll', () => import('../../physics/ragdoll/ragdollCode.ts')),
+  /** The ragdoll's catalogue (`../../physics/ragdoll/catalogueCode.ts`): its behaviours, acts,
+   *  closed lists, staging and tuning, the very values the ragdoll family reads, behind
+   *  `ragdoll.catalogue()`, fetched by the first call; loading it runs nothing and loads no
+   *  ragdoll's code. */
+  ragdollCatalogue: family(
+    'ragdoll catalogue',
+    () => import('../../physics/ragdoll/catalogueCode.ts'),
+  ),
   /** A ragdoll's row of the catalogue staged — its scene built, its body brought to where the row
    *  starts — behind `ragdoll.show(id, params, stimulus, world)`, fetched by the first staging. */
   ragdollStage: family('ragdoll staging', () => import('../../physics/ragdoll/ragdollStage.ts')),

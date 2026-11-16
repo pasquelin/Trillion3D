@@ -40,6 +40,16 @@ import type { Group, Object3D } from '../../../../sdk-core/src/world/object/obje
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import type { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import type * as catalogueCode from './catalogueCode.ts'
+
+/** The ragdoll's catalogue, loaded (`ragdoll.catalogue()`): its 33 tables and helpers by the names
+ *  the package exports them under — the behaviours (`RAGDOLL_BEHAVIOURS`, `ragdollBehaviour`) and
+ *  the closed lists their rows name, the acts (`RAGDOLL_ACTS`), the asset's closed lists and
+ *  controls (`RAGDOLL_ROLES`, `RAGDOLL_CONTROLS`), the staging of a showing (`RAGDOLL_STAGING`,
+ *  `stagingValues`) and the tuning (`RAGDOLL_TUNING`, `defaultTuning`, `scaledTuning`) —, each the
+ *  very object the synchronous export is, so a gallery, an editor or a form reads the same rows
+ *  either way. */
+export type RagdollCatalogue = typeof catalogueCode
 
 /** What a ragdoll tells (`Ragdoll.on`): a step taken to catch its balance (`'stumbled'`, once a
  *  stagger), its balance lost (`'lostBalance'`), a hand braced on a surface in its fall

@@ -1119,6 +1119,15 @@ ragdoll.fitPart(root, bone, { source, asset })`: the part it fits to `bone` (a r
   the damping, a shot's reactions, a grab's and a weapon's options, the tuning by behaviour, the
   staging of a showing (`RAGDOLL_STAGING`) by group and the measures, kind, default, bounds, unit
   and meaning — each value its own sentence.
+- **Catalogue.** `await ragdoll.catalogue()` (`RagdollCatalogue`): the behaviours by family
+  (`RAGDOLL_BEHAVIOURS`, `ragdollBehaviour`) and the closed lists their rows name, the acts
+  (`RAGDOLL_ACTS`, `RAGDOLL_ACT_NAMES`), the asset's closed lists and controls (`RAGDOLL_ROLES`,
+  `RAGDOLL_CONTROLS`, `RAGDOLL_REFLEXES`, `RAGDOLL_SHOT`…), the staging (`RAGDOLL_STAGING`,
+  `stagingValues`) and the tuning with its scales (`RAGDOLL_TUNING`, `defaultTuning`,
+  `scaledTuning`, `tuningScale`…) — 33 values, each the very object the package's synchronous
+  export of that name is. A family of its own (`ragdollCatalogue`), fetched by the first call, the
+  same object at every call: it runs nothing as it loads and loads no ragdoll's code, so a gallery,
+  an editor or a form lists the catalogue without the ragdoll family.
 
 ## Soft bodies
 

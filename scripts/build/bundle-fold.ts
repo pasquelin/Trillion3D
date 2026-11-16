@@ -16,6 +16,7 @@ export const FAMILY_MODULES = {
   webgpu: ['sdk-browser/src/frame/backend/webgpuCode.js'],
   physics: ['sdk-browser/src/physics/session/session.js'],
   ragdoll: ['sdk-browser/src/physics/ragdoll/ragdollCode.js'],
+  ragdollCatalogue: ['sdk-browser/src/physics/ragdoll/catalogueCode.js'],
   ragdollStage: ['sdk-browser/src/physics/ragdoll/ragdollStage.js'],
   animationGraph: ['sdk-browser/src/animation/graphCode.js'],
   particles: ['sdk-browser/src/modules/particles/particleCode.js'],
