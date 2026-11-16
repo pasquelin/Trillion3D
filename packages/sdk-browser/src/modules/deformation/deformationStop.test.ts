@@ -1,13 +1,15 @@
 // A stop of the deformation module that lands while the stage's compute is being made leaves the
 // session nothing: the compute given back as it lands, the session holding neither it nor its code,
 // so the next start makes both again and draws its models deformed; the device lets go of the stage
-// on every path of a stop, one asked ahead included. A deformation made anew keeps
-// the roots a class move parked at rest, as the one it replaces held them.
+// on every path of a stop, one asked ahead included. A start whose code was refused is asked again
+// once the families' pause passed. A deformation made anew keeps the roots a class move parked at
+// rest, as the one it replaces held them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { families } from '../../session/host/families.ts'
 import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
+import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { joinDeformation, prepareDeformationGrowth } from './growth.ts'
 import { deformationAhead, remakeDeformation } from './prepare.ts'
 import { deformationStages } from './stages.ts'
@@ -143,6 +145,33 @@ test('a growth switched off while its code comes builds nothing', async () => {
   gate.drawn = false
   await growing
   assert.deepEqual(made(), before)
+})
+
+test('a start whose code was refused once is asked again after the families’ pause, and deforms', async (t) => {
+  const gpu = fakeDevice()
+  const gate = { drawn: false }
+  const session = sessionOf(gpu.device, gate, [morphed()])
+  const { rt, roots } = session
+  await session.prepared()
+  // The code's first round refused — a network blip —, the next one served.
+  const load = families.deformation.load
+  let refusals = 1
+  t.mock.method(families.deformation, 'load', () =>
+    refusals-- > 0 ? Promise.reject(new Error('offline')) : load(),
+  )
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  gate.drawn = true
+  assert.equal(follow(rt), true, 'the start asks the code')
+  await turns()
+  assert.deepEqual(session.failed, ['deformation-unavailable'], 'the refusal said')
+  assert.equal(rt.vis.deformationCompute, undefined, 'at rest meanwhile')
+  // Was: left at rest, nothing asking again until the module's word moved.
+  t.mock.timers.tick(RETRY_AFTER_CAP_MS)
+  await turns()
+  await swapsSettled(gpu.device)
+  assert.ok(rt.vis.deformationCompute, 'asked again: the compute made')
+  assert.ok(roots[0].deformationOutputs?.[0], 'its page deforms')
+  assert.equal(session.deformation().still, false)
 })
 
 test('a deformation made anew keeps the roots a class move parked at rest', async () => {
