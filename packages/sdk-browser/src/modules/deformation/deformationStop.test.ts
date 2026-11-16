@@ -1,6 +1,7 @@
 // A stop of the deformation module that lands while the stage's compute is being made leaves the
 // session nothing: the compute retired as it lands, the session holding neither it nor its code,
-// so the next start makes both again and draws its models deformed.
+// so the next start makes both again and draws its models deformed. A deformation made anew keeps
+// the roots a class move parked at rest, as the one it replaces held them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -8,6 +9,7 @@ import { families } from '../../session/host/families.ts'
 import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { joinDeformation, prepareDeformationGrowth } from './growth.ts'
+import { remakeDeformation } from './prepare.ts'
 import { follow, morphed, sessionOf, still } from './deformationSession.fixture.ts'
 
 /** Some turns of the event loop: what the awaits under way take. */
@@ -51,4 +53,16 @@ test('a stop while a growth makes the compute leaves the session nothing; the st
   assert.equal(rt.vis.deformationCode, families.deformation.get(), 'its code loaded again')
   assert.ok(rt.vis.deformationCompute && joining.deformationOutputs?.[0], 'drawn deformed again')
   assert.deepEqual(session.failed, [])
+})
+
+test('a deformation made anew keeps the roots a class move parked at rest', async () => {
+  const { device } = fakeDevice()
+  const session = sessionOf(device, { drawn: true }, [morphed(), morphed()])
+  for (const root of session.roots) root.deformation = { joints: [], targets: [1] }
+  await session.prepared()
+  const frame = () => (session.rt.vis.deformation as { frame: { deforming: number } }).frame
+  assert.equal(frame().deforming, 2, 'both roots deform')
+  session.roots[0].retired = true
+  remakeDeformation(session.rt as never, false)
+  assert.equal(frame().deforming, 1, 'the parked one rests')
 })
