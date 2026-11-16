@@ -232,22 +232,38 @@ test('a field composited whole ends its part, shadow maps that fill are cut on e
   const lights = readFileSync(new URL('./encodeLights.ts', import.meta.url), 'utf8')
   const direct = lights.slice(lights.indexOf('export function encodeDirectLights'))
   const at = (from: number, text: string) => direct.indexOf(text, from)
-  const filling = 'encoder = cutAtFill(rt, device, encoder, filling)'
+  // The shadow maps' step (`encodeShadowPages`), called by the direct lighting: the plan read, the
+  // part closed before the maps, the maps, the part closed after them.
+  const pages = lights.slice(lights.indexOf('function encodeShadowPages'))
+  const inPages = (from: number, text: string) => pages.indexOf(text, from)
   const fields = at(0, 'const whole = encodeDistanceFields('),
     afterFields = at(0, 'encoder = cutAtFill(rt, device, encoder, whole)'),
     lists = at(0, 'encodeLightLists('),
     cards = at(0, 'encodeSurfaceCache('),
-    planRead = at(0, 'const filling = lit && shadowsFill(lights.vsm, rt.views.active.id)'),
-    shadows = at(0, 'encodeVsmFrame('),
-    before = at(planRead, filling),
-    after = at(shadows, filling),
+    step = at(0, 'encoder = encodeShadowPages(rt, device, encoder, cam, lit)'),
     lit = at(0, 'lightSurfaceCards(')
+  const planRead = inPages(
+      0,
+      'const filling = lit && shadowsFill(rt.lights.vsm, rt.views.active.id)',
+    ),
+    before = inPages(planRead, 'encoder = cutAtFill(rt, device, encoder, filling)'),
+    shadows = inPages(0, 'encodeVsmFrame('),
+    after = inPages(shadows, 'return cutAtFill(rt, device, encoder, filling)')
   assert.ok(fields >= 0 && afterFields > fields, 'the field’s fill ends its part')
   assert.ok(afterFields < lists, 'before the light lists')
-  assert.ok(planRead > lists && planRead > cards, 'the plan read once made, after the cards')
-  assert.ok(before > planRead && before < shadows, 'the part closes before the maps')
-  assert.ok(after > shadows && after < lit, 'and after them')
-  assert.equal(direct.split('cutAtFill(').length - 1, 3, 'no other cut')
+  assert.ok(step > lists && step > cards && step < lit, 'the plan read once made, after the cards')
+  assert.ok(
+    planRead >= 0 && before > planRead && before < shadows,
+    'the part closes before the maps',
+  )
+  assert.ok(after > shadows, 'and after them')
+  const body = direct.slice(0, direct.indexOf('\n}\n'))
+  assert.equal(body.split('cutAtFill(').length - 1, 1, 'no other cut in the direct lighting')
+  assert.equal(
+    pages.slice(0, pages.indexOf('\n}\n')).split('cutAtFill(').length - 1,
+    2,
+    'two in its step',
+  )
   const rule = readFileSync(new URL('./imageCut.ts', import.meta.url), 'utf8')
   assert.doesNotMatch(rule, /imageWithheld/, 'the view’s state cuts nothing')
   const surface = readFileSync(new URL('./surfaceLighting.ts', import.meta.url), 'utf8')
