@@ -6,7 +6,7 @@ import {
 import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
-import { reflectionLayout } from '../reflectionPipelines.ts'
+import { reflectionLayout } from '../../rays/view/layouts.ts'
 import { rayFogLayoutEntries } from '../../rays/view/rayFog.ts'
 import { REFLECTION_GRID_FORMAT, REFLECTION_RAY_FORMAT } from '../grids.ts'
 import { BLUE_NOISE_FORMAT } from '../../../gpu/noise/blueNoiseTextures.ts'

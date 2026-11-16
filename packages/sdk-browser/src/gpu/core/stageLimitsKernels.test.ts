@@ -2,11 +2,8 @@
 // WebGPU's default limits as the lighting's and the blends' programs do (`stageLimits.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  hardwareReflectionKernels,
-  reflectionSceneLayout,
-  reflectionLayout,
-} from '../../lighting/reflections/reflectionPipelines.ts'
+import { hardwareReflectionKernels } from '../../lighting/reflections/reflectionPipelines.ts'
+import { reflectionSceneLayout, reflectionLayout } from '../../lighting/rays/view/layouts.ts'
 import { createReflectionPipelines } from '../../lighting/reflections/reflectionStages.ts'
 import { hitLightingKernels } from '../../lighting/reflections/hitLighting/kernels.ts'
 import { createHizPipelines } from '../../visibility/hiz/gpu/pipelines.ts'

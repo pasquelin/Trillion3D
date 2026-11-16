@@ -10,7 +10,7 @@ import {
   reflectionGroup,
   reflectionHitGroup,
   reflectionLightView,
-} from './group.ts'
+} from '../rays/view/group.ts'
 import { readableCache } from './hitCards.ts'
 import { hardwareReflections, reflectionSceneRays } from './hardware.ts'
 import { followReflectionLight } from './reflectionStages.ts'

@@ -20,7 +20,7 @@ import {
   reflectionSceneGroup,
   reflectionGroup,
   reflectionLightView,
-} from '../../reflections/group.ts'
+} from '../../rays/view/group.ts'
 import { rayFogReadOf } from '../../rays/view/rayFog.ts'
 import { screenTraceable } from '../../reflections/litImage.ts'
 import { demandSurfaceCache, surfaceHitReads } from '../../surfaceCache/frame.ts'

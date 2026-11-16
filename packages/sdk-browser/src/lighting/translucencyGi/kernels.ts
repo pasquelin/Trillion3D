@@ -10,7 +10,7 @@ import { buildComputeStages } from '../../gpu/core/computeStages.ts'
 import { validatedOrWhy } from '../../gpu/core/errorScope.ts'
 import { checkShaderModule } from '../../gpu/core/shaderModule.ts'
 import { track } from '../deferred/compileLedger.ts'
-import { reflectionLayout } from '../reflections/reflectionPipelines.ts'
+import { reflectionLayout } from '../rays/view/layouts.ts'
 import { FILTER_GI_BINDING, filterGiProgram } from './filterWgsl.ts'
 import { INTEGRATE_GI_BINDING, integrateGiProgram } from './integrateWgsl.ts'
 import {

@@ -52,8 +52,8 @@ import { sceneRaysOf } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import { lightingPhase } from '../../surfaceCache/lighting/phase.ts'
 import { rayFogBindEntries } from '../../rays/view/rayFog.ts'
 import { frontStamp } from '../frontLayer.ts'
-import { reflectionGroup, reflectionLightView } from '../group.ts'
-import { reflectionLayout } from '../reflectionPipelines.ts'
+import { reflectionGroup, reflectionLightView } from '../../rays/view/group.ts'
+import { reflectionLayout } from '../../rays/view/layouts.ts'
 import {
   RTT_DENOISE_BINDINGS,
   RTT_FINAL_FORMAT,

@@ -14,11 +14,8 @@ import {
 import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
-import {
-  reflectionHitLayout,
-  reflectionLayout,
-  reflectionTraceModule,
-} from '../reflectionPipelines.ts'
+import { reflectionHitLayout, reflectionLayout } from '../../rays/view/layouts.ts'
+import { reflectionTraceModule } from '../reflectionPipelines.ts'
 import {
   hardwareFinishLayout,
   hardwareFinishSceneLayout,

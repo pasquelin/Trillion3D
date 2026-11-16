@@ -22,7 +22,7 @@ import {
   traceTracedSceneEntries,
   traceTracedShader,
 } from './traceTracedWgsl.ts'
-import { reflectionSceneLayout } from '../../reflections/reflectionPipelines.ts'
+import { reflectionSceneLayout } from '../../rays/view/layouts.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 
 const PROGRAM = traceTracedShader(8, [4, 4], false)

@@ -9,7 +9,7 @@ import { INTEGRATE_BINDINGS, integrateEntries } from './screen/integratePassWgsl
 import { kernelShapeOf, mipLevelOf, screenProbeSources } from './screen/kernels.ts'
 import { gatherMipSide } from './screen/screenProbeLayout.ts'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
-import { reflectionLayout } from '../reflections/reflectionPipelines.ts'
+import { reflectionLayout } from '../rays/view/layouts.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { limitOf, stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 

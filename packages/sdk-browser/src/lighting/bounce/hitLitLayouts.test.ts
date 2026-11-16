@@ -11,7 +11,7 @@ import {
   reflectionHitLayout,
   reflectionLayout,
   reflectionSceneLayout,
-} from '../reflections/reflectionPipelines.ts'
+} from '../rays/view/layouts.ts'
 import { reflectionTraceShader } from '../reflections/trace/trace.ts'
 import {
   hardwareFinishLayout,

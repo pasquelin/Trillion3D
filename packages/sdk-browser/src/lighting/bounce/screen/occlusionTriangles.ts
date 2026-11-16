@@ -12,7 +12,7 @@ import {
   type SceneMaskPrograms,
 } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneTraceGroupBinder } from '../../rays/sceneTrace/sceneTraceGroup.ts'
-import { reflectionLayout } from '../../reflections/reflectionPipelines.ts'
+import { reflectionLayout } from '../../rays/view/layouts.ts'
 import { sceneRaysOf, type SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import type { GroupParts } from './groupParts.ts'
 import { kernelShapeOf } from './kernels.ts'

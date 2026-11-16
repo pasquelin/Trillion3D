@@ -1,5 +1,5 @@
-/** THE REFLECTIONS' KERNELS AND THEIR GROUP'S LAYOUT, once a device: what every view's reflection
- *  (`gpu.ts`) and the forward programs that read it bind. */
+/** THE REFLECTIONS' KERNELS, once a device: the scene stage's programs through the scene's
+ *  triangles, over their group's layouts (`../rays/view/layouts.ts`). */
 import {
   heldMakerOf,
   NO_SCENE_MASKS,
@@ -7,22 +7,9 @@ import {
   sceneMaskKey,
   type SceneMaskPrograms,
 } from '../rays/sceneTrace/sceneMaskPrograms.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
-import {
-  COMPUTE,
-  computeBufferEntry,
-  computeTextureEntry,
-  computeUniformEntry,
-} from '../../gpu/core/computeBindings.ts'
-import { skyLightReadLayoutEntries } from '../../modules/sky/skyLight/read.ts'
-import { hizDepthEntries, hizLevelZeroEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
-import {
-  grantsTranslucentReflection,
-  translucentReflectionLight,
-} from '../../gpu/core/translucentReflection.ts'
-import { radianceCacheEntries } from './radianceCache/wgsl.ts'
+import { reflectionLayout } from '../rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace/trace.ts'
 import {
   hardwareHitLayout,
@@ -31,108 +18,6 @@ import {
   hardwareTraceLayout,
 } from './trace/traceBindings.ts'
 import type { HitLitMode } from './hitLighting/constants.ts'
-import {
-  REFLECTION_DEPTH_BINDING,
-  REFLECTION_FRONT_BINDING,
-  REFLECTION_IMAGE_BINDING,
-  REFLECTION_LIGHT_VIEW_BINDING,
-  REFLECTION_SKY_LIGHT,
-  REFLECTION_VIEW_BINDING,
-  REFLECTION_VIEW_BYTES,
-} from '../rays/view/viewLayout.ts'
-
-/** The parts of the reflection group a layout holds beside the view, the lighting's view and the sky light, which every layout holds: the depth (the whole
- *  pyramid, its first level alone, or none), the lit image the last image lit and the transparents' front depth. */
-interface ReflectionParts {
-  depth: 'pyramid' | 'level0' | 'none'
-  image: boolean
-  front: boolean
-}
-
-/** The entries of the reflection group (`reflectionBindingsWgsl`) as `visibility` sees them, holding `parts`, in the group's order: the view uniform, the depth
- *  (`hizDepthEntries`), the lighting's view, the lit image (`hdrTargetDescriptor`), the front depth, the sky light. */
-const reflectionEntries = (visibility: GPUShaderStageFlags, parts: ReflectionParts) => [
-  computeUniformEntry(
-    REFLECTION_VIEW_BINDING,
-    { minBindingSize: REFLECTION_VIEW_BYTES },
-    visibility,
-  ),
-  ...(parts.depth === 'pyramid' ? hizDepthEntries(REFLECTION_DEPTH_BINDING, visibility) : []),
-  ...(parts.depth === 'level0' ? hizLevelZeroEntries(REFLECTION_DEPTH_BINDING, visibility) : []),
-  computeBufferEntry(REFLECTION_LIGHT_VIEW_BINDING, 'uniform', visibility),
-  ...(parts.image
-    ? [computeTextureEntry(REFLECTION_IMAGE_BINDING, 'float', '2d', visibility)]
-    : []),
-  // The transparents' front depth, a depth texture read as the float it holds.
-  ...(parts.front
-    ? [computeTextureEntry(REFLECTION_FRONT_BINDING, 'unfilterable-float', '2d', visibility)]
-    : []),
-  // The sky light: its cubes, sampler, harmonics and the view's uniform.
-  ...skyLightReadLayoutEntries(REFLECTION_SKY_LIGHT, visibility),
-]
-
-/** The reflection group's layout (`reflectionBindingsWgsl`), once a device: the view uniform, then the
- *  depth pyramid, the lighting's view and the lit image the last image lit, the front depth, read by compute and fragment stages. */
-export const reflectionLayout = oncePerDevice((device: GPUDevice) =>
-  device.createBindGroupLayout({
-    entries: reflectionEntries(COMPUTE | GPUShaderStage.FRAGMENT, {
-      depth: 'pyramid',
-      image: true,
-      front: true,
-    }),
-  }),
-)
-
-/** The forward programs' reflection group layout, once a device: of the reflection group's bindings (`reflectionLayout`) the ones a forward
- *  fragment reads — the view uniform, level 0 of the depth (the screen segment of a translucent surface's traced shadow reads it,
- *  `vsmScreenSegmentWgsl`) and its levels, the lighting's view and the sky light —, not the depth pyramid nor the lit
- *  image, which only the trace reads, nor the front depth, which the front's traced radiance carries (`FRONT_TRACED_FORMAT`): three of the
- *  fragment stage's sixteen sampled textures spared. On a device that grants the sampled textures (`grantsTranslucentReflection`) the group holds what the
- *  fragments need to reflect the scene (`translucentReflectionWgsl`): the whole depth pyramid, the lit image the last image lit and the radiance cache's resources. */
-export const reflectionForwardLayout = oncePerDevice((device: GPUDevice) =>
-  device.createBindGroupLayout({ entries: reflectionForwardEntries(device) }),
-)
-
-/** @internal The entries of `reflectionForwardLayout` on `device`. */
-export function reflectionForwardEntries(device: GPUDevice): GPUBindGroupLayoutEntry[] {
-  const scene = grantsTranslucentReflection(device)
-  const FRAGMENT = GPUShaderStage.FRAGMENT
-  return [
-    ...reflectionEntries(FRAGMENT, {
-      depth: scene ? 'pyramid' : 'level0',
-      image: scene,
-      front: false,
-    }).map((entry) =>
-      // The vertex stage works the fog out at each vertex (`fogLaidFar`): it reads the view and the sky light's uniform.
-      entry.binding === REFLECTION_VIEW_BINDING || entry.binding === REFLECTION_SKY_LIGHT.params
-        ? { ...entry, visibility: GPUShaderStage.VERTEX | FRAGMENT }
-        : entry,
-    ),
-    ...(scene
-      ? radianceCacheEntries(translucentReflectionLight(device)).map((entry) => ({
-          ...entry,
-          visibility: FRAGMENT,
-        }))
-      : []),
-  ]
-}
-
-/** The reflection group layout of the hit lighting's first pass, once a device: of the reflection group's bindings (`reflectionLayout`) all but the lit image, which
- *  only the passes that read a hit's screen light read (`reflectionHeld`): one of the compute stage's sixteen sampled textures spared, which the light profiles' atlas takes. */
-export const reflectionHitLayout = oncePerDevice((device: GPUDevice) =>
-  device.createBindGroupLayout({
-    entries: reflectionEntries(COMPUTE, { depth: 'pyramid', image: false, front: true }),
-  }),
-)
-
-/** The reflection group layout of the screen probes' scene stages, once a device: of the reflection group's bindings (`reflectionLayout`) the ones a ray
- *  answered by the scene reads — the view uniform, the lighting's view and the sky light —, not the depth, the lit image nor the front depth, which only the
- *  screen's trace and the pixels read: four of the compute stage's sixteen sampled textures spared, which the fog laid over the rays needs. */
-export const reflectionSceneLayout = oncePerDevice((device: GPUDevice) =>
-  device.createBindGroupLayout({
-    entries: reflectionEntries(COMPUTE, { depth: 'none', image: false, front: false }),
-  }),
-)
 
 /** The scene stage's program through the scene's triangles, compiled once a device, a set of mask programs, a format of the cache's light and a mode (`HitLitMode`): the trace's own (`none`, no hit lighting code in it), the one that also marks the hits to light again and holds the hit lighting's first pass (`direct`), or the one whose cards are read for their indirect light, for the second (`finish`). */
 const traceModulesOver = oncePerDeviceOverPrograms(

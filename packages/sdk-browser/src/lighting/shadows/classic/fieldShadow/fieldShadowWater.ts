@@ -1,6 +1,6 @@
 import { askedComputeStage } from '../../../../gpu/core/computeStages.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { reflectionLayout } from '../../../reflections/reflectionPipelines.ts'
+import { reflectionLayout } from '../../../rays/view/layouts.ts'
 import { encodeTrace } from './fieldShadow.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
