@@ -156,7 +156,7 @@ test('two worlds on one device each keep their first image: a world opened after
   }
 })
 
-test("a wait on the device takes in what its sessions compile under their handles; the device's frames wait for none of it", async () => {
+test("a wait on the device, and its trace, take in what its sessions compile under their handles; the device's frames wait for none of it", async () => {
   // A page holds the device, a session draws through its handle (`sessionHandle`): a proof that waits on the device before it draws
   // (`compiledFrame`) must see the session's compiles.
   const device = {} as GPUDevice
@@ -169,9 +169,13 @@ test("a wait on the device takes in what its sessions compile under their handle
   assert.ok(pipelinesSettled(device, true), 'and those its frames wait for')
   assert.equal(pipelinesCompiling(device), false, "no frame of the device's own waits for them")
   assert.deepEqual(heldCompiles(session), ['lit program'], 'the session names its own')
+  // A trace on the device — a test or a page that holds it, not the handle — names what holds its
+  // sessions' frames while they are held: never blind to a session's compile.
+  assert.deepEqual(heldCompiles(device), ['lit program'], "the device names its sessions' held")
   asked.settle()
   await turns()
   assert.equal(pipelinesSettled(device, true), undefined, 'none the frames wait for is left')
+  assert.deepEqual(heldCompiles(device), [], 'landed: none named')
   assert.ok(pipelinesSettled(device), 'the prepared one compiles still')
   prepared.settle()
   await turns()
