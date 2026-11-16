@@ -1,4 +1,5 @@
-// The shader's two formulas are written out here, over the engine's own basis, and met against a numeric integral.
+// The cube's smallest mips from the harmonics (`shCubeMain`, `captureWgsl.ts`): the packed harmonics evaluate the cosine-weighted mean radiance (the light
+// the exhaustive path, `irradianceCubeMain`, gives). The shader's two formulas are written out here, over the engine's own basis, and met against a numeric integral.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { IRRADIANCE_TERMS } from '../../../../sdk-core/src/scene/core/irradianceTerms.ts'
