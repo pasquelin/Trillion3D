@@ -50,6 +50,7 @@ import { passParams, writePassParams } from '../../../gpu/core/passParams.ts'
 import { sendWords } from '../../../placement/roots/rootListPass.ts'
 import { askCasts, castsWalked, takeCastWalk, walkSubmitted } from './castDiffList.ts'
 import { commitOnSubmit } from '../../../gpu/core/frameRetire.ts'
+import { destroyCastDiffGpu, gpus } from './release.ts'
 
 const LABEL = `${VSM_PASS_PREFIX}castDiff`
 const DIFF_PASS: GPUComputePassDescriptor = { label: LABEL }
@@ -120,16 +121,7 @@ function createCastDiffGpu(device: GPUDevice, casts: CastChanges, mobility: Shad
     },
   }
 }
-type CastDiffGpu = ReturnType<typeof createCastDiffGpu>
-const gpus = new WeakMap<CastChanges, CastDiffGpu>()
-
-/** Frees what the diff of `casts` holds on its device, with the session. */
-export function releaseCastDiff(casts: CastChanges | undefined) {
-  const gpu = casts && gpus.get(casts)
-  if (!casts || !gpu) return
-  destroyCastDiffGpu(gpu)
-  gpus.delete(casts)
-}
+export type CastDiffGpu = ReturnType<typeof createCastDiffGpu>
 
 /** The roots' tables the diff of `casts` named, replaced (`../../../placement/roots/rootWorlds.ts`,
  *  `letReadersGo`): its groups let go, and its entries named back at its own parameters, each named
@@ -142,11 +134,6 @@ export function letCastDiffTablesGo(casts: CastChanges) {
   forgetGroup(gpu.held)
   forgetGroup(gpu.heldState)
   for (const binding of gpu.named) binding.buffer = gpu.params
-}
-
-/** The buffers the diff made on its device. */
-function destroyCastDiffGpu(gpu: CastDiffGpu) {
-  for (const buffer of [gpu.params, gpu.arrivals, gpu.walk.buffer, gpu.ranks]) buffer?.destroy()
 }
 
 /**
