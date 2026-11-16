@@ -9,6 +9,20 @@ import { compiledOf, programOf, uploadOf, bufferOf, type State } from './liveSha
 import { packedUniforms, type SparseVolumeFrameGpu } from './sparseVolumeGpu.ts'
 import type { SparseVolumeEntry, SparseVolumeFrame } from './file/sparseVolumeFile.ts'
 import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
+import type { CompiledGraph } from '../../materials/graph/compile.ts'
+
+/** The values each compiled graph's volumes are written from (`Slots.fill`), made once a program:
+ *  copied to the device as they are written (`writeBuffer`), so the volumes that wear it share
+ *  them, and the word views kept over them (`wordViews`) are made once. */
+const heldValues = new WeakMap<CompiledGraph, ArrayBuffer>()
+
+/** The values of `compiled`'s volumes (`heldValues`). */
+function valuesOf(compiled: CompiledGraph) {
+  let held = heldValues.get(compiled)
+  if (!held)
+    heldValues.set(compiled, (held = new ArrayBuffer(Math.max(compiled.slots.bytes, 16))))
+  return held
+}
 
 type SlotGpu =
   | { frame: SparseVolumeFrame; at: number; entry: SparseVolumeEntry; gpu: SparseVolumeFrameGpu }
@@ -113,7 +127,7 @@ export function volumeResourcesOf(c: {
   const atlas = maps?.atlas()
   if (maps) maps.warm(compiled.slots.current(volume.graph!))
   if (maps && !atlas) return undefined
-  const values = new ArrayBuffer(Math.max(compiled.slots.bytes, 16))
+  const values = valuesOf(compiled)
   if (!compiled.slots.fill(volume.graph!, values, 0, (texture) => maps?.slotOf(texture)))
     return undefined
   const valuesBuffer = bufferOf(
