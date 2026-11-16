@@ -1,4 +1,4 @@
-import { disposePlanarReflections } from '../../modules/planarReflections/encodePlanarReflection.ts'
+import { disposePlanarReflections } from '../../modules/planarReflections/engine.ts'
 import { disposeTiming } from '../prepare/timing.ts'
 import { disposeSkyMeshes } from '../render/encodeSkyMeshes.ts'
 import { disposeCustomDepth } from '../render/encodeCustomDepth.ts'

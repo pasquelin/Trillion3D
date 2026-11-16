@@ -174,6 +174,20 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     ],
   },
   {
+    // The planar reflections' passes, fetched with their family
+    // (`modules/planarReflections/planarReflectionsCode.ts`) by the first image of a session whose
+    // scene holds a planar reflection: the mirrored views drawn before the main view, their
+    // geometry, blocks and held images, the prefilter and the composite, their programs and their
+    // text. No pass reads them whatever they do; the scene's store of them is the core's
+    // (`sdk-core/src/scene/planarReflection/`).
+    name: 'the planar reflections',
+    under: ['sdk-browser/src/modules/planarReflections/'],
+    // Their row of the pass slots and what decides it, and the four calls the renderer makes where
+    // it made them before they moved, each the code's once its family arrived (`engine.ts`: the
+    // scene's store read, no pass).
+    held: ['sdk-browser/src/modules/planarReflections/engine.js'],
+  },
+  {
     // The single-layer water's passes and their own programs, fetched with its family
     // (`modules/water/passes/waterCode.ts`) by the first image that may draw water, and the shadows'
     // runs over the water's tiles, which its passes alone call: the sun projected onto the water and
