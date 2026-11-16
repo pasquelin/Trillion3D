@@ -65,18 +65,28 @@ export const radianceMarkBlendLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
+/** Whether a cull's compile is in flight (`PreparedPipeline.pending`): one function, so a read
+ *  allocates nothing. */
+const compiling = (cull: PreparedPipeline<GPURenderPipeline>) => cull.pending
+
 /** A stage's three culls behind one envelope (`FrontStagePipelines`): `describe` is called once, at the first ask or prepare, and each
- *  descriptor is made a prepared pipeline; a rank picks its cull's. Nothing is described nor compiled before. */
+ *  descriptor is made a prepared pipeline; a rank picks its cull's. Nothing is described nor compiled before. Named `label` in the
+ *  compile ledger where a pass swaps it in (`compiledOrSwapped`). */
 export function stageOfCulls(
   device: GPUDevice,
   describe: () => GPURenderPipelineDescriptor[],
+  label?: string,
 ): FrontStagePipelines {
   let culls: PreparedPipeline<GPURenderPipeline>[] | undefined
   const made = () =>
     (culls ??= describe().map((descriptor) => preparedPipeline(device, descriptor)))
   return {
+    label,
     get ready() {
       return !!culls && culls.every((cull) => cull.ready)
+    },
+    get pending() {
+      return !!culls && culls.some(compiling)
     },
     ask() {
       for (const cull of made()) cull.ask()

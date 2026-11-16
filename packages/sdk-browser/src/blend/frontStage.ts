@@ -112,13 +112,17 @@ const frontCulls = (
   write: boolean,
   depth?: typeof EQUAL_DEPTH,
 ) =>
-  stageOfCulls(device, () => {
-    const made = module()
-    const fragment = { module: made, entryPoint, targets: fragmentTargets(written) }
-    const layout = radianceMarkBlendLayout(device)
-    const groups = frontGroupsOf(device, outputs, cut)
-    return stageDescriptors(device, made, layout, fragment, write, groups, depth)
-  })
+  stageOfCulls(
+    device,
+    () => {
+      const made = module()
+      const fragment = { module: made, entryPoint, targets: fragmentTargets(written) }
+      const layout = radianceMarkBlendLayout(device)
+      const groups = frontGroupsOf(device, outputs, cut)
+      return stageDescriptors(device, made, layout, fragment, write, groups, depth)
+    },
+    'Trillion3D front stage',
+  )
 
 /** A front stage's module, `make`'s, made once at its first ask: nothing is compiled before. */
 function moduleOf(make: () => GPUShaderModule) {
@@ -130,15 +134,20 @@ function moduleOf(make: () => GPUShaderModule) {
  * The lit layer's stage on a device that draws it in two passes (`FRONT_SPLIT_OUTPUTS`): the first's culls
  * (`surface`, `at`: the covering depth, the surface, its lobes and the lit tiles, its depth tested near or
  * equal and written, as the one pass's), then the base colour's (`base`: tested equal over that depth,
- * none written), compiled as one — ready once both are, asked, started and prepared together. Over the
+ * none written), compiled as one — ready once both are, pending while either is, asked, started and
+ * prepared together. Over the
  * same runs in the same order, the second keeps at each pixel the fragment the first kept: the same image.
  */
 const splitStage = (
   surface: FrontStagePipelines,
   base: FrontStagePipelines,
 ): FrontStagePipelines => ({
+  label: surface.label,
   get ready() {
     return surface.ready && base.ready
+  },
+  get pending() {
+    return surface.pending || base.pending
   },
   ask() {
     surface.ask()
