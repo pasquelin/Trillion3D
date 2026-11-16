@@ -41,7 +41,7 @@ import type { TranslucencyGiState } from '../../../modules/bounce/engine.ts'
 import { localFogBytes, type LocalFogGpu } from '../../render/localFogGpu.ts'
 import { viewStateBytes } from './viewState.ts'
 import type { LightShaftsGpu } from '../../../lighting/lightShafts/frame.ts'
-import type { CloudViewGpu } from '../../../modules/sky/clouds/viewTargets.ts'
+import type { CloudViewGpu } from '../../../modules/sky/engine.ts'
 import type { HairViewGpu } from '../../../modules/hair/view/engine.ts'
 
 /** What an image composed onto the canvas alone keeps to be composed again into the display colour

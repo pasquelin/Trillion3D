@@ -1,0 +1,50 @@
+// What the sky's code does over a session's life beside its frames: the word the session was given
+// of its sky taken in at each frame's entry, so a code that arrived after the word draws it from
+// then on (`followGivenSky`), and all the session holds of the sky given back at the module's stop
+// (`releaseSky`).
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { releaseEveryView } from '../../frame/backend/state/view.ts'
+import { skyGiven } from './engine.ts'
+import { skyRuns } from './world/gate.ts'
+import { disposeCloudView } from './clouds/viewTargets.ts'
+import { applySkyToRuntime, disposeSkyModule, skyStateOf } from './frame/encodeCloudsSky.ts'
+import { releaseSkyMeshes } from './frame/encodeSkyMeshes.ts'
+
+/**
+ * The code's ask at each frame's entry (`PassSlotCode.ask`): the word the session `rt` was last
+ * given of its sky (`skyGiven`) taken in — none while the module is off (`skyRuns`) —, as
+ * `Engine.applySky` takes it once the code arrived. A word it holds already moves nothing
+ * (`applySkyToRuntime`), allocation-free: a code that arrived after the word, the module turned on
+ * after the session's first image, takes it at the first entry after its arrival, the session
+ * drawing the image of the module off until then, and swaps its parts in as a word given after the
+ * first image does — their programs asked off the frame, none held, the view drawn again as each
+ * lands.
+ */
+export function followGivenSky(rt: WebgpuPagesRuntime) {
+  const kept = skyGiven(rt)
+  if (kept) applySkyToRuntime(rt, skyRuns(rt.context) ? kept.sky : undefined, kept.scene)
+}
+
+/** Whether the view whose share of the GPU group is `gpu` held clouds, given back
+ *  (`disposeCloudView`). */
+function releaseViewClouds(gpu: { viewKey?: object }) {
+  // The share a release of every view hands is the view's whole GPU group (`releaseEveryView`).
+  const share = gpu as Pick<WebgpuPagesRuntime['gpu'], 'clouds'>
+  const held = !!share.clouds
+  disposeCloudView(share)
+  return held
+}
+
+/**
+ * The sky module's stop (`PassSlotCode.release`): all the session `rt` holds of the sky given back —
+ * the word followed with its sources, the clouds' material, the sky light's cubes and the backdrop
+ * (`disposeSkyModule`: the sky light's capture and the clouds' shadow maps let go with their
+ * sources), the sky meshes' capture with its views (`releaseSkyMeshes`) and every view's clouds.
+ * Whether it held any: the image after is then drawn again.
+ */
+export function releaseSky(rt: WebgpuPagesRuntime) {
+  let held = !!skyStateOf(rt)
+  disposeSkyModule(rt)
+  held = releaseSkyMeshes(rt) || held
+  return releaseEveryView(rt, releaseViewClouds) || held
+}

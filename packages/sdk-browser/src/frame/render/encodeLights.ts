@@ -64,10 +64,8 @@ import { bounceHitLightingFollowOf } from './bounceHitLighting.ts'
 import { heldSkyLight } from './skyLightHeld.ts'
 import { skyLightPending, skyLightReadOf } from './skyLightState.ts'
 import { cloudShadowOf } from './encodeCloudShadow.ts'
-import { encodeCloudShadow } from '../../modules/sky/clouds/encodeShadowMaps.ts'
 import { encodeAtmosphere } from './encodeAtmosphere.ts'
-import { requestSkyAir } from '../../modules/sky/clouds/encodeViewClouds.ts'
-import { encodeSkyCapture } from '../../modules/sky/skyLight/encodeCapture.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
@@ -162,8 +160,9 @@ export function fillDirectParams(
 }
 
 /** The air of this image, between the light buffer and the surface cards: the sky's requests, the clouds'
- *  shadow maps, the atmosphere's tables and haze volume, then the sky light's capture over them. Returns
- *  whether the atmosphere was encoded. */
+ *  shadow maps, the atmosphere's tables and haze volume, then the sky light's capture over them — the
+ *  sky's code's, none while it is absent: no source is set, the air asked nothing of it and the sky
+ *  light read as its stand-in. Returns whether the atmosphere was encoded. */
 function encodeAir(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -172,10 +171,11 @@ function encodeAir(
   viewProjection: ArrayLike<number>,
   inverseViewProjection: ArrayLike<number>,
 ) {
-  requestSkyAir(rt, device)
-  encodeCloudShadow(rt, device, encoder, cam)
+  const sky = skyCode()
+  sky?.requestSkyAir(rt, device)
+  sky?.encodeCloudShadow(rt, device, encoder, cam)
   const air = encodeAtmosphere(rt, device, encoder, cam, viewProjection, inverseViewProjection)
-  encodeSkyCapture(rt, device, encoder)
+  sky?.encodeSkyCapture(rt, device, encoder)
   return air
 }
 

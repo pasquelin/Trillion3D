@@ -1110,8 +1110,8 @@ are not the physics', as `model.ragdoll()`, `ragdoll.catalogue()` and the ragdol
 the material graph's compiler is the `materialGraph` family, no module's — a session fetches it as
 its scene first holds a graph, whatever module draws the graph, and a page whose scene holds none
 never does ([Outputs and compile](material-graph/outputs-and-compile.md)) —,
-and the sky's code sits in the renderer's family, the core holding of it only what a world reads at
-once (the sky's group of `scripts/build/not-in-core-modules.ts`). A module without a row, or a
+and the core holds of the sky only what a world reads at once (the sky's group of
+`scripts/build/not-in-core-modules.ts`). A module without a row, or a
 family the build
 does not list, fails the type check; a worker or a resource it does not list, or a name two modules
 declare, fails `module-files.test.ts`. `moduleRoots` names a build's roots from it — always asked:
@@ -1743,6 +1743,28 @@ casters' words, diff and feed, retired, the denoise's scratch, tile lists and un
 contact shadows' march, the capsule shadows' view, layers and factors, the maps' debug view — and
 forgets the maps' programs (`releaseShadows`, `PassSlotCode.release`); a view parked or disposed
 gives back its share, its per-object depth pass among it (`releaseShadowsView`).
+
+**The sky.** The sky light's capture, the clouds and their shadow maps, the backdrop and the sky
+meshes' capture are the sky module's code, behind a row of the pass slots (`SKY_SLOT`,
+`modules/sky/engine.ts`) wanted where the module runs (`skyRuns`, its world's gate, off by default,
+on in a session no world opened). The code is the `sky` family (`modules/sky/skyCode.ts`), fetched
+as the preparation of a session whose module runs starts (`skyAhead`); the word the world gives
+after the preparation (`Engine.applySky`) is kept by the door (`giveSky`) and taken by the code at
+once where it arrived, at each frame's entry otherwise (`PassSlotCode.ask`), so a module turned on
+after the first image draws the image of the module off until the code arrived, then swaps the
+sky's parts in as a word given after the first image does. The air's encode, the sky pass's
+backdrop, the view's clouds, the captured scene due between two frames, the sky meshes drawn
+aside, a quiet view's terms, a view's release and the session's close call the code where they
+called it before it moved, through the door's reading of the family (`skyCode`), nothing while it
+is absent: no source is set, and the lighting reads the sky light's stand-in. The stop gives back
+all a session holds of the sky (`releaseSky`, `modules/sky/life.ts`). The atmosphere, the light
+shafts and the sky pass's surfaces are no part of it, nor the read side the lighting binds whatever
+the module says, which stays in `modules/sky/` and in the renderer's chunk (the sky's group of
+`scripts/build/not-in-renderer-lighting.ts`); its crossings are counted by `check:module-borders`,
+not held, as that read side and the core's descriptor are read in place. The ray-traced sky light
+(`lighting/skyLightTraced/`) and the sky light's distance-field occlusion
+(`frame/render/encodeSkyOcclusion.ts`) only draw where the sky's code set a light, and still stand
+in the renderer.
 
 **The instruments.** The views drawn over the composed image that belong to no module behind a row
 of its own stand behind one row of the pass slots (`DEBUG_VIEWS_SLOT`,

@@ -10,8 +10,7 @@ import { ambientCubemapPending } from '../../lighting/deferred/ambientCubemapFra
 import { lightShapesAnimating } from '../../lighting/lightShape/frame.ts'
 import { surfaceCacheBusy } from '../../lighting/surfaceCache/frame.ts'
 import { slotDrawsAgain } from '../slots/run.ts'
-import { cloudsMoved } from '../../modules/sky/clouds/encodeViewClouds.ts'
-import { skyCubemapsPending } from '../../modules/sky/frame/encodeCloudsSky.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import { skyCaptureOwed } from '../render/skyLightState.ts'
 import { finishAnimated } from '../../post/finish/frame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
@@ -65,8 +64,9 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   fogVolumeAnimated: (rt) => clockMoves(rt, rt.gpu.fogVolume?.gpu?.animated ?? 0),
   heterogeneousVolumesPlaying: (rt) => slotDrawsAgain(rt, 'heterogeneousVolumesPlaying'),
   decals: (rt) => slotDrawsAgain(rt, 'decals'),
-  clouds: cloudsMoved,
-  skyCubemaps: skyCubemapsPending,
+  // The sky's code's: none while it is absent, which draws no cloud nor cube.
+  clouds: (rt) => skyCode()?.cloudsMoved(rt) === true,
+  skyCubemaps: (rt) => skyCode()?.skyCubemapsPending(rt) === true,
   skyCaptureOwed,
   finishAnimated,
 }

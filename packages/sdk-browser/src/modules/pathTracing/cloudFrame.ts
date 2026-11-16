@@ -5,7 +5,7 @@ import { cloudShadowOfLight } from '../../../../sdk-core/src/scene/light/lightCl
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { ATMOSPHERE_SLOT } from '../../../../sdk-core/src/scene/core/atmospherePack.ts'
 import { entriesIdentity } from '../../gpu/bind/entriesIdentity.ts'
-import { skyStateOf } from '../sky/frame/encodeCloudsSky.ts'
+import { skyCode } from '../sky/engine.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { PT_CLOUD_FLAG, PT_CLOUD_BYTES } from './cloudMediumWgsl.ts'
 import { PT_CLOUD_MAP_BINDINGS } from './cloudMapWgsl.ts'
@@ -49,7 +49,7 @@ export function tracedCloudsOf(
 ): PathTracingClouds | undefined {
   if (!air || !settings.pathTracingEnableReferenceClouds || !grantsPathTracedClouds(device))
     return undefined
-  const sky = skyStateOf(rt)
+  const sky = skyCode()?.skyStateOf(rt)
   const entries = sky?.material?.entries
   if (!sky?.part || !entries || !sky.part.settings.inMainView) return undefined
   return { part: sky.part, entries, time: sky.clock() }

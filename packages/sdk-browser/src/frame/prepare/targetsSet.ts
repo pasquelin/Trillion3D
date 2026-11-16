@@ -1,7 +1,7 @@
 import { tradeView } from '../view/viewTrade.ts'
 import { disposeBackdrop } from '../../blend/transparent/transmission.ts'
 import { disposeTranslucency } from '../../blend/translucency.ts'
-import { disposeCloudView } from '../../modules/sky/clouds/viewTargets.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import type { DeviceGrant } from '../../gpu/core/errorScope.ts'
 import type { HizPyramid } from '../../visibility/hiz/gpu/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -51,7 +51,7 @@ export function releaseSet(gpu: TargetSet['gpu'], vis: TargetSet['vis']) {
   gpu.displayTexture = gpu.displayView = gpu.canvasOnly = gpu.composedDisplay = undefined
   gpu.composingDisplay = gpu.composingCanvas = undefined
   gpu.targetBytes = 0
-  disposeCloudView(gpu)
+  skyCode()?.disposeCloudView(gpu)
   vis.visTexture = undefined
   vis.visView = undefined
   disposeBackdrop(gpu as WebgpuGpuState)

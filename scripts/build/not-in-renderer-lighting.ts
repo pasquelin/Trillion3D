@@ -5,7 +5,7 @@ import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules that light the image behind the renderer's pass slots — the ambient
  *  occlusion, the sampled lighting, the fog, the translucency lighting volume, the reflection
- *  captures, the traced reflections, the automatic exposure, the light that bounces, the shadows —, each with its folders and the files of it the renderer holds
+ *  captures, the traced reflections, the automatic exposure, the light that bounces, the shadows, the sky —, each with its folders and the files of it the renderer holds
  *  all the same (`NotInCore`). */
 export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
   {
@@ -197,6 +197,46 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/shadows/world/gate.js',
       'sdk-browser/src/modules/shadows/engine.js',
+    ],
+  },
+  {
+    // The sky, fetched with its family (`modules/sky/skyCode.ts`) as a session's preparation starts
+    // where its module runs, or by the first image after it is turned on: the sky light's capture,
+    // the clouds and their shadow maps, the backdrop and the sky meshes' capture, and their
+    // programs. The atmosphere, the light shafts and the sky pass's surfaces, which a world whose
+    // sky is off draws all the same, are no part of it (`lighting/atmosphere/`,
+    // `lighting/lightShafts/`, `frame/render/encodeSkyPass.ts`).
+    name: 'the sky',
+    under: ['sdk-browser/src/modules/sky/'],
+    // Its row of the pass slots, the fetch of its code, the word kept for it and the reading of it
+    // once its family arrived, which the renderer calls where it called it before (`engine.js`);
+    // the world's gate on its images, which the core holds and the row reads (`world/gate.js`);
+    // and the read side every lit pass, ray, cache and blend binds whatever the module says — the
+    // sky light's read, layout, cube texts and stand-in, the `ambientCubemap` setting's cube and its
+    // half-float, turn and peak (`skyLight/`), the blends' read of the clouds and the fog's
+    // stand-in for them, with the layouts and modes they name (`clouds/`).
+    held: [
+      'sdk-browser/src/modules/sky/world/gate.js',
+      'sdk-browser/src/modules/sky/engine.js',
+      'sdk-browser/src/modules/sky/skyLight/read.js',
+      'sdk-browser/src/modules/sky/skyLight/layout.js',
+      'sdk-browser/src/modules/sky/skyLight/cubeWgsl.js',
+      'sdk-browser/src/modules/sky/skyLight/occlusionWgsl.js',
+      'sdk-browser/src/modules/sky/skyLight/standIn.js',
+      'sdk-browser/src/modules/sky/skyLight/cubemap.js',
+      'sdk-browser/src/modules/sky/skyLight/cubeHalf.js',
+      'sdk-browser/src/modules/sky/skyLight/cubeHalfWgsl.js',
+      'sdk-browser/src/modules/sky/skyLight/cubeTurn.js',
+      'sdk-browser/src/modules/sky/skyLight/cubePeak.js',
+      'sdk-browser/src/modules/sky/skyLight/cubePeakOwners.js',
+      'sdk-browser/src/modules/sky/skyLight/cubePeakWgsl.js',
+      'sdk-browser/src/modules/sky/skyLight/cubeFloatUpload.js',
+      'sdk-browser/src/modules/sky/clouds/translucentRead.js',
+      'sdk-browser/src/modules/sky/clouds/cloudFogStandIn.js',
+      'sdk-browser/src/modules/sky/clouds/reconstructLayout.js',
+      'sdk-browser/src/modules/sky/clouds/cloudModes.js',
+      'sdk-browser/src/modules/sky/clouds/traceLayout.js',
+      'sdk-browser/src/modules/sky/clouds/traceOptions.js',
     ],
   },
 ]

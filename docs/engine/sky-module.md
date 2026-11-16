@@ -17,9 +17,26 @@ The module's lights hang from no scene (`modules/sky/world/skyLights.ts`): the s
 light aimed by the part's `rotation` (`sunDirection`), the sky light one light of kind `sky`; each
 sync shows them after the scene's lights (`session/world/lights.ts`).
 
-**What every world downloads.** The sky's passes, programs, captures, clouds and backdrop
-(`sdk-browser/src/modules/sky/`) sit in the renderer's chunk: a world fetches none of them before its
-first image, one that never draws none at all. The light shafts are no part of the sky: any
+**What every world downloads.** The sky's passes, programs, captures, clouds and backdrop are the
+`sky` family (`sdk-browser/src/modules/sky/skyCode.ts`), behind a row of the renderer's pass slots
+(`SKY_SLOT`, `modules/sky/engine.ts`): a world whose sky module is off downloads none of it. Its word
+on a world's images is one gate the world holds and every session reads live (`createSkyGate`,
+`skyRuns`, `modules/sky/world/`), off until the module starts, on in a session no world opened. A
+session whose module runs fetches the code as its preparation starts (`skyAhead`), and the
+preparation's end waits for it, so the word given after it (`Engine.applySky`) is drawn by the first
+image as before. The word is kept for the code (`giveSky`), which takes it at once where it arrived
+and at each frame's entry otherwise: a module turned on after a session's first image draws the image
+of the module off, no frame held, until the code arrived, then swaps the sky's parts in as a word
+given after the first image does, their programs asked off the frame and each landing told. The
+module's stop gives back all a session holds of the sky — the word followed with its sources, the
+clouds' material, the sky light's cubes and capture, the clouds' shadow maps, the backdrop, the sky
+meshes' capture with its views and every view's clouds —
+(`releaseSky`, `PassSlotCode.release`). What every lit pass, ray, cache and blend binds whatever the
+module says stays in the renderer (its group of `scripts/build/not-in-renderer-lighting.ts`): the sky
+light's read side and stand-in, the `ambientCubemap` setting's cube, and the clouds' read side for
+the blends. The path tracer's traced clouds, the reflection captures and the planar reflections
+compose what they share of it through code doors (`cloudMaterialCode.ts`, `cubeCaptureCode.ts`),
+and the instruments the clouds' maps' debug text (`cloudShadowDebugCode.ts`). The light shafts are no part of the sky: any
 directional light asking for them draws them, whatever the module says (`lighting/lightShafts/`).
 The core holds what a world reads of the
 sky at once, whatever the module says, and nothing else (the sky's group of

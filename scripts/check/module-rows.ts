@@ -18,7 +18,7 @@ export interface BorderedModule {
  * The modules whose border is read, every one through the same doors (`DOORS`). The physics' trees
  * are where they stand today, beside its descriptor's folder: once they move, every module's
  * folders are `modules/<name>/` in both packages, `sdk-browser/src` and `sdk-core/src`, and this
- * table is read from those folders' names. The sky is not read yet.
+ * table is read from those folders' names.
  */
 export const MODULES = [
   {

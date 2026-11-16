@@ -284,4 +284,17 @@ export const RENDERER_MODULES = [
     ],
     held: true,
   },
+  // The sky — the sky light's capture, the clouds, their shadow maps, the backdrop —, behind the
+  // renderer's pass slots too: its code the `sky` family. Its doors the renderer's (`engine.ts`:
+  // its row, the word kept for its code and the reading of it), the world's word on its images
+  // (`world/`) and the code doors the path tracer, the reflection captures, the planar reflections
+  // and the instruments compose (`*Code.ts`). Its crossings are counted, not failed on: the read
+  // side every lit pass binds (`skyLight/read.ts` and its kin, `clouds/translucentRead.ts`) and the
+  // descriptor's parts and quality settings (`sdk-core/src/modules/sky/`) are read in place by
+  // the lighting and the core.
+  {
+    name: 'sky',
+    folders: ['packages/sdk-browser/src/modules/sky/', 'packages/sdk-core/src/modules/sky/'],
+    held: false,
+  },
 ] as const satisfies readonly BorderedModule[]

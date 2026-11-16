@@ -14,9 +14,10 @@ import { NOT_IN_CORE_LIGHTING } from './not-in-core-lighting.ts'
  *  light the image and of those that draw in it. */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
-    // The sky: its passes, programs, captures, clouds and backdrop, drawn by the
-    // renderer, whose chunk holds them (`modules/sky/` of the browser): a world fetches none of it
-    // before its first image, and one that never draws none at all.
+    // The sky: its passes, programs, captures, clouds and backdrop, fetched with its family
+    // (`modules/sky/skyCode.ts`) where its module runs, and the read side the renderer holds
+    // (`modules/sky/` of the browser): a world fetches none of it before its first image, and one
+    // that never draws none at all.
     name: 'the sky',
     under: ['sdk-browser/src/modules/sky/', 'sdk-core/src/modules/sky/'],
     // What a world reads of the sky at once, whatever the module says: the sun its start makes
@@ -28,8 +29,10 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     // writes in them (`quality*.ts`); the light shafts' and cloud shadow map's fields of every
     // directional light, which its maker checks (`lightShafts.ts`, `cloudShadow.ts`); and a
     // specified cube's reading, which the world's `ambientCubemap` setting shares
-    // (`skyLightCubemap.ts`).
+    // (`skyLightCubemap.ts`); and the world's gate on its images, which the world's switches hold
+    // and every session it opens reads (`world/gate.ts`, through `world/engine.ts`).
     held: [
+      'sdk-browser/src/modules/sky/world/gate.js',
       'sdk-browser/src/modules/sky/world/skyLights.js',
       'sdk-core/src/modules/sky/descriptor.js',
       'sdk-core/src/modules/sky/backdrop.js',

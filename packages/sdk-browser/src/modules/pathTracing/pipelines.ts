@@ -51,7 +51,7 @@ import { PT_CLOUD_BINDINGS, PT_CLOUD_MAP_FORMAT } from './cloudMediumWgsl.ts'
 import { PT_VISUALIZE_ENTRY } from './visualizeWgsl.ts'
 import { isPayloadView } from './framePlan.ts'
 import { PT_VIEW } from './viewWgsl.ts'
-import { cloudMaterialLayoutEntries } from '../../modules/sky/clouds/materialWgsl.ts'
+import { cloudMaterialLayoutEntries } from '../../modules/sky/cloudMaterialCode.ts'
 
 /** The format of the accumulated radiance, and of the albedo and normal beside it: radiance accumulates in floats, so that smooth gradients do not band. */
 export const PT_RADIANCE_FORMAT = 'rgba32float' as const

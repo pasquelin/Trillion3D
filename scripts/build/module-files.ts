@@ -26,12 +26,14 @@ export interface ModuleFiles {
  * resource absent from the build's lists, or a file two modules declare, fails
  * `module-files.test.ts`. A file a world may ask while its module is off is not declared: the
  * ragdolls' families, which `model.ragdoll()` and the ragdoll tools fetch whether the physics
- * runs or not, the sky's code, which sits in the renderer's family, and the animation's graph and
- * cinematics, which the page's makers fetch whatever a world says.
+ * runs or not, and the animation's graph and cinematics, which the page's makers fetch whatever a
+ * world says.
  */
 export const MODULE_FILES = {
+  // A world whose sky is off asks neither its code nor the clouds' pictures, which only its code
+  // reads.
   sky: {
-    families: [],
+    families: ['sky'],
     workers: [],
     resources: [
       'sdk-browser/src/modules/sky/clouds/cloudPattern.bin',

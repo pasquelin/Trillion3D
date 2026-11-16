@@ -13,7 +13,6 @@ import { breakHeldFrame, createWebgpuView, type WebgpuView } from '../backend/st
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createCustomDepthTargets } from '../../visibility/customDepth/customDepthTargets.ts'
 import { encodeCustomDepthEmit } from '../../visibility/customDepth/customDepthEmit.ts'
-import type { PersistentViews } from '../../modules/sky/frame/encodeSkyMeshes.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**
@@ -149,6 +148,14 @@ export function customDepthOf(rt: WebgpuPagesRuntime) {
   return held && depth && !held.view.parked && held.failedAt === undefined
     ? { depth, stencil: held.targets.stencilView, size: held.targets.size }
     : undefined
+}
+
+/** What the caller that owns the persistent views lends to draw and give up the custom depth's view
+ *  (this module cannot import it: the frame it belongs to reaches this one). */
+export interface PersistentViews {
+  readonly render: (rt: WebgpuPagesRuntime, view: WebgpuView, camera: Camera, index: number) => void
+  readonly resize: (view: WebgpuView, width: number, height: number) => void
+  readonly remove: (rt: WebgpuPagesRuntime, view: WebgpuView) => Promise<void>
 }
 
 /** Draws the custom depth of this image before the main view's; a failure is said once. */

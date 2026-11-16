@@ -60,6 +60,7 @@ export const FAMILY_MODULES = {
   reflections: ['sdk-browser/src/modules/reflections/reflectionsCode.js'],
   bounce: ['sdk-browser/src/modules/bounce/bounceCode.js'],
   shadows: ['sdk-browser/src/modules/shadows/shadowsCode.js'],
+  sky: ['sdk-browser/src/modules/sky/skyCode.js'],
   hair: ['sdk-browser/src/modules/hair/hairCode.js'],
   autoExposure: ['sdk-browser/src/modules/autoExposure/autoExposureCode.js'],
   displacement: ['sdk-browser/src/modules/displacement/displacementCode.js'],

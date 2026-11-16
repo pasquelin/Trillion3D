@@ -26,8 +26,12 @@ import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/qualit
 import { imagesSinceChange } from '../../frame/render/noiseFrame.ts'
 import { taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
 import { stochasticPhase } from '../../post/taa/frameState.ts'
+import { families } from '../../session/host/families.ts'
 
 installGpuGlobals()
+// The clouds' drift a quiet view is drawn again for is the sky's code's (`cloudsMoved`), read
+// through its family.
+await families.sky.load()
 
 /** A role's counts with none of any name. */
 const NONE = { verdicts: {}, reasons: {}, terms: {}, causes: {} }

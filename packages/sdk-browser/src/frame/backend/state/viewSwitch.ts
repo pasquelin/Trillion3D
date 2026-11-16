@@ -6,7 +6,7 @@ import { disposeTranslucencyVolume } from '../../../lighting/translucency/read.t
 import { disposeTranslucencyGi } from '../../../lighting/translucencyGi/frame.ts'
 import { disposeLocalFog } from '../../render/localFogGpu.ts'
 import { disposeLightShafts } from '../../../lighting/lightShafts/frame.ts'
-import { disposeCloudView } from '../../../modules/sky/clouds/viewTargets.ts'
+import { skyCode } from '../../../modules/sky/engine.ts'
 import { releaseSlotViews } from '../../slots/run.ts'
 import { releaseScreenSpaceTracing } from '../../../lighting/screenSpaceTracing/stage.ts'
 import { releaseShadowDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
@@ -109,7 +109,8 @@ export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   disposeTranslucencyGi(gpu)
   disposeLocalFog(gpu)
   disposeLightShafts(gpu)
-  disposeCloudView(gpu)
+  // The view's clouds, the sky's code's: none made while it is absent.
+  skyCode()?.disposeCloudView(gpu)
 }
 
 /** Releases the targets of `view`, which is not the main one, its own pyramid, history, effect

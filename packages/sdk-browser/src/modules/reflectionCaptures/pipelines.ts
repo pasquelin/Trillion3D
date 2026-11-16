@@ -7,10 +7,10 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import {
+  askedPipelines,
   cubeFilterLayouts,
   cubeFilterStages,
-} from '../../modules/sky/skyLight/cubeFilterPipelines.ts'
-import { askedPipelines } from '../../modules/sky/skyLight/askedPipelines.ts'
+} from '../../modules/sky/cubeCaptureCode.ts'
 import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from '../../modules/sky/skyLight/layout.ts'
 import {

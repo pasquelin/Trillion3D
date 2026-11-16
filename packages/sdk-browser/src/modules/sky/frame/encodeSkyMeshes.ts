@@ -4,6 +4,7 @@ import { createViewScale } from '../../../frame/view/viewScale.ts'
 import { createViewGpuTiming } from '../../../frame/prepare/timing.ts'
 import { NO_OVERRIDES } from '../../../frame/backend/state/viewOverrides.ts'
 import { createWebgpuView, type WebgpuView } from '../../../frame/backend/state/view.ts'
+import { viewRenderer } from '../../../frame/backend/state/viewRenderer.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createSkyShown, skyMoved, skyTilesLanded, type SkyShown } from '../../../frame/render/skyShown.ts'
 import type { ViewCamera } from '../../../camera/world.ts'
@@ -21,7 +22,8 @@ import { CAUSE, VIEW_ROLE } from '../../../diagnostic/why/names.ts'
  * view is drawn, each face is a light draw of the sky surfaces alone from the light's place, through the 90 degree camera of the face
  * (`Camera.showOnly` of `skyNodes`, none where a sky surface has no node, `skyOpen`): the blend pass's own plan, expansion and sky runs, called for the face's camera and targets, with no
  * lighting, shadow, fog, sky, cloud nor effect (`ViewOverrides.skyMeshCapture`, `encodeSkyMeshFace.ts`). The face's state, its cut and its
- * targets, is a view of its own (`persistentView.ts`), which only holds them. With the depth buffer (`skyLightDepthBuffer`, on) the draw
+ * targets, is a view of its own (`persistentView.ts`), which only holds them, drawn, sized and given up through the view renderer it
+ * registers (`viewRenderer`), as a planar reflection's mirrored view is. With the depth buffer (`skyLightDepthBuffer`, on) the draw
  * writes the depth of the meshes, which the cube keeps beside their image (`SkyMeshes.copyIn`) and the fog over the faces is laid at.
  * The image is taken into the layer of the meshes' cube, which the capture reads (`SkyLightInputs.skyMeshes`). As the capture does, it draws
  * `skyLightFacesPerFrame` faces an image where the quality settings slice it (`skyLightTimeSlicing`), all six else; the first images draw
@@ -29,13 +31,6 @@ import { CAUSE, VIEW_ROLE } from '../../../diagnostic/why/names.ts'
  * the cube are given up; an image that cannot draw (a capture in progress, a device lost, no cache) draws no face and gives up nothing.
  * A face that hands in a sky that moved owes the capture (`oweCubes`), which the main view draws on for (`skyCaptureOwed`).
  */
-
-/** What the caller that owns the persistent views lends to draw and give up the faces' views (this module cannot import it: the frame it belongs to reaches this one). */
-export interface PersistentViews {
-  readonly render: (rt: WebgpuPagesRuntime, view: WebgpuView, camera: Camera, index: number) => void
-  readonly resize: (view: WebgpuView, width: number, height: number) => void
-  readonly remove: (rt: WebgpuPagesRuntime, view: WebgpuView) => Promise<void>
-}
 
 /** A face the meshes are drawn for: its camera and its view. */
 interface Face {
@@ -113,16 +108,24 @@ function createFace(
   return { camera, view }
 }
 
-/** Gives the views and the cube of `held` up, the views' resources freed once the device has answered what they asked. */
-function release(rt: WebgpuPagesRuntime, held: Held, views: PersistentViews) {
+/** Gives the views and the cube of the sky meshes' capture of `rt` up, the views' resources freed
+ *  once the device has answered what they asked (`ViewRenderer.remove`): a cube of another width or
+ *  depth, or one no longer wanted (`wantedCube`), and the sky module's stop. Whether it held them. */
+export function releaseSkyMeshes(rt: WebgpuPagesRuntime) {
+  const held = states.get(rt)
+  if (!held) return false
+  states.delete(rt)
   for (const { view } of held.faces)
-    views.remove(rt, view).catch((error) => rt.diag.diagnosticFailure('sky-meshes-failed', error))
+    viewRenderer()
+      .remove(rt, view)
+      .catch((error) => rt.diag.diagnosticFailure('sky-meshes-failed', error))
   held.meshes.dispose()
+  return true
 }
 
 /** Draws face `face` of `at` as its aim says, its view counted held alone; whether it changed
  *  what the main view reads of the cube once it is whole (an image handed in, a face given up). */
-function drawFace(rt: WebgpuPagesRuntime, views: PersistentViews, at: Held, face: number) {
+function drawFace(rt: WebgpuPagesRuntime, at: Held, face: number) {
   const held = at.faces[face],
     { meshes, aim } = at
   const { camera, view } = held
@@ -134,11 +137,11 @@ function drawFace(rt: WebgpuPagesRuntime, views: PersistentViews, at: Held, face
     camera.showOnly = aim.nodes
     held.nodes = aim.nodes
   }
-  views.resize(view, aim.width, aim.width)
+  viewRenderer().resize(view, aim.width, aim.width)
   rt.run.frameHeld = true
   const wasReady = meshes.ready,
     revision = meshes.revision
-  views.render(rt, view, camera, face)
+  viewRenderer().render(rt, view, camera, face)
   return (wasReady || meshes.ready) && meshes.revision !== revision
 }
 
@@ -148,7 +151,6 @@ function drawFace(rt: WebgpuPagesRuntime, views: PersistentViews, at: Held, face
 function wantedCube(
   rt: WebgpuPagesRuntime,
   main: ViewCamera,
-  views: PersistentViews,
   source: ReturnType<typeof skyLightStateOf>['source'],
   device: GPUDevice | undefined,
 ) {
@@ -160,19 +162,17 @@ function wantedCube(
     sceneHasSkyMaterial(rt, main._viewSet, true)
   const width = wanted ? skyLightCubeWidth(source.part, device.limits.maxTextureDimension2D) : 0
   const depthBuffer = wanted && source.part.quality.skyLightDepthBuffer
-  if (held && (!wanted || held.meshes.width !== width || held.meshes.depthBuffer !== depthBuffer)) {
-    release(rt, held, views)
-    states.delete(rt)
-  }
+  if (held && (!wanted || held.meshes.width !== width || held.meshes.depthBuffer !== depthBuffer))
+    releaseSkyMeshes(rt)
   return width
 }
 
 /** Draws the sky meshes' faces of this image, before the main view's; a failure is said once and the faces are not drawn again until the scene's sky meshes change. */
-export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera, views: PersistentViews) {
+export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera) {
   const state = skyLightStateOf(rt),
     { source } = state
   const { device } = rt.gpu
-  const width = wantedCube(rt, main, views, source, device)
+  const width = wantedCube(rt, main, source, device)
   // An image in the middle of a capture, on a lost device or without the cache draws no face: the views and the cube stay as they are.
   if (!width || !source || !device || rt.capture.capturing || rt.run.lost || !rt.gpu.cache) return
   const { quality } = source.part
@@ -209,7 +209,7 @@ export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera, views:
       at.faces.push(createFace(rt, device, at.meshes, face, aim.place))
   const count =
     at.meshes.ready && quality.skyLightTimeSlicing ? quality.skyLightFacesPerFrame : CUBE_FACES
-  if (drawFaces(rt, views, at, count, items)) state.capture?.owe()
+  if (drawFaces(rt, at, count, items)) state.capture?.owe()
   at.next = (at.next + count) % CUBE_FACES
 }
 
@@ -222,7 +222,6 @@ export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera, views:
  */
 function drawFaces(
   rt: WebgpuPagesRuntime,
-  views: PersistentViews,
   at: Held,
   count: number,
   items: readonly unknown[],
@@ -235,7 +234,7 @@ function drawFaces(
       const face = (at.next + k) % CUBE_FACES,
         bit = 1 << face,
         revision = at.meshes.revision
-      const changed = drawFace(rt, views, at, face)
+      const changed = drawFace(rt, at, face)
       if (at.meshes.revision === revision || !(at.stale & bit)) continue
       at.stale &= ~bit
       owes ||= changed
