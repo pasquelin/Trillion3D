@@ -101,6 +101,10 @@ fn nearestBack(near:vec2i)->vec2f{
 }`,
 )
 
+/**
+ * The window of the input samples and its weight: `1 − 1.9 x² + 0.905 x⁴` of the squared distance
+ * `x²` (in input pixels, scaled by `scale²`) to the sample, held to the range where it is positive.
+ */
 const SAMPLE_WINDOW_WGSL = wgslBlock(
   'SAMPLE_WINDOW_WGSL',
   [],
