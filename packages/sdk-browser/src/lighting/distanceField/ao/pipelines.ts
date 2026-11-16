@@ -4,6 +4,9 @@ import { layoutsOf } from '../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { compiledOrSwapped, type LandingGate } from '../../deferred/compileLedger.ts'
+import type { PreparedPipeline } from '../../deferred/fullscreen.ts'
 import type { ConeObjectsShape } from './coneObjectsWgsl.ts'
 import { DFAO_STAND_IN_FORMAT } from './layout.ts'
 import { dfaoLayoutsOf, type DfaoProgram } from './layouts.ts'
@@ -115,15 +118,34 @@ const OBJECT_STAGES: readonly (keyof DfaoPrograms['single'])[] = [
   'startOffsets',
 ]
 
-/** Asks the pipelines an image of `use` draws with, off the frame, and whether all are compiled: the frames wait for them
- *  (`PreparedPipeline.ask`), so that none is compiled on the frame that binds it. */
-export function dfaoProgramsReady(programs: DfaoPrograms, use: DfaoUse) {
-  const single = Object.entries(programs.single).filter(
-    ([name]) => use.objects || !OBJECT_STAGES.includes(name as keyof DfaoPrograms['single']),
-  )
-  const wanted: { ask(): { readonly ready: boolean } }[] = single.map(([, stage]) => stage)
-  if (use.global) wanted.push(programs.coneGlobal(!!use.objects))
-  if (use.objects)
-    wanted.push(programs.coneObjects(use.objects), programs.countTiles, programs.writeTiles)
-  return wanted.map((pipeline) => pipeline.ask()).every((pipeline) => pipeline.ready)
+/** The single stages by name, listed once. */
+const SINGLE_NAMES = Object.keys(SINGLE) as (keyof DfaoPrograms['single'])[]
+
+/** Whether `pipeline` of `device` is compiled; one that is not swapped in, `gate` told once it lands (`compiledOrSwapped`). */
+const landed = (device: GPUDevice, pipeline: PreparedPipeline<unknown>, gate: LandingGate) =>
+  compiledOrSwapped(device, pipeline, gate, CAUSE.programLanded)
+
+/** Whether every pipeline an image of `use` draws with is compiled, each that is not swapped in (`compiledOrSwapped`): asked
+ *  before the session's first image, which waits for it, so none is compiled on the frame that binds it; started after it, no
+ *  frame held — the image draws no occlusion meanwhile —, `gate` told once it lands, which draws the view again. Where they
+ *  were asked after it too, the first field that landed after the first image — the global field's passes, a mesh made at run
+ *  time — held the frames while the whole chain compiled: the view stood frozen. Every pipeline is read, whatever the first
+ *  answers. */
+export function dfaoProgramsReady(
+  device: GPUDevice,
+  programs: DfaoPrograms,
+  use: DfaoUse,
+  gate: LandingGate,
+) {
+  let ready = true
+  for (const name of SINGLE_NAMES)
+    if (use.objects || !OBJECT_STAGES.includes(name))
+      ready = landed(device, programs.single[name], gate) && ready
+  if (use.global) ready = landed(device, programs.coneGlobal(!!use.objects), gate) && ready
+  if (use.objects) {
+    ready = landed(device, programs.coneObjects(use.objects), gate) && ready
+    ready = landed(device, programs.countTiles, gate) && ready
+    ready = landed(device, programs.writeTiles, gate) && ready
+  }
+  return ready
 }
