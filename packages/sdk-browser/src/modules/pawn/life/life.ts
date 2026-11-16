@@ -1,6 +1,6 @@
 import type { ControlState } from '../../../session/world/controls/controlsSlot.ts'
 import type { PawnLife } from '../../../session/world/worldModules.ts'
-import { pawnKind } from '../pawnUse.ts'
+import { leftWorld, pawnKind } from '../pawnUse.ts'
 
 /** What the pawn module turns of a world's controls (`pawnSwitch`). */
 export interface PawnSwitch {
@@ -36,13 +36,17 @@ export function createPawnLife(): PawnLife {
  * (`controlsSlot.ts`, `take`), so nothing of the family is fetched. The start makes the controller
  * of the kind in place again (`rebuild`), as if made then — the family's part made again with it,
  * the family fetched and its controller made once it came where it has not —, and asks its first
- * frame. Controls of any other kind are left as they are: a turn neither makes nor disposes them.
+ * frame; a pawn whose body left the world while the module was off is let go of first, as its step
+ * would have (`lost`): told `onUnpossessed`, the controls back to the kind before, no controller nor
+ * sweep made for it. Controls of any other kind are left as they are: a turn neither makes nor
+ * disposes them.
  */
 export function pawnSwitch(
   state: ControlState,
   rebuild: () => void,
   fit: () => void,
   invalidate: () => void,
+  lost: () => void,
 ): PawnSwitch {
   return {
     stop() {
@@ -62,6 +66,7 @@ export function pawnSwitch(
       if (!state.pawnsOff) return
       state.pawnsOff = false
       if (!pawnKind(state.kind)) return
+      if (leftWorld(state)) return lost()
       rebuild()
       if (state.enabled) invalidate()
     },

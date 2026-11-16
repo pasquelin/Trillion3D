@@ -2,8 +2,9 @@
 // controller of the character or the pawn in hand and what the pawn family made of the controls —
 // the pawn's arm's sweep, the character let go —, the pawn left in hand and told nothing, its arm's
 // settings kept; while off, a kind or a possession makes no controller; the start makes them again
-// and asks a frame; controls of another kind are neither made nor disposed by a turn. A world's word
-// reaches its own controls alone; the module is on by default, has no part and no settings family.
+// and asks a frame, a pawn whose body left the world meanwhile let go of instead; controls of
+// another kind are neither made nor disposed by a turn. A world's word reaches its own controls
+// alone; the module is on by default, has no part and no settings family.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -12,7 +13,7 @@ import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settin
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { handWorld, told } from '../../session/world/controls/controlsHand.fixture.ts'
+import { handWorld, linked, told } from '../../session/world/controls/controlsHand.fixture.ts'
 import { controlsLoop, controlsPawnSwitch } from '../../session/world/controls/controlsHandle.ts'
 import { armOf } from '../../session/world/controls/possession.ts'
 import { canvasOf } from '../../session/world/engineWorld.fixture.ts'
@@ -63,6 +64,30 @@ test('the character let go while a pawn is in hand is given back at the stop, ma
   controls.unpossess()
   frame()
   assert.deepEqual([controls.pawn, made.bodies], ['character', 2], 'the character made anew')
+  controls.dispose()
+})
+
+test('a pawn whose body left the world while off is let go of at the start, no controller nor sweep made for it', () => {
+  const probed: Object3D[] = []
+  const { controls, frame, surface } = handWorld('orbit', {
+    probe: (node) => (probed.push(node), null),
+  })
+  const turn = controlsPawnSwitch(controls)
+  const heard: string[] = []
+  const pawn = told(heard, 'P')
+  const scene = linked()
+  scene.add(pawn.body)
+  controls.possess(pawn)
+  frame()
+  turn.stop()
+  scene.remove(pawn.body)
+  turn.start()
+  assert.deepEqual(
+    [heard, controls.pawn, controls.kind, probed.length],
+    [['P+', 'P-'], null, 'orbit', 1],
+    'told it is let go, the controls back to the orbit, its sweep asked once, before the stop',
+  )
+  assert.ok(surface.listeners() > 0, 'the orbit made again')
   controls.dispose()
 })
 
