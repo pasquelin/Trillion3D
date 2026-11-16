@@ -94,7 +94,7 @@ test('the bias of two sizes is the log2 of their ratio, the smaller side’s, ne
     1,
     'a map of another aspect is cropped: the smaller bias',
   )
-  assert.equal(sizeBias(3000, 3000, 1024, 1024), 2, 'rounded up, as the reference takes it')
+  assert.equal(sizeBias(3000, 3000, 1024, 1024), 2, 'rounded up')
 })
 
 test('a sibling’s word holds its slot, its atlas and the bias, and is never zero', () => {

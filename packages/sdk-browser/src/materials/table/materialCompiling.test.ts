@@ -188,7 +188,7 @@ test("a wearer read after one the collector took is written at the compiler's ar
     const kept = variant(false)
     for (const surface of [plain, kept]) read(surface)
     table.follow(l)
-    // Each turn collects before it reads: a read of the reference keeps its target to the turn's end.
+    // Each turn collects before it reads.
     assert.ok(await collectUntil(() => !gone.deref(), 10), 'the first wearer collected')
     // Their classes compiled already: the arrival's write holds nothing, and reads every wearer.
     landWhenTold(table).compiled = true

@@ -213,7 +213,7 @@ test('a closure root that does not exist, and nodes restored badly, are refused 
   assert.ok(MaterialGraph.fromJSON(saved([slab])))
 })
 
-test('a closure node reached twice from the root is refused, as the reference registers one expression once', () => {
+test('a closure node reached twice from the root is refused', () => {
   const g = material.graph('surface')
   const a = slabOf(g, 1)
   assert.throws(() => g.closures(g.addClosures(a, a)), /more than once/)

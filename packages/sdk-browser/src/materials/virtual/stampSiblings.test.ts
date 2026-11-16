@@ -1,7 +1,6 @@
 // A pixel names one pick of its material's maps; the stamp of the place that pick reads extends to the places
 // its siblings — the maps read at the same coordinates — read at the same place of the image (`stampWgsl.ts`,
-// `stacks.ts`), a sibling of another size at the level its size puts it at, as the reference's page holds every
-// layer of a stack and aligns them by a mip bias. Run on the shipped text.
+// `stacks.ts`), a sibling of another size at the level its size puts it at. Run on the shipped text.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../texture/shaderRun.fixture.ts'

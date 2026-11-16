@@ -51,12 +51,7 @@ fn mgNoiseJitter(cell:vec3f,quality:i32)->vec3f{
 }`,
 )
 
-/** The cells a Voronoi noise searches for the point nearest to `v` ('s
- *  `VoronoiNoise3D_ALU`), in the reference's order — the x offset outermost, the z innermost —, so
- *  that of two points at one distance the later is kept as it keeps it: the 27 cells about the
- *  lattice half a cell over at quality 3, else the 8 corners of its cell — and the 8 of the half-cell
- *  lattice, their hash 467 over, at quality 2 —, and 24 more along the axes at quality 4, each cell's
- *  point jittered by its hash (`mgNoiseJitter`). `near(cell, o, at, base)` keeps the nearest of `best`
+/** `near(cell, o, at, base)` keeps the nearest of `best`
  *  and the point of `cell` at `o` from the lattice point `base`, `at` the position in that lattice: one
  *  search, which the distance alone (`mgNoiseVoronoi`) and the point with it (`mgVectorVoronoi`)
  *  read. */
@@ -106,8 +101,7 @@ const nearestDistance = (cell: string, o: string, at: string) =>
  * order, -1 where bits 1 and 0 of `k / 3` are set, +1 where clear), chosen by a value of a linear
  * congruential stream (`mgNoiseDraw`: the seed stepped by the step of each set bit of n, one
  * multiply-add of literals a bit, reaches the stream's n-th value) that fills the picture in reading
- * order, so a texel is found without the picture. Both are arithmetic alone, as the reference reads a
- * texel: a table of `var<private>` is filled by every thread, and one indexed by a hash is held in the
+ * order, so a texel is found without the picture. Both are arithmetic alone: a table of `var<private>` is filled by every thread, and one indexed by a hash is held in the
  * thread's memory and read back from it — what made a noise of three levels cost a terrain's pixels
  * more than the rest of their shading.
  */
@@ -242,18 +236,18 @@ fn mgNoise(position:vec3f,scale:f32,quality:i32,kind:i32,turbulence:bool,levels:
 )
 
 /** The nearest of `best` and a cell's point, the point kept with its squared distance: the later of
- *  two at the same distance, as the reference keeps it. */
+ *  two at the same distance. */
 const nearestPoint = (cell: string, o: string, at: string, base: string) =>
   `mgVectorNearest(best,${cell},${o},${at},quality,${base})`
 
 /**
- * THE FUNCTIONS of a `vectorNoise` node (Unreal's `VectorNoise`), beside the noise's: a random colour
+ * THE FUNCTIONS of a `vectorNoise` node, beside the noise's: a random colour
  * for each unit cell of the lattice, each channel 0 to 1 (`mgVectorCellnoise`, `VNF_CellnoiseALU`:
  * the hash of the cell, `rand3dPcg16`), and the point nearest to the position among the points
  * jittered in the cells, with its distance (`mgVectorVoronoi`, `VNF_VoronoiALU`: the search of the
  * noise's Voronoi, `voronoiSearch`, its candidate kept): every position of one Voronoi cell finds
  * the same point, the cell's identifier — at quality 3, and for the half-cell points at 2, in the
- * lattice half a cell over, its position plus 0.5 on each axis, as the reference returns it.
+ * lattice half a cell over, its position plus 0.5 on each axis.
  */
 export const VECTOR_NOISE_WGSL = wgslBlock(
   'MG_VECTOR_NOISE_WGSL',

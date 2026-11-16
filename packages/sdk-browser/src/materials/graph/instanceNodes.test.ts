@@ -1,5 +1,4 @@
-// What a copy of a model's instances gives a graph (the reference's `PerInstanceRandom` and
-// `PerInstanceFadeAmount`): read from the context a pass fills from the drawn cluster's record, the
+// What a copy of a model's instances gives a graph: read from the context a pass fills from the drawn cluster's record, the
 // fade held as the share it took away so that a context naming no copy leaves all of it; a constant
 // in a domain no copy draws; and a raster's mask reads it from the record of the cluster it draws.
 import './compilerHeld.fixture.ts'
