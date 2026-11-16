@@ -13,7 +13,7 @@ import {
   TRACED_MASK_FLAGS,
   TRACED_MASK_SET_SHIFT,
   type TracedMask,
-} from '../../reflections/translucency/materialWords.ts'
+} from './materialWords.ts'
 
 /** The cutout of a surface, with the version, the atlases' epoch and the textures it was made for: made again when any moved, the material table not asked before. A surface worn in two sessions (two material tables) has a cutout in each, as each table's slots and textures name it. */
 const held = new WeakMap<

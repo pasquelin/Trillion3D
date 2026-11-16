@@ -16,7 +16,7 @@ import { lightProfileOfWgsl } from '../../lightProfile/lightProfileWgsl.ts'
 import type { LightProfileBindings } from '../../lightProfile/lightProfileText.ts'
 import { TRACED_PATH_OFFSET } from '../translucency/pathWgsl.ts'
 import { TRACED_MATERIAL_WORD_WGSL } from '../translucency/materialWord.ts'
-import { TRACED_MATERIAL_AT, TRACED_MATERIAL_FLAGS } from '../translucency/materialWords.ts'
+import { TRACED_MATERIAL_AT, TRACED_MATERIAL_FLAGS } from '../../rays/sceneTrace/materialWords.ts'
 import { LIT_BOUNCE_VECS } from './constants.ts'
 
 /**
