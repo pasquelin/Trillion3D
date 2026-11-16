@@ -6,7 +6,7 @@ import {
   previousCameraOf,
 } from '../../../../frame/backend/state/previousCamera.ts'
 import { frontStamp } from '../../../../lighting/reflections/frontLayer.ts'
-import { vsmMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
+import { planMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { marksSunPages, tracesTranslucent } from '../../../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
 import { viewMarking, type VsmMarkingFront } from '../markingPass.ts'
@@ -37,9 +37,10 @@ function historyCamera(rt: WebgpuPagesRuntime, image: number) {
   return before && rt.gpu.reflection?.front.drawn === frontStamp(image) ? before : undefined
 }
 
-/** What the marking of this image marks past the coarse pages (`viewMarking`): the one rule the
- *  pipelines made, the froxels' and the water's depth follow. */
-export const viewMarkingOf = (rt: WebgpuPagesRuntime) => viewMarking(vsmMapSettings(rt).shadows)
+/** What the marking of this image marks past the coarse pages (`viewMarking`), under the settings the
+ *  maps are planned with (`planMapSettings`): the one rule the pipelines made, the froxels' and the
+ *  water's depth follow. */
+export const viewMarkingOf = (rt: WebgpuPagesRuntime) => viewMarking(planMapSettings(rt).shadows)
 
 /**
  * Whether the scene's single-layer water is to have its depth drawn before a marking, which then

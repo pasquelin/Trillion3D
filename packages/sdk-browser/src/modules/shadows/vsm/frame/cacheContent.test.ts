@@ -5,10 +5,18 @@ import assert from 'node:assert/strict'
 import { followCacheContent } from './cacheContent.ts'
 import { loadDisplacementCode } from '../../../displacement/kit.fixture.ts'
 import { noteTessellating } from '../../../../visibility/tessellation/wanted.ts'
+import { resolveSettingsStamped } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  SHADOW_RULES,
+  type ShadowValues,
+} from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 
 // The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,
 // which the image draws from then on (`tessellationArrived`).
 await loadDisplacementCode()
+
+/** The settings the plan reads, read from the runtime's context at each image. */
+const planned = {} as ShadowValues
 
 function runtime() {
   let dropped = 0
@@ -26,7 +34,7 @@ function runtime() {
   const follow = () => {
     rt.run.frame++
     noteTessellating(rt as never, rt.vis.materialTable.displaced.count > 0)
-    followCacheContent(rt as never)
+    followCacheContent(rt as never, resolveSettingsStamped(SHADOW_RULES, rt.context, planned))
     return dropped
   }
   return { rt, follow }

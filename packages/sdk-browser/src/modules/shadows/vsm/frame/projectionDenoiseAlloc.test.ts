@@ -2,7 +2,14 @@
 import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { trackSettings } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  resolveSettingsStamped,
+  trackSettings,
+} from '../../../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  SHADOW_RULES,
+  type ShadowValues,
+} from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { projectionDenoise, projectionImage } from './projectionImage.ts'
 import { denoiseIterationsOf } from './vsmProject.ts'
 
@@ -16,7 +23,9 @@ import { denoiseIterationsOf } from './vsmProject.ts'
 test('a projected image’s denoise passes and its denoise are written into the records it holds, allocating nothing', () => {
   // Rays for both kinds of light: the suns' and the local lights' default passes.
   const context = trackSettings({ shadowRayCountDirectional: 2, shadowRayCountLocal: 2 })
-  const frame = { rt: { context }, device: {} } as unknown as Parameters<
+  // The settings the plan reads (`planMapSettings`), as the set's state holds them.
+  const shadows = resolveSettingsStamped(SHADOW_RULES, context, {} as ShadowValues)
+  const frame = { device: {}, vsm: { state: { maps: { shadows } } } } as unknown as Parameters<
     typeof denoiseIterationsOf
   >[0]
   const image = projectionImage
