@@ -102,12 +102,20 @@ const meterMaskOf = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
  *  exposure, a number, and the manual method are held, not measured (`heldExposureOf`); so is the
  *  automatic one while the module is off — held as the manual method holds it, the module a switch
  *  over the scene's exposure and `exposureMethod`, never in their place. The one reading of the
- *  module's word, and the one rule of its row of the pass slots (`AUTO_EXPOSURE_SLOT`), its code's
- *  asks and the frame's exposure. Allocation-free. */
+ *  module's word, which its row of the pass slots and its code's asks read through
+ *  `exposureMeasureWanted`, and the frame's exposure directly. Allocation-free. */
 export const exposureMeasured = (rt: Pick<WebgpuPagesRuntime, 'lights' | 'context'>) =>
   rt.context.autoExposureGate?.drawn !== false &&
   environmentExposure(rt.lights.store?.environment) === 'auto' &&
   exposureSettings(rt).exposureMethod !== 'manual'
+
+/** Whether the view may measure its exposure, or ask the measure's programs ahead: its exposure is
+ *  measured (`exposureMeasured`), the view is not shown in raw values — whose image the renderer's
+ *  exposure never meters (`encodeExposure`) — and its host did not ask the unlit view; lit or not
+ *  yet, so a lamp added later finds the measure ready. The rule of the automatic exposure's row of
+ *  the pass slots (`AUTO_EXPOSURE_SLOT`) and of its code's asks. Allocation-free. */
+export const exposureMeasureWanted = (rt: WebgpuPagesRuntime) =>
+  !rt.lights.store?.unlitAsked && !showsRaw(rt.run.diagnostic) && exposureMeasured(rt)
 
 /** What the image hands the meter, rewritten by each image: an image allocates none. */
 const meterInput = frameRecord({} as MeterInput)

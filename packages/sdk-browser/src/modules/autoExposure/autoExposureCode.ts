@@ -10,7 +10,7 @@
 // (`post/exposure/`).
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
 import { releaseEveryView } from '../../frame/backend/state/view.ts'
-import { exposureMeasured, exposureSettings } from '../../post/exposure/frame.ts'
+import { exposureMeasureWanted, exposureSettings } from '../../post/exposure/frame.ts'
 import type { ExposureMeter } from '../../post/exposure/meter.ts'
 import { createMeasured } from './measured.ts'
 import { askExposurePrograms, exposureProgramsReady } from './meterPrograms.ts'
@@ -22,11 +22,10 @@ const releaseViewMeasure = (gpu: { viewKey?: object; exposure?: ExposureMeter })
   !!gpu.exposure?.releaseMeasure()
 
 export const passSlot: PassSlotCode = {
-  // The measure's programs, where the view's exposure is measured — lit or not yet, the unlit view
-  // a host asks itself apart —: the first image of a preparation has them made, a later one draws
-  // on at the exposure the CPU knows until they land.
+  // The measure's programs, under the row's rule (`exposureMeasureWanted`): the first image of a
+  // preparation has them made, a later one draws on at the exposure the CPU knows until they land.
   ask(rt, device) {
-    if (rt.lights.store.unlitAsked || !exposureMeasured(rt)) return
+    if (!exposureMeasureWanted(rt)) return
     askExposurePrograms(device, exposureSettings(rt).exposureMethod === 'basic', rt.run.gate)
   },
   // The module stopped: each view's measure given back, the meter keeping its exposure buffer,
