@@ -33,7 +33,7 @@ import { singleBounceLightWord } from '../../reflections/hitLighting/listPasses.
 import { probeHitLitOf, releaseProbeHitLit } from './hitLitStage.ts'
 import { castsThroughTriangles, screenProbesCast, screenProbesCut } from './cast.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
-import { encodeOcclusionOnly } from './encode.ts'
+import { encodeOcclusionOnly } from './encodePixels.ts'
 import { OCCLUSION_BINDINGS } from './occlusionWgsl.ts'
 import { occlusionTrianglesStageOf } from './occlusionTriangles.ts'
 import {
@@ -46,12 +46,8 @@ import {
   reservoirSearchesOcclusion,
 } from './occlusionOnly.ts'
 import { followHistory, imagesToForget, probeInputsReady } from './historyReady.ts'
-import {
-  encodeProbePlacement,
-  encodeProbeTrace,
-  type CastRun,
-  type ScreenProbeRun,
-} from './encode.ts'
+import { encodeProbePlacement, encodeProbeTrace } from './encode.ts'
+import type { CastRun, ScreenProbeRun } from './encodeRun.ts'
 import { createScreenProbeGroups, type ScreenProbeGroups } from './groups.ts'
 import { moverListBuffer, moverListRun } from '../../movers/moverList.ts'
 import { changedLights } from './lightChanges.ts'
