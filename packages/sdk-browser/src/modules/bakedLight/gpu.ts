@@ -1,4 +1,5 @@
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
+import { madeBytesOf } from '../../gpu/core/textureBytes.ts'
 import {
   layoutDimensions,
   paddedBrickSide,
@@ -77,7 +78,10 @@ export function createVolumetricLightmapGpu(
      *  (eleven of them). */
     entries: (first: number) =>
       volumetricLightmapGroupEntries(first, { buffer: view }, sampler, textures),
-    /** Frees the textures and the view block. */
+    /** The bytes of the textures and the view block: what a retire of the whole gives back
+     *  (`retireDisposable`). */
+    bytes: madeBytesOf([...textures.textures, view]),
+    /** Frees the textures and the view block at once. */
     dispose() {
       streamer?.dispose()
       textures.destroy()
