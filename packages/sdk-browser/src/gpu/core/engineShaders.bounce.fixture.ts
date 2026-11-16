@@ -2,19 +2,19 @@
 // pool and its marks, the radiance cache's tiles, trace, splat, filter and fixup on the light
 // atlas's word format, the irradiance field's maps and gather, and the screen probes' indirect
 // words, plain and bent.
-import { cacheFilterProgram } from '../../lighting/bounce/cache/cacheFilterWgsl.ts'
-import { cacheFixupProgram } from '../../lighting/bounce/cache/cacheFixupWgsl.ts'
+import { cacheFilterProgram } from '../../modules/bounce/cache/cacheFilterWgsl.ts'
+import { cacheFixupProgram } from '../../modules/bounce/cache/cacheFixupWgsl.ts'
 import { indirectWordsProgram } from '../../lighting/bounce/screen/indirectWordsWgsl.ts'
 import { fieldGatherProgram } from '../../lighting/bounce/irradianceField/gatherWgsl.ts'
 import {
   irradianceProgram,
   occlusionProgram,
 } from '../../modules/bounce/irradianceField/mapsWgsl.ts'
-import { CACHE_TILES_PROGRAM } from '../../lighting/bounce/cache/cacheTilesWgsl.ts'
+import { CACHE_TILES_PROGRAM } from '../../modules/bounce/cache/cacheTilesWgsl.ts'
 import {
   cacheSplatProgramOf,
   cacheTraceProgramOf,
-} from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
+} from '../../modules/bounce/cache/cacheTraceWgsl.ts'
 import { POOL_FINISH_SHADER, POOL_SHADER } from '../../modules/bounce/pool/poolWgsl.ts'
 import { MARK_IMAGE_SHADER, MARK_PROBES_SHADER } from '../../lighting/bounce/pool/poolMarkWgsl.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'

@@ -8,7 +8,7 @@ import {
   cacheLitCompactProgram,
   cacheLitDirectProgram,
   cacheLitFinishProgram,
-} from './cache/cacheHitLitWgsl.ts'
+} from '../../modules/bounce/cache/cacheHitLitWgsl.ts'
 import {
   CACHE_LIT_CALM_IMAGES,
   cacheHitLightWord,
@@ -21,10 +21,10 @@ import {
   cacheTracedKernelOf,
   cacheLitRefused,
   cacheLitWanted,
-} from './cache/cacheHitLit.ts'
-import { CACHE_LIT_FRONT, CACHE_LIT_MARK, CACHE_LIT_TWO_SIDED } from './cache/cacheLitMark.ts'
+} from '../../modules/bounce/cache/cacheHitLit.ts'
+import { CACHE_LIT_FRONT, CACHE_LIT_MARK, CACHE_LIT_TWO_SIDED } from '../../modules/bounce/cache/cacheLitMark.ts'
 import { RADIANCE_CACHE_PARAMS } from './cache/cacheLayout.ts'
-import { cacheTracedProgramOf } from './cache/cacheTraceWgsl.ts'
+import { cacheTracedProgramOf } from '../../modules/bounce/cache/cacheTraceWgsl.ts'
 import { singleBounceLightWord } from '../rays/hit/listPasses.ts'
 import { RETRY_MS } from '../../gpu/core/backoff.ts'
 import { retryAt } from '../../gpu/core/refusal.ts'

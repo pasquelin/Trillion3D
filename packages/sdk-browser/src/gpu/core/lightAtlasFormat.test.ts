@@ -3,20 +3,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { digest } from './lightAtlasFormat.digest.fixture.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { cacheFilterProgram } from '../../lighting/bounce/cache/cacheFilterWgsl.ts'
-import { cacheFixupProgram } from '../../lighting/bounce/cache/cacheFixupWgsl.ts'
+import { cacheFilterProgram } from '../../modules/bounce/cache/cacheFilterWgsl.ts'
+import { cacheFixupProgram } from '../../modules/bounce/cache/cacheFixupWgsl.ts'
 import {
   cacheFilterEntries,
   cacheFixupEntries,
   cacheSplatEntries,
   cacheTilesEntries,
   cacheTraceEntries,
-} from '../../lighting/bounce/cache/cacheBindings.ts'
+} from '../../modules/bounce/cache/cacheBindings.ts'
 import {
   cacheSplatProgramOf,
   cacheTracedProgramOf,
   cacheTraceProgramOf,
-} from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
+} from '../../modules/bounce/cache/cacheTraceWgsl.ts'
 import {
   cacheBytes,
   cacheTempBytes,

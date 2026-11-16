@@ -10,7 +10,7 @@ import {
   tempFor,
   traceAtlasFor,
   type FrameAtlases,
-} from './cache/frameAtlases.ts'
+} from '../../modules/bounce/cache/frameAtlases.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'

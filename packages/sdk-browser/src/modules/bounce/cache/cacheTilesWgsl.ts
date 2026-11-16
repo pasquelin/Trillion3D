@@ -3,8 +3,8 @@ import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { bounceBindingsWgsl } from '../gridWgsl.ts'
-import { QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
+import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
+import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
 import { CACHE_TILES_BINDINGS as B } from './cacheBindings.ts'
 import { harmonicsShader } from '../../../../../sdk-core/src/scene/core/irradianceBasis.ts'
 import {
@@ -12,8 +12,8 @@ import {
   CACHE_PDF_WORDS,
   CACHE_TILE_SIDE,
   RADIANCE_CACHE_PARAMS,
-} from './cacheLayout.ts'
-import { CACHE_WORDS_WGSL } from './cacheWordsWgsl.ts'
+} from '../../../lighting/bounce/cache/cacheLayout.ts'
+import { CACHE_WORDS_WGSL } from '../../../lighting/bounce/cache/cacheWordsWgsl.ts'
 
 /** The list of the trace tiles at `binding`, as a kernel appends to it or reads it: an entry the queued probe, the tile's level and its
  *  coordinates. */

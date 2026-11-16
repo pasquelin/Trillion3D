@@ -9,17 +9,17 @@ import {
   lightTexelType,
   type LightAtlasFormat,
 } from '../../../gpu/core/lightAtlasFormat.ts'
-import { bounceBindingsWgsl } from '../gridWgsl.ts'
-import { QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
+import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
+import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
 import { CACHE_FIXUP_BINDINGS as B } from './cacheBindings.ts'
 import {
   CACHE_TILE_SIDE,
   RADIANCE_CACHE_FLAGS,
   RADIANCE_CACHE_PARAMS,
   radianceCacheFormats,
-} from './cacheLayout.ts'
-import { rawDeps, rawLightOf, rawWordOf } from './cacheRawWgsl.ts'
-import { CACHE_WORDS_WGSL } from './cacheWordsWgsl.ts'
+} from '../../../lighting/bounce/cache/cacheLayout.ts'
+import { rawDeps, rawLightOf, rawWordOf } from '../../../lighting/bounce/cache/cacheRawWgsl.ts'
+import { CACHE_WORDS_WGSL } from '../../../lighting/bounce/cache/cacheWordsWgsl.ts'
 
 const fixupDeclarations = (format: LightAtlasFormat) => {
   const F = radianceCacheFormats(format)

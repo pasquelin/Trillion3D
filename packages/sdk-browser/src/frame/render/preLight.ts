@@ -3,7 +3,7 @@ import { encodeHeldVsmProjection } from '../../lighting/shadows/vsm/frame/vsmPro
 import { encodeDepthPyramid, stageReflections } from '../../lighting/reflections/frame.ts'
 import { reflectionsCode } from '../../modules/reflections/engine.ts'
 import { drawHeldVolumeMarks } from '../../blend/radianceMark.ts'
-import { flushRadianceCache } from '../../lighting/bounce/cache/cacheFrame.ts'
+import { flushRadianceCache } from '../../modules/bounce/cache/cacheFrame.ts'
 import { encodeFieldPixels } from '../../modules/bounce/irradianceField/cache.ts'
 import { indirectSourceOf } from '../../lighting/bounce/screen/cast.ts'
 import {
