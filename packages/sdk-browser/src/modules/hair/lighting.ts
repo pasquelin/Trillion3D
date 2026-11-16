@@ -79,7 +79,11 @@ const SLOT_STEP = 4
 /** The shadow masks of a frame whose strands have none. */
 const NO_MASKS = { suns: undefined, locals: undefined }
 const velocityRun = new ComputeRun()
-const PASS = `${HAIR_STRANDS_PASS_PREFIX}light transmittance`
+/** What the temporal pass's velocity reads of the strands, written in place by each image that composes them. */
+const velocityInputs = frameRecord({ type: 'closest', coverageThreshold: 0, threshold: 0 } as {
+  -readonly [K in keyof HairVelocityInputs]: HairVelocityInputs[K]
+})
+const PASS =`${HAIR_STRANDS_PASS_PREFIX}light transmittance`
 const PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: PASS }
 
 /** The masks of one batch of lights, one after the other (`stride` words a light), the slot of each light by its rank, the
@@ -482,58 +486,83 @@ function hairLightingReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const sky = hairSkyPipeline(device, lit.skyLayout, lit.cubed, lit.label)
   const compose = hairComposePipeline(device, fog.layout, fog.localFog)
   if (!chainReady(light.first, light.next, sky, compose)) return undefined
-  return {
-    view,
-    program,
-    light,
-    sky,
-    nodes: record.nodes,
-    sampled,
-    scene: gpu.hdrView,
-    environment: view.environment,
-    lut: view.lut,
-  }
+  const ready = readyRecord
+  ready.view = view
+  ready.program = program
+  ready.light = light
+  ready.sky = sky
+  ready.nodes = record.nodes
+  ready.sampled = sampled
+  ready.scene = gpu.hdrView
+  ready.environment = view.environment
+  ready.lut = view.lut
+  return ready
 }
+
+/** What the light of the strands needs, written in place by each image that lights them (`hairLightingReady`). */
+interface LightingReady {
+  view: HairViewGpu
+  program: NonNullable<NonNullable<WebgpuPagesRuntime['gpu']['deferred']>['litProgram']>
+  light: ReturnType<typeof hairLightPipeline>
+  sky: ReturnType<typeof hairSkyPipeline>
+  nodes: HairNodes
+  sampled: boolean
+  scene: GPUTextureView
+  environment: HairEnvironment
+  lut: NonNullable<HairViewGpu['lut']>
+}
+const readyRecord = frameRecord({ sampled: false } as LightingReady)
+
+/** The batches' record, written in place by each image that lights the strands (`batchFrameOf`). */
+const batchRecord = frameRecord({ draws: undefined } as {
+  -readonly [K in keyof BatchFrame]: BatchFrame[K]
+})
 
 /** What the batches of the strands' light share: the pipelines of the masks, the light's group and the image's resources; none while the light's group is not made. The sampled lights' draws are set after the environment is encoded. */
 function batchFrameOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
-  ready: NonNullable<ReturnType<typeof hairLightingReady>>,
+  ready: LightingReady,
   set: HairLighting,
   traced: readonly Tracing[],
   { stride, side }: LightingSizes,
   voxelized: boolean,
 ): BatchFrame | undefined {
-  const { view, program, light, nodes, scene, environment, lut } = ready
+  const { view, program } = ready
   const { inputs } = view
   const vsmMasks = rt.lights.vsm && shadowsCode()?.vsmHairMasks(rt.lights.vsm.res)
   const lightGroup = program.hairGroup(vsmMasks ?? NO_MASKS)
   if (!lightGroup) return undefined
-  return {
-    rt,
-    device,
-    encoder,
-    view,
-    set,
-    traced,
-    nodes,
-    stride,
-    side,
-    inputs,
-    draws: undefined,
-    lutView: lut.view,
-    noise: noiseViewOn(device),
-    phase: lightingPhase(rt),
-    voxelPipeline: voxelized ? voxelTransmittancePipeline(device, inputs.voxel!) : undefined,
-    deepPipeline: view.deepShadows ? deepShadowPipelines(device)?.mask : undefined,
-    lightGroup,
-    light,
-    environment,
-    scene,
-  }
+  const frame = batchRecord
+  frame.rt = rt
+  frame.device = device
+  frame.encoder = encoder
+  frame.view = view
+  frame.set = set
+  frame.traced = traced
+  frame.nodes = ready.nodes
+  frame.stride = stride
+  frame.side = side
+  frame.inputs = inputs
+  frame.draws = undefined
+  frame.lutView = ready.lut.view
+  frame.noise = noiseViewOn(device)
+  frame.phase = lightingPhase(rt)
+  frame.voxelPipeline = voxelized ? voxelTransmittancePipeline(device, inputs.voxel!) : undefined
+  frame.deepPipeline = view.deepShadows ? deepShadowPipelines(device)?.mask : undefined
+  frame.lightGroup = lightGroup
+  frame.light = ready.light
+  frame.environment = ready.environment
+  frame.scene = ready.scene
+  return frame
 }
+
+/** The volume and the table the sampled lighting reads the strands' samples by, written in place by each image
+ *  (`encodeSampledDraws`). */
+type SampledHairArgs = Parameters<typeof encodeHairSamples>
+const sampledVolume = frameRecord({} as NonNullable<SampledHairArgs[6]>)
+const sampledTable = frameRecord({ components: 0 } as SampledHairArgs[7])
 
 /** The lights of the strands' samples drawn by the sampled lighting, where its passes are compiled. */
 function encodeSampledDraws(
@@ -546,6 +575,13 @@ function encodeSampledDraws(
   voxelized: boolean,
 ) {
   if (!sampled) return undefined
+  if (voxelized) {
+    sampledVolume.set = view.voxel.set!
+    sampledVolume.settings = inputs.voxel!
+  }
+  sampledTable.lut = lutView
+  sampledTable.sampler = hairLutSampler(device)
+  sampledTable.components = inputs.components ?? 0
   return encodeHairSamples(
     rt,
     device,
@@ -553,8 +589,8 @@ function encodeSampledDraws(
     nodes,
     view.viewBlock.buffer,
     cam.eye,
-    voxelized ? { set: view.voxel.set!, settings: inputs.voxel! } : undefined,
-    { lut: lutView, sampler: hairLutSampler(device), components: inputs.components ?? 0 },
+    voxelized ? sampledVolume : undefined,
+    sampledTable,
   )
 }
 
@@ -644,15 +680,17 @@ export function composeHairStrands(
   const velocity = gpu.velocity?.measured && !forward ? gpu.velocity : undefined
   if (velocity) {
     const steps = velocityRun.begin(encoder)
-    const strands: HairVelocityInputs = {
-      type: readHairStrandsSetting(rt, 'hairVelocityType'),
-      coverageThreshold: readHairStrandsSetting(rt, 'hairVisibilityWriteVelocityCoverageThreshold'),
-      threshold: readHairStrandsSetting(rt, 'hairVelocityThreshold'),
-      depth: targets.hairOnlyDepthView,
-      coverageMap: targets.coverageView,
-      nodeIndex: targets.nodeIndexView,
-      nodes: nodes.nodeData,
-    }
+    const strands = velocityInputs
+    strands.type = readHairStrandsSetting(rt, 'hairVelocityType')
+    strands.coverageThreshold = readHairStrandsSetting(
+      rt,
+      'hairVisibilityWriteVelocityCoverageThreshold',
+    )
+    strands.threshold = readHairStrandsSetting(rt, 'hairVelocityThreshold')
+    strands.depth = targets.hairOnlyDepthView
+    strands.coverageMap = targets.coverageView
+    strands.nodeIndex = targets.nodeIndexView
+    strands.nodes = nodes.nodeData
     velocity.encodeHair(steps, strands)
     steps.end()
   }
