@@ -26,7 +26,7 @@ test('a label constant leads to the file that begins the pass, its function and 
 // The one-pass shadow projection: its label a constant built on the engine's prefix, begun by a compute run through a
 // descriptor; a layout of the per-light path's mentions the label's last part in the same folder, and is no encoder.
 const BUILT: [string, string][] = [
-  ['src/labels.ts', "export const PAGED_SHADOW_PASS_PREFIX = 'paged shadow map.'\n"],
+  ['src/labels.ts', "export const PAGED_SHADOW_PASS_PREFIX = 'pagedShadow.'\n"],
   [
     'src/pagedShadow/perLight.ts',
     "export function perLight(device) {\n  device.createBindGroupLayout({\n    label: 'pagedShadow.projection.perLight',\n  })\n}\n",
