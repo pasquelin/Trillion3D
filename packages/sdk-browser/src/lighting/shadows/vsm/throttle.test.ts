@@ -19,10 +19,10 @@ import { createVsmResources, vsmFrameParity, vsmFrameSetHeld } from './resources
 import {
   encodeVsmThrottle,
   keepVsmThrottle,
-  vsmThrottled,
   vsmThrottleState,
   type VsmThrottleState,
 } from './throttle.ts'
+import { vsmThrottled } from './throttleRules.ts'
 import { VSM_THROTTLE_PARAMS, vsmThrottleWords } from './throttleWgsl.ts'
 import { vsmFeedbackWords } from './render/renderParamsWgsl.ts'
 import { settings } from './throttle.fixture.ts'
