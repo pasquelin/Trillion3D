@@ -39,6 +39,7 @@ import type { EngineContext, Engine } from './engine/types.ts'
 import type { EngineFactory } from './engine/factory.ts'
 import type { ExplorerPageSources } from './pageSources.ts'
 import type { ExplorerSession } from './session.ts'
+import { moduleGatesOf } from './moduleGates.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { drawingSize } from '../gpu/core/drawingSize.ts'
 import { checkFixedTimeStep } from './interactiveOptions.ts'
@@ -111,39 +112,6 @@ async function sessionLights(
   }
 }
 
-/** The words of the world's modules on its images its session reads live — the effects', each
- *  module's behind a row of the pass slots, the deformation's and the atlases' —, handed by the
- *  world by reference (`heldSwitches`' `slotGates`): none where no world opened the session. */
-const moduleGates = (options: ExplorerSession['options']) => ({
-  effectsGate: options.effectsGate,
-  pathTracingGate: options.pathTracingGate,
-  volumesGate: options.volumesGate,
-  decalsGate: options.decalsGate,
-  subsurfaceGate: options.subsurfaceGate,
-  deformationGate: options.deformationGate,
-  sampledLightsGate: options.sampledLightsGate,
-  waterGate: options.waterGate,
-  ambientOcclusionGate: options.ambientOcclusionGate,
-  hairGate: options.hairGate,
-  fogGate: options.fogGate,
-  translucencyVolumeGate: options.translucencyVolumeGate,
-  reflectionCapturesGate: options.reflectionCapturesGate,
-  planarReflectionsGate: options.planarReflectionsGate,
-  lightProfilesGate: options.lightProfilesGate,
-  lightFunctionsGate: options.lightFunctionsGate,
-  rectLightPicturesGate: options.rectLightPicturesGate,
-  autoExposureGate: options.autoExposureGate,
-  displacementGate: options.displacementGate,
-  virtualTexturesGate: options.virtualTexturesGate,
-  bakedLightGate: options.bakedLightGate,
-  instrumentsGate: options.instrumentsGate,
-  sortedTranslucencyGate: options.sortedTranslucencyGate,
-  reflectionsGate: options.reflectionsGate,
-  bounceGate: options.bounceGate,
-  shadowsGate: options.shadowsGate,
-  skyGate: options.skyGate,
-})
-
 /** What the session's options hand the engine as they are. */
 function optionContext(session: ExplorerSession) {
   const { options, diagnosticChannel } = session
@@ -166,8 +134,8 @@ function optionContext(session: ExplorerSession) {
     renderScale: options.renderScale,
     maxFrameRate: options.maxFrameRate,
     effects: options.effects,
-    // The modules' words on the world's images, each read live by the frame (`moduleGates`).
-    ...moduleGates(session.options),
+    // The modules' words on the world's images, each read live by the frame (`moduleGatesOf`).
+    ...moduleGatesOf(options),
     geometryPoolBytes: options.geometryPoolBytes,
     // The settings declared by rule (`SETTING_FAMILIES`), each refused at the opening when of
     // another kind or out of range, as the world refuses them.
