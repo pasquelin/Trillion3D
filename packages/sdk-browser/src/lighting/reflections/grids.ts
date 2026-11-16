@@ -1,5 +1,5 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
+import { madeBytesOf, madeTextureBytes, texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { REFLECTION_SIDE } from './constants.ts'
 import { LIT_BOUNCE_VECS } from '../rays/hit/constants.ts'
 import { createList, resetList } from '../../gpu/dispatch/list.ts'
@@ -210,13 +210,17 @@ function createLitState(
     }),
   }
 }
+/** The buffers and the texture of a hit lighting's state. */
+const litResources = (state: ReturnType<typeof createLitState>) => [
+  state.params,
+  state.list,
+  state.sorted,
+  state.args,
+  state.radiance,
+  state.materials,
+]
 const destroyLitState = (state: ReturnType<typeof createLitState>) => {
-  state.params.destroy()
-  state.list.destroy()
-  state.sorted.destroy()
-  state.args.destroy()
-  state.radiance.destroy()
-  state.materials.destroy()
+  for (const resource of litResources(state)) resource.destroy()
 }
 
 /** What an image asks of the hit lighting's state (`HitKeeping.keepLit`): the grid the image uses and its paths' vertices. */
@@ -307,8 +311,15 @@ class HitKeeping {
   private retireLit() {
     if (!this.litState) return
     const old = this.litState.state
-    retire(this.device, { destroy: () => destroyLitState(old) })
+    // Each retired with its bytes: the image being encoded may still name it.
+    for (const resource of litResources(old)) retire(this.device, resource)
     this.litState = undefined
+  }
+
+  /** The bytes its hits' buffer and its hit lighting's state hold. */
+  get bytes() {
+    const lit = this.litState ? madeBytesOf(litResources(this.litState.state)) : 0
+    return (this.hitBuffer?.buffer.size ?? 0) + lit
   }
 
   destroy() {
@@ -394,6 +405,12 @@ export function createReflectionGrids(
         emptyOver = resolved
       }
       return empty
+    },
+    /** The bytes its textures, lists, empty marks and kept hits hold: what a retire of the grids
+     *  whole declares to the ledger (`retire`), which counts none of a resource it did not make. */
+    get retiredBytes() {
+      const listed = madeBytesOf(Object.values(lists))
+      return madeBytesOf(textures) + listed + madeTextureBytes(empty.texture) + keeping.bytes
     },
     destroy() {
       for (const texture of textures) texture.destroy()
