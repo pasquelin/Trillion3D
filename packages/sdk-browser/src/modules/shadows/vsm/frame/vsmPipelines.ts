@@ -16,7 +16,7 @@ import { vsmSunLevels, type VsmMapSettings } from '../../../../lighting/shadows/
 import { vsmCountersOn } from './engineVsm.ts'
 import { vsmSunOccluders } from '../../../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
 import { vsmCastPipes } from '../invalidation/castStale.ts'
-import { vsmMarkingPipes } from '../markingPass.ts'
+import { viewMarking, vsmMarkingPipes } from '../markingPass.ts'
 import { vsmPageManagementPipes } from '../pageManagementPass.ts'
 import { vsmOcclusionPipes } from '../occlusion/occlusionPass.ts'
 import {
@@ -36,7 +36,7 @@ import {
 } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { voxelsPresent } from '../../../../visibility/passes/slotWalk.ts'
 import { chainReady, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
-import { marksWater, viewMarkingOf } from './vsmFrontLayer.ts'
+import { marksWater, type VsmViewMarking } from './vsmFrontLayer.ts'
 import { vsmProjectionStages } from '../projection/projectionPipelines.ts'
 import { onePassMaskFormat } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
@@ -102,9 +102,12 @@ function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: 
   if (!pageLayout) return []
   const { shadows } = planMapSettings(rt)
   const maskFormat = onePassMaskFormat(shadows.shadowOnePassProjectionMaxLightsPerPixel)
+  const marking = viewMarking(shadows)
   return [
-    ...framePipelines(rt, device, layout, pageLayout, false).map(compileOf),
-    ...(vsmThrottled(shadows) ? throttledPipelines(rt, device, layout).map(compileOf) : []),
+    ...framePipelines(rt, device, layout, pageLayout, false, marking).map(compileOf),
+    ...(vsmThrottled(shadows)
+      ? throttledPipelines(rt, device, layout, marking).map(compileOf)
+      : []),
     ...vsmProjectionStages(device, layout, maskFormat).map(compileOf),
     ...(shadows.shadowDenoise
       ? prepareDenoise(device, [
@@ -119,23 +122,29 @@ function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: 
   ].filter((compile): compile is Promise<undefined> => compile !== undefined)
 }
 
-/** The programs of the marking the image can run: with the translucent front layer's marks or not,
- *  with the water's or not (`waters`, the pixels' marking alone), and whether it is from the froxels. */
-function markingVariants(rt: WebgpuPagesRuntime) {
-  const froxels = viewMarkingOf(rt) === 'froxels'
+/** The programs of the marking `marking` the image can run: with the translucent front layer's marks
+ *  or not, with the water's or not (`waters`, the pixels' marking alone), and whether it is from the
+ *  froxels. */
+function markingVariants(rt: WebgpuPagesRuntime, marking: VsmViewMarking) {
+  const froxels = marking === 'froxels'
   return {
     fronts: tracesTranslucent(rt) ? [false, true] : [false],
-    waters: marksWater(rt) && !froxels ? [false, true] : [false],
+    waters: marksWater(rt, marking) && !froxels ? [false, true] : [false],
     froxels,
   }
 }
 
 /** The programs of a frame the compute throttle runs beside the plain ones: the marking that reads
  *  each map's own bias, the cull that counts the clusters per map, and the two kernels. */
-function throttledPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
+function throttledPipelines(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: VsmLayout,
+  viewMarks: VsmViewMarking,
+) {
   const marking = vsmMarkingPipes(device, layout),
     culls = vsmRenderCullPipes(device, layout, true)
-  const { fronts, froxels, waters } = markingVariants(rt)
+  const { fronts, froxels, waters } = markingVariants(rt, viewMarks)
   return [
     ...fronts.flatMap((front) => waters.map((water) => marking.pixels(front, water, true))),
     ...(froxels ? [marking.froxelMark(true)] : []),
@@ -164,9 +173,10 @@ export function throttleOn(
 ) {
   if (!vsmThrottled(maps.shadows) && !vsmCountsClusters(rt, maps.shadows)) return false
   // Compared in place: a frame whose programs stand as found makes no record.
+  const marking = viewMarking(maps.shadows)
   const translucent = tracesTranslucent(rt),
-    froxels = viewMarkingOf(rt) === 'froxels',
-    water = marksWater(rt)
+    froxels = marking === 'froxels',
+    water = marksWater(rt, marking)
   const known = throttleReadyFor.get(layout)
   if (
     known &&
@@ -175,26 +185,28 @@ export function throttleOn(
     known.water === water
   )
     return true
-  if (!chainReady(...throttledPipelines(rt, device, layout))) return false
+  if (!chainReady(...throttledPipelines(rt, device, layout, marking))) return false
   throttleReadyFor.set(layout, { translucent, froxels, water })
   return true
 }
 
-/** The pipelines of the frame's passes over `layout`: every compute pipe of the marking, the page
- *  management, the descent, the cull, the bin, the software raster and the stale, the raster's
- *  one-sided and two-sided tiers — made from the start, so a first double-sided material waits for
- *  no compile — and the voxel rows' where the session holds voxel bricks (`voxels`). */
+/** The pipelines of the frame's passes over `layout`: every compute pipe of the marking (the view's
+ *  `viewMarks`), the page management, the descent, the cull, the bin, the software raster and the
+ *  stale, the raster's one-sided and two-sided tiers — made from the start, so a first double-sided
+ *  material waits for no compile — and the voxel rows' where the session holds voxel bricks
+ *  (`voxels`). */
 function framePipelines(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   layout: VsmLayout,
   pageLayout: GPUBindGroupLayout,
   voxels: boolean,
+  viewMarks: VsmViewMarking,
 ) {
   const marking = vsmMarkingPipes(device, layout),
     render = vsmRenderComputePipes(device, layout)
   const casts = vsmCastPipes(device, layout)
-  const { fronts, froxels, waters } = markingVariants(rt)
+  const { fronts, froxels, waters } = markingVariants(rt, viewMarks)
   const raster = vsmRasterPipe(device, layout, pageLayout, rt.vis.rasters)
   const pipes = [
     casts.args,
@@ -234,7 +246,7 @@ function framePipelines(
     // The froxels' marking, where the setting takes it, with the build over the water's surface where
     // the scene has water drawn.
     ...(froxels ? [marking.froxelBuild(), marking.froxelArgs(), marking.froxelMark()] : []),
-    ...(froxels && marksWater(rt) ? [marking.froxelBuild(true)] : []),
+    ...(froxels && marksWater(rt, viewMarks) ? [marking.froxelBuild(true)] : []),
   ]
   const stages: (PreparedPipeline<unknown> | undefined)[] = [
     ...pipes.map((pipe) => pipe?.prepared),
@@ -287,9 +299,10 @@ export function framePipelinesCompiled(
   const twoSided = rt.vis.materialTable.twoSided,
     voxels = voxelsPresent(rt),
     rasters = rt.vis.rasters,
+    marking = viewMarking(shadows),
     translucent = tracesTranslucent(rt),
-    froxels = viewMarkingOf(rt) === 'froxels',
-    water = marksWater(rt),
+    froxels = marking === 'froxels',
+    water = marksWater(rt, marking),
     counters = vsmCountersOn(device),
     maskFormat = onePassMaskFormat(shadows.shadowOnePassProjectionMaxLightsPerPixel)
   const known = compiledFor.get(layout)
@@ -306,7 +319,7 @@ export function framePipelinesCompiled(
     known.tiers.twoSided = twoSided
     return known.tiers
   }
-  const stages = layoutStages(rt, device, layout, pageLayout, voxels, maskFormat)
+  const stages = layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat)
   let ready = true
   for (const stage of stages)
     ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
@@ -325,17 +338,19 @@ export function framePipelinesCompiled(
 }
 
 /** Every pipeline a frame over `layout` waits for or swaps in (`framePipelinesCompiled`): its passes'
- *  (`framePipelines`) and those it binds after its plan (`setStages`), its projection's of `maskFormat`. */
+ *  (`framePipelines`, the marking `marking`'s) and those it binds after its plan (`setStages`), its
+ *  projection's of `maskFormat`. */
 function layoutStages(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   layout: VsmLayout,
   pageLayout: GPUBindGroupLayout,
   voxels: boolean,
+  marking: VsmViewMarking,
   maskFormat: MaskFormat,
 ) {
   return [
-    ...framePipelines(rt, device, layout, pageLayout, voxels),
+    ...framePipelines(rt, device, layout, pageLayout, voxels, marking),
     ...setStages(rt, device, layout, pageLayout, voxels, maskFormat),
   ]
 }
@@ -348,10 +363,11 @@ function layoutStages(
 export function layoutCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
   const pageLayout = rt.lights.pageLayout
   if (!pageLayout) return undefined
-  const maskFormat = onePassMaskFormat(
-    planMapSettings(rt).shadows.shadowOnePassProjectionMaxLightsPerPixel,
-  )
-  const stages = layoutStages(rt, device, layout, pageLayout, voxelsPresent(rt), maskFormat)
+  const { shadows } = planMapSettings(rt)
+  const maskFormat = onePassMaskFormat(shadows.shadowOnePassProjectionMaxLightsPerPixel)
+  const marking = viewMarking(shadows)
+  const voxels = voxelsPresent(rt)
+  const stages = layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat)
   if (stages.every((stage) => stage.ready)) return undefined
   return stages.map((stage) => stage.prepare())
 }
