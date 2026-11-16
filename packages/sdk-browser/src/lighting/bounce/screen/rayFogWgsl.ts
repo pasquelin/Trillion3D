@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { reflectionFogWgsl } from '../../reflections/rayLightWgsl.ts'
-import type { RayFogBindings } from '../../reflections/rayFog.ts'
+import type { RayFogBindings } from '../../rays/view/rayFog.ts'
 
 /**
  * THE HEIGHT FOG LAID OVER THE LIGHT OF A RAY (`spRayFogged`), in the stage that writes the light, before it is quantized once: the fog the reflections lay over

@@ -5,7 +5,7 @@ import { loadOnlyTarget } from '../../gpu/core/loadOnlyTarget.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { FRONT_PACK_WGSL } from './frontPackWgsl.ts'
 import { FRONT_TRACED_FORMAT } from './frontLayer.ts'
-import { reflectionFrontTracedWgsl } from './viewLayout.ts'
+import { reflectionFrontTracedWgsl } from '../rays/view/viewLayout.ts'
 import { translucentReflectionWgsl } from './translucentWgsl.ts'
 import { reflectionEnvironmentLobesWgsl, reflectionWeighWgsl } from './weight.ts'
 

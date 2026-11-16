@@ -20,7 +20,7 @@ import { VIEW_RAY_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { surfaceHitBindingsFrom, surfaceHitWgsl, type SurfaceHitBindings } from '../hitWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
 import { heightFogOverWgsl } from '../../reflections/rayLightWgsl.ts'
-import type { RayFogBindings } from '../../reflections/rayFog.ts'
+import type { RayFogBindings } from '../../rays/view/rayFog.ts'
 import { linearToSrgb } from '../../../../../math/src/wgsl/color.ts'
 import {
   isLayerMode,

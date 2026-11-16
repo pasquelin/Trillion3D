@@ -20,7 +20,7 @@ import {
   REFLECTION_GROUP,
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
-} from '../../lighting/reflections/viewLayout.ts'
+} from '../../lighting/rays/view/viewLayout.ts'
 import { hairScatteringWgsl, HAIR_COMPONENT } from '../../lighting/direct/hairBsdfWgsl.ts'
 import { HAIR_SAMPLE_WGSL } from './sampleWgsl.ts'
 import { VOXEL_COMMON_WGSL } from './voxelWgsl.ts'

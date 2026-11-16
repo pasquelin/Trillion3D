@@ -15,7 +15,7 @@ import {
   REFLECTION_LINEAR_DEPTH_WGSL,
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
-} from '../../reflections/viewLayout.ts'
+} from '../../rays/view/viewLayout.ts'
 
 /** The most lights (suns, or local lights) one run gives a self shadow: a layer each of the grid. */
 export const SELF_SHADOW_MAX_LIGHTS = 8

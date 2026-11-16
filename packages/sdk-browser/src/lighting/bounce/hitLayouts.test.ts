@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { limitOf, stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { reflectionSceneLayout } from '../reflections/reflectionPipelines.ts'
-import { REFLECTION_GROUP } from '../reflections/viewLayout.ts'
+import { REFLECTION_GROUP } from '../rays/view/viewLayout.ts'
 import { reachedBindings } from './reachedBindings.fixture.ts'
 import { cacheTracedProgramOf, cacheTraceProgramOf } from './cache/cacheTraceWgsl.ts'
 import {

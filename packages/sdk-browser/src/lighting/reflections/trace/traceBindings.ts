@@ -31,7 +31,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { REFLECTION_SIDE } from '../constants.ts'
 import { lightFunctionLayoutEntry } from '../../lightFunction/bindings.ts'
 import { lightProfileLayoutEntries } from '../../lightProfile/profileBindings.ts'
-import { rayFogLayoutEntries, type RayFogBindings } from '../rayFog.ts'
+import { rayFogLayoutEntries, type RayFogBindings } from '../../rays/view/rayFog.ts'
 import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
 

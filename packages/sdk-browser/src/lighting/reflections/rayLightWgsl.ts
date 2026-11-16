@@ -13,7 +13,7 @@ import {
   REFLECTION_DEPTH_BINDING,
   REFLECTION_LINEAR_DEPTH_WGSL,
   reflectionBindingsWgsl,
-} from './viewLayout.ts'
+} from '../rays/view/viewLayout.ts'
 import { hizDepthWgsl } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { reflectionPastWgsl } from './past.ts'
 import { SKY_DIFFUSE_READ_WGSL } from '../atmosphere/skyReadWgsl.ts'
