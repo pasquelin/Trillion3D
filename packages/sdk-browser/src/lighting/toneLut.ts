@@ -158,6 +158,28 @@ type BakedState = ReturnType<typeof bakedState>
 function tableKeeper(device: GPUDevice, own: () => TableParts) {
   const format = toneTableFormat(device.features)
   let table: Table | undefined, why: string | undefined
+  /** The table made at `size` in place of the one held: a function of its own, the closures over
+   *  the side made only by the ask that makes a table, where the ask that found it made their scope
+   *  at each image. */
+  function remade(size: number) {
+    const held = table && {
+      bytes: cubeBytes(format, table.size),
+      dispose: () => retire(device, table!.texture),
+    }
+    const side = Math.min(size, sideHolding(format, ledgerRoom(device) + (held?.bytes ?? 0)))
+    const admitted = ledgerAdmitted(device, {
+      held,
+      asked: cubeBytes(format, side),
+      what: 'the tone table',
+      make: () => makeTable(device, own(), side, format),
+    })
+    why =
+      admitted.why ??
+      (side < size
+        ? `the memory budget leaves room for ${side} texels a side of the tone table, not ${size}`
+        : undefined)
+    return (table = admitted.value ?? makeTable(device, own(), LEAST_SIZE, format))
+  }
   return joined({
     format,
     get table() {
@@ -167,24 +189,7 @@ function tableKeeper(device: GPUDevice, own: () => TableParts) {
       return why
     },
     of(size: number) {
-      if (table?.size === size) return table
-      const held = table && {
-        bytes: cubeBytes(format, table.size),
-        dispose: () => retire(device, table!.texture),
-      }
-      const side = Math.min(size, sideHolding(format, ledgerRoom(device) + (held?.bytes ?? 0)))
-      const admitted = ledgerAdmitted(device, {
-        held,
-        asked: cubeBytes(format, side),
-        what: 'the tone table',
-        make: () => makeTable(device, own(), side, format),
-      })
-      why =
-        admitted.why ??
-        (side < size
-          ? `the memory budget leaves room for ${side} texels a side of the tone table, not ${size}`
-          : undefined)
-      return (table = admitted.value ?? makeTable(device, own(), LEAST_SIZE, format))
+      return table?.size === size ? table : remade(size)
     },
   })
 }
