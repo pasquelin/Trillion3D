@@ -1,24 +1,33 @@
-// Each
+// The keys a sequence's channels hold, as a page writes them: a curve's keys
+// and their tangent data, its bool and byte channels' keys, and the names their modes take. Each
 // list of names is the table the channels compile from (`curveChannel.ts`, `stepChannel.ts`) and
 // the schema the editor reads (`../../llm/sequenceSchema.ts`) publishes: one list, never two.
 import { EngineError } from '../../contracts/cache.ts'
 
+/** How a key goes on to the next: a straight line, the key held, or a cubic curve its tangents
+ *  shape — by their rank. */
 export const KEY_INTERPOLATIONS = ['linear', 'constant', 'cubic'] as const
 /** A key's interpolation (`KEY_INTERPOLATIONS`). */
 export type KeyInterpolation = (typeof KEY_INTERPOLATIONS)[number]
 
-/**
- * A linear key's tangents are its slopes. */
+/** How a cubic key's tangents are set: from its neighbours, flattened with no overshoot
+ *  (`'auto'`, the default), given, the two equal (`'user'`), given apart
+ *  (`'break'`), or from its neighbours' own handles (`'smartAuto'`).
+ *  A linear key's tangents are its slopes. */
 export const KEY_TANGENT_MODES = ['auto', 'user', 'break', 'smartAuto'] as const
 /** A key's tangent mode (`KEY_TANGENT_MODES`). */
 export type KeyTangentMode = (typeof KEY_TANGENT_MODES)[number]
 
-/**
- *  A tangent with none is a third of the segment. */
+/** Which of a key's tangents carry a weight of their own, the length of their handle: none, the
+ *  arriving one, the leaving one, or both — by rank, its bit
+ *  1 the arriving tangent and bit 2 the leaving one. A tangent with none is a third of the segment. */
 export const KEY_WEIGHT_MODES = ['none', 'arrive', 'leave', 'both'] as const
 /** A key's weight mode (`KEY_WEIGHT_MODES`). */
 export type KeyWeightMode = (typeof KEY_WEIGHT_MODES)[number]
 
+/** What a channel gives before its first key and after its last: its keys again, again shifted by
+ *  their rise each lap, again mirrored every other lap, the line through its end, its end held, or
+ *  nothing — by rank. */
 export const EXTRAPOLATIONS = [
   'cycle',
   'cycleWithOffset',
@@ -30,12 +39,16 @@ export const EXTRAPOLATIONS = [
 /** A channel's extrapolation (`EXTRAPOLATIONS`). */
 export type Extrapolation = (typeof EXTRAPOLATIONS)[number]
 
+/** One key of a curve: a number at a time, and how the curve leaves it — its time in seconds and
+ *  its tangents in units per second. */
 export interface CurveKey {
   /** When, in seconds of the sequence. */
   time: number
   /** The value there. */
   value: number
+  /** How the curve goes from here to the next key; `'cubic'` by default. */
   interpolation?: KeyInterpolation
+  /** How a cubic key's tangents are set; `'auto'` by default. */
   tangentMode?: KeyTangentMode
   /** The slope arriving at the key, in units per second; 0 by default. An auto key's is computed. */
   arriveTangent?: number
@@ -49,10 +62,13 @@ export interface CurveKey {
   leaveWeight?: number
 }
 
+/** A channel of numbers: keys, and what it gives outside them. */
 export interface CurveSpec {
   /** Its keys, in any order: they are sorted by time, two at one time kept in their order. */
   keys: readonly CurveKey[]
+  /** Before the first key; `'constant'` by default. */
   preInfinity?: Extrapolation
+  /** After the last key; `'constant'` by default. */
   postInfinity?: Extrapolation
   /** The value of a channel with no key; omitted, such a channel writes nothing. */
   defaultValue?: number
@@ -66,6 +82,9 @@ export interface StepKey<T> {
   value: T
 }
 
+/** A channel of steps — a boolean (`visible`, `castShadow`) or one value of a list (an enum) —,
+ * held from key to key. A cycle
+ *  with offset cycles; a linear extrapolation holds the end. */
 export interface StepSpec<T> {
   /** Its keys, in any order: they are sorted by time, two at one time kept in their order. */
   keys: readonly StepKey<T>[]

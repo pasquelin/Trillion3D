@@ -1,3 +1,6 @@
+// What a page writes to make a sequence, and what it plays it by: its
+// range, settings and tracks (properties, transforms, colours, steps, events, sound, animation,
+// camera cuts, particles) and its player; types alone, played by the cinematics family.
 import type { Clip } from '../animation/clip.ts'
 import type { ParticlesTrack } from './particlesTrack.ts'
 import type { Camera } from '../camera/camera.ts'
@@ -5,7 +8,7 @@ import type { Object3D } from '../object/object3d.ts'
 import type { CurveSpec, StepSpec } from './keys.ts'
 
 /** What a track leaves once its sequence stops or ends: the values its last frame wrote,
- *  or those it found before it first wrote.
+ *  (`'keep'`), or those it found before it first wrote (`'restore'`, the default).
  *  A sequence paused at its end keeps both. */
 export type Completion = 'keep' | 'restore'
 
@@ -72,6 +75,7 @@ export interface TransformTrack {
   target: Object3D
   /** Its position, in its parent's frame. */
   position?: AxisCurves
+  /** Its rotation's three angles, in degrees, in the node's Euler order. */
   rotation?: AxisCurves
   /** Its scale. */
   scale?: AxisCurves
@@ -103,7 +107,9 @@ export interface EventTrack {
   keys: readonly SequenceEventKey[]
   /** The events of a span. */
   repeaters?: readonly SequenceEventRepeater[]
+  /** Whether playing forwards tells them; true by default. */
   fireForwards?: boolean
+  /** Whether playing backwards tells them; true by default. */
   fireBackwards?: boolean
 }
 
@@ -181,7 +187,7 @@ export interface AnimationSection {
   /** Whether it starts again past the cut clip's end, else holds it; by default when the section
    *  lasts longer than the cut clip at its speed. */
   loop?: boolean
-  /** Seconds its weight rises over from its start; 0 by default. */
+  /** Seconds its weight rises over from its start, linearly; 0 by default. */
   easeIn?: number
   /** Seconds its weight falls over to its end; 0 by default. */ easeOut?: number
   /** Its weight curve, 1 where it gives none. */ weight?: CurveSpec
