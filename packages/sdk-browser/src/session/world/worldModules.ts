@@ -23,6 +23,7 @@ import { textureJournals } from '../../../../sdk-core/src/texture/writes.ts'
 import { startStats, type StatsHandle, type StatsSource } from '../../modules/stats/engine.ts'
 import { createWorldTerrains, type WorldTerrains } from '../../modules/terrain/engine.ts'
 import type { WorldAnimation } from '../../modules/animation/engine.ts'
+import { createCompilerLife } from '../../compiler/engine.ts'
 import { skyLights } from './skyLights.ts'
 
 /** The modules a world runs: every module of the engine (`ENGINE_MODULES`). */
@@ -114,6 +115,20 @@ export interface BenchmarkLife extends ModuleLife {
   stop(): void
 }
 
+/** What the compiler module starts and stops: the stop of the world's ragdoll fits under way
+ *  (`createCompilerLife`), which a fit's run reads as it starts. A world holds nothing else of the
+ *  compiler — its compiled module is the page's, kept once compiled, each run's workers its
+ *  call's. Declared here, beside the hooks that call it, as the physics' is. */
+export interface CompilerLife extends ModuleLife {
+  /** A stop made anew, which the world's fits from now on run under. */
+  start(): void
+  /** Refuses every fit of the world under way at once (`MODULE_OFF`), its run cancelled; nothing
+   *  while the world is being disposed, whose scene names no world from then on. */
+  stop(): void
+  /** The signal the world's fits run under now. */
+  signal(): AbortSignal
+}
+
 /** A slot module's word on a world's sessions, one for the world's life, held with its switches
  *  and handed by reference to every session it opens (`EngineContext`'s gates), so each reads it
  *  live: `drawn`, whether they draw what the module's row of the pass slots draws — written in
@@ -160,6 +175,7 @@ type Run =
   | BenchmarkLife
   | GuidesLife
   | SlotLife
+  | CompilerLife
   | undefined
 
 /** The lives the world's modules switch (`ModuleLife`), each under its module's name: every one is
@@ -186,6 +202,8 @@ type Lives = {
   subsurface: SlotLife | undefined
   /** The life of the world's sampled lighting (`SlotLife`), given with the world's modules. */
   sampledLights: SlotLife | undefined
+  /** The stop of the world's ragdoll fits (`CompilerLife`), made with the world's modules. */
+  compiler: CompilerLife
 }
 
 /** What a start needs of the world: the world the stats module watches, where its panel stands,
@@ -220,13 +238,13 @@ const STATS_HOOKS: ModuleHooks<Context, Run> = {
 }
 
 /** A life a module starts and stops, held in the context (`Lives`). */
-type StartedLife = PhysicsLife | ParticlesLife | AudioLife | SlotLife
+type StartedLife = PhysicsLife | ParticlesLife | AudioLife | SlotLife | CompilerLife
 
 /** The start and stop of a module that is a life the world holds in the context, read at the start:
  *  the only switch of the world's physics' life (`PhysicsLife`), bound before any word on the
  *  module is written, and of its particles', its listener's, its path tracer's, its volumes', its
  *  decals', its subsurface scattering's and its sampled lighting's lives (`ParticlesLife`,
- *  `AudioLife`, `SlotLife`),
+ *  `AudioLife`, `SlotLife`), and of the stop of its ragdoll fits (`CompilerLife`),
  *  given with the world's modules, before their first start. */
 const lifeHooks = (
   life:
@@ -237,7 +255,8 @@ const lifeHooks = (
     | 'volumes'
     | 'decals'
     | 'subsurface'
-    | 'sampledLights',
+    | 'sampledLights'
+    | 'compiler',
 ): ModuleHooks<Context, Run> => ({
   start({ lives }) {
     lives[life]?.start()
@@ -265,12 +284,6 @@ const BENCHMARK_HOOKS: ModuleHooks<Context, Run> = {
   start: ({ lives }) => lives.benchmark,
   stop: (run) => (run as BenchmarkLife | undefined)?.stop(),
 }
-
-/** The compiler module's start and stop: nothing made, nothing released — a world holds none of the
- *  compiler, its compiled module the page's and each run's workers its call's. Its word is read by
- *  the one call that names a world's object, a ragdoll's fit (`refuseFitOff`,
- *  `../../compiler/engine.ts`). */
-const COMPILER_HOOKS: ModuleHooks<Context, Run> = { start: () => undefined, stop() {} }
 
 /** The terrain module's start, update and stop: the world's terrains (`WorldTerrains`), built and
  *  released, its grass part grown and released alone as it is switched. */
@@ -501,8 +514,9 @@ interface ModulesHost {
 }
 
 /** What the modules of a world made with `host` start with: no world nor panel for the stats yet,
- *  no physics' life bound yet, the world's terrains, and the lives and the animation `host` gives. */
-const contextOf = (host: ModulesHost): Context => ({
+ *  no physics' life bound yet, the world's terrains, the stop of its ragdoll fits (`compiler`), and
+ *  the lives and the animation `host` gives. */
+const contextOf = (host: ModulesHost, compiler: CompilerLife): Context => ({
   world: undefined,
   panel: undefined,
   lives: {
@@ -517,6 +531,7 @@ const contextOf = (host: ModulesHost): Context => ({
     decals: host.decals,
     subsurface: host.subsurface,
     sampledLights: host.sampledLights,
+    compiler,
   },
   terrains: createWorldTerrains(),
   animation: host.animation,
@@ -539,7 +554,7 @@ const moduleHooks = (
   benchmark: BENCHMARK_HOOKS,
   guides: switchHooks('guides'),
   pathTracing: lifeHooks('pathTracing'),
-  compiler: COMPILER_HOOKS,
+  compiler: lifeHooks('compiler'),
   volumes: lifeHooks('volumes'),
   decals: lifeHooks('decals'),
   subsurface: lifeHooks('subsurface'),
@@ -556,7 +571,7 @@ const moduleHooks = (
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
  * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
  * theirs on the GPU, the benchmark no run, no worker nor code fetched, the guides nothing drawn,
- * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler nothing, a world holding none of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched, the sampled lighting nothing drawn, held nor fetched, its lights walked. A change is applied at once; one that starts, updates or stops a module the frame draws —
+ * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler no fit under way, a world holding nothing else of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched, the sampled lighting nothing drawn, held nor fetched, its lights walked. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none
  * else does: the physics' switch draws nothing, a word that changes nothing nothing. The modules
  * on by default (the terrain, the particles, the audio, the animation, the effects, the benchmark,
@@ -566,7 +581,10 @@ const moduleHooks = (
  */
 export function createWorldModules(host: ModulesHost) {
   let sky: SkyRun | undefined
-  const context = contextOf(host)
+  let disposed = false
+  // Its stop reads the module's state, once the manager is made.
+  const compiler = createCompilerLife(() => manager.state('compiler'), () => disposed)
+  const context = contextOf(host, compiler)
   const hearing = pictureHearing(host.pictured)
   const manager = createModuleManager<ModuleName, Context, Run>(
     ENGINE_MODULES,
@@ -608,8 +626,11 @@ export function createWorldModules(host: ModulesHost) {
     animation: host.animation?.runs,
     /** A session the world opened, told every life its modules switch (`ModuleLife.opened`). */
     opened: () => sessionOpened(context.lives),
+    /** The stop of the world's ragdoll fits under way (`CompilerLife`), which a fit runs under. */
+    compiler,
     /** Stops every running module; the world's animation counted no more. */
     dispose() {
+      disposed = true
       manager.dispose()
       host.animation?.dispose()
     },

@@ -1,8 +1,8 @@
 // The browser compiler is a module, on by default: a world that says nothing compiles and fits as
 // it always did, and holds none of it. Off, the one call that names a world's object — a ragdoll's
 // fit on a root under its scene — is refused by name before anything is fetched, and again once the
-// compiler's code has arrived; a root under no world's scene, or under one whose module runs, gets
-// the code, and `prepareInBrowser` and `listNodesInBrowser`, which name no world, are refused by
+// compiler's code has arrived; a root under no world's scene, or under one whose module runs, is
+// fitted, and `prepareInBrowser` and `listNodesInBrowser`, which name no world, are refused by
 // no world's switch.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
@@ -18,10 +18,14 @@ import { compilerWorld } from './kit.fixture.ts'
 /** A model's sources a fit or a compilation is handed: never read, the compiler stood in for. */
 const source = { files: new Map([['body.gltf', new Uint8Array(1)]]), main: 'body.gltf' }
 
+/** What the stand-in compiler's fit answers: no ragdoll. */
+const fitted = { ragdoll: null, files: new Map() }
+
 /** The compiler's code as a stand-in answers it, by the calls the page's wrappers make. */
 const code = {
   prepareInPage: async () => ({ compiled: true }),
   listNodesInPage: async () => ({ listed: true }),
+  fitRagdollInPage: async () => fitted,
 }
 
 /** The loads of the ragdolls' family and of the compiler's, counted, each loading as ever. */
@@ -85,13 +89,18 @@ test("switched off while the compiler's code arrives, a fit is refused once it h
   assert.equal(load.mock.callCount(), 1, 'asked while it ran')
 })
 
-test("a root under no world's scene, or under one whose module runs, gets the compiler's code", async (t) => {
+test("a root under no world's scene, or under one whose module runs, is fitted by the compiler", async (t) => {
   const off = compilerWorld()
   off.modules.set('compiler', false)
   const on = compilerWorld()
   const load = t.mock.method(families.browserCompiler, 'load', async () => code as never)
-  assert.equal(await compilerForFit(new Group()), code, 'a root of no world')
-  assert.equal(await compilerForFit(under(on.scene)), code, 'a root of a world that compiles')
+  for (const [root, what] of [
+    [new Group(), 'a root of no world'],
+    [under(on.scene), 'a root of a world that compiles'],
+  ] as const) {
+    const { fitRagdollInPage } = await compilerForFit(root)
+    assert.equal(await fitRagdollInPage(source, {}, []), fitted, what)
+  }
   assert.equal(load.mock.callCount(), 2)
 })
 
