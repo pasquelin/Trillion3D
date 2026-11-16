@@ -7,7 +7,7 @@ import { cloudDebugSetup, cloudsInView, cloudSetupOf, type CloudSetup } from './
 import { sceneShownFog } from '../../../frame/render/fogSettings.ts'
 import { cloudHistoryKey, drawnPartOf } from './drawnPart.ts'
 import { advanceCloudView } from './reconstruct.ts'
-import { cloudTraceKey } from './traceExtraLayout.ts'
+import { cloudTraceKey, type CloudTraceKey } from './traceExtraLayout.ts'
 import { cloudHazeInSecondPass } from './traceOptions.ts'
 import type { CloudTraceImage } from './traceLayout.ts'
 import type { CloudViewFrame } from './viewGroups.ts'
@@ -51,7 +51,7 @@ import { waterWanted } from '../../water/engine.ts'
 import { WORLD_TIME, clockMoves } from '../../../materials/graph/clocks.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { compiledOrSwapped } from '../../../lighting/deferred/compileLedger.ts'
-import { followSkyLanding } from '../landing.ts'
+import { followSkyLanding, skyAwaitsLanding } from '../landing.ts'
 import { skyShown } from '../shown.ts'
 
 /**
@@ -215,35 +215,54 @@ function programHearers(rt: WebgpuPagesRuntime) {
   return made
 }
 
+/** A record whose fields are written in place. */
+type Written<T> = { -readonly [K in keyof T]: T[K] }
+
 /** What this image wants its clouds drawn with: the part, the programs of the air's shape and the
- *  options their key says, given this image's maps, sun's channel and lamps. One record an image. */
+ *  options their key says, given this image's maps, sun's channel and lamps — written into `into`,
+ *  a record made for the image where none is given (the view keeps the one it drew with,
+ *  `cloudDrawnWith`), the runtime's own where a sky not shown reads it (`cloudsReady`). */
 function wantedOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   part: CloudPart,
   perspective: boolean,
   airless: boolean,
+  into = {} as Written<CloudDrawn>,
 ): CloudDrawn {
   const { gpu, lights } = rt,
     deferred = gpu.deferred!
   const traced = cloudSetupOf(part.quality, true, perspective)
-  const maps = vsmOrStandIns(vsmConsumerResources(rt), deferred.placeholders)
   const first = lights.store.atmosphereLight(0)
   const channel = sunChannelOf(rt)
   const frame = cloudTraceFrameOf(first, channel !== NO_INDEX, airless)
   const tiles = lights.tiles && directTiles()[0] > 0 ? lights.tiles : undefined
-  const asked = cloudTraceKey(part.quality, frame, traced, part.material)
-  const setup = asked.debugView === 0 ? traced : cloudDebugSetup(traced)
+  const key = cloudTraceKey(part.quality, frame, traced, part.material) as Written<CloudTraceKey>
+  const setup = key.debugView === 0 ? traced : cloudDebugSetup(traced)
   // A debug view of the tracing holds nothing out of the alpha.
-  const holdout = asked.debugView === 0 && cloudsHoldOut(rt, part, setup)
-  const key = { ...asked, localLights: asked.localLights && !!tiles, holdout }
+  key.holdout = key.debugView === 0 && cloudsHoldOut(rt, part, setup)
+  key.localLights = key.localLights && !!tiles
   const shape = airless ? airShapeOfRuntime(rt) : gpu.atmosphere!.shape
   const { failed, settled } = programHearers(rt)
-  const programs = cloudViewProgramsOf(device, shape, failed, settled)
-  const hazed = cloudHazeInSecondPass(part.quality, !airless)
-  const corners = part.quality.cloudEmptySpaceSkippingCorners
-  const tileLights = tiles?.buffer
-  return { part, programs, setup, key, hazed, corners, maps, channel, tileLights }
+  into.part = part
+  into.programs = cloudViewProgramsOf(device, shape, failed, settled)
+  into.setup = setup
+  into.key = key
+  into.hazed = cloudHazeInSecondPass(part.quality, !airless)
+  into.corners = part.quality.cloudEmptySpaceSkippingCorners
+  into.maps = vsmOrStandIns(vsmConsumerResources(rt), deferred.placeholders)
+  into.channel = channel
+  into.tileLights = tiles?.buffer
+  return into
+}
+
+/** The record a sky not shown reads its clouds' programs through (`cloudsReady`), one a runtime,
+ *  written again at each image that reads it. */
+const hiddenWanted = new WeakMap<WebgpuPagesRuntime, Written<CloudDrawn>>()
+function hiddenWantedOf(rt: WebgpuPagesRuntime) {
+  let wanted = hiddenWanted.get(rt)
+  if (!wanted) hiddenWanted.set(rt, (wanted = {} as Written<CloudDrawn>))
+  return wanted
 }
 
 /** What this image draws its clouds with (`wantedOf`): those it wants once they are compiled, or,
@@ -262,7 +281,9 @@ function programsOf(
 /** Whether the clouds this view would draw are ready, read while the sky is not shown
  *  (`skyShown`): none to draw, or the material's textures generated, the air built and every
  *  program they want compiled or refused — asked now, off the frame, as an image would (`cloudProgramsReady`).
- *  Nothing is drawn, nor any of the view's images made. */
+ *  Nothing is drawn, nor any of the view's images made; what they want is written into the
+ *  runtime's own record (`hiddenWantedOf`). Read only by an image that awaits the landing
+ *  (`skyAwaitsLanding`). */
 function cloudsReady(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -274,7 +295,8 @@ function cloudsReady(
   const { gpu, lights } = rt
   if (!stands || !skyStateOf(rt)?.material?.entries || !gpu.deferred || !lights.buffer) return false
   if (stands === 'air' && !gpu.atmosphere?.ready) return false
-  const w = wantedOf(rt, device, part, cam.perspective !== 0, stands === 'airless')
+  const airless = stands === 'airless'
+  const w = wantedOf(rt, device, part, cam.perspective !== 0, airless, hiddenWantedOf(rt))
   // A program refused counts as ended: the sky shows without the clouds until its retry lands.
   return cloudProgramsReady(w.programs, w.setup, w.key, w.hazed, w.corners, !!waterWanted(rt), true)
 }
@@ -403,7 +425,8 @@ export function encodeClouds(
   // does —, its programs warmed, the sky landed once all is ready.
   if (!skyShown(rt)) {
     disposeCloudView(rt.gpu)
-    return followSkyLanding(rt, cloudsReady(rt, device, cam, part, stands))
+    if (skyAwaitsLanding(rt)) followSkyLanding(rt, cloudsReady(rt, device, cam, part, stands))
+    return
   }
   if (!part || !stands) return disposeCloudView(rt.gpu)
   // What the translucent surfaces read of the clouds is this image's, left by its encoding.
