@@ -20,6 +20,8 @@ interface VisualizeState {
   /** The lightmap the group names (the one resource), and its entries. */
   readonly lightmapResources: [Lightmap | undefined]
   readonly lightmapEntries: () => GPUBindGroupEntry[]
+  /** The surfaces' base colour and words the spheres are drawn into, written over at each draw. */
+  readonly targets: GPUTextureView[]
 }
 type Lightmap = NonNullable<WebgpuPagesRuntime['volumetricLightmap']>['gpu']
 const states = new WeakMap<WebgpuPagesRuntime, VisualizeState>()
@@ -53,5 +55,6 @@ function newState(device: GPUDevice): VisualizeState {
     viewerEntries: () => [{ binding: 0, resource: { buffer: block.buffer } }],
     lightmapResources,
     lightmapEntries: () => lightmapResources[0]!.entries(0),
+    targets: [],
   }
 }
