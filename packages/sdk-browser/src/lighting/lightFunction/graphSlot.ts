@@ -88,10 +88,19 @@ const NO_TEXTURES: readonly Texture[] = []
 /** The list of a material's emissive map alone, one a map: made once, read at every image. */
 const mapAlone = new WeakMap<Texture, readonly Texture[]>()
 
-/** The textures a material's slot reads: those of its graph, else its emissive map. */
+/** The list each material's graph reads its textures into (`lightFunctionTextures`): one a
+ *  material, refilled at every image. */
+const graphTextures = new WeakMap<Material, Texture[]>()
+
+/** The textures a material's slot reads: those of its graph, else its emissive map. The list is
+ *  the material's own, refilled at each call: read before the next call for the same material. */
 export function lightFunctionTextures(material: Material): readonly Texture[] {
   const slot = usableGraphSlot(material)
-  if (slot) return slot.compiled.slots.current(material.graph as MaterialGraph)
+  if (slot) {
+    let held = graphTextures.get(material)
+    if (!held) graphTextures.set(material, (held = []))
+    return slot.compiled.slots.current(material.graph as MaterialGraph, held)
+  }
   const map = material.emissiveMap as Texture | null | undefined
   if (!map) return NO_TEXTURES
   let alone = mapAlone.get(map)
