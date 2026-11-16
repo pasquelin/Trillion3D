@@ -42,7 +42,7 @@ import {
 import { holdVolumeMarks, markDrawable, radianceMarker } from '../../blend/radianceMark.ts'
 import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
-import { prepareTranslucencyVolumeMarks } from '../../modules/translucencyVolume/frame.ts'
+import { translucencyVolumeMarks } from '../../modules/translucencyVolume/engine.ts'
 import { translucencyGiMarkers } from '../../lighting/translucencyGi/marker.ts'
 import { hairMarker } from '../../lighting/bounce/pool/hairMarker.ts'
 import { eyeMarker } from '../../lighting/surfaceCache/sceneDebug/eyeMarker.ts'
@@ -206,7 +206,7 @@ const volumeMarkRun = new ComputeRun()
 
 /**
  * The cells of the translucency lighting volume the see-through surfaces will read, prepared to be marked (`translucencyVolumeMarkVoxels`,
- * `prepareTranslucencyVolumeMarks`): the cascades placed and the marks emptied, before the pass that draws the surfaces marks them with the
+ * `translucencyVolumeMarks`, lent by the volume's code: none while it is absent): the cascades placed and the marks emptied, before the pass that draws the surfaces marks them with the
  * radiance cache's (`drawRadianceMark`), else alone (`drawHeldVolumeMarks`, in the pre-light step). Only where that pass can be drawn this
  * image, else the volume is made whole. After the lights are uploaded, with the transparents prepared (`prepared`).
  */
@@ -219,7 +219,7 @@ function prepareVolumeMarks(
 ) {
   if (!marksVolumeVoxels(rt) || !prepared || !markDrawable(rt))
     return holdVolumeMarks(rt, device, undefined)
-  const marks = prepareTranslucencyVolumeMarks(rt, device, volumeMarkRun.begin(encoder), cam)
+  const marks = translucencyVolumeMarks(rt, device, volumeMarkRun.begin(encoder), cam)
   volumeMarkRun.end()
   holdVolumeMarks(rt, device, marks)
 }

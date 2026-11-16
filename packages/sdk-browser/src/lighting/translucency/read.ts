@@ -5,7 +5,7 @@
 import { clearVolumeView } from '../../gpu/core/standIns.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
-import type { TranslucencyVolumeGpu } from '../../modules/translucencyVolume/gpu.ts'
+import type { TranslucencyVolumeGpu } from '../../modules/translucencyVolume/engine.ts'
 
 /** What a view holds of the translucency lighting volume: its GPU work, made once the scene's surfaces are lit from it, and the last
  *  camera cut (`TranslucencyInputs.cut`). */

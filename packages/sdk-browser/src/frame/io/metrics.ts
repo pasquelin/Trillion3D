@@ -7,7 +7,6 @@ import { releaseLightProfiles } from '../../modules/lightProfiles/engine.ts'
 import { releaseLightFunctions } from '../../modules/lightFunctions/engine.ts'
 import { releaseRectLightAtlas } from '../../modules/rectLightPictures/engine.ts'
 import { disposeOitDebug } from '../../blend/oit/oitDebug.ts'
-import { disposeTranslucencyVolumeSpheres } from '../../modules/translucencyVolume/debugSpheres.ts'
 import { disposeMeshEdges } from '../../visibility/passes/meshEdges.ts'
 import { disposeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
 import { releaseAmbientCubemap } from '../../lighting/deferred/ambientCubemapFrame.ts'
@@ -364,7 +363,6 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
     disposeVsmVisualizeView,
     disposeOitDebug,
     disposeMeshEdges,
-    disposeTranslucencyVolumeSpheres,
     releaseAmbientCubemap,
     releaseLightShapes,
     ({ run }) => releaseToonTables(run),

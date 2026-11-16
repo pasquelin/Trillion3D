@@ -1,4 +1,3 @@
-import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { clearValueOf } from '../../../../sdk-core/src/world/math/packedColour.ts'
 import { directTiles } from './directTiles.ts'
@@ -39,9 +38,7 @@ import { encodeLightShaftBloom } from '../../modules/sky/lightShafts/frame.ts'
 import { encodePreLight } from './preLight.ts'
 import { encodePoint, slotSwitches, slotsReplaceLighting } from '../slots/run.ts'
 import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
-import { encodeTranslucencyVolume } from '../../modules/translucencyVolume/frame.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
-import { encodeTranslucencyVolumeSpheres } from '../../modules/translucencyVolume/debugSpheres.ts'
 import { encodeVolumetricLightmapVisualize } from '../../modules/bakedLight/samples/engine.ts'
 import { encodeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
 import { screenProbeStoreOf } from '../../lighting/bounce/screen/settingsOf.ts'
@@ -71,9 +68,6 @@ import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { encodeViewOverrides, finishUncomposed } from './viewOverrides.ts'
 import { composingOnCanvas, placedOver } from '../io/displayRead.ts'
 import { frameRecord } from '../frameRecord.ts'
-
-/** The translucency lighting volume's compute pass, after the lit surfaces. */
-const volumeRun = new ComputeRun()
 
 const inverseViewProj = new Float64Array(16),
   cameraWorldArray: [number, number, number, number] = [0, 0, 0, 1]
@@ -428,18 +422,16 @@ function encodeToneAndHair(
   encodePoint(rt, 'afterToneTable', device, encoder, cam)
 }
 
-/** The translucency lighting volume, built over the same shadow maps once the surfaces are lit (the
- *  blends lit from it read it), then the passes of the pass slots' `beforeSky` point — the diffuse
- *  light of the subsurface-profile pixels scattered over the lit image —, before the sky, the fog
- *  and the transparents. */
+/** The passes of the pass slots' `beforeSky` point once the surfaces are lit, before the sky, the
+ *  fog and the transparents: the translucency lighting volume built over the same shadow maps (the
+ *  blends lit from it read it), first by the table's order, then the diffuse light of the
+ *  subsurface-profile pixels scattered over the lit image. */
 function encodeVolumeAndScattering(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
 ) {
-  encodeTranslucencyVolume(rt, device, volumeRun.begin(encoder), cam)
-  volumeRun.end()
   encodePoint(rt, 'beforeSky', device, encoder, cam)
 }
 
@@ -488,7 +480,8 @@ function prepareLighting(
 
 /** The transparents drawn over the lit image (`drawOverLit`, `over` what it reads besides), then
  *  the passes of the `overTransparents` point (`../slots/table.ts`) over them — the heterogeneous
- *  volumes in their default composition, after the translucency: what `drawOverLit` returns. */
+ *  volumes in their default composition, after the translucency, then the translucency volume's
+ *  spheres (`translucencyVolumeVisualize`) just before the resolve: what `drawOverLit` returns. */
 function drawOverLitAndAbove(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -556,8 +549,6 @@ export function encodeSurfaceLighting(
   encodeVolumeAndScattering(rt, device, encoder, cam)
   const over = { overrides, clear, air, blendKey }
   const { responsive, filter } = drawOverLitAndAbove(rt, device, encoder, cam, over)
-  // The translucency volume's spheres, over the lit image once the transparents, the volumes and the clouds are on it, just before the resolve (`translucencyVolumeVisualize`).
-  encodeTranslucencyVolumeSpheres(rt, device, encoder, cam)
   // The light shapes are laid over the lit image once the scene is on it, and the shading furnace test replaces it after them.
   encodeLightShapes(rt, device, encoder, cam)
   encodeShadingFurnace(rt, encoder)
