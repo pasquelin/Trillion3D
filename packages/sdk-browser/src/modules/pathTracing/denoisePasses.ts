@@ -58,8 +58,11 @@ export class DenoisePasses {
     alpha: 0,
     cutoff: 0,
   }
-  /** The resources of the next dispatch, at bindings 1, 2, …: written by `bind`. */
+  /** The resources of the next dispatch, at bindings 1, 2, …: written in place by `bind`, the first
+   *  `boundCount` of them — emptied by `length = 0`, the list gave its store back and the next bind
+   *  made one, at each dispatch. */
   private readonly bound: GPUBindingResource[] = []
+  private boundCount = 0
   private readonly slotGroups: SlotGroup[] = []
   private slot = 0
   private pass: GPUComputePassEncoder | undefined
@@ -75,7 +78,7 @@ export class DenoisePasses {
   private making!: SlotGroup
   private readonly entries = (): GPUBindGroupEntry[] => {
     const entries: GPUBindGroupEntry[] = [{ binding: 0, resource: this.making.params }]
-    for (let at = 0; at < this.bound.length; at++)
+    for (let at = 0; at < this.boundCount; at++)
       entries.push({ binding: at + 1, resource: this.bound[at]! })
     return entries
   }
@@ -95,7 +98,7 @@ export class DenoisePasses {
       this.floats = f
     }
     clearParams(this.params)
-    this.bound.length = 0
+    this.boundCount = 0
   }
 
   /** The resources of the next dispatch, at bindings 1, 2, … in order. */
@@ -108,13 +111,14 @@ export class DenoisePasses {
     f?: GPUBindingResource,
   ) {
     const { bound } = this
-    bound.length = 0
-    bound.push(a)
-    if (b) bound.push(b)
-    if (c) bound.push(c)
-    if (d) bound.push(d)
-    if (e) bound.push(e)
-    if (f) bound.push(f)
+    let n = 0
+    bound[n++] = a
+    if (b) bound[n++] = b
+    if (c) bound[n++] = c
+    if (d) bound[n++] = d
+    if (e) bound[n++] = e
+    if (f) bound[n++] = f
+    this.boundCount = n
   }
 
   /** Dispatches `kernel` over the parameters and the resources set since the last. */
@@ -157,10 +161,14 @@ export class DenoisePasses {
     })
     slot.params.buffer = this.dgpu.params
     slot.params.offset = at
-    const { deps } = slot
-    deps.length = 0
-    deps.push(slot.params.buffer, at)
-    for (let k = 0; k < this.bound.length; k++) deps.push(this.bound[k])
+    // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+    // next write made one, at each dispatch.
+    const { deps } = slot,
+      count = 2 + this.boundCount
+    deps[0] = slot.params.buffer
+    deps[1] = at
+    for (let k = 0; k < this.boundCount; k++) deps[2 + k] = this.bound[k]
+    if (deps.length !== count) deps.length = count
     this.making = slot
     return slot.group(this.device, kernel.layout, deps, this.entries)
   }
