@@ -7,7 +7,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable } from './materialTable.ts'
-import { F, landWhenTold, layers, sentWords } from './materialTable.fixture.ts'
+import { F, landWhenTold, layers, lit, sentWords } from './materialTable.fixture.ts'
+import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { MATERIAL_RECORD_WORDS } from './materialLayout.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
@@ -96,6 +97,28 @@ test('a surface first read while the compiler is on its way is read as one with 
     assert.ok(now.rows !== undefined && now.block, 'the record and the rows of its graph')
     assert.deepEqual(released(), [surface], 'released once: the scene moved in place')
     assert.deepEqual(released(), [])
+  } finally {
+    served.restore()
+  }
+})
+
+test('a surface read wearing a graph while the compiler is absent, then let go, is collected: its rank goes to the next surface', async () => {
+  const { served, table, l } = compilingTable()
+  try {
+    const collect = gcOf()
+    assert.equal(table.surface({ ...lit(), graph: tinted() }, l).rank, 0)
+    assert.equal(served.asked(), 1, 'it waits for the compiler')
+    // Every later surface stays held to the end: the first is the only one the collector may take.
+    const held = [lit()]
+    assert.equal(table.surface(held[0], l).rank, 1)
+    let taken = false
+    for (let round = 0; round < 10 && !taken; round++) {
+      collect()
+      await new Promise((settled) => setTimeout(settled, 0))
+      held.push(lit())
+      taken = table.surface(held.at(-1)!, l).rank === 0
+    }
+    assert.ok(taken, 'collected: the wait for the compiler kept nothing of it')
   } finally {
     served.restore()
   }
