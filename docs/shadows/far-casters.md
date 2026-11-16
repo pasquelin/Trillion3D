@@ -1,11 +1,9 @@
 # Far casters
 
-The reference's far-shadow test (`TestPrimitiveFarCascadeConditions`) drops far non-cluster
-subjects. Every engine caster is clusters (`lighting/shadows/casters/casterFeed.ts`), so the maps take
+Every engine caster is clusters (`lighting/shadows/casters/casterFeed.ts`), so the maps take
 each at any distance (the candidate kernel `pagedShadowRenderCandidates`,
 `pagedShadow/render/renderCandidatesWgsl.ts`, and the cull `pagedShadowRenderCull` read no far-shadow distance).
-`farShadowCulling` decides whether a sun has a near edge and the distance-field cascade after it;
-the reference's test has no switch.
+`farShadowCulling` decides whether a sun has a near edge and the distance-field cascade after it.
 
 ## The edge
 
@@ -140,8 +138,6 @@ world.cut = {
 
 ## The cache's and the receiver masks' switches
 
-View settings at the reference default.
-
 - `shadowCache` (true): off, every light is drawn uncached each frame, distant lights never kept, the
   pool has no static layer (`PagedShadowLayout.cacheEnabled`); a change makes the set again (`heldPagedShadow`). A
   still view is held all the same: a map that keeps no page (`PagedShadowLightCache.keepsNothing`: the cache
@@ -178,7 +174,7 @@ View settings at the reference default.
 The same levels shape the cascade after them, from the near levels'
 end to `fieldShadowDistance` (`sunCascades`). With paged shadow maps it only moves the
 far-shadow test's edge; nothing is traced on the view (no such pass, mask or setting:
-`pagedShadowCastingLights.ts`; reference leaves Nanite out). With classic
+`pagedShadowCastingLights.ts`). With classic
 shadow maps (`shadowVirtualEnable` off) it is traced (`modules/shadows/classic/fieldShadow/`):
 meshes culled to the frustum slice from the last cascade's end to the distance, listed by tile across
 the sun, a ray per pixel (half the image, `fieldShadowFullResolution`) walked through its

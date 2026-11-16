@@ -10,14 +10,14 @@ The `shadow*` fields are documented on the contract
 An object covering fewer pixels of the
 map's finest level than a threshold is drawn into the fine pages alone:
 `shadowCoarsePagePixelThresholdStatic` (1) for the static layer,
-`shadowCoarsePagePixelThresholdDynamicClusters` (4, UE value) for the dynamic layer. The test is the
+`shadowCoarsePagePixelThresholdDynamicClusters` (4) for the dynamic layer. The test is the
 object's (`pagedShadow/render/renderCullWgsl.ts`): its ball (`inst` of the candidate) must overlap a page of
 the right kind, then each cluster takes every page its rect overlaps. Invalidation of a moved
 object reads the same rule.
 
 ## The footprint rule is a switch
 
-`shadowCoarsePagesIncludeNonClusterCasters` (true, UE default)
+`shadowCoarsePagesIncludeNonClusterCasters` (true)
 leaves the rule to the two thresholds; every caster is cluster geometry, so `false` puts every
 caster in the coarse pages and no threshold is read.
 
@@ -31,9 +31,9 @@ world.shadows = { shadowCoarsePagesIncludeNonClusterCasters: null } // back to t
 The box diff (`lighting/shadows/casters/castDiff.ts`) stales the pages of a
 placement's old and new box (`UpdatedTransform`; `rt.rootBoxes.written`).
 
-## UE settings now options
+## Settings now options
 
-UE defaults; meanings in `sdk-core/src/llm/shadowViewMeanings.ts`, rows
+Meanings in `sdk-core/src/llm/shadowViewMeanings.ts`, rows
 in `sdk-core/src/contracts/shadowMapOptions.ts`:
 
 - page marking: `shadowPageDilationBorderSizeDirectional` and `shadowPageDilationBorderSizeLocal`
@@ -69,9 +69,7 @@ world.shadows = { shadowDynamicResolutionLoadBudget: null } // back to the defau
 
 Trace options: every lane traces exactly `shadowRayCountDirectional` / `shadowRayCountLocal` rays (0 each by
 default and at every level: the map read through a filter of 4 by 4 texels, `reading-the-shadow.md`; one or more,
-jittered rays a pixel a frame, integrated by the spatial denoise and the temporal antialiasing; the
-reference's adaptive ray count, a block vote, is not kept: declared deviation, it biases sparse occlusion into 8x4
-blocks; the count is per frame for an integrated frame, while a still capture (frozen temporal sequences), a view without temporal antialiasing and a translucent fragment's own trace, which no mask denoise filters, take at least `PAGED_SHADOW_UNFILTERED_RAYS` = 8, `PagedShadowProjectionFrame.integrates`), `shadowMarchMaxRayAngleFromLight` (0.03), `shadowMarchExtrapolateMaxSlopeLocal` (0.05) and
+jittered rays a pixel a frame, integrated by the spatial denoise and the temporal antialiasing; the count is per frame for an integrated frame, while a still capture (frozen temporal sequences), a view without temporal antialiasing and a translucent fragment's own trace, which no mask denoise filters, take at least `PAGED_SHADOW_UNFILTERED_RAYS` = 8, `PagedShadowProjectionFrame.integrates`), `shadowMarchMaxRayAngleFromLight` (0.03), `shadowMarchExtrapolateMaxSlopeLocal` (0.05) and
 `...Directional` (5), `shadowMarchTexelDitherScaleLocal` (2) and `...Directional` (2),
 `shadowMarchMaxSlopeBiasLocal` (50), `shadowMarchRayLengthScaleDirectional` (1.5),
 `shadowMarkPixelPagesMipModeLocal` (0: every mip; 1 even; 2 odd). Sun ray start dither: a UV step
@@ -81,7 +79,7 @@ plane bias `2 * max(0, dot(slope, step))` (slope held to 0.05) less the offset's
 
 ## The shadow mask denoise (`shadowDenoise`, true by default)
 
-A deliberate addition beyond the reference. After the projection wrote the masks, an edge-aware a-trous
+After the projection wrote the masks, an edge-aware a-trous
 filter (5x5 taps, `shadowDenoiseIterations` passes over the local lights' masks, 2 by default, 0 to 4; `shadowDenoiseIterationsDirectional` over the suns', 1 by default, 0 to 4) smooths the per-pixel grain of a traced penumbra, before the lighting reads them; a kind of light that traces no ray (the default) has none to smooth and takes no pass. Weights: distance to the
 receiver's plane (depth with the normal), the normal, the shadow value. Pixels whose 3x3 neighbourhood is wholly
 0 or wholly 1 are skipped. Pass `pagedShadow.denoise`. Measured on orbit-around-a-clockwork at max: 2 iterations cost about 3.9 ms (+4.4 ms on the frame), 1 iteration 2.0 ms. It is on by default because the grain is a visible defect; a penumbra tile list will bring the cost down. `false` (or 0 passes) leaves the masks as written.
@@ -168,10 +166,9 @@ world.shadows = { shadowFirstPersonSelfShadow: null } // back to the default: of
 `shadowAccumulateStats` (0, none) collects the page counters over
 frames (`statsAccumulate.ts`). While not 0, each frame with shadow maps appends one row (pages
 requested, kept static and dynamic, cleared for maps drawn cached, newly granted, empty, left to the
-offset's cull, cleared for maps drawn uncached, overflow flags; `pagedShadowAccumulateStats`): the
-reference's pages to clear are the two cleared columns' sum. Above 0 it stops after that many frames; negative goes on
+offset's cull, cleared for maps drawn uncached, overflow flags; `pagedShadowAccumulateStats`). Above 0 it stops after that many frames; negative goes on
 until set back to 0; a new value restarts. Rows (at most 524 288) are reported as a CSV in the
-engine diagnostic `shadow-stats`. (UE: one frame short.)
+engine diagnostic `shadow-stats`. 
 
 ```ts
 world.shadows = { shadowAccumulateStats: 600 } // ten seconds at 60 images a second, then the CSV
@@ -188,7 +185,7 @@ in this frame), a view's slot from `PagedShadowCacheManager.viewSlotOf` (16 slot
 (`MOBILITY_DEFORMS`) stales its dynamic layer, static kept, in the maps of the views it turned in
 (record `views` word); its stop stales nothing; a first sighting is no transition.
 `pagedShadowRenderCullView` draws a dynamic-cached caster as moving, and one that turned this frame into
-every page it overlaps (UE: `GetCacheTransitioned`).
+every page it overlaps .
 
 ## Oriented bounds, and the pyramid
 
@@ -217,8 +214,7 @@ four:
 - An offset allowed where the main view's distance has stopped it marks the page for the next frame
   (`FORCE_CACHED`: data kept, dynamic layer stale, never drawn).
 - A placement wearing such an offset, or a displacement (`MOBILITY_OFTEN_MOVING`,
-  `casters/rootWords.ts`), arrives cached as dynamic. `shadowCacheWpoPrimitives` (false, UE
-) has them arrive cached as still ones, their offset invalidating as
+  `casters/rootWords.ts`), arrives cached as dynamic. `shadowCacheWpoPrimitives` (false) has them arrive cached as still ones, their offset invalidating as
   before; `shadowCacheInvalidation` `static` keeps a placement out of the dynamic layer either way.
   Turning the option makes every placement arrive anew, with no cache state in any view.
 - `shadowInvalidateOnLodDelta` (false) marks the pages of a cluster drawn behind the level the view
@@ -258,8 +254,7 @@ Froxel marking leaves one-page-map lights to the coarse marking, culls no pixel 
 light, takes no page dilation and marks no translucent front layer page. With
 `thinWaterDepthPrepass`, a second pass over the water's pixels (`pagedShadowBuildFroxels` over the
 water's depth, own grid and list) marks the suns' pages alone: the water takes no local-light
-shadow. A list takes at most a froxel per view pixel, held to the device's binding. Difference from
-UE: list froxel order.
+shadow. A list takes at most a froxel per view pixel, held to the device's binding. 
 
 ## The projection is two passes
 
@@ -270,7 +265,7 @@ the shadowed lights of its light-grid cell, up to `shadowOnePassProjectionMaxLig
 16 or 32 lights make the mask 32, 64 or 128 bits a pixel, `maskFormat.ts`), packing each share in
 four bits. Order is the
 cell's list: shadowed lights with a multi-page map first, then single-page ones; lighting finds a
-lane by walking the same list (`pagedShadowMaskLaneOf`; UE uses the map id). A light whose lane is past the
+lane by walking the same list (`pagedShadowMaskLaneOf`). A light whose lane is past the
 mask's capacity is not traced: lighting reads one sample of its map by map id (`pagedShadowSampleMapLocal`,
 `pagedShadow/sampleMapWgsl.ts`), lifted 200 cm toward the light (`SamplePagedShadowMapLocal`); the local
 lit pass binds the shadow data for it (`DEFERRED_BINDINGS.pagedShadowUniforms` to `pagedShadowView`). A shadowed
@@ -281,8 +276,7 @@ sun and single page (`shadowSliceOf`, `direct/shadowSlice.ts`).
 
 Shadowed local
 lights are lit alone, one draw each over their range's pixels, after the batched lights and the
-suns, reading their lane of the packed mask. `true` lights them in the one pass over the light grid
-(UE clustered pass). Unshadowed lights stay in the one pass either way.
+suns, reading their lane of the packed mask. `true` lights them in the one pass over the light grid. Unshadowed lights stay in the one pass either way.
 
 ## The per-light path (`shadowOnePassProjection: false`)
 
@@ -300,7 +294,7 @@ path does not make.
 
 ```js
 world.shadows = { shadowOnePassProjection: false } // light each shadowed local light by a draw of its own
-world.shadows = { clusteredDeferredShading: true } // the reference's UseClusteredDeferredShading on: the shadowed local lights in the grid's one pass
+world.shadows = { clusteredDeferredShading: true } // on: the shadowed local lights in the grid's one pass
 world.shadows = { clusteredDeferredShading: null } // back to the default: a draw of its own for each shadowed local light, reading the packed mask
 world.shadows = { shadowOnePassProjection: false, shadowForcePerLightMaskClear: true } // debugging: no image change
 world.shadows = { shadowOnePassProjection: null } // back to the one pass
@@ -336,11 +330,7 @@ body (`hiddenFromViews`, `geometry/selection/viewFilter.ts`); shadow maps do. An
 while hidden (`castHiddenShadow`) is likewise taken from every view's cut; cuts with no view filter
 (reflections', indirect light) know neither.
 
-## Volumetric translucent shadows
 
- exists in UE only for lights
-without paged shadow maps (`SetupInteractionShadows`,
-): no option here.
 
 ## The static layer is merged after the raster
 
