@@ -33,6 +33,7 @@ import {
 } from '../../../blend/objectShadow/objectShadowDraw.ts'
 import { clockMoves } from '../../../materials/graph/clocks.ts'
 import { countCasting, forFinest } from './objectShadowCasting.ts'
+import { drawOffset } from './objectShadowProject.ts'
 
 import {
   OBJECT_SHADOW_DRAW_BINDING,
@@ -499,9 +500,6 @@ function drawAtlases(
   }
   return encoded
 }
-
-/** A draw's slot in the draws' buffer, written at each draw. */
-const drawOffset = new Uint32Array(1)
 
 /** Whether a subject's slot lies in atlas `index`. */
 function holdsSlot(slots: ObjectShadowFrame['atlases']['slots'], index: number) {
