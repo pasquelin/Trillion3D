@@ -3,7 +3,7 @@
 // every reader of it answers black, the image a scene baked with none draws —; the stop gives back
 // the lightmap read (the reader forgotten) and its resources (retired, destroyed at once outside a
 // frame), and the start reads and makes it again. The lightmap draws no pass of its own beside the
-// lighting's, so the module's life has the session follow its word (`Engine.followBakedLight`); a
+// lighting's, so the module's life has the session follow its word (`Engine.followModule('bakedLight')`); a
 // session opened while it is off reads nothing.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
@@ -85,7 +85,7 @@ function bakedWorld(t: TestContext, context: Partial<EngineContext> = {}) {
   const file = lightmapFile()
   let session: Session | undefined
   const life = createSlotLife(gate, () => {
-    if (session) followed.push(session.backend.followBakedLight())
+    if (session) followed.push(session.backend.followModule('bakedLight'))
   })
   const modules = createWorldModules({ canvas: {} as never, changed: () => {}, bakedLight: life })
   t.after(async () => {

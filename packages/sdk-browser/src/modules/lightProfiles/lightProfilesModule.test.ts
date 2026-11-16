@@ -3,7 +3,7 @@
 // draws —: no profile file asked of the cache, no atlas made, the lit programs asked as for such a
 // scene; the stop gives back every lamp's slice, the atlas (retired, destroyed at once outside a
 // frame) and the profiles read, and the start makes them again. The profiles draw no pass of their
-// own, so the module's life has the session follow its word (`Engine.followLightProfiles`); a
+// own, so the module's life has the session follow its word (`Engine.followModule('lightProfiles')`); a
 // session opened while it is off is told so and makes nothing.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
@@ -62,7 +62,7 @@ function profiledWorld(t: TestContext, read = ANSWERED) {
   let reads = 0
   let session: Session | undefined
   const life = createSlotLife(gate, () => {
-    if (session) followed.push(session.backend.followLightProfiles())
+    if (session) followed.push(session.backend.followModule('lightProfiles'))
   })
   const modules = createWorldModules({
     canvas: {} as never,

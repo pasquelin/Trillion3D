@@ -50,11 +50,7 @@ export function standInWorld(
     },
     passSlotStarted: () => void told.started++,
     followDeformation: () => (told.followed++, told.held),
-    followLightProfiles: release('lightProfiles'),
-    followLightFunctions: release('lightFunctions'),
-    followRectLightPictures: release('rectLightPictures'),
-    followVirtualTextures: release('virtualTextures'),
-    followBakedLight: release('bakedLight'),
+    followModule: (name: string) => release(name)(),
   }
   const answers: Record<string | symbol, unknown> = {
     engine,

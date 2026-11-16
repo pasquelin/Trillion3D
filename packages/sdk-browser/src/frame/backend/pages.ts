@@ -41,6 +41,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { stampMainImage } from '../prepare/timing.ts'
 import { captureDrawing } from '../io/captureSlot.ts'
 import type { ViewCamera } from '../../camera/world.ts'
+import type { FilledModule } from '../../session/world/worldModules.ts'
 /** A frame's image of `rt` seen by `camera`: the page's, or the one a capture asks at its exact
  *  size. */
 function drawFrame(rt: WebgpuPagesRuntime, camera: ViewCamera) {
@@ -61,17 +62,22 @@ function drawFrame(rt: WebgpuPagesRuntime, camera: ViewCamera) {
   renderWebgpuPages(rt, camera)
 }
 
+/** The follow of each module the renderer's own frame fills for (`Engine.followModule`), by name. */
+const FOLLOWS = {
+  lightProfiles: followLightProfiles,
+  lightFunctions: followLightFunctions,
+  rectLightPictures: followRectLightPictures,
+  virtualTextures: followVirtualTextures,
+  bakedLight: followBakedLight,
+} satisfies Record<FilledModule, (rt: WebgpuPagesRuntime) => boolean>
+
 /** The session's following of the modules' words it is told of: the deformation's
  *  (`Engine.followDeformation`) and those of the modules the renderer's own frame fills for — the
  *  light profiles, the light functions, the rect light pictures, the virtual textures' streaming,
- *  the baked light. */
+ *  the baked light (`Engine.followModule`). */
 const moduleFollows = (rt: WebgpuPagesRuntime) => ({
   followDeformation: () => followDeformationGate(rt),
-  followLightProfiles: () => followLightProfiles(rt),
-  followLightFunctions: () => followLightFunctions(rt),
-  followRectLightPictures: () => followRectLightPictures(rt),
-  followVirtualTextures: () => followVirtualTextures(rt),
-  followBakedLight: () => followBakedLight(rt),
+  followModule: (name: FilledModule) => FOLLOWS[name](rt),
 })
 
 /** WebGPU raster of cluster pages, cut on the GPU — frustum and per-cluster error band —, its one

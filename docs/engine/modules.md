@@ -59,7 +59,7 @@ life of its ambient occlusion, the life of its hair strands, the life of its fog
 translucency lighting volume, the life of its reflection captures, the life of its planar reflections, the life of its sorted translucency, the life of its traced reflections, the life of its light that bounces, the life of its light profiles, the life of its light functions, the life of its automatic exposure, the life of its rect light pictures, the life of its displaced relief, the life of its virtual textures' streaming, the life of its baked light and the life of its instruments, each a `SlotLife` (`createSlotLife`, the one
 life of a module behind a row of the pass slots, and of the light profiles, the light
 functions, the rect light pictures, the virtual textures' streaming and the baked light, which have no row: their turn has the open session follow the word,
-`Engine.followLightProfiles`, `Engine.followLightFunctions`, `Engine.followRectLightPictures`, `Engine.followVirtualTextures`, `Engine.followBakedLight`, through `followTurned`, each the one follow of `frame/slots/moduleFollow.ts`, `followAtlasModule`: on, whether something is worn again; off, the module's own stop, what it retired destroyed at once outside a frame; the settings written, and an image asked, only where the image may change), made with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
+`Engine.followModule`, through `followTurned`, each the one follow of `frame/slots/moduleFollow.ts`, `followAtlasModule`: on, whether something is worn again; off, the module's own stop, what it retired destroyed at once outside a frame; the settings written, and an image asked, only where the image may change), made with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
 (`createDeformationLife`), made with the world's parts over its gate; the life of the world's
 partition, `PartitionLife` (`createPartitionLife`), made with the world's parts over the feed its
 sessions read; the stop of the world's ragdoll fits, `CompilerLife` (`createCompilerLife`), made
@@ -690,7 +690,7 @@ own, so they have no row of the pass slots and their code rides with the rendere
 kilobytes once minified: a family of its own would cost a request and a first image drawn without
 them). Their word is one gate per world (`EngineContext.lightProfilesGate`, `lightProfilesOn` its
 one reading), turned by a `SlotLife` whose turn has the open session follow it
-(`Engine.followLightProfiles`). Off, every lamp shines as one with no profile, the image a scene
+(`Engine.followModule('lightProfiles')`). Off, every lamp shines as one with no profile, the image a scene
 that names none draws — its intensity as its record says, a lamp that takes its profile's
 brightness keeping it —: no file asked, no atlas, the lit programs those of a scene with no
 profiled lamp, the stand-in bound where a rectangle's picture asks the group. No call is refused:
@@ -721,7 +721,7 @@ of its own, for the atlas, its programs and its plan, some seven kilobytes once 
 word is one gate per world (`EngineContext.lightFunctionsGate`), read with a view's own word in
 one reading (`lightFunctionsDrawn`) by the atlas, the lamps apart from it, the fog's sun function
 and the surface cache's figures, and turned by a `SlotLife` whose turn has the open session follow
-it (`Engine.followLightFunctions`). Off, every lamp shines as one that wears none — the image a view
+it (`Engine.followModule('lightFunctions')`). Off, every lamp shines as one that wears none — the image a view
 that draws no light function shows, every lamp's entry none, the lit programs, the fog, the bounce
 and the translucent layers bound to the stand-ins —: no atlas drawn, no program asked, no function
 evaluated for the surface cache nor for the fog's sun, whose texture the fog's next image gives
@@ -747,7 +747,7 @@ and the lit key's `profileless` share). Their passes are drawn inside the lights
 frames wait for their programs: their code rides with the renderer, no row of the pass slots (a
 family of its own would hold the lights' step for a request, or draw the first image without them).
 Their word is turned by a `SlotLife` whose turn has the open session follow it
-(`Engine.followRectLightPictures`). Off, every rectangle shines as one that names no picture — the
+(`Engine.followModule('rectLightPictures')`). Off, every rectangle shines as one that names no picture — the
 image a scene whose rectangles name none draws —: no atlas made nor drawn, none of its programs
 asked, the lit programs those of a scene with no pictured rectangle, the stand-in bound where a
 light profile asks the group. No call is refused: a rectangle's `sourceTexture` is a field of its
@@ -884,7 +884,7 @@ request on the path of the first image of nearly every page). Their word is one 
 programs' feedback variant (`wantsFeedback`), the image's publish (`feedbackPublished`), the seat's
 passes and warm-up asks (`SeatOptions.streams`), the pools' growth, the barrier's convergence and
 the settling's wait for the tiles named (`texturesVerifying`); a `SlotLife` turns it and has the
-open session follow it (`Engine.followVirtualTextures`). The module is a switch over nothing a page
+open session follow it (`Engine.followModule('virtualTextures')`). The module is a switch over nothing a page
 wrote before it: the memory budgets (`setMemoryBudgets`) and the texture filtering's settings stay
 the pages' and the headers' words. Off (`drawn` false), a session streams nothing: its programs are
 those of a scene that wears no texture — swapped in at an image's entry once compiled aside, those
@@ -932,7 +932,7 @@ share. Off, the lightmap is neither read from the cache nor made, and every read
 black, bound to the stand-ins a scene baked with none binds — the image the `volumetricLightmap`
 setting off draws —; a scene that carries none draws the same image either way. No call is
 refused: the lightmap's settings are declarations, kept as written while it is off. Its turn has
-the open session follow the word (`Engine.followBakedLight`, through `followTurned`): the stop lets
+the open session follow the word (`Engine.followModule('bakedLight')`, through `followTurned`): the stop lets
 go of the lightmap read — its reader forgotten (`forgettingRead`, the read the hair's and the
 volumes' sidecars' readers take too), a read under way aborted, the layers dropped with the
 context's record — and retires its textures, view block and streamer with the gather's target and

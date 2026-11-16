@@ -255,7 +255,7 @@ function stopRectLightPictures(rt: Rt) {
 }
 
 /**
- * The rect light pictures module turned, or the session opened under its word (`Engine.followRectLightPictures`): the session follows
+ * The rect light pictures module turned, or the session opened under its word (`Engine.followModule('rectLightPictures')`): the session follows
  * it (`rectLightPicturesOn`). Off, what it holds of them given back (`stopRectLightPictures`), its views drawn again once where it held
  * some — the image of rectangles that name no picture —; on, its views drawn again once where a rectangle names a picture, the next
  * image making the atlas anew from the pictures the host registered, as a session's first. Whether its image may change: the
