@@ -1049,7 +1049,7 @@ export function directPasses(e: Encoding) {
   combine(e, 'combineDirect', CONTEXT_ARGS.directTiles)
 }
 
-const COMBINE_NAMES = frameRecord(slots(8))
+const COMBINE_NAMES = frameRecord(slots(10))
 const combineEntries = () => {
   const e = encoded()
   const { params, context } = e.resources
@@ -1064,10 +1064,12 @@ const combineEntries = () => {
     view(C.direct, physical.direct),
     view(C.indirect, physical.indirect),
     view(C.out, physical.final),
+    view(C.normal, physical.normal),
+    buffer(C.lights, e.inputs.lights),
   ]
 }
 
-/** The final light of a list's tiles. */
+/** The final light of a list's tiles: what their texels receive and the environment's light at their normal (`cardLight`). */
 function combine(e: Encoding, entry: 'combineDirect' | 'combineIndirect', slot: number) {
   const { physical } = e.atlases
   const kernel = e.shaped.combine
@@ -1080,6 +1082,8 @@ function combine(e: Encoding, entry: 'combineDirect' | 'combineIndirect', slot: 
   names[5] = physical.direct
   names[6] = physical.indirect
   names[7] = physical.final
+  names[8] = physical.normal
+  names[9] = e.inputs.lights
   const group = kernel.group(names, combineEntries)
   fromContext(e, kernel.pipeline(entry), group, slot)
 }

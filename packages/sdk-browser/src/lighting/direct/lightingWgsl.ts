@@ -8,7 +8,7 @@ import { vsmTraceKindsOf } from '../shadows/vsm/trace/traceWgsl.ts'
 import { directLightWgsl, LIGHT_GRID_WGSL } from './lightWgsl.ts'
 import { lightUndrawn } from './lightReachWgsl.ts'
 import { LIGHT_SETTINGS } from '../../../../sdk-core/src/scene/light/contracts.ts'
-import { irradianceShader } from '../../../../sdk-core/src/scene/core/irradianceBasis.ts'
+import { ENVIRONMENT_IRRADIANCE_WGSL } from './environmentIrradianceWgsl.ts'
 import { SURFACE_MODEL_LIGHT_WGSL } from '../../materials/surface/surfaceModel.ts'
 import {
   airTintLabel,
@@ -214,18 +214,13 @@ fn thinSurface()->bool{return any(thinSubsurface!=vec3f(0.0));}`,
 /**
  * The light a surface gets from the environment, and the one sum of a lit surface. The program that
  * lists it reads the light buffer by `directLights`, and lists the answers it asks of the probes and
- * the lobes: `environmentSky(N, ao)`, `indirectIrradiance`, `clothDiffuse`.
+ * the lobes: `environmentSky(N, ao)`, `indirectIrradiance`, `clothDiffuse`. The environment's irradiance
+ * is the one law the cards and the reflections read too (`environmentIrradiance`, `environmentIrradianceWgsl.ts`).
  */
 export const ENVIRONMENT_LIGHTING_WGSL = wgslBlock(
   'ENVIRONMENT_LIGHTING_WGSL',
-  [THIN_SURFACE_WGSL, lambertDiffuse, INVERSE_PI],
+  [THIN_SURFACE_WGSL, lambertDiffuse, INVERSE_PI, ENVIRONMENT_IRRADIANCE_WGSL],
   `
-/** The environment's irradiance at the normal N ('packages/sdk-core/src/scene/core/environment.ts'):
- *  what an ambient, a sky over a ground or a probe gives a surface, never shadowed. */
-fn environmentIrradiance(N:vec3f)->vec3f{
- let e=directLights.environment;
- return max(${irradianceShader((k) => `e[${k}].rgb`, 'N')},vec3f(0.0));
-}
 /** The diffuse light of a surface lit by 'irradiance' ('lambertDiffuse'), on the pixel's diffuse colour ('clothDiffuse': a
  *  cloth's fuzz added to it): the one sum of every source of the surface's diffuse light, the environment's and the
  *  ambient cubemap's. */
