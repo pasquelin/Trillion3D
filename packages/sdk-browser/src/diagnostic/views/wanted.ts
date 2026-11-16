@@ -1,7 +1,9 @@
 // Whether an image asks one of the debug views drawn over the composed image whose code is the
 // `debugViews` family's (`./debugViewsCode.ts`), read while that code has not arrived
-// (`DEBUG_VIEWS_SLOT.wanted`, `./engine.ts`): from the diagnostic mode, the settings and the frame's
-// facts alone, so a page that asks none fetches no byte of them. Each view's own encode reads the
+// (`DEBUG_VIEWS_SLOT.wanted`, `./engine.ts`): from the diagnostic mode and the settings as the
+// context holds them alone — read at the frame's entry, ahead of the encode that refreshes the
+// shadow maps', the distance fields' and the surface cache's own copies of them, and ahead of any
+// image at the preparation —, so a page that asks none fetches no byte of them. Each view's own encode reads the
 // same predicate where its gate is that predicate alone, so what the row wants follows what the
 // code draws.
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -10,11 +12,21 @@ import { readLightProfileSetting } from '../../../../sdk-core/src/contracts/ligh
 import { readRectLightAtlasSetting } from '../../../../sdk-core/src/contracts/rectLightAtlasOptions.ts'
 import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { TRANSLUCENCY_VOLUME_RULES } from '../../../../sdk-core/src/contracts/translucencyVolumeOptions.ts'
+import { readShadowSetting } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
+import { GLOBAL_DISTANCE_FIELD_RULES } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { readSurfaceCacheSetting } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
+import {
+  SKY_QUALITY_RULES,
+  type SkyQualityOptions,
+} from '../../../../sdk-core/src/modules/sky/quality.ts'
 import { oitDebugAsked } from '../../blend/oit/oitDebug.ts'
-import { cloudShadowSourceOf } from '../../frame/render/encodeCloudShadow.ts'
-import { vsmCountsClusters } from '../../lighting/shadows/vsm/throttle.ts'
+import { showsClusterStats } from '../../lighting/shadows/vsm/throttle.ts'
 import { probeDebugAsked } from '../../lighting/surfaceCache/sceneDebug/probeTables.ts'
-import { sceneDebugAsked } from '../../lighting/surfaceCache/sceneDebug/views.ts'
+import {
+  SCENE_DEBUG_FIELDS,
+  sceneDebugAsked,
+  type SceneDebugSettings,
+} from '../../lighting/surfaceCache/sceneDebug/views.ts'
 
 /** The shadow casters view (`virtual-shadow-map-shadow-casters`): the boxes and the false colour
  *  of the placements the shadows keep (`lighting/shadows/vsm/debug/casterBounds.ts`). */
@@ -26,26 +38,27 @@ export const shadowCastersAsked = (rt: Pick<WebgpuPagesRuntime, 'run'>) =>
 export const clipmapVirtualSpaceAsked = (rt: Pick<WebgpuPagesRuntime, 'run'>) =>
   rt.run.diagnostic === 'virtual-shadow-map-clipmap-virtual-space'
 
-/** The sections of the shadow maps' statistics the image shows, as the shadow maps' state holds
- *  them (`shadowShowClipmapStats`, `shadowShowStats`): read by the first image that draws
- *  shadows, none before. */
-const shownShadows = (rt: Pick<WebgpuPagesRuntime, 'lights'>) => rt.lights?.vsm?.state.maps.shadows
-
 /** The clipmap's allocated rects (`shadowShowClipmapStats` at a clipmap's index,
  *  `lighting/shadows/vsm/debug/clipmapStats.ts`), or the clusters each map drew (`shadowShowStats`
  *  holding the clusters, `clusterStats.ts`). */
-function shadowStatsAsked(rt: Pick<WebgpuPagesRuntime, 'lights'>) {
-  const shadows = shownShadows(rt)
-  if (!shadows) return false
-  return shadows.shadowShowClipmapStats >= 0 || (!!shadows.shadowShowStats && vsmCountsClusters(shadows))
+const shadowStatsAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  readShadowSetting(rt, 'shadowShowClipmapStats') >= 0 ||
+  showsClusterStats(readShadowSetting(rt, 'shadowShowStats'))
+
+/** The clouds' shadow or sky occlusion map (`cloudShadowMapDebug`, `cloudSkyAODebug`,
+ *  `frame/render/encodeCloudShadowDebug.ts`). */
+function cloudMapsAsked(rt: Pick<WebgpuPagesRuntime, 'context'>) {
+  const sky = rt.context as SkyQualityOptions
+  return (
+    readSetting(SKY_QUALITY_RULES, sky, 'cloudShadowMapDebug') ||
+    readSetting(SKY_QUALITY_RULES, sky, 'cloudSkyAODebug')
+  )
 }
 
-/** The clouds' shadow or sky occlusion map (`cloudShadowMapDebug`, `cloudSkyAODebug` of the clouds
- *  the image traces, `frame/render/encodeCloudShadowDebug.ts`). */
-function cloudMapsAsked(rt: WebgpuPagesRuntime) {
-  const quality = cloudShadowSourceOf(rt)?.part.quality
-  return !!(quality?.cloudShadowMapDebug || quality?.cloudSkyAODebug)
-}
+/** The global distance field's page statistics (`globalDistanceFieldDebugShowStats`,
+ *  `lighting/distanceField/debug/pageStats.ts`). */
+const globalFieldStatsAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  readSetting(GLOBAL_DISTANCE_FIELD_RULES, rt.context, 'globalDistanceFieldDebugShowStats')
 
 /** The rectangle lights' atlas (`rectLightAtlasDebug`, or the mode `rect-light-atlas`,
  *  `lighting/rectLightAtlas/debug.ts`). */
@@ -63,14 +76,26 @@ export const lightProfileAtlasAsked = (rt: Pick<WebgpuPagesRuntime, 'run' | 'con
 export const translucencyVolumeTableAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   readSetting(TRANSLUCENCY_VOLUME_RULES, rt.context, 'translucencyVolumeDebug')
 
+/** The surface cache's debug settings as the context holds them, read into one record at each ask:
+ *  none of it leaves the ask. */
+const sceneSettings = {} as Record<(typeof SCENE_DEBUG_FIELDS)[number], unknown>
+
+/** The surface cache's debug settings of `rt`'s context (`sceneSettings`). */
+function sceneSettingsOf(rt: Pick<WebgpuPagesRuntime, 'context'>) {
+  for (let at = 0; at < SCENE_DEBUG_FIELDS.length; at++) {
+    const field = SCENE_DEBUG_FIELDS[at]!
+    sceneSettings[field] = readSurfaceCacheSetting(rt, field)
+  }
+  return sceneSettings as SceneDebugSettings
+}
+
 /** The surface cache's tables and boxes, or the probes' views, by their settings or the mode
  *  (`lighting/surfaceCache/sceneDebug/frame.ts`): the probes' read from the session's store of
  *  their settings where it stands, made by the first image at the latest (`encodeOverImage`) —
  *  never made here, ahead of the image that makes it. */
 function sceneViewsAsked(rt: WebgpuPagesRuntime) {
   const mode = rt.run.diagnostic
-  const surface = rt.surfaceCache
-  if (surface && sceneDebugAsked(surface.settings, mode)) return true
+  if (sceneDebugAsked(sceneSettingsOf(rt), mode)) return true
   const store = rt.bounce.screen
   return !!store && probeDebugAsked(store.read(rt.context).values, mode)
 }
@@ -94,7 +119,7 @@ export function debugViewsWanted(rt: WebgpuPagesRuntime) {
     cloudMapsAsked(rt) ||
     !!readHizSetting(rt, 'lightGridDebug') ||
     translucencyVolumeTableAsked(rt) ||
-    !!rt.distanceFields?.settings.globalDistanceFieldDebugShowStats ||
+    globalFieldStatsAsked(rt) ||
     rectLightAtlasAsked(rt) ||
     lightProfileAtlasAsked(rt) ||
     sceneViewsAsked(rt)

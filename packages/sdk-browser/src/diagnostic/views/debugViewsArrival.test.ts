@@ -21,6 +21,8 @@ import {
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { destroyAllRetired, destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 
 /** The round of their code on the compile ledger (`askPassSlots`). */
@@ -202,6 +204,38 @@ test('a part whose view turns off while another stays shown is retired whole wit
     assert.equal(given(made), 0, 'none destroyed while an image may name them')
     destroyAllRetired(device)
     assert.equal(given(made), 2, 'all destroyed once none may')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a session opened asking a view by a setting the encode reads ends its preparation once their code arrived', async () => {
+  const served = servedFamily('debugViews', loadCode)
+  // The distance fields' own copy of the setting is made by the first image's encode.
+  const session = litSession({ globalDistanceFieldDebugShowStats: true })
+  try {
+    const { preparing } = await preparationWaiting(session, CODE)
+    served.open()
+    await preparing
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a view asked by a setting written at rest is asked by the very next image', async () => {
+  const served = servedFamily('debugViews', loadCode)
+  const session = litSession()
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    assert.equal(served.asked(), 0, 'none asked: nothing fetched')
+    // The shadow maps' own copy of the setting still holds none until an image's encode.
+    Object.assign(session.rt.context, { shadowShowClipmapStats: 0 })
+    settingsWritten(session.rt.context)
+    session.backend.render(cameraAt(0.3, 5))
+    assert.ok(served.asked() > 0, 'its code asked at the entry of the image after the write')
   } finally {
     session.close()
     served.restore()

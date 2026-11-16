@@ -8,20 +8,23 @@ import { CONTEXT_ARGS, CONTEXT_AT } from '../lighting/layout.ts'
  * `surfaceCacheVisualizePrimitiveGroups`) or a diagnostic mode. Pure choices and the words of the tables, no GPU.
  */
 
+/** The settings a debug view reads, by name: what the debug views' row reads of the context
+ *  (`../../../diagnostic/views/wanted.ts`). */
+export const SCENE_DEBUG_FIELDS = [
+  'surfaceCacheLightingStats',
+  'surfaceCacheSceneStats',
+  'surfaceCacheVisualizePrimitiveGroups',
+  'surfaceCacheViewCards',
+  'surfaceCacheViewTiles',
+  'surfaceCacheCursorCard',
+  'surfaceCacheCursorCardLayer',
+  'surfaceCacheRadiosityVisualizeProbes',
+  'surfaceCacheRadiosityVisualizeProbeRadius',
+  'surfaceCacheRadiosityVisualizeProbesShowInvalid',
+] as const
+
 /** The settings a debug view reads. */
-export type SceneDebugSettings = Pick<
-  SurfaceCacheSettings,
-  | 'surfaceCacheLightingStats'
-  | 'surfaceCacheSceneStats'
-  | 'surfaceCacheVisualizePrimitiveGroups'
-  | 'surfaceCacheViewCards'
-  | 'surfaceCacheViewTiles'
-  | 'surfaceCacheCursorCard'
-  | 'surfaceCacheCursorCardLayer'
-  | 'surfaceCacheRadiosityVisualizeProbes'
-  | 'surfaceCacheRadiosityVisualizeProbeRadius'
-  | 'surfaceCacheRadiosityVisualizeProbesShowInvalid'
->
+export type SceneDebugSettings = Pick<SurfaceCacheSettings, (typeof SCENE_DEBUG_FIELDS)[number]>
 
 /** What the image shows of the cache: the update whose table is written (0 none, 1 the direct light's, 2 the indirect's, 3 the lights and atlas of the direct light's), the counts of the scene, the boxes of the placements. */
 export interface SceneDebug {
