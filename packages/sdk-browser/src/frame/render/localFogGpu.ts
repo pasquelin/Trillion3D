@@ -5,7 +5,7 @@ import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /**
- * What a view holds for the lists of the local fog volumes (`../../lighting/fog/localCullWgsl.ts`): the
+ * What a view holds for the lists of the local fog volumes (`../../modules/fog/localCullWgsl.ts`): the
  * buffer they are written into, made for the tile grid of the image and only while a view draws a
  * volume, and the fog's resources the programs bind, composed with it.
  */

@@ -7,8 +7,8 @@ import { VOLUMETRIC_FOG_RULES } from '../../../sdk-core/src/contracts/volumetric
 import { withinDefaults } from '../gpu/core/stageLimits.fixture.ts'
 import { FOG_BINDING, FOG_PROGRAM_BINDINGS } from './fog/bindings.ts'
 import { FOG_VOLUME_FLAG } from './fog/frame.ts'
-import { layoutEntries } from './fog/layoutEntries.ts'
-import { FOG_PROGRAMS } from './fog/programs.ts'
+import { layoutEntries } from '../modules/fog/layoutEntries.ts'
+import { FOG_PROGRAMS } from '../modules/fog/programs.ts'
 
 const SCATTERS = ['scatter', 'scatterSky', 'scatterSampled', 'scatterSkySampled'] as const
 

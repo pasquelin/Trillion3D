@@ -18,7 +18,7 @@ import {
 import { wgslSource } from '../../../math/src/wgsl/source.fixture.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { fogComposeWgsl } from './fogCompose.ts'
-import { newFogStaticLight, setFogStaticLight } from './fog/staticLight.ts'
+import { newFogStaticLight, setFogStaticLight } from '../modules/fog/staticLight.ts'
 import type { SkyLightPart } from '../../../sdk-core/src/modules/sky/skyLight.ts'
 import type { VolumetricLightmapData } from '../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
 import { DEFERRED_BINDINGS } from './deferred/bindings.ts'
