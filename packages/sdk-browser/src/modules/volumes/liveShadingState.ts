@@ -13,6 +13,7 @@ import {
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { idleTooLong } from '../../gpu/core/idleKeep.ts'
 import type { CompiledGraph } from '../../materials/graph/compile.ts'
+import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { compileHeld } from '../../materials/graph/graphCompiler.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { compileKept, isRefusal } from '../../materials/graph/kept.ts'
@@ -50,6 +51,10 @@ type PipelineSlot = 'cache' | 'march' | 'beer' | 'ao' | 'existence' | 'dilate' |
 export interface Program {
   readonly compiled: CompiledGraph
   readonly layout: GPUBindGroupLayout
+  /** What else decides the program (`programOf`): the beer map's format, whether it binds the
+   *  holdout, and its variant. */
+  readonly beer: GPUTextureFormat
+  readonly holdout: boolean
   readonly variant: HvVariant
   cache?: GPUComputePipeline
   march?: GPUComputePipeline
@@ -64,11 +69,11 @@ export interface Program {
   raster?: GPUComputePipeline
 }
 
+/** A frame uploaded: frame `index` of the sparse volume of `entry`, on the GPU. */
 interface Upload {
-  readonly owner: string
-  readonly key: string
+  readonly entry: SparseVolumeEntry
+  readonly index: number
   readonly gpu: SparseVolumeFrameGpu
-  readonly resolution: readonly [number, number, number]
 }
 
 export interface Targets {
@@ -88,14 +93,15 @@ export interface SceneState {
   /** The image the last view let go in, for the keeping delay of the part that stays (`dropIdleScene`). */
   idleSince?: number
   /** The programs of each compiled graph, held weakly — kept while its graph is, an edit's going
-   *  with the graph it was compiled of —, by what else decides each. */
-  programs: WeakMap<CompiledGraph, Map<string, Program>>
+   *  with the graph it was compiled of —, each told by what else decides it (`Program.beer`,
+   *  `holdout`, `variant`). */
+  programs: WeakMap<CompiledGraph, Program[]>
   sparse?: SparseVolumes
   reading?: Promise<void>
   failed: boolean
   /** Set once the part is replaced or dropped: a read of the sparse volumes' file still running lands nowhere. */
   closed: boolean
-  /** The frames uploaded, by volume slot and frame index. */
+  /** The frame uploaded of each volume slot (`uploadOf`'s `owner`): the one it shows. */
   uploads: Map<string, Upload>
   /** The frame each playing volume shows and the world's time of its last advance (`playbackSeconds`), NaN before the first: one animation for the whole
    *  scene, whatever the number of views. */
@@ -326,28 +332,34 @@ export function dropHeld(held: State, drops: (key: string) => boolean) {
       }
 }
 
+/** A volume's graph compiled for the volumes' passes (`compiledOf`), refused where it reads no
+ *  sparse volume or more than the passes bind. */
+function compileVolumeGraph(graph: MaterialGraph) {
+  const compiled = compileHeld(graph, {
+    sample: SHADOW_COLOR_SAMPLE_WGSL,
+    derivatives: 'neighbours',
+    named: true,
+  })
+  if (!compiled.uses.sparseVolumes)
+    throw new Error('a heterogeneous volume graph reads a sparse volume')
+  if (sparseSlotsOf(compiled).length > HV_MAX_SPARSE)
+    throw new Error(`a heterogeneous volume graph reads at most ${HV_MAX_SPARSE} sparse volumes`)
+  return compiled
+}
+
 /** The volume's graph compiled for this pass, kept: none where it does not compile or reads what the pass cannot bind, nor while
- *  the material graph's compiler is absent (`compileKept`): the volume is drawn once it arrived. */
+ *  the material graph's compiler is absent (`compileKept`): the volume is drawn once it arrived. Asked at each image, it makes
+ *  nothing once compiled. */
 export function compiledOf(volume: ResolvedHeterogeneousVolume): CompiledGraph | undefined {
   if (!volume.graph) return undefined
-  const made = compileKept(volume.graph, 'heterogeneous', () => {
-    const compiled = compileHeld(volume.graph!, {
-      sample: SHADOW_COLOR_SAMPLE_WGSL,
-      derivatives: 'neighbours',
-      named: true,
-    })
-    if (!compiled.uses.sparseVolumes)
-      throw new Error('a heterogeneous volume graph reads a sparse volume')
-    if (sparseSlotsOf(compiled).length > HV_MAX_SPARSE)
-      throw new Error(`a heterogeneous volume graph reads at most ${HV_MAX_SPARSE} sparse volumes`)
-    return compiled
-  })
+  const made = compileKept(volume.graph, 'heterogeneous', compileVolumeGraph)
   return isRefusal(made) ? undefined : made
 }
 
-const newPrograms = () => new Map<string, Program>()
+const newPrograms = (): Program[] => []
 
-/** The program of a graph, its pipelines asked off the frame the first time. */
+/** The program of a graph, its pipelines asked off the frame the first time: found again among the
+ *  graph's by what else decides it, making nothing. */
 export function programOf(
   held: State,
   rt: WebgpuPagesRuntime,
@@ -357,10 +369,11 @@ export function programOf(
   holdout: boolean,
   variant: HvVariant = 'plain',
 ): Program {
-  const key = `${beer}:${holdout}:${variant}`
   const programs = entryOf(held.scene.programs, compiled, newPrograms)
-  let program = programs.get(key)
-  if (program) return program
+  for (let at = 0; at < programs.length; at++) {
+    const made = programs[at]
+    if (made.beer === beer && made.holdout === holdout && made.variant === variant) return made
+  }
   const sparse = sparseSlotsOf(compiled).length
   // A graph that reads more sparse volumes than the stage may sample textures for gets a program with no pipeline: nothing is drawn.
   const allowed = sparseAllowed(
@@ -374,15 +387,16 @@ export function programOf(
         `a heterogeneous volume graph reads ${sparse} sparse volumes, the device lets it read ${allowed}`,
       ),
     )
-    program = { compiled, variant, layout: device.createBindGroupLayout({ entries: [] }) }
-    programs.set(key, program)
-    return program
+    const empty = device.createBindGroupLayout({ entries: [] })
+    const refused: Program = { compiled, beer, holdout, variant, layout: empty }
+    programs.push(refused)
+    return refused
   }
   const layout = device.createBindGroupLayout({
     entries: liveShadingLayoutEntries(sparse, compiled.uses.textures, beer, holdout, variant),
   })
-  program = { compiled, variant, layout }
-  programs.set(key, program)
+  const program: Program = { compiled, beer, holdout, variant, layout }
+  programs.push(program)
   const module = device.createShaderModule({
     label: 'Trillion3D heterogeneous volume',
     code: liveShadingProgram(compiled, beer, holdout, variant),
@@ -522,7 +536,8 @@ export function composeOf(
   return compose
 }
 
-/** The upload of frame `index` of the sparse volume of `entry`, held under `owner`: made at the first ask, the one before it retired (commands of this image may still name it). */
+/** The upload of frame `index` of the sparse volume of `entry`, held under `owner`: made at the first ask, the one before it retired (commands of this image may still name it).
+ *  Asked again for the frame it holds, it makes nothing. */
 export function uploadOf(
   held: State,
   device: GPUDevice,
@@ -531,22 +546,13 @@ export function uploadOf(
   entry: SparseVolumeEntry,
   index: number,
 ) {
-  const key = `${owner}:${index}`
   const { uploads } = held.scene
-  const found = uploads.get(key)
-  if (found) return found
-  for (const [other, old] of uploads)
-    if (old.owner === owner) {
-      uploads.delete(other)
-      retireUpload(device, old.gpu, false)
-    }
-  const upload: Upload = {
-    owner,
-    key,
-    gpu: uploadSparseVolumeFrame(device, sparse.frame(entry, index), key),
-    resolution: entry.resolution,
-  }
-  uploads.set(key, upload)
+  const found = uploads.get(owner)
+  if (found?.entry === entry && found.index === index) return found
+  if (found) retireUpload(device, found.gpu, false)
+  const gpu = uploadSparseVolumeFrame(device, sparse.frame(entry, index), `${owner}:${index}`)
+  const upload: Upload = { entry, index, gpu }
+  uploads.set(owner, upload)
   return upload
 }
 /** The one-texel stand-ins bound where a pass does not use a resource: the sampler, the cache, the page table, the beer map and the velocity. */

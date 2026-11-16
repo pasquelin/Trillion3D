@@ -6,6 +6,7 @@ import {
   type SparseVolumeFrame,
 } from './file/sparseVolumeFile.ts'
 import { atlasResolutionInTiles, atlasCell, fallbackVoxel } from './sparseVolumeAtlas.ts'
+import { wordViews } from '../../gpu/core/wordViews.ts'
 
 /**
  * A SPARSE VOLUME FRAME ON THE GPU: its page table as a 3D texture of one word a page with a mip
@@ -21,28 +22,26 @@ import { atlasResolutionInTiles, atlasCell, fallbackVoxel } from './sparseVolume
  * pages (floats), the lowest page of its page table packed 11, 11 and 10 bits; the atlas's texel
  * (floats), the frame's rank and the coarsest level below the count (`FTextureRenderResources::
  * GetPackedUniforms`, `SparseVolumeTexture.cpp:870-891`). `volumeResolution` is the voxels of the
- * volume as a whole (every frame of an animation), `atlasSize` the atlas's size in voxels.
+ * volume as a whole (every frame of an animation), `atlasTiles` the atlas's size in tiles. Written
+ * at word `at` of `out`, which a frame holds, making nothing.
  */
 export function packedUniforms(
   frame: SparseVolumeFrame,
   frameIndex: number,
   volumeResolution: readonly [number, number, number],
-  atlasSize: readonly [number, number, number],
-): Uint32Array {
-  const words = new Uint32Array(8)
-  const floats = new Float32Array(words.buffer)
-  floats.set(
-    volumeResolution.map((side) => side / TILE_RES),
-    0,
-  )
-  const [x, y, z] = frame.pageTableMin
-  words[3] = ((x & 0x7ff) | ((y & 0x7ff) << 11) | ((z & 0x3ff) << 22)) >>> 0
-  floats.set(
-    atlasSize.map((side) => 1 / side),
-    4,
-  )
-  words[7] = ((frameIndex & 0xffff) | (((frame.mipCount - 1) & 0xffff) << 16)) >>> 0
-  return words
+  atlasTiles: readonly [number, number, number],
+  out: Uint32Array<ArrayBuffer> = new Uint32Array(8),
+  at = 0,
+): Uint32Array<ArrayBuffer> {
+  const floats = wordViews(out.buffer, out.byteOffset).f
+  for (let axis = 0; axis < 3; axis++) {
+    floats[at + axis] = volumeResolution[axis] / TILE_RES
+    floats[at + 4 + axis] = 1 / (atlasTiles[axis] * TILE_RES_PADDED)
+  }
+  const min = frame.pageTableMin
+  out[at + 3] = ((min[0] & 0x7ff) | ((min[1] & 0x7ff) << 11) | ((min[2] & 0x3ff) << 22)) >>> 0
+  out[at + 7] = ((frameIndex & 0xffff) | (((frame.mipCount - 1) & 0xffff) << 16)) >>> 0
+  return out
 }
 
 /** The resources of one frame. */

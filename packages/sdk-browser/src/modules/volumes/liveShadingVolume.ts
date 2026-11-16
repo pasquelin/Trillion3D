@@ -411,7 +411,7 @@ const variantOf = (c: FrameContext): HvVariant =>
 
 /** Encodes one volume of the image: the build of its part of the lights' shadow maps in the `shadows` phase, else its occlusion, its cache's mask and its passes. */
 export function encodeVolume(c: FrameContext, item: Placed) {
-  const { rt, device, held, sparse, settings } = c
+  const { device, held, settings } = c
   const lod = lodOf(c, item)
   const compiled = compiledOf(item.volume)
   if (!compiled) return
@@ -419,18 +419,7 @@ export function encodeVolume(c: FrameContext, item: Placed) {
   const fits =
     storageBuffersOf(compiled.uses.textures, wanted) <=
     device.limits.maxStorageBuffersPerShaderStage
-  const resources = volumeResourcesOf({
-    held,
-    rt,
-    device,
-    sparse,
-    placed: item,
-    settings,
-    beerFormat: c.beerFormat,
-    lod,
-    holdout: !!c.holdoutTarget,
-    variant: fits ? wanted : 'plain',
-  })
+  const resources = volumeResourcesOf(c, item, lod, !!c.holdoutTarget, fits ? wanted : 'plain')
   if (!resources) return
   // Whether the volume leaves its opacity in the holdout, where there is one (the reference: IsHoldout).
   const holds = !!c.holdoutTarget && item.volume.holdout

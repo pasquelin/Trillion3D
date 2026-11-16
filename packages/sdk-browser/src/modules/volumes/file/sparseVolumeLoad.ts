@@ -27,19 +27,23 @@ export interface SparseVolumes {
 export type SparseVolumesReader = ForgettingReader<SparseVolumes>
 
 /** The volumes of the file `bytes`, as its section names them: each frame parsed at its first ask
- *  and kept. */
+ *  and kept, by its volume and its rank — a frame and a volume asked again found making nothing. */
 function parsedVolumes(bytes: Uint8Array, { volumes }: SparseVolumesSection): SparseVolumes {
-  const parsed = new Map<string, SparseVolumeFrame>()
+  const parsed = new Map<SparseVolumeEntry, SparseVolumeFrame[]>()
   return {
     volumes,
-    volumeOfNode: (node) => volumes.find((volume) => volume.node === node),
+    volumeOfNode(node) {
+      for (let at = 0; at < volumes.length; at++) if (volumes[at].node === node) return volumes[at]
+      return undefined
+    },
     frame(volume, frame) {
-      const where = volume.frames[frame]
-      const key = `${volume.node}:${frame}`
-      let found = parsed.get(key)
+      let frames = parsed.get(volume)
+      if (!frames) parsed.set(volume, (frames = []))
+      let found = frames[frame]
       if (!found) {
+        const where = volume.frames[frame]
         found = parseSparseVolumeFrame(bytes.subarray(where.offset, where.offset + where.bytes))
-        parsed.set(key, found)
+        frames[frame] = found
       }
       return found
     },

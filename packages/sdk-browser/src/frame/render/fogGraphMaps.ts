@@ -24,17 +24,26 @@ const made = new WeakMap<WebgpuPagesRuntime, VoxelGraphMaps>()
 export function fogGraphMaps(rt: WebgpuPagesRuntime): VoxelGraphMaps {
   let maps = made.get(rt)
   if (maps) return maps
+  // The atlas's resources, written in place at each ask: an image asks them making nothing.
+  const held: { -readonly [K in keyof FogAtlas]: FogAtlas[K] } = {
+    views: [],
+    pages: undefined as unknown as GPUBuffer,
+    sampler: undefined as unknown as GPUSampler,
+  }
   maps = {
     slotOf: (texture) => rt.vis.mapLayer.get(texture as never),
     atlas(): FogAtlas | undefined {
       const atlas = rt.vis.textures?.color,
         sampler = rt.vis.mapsSampler
-      return atlas && sampler
-        ? { views: atlas.views, pages: atlas.pages.buffer, sampler }
-        : undefined
+      if (!atlas || !sampler) return undefined
+      held.views = atlas.views
+      held.pages = atlas.pages.buffer
+      held.sampler = sampler
+      return held
     },
     warm(textures: readonly Texture[]) {
-      for (const texture of textures) {
+      for (let at = 0; at < textures.length; at++) {
+        const texture = textures[at]
         const place = rt.vis.mapLayer.get(texture as never)
         if (place === undefined) joinTexture(rt, texture, REFUSAL)
         else rt.vis.textures?.warm('color', place, FULL_DETAIL, rt.run.frame)

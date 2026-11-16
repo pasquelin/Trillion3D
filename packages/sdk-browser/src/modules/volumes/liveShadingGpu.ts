@@ -18,30 +18,41 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
  * downsample factor — the override when it is above 0, else the volume's own (`lightingDownsample`)
  * —, held to 1 up to 1024, 1024 and 512 a side (`GetLightingCacheResolution`,
  * `HeterogeneousVolumes.cpp:889-901`); the volume's own factor is made coarser by the level of detail's (`lodFactor`, `volumeLod.ts`), the whole
- * held to 1/8 or more.
+ * held to 1/8 or more. Written into `out`, which a frame holds, making nothing.
  */
 export function lightingCacheResolution(
   resolution: readonly [number, number, number],
   override: number,
   lightingDownsample: number,
   lodFactor = 1,
+  out: [number, number, number] = [0, 0, 0],
 ): [number, number, number] {
   const factor = Math.max(override > 0 ? override : lightingDownsample * lodFactor, 0.125)
-  const held = (side: number, most: number) => clamp(Math.trunc(side / factor), 1, most)
-  return [held(resolution[0], 1024), held(resolution[1], 1024), held(resolution[2], 512)]
+  out[0] = clamp(Math.trunc(resolution[0] / factor), 1, 1024)
+  out[1] = clamp(Math.trunc(resolution[1] / factor), 1, 1024)
+  out[2] = clamp(Math.trunc(resolution[2] / factor), 1, 512)
+  return out
 }
 
+/** The settings that replace each axis of a volume's resolution (`volumeResolutionOf`). */
+const RESOLUTION_AXES = [
+  'heterogeneousVolumesVolumeResolutionX',
+  'heterogeneousVolumesVolumeResolutionY',
+  'heterogeneousVolumesVolumeResolutionZ',
+] as const
+
 /** The resolution a volume is baked, lit and occluded at: its own, an axis replaced by the setting where above 0, each held to 1 up to 1024
- *  (`GetVolumeResolution`, `HeterogeneousVolumes.cpp:594-612`). */
+ *  (`GetVolumeResolution`, `HeterogeneousVolumes.cpp:594-612`). Written into `out`, which a frame holds, making nothing. */
 export function volumeResolutionOf(
   resolution: readonly [number, number, number],
   settings: (field: HeterogeneousVolumeField) => number,
+  out: [number, number, number] = [0, 0, 0],
 ): [number, number, number] {
-  const axes = ['X', 'Y', 'Z'] as const
-  return axes.map((axis, i) => {
-    const set = settings(`heterogeneousVolumesVolumeResolution${axis}`)
-    return clamp(set > 0 ? set : resolution[i], 1, 1024)
-  }) as [number, number, number]
+  for (let axis = 0; axis < 3; axis++) {
+    const set = settings(RESOLUTION_AXES[axis])
+    out[axis] = clamp(set > 0 ? set : resolution[axis], 1, 1024)
+  }
+  return out
 }
 
 /** The size of the image of the volumes at `factor` times fewer pixels a side (`GetDownsampledResolution`). */
@@ -70,26 +81,27 @@ function createLightingCache(
   })
 }
 
-/** The lighting cache of `size` held under `prefix` (every key of a role starts with it), made again where the size changed: the others of the prefix destroyed first. */
+/** The lighting cache of `size` and `mips` levels held under the role `key`, made again where its
+ *  size or levels changed, the one before retired (the image being encoded may still name it).
+ *  Asked again at its size, it makes nothing. */
 export function heldLightingCache(
   caches: Map<string, GPUTexture>,
   device: GPUDevice,
-  prefix: string,
+  key: string,
   size: readonly [number, number, number],
   label: string,
   mips = 1,
 ) {
-  const key = `${prefix}${size.join('x')}:${mips}`
   let texture = caches.get(key)
-  if (!texture) {
-    for (const [other, old] of caches)
-      if (other.startsWith(prefix)) {
-        // The image being encoded may still name it.
-        retire(device, old)
-        caches.delete(other)
-      }
-    caches.set(key, (texture = createLightingCache(device, size, label, mips)))
-  }
+  if (
+    texture?.width === size[0] &&
+    texture.height === size[1] &&
+    texture.depthOrArrayLayers === size[2] &&
+    texture.mipLevelCount === mips
+  )
+    return texture
+  if (texture) retire(device, texture)
+  caches.set(key, (texture = createLightingCache(device, size, label, mips)))
   return texture
 }
 

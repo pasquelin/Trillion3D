@@ -1,15 +1,31 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { HeterogeneousVolumeField } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
 import type { ResolvedHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
+import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { fogGraphMaps } from '../../frame/render/fogGraphMaps.ts'
 import { heldLightingCache, lightingCacheResolution, volumeResolutionOf } from './liveShadingGpu.ts'
 import { lodFactorOfLevel, type LodValue } from './volumeLod.ts'
 import { HV_MAX_SPARSE, type HvVariant } from './liveShadingProgram.ts'
-import { compiledOf, programOf, uploadOf, bufferOf, type State } from './liveShadingState.ts'
+import {
+  compiledOf,
+  programOf,
+  uploadOf,
+  bufferOf,
+  type Program,
+  type State,
+} from './liveShadingState.ts'
 import { packedUniforms, type SparseVolumeFrameGpu } from './sparseVolumeGpu.ts'
 import type { SparseVolumeEntry, SparseVolumeFrame } from './file/sparseVolumeFile.ts'
 import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
 import type { CompiledGraph } from '../../materials/graph/compile.ts'
+
+/**
+ * THE RESOURCES OF A VOLUME FOR AN IMAGE (`volumeResourcesOf`), written in place: each volume of a
+ * view holds one record (`Held`) its images rewrite — the answer they read, the sparse volumes'
+ * slots, the lists and the words they are written from, the keys of its buffers and its cache —, so
+ * an image that draws it makes nothing once its program, its frames and its cache stand. The
+ * passes read the answer within the image that asked it, before the next ask rewrites it.
+ */
 
 /** The values each compiled graph's volumes are written from (`Slots.fill`), made once a program:
  *  copied to the device as they are written (`writeBuffer`), so the volumes that wear it share
@@ -24,57 +40,140 @@ function valuesOf(compiled: CompiledGraph) {
   return held
 }
 
-type SlotGpu =
-  | { frame: SparseVolumeFrame; at: number; entry: SparseVolumeEntry; gpu: SparseVolumeFrameGpu }
-  | undefined
+/** A sparse volume the graph reads, uploaded: the frame it shows and its rank, its volume, and its
+ *  resources on the GPU. */
+interface SlotRead {
+  frame: SparseVolumeFrame
+  at: number
+  entry: SparseVolumeEntry
+  gpu: SparseVolumeFrameGpu
+}
+type SlotGpu = SlotRead | undefined
 
-/** The sparse volumes the graph reads, uploaded: the one the volume names plays its animation (`index`), the others show their first frame. */
-function sparseSlotsOf(
-  held: State,
+/** The colour atlas's resources a textured graph binds (`fogGraphMaps`). */
+type Atlas = ReturnType<ReturnType<typeof fogGraphMaps>['atlas']>
+
+/** What the passes of a volume read of this image (`volumeResourcesOf`). */
+export interface VolumeResources {
+  program: Program
+  cachePipeline: GPUComputePipeline
+  marchPipeline: GPUComputePipeline
+  aoPipeline: GPUComputePipeline | undefined
+  /** The sparse volumes the graph reads, by slot: none where its node cites no volume. */
+  readonly slotsGpu: SlotGpu[]
+  readonly resolution: [number, number, number]
+  readonly cacheSize: [number, number, number]
+  cache: GPUTexture
+  atlas: Atlas
+  valuesBuffer: GPUBuffer
+  slotsBuffer: GPUBuffer
+}
+
+/** What a view holds of one volume, made at its first image: the answer, the record of each slot
+ *  its graph reads, the scene nodes those slots read and the textures of its graph, the words of
+ *  the slots' uniform, and the names its buffers, its cache and its uploads are held by. */
+interface Held {
+  readonly answer: VolumeResources
+  readonly reads: SlotRead[]
+  readonly nodes: number[]
+  readonly textures: Texture[]
+  readonly words: Uint32Array<ArrayBuffer>
+  readonly owners: string[]
+  readonly values: string
+  readonly slots: string
+  readonly cacheKey: string
+  readonly cacheLabel: string
+}
+
+/** The volumes' records of each view (`Held`), by volume id. */
+const helds = new WeakMap<State, Map<string, Held>>()
+
+/** The record of the volume `id` in the view `state`, made at its first ask. */
+function heldOf(state: State, id: string) {
+  let byId = helds.get(state)
+  if (!byId) helds.set(state, (byId = new Map()))
+  let held = byId.get(id)
+  if (!held) {
+    const owners: string[] = []
+    for (let k = 0; k < HV_MAX_SPARSE; k++) owners.push(`${id}:${k}`)
+    held = {
+      answer: {
+        program: undefined as unknown as Program,
+        cachePipeline: undefined as unknown as GPUComputePipeline,
+        marchPipeline: undefined as unknown as GPUComputePipeline,
+        aoPipeline: undefined,
+        slotsGpu: [],
+        resolution: [0, 0, 0],
+        cacheSize: [0, 0, 0],
+        cache: undefined as unknown as GPUTexture,
+        atlas: undefined,
+        valuesBuffer: undefined as unknown as GPUBuffer,
+        slotsBuffer: undefined as unknown as GPUBuffer,
+      },
+      reads: [],
+      nodes: [],
+      textures: [],
+      words: new Uint32Array(4 + 4 * 2 * HV_MAX_SPARSE),
+      owners,
+      values: `${id} values`,
+      slots: `${id} slots`,
+      cacheKey: `${id}:`,
+      cacheLabel: `${id} cache`,
+    }
+    byId.set(id, held)
+  }
+  return held
+}
+
+/** The sparse volumes the graph reads, uploaded, into `held.answer.slotsGpu`: the one the volume
+ *  names plays its animation (`index`), the others show their first frame. */
+function uploadSlots(
+  state: State,
   device: GPUDevice,
   sparse: SparseVolumes,
   volume: ResolvedHeterogeneousVolume,
-  nodes: readonly number[],
+  held: Held,
   index: number,
-): SlotGpu[] {
-  return nodes.map((node, k) => {
-    const read = sparse.volumeOfNode(node)
-    if (!read) return undefined
-    const at = node === volume.source ? index : 0
-    const upload = uploadOf(held, device, sparse, `${volume.id}:${k}`, read, at)
-    return { frame: sparse.frame(read, at), at, entry: read, gpu: upload.gpu }
-  })
-}
-
-/** The volume's lighting cache at `size`, made again where the size changed. */
-function lightingCacheOf(
-  held: State,
-  device: GPUDevice,
-  id: string,
-  size: readonly [number, number, number],
 ) {
-  return heldLightingCache(held.caches, device, `${id}:`, size, `${id} cache`)
+  const { nodes, reads } = held
+  const slots = held.answer.slotsGpu
+  slots.length = 0
+  for (let k = 0; k < nodes.length; k++) {
+    const node = nodes[k]
+    const read = sparse.volumeOfNode(node)
+    if (!read) {
+      slots.push(undefined)
+      continue
+    }
+    const at = node === volume.source ? index : 0
+    const gpu = uploadOf(state, device, sparse, held.owners[k], read, at).gpu
+    const slot = reads[k]
+    if (slot) {
+      slot.frame = sparse.frame(read, at)
+      slot.at = at
+      slot.entry = read
+      slot.gpu = gpu
+    } else reads[k] = { frame: sparse.frame(read, at), at, entry: read, gpu }
+    slots.push(reads[k])
+  }
 }
 
 /** The sparse volumes' slots, in a uniform: the scene node each reads and its packed uniforms. */
-function slotsBufferOf(
-  held: State,
-  device: GPUDevice,
-  id: string,
-  nodes: readonly number[],
-  slots: readonly SlotGpu[],
-) {
-  const words = new Uint32Array(4 + 4 * 2 * HV_MAX_SPARSE).fill(0xffff_ffff)
-  slots.forEach((slot, k) => {
-    if (!slot) return
+function slotsBufferOf(state: State, device: GPUDevice, held: Held) {
+  const { words, nodes } = held
+  const slots = held.answer.slotsGpu
+  words.fill(0xffff_ffff)
+  for (let k = 0; k < slots.length; k++) {
+    const slot = slots[k]
+    if (!slot) continue
     words[k] = nodes[k]
-    const atlasTexels = slot.gpu.atlasTiles.map((cells) => cells * 18) as [number, number, number]
-    words.set(packedUniforms(slot.frame, slot.at, slot.entry.resolution, atlasTexels), 4 + 8 * k)
-  })
+    const { frame, at, entry, gpu } = slot
+    packedUniforms(frame, at, entry.resolution, gpu.atlasTiles, words, 4 + 8 * k)
+  }
   const buffer = bufferOf(
-    held,
+    state,
     device,
-    `${id} slots`,
+    held.slots,
     words.byteLength,
     GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   )
@@ -82,74 +181,82 @@ function slotsBufferOf(
   return buffer
 }
 
+/** A graph that reads no texture asks the colour atlas no slot. */
+const NO_SLOT = () => undefined
+
 /** The storage buffers a program of `variant` binds in a stage (the lights, the shadow maps' page table, projection data and pool, the values, the fog's
  *  tiles, the colour atlas's pages where the graph reads 2D textures, and the extra buffer of the variant). */
 export const storageBuffersOf = (textured: boolean, variant: HvVariant) =>
   6 + (textured ? 1 : 0) + (variant === 'plain' ? 0 : 1)
 
+/** What an image of the volumes reads, as its frame holds it (`FrameContext`). */
+interface Asked {
+  readonly held: State
+  readonly rt: WebgpuPagesRuntime
+  readonly device: GPUDevice
+  readonly sparse: SparseVolumes
+  readonly settings: (field: HeterogeneousVolumeField) => number
+  readonly beerFormat: GPUTextureFormat
+}
+
 /** The resources of a volume for this image: its program, the sparse volumes its graph reads, its lighting cache, the colour atlas
- *  and the buffers of its values and slots; none where something it needs is not there yet. */
-export function volumeResourcesOf(c: {
-  held: State
-  rt: WebgpuPagesRuntime
-  device: GPUDevice
-  sparse: SparseVolumes
-  placed: { volume: ResolvedHeterogeneousVolume; entry: SparseVolumeEntry; index: number }
-  settings: (field: HeterogeneousVolumeField) => number
-  beerFormat: GPUTextureFormat
-  /** The volume's level of detail. */
-  lod: LodValue
-  /** Whether the program binds the volumes' holdout (`liveShadingProgram`). */
-  holdout: boolean
-  /** The program the volume's passes run; where the device cannot bind its extra buffer, the plain one. */
-  variant: HvVariant
-}) {
-  const { held, rt, device, sparse, settings, beerFormat, holdout, variant } = c
-  const { volume, entry, index } = c.placed
+ *  and the buffers of its values and slots, written into the volume's record (`Held`); none where something it needs is not there
+ *  yet. `lod` is the volume's level of detail, `holdout` whether the program binds the volumes' holdout (`liveShadingProgram`),
+ *  `variant` the program the volume's passes run — where the device cannot bind its extra buffer, the plain one. */
+export function volumeResourcesOf(
+  c: Asked,
+  placed: { volume: ResolvedHeterogeneousVolume; entry: SparseVolumeEntry; index: number },
+  lod: LodValue,
+  holdout: boolean,
+  variant: HvVariant,
+): VolumeResources | undefined {
+  const { rt, device, sparse, settings } = c
+  const state = c.held
+  const { volume, entry, index } = placed
   const compiled = compiledOf(volume)
   if (!compiled) return undefined
-  const program = programOf(held, rt, device, compiled, beerFormat, holdout, variant)
+  const program = programOf(state, rt, device, compiled, c.beerFormat, holdout, variant)
   // The program that builds the adaptive map has that kernel alone; the others, the cache, the march and the beer map's build.
   if (variant === 'avsm' ? !program.avsm : !program.cache || !program.march || !program.beer)
     return undefined
-  const nodes = compiled.slots.sparseNodes(volume.graph!)
-  const slotsGpu = sparseSlotsOf(held, device, sparse, volume, nodes, index)
-  const resolution = volumeResolutionOf(entry.resolution, settings)
+  const held = heldOf(state, volume.id)
+  const { answer } = held
+  compiled.slots.sparseNodes(volume.graph!, held.nodes)
+  uploadSlots(state, device, sparse, volume, held, index)
+  const resolution = volumeResolutionOf(entry.resolution, settings, answer.resolution)
   const cacheSize = lightingCacheResolution(
     resolution,
     settings('heterogeneousVolumesLightingCacheDownsampleFactor'),
     volume.lightingDownsampleFactor,
-    lodFactorOfLevel(c.lod),
+    lodFactorOfLevel(lod),
+    answer.cacheSize,
   )
-  const cache = lightingCacheOf(held, device, volume.id, cacheSize)
+  const cache = heldLightingCache(state.caches, device, held.cacheKey, cacheSize, held.cacheLabel)
   // The 2D textures the graph reads come from the colour atlas, asked at their full detail; none is drawn before they are there.
   const maps = compiled.uses.textures ? fogGraphMaps(rt) : undefined
   const atlas = maps?.atlas()
-  if (maps) maps.warm(compiled.slots.current(volume.graph!))
+  if (maps) maps.warm(compiled.slots.current(volume.graph!, held.textures))
+  // The textures are not held past the ask: a graph let go keeps none of them reached.
+  held.textures.length = 0
   if (maps && !atlas) return undefined
   const values = valuesOf(compiled)
-  if (!compiled.slots.fill(volume.graph!, values, 0, (texture) => maps?.slotOf(texture)))
+  if (!compiled.slots.fill(volume.graph!, values, 0, maps ? maps.slotOf : NO_SLOT))
     return undefined
   const valuesBuffer = bufferOf(
-    held,
+    state,
     device,
-    `${volume.id} values`,
+    held.values,
     Math.max(compiled.slots.bytes, 16),
     GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   )
   device.queue.writeBuffer(valuesBuffer, 0, values)
-  const slotsBuffer = slotsBufferOf(held, device, volume.id, nodes, slotsGpu)
-  return {
-    program,
-    cachePipeline: program.cache!,
-    marchPipeline: program.march!,
-    aoPipeline: program.ao,
-    slotsGpu,
-    resolution,
-    cacheSize,
-    cache,
-    atlas,
-    valuesBuffer,
-    slotsBuffer,
-  }
+  answer.program = program
+  answer.cachePipeline = program.cache!
+  answer.marchPipeline = program.march!
+  answer.aoPipeline = program.ao
+  answer.cache = cache
+  answer.atlas = atlas
+  answer.valuesBuffer = valuesBuffer
+  answer.slotsBuffer = slotsBufferOf(state, device, held)
+  return answer
 }
