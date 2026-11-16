@@ -10,8 +10,7 @@ export const REFLECTION_CONSTANTS = {
   /** The thickness of a surface the march assumes, in pixels of its footprint: a ray behind a
    *  pixel's surface by more passes behind it and goes on (a pole, a fence), by less is inside it
    *  and hits. The same thickness at every depth and under every projection (`screenBack`). The
-   *  planes' march (`hizTrace` `'planes'`) reads it; the reference's walk takes
-   *  a share of the surface's depth instead (`reflectionRelativeDepthThickness`). */
+   *  planes' march (`hizTrace` `'planes'`) reads it. */
   REFLECTION_THICKNESS: 4,
   /** The roughness of the top layer under which a lobe is a mirror: the resolve reconstructs it from no neighbour's ray, and
    *  the history of a pixel traced at full resolution is lerped down to two images (`reflectionMaxFrames`, the short law), but for
@@ -79,8 +78,6 @@ export const REFLECTION_COUNTED_STORAGE = 9
 
 /**
  * The integer constants of the reflection's shaders, one table, printed as `u32` (`REFLECTION_COUNTS_WGSL`).
- * What a ray may spend — the screen march's iterations, the steps of its march through the world field (`WORLD_FIELD_TRACE_MAX_STEPS`) — is not here: the first is a setting with the reference's default,
- * read from the view (`ReflectionView.scene`), the second the field's block's.
  */
 export const REFLECTION_COUNTS = {
   /** The bits of the view's flags (`ReflectionView.scene.z`, `reflectionOptions.ts`): the scene is traced, the screen

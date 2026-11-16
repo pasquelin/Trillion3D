@@ -29,9 +29,7 @@ export function moveRank(
 
 /**
  * Placement `rank` was updated where it stands — the distances it is drawn at changed —: cached as
- * dynamic from now on and last invalidated at this frame, as the reference's invalidated primitive
- * is, unless its object pins its shadows to the cache (`MOBILITY_CACHE_STATIC`, the reference's
- * static invalidation behaviour, which suppresses the invalidations of a moved primitive). Returns
+ * dynamic from now on and last invalidated at this frame, unless its object pins its shadows to the cache. Returns
  * whether it left the static slice.
  */
 export function invalidateRank(s: MobilityState, rank: number) {

@@ -1,8 +1,5 @@
 /**
- * THE PLACEMENTS A FRAME'S DIFF WALKS (`castDiff.ts`, `castDiffWgsl.ts`). The reference invalidates the
- * instances its scene's updates name — moved, added, removed — and walks no other; the diff of the
- * boxes and the instances' state per view walk here the placements whose box, world, word or arrival
- * may have changed since each last ran, as the writers of those list them:
+ * THE PLACEMENTS A FRAME'S DIFF WALKS (`castDiff.ts`, `castDiffWgsl.ts`).
  * - the roots pass, the roots whose boxes it derived (`RootBoxesGpu.derived`,
  *   `../../../placement/roots/rootBoxes.ts`): the boxes the diff compares and the worlds whose digest it
  *   takes; every root once it derives them all, or once a world moved that it could not follow;

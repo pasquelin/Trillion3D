@@ -1,5 +1,5 @@
 /**
- * THE ONE TAP OF A LOCAL LIGHT'S MAP (`pagedShadowLocalTap`), the reference's one `SamplePagedShadowMapLocal`:
+ * THE ONE TAP OF A LOCAL LIGHT'S MAP (`pagedShadowLocalTap`):
  * the share of a light the frame's mask holds no lane for (`sampleMapWgsl.ts`). The receiver, in the
  * map's own frame (the light at its origin), is read at the map's finest mip, through the coarser mips
  * of the same projection where the page is not there, the stored depth lowered by the ray start's lift

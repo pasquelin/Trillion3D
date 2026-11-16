@@ -3,14 +3,9 @@
  * placement may have changed, one thread a placement compares its world box and its word with the
  * ones it was seen with, and appends the boxes whose pages the shadow maps must draw again to the
  * shadow changes (`castChanges.ts`), which the invalidation then reads
- * (`../../../modules/shadows/pagedShadow/invalidation/castInvalidation.ts`). The reference collects the instances that moved,
- * appeared or left from the scene's updates and invalidates each by its previous and its new bounds;
- * the placements' worlds here move on the GPU too (a parent composing them), so the comparison is the
- * GPU's, against the boxes the roots pass derives (`../../../placement/roots/rootBoxes.ts`).
+ * (`../../../modules/shadows/pagedShadow/invalidation/castInvalidation.ts`).
  *
- * It runs when the event the reference follows may have happened — a placement's world was written
- * (the roots pass wrote boxes), a placement's word was written, the roots grew — and never otherwise:
- * a still scene pays no thread. It walks the placements those writers listed (`castDiffList.ts`), as
+ * It walks the placements those writers listed (`castDiffList.ts`), as
  * the reference walks the instances its updates name: one mover costs its own threads, never one a
  * placement. What it followed is remembered when it is encoded, so a frame that never encodes it
  * leaves the next one to.
@@ -152,9 +147,7 @@ export function followRoots(
   const casts = (lights.casts ??= createCastChanges(device))
   const fresh = ensureCastState(casts, device, roots)
   if (fresh) castStateMadeAnew(lights)
-  // The event the reference follows, a primitive's transform updated: a world written since the diff
-  // last ran — a host move, a parent's composition — has the roots pass derive boxes; a word written,
-  // or roots grown, is the other event. The state per view changes with the words (the deforming
+  // The state per view changes with the words (the deforming
   // flag), and starts to track a view or a placement at its first run: it runs then, and once more to
   // clear the transitions it set.
   const views = lights.pagedShadow?.state.cache.viewCount ?? 1

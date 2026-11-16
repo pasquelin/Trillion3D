@@ -13,11 +13,10 @@ import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
 
 /**
  * The state of `createShadowMobility`, fields of one object (`mobility.ts`): what the shadows keep
- * of each placement — a root of the cut —, as the cache of the reference keeps it of each
- * primitive.
+ * of each placement — a root of the cut.
  *
  * `count`: the placements it is sized for. The arrays per placement hold room past them, grown by
- * doubling (`grownLength`), as the reference's scene arrays are: the roots a growth appends take
+ * doubling (`grownLength`): the roots a growth appends take
  * the room in place, and the room past `count` holds what no placement wrote, zero.
  * `moving` and `lastMoved`: whether each placement moves (its pages cached as dynamic), and the
  * `settle` frame it last moved at; `frame`: `settle` calls so far (the scene frame number);
@@ -142,8 +141,7 @@ export const returns = (s: MobilityState, rank: number, was: number, cast: numbe
   !(cast & MOBILITY_SHADOWLESS) && (!!(was & MOBILITY_SHADOWLESS) || s.left[rank] === 1)
 
 /** Every placement arrives again at the next write: the state the arrival path decides on — whether
- *  it moves — is gone, as the reference makes the state of its primitives anew when it recreates
- *  their render state. */
+ *  it moves — is gone. */
 export function rearriveAll(s: MobilityState) {
   s.moving.fill(0)
   rootWritten()
@@ -211,8 +209,7 @@ function resizePlacements(
 
 /** The roots grew to `placements` within the room the state holds: the new ones take it where
  *  they stand, still at the poses `worldOf` gives, their words touched — they arrive at the next
- *  write (`arriveRank`), the others' left as they are, as the reference adds a primitive without
- *  touching the others'. Whether a placement moves reads as it did for every rank: no root is
+ *  write (`arriveRank`), the others' left as they are. Whether a placement moves reads as it did for every rank: no root is
  *  written (`rootWritten`). */
 function appendPlacements(
   s: MobilityState,

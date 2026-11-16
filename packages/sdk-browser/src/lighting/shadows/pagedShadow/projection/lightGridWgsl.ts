@@ -1,6 +1,6 @@
 /**
  * THE SHADOWED LIGHTS' GRID: for each cell of the view's light grid, the list of its local lights that
- * the paged shadow maps shadow, as the reference prunes its light grid once a frame, before the page
+ * the paged shadow maps shadow, before the page
  * marking (`../../../../modules/shadows/pagedShadow/markingPass.ts`); the marking and the projection both read that one grid, the marking
  * as the engine's light grid (its head copied). A
  * cell's list keeps the lights in the order the cell lists them, those whose map holds many pages

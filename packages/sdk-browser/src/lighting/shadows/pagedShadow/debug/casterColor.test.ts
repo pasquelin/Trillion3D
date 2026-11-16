@@ -12,7 +12,7 @@ import {
 } from '../../mobilityBits.ts'
 import { CASTER_COLOR_WGSL } from './casterColor.ts'
 
-test('the false colour is a program a device takes, with none of the reference’s names', () => {
+test('the false colour is a program a device takes, with none of the names of a host', () => {
   assertProgramAssembles(CASTER_COLOR_WGSL, 'fsCasterColor', 'the shadow casters false colour')
   assert.doesNotMatch(CASTER_COLOR_WGSL, /unreal|epic|lumen|nanite|substrate|megalights/i)
 })

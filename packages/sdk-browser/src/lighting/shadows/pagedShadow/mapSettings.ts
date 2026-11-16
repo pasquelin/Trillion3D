@@ -117,8 +117,7 @@ export interface PagedShadowLightMove {
  * The record of the light `lightId` in `moves` (`PagedShadowCacheManager.lightMoves`) once asked at the pose
  * `pose` — its direction or, for a local light, its position, rotation and shape — at scene frame
  * `frame`: `movedAt` is then `frame` when that pose differs from the one it was last asked at, or is
- * the first ask. The light's own move, as the reference marks a light whose transform was
- * updated active: not its cache entry's, so a view's zoom or a setting is no move, and a move while
+ * the first ask. The light's own move: not its cache entry's, so a view's zoom or a setting is no move, and a move while
  * the entry was dropped counts. Kept per light, a light that comes back into view keeps its factor.
  */
 export function pagedShadowLightPose(

@@ -1,5 +1,4 @@
-// A local light's one tap (`pagedShadowLocalTap`, `traceTapWgsl.ts`), the reference's one
-// `SamplePagedShadowMapLocal`, the share of a light the mask holds no lane for: the stored depth of
+// A local light's one tap (`pagedShadowLocalTap`, `traceTapWgsl.ts`), the share of a light the mask holds no lane for: the stored depth of
 // the texel the receiver falls on, at the map's finest mip, lowered by the ray start, against the
 // receiver's own.
 import test from 'node:test'

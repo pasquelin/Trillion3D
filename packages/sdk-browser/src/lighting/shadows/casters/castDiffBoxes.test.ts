@@ -221,8 +221,6 @@ test('a box that stays within the one it leaves names both ends, as the previous
   kernel.step(true)
   const inside = [0.5, 0.5, 0.5, 1.5, 1.5, 1.5]
   kernel.place(0, inside)
-  // The reference invalidates the bounds a moved instance had and the ones it has, each in full;
-  // no step skips the new box for the old one's holding it.
   assert.deepEqual(kernel.step().records, [
     { box: A, moving: false },
     { box: inside, moving: false },

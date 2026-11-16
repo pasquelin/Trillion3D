@@ -274,7 +274,7 @@ export function pagedShadowLocalMipLevel(
  *  budget derives from it (`SHADOW_POOL_BYTES`), not the reverse: more pages, more memory and fewer
  *  coarser fallbacks under load; fewer, the global resolution bias rises sooner. */
 export const PAGED_SHADOW_POOL_PAGES = 4096
-// The traces. The reference's settings are the view's (`shadowMapOptions.ts`); these are its literals.
+// The traces.
 /** The depth samples the screen ray takes (`pagedShadowScreenRayFrom`): more catch thinner occluders on
  *  screen, each a texel read a light and pixel; four are one batch of independent reads. */
 export const PAGED_SHADOW_SCREEN_RAY_SAMPLES = 4

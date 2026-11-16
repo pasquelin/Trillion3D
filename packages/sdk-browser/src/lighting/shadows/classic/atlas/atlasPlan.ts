@@ -184,7 +184,7 @@ function placingOrder(
 
 /**
  * Places the first `count` of `maps` in at most `limits.pages` atlases of at most `limits.side` texels a side: the tallest first, along rows, a row as high as its first tile,
- * an atlas filled before the next is opened, as the reference opens a new atlas when a shadow finds no room in the last. The buffer has `mapCount` rows of `ATLAS_MAP_WORDS` (a
+ * an atlas filled before the next is opened. The buffer has `mapCount` rows of `ATLAS_MAP_WORDS` (a
  * map's id its row, the page rect zero and the tile all zero where it has none). Every atlas is drawn in the extent of the widest and the highest, so the tiles carry one size.
  * Written into `into`, which is left as it stands while it was planned from the same tiles and limits. The limits are handed as their record: a number of atlases without a
  * bound is no small integer, which a call boxes.

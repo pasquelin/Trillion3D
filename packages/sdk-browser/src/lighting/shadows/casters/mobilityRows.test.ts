@@ -149,8 +149,7 @@ test('a placement is often moving when its object says movable, or when it defor
   assert.equal(often({ mobility: 'stationary' }, { deformation: {} }), false)
 })
 
-// A placement added that is often moving is cached as dynamic from its first image, as the reference
-// marks a primitive added that is; one that never invalidates its shadows is not.
+// A placement added that is often moving is cached as dynamic from its first image; one that never invalidates its shadows is not.
 test('a new placement that is often moving starts moving, a new still one does not, a pinned one never', () => {
   const mobility = createShadowMobility()
   const words = new Map<number, number>([
@@ -182,9 +181,6 @@ test('a new placement that is often moving starts moving, a new still one does n
   assert.deepEqual(moving(0, 5, 6), [false, true, false], 'a kept one is not weighed again')
 })
 
-// The reference's: a primitive whose material wears an offset or a
-// displacement is a mesh shape that is often moving, so it is cached as dynamic when added, unless
-// the option caches such primitives; one pinned to its cached shadows never is.
 test('a placement that wears an offset or a displacement is often moving, unless the primitives that wear one are cached', () => {
   const worn = { evaluate: true, cache: 'auto', worn: true, always: false }
   const flags = (offsets: object | undefined, wpoMoves: boolean) =>

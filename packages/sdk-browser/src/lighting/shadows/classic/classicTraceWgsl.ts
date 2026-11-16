@@ -145,7 +145,7 @@ fn classicTap(h:PagedShadowHandle,mip:u32,uv:vec2f,compare:f32)->f32{
 
 /** The shadow of a point light. */
 const classicPointText =
-  () => `/** The shadow of the point light \`light\` at the receiver \`P\`: the 29 taps of the reference's disc (\`ShadowProjectionCommon.ush:89-120,222-235\`) around the direction, each compared with the receiver's depth moved toward the light by the bias its tap's radius scales. */
+  () => `/** The shadow of the point light \`light\` at the receiver \`P\`: the 29 taps of the disc around the direction, each compared with the receiver's depth moved toward the light by the bias its tap's radius scales. */
 fn classicPoint(light:PagedShadowProjectionLight,P:vec3f,n:vec3f,axis:vec3f,dist:f32)->f32{
  let params=pagedShadowView.classic[17];
  let user=classicUserBias(light);
@@ -159,7 +159,7 @@ fn classicPoint(light:PagedShadowProjectionLight,P:vec3f,n:vec3f,axis:vec3f,dist
  let texels=f32(pagedShadowTexelsAtLevel(mip));
  let nol=saturate(dot(n,axis));
  let zAlong=max(abs(rel.x),max(abs(rel.y),abs(rel.z)));
- // The bias in the reference's depth, over the distance along the face's axis, brought back to a shift toward the light.
+ // The bias in the depth, over the distance along the face's axis, brought back to a shift toward the light.
  let depthBias=params.x*512.0/texels*2.0*user.x;
  let numerator=depthBias+(1.0-nol)*depthBias*params.y*user.y;
  let near=0.1*CLASSIC_UNIT_PER_CM;
@@ -197,7 +197,7 @@ fn classicSpot(light:PagedShadowProjectionLight,P:vec3f,n:vec3f,axis:vec3f,dist:
  let nol=saturate(dot(n,axis));
  let perDistance=pagedShadowDepthPerDistance(pd,dist*dist);
  let near=0.1*CLASSIC_UNIT_PER_CM;
- // The ramp is the reference's, over the spot's depth range (its range less the near plane); the depth bias is the casters' (atlas/drawBias.ts).
+ // The ramp is over the spot's depth range (its range less the near plane); the depth bias is the casters' (atlas/drawBias.ts).
  let ramp=(light.radius-near)*2.0*user.x/max(params.z,0.0001);
  let transition=classicReceiverTransitionScale(classicRampScale(ramp,perDistance),params.w,nol);
  return classicFiltered(h,false,mip,ndc.xy,ndc.z,transition,user.z);
@@ -219,10 +219,8 @@ fn pagedShadowClassicShadow(light:PagedShadowProjectionLight,P:vec3f,n:vec3f,axi
  *   brought back toward light by its weight (`classicCascadeBlend`); past the last cascade it is lit. An orthographic view has no cascade.
  * - A LOCAL LIGHT reads its map (a cube face, or the spot's) at the finest mip the dense marking made resident at the receiver.
  *
- * The biases are the reference's, in the units of the map: a depth bias and a transition (the ramp the visibility falls over) in distance — a sun's the settings' times a texel
- * of the cascade's sphere, a point light's a share of its range, a spot's centimetres —, a slope bias of the settings' times a texel times the receiver's slope, and
- * the transition widened where the surface turns from the light (`classicReceiverTransitionScale`). The filter's result is sharpened by the light's factor, then squared
- * (`classicShaped`), as the reference orders them, before a sun's cascades are blended and faded out.
+ * The filter's result is sharpened by the light's factor, then squared
+ * (`classicShaped`), before a sun's cascades are blended and faded out.
  */
 const CLASSIC_PROGRAM = (pool: WgslDecl) =>
   wgslBlock(

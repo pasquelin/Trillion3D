@@ -1,6 +1,4 @@
-// The sun's far-shadow test is the reference's CPU subject gathering's alone (`TestPrimitiveFarCascadeConditions`):
-// it reaches the subjects that are no cluster geometry, and every caster the engine draws is made of
-// clusters (`casters/casterFeed.ts`). The shadow raster's candidates and cull carry no such test: the maps
+// The shadow raster's candidates and cull carry no such test: the maps
 // take every cluster caster, near or far, whatever a root's mark says; the suns' mesh lists of the surface atlas
 // take all but the placements that cast none.
 import test from 'node:test'
@@ -35,8 +33,7 @@ test('the shadow raster takes every cluster caster whatever its mark, and the me
   let combinations = 0
   for (let combination = 0; combination < 1 << BITS.length; combination++) {
     const mark = BITS.reduce((bits, bit, k) => bits | ((combination >> k) & 1 ? bit : 0), 0)
-    // The lists keep a mesh of clusters (the reference's cull does when its shadow maps are not the virtual ones,
-    // DistanceFieldShadowing.cpp:655, .usf:111-113): all but the placements that cast none.
+    // The lists keep a mesh of clusters: all but the placements that cast none.
     assert.equal(
       dfshCasts(flagsOf(true, false, false, mark)),
       (mark & (SHADOWLESS_ROOT | WORLD_SPACE_ROOT)) === 0,

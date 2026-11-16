@@ -50,7 +50,7 @@ const TRANSLUCENT_CACHE_ROUGHEST = '0.35'
  *   `answer · (1 − alpha) + hit`. The march reads the pyramid as the image drew it, the nearest transparent surface folded in (`HIZ_FOLD_WGSL`); a hit is kept only where
  *   the opaque depth of its pixel (`hizOpaqueDepth`, one load, on hits only) lies within the ray's tolerance, so that a pane never reflects itself.
  *
- * The march's start is dithered per pixel as the reference's is: without it every pixel of a pane crosses an edge of the reflected scene at the same step, and the
+ * The march's start is dithered per pixel: without it every pixel of a pane crosses an edge of the reflected scene at the same step, and the
  * edge comes back as stairs of one step's length. A view held still keeps its dither (`noiseFrame`): a grain of one pixel, not stairs. The cache's level is
  * chosen by the mean of the noise (`TRANSLUCENT_COVERAGE_RANDOM`).
  *

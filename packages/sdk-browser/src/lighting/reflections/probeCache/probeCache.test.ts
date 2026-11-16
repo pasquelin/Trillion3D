@@ -8,14 +8,14 @@ import { probeCacheProgram } from './wgsl.ts'
 
 const PROGRAM = probeCacheProgram(WORD_LIGHT_FORMAT)
 
-test('the cache is on by default, a declared deviation from the reference’s off, with the reference’s numbers, and on only where the view probes keep a cache', () => {
+test('the cache is on by default, a declared deviation, and on only where the view probes keep a cache', () => {
   const read = createReflectionSettingsReader()
   const off = read({})
   assert.equal(off.probeCache, true)
   assert.equal(
     read({ reflectionProbeCache: false }).probeCache,
     false,
-    'the reference’s: off',
+    'off',
   )
   assert.deepEqual(
     [
@@ -40,7 +40,7 @@ test('the cache is on by default, a declared deviation from the reference’s of
   )
 })
 
-test('the cache, on by default, leaves the far trace on: the rays that read it cast none, which the trace tells ray by ray; the numbers are held as the reference holds them', () => {
+test('the cache, on by default, leaves the far trace on: the rays that read it cast none, which the trace tells ray by ray', () => {
   const read = createReflectionSettingsReader()
   assert.equal(read({}).distantTraces, true, 'on by default: a mirror’s ray never reads the cache')
   assert.equal(read({ reflectionProbeCache: false }).distantTraces, true)

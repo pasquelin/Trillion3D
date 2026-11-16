@@ -30,8 +30,7 @@ test('a ray’s budget and stages travel with the view: the far trace on with th
   // The fourth word is the front layer's own flags (`frontSceneTraces` and its four neighbours), asserted apart.
   const opaque = (extra: object) => lanes(extra)[scene].slice(0, 3)
   // 50 iterations of the screen and 16 steps of the far trace; the scene trace on; 5 cm a ray leaves a surface by,
-  // and 2 km the far trace's length. The probe cache is on by default (a declared deviation from the reference's
-  // off), and the far trace's flag stays on with it: the rays that read the cache cast none, which the trace tells ray
+  // and 2 km the far trace's length. The probe cache is on by default, and the far trace's flag stays on with it: the rays that read the cache cast none, which the trace tells ray
   // by ray (`distantTrace.test.ts`), not the view.
   const every = lanes({})
   assert.deepEqual(opaque({}), [50, 16, SCENE | DISTANT | DONE])
@@ -77,7 +76,7 @@ test('a ray’s budget and stages travel with the view: the far trace on with th
   )
 })
 
-test('the reference’s settings of the trace and the denoiser travel with the view, its level’s row too', () => {
+test('the settings of the trace and the denoiser travel with the view, its level’s row too', () => {
   const lanes = (options: object) => lanesOf({ settings: reflections(options) })
   const every = lanes({})
   // The march: 0.5 % of the depth for a surface, the far trace's slope tolerance 2 and offset bias 0, rays 2 km long (declared).
@@ -101,7 +100,7 @@ test('the reference’s settings of the trace and the denoiser travel with the v
   // The disocclusion frames never pass the images a history holds; zero turns the boost off.
   assert.equal(lanes({ reflectionMaxFramesAccumulated: 1 }).floats('spread')[3], 1)
   assert.equal(lanes({ reflectionBilateralDisocclusionFrames: 0 }).floats('spread')[3], 0)
-  // Roughness 0.4 and its fade 0.1, the sampling's bias 0.1, the smooth bias 0.1 (declared: the reference has none).
+  // Roughness 0.4 and its fade 0.1, the sampling's bias 0.1, the smooth bias 0.1.
   assert.deepEqual(every.floats('lobe'), [0.4, 0.1, 0.1, 0.1].map(Math.fround))
   // The level 'ultra' (the default): a ray a pixel, five neighbours for the reconstruction and four for the filter; the period of the ray directions is the CPU's.
   assert.deepEqual([...every.words('taps')], [5, 4, 0, 0])

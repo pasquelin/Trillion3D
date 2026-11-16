@@ -203,7 +203,7 @@ test('the projection buffer is a 400-byte record a slot, and the shadows hold th
   assert.equal(pagedShadowResourceBytes(res.layout), madeBytes(fake))
   // 633 MiB, 8 less than the 641 of the chunked raster: its 2²¹ pairs, commands and order took 36 B
   // a pair, the cull's records and the same sorted by tier take 32 (2²¹ of them), at 2²² · 1.5 records
-  // now (`pagedShadowRecordCapacity`, the reference's rule: 128 MiB more than at 2²¹). Then
+  // now. Then
   // the occlusion culling: its pyramid (85⅓ MiB at 4096 pages: 8192 × 2048 texels at level 0, seven
   // levels), both frame sets' kept tables (32 MiB: a page table, its marks and the stale rects each),
   // its page list and arguments, and the records' 96 more bytes (6.3 MiB over both frames); then

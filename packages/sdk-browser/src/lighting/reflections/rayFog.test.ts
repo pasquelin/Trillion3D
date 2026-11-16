@@ -89,9 +89,7 @@ test('the sky light that lights the height fog fogs a ray too: read on the sky l
   )
 })
 
-// The sky light that leaks onto what a ray hits is the sky's diffuse light at the HIT'S NORMAL. The reference's function takes (cone direction, hit normal,
-// distance) and reads the normal alone; its mesh path calls it in that order but its
-// voxel path swaps the first two, so a hit there reads the sky's diffuse light at the RAY'S direction.
+// The sky light that leaks onto what a ray hits is the sky's diffuse light at the HIT'S NORMAL.
 const same = (a: number[], b: number[], what: string) =>
   a.forEach((c, k) => assert.ok(Math.abs(c - b[k]) < 1e-6, `${what}: ${a} against ${b}`))
 
@@ -107,12 +105,11 @@ test('the sky light leaking onto a hit is read at the hit’s normal, never at t
   const floor: Vec3 = [0, 0, 1]
   const ray: Vec3 = [0.6, 0, -0.8]
   const leak = (hitNormal: Vec3) => sky(hitNormal).map((c) => c * 0.5)
-  // The reference's call of the voxel path, GetSkylightLeakingForReflections(GeometryWorldNormal, Direction, ...): the first argument is not read, the second is the ray.
   const referenceVoxel = (_coneDirection: Vec3, hitNormal: Vec3) => leak(hitNormal)
   same(
     referenceVoxel(floor, ray),
     [0.05, 0.05, 0.05],
-    'the reference’s voxel hit: the sky at the ray, a tenth of the sky',
+    'the voxel hit: the sky at the ray, a tenth of the sky',
   )
   same(leak(floor), [0.5, 0.5, 0.5], 'the floor lit by the whole sky')
   same(reflectionSkylightLeak(floor), leak(floor), 'ours: the hit’s normal')

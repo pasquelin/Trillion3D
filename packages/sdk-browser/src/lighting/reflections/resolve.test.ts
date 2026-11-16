@@ -47,9 +47,6 @@ const near = (a: number, b: number, what: string, relative = 2e-4) =>
   assert.ok(Math.abs(a - b) <= relative * Math.abs(b), `${what}: ${a} against ${b}`)
 
 const N: Vec3 = [0, 0, 1]
-/** The reference's distribution of the visible normals' half vector `h`, in the frame (x along the axis, y across, z the normal), for the
- *  widths `(ax, ay)`: the density `D`, the pdf `half` of the half vector, the pdf `pdf` of the ray along `d` it gives, the same,
- *  and the cone `cone` of that ray, the inverse of its pdf before the floors. */
 function expected(V: Vec3, d: Vec3, ax: number, ay: number) {
   const h = unit([V[0] + d[0], V[1] + d[1], V[2] + d[2]])
   const a2 = ax * ay
@@ -108,8 +105,8 @@ test('a ray’s cone is the inverse of its half vector’s pdf: α 0.25 at n·v 
 })
 
 // The ray drawn by the screen stage's own sampler (`reflectionSampleDirection`, a few blue-noise pairs), its cone from the pdf of the half vector it
-// was mirrored about, against the reference's cone of that ray.
-test('the cone of a ray the sampler draws is the reference’s: the inverse of the pdf of the half vector it drew', () => {
+// was mirrored about.
+test('the cone of a ray the sampler draws is the inverse of the pdf of the half vector it drew', () => {
   const sample = shaderRun<{
     reflectionSampleDirection: (N: Vec3, V: Vec3, axis: Vec3, widths: number[], u: number[]) => Vec3
   }>(wgslModule(REFLECTION_SAMPLE_WGSL), ['reflectionSampleDirection'], {
@@ -177,10 +174,7 @@ test('the cone of a ray is the inverse of its pdf, the pdf held above a ten-thou
   near(run.reflectionRayCone(N, V, [0, 0, 0], [0.0005, 0.0005], mirror(N)), 1e-5, 'the least angle')
 })
 
-// The centre of a pixel no texel centred. The reference reads the ray of its centre at the pixel's flattened screen coordinate,
-// which it moves to the nearest texel of the grid wherever the upsample found one; where none found one (the weights all under 0.01) it keeps
-// the pixel's own coordinates, a full-image coordinate that indexes the grid, so the ray whose weight stands for the centre is that of an unrelated
-// texel. The centre's lighting is zero there, so that weight only divides the neighbours' light.
+// The centre of a pixel no texel centred. The centre's lighting is zero there, so that weight only divides the neighbours' light.
 test('a pixel no texel centred has a centre of weight 10⁻³, not the weight of an unrelated texel’s ray', () => {
   const resolve = shaderRun<{
     resolveCentreWeight: (
@@ -207,19 +201,18 @@ test('a pixel no texel centred has a centre of weight 10⁻³, not the weight of
   )
   const ours = resolve.resolveCentreWeight(false, [4, 2], N, N, f, [alpha, alpha])
   assert.equal(ours, 1e-3)
-  // The reference's weight for the same pixel: the ray at (4, 2), pdf 0.5, so D / 0.5 = 10.19, at least 10⁻³.
   const reference = Math.max(density / 0.5, 1e-3)
-  near(reference, 10.186, 'the reference’s unrelated texel')
+  near(reference, 10.186, 'the unrelated texel')
   // The neighbours weigh 0.5 together and the centre's lighting is zero: the share of their light the pixel keeps is they / (centre + they).
   const kept = (centre: number) => 0.5 / (centre + 0.5)
   assert.ok(kept(ours) > 0.998, `ours keeps the neighbours’ light: ${kept(ours)}`)
   assert.ok(
     kept(reference) < 0.05,
-    `the reference’s formula darkens it elevenfold: ${kept(reference)}`,
+    `the formula darkens it elevenfold: ${kept(reference)}`,
   )
 })
 
-test('a neighbour of the reconstruction is the pixel plus the disc’s offset and a half, cut toward zero: the reference’s (int2)(coord + offset + 0.5)', () => {
+test('a neighbour of the reconstruction is the pixel plus the disc’s offset and a half, cut toward zero', () => {
   const text = wgslModule(REFLECTION_RESOLVE_WGSL)
   assert.ok(
     text.includes('let n=vec2i(vec2f(coord)+tap.x*major+tap.y*minor+vec2f(0.5));'),

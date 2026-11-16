@@ -62,7 +62,7 @@ export const skyLightRaysMost = (device: GPUDevice, side: number) =>
 
 /**
  * Whether the image will light the sky by rays: the settings and the sky light want it, no diffuse global illumination is on (the probes carry the sky then), the view lets the sky light
- * light it (its `skyLighting` override, the engine's switch for the sky light's share of the indirect light: the reference's global illumination show flag), the lit view is drawn with its
+ * light it, the lit view is drawn with its
  * lighting on, and the sky light holds a cube to draw directions from, its sky shown (`skyShown`). The lighting keeps the scene trace for this image when it holds (`surfaceAtlas/lighting/frame.ts`), as it does for the other
  * passes that cast rays.
  */
@@ -117,9 +117,7 @@ const hairVoxelsOf = new WeakMap<object, SkyLightHairVoxels>()
 
 /**
  * The strands' voxels the sky rays are also marched through, none where the view holds no strands or no volume of them, the setting is off (`rayTracedSkyLightHairVoxel`) or the device grants a
- * stage too few storage buffers for the trace to bind them. The reference chooses its hair permutation of the trace the same way (`HasViewHairStrandsData`, `HasViewHairStrandsVoxelData` and its cvar),
- * and marches with the voxel volume's jitter, its density scale and its stepping scale for rays (`DensityScale_Raytracing`, `SteppingScale_Raytracing`: `hairVoxelDensityScaleRaytracing` and
- * `hairVoxelSteppingScaleRaytracing`, which follow the global scales while below 0) and the hair count it takes to block a ray (`Raytracing_SkyOcclusionThreshold`: `rayTracedSkyLightHairOcclusionThreshold`).
+ * stage too few storage buffers for the trace to bind them.
  */
 export function skyLightHairVoxels(
   rt: WebgpuPagesRuntime,
