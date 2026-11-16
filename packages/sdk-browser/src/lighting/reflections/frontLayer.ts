@@ -296,6 +296,24 @@ function growFrontHeld(
   }
 }
 
+/** The traced radiance `held` holds past the view's `size` (`growFrontHeld`, the sampled lighting's half) made a texel again, retired
+ *  with the image that may still name it, its bytes taken off `bytes` (`FrontLayer.releaseLit`). Whether it held it. */
+function releaseFrontLit(
+  device: GPUDevice,
+  size: { width: number; height: number },
+  held: FrontHeld,
+  bytes: { targetBytes: number },
+) {
+  const { traced } = held
+  if (traced.height <= size.height) return false
+  retire(device, traced)
+  held.traced = createFrontTraced(device, [1, 1])
+  held.views.traced = held.traced.createView()
+  const freed = (traced.width * traced.height - 1) * texelBytesOf(FRONT_TRACED_FORMAT)
+  bytes.targetBytes = Math.max(0, bytes.targetBytes - freed)
+  return true
+}
+
 /** The front pass's attachments: one per output (`FRONT_OUTPUT`), the pass descriptor over the depth copy, and each `FrontOutputs`' attachments in its outputs' order;
  *  for a lit layer drawn in two passes (`FRONT_SPLIT_OUTPUTS`), the first's attachments and the second's descriptor, the base colour over that depth. */
 function frontPassTargets(views: FrontHeld['views']) {
@@ -469,14 +487,7 @@ function frontPasses(
      *  that writes the lit layer makes it again, read from nothing, so no light of before the stop is
      *  read after a start. Whether it held it. */
     releaseLit(bytes: { targetBytes: number }) {
-      const { traced } = held
-      if (traced.height <= size.height) return false
-      retire(device, traced)
-      held.traced = createFrontTraced(device, [1, 1])
-      held.views.traced = held.traced.createView()
-      const freed = (traced.width * traced.height - 1) * texelBytesOf(FRONT_TRACED_FORMAT)
-      bytes.targetBytes = Math.max(0, bytes.targetBytes - freed)
-      return true
+      return releaseFrontLit(device, size, held, bytes)
     },
     dispose() {
       destroyHeld(held)
