@@ -61,7 +61,7 @@ function givenByFamily() {
 
 test('the table renames settings the families hold', () => {
   assert.ok(ROWS.length > 600, `${ROWS.length} renamed settings a family holds`)
-  for (const [old] of ROWS) assert.equal(FAMILY_OF.has(old), false, `${old}: no rule keeps it`)
+  for (const [, old] of ROWS) assert.equal(FAMILY_OF.has(old), false, `${old}: no rule keeps it`)
 })
 
 test('an old name and its new one both given: the new one holds, the old one said', (t) => {
