@@ -5,7 +5,6 @@ import type { createTileRequests, TileRequest } from './requests.ts'
 import type { TileCounters } from '../../materials/virtual/counters.ts'
 import type { TileTexture } from '../../materials/virtual/tileTexture.ts'
 import type { createResidencyBias } from '../../materials/virtual/residencyBias.ts'
-import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 
 /** What a tile pass reads: the streamer's parts (`../../materials/virtual/streamer/streamer.ts`). */
 type PumpParts = {
@@ -153,9 +152,9 @@ export const createTilePump = (p: PumpParts) => {
   let heardAt = 0
   return (frame: number, unbounded = false) => {
     const { clock, requests, counters } = p
-    // The pass is timed on the CPU's clock, apart from the frame's clock that admits its pieces: a
+    // The pass is timed on its clock's cost clock, apart from the one that admits its pieces: a
     // session on a fixed time step stands that one (`sessionFrameBudget`), which would time it 0.
-    const startedAt = cpuNow()
+    const startedAt = clock.cost()
     clock.stage(p.budgetMs)
     if (!unbounded) p.residency.follow(requests.coverageOf)
     const wanted = requests.take(frame),
@@ -179,7 +178,7 @@ export const createTilePump = (p: PumpParts) => {
     heardAt = closePass(p, pass.encoder, pass.at, index, pass.served, pass.bytes, heardAt)
     // What follows the landed colour tiles is the pass's cost too: timed before the clock stops.
     if (pass.colorLanded) p.onColorChanged()
-    counters.pass(cpuNow() - startedAt, unbounded)
+    counters.pass(clock.cost() - startedAt, unbounded)
     clock.pause()
     return { served: pass.served, pending: counters.pending }
   }
