@@ -53,9 +53,10 @@ nothing drawn, no byte, no reason, the method the settings name (`occlusionIdleM
 **It is a module** (`ambientOcclusion`, [Modules](modules.md)), on by default, a switch over its
 settings: the world's word (`EngineContext.ambientOcclusionGate`) is read by one reader the row, the
 code and `rayTracedAoTraced` share (`occlusionRuns`, `wanted.ts`). Off, the mode is `none` whatever
-the settings say, the ray-traced method's included: the row wants no image, the code draws no pass
-and tells the lighting mode 0, so the stand-in is bound and the pixel is lit as with
-`ambientOcclusion: false`, and the scene trace is not kept for its rays. The stop gives back every
-view's state and its ray-traced uniforms, groups and denoiser history (`release.ts`, through
-`retire`); a view parked or let go gives back its own (`releaseOcclusionView`). The programs made
+the settings say, the ray-traced method's included: the row wants no image, the code returns at
+its head (`drawOff`: no record of a view, no setting read, no pass) and tells the lighting mode 0,
+so the stand-in is bound and the pixel is lit as `ambientOcclusion: false` lights it with the
+ray-traced occlusion off, and the scene trace is not kept for its rays. The stop gives back every
+view's state, its ray-traced uniforms, groups and denoiser history and the hair strands' sky
+occlusion its code laid on the view (`release.ts`, `releaseHairSkyAo`, through `retire`); a view parked or let go gives back its own (`releaseOcclusionView`). The programs made
 once on the session's handle of the device stay, as before the module.
