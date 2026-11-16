@@ -1,8 +1,12 @@
 // What the water's code gives back when the water module stops (`PassSlotCode.release`).
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { releaseEveryView } from '../../../frame/backend/state/view.ts'
-import { releaseFieldWaterMask } from '../../../lighting/shadows/classic/fieldShadow/fieldShadowKit.ts'
-import { releaseWaterSunProjection } from '../../../lighting/shadows/vsm/projection/waterSunProjection.ts'
+import {
+  releaseFieldWaterMask,
+} from '../../../lighting/shadows/classic/fieldShadow/fieldShadowKit.ts'
+import {
+  releaseWaterSunProjection,
+} from '../../../lighting/shadows/vsm/projection/waterSunProjection.ts'
 import { releaseWaterTargets } from '../waterTargets.ts'
 
 /**
