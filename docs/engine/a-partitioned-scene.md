@@ -71,8 +71,9 @@ grid: content distance from eye less half side over grid loading range; loose gr
 streamed bounds over view radius) is at most 0 or under `worldStreamingBlockOnSlowStreamingRatio`; a
 view radius under 10⁻¹⁰ m blocks nothing. While one blocks, no image is presented; every wished cell
 loads at once, no HLOD cell turns visible, no other file shows, no switch waits on a warm-up. HLOD
-grids never block. With `hlodEnabled` off: no HLOD cell held or told, none draws its actor or HLOD
-0 actor, every cell file streams on its own main grid alone.
+grids never block. With `hlodEnabled` off — or the world partition module's part `hlod` off, a switch
+over it ([Streaming sources](#streaming-sources)) —: no HLOD cell held or told, none draws its actor
+or HLOD 0 actor, every cell file streams on its own main grid alone.
 
 **A model of one cell, copied.** A model a world reads (`scene.load`) whose partition holds one
 cell and no HLOD cell — a small model compiled with the defaults — is that cell at every copy of it
@@ -261,6 +262,30 @@ world.worldStreaming = { worldStreamingTargetState: 'loaded' }
 the same handle at every call) is the reference's world partition subsystem for a page: sources
 beside the camera, each grid's loading range at run time, each cell's state changes, and whether the
 streaming is complete.
+
+**The world partition module.** This control is the page's, and the world partition module's
+(`world.modules`, `'worldPartition'`, on by default, [Modules](modules.md)); the streaming itself
+is the engine's, the camera streaming the cells by the compiled ranges whatever it says. Off,
+`world.partition()` is refused (`MODULE_OFF`) before its family is fetched, and again where it
+arrives after the stop; a partition kept from before refuses what would stream — `addSource`,
+`grids`, a grid's `loadingRange` moved (by name too), `isStreamingComplete`, `onCell` — while
+`removeSource` answers false and `sources` lists none. Switched off, the page's sources, the ranges
+it wrote — every grid of the scene's models back at its compiled range — and its cells' listeners
+are let go: the cells stream around the camera alone, as for a page that never asked. Back on,
+nothing comes back by itself: the page adds its sources, writes its ranges and listens again, the
+same partition answering. Its part `hlod` is a switch over `hlodEnabled`: off, no HLOD cell is
+held, read or drawn whatever the setting says — the image `hlodEnabled: false` draws —, and the
+HLOD cells held are let go at the next image, asked at the turn; on, the setting decides, and a
+saved scene, a quality level or the page that turns it off still does. A session opened while it
+is off streams so from its first frame.
+
+```ts
+world.modules.set('worldPartition', { hlod: false }) // the main grids alone, whatever hlodEnabled says
+world.modules.set('worldPartition', false) // the page's sources and listeners let go
+world.modules.set('worldPartition', true)
+const partition = await world.partition() // the same handle, empty: the page asks again
+partition.addSource({ object: pawn })
+```
 
 **Sources.** `addSource(options)` registers one, as the reference's streaming source component
 (`UWorldPartitionStreamingSourceComponent`) registers with the subsystem; `removeSource(source)`,

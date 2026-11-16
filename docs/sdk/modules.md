@@ -5,7 +5,7 @@ page used before it was one, on by default (the terrain, the particles, the audi
 animation, the effects, the benchmark, the guides, the compiler, the volumes, the decals, the
 subsurface scattering, the water, the deformation, the ambient occlusion, the hair, the fog, the
 light profiles, the light functions, the rect light pictures, the virtual textures, the baked
-light, the instruments) —,
+light, the instruments, the world partition) —,
 and free while off.
 `world.modules` is the page's word on them; it holds over the quality preset's and the scene's,
 under the editor's. Internals: [engine/modules.md](../engine/modules.md).
@@ -80,7 +80,8 @@ only by a world whose models deform — a skeleton, morph weights, waves, a soft
 track — while its module runs: a page whose worlds switch it off never asks it. The ambient
 occlusion's family is asked only by an image whose module runs and whose settings draw it — no
 bounce, a lit view —: a page whose worlds switch it off, or whose settings turn it off, never asks
-it. A chunk two
+it. The world partition's family is asked only by `world.partition()` while its module runs: a page
+whose worlds never ask their partition, or switch it off, never asks it. A chunk two
 modules
 share alone lists both, and stays while either may run.
 
@@ -98,6 +99,7 @@ share alone lists both, and stays while either may run.
   "trillion3d-guideCode-X.js": ["guides"], "trillion3d-hairCode-X.js": ["hair"],
   "trillion3d-hardwareBenchmark-X.js": ["benchmark"],
   "trillion3d-pageCompile-X.js": ["compiler"],
+  "trillion3d-partitionCode-X.js": ["worldPartition"],
   "trillion3d-panel-X.js": ["stats"], "trillion3d-particleCode-X.js": ["particles"],
   "trillion3d-pathTracingCode-X.js": ["pathTracing"],
   "trillion3d-sampledLightsCode-X.js": ["sampledLights"],
@@ -165,3 +167,4 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `foliage` | The foliage: what a page places foliage with and draws it as — a compiled model's collision surface (`model.surface()`), the world's queries at once over the surfaces held (`world.raycastNow`, `world.overlapNow`), what a brush places and tests its room by ([At once: a model's surface](canvas-camera-and-teardown/picking-moving-and-saving.md)), and the copies of models' instances that scale with the world's foliage density (`enableDensityScaling`, `world.foliage.foliageDensityScale`). Its code is fetched by the first `model.surface()`. Off, the copies that scale with the density are drawn none, as at a density of 0 — `foliageDensityScale` and every copy kept as declared, copies that scale with none drawn whatever it says —, `model.surface()`, `world.raycastNow` and `world.overlapNow` are refused (`MODULE_OFF`), nothing fetched, and the surfaces the world's models held are let go; back on, those copies are drawn at the world's density again and a surface is read anew. The terrain's grass is no part of it (`terrain`'s part `grass`). The foliage's settings family stays no module's: its `grassDensityScale` grows the grass. | none | on |
 | `instruments` | The instruments: the debug views drawn over the image that `world.diagnostic` and the debug settings ask — the shadow maps' casters, clipmap and statistics, the sorted translucency's figures, the clouds' maps, the light grid, the translucency volume's table, the global distance field's page statistics, the rect lights' and the light profiles' atlases, the surface cache's and the probes' views. Their code is fetched by the first image that asks one. Off, none is drawn whatever the mode and the settings say, their code is never fetched, and nothing is copied or kept for them. Nothing is refused: the mode and the settings stay as written. Switched off, the view lets go of what the views held; back on, the next image draws them again. The diagnostic modes that show a raw view of the image in its place (the base colour, the lighting…) are no part of it: they are the page's word on what the image shows. It has no settings family of its own: the debug settings are rows of the families of what they show. | none | on |
 | `gltfExport` | The glTF export: a world's scene, or a subtree of it, written as a binary glTF 2.0 file (`scene.exportGlb`) or a glTF document and its buffer (`scene.exportGltf`) another tool reads back ([Picking, moving and saving](canvas-camera-and-teardown/picking-moving-and-saving.md)). Its code is fetched by the first export. Off, an export of the world's scene is refused (`MODULE_OFF`), nothing fetched; a scene of no world exports whatever any world says. The world holds nothing of it, so switching it off gives nothing back. No settings family. | none | on |
+| `worldPartition` | The page's control of a partitioned scene's streaming — `world.partition()`: its own streaming sources beside the camera, each grid's loading range at run time, the cells' events and the streaming's completion — and, a part of its own, the HLOD actors ([A partitioned scene](../engine/a-partitioned-scene.md#streaming-sources)). Its code is fetched by the first `world.partition()`. The streaming itself is the engine's: the camera streams the cells by the compiled ranges whatever it says. Off, `world.partition()` is refused (`MODULE_OFF`), nothing fetched, and so are the calls of a partition kept from before that stream (`addSource`, `grids`, a grid's `loadingRange` moved, `isStreamingComplete`, `onCell`); switched off, the page's sources, the ranges it wrote and its cells' listeners are let go — the camera streams as for a page that never asked — and no HLOD cell is held, read or drawn; back on, nothing comes back by itself: the page asks again, the same partition answering, empty. The part `hlod` is a switch over the `hlodEnabled` setting, not the setting itself: off, no HLOD cell is held, read or drawn and every cell file streams on its main grid alone, as `hlodEnabled: false` draws; on, the setting decides — a saved scene, a quality level or the page that turns it off still does. Its settings family (`worldStreaming`) is no module's: the camera streams by it whatever the module says. | `hlod` | on |
