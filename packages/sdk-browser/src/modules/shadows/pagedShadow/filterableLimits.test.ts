@@ -1,3 +1,7 @@
+// The prefiltered distant shadow's kernels as a pipeline holds them: each fits WebGPU's default
+// stage limits (the history blend's pass at the eighth storage buffer), they are registered with the page
+// management's kernels only where the set holds the feature, and the chain is encoded in order
+// from the filters' indirect arguments, the merged pool cleared between its two uses.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { COMPUTE } from '../../../gpu/core/computeBindings.ts'

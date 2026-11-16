@@ -31,7 +31,9 @@ import {
 /** @internal The most frames one accumulation holds; the frames past it are not kept. */
 export const PAGED_SHADOW_ACCUMULATE_MAX_FRAMES = 512 * 1024
 
-/** @internal The names of the stats buffer's words, in their order, for the CSV's header. */
+/** @internal The names of the stats buffer's words, in their order, for the CSV's header. The pages
+ *  cleared to be drawn are two words, those of the maps drawn cached and those of the maps drawn
+ *  uncached (`PAGED_SHADOW_COUNT_CLEARED_UNCACHED`). */
 export const PAGED_SHADOW_STAT_NAMES = (() => {
   const names = new Array<string>(PAGED_SHADOW_STATS_WORDS)
   names[PAGED_SHADOW_COUNT_WANTED] = 'REQUESTED_THIS_FRAME_PAGES'

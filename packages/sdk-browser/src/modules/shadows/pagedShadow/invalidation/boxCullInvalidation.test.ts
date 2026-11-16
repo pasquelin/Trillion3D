@@ -14,8 +14,15 @@
 // tables hold rects for (`boxCullTables.fixture.ts`): the single-page maps were what made a case write.
 // Retaken once more on the shipped text, the digest above never having reproduced from the commit that
 // took it: the same one on every commit since, the working tree's changes leaving it as it was.
-// Reverting any one of those three alone gives a third digest, all three together the digest of before;
-// the pages of the pyramid test are left out (occlusion off).
+// Retaken when the stale became the oriented-box invalidation: the box carries its half
+// axes (a diagonal matrix here, the world's axes) and the views it stales, and is carried to clip
+// space as a unit box through them; a map of one page (the finest mip the last) has that page's static
+// layer staled and is done; the hierarchical test looks for fine pages by the detail test alone, the
+// page test adding the fine bit only for a mover's box in a map whose coarse pages keep their dynamic
+// layer. Reverting any one of those three alone gives a third digest, all three together the digest of before;
+// the pages of the pyramid test are left out (occlusion off). Retaken when the coarse-page
+// thresholds became two (static, dynamic clusters), a non-cluster caster may join the
+// coarse pages, and a distant stream (finest mip 7) was added: the tables draw one threshold less.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'

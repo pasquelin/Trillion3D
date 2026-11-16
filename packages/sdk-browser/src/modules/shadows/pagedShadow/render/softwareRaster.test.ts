@@ -91,7 +91,7 @@ test('a map’s view hands the clusters small in its pixels to the software rast
   assert.equal(run(32)(cand(1), 0, lens.focal, inside, false), false, 'no scale')
 })
 
-// A record draws a window of up to four pages a side, its rect clipped to the pages that matter: the
+// A record draws a window of up to four pages a side (`PAGED_SHADOW_RENDER_WINDOW_PAGES`; eight for the software raster), its rect clipped to the pages that matter: the
 // raster places the window's first page at the viewport's corner and draws every page of the rect, which
 // the extent it carries (`pagedShadowRecordExtent`) bounds.
 test('a record’s window: its rect of pages, its first page at the viewport’s corner', () => {

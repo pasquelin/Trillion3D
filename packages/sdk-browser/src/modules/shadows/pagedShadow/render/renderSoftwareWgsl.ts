@@ -4,7 +4,8 @@
  * (`../../../../visibility/raster/clusterWgsl.ts`, `clusterRasterKernels`): a group of sixty-four threads a
  * record, the cluster's corners transformed once into the group's memory, a thread a triangle, the camera
  * raster's setup (`setupSubpixel`, its subpixel grid and fill rule) and its pixel walks, on the frame of its
- * window (`rasterViewport`, `PAGED_SHADOW_RENDER_WINDOW_PAGES_SOFTWARE` pages a side).
+ * window (`rasterViewport`, `PAGED_SHADOW_RENDER_WINDOW_PAGES_SOFTWARE` pages a side) — a cluster's window of pages (its pixels
+ * written by a 32-bit `atomicMax` into the page pool, each through the page table entry of its page, which the group keeps in its own memory).
  *
  * What differs from the camera's is the target's alone (`SHADOW_CLUSTER_TARGET`): the record names the row, the map and its
  * window of pages — the page table's index of the first, from which a lane of the group reads each page's word into the

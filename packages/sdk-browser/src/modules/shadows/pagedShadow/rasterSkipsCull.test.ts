@@ -19,6 +19,8 @@ import { CODE } from './rasterSkips.fixture.ts'
 
 const CULL = pagedShadowRenderCullWgsl(SUNS_LAYOUT)
 
+// The far-shadow test reaches the subjects that are no cluster geometry alone: every caster here is a cluster (`casters/casterFeed.ts`), so a sun's maps take it at
+// any distance, and the candidates and the cull carry no such test.
 test('a sun takes every cluster caster whatever its distance, whether it casts far shadows or not', () => {
   const candidates = pagedShadowRenderCandidatesWgsl()
   const test = /pagedShadowFarShadowSkipped|pagedShadowRenderFarFlags|pagedShadowRenderFarDepth|farDepth|farDrop|farMeshes/

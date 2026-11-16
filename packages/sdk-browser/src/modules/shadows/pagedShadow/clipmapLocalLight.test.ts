@@ -81,6 +81,7 @@ test('a movable local light is moving when its pose or its shape changes: cones,
   assert.equal(biasAt(62, { ...spot, range: 8, outerCone: 0.9 }), 0, 'at rest again')
   let shaped: PagedShadowLocalLightInput = { ...spot, range: 8, outerCone: 0.9, position: [1, 3, -20] }
   assert.equal(biasAt(63, shaped), 3)
+  // The inner cone, the source's radius, soft radius and length: the light is remade on each.
   let frameNumber = 63
   for (const change of [
     { innerCone: 0.3 },
