@@ -1,10 +1,10 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { readLightProfileSetting } from '../../../../sdk-core/src/contracts/lightProfileOptions.ts'
 import { createLightProfileAtlas, type LightProfileAtlas } from './profileAtlas.ts'
-import type { LightProfileResources } from './profileBindings.ts'
-import { lightProfileStandIn } from './profileStandIn.ts'
-import { rectAtlasStandIn } from '../rectLightAtlas/bindings.ts'
-import { rectAtlasResources } from '../rectLightAtlas/frame.ts'
+import type { LightProfileResources } from '../../lighting/lightProfile/profileBindings.ts'
+import { lightProfileStandIn } from '../../lighting/lightProfile/profileStandIn.ts'
+import { rectAtlasStandIn } from '../../lighting/rectLightAtlas/bindings.ts'
+import { rectAtlasResources } from '../../lighting/rectLightAtlas/frame.ts'
 import {
   createLightProfileRegistry,
   createLightProfileSync,

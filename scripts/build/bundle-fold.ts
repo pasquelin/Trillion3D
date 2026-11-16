@@ -43,7 +43,7 @@ export const FAMILY_MODULES = {
   materialGraph: ['sdk-browser/src/materials/graph/graphCode.js'],
   graphPreview: ['sdk-browser/src/materials/graph/preview/previewRun.js'],
   splineMesh: ['sdk-browser/src/api/splineMeshCode.js'],
-  lightProfile: ['sdk-browser/src/lighting/lightProfile/ies/iesCode.js'],
+  lightProfile: ['sdk-browser/src/modules/lightProfiles/ies/iesCode.js'],
   ambientOcclusion: ['sdk-browser/src/modules/ambientOcclusion/aoCode.js'],
   pathTracing: ['sdk-browser/src/modules/pathTracing/pathTracingCode.js'],
   volumes: ['sdk-browser/src/modules/volumes/volumesCode.js'],

@@ -59,7 +59,7 @@ export interface DirectLightResources extends Partial<ContractKey> {
   /** What the light functions are read from this image (`../lightFunction/frame.ts`): the atlas and
    *  its table; absent, the stand-in, which answers no light function. */
   lightFunction?: GPUTextureView
-  /** The light profiles' atlas and its sampler this image (`../lightProfile/profileAtlas.ts`); absent, the stand-in that
+  /** The light profiles' atlas and its sampler this image (`../../modules/lightProfiles/profileAtlas.ts`); absent, the stand-in that
    *  answers no profile. Bound only by a program that reads them (`ContractKey.profileless`). */
   lightProfile?: LightProfileResources
   /** The screen-space contact shadows' array of this image and the ranks of its layers (`contactShadowMethod` 1, `../contactShadow/bendTarget.ts`); absent, the stand-in of one

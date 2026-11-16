@@ -4,7 +4,7 @@
 //! texture's width and height in texels, and the profile's brightness in candelas as the bits of an
 //! `f32`. The texels follow, `width × height` half-floats, one channel, row after row (a row is a
 //! horizontal angle, a column a vertical one, `grid.rs`), the candela over the greatest of the file.
-//! The reader is `packages/sdk-browser/src/lighting/lightProfile/profileFile.ts`.
+//! The reader is `packages/sdk-browser/src/modules/lightProfiles/profileFile.ts`.
 use super::{Photometry, SIDE};
 
 pub(super) const MAGIC: u32 = 0x4549_3354;

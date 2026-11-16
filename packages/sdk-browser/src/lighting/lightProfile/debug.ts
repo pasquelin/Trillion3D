@@ -16,7 +16,7 @@ import {
   type OverlayRow,
 } from '../debugOverlay.ts'
 import { PROFILE_DEBUG_WGSL, profileDebugRect } from './debugWgsl.ts'
-import { PROFILE_ATLAS_FORMAT, type LightProfileDebugFigures } from './profileAtlas.ts'
+import { PROFILE_ATLAS_FORMAT, type LightProfileDebugFigures } from '../../modules/lightProfiles/profileAtlas.ts'
 
 /** The compute pass that draws the atlas, once a device (the blit that lays it over the image is `../overlayBlit.ts`). */
 const program = autoKernel(LIGHT_PROFILE_DEBUG_PASS, PROFILE_DEBUG_WGSL, 'mainCs')
