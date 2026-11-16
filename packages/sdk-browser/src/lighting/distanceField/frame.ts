@@ -137,7 +137,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!hasDistanceFields(rt)) return undefined
   const fields = rt.context.distanceFields
   const state: DistanceFieldFrameState = {
-    scene: createDistanceFieldScene(device, fields ?? [], (root) =>
+    scene: createDistanceFieldScene(device, fields ?? [], rt.run.gate, (root) =>
       state.buildsRuntime
         ? (state.runtime ??= createRuntimeFields(
             (signal) => createVoxelKernel(device, state.pace, signal),
