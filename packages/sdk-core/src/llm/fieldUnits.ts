@@ -1,5 +1,6 @@
 /**
- * They live in the LLM kit beside the meanings — a world
+ * The units a number of a schema a form reads is counted in: those the engine's fields count in,
+ * spelt as this repository spells them. They live in the LLM kit beside the meanings — a world
  * setting's in `settingUnits.ts`, the sky's in `skyUnits.ts`, an object's field by its
  * declaration's `@unit` tag, which the printed `OBJECT_DEFAULTS_SCHEMA` carries —, never in the
  * rules the engine checks a value by: the CDN core holds none of them. `withUnits`
