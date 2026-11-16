@@ -157,7 +157,7 @@ export function planMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
   const maps = vsmMapSettings(rt)
   const mask = maskHolds.get(rt.lights)
   const held =
-    setMoveHolding(rt)?.maps ?? (mask?.from === rt.lights.vsm ? mask?.maps : undefined)
+    setMoveHolding(rt)?.maps ?? (mask && mask.from === rt.lights.vsm ? mask.maps : undefined)
   if (!held) return maps
   held.frame = maps.frame
   held.sceneFrame = maps.sceneFrame
