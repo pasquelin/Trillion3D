@@ -206,7 +206,7 @@ function lineGroups(device: GPUDevice) {
 function writeViews(
   device: GPUDevice,
   buffers: LineBuffers,
-  viewWords: Float32Array,
+  viewWords: Float32Array<ArrayBuffer>,
   viewProjection: ArrayLike<number>,
   size: readonly [number, number],
 ) {

@@ -1,3 +1,4 @@
+import { DEG2RAD } from '../../../math/src/constants.ts'
 import { length3 } from '../../../math/src/vector/vector.ts'
 import type { EngineCamera } from './engineCamera.ts'
 
@@ -9,7 +10,7 @@ export const CAMERA_JUMP_METRES = 100
 /** The turn of one of the camera's three axes from one frame entry to the next, in degrees, past
  *  which the camera is taken to have been put there: the reference's large camera movement. */
 const CAMERA_JUMP_DEGREES = 75
-const JUMP_COSINE = Math.cos((CAMERA_JUMP_DEGREES * Math.PI) / 180)
+const JUMP_COSINE = Math.cos(CAMERA_JUMP_DEGREES * DEG2RAD)
 
 /** The cosine of the angle between the axes at `at` (0, 4 or 8: a column) of the column-major world
  *  matrices `a` and `b`, each column's length divided out; 1, no turn, for an axis of no length. */
