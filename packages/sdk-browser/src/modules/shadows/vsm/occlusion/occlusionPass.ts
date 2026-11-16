@@ -3,7 +3,7 @@
  * its pipes and groups, held by the set (`VsmResources.occlusionPass`), the build's encoding
  * (`prepareVsmPyramid`, `encodeVsmPyramid`) and the frame's tables kept for the next frame (`keepOcclusionTables`).
  *
- * When the raster calls it (`../../../../modules/shadows/vsm/render/renderEncode.ts`): with the culling on, each view pass draws what its first cull
+ * When the raster calls it (`../render/renderEncode.ts`): with the culling on, each view pass draws what its first cull
  * keeps, the pyramid is built over the pages drawn, its second cull tests what the first held back
  * and draws what it finds visible; once every view pass is drawn, the pyramid is built again. A
  * frame that keeps no previous frame (the set's first, a frame after one that drew no map) has no
@@ -20,8 +20,8 @@ import { arrayLevelView } from '../../../../gpu/core/textureViews.ts'
 import { BUILD_PASS, VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
-import { VSM_GROUP_WIDTH } from '../constants.ts'
-import { vsmComputePipe, vsmBufferGroup } from '../passKit.ts'
+import { VSM_GROUP_WIDTH } from '../../../../lighting/shadows/vsm/constants.ts'
+import { vsmComputePipe, vsmBufferGroup } from '../../../../lighting/shadows/vsm/passKit.ts'
 import {
   vsmBindGroupEntries,
   vsmBindGroupLayoutEntries,
@@ -29,9 +29,9 @@ import {
   vsmPerFrameSet,
   type VsmPerFrameSet,
   type VsmResources,
-} from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
-import { encodeKeptTables, type VsmOcclusionResources } from './occlusionResources.ts'
+} from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import { encodeKeptTables, type VsmOcclusionResources } from '../../../../lighting/shadows/vsm/occlusion/occlusionResources.ts'
 import {
   PYRAMID_BUILD_SPECS,
   PYRAMID_SELECT_SPECS,
@@ -46,7 +46,7 @@ import {
 const LABEL = `${VSM_PASS_PREFIX}occlusion`
 
 /** The occlusion's group (`VSM_OCCLUSION_GROUP`) of the culls and of the shadow views' descent
- *  (`../traversal/traversalPass.ts`): the pyramid and the kept tables, by load. */
+ *  (`../../../../lighting/shadows/vsm/traversal/traversalPass.ts`): the pyramid and the kept tables, by load. */
 export const vsmOcclusionEntries = () => [
   computeTextureEntry(0, 'unfilterable-float', '2d-array'),
   computeTextureEntry(1, 'uint'),

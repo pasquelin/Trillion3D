@@ -31,7 +31,7 @@ import { dropRemovedLights, type VsmFrameState } from './frameState.ts'
 import { allocateFrameLights } from './frameLights.ts'
 import { uploadFilterableHistory, uploadNextMaps, uploadProjectionData } from './frameUploads.ts'
 import { vsmShadowed } from './seenLights.ts'
-import { recordOcclusionView } from './occlusion/occlusionView.ts'
+import { recordOcclusionView } from '../../../modules/shadows/vsm/occlusion/occlusionView.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** One scene light handed to the frame. */

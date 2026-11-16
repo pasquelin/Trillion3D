@@ -49,7 +49,7 @@ import {
   prepareVsmPyramid,
   keepOcclusionTables,
   vsmOcclusionContext,
-} from '../occlusion/occlusionPass.ts'
+} from '../../../../modules/shadows/vsm/occlusion/occlusionPass.ts'
 import { waterDepthMarked } from '../../../../modules/water/engine.ts'
 import type { OnePassVariant } from './vsmAskProjection.ts'
 import type { ProjectionLightRecord } from './vsmPlan.ts'

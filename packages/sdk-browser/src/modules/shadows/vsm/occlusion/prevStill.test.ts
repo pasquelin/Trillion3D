@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat3 } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { vsmRenderCandidatesWgsl } from '../../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts'
+import { vsmRenderCandidatesWgsl } from '../render/renderCandidatesWgsl.ts'
 
 // A placement whose linear part is the one the previous image drew it with moved at most by a
 // translation: the box it drew has the half axes the box has now, which the candidate (STILL) and the

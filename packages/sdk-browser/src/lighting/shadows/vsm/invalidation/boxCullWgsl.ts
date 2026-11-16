@@ -41,7 +41,7 @@ fn vsmViewLens(viewToClip:mat4x4f,mip:u32)->VsmViewLens{
  * The frustum cull of a box given in clip space, the pixels it covers and the mip level covering a
  * rect, which read no page table nor mark: the part of `VSM_BOX_CULL_WGSL` that the patches of a
  * displaced surface in a shadow map are judged by too (`../../../../modules/displacement/shadows/shadowViewWgsl.ts`) and the
- * occlusion's test (`../occlusion/occlusionTestWgsl.ts`).
+ * occlusion's test (`../../../../modules/shadows/vsm/occlusion/occlusionTestWgsl.ts`).
  */
 export const VSM_BOX_VIEW_WGSL = wgslBlock(
   'VSM_BOX_VIEW_WGSL',

@@ -9,7 +9,7 @@ import { createVsmResources } from '../../../lighting/shadows/vsm/resources.ts'
 import { encodeVsmRender } from '../../../modules/shadows/vsm/render/renderPass.ts'
 import { recordingRaster } from '../../../lighting/shadows/vsm/recordingRaster.fixture.ts'
 import { VSM_MAX_VIEW_PASSES } from '../../../lighting/shadows/vsm/render/renderViewPasses.ts'
-import { keepOcclusionTables } from '../../../lighting/shadows/vsm/occlusion/occlusionPass.ts'
+import { keepOcclusionTables } from '../../../modules/shadows/vsm/occlusion/occlusionPass.ts'
 import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import type { GpuTimingSample } from './types.ts'
 

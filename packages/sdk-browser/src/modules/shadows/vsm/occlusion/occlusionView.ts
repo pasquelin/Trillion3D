@@ -7,7 +7,7 @@
  * first cull tests against the previous frame's pyramid) and takes this frame's view as the current
  * one.
  */
-import type { VsmProjectionDataValues } from '../projection/projectionData.ts'
+import type { VsmProjectionDataValues } from '../../../../lighting/shadows/vsm/projection/projectionData.ts'
 
 /** A map's view as the pyramid saw it: no map (`mapId` −1) until drawn with the culling on. */
 export interface VsmOcclusionView {

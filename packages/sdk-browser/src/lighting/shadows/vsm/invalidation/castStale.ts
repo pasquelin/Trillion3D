@@ -28,7 +28,7 @@ import {
 } from './castInvalidationWgsl.ts'
 import { VSM_CAST_PARAMS_BYTES } from '../bytes/passStateBytes.ts'
 import { VSM_INVALIDATION_SPECS } from '../invalidationWgsl.ts'
-import { frameParity, vsmOcclusionEntries } from '../occlusion/occlusionPass.ts'
+import { frameParity, vsmOcclusionEntries } from '../../../../modules/shadows/vsm/occlusion/occlusionPass.ts'
 import type { VsmLayout } from '../layout.ts'
 import { vsmComputePipe } from '../passKit.ts'
 import {

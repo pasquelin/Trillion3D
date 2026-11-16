@@ -39,7 +39,7 @@ import {
   type VsmKeptTables,
   type VsmOcclusionResources,
 } from './occlusion/occlusionResources.ts'
-import type { VsmOcclusionContext } from './occlusion/occlusionPass.ts'
+import type { VsmOcclusionContext } from '../../../modules/shadows/vsm/occlusion/occlusionPass.ts'
 import type { VsmThrottleState } from './throttle.ts'
 import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import {

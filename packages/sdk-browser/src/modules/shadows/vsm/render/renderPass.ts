@@ -27,7 +27,7 @@
  *              vsmRenderArgsCull → vsmRenderCull (indirect, a thread a caster and a listed light) →
  *              vsmRenderArgsBin → vsmRenderBin (indirect, a thread a record) → raster pass, one
  *              drawIndirect a tier into a window-sized dummy target;
- *              with the occlusion's two culls (`../../../../lighting/shadows/vsm/occlusion/`), vsmRenderCullFirst in place of the
+ *              with the occlusion's two culls (`../occlusion/`), vsmRenderCullFirst in place of the
  *              cull, then after the raster: the pyramid's build (select, tiles, top) → the
  *              descent's post pass (the nodes it held back, judged by this pyramid) →
  *              vsmRenderCandidates over the pages it listed → vsmRenderCandidatesPostDone → their
@@ -72,7 +72,7 @@ import {
   type VsmRasterWork,
 } from './renderEncode.ts'
 import { createAtlasRaster, type AtlasFrame } from '../../classic/atlas/atlasRaster.ts'
-import { vsmOcclusionContext, vsmTwoPass } from '../../../../lighting/shadows/vsm/occlusion/occlusionPass.ts'
+import { vsmOcclusionContext, vsmTwoPass } from '../occlusion/occlusionPass.ts'
 import {
   prepareVsmDescent,
   vsmDescentGrowth,

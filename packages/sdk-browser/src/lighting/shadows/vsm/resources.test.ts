@@ -33,7 +33,7 @@ import { vsmLayout, type VsmResourceOptions } from './layout.ts'
 import { vsmResourceBytes } from './layoutBytes.ts'
 import { MIB } from '../../../../../math/src/constants.ts'
 import { madeTextureBytes } from '../../../gpu/core/textureBytes.ts'
-import { keepOcclusionTables } from './occlusion/occlusionPass.ts'
+import { keepOcclusionTables } from '../../../modules/shadows/vsm/occlusion/occlusionPass.ts'
 import { VSM_KEPT_RECTS_WIDTH } from './constants.ts'
 
 /** The shadows' GPU share in MiB (`SHADOW_POOL_BYTES`), the occlusion culling's resources in it, the receiver cover the default

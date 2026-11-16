@@ -99,7 +99,7 @@ export interface VsmProjectionDataValues {
    *  `worldPositionOffsetDisableDistance`) is not below it (`wpoAllowed`, `../../../../visibility/shader/wpoGraphWgsl.ts`).
    *  0 for a map that leaves none out: every other map, and a clipmap with the rule off. */
   wpoThreshold: number
-  /** The view the occlusion pyramid last held the map by (`../occlusion/occlusionView.ts`): its
+  /** The view the occlusion pyramid last held the map by (`../../../../modules/shadows/vsm/occlusion/occlusionView.ts`): its
    *  previous id, −1 for none (the first cull then tests nothing), where its table lay, its clip
    *  matrix moved to this frame's shifted space and what the box cull reads of its view-to-clip
    *  ([2][2], [3][2], [3][3]). */

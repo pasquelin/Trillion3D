@@ -1,6 +1,6 @@
-// The occlusion's tests in the culls (`occlusionTestWgsl.ts`, `../../../../modules/shadows/vsm/render/renderCullWgsl.ts`): the
+// The occlusion's tests in the culls (`occlusionTestWgsl.ts`, `../render/renderCullWgsl.ts`): the
 // pyramid read at each page's place, the first cull's holds, a moved caster tested where the
-// previous image drew it. Split from `../rasterSkips.test.ts` by subject, as the bound on a test
+// previous image drew it. Split from `../../../../lighting/shadows/vsm/rasterSkips.test.ts` by subject, as the bound on a test
 // file's lines asks.
 
 import test from 'node:test'
