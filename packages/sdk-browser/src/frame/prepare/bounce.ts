@@ -24,7 +24,7 @@ const BOUNCE_APPROXIMATIONS = [
   "the sky reaches the probe cache through the sky light's cube alone: a scene with no sky light has none to give",
   "a pixel reads its indirect light from the view probes, one a tile of pixels; where they cast none (level off, no lit image yet), it reads the sky light's irradiance",
   'a lamp, a sky light or a surface that gives light rigs the probes, and they stay when the last goes: a world lit by its emissive surfaces alone bounces their light',
-  'a capture of the scene that lights it has no global illumination in a world with no lamp, as the reference allows none in such a view; in a world with a lamp it still reads the probes, and its eye moves them',
+  'a capture of the scene that lights it has no global illumination in a world with no lamp; in a world with a lamp it still reads the probes, and its eye moves them',
   'a view probe ray the last lit image does not answer, and the scene trace does not, reads the probe cache, traced over the frames at the budget of the level, so what is far is as the maps hold it, a few images late; and a surface that moved gives its pixel no history that image',
   "a probe's map is traced from the diagonal of its cell out, so what lies within it is the screen's and the scene trace's to give, never the map's",
 ]

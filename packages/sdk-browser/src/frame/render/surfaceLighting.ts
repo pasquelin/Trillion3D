@@ -526,7 +526,7 @@ export function encodeSurfaceLighting(
   // The rows' images over the lit surfaces: the decals' emissions added, then the path tracer's,
   // where it stands in for them.
   encodePoint(rt, 'overLitImage', device, encoder, cam)
-  // The sky lit by rays, added to the lit image once the lights are on it (the reference composites it after the subsurface pass); the indirect pass cut the sky's diffuse for it.
+  // The sky lit by rays, added to the lit image once the lights are on it; the indirect pass cut the sky's diffuse for it.
   // The sky's code's: none while it is absent, as no light is set then.
   skyCode()?.encodeSkyLightTraced(rt, device, encoder, cam)
   // The passes of the `afterSkyTraced` point: the hair strands lit with the lights, laid on the

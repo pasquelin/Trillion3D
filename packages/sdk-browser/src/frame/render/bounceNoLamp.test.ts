@@ -130,7 +130,6 @@ test('a surface that comes to give light rigs the probes as a lamp does', async 
   await rigged()
 })
 
-// Lumen has no lamp term: a sky light alone lit every pixel unoccluded, and a world's image hung on whether it had once a lamp.
 test('a sky light that lights the world rigs the probes as a lamp does', async (t) => {
   const { rt, rigged } = await world(t)
   applySkyToRuntime(rt, word({ skyLight: SKY_LIGHT_WORD }), {} as never)
@@ -207,7 +206,7 @@ test('the bounce switched off says so for a sky light as for a lamp, and rigs on
   await rigged()
 })
 
-// The reference allows no global illumination in a capture's view. The faces hold a black sky, and would trace it
+// The faces hold a black sky, and would trace it
 // into the probes, and show in the cube the bounce of the cube before.
 test('a capture of the scene with no lamp neither works the probes nor reads them', async (t) => {
   const { rt, images, rigged, asked } = await world(t)

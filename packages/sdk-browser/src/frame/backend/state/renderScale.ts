@@ -159,9 +159,6 @@ export function drawFrameAt(rt: WebgpuPagesRuntime, scale: number, steered = fal
   rt.views.active.scale.drew(drawn, displayApart(rt.gpu) && steered && drawn === scale)
 }
 
-/** The scale and steering the drawn view's next image takes (`drawFrameAt`): `bypass` where its temporal pass does not run (no pass, or
- *  switched off), which the composition upscales spatially where the targets are scaled, else the bounds' maximum; the controller's
- *  otherwise, moving camera or still alike — as the reference's, the scale never follows the camera, so stopping it changes nothing. */
 export function scaleOfImage(rt: WebgpuPagesRuntime, bypass: boolean) {
   const { scale } = rt.views.active
   if (bypass && !scalesTargets(rt)) {

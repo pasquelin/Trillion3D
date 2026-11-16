@@ -65,9 +65,7 @@ export const TREE_LEAVES_FRAMES_BINDING = 4,
 /** Box `box` of placement `w` at `world` (six doubles, its minima then its maxima), grown to hold
  *  the point the placement is culled at by its draw distance when it is a copy that fades
  *  (`copyCullPoint`, the whole copy's centre) carried by the world: the cut measures such a copy
- *  there (`copyCullCentre`), and the groups of the tree, fitted over the leaves, then hold it, as
- *  the reference's chunk holds the bounds of its instances, each culled at its bounds' centre
- *. Any other placement's box as it is. */
+ *  there (`copyCullCentre`), and the groups of the tree, fitted over the leaves, then hold it, each culled at its bounds' centre. Any other placement's box as it is. */
 const LEAF_CULL_POINT_WGSL = wgslFn(
   'leafWithCullPoint',
   [copyRecordsWgsl(0, TREE_LEAVES_RECORDS_BINDING), fromF32, affineAxis, dMin, dMax],

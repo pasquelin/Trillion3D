@@ -64,10 +64,9 @@ export interface SkyLightState {
 export const skyLightStateOf = (rt: WebgpuPagesRuntime) =>
   (rt.skyLight ??= { uniform: new Float32Array(SKY_LIGHT_READ_WORDS) })
 
-/** The scale the light's colour carries past its part (Unreal's `SpecifiedCubemapColorScale`), a
+/** The scale the light's colour carries past its part, a
  *  specified cubemap's alone: the rescale its cube was written to fit the half float with, or, its
- *  cube the sky module's backdrop (none given, `captureCubemap.ts`), the backdrop's intensity, as
- *  Unreal's Sky Picture gives its light — its cube held at 1, the intensity live; 1 for the rest,
+ *  cube the sky module's backdrop (none given, `captureCubemap.ts`), the backdrop's intensity — its cube held at 1, the intensity live; 1 for the rest,
  *  whose cubes hold their light as it is. */
 export function skyLightColorScale(source: SkyLightSource) {
   if (skyLightSource(source.part) !== 'specifiedCubemap') return 1
@@ -76,7 +75,7 @@ export function skyLightColorScale(source: SkyLightSource) {
 
 /** The colour the light of `source` gives (`skyLightColor`) with the scale its colour carries
  *  (`skyLightColorScale`) — and, where given, what carries the ready cube's light to now (`carried`,
- *  the capture's `read().scale`) —, as Unreal's `GetEffectiveLightColor`: what the programs read, and
+ *  the capture's `read().scale`) —: what the programs read, and
  *  what tells the rays (`setSkyLightSource`) and the probes (`followGlobalLighting`) the light moved. */
 export const effectiveSkyLightColor = (
   source: SkyLightSource,

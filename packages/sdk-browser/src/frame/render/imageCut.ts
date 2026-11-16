@@ -12,9 +12,7 @@ import { cutImage } from './encoder.ts'
  * (`kIOGPUCommandBufferCallbackErrorImpactingInteractivity`) and the device is lost. A fill therefore
  * ends the part it is encoded in: the image is cut after a field composited whole, and before and
  * after shadow maps drawn from nothing (`encodeDirectLights`), each part a command buffer of its own,
- * all submitted once the image is whole, in order (`cutImage`), as the reference splits a command
- * list past a count of commands (`D3D12.MaxCommandsPerCommandList`, "too many commands in a single
- * command list can cause TDRs"). The image is the same, command for command, every write ahead of its
+ * all submitted once the image is whole, in order (`cutImage`). The image is the same, command for command, every write ahead of its
  * first part.
  *
  * The cut follows the work the image encodes, never the state its view is in: an image that fills

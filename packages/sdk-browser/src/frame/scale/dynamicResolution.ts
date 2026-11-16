@@ -23,8 +23,7 @@ const LINEAR_HEADROOM = 0.05,
   LINEAR_THRESHOLD = 0.01,
   LINEAR_AMORTIZATION = 0.9
 
-/** The least and the most any budget's fraction may be, whatever its own bounds: the temporal upscaler's
- *  range the reference clamps each fraction to (`ISceneViewFamilyScreenPercentage`, 0.01 and 4). */
+/** The least and the most any budget's fraction may be, whatever its own bounds. */
 const MIN_FRACTION = 0.01,
   MAX_FRACTION = 4
 

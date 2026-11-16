@@ -105,8 +105,7 @@ export type PlacementRows = {
    *  (`INSTANCE_DATA_STRIDE`): its random number in `[0, 1)` (`perInstanceRandom`), the fade
    *  group its object's cull distances are (`perInstanceFadeAmount`, `models/copyFades.ts`), 0 for
    *  none, and the centre of the whole copy's bounds in the row's mesh frame, which its fade is
-   *  measured to — every mesh of a copy measuring to the same point, the reference's instance
-   *  `LocalBoundsCenter` — all 0 for a row of any other placement: a column of its own, absent
+   *  measured to all 0 for a row of any other placement: a column of its own, absent
    *  until a copy is written; kept by a growth, cleared where a copy is parked. */
   instanceData?: Float32Array
   /** The rows whose copy's data changed since their placement's record was made from them: each

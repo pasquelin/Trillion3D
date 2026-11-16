@@ -16,7 +16,7 @@ function rec(matrix: Matrix4) {
 }
 const cw = ({ roots }: ReturnType<typeof rec>) => windingCw(roots, 0)
 
-test('the identity matrix and a mirrored (negative-scale) matrix agree with the reference', () => {
+test('the identity matrix and a mirrored (negative-scale) matrix agree', () => {
   const identity = rec(new Matrix4())
   const mirrored = rec(new Matrix4().makeScale(1, 1, -1))
   assert.equal(cw(identity), matrixWindingCw(identity.matrix.elements))
@@ -41,7 +41,7 @@ test('a read at the same world version reuses the memo verbatim; a world moved r
   assert.equal(page.roots[0].windingEpoch, 1)
 })
 
-test('a degenerate (all-zero) matrix never throws and matches the reference verdict', () => {
+test('a degenerate (all-zero) matrix never throws and gives one verdict', () => {
   const zero = rec(new Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
   assert.equal(cw(zero), matrixWindingCw(zero.matrix.elements))
 })

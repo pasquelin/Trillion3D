@@ -90,9 +90,7 @@ test('a slot reading another set or moved reads a copy, ranked unless the slot n
   assert.equal(await at(0, 0), plain, 'its own set, unmoved: the texture itself')
 })
 
-// glTF stretches the coordinates, then turns them, then slides them (`KHR_texture_transform`'s
-// `Translation · Rotation · Scale`, Unreal's importer: its UV scale, then its rotator, then its
-// offset): a turn with an uneven stretch is placed so, not turned before it is stretched.
+// glTF stretches the coordinates, then turns them, then slides them: a turn with an uneven stretch is placed so, not turned before it is stretched.
 test('a slot placed by its KHR_texture_transform composes it as glTF does: stretched, turned, slid', async () => {
   const document = {
     images: [{ uri: 'a.png', view: null, mimeType: null, name: '' }],

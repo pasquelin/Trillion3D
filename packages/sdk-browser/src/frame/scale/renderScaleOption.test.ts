@@ -19,7 +19,6 @@ test('a page asks the controller, its bounds, or one fixed scale — absent, the
   assert.deepEqual(renderScaleBounds(0.67, HD), { auto: false, min: 0.67, max: 0.67 })
   assert.deepEqual(renderScaleBounds(0.4, HD), { auto: false, min: 0.4, max: 0.4 })
   assert.deepEqual(renderScaleBounds(0.1, HD), { auto: false, min: 1 / 3, max: 1 / 3 })
-  // Absent, as the reference's screen percentage: the display's default, which no budget moves.
   assert.deepEqual(renderScaleBounds(undefined, HD), { auto: false, min: 1, max: 1 }, 'absent')
   assert.deepEqual(renderScaleBounds(Number.NaN, HD), { auto: false, min: 1, max: 1 }, 'NaN')
   assert.deepEqual(renderScaleBounds(1.5, UHD), { auto: false, min: 1, max: 1 })

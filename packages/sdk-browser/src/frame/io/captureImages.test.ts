@@ -1,6 +1,6 @@
 // The images a capture draws of its view (`captureImages`, `drawCaptureImages`): `cutViewCaptureDelay`
 // of them, at least one, the first being the one that finds the cut whole; the temporal pass is on for
-// every one of them from four, and off for the last alone below four (the screenshot run-up of the reference).
+// every one of them from four, and off for the last alone below four.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'

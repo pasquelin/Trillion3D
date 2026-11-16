@@ -3,12 +3,11 @@ import { length3 } from '../../../math/src/vector/vector.ts'
 import type { EngineCamera } from './engineCamera.ts'
 
 /** The eye's move from one frame entry to the next, in metres, past which the camera is taken to
- *  have been put there, not moved: no camera travels 6 km a second. The reference's camera cut
- *  translation threshold, and the streaming's teleport (`../geometry/partition/sourceVelocity.ts`). */
+ *  have been put there, not moved: no camera travels 6 km a second. */
 export const CAMERA_JUMP_METRES = 100
 
 /** The turn of one of the camera's three axes from one frame entry to the next, in degrees, past
- *  which the camera is taken to have been put there: the reference's large camera movement. */
+ *  which the camera is taken to have been put there. */
 const CAMERA_JUMP_DEGREES = 75
 const JUMP_COSINE = Math.cos(CAMERA_JUMP_DEGREES * DEG2RAD)
 
@@ -60,8 +59,7 @@ export function cameraJumped(
  * THE JUMP OF A VIEW'S CAMERA, read at each frame entry: whether the camera moved since the last
  * entry as no continuous motion does (`cameraJumped`). A page that puts its camera elsewhere by
  * writing its pose — a cut between two shots, a teleport — cuts the view's histories as one that
- * moves `temporalRevision` does (`../frame/view/viewCamera.ts`): the reference resets a view's
- * histories on a large camera movement whatever the host declares. Each view holds its own
+ * moves `temporalRevision` does (`../frame/view/viewCamera.ts`). Each view holds its own
  * (`ViewHold.jump`); its first reading holds the camera and finds no jump. Allocates nothing per read.
  */
 export function createCameraJump() {

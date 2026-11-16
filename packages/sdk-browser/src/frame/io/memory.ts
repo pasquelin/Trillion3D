@@ -295,9 +295,7 @@ export function growWebgpuPagePool(rt: WebgpuPagesRuntime, grown: GrownPages) {
 /**
  * The ROOT REGION grown for `short` root pages more than its grains hold
  * (`../../geometry/pages/pool/placement.ts`): HLOD cells hold more root pages than it has room
- * for. As the reference's root page allocation, it grows to the grains asked rounded up to two
- * significant bits (`roundUpToSignificantBits`), within every root page the catalogue has
- * (`rootRegion.most`): the geometry pool drawn again for its budget, its pages kept. One growth at a
+ * for. One growth at a
  * time; the pages wait for it. A device that refuses it keeps the region in place, and the region
  * grows no more: the pages it lacks room for wait, said by name.
  */

@@ -5,11 +5,9 @@ import type { ViewHold } from './viewRevision.ts'
 /** A replacement describing the identical view is continuous, even when a host hands over a
  * fresh camera wrapper each image. A cut is explicit — the camera's `temporalRevision` moved — or
  * the camera was put elsewhere: its eye or one of its axes jumped from the last frame entry's as no
- * continuous motion does (`ViewHold.jump`, `../../camera/cameraJump.ts`), as the reference resets a
- * view on a large camera movement, so a page that teleports its camera by writing its pose leaves
+ * continuous motion does (`ViewHold.jump`, `../../camera/cameraJump.ts`), so a page that teleports its camera by writing its pose leaves
  * no history of the view before. A projection switched — perspective to orthographic or back —
- * cuts once, as the reference sets its view's `CameraCut` where the projection's kind differs from
- * the previous image's: no history drawn under the other
+ * cuts once: no history drawn under the other
  * projection is reprojected. */
 export function trackViewCamera(
   view: ViewHold,

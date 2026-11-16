@@ -307,8 +307,7 @@ function encodeShadowPages(
  * Direct lighting of an image, in order: the paged shadow maps' CPU plan, the light buffer, the per-tile
  * light lists (cut by the depth pyramid this image built), the air (the sky's requests, the clouds' shadow maps,
  * the atmosphere's tables, which read the shadow pages of the image before, and the sky light's capture over them),
- * the surface atlas's capture of the imprints (the light grid and the air before the cache's update, as the reference
- * orders them), the paged shadow maps' GPU work (`../../modules/shadows/pagedShadow/frame/pagedShadowEncode.ts`), the surface
+ * the surface atlas's capture of the imprints, the paged shadow maps' GPU work (`../../modules/shadows/pagedShadow/frame/pagedShadowEncode.ts`), the surface
  * atlas's lighting, which reads the air, bounce, then
  * the parameters deferred resolve will reread. A scene with no declared light launches neither
  * shadows nor lists: it pays nothing but the probes rigged (`bounceHasLight`), and the unlit view outputs its raw albedo. Returns whether the
@@ -340,10 +339,10 @@ export function encodeDirectLights(
   // A view that is not lit (`ViewOverrides.lighting`) lists none either.
   const lightable = litView(rt)
   const lit = litByLamps(rt)
-  // The per-tile light lists come before the surface atlas's update, as the reference builds its light grid before the scene's update.
+  // The per-tile light lists come before the surface atlas's update.
   const listed = lit && encodeLightLists(rt, device, encoder, cam, viewProjection)
   if (!lit) followUnlitLights(rt, device)
-  // The air before the imprints and the cache's capture of them, as the reference makes its sky tables before its scene update:
+  // The air before the imprints and the cache's capture of them:
   // the imprints' rays read the sky's light and the clouds' shade of this image, not the last. Its tables read the shadow pages of the image before.
   const air = encodeAir(rt, device, encoder, cam, viewProjection, inverseViewProjection)
   // The imprints of the meshes captured into their atlas, for the rays that read it (`lighting/surfaceAtlas/frame.ts`).
@@ -352,7 +351,7 @@ export function encodeDirectLights(
   encoder = encodeShadowPages(rt, device, encoder, cam, lit)
   // The light of the imprints' texels, which the rays of the bounce and of the reflections read, brought up to date by the lights just pushed.
   lightSurfaceImprints(rt, device, encoder, cam, viewProjection)
-  // The probes follow what lights the world now, the sky light's cube and the emissive surfaces, as the reference's do.
+  // The probes follow what lights the world now, the sky light's cube and the emissive surfaces.
   if (!lit && !(lightable && bounceHasLight(rt))) {
     // No marks of an image before outlive it.
     holdVolumeMarks(rt, device, undefined)

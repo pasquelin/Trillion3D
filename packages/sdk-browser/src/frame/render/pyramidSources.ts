@@ -54,7 +54,7 @@ export function previousPyramid(rt: WebgpuPagesRuntime): CutPyramid | undefined 
 /** The drawn view's last pyramid's source while it stands for this image's cut — its texture is the
  *  one in place (`writeCutOcclusion`) and no cut of the view came since its image (its
  *  `revision`) —, none otherwise: across a cut the previous image's depth is another view's, which
- *  hides nothing of this one, as the reference drops the view's previous pyramid on a cut. */
+ *  hides nothing of this one. */
 export function standingSource(rt: WebgpuPagesRuntime) {
   const source = pyramidSources.get(rt.gpu),
     pyramid = cutPyramid(rt)

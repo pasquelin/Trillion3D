@@ -40,8 +40,7 @@ export type WebgpuPagesSetup = ReturnType<typeof createWebgpuPagesSetup>
 function projectSwitches(context: EngineContext) {
   return {
     /** How every program of the session cuts at a view's clip plane, none while the project switch
-     *  `cutClipPlane` is off: decided here, as the reference's read-only switch is
-     *  (`../../gpu/core/clipDistances.ts`). */
+     *  `cutClipPlane` is off: decided here. */
     clipping: clippingFor(context),
     /** Whether every program that lays the fog holds the fog spheres' code, the project switch
      *  `fogSphereSupport` (on by default): decided here, as `clipping` is; off, no program holds

@@ -18,7 +18,7 @@ const ownersRevision = (rt: WebgpuPagesRuntime) =>
  * and what the view's owner sees of it (`Camera.owner`): a view is the owner's, and owns an object, when
  * its camera's owner is the object or a node above it, and it does not draw an object that is owned and
  * sets `ownerNoSee`, or is not owned and sets `onlyOwnerSee`. An object that stands for a first-person
- * one is `ownerNoSee` whatever it sets (the reference forces it); until a camera names an owner, the
+ * one is `ownerNoSee` whatever it sets; until a camera names an owner, the
  * main view alone is taken for the owner's and hides it.
  * A capture of the scene that lights it (`ViewOverrides.cubeCapture`: a cube capture's
  * face, the sky light's captured scene) does not draw an object not visible in reflections

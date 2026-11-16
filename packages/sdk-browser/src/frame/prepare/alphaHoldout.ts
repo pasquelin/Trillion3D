@@ -17,7 +17,7 @@ export const fogHoldout = (rt: WebgpuPagesRuntime, fog: { holdout: boolean } | u
 
 /** Whether the translucent layers' holdout is accumulated this image: the alpha holdout is in effect, or the
  *  image carries an alpha channel and draws a layer of blending `'alphaHoldout'`, which raises the alpha
- *  behind it without any switch of the holdout, as the reference's blend does: the accumulation lays the
+ *  behind it without any switch of the holdout: the accumulation lays the
  *  same alpha, the layers' own opacities alone, without the primitive flags, the sky, the clouds and the fog
  *  (`holdoutOn`). */
 export const holdoutPassOn = (rt: WebgpuPagesRuntime) =>

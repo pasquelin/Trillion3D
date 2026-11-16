@@ -1,8 +1,3 @@
-// A page's HDR picture (`texture.data` in half floats or floats) worn as a colour map does not decide
-// the colour atlas's half-float pool: a compiled scene's chains keep their BC6H blocks — one map would
-// take every chain to texels, eight times the bytes —, the map encoded into them on the GPU as Unreal
-// adapts a texture into such a pool; a pool of texels holds it in half floats whatever it gave, as
-// Unreal holds an HDR texture.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sessionEncoding } from './sessionEncoding.ts'
