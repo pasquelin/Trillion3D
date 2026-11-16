@@ -190,3 +190,15 @@ test('every shadow stage and direct light time has its place in the result', () 
   for (const key of [...VSM_STAGES, ...Object.keys(directLightTimings(null))])
     assert.ok(keys.has(key), key)
 })
+
+test("the last image's time from its step to the canvas and to the device's answer is published, null where none is known", () => {
+  const run = createWebgpuRunState()
+  const before = metricsOf(runtimeOver(run))
+  assert.equal(before.stepToCanvasMs, null, 'none before an image')
+  assert.equal(before.stepToDoneMs, null, 'nor an answer')
+  run.delay.toCanvas = 24.5
+  run.delay.toDone = 31.25
+  const after = metricsOf(runtimeOver(run))
+  assert.equal(after.stepToCanvasMs, 24.5)
+  assert.equal(after.stepToDoneMs, 31.25)
+})
