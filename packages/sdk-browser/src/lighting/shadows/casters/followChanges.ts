@@ -1,8 +1,5 @@
 /**
- * THE CHANGES NO PLACEMENT SAYS, declared by the CPU as the boxes of the clusters they touch: a
- * surface's alpha mode or cutoff moved, a world cell switched between its placements and its HLOD
- * actor, a root drawn at other distances — what the reference treats as a primitive or material
- * update. The diff of the instances' boxes (`castDiff.ts`) sees a placement move, appear or leave; it cannot see a cluster's shadow
+ * The diff of the instances' boxes (`castDiff.ts`) sees a placement move, appear or leave; it cannot see a cluster's shadow
  * change where it stands, so the cluster's sphere is boxed here (`growClusterBox`) and entered into
  * the world's changes (`WebgpuLightState.changes`), which the invalidation reads beside the diff's
  * list. Streaming — a cluster entering or leaving residency, a colour tile arriving — declares
@@ -120,7 +117,7 @@ const reached = new Float64Array(6)
  * the casters cull change where the root stands, so its world box, grown by its reach as the diff of
  * the instances' boxes grows it, is entered into the world's changes and the pages it lies in are
  * drawn again, the moving casters' layer alone for a root already moving; the root is cached as
- * dynamic from now on, as the reference's updated primitive is (`mobility.invalidate`). A root
+ * dynamic from now on. A root
  * parked casts nothing: none.
  */
 export function shadowsFollowDrawDistance(rt: FollowRuntime, rank: number) {

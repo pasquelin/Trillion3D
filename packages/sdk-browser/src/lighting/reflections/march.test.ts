@@ -158,9 +158,6 @@ test('a ray meets a grazing plane in the half of its pixel past the centre, in w
   assert.ok(at && at[1] >= 232 && at[1] < 233, `in row 232: ${at?.[1]}`)
 })
 
-// The reference's walk (`hizTrace` `'reference'`, the default): the closest depth of each texel's
-// centre, mip by mip, down to the full-resolution depth as the reflections' reference does, a hit
-// the tile's depth flat (`screenMarchReference`).
 const reference = (depth: (x: number, y: number) => number) => marcher(W, H, depth, () => 0, false)
 
 test('the reference walk stops on the wall it falls onto, at the depth of its tile, flat', () => {
@@ -175,7 +172,6 @@ test('the reference walk stops on the wall it falls onto, at the depth of its ti
 test('the reference walk passes above a wall and behind a floor', () => {
   const march = reference((x) => (x >= 80 && x < 84 ? 0.5 : 0.1))
   assert.equal(march.hit([20.5, 30.5, 0.6], [100, 0, 0]).at, undefined, 'above the wall')
-  // Behind a floor by more than the reference's thickness, a share of the floor's depth.
   const floor = reference(() => 0.5)
   assert.equal(floor.hit([20.5, 30.5, 0.0], [100, 0, 0]).at, undefined, 'behind the floor')
   // A share of the floor's distance from the eye's plane (depth 1 in the flat view: 0.5 m) behind

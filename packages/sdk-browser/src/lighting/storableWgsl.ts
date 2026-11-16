@@ -1,7 +1,7 @@
 import { wgslFn } from '../../../math/src/wgsl/decl.ts'
 
 /**
- * A colour whose value is not a number written as the reference's unsigned targets write it: a
+ * A colour whose value is not a number written: a
  * not-a-number is 0, a minus infinity 0, a plus infinity 1, every finite value as it is
  * (`finiteValue`) — a black light's logarithm, a grade number of 0 that divides, a colour past what
  * a curve defines. The test is on the value's bits, which a compiler's assumption of finite

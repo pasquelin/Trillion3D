@@ -1,6 +1,6 @@
 // The bit and index constants the shaders and the host share: the projection flags are single
 // distinct bits of the 32-bit word the record keeps them in (`flags`, `projectionData.ts`), the extended page marks sit above the four
-// page mark bits and inside the sixteen a page's flag word keeps for them (the reference's extended flags run to bit 15), the counters are distinct
+// page mark bits and inside the sixteen a page's flag word keeps for them, the counters are distinct
 // indices of the stats row.
 import test from 'node:test'
 import assert from 'node:assert/strict'

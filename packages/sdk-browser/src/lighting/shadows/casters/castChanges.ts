@@ -1,8 +1,7 @@
 /**
  * THE SHADOW CHANGES, ON THE GPU: the list the diff of the instances' boxes appends to
  * (`castDiffWgsl.ts`) and the shadow maps' invalidation reads
- * (`../../../modules/shadows/pagedShadow/invalidation/castInvalidation.ts`). Each record is a world oriented box, as the reference
- * invalidates an instance by its oriented bounds: its centre and a sign, then its three half axes
+ * (`../../../modules/shadows/pagedShadow/invalidation/castInvalidation.ts`). Each record is a world oriented box: its centre and a sign, then its three half axes
  * and the views it stales, sixteen words — the sign `-1` for a box of casters already moving, which the static slice
  * never held, else `1`. A placement that moved, was added or removed, started or stopped casting,
  * or turned static appends the box it leaves and the box it enters; a change no placement says —

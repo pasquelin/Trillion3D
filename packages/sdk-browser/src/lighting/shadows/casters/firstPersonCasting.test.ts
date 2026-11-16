@@ -56,7 +56,7 @@ test('an object that casts while hidden is marked, unless it casts nothing or st
       }),
     ),
     WORLD_SPACE_ROOT,
-    'the reference reads the hidden shadow of an object that is no world-space representation alone',
+    'the hidden shadow of an object that is no world-space representation alone',
   )
   assert.equal(castsWhileHidden({ mark: HIDDEN_SHADOW_ROOT }), true)
   assert.equal(castsWhileHidden({ mark: HIDDEN_SHADOW_ROOT | SHADOWLESS_ROOT }), false)

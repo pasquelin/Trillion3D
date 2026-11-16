@@ -87,7 +87,7 @@ test('a clear coat’s light and its base lobe’s are given their look apart', 
   )
 })
 
-test('the front layer’s and the water’s weight gives no look: the reference gives it to the opaque composite alone', () => {
+test('the front layer’s and the water’s weight gives no look: the opaque composite alone gets it', () => {
   const { reflectionShare } = shaderRun<{
     reflectionShare: (traced: object, f0: Vec3, rough: number, N: number[], V: number[]) => Vec3
   }>(wgslModule(reflectionWeighWgsl(false)), ['reflectionShare'], weighed([0.5, 2, 0, 0]))

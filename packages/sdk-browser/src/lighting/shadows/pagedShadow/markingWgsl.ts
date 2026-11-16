@@ -753,7 +753,7 @@ const surfacePixelWgsl = (front: boolean, water: boolean) => `
  if(any(pixelPos>=pagedShadowMarking.viewRectMin+pagedShadowMarking.viewSize)){return;}
  let coord=vec2i(pixelPos);
  // The input is the deferred buffers: the depth, the normal and the flags are read, then the pixel is
- // valid when lit: no surface (0/1) and unlit / as-is surfaces are left out, as the reference's deferred
+ // valid when lit: no surface (0/1) and unlit / as-is surfaces are left out
  // format leaves its unlit pixels out (the sky dome among them); backface culling is off for
  // subsurface surfaces.
  let surfaceFlags=textureLoad(flags,coord,0).r;
@@ -894,13 +894,8 @@ ${
  * them the program has neither the binding nor the code. `throttled`, the compute throttle is on this
  * frame: a sun's clipmap level takes the bias of its own map (`markedLevelText`).
  *
- * `input` `strands` (`inputType.ts`, the reference's hair input): the same marks over the strands' pixels
- * — a group a tile of the list of all the tiles with strands (an indirect dispatch over it), a lane a
- * pixel of it on the stride, valid where the depth of the nearest strand is (binding 0,
- * `PAGED_SHADOW_STRANDS_MARKING_BINDING`, the tiles' counts at 9, a uniform, and their list at 10) —, a strand
- * spared the back-face cull and the first-person rules, and reading no surface. Neither the front layer
- * nor the water is marked from them. The reference takes the pixel at its thread's rank in the whole
- * dispatch, the tile it reads left unused: here the pixels are the tile's own.
+ * Neither the front layer
+ * nor the water is marked from them.
  *
  * `locals` false leaves the local lights' marks out: the pages of their maps are then marked from the sampled lighting's samples alone
  * (`lightSampling/pagedShadowSampleMarkingWgsl.ts`).

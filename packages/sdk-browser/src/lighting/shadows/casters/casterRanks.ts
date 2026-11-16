@@ -4,7 +4,7 @@
  * the GPU the placements' buffer (`rootWords.ts`) — the words, the instances' state per view the GPU
  * wrote, the distances and the reaches — and the diff's memory of each placement (`castChanges.ts`)
  * are copied run by run into new buffers of the same room, submitted at once, the old ones retired
- * after the frame (`remadeByCopy`), as the reference's scene buffers follow a removal: what the
+ * after the frame (`remadeByCopy`): what the
  * shadows cached of every placement that stays stays with it, and the room the ones let go leave is
  * unseen, so a root that joins there arrives as a new one. What the diff follows of the placements
  * between its runs follows them (`castDiffList.ts`). No page is staled. O(placements), once a

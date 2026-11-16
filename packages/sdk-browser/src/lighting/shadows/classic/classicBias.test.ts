@@ -1,5 +1,3 @@
-// The classic biases the reference's way (through each map's normalised depth range) and in distance (what the shader computes) are one number: the range cancels from a cascade's and a spot's,
-// and a point light's depth bias, brought back from its reversed depth, is the closed form.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {

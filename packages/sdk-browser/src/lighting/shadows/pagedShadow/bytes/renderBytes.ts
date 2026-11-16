@@ -77,11 +77,6 @@ const TIERS_DRAWN = Array.from({ length: drawnKey(true, true) + 1 }, (_, held) =
  *  rows while the table holds a row of each. */
 export const pagedShadowRenderTiersDrawn = ({ twoSided, voxels }: CompiledTiers) =>
   TIERS_DRAWN[drawnKey(twoSided, voxels)]!
-/** The pages a side of the window a record draws spans: the reference's raster windows, the cull
- *  emitting a record a window of a caster's page rect and the raster drawing it over a viewport of
- *  that many pages (`renderRasterWgsl.ts`): the hardware raster's (`PAGED_SHADOW_RASTER_WINDOW_PAGES`, 4) and
- *  the software raster's (8, the reference's page table cache side: the page table entries its group
- *  keeps in its own memory, `renderSoftwareWgsl.ts`). */
 export const PAGED_SHADOW_RENDER_WINDOW_PAGES = 4
 export const PAGED_SHADOW_RENDER_WINDOW_PAGES_SOFTWARE = WINDOW_PAGE_SIDE
 /** Words of a view pass's indirect arguments: the cull's 3; the bin's 3, a thread a record
@@ -142,7 +137,7 @@ export const PAGED_SHADOW_RENDER_SOFTWARE_VIEW_RECORDS = 6
  *  sorted records, the page table and the slice. */
 const SOFTWARE_STORAGE = 8
 
-/** Whether the software raster rasters both layers' records in one dispatch, as the reference's does: a
+/** Whether the software raster rasters both layers' records in one dispatch: a
  *  device that grants one storage buffer more than `SOFTWARE_STORAGE` a stage binds both pool slices, and
  *  the dynamic layer's records and the static layer's go to the slice of their layer
  *  (`renderSoftwareWgsl.ts`). A device that grants no more binds one slice a dispatch: the dynamic

@@ -58,8 +58,7 @@ export const createViewCascades = (): Written<ViewCascadeSettings> => ({
 })
 
 /**
- * WHERE A SUN'S CLASSIC SHADOW FADES OUT (`shadowDistanceFadeoutFraction`), the reference's fade of the whole scene's dynamic shadow to its
- * static one — none here, so to the light unshadowed: over the last `fadeoutFraction` of the shadow's reach, the end of its cascades, or of
+ * WHERE A SUN'S CLASSIC SHADOW FADES OUT (`shadowDistanceFadeoutFraction`) — none here, so to the light unshadowed: over the last `fadeoutFraction` of the shadow's reach, the end of its cascades, or of
  * its distance-field cascade where the view draws one past them (`field.reach`, centimetres, its distance scaled by the view's; 0 for none).
  * The depth it starts at and the one it ends at, centimetres, into `into`; equal where it has none (a fraction of 0, or no reach). Handed the
  * reach in a record and the clamp worked here — a number handed to or back from a call the optimiser leaves in place is boxed —, the

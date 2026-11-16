@@ -121,15 +121,12 @@ function mobilityActions(s: ReturnType<typeof createMobilityState>) {
 }
 
 /**
- * WHICH PLACEMENTS MOVE, as the shadow pages see them: the reference's per-primitive cache state
- * (cached as dynamic or as static, the frame of its last invalidation), kept for each placement — a
- * root of the cut. A placement becomes moving the first time it moves: from then on the static slice
+ * A placement becomes moving the first time it moves: from then on the static slice
  * of the paged shadow maps leaves it out, and its later moves redraw only the dynamic slice of
  * the pages they cross. The first move is the one that changes the static slice, so it stales those
  * pages whole.
  *
- * A moving placement that has not moved for `settle`'s threshold of frames turns static again (100
- * frames, the reference's own): with the receiver mask, every dynamic page is drawn again each
+ * A moving placement that has not moved for `settle`'s threshold of frames turns static again: with the receiver mask, every dynamic page is drawn again each
  * frame, so a resting dynamic caster would cost its pages forever. What the GPU reads is one word a
  * placement (`MOBILITY_*`, `../mobilityBits.ts`): the words of the placements whose mobility or
  * casting changed (`touch`) are written again, them alone.

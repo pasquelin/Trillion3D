@@ -110,11 +110,11 @@ test('the scene’s water asks for the front layer at every level that traces, w
   assert.deepEqual(
     [plain.frontBlock, plain.frontReconstruction, plain.frontTemporal, plain.frontSceneTraces],
     [[1, 1], true, true, true],
-    'without water the front layer is traced at the opaque trace’s block (ultra’s, 1), as the reference does',
+    'without water the front layer is traced at the opaque trace’s block (ultra’s, 1)',
   )
 })
 
-test('the rays through the scene’s triangles are off by default, as the reference has them on a device that traces no ray in hardware, their biases the reference’s in metres, and follow their settings', () => {
+test('the rays through the scene’s triangles are off by default on a device that traces no ray in hardware, their biases in metres, and follow their settings', () => {
   const read = createReflectionSettingsReader()
   const context: Record<string, unknown> = {}
   const first = read(context)
@@ -196,7 +196,7 @@ test('the roughness past which the view probes read the rough specular of a foli
   context.reflectionQuality = 'cinematic'
   assert.equal(bar(), 0.8, 'cinematic')
   context.reflectionQuality = 'off'
-  assert.equal(bar(), 0.8, 'off: no row of the reference sets it, its default stands')
+  assert.equal(bar(), 0.8, 'off: no row sets it, its default stands')
   context.reflectionQuality = 'high'
   context.viewProbeMaxRoughnessToEvaluateRoughSpecularForFoliage = 0.6
   assert.equal(bar(), 0.6, 'the setting over the row')

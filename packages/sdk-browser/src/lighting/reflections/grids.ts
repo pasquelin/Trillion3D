@@ -40,8 +40,7 @@ import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
  *   (`tiles.ts`) so that the clear writes no empty texel twice.
  */
 export const REFLECTION_GRID_FORMAT: GPUTextureFormat = 'rg32uint'
-/** A texel's ray, in the layers of one array texture (`REFLECTION_RAY_LAYERS`): the traced pixel's depth, then the direction and the cone
- *  angle as the reference stores its ray, four half floats in two words. One array, not a half-float texture beside a depth: the
+/** One array, not a half-float texture beside a depth: the
  *  stages that read the ray bind it as the one storage texture they read and write, none of the sampled textures a stage holds
  *  being left for it (and a half-float texture reads as storage only where the device grants the tier-1 formats). */
 export const REFLECTION_RAY_FORMAT: GPUTextureFormat = 'r32uint'
