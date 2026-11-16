@@ -3,6 +3,7 @@ import { ledgerAdmitted, type HeldAllocation } from '../../../gpu/core/deviceLed
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { gpuAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import type { LitListResources } from '../../../lighting/rays/hit/listPasses.ts'
+import type { MarkProbes } from '../../../lighting/bounce/pool/marks.ts'
 import { createScreenProbeGroups } from './groups.ts'
 import type { PassRanks } from './groupParts.ts'
 import type { ScreenProbeKernels } from './kernels.ts'
@@ -29,6 +30,8 @@ export interface ScreenProbeView {
   /** The size of the targets they were made at: the largest an image of the view is drawn at. */
   size: readonly [number, number]
   resources: ScreenProbeResources
+  /** The probes of each turn's records, for the pool to mark the cells they stand in from (`probesOf`, `frame.ts`): written over at each ask. */
+  readonly marks: readonly [MarkProbes, MarkProbes]
   /** The closures a pixel holds that the resources were made for (`SurfaceBuffer.closures`): one, or the view's most where the pixels past the first closure have a history of their own. */
   readonly closures: number
   /** The kernels the groups were made for, and the groups: made again where the kernels changed. */
@@ -113,6 +116,16 @@ export function imageGeometry(
   return (view.image = geometryOfTile(size[0], size[1], view.resources.geometry.tile, settings))
 }
 
+/** The probes the records of the turn `turn` of `resources` hold, their counts written at each ask (`probesOf`, `frame.ts`). */
+const marksOf = (resources: ScreenProbeResources, turn: 0 | 1): MarkProbes => ({
+  info: resources.info[turn],
+  counts: resources.counts,
+  uniform: 0,
+  maxAdaptive: 0,
+  tilesX: 0,
+  rows: 0,
+})
+
 /** A view of probes made for `settings` at `size`: its resources, its parameters' writer and no history. */
 function makeView(
   device: GPUDevice,
@@ -129,6 +142,7 @@ function makeView(
     key: settingsKeyOf(settings),
     size,
     resources,
+    marks: [marksOf(resources, 0), marksOf(resources, 1)],
     closures,
     write: createScreenProbeParams(device, resources.params),
     turn: 0,

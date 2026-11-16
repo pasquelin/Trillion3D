@@ -581,9 +581,13 @@ function fieldOcclusionGroup(
     })
 }
 
+/** What the occlusion alone reads of the last image (`writeImageParameters`): no history, no vectors, no traced rays; the screen
+ *  where it is traced, written at each image. */
+const TILE_READ: PlacedProbes['read'] = { history: false, screen: false, velocity: false, traced: false }
+
 /**
  * THE SHORT-RANGE OCCLUSION of this image for a gather that casts no probes, over the settings `settingsOf` makes of the probes' (none where the gather searches none): the screen probes' occlusion pass alone, no probe cast and no temporal blend.
- * Answers the amount it wrote and the pixels a texel stands for, none while the pass compiles or the frame lacks the surfaces.
+ * Answers the amount it wrote and the pixels a texel stands for (`FieldOcclusion.answer`, kept), none while the pass compiles or the frame lacks the surfaces.
  */
 function encodeTileOcclusion(
   rt: WebgpuPagesRuntime,
@@ -610,19 +614,14 @@ function encodeTileOcclusion(
     settings,
   ))
   const geometry = fieldOcclusionGeometry(run, size, settings)
-  const { held } = reflection.lit
+  TILE_READ.screen = screenTraceable(reflection.frame, reflection.lit.held)
   writeImageParameters(
     rt,
     run,
     geometry,
     settings,
     reflection,
-    {
-      history: false,
-      screen: screenTraceable(reflection.frame, held),
-      velocity: false,
-      traced: false,
-    },
+    TILE_READ,
     reflection.settings(rt.context, waterFrontOf(rt)),
     undefined,
   )
@@ -635,7 +634,7 @@ function encodeTileOcclusion(
     geometry,
     settings.occlusionDownsample,
   )
-  return { view: run.view, reduction: settings.occlusionDownsample, bent: settings.bentNormal }
+  return run.answer
 }
 
 /** The settings of the field's short-range occlusion pass over the probes' `base`, none where the field searches none. */
@@ -757,16 +756,15 @@ export function traceScreenProbes(
 }
 
 /** The probes of the view's turn `turn`, for the pool to mark the cells they stand in from (`../pool/pool.ts`): their records, the
- *  count of the adaptive ones placed and the shape of the atlas they lie in. */
-function probesOf(view: ScreenProbeView, geometry: ScreenProbeGeometry, turn: number): MarkProbes {
-  return {
-    info: view.resources.info[turn],
-    counts: view.resources.counts,
-    uniform: geometry.uniform,
-    maxAdaptive: geometry.maxAdaptive,
-    tilesX: geometry.tilesX,
-    rows: geometry.rows,
-  }
+ *  count of the adaptive ones placed and the shape of the atlas they lie in, written over in the view's record of the turn
+ *  (`ScreenProbeView.marks`). */
+function probesOf(view: ScreenProbeView, geometry: ScreenProbeGeometry, turn: 0 | 1): MarkProbes {
+  const marks = view.marks[turn]
+  marks.uniform = geometry.uniform
+  marks.maxAdaptive = geometry.maxAdaptive
+  marks.tilesX = geometry.tilesX
+  marks.rows = geometry.rows
+  return marks
 }
 
 /** The probes the view's last image cast, the records of the turn it took, the one this image's cast then takes in its turn; none
@@ -774,7 +772,7 @@ function probesOf(view: ScreenProbeView, geometry: ScreenProbeGeometry, turn: nu
 export function lastCastProbes(view: ScreenProbeView | undefined): MarkProbes | undefined {
   const geometry = view?.image
   if (!view?.history || !geometry) return undefined
-  return probesOf(view, geometry, 1 - view.turn)
+  return probesOf(view, geometry, (1 - view.turn) as 0 | 1)
 }
 
 /** The format the radiance cache's final maps are read in this image: that of the maps held, else the one the settings ask of the device. */
