@@ -159,7 +159,11 @@ test('a stop gives back every history it holds, and the first image after a star
     backend.passSlotStarted()
     backend.render(cameraAt(0.3, 5))
     assert.equal(heldDirectLightResources().sampled, false, 'the first image after: no light of before')
+    // That image asked again the programs the stop let go with the view's records — the light
+    // power's pass among them —, drawing without them, never held; the read (a flush) waits for
+    // them, and the image after it lights the view.
     await backend.flush()
+    await draw(backend, 1)
     const again = stateOf()
     assert.ok(again && again !== lit, 'the view lit by a state made at the start')
     assert.ok(made().length > held.length, 'its histories made again')
