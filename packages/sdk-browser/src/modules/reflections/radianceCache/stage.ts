@@ -51,7 +51,7 @@ const stageOver = (held: Bound): RadianceCacheStage => ({
 })
 
 /**
- * THE REFLECTIONS' RADIANCE CACHE of this image (`reflectionRadianceCache`, `radianceCache/wgsl.ts`): its two kernels over the world's cache, none while the
+ * THE REFLECTIONS' RADIANCE CACHE of this image (`reflectionRadianceCache`, `../../../lighting/reflections/radianceCache/wgsl.ts`): its two kernels over the world's cache, none while the
  * setting is off, the view is not the main one's, the screen probes made no cache this image or the program is still compiling — the rays then go their
  * whole length.
  */
