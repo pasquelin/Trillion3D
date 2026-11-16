@@ -348,19 +348,10 @@ function adaptiveFits(
   return fits
 }
 
-/**
- * The context of one image of the volumes, none where there is nothing to encode: the state, the volumes placed, the camera's numbers (`frameView`),
- * the shadows' set-up, the holdout the volumes that hold out add to (cleared once before the first of them, where the alpha holdout is in effect and
- * the device lets the program bind its fifth storage texture) and, composited with the translucency, the two images of the camera's beer map.
- */
-export function beginFrame(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  cam: EngineCamera,
-  phase: 'shadows' | 'image',
-): FrameContext | undefined {
-  const { gpu } = rt
+/** The volumes one image of `phase` encodes, placed, with the state, the settings and the clocks
+ *  they are read with (`beginFrame`); none where the scene holds none to draw, the settings cast no
+ *  shadow and build no voxel grid in the shadows' phase, or none is placed. */
+function frameVolumes(rt: WebgpuPagesRuntime, cam: EngineCamera, phase: 'shadows' | 'image') {
   const entered = heldStateOf(rt, phase)
   if (!entered) return undefined
   const { held, sparse, store } = entered
@@ -378,11 +369,42 @@ export function beginFrame(
     settings,
   )
   if (!placed.length) return undefined
+  return { held, sparse, shadowed, settings, clocks, placed }
+}
+
+/** The targets of one image of the volumes at the downsample factor the settings ask, and the
+ *  stand-ins of the beer maps' format (`beginFrame`). */
+function targetsOf(
+  held: State,
+  device: GPUDevice,
+  size: readonly [number, number],
+  settings: Settings,
+) {
   const factor = settings('heterogeneousVolumesDownsampleFactor')
-  const scaled = downsampledSize(gpu.targetSize, factor)
+  const scaled = downsampledSize(size, factor)
   const target = ensureTargets(held, device, scaled, factor)
   const beerFormat = beerFormatOf(settings('heterogeneousVolumesShadowsPrecision'))
   ensureStandIns(held, device, beerFormat)
+  return { factor, scaled, target, beerFormat }
+}
+
+/**
+ * The context of one image of the volumes, none where there is nothing to encode: the state, the volumes placed, the camera's numbers (`frameView`),
+ * the shadows' set-up, the holdout the volumes that hold out add to (cleared once before the first of them, where the alpha holdout is in effect and
+ * the device lets the program bind its fifth storage texture) and, composited with the translucency, the two images of the camera's beer map.
+ */
+export function beginFrame(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  phase: 'shadows' | 'image',
+): FrameContext | undefined {
+  const { gpu } = rt
+  const volumes = frameVolumes(rt, cam, phase)
+  if (!volumes) return undefined
+  const { held, sparse, shadowed, settings, clocks, placed } = volumes
+  const { factor, scaled, target, beerFormat } = targetsOf(held, device, gpu.targetSize, settings)
   // The translucency volume of this image, where one is made (a view without lighting makes none): the indirect light is read from it.
   const gi = rt.views.active.overrides.lighting ? gpu.translucencyGi?.published : undefined
   const scalability = settings('heterogeneousVolumesScalability')
