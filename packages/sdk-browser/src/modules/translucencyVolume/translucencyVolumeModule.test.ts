@@ -220,3 +220,24 @@ test("the volume sharing the fog's samples again, the sampled lighting gives bac
   const { destroyed } = session.gpu
   assert.equal(own.filter((grid) => !destroyed.includes(grid)).length, 0, 'its own given back')
 })
+
+test("a fog's sampled volume drawn, which the volume's injection reads in place of its own samples: the sampled lighting gives those back, retired", async (t) => {
+  const world = volumeWorld(t, OWN_SAMPLES)
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  await until(session, () => sampledGrids(session) > 0)
+  const own = liveGrids(session)
+  assert.ok(own.length > 0, "the volume's own cells sampled")
+  assert.equal(sampledVolumes(session), 0, 'no fog: no sampled volume of its own')
+  // A volumetric height fog: its sampled volume drawn from now on, under the same labels.
+  session.rt.context.sceneLights!.setEnvironment({
+    exposure: 1,
+    fog: { baseDensity: 0.01, volumetric: true },
+  })
+  await until(session, () => sampledVolumes(session) > 0)
+  assert.ok(sampledVolumes(session) > 0, "the fog's sampled volume drawn")
+  await session.draw(3)
+  const { destroyed } = session.gpu
+  assert.equal(own.filter((grid) => !destroyed.includes(grid)).length, 0, 'its own given back')
+})
