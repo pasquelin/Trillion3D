@@ -37,6 +37,7 @@ export { followSkyBackdrop, releaseSkyBackdrop, skyBackdropPending } from './fra
 export { followSkyCubemaps, releaseSkyCubemaps } from './frame/skyCubemaps.ts'
 export type { SkyCubemaps } from './frame/skyCubemaps.ts'
 export { cloudShadowSourceOf } from './frame/skyModuleSources.ts'
+export { landSky } from './shown.ts'
 export { capturedClouds } from './skyLight/captureClouds.ts'
 export type { SkyLightBackdrop, SkyLightInputs } from './skyLight/captureInputs.ts'
 export type { SceneCaptureHost } from './skyLight/captureScene.ts'
@@ -58,3 +59,9 @@ export { FILTER_CODE } from './skyLight/filterWgsl.ts'
 export { IRRADIANCE_CODE } from './skyLight/irradianceWgsl.ts'
 export { SKY_MESH_CODE } from './skyLight/skyMeshWgsl.ts'
 export type { SkyLightTargets } from './skyLight/targets.ts'
+export {
+  SKY_RAYS_SIDE,
+  skyCompositeProgram,
+  skyRaysProgram,
+  skyTraceProgram,
+} from './skyLightTraced/skyLightTracedWgsl.ts'

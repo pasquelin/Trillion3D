@@ -4,7 +4,7 @@ import type {
 } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { CloudShadowSet } from '../../lighting/atmosphere/cloudShadowRead.ts'
 import type { CloudShadowRun } from '../../modules/sky/engine.ts'
-import { skyShown } from '../../modules/sky/shown.ts'
+import { skyShown } from '../../modules/sky/read/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /**
