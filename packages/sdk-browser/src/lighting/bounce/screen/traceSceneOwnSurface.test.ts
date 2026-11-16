@@ -139,7 +139,7 @@ test('the scene stage answers a ray that met its own surface with what lies alon
       far.push(point),
       { radiance: [0.2, 0.25, 0.3], distance: 12, stored: 12 }
     ),
-    spHitWord: (distance: number, moving: boolean) => [distance, moving],
+    spHitWord: (distance: number, mark: number) => [distance, mark],
     spSkyLeak: () => [0, 0, 0],
     spCrossesLeft: () => false,
   })

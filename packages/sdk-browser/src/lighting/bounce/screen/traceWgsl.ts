@@ -160,8 +160,8 @@ fn spFixedRay(P:vec3f,d:vec3f,reach:f32,slope:f32)->SsRay{
 /** The screen's cast of a probe's ray (its begin and its march): the ray's span and where it crosses the framebuffer, and the march along it. */
 const screenCastText = (lanes: MarchLanes) => `const SP_CLEAN_MISS_OFFSET:f32=0.02;
 @group(0) @binding(${S.flags}) var sceneFlags:texture_2d<u32>;
-/** What the screen answers: whether it did, whether what it met moves, the radiance of the last image at the hit, the distance. */
-struct SpSeen{hit:bool,moving:bool,radiance:vec3f,distance:f32,}
+/** What the screen answers: whether it did, the mark of its end (\`spEndMark\`), the radiance of the last image at the hit, the distance. */
+struct SpSeen{hit:bool,mark:u32,radiance:vec3f,distance:f32,}
 /** A probe's ray before its march: whether the screen is traced along it at all (\`live\`), where it leaves the probe, its clip positions, the span it may go, the way it
  *  crosses the framebuffer (\`S0\`, \`delta\`, \`end\`) and the scale and thickness of the surface it is marched against. */
 struct SpScreenCast{live:bool,origin:vec3f,A:vec4f,B:vec4f,span:f32,S0:vec3f,delta:vec3f,end:f32,scale:f32,thickness:f32,}
@@ -225,14 +225,14 @@ fn spScreenHit(probe:SpProbe,H:vec3f,hitPoint:vec3f,d:vec3f,noise:f32,seen0:SpSe
  seen.hit=true;
  // The last image holds its light multiplied by the pre-exposure it was lit with: taken out; the sky light that leaks onto the hit joins it.
  seen.radiance=max(makeFinite3(textureLoad(reflectionImage,previous.texel,0).rgb),vec3f(0.0))*reflectionView.radiance.w+spSkyLeak(d,seen.distance);
- // A still surface whose direct light changed since the last image (a mover's shadow, a light moved or switched) is a mover's hit too, and so
- // is a ray that crossed the place a mover left on its way (\`spCrossesLeft\`).
- seen.moving=spHitMoving(probe,previous.speed)||spLightChanged(hitPoint)||spCrossesLeft(probe.P,hitPoint);
+ // Its mark (\`spRayMark\`): on a mover, kept over the images it slides by half a texel at most; where its direct light changed since the last
+ // image (a mover's shadow, a light moved or switched) or its ray crossed the place a mover left (\`spCrossesLeft\`), kept over none.
+ seen.mark=spRayMark(probe.P,hitPoint,hitPoint,true,SpHitMotion(spHitMoving(probe,previous.speed),probe.speed+previous.speed),seen.distance);
  return seen;
 }
 /** The end of the screen stage: what the screen answers of a live ray (\`aimed\`), \`marched\` its march. */
 fn spScreenEnd(probe:SpProbe,aimed:SpScreenCast,marched:ScreenHit,d:vec3f,noise:f32)->SpSeen{
- var seen=SpSeen(false,false,vec3f(0.0),0.0);
+ var seen=SpSeen(false,0u,vec3f(0.0),0.0);
  let origin=aimed.origin;
  let A=aimed.A;
  let B=aimed.B;
@@ -264,7 +264,7 @@ const screenFixedText = (hierarchical: boolean) =>
  *  sample behind a surface), the ray cast from the probe's own point over at most a fifth of the screen's width at its depth, ending short of the eye plane (95 % of its depth),
  *  starting a step offset by the noise of its texel \`coord\`: a hit that is no uncertain one goes through the same checks as the hierarchical walk's (\`spScreenHit\`). */
 fn spScreenTraceFixed(probe:SpProbe,pixel:vec2u,d:vec3f,noise:f32,coord:vec2u)->SpSeen{
- var seen=SpSeen(false,false,vec3f(0.0),0.0);
+ var seen=SpSeen(false,0u,vec3f(0.0),0.0);
  let aimed=spScreenBegin(probe,pixel,d);
  if(!aimed.live){return seen;}
  let size=view.viewport.xy;
@@ -288,7 +288,7 @@ const screenTraceEntryText = (lanes: MarchLanes, hierarchical: boolean) =>
     lanes === 'none' && hierarchical
       ? `fn spScreenTrace(probe:SpProbe,pixel:vec2u,d:vec3f,noise:f32)->SpSeen{
  let aimed=spScreenBegin(probe,pixel,d);
- if(!aimed.live){return SpSeen(false,false,vec3f(0.0),0.0);}
+ if(!aimed.live){return SpSeen(false,0u,vec3f(0.0),0.0);}
  return spScreenEnd(probe,aimed,spScreenMarch(aimed),d,noise);
 }`
       : ''
@@ -303,8 +303,8 @@ const screenTraceEntryText = (lanes: MarchLanes, hierarchical: boolean) =>
  * against the one expected within `sp.tuning.z`, widened or narrowed by the noise), or on a thin
  * sheet that transmits light (`SUBSURFACE_FLAG`, the surface buffer's mark of backface diffuse light, or the subsurface shading model, by the setting `screenProbeSkipFoliageHits`), on hair (`screenProbeSkipHairHits`) or on an unlit surface (`screenProbeSkipUnlitHits`), or one with a thin feature in front of it (`spThinFeature`, `screenProbeThicknessCertaintySteps` samples, taken only where foliage hits are kept), is a miss, the next
  * stage's. A ray the screen answers keeps the radiance the last image lit its hit with, and is moving when what it met moves
- * against the probe (`sp.motion.x`: their speeds' difference over the probe's depth, a metre at least) or when the direct light of
- * what it met may have changed since the last image (`spLightChanged`, `lightChangesWgsl.ts`); every ray keeps its
+ * against the probe (`sp.motion.x`: their speeds' difference over the probe's depth, a metre at least: its light kept over the images
+ * it slides by half a texel at most) or when its light may have changed since the last image (`spRayMark`, `lightChangesWgsl.ts`); every ray keeps its
  * distance: to the hit, even a dropped one, or, a miss, to where the march stopped (the last place it proved the ray clear, `above`)
  * and two centimetres past it: the scene trace starts there. A probe casts no ray into its own surface (below its plane, hair excepted): the scene stage answers it
  * (`spScreenBegin`); a hair pixel's ray starts `screenProbeScreenTracesHairBias` along itself, and casts none where hair hits are skipped.
@@ -408,7 +408,7 @@ fn traceScreen(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_inde
   spCompactBegin();
  }
  ${lanes === 'polyfill' ? 'screenMarchLane=lane;\n ' : ''}workgroupBarrier();
- var seen=SpSeen(false,false,vec3f(0.0),0.0);
+ var seen=SpSeen(false,0u,vec3f(0.0),0.0);
  // The noise of a ray is drawn at its texel of the traces' atlas.
  let noise=interleavedGradientNoise(vec2f(at)+vec2f(0.5),f32(sp.frames.x%SP_TILE_JITTERS));
 ${
@@ -436,7 +436,7 @@ ${
  workgroupBarrier();
  if(wants){sceneRays.entries[sceneBase+slot]=at.x|(at.y<<16u);}
  textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(seen.radiance,noise)),0u,0u,0u));
- textureStore(hitOut,vec2i(at),vec4u(select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)),0u,0u,0u));
+ textureStore(hitOut,vec2i(at),vec4u(select(0u,spHitWord(seen.distance,seen.mark),live&&spFlag(SP_FLAG_SCREEN_TRACES)),0u,0u,0u));
 }`,
   )
 

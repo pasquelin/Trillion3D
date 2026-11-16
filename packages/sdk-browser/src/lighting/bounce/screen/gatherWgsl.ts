@@ -33,9 +33,9 @@ const V = CONVERT_BINDINGS.at
 export const convertEntries = (extraAo: boolean) =>
   CONVERT_BINDINGS.entries.filter((entry) => extraAo || entry.binding !== V.ao)
 
-/** What the composite adds to the code of a texel beside one a mover's ray met (`SP_BESIDE_MOVER`): past every hit's code (255 at
- *  most), a whole number the half float holds exactly with it. */
-const BESIDE_MOVER = 256
+/** The span of a hit's codes (`SP_CODE_SPAN`, 255 the most and one): what the composite writes above a texel's code is a whole number of
+ *  them, seven at most — 2047 with the code, a whole number a half float holds exactly. */
+const CODE_SPAN = 256
 
 /**
  * WHAT A TARGET OF 11-11-10 BITS HOLDS, and the 8-bit code of a hit distance. The gathered texels are kept in a half-float texture, which holds
@@ -43,14 +43,15 @@ const BESIDE_MOVER = 256
  * gathered texel's hit distance is kept as the whole number `spHitCode` makes of it, the square root of its share of the greatest
  * (`SCREEN_PROBE_CONSTANTS.radianceMaxHitDistance`) in the 254 steps above the first, rounded to the 255 an 8-bit unsigned normalised target has — the distance
  * `-1` of a texel no ray fell in is the code 0, the greatest distance the code 255 —, and `spHitFromCode` is the filter's reading of it. The
- * composite (`compositeWgsl.ts`) adds `SP_BESIDE_MOVER` to the code of a texel beside one a mover's ray met, which the probes' temporal filter alone reads and
- * takes off (`probeFilterWgsl.ts`).
+ * composite (`compositeWgsl.ts`) writes above the code of a texel a whole number of `SP_CODE_SPAN` — on one a mover's ray met, the images its
+ * light may be kept over; on one beside such a texel, those its moving neighbours allow and one —, which the probes' temporal filter alone reads
+ * and takes off (`probeFilterWgsl.ts`).
  */
 export const SP_QUANTIZE = wgslBlock(
   'SP_QUANTIZE',
   [unpackLight, packLight, ditherLight],
   `const SP_PROBE_MAX_HIT:f32=${wgslF32(SCREEN_PROBE_CONSTANTS.radianceMaxHitDistance)};
-const SP_BESIDE_MOVER:f32=${BESIDE_MOVER}.0;
+const SP_CODE_SPAN:f32=${CODE_SPAN}.0;
 fn spQuantize(c:vec3f,e:f32)->vec3f{return select(unpackLight(packLight(ditherLight(c,e))),c,spFlag(SP_FLAG_EXACT_LIGHT));}
 // A ratio of no weight is not a number, which the reference's eight-bit store writes as zero; WGSL leaves a clamp of it to the
 // implementation, so its bits are read.

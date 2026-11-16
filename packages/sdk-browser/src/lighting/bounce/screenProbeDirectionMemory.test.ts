@@ -1,5 +1,6 @@
 // The memory of the screen probes' light, by direction (#1598, `probeFilterWgsl.ts` run in JavaScript by `shaderRun`): a still probe's
-// direction a mover met this image shows this image's light alone, the direction a mover left shows its still light again the next image,
+// direction a mover met this image whose marks allow no image (`screenProbeMoverKept.test.ts` for those that allow some) shows this
+// image's light alone, the direction a mover left shows its still light again the next image,
 // and a direction no mover touches averages as many images as a pixel's history did, whatever passes elsewhere. The column's code is the
 // wall's, as a marched ray's end is its reach: the mark alone tells it. A still wall whose rays land anew each image, their nearest hits
 // ranging from image to image, keeps every direction's history to the longest, and its read settles under the law's bound.
@@ -92,10 +93,10 @@ for (const [speed, step] of [
 function untouched(step: number, images: number) {
   const touched = new Set<string>()
   for (let k = 0; k < images; k++) {
-    const beside = besideOf((t) => covers(t, k, step))
+    const beside = besideOf((t) => (covers(t, k, step) ? 0 : undefined))
     for (let i = 0; i < GATHER * GATHER; i++) {
       const t = [i % GATHER, Math.floor(i / GATHER)]
-      if (covers(t, k, step) || beside(t)) touched.add(String(t))
+      if (covers(t, k, step) || beside(t) <= 7) touched.add(String(t))
     }
   }
   return Array.from({ length: GATHER * GATHER }, (_, i) =>
