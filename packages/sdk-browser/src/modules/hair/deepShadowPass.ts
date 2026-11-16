@@ -386,7 +386,12 @@ function writeDeepLightMaps(
 }
 
 /** The slots' lights, the parameters and the layers of each slot's light. */
-function writeDeepSlots(device: GPUDevice, set: DeepSet, frame: HairDeepShadowFrame, slots: number) {
+function writeDeepSlots(
+  device: GPUDevice,
+  set: DeepSet,
+  frame: HairDeepShadowFrame,
+  slots: number,
+) {
   const { settings, lights, macroGroups } = frame
   const resolution = settings.resolution
   slotWords.fill(0)

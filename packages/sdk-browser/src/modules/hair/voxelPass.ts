@@ -3,6 +3,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
@@ -163,7 +164,7 @@ const blockOver = (device: GPUDevice, buffer: GPUBuffer, count: number): WordBlo
 }
 
 /** What a volume adds to its buffers: the blocks of the image's parameters and of the opaque injection, and
- *  the bind groups made as the passes first need them. */
+ *  the bind groups of its passes, kept while what they name stays (`voxelBinds`). */
 interface VoxelExtra {
   readonly pageCount: number
   readonly pageStride: number
@@ -171,18 +172,27 @@ interface VoxelExtra {
   readonly indexCapacity: number
   readonly params: WordBlock
   readonly inject: WordBlock
-  readonly groups: Record<string, GPUBindGroup>
-  /** The depth the injection's group names. */
-  injectDepth?: GPUTextureView
+  readonly binds: ReturnType<typeof voxelBinds>
 }
 
 /** The set of a volume. */
 export type HairVoxelSet = ReturnType<typeof allocateVoxels> & VoxelExtra & HeldSet
 
-/** What a view keeps of its volume: the set, and which of the two voxel sizes is the last image's. */
+/** The pipelines of the voxelization held for a device and the settings that choose them (`heldPipelines`). */
+interface HeldVoxelPipelines {
+  readonly device: GPUDevice
+  readonly gpuDriven: boolean
+  readonly inject: boolean
+  readonly pageResolution: number
+  readonly patch: boolean
+  readonly made: HairVoxelPipelines
+}
+
+/** What a view keeps of its volume: the set, which of the two voxel sizes is the last image's, and the pipelines once compiled. */
 export interface HairVoxelState {
   set?: HairVoxelSet
   phase: 0 | 1
+  pipelines?: HeldVoxelPipelines
   dispose(): void
 }
 
@@ -193,9 +203,36 @@ export function createHairVoxelState(): HairVoxelState {
     dispose() {
       state.set?.dispose()
       state.set = undefined
+      state.pipelines = undefined
     },
   }
   return state
+}
+
+/** The pipelines of the voxelization for `settings` (`voxelPipelines`), those held while the device and the settings that choose
+ *  them stay: an image asks them making nothing. */
+function heldPipelines(device: GPUDevice, state: HairVoxelState, settings: HairVoxelSettings) {
+  const held = state.pipelines
+  if (
+    held &&
+    held.device === device &&
+    held.gpuDriven === settings.gpuDriven &&
+    held.inject === settings.injectOpaqueDepth &&
+    held.pageResolution === settings.pageResolution &&
+    held.patch === settings.invalidateEmptyPageIndex
+  )
+    return held.made
+  const made = voxelPipelines(device, settings)
+  if (made)
+    state.pipelines = {
+      device,
+      gpuDriven: settings.gpuDriven,
+      inject: settings.injectOpaqueDepth,
+      pageResolution: settings.pageResolution,
+      patch: settings.invalidateEmptyPageIndex,
+      made,
+    }
+  return made
 }
 
 /** The entries of page index the macro groups need, their boxes cut in pages of a page's width of voxels. */
@@ -322,7 +359,7 @@ function makeVoxels(
         indexCapacity,
         params: blockOver(device, buffers.paramsBuffer, HAIR_VOXEL_PARAM_WORDS),
         inject: blockOver(device, buffers.injectBuffer, 4),
-        groups: {},
+        binds: voxelBinds(),
       }
     },
   )
@@ -338,9 +375,8 @@ function writeParams(set: HairVoxelSet, frame: HairVoxelFrame, indexEntries: num
   const size = cpuVoxelSize(settings)
   const { u, f } = set.params.words
   let support = 0
-  macroGroups.forEach((group, rank) => {
-    if (group.supportsVoxelization) support |= 1 << rank
-  })
+  for (let rank = 0; rank < macroGroups.length; rank++)
+    if (macroGroups[rank]!.supportsVoxelization) support |= 1 << rank
   f[0] = size * settings.pageResolution
   f[1] = size
   u[2] = adaptiveOnGpu(settings) ? 0 : 1
@@ -373,6 +409,10 @@ const cpuArgs = new Uint32Array(MAX_MACRO_GROUPS * 3)
 const cpuNodes = new Uint32Array(MAX_MACRO_GROUPS * HAIR_VOXEL_NODE_WORDS)
 const cpuNodeFloats = new Float32Array(cpuNodes.buffer)
 let cpuPages = new Uint32Array(0)
+/** A group's box carried to the camera's translated world and scaled, and its pages a side (`allocateOnCpu`). */
+const cpuLow = new Float64Array(3)
+const cpuHigh = new Float64Array(3)
+const cpuPagesPerSide = new Float64Array(3)
 
 /**
  * The allocation of the page index by the CPU (the reference's allocation when it is not driven by the GPU):
@@ -395,41 +435,39 @@ function allocateOnCpu(device: GPUDevice, set: HairVoxelSet, frame: HairVoxelFra
   cpuNodes.fill(0)
   let offset = 0
   let fits = true
-  macroGroups.forEach((group, rank) => {
-    if (!group.supportsVoxelization) {
-      cpuArgs[rank * 3 + 1] = 1
-      cpuArgs[rank * 3 + 2] = 1
-      return
-    }
+  const lo = cpuLow,
+    hi = cpuHigh,
+    pages = cpuPagesPerSide
+  for (let rank = 0; rank < macroGroups.length; rank++) {
+    const group = macroGroups[rank]!
+    cpuArgs[rank * 3 + 1] = 1
+    cpuArgs[rank * 3 + 2] = 1
+    if (!group.supportsVoxelization) continue
     const { box } = group.bounds
-    const lo: [number, number, number] = [0, 0, 0],
-      hi: [number, number, number] = [0, 0, 0],
-      pages: [number, number, number] = [0, 0, 0]
     for (let axis = 0; axis < 3; axis++) {
       const centre = (box[axis]! + box[3 + axis]!) * 0.5
       lo[axis] = (box[axis]! - centre) * scale + centre - eye[axis]!
       hi[axis] = (box[3 + axis]! - centre) * scale + centre - eye[axis]!
       pages[axis] = ceilDiv(hi[axis]! - lo[axis]!, pageWorld)
     }
-    const count = pages[0] * pages[1] * pages[2]
+    const count = pages[0]! * pages[1]! * pages[2]!
     fits &&= offset + count <= room
-    cpuArgs[rank * 3 + 1] = 1
-    cpuArgs[rank * 3 + 2] = 1
-    if (!fits || count === 0) return
-    for (let axis = 0; axis < 3; axis++) hi[axis] = pages[axis]! * pageWorld + lo[axis]!
+    if (!fits || count === 0) continue
     for (let axis = 0; axis < 3; axis++) {
+      hi[axis] = pages[axis]! * pageWorld + lo[axis]!
       cpuAllocated[rank * 6 + axis] = Math.trunc(lo[axis]! * HAIR_AABB_PRECISION_SCALE)
       cpuAllocated[rank * 6 + 3 + axis] = Math.trunc(hi[axis]! * HAIR_AABB_PRECISION_SCALE)
+      cpuResolution[rank * 4 + axis] = pages[axis]!
     }
-    cpuResolution.set([pages[0], pages[1], pages[2], offset], rank * 4)
+    cpuResolution[rank * 4 + 3] = offset
     cpuArgs[rank * 3] = ceilDiv(count, HAIR_VOXEL_ALLOCATE_THREADS)
     const at = rank * HAIR_VOXEL_NODE_WORDS
     cpuNodeFloats.set(lo, at)
-    cpuNodes[at + 3] = (pages[0] & 0xff) | ((pages[1] & 0xff) << 8) | ((pages[2] & 0xff) << 16)
+    cpuNodes[at + 3] = (pages[0]! & 0xff) | ((pages[1]! & 0xff) << 8) | ((pages[2]! & 0xff) << 16)
     cpuNodeFloats.set(hi, at + 4)
     cpuNodes[at + 7] = (offset & 0x1fffff) | (packVoxelSize(size) << 21)
     offset += count
-  })
+  }
   if (cpuPages.length < offset) cpuPages = new Uint32Array(offset)
   cpuPages.fill(1, 0, offset)
   device.queue.writeBuffer(set.alignedAabb, 0, cpuAllocated)
@@ -440,216 +478,294 @@ function allocateOnCpu(device: GPUDevice, set: HairVoxelSet, frame: HairVoxelFra
   return offset
 }
 
-/** What the passes of a voxelization share: its compute pass, the set, the frame and the binding of a group by name. */
+/** What the passes of a voxelization share: its compute pass, the set, the frame, the pipelines and the voxel size's phase,
+ *  written in place by each image (`encodeHairVoxels`). */
 interface VoxelRun {
-  readonly pass: GPUComputePassEncoder
-  readonly set: HairVoxelSet
-  readonly frame: HairVoxelFrame
-  readonly pipelines: HairVoxelPipelines
-  readonly phase: 0 | 1
-  readonly params: GPUBindingResource
-  readonly bind: (
-    name: string,
-    pipeline: GPUComputePipeline,
-    resources: readonly GPUBindingResource[],
-    group?: number,
-  ) => GPUBindGroup
+  pass: GPUComputePassEncoder
+  set: HairVoxelSet
+  frame: HairVoxelFrame
+  pipelines: HairVoxelPipelines
+  phase: 0 | 1
+}
+const voxelRun = frameRecord({ phase: 0 } as VoxelRun)
+
+/** The one compute pass of an image's voxelization. */
+const VOXELIZATION_PASS: GPUComputePassDescriptor = {
+  label: `${HAIR_STRANDS_PASS_PREFIX}voxelization`,
 }
 
 const buffer = (b: GPUBuffer): GPUBindingResource => ({ buffer: b })
 
+/** A bind group of `resources` in order, on `pipeline`'s group `index`. */
+const voxelGroup = (
+  device: GPUDevice,
+  pipeline: GPUComputePipeline | GPURenderPipeline,
+  resources: readonly GPUBindingResource[],
+  index = 0,
+) =>
+  device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(index),
+    entries: sequentialEntries(resources),
+  })
+
+/** At least the levels a volume's pages are reduced to, a pipeline each (`voxelAggregateLevel`: 6 for pages of 256 voxels a
+ *  side, the most `hairVoxelPageResolution` names). */
+const MIP_LEVELS_HELD = 8
+
+/** The bind groups of a volume's passes, made with it, each kept while the pipeline and what it names stay (`boundGroups`): the
+ *  bounds and the voxel sizes of the phase, a macro group's block, the opaque depth and the camera's block. An image that finds
+ *  them all makes none. */
+const voxelBinds = () => ({ ...allocationBinds(), ...pageBinds(), ...rasterBinds() })
+
+type VoxelBuffers = ReturnType<typeof allocateVoxels>
+
+/** The groups of the GPU's allocation (`voxelBinds`). */
+function allocationBinds() {
+  return {
+    allocatePageIndex: boundGroups<VoxelBuffers, HairBoundsGpu, GPUBuffer>(
+      2,
+      (device, pipeline, set, bounds, current) =>
+        voxelGroup(device, pipeline, [
+          buffer(set.paramsBuffer),
+          buffer(bounds.macroAabb),
+          buffer(bounds.macroVoxelSize),
+          buffer(current),
+          buffer(set.alignedAabb),
+          buffer(set.pageIndexResolution),
+          buffer(set.allocationArgs),
+        ]),
+    ),
+    markValid: boundGroups<VoxelBuffers, HairBoundsGpu, undefined>(
+      1,
+      (device, pipeline, set, bounds) =>
+        voxelGroup(device, pipeline, [
+          buffer(set.paramsBuffer),
+          buffer(bounds.groupAabb),
+          buffer(set.alignedAabb),
+          buffer(set.pageIndexResolution),
+          buffer(set.pageIndex),
+          buffer(bounds.entries),
+          buffer(bounds.registered),
+        ]),
+    ),
+    addNode: boundGroups<VoxelBuffers, HairBoundsGpu, GPUBuffer>(
+      2,
+      (device, pipeline, set, bounds, current) =>
+        voxelGroup(device, pipeline, [
+          buffer(set.paramsBuffer),
+          buffer(set.alignedAabb),
+          buffer(bounds.macroVoxelSize),
+          buffer(set.pageIndexResolution),
+          buffer(current),
+          buffer(set.nodes),
+        ]),
+    ),
+  }
+}
+
+/** The groups of the pages' allocation, their dispatches, the voxel size's feedback and the first level's clear (`voxelBinds`). */
+function pageBinds() {
+  return {
+    allocatePages: boundGroups<VoxelBuffers, GPUBuffer, undefined>(
+      MAX_MACRO_GROUPS,
+      (device, pipeline, set, owner) =>
+        voxelGroup(device, pipeline, [
+          buffer(set.paramsBuffer),
+          buffer(set.pageIndexResolution),
+          buffer(set.pageIndex),
+          buffer(set.counter),
+          buffer(set.pageToPageIndex),
+          buffer(set.pageIndexCoord),
+          buffer(owner),
+        ]),
+    ),
+    addIndirect: boundGroups<VoxelBuffers, undefined, undefined>(1, (device, pipeline, set) =>
+      voxelGroup(device, pipeline, [
+        buffer(set.paramsBuffer),
+        buffer(set.counter),
+        buffer(set.voxelArgs),
+      ]),
+    ),
+    feedback: boundGroups<VoxelBuffers, GPUBuffer, GPUBuffer>(
+      2,
+      (device, pipeline, set, current, next) =>
+        voxelGroup(device, pipeline, [
+          buffer(set.paramsBuffer),
+          buffer(set.counter),
+          buffer(current),
+          buffer(next),
+        ]),
+    ),
+    clearPages: boundGroups<VoxelBuffers, undefined, undefined>(1, (device, pipeline, set) =>
+      voxelGroup(device, pipeline, [
+        buffer(set.paramsBuffer),
+        buffer(set.counter),
+        buffer(set.voxels),
+      ]),
+    ),
+  }
+}
+
+/** The groups of the raster, the opaque surface's injection and the levels (`voxelBinds`). */
+function rasterBinds() {
+  return {
+    raster: boundGroups<VoxelBuffers, GPUBuffer, undefined>(1, (device, pipeline, set, view) =>
+      voxelGroup(
+        device,
+        pipeline,
+        [
+          buffer(view),
+          buffer(set.nodes),
+          buffer(set.pageIndex),
+          buffer(set.voxels),
+          buffer(set.paramsBuffer),
+        ],
+        1,
+      ),
+    ),
+    inject: boundGroups<VoxelBuffers, GPUTextureView, GPUBuffer, GPUBuffer>(
+      MAX_MACRO_GROUPS,
+      (device, pipeline, set, depth, view, owner) =>
+        voxelGroup(device, pipeline, [
+          buffer(set.paramsBuffer),
+          buffer(set.nodes),
+          buffer(set.pageIndex),
+          buffer(set.pageIndexCoord),
+          buffer(set.counter),
+          buffer(set.voxels),
+          depth,
+          buffer(view),
+          buffer(owner),
+          buffer(set.injectBuffer),
+        ]),
+    ),
+    mipArgs: boundGroups<VoxelBuffers, undefined, undefined>(1, (device, pipeline, set) =>
+      voxelGroup(device, pipeline, [
+        buffer(set.paramsBuffer),
+        buffer(set.voxelArgs),
+        buffer(set.mipArgs),
+      ]),
+    ),
+    // The level that ends on 4 voxels a side (`aggregate`) also reads the pages' index.
+    mip: boundGroups<VoxelBuffers, boolean, undefined>(
+      MIP_LEVELS_HELD,
+      (device, pipeline, set, aggregate) =>
+        voxelGroup(
+          device,
+          pipeline,
+          aggregate
+            ? [
+                buffer(set.paramsBuffer),
+                buffer(set.counter),
+                buffer(set.voxels),
+                buffer(set.pageToPageIndex),
+                buffer(set.pageIndex),
+              ]
+            : [buffer(set.paramsBuffer), buffer(set.counter), buffer(set.voxels)],
+        ),
+    ),
+  }
+}
+
 /** The GPU's allocation: the page index of each macro group sized, its pages marked valid, its node added. */
 function encodeGpuAllocation(
-  { pass, set, frame, phase, params, bind }: VoxelRun,
+  device: GPUDevice,
+  { pass, set, frame, phase }: VoxelRun,
   gpu: NonNullable<HairVoxelPipelines['gpu']>,
 ) {
   const { bounds } = frame
+  const { binds } = set
   const current = set.sizes[phase]
   pass.setPipeline(gpu.allocatePageIndex)
   pass.setBindGroup(
     0,
-    bind(`allocatePageIndex${phase}`, gpu.allocatePageIndex, [
-      params,
-      buffer(bounds.macroAabb),
-      buffer(bounds.macroVoxelSize),
-      buffer(current),
-      buffer(set.alignedAabb),
-      buffer(set.pageIndexResolution),
-      buffer(set.allocationArgs),
-    ]),
+    binds.allocatePageIndex(device, gpu.allocatePageIndex, set, bounds, current),
   )
   pass.dispatchWorkgroups(1)
 
   if (bounds.update.registeredCount > 0) {
     pass.setPipeline(gpu.markValid)
-    pass.setBindGroup(
-      0,
-      bind('markValid', gpu.markValid, [
-        params,
-        buffer(bounds.groupAabb),
-        buffer(set.alignedAabb),
-        buffer(set.pageIndexResolution),
-        buffer(set.pageIndex),
-        buffer(bounds.entries),
-        buffer(bounds.registered),
-      ]),
-    )
+    pass.setBindGroup(0, binds.markValid(device, gpu.markValid, set, bounds, undefined))
     pass.dispatchWorkgroups(bounds.update.registeredCount)
   }
 
   pass.setPipeline(gpu.addNode)
-  pass.setBindGroup(
-    0,
-    bind(`addNode${phase}`, gpu.addNode, [
-      params,
-      buffer(set.alignedAabb),
-      buffer(bounds.macroVoxelSize),
-      buffer(set.pageIndexResolution),
-      buffer(current),
-      buffer(set.nodes),
-    ]),
-  )
+  pass.setBindGroup(0, binds.addNode(device, gpu.addNode, set, bounds, current))
   pass.dispatchWorkgroups(1)
 }
 
 /** The pages each macro group's instances touch allocated, the dispatches over them made, the voxel size of the next image fed back, the first level cleared. */
-function encodePages({ pass, set, frame, pipelines, phase, params, bind }: VoxelRun) {
+function encodePages(device: GPUDevice, { pass, set, frame, pipelines, phase }: VoxelRun) {
   const { macroGroups } = frame
+  const { binds } = set
   pass.setPipeline(pipelines.allocatePages)
   for (let owner = 0; owner < macroGroups.length; owner++) {
     if (!macroGroups[owner]!.supportsVoxelization) continue
+    const block = set.owners[owner]!
     pass.setBindGroup(
       0,
-      bind(`allocatePages${owner}`, pipelines.allocatePages, [
-        params,
-        buffer(set.pageIndexResolution),
-        buffer(set.pageIndex),
-        buffer(set.counter),
-        buffer(set.pageToPageIndex),
-        buffer(set.pageIndexCoord),
-        buffer(set.owners[owner]!),
-      ]),
+      binds.allocatePages(device, pipelines.allocatePages, set, block, undefined),
     )
     pass.dispatchWorkgroupsIndirect(set.allocationArgs, owner * 12)
   }
 
   pass.setPipeline(pipelines.addIndirect)
-  pass.setBindGroup(
-    0,
-    bind('addIndirect', pipelines.addIndirect, [
-      params,
-      buffer(set.counter),
-      buffer(set.voxelArgs),
-    ]),
-  )
+  pass.setBindGroup(0, binds.addIndirect(device, pipelines.addIndirect, set, undefined, undefined))
   pass.dispatchWorkgroups(1)
 
   if (adaptiveOnGpu(frame.settings)) {
+    const next = set.sizes[(1 - phase) as 0 | 1]
     pass.setPipeline(pipelines.feedback)
-    pass.setBindGroup(
-      0,
-      bind(`feedback${phase}`, pipelines.feedback, [
-        params,
-        buffer(set.counter),
-        buffer(set.sizes[phase]),
-        buffer(set.sizes[(1 - phase) as 0 | 1]),
-      ]),
-    )
+    pass.setBindGroup(0, binds.feedback(device, pipelines.feedback, set, set.sizes[phase], next))
     pass.dispatchWorkgroups(1)
   }
 
   pass.setPipeline(pipelines.clearPages)
-  pass.setBindGroup(
-    0,
-    bind('clearPages', pipelines.clearPages, [params, buffer(set.counter), buffer(set.voxels)]),
-  )
+  pass.setBindGroup(0, binds.clearPages(device, pipelines.clearPages, set, undefined, undefined))
   pass.dispatchWorkgroupsIndirect(set.voxelArgs, 0)
 }
 
 /** Every segment of every instance stepped into the voxels it crosses. */
-function encodeRaster({ pass, set, frame, pipelines, params, bind }: VoxelRun) {
-  pass.setPipeline(pipelines.raster)
-  pass.setBindGroup(
-    1,
-    bind(
-      'raster',
-      pipelines.raster,
-      [
-        buffer(frame.viewBuffer),
-        buffer(set.nodes),
-        buffer(set.pageIndex),
-        buffer(set.voxels),
-        params,
-      ],
-      1,
-    ),
-  )
-  for (const instance of frame.instances) {
-    pass.setBindGroup(0, instance.group(pipelines.raster))
-    dispatchRows(pass, ceilDiv(instance.pointCount, WORKGROUP_THREADS))
+function encodeRaster(device: GPUDevice, { pass, set, frame, pipelines }: VoxelRun) {
+  const { raster } = pipelines
+  const { instances } = frame
+  pass.setPipeline(raster)
+  pass.setBindGroup(1, set.binds.raster(device, raster, set, frame.viewBuffer, undefined))
+  for (let at = 0; at < instances.length; at++) {
+    pass.setBindGroup(0, instances[at]!.group(raster))
+    dispatchRows(pass, ceilDiv(instances[at]!.pointCount, WORKGROUP_THREADS))
   }
 }
 
 /** The opaque surface marked in the voxels behind it. */
-function encodeInject({ pass, set, frame, params, bind }: VoxelRun, inject: GPUComputePipeline) {
-  const { macroGroups } = frame
+function encodeInject(
+  device: GPUDevice,
+  { pass, set, frame }: VoxelRun,
+  inject: GPUComputePipeline,
+) {
+  const { macroGroups, depthView, viewBuffer } = frame
   pass.setPipeline(inject)
-  if (set.injectDepth !== frame.depthView) {
-    for (const name of Object.keys(set.groups))
-      if (name.startsWith('inject')) delete set.groups[name]
-    set.injectDepth = frame.depthView
-  }
   for (let owner = 0; owner < macroGroups.length; owner++) {
     if (!macroGroups[owner]!.supportsVoxelization) continue
-    pass.setBindGroup(
-      0,
-      bind(`inject${owner}`, inject, [
-        params,
-        buffer(set.nodes),
-        buffer(set.pageIndex),
-        buffer(set.pageIndexCoord),
-        buffer(set.counter),
-        buffer(set.voxels),
-        frame.depthView,
-        buffer(frame.viewBuffer),
-        buffer(set.owners[owner]!),
-        buffer(set.inject.buffer),
-      ]),
-    )
+    const block = set.owners[owner]!
+    pass.setBindGroup(0, set.binds.inject(device, inject, set, depthView, viewBuffer, block))
     pass.dispatchWorkgroupsIndirect(set.voxelArgs, (1 + owner) * 12)
   }
 }
 
 /** The levels: the dispatches over the pages for each, then each level from the one below it. */
-function encodeMips({ pass, set, pipelines, params, bind }: VoxelRun) {
+function encodeMips(device: GPUDevice, { pass, set, pipelines }: VoxelRun) {
+  const { binds } = set
   pass.setPipeline(pipelines.mipArgs)
-  pass.setBindGroup(
-    0,
-    bind('mipArgs', pipelines.mipArgs, [params, buffer(set.voxelArgs), buffer(set.mipArgs)]),
-  )
+  pass.setBindGroup(0, binds.mipArgs(device, pipelines.mipArgs, set, undefined, undefined))
   pass.dispatchWorkgroups(1)
-  const last = pipelines.mips.length
-  pipelines.mips.forEach((pipeline, k) => {
-    const aggregate = k + 1 === last
+  const { mips } = pipelines
+  for (let k = 0; k < mips.length; k++) {
+    const pipeline = mips[k]!
     pass.setPipeline(pipeline)
-    pass.setBindGroup(
-      0,
-      bind(
-        `mip${k + 1}`,
-        pipeline,
-        aggregate
-          ? [
-              params,
-              buffer(set.counter),
-              buffer(set.voxels),
-              buffer(set.pageToPageIndex),
-              buffer(set.pageIndex),
-            ]
-          : [params, buffer(set.counter), buffer(set.voxels)],
-      ),
-    )
+    pass.setBindGroup(0, binds.mip(device, pipeline, set, k + 1 === mips.length, undefined))
     pass.dispatchWorkgroupsIndirect(set.mipArgs, (k + 1) * 12)
-  })
+  }
 }
 
 /**
@@ -669,9 +785,8 @@ export function encodeHairVoxels(
   frame: HairVoxelFrame,
 ): HairVoxelSet | undefined {
   const { settings, macroGroups, bounds } = frame
-  if (!macroGroups.some((group) => group.supportsVoxelization) || bounds.update.entryCount === 0)
-    return undefined
-  const pipelines = voxelPipelines(device, settings)
+  if (!anyVoxelizes(macroGroups) || bounds.update.entryCount === 0) return undefined
+  const pipelines = heldPipelines(device, state, settings)
   if (!pipelines) return undefined
   const set = ensureVoxels(device, state, frame)
   if (!set) return undefined
@@ -684,25 +799,25 @@ export function encodeHairVoxels(
   // The CPU's allocation writes the page index whole, which the clear would take back.
   if (settings.gpuDriven) encoder.clearBuffer(set.pageIndex)
   encoder.clearBuffer(set.counter)
-  const run: VoxelRun = {
-    pass: encoder.beginComputePass({ label: `${HAIR_STRANDS_PASS_PREFIX}voxelization` }),
-    set,
-    frame,
-    pipelines,
-    phase,
-    params: buffer(set.params.buffer),
-    bind: (name, pipeline, resources, group = 0) =>
-      (set.groups[name] ??= device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(group),
-        entries: sequentialEntries(resources),
-      })),
-  }
-  if (pipelines.gpu) encodeGpuAllocation(run, pipelines.gpu)
-  encodePages(run)
-  encodeRaster(run)
-  if (pipelines.inject) encodeInject(run, pipelines.inject)
-  encodeMips(run)
+  const run = voxelRun
+  run.pass = encoder.beginComputePass(VOXELIZATION_PASS)
+  run.set = set
+  run.frame = frame
+  run.pipelines = pipelines
+  run.phase = phase
+  if (pipelines.gpu) encodeGpuAllocation(device, run, pipelines.gpu)
+  encodePages(device, run)
+  encodeRaster(device, run)
+  if (pipelines.inject) encodeInject(device, run, pipelines.inject)
+  encodeMips(device, run)
   run.pass.end()
   if (adaptiveOnGpu(settings)) state.phase = (1 - phase) as 0 | 1
   return set
+}
+
+/** Whether a macro group of `macroGroups` voxelizes. */
+function anyVoxelizes(macroGroups: HairVoxelFrame['macroGroups']) {
+  for (let rank = 0; rank < macroGroups.length; rank++)
+    if (macroGroups[rank]!.supportsVoxelization) return true
+  return false
 }
