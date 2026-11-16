@@ -68,14 +68,14 @@ export async function armInstrument(root: string) {
 
 /** The root's placement in the surface atlas and its mesh imprints' matrix, none where it has none. */
 function cacheOf(rt: WebgpuPagesRuntime, lock: Lock) {
-  const surface = rt.surfaceAtlas
-  if (!surface) return null
-  const holds = (id: number) => surface.placements.rootsOf(id).includes(lock.root)
+  const atlas = rt.surfaceAtlas
+  if (!atlas) return null
+  const holds = (id: number) => atlas.placements.rootsOf(id).includes(lock.root)
   if (lock.cache === null || !holds(lock.cache))
-    lock.cache = [...surface.cache.placements.keys()].find(holds) ?? null
-  const placement = lock.cache === null ? undefined : surface.cache.placements.get(lock.cache)
+    lock.cache = [...atlas.cache.placements.keys()].find(holds) ?? null
+  const placement = lock.cache === null ? undefined : atlas.cache.placements.get(lock.cache)
   if (!placement) return null
-  const { meshImprints } = surface.cache
+  const { meshImprints } = atlas.cache
   const imprints = placement.meshImprints >= 0 && meshImprints.has(placement.meshImprints)
   return {
     id: placement.id,
