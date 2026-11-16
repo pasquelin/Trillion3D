@@ -37,7 +37,9 @@ export const HAIR_VOXEL_MAX_RASTER_COUNT = 32
 export const roundVoxelSize = (size: number) =>
   Math.round(size * VOXEL_SIZE_STEPS) / VOXEL_SIZE_STEPS
 
-/** The width of a page's side in voxels: a power of two from 8 to 256, the `requested` rounded up. */
+/** The width of a page's side in voxels: a power of two from 8 to 256, the `requested` rounded up.
+ *  A page of fewer than 8 voxels is held to 8: the levels' pass (`hairVoxelMip`) counts the levels down by three and
+ *  never ends on a page of fewer than 8 voxels. */
 export const voxelPageResolution = (requested: number) =>
   nextPow2(clamp(Math.round(requested), 8, 256))
 

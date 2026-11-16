@@ -17,6 +17,7 @@ export interface HairRasterSettings {
   numRasterizersNaive: number
 }
 
+/** The settings a project that sets none has. */
 export const HAIR_RASTER_DEFAULTS: HairRasterSettings = {
   naive: RULES.hairVisibilityNaiveRaster.default,
   tileCompaction: RULES.hairVisibilityTileCompaction.default,

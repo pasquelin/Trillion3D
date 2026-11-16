@@ -640,6 +640,9 @@ export function encodeHairLighting(
   set.lit = true
 }
 
+/** Where the strands are laid on the image (`hairStrandsComposition`): before the transparents are drawn, or — the default
+ *  and the other two of its choices, which our separate translucency, composed after the depth of field, makes one —
+ *  after the standard ones. */
 type HairCompositionPlace = 'beforeTranslucent' | 'afterTranslucent'
 
 const PLACES: Record<string, HairCompositionPlace> = {

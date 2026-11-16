@@ -363,7 +363,7 @@ fn sampleSoft(position:vec3f,atlas:f32,bias:f32,layers:vec4f,apertureDegrees:f32
  * slot (`slots`, one for each group of this light), the sample's place in the world (the visibility's pixel centre at its depth) is carried
  * into the slot's view, into the atlas's texels by the tile's scale and bias, and the hair count is read by the kernel `kernelType` (0 and 4
  * none: a count of nothing, 1 the 2x2 filter, 2 the wide one, 3 the soft one), less a bias of the first layer's depth times `depthBiasScale`,
- * times `densityScale`; the visibility is 1. A sample whose light groups the light does not share gets nothing. The word is the voxel
+ * times `densityScale`; the visibility is 1. A sample whose light groups the light does not share gets nothing (the light is nil at a sample the opaque surfaces' shadow of the light wholly took, whatever the mask, so the test is not made). The word is the voxel
  * transmittance's (`packMask`).
  */
 export const DEEP_SHADOW_MASK_WGSL = wgslProgram(
