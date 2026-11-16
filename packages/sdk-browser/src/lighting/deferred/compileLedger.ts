@@ -237,11 +237,13 @@ export function track(
 
 /** `compile`, swapped in after the session's first image, in flight on `device` until it settles: no
  *  frame waits for it, a page's read does (`swapsSettled`), as for a program followed to its landing
- *  (`followLanding`) — a pass slot's code asked after the preparation (`../../frame/slots/run.ts`). */
+ *  (`followLanding`) — a pass slot's code asked after the preparation (`../../frame/slots/run.ts`),
+ *  a pass's pipelines started after the first image (`askedPipelines.ts`). Named `label`, else by
+ *  the name its compile was tracked under (`PreparedPipeline.prepare` tracks it under its own). */
 export const trackSwapped = (
   device: GPUDevice,
   compile: Promise<unknown> | undefined,
-  label: string,
+  label?: string,
 ) => enter(device, compile, SWAPPED, label)
 
 /** `compile` in `device`'s ledger, `waits` what waits for it (`AHEAD`, `SWAPPED`, `HELD`): entered once, raised where more waits for it,

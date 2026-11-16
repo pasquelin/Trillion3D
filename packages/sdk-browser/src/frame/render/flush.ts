@@ -160,17 +160,23 @@ async function settleFlushed(
   // answer is waited for and the pose drawn, as `pendingWebgpuFrame` does, then what an image
   // swapped in (`barrierAnswer`). A redraw may ask again (a view resized meanwhile); a refused
   // grant stays settled, a failed compile is no longer awaited, so the loop ends.
-  for (let answer = barrierAnswer(rt); answer; answer = barrierAnswer(rt)) {
-    await answer
-    redraw()
-  }
   // Texture tiles are part of preparing a pose, not of a per-image decoration: a surface read at
   // a coarse level will change when its tile arrives. `render` only admits a byte budget per
   // image; the barrier converges the rest here, outside the measured loop, then drains the shadow
   // maps, and starts again as long as a drain redrew something (`settlePose`): a drained pose is
   // a pose served as well as the pool can give, whose shadow describes the image. Its images are
-  // the view as it stands (`redraw`).
-  await settlePose(rt, gpuDevice, pictured, redraw)
+  // the view as it stands (`redraw`). What one of them swapped in — the clouds, once the images
+  // before made their volumes — is waited for in turn and the pose settled again: the flush ends
+  // on the image drawn with every program its scene asks.
+  let answer = barrierAnswer(rt)
+  do {
+    for (; answer; answer = barrierAnswer(rt)) {
+      await answer
+      redraw()
+    }
+    await settlePose(rt, gpuDevice, pictured, redraw)
+    answer = barrierAnswer(rt)
+  } while (answer)
   await services.bootstrapState.ensure()
   await services.residency.pending
   if (run.coverageBudgetEvent) {

@@ -1,6 +1,6 @@
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { fullscreenDescriptor, preparedPipeline, type PreparedPipeline } from './fullscreen.ts'
-import { askedWhileLoading, followCompile } from './compileLedger.ts'
+import { askedWhileLoading, followCompile, trackSwapped } from './compileLedger.ts'
 import { madeOnce } from '../../gpu/core/madeOnce.ts'
 
 /**
@@ -10,7 +10,9 @@ import { madeOnce } from '../../gpu/core/madeOnce.ts'
  * asked (the frames wait for it), unless `swaps`: known ahead, made ahead; arrived later, swapped in
  * — one made before the session's first image is asked, the first image waiting for it, one made
  * after it is started, no frame held (`askedWhileLoading`), the pass drawing without it, or with
- * what it drew with, until it lands. Every caller swaps them, and hears a landing one of two ways.
+ * what it drew with, until it lands — in the ledger meanwhile as a program swapped in, which a page's
+ * read waits for (`trackSwapped`, `swapsSettled`): a flush ends on the image drawn with it. Every
+ * caller swaps them, and hears a landing one of two ways.
  * Told: `settled` is called each time the pipelines started have all ended, one at least landed — once
  * for those started together; a group wholly refused tells nothing (`followCompile`) —, and the caller draws every view again with them, under a
  * cause of its own (`resourcesChanged`): the view's clouds (`cloudPrograms`), a planar reflection's
@@ -32,6 +34,9 @@ export function askedPipelines(
   const compiled = <P extends PreparedPipeline<unknown>>(pipeline: P) => {
     if (!swaps) pipeline.ask()
     else if (askedWhileLoading(device, pipeline)) {
+      // A program swapped in: no frame waits for it, a page's read does (`swapsSettled`), so the
+      // image a flush ends on and reads back is drawn with it — the clouds its sky declares.
+      if (pipeline.pending) trackSwapped(device, pipeline.prepare())
       if (follow) follow(pipeline)
       else started.push(pipeline)
     }
