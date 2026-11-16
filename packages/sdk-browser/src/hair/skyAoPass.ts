@@ -176,6 +176,18 @@ function bindSkyAo(
   }))
 }
 
+/** The strands' occlusion pass the view of `gpu` holds given back — its texture and its parameters,
+ *  retired with the image that may still name them, its bind group forgotten with it —, made again
+ *  by the next image that lays it (`ensureSkyAo`): the ambient occlusion module's stop, or a view
+ *  parked or let go, as only the occlusion's code lays it. Whether the view held one. */
+export function releaseHairSkyAo(gpu: { hair?: Pick<HairViewGpu, 'skyAo'> }) {
+  const hair = gpu.hair
+  if (!hair?.skyAo) return false
+  hair.skyAo.dispose()
+  hair.skyAo = undefined
+  return true
+}
+
 /**
  * The occlusion `source` (`width` by `height`) with the strands' laid on it, in a texture of the view's: the least of the two at each pixel
  * (`hairSkyAoWgsl`). The lighting reads the one returned in place of `source`; none while the pass compiles, the strands have no voxels or the
