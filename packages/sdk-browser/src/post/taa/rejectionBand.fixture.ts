@@ -27,7 +27,7 @@ export const SIXTEEN = {
 }
 
 /** A place of the tile held within the band's rows and the tile's columns: its cell. */
-export function bandCellOf(x: number, y: number, s: number) {
+function bandCellOf(x: number, y: number, s: number) {
   const row = Math.min(Math.max(y, 0), ROWS - 1)
   const column = Math.min(Math.max(x, 0), TILE - 1)
   return s * TILE * TILE + row * TILE + column
