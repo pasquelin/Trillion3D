@@ -38,7 +38,8 @@ interface HairCustomDepthTargets {
 /**
  * THE CUSTOM DEPTH OF A VIEW: a depth target the size of the image, cleared to 0 (no strand) and written, each image the setting
  * `hairRenderCustomDepth` is on, with the depth of the strands that render custom depth (`encodeHairCustomDepth`). A pass that
- * wants to know where those strands are reads `view`; it is made again where the image's size moves and goes with the view.
+ * wants to know where those strands are reads `view`; it is made again where the image's size moves and goes with the view,
+ * its texture and rule retired with the image that may still name them (`dispose`).
  */
 export function createHairCustomDepth(device: GPUDevice, image: GPUBuffer) {
   // Made by the first image, and again by the first after a `dispose`.
@@ -71,7 +72,6 @@ export function createHairCustomDepth(device: GPUDevice, image: GPUBuffer) {
     },
     /** Gives the texture back, which no pass reads. */
     release: drop,
-    /** Gives the texture and the rule back, retired with the image that may still name them. */
     dispose() {
       drop()
       if (rule) retire(device, rule.buffer)
