@@ -1,6 +1,4 @@
-// What a avatar's callback reads is what Unreal's `GetAvatar()` reads at that point: inside
-// `onUnpossessed` the avatar let go is still the one in hand (`UnPossessed`), inside `onPossessed` the
-// one taken is (`ReceivePossess`), an arm written there that avatar's. A change asked from a callback
+// A change asked from a callback
 // applies once the change under way and its callbacks are through, so no later callback reads a hand
 // that is not yet, or no longer, its own.
 import test from 'node:test'

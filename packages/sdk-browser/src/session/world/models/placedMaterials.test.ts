@@ -1,5 +1,4 @@
-// A placement of a compiled model wears a page's material in one of its slots, as an Unreal
-// component overrides one of its mesh's materials: that placement's meshes of the slot are drawn
+// A placement of a compiled model wears a page's material in one of its slots: that placement's meshes of the slot are drawn
 // from a variant of their source wearing it, the other placements left as their file made them,
 // nothing of the model's pages or tables copied for it.
 import test from 'node:test'

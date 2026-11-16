@@ -15,11 +15,6 @@ export const QUIET_MS = 500
  *  does not inline its call (`docs/engine/rules-across-files.md`, "No garbage in a frame"). */
 export const msOn = (clock: Float64Array | undefined) => (clock === undefined ? cpuNow() : clock[0])
 
-/** The time `held`'s waits read, in milliseconds: the wall clock, or, for a world on a fixed time
- *  step (`WorldOptions.fixedTimeStep`), the real time its frames lived (`parts.clock`), whatever
- *  its clock's pause and dilation — the reference's `-FixedTimeStep`: two runs of one sequence of
- *  frames then take the same things as still at the same frames (a merge lands when its worker
- *  answers), a paused world's included. */
 export const quietNow = (held: Pick<QuietTimer, 'parts'>) => msOn(held.parts.clock)
 
 /** What a quiet timer steps: its one timer and when it fires, what it reads of the world — the clock

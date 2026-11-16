@@ -79,8 +79,7 @@ function familyEntries<T extends FamilyTable>(table: T) {
 
 /** Every render setting of the engine, by name. The settings declared by rule (`SETTING_FAMILIES`) are read at
  *  each frame, or at each update of the streaming, from the session's context; the view distance's
- *  levels write one of them, the scale of the objects' draw distances (`cutViewDistanceScale`), as
- *  the reference's scalability groups do, and no level writes the others. */
+ *  levels write one of them, the scale of the objects' draw distances (`cutViewDistanceScale`), and no level writes the others. */
 const WORLD_SETTINGS = {
   // Wired: the world applies them (`switches.ts`); their family and group are
   // `WORLD_SETTING_PLACES`'.

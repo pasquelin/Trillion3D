@@ -3,8 +3,7 @@
  * model by default: every object it draws streams on the main grid — 128 m cells loaded within
  * 256 m —, the core keeping only the nodes no cell places (`docs/compiler/the-partitions-grids.md`).
  * A small model is one cell of that grid, its whole content: what the copies of a model's instances
- * draw at each copy, always there whatever the view, as the reference's instanced static mesh draws
- * its mesh (`modelInstances.ts`). A model whose objects the partition spreads over several cells,
+ * draw at each copy, always there whatever the view. A model whose objects the partition spreads over several cells,
  * or for which HLOD actors stand far away, is a world that streams by cells: no copy is made of it.
  *
  * The model's load reads the partition's root with its tables and says what it can of its cell at

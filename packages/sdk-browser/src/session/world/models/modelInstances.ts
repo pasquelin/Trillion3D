@@ -36,8 +36,7 @@ export function sourceRecord(source: LoadedModel, capacity: number): ModelRecord
 }
 
 /**
- * A COMPILED MODEL DRAWN AT MANY PLACEMENTS AS ONE OBJECT (`object.instances(model, {capacity})`),
- * as the reference's instanced static mesh component: copy `i` a matrix in the object's own frame
+ * A COMPILED MODEL DRAWN AT MANY PLACEMENTS AS ONE OBJECT (`object.instances(model, {capacity})`): copy `i` a matrix in the object's own frame
  * — it stands at the object's world times its matrix —, the first `count` drawn. It is one more
  * placement of the model's record (`placeModel`) that holds a run of `capacity` ranks rather than
  * one: each mesh of the model is one source drawn at one row per copy, beside the rows of the
@@ -47,13 +46,12 @@ export function sourceRecord(source: LoadedModel, capacity: number): ModelRecord
  * Nothing is made per copy but its rows: no node, no placement, no light of the file, no body.
  *
  * Every copy is culled and its detail chosen on its own; `maxDrawDistance` (0, none) is tested per
- * copy, at its centre, as the reference's `InstanceEndCullDistance`, and stands in for the
+ * copy, at its centre, and stands in for the
  * distance each mesh of the file names; `instanceStartCullDistance` (0) is where its fade begins,
  * measured to the centre of its bounds, which a graph reads (`perInstanceFadeAmount`), none without
- * a `maxDrawDistance` (the reference's fade of 0); `visible`, `castShadow` (true, the file's meshes
+ * a `maxDrawDistance`; `visible`, `castShadow` (true, the file's meshes
  * casting as they say) and a material set in a slot (`setMaterial`) are one for all. Each copy
- * draws a random number of its own, the `index`-th of the sequence `instancingRandomSeed` starts
- * (the reference's of `InstancingRandomSeed`), which a graph reads
+ * draws a random number of its own, the `index`-th of the sequence `instancingRandomSeed` starts, which a graph reads
  * (`perInstanceRandom`). The copies are decoration: `collision` is `false`.
  *
  * Costs, `S` the meshes of the model, its one cell's nodes among them: per frame, none on the CPU
@@ -111,11 +109,8 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
   /** Sets the matrices of copies `start` onward from `matrices`, sixteen numbers each, column
    *  after column: a run written at once. */
   declare setMatrices: (matrices: ArrayLike<number>, start?: number) => void
-  /** The seed of the copies' random numbers, a whole 32-bit number (the reference's
-   *  `InstancingRandomSeed`): copy `i` draws the `i`-th number in `[0, 1)` of the sequence it starts,
-   *  read by a graph's `perInstanceRandom`. 0, the default, as the reference's, seeds them anew: its
-   *  model's address and its rank among the model's placements mixed, the same in every world built
-   *  alike (`copyData.ts`). */
+  /** The seed of the copies' random numbers, a whole 32-bit number: copy `i` draws the `i`-th number in `[0, 1)` of the sequence it starts,
+   *  read by a graph's `perInstanceRandom`. */
   get instancingRandomSeed() {
     return this.#seed
   }
@@ -139,7 +134,7 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
     this.#startCull = metres
     this.#rewrite()
   }
-  /** The distances a copy fades from and is culled at, as the reference's `SetCullDistances`:
+  /** The distances a copy fades from and is culled at:
    *  `instanceStartCullDistance` and `maxDrawDistance`, each in metres, 0 for none. */
   setCullDistances(start: number, end: number) {
     distance('start', start)
@@ -147,10 +142,8 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
     this.instanceStartCullDistance = start
     this.maxDrawDistance = end
   }
-  /** Whether the copies follow the world's foliage density (`world.foliage.foliageDensityScale`,
-   * the reference's and `foliage.DensityScale`): copy `i` is drawn only
-   *  where its random number is not above the density, as the reference's cluster build keeps an
-   *  instance; `false`, the default, every copy among the `count`. */
+  /** Whether the copies follow the world's foliage density: copy `i` is drawn only
+   *  where its random number is not above the density; `false`, the default, every copy among the `count`. */
   get enableDensityScaling() {
     return this.#densityScaling
   }

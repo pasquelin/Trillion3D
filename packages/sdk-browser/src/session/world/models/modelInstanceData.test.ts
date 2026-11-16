@@ -1,6 +1,5 @@
 // What a copy of a model's instances carries to its surfaces' graphs (`PlacementRows.instanceData`):
-// the `i`-th number of the sequence its object's seed starts (the reference's of
-// `InstancingRandomSeed`, read by `PerInstanceRandom`), and the fade group of the distances its fade
+// the `i`-th number of the sequence its object's seed starts, and the fade group of the distances its fade
 // runs between (`InstanceStartCullDistance`, `InstanceEndCullDistance`, read by
 // `PerInstanceFadeAmount`; none without an end). A write of the seed or of the distances writes every
 // copy again; the object destroyed gives its rows back carrying none. Both are the copies' family's.
@@ -41,8 +40,6 @@ test('copy i draws the i-th number of the sequence its seed starts, the same in 
   assert.ok(drawn.every((r) => r >= 0 && r < 1))
   assert.equal(new Set(carried).size, 3, 'a number a copy')
   assert.equal(dataAt(rows, 0)[0], 0, 'the model’s own placement carries none')
-  // Seeded anew (0, the reference's default): the same in a world built alike, another placement's
-  // its own.
   assert.equal(grass.instancingRandomSeed, 0)
   assert.deepEqual([...copyData(copies().grass).random], drawn, 'built alike')
   const second = new ModelInstances(grass, 3)
@@ -78,7 +75,7 @@ test('the cull distances give every copy its fade group, from the start to the e
   assert.equal(dataAt(rows, 2)[1], 0, 'no fade by default')
   grass.instanceStartCullDistance = 40
   models.pose(grass, true)
-  assert.equal(dataAt(rows, 2)[1], 0, 'a start with no end fades nothing, as the reference')
+  assert.equal(dataAt(rows, 2)[1], 0, 'a start with no end fades nothing')
   grass.setCullDistances(40, 60)
   assert.deepEqual([grass.instanceStartCullDistance, grass.maxDrawDistance], [40, 60])
   assert.deepEqual(told.at(-1), [0, 2])
@@ -113,7 +110,7 @@ test('the copies destroyed give their rows back carrying no copy’s data, each 
   assert.deepEqual([...(rows.instanceMoved ?? [])].sort(), [1, 2, 3])
 })
 
-test('a copy’s cached shadow keeps the fade it was drawn with, as the reference’s (`Auto`); its object asking `always` declares every copy’s row each image', () => {
+test('a copy’s cached shadow keeps the fade it was drawn with (`Auto`); its object asking `always` declares every copy’s row each image', () => {
   const { grass, models, rows } = copies()
   grass.setCullDistances(10, 20)
   models.pose(grass, true)

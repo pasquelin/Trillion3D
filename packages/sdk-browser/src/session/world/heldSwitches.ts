@@ -147,8 +147,7 @@ export function qualityScale(
 /**
  * The ambient cubemap whole (`world.ambientCubemap`): its settings by rule (`ruledSwitches`), and its
  * cube, held by the world — given to every session it opens — and written into the open one in place
- * (`setAmbientCubemapCube`), a light a studio view swaps while the world runs, as the reference's
- * post-process volume swaps its own; the cube held given again, its texels written in place, is
+ * (`setAmbientCubemapCube`), a light a studio view swaps while the world runs; the cube held given again, its texels written in place, is
  * read and made again. Read, the settings resolved and the cube held, `null` for none.
  * A cube that is not one is refused with a `TypeError` naming it, a setting out of range by its own,
  * and nothing changes.
@@ -165,7 +164,7 @@ export function ambientCubemapAccessors(
     },
     set ambientCubemap({ ambientCubemap: cube, ...settings }: AmbientCubemapOptions) {
       // The cube held given again: its texels written in place since, it is read through again
-      // and made again (`renewSkyLightCubemap`), as the reference's `SetCubemap` recaptures.
+      // and made again (`renewSkyLightCubemap`).
       if (cube && cube === held.ambientCubemap) renewSkyLightCubemap(cube)
       // Refused before anything is written: the cube, then the settings; a cube left out stays.
       resolveAmbientCubemap({ ambientCubemap: cube })

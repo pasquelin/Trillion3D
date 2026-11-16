@@ -10,7 +10,7 @@ import { leave, settle, waits, type Arrival, type Leavings } from './leaving.ts'
 import type { Walks } from './models/modelArrivalCode.ts'
 import { LIVE_MS } from './residentWait.ts'
 
-/** The frames a set warms what it brought at most: Unreal's `wp.Runtime.HLOD.WarmupNumFrames`. */
+/** The frames a set warms what it brought at most. */
 const WARMUP_FRAMES = 5
 
 /** The time a frame spans on the world's clock, in milliseconds. */
@@ -194,7 +194,7 @@ test(`a set handed on keeps the wait its first made: a set rebuilt every frame s
   assert.deepEqual(settle(leavings, coming, step), [a], 'let go as the bound passes')
 })
 
-test('a node a set hands on to warms its own frames, as Unreal warms an HLOD object new to it from the start', () => {
+test('a node a set hands on to warms its own frames', () => {
   const leavings: Leavings = []
   const [a, b, c, d] = meshes(4)
   leave(leavings, new Set([a]), new Set([b, c]), drawn)

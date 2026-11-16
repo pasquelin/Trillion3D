@@ -53,6 +53,6 @@ export function createControlsLoop(
 
 /** Whether controls of `kind` step by the real seconds (`world.controls.realTime`): as `realTime`
  *  says, or, `null`, a camera's controller does and a avatar's — the character, a vehicle, a possessed
- *  avatar — does not, as Unreal's debug camera alone ticks while its world is paused. */
+ *  avatar — does not. */
 const stepsRealTime = (realTime: boolean | null, kind: ControlState['kind']) =>
   realTime ?? !(avatarKind(kind) || kind === 'vehicle')

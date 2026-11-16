@@ -130,8 +130,7 @@ test('a model never copied reads no cell; its first copies read two files, once 
   assert.equal(told.length, 2, 'nor tell their world: no restyle, no resolution for nothing')
 })
 
-// A cell that did not read is asked again by the next copies, as the reference queues a load that
-// failed again at its next request: a network error refuses
+// A cell that did not read is asked again by the next copies: a network error refuses
 // by name the copies that waited on it, never every later copy of the model until a reload (#1286).
 test('a cell that did not read is read again by the next copies', async (t) => {
   const asked = servedFromDisk(t)

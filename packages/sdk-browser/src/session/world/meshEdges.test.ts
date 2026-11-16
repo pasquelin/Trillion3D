@@ -1,5 +1,4 @@
-// `world.diagnostic.meshEdges` lays the edges of what the image shows over whatever view is drawn,
-// as the reference's `MeshEdges` over its lit view: kept by the world, put on every session it
+// `world.diagnostic.meshEdges` lays the edges of what the image shows over whatever view is drawn: kept by the world, put on every session it
 // opens, written into the open one in place, a value out of range refused and nothing changed.
 import test from 'node:test'
 import assert from 'node:assert/strict'

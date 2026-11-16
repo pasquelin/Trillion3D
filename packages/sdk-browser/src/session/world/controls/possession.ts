@@ -5,9 +5,6 @@ import type { WorldControls } from '../camera.ts'
 import type { ControlState } from './controlsSlot.ts'
 import { checkTarget, keptArmValue } from './armChecks.ts'
 
-/** Each avatar's own arm (`Avatar.arm`), made whole from Unreal's defaults the first time it is taken
- *  or written — its settings checked by `possess` (`checkTarget`), its points copied
- *  (`keptArmValue`) — and kept for the next. */
 const arms = new WeakMap<Avatar, ArmCameraSettings>()
 
 /** The arm of `avatar`, kept across its possessions. */
@@ -139,12 +136,9 @@ function changes(
 }
 
 /**
- * `world.controls.possess`, `unpossess` and a `kind` written, Unreal's
- * and `UnPossess`: each is checked at its call — `checkTarget`'s refusals and `refused`'s
+ * `world.controls.possess`, `unpossess` and a `kind` written: each is checked at its call — `checkTarget`'s refusals and `refused`'s
  * (`NO_VEHICLE`, `NO_AVATAR`), the avatar family come or not —, one avatar in hand at a time, each change
- * done as `changes` says. A callback reads the hand Unreal's does at that point: inside
- * `onUnpossessed`, `UnPossessed`'s `GetAvatar()`, the avatar let go; inside `onPossessed`,
- * `ReceivePossess`'s, the avatar taken. A change asked from them applies once the change under way and
+ * done as `changes` says. A change asked from them applies once the change under way and
  * its callbacks are through, in the order asked, so no callback reads a hand not yet or no longer its
  * own, and the last asked wins: a avatar respawned from `onUnpossessed` is the one in hand, every avatar
  * told `onPossessed` told `onUnpossessed` once. What a callback throws is reported, the change going
@@ -180,8 +174,7 @@ export function possession(
     unpossess: () => ask(unpossessed(refused, false)),
     /** `world.controls.kind = next`, refused with `NO_VEHICLE` or `NO_AVATAR` at the call. */
     kind: (next: WorldControls) => ask(written(refused, next)),
-    /** The body of the avatar in hand left the world: the controls go back as `unpossess` gives them,
-     *  as Unreal's avatar being destroyed is unpossessed (`DetachFromControllerPendingDestroy`) — to
+    /** The body of the avatar in hand left the world: the controls go back as `unpossess` gives them — to
      *  none where the kind before cannot be made again, as its controller is left with no avatar. */
     lost: () => ask(unpossessed(refused, true)),
     /** The controls disposed: the avatar in hand let go and told, the controls none — nothing in

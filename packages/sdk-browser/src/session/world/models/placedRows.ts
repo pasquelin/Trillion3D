@@ -2,12 +2,7 @@
  * THE OBJECT A PLACEMENT'S ROW OF A COMPILED MODEL DRAWS: what its row's readers read of it — its
  * flags and switches, its morph weights, the skeleton and the frame its joint matrices are made in
  * (`PlacementRows.sources`, `rootSource`, `deformation/placementSource.ts`). A placement that holds
- * nothing of its own draws the file's mesh, every placement the same, as before. One that does —
- * a node it built (`LoadedModel.getObjectByName`, `bone`, a clip, a body), or switches of its own
- * on the model — draws its own object of each mesh (`PlacedRow`): the placement's node of the mesh
- * where it built one, the file's mesh elsewhere, its skeleton over the placement's pose
- * (`placedSkeleton`), and the model's switches where the mesh leaves one at its default — as
- * Unreal's component reads its own flags, and an instanced component's flags are every instance's.
+ * nothing of its own draws the file's mesh, every placement the same, as before.
  */
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import {

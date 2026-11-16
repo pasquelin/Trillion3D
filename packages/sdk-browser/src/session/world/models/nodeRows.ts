@@ -8,8 +8,7 @@
  * family). A node of the placement — the model, or one `getObjectByName` or `bone` gives — places
  * the rows whose anchor lies in the subtree of the graph node it stands for (`subtreeOf`), each
  * placement its own rows: what a ray's `objects` and `skip` name of it (`nodeRows`,
- * `placedTargets.ts`), and what it hides with its subtree once hidden (`placementHides`), as
- * Unreal's `SetVisibility(false, true)` hides a component and its children.
+ * `placedTargets.ts`), and what it hides with its subtree once hidden (`placementHides`).
  *
  * Visibility is read on the placement's own nodes, never on the graph, which keeps its file's
  * (`writeModelNode`): a node hidden in one placement leaves the others drawn, a node its file hides

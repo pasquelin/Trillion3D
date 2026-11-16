@@ -1,4 +1,4 @@
-// A world that draws, on the mock device, its clock paused (`world.clock`, Unreal's paused world):
+// A world that draws, on the mock device, its clock paused:
 // its frames are still drawn as its camera moves, while its time, its clip and its particles stand;
 // its physics hears each pause and resume; resumed, they go on from where they stood. A headless
 // world ticks the same clock.

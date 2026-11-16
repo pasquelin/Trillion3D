@@ -1,5 +1,4 @@
-// A avatar whose body leaves the world while in hand is let go of, as Unreal's
-// `DetachFromControllerPendingDestroy`, however the controller is made again meanwhile; the world's
+// A avatar whose body leaves the world while in hand is let go of, however the controller is made again meanwhile; the world's
 // camera changed, the character — in hand or let go — keeps its body and a avatar its input, its look
 // and its arm, each placing the new camera; no controller writes the camera before it has advanced;
 // the controls disposed, the loop holds nothing of them.

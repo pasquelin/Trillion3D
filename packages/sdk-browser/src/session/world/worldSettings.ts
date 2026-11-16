@@ -44,7 +44,7 @@ function rasterSettings({ switches, live }: WorldParts) {
 function bucketSettings({ switches, live }: WorldParts) {
   return {
     /** Whether the software raster's cutout clusters are ordered nearest first by depth bucket
-     *  (`WorldOptions.depthBucketing`): on by default, the reference's own, on every scene;
+     *  (`WorldOptions.depthBucketing`): on by default, on every scene;
      *  applied from the next frame over the quality preset;
      *  `undefined` gives it back to it. */
     get depthBucketing(): boolean {
@@ -91,8 +91,7 @@ function loopSettings({ switches }: WorldParts) {
     /**
      * Whether the world draws its frames; `true` by default. `false` stops its images while the
      * page covers the canvas — a loading screen —: no view is drawn, no image work reaches the GPU.
-     * The world still ticks, as the reference engine's does while its world rendering is switched
-     * off behind a loading screen: at every frame — each display frame, each `render()` of a world
+     * The world still ticks: at every frame — each display frame, each `render()` of a world
      * its page leads — its clock runs, its physics, clips, controls and `beforeFrame` hooks step, its
      * models load and join, the pages and cells around the camera stream, and the programs its next
      * image binds compile. Only the images stop, and with them the `onFrame` hooks, which follow a

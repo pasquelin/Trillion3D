@@ -1,8 +1,7 @@
 // Where the physics streams while the controls change hands inside a frame: around the eyes of the
 // avatar in hand once it has advanced — the character's included —, until then around the eyes last
 // streamed, or the camera where there were none; never around a character not yet set up, at the
-// origin. As the camera is placed only by a controller that advanced (`controlsLoop.ts`), and as
-// Unreal streams around its view target's eyes.
+// origin. As the camera is placed only by a controller that advanced (`controlsLoop.ts`).
 import './avatarFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'

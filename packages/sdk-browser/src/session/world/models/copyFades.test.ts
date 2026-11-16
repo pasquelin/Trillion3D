@@ -1,6 +1,5 @@
-// The fade groups of the copies of models' instances, the reference's `InstancingFadeOutParams` of a
-// primitive: one group a pair of distances, shared and counted, freed by its last holder; none
-// without an end (the reference's fade of 0, wholly visible); the table the decode reads, one word a
+// The fade groups of the copies of models' instances: one group a pair of distances, shared and counted, freed by its last holder; none
+// without an end; the table the decode reads, one word a
 // group, the start and one over the run at the view's scale (`CalcInstancingFadeOutParams`), 1 for an
 // end at or before the start, and the same table while nothing moved; past the last group, none, the
 // page told once by name. The groups are the engine's,
@@ -37,7 +36,7 @@ test('one group a pair of distances, shared, freed by its last holder; none with
   assert.equal(fadeGroupOf(a), group, 'asked again, held')
   const other = fadeGroupOf(c)
   assert.notEqual(other, group)
-  assert.equal(fadeGroupOf(copiesFading(41, 0)), 0, 'no end: no fade, as the reference’s')
+  assert.equal(fadeGroupOf(copiesFading(41, 0)), 0, 'no end: no fade')
   forgetFadeGroup(a)
   assert.equal(fadeGroupOf(copiesFading(5.5, 6.5)) === group, false, 'still held by the other')
   forgetFadeGroup(b)

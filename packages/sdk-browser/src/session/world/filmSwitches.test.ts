@@ -20,7 +20,7 @@ test('the film effects are the page’s setting, applied once each, over the pre
   assert.deepEqual(
     [switches.film.filmGrainIntensity, switches.film.filmGrainShadowsMax],
     [0.3, 0.09],
-    'the page’s grain, the reference’s default for the rest',
+    'the page’s grain, the default for the rest',
   )
   openOnce(switches, rec, 'filmGrainIntensity', 0.3)
   switches.film = { chromaticAberration: 2 }
@@ -43,7 +43,7 @@ test('the film effects are the page’s setting, applied once each, over the pre
 })
 
 // The colour grading's settings are a family by rule (`COLOR_GRADING_RULES`), in the same group, written
-// into the session once opened and in place after; no preset writes one (the reference's rows are the defaults).
+// into the session once opened and in place after; no preset writes one.
 test('the colour grading is the page’s setting, applied once each; no preset moves it', () => {
   const rec = recording('setColorGrading')
   const { written, runtime } = rec
@@ -63,7 +63,7 @@ test('the colour grading is the page’s setting, applied once each; no preset m
   assert.throws(() => (switches.colorGrading = { blueCorrection: 2 }), /blueCorrection/)
 })
 
-test('the colour grading is the reference’s defaults: the film curve’s own numbers, no balance, no grade, a table of 32 texels', () => {
+test('the colour grading is its defaults: the film curve’s own numbers, no balance, no grade, a table of 32 texels', () => {
   const values = resolveSettings(COLOR_GRADING_RULES, {})
   const grade = Object.entries(values).filter(([field]) =>
     /^color(Saturation|Contrast|Gamma|Gain|Offset)/.test(field),

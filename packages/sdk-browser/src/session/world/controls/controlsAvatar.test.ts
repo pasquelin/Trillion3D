@@ -37,7 +37,7 @@ function world(kind: 'orbit' | 'character' = 'orbit') {
   return { camera, surface, controls, body, live, redraws: () => redraws }
 }
 
-test('a possessed avatar’s camera stands on its own arm, Unreal’s by default, and follows its body', () => {
+test('a possessed avatar’s camera stands on its own arm by default, and follows its body', () => {
   const { camera, controls, body, live, redraws } = world()
   const before = redraws()
   const avatar: Avatar = { body, arm: { armLength: 6, armTargetOffset: [0, 1, 0] } }
@@ -172,7 +172,7 @@ test('a controller with no arm is stepped whole by the world’s loop, and nothi
   controls.dispose()
 })
 
-test('the physics streams around the avatar in hand — Unreal’s view target’s eyes —, else the camera', () => {
+test('the physics streams around the avatar in hand, else the camera', () => {
   const { surface, controls, body, live } = world('character')
   const loop = controlsLoop(controls),
     eyes = new Float64Array(3)

@@ -1,6 +1,6 @@
 // `possess` inside a frame — from a avatar's drive, from the character's landing, from a mixer's event
 // —, `unpossess` with the character in hand, and what a avatar let go or the character taken again is
-// told, as Unreal's and `UnPossess` do.
+// told.
 import './avatarFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'

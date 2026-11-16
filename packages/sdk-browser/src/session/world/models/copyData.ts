@@ -18,9 +18,6 @@ import type { ModelInstances } from './modelInstances.ts'
  *  the count they were drawn for. */
 const drawn = new WeakMap<ModelInstances, { given: number; values: Float32Array }>()
 
-/** The seed `model`'s copies draw from: the one it was given (`instancingRandomSeed`), else its
- *  model's address and its rank among its record's placements mixed, the same in every world built
- *  alike, never 0 — the reference seeds a component anew where it was given 0. */
 const seedOf = (model: ModelInstances) =>
   model.instancingRandomSeed ||
   (fnv1a(model.record.manifestUrl) ^ Math.imul(placementIndex(model), GOLDEN_U32)) | 0 ||
@@ -34,7 +31,7 @@ export const copyRandomOf = (drawn: number) =>
   (Math.floor(drawn * COPY_RANDOM_PARTS) + 0.5) / COPY_RANDOM_PARTS
 
 /** The random number of each copy of `model`, copy `i`'s at `i`: the `i`-th of the sequence its seed
- * starts (`seedOf`, the reference's), drawn once a seed. The seed it was given
+ * starts, drawn once a seed. The seed it was given
  *  decides: one of 0 is its address's and its rank's, the model's for its life — so a call that
  *  finds them drawn hashes nothing. */
 function randomsOf(model: ModelInstances) {
@@ -72,8 +69,7 @@ function centreIn(model: ModelInstances, local: ArrayLike<number>) {
 type Drawn = { readonly random: Float32Array; readonly scale: number }
 
 /** Whether copy `at` of `copies` is drawn at their density: always at 1 or more, never at 0, else
- *  where its random number is not above it, as the reference's cluster build keeps an instance
- *. Both read from their record: no number handed to the rule. */
+ *  where its random number is not above it. Both read from their record: no number handed to the rule. */
 const keptAt = (copies: Drawn, at: number) =>
   copies.scale >= 1 || (copies.scale > 0 && copies.random[at] <= copies.scale)
 

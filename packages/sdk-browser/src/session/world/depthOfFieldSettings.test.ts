@@ -29,7 +29,6 @@ test('the image effects’ levels write the depth of field’s gather and its ac
     'depthOfFieldMaxForegroundRadius',
     'depthOfFieldTemporalQuality',
   ] as const
-  // The reference's rows: off at the lowest, then fewer rings, less scatter, a smaller circle, the faster accumulation.
   const none = undefined // not written
   const rows = {
     smooth: ['off', none, none, none, none, none, none, none],
@@ -44,7 +43,7 @@ test('the image effects’ levels write the depth of field’s gather and its ac
   }
 })
 
-test('the depth of field is drawn at the reference’s third level by default, the levels naming its settings only', () => {
+test('the depth of field is drawn at the third level by default, the levels naming its settings only', () => {
   const d = resolveSettings(DEPTH_OF_FIELD_RULES, {})
   assert.deepEqual(
     [d.depthOfFieldQuality, d.depthOfFieldGatherDivisor, d.depthOfFieldAccumulator],

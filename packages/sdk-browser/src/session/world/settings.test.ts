@@ -79,11 +79,11 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   pixelError: DEFAULT_PIXEL_ERROR,
   antialiasing: DEFAULT_TEMPORAL_AA_LEVEL, // `WorldOptions.temporalAntialiasing`'s default
   bounce: true, // `world.bounce`'s default
-  softwareRaster: RASTER_RULES.softwareRaster.default, // on, the reference's own
+  softwareRaster: RASTER_RULES.softwareRaster.default,
   hardwareRasterEdgePixels: DEFAULT_HARDWARE_RASTER_EDGE_PIXELS,
-  depthBucketing: RASTER_RULES.depthBucketing.default, // on, the reference's own
-  depthBucketsMinZ: RASTER_RULES.depthBucketsMinZ.default, // 1000 cm of the reference, in metres
-  depthBucketsMaxZ: RASTER_RULES.depthBucketsMaxZ.default, // 100000 cm of the reference, in metres
+  depthBucketing: RASTER_RULES.depthBucketing.default,
+  depthBucketsMinZ: RASTER_RULES.depthBucketsMinZ.default,
+  depthBucketsMaxZ: RASTER_RULES.depthBucketsMaxZ.default,
   streamingMaxPendingPages: DEFAULT_STREAMING_MAX_PENDING_PAGES,
   streamingMaxInstallsPerFrame: DEFAULT_STREAMING_MAX_INSTALLS_PER_FRAME,
   streamingQualityMinPoolPercent: DEFAULT_STREAMING_QUALITY_MIN_POOL_PERCENT,
@@ -97,7 +97,6 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   ...resolveSettings(WORLD_STREAMING_RULES, {}),
   // The cut's occlusion, culls and level-of-detail bias: each its contract's default.
   ...resolveSettings(CUT_RULES, {}),
-  // The dynamic resolution's heuristic: the reference's own defaults, the budget the frame cap's.
   ...resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
   // The animation the GPU plays: each its contract's default.
   ...resolveSettings(ANIMATION_RULES, {}),
@@ -127,49 +126,42 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   ...resolveSettings(BLOOM_RULES, {}),
   // The Gaussian blur's drawing: no blur halved (a threshold of 100), the full reach, 32 reads a pass.
   ...resolveSettings(GAUSSIAN_BLUR_RULES, {}),
-  // The film effects: their contract's defaults, the reference's (below).
+  // The film effects: their contract's defaults.
   ...resolveSettings(FILM_RULES, {}),
-  // The colour grading: their contract's defaults, the reference's (below).
+  // The colour grading: their contract's defaults.
   ...resolveSettings(COLOR_GRADING_RULES, {}),
   // The volumetric fog: the quality level `max`, its other settings the contract's defaults.
   ...resolveSettings(VOLUMETRIC_FOG_RULES, {}),
-  // The translucent light volume: the reference's cascades, blur and history, in metres.
   ...resolveSettings(TRANSLUCENT_LIGHT_VOLUME_RULES, {}),
   ...resolveSettings(TRANSLUCENT_BOUNCE_RULES, {}),
   ...resolveSettings(SUBSURFACE_SCATTERING_RULES, {}),
-  // The thin water: the reference's defaults.
   ...resolveSettings(THIN_WATER_RULES, {}),
   // The hair strands: off, a new project's defaults.
   ...resolveSettings(HAIR_STRANDS_RULES, {}),
-  // The marked depth: the reference's defaults.
   ...resolveSettings(MARKED_DEPTH_RULES, {}),
   ...resolveSettings(POST_PROCESS_MATERIAL_RULES, {}),
-  // The density volumes: the reference's defaults.
   ...resolveSettings(DENSITY_VOLUME_RULES, {}),
   // The view probes: the level `ultra`, its other settings the contract's defaults.
   ...resolveSettings(VIEW_PROBE_RULES, {}),
-  // The reflections' trace: the reference's 50 screen iterations and 256 steps a ring.
   ...resolveSettings(REFLECTION_RULES, {}),
-  // The screen-space traces: the scene answers the reflections and the indirect light; the screen reflections' and screen indirect light's settings are the reference's.
+  // The screen-space traces: the scene answers the reflections and the indirect light.
   ...resolveSettings(SCREEN_SPACE_TRACING_RULES, {}),
-  // The lighting data format: the reference's 11-11-10 floats.
+  // The lighting data format.
   ...resolveSettings(LIGHTING_DATA_FORMAT_RULES, {}),
   // The ray tracing switch: on, a new project's value.
   ...resolveSettings(RAY_TRACING_RULES, {}),
   // The closures of a pixel: four, counted from the materials in view.
   ...resolveSettings(CLOSURE_RULES, {}),
-  // The meshes' fields trace: off by default, the reference's project setting; its distances and grid are the reference's.
+  // The meshes' fields trace: off by default.
   ...resolveSettings(MESH_FIELD_TRACE_RULES, {}),
-  // The screen-space ambient occlusion: the reference's post-process defaults, in metres.
   ...resolveSettings(AMBIENT_OCCLUSION_RULES, {}),
   // The ambient cubemap: a white tint at an intensity of 1, the cube none.
   ...resolveSettings(AMBIENT_CUBEMAP_RULES, {}),
   ...resolveSettings(CUBE_CAPTURE_RULES, {}),
-  // The foliage: every copy drawn and the grass at its own density, the reference's level 3.
+  // The foliage: every copy drawn and the grass at its own density.
   ...resolveSettings(FOLIAGE_RULES, {}),
-  // The light patterns: the reference's atlas defaults, the translucent layers off.
   ...resolveSettings(LIGHT_PATTERN_RULES, {}),
-  // The light profiles' atlas: the reference's 256 texels a slice and 32 profiles.
+  // The light profiles' atlas.
   ...resolveSettings(LIGHT_PROFILE_RULES, {}),
   ...resolveSettings(LIGHT_SHAPE_RULES, {}),
   ...resolveSettings(ORDER_INDEPENDENT_TRANSLUCENCY_RULES, {}),
@@ -179,11 +171,9 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   // The sampled lights: each its contract's default.
   ...resolveSettings(SAMPLED_LIGHTS_RULES, {}),
   ...resolveSettings(PATH_TRACING_RULES, {}),
-  // The world field: the reference's clipmaps, update rhythm and atlas budgets.
   ...resolveSettings(WORLD_FIELD_RULES, {}),
-  // The surface atlas: the reference's atlas, imprint law, capture budgets and feedback.
   ...resolveSettings(SURFACE_ATLAS_RULES, {}),
-  // The field-sky occlusion: the reference's defaults.
+  // The field-sky occlusion.
   ...resolveSettings(FIELD_SKY_OCCLUSION_RULES, {}),
   // The depth of field's drawing: on, the gather at half size, four rings, the median
   // post-filter, the background's scatter occluding, the recombine at its low quality.
@@ -224,8 +214,6 @@ test('the tonemapper’s sharpening is the override from 0 up, the scene’s bel
 })
 
 test('the image effects’ levels write the bloom’s quality and resolution and the Gaussian blur’s threshold and reach, the top level none', () => {
-  // The reference's scalability rows: five Gaussian levels at the two coarser presets, the convolution at
-  // 25, 35.355 and 50 percent of the width, the fast blur from a radius of 0, 2, 3, the reach at 0.6, 0.7, 0.8.
   const rows = [
     ['smooth', 'high', 25, 0, 0.6],
     ['balanced', 'high', 35.355, 2, 0.7],
@@ -250,7 +238,7 @@ test('the image effects’ levels write the bloom’s quality and resolution and
   )
 })
 
-test('the film effects are the reference’s defaults: the grain, the fringe and the tint off, the vignette and the dither on', () => {
+test('the film effects are their defaults: the grain, the fringe and the tint off, the vignette and the dither on', () => {
   assert.deepEqual(resolveSettings(FILM_RULES, {}), {
     ...{ filmGrainIntensity: 0, filmGrainIntensityShadows: 1, filmGrainIntensityMidtones: 1 },
     ...{ filmGrainIntensityHighlights: 1, filmGrainShadowsMax: 0.09, filmGrainHighlightsMin: 0.5 },

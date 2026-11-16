@@ -5,7 +5,6 @@ import { familyOfSetting } from '../../../../sdk-core/src/runtime/settingFamilie
 
 test("the shadows' levels write the sun's shadow distance scale and the edge's three settings, and the page's holds", () => {
   const { settings, quality: q } = quality()
-  // The reference's five shadow rows: the scale, the near levels, their overlap, the far field.
   const rows = {
     smooth: [0.6, 1, 0, false],
     balanced: [0.7, 1, 0.25, false],
@@ -94,8 +93,6 @@ test("the indirect light's levels write the view probes' level, the medium one t
     assert.equal(settings.get('viewProbes'), level, preset)
     // The lowest level has no diffuse global illumination at all: the bounce is written off with it, and with it alone.
     assert.equal(settings.get('bounce'), preset === 'smooth' ? false : true, `${preset} bounce`)
-    // The reference's medium global illumination alone gathers by the diffuse grid (`BaseScalability.ini` `GlobalIlluminationQuality@1`:), with its
-    // near occlusion row and its smaller surface atlas; every other level keeps the view probes and the cache's own rows.
     const medium = preset === 'balanced'
     assert.deepEqual(
       [
@@ -163,7 +160,6 @@ test("the image effects' levels write the occlusion's resolutions, ceiling, clim
     settings.get('ambientOcclusionMipLevelFactor'),
     settings.get('ambientOcclusionRadiusScale'),
   ]
-  // The reference's five post-process levels; `max` is the registry's defaults.
   const levels = {
     smooth: [0, 0, 1, 1.2],
     balanced: [-1, 60, 1, 1.5],
