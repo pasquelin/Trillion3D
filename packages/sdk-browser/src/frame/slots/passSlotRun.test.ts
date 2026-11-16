@@ -43,10 +43,15 @@ const NO_WATER = { waterItems: [] }
 /** The scene's exposure a number, held: the automatic exposure's row wants no image. */
 const FIXED_EXPOSURE = { exposure: 1 }
 
+/** The session's visibility as it opens: no displaced surface in its material table, so the
+ *  displacement's row wants no image (`displacementWanted`). */
+const NO_DISPLACED = { materialTable: { displaced: { count: 0 } } }
+
 /** A runtime the occlusion's row reads (`modules/ambientOcclusion/wanted.ts`): its settings — the defaults, or
  *  `context` —, the bounce off, a lit store, its view lit or raw (`clusters`), and its lighting made;
- *  no surface of a resident cluster nor water item, and a fixed exposure, which the other rows'
- *  questions read (`wantsSubsurface`, `waterWanted`, `exposureMeasureWanted`). */
+ *  no surface of a resident cluster nor water item, a fixed exposure and no displaced surface, which
+ *  the other rows' questions read (`wantsSubsurface`, `waterWanted`, `exposureMeasureWanted`,
+ *  `displacementWanted`). */
 const runtime = (lit = true, context: Record<string, unknown> = {}) =>
   ({
     context,
@@ -57,6 +62,7 @@ const runtime = (lit = true, context: Record<string, unknown> = {}) =>
     gpu: { deferred: {} },
     layout: { clusters: { infoEpoch: 0, surfaces: { list: () => NO_SURFACES } } },
     blendState: NO_WATER,
+    vis: NO_DISPLACED,
   }) as unknown as WebgpuPagesRuntime
 
 /** A code that records its calls, settling as `settles` says. */
