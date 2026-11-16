@@ -51,7 +51,11 @@ fn mgNoiseJitter(cell:vec3f,quality:i32)->vec3f{
 }`,
 )
 
-/** `near(cell, o, at, base)` keeps the nearest of `best`
+/** The cells a Voronoi noise searches for the point nearest to `v`, in order — the x offset outermost, the z innermost —, so
+ *  that of two points at one distance the later is kept: the 27 cells about the
+ *  lattice half a cell over at quality 3, else the 8 corners of its cell — and the 8 of the half-cell
+ *  lattice, their hash 467 over, at quality 2 —, and 24 more along the axes at quality 4, each cell's
+ *  point jittered by its hash (`mgNoiseJitter`). `near(cell, o, at, base)` keeps the nearest of `best`
  *  and the point of `cell` at `o` from the lattice point `base`, `at` the position in that lattice: one
  *  search, which the distance alone (`mgNoiseVoronoi`) and the point with it (`mgVectorVoronoi`)
  *  read. */

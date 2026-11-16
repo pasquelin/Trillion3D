@@ -46,7 +46,10 @@ function bakedAttributes(attributes: Partial<Record<ClosureOutput, Pin>>) {
 }
 
 /** A copy of the graph `given` holds wired to the outputs the bake reads alone (`BAKED_OUTPUTS`),
- *  on the graph and on each slab of its closure tree, every texture node holding a texture: its own, or a new one,
+ *  on the graph and on each slab of its closure tree — what its compile, its values, its texture
+ *  slots, what it uses and the nodes it freezes then hold: an offset of its vertices, a slab's
+ *  anisotropy, tangent, coat, cloth or subsurface colour read nothing of the bake, the one closure
+ *  its tree folds into blending none of them (`closureBlend.ts`) —, every texture node holding a texture: its own, or a new one,
  *  which a saved graph's nodes hold none of. */
 function bakedGraph(given: MaterialGraph | GraphData): MaterialGraph {
   const graph = given instanceof MaterialGraph ? given.clone() : MaterialGraph.fromJSON(given)

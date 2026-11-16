@@ -120,6 +120,8 @@ test('texels the RGBA8 working texture cannot be filled from are refused by name
     assert.throws(() => upload(texture.data(...texels), [2, 2]), { message })
 })
 
+// A grey texel is sampled grey and a colour one opaque: texels of one or three bytes go up
+// widened to the working texture's RGBA8, a grey g as (g, g, g, 255), a colour as (r, g, b, 255).
 test('grey and colour texels go up widened to RGBA8: (g, g, g, 255) and (r, g, b, 255)', () => {
   const grey = upload(texture.data(new Uint8Array([10, 20, 30, 40]), 2, 2, 'r'), [2, 2])
   assert.deepEqual(

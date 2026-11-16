@@ -26,7 +26,8 @@ export interface GraphBudget {
   readonly max: number
 }
 
-/** What a graph compiled costs. */
+/** What a graph compiled costs: the instructions of each stage, its texture lookups, the samplers
+ *  against the sixteen of a stage. */
 export interface GraphCost {
   /** What the stages that place the vertices evaluate: the world position offset, at each vertex,
    *  and the displacement, at each point the tessellation makes. */

@@ -12,7 +12,10 @@ import type { TileTexture } from './tileTexture.ts'
 
 /**
  * THE STACKS OF A MATERIAL: the maps it reads at the same coordinates — the same UV set, the same
- * transform, the same addressing and the same aspect — are one stack. The page table lists the siblings of each
+ * transform, the same addressing and the same aspect — are one stack (a stack is its coordinate, mip value, page table, addressing and aspect: not
+ * its filter, which each layer's sampler keeps). A pixel that reads one of them reads the others' tiles
+ * at the same place of the image, whatever their sizes: the layers of a stack are aligned by a
+ * mip bias, the log2 of the ratio of the sizes (`sizeBias`). The page table lists the siblings of each
  * texture (`page/pageTable.ts`); the stamp reads them (`../stampWgsl.ts`).
  */
 
