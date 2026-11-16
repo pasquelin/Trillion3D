@@ -63,7 +63,7 @@ export function open(lit = true) {
     pixelRatio: 1,
     temporalAntialiasing: false,
     renderScale: 1,
-    // The reference's fixed time step: the world lives a sixtieth of a second a frame, whatever the wall clock.
+    // A fixed time step: the world lives a sixtieth of a second a frame, whatever the wall clock.
     fixedTimeStep: 1000 / 60,
   })
   world.exposure = 1

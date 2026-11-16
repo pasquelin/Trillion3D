@@ -3,7 +3,7 @@
 // the wall, the slab is drawn into the pyramid; hidden behind it, the main pass holds it for the
 // post pass (`occluded`), the post pass's pyramid hides it again (`postHidden > 0`), and the image is
 // held within the limit. Every held image equals a fresh engine's at the same pose within three display
-// steps, temporal antialiasing on (`twoPassPage.ts`): the history keeps the reference's 11-11-10 colour,
+// steps, temporal antialiasing on (`twoPassPage.ts`): the history keeps an 11-11-10 colour,
 // whose exponential average, its dither frozen at rest, comes to rest on a value its own past chose. Its
 // blue, a float of five mantissa bits (red and green have six), rounds a colour by half of 1/32 of
 // itself: at the light of this scene (display 200, linear 0.58, 154 display steps a unit there) 1.4

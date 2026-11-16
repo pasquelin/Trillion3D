@@ -1,5 +1,5 @@
 // The page of the emissive bounce proof (`emissive-bounce.gpu.ts`): a world lit by an emissive panel alone — no lamp, no sky — over a
-// grey floor, as it holds; the floor in front of the panel is lit by the bounce, as the reference's global illumination lights a scene
+// grey floor, as it holds; the floor in front of the panel is lit by the bounce
 // from its emissive surfaces. Its witness is the same world with the panel dark; and the panel switched off, or on, once the world
 // held, the floor follows: as dark, or as lit, as the world opened so.
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'

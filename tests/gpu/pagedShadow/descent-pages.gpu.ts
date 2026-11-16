@@ -1,6 +1,5 @@
 // A shadow view visits a cell of the placement tree only where a page it draws can need one of its
-// members (`traversalWgsl.ts`, `pagedShadowDescentCellDraws`), as the reference culls each chunk of its instance
-// hierarchy against the view's uncached pages, its static chunks apart: no cluster drawn into a page
+// members (`traversalWgsl.ts`, `pagedShadowDescentCellDraws`): no cluster drawn into a page
 // is lost. The
 // page (`descentPagesPage.ts`) plays a field of casters in two light groups, a mover and a
 // caster at a lamp, under two shadowed suns and a shadowed point lamp, on two devices: the engine as

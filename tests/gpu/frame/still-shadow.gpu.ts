@@ -2,7 +2,7 @@
 // nothing accumulates (`temporalAntialiasing: false`, `facingWorld.ts`): the shadow rays' noise
 // turns with the temporal accumulation's phase (`stochasticPhase`), not with the frame counter, and
 // the light the surface atlas settles stops moving — a changing pixel is a flicker, and no hash of
-// the lit image could settle on it. Until it settles the image does change, as the reference's:
+// the lit image could settle on it. Until it settles the image does change:
 // the cache's light converges, and the display's dither follows the number of each image drawn.
 //
 //   node bench/dawn/proofs.ts tests/gpu/frame/still-shadow.gpu.ts
