@@ -2,8 +2,8 @@
 // so every buffer and texture the shadows' code made on the session is given back — the maps' pool,
 // tables, masks, readbacks and denoise, the casters' words, changes and feed, the contact shadows'
 // march and the capsule shadows' view, layers and indirect factors — an object casting them —, which
-// only their code makes and only a shadowed image reads — whatever `shadowDynamicDeallocationMode` keeps, the maps' programs forgotten; the start
-// makes them again and the session shadows once more.
+// only their code makes and only a shadowed image reads — whatever `shadowDynamicDeallocationMode`
+// keeps, the maps' programs forgotten; the start makes them again and the session shadows once more.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { draw, settleImages } from '../../frame/slots/passSlot.fixture.ts'
