@@ -5,12 +5,10 @@
 // corners.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { integrateShader } from './screen/integratePassWgsl.ts'
+import { PICK_CODE as code, type Picked } from './probePick.fixture.ts'
 
-const code = integrateShader(1, 1, 0, [4, 2], false, false, 1, true)
-
-type Picked = { atlas: number[][]; weights: number[]; valid: boolean; estimated: boolean }
 type Probe = { P: number[]; depth: number; N: number[]; speed: number }
 type Surface = { P: number[]; N: number[] }
 type Run = { spPickProbes: (pixel: number[], s: object, depth: number) => Picked }
@@ -81,8 +79,7 @@ function stepsAlong(read: (pixel: number[]) => number, y: number, slope: number)
 test('a flat wall lit by a smooth gradient of probes reads it with no step at a tile’s border: each pixel’s step the same', () => {
   const read = readOf(picker(wallProbe), wall, gradient)
   for (const y of [3, 16, 27, 40]) {
-    const off = stepsAlong(read, y, 0.05)
-    const worst = Math.max(...off.map(Math.abs))
+    const worst = maxOf(stepsAlong(read, y, 0.05).map(Math.abs))
     assert.ok(worst < 1e-9, `row ${y}: a step off by ${worst}`)
   }
   // Down a column too, and the light at a probe's own pixel is that probe's.
@@ -118,7 +115,7 @@ test('at a wall’s foot on the floor each side reads its own probes, continuous
   }
   // The rows each side of the crease, which the tile's row of probes straddles: no step at the borders.
   for (const y of [23, 24, 31])
-    assert.ok(Math.max(...stepsAlong(read, y, 0.02).map(Math.abs)) < 1e-9, `row ${y}`)
+    assert.ok(maxOf(stepsAlong(read, y, 0.02).map(Math.abs)) < 1e-9, `row ${y}`)
 })
 
 test('a corner’s probe off the wall gives way to its tile’s adaptive probe at the corner’s own place: no step where the pixels leave that tile', () => {
@@ -133,7 +130,7 @@ test('a corner’s probe off the wall gives way to its tile’s adaptive probe a
     at[0] === ADAPTIVE[0] && at[1] === ADAPTIVE[1] ? gradient([2, 1]) : gradient(at)
   const read = readOf(run, wall, light)
   for (const y of [8, 16, 20, 31]) {
-    const worst = Math.max(...stepsAlong(read, y, 0.05).map(Math.abs))
+    const worst = maxOf(stepsAlong(read, y, 0.05).map(Math.abs))
     assert.ok(worst < 1e-9, `row ${y}: a step off by ${worst}`)
   }
 })
