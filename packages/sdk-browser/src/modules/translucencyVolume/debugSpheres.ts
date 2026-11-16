@@ -3,6 +3,7 @@ import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { TRANSLUCENCY_VOLUME_RULES } from '../../../../sdk-core/src/contracts/translucencyVolumeOptions.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../sdk-core/src/page/format.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { TRANSLUCENCY_VOLUME_SPHERES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
@@ -51,17 +52,18 @@ interface SpheresState {
 const states = new WeakMap<WebgpuPagesRuntime, SpheresState>()
 const RENDER_MATRIX = new Float64Array(16)
 
-/** The spheres' buffer of `rt` given to `destroy`: at once where the setting is off
- *  (`encodeTranslucencyVolumeSpheres`), through the retire list where an image still being encoded
- *  may name it — the module's stop, the session's close (`./release.ts`). Whether it held one. */
+/** The spheres' buffer of `rt` given back, retired on `device` with the image that may still name
+ *  it, the budget given its bytes back at once — the setting off (`encodeTranslucencyVolumeSpheres`),
+ *  the module's stop, the session's close (`./release.ts`) —; at once where there is no device.
+ *  Whether it held one. */
 export function releaseTranslucencyVolumeSpheres(
   rt: WebgpuPagesRuntime,
-  destroy: (buffer: GPUBuffer) => void,
+  device: GPUDevice | undefined,
 ) {
   const state = states.get(rt)
   if (!state) return false
   states.delete(rt)
-  destroy(state.viewers.buffer)
+  retireOrDestroy(device, state.viewers.buffer)
   return true
 }
 
@@ -93,7 +95,7 @@ export function encodeTranslucencyVolumeSpheres(
 ) {
   const { gpu } = rt
   if (!readSetting(TRANSLUCENCY_VOLUME_RULES, rt.context, 'translucencyVolumeVisualize'))
-    return void releaseTranslucencyVolumeSpheres(rt, (buffer) => buffer.destroy())
+    return void releaseTranslucencyVolumeSpheres(rt, device)
   const published = gpu.translucencyVolume?.gpu?.published
   // The volume is not made this image (its pipelines compile, a cascade holds nothing): the view waits.
   if (!published?.view || !gpu.hdrView || !gpu.depthView) return
