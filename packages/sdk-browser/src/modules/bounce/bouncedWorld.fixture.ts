@@ -41,7 +41,11 @@ export function bouncedWorld(t: TestContext, settings: Record<string, unknown> =
     if (on) session?.backend.passSlotStarted()
     else if (session) released.push(session.backend.releasePassSlot('bounce'))
   })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, bounce: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { bounce: life },
+  })
   t.after(() => {
     modules.dispose()
     session?.close()

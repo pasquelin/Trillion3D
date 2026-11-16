@@ -73,7 +73,11 @@ function exposureWorld(t: TestContext, context: Partial<EngineContext> = {}, clo
     if (on) session?.backend.passSlotStarted()
     else if (session) released.push(session.backend.releasePassSlot('autoExposure'))
   })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, autoExposure: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { autoExposure: life },
+  })
   t.after(async () => {
     modules.dispose()
     await session?.close()
@@ -98,7 +102,11 @@ test('its word turns its world’s gate and tells the world; a session opened wh
   const gate = createAutoExposureGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, autoExposure: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { autoExposure: life },
+  })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('autoExposure')
   assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])

@@ -33,7 +33,7 @@ function planarWorld(t: TestContext) {
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    planarReflections: life,
+    lives: { planarReflections: life },
   })
   t.after(async () => {
     modules.dispose()
@@ -61,7 +61,7 @@ test("the planar reflections' word turns its world's gate and tells the world; a
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    planarReflections: life,
+    lives: { planarReflections: life },
   })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('planarReflections')

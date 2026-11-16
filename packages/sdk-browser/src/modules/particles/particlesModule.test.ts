@@ -33,7 +33,7 @@ function worldOf(t: TestContext) {
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    particles: set.life,
+    lives: { particles: set.life },
   })
   t.after(() => modules.dispose())
   return { pools, set, modules, told, code: () => asked.mock.callCount() }

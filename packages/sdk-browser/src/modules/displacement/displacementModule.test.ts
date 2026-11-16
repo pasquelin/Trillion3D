@@ -39,7 +39,11 @@ function displacementWorld(t: TestContext, context: Partial<EngineContext> = {})
     if (on) backend?.passSlotStarted()
     else if (backend) released.push(backend.releasePassSlot('displacement'))
   })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, displacement: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { displacement: life },
+  })
   t.after(async () => {
     modules.dispose()
     await opened?.session.close()
@@ -77,7 +81,11 @@ test('its word turns its world’s gate and tells the world; a session opened wh
   const gate = createDisplacementGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, displacement: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { displacement: life },
+  })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('displacement')
   assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])

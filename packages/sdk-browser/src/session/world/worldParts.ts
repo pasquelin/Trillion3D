@@ -382,30 +382,32 @@ function modulesWithLives(
     canvas: parts.canvas,
     changed: () => runtime().displayChanged(),
     pictured,
-    particles: particles.life,
-    audio: listener._life,
     // Started again, it asks a frame as a picture written does: the world's own ask. Held by its
     // scene, where the physics' ragdolls read it.
     animation: createWorldAnimation(pictured, parts.scene),
-    effects: worldEffectsOf(parts, runtime),
-    benchmark: parts.benchmark?.life,
-    guides: worldGuidesOf(parts, runtime),
-    deformation: worldDeformationOf(parts, runtime),
-    ...worldSlotLivesOf(parts, runtime),
-    // The copies that scale with the density written again at each turn, the surfaces its
-    // models hold let go at its stop.
-    foliage: createFoliageLife(
-      parts.switches.settings,
-      () => runtime().models,
-      () => parts.state.disposed,
-      () => modules.page.state('foliage').by,
-    ),
-    // The page's partition let go at its stop, the HLOD actors turned through the world's feed.
-    worldPartition: createPartitionLife(
-      partition,
-      () => runtime().invalidate(),
-      () => parts.state.disposed,
-    ),
+    lives: {
+      particles: particles.life,
+      audio: listener._life,
+      effects: worldEffectsOf(parts, runtime),
+      benchmark: parts.benchmark?.life,
+      guides: worldGuidesOf(parts, runtime),
+      deformation: worldDeformationOf(parts, runtime),
+      ...worldSlotLivesOf(parts, runtime),
+      // The copies that scale with the density written again at each turn, the surfaces its
+      // models hold let go at its stop.
+      foliage: createFoliageLife(
+        parts.switches.settings,
+        () => runtime().models,
+        () => parts.state.disposed,
+        () => modules.page.state('foliage').by,
+      ),
+      // The page's partition let go at its stop, the HLOD actors turned through the world's feed.
+      worldPartition: createPartitionLife(
+        partition,
+        () => runtime().invalidate(),
+        () => parts.state.disposed,
+      ),
+    },
   })
   return { particles, listener, modules, partition }
 }

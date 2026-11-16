@@ -75,7 +75,8 @@ export interface VolumeResources {
  *  the slots' uniform, and the names its buffers, its cache and its uploads are held by. */
 interface Held {
   readonly answer: VolumeResources
-  readonly reads: SlotRead[]
+  /** The record of each slot that reads a volume, none where it reads none: cut with the slots. */
+  readonly reads: SlotGpu[]
   readonly nodes: number[]
   readonly textures: Texture[]
   readonly words: Uint32Array<ArrayBuffer>
@@ -144,7 +145,8 @@ function uploadSlots(
     const node = nodes[k]
     const read = sparse.volumeOfNode(node)
     if (!read) {
-      slots[k] = undefined
+      // Its record let go with the slot: no frame nor GPU resource of it held past it.
+      slots[k] = reads[k] = undefined
       continue
     }
     const at = node === volume.source ? index : 0
@@ -158,6 +160,8 @@ function uploadSlots(
     } else reads[k] = { frame: sparse.frame(read, at), at, entry: read, gpu }
     slots[k] = reads[k]
   }
+  // The records of slots gone, cut with them, only where the count changed.
+  if (reads.length > nodes.length) reads.length = nodes.length
 }
 
 /** The sparse volumes' slots, in a uniform: the scene node each reads and its packed uniforms. */

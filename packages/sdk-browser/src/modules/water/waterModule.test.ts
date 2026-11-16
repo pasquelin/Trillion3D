@@ -42,7 +42,11 @@ function waterWorld(t: TestContext, settings: Record<string, unknown> = {}) {
     if (on) session?.backend.passSlotStarted()
     else if (session) released.push(session.backend.releasePassSlot('water'))
   })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, water: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { water: life },
+  })
   t.after(async () => {
     modules.dispose()
     await session?.close()
@@ -72,7 +76,11 @@ test("the water's word turns its world's gate and tells the world; a session ope
   const gate = createWaterGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, water: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { water: life },
+  })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('water')
   assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])

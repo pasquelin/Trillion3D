@@ -82,7 +82,11 @@ function hairWorld(
     if (drawn) groom?.session.backend.passSlotStarted()
     else if (groom) released.push(groom.session.backend.releasePassSlot('hair', !opened))
   })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, hair: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { hair: life },
+  })
   t.after(async () => {
     modules.dispose()
     await groom?.session.close()
@@ -134,7 +138,11 @@ test("the module's word turns its world's gate and tells the world; a session op
   const gate = createHairGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, hair: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { hair: life },
+  })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('hair')
   assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])

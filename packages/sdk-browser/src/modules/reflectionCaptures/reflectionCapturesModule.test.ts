@@ -46,7 +46,7 @@ function capturesWorld(t: TestContext, settings: Record<string, unknown> = {}) {
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    reflectionCaptures: life,
+    lives: { reflectionCaptures: life },
   })
   t.after(async () => {
     modules.dispose()
@@ -86,7 +86,7 @@ test("the captures' word turns its world's gate and tells the world; a session o
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    reflectionCaptures: life,
+    lives: { reflectionCaptures: life },
   })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('reflectionCaptures')

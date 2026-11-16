@@ -40,7 +40,11 @@ function fogWorld(t: TestContext, context: Partial<EngineContext> = {}) {
     if (drawn) fog?.session.backend.passSlotStarted()
     else if (fog) released.push(fog.session.backend.releasePassSlot('fog'))
   })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, fog: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { fog: life },
+  })
   t.after(async () => {
     modules.dispose()
     await fog?.session.close()

@@ -38,7 +38,7 @@ function volumeWorld(t: TestContext, settings: Record<string, unknown> = {}, lat
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    translucencyVolume: life,
+    lives: { translucencyVolume: life },
   })
   t.after(async () => {
     modules.dispose()
@@ -87,7 +87,7 @@ test("the volume's word turns its world's gate and tells the world; a session op
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    translucencyVolume: life,
+    lives: { translucencyVolume: life },
   })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('translucencyVolume')

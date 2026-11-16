@@ -19,7 +19,7 @@ export function partitionWorld(t: TestContext, models: LoadedModel[] = []) {
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    worldPartition: createPartitionLife(feed, invalidate, () => disposed),
+    lives: { worldPartition: createPartitionLife(feed, invalidate, () => disposed) },
   })
   t.after(() => modules.dispose())
   // The scene's models as the world holds them: a set (`members.ts`).

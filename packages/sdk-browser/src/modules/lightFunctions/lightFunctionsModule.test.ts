@@ -61,7 +61,7 @@ test("the light functions' word turns their world's gate and tells the world; a 
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    lightFunctions: life,
+    lives: { lightFunctions: life },
   })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('lightFunctions')

@@ -28,7 +28,11 @@ export function tracedWorld(t: TestContext, settings: Record<string, unknown> = 
     if (on) session?.backend.passSlotStarted()
     else if (session) released.push(session.backend.releasePassSlot('reflections'))
   })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, reflections: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { reflections: life },
+  })
   t.after(() => {
     modules.dispose()
     session?.close()

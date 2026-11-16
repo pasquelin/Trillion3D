@@ -37,7 +37,11 @@ function worldOf(t: TestContext, chain: EffectChain = createWorldEffects()) {
   const gate = createEffectsGate((field) => settings.get(field as never))
   const released: string[][] = []
   const life = createEffectsLife(gate, chain, (off) => void released.push([...off]))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, effects: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { effects: life },
+  })
   t.after(() => modules.dispose())
   const kinds = createKindSettings()
   return {

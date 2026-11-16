@@ -17,7 +17,11 @@ export type Gpu = Parameters<typeof releaseGuidePass>[0]
 export function modulesOver(t: TestContext, guides: GuideSet, gpu: Gpu = {} as Gpu) {
   const released: boolean[] = []
   const life = createGuidesLife(guides, () => void released.push(releaseGuidePass(gpu)))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, guides: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { guides: life },
+  })
   t.after(() => modules.dispose())
   return { page: modules.page, released }
 }

@@ -87,7 +87,11 @@ function bakedWorld(t: TestContext, context: Partial<EngineContext> = {}) {
   const life = createSlotLife(gate, () => {
     if (session) followed.push(session.backend.followModule('bakedLight'))
   })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, bakedLight: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { bakedLight: life },
+  })
   t.after(async () => {
     modules.dispose()
     await session?.close()
@@ -117,7 +121,11 @@ test("the baked light's word turns its world's gate and tells the world; a sessi
   const gate = createBakedLightGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, bakedLight: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { bakedLight: life },
+  })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('bakedLight')
   assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
