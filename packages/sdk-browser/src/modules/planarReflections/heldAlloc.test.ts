@@ -28,7 +28,9 @@ test('a composite over the views it bound the image before creates nothing', () 
   const gpu = createPlanarGpu(device)
   const reflection = resolvePlanarReflection({ id: 'lake' })
   const plane = planarPlane(reflection)
-  const pipeline = { ready: true, get: () => ({}) }
+  // A program made once, as a compiled pipeline's is: a getter that made one at each call was the test's bytes.
+  const program = {}
+  const pipeline = { ready: true, get: () => program }
   const pipelines = {
     prefilter: pipeline,
     composite: { scene: pipeline, screen: pipeline },
