@@ -48,6 +48,9 @@ export interface FieldPixels {
   readonly diffuse: GPUTextureView
   readonly specular: GPUTextureView
   readonly reduction: number
+  /** The image's size it was made for: made again where it or the reduction moves (`encodeFieldPixels`). */
+  readonly width: number
+  readonly height: number
   /** The bytes its textures and parameters hold: what a retire of it whole gives back (`retireDisposable`). */
   readonly bytes: number
   /** Encodes the gather over the image, for the probes `probes` and the maps `maps`; whether it did (none while the kernel compiles or the frame lacks the surfaces or the cache). */
@@ -164,6 +167,8 @@ export function createFieldPixels(
   return {
     ...views,
     reduction,
+    width: size[0],
+    height: size[1],
     encode(rt, encoder, probes, maps, settings, frame) {
       const { surfaces } = rt.gpu
       const cache = probes.cache.views

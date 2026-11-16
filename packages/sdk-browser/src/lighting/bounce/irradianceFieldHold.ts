@@ -23,7 +23,6 @@ export interface IrradianceFieldHold extends ProbeHold {
   offsets: ProbeOffsets | undefined
   /** The pixels' gather (`createFieldPixels`), at the size of the image and the reduction it was made for. */
   pixels: FieldPixels | undefined
-  pixelsKey: string | undefined
   /** The screen probes' settings object the shape and settings were made from: made again when it moved. */
   followed: ScreenProbeSettings | undefined
   /** The format the cache's final maps, and the irradiance made from them, are stored in. */
@@ -41,7 +40,6 @@ export function retireIrradianceField(hold: IrradianceFieldHold, device: GPUDevi
     hold.maps =
     hold.offsets =
     hold.pixels =
-    hold.pixelsKey =
     hold.key =
     hold.making =
       undefined
@@ -57,7 +55,7 @@ export function retireIrradianceField(hold: IrradianceFieldHold, device: GPUDevi
  *  on `device`: an image held may still bind it. */
 export function retireFieldPixels(hold: IrradianceFieldHold, device: GPUDevice) {
   const { pixels } = hold
-  hold.pixels = hold.pixelsKey = undefined
+  hold.pixels = undefined
   retireDisposable(device, pixels)
 }
 

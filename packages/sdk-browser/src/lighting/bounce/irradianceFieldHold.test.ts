@@ -52,15 +52,14 @@ test('what a kept hold lets go is retired with its bytes, its making forgotten, 
     probes: part('probes'),
     maps: part('maps'),
     pixels: part('pixels'),
-    pixelsKey: '4x4:1',
     key: 'shape',
     making: {},
   } as unknown as IrradianceFieldHold
   const encoder = openEncoder(device, () => device.createCommandEncoder())
   retireIrradianceField(hold, device)
   assert.deepEqual(
-    [hold.probes, hold.maps, hold.pixels, hold.pixelsKey, hold.key, hold.making],
-    [undefined, undefined, undefined, undefined, undefined, undefined],
+    [hold.probes, hold.maps, hold.pixels, hold.key, hold.making],
+    [undefined, undefined, undefined, undefined, undefined],
     'let go now, the making forgotten',
   )
   assert.equal(ledger.room, 1024 + 3 * 16, 'the bytes each declares given back at once')
@@ -79,11 +78,10 @@ test('the pixels’ gather made again goes once the image encoded is submitted, 
   const given: string[] = []
   const hold = {
     pixels: { bytes: 64, dispose: () => void given.push('pixels') },
-    pixelsKey: '4x4:1',
   } as unknown as IrradianceFieldHold
   const encoder = openEncoder(device, () => device.createCommandEncoder())
   retireFieldPixels(hold, device)
-  assert.deepEqual([hold.pixels, hold.pixelsKey], [undefined, undefined])
+  assert.equal(hold.pixels, undefined)
   assert.equal(ledger.room, 1024 + 64, 'its declared bytes given back to the room')
   destroyRetired(device)
   assert.deepEqual(given, [], 'the open image may bind it')
