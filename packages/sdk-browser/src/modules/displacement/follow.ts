@@ -6,12 +6,12 @@ import type { TessellationCapacity } from '../../visibility/tessellation/uniform
 type Held = { tessellation: Tessellation | undefined }
 
 /**
- * Keeps the tessellation `held` has as the settings ask (`../../visibility/tessellation/wanted.ts`): made — its pipelines asked
- * off the frame, which waits on them — the
+ * Keeps the tessellation `held` has as the settings ask (`../../visibility/tessellation/wanted.ts`): made the
  * first time `asked` names a capacity, made again when the capacity moved — the patches the queue
  * and the lists hold, or the room of the displaced surfaces' records —, given back when none is
  * asked: a scene that stopped drawing displaced surfaces, or whose setting went off, keeps none of
- * its buffers.
+ * its buffers. Its pipelines are the image's word's to ask (`../../visibility/tessellation/ready.ts`):
+ * made once a device, the same whatever instance binds them (`./programs.ts`).
  */
 export function followTessellation(
   held: Held,
@@ -33,10 +33,7 @@ export function followTessellation(
     was.asked.visible === asked.visible &&
     was.asked.records === asked.records
   )
-    was.ask()
-  else {
-    was?.dispose()
-    held.tessellation = createTessellation(device, work, lists, asked, clipping, rasters)
-    held.tessellation.ask()
-  }
+    return
+  was?.dispose()
+  held.tessellation = createTessellation(device, work, lists, asked, clipping, rasters)
 }

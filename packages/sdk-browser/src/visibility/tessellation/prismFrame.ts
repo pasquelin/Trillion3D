@@ -13,7 +13,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { shadeLayoutEntries } from '../passes/shadeLayout.ts'
 import { SHADE_UNIFORM } from '../shader/uniformLayout.ts'
 import { DISPLACED_SHADE_BINDINGS, PRISM_UNIFORM } from './prismWgsl.ts'
-import { tessellationWanted } from './wanted.ts'
+import { tessellationDrawable, tessellationWanted } from './wanted.ts'
 
 /**
  * The resolve's side of a displaced pixel (`prismWgsl.ts`): which classes draw one, the group 0 their
@@ -67,30 +67,19 @@ const displacedAt = new WeakMap<object, { classes: object; revision: number }>()
 
 /** By each frame entry, and by prepare once the programs the first image binds landed
  *  (`startProgramsAhead`): the displaced pipelines of every class a displaced surface of the scene
- *  draws under (`ShadeCensus.displaced`), started where the view tessellates, whichever rows are
- *  resident — the row a move streams in finds its own made, and its entry's ask
- *  (`askDisplacedClasses`) holds no frame. Started once a revision of the census and a class set
+ *  draws under (`ShadeCensus.displaced`), started where the view may tessellate
+ *  (`tessellationDrawable`), whichever rows are resident — the row a move streams in finds its own
+ *  made, and the image's word waits on none (`followTessellationReady`). Started once a revision of the census and a class set
  *  (`displacedAt`): a start again of one started starts nothing, so an entry walks no class until
  *  the census is taken again or the set replaced. */
 export function startDisplacedClasses(rt: WebgpuPagesRuntime) {
   const classes = rt.vis.shadeClasses,
     census = rt.vis.shadeCensus
-  if (!classes || !census || !tessellationWanted(rt)) return
+  if (!classes || !census || !tessellationDrawable(rt)) return
   const at = displacedAt.get(census)
   if (at?.classes === classes && at.revision === census.revision) return
   displacedAt.set(census, { classes, revision: census.revision })
   for (const key of census.displaced) classes.displaced(key).start()
-}
-
-/** Asks, off the frame, the displaced pipelines of the classes the image tessellates, and answers
- *  whether they are all compiled: the frame is held on them (`PreparedPipeline.ask`), the last
- *  resort where one started ahead (`startDisplacedClasses`) has not landed. */
-export function askDisplacedClasses(rt: WebgpuPagesRuntime) {
-  const classes = rt.vis.shadeClasses
-  let ready = true
-  if (classes)
-    for (const key of displacedKeys(rt)) ready = classes.displaced(key).ask().ready && ready
-  return ready
 }
 
 /** The words `writePrism` sends and the matrix it inverts in place: each write sets the same words,

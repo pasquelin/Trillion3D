@@ -21,6 +21,9 @@ import {
 import { shadowPageComputeLayout } from '../../../lighting/shadows/casters/pageGroup.ts'
 import { shadowMasks } from '../../../visibility/shader/maskSets.ts'
 import { patchWpo, shadowSplitWpo } from '../../../visibility/shader/wpoSets.ts'
+import { compiledOrSwapped, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
+import { ProgramSet } from '../../../lighting/deferred/programSet.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 
 /** The bind group layouts of the programs: the tessellation's group of each, by the name
  *  `TESS_PROGRAMS` gives it, the view pass's lists (parameters at a dynamic offset, counters and sorted records), the maps'
@@ -95,7 +98,7 @@ type ShadowPipelines = Record<
  * binds the tessellation's own group 0 (`TESS_PROGRAMS`), the view pass's lists in group 1 — one layout for all: parameters at a dynamic
  * offset, counters and records — and, for the seeding, the resume and the splitting, the maps' projections in group 2 and the occlusion's
  * pyramid in group 3; the dicing binds the shadow page group's compute twin (`shadowPageComputeLayout`), the tessellation's group and
- * the pool's. Every pipeline is compiled off the frame (`ask`): until all are ready the casters draw the flat triangles they are
+ * the pool's. Every pipeline is compiled off the frame, never holding one after the session's first image (`ready`): until all are ready the casters draw the flat triangles they are
  * made of and the pages so drawn are not kept as cached (`vsmShadowTessellation`).
  */
 export function createShadowPrograms(
@@ -134,14 +137,16 @@ export function createShadowPrograms(
   }
   const dice = DICE_LAYERS.map(({ entry }) => stage(diceGroups, diceModule, entry))
   const all = [...Object.values(stages), ...dice]
+  const set = new ProgramSet('Trillion3D shadow tessellation', all)
   /** The pipelines, once all are compiled: the same objects for as long as the programs stand. */
   let pipelines: ShadowPipelines | undefined
   return {
     layouts,
-    /** Asks the pipelines the frame needs off the thread; whether they are all compiled. */
-    ask() {
-      for (const pipeline of all) pipeline.ask()
-      if (!all.every((pipeline) => pipeline.ready)) return false
+    /** Whether the pipelines the frame needs are all compiled; those that are not are swapped in
+     *  as one (`compiledOrSwapped`): asked while the session has shown no image, started after it,
+     *  no frame held, their landing telling `gate` once, so a view at rest draws its maps again. */
+    ready(gate: LandingGate) {
+      if (!compiledOrSwapped(device, set, gate, CAUSE.programLanded)) return false
       pipelines ??= {
         ...(Object.fromEntries(
           Object.entries(stages).map(([name, stage]) => [name, stage.get()]),
@@ -150,7 +155,7 @@ export function createShadowPrograms(
       }
       return true
     },
-    /** The compiled pipelines: the dicing's one for each of `DICE_LAYERS`. Read after `ask` answered true. */
+    /** The compiled pipelines: the dicing's one for each of `DICE_LAYERS`. Read after `ready` answered true. */
     get pipelines() {
       return pipelines!
     },

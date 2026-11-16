@@ -763,10 +763,14 @@ one record for the world's life, handed by reference to every session it opens
 (`EngineContext.displacementGate`); one reader reads it (`displacementRuns`, folded into
 `displacementOn`: the module runs and the setting is on), which the row's rule
 (`displacementWanted`: and the scene holds a displaced surface), the material table's wait for the
-displaced shading variants (`tableClasses.ts`) and every reader of the image's tessellation share —
-the visibility uniform's word, the cut's judgement, the image's input and the raster's follow, the
-displaced shading variants, the displaced velocity program, the shadow maps' chain and their
-cache's key all read `tessellationWanted`, which asks the code too (`tessellationArrived`). No call
+displaced shading variants (`tableClasses.ts`) and every reader of the image's tessellation share.
+What a frame's entry makes and asks reads whether the image may tessellate (`tessellationDrawable`,
+which asks the code too, `tessellationArrived`): the raster's instance, the displaced shading
+variants started ahead. What the image draws reads ONE word an image (`tessellationWanted`), written
+once at the frame's entry (`followTessellationReady`, `visibility/tessellation/ready.ts`) — the
+visibility uniform's word, the cut's judgement and the image's input, the displaced shading
+variants, the velocity's program, the shadow maps' chain and their cache's key —, so no two readers
+of one image disagree. No call
 is refused: the materials and the settings are declarations, kept as written while it is off and
 read again at its start. Off (`drawn` false), or while the code is on its way, the image tessellates
 nothing: the uniform's word is zero, the displaced clusters are drawn flat by the ordinary raster
@@ -774,10 +778,16 @@ and cast flat into the shadow maps, no displaced shading variant nor displaced v
 asked — the image a `tessellation` of `false` draws —, and, off, the row wants no image, so its
 code is never fetched. A preparation whose scene holds a displaced surface waits for the code as
 for the programs its first image binds; the code's ask makes the raster's instance at the capacity
-the settings ask and asks its pipelines, the displaced shading variants and the velocity's
-displaced program for a first image whose code arrived after the preparation's last entry. The
-instance's pipelines are asked as before the module, the frames held on them, as on the displaced
-shading variants (`askDisplacedClasses`). The stop gives back at once, through the open session
+the settings ask and writes the image's word for a first image whose code arrived after the
+preparation's last entry. The word waits for every program the image binds of the tessellation —
+the instance's kernels (made once a device, `tessellationPrograms`), the displaced shading variants
+of the resident displaced classes, the velocity's displaced program where the stage is drawn —, one
+set (`ProgramSet`, `lighting/deferred/programSet.ts`): asked before the session's first image, which
+waits for them, so that image tessellates; after it swapped in (`compiledOrSwapped`), no frame held —
+a material that starts displacing, the module or the setting turned on —, the word off and the
+displaced clusters drawn flat, the velocity's flat program swapped in too, until the whole set
+landed, its landing drawing the view again once (`programLanded`). The shadow maps' chain swaps its
+programs in the same way, its casters flat meanwhile. The stop gives back at once, through the open session
 (`Engine.releasePassSlot`, the code's `release`), every view's instance — the drawn one's, the main
 one's and those drawn beside it, by their share of the visibility group —, retired with the image
 that may still name it (`GpuRaster.releaseTessellation`), the shadow maps' chain forgetting the
@@ -838,8 +848,9 @@ feedback names, the pools growing as a session's first. Its doors: `world/engine
 (the gate), `engine.ts` the renderer's seat's (the publish, the requests and the pump),
 `barrier/engine.ts` the flush's (`settlePose`), `hearing/engine.ts` the frame's entry's, the
 shading's uniforms' and the settling's (`texturesHearEvery`, `imageFeedbackWord`,
-`texturesVerifying`), `session/engine.ts` the readers of the word and the session's follow
-(`texturesStream`, `followVirtualTextures`), `kit.fixture.ts` the tests' and the GPU proofs' (the
+`texturesVerifying`), `session/engine.ts` the readers of the word (`texturesStream`), `follow/engine.ts` the
+renderer's engine's follow of a turn (`followVirtualTextures`, which reads the feedback variant),
+`kit.fixture.ts` the tests' and the GPU proofs' (the
 reduction's texts and stage, the barrier's drain rule).
 
 The baked light keeps it so (`modules/bakedLight/`, the world's `SlotGate` and its
