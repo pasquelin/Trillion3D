@@ -6,11 +6,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { integrateShader } from './screen/integratePassWgsl.ts'
+import { PICK_CODE as code, type Picked } from './probePick.fixture.ts'
 
-const code = integrateShader(1, 1, 0, [4, 2], false, false, 1, true)
-
-type Picked = { atlas: number[][]; weights: number[]; valid: boolean; estimated: boolean }
 type Weights = { w: number[]; fallback: number[]; near: number[] }
 
 /** The point of the screen at pixel `at` and device depth `z` (the inverse of the depth, metres): its pixel times a 200th of the
