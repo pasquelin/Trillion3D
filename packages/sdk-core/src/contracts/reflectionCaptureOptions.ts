@@ -23,6 +23,10 @@ import { floorPow2 } from '../../../math/src/scalar/integers.ts'
  *   take their diffuse light from the captures where they reach, in place of the sky light's;
  * - `reflectionCaptureDiffuseReference` (on): that diffuse light is the exhaustive convolution of the cube; off, it is
  *   evaluated from nine harmonics summed from the cube.
+ *
+ * The reflection captures module (`world.modules`, `reflectionCaptures`, on by default) is a switch over
+ * `reflectionCaptures`, never in its place: off, no capture is made whatever the settings say — the image
+ * is the one `reflectionCaptures: false` draws —, and every setting stays as written; on, they decide.
  */
 export const REFLECTION_CAPTURE_RULES = /* @__PURE__ */ (() =>
   rulesOf({

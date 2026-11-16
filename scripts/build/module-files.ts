@@ -118,6 +118,10 @@ export const MODULE_FILES = {
   // surface lit from it or whose `translucencyVolume` setting is off: its row wants no image and no
   // joining layer fetches it, the surfaces lit from it reading black.
   translucencyVolume: { families: ['translucencyVolume'], workers: [], resources: [] },
+  // A world whose reflection captures are off asks them not, nor one whose scene holds no capture
+  // or whose `reflectionCaptures` setting is off: their row wants no image, the lighting reading
+  // none.
+  reflectionCaptures: { families: ['reflectionCaptures'], workers: [], resources: [] },
   // None: the frame fills their atlas inside the renderer, and the cache's profile files are no
   // build's; the IES reader (the `lightProfile` family) is fetched by the page's `loader.lightProfile`,
   // which names no world, whatever a world says.
