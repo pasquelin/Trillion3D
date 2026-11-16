@@ -1,6 +1,7 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { autoKernel, dispatchOn } from '../../../gpu/core/computeStages.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
 import {
   DEBUG_LINE_SPACE,
   DEBUG_LINE_STRUCT,
@@ -145,11 +146,13 @@ export function createGpuLines(device: GPUDevice, capacity = GPU_LINE_CAPACITY) 
     end(encoder: GPUCommandEncoder) {
       run(encoder, finish(device), [{ buffer: count }, { buffer: args }, { buffer: lines }], 1)
     },
+    /** Gives the buffers back, retired with the image that may still name them: a view may close
+     *  while an image is encoded. */
     dispose() {
-      lines.destroy()
-      count.destroy()
-      args.destroy()
-      for (const buffer of uniforms.values()) buffer.destroy()
+      retire(device, lines)
+      retire(device, count)
+      retire(device, args)
+      for (const buffer of uniforms.values()) retire(device, buffer)
     },
   }
 }
