@@ -192,7 +192,7 @@ export function installGpu(profile: {
       held.devices.push(device),
     )
   }
-  const bench = {
+  return {
     counts,
     held,
     timer,
@@ -215,8 +215,7 @@ export function installGpu(profile: {
       asked = []
       return taken
     },
-  }
-  return bench satisfies CaptureGpu
+  } satisfies CaptureGpu
 }
 
 export type BenchGpu = ReturnType<typeof installGpu>

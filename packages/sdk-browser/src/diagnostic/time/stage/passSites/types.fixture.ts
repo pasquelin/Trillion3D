@@ -128,7 +128,9 @@ export function memberType(tree: Tree, type: string, name: string): string | und
 const madePartsOf = (expr: ts.Expression): readonly ts.Expression[] =>
   ts.isParenthesizedExpression(expr)
     ? [expr.expression]
-    : ts.isCallExpression(expr) && expr.expression.getText() === 'joined'
+    : ts.isCallExpression(expr) &&
+        ts.isIdentifier(expr.expression) &&
+        expr.expression.text === 'joined'
       ? [...expr.arguments].reverse()
       : [expr]
 
