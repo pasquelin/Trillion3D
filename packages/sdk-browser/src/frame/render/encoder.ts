@@ -28,6 +28,7 @@ import { displaySubmitted, keepCanvasImage } from '../io/displayRead.ts'
 import { queueSubmits, rawEncoder } from '../../gpu/core/sessionHandle.ts'
 import { distanceFieldsSubmitted } from '../../lighting/distanceField/frame.ts'
 import { hzbOcclusionSubmitted } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
+import { imageRan, stepShown } from '../loop/imageDelay.ts'
 
 /** A command buffer of the image, timed with its other parts when the image is sampled
  *  (`../../diagnostic/time/gpu/encoder.ts`), never a capture's; `timed` false makes a plain one (a cut no image follows). It is open until its maker submits (`submitPart`, `submitColorCopy`) or drops it (`abandonPart`):
@@ -275,16 +276,18 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
  *  composed off-screen —, its due tick then noted (`presentDue`) — half a refresh before that tick,
  *  for the timestamps' jitter. A shown image that goes with its frame — an explicit render between
  *  two ticks, an unpaced loop — is the newest on the canvas: the one still waiting for its slot is
- *  dropped, never put on after it. */
+ *  dropped, never put on after it. The step of the frame's world goes with the image
+ *  (`../loop/imageDelay.ts` `stepShown`). */
 export function waitsForSlot({ run, views, capture, context }: WebgpuPagesCore) {
   if (views.active !== views.main) return false
   const from = run.presentFrom,
     { presentsAfter: after, refreshMs: period } = views.main.scale
   run.presentFrom = NaN
   const shown =
-    !capture.capturing && !run.imageWithheld && !composesOffscreen(context.diagnosticGpuVariant)
+      !capture.capturing && !run.imageWithheld && !composesOffscreen(context.diagnosticGpuVariant),
+    paced = shown && Number.isFinite(from) && after > 0 && period !== null
+  stepShown(run.delay, shown, paced)
   if (!shown) return false
-  const paced = Number.isFinite(from) && after > 0 && period !== null
   run.presentDue = paced ? from + (after - 0.5) * period : NaN
   return paced
 }
@@ -458,13 +461,17 @@ function dropUnsent(
 }
 
 /** The main view's image is in flight until the device has run it: the loop paces itself on that
- *  count, one a frame — the views drawn beside it follow it in the queue. */
+ *  count, one a frame — the views drawn beside it follow it in the queue —, and the answer reads the
+ *  time from the image's step (`../loop/imageDelay.ts` `imageRan`). */
 function countInFlight(run: WebgpuPagesCore['run'], device: GPUDevice) {
   run.gpuFramesInFlight++
   // Kept for the loop's own feedback wait (`pendingWebgpuFrame`): one device call a frame.
   run.submittedDone = device.queue.onSubmittedWorkDone()
   run.submittedAt = queueSubmits(device)
-  void run.submittedDone.finally(() => run.gpuFramesInFlight--)
+  void run.submittedDone.finally(() => {
+    imageRan(run.delay, run.gpuFramesInFlight)
+    run.gpuFramesInFlight--
+  })
 }
 
 /** The image the queue took, closed: the timed image as soon as the queue is confirmed to have taken

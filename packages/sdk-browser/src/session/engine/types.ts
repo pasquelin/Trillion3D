@@ -143,6 +143,10 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   cpuFrameEnd(): void
   /** The frame's CPU time, the number the stats corner shows (`FrameMetrics.cpuFrameMs`). */
   frameCpuMs(ms: number): void
+  /** The world's step of the frame about to be drawn — its `beforeFrame` hooks — ended at `at` ms
+   *  on the CPU clock: what its main image's time to the canvas and to the device's answer is read
+   *  from (`FrameMetrics.stepToCanvasMs`, `../../frame/loop/imageDelay.ts`). */
+  frameStepped(at: number): void
   /** What the transparent occlusion test rejected, and the depth it rejected against: the proof
    *  that no removed cluster would have written a pixel. */
   transparentOcclusionAudit(): Promise<

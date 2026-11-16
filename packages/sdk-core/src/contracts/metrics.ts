@@ -247,6 +247,16 @@ export interface FrameMetrics
    *  with `image`, the stamp every record of the image carries (its row of the frame's time, its
    *  why), which the instruments' panel shows (`#image · mm:ss.mmm`). Absent with `image`. */
   imageAtMs?: number | null
+  /** The last main image put on the canvas: ms from its world's step — the frame's `beforeFrame`
+   *  hooks — to the moment it was put there, at its slot a few display frames on where the frame
+   *  pace spaces the images, with its own frame's submit otherwise. The browser shows it at the
+   *  display's next refresh once the device ran its work. `null` before one, or where its step is
+   *  not known (an image drawn outside the loop's frames). Absent from an engine that does not
+   *  time it. */
+  stepToCanvasMs?: number | null
+  /** The last main image the device answered for: ms from its world's step to that answer, which
+   *  the page hears some time after the device's work ends — a bound above it. `null` before one. */
+  stepToDoneMs?: number | null
   /** Why the main view's image was drawn, the one name the hold decided by, `null` when it was
    *  held: the term that draws a quiet view every image (`clouds`, `taaConverging`,
    *  `frameDifference`, …), else the first work still unsettled (`texturesPending`, `noisePhase`,

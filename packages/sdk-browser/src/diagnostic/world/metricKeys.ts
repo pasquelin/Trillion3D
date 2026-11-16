@@ -38,6 +38,8 @@ export const ENGINE_METRIC_KEYS = [
   'frame',
   'image',
   'imageAtMs',
+  'stepToCanvasMs',
+  'stepToDoneMs',
   'drawnBecause',
   'imagesHeldEmpty',
   'heldEmptyByAnswer',
