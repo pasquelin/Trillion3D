@@ -18,7 +18,8 @@ import type { PageRec } from '../../../geometry/selection/types.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
 import { A, diffKernel } from './castDiffKernel.fixture.ts'
 import { MOBILITY_DEFORMS } from '../mobilityBits.ts'
-import { ROOT_SECTION, ROOT_WORDS_WGSL, rootWordsLength } from './rootWordsWgsl.ts'
+import { ROOT_WORDS_WGSL } from './rootWordsWgsl.ts'
+import { ROOT_SECTION, rootWordsLength } from './rowBuffers.ts'
 
 const ROOTS = 4
 

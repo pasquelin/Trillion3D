@@ -6,7 +6,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { casterFeedBytes, ensureCasterFeed, releaseCasterFeed } from './casterFeed.ts'
+import { ensureCasterFeed, releaseCasterFeed } from './casterFeed.ts'
+import { casterFeedBytes } from './rowBuffers.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 test('the casters are held while the clusters that may cast fit, made again larger when they outgrow them', () => {

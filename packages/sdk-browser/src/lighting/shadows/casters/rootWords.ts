@@ -1,8 +1,7 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { castFlagsOf } from './castFlags.ts'
 import { readShadowSetting } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
-import { CAST_STATE_WORDS } from './castChanges.ts'
-import { ROOT_SECTION, rootWordsLength } from './rootWordsWgsl.ts'
+import { ROOT_SECTION, rootWordsLength } from './rowBuffers.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
 import { noteWords, walkEvery } from './castDiffList.ts'
 import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
@@ -31,7 +30,7 @@ export type RootWordsSource = {
   posedBox: (rank: number, out: Float32Array, o: number) => boolean
 }
 
-/** The sections the host writes (`ROOT_SECTION`, `rootWordsWgsl.ts`), and the arrays of the mobility
+/** The sections the host writes (`ROOT_SECTION`, `rowBuffers.ts`), and the arrays of the mobility
  *  they come from; the instances' state is the GPU's. */
 const HOST_SECTIONS = [
   [ROOT_SECTION.word, 'words'],
@@ -100,7 +99,7 @@ function sourceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return source
 }
 
-/** The buffer of the words of `room` placements and their count (`rootWordsLength`, `rootWordsWgsl.ts`),
+/** The buffer of the words of `room` placements and their count (`rootWordsLength`, `rowBuffers.ts`),
  *  copied from run by run at a compaction of the ranks (`casterRanks.ts`). */
 const rootWordsBuffer = (device: GPUDevice, room: number) =>
   device.createBuffer({
@@ -111,11 +110,6 @@ const rootWordsBuffer = (device: GPUDevice, room: number) =>
 
 /** The count the buffer holds, as it is written. */
 const countWord = new Uint32Array(1)
-
-/** Bytes the shadows' per-placement data takes, made for `roots` placements: the words and their
- *  count (`rootWordsLength`), and what the diff remembers of each (`CAST_STATE_WORDS`). */
-export const shadowRootBytes = (roots: number) =>
-  (rootWordsLength(Math.max(1, roots)) + Math.max(1, roots) * CAST_STATE_WORDS) * 4
 
 /** Each runtime's reader of a placement's pose by rank, made once: the roots are read live. */
 const poseReaders = new WeakMap<WebgpuPagesRuntime, (rank: number) => ArrayLike<number>>()

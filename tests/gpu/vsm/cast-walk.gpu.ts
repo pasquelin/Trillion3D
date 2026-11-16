@@ -27,7 +27,7 @@ import {
   CAST_RECORD_WORDS,
   CAST_STATE_WORDS,
 } from '../../../packages/sdk-browser/src/lighting/shadows/casters/castChanges.ts'
-import { rootWordsLength } from '../../../packages/sdk-browser/src/lighting/shadows/casters/rootWordsWgsl.ts'
+import { rootWordsLength } from '../../../packages/sdk-browser/src/lighting/shadows/casters/rowBuffers.ts'
 import { ROOT_BOX_DOUBLES } from '../../../packages/sdk-browser/src/placement/roots/rootWorldSends.ts'
 import { boxWords } from '../../../packages/sdk-browser/src/lighting/shadows/casters/castDiffKernel.fixture.ts'
 import {

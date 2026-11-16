@@ -1,7 +1,8 @@
 // What the diff names (`castDiff.ts`, `castDiffWgsl.ts` run in JavaScript): the boxes a placement leaves and enters, in the layer each is cached in.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CAST_STATE_WORDS, CAST_VIEWS_WORD } from './castChanges.ts'
+import { CAST_VIEWS_WORD } from './castChanges.ts'
+import { CAST_STATE_WORDS } from './rowBuffers.ts'
 import {
   MOBILITY_CACHE_STATIC,
   MOBILITY_DEFORMS,
