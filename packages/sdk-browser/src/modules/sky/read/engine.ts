@@ -1,8 +1,9 @@
 /**
  * The sky's read-side door: what the lighting, the frame and the world read of the module whatever it
  * says — the sky light's read side and its layout, the clouds' translucent read and reconstruction
- * layout, the stand-ins and the cube helpers — re-exported from the files that declare them, nothing
- * else. Light: no code of the module is loaded behind it.
+ * layout, the stand-ins, the cube helpers and whether the sky's parts are shown (`skyShown`) —
+ * re-exported from the files that declare them, nothing else. Light: no code of the module is loaded
+ * behind it.
  */
 
 export { cloudFogStandIn } from '../clouds/cloudFogStandIn.ts'
@@ -14,6 +15,7 @@ export {
   writeCloudFogBlock,
 } from '../clouds/translucentRead.ts'
 export type { CloudFogSet } from '../clouds/translucentRead.ts'
+export { skyShown } from '../shown.ts'
 export { uploadCubeFloats } from '../skyLight/cubeFloatUpload.ts'
 export { cubemapPairFit, followMeasured } from '../skyLight/cubemap.ts'
 export { cubePeak, takeFloatCube } from '../skyLight/cubePeak.ts'
