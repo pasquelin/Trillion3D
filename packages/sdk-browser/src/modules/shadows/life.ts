@@ -13,7 +13,7 @@ import { releaseTranslucentCasters } from '../../lighting/shadows/perObject/tran
 import { disposeDenoise } from '../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
 import { dropBendTarget } from '../../lighting/contactShadow/bendTarget.ts'
 import { disposeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeHeld.ts'
-import { destroyEngineVsm } from '../../lighting/shadows/vsm/frame/vsmRelease.ts'
+import { releaseEngineVsm } from '../../lighting/shadows/vsm/frame/vsmRelease.ts'
 import { forgetSetMove } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import {
   landShadows,
@@ -125,11 +125,9 @@ export function releaseShadows(rt: WebgpuPagesRuntime) {
     releaseObjectShadowRead(share, keepProfiles)
     return false
   })
-  const vsm = lights.vsm
-  lights.vsm = undefined
+  releaseEngineVsm(rt)
   // A pool the device refused is asked again at the next start, as a session's first would be.
   lights.vsmRefusal = undefined
-  if (vsm) retireOrDestroy(device, { destroy: () => destroyEngineVsm(vsm) })
   const casters = { rootWords: lights.rootWords, casts: lights.casts, casters: lights.casters }
   lights.rootWords = undefined
   lights.casts = undefined
