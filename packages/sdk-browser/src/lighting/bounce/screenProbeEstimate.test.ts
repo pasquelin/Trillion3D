@@ -1,7 +1,7 @@
 // A pixel no probe stands for (`integrateWgsl.ts`, `spPickProbes`; `temporalWgsl.ts`, `estimated`): a small surface the tile's probes
 // and its adaptive samples all missed reads the probes nearest its plane — the gentler plane's weights however little they weigh, else
-// the probes on a lit surface by their place —, an estimate (its noise -1) the temporal pass shows as this image's read, history or
-// none. It read nothing, and where it was new on screen held nothing: black at every image it was missed, a car's rear face black and
+// the probes on a lit surface by their place —, an estimate (its noise -1) the temporal pass takes as any read of the probes, blended
+// with the pixel's history. It read nothing, and where it was new on screen held nothing: black at every image it was missed, a car's rear face black and
 // speckled some images, grey others.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -141,13 +141,13 @@ const estimate = (fresh: number, moving: number, kept?: { light: number; counts:
     }),
   })
 
-test('an estimate is this image’s light, history or none: no light of the last image kept over it', () => {
+test('an estimate is a read of the probes: whole with no history, blended with the history as any read', () => {
   const alone = estimate(0.5, 0.004)
   assert.ok(Math.abs(alone.light[0]! - 0.5) < 0.01, `the estimate: ${alone.light}`)
-  // The road's light 0.8 over ten images; the estimate 0.1.
+  // The road's light 0.8 over ten images; the estimate 0.1 enters at one over eleven.
   const held = estimate(0.1, 0.004, { light: 0.8, counts: [LONGEST, 0, LONGEST] })
-  assert.equal(held.frames, LONGEST, 'its ten images seen')
-  assert.ok(Math.abs(held.light[0]! - 0.1) < 0.01, `the estimate: ${held.light}`)
+  assert.equal(held.frames, LONGEST, 'its ten images kept')
+  assert.ok(Math.abs(held.light[0]! - (0.8 - 0.7 / 11)) < 0.01, `blended: ${held.light}`)
 })
 
 test('a small moving surface no probe stands for, over two images: the probes’ light at each, never black', () => {

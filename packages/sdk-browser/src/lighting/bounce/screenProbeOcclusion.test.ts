@@ -265,10 +265,10 @@ test('the temporal pass blends the short-range global illumination with its hist
     code,
     /var gathered=select\(vec3f\(0\.0\),textureLoad\(giNew,pick\.cell\)\.rgb,occluded\);/,
   )
-  // Its history's count: the images its surface was seen, cut by the share of the light that moves.
+  // Its history's count: the light's, cut by the share of the light that moves.
   assert.match(
     code,
-    /gathered=mix\(spKeptGi\(h\),gathered,spShareOf\(cut,longest,trusted&&!estimated\)\);/,
+    /gathered=mix\(spKeptGi\(h\),gathered,spShareOf\(frames,longest,trusted&&!estimated\)\);/,
   )
   assert.match(
     code,
