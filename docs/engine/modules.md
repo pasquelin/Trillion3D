@@ -112,7 +112,7 @@ the height fog's analytic law drawn all the same, the translucent light volume n
 of it on the GPU and no code fetched, the surfaces lit from it reading black, the cube captures no
 capture made, nothing of them on the GPU and no code fetched, the lighting reading none, the planar reflections no mirrored view drawn nor laid, nothing of them on the GPU and no code fetched, the image a scene holding none draws, the sorted translucency no layer sorted, nothing of it on the GPU and no code fetched, every layer blended in drawing order, the traced reflections no ray traced, nothing of them on the GPU and no code fetched, the image `reflectionQuality: 'off'` draws, the light that bounces no probe rigged, nothing of it on the GPU and no code fetched, the image `bounce: false` draws, the light profiles no atlas, no profile file
 asked and no profile read held, every lamp shining as one with none, the light patterns no atlas
-drawn, no program asked and no function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, no measure, buffer nor readback held and no code fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn and none of its programs asked, every rectangle shining as one that names no picture, the displacement nothing tessellated, no raster holding an instance and no code fetched, the displaced surfaces drawn flat and cast flat, the virtual textures no feedback written, read back nor heard, no tile read nor copied, no warm-up asked and no pool grown, every texture drawn from what its pages hold, the baked light no lightmap read from the cache nor made and none held, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, its code never fetched, the instruments no debug view drawn over the image, nothing copied, kept nor marked for one and no code fetched, the glTF export no export written and its writer never fetched, the avatar no controller of the character nor of a avatar made, the camera standing where it stood, and its code neither fetched nor waited for, the world grid none of the page's sources, grids' ranges nor cells' listeners held, no HLOD cell held, read nor drawn and its code never fetched. What a page declared for it stays
+drawn, no program asked and no function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, no measure, buffer nor readback held and no code fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn and none of its programs asked, every rectangle shining as one that names no picture, the displacement nothing tessellated, no raster holding an instance and no code fetched, the displaced surfaces drawn flat and cast flat, the virtual textures no feedback written, read back nor heard, no tile read nor copied, no warm-up asked and no pool grown, every texture drawn from what its pages hold, the baked light no lightmap read from the cache nor made and none held, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, its code never fetched, the instruments no debug view drawn over the image, nothing copied, kept nor marked for one and no code fetched, the glTF export no export written and its writer never fetched, the avatar no controller of the character nor of an avatar made, the camera standing where it stood, and its code neither fetched nor waited for, the world grid none of the page's sources, grids' ranges nor cells' listeners held, no HLOD cell held, read nor drawn and its code never fetched. What a page declared for it stays
 declared (the physics' bodies, joints and settings, the terrains' nodes and what was written into
 them, the sounds and what was asked of them,
 the density volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the scene's fog, its fog spheres and the fog's settings, the surfaces lit from the translucent light volume and its settings, the scene's cube captures and their settings, the scene's planar reflections, the sorted translucency's settings, the reflections' settings, the lamps' profiles and the atlas's settings, the scene's exposure and the exposure's settings, the rectangles' pictures, the pictures the host registered and the atlas's settings, the displaced materials and the tessellation's settings, the textures the materials wear, the memory budgets and the texture filtering's settings, the cache's lightmap and its settings, the diagnostic mode and the debug settings, the controls' kind, the avatar in hand and the arm camera's settings, the skeletons, morph weights, waves and soft bodies the
@@ -327,7 +327,7 @@ asked of a world already disposed is refused with it before the module's state i
 
 The guides keep it so (`modules/guides/guideSet.ts`, the world's guide set and its `GuidesGate`;
 `guidesLife.ts`, `createGuidesLife`): what a host draws over the image — `world.guides`' lines,
-dots and helpers, a arm camera's lag markers — and, the part `transform`, the transform controls'
+dots and helpers, an arm camera's lag markers — and, the part `transform`, the transform controls'
 handles. The gate is held by the world's guide set, which every session it opens draws, and read
 live by every reader: off (`drawn` false) the set shows no guide to a view (`visibleInstances`
 reads 0, so the frame waits for no family, draws no pass and composes as with no guide), asks no
@@ -1123,7 +1123,7 @@ over the composed image, their programs, texts, lines and readbacks —, asked o
 asks one of them while the module runs (`debugViewsWanted`); the glTF export: the `gltfExport`
 family, as an export of a scene whose world holds the module off is refused before it is fetched;
 the avatar: the `avatar` family — the controllers of the character and of a possessed avatar, the arm
-camera and the controls' part the family makes —, asked only by controls of the character or a avatar
+camera and the controls' part the family makes —, asked only by controls of the character or an avatar
 while the module runs, a session opening while they wait for it loading it with its scene;
 the world grid: the `partition` family, as `world.partition()` is refused before it is fetched
 while the module is off, the streaming of a partitioned scene being the renderer's own whatever it
@@ -1920,7 +1920,7 @@ back, and an export already writing writes to its end. A scene of no world expor
 world says. Its doors: `engine.ts` the core's (the export's types), `world/engine.ts` the word an
 export reads; `kit.fixture.ts` the tests' (the material extensions it writes, a file read back).
 
-**The avatar.** What the player drives — the character (`world.controls.kind = 'character'`), a avatar
+**The avatar.** What the player drives — the character (`world.controls.kind = 'character'`), an avatar
 `world.controls.possess` takes and the arm camera they stand the camera on — is the avatar module's
 (`modules/avatar/` in the browser and in the core), on by default. Its code is the `avatar` family
 (`avatarCode.ts`): the controllers of the character and of a possessed avatar, the arm camera, and the
@@ -1928,18 +1928,18 @@ controls' part it makes once it has come (`avatarHands.ts`, `avatarSteps.ts`). T
 — the handle, the possession, the arm's checks and the kept settings (`session/world/controls/`) —
 stand outside, the core's: they hold what a page declares whether the module runs or not. Off, a
 kind written and a `possess` are taken at the call as while it runs, the avatar told it is taken and
-its arm's settings kept, but the controls make no controller of the character nor of a avatar and
+its arm's settings kept, but the controls make no controller of the character nor of an avatar and
 wait for none (`ControlState.avatarsOff`, read where the controls take their controller): the family
 is neither fetched nor waited for, a session opening loads none for them, and the camera stands
 where it stood. Its life (`createAvatarLife`, `AvatarLife`, filed in `Lives`) is made with the world's
 modules and bound to the world's controls once they are made (`WorldModules.bindAvatar`), its turns
 the controls' own (`avatarSwitch`, `life/life.ts`): the stop gives back what the family made of the
-controls — a avatar in hand has its input released and its arm's sweep given back, the character let
-go while a avatar is in hand is disposed, that part of the controls forgotten — and disposes the
+controls — an avatar in hand has its input released and its arm's sweep given back, the character let
+go while an avatar is in hand is disposed, that part of the controls forgotten — and disposes the
 controller in place, its listeners off the canvas, the loop holding nothing of it; the avatar stays in
 hand, told nothing, and nothing of it is on the GPU. The start makes the controller of the kind in
 place again as if made then — the family fetched where it has not come — and asks its first frame;
-a avatar whose body left the world meanwhile is let go of first, as its step would have (`lost`:
+an avatar whose body left the world meanwhile is let go of first, as its step would have (`lost`:
 `onUnpossessed` told, the controls back to the kind before), no controller nor sweep made for it.
 Controls of any other
 kind are neither made nor disposed by a turn, and a world whose controls drive neither holds nothing

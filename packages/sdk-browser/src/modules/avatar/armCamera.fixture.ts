@@ -28,7 +28,7 @@ export const mountAt = (
 })
 
 /**
- * A arm camera under `settings` on buffers of its own, as a controller holds one: `place` writes the
+ * An arm camera under `settings` on buffers of its own, as a controller holds one: `place` writes the
  * mount given into them and places the arm; `out` is what it wrote. A test that writes a setting
  * tells the arm (`arm.heard`), as the world's controls do.
  */

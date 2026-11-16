@@ -26,7 +26,7 @@ import {
  * carries curves loads them as it loads any other object. One switch stands for the three that
  * gate the strands of a new project (the feature's presence, the whole hair system, the strands
  * among its forms): the last two are on and add no state of their own, the first is off until a
- * scene asks for the feature, so the switch is off. The hair that is a imprint or a mesh is a
+ * scene asks for the feature, so the switch is off. The hair that is an imprint or a mesh is a
  * surface this engine already draws. The hair module (`world.modules`, `hair`, on by default) is a
  * switch over it, never in its place: off, no strand is drawn whatever it says, nothing in their
  * place, and these settings stay as written; on, it decides.

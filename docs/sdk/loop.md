@@ -231,7 +231,7 @@ then wait for it alike.
 
 `world.clock` is the world's time, the one clock every clocked part
 of the world steps by: a material graph's `time` node and the exposure's adaptation, the clips and
-animation graphs, the sequences, the particles (born and in flight), the physics, a avatar's
+animation graphs, the sequences, the particles (born and in flight), the physics, an avatar's
 controller, the hooks' `delta` and `time`, and the world's sounds. Each frame's real seconds — the
 display's interval, one running interval after the loop slept, or the fixed time step — are mapped
 through it:
@@ -257,7 +257,7 @@ shape fading, the film grain.
 
 The camera's controller steps on the real time where `world.controls.realTime` says so: `null`, the
 default, is its kind's — a camera's controller (`'orbit'`, `'fly'`, `'firstPerson'`, `'trackball'`,
-`'panZoom'`) moves while the world is paused and at the real pace whatever its dilation; a avatar's
+`'panZoom'`) moves while the world is paused and at the real pace whatever its dilation; an avatar's
 (`'character'`, `'vehicle'`, a possessed `'avatar'`) stands and slows with its world.
 
 ```js

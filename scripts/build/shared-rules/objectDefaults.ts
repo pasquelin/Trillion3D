@@ -4,7 +4,7 @@
 // a camera of each projection, a mesh of each primitive, a spline mesh of a box, a sound, an audio
 // volume, a listener, a world's clock, a body of `{}`, the physics world's state of `{}` and a fresh world's running
 // physics (its fields by name, `PhysicsFields`), the sound settings as the audio reads `{}`, a
-// character's body, head and arm as its controller is made, a avatar's arm camera at Unreal's
+// character's body, head and arm as its controller is made, an avatar's arm camera at Unreal's
 // defaults, each effect pass of no option —, and
 // each field the declarations draw (`../../sdkApi/object-fields.ts`) read off it, printed into the LLM kit's
 // table (`packages/sdk-core/src/llm/objectDefaultsSchema.ts`) with each field's schema read from its

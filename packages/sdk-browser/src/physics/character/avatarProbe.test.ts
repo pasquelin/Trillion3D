@@ -17,7 +17,7 @@ function block(x: number, y: number, z: number) {
   return mesh
 }
 
-test('a avatar’s arm sweeps through every body under its node, and stops at the wall behind', async () => {
+test('an avatar’s arm sweeps through every body under its node, and stops at the wall behind', async () => {
   const world = await liveWorld()
   const { character } = world.physics
   try {
@@ -34,7 +34,7 @@ test('a avatar’s arm sweeps through every body under its node, and stops at th
     const sweep = (node: Object3D, x: number) => {
       let share = Number.NaN
       const probe = character.probe(node)
-      assert.ok(probe, 'the session sweeps for a avatar')
+      assert.ok(probe, 'the session sweeps for an avatar')
       probe([x, 1.5, 0], [x, 1.5, 10], 0.2, 'camera', (clear) => (share = clear))
       world.frame()
       return share
@@ -45,7 +45,7 @@ test('a avatar’s arm sweeps through every body under its node, and stops at th
     atWall(sweep(group, 0), 'a group whose child has physics')
     atWall(sweep(pair, 10), 'a body and its child body')
     atWall(sweep(lone, 20), 'a body alone')
-    // A body made under a avatar in hand, 1.5 m behind, is passed through too, not stopped at.
+    // A body made under an avatar in hand, 1.5 m behind, is passed through too, not stopped at.
     lone.add(block(0, 0, 1.5))
     world.frames(2)
     atWall(sweep(lone, 20), 'a child body made since')

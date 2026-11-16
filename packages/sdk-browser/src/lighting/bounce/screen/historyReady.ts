@@ -18,7 +18,7 @@ export function probeInputsReady(
 
 /**
  * The view's history after an image cast with its inputs `ready` (`probeInputsReady`): it begins at the first image with them ready — before, nothing is carried
- * and nothing counted — and, begun, is carried and counted whatever the inputs do after (a shadow redrawn, a imprint captured as the camera moves is the light
+ * and nothing counted — and, begun, is carried and counted whatever the inputs do after (a shadow redrawn, an imprint captured as the camera moves is the light
  * changing, which the history follows, not the light being unlit).
  */
 export function followHistory(

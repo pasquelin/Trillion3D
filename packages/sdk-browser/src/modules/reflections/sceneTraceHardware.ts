@@ -78,7 +78,7 @@ const DISTANT_START = `fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)->f32{
  * THE ANSWER: a hit brings the light the imprints of its placement hold at its point (`reflectionHardwareHit`), its normal facing the ray, with
  * the cone of the ray (`reflectionHitSpread`: the pixel's angle and the ray's `cone`) at the hit's distance for the radius and
  * `hardware.w` for the depth of a texel from the point, held to the ceiling of a ray, fogged, or the lit image where it agrees
- * and wins the pixel's noise (`reflectionSeenAt`); a hit no imprint gives any light of takes the light a imprint-less surface is taken to give
+ * and wins the pixel's noise (`reflectionSeenAt`); a hit no imprint gives any light of takes the light an imprint-less surface is taken to give
  * (`reflectionUncardedLight`, `rayLightWgsl.ts`), a hit all the same, which the hit shading lights again where it runs. Where the trace found
  * no hit and stopped before its walk was whole (`stComplete`, `reflectionWalkStopped`), the field's answer stands; otherwise a ray that hits nothing
  * leaves the scene (`open`, the stage then looking at the screen past it and at the sky). How the ray ended and the triangles it

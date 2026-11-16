@@ -40,7 +40,7 @@ export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
   pixelRatio?: number
   /** The controller that moves the camera from the canvas; `world.controls.kind` changes it later.
    *  `'vehicle'` throws `NO_VEHICLE` here: no vehicle is set before the world exists — set
-   *  `world.controls.vehicle`, then `kind`; `'avatar'` throws `NO_AVATAR`, a avatar being taken by
+   *  `world.controls.vehicle`, then `kind`; `'avatar'` throws `NO_AVATAR`, an avatar being taken by
    *  `world.controls.possess`. @defaultValue "none" */
   controls?: WorldControls
   /** Stops the world's loads when the signal is aborted. */

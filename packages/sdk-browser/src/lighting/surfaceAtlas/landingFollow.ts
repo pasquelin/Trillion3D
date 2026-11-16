@@ -8,7 +8,7 @@ const LONGEST_WAIT = 1800
  * read it (`pageReads.ts`), so the imprints follow a stream of them once it has stopped and the view holds still (`QUIET_IMAGES`), where those images cost nothing anyone sees, or after
  * `LONGEST_WAIT` images of one that does not: one that never quite stops, the common case, would else have them captured image after image, 7.3 ms of an image on long-district once
  * the imprints drew at a pixel of their own. A view that moves has its new pages drawn from what has landed.
- * A imprint holds the coarse levels of its textures from its first capture (`captureGate`, `./frame.ts`), and what it drew from the parents of what it lacked until the stream stops.
+ * An imprint holds the coarse levels of its textures from its first capture (`captureGate`, `./frame.ts`), and what it drew from the parents of what it lacked until the stream stops.
  * Every stop is followed, however many a still view sees: a held image is exact, and what lands is owed to the pages that read it alone, so a
  * follow costs the captures of those pages and no more; a stream that never stops is a defect of the pool that feeds it, never hidden here.
  */

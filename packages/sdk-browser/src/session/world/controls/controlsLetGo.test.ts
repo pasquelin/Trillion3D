@@ -1,4 +1,4 @@
-// A possession asked from a avatar's `onPossessed` or `onUnpossessed` — a `possess`, an `unpossess`,
+// A possession asked from an avatar's `onPossessed` or `onUnpossessed` — a `possess`, an `unpossess`,
 // a `kind` written — waits for the one under way, then runs, the last asked winning. None runs inside another, so a
 // respawn loop ends; and nothing is taken or made once the controls are disposed.
 import test from 'node:test'
@@ -65,7 +65,7 @@ test('a `possess` from the avatar’s `onUnpossessed` comes after the `kind` wri
   controls.dispose()
 })
 
-test('a avatar respawned from `onUnpossessed` is the one in hand: three deaths, three respawns', () => {
+test('an avatar respawned from `onUnpossessed` is the one in hand: three deaths, three respawns', () => {
   const { view, controls, frame } = handWorld()
   const heard: string[] = [],
     scene = linked()
@@ -108,7 +108,7 @@ test('a respawn from every `onUnpossessed` ends each change with one avatar in h
   assert.equal(heard.at(-1), 'P4-', 'the avatar respawned on dispose is never taken')
 })
 
-test('the controls disposed from a avatar’s `onUnpossessed` make nothing more: no listener left on the canvas', () => {
+test('the controls disposed from an avatar’s `onUnpossessed` make nothing more: no listener left on the canvas', () => {
   for (const change of ['unpossess', 'possess', 'kind'] as const) {
     const { controls, frame, surface, made } = handWorld()
     const heard: string[] = []
@@ -144,7 +144,7 @@ test('the controls disposed from a avatar’s `onUnpossessed` make nothing more:
   }
 })
 
-test('a avatar taken sweeps its arm through the physics’ probe of its body', () => {
+test('an avatar taken sweeps its arm through the physics’ probe of its body', () => {
   const probed: Object3D[] = []
   const { controls, frame } = handWorld('orbit', { probe: (node) => (probed.push(node), null) })
   const a = told([], 'A'),
@@ -180,13 +180,13 @@ test('a possession asks the frame that shows what was taken; a kind written asks
   controls.kind = 'orbit'
   assert.equal(made.frames, before, 'a kind written')
   controls.possess(told([], 'A'))
-  assert.equal(made.frames, before + 1, 'a avatar taken')
+  assert.equal(made.frames, before + 1, 'an avatar taken')
   controls.unpossess()
   assert.equal(made.frames, before + 2, 'given back')
   controls.dispose()
 })
 
-test('a refusal is thrown at the call, from a avatar’s callback too: that callback stops, reported, the others told', () => {
+test('a refusal is thrown at the call, from an avatar’s callback too: that callback stops, reported, the others told', () => {
   const { controls, frame, reported } = handWorld()
   const heard: string[] = []
   const c = told(heard, 'C'),
@@ -208,7 +208,7 @@ test('a refusal is thrown at the call, from a avatar’s callback too: that call
   controls.dispose()
 })
 
-test('a avatar’s callback that throws on dispose is reported, and the dispose finishes', () => {
+test('an avatar’s callback that throws on dispose is reported, and the dispose finishes', () => {
   const { controls, frame, surface, reported } = handWorld('character')
   controls.possess({
     body: new Object3D(),
@@ -236,7 +236,7 @@ test('a avatar’s callback that throws on dispose is reported, and the dispose 
   assert.deepEqual(other.reported, [thrown])
 })
 
-test('the controls disposed with a avatar in hand read none: nothing in hand, nothing given back', () => {
+test('the controls disposed with an avatar in hand read none: nothing in hand, nothing given back', () => {
   const { controls, frame } = handWorld()
   controls.vehicle = { drive() {} }
   controls.kind = 'vehicle'

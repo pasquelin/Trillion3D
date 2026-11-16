@@ -8,8 +8,8 @@ import { cross } from '../../../../math/src/vector/vectorTuple.ts'
 /**
  * THE IMPRINTS OF A MESH THAT NO COMPILER BUILT, made from its bounds: a mesh a world cuts at run time has no `meshCards.bin`
  * row, so its box is covered by six imprints, one for each axis-aligned direction (`directionVector`): the box seen along that
- * direction, `IMPRINT_Z_OFFSET` deeper than it, its centre moved by the offset along the direction. A imprint's facing axis is its
- * direction; its second axis is the world axis square to it that is nearest to z (to x for a imprint facing z), and its first
+ * direction, `IMPRINT_Z_OFFSET` deeper than it, its centre moved by the offset along the direction. An imprint's facing axis is its
+ * direction; its second axis is the world axis square to it that is nearest to z (to x for an imprint facing z), and its first
  * is the facing axis crossed with the second, so that the first crossed with the second is the facing axis reversed. The half extents are the box's along the imprint's
  * own axes. A mesh made so is mostly two-sided: a hit on its imprints is accepted though it matches the surface badly
  * (`MeshImprints.mostlyTwoSided`).
@@ -20,7 +20,7 @@ const IMPRINT_Z_OFFSET = 0.05
 
 const by = (f: (axis: number) => number): Vec3 => [f(0), f(1), f(2)]
 
-/** The first and second axes of a imprint facing `z`. */
+/** The first and second axes of an imprint facing `z`. */
 function imprintAxes(z: Vec3): { x: Vec3; y: Vec3 } {
   const faces = Math.abs(z[2]) > Math.abs(z[0]) && Math.abs(z[2]) > Math.abs(z[1])
   // The world axis the second axis is made from, taken square to the facing axis.

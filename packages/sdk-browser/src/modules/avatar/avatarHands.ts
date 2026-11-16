@@ -17,15 +17,15 @@ const UNPLACED: ReadonlySet<string> = new Set<ControlSetting>(['input', 'onLand'
 
 /**
  * THE AVATAR FAMILY'S PART OF `world.controls` (`AvatarHands`), made by the handle once a controller of
- * the character or a avatar is: the character let go while a avatar is in hand, kept standing — paused
- * and deaf to the game's input — and taken again as it stood, disposed once the kind is neither a
- * avatar nor the character (`park`, `resume`, `end`); a avatar let go released — what it held of the
+ * the character or an avatar is: the character let go while an avatar is in hand, kept standing — paused
+ * and deaf to the game's input — and taken again as it stood, disposed once the kind is neither an
+ * avatar nor the character (`park`, `resume`, `end`); an avatar let go released — what it held of the
  * input, its arm's sweep — (`release`); a new camera followed by the character, in hand or let go,
- * and by a avatar in hand (`follow`); the arm worked out again at a write, and whether the write moves
- * the camera of what the player drives (`heard`); what a avatar's controller and the character are
- * handed (`bind`); the halves of the world's loop a avatar steps (`avatarSteps.ts`).
+ * and by an avatar in hand (`follow`); the arm worked out again at a write, and whether the write moves
+ * the camera of what the player drives (`heard`); what an avatar's controller and the character are
+ * handed (`bind`); the halves of the world's loop an avatar steps (`avatarSteps.ts`).
  * The possession is the core's (`session/world/controls/possession.ts`). A world that never plays
- * the character nor a avatar makes none, and steps none of it.
+ * the character nor an avatar makes none, and steps none of it.
  */
 export function createAvatarHands(state: ControlState, deps: HandsDeps): AvatarHands {
   const { physics, guides, report } = deps
@@ -35,7 +35,7 @@ export function createAvatarHands(state: ControlState, deps: HandsDeps): AvatarH
       return hold.parked
     },
     park(leaving) {
-      // The character alone is taken again (`resume`): it stands while a avatar is in hand.
+      // The character alone is taken again (`resume`): it stands while an avatar is in hand.
       const parks = !!leaving?.resume && state.kind === 'avatar'
       if (parks) {
         leaving.pause(true)

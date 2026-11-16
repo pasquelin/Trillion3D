@@ -4,7 +4,7 @@ The compiler gives each mesh a few **imprints** (`meshCards.bin`, [FORMAT.md](..
 along its faces, each looking at the mesh along one of the six axis directions. The cache keeps what
 each imprint sees (albedo, normal, emission, depth) in one **atlas** of 4096 × 4096 texels
 (`surfaceAtlasAtlasSize`), in pages of 128 × 128; a ray hitting a mesh reads the surface colour there.
-A imprint's resolution follows its screen size (power of two, 8 to 512 texels on its longer side). A
+An imprint's resolution follows its screen size (power of two, 8 to 512 texels on its longer side). A
 wanted imprint's coarsest level is locked in the atlas; a finer page is captured when rays ask for it and
 leaves when none read it for 256 images. Code: `packages/sdk-core/src/lighting/surfaceAtlas/`
 (CPU), `packages/sdk-browser/src/lighting/surfaceAtlas/` (GPU).
@@ -115,7 +115,7 @@ Each image of the main view, after the distance fields (`encodeSurfaceAtlas`):
     clouds' shade, air tint) and, for a shadow-casting light, one ray
     through the world field (`gdfTrace`) to the light, started `…GlobalSdfShadowRayBias` (1)
     voxels off the surface and three where it grazes the light, a lamp's ray ending a voxel short.
-  - _Radiosity_. A probe every `…RadiosityProbeSpacing` (4) texels of a imprint, jittered, traces `…HemisphereProbeResolution`² (16) rays from `…DistanceFieldSurfaceBias` (10) cm through
+  - _Radiosity_. A probe every `…RadiosityProbeSpacing` (4) texels of an imprint, jittered, traces `…HemisphereProbeResolution`² (16) rays from `…DistanceFieldSurfaceBias` (10) cm through
     the global field. A hit gets the final light of the imprints there (`scGlobalHit`); a miss gets the
     sky light; no ray exceeds `…MaxRayIntensity` (40) times the exposure. Rays are averaged with their
     four neighbours' (off-plane probes left out) and projected on two spherical-harmonic bands; a texel

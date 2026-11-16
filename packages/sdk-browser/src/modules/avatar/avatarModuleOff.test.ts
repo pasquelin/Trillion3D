@@ -1,4 +1,4 @@
-// The avatar module off holds the character and a avatar as declared: `world.controls` takes the
+// The avatar module off holds the character and an avatar as declared: `world.controls` takes the
 // possession and the arm's settings at the call, tells the avatar it is taken, makes no controller and
 // asks the avatar family nothing — no fetch, no round, nothing waited for —, and a session opened
 // meanwhile opens at once; switched on, the family is fetched and the controller made once it came,
@@ -15,7 +15,7 @@ import { controlsLoop } from '../../session/world/controls/controlsHandle.ts'
 import { worldPartsOf } from '../../session/world/session.ts'
 import type { Avatar } from './engine.ts'
 
-test('off, a avatar is held as declared and nothing of its family is asked, no session waiting for it; on, the family comes and makes its controller', async (t) => {
+test('off, an avatar is held as declared and nothing of its family is asked, no session waiting for it; on, the family comes and makes its controller', async (t) => {
   const gpu = quietPage(t)
   assert.equal(families.avatar.arrived, false)
   // Every ask of the family counted, each going through as it would.

@@ -5,7 +5,7 @@ import { ARGS_WRITER_WGSL } from './contextWgsl.ts'
 import { radiosityCommonWgsl } from './radiosityCommonWgsl.ts'
 
 /**
- * THE RADIOSITY'S TILES: from the indirect update's list of imprint tiles (`contextWgsl.ts`), a thread a imprint tile — dispatched
+ * THE RADIOSITY'S TILES: from the indirect update's list of imprint tiles (`contextWgsl.ts`), a thread an imprint tile — dispatched
  * for the list's capacity, a thread past the list's end leaving — lists the radiosity tiles the probes of the tile make — a probe at a texel that holds a surface, where the spacing is 4 or
  * more, whose jittered texel is looked at; else the imprint tile itself — and `radiosityArgs` writes the dispatches that work them,
  * a thread a ray (`ARGS_TRACES`: the trace, the filter) and a thread a probe (`ARGS_PROBES`: the harmonics). A tile past the

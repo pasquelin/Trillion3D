@@ -618,7 +618,7 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_surface_atlas',
-    "Changes from the next frame how the surface atlas of the meshes' imprints is kept: the atlas that holds their captured surface (its side, a factor on its pages and on the imprints' resolutions), which resolution a imprint is kept at by its size and distance (the texel density, its limits, the least resolution, the scene's detail, the capture margin), when a mesh gets imprints, how many imprints an image captures, adds and removes, the share spent capturing pages again, how long a finer page stays unread, whether imprints copy the capture of one another, and how the rays' feedback requests finer pages (its tile, level bias, least hits and number of pages). A scene whose meshes built no imprints is not touched.",
+    "Changes from the next frame how the surface atlas of the meshes' imprints is kept: the atlas that holds their captured surface (its side, a factor on its pages and on the imprints' resolutions), which resolution an imprint is kept at by its size and distance (the texel density, its limits, the least resolution, the scene's detail, the capture margin), when a mesh gets imprints, how many imprints an image captures, adds and removes, the share spent capturing pages again, how long a finer page stays unread, whether imprints copy the capture of one another, and how the rays' feedback requests finer pages (its tile, level bias, least hits and number of pages). A scene whose meshes built no imprints is not touched.",
     SURFACE_ATLAS_RULES,
   ),
   /* @__PURE__ */ settingTool(

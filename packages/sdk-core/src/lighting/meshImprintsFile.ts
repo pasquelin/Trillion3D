@@ -19,7 +19,7 @@ import {
  * The mesh imprints' file, as the compiler writes it
  * (`packages/asset-compiler-rust/src/card_representation/encode.rs`, `meshCards.bin`): for each
  * compiled mesh that keeps imprints — and each HLOD cell whose actors' layer allowed a distance field —,
- * the box the imprints were fitted in and the imprints themselves, in metres. A imprint is a box looking at
+ * the box the imprints were fitted in and the imprints themselves, in metres. An imprint is a box looking at
  * the mesh along one of the six axis directions: its centre, its half-extents along its own axes,
  * its three axes — unit vectors in the mesh's space, the third facing out of the mesh — and the
  * direction it looks along.
@@ -85,16 +85,16 @@ function vec3(view: DataView, at: number, what: string): Vec3 {
 
 /** The imprint whose record starts at byte `at` of `view`. */
 function readImprint(view: DataView, at: number): MeshImprint {
-  const extent = vec3(view, at + 12, 'a imprint')
+  const extent = vec3(view, at + 12, 'an imprint')
   const direction = view.getUint32(at + 60, true)
-  if (direction >= MESH_CARDS_DIRECTIONS) refuse(`a imprint looking along direction ${direction}`)
-  if (extent.some((half) => half < 0)) refuse('a imprint of negative extent')
+  if (direction >= MESH_CARDS_DIRECTIONS) refuse(`an imprint looking along direction ${direction}`)
+  if (extent.some((half) => half < 0)) refuse('an imprint of negative extent')
   return {
-    origin: vec3(view, at, 'a imprint'),
+    origin: vec3(view, at, 'an imprint'),
     extent,
-    axisX: vec3(view, at + 24, 'a imprint'),
-    axisY: vec3(view, at + 36, 'a imprint'),
-    axisZ: vec3(view, at + 48, 'a imprint'),
+    axisX: vec3(view, at + 24, 'an imprint'),
+    axisY: vec3(view, at + 36, 'an imprint'),
+    axisZ: vec3(view, at + 48, 'an imprint'),
     direction,
   }
 }

@@ -27,16 +27,16 @@ export function createAvatarLife(): AvatarLife {
 
 /**
  * THE AVATAR MODULE'S WORD ON A WORLD'S CONTROLS (`ControlState.avatarsOff`). The stop gives back what
- * the avatar family made in them: a avatar in hand has its input released and its arm's sweep given
- * back (`AvatarHands.release`), the character let go while a avatar is in hand is disposed
+ * the avatar family made in them: an avatar in hand has its input released and its arm's sweep given
+ * back (`AvatarHands.release`), the character let go while an avatar is in hand is disposed
  * (`AvatarHands.end`), that part forgotten, and the controller of the character or the avatar in place
  * disposed — its listeners off the canvas —, the loop holding nothing of it (`fit`); the kind, the
  * avatar in hand — told nothing, still in hand — and every setting kept, the camera where it stood.
- * Meanwhile the controls make no controller of the character nor of a avatar and wait for none
+ * Meanwhile the controls make no controller of the character nor of an avatar and wait for none
  * (`controlsSlot.ts`, `take`), so nothing of the family is fetched. The start makes the controller
  * of the kind in place again (`rebuild`), as if made then — the family's part made again with it,
  * the family fetched and its controller made once it came where it has not —, and asks its first
- * frame; a avatar whose body left the world while the module was off is let go of first, as its step
+ * frame; an avatar whose body left the world while the module was off is let go of first, as its step
  * would have (`lost`): told `onUnpossessed`, the controls back to the kind before, no controller nor
  * sweep made for it. Controls of any other kind are left as they are: a turn neither makes nor
  * disposes them.

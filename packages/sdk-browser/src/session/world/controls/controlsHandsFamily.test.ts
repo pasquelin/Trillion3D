@@ -31,14 +31,14 @@ function orbit() {
   return { controls, surface, asked }
 }
 
-/** A avatar named `name` whose possession and release are written to `heard`. */
+/** An avatar named `name` whose possession and release are written to `heard`. */
 const told = (heard: string[], name: string): Avatar => ({
   body: new Object3D(),
   onPossessed: () => void heard.push(`${name}+`),
   onUnpossessed: () => void heard.push(`${name}-`),
 })
 
-/** The sequence a page runs: a avatar taken, the vehicle controls refused at the call, another avatar
+/** The sequence a page runs: an avatar taken, the vehicle controls refused at the call, another avatar
  *  taken, an arm written; what it heard, what was thrown, what each arm holds. */
 function sequence() {
   const { controls, asked } = orbit()

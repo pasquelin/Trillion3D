@@ -17,10 +17,10 @@ import type { Allocation } from './pageAllocator.ts'
 import { isMapped, newPage, type IndexList, type Page, type SurfaceAtlas } from './state.ts'
 
 /**
- * THE VIRTUAL SURFACE OF A IMPRINT: the pages of its mips in the page table, and which of them hold a
+ * THE VIRTUAL SURFACE OF AN IMPRINT: the pages of its mips in the page table, and which of them hold a
  * pool page of the atlas.
  *
- * A imprint keeps the pages of the mips it is asked for. The COARSEST mip is LOCKED: all its pages are
+ * An imprint keeps the pages of the mips it is asked for. The COARSEST mip is LOCKED: all its pages are
  * mapped when it is made, and stay mapped as long as the imprint is wanted. The finer mips are
  * UNLOCKED, made a page at a time as the rays report they would read it, and leave the atlas
  * oldest-read first when the atlas needs room or when they were not read for long. A page that is not
@@ -162,7 +162,7 @@ export function mapPage(cache: SurfaceAtlas, mip: SurfaceMip, pageIndex: number)
 
 /**
  * Frees the mips of `imprint` from level `from` to level `to`: their pages leave the atlas and the
- * page table. A imprint that gives up its coarsest mip leaves the sharing of its kind.
+ * page table. An imprint that gives up its coarsest mip leaves the sharing of its kind.
  */
 export function freeAtlasSurface(cache: SurfaceAtlas, imprint: Imprint, from: number, to: number) {
   if (!imprintIsAllocated(imprint)) return

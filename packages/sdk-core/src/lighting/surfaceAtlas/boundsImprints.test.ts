@@ -32,7 +32,7 @@ test('each imprint faces its direction on three distinct axes of the object spac
   }
 })
 
-test('a imprint is the box along its axes, five centimetres deeper, its centre moved forward by as much', () => {
+test('an imprint is the box along its axes, five centimetres deeper, its centre moved forward by as much', () => {
   // The centre is (1, 0, -1); the half extents (2, 2, 2).
   const up = imprints.imprints[3]
   assert.deepEqual(

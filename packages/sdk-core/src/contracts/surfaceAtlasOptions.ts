@@ -31,19 +31,19 @@ const ATLAS_RULES = /* @__PURE__ */ (() =>
      *  imprints (1 by default): a smaller one keeps the surface at lower detail in less memory. Takes
      *  a number from 0.5 to 1. @defaultValue 1 */
     surfaceAtlasResolution: number('surfaceAtlasResolution', 1, [0.5, 1]),
-    /** Divides the least resolution a imprint is kept at, from 0.125 to 8 (1 by default): a higher
+    /** Divides the least resolution an imprint is kept at, from 0.125 to 8 (1 by default): a higher
      *  detail keeps smaller imprints, a lower one fewer. Takes a number from 0.125 to 8. @defaultValue
      *  1 */
     surfaceAtlasSceneDetail: number('surfaceAtlasSceneDetail', 1, [0.125, 8]),
-    /** A imprint's resolution along its longer side, before its limits, is this number (100 by
+    /** An imprint's resolution along its longer side, before its limits, is this number (100 by
      *  default) times its larger half side over the eye's distance from it, a metre at least. Takes
      *  a finite number of at least 0. @defaultValue 100 */
     surfaceAtlasImprintTexelDensityScale: nonNegative('surfaceAtlasImprintTexelDensityScale', 100),
-    /** The least resolution, in texels along the longer side, at which a imprint is kept (2 by
-     *  default; resolutions are powers of two, so a imprint is kept when its resolution reaches it).
+    /** The least resolution, in texels along the longer side, at which an imprint is kept (2 by
+     *  default; resolutions are powers of two, so an imprint is kept when its resolution reaches it).
      *  Takes a whole number of at least 0. @defaultValue 2 */
     surfaceAtlasImprintMinResolution: count('surfaceAtlasImprintMinResolution', 2, 0),
-    /** The least resolution an orthographic view keeps a imprint at, in place of
+    /** The least resolution an orthographic view keeps an imprint at, in place of
      *  surfaceAtlasImprintMinResolution, where it is above 0 (1 by default); 0 takes the plain one.
      *  Takes a whole number of at least 0. @defaultValue 1 */
     surfaceAtlasOrthographicImprintMinResolution: count(
@@ -51,11 +51,11 @@ const ATLAS_RULES = /* @__PURE__ */ (() =>
       1,
       0,
     ),
-    /** The greatest resolution, in texels along the longer side, of a imprint, from 1 to 2048 (512 by
+    /** The greatest resolution, in texels along the longer side, of an imprint, from 1 to 2048 (512 by
      *  default); halved for a fast camera and scaled by the atlas's factor. Takes a whole number
      *  from 1 to 2048. @defaultValue 512 */
     surfaceAtlasImprintMaxResolution: integer('surfaceAtlasImprintMaxResolution', 512, [1, 2048]),
-    /** The most texels per unit of a imprint's larger half side its resolution reaches, whatever the
+    /** The most texels per unit of an imprint's larger half side its resolution reaches, whatever the
      *  distance (0.2 by default). Takes a finite number of at least 0. @defaultValue 0.2 */
     surfaceAtlasImprintMaxTexelDensity: nonNegative('surfaceAtlasImprintMaxTexelDensity', 0.2),
     /** From 1 on, every imprint is given this many texels along its longer side, before the greatest
@@ -63,10 +63,10 @@ const ATLAS_RULES = /* @__PURE__ */ (() =>
      *  resolution follows the distance). @defaultValue -1 */
     surfaceAtlasImprintFixedDebugResolution: number('surfaceAtlasImprintFixedDebugResolution', -1, ANY),
     /** Centimetres: the area a mesh's largest face must exceed to get imprints is this squared, a
-     *  fifth of that for an emissive mesh (10 by default); a imprint whose face is under it is left
+     *  fifth of that for an emissive mesh (10 by default); an imprint whose face is under it is left
      *  out too. Takes a finite number of at least 0. @defaultValue 10 */
     surfaceAtlasMeshImprintsMinSize: nonNegative('surfaceAtlasMeshImprintsMinSize', 10),
-    /** Whether a imprint whose face is under that area is left out of its mesh (on by default); off, a
+    /** Whether an imprint whose face is under that area is left out of its mesh (on by default); off, a
      *  mesh keeps all its imprints, 32 at most. @defaultValue true */
     surfaceAtlasMeshImprintsCullFaces: flag('surfaceAtlasMeshImprintsCullFaces', true),
     /** Whether a mesh a world cut at run time, which no compiler gave imprints, gets six axis-aligned
@@ -79,7 +79,7 @@ const ATLAS_RULES = /* @__PURE__ */ (() =>
 /** How the imprints' surface is captured into the atlas, kept and given up. */
 const CAPTURE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Centimetres added to the distance past which a imprint is not kept, the longest of a reflected
+    /** Centimetres added to the distance past which an imprint is not kept, the longest of a reflected
      *  ray and the half side of the world field's outermost clipmap (0 by default).
      *  @defaultValue 0 */
     surfaceAtlasImprintCaptureMargin: number('surfaceAtlasImprintCaptureMargin', 0, ANY),
@@ -140,10 +140,10 @@ const CAPTURE_RULES = /* @__PURE__ */ (() =>
     /** Whether imprints of one mesh with the same materials, facing the same way and of the same
      *  proportions copy the capture of one another (on by default). @defaultValue true */
     surfaceAtlasAllowImprintSharing: flag('surfaceAtlasAllowImprintSharing', true),
-    /** Whether a imprint that lowers its resolution takes its texels from its own finer ones rather
+    /** Whether an imprint that lowers its resolution takes its texels from its own finer ones rather
      *  than capturing again (on by default). @defaultValue true */
     surfaceAtlasAllowImprintDownsampleFromSelf: flag('surfaceAtlasAllowImprintDownsampleFromSelf', true),
-    /** Whether the light a imprint held is carried into its pages when they are captured again or made
+    /** Whether the light an imprint held is carried into its pages when they are captured again or made
      *  anew, which the radiosity's accumulation over images needs (on by default). @defaultValue
      *  true */
     surfaceAtlasResampleLighting: flag('surfaceAtlasResampleLighting', true),
@@ -588,7 +588,7 @@ const RADIOSITY_RULES = /* @__PURE__ */ (() =>
       'surfaceAtlasHardwareRayTracingMinTraceDistanceToSampleSurfaceAtlas',
       10,
     ),
-    /** Centimetres a texel of a imprint may lie from the point a ray hit and still be read for it (10
+    /** Centimetres a texel of an imprint may lie from the point a ray hit and still be read for it (10
      *  by default): more mends triangles that differ from the imprints' surface, and leaks more. Takes
      *  a finite number of at least 0. @defaultValue 10 */
     surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias: nonNegative(
@@ -671,7 +671,7 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  *
  * THE ATLAS. `surfaceAtlasAtlasSize` (4096) is its side in texels, cut into pages of 128 × 128, and
  * `surfaceAtlasResolution` (1, from 0.5) a factor on the pages along a side, held between 1 and 64
- * in all; it scales the imprints' resolutions too. A imprint is kept at a resolution — a power of two from
+ * in all; it scales the imprints' resolutions too. An imprint is kept at a resolution — a power of two from
  * 8 to 2048 texels along its longer side; one of the lower levels is a part of a page — that follows
  * its size on the screen: its larger half side times `surfaceAtlasImprintTexelDensityScale` (100) over
  * the eye's distance from it, a metre at least, held to `surfaceAtlasImprintMaxTexelDensity` (0.2)
@@ -680,7 +680,7 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * longest of a reflected ray (`reflectionMaxTraceDistance`) and the half side of the outermost clipmap of the world field, plus `surfaceAtlasImprintCaptureMargin` (0). An
  * orthographic view takes `surfaceAtlasOrthographicImprintMinResolution` (1) for the least, where it is
  * above 0. `surfaceAtlasSceneDetail` (1, from 0.125 to 8) divides that least resolution: a higher
- * detail keeps smaller imprints. The coarsest level of a imprint is kept in the atlas as long as the imprint is
+ * detail keeps smaller imprints. The coarsest level of an imprint is kept in the atlas as long as the imprint is
  * wanted; the finer pages are kept while the rays read them (the feedback) and leave the atlas
  * `surfaceAtlasNumFramesToKeepUnusedPages` (256) images after the last read. `surfaceAtlasCompress` (1)
  * keeps the atlas's albedo, normal and emission in block-compressed textures (BC7, BC5, BC6H: a
@@ -696,7 +696,7 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * imprints: its six axis-aligned imprints are made from its bounds, hits on them accepted though they match the surface badly
  * (`runtimeMeshImprints`, on), and its distance field is none. Imprints of placements
  * of one mesh, with the same materials, facing the same way and of the same proportions, copy
- * the capture of one another (`surfaceAtlasAllowImprintSharing`, on), and a imprint that lowers its
+ * the capture of one another (`surfaceAtlasAllowImprintSharing`, on), and an imprint that lowers its
  * resolution takes it from its own finer one (`surfaceAtlasAllowImprintDownsampleFromSelf`, on).
  *
  * THE UPDATE. Each image captures at most `surfaceAtlasImprintCapturesPerFrame` (300) imprints, the
@@ -714,7 +714,7 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * The pages are drawn at an error of one of their own pixels, or the view's pixel error where it is under one, divided by
  * `surfaceAtlasCaptureLodScaleFactor` (1): above 1, finer clusters; under 1, coarser. A view's pixel error above one, a budget of
  * the screen's pixels, does not coarsen them.
- * `surfaceAtlasResampleLighting` (on) carries the light a imprint held into its pages when they are captured
+ * `surfaceAtlasResampleLighting` (on) carries the light an imprint held into its pages when they are captured
  * again or made anew, which the radiosity's accumulation over images needs, and `surfaceAtlasDilationMode` (0) widens the captured data of a page by a texel: 0 never, 1 for
  * the imprints made from the bounds of a skinned mesh a quarter of whose triangles at least are two-sided (the scene has none, so 1 widens no page), 2 for all. `surfaceAtlasFastCameraMode` (off), for a camera that moves
  * fast, lowers the density to a fifth, halves the greatest resolution and doubles the captures.
@@ -802,7 +802,7 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * jitters, else the jitter is held). A texel's final light is its albedo over π times the direct and indirect
  * light, plus its emission.
  *
- * THE FEEDBACK. A ray that hits a imprint reads its finest page that is in the atlas; with
+ * THE FEEDBACK. A ray that hits an imprint reads its finest page that is in the atlas; with
  * `surfaceAtlasFeedback` (on) it also tells which finer page it would have read: one report in each
  * tile of `surfaceAtlasFeedbackTileSize` (16) pixels a side, for the level the ray's cone would fill.
  * A page is requested when more than

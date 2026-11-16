@@ -70,7 +70,7 @@ const DOWNSAMPLE_RANGE = [4, 64] as const
 /** The least and the most the occluders in front of a horizon weigh by (`viewProbeOcclusionForegroundPower`). */
 const FOREGROUND_POWER_RANGE = [0.1, 10] as const
 
-/** The ways the indirect light of the opaque surfaces is gathered (`finalGatherMethod`): by view probes, the default, by an diffuse grid — the world's probes placed round the pixels, their irradiance
+/** The ways the indirect light of the opaque surfaces is gathered (`finalGatherMethod`): by view probes, the default, by a diffuse grid — the world's probes placed round the pixels, their irradiance
  *  and occlusion precomputed, interpolated to the pixels —, or by reservoirs: one ray a tile of pixels, its hit kept in a reservoir that is resampled in time and in space, then upsampled to the pixels. */
 const FINAL_GATHER_METHODS = ['viewProbes', 'diffuseGrid', 'reservoirs'] as const
 

@@ -13,7 +13,7 @@ export const avatarRound = () => (families.avatar.get(), families.avatar.settled
 
 /** Whether the body of the avatar in hand left the world it was seen in (`ControlState.seen`): taken out
  *  of the scene. Read by the avatar's step (`avatarSteps.ts`) and by the module's start (`life/life.ts`),
- *  which lets go of a avatar whose body left while it was off. */
+ *  which lets go of an avatar whose body left while it was off. */
 export function leftWorld(state: ControlState) {
   const body = state.avatar?.body
   if (!body) return false

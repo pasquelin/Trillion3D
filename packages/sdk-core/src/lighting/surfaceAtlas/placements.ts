@@ -185,7 +185,7 @@ function setChannels(cache: SurfaceAtlas, placement: Placement, mask: number) {
  * Tells the cache that the placement `id` — a small whole number, the placement's rank in the table
  * that takes it to its mesh imprints — is a mesh at a matrix. A placement the cache follows already
  * with the same mesh and properties is moved; another is made anew. A placement whose largest face is
- * too small for a imprint is not followed at all. Whether the cache follows it.
+ * too small for an imprint is not followed at all. Whether the cache follows it.
  */
 export function setPlacement(cache: SurfaceAtlas, id: number, source: PlacementSource) {
   const emissive = source.emissive ?? false

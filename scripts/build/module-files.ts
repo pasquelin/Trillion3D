@@ -157,7 +157,7 @@ export const MODULE_FILES = {
   instruments: { families: ['debugViews'], workers: [], resources: [] },
   // An export of a world's scene whose module is off is refused before its writer is fetched.
   gltfExport: { families: ['gltfExport'], workers: [], resources: [] },
-  // A world whose avatar module is off asks it not: its controls of the character or a avatar make no
+  // A world whose avatar module is off asks it not: its controls of the character or an avatar make no
   // controller and wait for none, and a session opening loads it with no scene.
   avatar: { families: ['avatar'], workers: [], resources: [] },
   // A world whose partition module is off refuses `world.partition()` before its family is asked;

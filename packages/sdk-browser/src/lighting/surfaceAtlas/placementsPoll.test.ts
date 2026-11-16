@@ -52,7 +52,7 @@ test('a surface written in place tells its placement what it wears now: glass ma
   const placements = placementsOf([])
   const glass = { version: 0, transparent: true, emissive: [0, 0, 0] }
   const lamp = { version: 0, transparent: false, emissive: [0, 0, 0] }
-  // A box of 8 centimetres: under the least face a imprint takes (`surfaceAtlasMeshImprintsMinSize`), over an emissive one's.
+  // A box of 8 centimetres: under the least face an imprint takes (`surfaceAtlasMeshImprintsMinSize`), over an emissive one's.
   const small = Float64Array.of(-0.04, -0.04, -0.04, 0.04, 0.04, 0.04)
   const roots: ImprintRoot[] = [
     { ...root(0, true), worn: { surface: glass } },

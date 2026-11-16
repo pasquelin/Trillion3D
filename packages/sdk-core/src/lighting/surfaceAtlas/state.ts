@@ -20,7 +20,7 @@ import { createSpanArray, type SpanArray } from './spanArray.ts'
  * so that a read of a finer level never finds nothing as long as the coarsest level is in the atlas.
  */
 
-/** One virtual page of a imprint's mip. */
+/** One virtual page of an imprint's mip. */
 export interface Page {
   /** The imprint it belongs to, and its level. */
   imprint: number
@@ -85,7 +85,7 @@ export const isMapped = (page: Page) => page.physX >= 0 && page.physY >= 0
 /** Whether the page takes a part of a pool page. */
 export const isSubAllocation = (page: Page) => page.subWidth >= 0 || page.subHeight >= 0
 
-/** A request for a imprint's pages: the whole of its coarsest mip, kept locked, or one page of a finer
+/** A request for an imprint's pages: the whole of its coarsest mip, kept locked, or one page of a finer
  *  mip. */
 export interface SurfaceRequest {
   readonly imprint: number
@@ -203,7 +203,7 @@ export interface SurfaceAtlas {
    *  and captured again it would give the same texels. */
   surfacesChangedAt: number
   readonly sharing: ImprintSharing
-  /** Whether imprints copy one another, and whether a imprint that lowers its level takes it from its own
+  /** Whether imprints copy one another, and whether an imprint that lowers its level takes it from its own
    *  finer one, as of the last image. */
   allowImprintSharing: boolean
   allowDownsampleFromSelf: boolean

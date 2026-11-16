@@ -86,7 +86,7 @@ function isClosed(mesh: readonly Vec3[][]) {
 }
 
 /** The distance `t` ≥ 0 along the ray `o + t·d` to the triangle at `v[at..at + 9]`, either side, Infinity when it misses: Möller–Trumbore, the
- *  triangle's edges taken `slack` wide in barycentric units (the ray of a imprint's texel may run along a diagonal of a face). */
+ *  triangle's edges taken `slack` wide in barycentric units (the ray of an imprint's texel may run along a diagonal of a face). */
 export function rayCrossing(
   o: ArrayLike<number>,
   d: ArrayLike<number>,

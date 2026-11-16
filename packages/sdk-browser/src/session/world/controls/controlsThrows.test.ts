@@ -1,4 +1,4 @@
-// A page's callback that `world.controls` calls and that throws — a avatar's `drive`, a vehicle's, the
+// A page's callback that `world.controls` calls and that throws — an avatar's `drive`, a vehicle's, the
 // character's `onLand` —: reported (`diagnostic.error` in a world, `controlsReport.test.ts`), the
 // step, the release or the dispose that called it going on.
 import test from 'node:test'
@@ -34,7 +34,7 @@ function landing() {
   }
 }
 
-test('what a avatar’s `drive` throws is reported: its release on dispose, on a body lost, goes on', () => {
+test('what an avatar’s `drive` throws is reported: its release on dispose, on a body lost, goes on', () => {
   const { controls, frame, surface, reported } = handWorld()
   const thrown = new Error('the drone is torn down')
   let gone = false

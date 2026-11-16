@@ -14,7 +14,7 @@ import { PAGE_LIGHTING } from './layout.ts'
 /**
  * WHAT THE RADIOSITY'S KERNELS SHARE: how its work is cut, the probes, the rays, the texels the probes lie at.
  *
- * THE PROBES. A probe lies every `spacing` texels of a imprint, a texel of the page it falls in, jittered inside its cell
+ * THE PROBES. A probe lies every `spacing` texels of an imprint, a texel of the page it falls in, jittered inside its cell
  * by the page's image of the pattern (`probeJitter`: a Hammersley point of the pattern's `maxFrames`, scrambled by two
  * fixed words, times the spacing, or the fixed index where one is set); each traces `hemisphere` × `hemisphere` rays over
  * its texel's hemisphere (`radiosityRay`: the cell of the ray jittered by the probe's blue noise at its page's image or the
@@ -82,7 +82,7 @@ fn radTexel(page:u32,coord:vec2u)->RadTexel{
 }
 /** The size, in probes, of the imprint of \`page\`'s mip. */
 fn imprintSizeInProbes(page:u32)->vec2u{return vec2u(scPageW(page,PAGE_MIP_TILES_X),scPageW(page,PAGE_MIP_TILES_Y))*imprintTileProbes();}
-/** The texel the probe \`probe\` of the imprint of \`page\`'s mip, a imprint \`sizeInProbes\` probes across, lies at, in the page of the mip
+/** The texel the probe \`probe\` of the imprint of \`page\`'s mip, an imprint \`sizeInProbes\` probes across, lies at, in the page of the mip
  *  that holds it: none (\`inside\` down) where that page holds no lit probe. */
 fn imprintProbeTexel(page:u32,sizeInProbes:vec2u,probe:vec2u)->RadTexel{
  let coordInImprint=probe*lp.spacing;

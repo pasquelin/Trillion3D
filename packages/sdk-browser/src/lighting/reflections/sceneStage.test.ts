@@ -64,7 +64,7 @@ test('a surface no imprint of the cache gives any light of is a hit at the march
   assert.ok(Math.abs(dark.answer.distance - 0.5) < 1e-6, `${dark.answer.distance}`)
   // Metres: the hit 0.5 m along +x, the face the field gave it.
   assert.deepEqual(walk.uncarded, [{ at: [0.5, 0, 0], face: [0, 1, 0] }])
-  assert.deepEqual(sceneStage({ hit: 0.5 })(origin, ahead).answer.color, [1, 0.5, 0.25], 'a imprint’s')
+  assert.deepEqual(sceneStage({ hit: 0.5 })(origin, ahead).answer.color, [1, 0.5, 0.25], 'an imprint’s')
 })
 
 test('a surface no imprint lights shows the lit image where it holds the point, the screen traced, else the sky light’s diffuse light at its face by the average albedo; none without a sky light (kills: reflectionUncarded black, the lit image read with the screen off, the albedo left out)', () => {
@@ -82,7 +82,7 @@ test('a surface no imprint lights shows the lit image where it holds the point, 
         skyLit: () => sky,
         // The sky light's diffuse light at the face: what a white surface reflects of it.
         skyLightDiffuse: () => [0.4, 0.8, 1.2],
-        // What a imprint's light is seen as (fogged, with the leaking, its own proof `rayFog.test.ts`'s): here the light, or the lit image where it wins.
+        // What an imprint's light is seen as (fogged, with the leaking, its own proof `rayFog.test.ts`'s): here the light, or the lit image where it wins.
         reflectionSeenFrom: (light: Vec3, held: number[], screened: boolean) =>
           screened ? held.slice(0, 3) : light,
       },
@@ -100,7 +100,7 @@ test('what the screen met stays what the screen shows where the field does not h
   const at = (options: Parameters<typeof sceneStage>[0]) =>
     sceneStage({ met: true, litHolds, ...options })(origin, ahead, [0, 0], 10)
   const shown = [0.2, 0.4, 0.6]
-  // The field holds it, within two voxels of where the screen met it, and a imprint lights it: the scene's answer.
+  // The field holds it, within two voxels of where the screen met it, and an imprint lights it: the scene's answer.
   const vouched = at({ hit: 10.2 })
   assert.deepEqual(vouched.answer.color, [1, 0.5, 0.25])
   assert.equal(vouched.open, false)

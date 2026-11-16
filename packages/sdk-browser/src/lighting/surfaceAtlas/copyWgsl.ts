@@ -53,7 +53,7 @@ import { CAPTURE_PARAMS, INVALID_DEPTH_WORD, PAGE_FLAGS, TABLE_AT, TILE } from '
  *   tile the mean of the radiosity's accumulation over its texels and the tile's factors of the direct light's shadows —
  *   the bits of the lights the tile saw uniformly, kept only where every texel of the tile keeps them (the words
  *   ANDed over its texels, a texel that holds no sample giving none) — into the capture atlas's factor atlas; nothing
- *   for a imprint that held no page.
+ *   for an imprint that held no page.
  *
  * Then, after the raster and the shading:
  *

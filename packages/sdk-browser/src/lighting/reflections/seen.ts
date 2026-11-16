@@ -20,7 +20,7 @@ var<private> reflectionScreenMet:bool;
 /** Whether the scene trace is asked first for the surface at \`at\`, the screen point \`H\`, which the ray from \`P\` of cone angle \`cone\` met: the fields may hold it and it
  *  lies within their outermost box, so that the reflection does not follow what the camera sees (\`ReflectionView.fieldReach\`), and the field draws what the ray's lobe
  *  shows there: its voxel — the half voxel of the clipmap that holds a point that far from the eye at most (\`fieldVoxel\`, \`fieldSlope\`) — no wider than the
- *  footprint of the ray at the point (\`reflectionHitSpread\` of its cone over its length, the radius a imprint is read over). A mirror's lobe, which the field would
+ *  footprint of the ray at the point (\`reflectionHitSpread\` of its cone over its length, the radius an imprint is read over). A mirror's lobe, which the field would
  *  draw coarser than the pixel shows it, keeps the screen's answer: the surface the screen shows, flipped, in place, lit. Anything else stays the screen's: what no
  *  field stands for, what lies past them. With no field marched (the triangles answer) the bound is none. */
 fn reflectionSceneAnswers(P:vec3f,at:vec3f,H:vec2f,cone:f32)->bool{

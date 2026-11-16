@@ -112,7 +112,7 @@ export const COLLISION_PROFILES = {
     objectType: 'worldDynamic',
     responses: { avatar: 'overlap', vehicle: 'overlap', camera: 'ignore' },
   },
-  /** A avatar body, in the simulation and the queries, that ignores visibility traces. */
+  /** An avatar body, in the simulation and the queries, that ignores visibility traces. */
   Avatar: { enabled: 'queryAndPhysics', objectType: 'avatar', responses: { visibility: 'ignore' } },
   /** A query-only avatar body that ignores the engine channels but blocks the static world. */
   Spectator: {

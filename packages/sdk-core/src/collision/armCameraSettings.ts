@@ -3,7 +3,7 @@ import type { Object3D } from '../world/object/object3d.ts'
 
 /**
  * The arm hangs from a pivot — the character's eye,
- * a avatar's body, a node (`armParent`) — moved by `armPivot` in that frame and by `armTargetOffset` in
+ * an avatar's body, a node (`armParent`) — moved by `armPivot` in that frame and by `armTargetOffset` in
  * the world: that is its origin. It turns as the look or as its parent, axis by axis (`armFollowsLook`, `armInherit…`), its
  * rotation lagging by `armRotationLagSpeed`; its origin lags by `armLagSpeed`, at most
  * `armLagMaxDistance` behind, in sub-steps of `armLagMaxTimeStep`. The camera stands `armLength`
@@ -31,7 +31,7 @@ export interface ArmReach {
    *  @defaultValue [0, 0, 0] @unit metres */
   armTargetOffset: readonly [number, number, number]
   /** Where the arm hangs, a point in its parent's frame, metres:
-   *  `null` (the default) is the character's eye — lowered with a crouched body — or a avatar's
+   *  `null` (the default) is the character's eye — lowered with a crouched body — or an avatar's
    *  body's origin; for a character, the frame is its feet turned by its yaw alone, so a point
    *  before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.
    *  @defaultValue null @unit metres */
@@ -51,7 +51,7 @@ export interface ArmTurn {
    * @defaultValue null @unit radians */
   armPitch: number | null
   /** Whether the arm turns as the player's look rather than as its parent;
-   * true for the character, false for a avatar by default.
+   * true for the character, false for an avatar by default.
    *  @defaultValue false */
   armFollowsLook: boolean
   /** Whether the arm takes its pitch from the look or its parent; false holds it level, or at

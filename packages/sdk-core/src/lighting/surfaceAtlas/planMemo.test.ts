@@ -1,6 +1,6 @@
 // The law's memo (`planMemo.ts`): an image that leaves unasked the mesh imprints whose answers cannot have changed
 // serves the very requests, takes out the very imprints and counts the very texels as an image that asks the law
-// about every imprint; and a imprint's slack is a span over which the law says one level.
+// about every imprint; and an imprint's slack is a span over which the law says one level.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SURFACE_ATLAS_RULES } from '../../contracts/surfaceAtlasOptions.ts'
@@ -171,7 +171,7 @@ test('a placement whose axes stand a hair off a right angle asks the law again o
   assert.ok(beyond > 20, `${beyond} steps past the slack in its space`)
 })
 
-test("a imprint's slack is a span over which the law says one level", () => {
+test("an imprint's slack is a span over which the law says one level", () => {
   const random = lcgRandom(11)
   for (let k = 0; k < 2000; k++) {
     const limits = imprintLimits(

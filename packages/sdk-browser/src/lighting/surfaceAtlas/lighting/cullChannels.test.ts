@@ -1,4 +1,4 @@
-// The light groups in the cull of the lights of a tile: a light is dropped for a imprint that shares none with it, before any test of its reach.
+// The light groups in the cull of the lights of a tile: a light is dropped for an imprint that shares none with it, before any test of its reach.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
@@ -23,18 +23,18 @@ function channelled(kind: SceneLight['kind'], mask: number) {
   return { index, r, reached }
 }
 
-test('a light is rejected for a imprint whose object shares no light group with it, before any test of its reach', () => {
+test('a light is rejected for an imprint whose object shares no light group with it, before any test of its reach', () => {
   const { tileLightWeight } = cull(atmosphere(-1, false))
   for (const kind of ['point', 'spot', 'rect', 'directional'] as const) {
     const onZero = channelled(kind, 1)
     assert.ok(
       tileLightWeight(onZero.index, onZero.r, tileBox(onZero.reached, 1e-3, 1)) >= 0,
-      `${kind}: a imprint on channel 0 keeps a light on channel 0`,
+      `${kind}: an imprint on channel 0 keeps a light on channel 0`,
     )
     assert.equal(
       tileLightWeight(onZero.index, onZero.r, tileBox(onZero.reached, 1e-3, 2)),
       -1,
-      `${kind}: a imprint on channel 1 drops a light on channel 0`,
+      `${kind}: an imprint on channel 1 drops a light on channel 0`,
     )
   }
   const none = channelled('point', 0)
@@ -43,12 +43,12 @@ test('a light is rejected for a imprint whose object shares no light group with 
   assert.equal(tileLightWeight(lit.index, lit.r, tileBox(lit.reached, 1e-3, 0)), -1)
 })
 
-test('a light is kept for a imprint whose object shares one of its light groups, however many the imprint is in', () => {
+test('a light is kept for an imprint whose object shares one of its light groups, however many the imprint is in', () => {
   const { tileLightWeight } = cull(atmosphere(-1, false))
   for (const kind of ['point', 'spot', 'rect', 'directional'] as const) {
     const onOne = channelled(kind, 2)
     const both = tileLightWeight(onOne.index, onOne.r, tileBox(onOne.reached, 1e-3, 1 | 2))
-    assert.ok(both >= 0, `${kind}: a imprint on channels 0 and 1 keeps a light on channel 1`)
+    assert.ok(both >= 0, `${kind}: an imprint on channels 0 and 1 keeps a light on channel 1`)
     assert.equal(
       both,
       tileLightWeight(onOne.index, onOne.r, tileBox(onOne.reached, 1e-3, 2)),

@@ -15,7 +15,7 @@ import type { Avatar, AvatarInput } from './avatar.ts'
 const JUMP = 'Space',
   CROUCH = 'KeyC'
 
-/** Every key a avatar may be driven by: the pedals' and the wheel's (`vehicleControls.ts`'s), the
+/** Every key an avatar may be driven by: the pedals' and the wheel's (`vehicleControls.ts`'s), the
  *  move's. */
 const AVATAR_KEYS = [STRAFE_ARROW_KEYS, ADVANCE_ARROW_KEYS, [JUMP], [CROUCH]]
 
@@ -33,7 +33,7 @@ function readPedals(input: VehicleInput, keys: Set<string>) {
 }
 
 /**
- * How the player's input reaches a avatar (`Avatar`): the keys each time they change, the game's input
+ * How the player's input reaches an avatar (`Avatar`): the keys each time they change, the game's input
  * (`world.controls.input`) each step it is set, and a release when the avatar is let go; what the
  * avatar's `drive` throws is reported (`Report`), the step or the release going on. One route a
  * kind of driver: a vehicle's pedals, a page's move; a lot to come adds its own (an aircraft's stick,
@@ -147,7 +147,7 @@ function driveRoute(avatar: Avatar & Required<Pick<Avatar, 'drive'>>, report: Re
   }
 }
 
-/** The route of a avatar that hears nothing: a body the camera follows alone. */
+/** The route of an avatar that hears nothing: a body the camera follows alone. */
 const DEAF: AvatarRoute = { keys() {}, step() {}, release() {} }
 
 /** The route of `avatar`'s input: its vehicle's, its own driver's, or none; what its `drive` throws
@@ -158,7 +158,7 @@ export function avatarRoute(avatar: Avatar, report: Report): AvatarRoute {
   return DEAF
 }
 
-/** The keys a avatar is driven by, by `KeyboardEvent.code`: each change handed to `route()` — `null`
+/** The keys an avatar is driven by, by `KeyboardEvent.code`: each change handed to `route()` — `null`
  *  while the game's input stands in their place — and a frame asked, the step that reads them. */
 export function trackAvatarKeys(
   surface: HTMLElement,

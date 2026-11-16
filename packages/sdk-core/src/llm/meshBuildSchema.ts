@@ -139,11 +139,11 @@ const DISTANCE_FIELD_AND_IMPRINT_SETTINGS = /* @__PURE__ */ (() =>
     ),
     meshCardMinDensity: ruleSchema(
       rules.meshCardMinDensity,
-      `How much of its box's face the surfaces a imprint covers must fill for the imprint to be kept, from 0 to 1; changing it rebuilds every mesh's imprints (default ${rules.meshCardMinDensity.default}).`,
+      `How much of its box's face the surfaces an imprint covers must fill for the imprint to be kept, from 0 to 1; changing it rebuilds every mesh's imprints (default ${rules.meshCardMinDensity.default}).`,
     ),
     meshCardNormalThreshold: ruleSchema(
       rules.meshCardNormalThreshold,
-      `How squarely a surface must face a imprint's direction to be covered by it, the cosine of the angle between them, from 0 to 1; changing it rebuilds every mesh's imprints (default ${rules.meshCardNormalThreshold.default}).`,
+      `How squarely a surface must face an imprint's direction to be covered by it, the cosine of the angle between them, from 0 to 1; changing it rebuilds every mesh's imprints (default ${rules.meshCardNormalThreshold.default}).`,
     ),
   }) satisfies Partial<Record<keyof MeshBuildSettingsWire, JsonSchemaProperty>>)()
 

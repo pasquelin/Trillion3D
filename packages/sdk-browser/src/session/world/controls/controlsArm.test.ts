@@ -1,4 +1,4 @@
-// The character seen from outside: the camera on a arm camera behind its eye (`armLength`…).
+// The character seen from outside: the camera on an arm camera behind its eye (`armLength`…).
 import './avatarFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'

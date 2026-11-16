@@ -56,7 +56,7 @@ import { TABLE_AT, NO_MESH_IMPRINTS, TILE } from './layout.ts'
  * the more a traced geometry differs from the mesh, the more it needs; a mesh mostly two-sided gets
  * fifty centimetres more, where its hits are not to be trusted. `radius` is the footprint of the
  * ray's cone, which picks the level of a page read for the feedback; `hiRes` reads the finest pages
- * of a imprint that are in the atlas, else the coarsest, always there.
+ * of an imprint that are in the atlas, else the coarsest, always there.
  *
  * Bindings, consecutive from `first` in `group`: the tables (`surfaceTables`, read-only words: the
  * header, the mesh imprints, the imprints, the page table, the pages, the placements — `layout.ts`) and the
@@ -192,7 +192,7 @@ export const SURFACE_TABLE_WORDS_WGSL = wgslBlock(
 fn scF(i:u32)->f32{return bitcast<f32>(surfaceTables[i]);}`,
 )
 
-/** The records: a imprint, a mesh imprints, and what takes a vector from the space of the mesh imprints to a
+/** The records: an imprint, a mesh imprints, and what takes a vector from the space of the mesh imprints to an
  *  imprint's. */
 const RECORD_READS = `
 fn scAtlasSide()->f32{return f32(surfaceTables[SC_AT_ATLAS_SIDE]);}
@@ -364,7 +364,7 @@ export const surfaceAtlasRecordsWgsl = (
     `${CONSTANTS}\n${recordTables(group, first, access)}${RECORD_READS}${RECORD_DECODES}`,
   )
 
-/** The sample of a imprint at a point of its face (`scComputeSample`) and the accumulator the imprints' samples
+/** The sample of an imprint at a point of its face (`scComputeSample`) and the accumulator the imprints' samples
  *  add into. */
 const sampleReads = (feedback: boolean, material: boolean) => `
 struct ScSample{imprint:u32,page:u32,uv:vec2f,weights:vec4f,valid:bool,feedback:vec2u}
@@ -444,7 +444,7 @@ fn scVisualAge(last:u32,span:f32)->vec3f{
 }
 `
 
-/** The value the layer of the scene view's mode `mode` gives for a imprint, as an expression over the imprint, its index, the sample `s`, the texel base `b`, the weights `w` and `invPre`. */
+/** The value the layer of the scene view's mode `mode` gives for an imprint, as an expression over the imprint, its index, the sample `s`, the texel base `b`, the weights `w` and `invPre`. */
 function visualValueOf(mode: number, light: LightAtlasFormat, feedback: boolean) {
   const V = VISUALIZE_MODE
   const words = lightWordsOf(light)
@@ -515,7 +515,7 @@ fn scTileFactorsColour(uv:vec2f)->vec3f{
   return ''
 }
 
-/** The function `scVisualImprint`: the layer of the scene view's mode `mode` a imprint gives in place of its final light (a light times `invPre`, or a debug colour). */
+/** The function `scVisualImprint`: the layer of the scene view's mode `mode` an imprint gives in place of its final light (a light times `invPre`, or a debug colour). */
 const visualImprintText = (mode: number, light: LightAtlasFormat, feedback: boolean) =>
   `${visualHelpersOf(mode)}fn scVisualImprint(imprint:ScImprint,index:u32,s:ScSample,b:vec2i,w:vec4f,invPre:f32)->vec3f{
  return ${visualValueOf(mode, light, feedback)};

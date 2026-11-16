@@ -26,7 +26,7 @@ export const noVehicle = () =>
 /**
  * What the steered controllers of `world.controls` act on, kept by the handle across every
  * controller `kind` makes: the world's physics, the character's body, the vehicle the vehicle
- * controls drive — a avatar's own, and the world's guides an arm draws its markers with, are the
+ * controls drive — an avatar's own, and the world's guides an arm draws its markers with, are the
  * avatar family's (`AvatarHands.bind`). `bind` hands them to the controller in place, where it has
  * them; `changed` runs after a write, for the handle to bind and redraw; `driving()` says whether the
  * `'vehicle'` controls are in place, so the vehicle cannot be taken from under them. The vehicle

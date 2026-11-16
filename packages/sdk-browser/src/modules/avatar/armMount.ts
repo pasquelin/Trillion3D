@@ -7,7 +7,7 @@ import type { ArmMount, ArmPose } from './armCamera.ts'
 /** The turn buffers of one `ArmTurn`. */
 const turnBuffers = () => ({ rotator: new Float64Array(3), quaternion: new Float64Array(4) })
 
-/** What a controller on a arm camera writes in place each frame: where the arm hangs (`mount`), the
+/** What a controller on an arm camera writes in place each frame: where the arm hangs (`mount`), the
  *  camera it places (`armPose`), a node's world pose read on the way (`node`), and the `armParent`
  *  last seen in a world (`seen`, `hangingFrom`). */
 export function createArmBuffers() {
@@ -36,7 +36,7 @@ export function hangingFrom(buffers: ReturnType<typeof createArmBuffers>, parent
 
 /**
  * The arm hung from `node`, where the frame draws it: its parent turn is the node's world turn — its
- * rotator too where `turns` asks it (`ArmPlan.readsParent`, a avatar taken) —, its pivot the node's
+ * rotator too where `turns` asks it (`ArmPlan.readsParent`, an avatar taken) —, its pivot the node's
  * world origin moved by `pivot` — a point in the node's frame, scaled as the node is — or the origin
  * itself with none.
  */

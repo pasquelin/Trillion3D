@@ -1,4 +1,4 @@
-// `world.controls.possess`: a avatar taken in hand, its input routed, its camera on its own arm camera;
+// `world.controls.possess`: an avatar taken in hand, its input routed, its camera on its own arm camera;
 // one at a time; `unpossess` giving the controls back, a character let go standing where it was.
 import './avatarFamily.fixture.ts'
 import test from 'node:test'
@@ -150,7 +150,7 @@ test('a character let go keeps standing where it was, and is taken again there',
   controls.dispose()
 })
 
-test('the world’s loop advances a avatar ahead of the frame and places its camera after the body moved', () => {
+test('the world’s loop advances an avatar ahead of the frame and places its camera after the body moved', () => {
   const { camera, controls, body } = world()
   controls.possess({ body, arm: { armLength: 1 } })
   const loop = controlsLoop(controls)
@@ -166,7 +166,7 @@ test('a controller with no arm is stepped whole by the world’s loop, and nothi
   const loop = controlsLoop(controls)
   assert.equal(loop.place, undefined, 'the orbit: one step, as ever')
   controls.possess({ body })
-  assert.equal(typeof loop.place, 'function', 'a avatar: advanced, then placed')
+  assert.equal(typeof loop.place, 'function', 'an avatar: advanced, then placed')
   controls.unpossess()
   assert.equal(loop.place, undefined)
   controls.dispose()
@@ -182,7 +182,7 @@ test('the physics streams around the avatar in hand, else the camera', () => {
   assert.equal(loop.eyes?.(eyes), true)
   assert.deepEqual(round(eyes), round([controls.feet.x, controls.feet.y + 1.52, controls.feet.z]))
   const character = Array.from(eyes)
-  // A avatar taken: the character's eyes held until its first advance, then its body's.
+  // An avatar taken: the character's eyes held until its first advance, then its body's.
   controls.possess({ body })
   assert.equal(loop.eyes?.(eyes), true)
   assert.deepEqual(Array.from(eyes), character, 'held, as the camera stands until its first step')
@@ -190,13 +190,13 @@ test('the physics streams around the avatar in hand, else the camera', () => {
   body.position.set(4, 0, -10)
   live(1 / 60)
   assert.equal(loop.eyes?.(eyes), true)
-  assert.deepEqual(Array.from(eyes), [4, 0, -10], 'a avatar’s body where the frame placed it')
+  assert.deepEqual(Array.from(eyes), [4, 0, -10], 'an avatar’s body where the frame placed it')
   controls.kind = 'orbit'
   assert.equal(loop.eyes, undefined, 'the orbit’s camera is the view target')
   controls.dispose()
 })
 
-test('a avatar’s arm that holds its parent’s roll reads the body’s turn: the camera behind it, upright', () => {
+test('an avatar’s arm that holds its parent’s roll reads the body’s turn: the camera behind it, upright', () => {
   const { camera, controls, body, live } = world()
   controls.possess({ body, arm: { armLength: 2, armCollision: false, armInheritRoll: false } })
   live(1 / 60)
@@ -208,7 +208,7 @@ test('a avatar’s arm that holds its parent’s roll reads the body’s turn: t
   controls.dispose()
 })
 
-test('a avatar’s arm that follows the look and holds its pitch reads the look’s turn: level, behind it', () => {
+test('an avatar’s arm that follows the look and holds its pitch reads the look’s turn: level, behind it', () => {
   const { camera, surface, controls, body, live } = world()
   body.rotation.set(0, Math.PI / 2, 0)
   controls.lookSpeed = Math.PI / 400
@@ -221,7 +221,7 @@ test('a avatar’s arm that follows the look and holds its pitch reads the look�
   controls.dispose()
 })
 
-test('an arm setting written while a avatar is in hand is its arm’s at once: a rotation lag turned on lags', () => {
+test('an arm setting written while an avatar is in hand is its arm’s at once: a rotation lag turned on lags', () => {
   const { camera, controls, body, live } = world()
   const avatar = { body, arm: { armLength: 2, armCollision: false } }
   controls.possess(avatar)
@@ -239,7 +239,7 @@ test('an arm setting written while a avatar is in hand is its arm’s at once: a
   controls.dispose()
 })
 
-test('`possess` refuses what is not a avatar, and `kind = "avatar"` with none in hand', () => {
+test('`possess` refuses what is not an avatar, and `kind = "avatar"` with none in hand', () => {
   const { controls } = world()
   assert.throws(() => controls.possess({} as Avatar), { code: 'INVALID_AVATAR' })
   assert.throws(() => controls.possess(null as unknown as Avatar), { code: 'INVALID_AVATAR' })
@@ -254,7 +254,7 @@ test('`possess` refuses what is not a avatar, and `kind = "avatar"` with none in
   controls.dispose()
 })
 
-test('a avatar’s body is walked once a frame — its eyes read where the arm’s mount left it —, and by the eyes where the arm hangs elsewhere', (t) => {
+test('an avatar’s body is walked once a frame — its eyes read where the arm’s mount left it —, and by the eyes where the arm hangs elsewhere', (t) => {
   const { controls, body } = world()
   const loop = controlsLoop(controls),
     eyes = new Float64Array(3)

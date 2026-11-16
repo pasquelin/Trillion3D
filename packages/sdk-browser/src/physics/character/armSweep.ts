@@ -24,9 +24,9 @@ function wordsOf(channel: CollisionChannel) {
 }
 
 /**
- * The sweep of a arm camera (`ArmProbe`, `CharacterBody.probe`): one query written in place, in the
+ * The sweep of an arm camera (`ArmProbe`, `CharacterBody.probe`): one query written in place, in the
  * channel each sweep names, through the body `self` names when it is asked — the character's capsule,
- * a avatar's one body — or, where `through` names one, every body of an ignore set — a avatar's several
+ * an avatar's one body — or, where `through` names one, every body of an ignore set — an avatar's several
  * (`avatarBodies.ts`) —; `cast` posts it to the worker (`PhysicsSession.castTo`), the answers waiting
  * in the order the worker answers them: the first in a slot of its own, those after it — an arm
  * asks again only once answered — in a queue, so a sweep a frame allocates nothing.

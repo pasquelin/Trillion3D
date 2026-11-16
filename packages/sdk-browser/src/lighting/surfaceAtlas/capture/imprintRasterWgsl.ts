@@ -70,7 +70,7 @@ const imprintTarget = (): ClusterRasterTarget => ({
   sharedBox: SHARED_BOX,
 })
 
-/** The winding the setup turns faces by: the determinant of the page's world, reversed because a imprint's view mirrors the world (`imprintPageView`). */
+/** The winding the setup turns faces by: the determinant of the page's world, reversed because an imprint's view mirrors the world (`imprintPageView`). */
 const IMPRINT_WINDING = wgslFn(
   'imprintWinding',
   [worldMatrix3],
@@ -78,7 +78,7 @@ const IMPRINT_WINDING = wgslFn(
 )
 
 const IMPRINT_FRAME = wgslFn('rasterViewport', [], 'fn rasterViewport()->vec2f{return imprintFrame;}')
-/** The widest box a triangle keeps in a imprint's picture: the whole of a page, 128 pixels, less the first. */
+/** The widest box a triangle keeps in an imprint's picture: the whole of a page, 128 pixels, less the first. */
 const IMPRINT_BOX = wgslFn('rasterSpan', [], `fn rasterSpan()->i32{return ${VIRTUAL_PAGE_SIZE};}`)
 
 /** The view of a row, from the table of views (`lists`, behind its head). */

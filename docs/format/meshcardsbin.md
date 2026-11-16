@@ -2,7 +2,7 @@
 
 The imprints of the meshes that kept some, and of the HLOD cells whose layer allowed a distance field
 (`rust/card_representation/encode.rs`, read by `sdk-core/src/lighting/meshImprintsFile.ts`; settings in
-[COMPILER.md](../compiler/mesh-imprints.md#mesh-imprints)). A imprint is a box looking at the mesh along one of
+[COMPILER.md](../compiler/mesh-imprints.md#mesh-imprints)). An imprint is a box looking at the mesh along one of
 the six axis directions; a mesh's imprints cover its surface. Words are little-endian, lengths are metres
 in the mesh's object space (the world's for an HLOD cell's).
 
@@ -10,7 +10,7 @@ in the mesh's object space (the world's for an HLOD cell's).
 - A 40-byte record per mesh: two words (owner, flags), the low and high corners of the box the imprints
   were fitted in (six `f32`), the rank of the mesh's first imprint in the imprint table and its imprint count
   (`u32` each).
-- Then the imprint table, 64 bytes a imprint, each mesh's imprints in the records' order: the box centre (three
+- Then the imprint table, 64 bytes an imprint, each mesh's imprints in the records' order: the box centre (three
   `f32`), its half-extents along its own axes (three `f32`), its three axes (three `f32` each: unit
   vectors, the third facing out of the mesh) and the direction it looks along (`u32`).
 

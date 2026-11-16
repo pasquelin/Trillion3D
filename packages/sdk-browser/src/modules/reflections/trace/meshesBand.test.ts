@@ -36,7 +36,7 @@ const near = (a: number, b: number, what: string) =>
 
 /** What the stage does with the ray the screen missed 2 cm on, its pixel 10 m from the eye, the meshes of its cell meeting it `meets`
  *  centimetres from its start: the reach it is traced to (centimetres), what it writes in the fresh grid, and its entry in the list of the
- *  rays missed after it. `carded`: whether a imprint lights the hit; none does, and the hit takes (0.7, 0.8, 0.9) (`reflectionUncardedLight`). */
+ *  rays missed after it. `carded`: whether an imprint lights the hit; none does, and the hit takes (0.7, 0.8, 0.9) (`reflectionUncardedLight`). */
 function traced(field: typeof BAND, meets: number, carded = true) {
   const reaches: number[] = []
   const stores: { radiance: number[]; distance: number }[] = []
@@ -94,11 +94,11 @@ test('a ray grazing a mirror meets the floor of the car over it past the trace d
   near(floatOf(before.entry[1]!), 1.8, 'from the trace distance')
 })
 
-test('a mesh hit no imprint lights takes the light such a surface is taken to give, never black (kills: the meshes’ fields stage answering a imprint-less hit black)', () => {
+test('a mesh hit no imprint lights takes the light such a surface is taken to give, never black (kills: the meshes’ fields stage answering an imprint-less hit black)', () => {
   const dark = traced(BAND, FLOOR, false)
   assert.equal(dark.stores.length, 1)
   assert.deepEqual(dark.stores[0]!.radiance, [0.7, 0.8, 0.9])
-  assert.deepEqual(traced(BAND, FLOOR).stores[0]!.radiance, [0.1, 0.2, 0.3], 'a imprint’s')
+  assert.deepEqual(traced(BAND, FLOOR).stores[0]!.radiance, [0.1, 0.2, 0.3], 'an imprint’s')
 })
 
 test('a ray the band holds no mesh for goes on to the field from the trace distance, never past it: what the meshes listed near its pixel do not hold, the field still meets', () => {

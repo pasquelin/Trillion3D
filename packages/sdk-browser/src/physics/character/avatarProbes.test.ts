@@ -1,8 +1,8 @@
 // The sweeps of the possessed avatars' arms a session answers, on its own body slots and without a
-// worker: the bodies under a avatar — a page's meshes, a model's cooked bodies, a ragdoll's parts —
+// worker: the bodies under an avatar — a page's meshes, a model's cooked bodies, a ragdoll's parts —
 // read again only when the slots make or let go of one of them, or its tree changes; its set written
 // before the sweep that names it, given back emptied when it holds one body again or is let go of;
-// the slots heard only while a avatar is in hand.
+// the slots heard only while an avatar is in hand.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
@@ -13,7 +13,7 @@ import type { SessionParts } from '../session/sessionParts.ts'
 import { createAvatarProbes } from './avatarProbes.ts'
 
 /** The probes of a session over its own body slots: what they post to the worker (`posted`), the
- *  sweeps they ask (`swept`: the one body passed through, the set), each read of the bodies under a
+ *  sweeps they ask (`swept`: the one body passed through, the set), each read of the bodies under an
  *  avatar and each tree change handed on (`told`). */
 function probing() {
   const slots = createBodySlots(16)
@@ -39,7 +39,7 @@ function probing() {
 /** Sorted, as the page sends a set. */
 const sorted = (...ids: number[]) => ids.sort((a, b) => a - b)
 
-test('a avatar’s sweep follows the bodies the session’s slots make and let go of under it', () => {
+test('an avatar’s sweep follows the bodies the session’s slots make and let go of under it', () => {
   const { slots, posted, swept, told, probes, page } = probing()
   const avatar = new Object3D(),
     wheel = new Object3D()
@@ -78,7 +78,7 @@ test('a avatar’s sweep follows the bodies the session’s slots make and let g
   assert.equal(slots.heard, null)
 })
 
-test('a avatar’s sweep passes through a model’s cooked bodies and a ragdoll’s parts under it', () => {
+test('an avatar’s sweep passes through a model’s cooked bodies and a ragdoll’s parts under it', () => {
   const { posted, swept, probes, take, page } = probing()
   const avatar = new Object3D(),
     car = new Object3D(),

@@ -1,5 +1,5 @@
-// `possess` inside a frame — from a avatar's drive, from the character's landing, from a mixer's event
-// —, `unpossess` with the character in hand, and what a avatar let go or the character taken again is
+// `possess` inside a frame — from an avatar's drive, from the character's landing, from a mixer's event
+// —, `unpossess` with the character in hand, and what an avatar let go or the character taken again is
 // told.
 import './avatarFamily.fixture.ts'
 import test from 'node:test'
@@ -70,7 +70,7 @@ function world(kind: 'orbit' | 'character' = 'orbit') {
 /** The camera's place and turn, as numbers. */
 const poseOf = (camera: Camera) => [...camera.position.toArray(), ...camera.quaternion.toArray()]
 
-/** A avatar of a body turned a quarter left at `(0, 0, −10)`, its arm following the look. */
+/** An avatar of a body turned a quarter left at `(0, 0, −10)`, its arm following the look. */
 function turnedAvatar(): Avatar {
   const body = new Object3D()
   body.position.set(0, 0, -10)
@@ -81,7 +81,7 @@ function turnedAvatar(): Avatar {
 /** Whether `q` is a turn: a quaternion of unit length, never the zeros of a camera written unturned. */
 const unit = (q: number[]) => Math.abs(Math.hypot(...q) - 1) < 1e-12
 
-test('a avatar taken in another’s drive is set up by its own first advance, at the next frame, as one taken between frames', () => {
+test('an avatar taken in another’s drive is set up by its own first advance, at the next frame, as one taken between frames', () => {
   const inFrame = world()
   let taken = false
   inFrame.controls.possess({
@@ -102,7 +102,7 @@ test('a avatar taken in another’s drive is set up by its own first advance, at
   assert.deepEqual(poseOf(inFrame.camera), poseOf(between.camera))
 })
 
-test('the character taken in a avatar’s drive is made at the next frame where the camera stood, as one taken between frames', () => {
+test('the character taken in an avatar’s drive is made at the next frame where the camera stood, as one taken between frames', () => {
   const inFrame = world()
   let taken = false
   inFrame.controls.possess({
@@ -123,7 +123,7 @@ test('the character taken in a avatar’s drive is made at the next frame where 
   assert.deepEqual(inFrame.camera.position.toArray(), between.camera.position.toArray())
 })
 
-test('a avatar taken on the character’s landing waits for its first advance; the camera stands still that frame', () => {
+test('an avatar taken on the character’s landing waits for its first advance; the camera stands still that frame', () => {
   const landing = world('character')
   const avatar = turnedAvatar()
   landing.controls.onLand = () => landing.controls.possess(avatar)
@@ -144,7 +144,7 @@ test('a avatar taken on the character’s landing waits for its first advance; t
   assert.deepEqual(poseOf(landing.camera), poseOf(between.camera))
 })
 
-test('a avatar taken in a mixer’s event, between the controls’ step and the camera’s, waits for its first advance', (t) => {
+test('an avatar taken in a mixer’s event, between the controls’ step and the camera’s, waits for its first advance', (t) => {
   t.mock.method(performance, 'now', () => 0)
   installRich()
   const run = (inEvent: boolean) => {
@@ -191,7 +191,7 @@ test('`unpossess` with the character in hand keeps it: no body made, the feet wh
   controls.dispose()
 })
 
-test('a avatar let go has its input released before it is told, as `AAvatar::UnPossessed`', () => {
+test('an avatar let go has its input released before it is told, as `AAvatar::UnPossessed`', () => {
   const { surface, controls, frame } = world()
   const heard: string[] = []
   controls.possess({

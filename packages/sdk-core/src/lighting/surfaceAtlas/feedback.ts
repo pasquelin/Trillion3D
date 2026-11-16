@@ -12,7 +12,7 @@ import { isMapped, type HeldRequest, type SurfaceAtlas } from './state.ts'
  * THE FEEDBACK of the rays that read the imprints, as the CPU takes it: an image or two after the rays
  * made it, read back from the GPU.
  *
- * A ray that hits a imprint reads the finest page of it that is in the atlas. In one pixel of each tile
+ * A ray that hits an imprint reads the finest page of it that is in the atlas. In one pixel of each tile
  * of the image (`feedbackTileSize`, the tile's place changing from image to image), it also writes
  * which page it would have read at the level its cone of rays calls for: the imprint, that level, the
  * page. The GPU lists each distinct page once, with the number of times it was written, at most
@@ -125,7 +125,7 @@ export function feedbackRequests(
     request.resLevel = resLevel
     request.localPage = localPage
     request.bin = bin
-    // Counted as work left only where the update serves it (`servesFinePage`): a page of a imprint the view does not keep, or under the imprint's coarsest
+    // Counted as work left only where the update serves it (`servesFinePage`): a page of an imprint the view does not keep, or under the imprint's coarsest
     // level, is asked by the rays every image and dropped by every update — counted, it kept a still view drawing for ever.
     if (servesFinePage(imprint, resLevel)) cache.stats.hiResPagesToAdd++
   }

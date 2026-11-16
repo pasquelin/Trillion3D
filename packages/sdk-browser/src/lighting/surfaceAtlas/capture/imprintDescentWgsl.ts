@@ -51,7 +51,7 @@ import {
  * many imprints, from a view for each primitive of their mesh (`imprintViewTable.ts`): one level-by-level descent of the cut's
  * hierarchy (`../../../geometry/dag/shader/levelWgsl.ts`, the camera's and the shadow views' own
  * kernels) runs over the list of those views, each view opening the root of its one primitive
- * — a imprint is captured from its own mesh alone — and testing a node against
+ * — an imprint is captured from its own mesh alone — and testing a node against
  * the view's box: the placement's box in the page's clip space, which an orthographic view keeps
  * as a box (`imprintBoxOutside`), the imprint's volume. A node whose subtree replaces an error that spans
  * no more than the threshold in the view's pixels is not opened (`imprintNeeded`), as a map's view of
@@ -64,8 +64,8 @@ import {
  * (`drawsCompared`), and, kept, joins the list of visible clusters in the layout the decode reads
  * (`../../../geometry/dag/visible/layout.ts`: a page, a placement, and as its tag the view that draws
  * it). A cluster is one record for each view that draws it; its decoded row is that view's alone. No
- * pyramid hides a box (a imprint is drawn whole, its view sees no other), the main view's filter and draw
- * distances do not apply (a imprint is a property of its mesh), the world's switch does: an actor of the
+ * pyramid hides a box (an imprint is drawn whole, its view sees no other), the main view's filter and draw
+ * distances do not apply (an imprint is a property of its mesh), the world's switch does: an actor of the
  * world DAG whose cell the cut does not draw is not captured.
  *
  * Group 0: the cut's tables at the culling's bindings, the list of visible clusters among them
@@ -83,7 +83,7 @@ export const IMPRINT_PARAMS = fieldLayout('ImprintParams', [
 
 /** How far, in a page's own pixels, a coarser cluster may stray from a finer one: a pixel of the page over the capture's detail
  *  factor, finer where the view asks finer. A view's pixel error above one is a budget of the
- *  screen's pixels and no measure of a page's, which a reflection reads from any distance: at 4, a imprint of a facade took the
+ *  screen's pixels and no measure of a page's, which a reflection reads from any distance: at 4, an imprint of a facade took the
  *  corners off its windows and dropped the bars of its glass. What the pool cannot hold is drawn from its parents. */
 export const imprintPixelError = ({
   run,
@@ -201,7 +201,7 @@ fn imprintPriority(node:CullNode,w:u32)->u32{
 }
 /** The tree is never descended (the table says no top level): no cell is out of a view. */
 fn imprintCellOutside(lo:vec3f,hi:vec3f)->bool{return false;}
-/** No pyramid hides a box in a imprint's view. */
+/** No pyramid hides a box in an imprint's view. */
 fn boxSight(lo:vec3f,hi:vec3f,w:u32)->u32{return BOX_SEEN;}
 `
 

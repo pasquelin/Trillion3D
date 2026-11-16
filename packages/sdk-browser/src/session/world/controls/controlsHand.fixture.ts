@@ -1,4 +1,4 @@
-// `world.controls` over a floor's physics, for the tests of what a avatar taken in hand and let go of
+// `world.controls` over a floor's physics, for the tests of what an avatar taken in hand and let go of
 // is told, and of where the controls go back (`controlsLetGo.test.ts`, `controlsLost.test.ts`).
 import './avatarFamily.fixture.ts'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
@@ -11,7 +11,7 @@ import type { CharacterSource } from './controlTargets.ts'
 import type { Avatar } from '../../../modules/avatar/engine.ts'
 
 /** `world.controls` of `kind` over the camera `view.camera` names and a floor's physics — `extra`
- *  joined to it —, each character body it makes and each frame it asks counted (`made`), what a
+ *  joined to it —, each character body it makes and each frame it asks counted (`made`), what an
  *  avatar's callback threw kept (`reported`); `frame()` runs one of the world's frames at 60 Hz,
  *  `surface.listeners()` counts what is left listening on the canvas. */
 export function handWorld(
@@ -52,7 +52,7 @@ export function linked() {
   return scene
 }
 
-/** A avatar named `name` whose possession and release are written to `heard`; `unpossessed` runs
+/** An avatar named `name` whose possession and release are written to `heard`; `unpossessed` runs
  *  after its release is written. */
 export function told(heard: string[], name: string, unpossessed?: () => void): Avatar {
   return {

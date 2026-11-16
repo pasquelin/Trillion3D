@@ -22,7 +22,7 @@ import { visualizeTonemapWgsl } from './visualizeTonemap.ts'
  * THE IMPRINT UNDER THE CURSOR (`surfaceAtlasCursorImprint`, `surfaceAtlasViewImprints`, `surfaceAtlasViewTiles`): one thread sends the ray of the cursor's pixel through the global field and
  * reads which imprint, page and place of the atlas the imprints give the hit (`debugCursorImprint`, the found words); a thread a listed page and a listed tile of the direct update then appends the
  * boxes (`debugImprintOutlines`): the imprints in green, the imprint found in red, the tiles in yellow, the tile found in purple, and the frame of the preview; the preview is drawn by
- * `cursorImprintPreviewWgsl` at the bottom left of the image. A page's tile is cut in the page's part of the imprint, so a imprint of several pages has every tile where it is.
+ * `cursorImprintPreviewWgsl` at the bottom left of the image. A page's tile is cut in the page's part of the imprint, so an imprint of several pages has every tile where it is.
  */
 
 /** The bindings of the pick and outlines program: the query, the found words, the view, the lighting parameters, the update context and the lines' two buffers; the hit's reads begin at `HIT_FIRST`. */
@@ -53,7 +53,7 @@ const YELLOW = gpuLineColor(1, 1, 0)
 const PURPLE = gpuLineColor(0.63, 0.13, 0.94)
 
 const CURSOR_QUERY = wgslStruct('CursorQuery', [], 'struct CursorQuery{cursor:vec4f,flags:vec4u}')
-/** The size of the preview of a imprint of half extent `half`: the longer edge `CURSOR_IMPRINT_PREVIEW` pixels, the other in proportion. */
+/** The size of the preview of an imprint of half extent `half`: the longer edge `CURSOR_IMPRINT_PREVIEW` pixels, the other in proportion. */
 const PREVIEW_SIZE = wgslFn(
   'previewSize',
   [],

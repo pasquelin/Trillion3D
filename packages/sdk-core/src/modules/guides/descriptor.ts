@@ -2,7 +2,7 @@ import { defineModule } from '../descriptor.ts'
 
 /**
  * The guides module: what a host draws over a world's image to work on it — the lines, dots and
- * helpers of `world.guides`, a grid, a box, a arm camera's lag markers — and, a part of its own
+ * helpers of `world.guides`, a grid, a box, an arm camera's lag markers — and, a part of its own
  * (`transform`), the transform controls' handles (`controls.transform`), drawn by code fetched the
  * first time one is shown. On unless a source switches it off, so a page that says nothing draws
  * its guides as it always did. Off, it holds nothing: no guide pass, no target, no pipeline, no

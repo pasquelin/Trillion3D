@@ -27,7 +27,7 @@ import { MARKED_DEPTH_SHADERS } from '../gpu/core/engineShaders.markedDepth.fixt
 
 /** Develop's digests of the same texts, printed there. Decode, raster and shade pinned again 14/11 for
  *  the coplanar layers of placed objects (f5a0fae2b7, fb9c3da4ca, b8701ccde4): the decode lifts a
- *  cluster's depth bias by its placement's layer (`placementLayer`), the pixel's triangle reads a
+ *  cluster's depth bias by its placement's layer (`placementLayer`), the pixel's triangle reads an
  *  imprint's rank in the low bits of that bias (`imprintRowRank`) — no word of a copy. */
 const DEVELOP = {
   decode: '42f89e7b64410535fd3c44d908d69548562a27fb1216e6b8a5b6fefefde0411c',

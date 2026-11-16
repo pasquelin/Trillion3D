@@ -105,7 +105,7 @@ function changes(
    *  nothing past the avatar let go once the controls are disposed — before, or from its callback.
    *  Refused by the time it applies — what it needs taken away since it was asked —, it is reported:
    *  nothing changed before the avatar is let go; after, what its `onUnpossessed` took away leaves the
-   *  controls to none, as a avatar lost with its kind before gone (`unpossessed`). */
+   *  controls to none, as an avatar lost with its kind before gone (`unpossessed`). */
   const apply = (to: NonNullable<Change>) => {
     const late = refused(to.kind, to.avatar)
     if (late) return report(late)
@@ -140,7 +140,7 @@ function changes(
  * (`NO_VEHICLE`, `NO_AVATAR`), the avatar family come or not —, one avatar in hand at a time, each change
  * done as `changes` says. A change asked from them applies once the change under way and
  * its callbacks are through, in the order asked, so no callback reads a hand not yet or no longer its
- * own, and the last asked wins: a avatar respawned from `onUnpossessed` is the one in hand, every avatar
+ * own, and the last asked wins: an avatar respawned from `onUnpossessed` is the one in hand, every avatar
  * told `onPossessed` told `onUnpossessed` once. What a callback throws is reported, the change going
  * on. Once the controls are disposed (`end`) — from a callback too — nothing is taken nor told taken.
  */
@@ -155,7 +155,7 @@ export function possession(
   return {
     /**
      * Takes `target` in hand: `'character'` plays the engine's character (the `'character'`
-     * controls), a avatar its body, its input and its arm (the `'avatar'` controls). The player's keys,
+     * controls), an avatar its body, its input and its arm (the `'avatar'` controls). The player's keys,
      * pointer and `input` then reach it alone, and the camera stands on its arm. The avatar in hand
      * before is let go; the character let go keeps standing where it was, taken again as it stood.
      * Taking the one in hand again does nothing. A target that is neither is refused with

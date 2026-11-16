@@ -8,7 +8,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { HALF_PI, PI, TAU } from '../../../../math/src/constants.ts'
 
 /**
- * A arm camera turns in rotators : its inherited axes are picked one by one, its rotation lag steps
+ * An arm camera turns in rotators : its inherited axes are picked one by one, its rotation lag steps
  * the difference of two of them.
  */
 

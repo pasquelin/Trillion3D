@@ -596,7 +596,7 @@ function stagesOf(ctx: CaptureContext) {
   return {
     /**
      * Dispatches the kernels that read the imprints as they were over `pages`, every page the image
-     * captures, on `open`, before the image's tables go up: resample (the pages that copy a imprint) and,
+     * captures, on `open`, before the image's tables go up: resample (the pages that copy an imprint) and,
      * where the light is carried (`settings.resample`), resampleLighting (all). `inputs.tables` are the
      * tables before the image.
      */

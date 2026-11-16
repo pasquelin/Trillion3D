@@ -132,7 +132,7 @@ export function pageIntegrationStats() {
 
 /** Every imprint the main thread's runner and the lane keep let go — the lane at its next request —:
  *  the page ranks they name were renumbered (`../../placement/ranks/compactCatalogue.ts`), and each
- *  address is sent its imprint again at its next arrival. A compaction is rare: a imprint a request. */
+ *  address is sent its imprint again at its next arrival. A compaction is rare: an imprint a request. */
 export function forgetPageIntegrationImprints() {
   if (lane.held) laneKnown.delete(lane.held)
   laneForgets = true

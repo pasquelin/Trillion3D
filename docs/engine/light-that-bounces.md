@@ -732,7 +732,7 @@ largest distance read; step = distance × factor pixel noise draws between 0.95 
 near a mirror (whole from a π/256 cone).
 
 - Surface hit read in [surface atlas](surface-atlas.md#surface-atlas) final lighting (`scGlobalHit`,
-  `surfaceAtlas/hitWgsl.ts`): as for probe rays, but imprints read on finest page of a imprint in atlas
+  `surfaceAtlas/hitWgsl.ts`): as for probe rays, but imprints read on finest page of an imprint in atlas
   (`reflectionHiResSurface`, on; off: coarsest), ray cone radius at hit (lobe's and pixel's). Grid
   object named by instance, which `hitInstances.ts` table turns into its cache placement.
 - Where lit image agrees with depth at hit it is taken instead when asked (`reflectionSampleSceneColor`, off by default, a declared deviation), light

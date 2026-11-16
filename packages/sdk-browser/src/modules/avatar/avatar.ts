@@ -2,7 +2,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type { VehicleDriver } from '../../../../sdk-core/src/physics/vehicle/engine.ts'
 import type { ArmCameraSettings } from '../../../../sdk-core/src/collision/armCameraSettings.ts'
 
-/** The player's move a avatar the page drives hears (`Avatar.drive`): the keys — W/S or the up and down
+/** The player's move an avatar the page drives hears (`Avatar.drive`): the keys — W/S or the up and down
  *  arrows `forward`, D/A or the side arrows `right`, Space `jump`, C `crouch`, the two as `up` — or
  *  the game's `world.controls.input` in their place. */
 export interface AvatarInput {
@@ -20,7 +20,7 @@ export interface AvatarInput {
 
 /**
  * WHAT THE PLAYER CAN TAKE IN HAND (`world.controls.possess`): a body the camera's arm follows,
- * and what hears the player's input — a vehicle's pedals and wheel, or a page's own driver. A
+ * and what hears the player's input — a vehicle's pedals and wheel, or a page's own driver. An
  * avatar with neither is a body the camera follows and the input leaves alone.
  */
 export interface Avatar {
@@ -33,7 +33,7 @@ export interface Avatar {
    *  so — `forward` the accelerator and, below 0, the brake, `right` the wheel, `jump` the
    *  handbrake. It hears its keys each time they change, and all released when let go. */
   readonly vehicle?: VehicleDriver | null
-  /** A avatar the page moves itself (a boat, a drone, a script): hears the player's move each frame
+  /** An avatar the page moves itself (a boat, a drone, a script): hears the player's move each frame
    *  the controls step, and the seconds it lived. */
   drive?(input: Readonly<AvatarInput>, delta: number): void
   readonly arm?: Partial<ArmCameraSettings>
@@ -43,6 +43,6 @@ export interface Avatar {
   onUnpossessed?(): void
 }
 
-/** What `world.controls.possess` takes: the engine's character (the `'character'` controls), or a
+/** What `world.controls.possess` takes: the engine's character (the `'character'` controls), or an
  *  avatar of the page's. */
 export type AvatarTarget = 'character' | Avatar

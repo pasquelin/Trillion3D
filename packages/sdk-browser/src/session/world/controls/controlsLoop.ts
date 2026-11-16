@@ -7,7 +7,7 @@ export type { ControlsLoop } from './controlsSlot.ts'
 
 /**
  * The loop of the controls in `state` (`ControlsLoop`): any controller stepped whole, as a world
- * with no avatar steps it; a avatar's — the character's included — by the avatar family's halves
+ * with no avatar steps it; an avatar's — the character's included — by the avatar family's halves
  * (`AvatarHands.fit`, `modules/avatar/avatarSteps.ts`), advanced then placed. While the avatar family is
  * on its way no frame waits for it: each draws on with no controller, the camera where it stands, and `rebuild`
  * makes the controller in the first frame once it has come — what it throws the frame's, never a
@@ -20,7 +20,7 @@ export function createControlsLoop(
   rebuild: () => void,
   settings: Record<ControlSetting, unknown>,
 ) {
-  /** Any controller but a avatar's: stepped whole ahead of the frame. */
+  /** Any controller but an avatar's: stepped whole ahead of the frame. */
   const whole = (delta: number) => {
     if (state.enabled) state.current?.update?.(delta)
   }
@@ -52,7 +52,7 @@ export function createControlsLoop(
 }
 
 /** Whether controls of `kind` step by the real seconds (`world.controls.realTime`): as `realTime`
- *  says, or, `null`, a camera's controller does and a avatar's — the character, a vehicle, a possessed
+ *  says, or, `null`, a camera's controller does and an avatar's — the character, a vehicle, a possessed
  *  avatar — does not. */
 const stepsRealTime = (realTime: boolean | null, kind: ControlState['kind']) =>
   realTime ?? !(avatarKind(kind) || kind === 'vehicle')

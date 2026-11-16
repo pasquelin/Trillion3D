@@ -1,7 +1,7 @@
 // The avatar family failing to load: the possession is kept, no frame waits for the family nor asks it
 // again — a try that fails is told once, by the family —, a world that no longer needs it waits for
 // nothing, and no rejection is left unhandled. The controls wait on: the next try, which a rebuild
-// starts — the character's kind set again, a avatar possessed, a new camera —, asks one frame once the
+// starts — the character's kind set again, an avatar possessed, a new camera —, asks one frame once the
 // family has come, which makes the controller (`controlsSlot.ts`, `hear`). The family is the
 // engine's own loader on a chunk the test refuses, then gives.
 import test, { type TestContext } from 'node:test'
@@ -55,7 +55,7 @@ function counted() {
   return { controls, loop: controlsLoop(controls), asked, view }
 }
 
-test('a avatar family that fails to load keeps the possession, holds no frame, and is asked again by no frame', async (t) => {
+test('an avatar family that fails to load keeps the possession, holds no frame, and is asked again by no frame', async (t) => {
   const unhandled: unknown[] = []
   const heard = (error: unknown) => void unhandled.push(error)
   process.on('unhandledRejection', heard)
@@ -75,7 +75,7 @@ test('a avatar family that fails to load keeps the possession, holds no frame, a
   loop.update(1 / 60)
   loop.update(1 / 60)
   assert.equal(get.mock.callCount(), gets, 'no ask from a frame')
-  // A avatar taken meanwhile is taken at the call, its controller still waited for; given back to the
+  // An avatar taken meanwhile is taken at the call, its controller still waited for; given back to the
   // character, then to none: the controls wait for nothing.
   const avatar = { body: new Object3D() }
   controls.possess(avatar)
@@ -115,7 +115,7 @@ test('asked again by the character set again, the family that came asks one fram
   controls.dispose()
 })
 
-test('asked again by a avatar possessed, the family that came asks one frame, which makes it', async (t) => {
+test('asked again by an avatar possessed, the family that came asks one frame, which makes it', async (t) => {
   const avatar = { body: new Object3D() }
   const { controls } = await askedAgain(t, ({ controls }) => controls.possess(avatar))
   assert.deepEqual([controls.kind, controls.avatar], ['avatar', avatar])

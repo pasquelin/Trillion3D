@@ -1,4 +1,4 @@
-// The pointer lock under `world.controls` is the canvas's, not its controller's: a avatar taken,
+// The pointer lock under `world.controls` is the canvas's, not its controller's: an avatar taken,
 // another let go, another kind made keep it, and no release reaches the page, which reads one as a
 // pause; the page alone lets it go — by the document, by `enabled = false`, by `dispose` —, and
 // the viewer with Escape.

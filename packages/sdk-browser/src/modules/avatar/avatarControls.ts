@@ -17,7 +17,7 @@ import { rethrow, type Report } from './pageCalls.ts'
 import type { Avatar } from './avatar.ts'
 
 /**
- * A AVATAR IN THE PLAYER'S HAND (`world.controls.possess`): the pointer turns the look (its control
+ * AN AVATAR IN THE PLAYER'S HAND (`world.controls.possess`): the pointer turns the look (its control
  *rotation, set to the avatar's turn when taken), the keys or the game's `input` reach the avatar's
  *vehicle or driver (`avatarInput.ts`), and the camera stands on the avatar's arm camera
  *(`armCamera.ts`), hung from its body where the frame draws it.
@@ -44,7 +44,7 @@ type AvatarApi = AvatarCameraControls & {
   report: Report
 }
 
-/** What a avatar's camera is placed with each frame. */
+/** What an avatar's camera is placed with each frame. */
 type AvatarRig = ReturnType<typeof createArmBuffers> & {
   pose: ControlPose
   gate: ReturnType<typeof createChangeGate>
@@ -122,7 +122,7 @@ function followAvatar(
   if (placed && !Number.isNaN(moved[0])) pose.write(moved.subarray(0, 3), moved.subarray(3))
 }
 
-/** A avatar's rig over `camera`: the head's turn is the arm's look itself. */
+/** An avatar's rig over `camera`: the head's turn is the arm's look itself. */
 function createAvatarRig(camera: ControlCamera, base: ReturnType<typeof createControlBase>): AvatarRig {
   const buffers = createArmBuffers()
   return {

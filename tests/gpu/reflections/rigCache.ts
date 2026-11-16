@@ -41,7 +41,7 @@ const THIN = 0.01
 /** The depth word of a texel with no surface. */
 const NO_SURFACE = 0xffff
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-/** A imprint's three axes in the mesh's space, by the axis it looks along (0 to 2) and the third axis facing out of the mesh. */
+/** An imprint's three axes in the mesh's space, by the axis it looks along (0 to 2) and the third axis facing out of the mesh. */
 const DIRECTIONS: Vec3[] = [
   [-1, 0, 0],
   [1, 0, 0],
