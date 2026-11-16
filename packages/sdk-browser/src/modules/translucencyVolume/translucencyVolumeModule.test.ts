@@ -25,7 +25,7 @@ import { createTranslucencyVolumeGate } from './world/engine.ts'
  *  volume's life (`createSlotLife`) told as a world tells its open session — `session`, once
  *  opened: on, its views drawn again; off, what it holds given back —, the family served by the
  *  test behind its gate. */
-function volumeWorld(t: TestContext, settings: Record<string, unknown> = {}) {
+function volumeWorld(t: TestContext, settings: Record<string, unknown> = {}, later = false) {
   const served = servedFamily('translucencyVolume', loadTranslucencyVolumeCode)
   const gate = createTranslucencyVolumeGate()
   const released: boolean[] = []
@@ -46,7 +46,8 @@ function volumeWorld(t: TestContext, settings: Record<string, unknown> = {}) {
   })
   /** The session the world opens now, told it opened (`WorldModules.opened`). */
   const open = () => {
-    const opened = (session = volumeSession(settings, true, { translucencyVolumeGate: gate }))
+    const gated = { translucencyVolumeGate: gate }
+    const opened = (session = volumeSession(settings, true, gated, later))
     modules.opened()
     return opened
   }
@@ -246,7 +247,9 @@ test("a fog's sampled volume drawn, which the volume's injection reads in place 
 })
 
 test("turned on after the first image, its code here: no frame held, its programs' landing told once, the volume drawn by the image it asks", async (t) => {
-  const world = volumeWorld(t)
+  // The device's compiles land a task after they are asked, as a browser's do: the image that
+  // starts the volume's programs cannot build it, and only their landing draws a view at rest.
+  const world = volumeWorld(t, {}, true)
   world.served.open()
   // The code here before: its arrival tells nothing, so what draws the view again is the landing.
   await world.served.demand.load()
