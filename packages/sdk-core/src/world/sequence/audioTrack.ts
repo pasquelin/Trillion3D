@@ -1,9 +1,3 @@
-// An audio track's sounds on the sequence's clock: Unreal's
-// — a section heard while the head plays forwards inside it, started
-// where the head stands in it (its start offset added), started again from a jump, resynced past
-// Unreal's half second of drift (`SequenceEditor.Audio.MaxDesyncTolerance`) — the head's seconds since
-// the last play or seek against the voice's clock's, so no pitch reads as a drift —, silenced when
-// the head leaves it, pauses or plays backwards; its volume curve times its ease, its pitch curve.
 import type { CurveChannel } from './curveData.ts'
 import { finite, invalidSequence, listed } from './keys.ts'
 import { registers, TIME } from './registers.ts'

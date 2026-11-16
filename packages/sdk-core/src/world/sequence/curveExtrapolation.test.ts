@@ -1,8 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// What a curve gives before its first key and after its last, as Unreal's `CacheExtrapolation` and
-// `CycleTime`: the line through its end, its end held, nothing, or its keys again a lap away —
-// shifted by their rise each lap, or mirrored every other lap.
 import { createCurve } from './curve.ts'
 import type { CurveKey, CurveSpec } from './keys.ts'
 
@@ -78,7 +75,6 @@ test('an oscillation runs every other lap backwards, a constant key held at its 
   close(swing.evaluate(4), 3, 'first lap after runs back')
   close(swing.evaluate(6), 0, 'second lap after runs forward')
   close(swing.evaluate(-1), 1, 'first lap before runs back, mirrored about the first key')
-  // Unreal mirrors a constant segment by swapping its keys: the later key's value holds.
   const steps = curve(
     [0, 1, 2].map((value) => ({ time: value, value, interpolation: 'constant' as const })),
     { postInfinity: 'oscillate' },

@@ -1,7 +1,7 @@
 // The tracks that write a property at the head: a number from a curve, a boolean or a value of a
 // list held from key to key, a colour of three curves. Each reads its channel from the key it last
 // stood at, writes only a value that changed, and keeps what it found before its first write, to
-// give it back at the sequence's end where its completion restores (Unreal's pre-animated state).
+// give it back at the sequence's end where its completion restores.
 import { compileCurve, curveValue } from './curveChannel.ts'
 import type { CurveChannel } from './curveData.ts'
 import { invalidSequence } from './keys.ts'
@@ -11,9 +11,6 @@ import { bindPath, optionalCurve, restores, sampleInto, type TrackRun } from './
 import type { BoolTrack, ColorTrack, EnumTrack, NumberTrack } from './sequenceTypes.ts'
 import { checkKeys, storeOf, type Store } from '../fields/fieldCheck.ts'
 
-/** What writes `owner`'s field `field` at each frame: its unchecked store (`storeOf`), the track's
- *  keys checked once, when it is bound, as a write of the field checks them — Unreal's sequence player
- *  sets a property without its editor's metadata —; a plain write where it holds none. */
 function writerOf(
   owner: Record<string, unknown>,
   field: string,

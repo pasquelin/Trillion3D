@@ -1,8 +1,4 @@
-// The tangents a channel's keys compute rather than hold: Unreal's `AutoSetTangents` and
-// `CalcSmartTangent` as it runs by default
-// (`SequenceEditor.AutoTangentNew` 2: flattened, with no overshoot) — an auto key's slope through its
-// neighbours held under theirs, a smart auto key's from its neighbours' handles, a linear key's
-// its two slopes. Run once, when a channel is compiled; its evaluation reads the slopes only.
+// Run once, when a channel is compiled; its evaluation reads the slopes only.
 
 /** A key's interpolation and tangent mode, by rank (`KEY_INTERPOLATIONS`, `KEY_TANGENT_MODES`). */
 export const LINEAR = 0,
@@ -11,13 +7,10 @@ export const LINEAR = 0,
 const AUTO = 0,
   SMART_AUTO = 3
 
-/** Unreal's `SMALL_TOLERANCE` floor of a time step, 1e-4 of its tick, at its 24 000 ticks a
- *  second: two keys at one time never divide by zero. */
 const LEAST_STEP = 1e-4 / 24_000
-/** Unreal's `IsNearlyZero` and `IsNearlyEqual` tolerances: its smart auto's, and its default. */
 const SMART_TOLERANCE = 1e-3,
   NEARLY = 1e-8
-/** How many times a smart auto key may send the walk back to its neighbour (Unreal's 10). */
+/** How many times a smart auto key may send the walk back to its neighbour. */
 const SMART_PASSES = 10
 
 /** A channel's keys as `curveChannel.ts` compiles them: one entry per key, in time order. */
@@ -36,11 +29,8 @@ const step = (k: TangentKeys, from: number, to: number) =>
 const isAuto = (k: TangentKeys, i: number) =>
   k.interp[i] === CUBIC && (k.modes[i] === AUTO || k.modes[i] === SMART_AUTO)
 
-/** Unreal's `signNoZero`: −1 above zero, 1 at or below — only ever compared with itself. */
 const signNoZero = (x: number) => (0 < x ? -1 : 1)
 
-/** Unreal's `ClampTangent`: flat where the slopes on either side disagree in sign or the tangent
- *  turns against them, else held between them. */
 function clampTangent(tangent: number, previous: number, next: number) {
   if (signNoZero(previous) !== signNoZero(next) || signNoZero(tangent) !== signNoZero(next))
     return 0
@@ -55,7 +45,6 @@ function autoTangent(k: TangentKeys, i: number) {
     value = k.values[i],
     after = k.values[i + 1]
   if (!((value > before && value < after) || (value < before && value > after))) return 0
-  // Unreal's `AutoCalcTangent` at no tension, `(P − prev) + (next − P)`, summed as it sums it.
   const tangent = (value - before + (after - value)) / step(k, i - 1, i + 1)
   const previous = (value - before) / ((2 / 3) * step(k, i - 1, i)),
     next = (after - value) / ((2 / 3) * step(k, i, i + 1))
@@ -97,8 +86,7 @@ function settleEnds(k: TangentKeys) {
 }
 
 /**
- * Sets the tangents of every key that computes them, as Unreal's `AutoSetTangents`: the ends
- * first, then each inner key in order. A smart auto key whose slope moved sends the walk back to
+ * A smart auto key whose slope moved sends the walk back to
  * the key before it, at most `SMART_PASSES` times in a row, its neighbour's handle having changed.
  */
 export function settleTangents(k: TangentKeys) {
