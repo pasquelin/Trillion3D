@@ -27,6 +27,7 @@ import { holdSkyLight } from '../../../frame/render/skyLightHeld.ts'
 import { skyLightReadOf, type SkyLightSource } from '../../../frame/render/skyLightState.ts'
 import { type CaptureClouds, WHITE, noiseOf, captureCloudsOf } from './captureCloudsState.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { landSky, skyShown, unlandSky } from '../shown.ts'
 
 /**
  * THE SKY MODULE IN THE BACKEND: the word the world gives the engine of its sky (`applySky`), kept
@@ -87,6 +88,7 @@ function dropMaterial(state: SkyState) {
 /** Gives back what the sky module holds in `rt`: the sources, the material, the sky light's cubes,
  *  the lights of the air packed for the clouds. Nothing where it holds nothing. */
 function dropSky(rt: WebgpuPagesRuntime, state: SkyState) {
+  unlandSky(rt)
   applySkyModule(rt, undefined, { position: ORIGIN, time: state.clock })
   rt.lights.store.setAirlessSuns(false)
   dropMaterial(state)
@@ -108,7 +110,10 @@ export function disposeSkyModule(rt: WebgpuPagesRuntime) {
  * module is off, and the engine `scene` that draws the scene aside for a captured sky light. Takes
  * effect at the next frame, which a still view draws: the image held and its read are of the sky
  * before (`skyModule`). The word held already — the module's parts are a new object only once they
- * changed — is none: the lights written again hand it again, and nothing of the sky moves.
+ * changed — is none: the lights written again hand it again, and nothing of the sky moves. A word
+ * given before the session's first image, or while its sky is shown, is shown at once (`landSky`);
+ * one given after it to a sky not shown — the module started, the code arrived late — sets its
+ * sources and warms its capture and programs, the image that of no sky, until every part is ready.
  */
 export function applySkyToRuntime(
   rt: WebgpuPagesRuntime,
@@ -138,6 +143,9 @@ export function applySkyToRuntime(
     state.sky = undefined
     return dropSky(rt, state)
   }
+  // Shown — before the first image, which waits for its parts, or landed —, it stays shown: its
+  // parts swap in as each lands. Else it is shown once every part is ready (`followSkyLanding`).
+  if (skyShown(rt)) landSky(rt)
   // Held from now on, at the live quality settings, for the frame's entry to ask what it rigs (`askBounce`).
   holdSkyLight(rt, skyLightInScene(followQuality(rt, state)))
 }

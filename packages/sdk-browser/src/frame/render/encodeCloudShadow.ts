@@ -4,6 +4,7 @@ import type {
 } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { CloudShadowSet } from '../../lighting/atmosphere/cloudShadowRead.ts'
 import type { CloudShadowRun } from '../../modules/sky/engine.ts'
+import { skyShown } from '../../modules/sky/shown.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /**
@@ -38,5 +39,7 @@ export const cloudShadowStateOf = (rt: WebgpuPagesRuntime) => {
   return state
 }
 
-/** The shade the clouds cast this image, none while no map is built. */
-export const cloudShadowOf = (rt: WebgpuPagesRuntime) => states.get(rt)?.set
+/** The shade the clouds cast this image, none while no map is built or the sky is not shown
+ *  (`skyShown`). */
+export const cloudShadowOf = (rt: WebgpuPagesRuntime) =>
+  skyShown(rt) ? states.get(rt)?.set : undefined

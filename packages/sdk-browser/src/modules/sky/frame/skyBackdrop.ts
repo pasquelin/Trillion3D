@@ -27,6 +27,7 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { litImageShown } from '../../../frame/prepare/contractLight.ts'
 import { hearPictureLoad, pictureState } from '../../../materials/texture/imageExtent.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { skyShown } from '../shown.ts'
 
 /**
  * THE BACKDROP IN THE FRAME (`../../../../sdk-core/src/modules/sky/backdrop.ts`): the part followed
@@ -241,6 +242,14 @@ export function skyBackdropWanted(rt: WebgpuPagesRuntime) {
   return backdropShown(states.get(rt)?.part)
 }
 
+/** Whether the backdrop holds the sky's landing back no more (`followSkyLanding`): none shown, or its
+ *  pass's program landed or refused (`backdropPass`). */
+export function skyBackdropSettled(rt: WebgpuPagesRuntime) {
+  const state = states.get(rt)
+  if (!state?.part || !backdropShown(state.part)) return true
+  return !backdropPass(state.device).pending
+}
+
 /** Gives back what the backdrop of `rt` holds: its world is closing. */
 export function releaseSkyBackdrop(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
@@ -250,8 +259,8 @@ export function releaseSkyBackdrop(rt: WebgpuPagesRuntime) {
 /**
  * What the backdrop draws into the lit image of the view `cam` sees through `inverseViewProj` (the
  * lit pass's: a temporal jitter, a planar reflection's mirror and an orthographic projection are
- * its): its picture, its light times the image's pre-exposure; none where nothing is shown or the
- * image shows no light. The one draw of the runtime filled again in place: nothing is allocated an
+ * its): its picture, its light times the image's pre-exposure; none where nothing is shown, the
+ * image shows no light or the sky is not shown (`skyShown`). The one draw of the runtime filled again in place: nothing is allocated an
  * image.
  */
 export function backdropDrawOf(
@@ -263,6 +272,7 @@ export function backdropDrawOf(
     shown = state?.shown,
     { gpu } = rt
   if (!state || !shown || !gpu.hdrView || !gpu.depthView || !litImageShown(rt)) return undefined
+  if (!skyShown(rt)) return undefined
   const { draw } = state
   draw.inverseViewProj = inverseViewProj
   draw.eye = cam.eye

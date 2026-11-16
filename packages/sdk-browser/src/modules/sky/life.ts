@@ -18,9 +18,9 @@ import { releaseSkyMeshes } from './frame/encodeSkyMeshes.ts'
  * `Engine.applySky` takes it once the code arrived. A word it holds already moves nothing
  * (`applySkyToRuntime`), allocation-free: a code that arrived after the word, the module turned on
  * after the session's first image, takes it at the first entry after its arrival, the session
- * drawing the image of the module off until then, and swaps its parts in as a word given after the
- * first image does — their programs asked off the frame, none held, the view drawn again as each
- * lands.
+ * drawing the image of the module off until then, and until every part of the sky is ready — its
+ * capture and programs warming meanwhile —, then shows them all in one image (`skyShown`,
+ * `followSkyLanding`).
  */
 export function followGivenSky(rt: WebgpuPagesRuntime) {
   const kept = skyGiven(rt)
