@@ -19,6 +19,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import { shadowsAsked } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { families, familiesArriving } from '../../session/host/families.ts'
+import { isCancelled } from '../../session/engine/common.ts'
 
 export type { CapsuleSources } from './capsuleShadows/frame.ts'
 export type { ForwardFieldSun } from './classic/fieldShadow/fieldShadowWater.ts'
@@ -76,12 +77,15 @@ export async function shadowsArriving(rt: Pick<WebgpuPagesRuntime, 'context' | '
 
 /** The maps' pipelines for a scene with no casting light yet (`prepareReserveVsmPipelines`), asked
  *  among the global passes: at once where the code is held, as before it moved; else once it arrived,
- *  none while it is absent. */
+ *  none while it is absent nor for a session closed meanwhile. */
 export function prepareReserveShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const code = shadowsCode()
   if (code) return code.prepareReserveVsmPipelines(rt, device)
+  // A session closed while it waited compiles nothing more.
   return shadowsArriving(rt).then(() =>
-    Promise.allSettled(shadowsCode()?.prepareReserveVsmPipelines(rt, device) ?? []),
+    isCancelled(rt.signal)
+      ? undefined
+      : Promise.allSettled(shadowsCode()?.prepareReserveVsmPipelines(rt, device) ?? []),
   )
 }
 
