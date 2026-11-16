@@ -16,7 +16,9 @@ import { createCustomDepthTargets } from '../../visibility/customDepth/customDep
 import {
   createCustomDepthEmit,
   type CustomDepthEmit,
+  type CustomDepthInputs,
 } from '../../visibility/customDepth/customDepthEmit.ts'
+import type { Written } from '../frameRecord.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**
@@ -77,6 +79,13 @@ function createHeld(rt: WebgpuPagesRuntime, device: GPUDevice, main: ViewCamera)
   camera.matrixAutoUpdate = false
   const targets = createCustomDepthTargets()
   const emit = createCustomDepthEmit()
+  // What the emission reads of the session, written in place by each image: an image makes none.
+  const inputs: Written<CustomDepthInputs> = {
+    ids: undefined!,
+    drawn: undefined!,
+    pages: undefined!,
+    placements: undefined!,
+  }
   const jitter = createLentJitter()
   const view = createWebgpuView(1, 1, {
     role: VIEW_ROLE.customDepth,
@@ -96,15 +105,14 @@ function createHeld(rt: WebgpuPagesRuntime, device: GPUDevice, main: ViewCamera)
         hidden: (viewed) => hiddenRoots(rt, held, viewed),
         emit: (encoder, drawn) => {
           const { vis, gpu } = rt
-          const inputs =
-            drawn && vis.visView && vis.pageTable && vis.placementGpu && gpu.depthView
-              ? {
-                  ids: vis.visView,
-                  drawn: gpu.depthView,
-                  pages: vis.pageTable,
-                  placements: vis.placementGpu.buffer,
-                }
-              : undefined
+          if (!drawn || !vis.visView || !vis.pageTable || !vis.placementGpu || !gpu.depthView) {
+            emit.encode(device, encoder, targets, undefined)
+            return
+          }
+          inputs.ids = vis.visView
+          inputs.drawn = gpu.depthView
+          inputs.pages = vis.pageTable
+          inputs.placements = vis.placementGpu.buffer
           emit.encode(device, encoder, targets, inputs)
         },
       },
