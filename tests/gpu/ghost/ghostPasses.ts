@@ -112,17 +112,13 @@ const FIELD_OWED =
   'the irradiance field gathers the bounce, whose probes the engine states no images to forget a change in'
 
 /** The screen probes' (`lighting/bounce/screen/`). At rest: `screenProbesSettling` (`frame.ts`),
- *  `imagesToForget` of the images a direction's history holds at most, read as it reads them. In
- *  motion: the light's memory is the probes', by direction (`probeFilterWgsl.ts`) — a pixel keeps
- *  none of its light, it reads the four probes round it this image (`spPickProbes`,
- *  `integrateWgsl.ts`) —: a still probe's direction whose ray met what moves shows that image's
- *  light alone, and the image the mover leaves it its still light again (the mover's mark,
- *  `SP_DIRECTION_WORD`); a probe on the mover marks none and holds `SP_MOVING_IMAGES` images at
- *  most; a direction whose light the mover changed with no ray of it meeting the mover — what its
- *  shadow darkened, which the probe sees — follows at the accumulation share of the images it
- *  holds, by no stated count: none is allowed till the probes state how many images a mover's
- *  light takes (a lag the owner saw as smoke round a car while each pixel kept a history of its
- *  light, gone since b621f20ccd). Its light reaches the room past the mover's boxes — what the
+ *  `imagesToForget` of the images a pixel's history holds at most, read as it reads them. In
+ *  motion: the light's memory is each pixel's history (`temporalWgsl.ts`), the read of the four
+ *  probes round it (`spPickProbes`, `integrateWgsl.ts`) blended with it: the share of that light
+ *  whose probes' rays met what moves cuts the images it holds (`spFastAmount`); a pixel whose light
+ *  the mover changed with no ray of its probes meeting the mover — what its shadow darkened —
+ *  follows at the accumulation share of the images it holds, by no stated count: none is allowed
+ *  till the engine states how many images a mover's light takes. Its light reaches the room past the mover's boxes — what the
  *  mover bounces —: it spreads. Read beside a twin, the indirect light's chart parted from it in
  *  every case (at d5feb997b7, 30 to 55 % of the pixels its box left differed from the grey twin's
  *  at every age, and the twin's mark shown at the stop restarted its noise clock). */

@@ -22,10 +22,10 @@ const ultra = screenProbeSources(
   false,
 )
 
-test('the extra ambient occlusion and the coarser levels of the gather exist only where asked, the border of the finest level and the temporal filter of the probes always (the memory of their light), and every kernel assembles with all of them', () => {
+test('the extra ambient occlusion and the coarser levels of the gather exist only where asked, the border of the finest level always, no temporal filter of the probes (the reference keeps it off), and every kernel assembles with all of them', () => {
   const plain = Object.keys(ultra)
   assert.ok(!plain.includes('mip1'))
-  assert.ok(plain.includes('probeFilter'), 'the probes keep the memory of their light')
+  assert.ok(!plain.includes('probeFilter'), 'the probes keep no memory of their light')
   assert.ok(
     plain.includes('fixup'),
     'the border of the gather is fixed up at the default of one level',
@@ -47,8 +47,7 @@ test('the extra ambient occlusion and the coarser levels of the gather exist onl
     undefined,
     false,
   )
-  for (const name of ['probeFilter', 'fixup', 'mip1'])
-    assert.ok(Object.keys(all).includes(name), name)
+  for (const name of ['fixup', 'mip1']) assert.ok(Object.keys(all).includes(name), name)
   for (const [name, source] of Object.entries(all)) {
     assertProgramAssembles(source.code, undefined, name)
     const declared = [...source.code.matchAll(/@group\(0\)\s*@binding\((\d+)\)/g)].map((m) => +m[1])

@@ -25,7 +25,7 @@ export type ScreenProbeGroups = ReturnType<typeof createGroups>
 
 /** The placement and the screen data. */
 function placeGroups(g: GroupParts, kernels: CastKernels) {
-  const { device, r, inputs, last, turn, common, probe, records, surface } = g
+  const { device, r, inputs, last, common, probe, records, surface } = g
   return {
     place: groupOf(
       device,
@@ -38,8 +38,8 @@ function placeGroups(g: GroupParts, kernels: CastKernels) {
           pixels: r.pixels,
           mask: r.mask,
           counts: r.counts,
-          header: r.header[turn],
-          indices: r.indices[turn],
+          header: r.header,
+          indices: r.indices,
           args: r.args,
         }),
         vectors: inputs.vectors,
@@ -73,7 +73,6 @@ function rayGroups(g: GroupParts, kernels: CastKernels) {
         ...records,
         historyInfo: r.info[last],
         historyGather: r.gather[final],
-        historyRadiance: r.probeHistory[last],
         ray: r.ray,
         blue: inputs.blue,
         cacheFinal: inputs.cacheFinal,

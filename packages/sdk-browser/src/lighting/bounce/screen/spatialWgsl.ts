@@ -154,9 +154,8 @@ fn spGatherNeighbour(tile:vec2i,t:vec2u,own:SpProbe,direction:vec3f,hit:f32,rela
 const spatialNeighbour = (extraAo: boolean) => SP_NEIGHBOUR_PAIRS + spGatherNeighbourWgsl(extraAo)
 
 /** The probes of the atlas the workgroup `wg`'s eight by eight texels lie in (`spGroupProbes`): the first, and how many along each axis —
- *  `groupSpan(SP_GATHER)` at most. What the passes over the probes' texels make once a probe of their workgroup read (the spatial filter's
- *  pairs, `spFillPairs`; the temporal filter's probes, `probeFilterWgsl.ts`). */
-export const SP_GROUP_PROBES = wgslBlock(
+ *  `groupSpan(SP_GATHER)` at most. What the spatial filter makes once a probe of its workgroup read (its pairs, `spFillPairs`). */
+const SP_GROUP_PROBES = wgslBlock(
   'SP_GROUP_PROBES',
   [],
   `struct SpGroupProbes{first:vec2u,span:vec2u,}
@@ -256,7 +255,7 @@ const spSpatial = (extraAo: boolean) =>
 
 /** The most probes of the atlas along an axis the eight texels of a workgroup's side lie in, for probes of `gather` texels a side: one
  *  where the side or the gather holds the other a whole number of times, past it where a side straddles two probes (the pairs a workgroup
- *  makes, `spFillPairs`; the probes the temporal filter makes, `spFillFilterProbes`). */
+ *  makes, `spFillPairs`). */
 export function groupSpan(gather: number) {
   let most = 1
   for (let side = 0; side < 8 * gather; side += 8)

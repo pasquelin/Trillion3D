@@ -5,7 +5,6 @@ import { spProbeWord, spSurface, spWay, spWeights } from './probesWgsl.ts'
 import { SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
 import { LANE_SCAN_WGSL, laneRunOffsets } from '../../../gpu/core/laneScanWgsl.ts'
 import { spVectors } from './vectorsWgsl.ts'
-import { SP_ON_PLANE } from './historyTileWgsl.ts'
 
 /** The placement group's bindings: the image's normals and flags beside its depth (the reflection group's),
  *  the probes' records, the pixel of every probe, the mask of the samples that need an adaptive probe, the
@@ -28,6 +27,25 @@ export const PLACE_BINDINGS = bindingTable({
 })
 
 const B = PLACE_BINDINGS.at
+
+/** The scale of the plane test of a point of the last image (`exp2(scale · (distance / depth)²)`) and the weight over which it stands
+ *  on a plane. */
+const PLANE_SCALE = -10000
+const PLANE_MIN_WEIGHT = 0.1
+
+/** Whether the point `Q` of the last image stands on the plane of the point `P` of normal `N`, at the view depth `depth`
+ *  (`spOnPlane`): its distance from that plane, over the depth, weighs `exp2(-10000 · (distance / depth)²)` over a tenth — about
+ *  1.8 % of the depth. What the surface a uniform probe stays on is told by (`spStandsOn`). */
+const SP_ON_PLANE = wgslBlock(
+  'SP_ON_PLANE',
+  [],
+  `const SP_FILTER_PLANE_SCALE:f32=${PLANE_SCALE};
+const SP_FILTER_MIN_WEIGHT:f32=${PLANE_MIN_WEIGHT};
+fn spOnPlane(Q:vec3f,P:vec3f,N:vec3f,depth:f32)->bool{
+ let away=abs(dot(Q,N)-dot(P,N))/depth;
+ return exp2(SP_FILTER_PLANE_SCALE*away*away)>SP_FILTER_MIN_WEIGHT;
+}`,
+)
 
 /** The bindings the placement writes, and the writing of a probe: the surface at a pixel, the speed it moves at. */
 const PLACE_DECLARATIONS = wgslBlock(
@@ -67,17 +85,14 @@ fn spWriteProbe(index:u32,pix:vec2u){
  * adaptive probes, which `adaptiveNumber` sets. `probeArgs`, once the adaptive probes are placed, writes the arguments the kernels over the
  * probes in use are dispatched by: the atlas's rows that hold one, and the trace texels over them in groups of 8 × 8.
  *
- * A UNIFORM PROBE STAYS ON THE SURFACE IT STOOD ON while that surface is seen at its pixel or beside it (`spStayingPixel`, #1598). The image
+ * A UNIFORM PROBE STAYS ON THE SURFACE IT STOOD ON while that surface is seen at its pixel or beside it (`spStayingPixel`, #1598): the image
  * is drawn at a sub-pixel jitter that turns every image, so a pixel within half a pixel of a silhouette shows one surface on one image and
- * the other on the next. A probe on such a pixel stood on a pillar's narrow face one image and on the wall the next: its history was lost
- * at each change (its last record off its plane), and the pixels round it took or lost a corner on their plane, so the light of a tile's
- * patch of the face and of the wall stepped about every other image at rest, which the smoothing rejected (14 levels of beauty at one
- * pixel). Where the history is read (`SP_FLAG_TEMPORAL`) and the last image's record of the same uniform probe, at its place in the atlas,
- * stood on a lit surface, the probe takes its own pixel where its surface holds that point — on its plane and near its point, by the
- * history's measure (`spStandsOn`, `spOnPlane`) —, else the first of the eight pixels round it, in a fixed order, whose surface holds
- * it, else its own. A still view's probes stay on their
+ * the other on the next, and the pixels round a probe there would take or lose a corner on their plane at each turn. Where the history is
+ * read (`SP_FLAG_TEMPORAL`) and the last image's record of the same uniform probe, at its place in the atlas, stood on a lit surface, the
+ * probe takes its own pixel where its surface holds that point — on its plane and near its point (`spStandsOn`, `spOnPlane`) —, else the
+ * first of the eight pixels round it, in a fixed order, whose surface holds it, else its own. A still view's probes stay on their
  * surfaces whatever the jitter: an edge moves by half a pixel at most, so the surface stays among the eight. A probe whose surface left the
- * eight, or with no record, takes its own pixel's, as before. The pixel written is the one it stands on: the trace starts there, and the
+ * eight, or with no record, takes its own pixel's. The pixel written is the one it stands on: the trace starts there, and the
  * adaptive placement reads the probe there (`spPlacedPixel`). Cost: one load of the last record a probe; at a silhouette's or a mover's
  * edge, up to eight pixels' surfaces more.
  */

@@ -2,18 +2,13 @@
 // (`BOUNCE_AT`), decoded — the four probes the integration reads, uniform or adaptive, with their weights,
 // their share of moving rays and their light toward the pixel's normal; the weights' sums the hand-over
 // reads; the fresh light with its moving share and its estimate mark; the frames word this image and the
-// last (`spFramesOf`: the images the surface was seen, the moving share, the occlusion's own count, set
-// aside), the occlusion's count from one to the other (`occlusionVerdict`); the memory of each probe's
-// directions (`directionWord`: the images each holds, the marks of a mover); and the occlusion.
+// last (`spFramesOf`: the images the light holds, cut where it moves, the moving share, the occlusion's own
+// count, set aside), the occlusion's count from one to the other (`occlusionVerdict`); and the occlusion.
 import { fromHalf } from '../../../packages/math/src/float/half.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
-import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
 import { f32 } from './vanProbesReport.ts'
-
-/** The most texels a probe's octahedron holds a side (`gather`), whose direction words the history read leaves. */
-export const BOUNCE_SIDE = 16
 
 /** Where each read leaves its words: the pick's (`bouncePick`, to `shadingNow` less one) and the history's (`bounceHistory`). */
 export const BOUNCE_AT = {
@@ -37,14 +32,12 @@ export const BOUNCE_AT = {
   shadingLast: 29,
   fresh: 32,
   kept: 36,
-  side: 37,
   occlusion: 54,
   occlusionNow: 55,
   occlusionOwn: 56,
   bent: 57,
-  directions: 64,
 } as const
-export const BOUNCE_WORDS = BOUNCE_AT.directions + 4 * BOUNCE_SIDE * BOUNCE_SIDE
+export const BOUNCE_WORDS = BOUNCE_AT.bent + 1
 
 /** The codes of a frames field (`SCREEN_PROBE_CONSTANTS.maxFramesCoded`) and the set-aside bit (`historyWgsl.ts`). */
 const FRAME_CODES = 15
@@ -72,24 +65,8 @@ export function framesWord(word: number, longest: number) {
   }
 }
 
-/** The last code of a direction's images (`SP_WORD_CODES`, `probeFilterWgsl.ts`): the longest history. */
-const WORD_CODES = 15
-
-/** A direction's history word (`spHistoryWord`, the alpha of the probes' history radiance), under a history of `longest` images:
- *  its hit's code, the images it holds (four bits: each image up to fourteen, the last code the longest, `spWordImages`), whether a
- *  mover's ray made it (`spWordMover`). */
-export function directionWord(alpha: number, longest: number) {
-  const word = Math.abs(alpha) >>> 0
-  const code = word & 15
-  return {
-    hit: word >>> 4,
-    images: code === WORD_CODES ? longest : code,
-    mover: alpha < 0,
-  }
-}
-
-/** The share of a light whose share `moving` moves, as it cuts the histories beside the light (`spFastAmount`): `inverse` its
- *  inverse fraction, `most` its most. */
+/** The share of a light whose share `moving` moves, as it cuts the light's history and those beside it (`spFastAmount`): `inverse`
+ *  its inverse fraction, `most` its most. */
 export function fastAmount(moving: number, inverse: number, most: number) {
   const share = clamp(moving * inverse, 0, 1)
   return clamp(Math.min((share - 0.2) / 0.8, most), 0, 1)
@@ -114,7 +91,7 @@ export function occlusionVerdict(now: FramesWord, last: FramesWord, longest: num
 
 const luminance = ([r, g, b]: readonly number[]) => 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
 const said = (w: FramesWord) =>
-  `seen ${n(w.frames, 1)} (moving ${n(w.amount, 2)}, occlusion ${n(w.occlusion, 1)}${w.aside ? ', set aside' : ''})`
+  `held ${n(w.frames, 1)} (moving ${n(w.amount, 2)}, occlusion ${n(w.occlusion, 1)}${w.aside ? ', set aside' : ''})`
 
 /** What the reads read. */
 export type BounceRead = {
@@ -148,22 +125,6 @@ function occlusionLine(read: BounceRead, now: FramesWord, code: number) {
   )
 }
 
-/** The memory of the directions of the probe at slot `k` of the read: the texels that hold an image, their images (mean, fewest,
- *  most), those a mover's ray made. */
-function directionsLine(words: Uint32Array, k: number, longest: number) {
-  const A = BOUNCE_AT
-  const side = Math.min(words[A.side]!, BOUNCE_SIDE)
-  const texels = Array.from({ length: side * side }, (_, t) =>
-    directionWord(f32(words[A.directions + k * BOUNCE_SIDE * BOUNCE_SIDE + t]!), longest),
-  )
-  const held = texels.filter((t) => t.images > 0)
-  const images = held.map((t) => t.images)
-  const mean = images.reduce((a, b) => a + b, 0) / Math.max(held.length, 1)
-  const range = held.length ? `${n(minOf(images), 1)} to ${n(maxOf(images), 1)}` : '-'
-  const marked = texels.filter((t) => t.mover).length
-  return `its directions: ${held.length} of ${texels.length} hold a history, ${n(mean, 1)} images (${range}), ${marked} a mover's`
-}
-
 /** The lines of one image's read at display pixel `display`. */
 export function bounceLines(head: string, display: readonly number[], read: BounceRead) {
   const A = BOUNCE_AT
@@ -193,8 +154,7 @@ export function bounceLines(head: string, display: readonly number[], read: Boun
     lines.push(
       say(
         `probe ${k + 1} ${adaptive ? 'adaptive' : 'uniform'} (${x}, ${y}): weight ${n(float(A.weights + k))}, ` +
-          `moving share ${n(float(A.moving + k))}, light toward the normal ${n(float(A.light + k))}; ` +
-          directionsLine(read.words, k, longest),
+          `moving share ${n(float(A.moving + k))}, light toward the normal ${n(float(A.light + k))}`,
       ),
     )
   }
@@ -202,7 +162,7 @@ export function bounceLines(head: string, display: readonly number[], read: Boun
   lines.push(
     say(
       `fresh: luminance ${n(luminance(unpackLightWord(at(A.fresh))))}${mark < 0 ? ' (an estimate)' : ''}, ` +
-        `moving share ${n(a)} (it cuts the occlusion where no clamp holds it by ${n(fastAmount(Math.abs(a), inverse, most), 2)}); ` +
+        `moving share ${n(a)} (it cuts the light's count, and the occlusion's where no clamp holds it, by ${n(fastAmount(Math.abs(a), inverse, most), 2)}); ` +
         `the light kept ${n(luminance(unpackLightWord(at(A.kept))))}`,
     ),
   )

@@ -294,8 +294,9 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
 
 /**
  * THE TEMPORAL PASS: each pixel's light, rough specular and back — this image's read of the probes (`spFreshAt`, what
- * the integration left of it, `integratePassWgsl.ts`) — and its short-range occlusion, each blended with its history. The
- * history is where the pixel's surface was in the last image (`spReproject`: its four texels, bilinear, each kept only where its own depth is the one
+ * the integration left of it, `integratePassWgsl.ts`) — and its short-range occlusion, each blended with its history: the one
+ * place the past of the indirect light is kept, the probes keeping none of theirs. The history is where the pixel's surface
+ * was in the last image (`spReproject`: its four texels, bilinear, each kept only where its own depth is the one
  * the point is expected at and it has backface diffuse light as the pixel does).
  * - THE LIGHT'S COUNT, up to `sp.counts.x` (`screenProbeMaxFramesAccumulated`): the images its history holds and this one,
  *   cut where the light moves — the share of it that moves (`spFastAmount`: past a fifth, over `screenProbeFastUpdateFraction`,

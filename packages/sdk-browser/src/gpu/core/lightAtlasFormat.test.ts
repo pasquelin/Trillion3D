@@ -61,8 +61,7 @@ test('the word format makes the layouts and the sizes the passes held before the
   // Their programs are proven, not pinned: each program another format makes binds what its twin in the word format binds, its
   // atlases of light alone in its own types, and no word program names a function a wider format reads its light through
   // (`lightAtlasFormat.surfaceGolden.test.ts`, over `formatPrograms`). Pinned by digest, they broke at every edit of a trace or a
-  // reflection shader that left the word format alone. The rays' layout binds the probes' light of the image before, which a
-  // direction's importance reads by direction (16/11).
+  // reflection shader that left the word format alone.
   const shape = { resolution: 16, mipmaps: 3, skyVisibility: true, light: WORD_LIGHT_FORMAT }
   const formats = [
     radianceCacheFormats(WORD_LIGHT_FORMAT),

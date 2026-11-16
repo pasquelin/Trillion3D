@@ -36,10 +36,10 @@ type ProbeSettings = Pick<ScreenProbeSettings, 'irradianceFormat' | 'extraAo' | 
 
 /** The textures of the probes: their records (this image's and the last's, whose depths and light the importance
  *  sampling reads), the rays, the trace's radiance and ends (read and written in place, stage after stage), the
- *  gathered radiance — the filter's passes taking turns, the last image's final one kept —, the levels of the gathered radiance with their border, the irradiance (with the extra ambient occlusion by normal in its alpha where
- *  the probes keep one), the radiance history this image and the last (the temporal filter of the probes: its radiance, with the images it
- *  holds in alpha, and the moving probes' code of the nearest hit beside them), and, where the settings ask it, the extra ambient occlusion
- *  by direction (the filter's passes taking turns). What a setting leaves off is a texel. */
+ *  gathered radiance — the composite's and the spatial filter's passes taking turns, the last image's final one kept for the importance
+ *  sampling —, the levels of the gathered radiance with their border, the irradiance (with the extra ambient occlusion by normal in its alpha
+ *  where the probes keep one), and, where the settings ask it, the extra ambient occlusion by direction (the filter's passes taking turns).
+ *  What a setting leaves off is a texel. */
 function probeTextures(a: ResourceAllocator, g: ScreenProbeGeometry, settings: ProbeSettings) {
   const probes: [number, number] = [g.tilesX, g.rows]
   const traced: [number, number] = [g.tilesX * g.tracing, g.rows * g.tracing]
@@ -54,8 +54,6 @@ function probeTextures(a: ResourceAllocator, g: ScreenProbeGeometry, settings: P
     ray: a.texture('rays', traced, F.ray),
     radiance: a.texture('trace radiance', traced, F.trace),
     hit: a.texture('trace ends', traced, F.hit),
-    // The memory of the probes' light by direction (`probeFilterWgsl.ts`), a turn each: written at every image.
-    probeHistory: pair((side) => a.texture(`probe radiance history ${side}`, gathered, F.gather)),
     gather: pair((side) => a.texture(`gather ${side}`, gathered, F.gather)),
     extraAo: pair((side) =>
       a.texture(`extra ambient occlusion ${side}`, where(settings.extraAo, gathered), F.extraAo),
@@ -223,7 +221,6 @@ export function createScreenProbeResources(
   const maxProbes = uniform + maxAdaptive
   const rays = maxProbes * tracing * tracing
   const storage = (label: string, words: number) => a.buffer(label, words, 'storage')
-  const pair = <T>(make: (side: number) => T): Turn<T> => [make(0), make(1)]
   // The young history's filtered words are admitted on their own, after the probes (`admitYoungWords`): a texel stands for them till then.
   const youngWords = a.texture('young words stand-in', [1, 1], F.history)
   const held =
@@ -240,11 +237,8 @@ export function createScreenProbeResources(
     disocclusion: storage('disocclusion', maxProbes),
     moving: storage('probe moving', maxProbes),
     mask: storage('placement mask', tilesX * tilesY),
-    // The adaptive probes' lists of the tiles, a turn each: the probes' temporal filter reads the last image's (`spAdaptiveHistory`).
-    header: pair((side) => storage(`tile kept ranks ${side}`, tilesX * tilesY)),
-    indices: pair((side) =>
-      storage(`tile probe numbers ${side}`, tilesX * tilesY * samplesX * samplesY),
-    ),
+    header: storage('tile kept ranks', tilesX * tilesY),
+    indices: storage('tile probe numbers', tilesX * tilesY * samplesX * samplesY),
     counts: a.buffer('adaptive count', 1, 'counter'),
     args: a.buffer('arguments', SCREEN_PROBE_ARGS.words, 'args'),
     // The lists of the integration's tiles, one for each mode, and their arguments: a word each where the tiles are not classified. The closures past the first list the tiles of

@@ -14,13 +14,11 @@
 // (`showsAt`). At 60 images a second, the car at its default speed and twice it, in both regimes:
 // 6 cases a regime, 6 moved worlds and 12 fresh worlds at the instants read — no two cases read one
 // pose —, the rest's the soundness pair's (where the twin law opened 12 worlds a regime). Red at
-// 973cb7ae0f on the screen probes' lag, which the owner saw as smoke round the car: each pixel's
-// history of its light, held near what moves to the fresh light's box, gone since b621f20ccd. The
-// bounce's memory is now the probes', by direction (`lighting/bounce/screen/probeFilterWgsl.ts`):
-// a direction the car's ray met shows that image's light alone, the image the car leaves it its
-// still light again; one whose light the car changed with no ray of it meeting the car — the
-// ground its shadow left, seen by a probe of the wall — follows at the accumulation share of the
-// images it holds, which the proof allows none of (`ghostPasses.ts`, the bounce's `follows`).
+// 973cb7ae0f on the screen probes' lag, which the owner saw as smoke round the car. The bounce's
+// memory is each pixel's history (`lighting/bounce/screen/temporalWgsl.ts`), its images cut by the
+// share of its light whose probes' rays met the car; a pixel whose light the car changed with no ray
+// of its probes meeting the car — the ground its shadow left — follows at the accumulation share of
+// the images it holds, which the proof allows none of (`ghostPasses.ts`, the bounce's `follows`).
 //
 // At each preset at which a pass runs by a row of its own, the bounce's owed one aside: smooth (no
 // bounce), fine, max, cinematic; balanced owed, the irradiance field gathering the bounce there
