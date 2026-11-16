@@ -11,6 +11,9 @@ import { bindPath, optionalCurve, restores, sampleInto, type TrackRun } from './
 import type { BoolTrack, ColorTrack, EnumTrack, NumberTrack } from './sequenceTypes.ts'
 import { checkKeys, storeOf, type Store } from '../fields/fieldCheck.ts'
 
+/** What writes `owner`'s field `field` at each frame: its unchecked store (`storeOf`), the track's
+ *  keys checked once, when it is bound, as a write of the field checks them; a plain write where
+ *  it holds none. */
 function writerOf(
   owner: Record<string, unknown>,
   field: string,

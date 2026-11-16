@@ -4,4 +4,5 @@
 /** The layer an animation track's actions take by default: over a model's own animation, at 0. */
 export const SEQUENCE_LAYER = 100
 
+/** The most a sound's time may stray from the head's before it is sought again, in seconds. */
 export const MAX_DESYNC = 0.5

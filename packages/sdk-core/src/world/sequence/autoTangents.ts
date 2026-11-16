@@ -1,4 +1,7 @@
-// Run once, when a channel is compiled; its evaluation reads the slopes only.
+// The tangents a channel's keys compute rather than hold: auto tangents flattened, with no
+// overshoot — an auto key's slope through its
+// neighbours held under theirs, a smart auto key's from its neighbours' handles, a linear key's
+// its two slopes. Run once, when a channel is compiled; its evaluation reads the slopes only.
 
 /** A key's interpolation and tangent mode, by rank (`KEY_INTERPOLATIONS`, `KEY_TANGENT_MODES`). */
 export const LINEAR = 0,
@@ -7,7 +10,10 @@ export const LINEAR = 0,
 const AUTO = 0,
   SMART_AUTO = 3
 
+/** The floor of a time step, 1e-4 of a tick of 24 000 a second: two keys at one time never divide
+ *  by zero. */
 const LEAST_STEP = 1e-4 / 24_000
+/** The near-zero and near-equal tolerances: a smart auto key's, and the default. */
 const SMART_TOLERANCE = 1e-3,
   NEARLY = 1e-8
 /** How many times a smart auto key may send the walk back to its neighbour. */
@@ -29,8 +35,11 @@ const step = (k: TangentKeys, from: number, to: number) =>
 const isAuto = (k: TangentKeys, i: number) =>
   k.interp[i] === CUBIC && (k.modes[i] === AUTO || k.modes[i] === SMART_AUTO)
 
+/** −1 above zero, 1 at or below — only ever compared with itself. */
 const signNoZero = (x: number) => (0 < x ? -1 : 1)
 
+/** Flat where the slopes on either side disagree in sign or the tangent turns against them, else
+ *  held between them. */
 function clampTangent(tangent: number, previous: number, next: number) {
   if (signNoZero(previous) !== signNoZero(next) || signNoZero(tangent) !== signNoZero(next))
     return 0
@@ -45,6 +54,7 @@ function autoTangent(k: TangentKeys, i: number) {
     value = k.values[i],
     after = k.values[i + 1]
   if (!((value > before && value < after) || (value < before && value > after))) return 0
+  // At no tension, `(P − prev) + (next − P)`, summed in that order.
   const tangent = (value - before + (after - value)) / step(k, i - 1, i + 1)
   const previous = (value - before) / ((2 / 3) * step(k, i - 1, i)),
     next = (after - value) / ((2 / 3) * step(k, i, i + 1))
@@ -86,7 +96,8 @@ function settleEnds(k: TangentKeys) {
 }
 
 /**
- * A smart auto key whose slope moved sends the walk back to
+ * Sets the tangents of every key that computes them: the ends
+ * first, then each inner key in order. A smart auto key whose slope moved sends the walk back to
  * the key before it, at most `SMART_PASSES` times in a row, its neighbour's handle having changed.
  */
 export function settleTangents(k: TangentKeys) {

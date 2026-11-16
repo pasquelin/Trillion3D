@@ -1,3 +1,6 @@
+// A particle effect's life on a sequence's clock — before the section the effect is cleared and
+// spawns nothing; at its start it starts again from its beginning; inside it, it spawns;
+// past its end it spawns no more and its particles live out, or are cleared, or it runs on.
 // Its age follows the world's
 // time, or the head: paused on the world's time, stepped to the head,
 // restarted and stepped again when the head goes back, so a scrub replays the same effect.
@@ -19,7 +22,11 @@ export interface SequenceParticleEffect {
   readonly restarts?: number
 }
 
+/** What an effect does once the head passes its section's end (`ParticlesTrack.endBehavior`):
+ *  spawn no more, clear, or run on. */
 export const PARTICLES_END_BEHAVIORS = ['inactive', 'clear', 'none'] as const
+/** How an effect's age follows the head (`ParticlesTrack.ageUpdate`): by the world's time, or by
+ *  the head's. */
 export const PARTICLES_AGE_UPDATES = ['tick', 'desiredAge'] as const
 
 /** A particle effect's life on the sequence's clock:
@@ -66,6 +73,7 @@ class ParticlesRun implements TrackRun {
       { effect, start, end, ageUpdate } = this.track
     const phase = t < start ? BEFORE : t < end ? INSIDE : AFTER
     if (phase !== this.phase) this.enter(phase)
+    // The head sets the age from the section's start on, past its end too.
     if (ageUpdate !== 'desiredAge' || phase === BEFORE) return
     const desired = t - start
     // Emptied under it — the page's own `restart`, its pool woken from a cull to clear, the

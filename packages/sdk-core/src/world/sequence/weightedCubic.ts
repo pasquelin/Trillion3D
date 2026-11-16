@@ -1,4 +1,7 @@
-// Its numbers
+// A cubic segment whose tangents carry weights: its
+// handles in the plane of seconds and values, the time of a
+// sample found as the root of the handles' cubic in time (Cardano's
+// formula), the value then read on the handles' cubic in value. Its numbers
 // pass through typed arrays, never as arguments: a frame allocates nothing (`registers.ts`).
 import { PI } from '../../../../math/src/constants.ts'
 import { bezier } from '../../../../math/src/scalar/reals.ts'
@@ -9,6 +12,7 @@ const ONE_THIRD = 1 / 3
 /** A third of a half turn: Cardano's three roots lie a third of a turn apart (`2π/3`), seen from
  *  `φ ± π/3` on the cosine. */
 const THIRD_PI = PI * ONE_THIRD
+/** The tolerance of the near-zero and near-equal tests. */
 const SMALL = 1e-8
 /** `solveCubic`'s polynomial, `c[0] + c[1] x + c[2] x² + c[3] x³`, and the real roots it finds. */
 const coefficients = new Float64Array(4),
@@ -19,6 +23,11 @@ const handles = new Float64Array(4)
 /** The real cube root, of either sign. */
 const cubeRoot = (x: number) => (x > 0 ? x ** ONE_THIRD : x < 0 ? -((-x) ** ONE_THIRD) : 0)
 
+/**
+ * The real roots of the polynomial in `coefficients` into `roots`, their count returned, step by
+ * step — normal form, the quadratic term removed, Cardano's formula, a triple,
+ * a single and a double, or three roots by the cosine.
+ */
 function solveCubic() {
   const c3 = coefficients[3],
     denominator = c3 !== 0 ? c3 : SMALL * SMALL
@@ -58,8 +67,15 @@ function solveCubic() {
   return count
 }
 
+/** Within `[0, 1]`, the ends taken to the tolerance. */
 const inUnit = (x: number) => (x > 0 || Math.abs(x) <= SMALL) && (x < 1 || Math.abs(x - 1) <= SMALL)
 
+/**
+ * The parameter at which the cubic in time with control points `0, x1, x2, 1` (the handles' times
+ * in `handles`, as shares of the segment) reaches the share in `registers[SHARE]`, written over it:
+ * the cubic in power form, then `solveCubic` — the only root if there is one, else the largest
+ * within `[0, 1]`, 0 when none is. Only the roots found are read.
+ */
 function parameterAt() {
   // `BezierToPower(0, x1, x2, 1)`: a = x1, b = x2 − x1, c = 1 − x2, d = b − a.
   const a = handles[0],
@@ -104,7 +120,8 @@ function placeHandles(c: CurveChannel, i: number) {
 
 /**
  * The value of segment `i` of `c`, whose tangents carry weights, at the share of it in
- * `registers[SHARE]`, into `registers[VALUE]`.
+ * `registers[SHARE]`, into `registers[VALUE]`. Two handles that cross in time are drawn back along
+ * their lines in proportion.
  */
 export function weightedSegment(c: CurveChannel, i: number) {
   const span = c.times[i + 1] - c.times[i]

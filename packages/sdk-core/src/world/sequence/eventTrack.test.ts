@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+// An event track told as the head sweeps it: each key once per pass, `(previous, current]`
+// forwards and `[current, previous)` backwards, the head's own time where playing starts, both
+// sides of a lap, nothing on a jump; and its repeaters at every frame within them.
 import { linear, sequenceOf } from './sequence.fixture.ts'
 import type { EventTrack, Sequence } from './sequenceTypes.ts'
 
