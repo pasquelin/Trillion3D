@@ -36,9 +36,17 @@ export function sunAnd(...lights: SceneLight[]) {
   return store
 }
 
-/** The family `name` as the test serves it: what `load` resolves to once the gate is open,
+/** The module the family `N` loads (`families[N].load`). */
+type FamilyModule<N extends FamilyName> = Awaited<ReturnType<(typeof families)[N]['load']>>
+
+/** The family `name` as the test serves it: what `load` resolves to once the gate is open — `code`'s
+ *  module, the part of the family's own the test reads (a pass slot's `passSlot`) or the whole —,
  *  `refusals` loads refused first; `open` opens the gate, `restore` puts the engine's family back. */
-export function servedFamily<M>(name: FamilyName, code: () => Promise<M>, refusals = 0) {
+export function servedFamily<N extends FamilyName>(
+  name: N,
+  code: () => Promise<Partial<FamilyModule<N>>>,
+  refusals = 0,
+) {
   let open = () => {}
   const opened = new Promise<void>((resolve) => (open = resolve))
   let tries = 0,
@@ -52,7 +60,7 @@ export function servedFamily<M>(name: FamilyName, code: () => Promise<M>, refusa
       asked++
       await opened
       if (tries++ < refusals) throw new Error('the code was not served')
-      return code()
+      return (await code()) as FamilyModule<N>
     },
     () => void told++,
   )

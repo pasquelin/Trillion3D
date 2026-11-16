@@ -6,7 +6,7 @@
 // is the test's own (`servedFamily`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { tinted } from './tinted.fixture.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
@@ -26,9 +26,7 @@ const graphCode = () => import('./graphCode.ts')
 
 /** The lit quad's session wearing a surface whose graph gives its base colour by a parameter. */
 function graphSession() {
-  const graph = material.graph('surface')
-  graph.output('baseColor', graph.vectorParameter('tint', [1, 0.5, 0.25, 1]) as never)
-  const session = litSession({}, G.standardSurface({ graph }))
+  const session = litSession({}, G.standardSurface({ graph: tinted() }))
   /** The surface its pages wear. */
   const surface = (): PageSurface => session.rt.setup.allPages[0].material
   /** The program the rows of that surface wear, by id; none where they wear none. */
