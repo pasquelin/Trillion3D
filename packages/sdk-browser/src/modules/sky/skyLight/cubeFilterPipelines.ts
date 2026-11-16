@@ -9,7 +9,7 @@ import {
 import { FILTER_ENTRIES, FILTER_CODE } from './filterWgsl.ts'
 import { IRRADIANCE_CODE, IRRADIANCE_ENTRIES } from './irradianceWgsl.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
-import type { askedPipelines } from './askedPipelines.ts'
+import type { askedPipelines } from '../../../lighting/deferred/askedPipelines.ts'
 
 /**
  * THE CUBE'S MIPS, ROUGHNESS FILTER AND HARMONICS' SUMS, the passes every capture of a cube shares — the sky light's and a reflection

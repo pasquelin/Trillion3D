@@ -36,8 +36,8 @@ module says stays in the renderer (its group of `scripts/build/not-in-renderer-l
 light's read side and stand-in, the `ambientCubemap` setting's cube, and the clouds' read side for
 the blends. The other families compose what they share of its code through the doors of its
 parts, which no frame of the renderer reads: the path tracer's traced clouds the clouds' material
-and the instruments the clouds' maps' debug text (`clouds/engine.ts`), the reflection captures and
-the planar reflections the sky light's capture (`skyLight/engine.ts`) — files those families share
+and the instruments the clouds' maps' debug text (`clouds/engine.ts`), the reflection captures the
+sky light's capture (`skyLight/engine.ts`) — files those families share
 with the sky's, none of them reaching its family's entry (`skyCode.ts`), so a world whose sky
 is off fetches those files with them and never the sky's family. `check:module-borders` holds the
 border. The light shafts are no part of the sky: any

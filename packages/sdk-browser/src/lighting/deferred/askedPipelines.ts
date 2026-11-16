@@ -1,11 +1,7 @@
-import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
-import {
-  fullscreenDescriptor,
-  preparedPipeline,
-  type PreparedPipeline,
-} from '../../../lighting/deferred/fullscreen.ts'
-import { askedWhileLoading, followCompile } from '../../../lighting/deferred/compileLedger.ts'
-import { madeOnce } from '../../../gpu/core/madeOnce.ts'
+import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { fullscreenDescriptor, preparedPipeline, type PreparedPipeline } from './fullscreen.ts'
+import { askedWhileLoading, followCompile } from './compileLedger.ts'
+import { madeOnce } from '../../gpu/core/madeOnce.ts'
 
 /**
  * THE PIPELINES OF PASSES THAT SWAP THEM IN AS THEY LAND, each compiled at once, off the frame, its

@@ -1776,8 +1776,7 @@ as the core's descriptor, quality settings and light fields are through the core
 (`sdk-core/src/modules/sky/engine.ts`). The other families compose what they share of the sky's
 code through the doors of its parts, which no frame of the renderer reads: the path tracer the
 clouds' material and the instruments the clouds' maps' debug text (`modules/sky/clouds/engine.ts`),
-the reflection captures and the planar reflections the sky light's capture
-(`modules/sky/skyLight/engine.ts`) — files shared with the sky's family, none reaching its entry, so
+the reflection captures the sky light's capture (`modules/sky/skyLight/engine.ts`) — files shared with the sky's family, none reaching its entry, so
 a world whose sky is off never fetches the sky's family for them. Tests read the rest through the
 kits (`kit.fixture.ts`, `clouds/kit.fixture.ts`), and `check:module-borders` holds the border. The ray-traced sky light's
 passes (`modules/sky/skyLightTraced/`) and the sky light's distance-field occlusion's encode
