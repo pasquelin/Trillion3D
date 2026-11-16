@@ -12,22 +12,21 @@ export const DN_DELTA_E_SCALE = 0.0141
 export const denoiseMips = (size: readonly [number, number]) =>
   Math.min(DN_MIPS, 1 + Math.floor(Math.log2(Math.min(size[0], size[1]))))
 
-/** @internal The error distance of a CIE 2000 difference. */
-export const errorDistanceOfDeltaE = (deltaE: number) => Math.log2(2 + deltaE * DN_DELTA_E_SCALE)
-
-/** The blending factors of the temporal stage, written into `out`: Eta at -1 is one just-noticeable difference, Kappa at -1 makes the weight reach zero at `DeltaE`. */
+/** The blending factors of the temporal stage, written into `out`: Eta at -1 is one just-noticeable difference, Kappa at -1 makes the weight reach zero at `DeltaE`.
+ *  The error distance of a CIE 2000 difference `d` is `log2(2 + d · DN_DELTA_E_SCALE)`, summed here where it is read: a call
+ *  returning it, not inlined, boxed it at each image. */
 export function blendingFactors(
   settings: PathTracingSettings,
   out = { kappa: 0, eta: 0, alpha: 0 },
 ) {
   const eta =
     settings.pathTracingTemporalDenoiserEta === -1
-      ? errorDistanceOfDeltaE(1)
+      ? Math.log2(2 + DN_DELTA_E_SCALE)
       : settings.pathTracingTemporalDenoiserEta
   let kappa = settings.pathTracingTemporalDenoiserKappa
   if (kappa === -1) {
     const deltaE = Math.max(settings.pathTracingTemporalDenoiserDeltaE, 1 + 1e-6)
-    kappa = 1 / (errorDistanceOfDeltaE(deltaE) - eta)
+    kappa = 1 / (Math.log2(2 + deltaE * DN_DELTA_E_SCALE) - eta)
   }
   out.kappa = kappa
   out.eta = eta
