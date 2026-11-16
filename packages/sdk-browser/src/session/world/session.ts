@@ -41,6 +41,12 @@ export const registerWorld = (world: object, access: Access) => {
 /** The world whose scene `scene` is, none for a scene of no world or of a world disposed. */
 export const worldOfScene = (scene: object) => scenes.get(scene)
 
+/** The words on its modules of the world whose scene `scene` is (`world.modules`), which a call that
+ *  needs a module is refused by (`refuseModuleOff`): none for a scene of no world or of a world
+ *  disposed. */
+export const moduleWordsOfScene = (scene: object) =>
+  (scenes.get(scene) as World | undefined)?.modules
+
 /** Forgets the world whose scene `scene` is, as that world is disposed: its scene names no world
  *  from then on (`worldOfScene`), so what reads a node's world takes it as a scene of no world —
  *  never the modules of a world gone, which read off and could never be switched on. */

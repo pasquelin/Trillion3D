@@ -134,8 +134,9 @@ export function publishLocalFog(
       FIRST_INSTANCE,
       length,
     )
-  kept.head.set(block.subarray(0, HEAD_FLOATS))
-  kept.instances.set(block.subarray(FIRST_INSTANCE, FIRST_INSTANCE + length))
+  // Copied by hand: a window of the block (`subarray`) would be an object an image.
+  for (let i = 0; i < HEAD_FLOATS; i++) kept.head[i] = block[i]!
+  for (let i = 0; i < length; i++) kept.instances[i] = block[FIRST_INSTANCE + i]!
   kept.count = count
   published.set(buffer, kept)
   return count

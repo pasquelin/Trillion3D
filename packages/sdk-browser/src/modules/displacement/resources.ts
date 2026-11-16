@@ -21,18 +21,6 @@ import {
 /** The table, built the first time a displaced surface is drawn and kept for the session. */
 let table: ReturnType<typeof buildTessellationTable> | undefined
 
-/**
- * The tessellation's buffers, made once a frame draws a displaced surface and given back when none
- * is: `tess`, the table, the displaced surfaces' records, each chain's state, the splitting queue
- * and the visible lists in the one storage buffer (`tessLayout`) — the table written once, the
- * records when the table's version moves (`follow`), the rest by the passes —; `dispatch`, the
- * workgroups the levels and the dicing are launched with, a buffer only the arguments' kernels write
- * and only the dispatches read; a uniform for each pass of the cut (`../../visibility/tessellation/uniform.ts`); the buffer that
- * keeps the patches the main pass's occlusion test hid for the post pass (`occluded`), a stand-in
- * of a patch's size until a pass tests against a pyramid, then as large as the queue; and what the
- * splitting binds where there is no pyramid to test against (`standIn`). `asked` is the capacity
- * the settings name, the buffer's what the device lets it be (`fitCapacity`).
- */
 /** What a pass that tests no pyramid binds: a texel and a levels uniform that holds no level, which
  *  `pyramidShows` answers as it answers a level past the pyramid's. */
 function standInPyramid(device: GPUDevice) {
@@ -96,10 +84,12 @@ function occludedStore(device: GPUDevice, capacity: number) {
  * and the visible lists in the one storage buffer (`tessLayout`) — the table written once, the
  * records when the table's version moves (`follow`), the rest by the passes —; `dispatch`, the
  * workgroups the levels and the dicing are launched with, a buffer only the arguments' kernels write
- * and only the dispatches read; a uniform for each chain (`../../visibility/tessellation/uniform.ts`); the patches the main pass's
- * occlusion test hid (`occluded`); and what the splitting binds where there is no pyramid to test
- * against (`standIn`). `asked` is the capacity the settings name, the buffer's what the device lets
- * it be (`fitCapacity`).
+ * and only the dispatches read; a uniform for each chain
+ * (`../../visibility/tessellation/uniform.ts`); the patches the main pass's occlusion test hid
+ * (`occluded`), a stand-in of a patch's size until a pass tests against a pyramid, then as large as
+ * the queue; and what the splitting binds where there is no pyramid to test against (`standIn`).
+ * `asked` is the capacity the settings name, the buffer's what the device lets it be
+ * (`fitCapacity`).
  */
 export function createTessellationResources(device: GPUDevice, asked: TessellationCapacity) {
   table ??= buildTessellationTable()
@@ -151,8 +141,9 @@ export function createTessellationResources(device: GPUDevice, asked: Tessellati
       device.queue.writeBuffer(tess, layout.disp * 4, records.ints, 0, words)
       recordsVersion = records.version
     },
-    /** The bytes of the arguments of `chain`, which the chain's seeding clears. */
-    argsRange: (chain: number) => [layout.args[chain]! * 4, PASS_ARG_WORDS * 4] as const,
+    /** Clears the arguments of `chain` in `encoder`, before the chain's seeding. */
+    clearArgs: (encoder: GPUCommandEncoder, chain: number) =>
+      encoder.clearBuffer(tess, layout.args[chain]! * 4, PASS_ARG_WORDS * 4),
     dispose() {
       tess.destroy()
       dispatch.destroy()

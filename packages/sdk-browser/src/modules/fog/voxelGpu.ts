@@ -94,6 +94,15 @@ function createGraphBuffers(device: GPUDevice) {
   let buffer: GPUBuffer | undefined
   let planned: VoxelGraphSet | undefined
   let sent: VoxelGraphSet | undefined
+  /** The atlas the image's objects read their textures in (`plan`). */
+  let maps: VoxelGraphMaps | undefined
+  const slotOf = (texture: Texture) => maps?.slotOf(texture)
+  /** An object's graph word, its values written and the textures its graph reads warmed in the
+   *  atlas: made once, over the image's set and atlas. */
+  const graphOf = (object: ResolvedFogVolume) => {
+    if (object.graph) maps?.warm(object.graph.readTextures())
+    return values.add(object, planned!, slotOf)
+  }
   return {
     /** The programs the objects written this image wear, none where they wear none that compile. */
     get set() {
@@ -107,31 +116,25 @@ function createGraphBuffers(device: GPUDevice) {
      * values (the textures its graph reads warmed in the atlas), none where no object of `objects`
      * wears a graph that compiles.
      */
-    plan(objects: Iterable<ResolvedFogVolume>, maps?: VoxelGraphMaps) {
+    plan(objects: Iterable<ResolvedFogVolume>, atlas?: VoxelGraphMaps) {
       sent = undefined
-      planned = voxelGraphSet(objects)
+      planned = voxelGraphSet(objects, planned)
+      maps = atlas
       values.reset()
-      const set = planned
-      return (
-        set &&
-        ((object: ResolvedFogVolume) => {
-          if (object.graph) maps?.warm(object.graph.readTextures())
-          return values.add(object, set, (texture) => maps?.slotOf(texture))
-        })
-      )
+      return planned && graphOf
     },
     /** The values written, sent up, the buffer made or grown to hold them. */
     send() {
-      const { words } = values
-      if (!planned || !words.length) return
+      const { all, used } = values
+      if (!planned || !used) return
       buffer = sizedBuffer(
         device,
         buffer,
-        Math.max(words.byteLength, 16),
+        Math.max(used * 4, 16),
         GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
         'Trillion3D fog voxel graph values',
       )
-      device.queue.writeBuffer(buffer, 0, words)
+      device.queue.writeBuffer(buffer, 0, all, 0, used)
       sent = planned
     },
     dispose() {
@@ -173,6 +176,8 @@ function fillVoxelImage(
 
 /** The clocks of a voxelisation asked with none: both at 0. */
 const NO_CLOCKS = newGraphClocks()
+/** The objects of an image with no store. */
+const NO_OBJECTS: readonly ResolvedFogVolume[] = []
 
 /** What the voxelisation's image is written into: the frame, the records of its objects, the values of
  *  their graphs, and what the frame is written from. */
@@ -199,7 +204,7 @@ function writeVoxelImage(
   maps: VoxelGraphMaps | undefined,
   clocks: GraphClocks,
 ) {
-  const graphOf = graphs.plan(store?.values ?? [], maps) // none for a store with no object
+  const graphOf = graphs.plan(store?.values ?? NO_OBJECTS, maps) // none for a store with no object
   if (!store?.count) return 0
   records.room(store.count)
   fillVoxelImage(image, camera, settings, medium, clocks)

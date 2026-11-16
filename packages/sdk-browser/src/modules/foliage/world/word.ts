@@ -1,7 +1,6 @@
 import { topOf } from '../../../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { worldOfScene } from '../../../session/world/session.ts'
-import type { World } from '../../../session/world/world.ts'
+import { moduleWordsOfScene } from '../../../session/world/session.ts'
 import type { WorldSettings } from '../../../session/world/settings.ts'
 
 /**
@@ -29,5 +28,5 @@ export const turnFoliage = (settings: WorldSettings, on: boolean) =>
  *  node. */
 export function foliageWordsOf(node: Object3D) {
   const scene = topOf(node)
-  return () => (worldOfScene(scene) as World | undefined)?.modules
+  return () => moduleWordsOfScene(scene)
 }

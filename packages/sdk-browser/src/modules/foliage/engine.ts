@@ -4,7 +4,7 @@
  * `boxQuery`) — and the types of a model's surface and of the queries' answers. The surfaces and
  * their queries are the `modelSurface` family's (`./surfaceCode.ts`), fetched by the first
  * `model.surface()`; the module's word is read through `world/engine.ts`, its life through
- * `life/engine.ts`. Tests read the rest through the kit (`./kit.fixture.ts`).
+ * `life/engine.ts`.
  */
 export { boxQuery, rayQuery } from './surfaceInputs.ts'
 export type { ModelSurface } from './modelSurface.ts'

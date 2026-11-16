@@ -1,9 +1,20 @@
 import type { ResolvedVolumetricFog } from '../../../../sdk-core/src/scene/core/fogVolumetric.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { heldSkyLight } from '../../frame/render/skyLightHeld.ts'
-import { volumetricLightmapOf } from '../../modules/bakedLight/engine.ts'
+import { volumetricLightmapOf } from '../bakedLight/engine.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 import type { FogVolumeInputs } from './gpu.ts'
-import { setFogStaticLight } from './staticLight.ts'
+import { setFogStaticLight, type FogStaticLightSources } from './staticLight.ts'
+
+/** What the rules read this image, rewritten in place (`fillFogStaticLight`). */
+const sources = frameRecord<FogStaticLightSources>({
+  medium: { staticLightingScatteringIntensity: 0 },
+  lit: false,
+  skyLighting: false,
+  lightmap: undefined,
+  sky: undefined,
+  translucencyGi: false,
+})
 
 /**
  * What the volume takes of the baked light this image, written into `inputs` (`setFogStaticLight`): the
@@ -20,12 +31,11 @@ export function fillFogStaticLight(
 ) {
   const { overrides } = rt.views.active
   inputs.lightmap = volumetricLightmapOf(rt, device)
-  setFogStaticLight(inputs.staticLight, {
-    medium,
-    lit: overrides.lighting,
-    skyLighting: overrides.skyLighting,
-    lightmap: inputs.lightmap?.data,
-    sky: heldSkyLight(rt),
-    translucencyGi: !!inputs.translucencyGi,
-  })
+  sources.medium = medium
+  sources.lit = overrides.lighting
+  sources.skyLighting = overrides.skyLighting
+  sources.lightmap = inputs.lightmap?.data
+  sources.sky = heldSkyLight(rt)
+  sources.translucencyGi = !!inputs.translucencyGi
+  setFogStaticLight(inputs.staticLight, sources)
 }

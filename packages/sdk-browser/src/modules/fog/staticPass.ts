@@ -1,5 +1,5 @@
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
-import type { VolumetricLightmapGpu } from '../../modules/bakedLight/engine.ts'
+import type { VolumetricLightmapGpu } from '../bakedLight/engine.ts'
 import { FOG_BINDING } from '../../lighting/fog/bindings.ts'
 import {
   heldProgramGroup,

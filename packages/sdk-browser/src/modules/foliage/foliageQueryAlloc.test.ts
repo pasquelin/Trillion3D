@@ -10,31 +10,13 @@ import assert from 'node:assert/strict'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
-import { worldSceneMethods } from '../../session/world/sceneMethods.ts'
-import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
-import type { Guides } from '../guides/engine.ts'
 import { rayQuery } from './engine.ts'
+import { queriesOver } from './surface.fixture.ts'
 
 test('a query at once while the foliage module runs creates nothing beyond its input and answer', (t) => {
   const modules = createWorldModules({ canvas: {} as never, changed: () => {} })
   t.after(() => modules.dispose())
-  const runtime = {
-    moveNamed: () => {},
-    explorer: null,
-    models: new Set<LoadedModel>(),
-    opened: async () => false,
-    leftBehind: () => undefined,
-  }
-  const methods = worldSceneMethods(
-    () => ({}) as never,
-    {} as HTMLCanvasElement,
-    () => null,
-    runtime,
-    () => undefined,
-    {} as Guides,
-    modules.page,
-    () => modules.runs('foliage'),
-  )
+  const methods = queriesOver(modules)
   const ray = new Ray(new Vector3(0, 10, 0), new Vector3(0, -1, 0))
   const query = () => void methods.raycastNow(ray)
   const input = () => void rayQuery(ray)

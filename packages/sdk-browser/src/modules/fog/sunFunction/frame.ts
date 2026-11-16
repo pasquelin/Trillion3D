@@ -45,8 +45,11 @@ import {
   sunFogSide,
   writeSunFogView,
   type SunFogCamera,
+  type SunFogSphere,
   type Vec3,
 } from './plan.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
+import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import { sunFogRenderWgsl } from './renderWgsl.ts'
 import { SUN_FOG_VIEW_BINDING } from './viewWgsl.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
@@ -90,13 +93,16 @@ interface SunFog {
   given?: GPUBuffer
   givenBytes: number
   /** What the last draw was made of, kept to draw again only when the image brings something else: the bytes of the sun's block and its
-   *  material's, the view block, and the pipeline. The arrays the next image makes (`next`) take turns with the held ones, so none is made new for an image. */
-  held?: {
+   *  material's, the view block, and the pipeline, none where nothing was drawn since the material's block was made. The arrays the next
+   *  image writes (`next`) take turns with the held ones, so none is made new for an image. */
+  readonly held: {
     data: Uint8Array<ArrayBuffer>
     view: Float32Array<ArrayBuffer>
-    pipeline: GPURenderPipeline
+    pipeline: GPURenderPipeline | undefined
   }
-  next: { data: Uint8Array<ArrayBuffer>; view: Float32Array<ArrayBuffer> }
+  readonly next: { data: Uint8Array<ArrayBuffer>; view: Float32Array<ArrayBuffer> }
+  /** Whether the program of a material is compiled, as the material asks it (`readyMaterial`): made once with the state. */
+  readonly compiled: (program: StandaloneMaskProgram) => boolean
   /** The bind group of the last draw and the resources it was made of. */
   group?: GPUBindGroup
   groupOf: unknown[]
@@ -149,14 +155,20 @@ const nothingDrawn = oncePerSharedDevice((device) => ({
 function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   let state = states.get(rt.gpu)
   if (!state) {
-    state = {
+    const made: SunFog = {
       device,
       viewBuffer: device.createBuffer({
         label: 'Trillion3D fog sun light function view',
         size: SUN_FOG_VIEW_FLOATS * 4,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       }),
+      held: {
+        data: new Uint8Array(0),
+        view: new Float32Array(SUN_FOG_VIEW_FLOATS),
+        pipeline: undefined,
+      },
       next: { data: new Uint8Array(0), view: new Float32Array(SUN_FOG_VIEW_FLOATS) },
+      compiled: (p) => !!programOf(made, p).pipeline.get(),
       programs: keyedValues(),
       side: 0,
       givenBytes: 0,
@@ -166,14 +178,17 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       animated: 0,
       settling: 0,
     }
-    states.set(rt.gpu, state)
+    states.set(rt.gpu, (state = made))
   }
   return state
 }
 
+/** The key of a plain material's program, by whether it reads its map. */
+const plainKey = (mapped: boolean) => (mapped ? 'plain|true' : 'plain|false')
+
 /** The program of a material over the texture: its layout (the sun's block and the material's, the maps' where it reads any, the view), its pipeline. */
 function programOf(state: SunFog, p: StandaloneMaskProgram) {
-  const key = p.graph ?? `plain|${p.mapped}`
+  const key = p.graph ?? plainKey(p.mapped)
   let program = state.programs.get(key)
   if (!program) {
     const { device } = state
@@ -201,21 +216,43 @@ function programOf(state: SunFog, p: StandaloneMaskProgram) {
   return program
 }
 
-/** The camera as the bounds read it. */
+/** The camera as the bounds read it (`cameraOf`), the cells of the volume (`volumeCells`), the slice's sphere
+ *  (`frustumSliceSphere`) and the fade of the sun's function (`writeNext`), rewritten in place by each image. */
+const bounds = frameRecord({
+  eye: new Float64Array(3) as ArrayLike<number>,
+  right: [0, 0, 0] as [number, number, number],
+  up: [0, 0, 0] as [number, number, number],
+  forward: [0, 0, 0] as [number, number, number],
+  scaleX: 1,
+  scaleY: 1,
+  offsetX: 0,
+  offsetY: 0,
+  perspective: true,
+})
+const cells: [number, number, number] = [0, 0, 0]
+const sphere: SunFogSphere = { centre: [0, 0, 0], radius: 0 }
+const fade = { distance: 0, disabled: 0 }
+
+/** The camera as the bounds read it, written into its record. */
 function cameraOf({ eye, world, projection, perspective }: EngineCamera): SunFogCamera {
-  return {
-    eye,
-    right: [world[0]!, world[1]!, world[2]!],
-    up: [world[4]!, world[5]!, world[6]!],
-    forward: [-world[8]!, -world[9]!, -world[10]!],
-    scaleX: projection[0]!,
-    scaleY: projection[5]!,
-    // A perspective projection's third column shifts the field, its sign the opposite of an offset of the field; an orthographic one is
-    // shifted by its translation, in the sign of the offset.
-    offsetX: perspective === 1 ? -projection[8]! : projection[12]!,
-    offsetY: perspective === 1 ? -projection[9]! : projection[13]!,
-    perspective: perspective === 1,
-  }
+  bounds.eye = eye
+  bounds.right[0] = world[0]!
+  bounds.right[1] = world[1]!
+  bounds.right[2] = world[2]!
+  bounds.up[0] = world[4]!
+  bounds.up[1] = world[5]!
+  bounds.up[2] = world[6]!
+  bounds.forward[0] = -world[8]!
+  bounds.forward[1] = -world[9]!
+  bounds.forward[2] = -world[10]!
+  bounds.scaleX = projection[0]!
+  bounds.scaleY = projection[5]!
+  // A perspective projection's third column shifts the field, its sign the opposite of an offset of the field; an orthographic one is
+  // shifted by its translation, in the sign of the offset.
+  bounds.offsetX = perspective === 1 ? -projection[8]! : projection[12]!
+  bounds.offsetY = perspective === 1 ? -projection[9]! : projection[13]!
+  bounds.perspective = perspective === 1
+  return bounds
 }
 
 /** The sun the volume lights, where it wears a light function this view draws (`lightFunctionsDrawn`: the light functions module runs) and the atlas gives the volume none of it. */
@@ -231,15 +268,15 @@ function sunWithoutAtlas(rt: WebgpuPagesRuntime) {
   return undefined
 }
 
-/** The cells of the volume along each axis of the view, as the volume's grid cuts it (`cellGrid`). */
+/** The cells of the volume along each axis of the view, as the volume's grid cuts it (`cellGrid`), written into their record. */
 function volumeCells(rt: WebgpuPagesRuntime, cell: number, slices: number): Vec3 {
-  const [width, height] = rt.gpu.targetSize
+  const width = rt.gpu.targetSize[0],
+    height = rt.gpu.targetSize[1]
   const grid = cellGrid(width, height, cell, slices)
-  return [
-    Math.min(ceilDiv(width, grid.pixelSize), grid.x),
-    Math.min(ceilDiv(height, grid.pixelSize), grid.y),
-    grid.z,
-  ]
+  cells[0] = Math.min(ceilDiv(width, grid.pixelSize), grid.x)
+  cells[1] = Math.min(ceilDiv(height, grid.pixelSize), grid.y)
+  cells[2] = grid.z
+  return cells
 }
 
 /** The texture at `side` texels, made again when the side moved. */
@@ -261,12 +298,27 @@ function fitGiven(state: SunFog, bytes: number) {
   if (state.given && state.givenBytes >= bytes) return state.given
   if (state.given) retire(state.device, state.given)
   state.givenBytes = alignUp(bytes, 16)
-  state.group = state.held = undefined
+  state.group = state.held.pipeline = undefined
   return (state.given = state.device.createBuffer({
     label: 'Trillion3D fog sun light function material',
     size: state.givenBytes,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   }))
+}
+
+/** Whether the bind group of the last draw was made of `layout`, `given` at `bytes` and the maps' `maps`. */
+function sameGroup(
+  state: SunFog,
+  layout: GPUBindGroupLayout,
+  given: GPUBuffer,
+  bytes: number,
+  maps: readonly GPUBindGroupEntry[],
+) {
+  const of = state.groupOf
+  if (!state.group || of.length !== 3 + maps.length) return false
+  if (of[0] !== layout || of[1] !== given || of[2] !== bytes) return false
+  for (let i = 0; i < maps.length; i++) if (of[3 + i] !== maps[i]!.resource) return false
+  return true
 }
 
 /** The bind group of a draw, kept while the resources it is made of are those of the draw before. */
@@ -277,14 +329,8 @@ function groupFor(
   bytes: number,
   maps: GPUBindGroupEntry[],
 ) {
-  const resources: unknown[] = [layout, given, bytes, ...maps.map(({ resource }) => resource)]
-  if (
-    state.group &&
-    resources.length === state.groupOf.length &&
-    resources.every((r, i) => r === state.groupOf[i])
-  )
-    return state.group
-  state.groupOf = resources
+  if (sameGroup(state, layout, given, bytes, maps)) return state.group!
+  state.groupOf = [layout, given, bytes, ...maps.map(({ resource }) => resource)]
   return (state.group = state.device.createBindGroup({
     layout,
     entries: [
@@ -330,7 +376,7 @@ export function encodeSunFogFunction(
     read(rt, 'lightFunctionFogSupersample'),
     device.limits.maxTextureDimension2D,
   )
-  const ready = readyMaterial(rt, material, (p) => !!programOf(state, p).pipeline.get(), side)
+  const ready = readyMaterial(rt, material, state.compiled, side)
   if (ready === 'waits' || !ready) {
     // An image whose function is not ready draws none (the volume reads the stand-in and a block that says so, as a sun with no function),
     // never a projection of an older camera; one whose program or maps are on their way is drawn again, one whose graph waits for the
@@ -338,14 +384,15 @@ export function encodeSunFogFunction(
     state.waiting = !ready
     return void followShown(state, material, undefined, fog)
   }
-  writeNext(state, ready, light, axes, side, cam.eye, frustumSliceSphere(camera, 0, medium.farEnd))
+  const slice = frustumSliceSphere(camera, 0, medium.farEnd, sphere)
+  writeNext(state, ready, light, axes, side, cam.eye, slice)
   const textureMade = !state.texture || state.side !== side
   drawSunFog(state, encoder, ready, fitTexture(state, side), textureMade || wasWaiting)
   state.drawn = rt.run.frame
   state.waiting = !ready.warm
   // The clocks its graph reads, which the next hold asks whether they moved (`sunFogWaiting`).
   state.animated = ready.program.graph?.animated ?? 0
-  followShown(state, material, state.held!.pipeline, fog)
+  followShown(state, material, state.held.pipeline, fog)
 }
 
 /** The sun's block and its material's, and the view block, that the function `ready` is drawn from this image, into `state.next`. */
@@ -356,7 +403,7 @@ function writeNext(
   axes: ReturnType<typeof lightAxesOf>,
   side: number,
   eye: EngineCamera['eye'],
-  sphere: ReturnType<typeof frustumSliceSphere>,
+  slice: SunFogSphere,
 ) {
   const { next } = state
   const bytes = standaloneMaskBytes(ready.program)
@@ -364,8 +411,9 @@ function writeNext(
   next.data.fill(0)
   writeStandaloneLight(next.data.buffer, 0, light, 0)
   next.data.set(new Uint8Array(ready.block), STANDALONE_LIGHT_BYTES)
-  const fade = { distance: lightFunctionFadeOf(light), disabled: lightFunctionDisabledOf(light) }
-  writeSunFogView(next.view, sphere, axes, side, true, eye, fade)
+  fade.distance = lightFunctionFadeOf(light)
+  fade.disabled = lightFunctionDisabledOf(light)
+  writeSunFogView(next.view, slice, axes, side, true, eye, fade)
 }
 
 /** The function this image drew from `material` with `pipeline`, none where it drew none: other content than the last image's —
@@ -405,34 +453,55 @@ function drawSunFog(
   const given = fitGiven(state, bytes)
   const unchanged =
     !again &&
-    held?.pipeline === pipeline &&
-    held.data.length === next.data.length &&
-    held.data.every((byte, at) => byte === next.data[at]) &&
-    held.view.every((value, at) => value === next.view[at])
+    held.pipeline === pipeline &&
+    sameValues(held.data, next.data) &&
+    sameValues(held.view, next.view)
   if (unchanged) return
   state.device.queue.writeBuffer(given, 0, next.data)
   state.device.queue.writeBuffer(state.viewBuffer, 0, next.view)
-  const pass = encoder.beginRenderPass({
-    label: FOG_SUN_LIGHT_FUNCTION_PASS,
-    colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [1, 1, 1, 1] }],
-  })
+  attachment.view = view
+  const pass = encoder.beginRenderPass(passDescriptor)
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, groupFor(state, layout, given, bytes, ready.entries))
   pass.draw(3)
   pass.end()
-  state.held = { data: next.data, view: next.view, pipeline }
-  state.next = {
-    data: held?.data ?? new Uint8Array(0),
-    view: held?.view ?? new Float32Array(SUN_FOG_VIEW_FLOATS),
-  }
+  // The arrays the image wrote are held, the held ones written by the next image.
+  const { data, view: block } = held
+  held.data = next.data
+  held.view = next.view
+  held.pipeline = pipeline
+  next.data = data
+  next.view = block
 }
 
-/** The texture the volume reads the sun's light function from and its view block: the stand-in and a block that says nothing is drawn, where this image drew none. */
+/** The colour attachment of the pass that draws the texture and its descriptor, rewritten in place by each draw. */
+const attachment: GPURenderPassColorAttachment = {
+  view: undefined as unknown as GPUTextureView,
+  loadOp: 'clear',
+  storeOp: 'store',
+  clearValue: [1, 1, 1, 1],
+}
+const passDescriptor = frameRecord<GPURenderPassDescriptor>({
+  label: FOG_SUN_LIGHT_FUNCTION_PASS,
+  colorAttachments: [attachment],
+})
+
+/** What the volume reads the sun's light function by this image (`sunFogResources`), rewritten in place. */
+const resources = frameRecord({} as { view: GPUTextureView; block: GPUBuffer })
+
+/** The texture the volume reads the sun's light function from and its view block: the stand-in and a block that says nothing is drawn, where this image drew none.
+ *  The one record, rewritten at each call. */
 export function sunFogResources(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const state = states.get(rt.gpu)
-  if (state?.drawn === rt.run.frame) return { view: state.view!, block: state.viewBuffer }
+  if (state?.drawn === rt.run.frame) {
+    resources.view = state.view!
+    resources.block = state.viewBuffer
+    return resources
+  }
   const none = nothingDrawn(device)
-  return { view: none.view, block: none.block }
+  resources.view = none.view
+  resources.block = none.block
+  return resources
 }
 
 /** Whether the last image left the sun's light function for the volume not ready, its maps not yet read at the detail it shows, drew one

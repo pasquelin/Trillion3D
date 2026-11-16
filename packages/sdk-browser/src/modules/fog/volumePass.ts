@@ -19,8 +19,9 @@ import { clearFogInputs, fogInputsOf } from './fogInputs.ts'
 /** The volume's GPU work made where there is none: its pipelines compile off the frame
  *  (`createFogVolumeGpu`). */
 function startVolume(rt: WebgpuPagesRuntime, device: GPUDevice, held: FogVolumeState) {
+  if (held.gpu) return
   const failed = (error: unknown) => rt.diag.diagnosticFailure('fog-volume-program-failed', error)
-  held.gpu ??= createFogVolumeGpu(
+  held.gpu = createFogVolumeGpu(
     device,
     failed,
     rt.gpu.deferred!.placeholders.fog,
@@ -37,9 +38,9 @@ export function askFogVolume(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** The volume of this image whose medium `look` names (with the run's settings and the fog's
- *  cubemap, `fogInputsOf`), built in the run `steps`: its GPU work made
- *  where there is none, then, where its passes are compiled and the lights are on the GPU, the
- *  volume built over the image's inputs — its integrated view, none where the quality is `off` or
+ *  cubemap, `fogInputsOf`), built in the run `steps`: its GPU work made where there is none, then,
+ *  where its passes are compiled and the lights are on the GPU, the volume built over the image's
+ *  inputs — its integrated view, none where the quality is `off` or
  *  the budget refuses its textures —; none otherwise, the volume's textures let go then. `direct`
  *  is what the light lists encoded. */
 export function encodeFogVolumePass(
