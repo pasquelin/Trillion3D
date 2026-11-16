@@ -8,28 +8,21 @@ import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
 import { holdVolumeMarks } from '../../blend/radianceMark.ts'
+import { disposeTranslucencyVolume } from '../../lighting/translucency/read.ts'
 import { releaseTranslucencyVolumeSpheres } from './debugSpheres.ts'
 
-/** The volume of the view `gpu` — its passes' textures, buffers and history — given back whole,
- *  retired on `device`: the blends then bind the one-cell stand-in and read no cell
- *  (`translucencyVolumeView`, `writeTranslucencyVolumeView`). Whether it held one. */
-function releaseVolume(device: GPUDevice | undefined, gpu: WebgpuView['gpu']) {
-  const made = gpu.translucencyVolume?.gpu
-  gpu.translucencyVolume = undefined
-  if (!made) return false
-  retireOrDestroy(device, { destroy: () => made.dispose() })
-  return true
-}
-
 /** The volume's stop: all the session `rt` holds of the volume's code given back — each view's
- *  volume (`releaseEveryView`: the drawn one, the main one and those drawn beside it), the spheres'
+ *  volume (`releaseEveryView`: the drawn one, the main one and those drawn beside it;
+ *  `disposeTranslucencyVolume`, the blends then binding the one-cell stand-in), the spheres'
  *  buffer of its debug view —, each retired with the image that may still name it, and the marks
  *  the last image prepared for the surfaces let go (`holdVolumeMarks`). Whether it held any: the
  *  image after is then drawn again. */
 export function releaseTranslucencyVolume(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
-  const held = releaseEveryView(rt, (share) => releaseVolume(device, share as WebgpuView['gpu']))
-  const spheres = releaseTranslucencyVolumeSpheres(rt)
+  const held = releaseEveryView(rt, (share) =>
+    disposeTranslucencyVolume(share as WebgpuView['gpu'], (made) => retireOrDestroy(device, made)),
+  )
+  const spheres = releaseTranslucencyVolumeSpheres(rt, (buffer) => retireOrDestroy(device, buffer))
   if (device) holdVolumeMarks(rt, device, undefined)
   return held || spheres
 }
