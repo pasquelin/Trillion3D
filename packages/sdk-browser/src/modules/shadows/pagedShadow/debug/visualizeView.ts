@@ -133,7 +133,7 @@ export function encodePagedShadowVisualizeView(
     return disposePagedShadowVisualizeView(rt)
   if (!shown) return
   const state = viewStateOf(rt, device)
-  const pipeline = screenPassReady(state.pipeline)
+  const pipeline = screenPassReady(device, state.pipeline, rt.run.gate)
   if (!pipeline) return
   // Read by index: a destructured pair walks an iterator, which the image would make.
   const width = gpu.displaySize[0],
@@ -182,7 +182,7 @@ function viewStateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
           size: 32,
           usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
         }),
-        overlay: createTextOverlay(device),
+        overlay: createTextOverlay(device, rt.run.gate),
       }),
     )
   return state

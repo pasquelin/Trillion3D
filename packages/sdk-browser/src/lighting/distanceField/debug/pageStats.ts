@@ -79,11 +79,11 @@ export function pageStatsLines({ words, max }: PageStats) {
   ] as const
 }
 
-function stateOf(rt: object, device: GPUDevice) {
+function stateOf(rt: Pick<WebgpuPagesRuntime, 'run'>, device: GPUDevice) {
   const held = states.get(rt)
   if (held) return held
   const state: PageStatsState = {
-    overlay: createTextOverlay(device),
+    overlay: createTextOverlay(device, rt.run.gate),
     ring: createReadbackRing<number>(
       device,
       { label: LABEL, bytes: STATS_BYTES, count: 2 },

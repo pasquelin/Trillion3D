@@ -185,8 +185,8 @@ export function encodeClipmapVirtualSpace(
   const sun = pagedShadow?.plan?.projected.find((lane) => lane.clipmap && !lane.firstPerson)
   if (!pagedShadow || !sun?.clipmap) return
   const state = stateOf(rt, device, pagedShadow.res.layout)
-  const desaturate = screenPassReady(state.desaturate)
-  const clipmap = screenPassReady(state.clipmap)
+  const desaturate = screenPassReady(device, state.desaturate, rt.run.gate)
+  const clipmap = screenPassReady(device, state.clipmap, rt.run.gate)
   if (!desaturate || !clipmap) return
   const [width, height] = gpu.displaySize
   if (state.copy?.width !== width || state.copy.height !== height) {

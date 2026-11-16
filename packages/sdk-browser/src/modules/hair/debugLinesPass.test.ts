@@ -26,7 +26,7 @@ test("a view's text holds no image for the lines' programs and compiles no box k
       usage: GPUTextureUsage.RENDER_ATTACHMENT,
     })
     .createView()
-  const pass = createDebugLinesGpu(device)
+  const pass = createDebugLinesGpu(device, { resourcesChanged() {} })
   const lines = createDebugLines()
   const draw = () => {
     lines.begin([0, 0, 0])
