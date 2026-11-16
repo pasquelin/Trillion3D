@@ -1,6 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { allow, countsOf, ownNameHits, pathHits, ratchet, surfaceHits } from './check-own-names.ts'
+import {
+  allow,
+  countsOf,
+  foreignSymbolHits,
+  ownNameHits,
+  pathHits,
+  ratchet,
+  surfaceHits,
+} from './check-own-names.ts'
+import { knownNames } from './cited-symbols.ts'
+import { LIBRARY_NAMES } from './own-names-terms.ts'
 
 /** Each hit of `text` as its line and its term. */
 const found = (text: string) => ownNameHits('a.ts', text).map((hit) => [hit.line, hit.term])
@@ -132,4 +142,34 @@ test('an allowed line passes, the rest of its file is counted, and an idle entry
   const { kept, unused } = allow(ownNameHits(guard, text), [guarded, idle])
   assert.deepEqual(kept.map((hit) => [hit.line, hit.term]), [[2, 'Unreal']])
   assert.deepEqual(unused, [idle])
+})
+
+test('a symbol of another engine cited in a comment or a doc is counted, a name of ours is not', () => {
+  const known = {
+    basenames: new Set(['shade.wgsl']),
+    declared: new Set(['PagedShadowView']),
+    used: new Set(LIBRARY_NAMES),
+  }
+  const code = [
+    '// As `Foo.usf` and `FSceneView::Init` do (`GetFooBar`, `bUseCache`).',
+    '/** Our `PagedShadowView` in `shade.wgsl`, refused with an `AbortError`. */',
+    "const cited = '`GetFooBar`' // `WebgpuRun.frame`, `ABeautifulGame.gltf`",
+  ].join('\n')
+  const hits = (file: string, text: string) =>
+    foreignSymbolHits(file, text, known).map((hit) => [hit.line, hit.term, hit.context.length > 0])
+  const symbol = (line: number) => [line, 'foreign symbol', true]
+  assert.deepEqual(hits('a.ts', code), [symbol(1), symbol(1), symbol(1), symbol(1)])
+  const doc = '`TargetArmLength`, `PagedShadowView`\n```ts\nwatch(`GetFooBar`)\n```\n`Foo.cpp:12`'
+  assert.deepEqual(hits('a.md', doc), [symbol(1), symbol(5)])
+})
+
+test('a name the code uses, or its end from an inner capital, is ours; a word of a comment is not', () => {
+  const texts = new Map([
+    ['a.ts', "const rayTracedShadowsPointLights = 'WorldNormal' // `GetFooBar`\n"],
+    ['b.md', '`GetBarBaz`'],
+  ])
+  const { used } = knownNames(import.meta.dirname, [], texts, ['UsdLux'])
+  for (const name of ['rayTracedShadowsPointLights', 'PointLights', 'WorldNormal', 'UsdLux'])
+    assert.ok(used?.has(name), name)
+  for (const name of ['GetFooBar', 'GetBarBaz']) assert.equal(used?.has(name), false, name)
 })

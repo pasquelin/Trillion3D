@@ -26,11 +26,12 @@ export type RenameMap = {
 
 export const loadMap = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as RenameMap
 
-/** The gate that counts the names, its test and its baseline: never touched, whatever the map
- *  says. */
+/** The gate that counts the names, the module that tells its cited symbols, its test and its
+ *  baseline: never touched, whatever the map says. */
 export const NEVER = [
   'scripts/check/own-names-terms.ts',
   'scripts/check/check-own-names.ts',
+  'scripts/check/cited-symbols.ts',
   'scripts/check/check-own-names.test.ts',
   'scripts/check/check-own-names-baseline.json',
 ]
