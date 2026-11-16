@@ -25,6 +25,8 @@ import {
 import { heard } from '../shadows/shadowedWorld.fixture.ts'
 import { skyLightStandIn } from './skyLight/standIn.ts'
 import { skyShown } from './shown.ts'
+import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
+import { liveOf } from '../../frame/slots/censusFacts.fixture.ts'
 import { createSkyGate } from './world/engine.ts'
 
 type Session = ReturnType<typeof litSession>
@@ -69,6 +71,11 @@ function start(session: Session, gate: ReturnType<typeof createSkyGate>) {
   session.backend.passSlotStarted()
   session.backend.applySky(word({ skyLight: true, clouds: true }))
 }
+
+/** The resources of the view's ray-traced sky light alive on `session`'s device, by their labels. */
+const traced = (session: Session) =>
+  liveOf(session.gpu).filter((line) => /sky light (light|openness|directions|denoised)/.test(line))
+    .length
 
 /** Images of `session` drawn until its sky is shown, at most `most`. */
 async function untilShown(session: Session, most = 200) {
@@ -133,11 +140,15 @@ test('stopped, the sky is not shown; started again, it lands again', async () =>
     start(session, gate)
     await untilShown(session)
     assert.equal(skyShown(session.rt), true, 'landed')
+    // The view's ray-traced sky light, as an image that traces it makes it.
+    skyLightTracedViewOf(session.rt, session.rt.gpu.device!, 8, 8, 1, 1, true)
+    assert.ok(traced(session) > 0, 'the traced sky light held')
     gate.drawn = false
     session.backend.releasePassSlot('sky')
     session.backend.applySky(undefined)
     await settleImages(session, 2)
     assert.equal(skyShown(session.rt), false, 'the stop takes the landing back')
+    assert.equal(traced(session), 0, "the traced sky light's view given back")
     start(session, gate)
     assert.equal(skyShown(session.rt), false, 'a start after the first image waits for its parts')
     await untilShown(session)
