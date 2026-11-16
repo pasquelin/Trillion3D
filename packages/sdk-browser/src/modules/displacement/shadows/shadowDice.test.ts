@@ -196,7 +196,10 @@ test('a micro-triangle is rastered on the texels a CPU reference covers: its pix
     const tri = run.setupSubpixel(start, { flags: FLAG_DOUBLE }, 1, ...snapped)
     assert.equal(tri.ok, 1)
     run.rasterRect(tri, 0)
+    // A pixel is covered when its centre is inside the snapped corners, its depth the plane through
+    // theirs; its texel the pool page of its page and the pixel’s place in it.
     const expected = new Map<string, number>()
+    // The fill rule takes up to a subpixel unit off an edge: a centre that close to one is the rule’s.
     const near = new Set<string>()
     const length = (u: number[], v: number[]) => Math.hypot(u[0]! - v[0]!, u[1]! - v[1]!)
     const [a, b, c] = snapped as [number[], number[], number[]]
