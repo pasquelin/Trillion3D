@@ -14,7 +14,8 @@ import { wantsFeedback } from '../../frame/prepare/feedbackVariant.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
-import { followVirtualTextures, texturesStream } from './session/engine.ts'
+import { followVirtualTextures } from './follow/engine.ts'
+import { texturesStream } from './session/engine.ts'
 import { createVirtualTexturesGate } from './world/engine.ts'
 
 /** A runtime under the world's word `gate` whose scene wears one colour texture, its seat letting go
@@ -75,6 +76,9 @@ test('the stop has the session let go of what its seat asked, and answers whethe
   on.vis.textures = { rest: () => (rested = true) } as never
   assert.equal(followVirtualTextures(on), true, 'the start draws the views again')
   assert.equal(rested, false, 'the start lets go of nothing')
+  const bare = runtime({ drawn: true })
+  Object.assign(bare.vis, { mapLayer: new Map() })
+  assert.equal(followVirtualTextures(bare), false, 'a scene that wears no texture: nothing to draw again')
 })
 
 test("a world's word on the virtual textures has its open session follow it, no other module's release", (t) => {

@@ -37,6 +37,10 @@ const variantNow = (rt: WebgpuPagesRuntime): BlendVariant => ({
   oit: !!rt.vis.blendPipelines?.world.oit,
 })
 
+/** Whether the scene wears a texture: a colour or a data map in the atlases' layers. */
+export const wearsTextures = (rt: Pick<WebgpuPagesRuntime, 'vis'>) =>
+  rt.vis.mapLayer.size + rt.vis.dataLayer.size > 0
+
 /**
  * Whether the scene's pipelines should write the texture feedback: a pixel asks a tile only of a
  * texture it wears, so a scene that wears
@@ -47,8 +51,7 @@ const variantNow = (rt: WebgpuPagesRuntime): BlendVariant => ({
  */
 export function wantsFeedback(rt: WebgpuPagesRuntime) {
   if (rt.feedbackAB) return rt.feedbackAB.target
-  const worn = rt.vis.mapLayer.size + rt.vis.dataLayer.size > 0
-  return keepsEveryOutput(rt) || (worn && texturesStream(rt))
+  return keepsEveryOutput(rt) || (wearsTextures(rt) && texturesStream(rt))
 }
 
 /** Brings the drawn view's feedback target to the pipelines in place (`vis.writesFeedback`): made
