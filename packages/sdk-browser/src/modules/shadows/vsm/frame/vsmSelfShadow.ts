@@ -58,24 +58,46 @@ export function perLightSelfShadow(
   lights: readonly VsmProjectionLight[],
   views: readonly GPUTextureView[],
 ): PerLightInputs['afterMask'] {
-  return (encoder, light, layer, rect) => {
-    const k = lights.indexOf(light)
-    if (k < 0) return
-    const rank = rankOf(frame, k)
-    if (rank < 0) return
-    const job: LocalSelfShadow = { light, rank, target: layer, format: 'rgba8unorm' }
-    encodeLocalSelfShadows(frame.rt, encoder, frame.vsm.state.maps.shadows, [job], views, rect)
-  }
+  const held = selfShadowOf(frame)
+  held.lights = lights
+  held.views = views
+  return held.run
 }
 
-/** The callbacks `first` and `second` as one, either absent. */
-export function afterBoth(
-  first: PerLightInputs['afterMask'],
-  second: PerLightInputs['afterMask'],
-): PerLightInputs['afterMask'] {
-  if (!first || !second) return first ?? second
-  return (encoder, light, layer, rect) => {
-    first(encoder, light, layer, rect)
-    second(encoder, light, layer, rect)
+/** What a frame's lights' layers take of the self shadow (`perLightSelfShadow`), this frame's: its
+ *  lights and views written over at each frame, a light's job one record in a list of one, its
+ *  callback made with it — where each frame made a closure, and each light a job and its list. */
+interface SelfShadowLayers {
+  lights: readonly VsmProjectionLight[]
+  views: readonly GPUTextureView[]
+  readonly jobs: [LocalSelfShadow]
+  readonly run: NonNullable<PerLightInputs['afterMask']>
+}
+
+const selfShadows = new WeakMap<VsmFrame, SelfShadowLayers>()
+
+function selfShadowOf(frame: VsmFrame) {
+  let held = selfShadows.get(frame)
+  if (held) return held
+  const made: SelfShadowLayers = {
+    lights: [],
+    views: [],
+    jobs: [{ light: undefined as never, rank: 0, target: undefined as never, format: 'rgba8unorm' }],
+    run: (encoder, light, layer, rect) => {
+      const k = made.lights.indexOf(light)
+      if (k < 0) return
+      const rank = rankOf(frame, k)
+      if (rank < 0) return
+      const job = made.jobs[0]
+      job.light = light
+      job.rank = rank
+      job.target = layer
+      encodeLocalSelfShadows(frame.rt, encoder, frame.vsm.state.maps.shadows, made.jobs, made.views, rect)
+      // Nothing of the light named past its draw.
+      job.light = undefined as never
+      job.target = undefined as never
+    },
   }
+  selfShadows.set(frame, (held = made))
+  return held
 }
