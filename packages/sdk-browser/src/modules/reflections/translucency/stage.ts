@@ -86,7 +86,7 @@ import {
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
-import { put4 } from '../../../gpu/core/wordViews.ts'
+import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 
 /** The kernel's workgroup side. */
 const SIDE = 8
@@ -293,15 +293,15 @@ function writeParams(
   const P = RTT_PARAMS.at
   // The rays' noise turns on the lighting's phase: a view at rest holds the canonical one.
   const { trace, block } = textures
-  put4(paramWords, P.size, trace[0], trace[1], block, lightingPhase(rt) & 0xffff)
+  putVec4(paramWords, P.size, trace[0], trace[1], block, lightingPhase(rt) & 0xffff)
   const flags =
     (tracedRefractionOn(v) ? RTT_FLAG.refraction : 0) |
     (v.rayTracedTranslucencySampleTranslucentReflectionInReflections
       ? RTT_FLAG.sampleReflection
       : 0) |
     (v.rayTracedTranslucencyForceOpaque ? RTT_FLAG.forceOpaque : 0)
-  put4(paramWords, P.events, tracedPrimaryEventsOf(v), tracedSecondaryEventsOf(v), flags, 0)
-  put4(
+  putVec4(paramWords, P.events, tracedPrimaryEventsOf(v), tracedSecondaryEventsOf(v), flags, 0)
+  putVec4(
     paramFloats,
     P.limits,
     v.rayTracedTranslucencyPathThroughputThreshold,
@@ -309,7 +309,7 @@ function writeParams(
     reflection.frame.preExposure ?? 1,
     0,
   )
-  put4(paramFloats, P.history, 0, 0, historyValid ? 1 : 0, 0)
+  putVec4(paramFloats, P.history, 0, 0, historyValid ? 1 : 0, 0)
   state.params ??= device.createBuffer({
     label: 'Trillion3D traced translucency parameters',
     size: RTT_PARAMS.words * 4,
