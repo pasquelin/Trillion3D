@@ -6,7 +6,7 @@ import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../../gpu/core/ligh
 import { sceneTraceAvoidWgsl } from '../../rays/sceneTrace/avoidWgsl.ts'
 import { sceneMaskedLayoutEntries } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
 import { surfaceHitCardsLayoutEntries } from '../../surfaceCache/hitWgsl.ts'
-import { TRACE_TRACED_HIT, TRACE_TRACED_SCENE } from '../screen/traceTracedWgsl.ts'
+import { TRACE_TRACED_HIT, TRACE_TRACED_SCENE } from '../../rays/sceneTrace/tracedBindings.ts'
 import { tracedHitLightWgsl } from '../tracedHitWgsl.ts'
 import { RESERVOIR_WGSL, reservoirPoolEntries } from './commonWgsl.ts'
 

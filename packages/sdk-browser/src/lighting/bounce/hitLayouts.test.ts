@@ -17,11 +17,8 @@ import {
   cacheTracedLayouts,
 } from './cache/cacheBindings.ts'
 import { traceSceneEntries, traceSceneShader, TRACE_SCENE_HIT } from './screen/traceSceneWgsl.ts'
-import {
-  traceTracedEntries,
-  traceTracedShader,
-  TRACE_TRACED_HIT,
-} from './screen/traceTracedWgsl.ts'
+import { traceTracedEntries, traceTracedShader } from './screen/traceTracedWgsl.ts'
+import { TRACE_TRACED_HIT } from '../rays/sceneTrace/tracedBindings.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 
 const CACHE_TRACE_PROGRAM = cacheTraceProgramOf(WORD_LIGHT_FORMAT, false)

@@ -14,7 +14,7 @@ import {
   traceMeshEntries,
   traceMeshListEntries,
   traceMeshParamsEntries,
-} from '../../bounce/screen/traceMeshWgsl.ts'
+} from '../../rays/meshTrace/stageLayout.ts'
 import type { MeshDistanceFieldTraceSettings } from '../../../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
 import type { ReflectionSettings } from '../../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'

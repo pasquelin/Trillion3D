@@ -2,15 +2,9 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
-import {
-  computeBufferEntry,
-  computeUniformEntry,
-  withoutBindings,
-} from '../../../gpu/core/computeBindings.ts'
-import { MESH_FIELD_BOUNDS, sceneLayoutEntries } from '../../distanceField/sceneBindings.ts'
 import { meshGridCommonWgsl } from '../../rays/meshTrace/commonWgsl.ts'
 import { MESH_TRACE_BINDING, meshTraceWgsl } from '../../rays/meshTrace/traceWgsl.ts'
-import { MESH_GRID_PARAMS_BYTES } from '../../rays/meshTrace/layout.ts'
+import { TRACE_MESH_GROUP, TRACE_MESH_LIST } from '../../rays/meshTrace/stageLayout.ts'
 import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { spProbeRecords } from './probesWgsl.ts'
@@ -21,35 +15,12 @@ import {
   spListedRays,
   traceSceneShader,
 } from './traceSceneWgsl.ts'
-import { spCompact, type SceneCompaction } from './traceWgsl.ts'
-
-/** The group the meshes' stage binds what it reads of the meshes' fields in: the fields' bindings but their bounds, then the grid's uniform and its cells and lists (`MESH_TRACE_BINDING`). The scene stage's group is 0, the reflection group 1. */
-export const TRACE_MESH_GROUP = 2
+import { spCompact, type SceneCompaction } from '../../rays/compactWgsl.ts'
 
 /** The storage buffers the widest stage of the screen probes that traces the meshes binds in all (`meshStageKernel`). */
 export const SCREEN_MESH_TRACE_STORAGE_BUFFERS = 9
 /** The same of the reflections (`reflectionMeshKernel`). */
 export const REFLECTION_MESH_TRACE_STORAGE_BUFFERS = 10
-
-/** The layout of the meshes' stage's group 2. */
-export const traceMeshEntries = () => [
-  ...withoutBindings(sceneLayoutEntries(0), [MESH_FIELD_BOUNDS]),
-  computeUniformEntry(MESH_TRACE_BINDING.params, { minBindingSize: MESH_GRID_PARAMS_BYTES }),
-  computeBufferEntry(MESH_TRACE_BINDING.grid, 'read-only-storage'),
-]
-
-/** The layout of the group 2 of the first compaction: the grid's uniform alone, the meshes' fields and the grid's lists it does not read left out. */
-export const traceMeshParamsEntries = () => [
-  computeUniformEntry(MESH_TRACE_BINDING.params, { minBindingSize: MESH_GRID_PARAMS_BYTES }),
-]
-
-/** The group the meshes' stage binds the list of the rays it traces in, at binding 0: the first compaction fills it (`compactMeshRays`) and the trace reads it, each through a group of its own. */
-export const TRACE_MESH_LIST = 3
-
-/** The layout of the group of the list of the rays the meshes' stage traces: written by the compaction (`write`), read by the trace. */
-export const traceMeshListEntries = (write: boolean) => [
-  computeBufferEntry(0, write ? 'storage' : 'read-only-storage'),
-]
 
 /** The list the meshes' stage traces: as the first compaction appends to it, and as the trace is dispatched over it. */
 const MESH_RAYS = { name: 'meshRays', group: TRACE_MESH_LIST, fn: 'spListedMesh' }

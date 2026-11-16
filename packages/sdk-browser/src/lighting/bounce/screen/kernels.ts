@@ -36,7 +36,8 @@ import {
   traceTracedShader,
 } from './traceTracedWgsl.ts'
 import type { MarchLanes } from '../../../visibility/hiz/gpu/screenMarchLanes.ts'
-import { type SceneCompaction, TRACE_SCREEN_BINDINGS, traceScreenShader } from './traceWgsl.ts'
+import { type SceneCompaction } from '../../rays/compactWgsl.ts'
+import { TRACE_SCREEN_BINDINGS, traceScreenShader } from './traceWgsl.ts'
 
 /** What the kernels' code depends on: the rays a side of a probe's octahedron and the texels a side they are gathered into, the
  *  samples of a tile an adaptive probe may stand on, the short-range occlusion's shape. A view's settings that agree on these share

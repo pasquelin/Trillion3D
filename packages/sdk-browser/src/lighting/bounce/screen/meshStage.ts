@@ -28,11 +28,13 @@ import {
   compactMeshShader,
   REFLECTION_MESH_TRACE_STORAGE_BUFFERS,
   SCREEN_MESH_TRACE_STORAGE_BUFFERS,
+  traceMeshShader,
+} from './traceMeshWgsl.ts'
+import {
   traceMeshEntries,
   traceMeshListEntries,
   traceMeshParamsEntries,
-  traceMeshShader,
-} from './traceMeshWgsl.ts'
+} from '../../rays/meshTrace/stageLayout.ts'
 
 /** The meshes' fields trace's settings, read by the stamped reader into this one object. */
 const values = resolveSettings(MESH_DISTANCE_FIELD_TRACE_RULES, {})

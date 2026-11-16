@@ -22,7 +22,7 @@ import {
   TRACE_TRACED_FOG,
   TRACE_TRACED_HIT,
   TRACE_TRACED_SCENE,
-} from '../../bounce/screen/traceTracedWgsl.ts'
+} from '../../rays/sceneTrace/tracedBindings.ts'
 import { tracedHitLightWgsl } from '../../bounce/tracedHitWgsl.ts'
 import { surfaceHitCardsLayoutEntries } from '../../surfaceCache/hitWgsl.ts'
 import {

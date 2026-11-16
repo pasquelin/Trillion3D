@@ -24,7 +24,7 @@ import type { MeshStageRun } from '../../bounce/screen/meshStage.ts'
 import { reflectionMeshLists } from './meshes.ts'
 import { closureClassifyGroups, closureClassifyKernels, listGroups } from './closureClassify.ts'
 import { closureArgsAt } from '../../../visibility/closureTiles/closureTilesWgsl.ts'
-import { TRACE_MESH_GROUP, TRACE_MESH_LIST } from '../../bounce/screen/traceMeshWgsl.ts'
+import { TRACE_MESH_GROUP, TRACE_MESH_LIST } from '../../rays/meshTrace/stageLayout.ts'
 import type { RadianceCacheStage } from '../radianceCache/stage.ts'
 import {
   encodeHitLighting,

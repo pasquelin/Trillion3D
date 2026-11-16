@@ -23,7 +23,12 @@ import { tracedHitLightWgsl } from '../tracedHitWgsl.ts'
 import { LIT_MATERIAL_WGSL } from '../../rays/hit/pathWgsl.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { spProbeRecords, spReach } from './probesWgsl.ts'
-import { rayFogLayoutEntries, type RayFogBindings } from '../../rays/view/rayFog.ts'
+import { rayFogLayoutEntries } from '../../rays/view/rayFog.ts'
+import {
+  TRACE_TRACED_FOG,
+  TRACE_TRACED_HIT,
+  TRACE_TRACED_SCENE,
+} from '../../rays/sceneTrace/tracedBindings.ts'
 import { rayFogWgsl } from './rayFogWgsl.ts'
 import { SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
 import { SP_FAR_PENDING, SP_RAY_CONE, spListedRays } from './traceSceneWgsl.ts'
@@ -70,20 +75,6 @@ export const SP_LIT_MARK = 0xf8000000
 
 /** The cells' table the coverage names without reading: declared, in no layout. */
 const TRACED_CELL_TABLE = 15
-/** Where the stage reads what a hit finds: the surface cache's cards alone, the global field neither marched nor bound. The cut's tables it
- *  traces beside sit at the culling's bindings (1, 6, 7 and 9). */
-export const TRACE_TRACED_HIT = { group: 0, cards: 16, instances: 25 } as const
-/** The scene trace's group and its first binding in it. */
-export const TRACE_TRACED_SCENE = { group: 2, first: 0 } as const
-
-/** Where the stage reads the lights (the fog they hold), and the fog's cubemap and its sampler, where the height fog is laid over its rays. Clear of the
- *  layers of the cards, which their library declares beside the cards' bindings. */
-export const TRACE_TRACED_FOG: RayFogBindings & { lights: number } = {
-  cubemap: 26,
-  sampler: 27,
-  lights: 28,
-}
-
 /** The layout of the stage's group 0: its own bindings, the cut's tables and the poses the last image drew, the cards a hit reads, and, where `fog`, the lights and the fog's reads. */
 export const traceTracedEntries = (fog: boolean, light: LightAtlasFormat = WORD_LIGHT_FORMAT) => [
   ...TRACE_TRACED_BINDINGS.entries,
