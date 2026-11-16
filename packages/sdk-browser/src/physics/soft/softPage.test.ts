@@ -1,4 +1,3 @@
-import { createBodySlots } from '../bodies/bodySlots.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -7,7 +6,7 @@ import {
   DEFAULT_PHYSICS_BUDGET,
 } from '../../../../sdk-core/src/physics/options.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
-import { BODY_INDEX, FLAG, OP } from '../../../../sdk-core/src/physics/layout.ts'
+import { FLAG, OP } from '../../../../sdk-core/src/physics/layout.ts'
 import { ObjectPhysics, type PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { SOFT_VERTEX_WORDS, SOFT_WORDS } from '../../../../sdk-core/src/physics/soft/softLayout.ts'
 import { type SoftBodyOptions, SOFT_DAMPING } from '../../../../sdk-core/src/physics/soft/soft.ts'
@@ -23,7 +22,7 @@ import type { Bodied } from '../bodies/bodied.ts'
 import { createSessionHost } from '../session/sessionHost.ts'
 import { createPendingPushes } from '../session/sessionPushes.ts'
 import { createPhysicsPoses } from '../poses.ts'
-import { createSoftVertices } from './softVertices.ts'
+import { drawnCloth, softRecords } from './softDrawn.fixture.ts'
 import { createSoftTick } from '../recordTick.ts'
 
 /** A scene whose bodies are written to `writer`, `softVertices` soft vertices allowed. */
@@ -58,28 +57,6 @@ test('soft-body vertices past their budget are refused with PHYSICS_BUDGET, and 
   bodies.removeAt(small.physics._index)
   assert.equal(bodies.count.softVertices, 0)
 })
-
-/** A cloth of `geometry` in its slot, its geometry vertices mapped to the simulated vertices `map`
- *  names; its engine `id`, and the soft vertices drawn of its records (`createSoftVertices`). */
-function drawnCloth(geometry = plane(), map = Uint32Array.of(1, 0, 0)) {
-  const mesh = new Mesh(geometry, new Material('meshStandard'))
-  const physics = new ObjectPhysics({ type: 'cloth' })
-  mesh.physics = physics
-  const slots = createBodySlots(10)
-  const id = slots.take({ mesh: mesh as Bodied, physics })
-  const bodies = { slots, softMap: (index: number) => (index === (id & BODY_INDEX) ? map : null) }
-  return { mesh, physics, id, soft: createSoftVertices(bodies, 10) }
-}
-
-/** Records of body 9 (one vertex, gone) and body `id` (its vertices at `places`, three numbers
- *  each). */
-function softRecords(id: number, places: number[]) {
-  const words = new Uint32Array(2 + 3 + 2 + places.length)
-  words.set([9, 1], 0)
-  words.set([id, places.length / 3], 5)
-  new Float32Array(words.buffer).set(places, 7)
-  return words
-}
 
 test('a tick’s soft records reach physics.vertices, each geometry vertex from its simulated one', () => {
   const { physics, id, soft } = drawnCloth()
