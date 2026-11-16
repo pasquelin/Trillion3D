@@ -18,7 +18,11 @@ import { modeConstant, VSM_VISUALIZE_RAY_COLOR_WGSL } from '../projection/visual
 import { vsmMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { vsmGrayscale } from '../../../../lighting/shadows/vsm/debug/pageColorWgsl.ts'
 import { vsmVisualizeStateOf } from '../projection/visualizePass.ts'
-import { disposeVsmVisualizeView, visualizeViewStates } from '../../../../lighting/shadows/vsm/debug/visualizeHeld.ts'
+import {
+  disposeVsmVisualizeView,
+  visualizeViewStates,
+  type ViewState,
+} from '../../../../lighting/shadows/vsm/debug/visualizeHeld.ts'
 
 /** The pass that lays a view over the image. */
 const PASS = 'Trillion3D shadow map view'
@@ -109,31 +113,10 @@ export function encodeVsmVisualizeView(
   )
     return disposeVsmVisualizeView(rt)
   if (!shown) return
-  let state = visualizeViewStates.get(rt)
-  if (!state)
-    visualizeViewStates.set(
-      rt,
-      (state = {
-        pipeline: screenPassPipeline(device, PASS, CODE, 'fsVsmView'),
-        params: device.createBuffer({
-          label: PASS,
-          size: 32,
-          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-        }),
-        overlay: createTextOverlay(device),
-      }),
-    )
+  const state = viewStateOf(rt, device)
   if (!chainReady(state.pipeline)) return
   const [width, height] = gpu.displaySize
-  if (state.copy?.width !== width || state.copy.height !== height) {
-    if (state.copy) retire(device, state.copy)
-    state.copy = device.createTexture({
-      label: PASS,
-      size: [width, height],
-      format: DISPLAY_FORMAT,
-      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
-    })
-  }
+  const copy = displayCopyOf(state, device, width, height)
   const { request } = shown
   const vizSize = vsmVisualizeStateOf(vsm.res)!
   const one = request.light >= 0
@@ -150,35 +133,86 @@ export function encodeVsmVisualizeView(
   ])
   new Float32Array(words.buffer)[7] = request.overdrawScale
   device.queue.writeBuffer(state.params, 0, words)
-  encoder.copyTextureToTexture({ texture: gpu.displayTexture }, { texture: state.copy }, [
+  encoder.copyTextureToTexture({ texture: gpu.displayTexture }, { texture: copy }, [
     width,
     height,
   ])
   drawScreenPass(encoder, PASS, state.pipeline.get()!, gpu.displayView, [
     screenPassGroup(device, state.pipeline.get()!, [
       { buffer: state.params },
-      state.copy.createView(),
+      copy.createView(),
       shown.view,
     ]),
   ])
   // The title, with the light shown, and the legend of the view, at the lower left of the region the view covers.
   const lightName = one ? vsm.plan?.projected[request.light]?.id : undefined
+  const legend = legendOf(diagnostic, one, request.cachedOnly, lightName)
+  // The lower left of the region the view covers: the thumbnail's, else the image's.
+  const top = (layout === 1 ? Math.floor(height / 3) : height) - 100
+  drawLegend(state.overlay, encoder, cam, gpu.displayView, gpu.displaySize, legend, top)
+}
+
+/** The view's pass, its parameters and its text, made at its first image. */
+function viewStateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  let state = visualizeViewStates.get(rt)
+  if (!state)
+    visualizeViewStates.set(
+      rt,
+      (state = {
+        pipeline: screenPassPipeline(device, PASS, CODE, 'fsVsmView'),
+        params: device.createBuffer({
+          label: PASS,
+          size: 32,
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        }),
+        overlay: createTextOverlay(device),
+      }),
+    )
+  return state
+}
+
+/** The copy of the display image the view lays its grey over, made again where the display's size
+ *  moved, the old one retired. */
+function displayCopyOf(state: ViewState, device: GPUDevice, width: number, height: number) {
+  if (state.copy?.width !== width || state.copy.height !== height) {
+    if (state.copy) retire(device, state.copy)
+    state.copy = device.createTexture({
+      label: PASS,
+      size: [width, height],
+      format: DISPLAY_FORMAT,
+      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+    })
+  }
+  return state.copy
+}
+
+/** The view's title, with the name of the light it shows, and its legend's entries. */
+function legendOf(
+  diagnostic: string,
+  one: boolean,
+  cachedOnly: boolean,
+  lightName: string | undefined,
+) {
   const title = viewTitle(diagnostic)
   const entries =
     diagnostic === 'virtual-shadow-map-cached-page'
-      ? cachedPageLegend(one, request.cachedOnly)
+      ? cachedPageLegend(one, cachedOnly)
       : (LEGENDS[diagnostic] ?? [])
-  // The lower left of the region the view covers: the thumbnail's, else the image's.
-  const top = (layout === 1 ? Math.floor(height / 3) : height) - 100
-  state.overlay.begin(cam)
-  state.overlay.lines.text(
-    lightName ? `${title} (${lightName})` : title,
-    8,
-    top - TEXT_LINE,
-    debugColor(1, 1, 1),
-  )
-  entries.forEach(([label, color], at) =>
-    state.overlay.lines.text(label, 8, top + at * TEXT_LINE, color),
-  )
-  state.overlay.encode(encoder, gpu.displayView, gpu.displaySize, cam)
+  return { title: lightName ? `${title} (${lightName})` : title, entries }
+}
+
+/** The view's title and its legend's entries, written from `top` down over `target`. */
+function drawLegend(
+  overlay: ViewState['overlay'],
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  target: GPUTextureView,
+  size: readonly [number, number],
+  { title, entries }: ReturnType<typeof legendOf>,
+  top: number,
+) {
+  overlay.begin(cam)
+  overlay.lines.text(title, 8, top - TEXT_LINE, debugColor(1, 1, 1))
+  entries.forEach(([label, color], at) => overlay.lines.text(label, 8, top + at * TEXT_LINE, color))
+  overlay.encode(encoder, target, size, cam)
 }
