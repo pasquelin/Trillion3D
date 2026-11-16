@@ -147,19 +147,6 @@ export function deepShadowLights(
   return found
 }
 
-/** The place, among the deep shadows' lights of `lights` (`deepShadowLights`), of the light named `id`; none where it draws
- *  none. A walk: an image asks it making nothing. */
-export function deepShadowIndex(lights: readonly { readonly light: SceneLight }[], id: string) {
-  let index = 0
-  for (let at = 0; at < lights.length; at++) {
-    const light = lights[at]!.light
-    if (!drawsDeepShadow(light)) continue
-    if (light.id === id) return index
-    index++
-  }
-  return undefined
-}
-
 /** Whether `light` reaches the macro group of `bounds`: a directional light always, a local one when its
  *  range meets the group's sphere. */
 export function deepShadowReaches(light: HairDeepShadowLight, bounds: BoxSphere) {
