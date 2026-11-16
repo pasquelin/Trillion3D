@@ -106,6 +106,15 @@ test('on: the layers sorted; off: all it holds given back, none sorted, the prog
   assert.ok(session.collected() > sorted, 'back on: sorted again')
 })
 
+test('a session opened with the switch on draws its first image sorted: its code asks the combination and the first buffers at the preparation, which that image waits for', async (t) => {
+  const world = sortedWorld(t)
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  await session.draw(1)
+  assert.equal(session.firstImageSorted(), true, 'the first image composed sorted')
+})
+
 test('a session opened after the stop, its switch on, is told so, asks no code and sorts nothing from its first image', async (t) => {
   const world = sortedWorld(t)
   world.modules.page.set('sortedTranslucency', false)
