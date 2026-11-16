@@ -1,8 +1,9 @@
 /**
  * THE SAMPLED LIGHTING'S CODE, the `sampledLights` family (`session/host/families.ts`): its passes,
- * encoded at its five points where the renderer called them before they moved, the debug views'
- * readbacks once the image is submitted, and what the module's stop, or a view parked or let go,
- * gives back, as the pass slots call them once the family arrived (`frame/slots/run.ts`); and, lent
+ * encoded at its five points where the renderer called them before they moved, the light it left
+ * the lit pass (its row's `fills`), the debug views' readbacks once the image is submitted, and
+ * what the module's stop, or a view parked or let go, gives back, as the pass slots call them once
+ * the family arrived (`frame/slots/run.ts`); and, lent
  * to the owners that call it inside their own passes as it loads (`lendSampledLights`), the
  * translucency volume's own cells and the hair strands' draws.
  */
@@ -24,7 +25,7 @@ import {
   encodeSampledSamples,
 } from './frame.ts'
 import { encodeSampledHair, sampledHairReady } from './hairFrame.ts'
-import { releaseSampledLightsView } from './release.ts'
+import { findRecord, releaseSampledLightsView } from './release.ts'
 import { lendSampledLights } from './sampledOutputs.ts'
 import { releaseSampledLights } from './stop.ts'
 import { encodeSampledVolume, sampleTranslucencyCells } from './volumeFrame.ts'
@@ -63,6 +64,12 @@ export const passSlot: PassSlotCode = {
       encodeSampledLights(rt, encoder, direct)
       encodeSampledFront(rt, encoder, direct)
     } else encodeSampledDebug(rt, device, encoder, cam)
+  },
+  // The light its surfaces' kit last left the view (`SampledView.light`): none where the view is not
+  // lit, or holds no record of it — after the module's stop, among others.
+  resources(rt, into, lit) {
+    const record = lit && rt.gpu.device ? findRecord(rt.gpu, rt.gpu.device) : undefined
+    into.sampledLight = record?.light
   },
   submitted: sampledDebugSubmitted,
   release: releaseSampledLights,

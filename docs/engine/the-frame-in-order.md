@@ -93,10 +93,11 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   an image of the view passed the row's point, then as the row reads it for a view that draws none
   (`PassSlot.idleMetric`, `slotMetric`): one rule whether the code arrived, in this session or
   another, or not.
-- A row may fill no resource of the lit program: the sampled lighting's code writes the light it
-  leaves the local lights' pass at its `litPass` point — none where it is absent or not wanted —,
-  and the lit contract's sampled cuts are on only once that code lit a pass (`sampledLightsKey`):
-  while it is absent, and from its stop until it lit again, the lit passes walk the lights. What a
+- The sampled lighting's row fills the light it leaves the local lights' pass (`fills`): none while
+  its code is absent or after its stop, else the light its code last left the view, which its
+  `litPass` point writes again for the image; the lit contract's sampled cuts are on only once that
+  code lit a pass (`sampledLightsKey`): while it is absent, and from its stop until it lit again,
+  the lit passes walk the lights. What a
   code leaves the other owners (the samples the shadow maps' marking reads, the fog's volume) is a
   record of its read side, none while it is absent; what they call inside their own passes (the
   translucency volume's cells, the hair strands' draws the sampled lighting lends; the strands'

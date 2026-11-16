@@ -36,12 +36,13 @@ export type { SampledVolumeBinding } from './volume.ts'
  *  (`beforeMarking`), the fog's volume before the fog is built (`beforeFog`), the surfaces and the
  *  nearest translucent layer once the lit pass is bound, before it draws (`litPass`), and its debug
  *  views over the image (`overImage`) —; wanted where the view is lit by it (`sampledLightsWanted`).
- *  It fills no resource of the lit program: its code writes the light it leaves the local lights'
- *  pass (`DirectLightResources.sampledLight`) at its `litPass` point, as it did before it moved, and
- *  the lit contract's cuts stay off until that code lit a pass (`sampledLightsKey`). It owes no
- *  settling and publishes no metric. */
+ *  It fills the light it leaves the local lights' pass (`DirectLightResources.sampledLight`): none
+ *  while its code is absent, else the light its code last left the view, which its `litPass` point
+ *  writes again for the image, as it did before it moved; the lit contract's cuts stay off until
+ *  that code lit a pass (`sampledLightsKey`). It owes no settling and publishes no metric. */
 export const SAMPLED_LIGHTS_SLOT: PassSlot = {
   family: 'sampledLights',
   points: ['lightingHead', 'beforeMarking', 'beforeFog', 'litPass', 'overImage'],
+  fills: ['sampledLight'],
   wanted: sampledLightsWanted,
 }

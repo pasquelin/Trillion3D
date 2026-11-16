@@ -247,8 +247,8 @@ function lightSurfaces(
   // transparents' front pass wrote (`encodeFrontPass`), lit by the same lighting with its own histories.
   // The lit image's resources resolved again for them, as before they moved, which they read as
   // resolved (`heldDirectLightResources`); the light they leave the local lights' pass is their
-  // code's at this point alone: none where it is absent, or not wanted.
-  directLightResources(rt).sampledLight = undefined
+  // row's to fill (`PassSlot.fills`): none where their code is absent.
+  directLightResources(rt)
   encodePoint(rt, 'litPass', device, encoder, cam)
   if (draw) {
     // The size of the lit image's target, which the toon data's targets share (`ContractKey.toonData`).
