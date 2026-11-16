@@ -61,23 +61,26 @@ export function partialMoves(folders: readonly Form[], plain: (path: string) => 
 }
 
 /** What the paths of one file need: where paths go, the repository's top folders, the partial
- *  moves, and the rename of a Markdown anchor. */
+ *  moves, the rename of a Markdown anchor, and the paths the map excludes, whose headings stay. */
 export type PathContext = {
   rename: PathRenamer
   roots: readonly string[]
   tails: readonly Form[]
   anchor: (suffix: string, file: string) => string
+  excluded: (path: string) => boolean
 }
 
-/** `spec`, a path relative to `file`'s folder, rewritten for `next`, the file's new path. */
+/** `spec`, a path relative to `file`'s folder, rewritten for `next`, the file's new path; a link
+ *  into an excluded file keeps its anchor, as the file keeps its headings. */
 export function rewriteSpec(spec: string, file: string, next: string, context: PathContext) {
   const cut = spec.search(/[?#]/)
   const path = cut < 0 ? spec : spec.slice(0, cut)
-  const suffix = cut < 0 ? '' : context.anchor(spec.slice(cut), file)
-  if (!path) return spec.slice(0, cut) + suffix
   if (/^[a-z][\w+.-]*:/i.test(path) || path.startsWith('/')) return spec
   const base = posix.dirname(file)
-  const target = posix.normalize(posix.join(base, path)).replace(/\/$/, '')
+  const target = path ? posix.normalize(posix.join(base, path)).replace(/\/$/, '') : file
+  const raw = cut < 0 ? '' : spec.slice(cut)
+  const suffix = context.excluded(target) ? raw : context.anchor(raw, file)
+  if (!path) return suffix
   if (target.startsWith('..')) return spec
   const moved = context.rename(target)
   if (moved === target && posix.dirname(next) === base) return path + suffix

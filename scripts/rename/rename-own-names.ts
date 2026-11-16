@@ -7,10 +7,11 @@
 //    JSON, the citations of another engine's sources deleted from the comments;
 // 3. every relative import, link and repository path a move broke is written to the new place.
 // `--dry-run` prints what each step would change, with counts, and changes nothing; a second run
-// changes nothing. The own-names gate's files are never touched, nor the lines its `ALLOWED` keeps.
+// changes nothing. The own-names gate's files are never touched, nor the lines its `ALLOWED` keeps,
+// nor what the map's `exclude` keeps for the formats caches already cooked hold (`rename-kept.ts`).
 // A run writes `public-delta.md` beside this script: every public name, old -> new, for the site
 // and the editor. `--list <what>` prints one part in full: moves, names, paths, citations, unmatched,
-// collisions, public, residue (the names the gate would still count).
+// collisions, kept, public, residue (the names the gate would still count).
 import { execFileSync } from 'node:child_process'
 import {
   existsSync,
@@ -25,6 +26,7 @@ import {
 import { dirname, join, posix } from 'node:path'
 import { compileMatcher, renameText, type Form, type Group, type Matcher, type Span } from './rename-text.ts'
 import { addDeclared, deleteCitations, regionsOf, type Known } from './rename-regions.ts'
+import { excludedNames, keeper, type Keeper } from './rename-kept.ts'
 import {
   anchorRenamer,
   partialMoves,
@@ -104,23 +106,28 @@ function allowedSpans(
 }
 
 /** What every file's steps need: the names, the tree's own names, the gate's allowed lines, the
- *  paths. */
+ *  paths, the names and keys kept for the cooked formats. */
 export type Context = {
   matcher: Matcher
   known: Known
   allowed: readonly Allowed[]
   paths: PathContext
+  keep: Keeper
 }
 
 /** `text`, the content of `file` going to `next`, through the steps: citations, paths, names. */
 export function transformFile(context: Context, text: string, file: string, next: string): Edit {
-  const { matcher, known, allowed, paths } = context
+  const { matcher, known, allowed, paths, keep } = context
   const kept = allowedSpans(allowed, file, paths.rename, text)
   const cited = deleteCitations(text, regionsOf(text, file).comments, known, kept)
   const moved = rewritePaths(cited.text, file, next, regionsOf(cited.text, file), paths)
-  const frozen = [...moved.frozen, ...allowedSpans(allowed, file, paths.rename, moved.text)]
-  frozen.sort((a, b) => a[0] - b[0])
   const prose = regionsOf(moved.text, file).prose
+  const frozen = [
+    ...moved.frozen,
+    ...allowedSpans(allowed, file, paths.rename, moved.text),
+    ...keep.spans(file, moved.text, prose),
+  ]
+  frozen.sort((a, b) => a[0] - b[0])
   const named = renameText(matcher, moved.text, { file }, prose, frozen)
   return {
     from: file,
@@ -186,9 +193,11 @@ function readTexts(root: string, files: readonly string[], wanted: (file: string
 export async function planRename(root: string, map: RenameMap): Promise<Plan> {
   const matcher = compileMatcher([...publicGroups(map.public), ...map.identifiers], map.keep)
   const excluded = (path: string) =>
-    NEVER.includes(path) || map.exclude.some((prefix) => path === prefix || path.startsWith(prefix))
+    NEVER.includes(path) ||
+    map.exclude.paths.some((prefix) => path === prefix || path.startsWith(prefix))
+  const folders = map.folders.filter(([from]) => !excluded(from))
   const terms = new Map<string, number>()
-  const rename = pathRenamer(matcher, map.folders, map.files, excluded, terms)
+  const rename = pathRenamer(matcher, folders, map.files, excluded, terms)
   const plain = pathRenamer(matcher, [], map.files, excluded, new Map())
   const { files, tracked } = listFiles(root)
   const { moves, blocked } = planMoves(files, rename)
@@ -196,9 +205,13 @@ export async function planRename(root: string, map: RenameMap): Promise<Plan> {
   const allowed = (gateTerms?.ALLOWED ?? []) as Allowed[]
   const { texts, known } = readTexts(root, files, (file) => isContent(map, file) && !excluded(file))
   const roots = map.contentRoots.filter((r) => r.endsWith('/')).map((r) => r.slice(0, -1))
-  const tails = partialMoves(map.folders, plain)
-  const paths: PathContext = { rename, roots, tails, anchor: anchorRenamer(matcher) }
-  const context: Context = { matcher, known, allowed, paths }
+  const tails = partialMoves(folders, plain)
+  const anchor = anchorRenamer(matcher)
+  const paths: PathContext = { rename, roots, tails, anchor, excluded }
+  const untouched = files.filter((file) => isContent(map, file) && excluded(file))
+  const quiet = pathRenamer(matcher, folders, map.files, excluded, new Map())
+  const keep = keeper(map.exclude.keys, excludedNames(root, untouched, matcher), quiet)
+  const context: Context = { matcher, known, allowed, paths, keep }
   const to = new Map(moves)
   const edits: Edit[] = []
   const repeat: string[] = []
@@ -212,7 +225,7 @@ export async function planRename(root: string, map: RenameMap): Promise<Plan> {
   for (const [, next] of moves) if (rename(next) !== next) repeat.push(`${next} (its path)`)
   const unmatched = unmatchedEntries(map, files, { terms, matcher })
   const plan = { root, map, matcher, rename, files, tracked, texts, moves, blocked, edits, terms }
-  return { ...plan, unmatched, repeat, allowed }
+  return { ...plan, unmatched, repeat, allowed, kept: keep.everywhere }
 }
 
 /** Removes the folders the moves emptied, up to the root. */
