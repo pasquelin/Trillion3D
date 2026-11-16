@@ -2042,17 +2042,11 @@ function encodeImage(
   return samplesOf(g, r, current)
 }
 
-/**
- * The sampled lighting's first lot of passes for a device: the pipelines (asked off the frame, the sampling's by key) and the resources of the
- * size of the last image. `failed` hears a compile that failed.
- */
-export function createSampledLights(
-  device: GPUDevice,
-  failed: (error: unknown) => void,
-  front = false,
-) {
-  const layouts = makeLayouts(device)
-  const stage: StageMaker = (layout, module, entry, label, constants) => {
+/** The maker of a device's stages over one group each: asked at once, prepared off the frame,
+ *  `failed` hearing a compile that failed. */
+const stageMakerOf =
+  (device: GPUDevice, failed: (error: unknown) => void): StageMaker =>
+  (layout, module, entry, label, constants) => {
     const made = preparedComputeStage(
       device,
       device.createPipelineLayout({ bindGroupLayouts: [layout] }),
@@ -2064,7 +2058,14 @@ export function createSampledLights(
     made.prepare().catch(failed)
     return made
   }
-  const frontLight = createFrontLight(device, stage)
+
+/** The kit's stages made at their first ask (`Kit.spatialDebug`, `spatialClosures`, `complexity`),
+ *  and `release`, which gives the light complexity's resources back, retired. */
+function createAskedStages(
+  device: GPUDevice,
+  layouts: Layouts,
+  failed: (error: unknown) => void,
+) {
   const spatialDebug = [false, true].map((closures) =>
     lazily(() =>
       askedComputeStage(
@@ -2079,8 +2080,7 @@ export function createSampledLights(
   )
   let spatialClosures: Stage | undefined
   let complexity: ReturnType<typeof createLightComplexity> | undefined
-  const kit: Kit = {
-    device,
+  const stages: Pick<Kit, 'complexity' | 'spatialDebug' | 'spatialClosures'> = {
     complexity: () => (complexity ??= createLightComplexity(device, failed)),
     spatialDebug: (closures) => spatialDebug[closures ? 1 : 0]!(),
     spatialClosures: () =>
@@ -2092,6 +2092,29 @@ export function createSampledLights(
         'Trillion3D sampled spatial filter, several closures',
         failed,
       )),
+  }
+  const release = () => {
+    if (complexity) retire(device, { destroy: complexity.dispose })
+  }
+  return { stages, release }
+}
+
+/**
+ * The sampled lighting's first lot of passes for a device: the pipelines (asked off the frame, the sampling's by key) and the resources of the
+ * size of the last image. `failed` hears a compile that failed.
+ */
+export function createSampledLights(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  front = false,
+) {
+  const layouts = makeLayouts(device)
+  const stage = stageMakerOf(device, failed)
+  const frontLight = createFrontLight(device, stage)
+  const asked = createAskedStages(device, layouts, failed)
+  const kit: Kit = {
+    device,
+    ...asked.stages,
     stages: {
       ...createTileStages(device, layouts, stage, front),
       ...createTraceStages(device, failed, layouts, stage),
@@ -2129,7 +2152,7 @@ export function createSampledLights(
     release: (state: SampledKitState) => releaseKit(kit, state),
     /** Gives the kit's own resources back, each an image being encoded may still name retired. */
     dispose() {
-      if (complexity) retire(device, { destroy: complexity.dispose })
+      asked.release()
       retire(device, kit.stages.hairTraceSettings)
       if (kit.noVectors) retire(device, kit.noVectors.texture)
       kit.noVectors = undefined
