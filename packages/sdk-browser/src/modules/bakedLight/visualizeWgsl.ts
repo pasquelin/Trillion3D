@@ -1,9 +1,9 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { VOLUMETRIC_IRRADIANCE_WGSL } from '../deferred/volumetricLightWgsl.ts'
+import { VOLUMETRIC_IRRADIANCE_WGSL } from '../../lighting/deferred/volumetricLightWgsl.ts'
 import { UNLIT_FLAG } from '../../materials/surface/surfaceModelWord.ts'
-import { volumetricLightmapWgsl } from './sampleWgsl.ts'
+import { volumetricLightmapWgsl } from '../../lighting/volumetricLightmap/sampleWgsl.ts'
 
 /** The words of a draw's uniform (`Viewer`): the view-projection, then the eye, the right, the up and the parameters, a vector each. */
 export const VISUALIZE_VIEWER_WORDS = 32

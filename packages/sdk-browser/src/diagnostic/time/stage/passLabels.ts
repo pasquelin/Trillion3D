@@ -174,7 +174,7 @@ export const FOG_TEMPORAL_PASS = 'Trillion3D fog temporal'
 /** The volumetric lightmap's light on the pixels, gathered before the indirect pass reads it
  *  (`../../../lighting/deferred/volumetricLightPass.ts`). */
 export const VOLUMETRIC_LIGHT_PASS = 'Trillion3D volumetric lightmap light'
-/** The debug view that draws a sphere for each sample of the volumetric lightmap, into the lit image (`../../../lighting/volumetricLightmap/visualize.ts`). */
+/** The debug view that draws a sphere for each sample of the volumetric lightmap, into the lit image (`../../../modules/bakedLight/visualize.ts`). */
 export const VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS = 'Trillion3D volumetric lightmap visualize'
 /** The fog's volume, built before the lighting reads it: the furthest depth of its cells, the light
  *  each scatters, the sum along each column (`../../../modules/fog/passes.ts`). */
