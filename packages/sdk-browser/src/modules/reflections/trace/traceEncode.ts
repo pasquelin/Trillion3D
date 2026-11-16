@@ -201,30 +201,33 @@ function closuresTraced(
   closures: ClosureInputs | undefined,
   classifier: unknown,
 ) {
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
   const traced = tracedSides
-  traced.length = 0
+  let n = 0
   const sides = reflection.closureSides?.sides
-  if (!closures || !sides || !classifier) return traced
-  for (let at = 0; at < sides.length; at++) {
-    const side = sides[at]!
-    if (!groups[at]) continue
-    if (
-      !encodeClosureFlags(
-        reflection.device,
-        encoder,
-        closures.surfaces,
-        closures.tiles,
-        side.closure,
-        side.flags,
-        side.flagsView,
-        side.lobesView,
+  if (closures && sides && classifier)
+    for (let at = 0; at < sides.length; at++) {
+      const side = sides[at]!
+      if (!groups[at]) continue
+      if (
+        !encodeClosureFlags(
+          reflection.device,
+          encoder,
+          closures.surfaces,
+          closures.tiles,
+          side.closure,
+          side.flags,
+          side.flagsView,
+          side.lobesView,
+        )
       )
-    )
-      continue
-    for (const list of side.grids.lists) resetListIn(reflection.device, encoder, list)
-    resetListIn(reflection.device, encoder, side.marked)
-    traced.push(at)
-  }
+        continue
+      for (const list of side.grids.lists) resetListIn(reflection.device, encoder, list)
+      resetListIn(reflection.device, encoder, side.marked)
+      traced[n++] = at
+    }
+  if (traced.length !== n) traced.length = n
   return traced
 }
 
@@ -375,8 +378,12 @@ function tracedSceneOf(
 function resetLitSides(encoder: GPUCommandEncoder, run: TraceRun) {
   const { lit, reflection, inputs } = run
   if (!lit || !run.traced) return
-  litScratch.length = 0
-  for (const at of run.past) litScratch.push(litSideOf(reflection.closureSides!.sides[at]!, inputs))
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  const { past } = run
+  for (let k = 0; k < past.length; k++)
+    litScratch[k] = litSideOf(reflection.closureSides!.sides[past[k]]!, inputs)
+  if (litScratch.length !== past.length) litScratch.length = past.length
   resetHitLighting(encoder, reflection, run.grid, lit.vertices, litScratch)
 }
 

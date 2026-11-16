@@ -58,23 +58,39 @@ export function hardwareTraceGroups(
   const { identity } = trace.hardware
   const { sceneTrace, views } = rays
   const { hit } = inputs
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
   const { next } = identity
-  next.length = 0
-  next.push(layout, grids)
-  next.push(inputs.flags, inputs.normals, inputs.lobes, inputs.lights)
-  next.push(inputs.fog.cubemap, inputs.fog.sampler)
-  next.push(inputs.vectors, reflection.depthView)
-  next.push(hit.tables, hit.depth, hit.final, hit.feedback, hit.instances)
-  next.push(grids.hits(words, grid))
+  let n = 0
+  next[n++] = layout
+  next[n++] = grids
+  next[n++] = inputs.flags
+  next[n++] = inputs.normals
+  next[n++] = inputs.lobes
+  next[n++] = inputs.lights
+  next[n++] = inputs.fog.cubemap
+  next[n++] = inputs.fog.sampler
+  next[n++] = inputs.vectors
+  next[n++] = reflection.depthView
+  next[n++] = hit.tables
+  next[n++] = hit.depth
+  next[n++] = hit.final
+  next[n++] = hit.feedback
+  next[n++] = hit.instances
+  next[n++] = grids.hits(words, grid)
   const sides = reflection.closureSides?.sides ?? NO_SIDES
-  for (const side of sides)
-    next.push(
-      side.flagsView,
-      side.grids.hits(words, grid),
-      inputs.closureNormals?.[side.closure - 1],
-    )
+  for (let at = 0; at < sides.length; at++) {
+    const side = sides[at]
+    next[n++] = side.flagsView
+    next[n++] = side.grids.hits(words, grid)
+    next[n++] = inputs.closureNormals?.[side.closure - 1]
+  }
   // The cut's tables the trace of the rays binds (`dagReadGroupEntries`).
-  next.push(views.nodes, views.frames, views.worlds, views.tree)
+  next[n++] = views.nodes
+  next[n++] = views.frames
+  next[n++] = views.worlds
+  next[n++] = views.tree
+  if (next.length !== n) next.length = n
   const scene = trace.hardware.sceneGroup(
     hardwareTraceLayout(device),
     sceneTrace,
