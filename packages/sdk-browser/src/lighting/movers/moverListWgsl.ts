@@ -37,7 +37,7 @@ import { NO_RAY_TRACING_ROOT } from '../../visibility/shader/castingMark.ts'
  * `vec4u`: its cell's key and its low corner now, a spare and its high corner now, a spare and its low corner before, a spare and its high
  * corner before. A reader binds them as a uniform (`moverListRead`).
  */
-export const MOVER_CLUSTERS = 32
+const MOVER_CLUSTERS = 32
 /** The side of the world's cells the movers are gathered by, in metres: the parts of one vehicle in one cluster, two vehicles a cell apart in two. */
 const MOVER_CELL = 8
 const MOVER_LIST_HEAD = 4
