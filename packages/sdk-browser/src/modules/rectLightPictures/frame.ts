@@ -1,5 +1,6 @@
 import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
 import { readRectLightAtlasSetting } from '../../../../sdk-core/src/contracts/rectLightAtlasOptions.ts'
+import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   NO_RECT_ATLAS_SLOT,
   type RectAtlasSlot,
@@ -9,7 +10,7 @@ import {
   sourceTextureScaleOf,
 } from '../../../../sdk-core/src/scene/light/lightSourceTexture.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { destroyRetired, retire } from '../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createRectLightAtlasManager, type AtlasConfig, type AtlasUpdate } from './manager.ts'
@@ -40,6 +41,17 @@ export interface RectLightAtlasFrame {
 }
 
 type Rt = WebgpuPagesRuntime
+
+/** Whether the rect light pictures module lets the session's rectangles wear their pictures: the world's word, read live
+ *  (`EngineContext.rectLightPicturesGate`); absent — a session no world opened —, they do. */
+const rectLightPicturesOn = (rt: Pick<Rt, 'context'>) =>
+  rt.context.rectLightPicturesGate?.drawn !== false
+
+/** The rectangle lights that wear a picture as the image draws them: the store's count (`sourceTextured`), none while the rect light
+ *  pictures module is off, so a program is asked and bound as for a scene whose rectangles name none. The one reading of the module's
+ *  word the frame's step, the resources the programs bind and the lit programs' key share. */
+export const picturedRectLights = (rt: Pick<Rt, 'context' | 'lights'>) =>
+  rectLightPicturesOn(rt) ? rt.lights.store.sourceTextured : 0
 
 const frameOf = (rt: Rt): RectLightAtlasFrame =>
   (rt.lights.rectAtlas ??= {
@@ -159,11 +171,12 @@ function assignLanes(frame: RectLightAtlasFrame, store: SceneLightStore) {
 /**
  * The rectangle lights' atlas of an image, before the light buffer goes up: the slots followed with the lights that name a picture and the
  * pictures the host registered (`world.setRectLightTexture`), the atlas packed, made and drawn where something changed, and each light's
- * lanes given the place of its picture. Nothing is made, and no light is looked at, while the scene has no light that names a picture.
+ * lanes given the place of its picture. Nothing is made, and no light is looked at, while the scene has no light that names a picture, nor
+ * while the rect light pictures module is off (`rectLightPicturesOn`): no program asked, no atlas, every rectangle lit as a plain one.
  */
 export function encodeRectLightAtlas(rt: Rt, device: GPUDevice, encoder: GPUCommandEncoder) {
   const { store } = rt.lights
-  if (store.sourceTextured === 0 && !rt.lights.rectAtlas) return
+  if (!rectLightPicturesOn(rt) || (store.sourceTextured === 0 && !rt.lights.rectAtlas)) return
   const frame = frameOf(rt)
   const config = rectLightAtlasConfig(rt)
   // The pipelines compile off the frame; the frames wait for them, and the lights are plain rectangles meanwhile.
@@ -185,10 +198,10 @@ export function encodeRectLightAtlas(rt: Rt, device: GPUDevice, encoder: GPUComm
   if (store.sourceTextured === 0) releaseRectLightAtlas(rt)
 }
 
-/** The atlas's resources a program that reads the pictures binds, none while no light has a picture in it. */
+/** The atlas's resources a program that reads the pictures binds, none while no light has a picture in it (`picturedRectLights`). */
 export function rectAtlasResources(rt: Rt) {
   const frame = rt.lights.rectAtlas
-  if (!frame?.view || rt.lights.store.sourceTextured === 0) return undefined
+  if (!frame?.view || picturedRectLights(rt) === 0) return undefined
   const { device } = rt.gpu
   return { view: frame.view, sampler: postSamplers(device!).mipped }
 }
@@ -199,4 +212,30 @@ export function releaseRectLightAtlas(rt: Rt) {
   if (!frame) return
   if (frame.gpu.texture && rt.gpu.device) retire(rt.gpu.device, frame.gpu.texture)
   rt.lights.rectAtlas = undefined
+}
+
+/** The module stopped: every rectangle that names a picture given its lanes' none (each lit as a plain rectangle), then the atlas
+ *  retired — destroyed at once, outside any frame, where no encoder still names it — with the slots and the pictures' record the frame
+ *  held. Whether the session held them. */
+function stopRectLightPictures(rt: Rt) {
+  if (!rt.lights.rectAtlas) return false
+  const { store } = rt.lights
+  for (let at = 0; at < store.count; at++)
+    if (store.light(store.ids[at])?.sourceTexture !== undefined)
+      store.assignRectAtlasSlot(at, NO_RECT_ATLAS_SLOT)
+  releaseRectLightAtlas(rt)
+  if (rt.gpu.device) destroyRetired(rt.gpu.device)
+  return true
+}
+
+/**
+ * The rect light pictures module turned, or the session opened under its word (`Engine.followRectLightPictures`): the session follows
+ * it (`rectLightPicturesOn`). Off, what it holds of them given back (`stopRectLightPictures`), its views drawn again once where it held
+ * some — the image of rectangles that name no picture —; on, its views drawn again once, the next image making the atlas anew from the
+ * pictures the host registered, as a session's first. Whether its image may change: the module's life asks one then.
+ */
+export function followRectLightPictures(rt: Rt) {
+  const changed = rectLightPicturesOn(rt) || stopRectLightPictures(rt)
+  if (changed) settingsWritten(rt.context)
+  return changed
 }

@@ -246,4 +246,17 @@ export const MODULES = [
     folders: ['packages/sdk-browser/src/modules/displacement/'],
     held: true,
   },
+  // The rect light pictures, the atlas the rectangle lights' pictures are drawn into: their passes
+  // drawn inside the lights' step, their code riding with the renderer. Their doors the renderer's
+  // (`engine.ts`), which the light profiles' resources, the fog's inputs and the atlas's debug view
+  // read too, and the world's word on their images (`world/`); tests read the passes' texts through
+  // the kit.
+  {
+    name: 'rectLightPictures',
+    folders: [
+      'packages/sdk-browser/src/modules/rectLightPictures/',
+      'packages/sdk-core/src/modules/rectLightPictures/',
+    ],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]
