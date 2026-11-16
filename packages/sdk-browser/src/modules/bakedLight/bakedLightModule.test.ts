@@ -13,7 +13,7 @@ import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/v
 import type { EngineContext } from '../../session/engine/types.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
-import { litSession, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { litSession, servedFamily, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -213,6 +213,24 @@ test('on after the first image: its programs swapped in, no frame held, the ligh
   assert.equal(volumetricLightmapOf(rt, device), rt.volumetricLightmap?.gpu, 'read once landed')
   await session.backend.flush()
   assert.equal(landings(), 2, 'nothing more told')
+})
+
+test("the lightmap never leaves the image when the shadows' code arrives after the first image", async (t) => {
+  const served = servedFamily('shadows', () => import('../shadows/shadowsCode.ts'))
+  t.after(served.restore)
+  const world = bakedWorld(t, { shadowQuality: 0 })
+  const session = await world.open()
+  await settleImages(session)
+  const { rt } = session
+  const device = rt.gpu.device!
+  assert.ok(rt.volumetricLightmap?.gpu, 'its textures made')
+  assert.equal(volumetricLightmapOf(rt, device), rt.volumetricLightmap.gpu, 'read by the image')
+  served.open()
+  await served.demand.load()
+  for (let image = 0; image < 3; image++) {
+    session.backend.render(cameraAt(image * 0.02, 5))
+    assert.equal(volumetricLightmapOf(rt, device), rt.volumetricLightmap?.gpu, 'still read')
+  }
 })
 
 test('the start asks no image of a session whose scene baked no lightmap', async (t) => {
