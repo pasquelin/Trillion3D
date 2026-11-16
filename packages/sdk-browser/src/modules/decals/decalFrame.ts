@@ -2,6 +2,7 @@ import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { length2, writeVector3 } from '../../../../math/src/vector/vector.ts'
 import type { ResolvedDecal } from '../../../../sdk-core/src/scene/decal/contracts.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
+import type { Texture as GraphTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -72,7 +73,7 @@ const image = frameRecord({
   scene: { depth: undefined as unknown as GPUTextureView, size: [0, 0] as [number, number] },
   maps: [] as DecalMap[],
   layers: undefined as ReadonlyMap<Texture, number> | undefined,
-  textures: [] as Texture[],
+  textures: [] as GraphTexture[],
   draws: [] as HeldDraw[],
   laid: [] as DecalDraw[],
   lit: [] as DecalDraw[],
