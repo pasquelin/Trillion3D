@@ -27,7 +27,7 @@ import { releaseFieldShadow } from './classic/fieldShadow/fieldShadowKit.ts'
 import { releaseFirstPersonSelfShadow } from './firstPerson/selfShadow.ts'
 import { releaseObjectShadows } from './perObject/objectShadowFrame.ts'
 import { releaseRayTracedLocal } from './rayTraced/rayTracedLocal.ts'
-import { wantedVsmPipelines } from './vsm/frame/vsmPlan.ts'
+import { wantedVsmPipelines } from './vsm/frame/vsmPipelines.ts'
 
 /** The name the maps' programs asked after a session's first image are tracked under. */
 const PROGRAMS_LABEL = 'shadows maps programs'

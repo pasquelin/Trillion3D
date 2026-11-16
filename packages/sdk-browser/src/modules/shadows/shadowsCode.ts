@@ -34,11 +34,8 @@ export { askPerLightLights } from './vsm/frame/vsmAskProjection.ts'
 export { encodeVsmFrame } from './vsm/frame/vsmEncode.ts'
 export { finishVsmFrame, vsmImageDropped, vsmSubmitted } from './vsm/frame/vsmFrameEnd.ts'
 export { drawsFrontBeforeMarking, drawsWaterBeforeMarking } from './vsm/frame/vsmFrontLayer.ts'
-export {
-  planVsmFrame,
-  prepareReserveVsmPipelines,
-  prepareVsmPipelines,
-} from './vsm/frame/vsmPlan.ts'
+export { planVsmFrame } from './vsm/frame/vsmPlan.ts'
+export { prepareReserveVsmPipelines, prepareVsmPipelines } from './vsm/frame/vsmPipelines.ts'
 export { encodeHeldVsmProjection } from './vsm/frame/vsmProject.ts'
 export { encodeWaterSun, waterSunLayer } from './vsm/frame/vsmWaterSun.ts'
 export { vsmHairMasks } from './vsm/projection/hairProjectionPass.ts'
