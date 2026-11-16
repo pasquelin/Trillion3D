@@ -8,7 +8,6 @@ import {
   meshTraceSettingsOf,
   type MeshStageKernel,
   type MeshStageRun,
-  type MeshStageState,
 } from '../../../lighting/bounce/screen/meshStage.ts'
 import {
   traceMeshEntries,
@@ -21,6 +20,7 @@ import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace.ts'
 import type { TraceLayouts } from './traceGroups.ts'
 import { screenProbeStoreHeld } from '../../../lighting/bounce/screen/storeOf.ts'
+import type { ReflectionTrace } from '../../../lighting/reflections/traceState.ts'
 
 /**
  * @internal THE KERNELS OF THE MESHES' FIELDS STAGE of the reflections (`meshesWgsl.ts`) for the surface cache's final light stored in `light`: the first compaction and the trace, both from one module of the
@@ -113,7 +113,7 @@ export function reflectionMeshesOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
-  state: MeshStageState,
+  traced: Pick<ReflectionTrace, 'meshes' | 'borrowMeshes'>,
   stages: { layouts: TraceLayouts; light: LightAtlasFormat },
   settings: Pick<ReflectionSettings, 'sceneTraces'>,
   viewProjection: ArrayLike<number>,
@@ -123,14 +123,14 @@ export function reflectionMeshesOf(
   if (!rays || !wantsReflectionMeshes(trace, settings.sceneTraces)) return undefined
   // The view's one grid: the screen probes' (where they keep one), so the meshes are culled once for both.
   const screen = screenProbeStoreHeld(rt)
-  if (screen) state.grid = screen.meshes.grid
+  if (screen) traced.borrowMeshes(screen.meshes.grid)
   let kernel = kernels.get(stages.layouts)
   if (!kernel)
     kernels.set(
       stages.layouts,
       (kernel = reflectionMeshKernel(device, stages.layouts, stages.light)),
     )
-  return meshStageOf(rt, device, encoder, state, kernel, trace, viewProjection, rays)
+  return meshStageOf(rt, device, encoder, traced.meshes, kernel, trace, viewProjection, rays)
 }
 
 /** The groups of the lists of the rays traced (written by the first compaction, read by the trace) over a buffer, kept for the buffer. */
