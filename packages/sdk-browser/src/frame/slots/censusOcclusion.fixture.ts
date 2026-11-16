@@ -75,7 +75,7 @@ const ORACLE_DIMENSIONS = [
   'horizon',
   'rayTraced',
   'bounce',
-  'shortRange',
+  'nearOcclusion',
   'withProbes',
   'lit',
 ] as const
@@ -102,7 +102,7 @@ export function combinationInto(
     ambientOcclusionIntensity: has('intensity') ? 1 : 0,
     ambientOcclusionMethod: has('horizon') ? 'horizon' : 'disc',
     rayTracedAmbientOcclusion: has('rayTraced') ? 'on' : 'off',
-    viewProbeNearOcclusion: has('shortRange'),
+    viewProbeNearOcclusion: has('nearOcclusion'),
     ambientOcclusionWithViewProbes: has('withProbes'),
   } as unknown as EngineContext
   rt.bounce.asked = has('bounce')

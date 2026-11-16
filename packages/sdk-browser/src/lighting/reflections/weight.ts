@@ -286,7 +286,7 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
   /**
    * The bounce program's indirect light at the pixel `coord` (`resolvedIndirect`): its bounce and its reflection, a column
    * each. The bounce is the view probes' light where they read the pixel (`screenDiffuse`), none where they gather light and did not read it, and
-   * the sky light's (`bounceLighting`) under the view probes' occlusion alone (`screenShortRange`) where the level gathers none or they did not run. The reflection is the
+   * the sky light's (`bounceLighting`) under the view probes' occlusion alone (`screenNearOcclusion`) where the level gathers none or they did not run. The reflection is the
    * reference's composition of a pixel's specular light: what the rays answer of its lobes (`resolvedReflectionTexel`, the
    * trace's, whole under a roughness of 0.3 and none past 0.4, `reflectionTraceShare`, for a bare lobe; the whole of a clear coat's and none of the base lobe's under it), plus the rest of each lobe
    * (`reflectionLeftShare` for the base lobe, `resolvedCoatLeft` for the coat: the whole of the base
@@ -317,7 +317,7 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
  let coatLeft=resolvedCoatLeft(coord);
  `
  }// The pixel the view probes read takes their light; where they left none it has none while they gather light, and the
- // sky light's, under their occlusion alone (screenShortRange), where the level gathers none or they did not run (screenOcclusionOnly).
+ // sky light's, under their occlusion alone (screenNearOcclusion), where the level gathers none or they did not run (screenOcclusionOnly).
  let seen=screenIndirectAt(coord);
  let screened=screenLights(seen);
  // A cloth's fuzz joins its diffuse colour (\`clothDiffuse\`); the multi-bounce occlusion reads the base colour \`rgb\`.
@@ -325,7 +325,7 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
  var diffuse=vec3f(0.0);
  // The material's occlusion is the view probes' integration's (\`spDiffuse\`): it is not taken again here.
  if(screened){diffuse=screenDiffuse(rgb,colour,seen,foliage)+lambertDiffuse(colour.rgb,colour.w,screenNearBounceAt(coord),1.0);}
- else if(screenOcclusionOnly()){diffuse=bounceLighting(colour.rgb,colour.w,N,P,ao)*screenShortRange(rgb,seen,foliage);}
+ else if(screenOcclusionOnly()){diffuse=bounceLighting(colour.rgb,colour.w,N,P,ao)*screenNearOcclusion(rgb,seen,foliage);}
  ${
    diffuseView
      ? `// The view of the indirect diffuse light alone shows no reflection.

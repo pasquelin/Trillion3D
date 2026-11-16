@@ -322,7 +322,7 @@ export type AmbientOcclusionMode = 'none' | 'scene' | 'probes'
  *  written (the occlusion's strength read apart). */
 export interface IndirectLightState {
   bounce: boolean
-  shortRange: boolean
+  nearOcclusion: boolean
 }
 
 /**
@@ -337,10 +337,10 @@ export function ambientOcclusionMode(
   settings: Pick<AmbientOcclusionSettings, 'enabled' | 'withViewProbes'> & {
     rayTraced?: Pick<RayTracedAmbientOcclusionSettings, 'wanted'>
   },
-  { bounce, shortRange }: IndirectLightState,
+  { bounce, nearOcclusion }: IndirectLightState,
 ): AmbientOcclusionMode {
   if (settings.rayTraced?.wanted) return bounce ? 'none' : 'scene'
   if (!settings.enabled) return 'none'
   if (!bounce) return 'scene'
-  return settings.withViewProbes && !shortRange ? 'probes' : 'none'
+  return settings.withViewProbes && !nearOcclusion ? 'probes' : 'none'
 }

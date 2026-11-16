@@ -31,11 +31,11 @@ function tileSettings(base: ViewProbeSettings, tile: number) {
 
 /** The settings the field's near occlusion runs on, over the tile its radius names. */
 export const fieldOcclusionSettings = (base: ViewProbeSettings) =>
-  tileSettings(base, base.diffuseGrid.shortRangeRadius)
+  tileSettings(base, base.diffuseGrid.nearOcclusionRadius)
 
 /** Whether the field searches a near occlusion: the switch is on, its intensity above zero and its radius at least a pixel. */
 export const fieldSearchesOcclusion = (base: ViewProbeSettings) =>
-  base.occlusion && base.diffuseGrid.shortRangeRadius >= 1
+  base.occlusion && base.diffuseGrid.nearOcclusionRadius >= 1
 
 /** The reach of the resampled gather's occlusion in pixels, `resampledGatherNearOcclusionMaxScreenTraceFraction` of the view's width. */
 const reservoirReach = (base: ViewProbeSettings, width: number) =>

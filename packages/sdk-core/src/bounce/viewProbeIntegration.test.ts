@@ -169,7 +169,7 @@ test('the diffuse grid gather is a setting with its names and defaults, the view
     mipmaps: 3,
     atlasProbes: 128,
     occlusionBias: 0.8,
-    shortRangeRadius: 32,
+    nearOcclusionRadius: 32,
     interpolateDownsample: 2,
     markDownsample: 2,
     adaptivePlacement: false,
