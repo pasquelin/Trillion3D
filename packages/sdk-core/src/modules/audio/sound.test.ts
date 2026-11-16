@@ -31,7 +31,7 @@ function heardScene() {
 
 const BUFFER = { duration: 3 }
 
-test("a sound's fields start at the reference editor's defaults and keep what it is made with", () => {
+test("a sound's fields start at their defaults and keep what it is made with", () => {
   const sound = object.sound(BUFFER, { loop: true, volume: 0.5 })
   assert.deepEqual(
     [sound.autoplay, sound.loop, sound.volume, sound.pitch, sound.paused, sound.ui, sound.priority],

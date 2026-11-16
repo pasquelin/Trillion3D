@@ -51,9 +51,6 @@ test('`cloudShadowMap: false` stops the clouds’ shadow maps, and `cloudsOn: fa
 })
 
 test('each preset’s sky light intensity factor reaches the light’s colour', () => {
-  // The reference's quality levels write the sky light's intensity factor, 0.8 at the lowest level and
-  // 1 above it (its global illumination group's rows), and no cloud setting: the sky light is the
-  // part they change.
   const base = skyLightColor(sky.skyLight!, true)[0]
   const at = (preset: Record<string, number> | undefined) =>
     skyLightColor(skyAtQuality(sky, quality(preset ?? {})).skyLight!, true)[0] / base
@@ -154,7 +151,7 @@ test('no setting is declared that nothing reads: the removed ones are no field o
   assert.equal(asked.transmission, false)
 })
 
-test('a setting the reference clamps takes any number and is read at the clamp, not refused', () => {
+test('a clamped setting takes any number and is read at the clamp, not refused', () => {
   const wide = quality({
     cloudShadowMapNewFrameWeight: 2,
     cloudShadowMapSpatialFiltering: 9,

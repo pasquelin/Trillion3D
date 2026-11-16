@@ -76,7 +76,7 @@ export interface ParticleMeshShape extends ShapeBase {
   /** Three vertex numbers a triangle; absent, every three vertices make one. */
   indices?: ArrayLike<number>
 }
-/** Where a particle is born, in the emitter's frame (Niagara's Shape Location). */
+/** Where a particle is born, in the emitter's frame. */
 export type ParticleShape =
   | ParticlePointShape
   | ParticleBoxShape
@@ -105,44 +105,44 @@ export interface ParticleColorKey {
   color: ParticleColor
 }
 
-/** A sprite's picture cut into a grid of frames, played over a particle's life (Niagara's sprite
- *  renderer's `SubImageSize` and its SubUV Animation module): the picture's colour multiplies the
+/** A sprite's picture cut into a grid of frames, played over a particle's life:
+ *  the picture's colour multiplies the
  *  particle's, its opacity takes the round disc's place. */
 export interface ParticleFlipbook {
   /** The picture, as the page decoded it (`createImageBitmap(blob, { premultiplyAlpha: 'none',
    *  colorSpaceConversion: 'none' })`): sRGB colours, a straight opacity. Pools of one picture
    *  share its texture. */
   image: HostImage
-  /** Frames across and down the picture, read row after row from the top left (Niagara's
-   *  `SubImageSize`). @defaultValue [1, 1] */
+  /** Frames across and down the picture, read row after row from the top left.
+   *  @defaultValue [1, 1] */
   grid?: readonly [number, number]
   /** Frames it plays, from the first; every frame of the grid when left out. */
   frames?: number
-  /** How a particle's frame goes: once round its frames over its life (`'life'`, Niagara's
-   *  Linear), `rate` frames a second, round and round (`'rate'`, Infinite Cycles), or one frame drawn
+  /** How a particle's frame goes: once round its frames over its life,
+   *  `rate` frames a second, round and round (`'rate'`, Infinite Cycles), or one frame drawn
    *  at its birth (`'random'`, Random). @defaultValue "life" */
   mode?: 'life' | 'rate' | 'random'
   /** Frames a second, in `'rate'` mode. @defaultValue 30 */
   rate?: number
-  /** The frame a particle starts at, drawn from the range at its birth (Niagara's start frame
-   *  offset); not read in `'random'` mode. @defaultValue 0 */
+  /** The frame a particle starts at, drawn from the range at its birth;
+   *  not read in `'random'` mode. @defaultValue 0 */
   startFrame?: ParticleRange
-  /** Blends each frame into the next by the time between them (Niagara's linear sub-image
-   *  blend): smooth smoke from few frames. @defaultValue false */
+  /** Blends each frame into the next by the time between them:
+   *  smooth smoke from few frames. @defaultValue false */
   blend?: boolean
 }
 
-/** A pool drawn as one ribbon (Niagara's ribbon renderer, facing the screen): a band through its live
+/** A pool drawn as one ribbon: a band through its live
  *  particles from the oldest to the newest, its half width each one's size, its colour theirs, soft
  *  across; a flipbook's picture spans it whole, along it and across. */
 export interface ParticleRibbon {
-  /** How the picture runs along it: stretched once over its particles, the newest at the start
-   *  (`'segments'`, Niagara's uniform scale by segment), or each particle at its share of its life
+  /** How the picture runs along it: stretched once over its particles, the newest at the start,
+   *  or each particle at its share of its life
    *  (`'age'`, its UVs offset by age): the picture flows with the particles. @defaultValue "segments" */
   uv?: 'segments' | 'age'
 }
 
-/** A pool drawn as a mesh a particle (Niagara's mesh renderer): its triangles scaled by the
+/** A pool drawn as a mesh a particle: its triangles scaled by the
  *  particle's size — its height by its aspect —, turned, in the particle's colour; the faces turned
  *  away from the view not drawn, nor a picture. */
 export interface ParticleMeshDraw {
@@ -152,7 +152,7 @@ export interface ParticleMeshDraw {
    *  vertices make one. */
   indices?: ArrayLike<number>
   /** How it turns: by its rotation and spin about an axis drawn at its birth (`'tumble'`), or its
-   *  x axis along its velocity, turning about it by them (`'velocity'`, Niagara's velocity facing).
+   *  x axis along its velocity, turning about it by them.
    *  @defaultValue "tumble" */
   facing?: 'tumble' | 'velocity'
 }
@@ -170,7 +170,7 @@ export interface ParticleBirth {
   /** Radians a second it turns by, drawn from the range. @defaultValue 0 */
   spin?: ParticleRange
   /** How its sprite faces: across the view, upright on the screen (`'camera'`), or along its
-   *  velocity as the view sees it (`'velocity'`, Niagara's velocity-aligned sprite): rain, sparks,
+   *  velocity as the view sees it: rain, sparks,
    *  tracers. @defaultValue "camera" */
   align?: 'camera' | 'velocity'
   /** Seconds of its travel a velocity-aligned sprite's length takes beside its size: a streak as
@@ -180,20 +180,20 @@ export interface ParticleBirth {
    *  when the emitter is made and at each `update`: written into after, with no `update`, it
    *  changes nothing. */
   flipbook?: ParticleFlipbook
-  /** The order its pool's particles are drawn in, each image (Niagara's sort mode): as they lie in
+  /** The order its pool's particles are drawn in, each image: as they lie in
    *  the pool (`'none'`), or the farthest first along the view (`'viewDepth'`) or from the eye
    *  (`'viewDistance'`) — smoke that covers itself as it should. @defaultValue "none" */
   sort?: 'none' | 'viewDepth' | 'viewDistance'
-  /** Overrides the pools' order by distance, as a fog sphere's (Unreal's translucency sort
-   *  priority): a pool of a lower priority is drawn behind one of a higher, whatever their places —
+  /** Overrides the pools' order by distance, as a fog sphere's:
+   *  a pool of a lower priority is drawn behind one of a higher, whatever their places —
    *  smoke of 0 under fire of 1, wherever each stands. @defaultValue 0 */
   sortPriority?: number
   /** Its place among the pools of one effect — those of one place and one sort priority, which the
-   *  distance cannot order —, the lower drawn first, behind (Niagara's renderer Sort Order Hint):
+   *  distance cannot order —, the lower drawn first, behind:
    *  smoke of 0 behind the fire of 1 it rises from. @defaultValue 0 */
   sortOrderHint?: number
   /** Its emitter's rank in its effect, among the pools of one effect and one hint, the lower drawn
-   *  first (Niagara draws a system's emitters in the order the system lists them): a pool made
+   *  first: a pool made
    *  again, or added while the effect plays, takes its place by it, whatever order the pools were
    *  made in — those of one rank in that order. @defaultValue 0 */
   emitterOrder?: number
@@ -300,51 +300,47 @@ export interface ParticleKillVolume {
   invert?: boolean
 }
 
-/** How a particle collides with the scene the image shows, its depth (Unreal's GPU particles' depth
- *  buffer collision): only where the view sees the surface, a sphere of its radius against the plane
+/** How a particle collides with the scene the image shows, its depth:
+ *  only where the view sees the surface, a sphere of its radius against the plane
  *  the depth draws there. */
 export interface ParticleCollision {
   /** What a particle that meets the surface does: bounces off it, stops on it, or dies.
    *  @defaultValue "bounce" */
   response?: 'bounce' | 'stop' | 'kill'
-  /** The share of its speed across the surface it bounces back with (Unreal's Resilience).
+  /** The share of its speed across the surface it bounces back with.
    *  @defaultValue 0.5 */
   restitution?: number
   /** The share of its speed along the surface a bounce takes away, 0 to 1. @defaultValue 0 */
   friction?: number
-  /** Its collision radius over the half width it was born with (Unreal's RadiusScale).
+  /** Its collision radius over the half width it was born with.
    *  @defaultValue 1 */
   radiusScale?: number
-  /** Metres added to its collision radius (Unreal's RadiusBias). @defaultValue 0 */
+  /** Metres added to its collision radius. @defaultValue 0 */
   radiusBias?: number
   /** Metres before or behind the surface along the view a particle collides within, and the most
-   *  two neighbouring depths may differ by for a plane: a silhouette's edge is none (Unreal's
-   *  `CollisionDepthBounds`, 500 cm). @defaultValue 5 */
+   *  two neighbouring depths may differ by for a plane: a silhouette's edge is none.
+   *  @defaultValue 5 */
   depthBounds?: number
 }
 
-/** When an effect is culled, as Niagara's scalability culls a system: past its `distance` from the
- *  eye, or its sphere of `radius` out of the view for `outsideView` seconds; until it passes again it
- *  reacts as `reaction` says. */
 export interface ParticleCulling {
-  /** Metres from the eye past which it is culled (Niagara's `MaxDistance`); none, never. */
+  /** Metres from the eye past which it is culled; none, never. */
   distance?: number
-  /** Metres about the emitter its particles stay within (Niagara's fixed bounds), the sphere the
+  /** Metres about the emitter its particles stay within, the sphere the
    *  view is tested against; none, never culled by the view. */
   radius?: number
-  /** Seconds of the world its sphere stays out of the view before it is culled (Niagara's
-   *  `MaxTimeOutsideViewFrustum`). @defaultValue 1 */
+  /** Seconds of the world its sphere stays out of the view before it is culled.
+   *  @defaultValue 1 */
   outsideView?: number
   /** What a culled effect does: `'asleepAndClear'` clears its particles and spawns nothing, started
-   *  again, warm-up included, once it passes (Niagara's Asleep and Clear); `'asleep'` spawns nothing,
+   *  again, warm-up included, once it passes; `'asleep'` spawns nothing,
    *  its particles living out (Asleep); `'pause'` holds it as it stands, drawn (Pause).
    *  @defaultValue "asleepAndClear" */
   reaction?: 'asleepAndClear' | 'asleep' | 'pause'
 }
 
-/** The share of an emitter's rate and bursts spawned at each level of the world's effects quality
- *  (`world.quality`, its `effects` group), as Niagara's emitter scalability scales its spawn count
- *  by quality level: 0.25 spawns a quarter of the rate, 0 none; a burst its floor, one at least. A
+/**
+ *  A
  *  finite number of 0 or more, else the pool is refused at its next image (`PARTICLE_QUALITY`). */
 export interface ParticleQualityShare {
   /** The share spawned at the `smooth` quality level, 0 or more. @defaultValue 1 */

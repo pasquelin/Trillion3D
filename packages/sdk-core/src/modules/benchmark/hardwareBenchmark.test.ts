@@ -115,7 +115,6 @@ test('a run’s timestamps, a start and an end for each test, become each test�
   assert.ok(Math.abs(measures[5].normalized / measures[0].normalized - 262144 / 600000) < 1e-6)
   assert.equal(measures[0].total, 70 * 1e-4, '70 passes of 100 µs')
   assert.ok(vertex(10) < pixel(10))
-  // A stamp that goes back wraps on 64 bits, as the reference's unsigned difference does.
   const back = [...stamps]
   back[2] = back[1] - 1000n
   assert.ok(measuresOf(new BigUint64Array(back), scales)[0].total > 1e6)
@@ -129,7 +128,7 @@ test('a clock’s step is the greatest common gap of its stamps, and the work gr
       ),
     )
   assert.equal(stepped(100_000n, [0n, 3n, 1n, 0n, 7n]), 100, 'a browser that rounds to 100 µs')
-  assert.equal(stepped(1n, [1234n, 977n, 50021n]), 1, 'nanoseconds: the reference’s microsecond')
+  assert.equal(stepped(1n, [1234n, 977n, 50021n]), 1, 'nanoseconds: a microsecond')
   assert.equal(steppedWorkScale(10, 100), 1000)
   assert.equal(steppedWorkScale(10, 1), 10)
   assert.equal(steppedWorkScale(20, 100), 1000, 'held to the most work a run asks')
@@ -197,7 +196,7 @@ test('the tests, their times and weights are those the kept result’s version n
   )
 })
 
-test('the processor tests find what the reference’s own build finds', () => {
+test('the processor tests find their known counts', () => {
   let clock = 0
   const tick = () => (clock += 10)
   const ray = runCpuMethod(0, 1, tick)

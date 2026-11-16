@@ -40,8 +40,7 @@ import {
  * lights nothing the probes do, `'high'`,
  * `'ultra'` (the default) and `'cinematic'` cast probes and each hold the values of their row of
  * `VIEW_PROBE_LEVEL_KNOBS`; `true` is the default level and `false` `'off'`, as the temporal anti-aliasing's
- * level reads them (`resolveSetting`). The other settings are individual switches, each with its own default,
- * the reference's, in the units of the engine (metres).
+ * level reads them (`resolveSetting`).
  */
 
 /** The furthest a ray looks for a surface by default, in metres (`viewProbeMaxTraceDistance`): the one distance the probes and
@@ -127,8 +126,6 @@ const MAX_GATHER_MIPS = 12
  *  integral over every texel of the probes it reads (which has no tile classification). */
 export const DIFFUSE_INTEGRAL_METHOD = { preintegrated: 0, sampled: 1, numerical: 2 } as const
 
-/** What the reference mode (`viewProbeExactMode`) takes of the other settings, whatever they say: no importance sampling, no spatial filter, no
- *  probe filtering in time, no probe cache, no near occlusion, and every pixel integrated numerically. */
 const REFERENCE_MODE_VALUES = {
   viewProbeImportanceSampling: false,
   viewProbeSpatialFilter: false,
@@ -139,7 +136,7 @@ const REFERENCE_MODE_VALUES = {
   viewProbeDiffuseIntegralMethod: 2 satisfies typeof DIFFUSE_INTEGRAL_METHOD.numerical,
 } as const
 
-/** The sides the reference mode fixes: the tile, the rays along a probe's side and the gather's texels. 32 rays along a side is a workgroup of 1024 threads a
+/** 32 rays along a side is a workgroup of 1024 threads a
  *  probe: a device that grants that many invocations (`maxComputeInvocationsPerWorkgroup`, which the session asks for at the adapter's) runs it; on another the kernels do
  *  not compile and the probes are refused with the reason (`ViewProbeStore.reason`). */
 const REFERENCE_MODE_SIDES = { downsample: 16, tracing: 32, gather: 8 } as const
@@ -242,9 +239,6 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     /** Keeps the rays the traces view draws as they were at the image it was last updated at, so
      *  the camera can move round them, for debugging (off by default). @defaultValue false */
     viewProbeGatherVisualizeTracesFreeze: flag('viewProbeGatherVisualizeTracesFreeze', false),
-    /** Whether the traces views draw their lines over everything (true, the default), or against
-     *  the depth, a ray behind a surface hidden by it, as the pass of the reference that draws them
-     *  with the triangle pipeline does. @defaultValue true */
     visualizeUseShaderPrintForTraces: flag('visualizeUseShaderPrintForTraces', true),
     /** Whether the debug views that colour a light (the traces views, drawn over everything) show
      *  it through the table the image is composed with, the colour grade and the display curve at
@@ -322,7 +316,6 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     /** The row of the display's pixels the debug views read as the cursor, -1 (the default) for
      *  none; see debugCursorX. Takes a whole number from -1 to 16384. @defaultValue -1 */
     debugCursorY: integer('debugCursorY', -1, [-1, 16384]),
-    // These name the level's row by a negative value (`namedOr`): the reference's cvars of the same names, its scalability rows being the levels.
     /** Pixels along a side of the tile one probe is placed on, used from 4 to 64 (a value below 4
      *  is raised to 4, and the rule takes up to 64); -1 takes the level's row. Takes a whole number
      *  from -1 to 64. @defaultValue -1 */
@@ -471,7 +464,7 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  steps, blocked where it meets a surface. @defaultValue true */
     viewProbeOcclusionHorizonSearch: flag('viewProbeOcclusionHorizonSearch', true),
     /** Whether the near occlusion also gathers the light the near surfaces of the last image
-     *  give a pixel (experimental in the reference): along its slices, past the occlusion's reach
+     *  give a pixel: along its slices, past the occlusion's reach
      *  to a fraction of the screen, the horizon's new surfaces add their lit colour, weighed by the
      *  share of the horizon they raise, the cosines of the two normals and a fade at the edge of
      *  the search. @defaultValue false */
@@ -585,7 +578,7 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  octahedral map their format keeps); 1 samples the pixel's diffuse BRDF eight times over the
      *  probes' coarsest filtered radiance (noisy and slower, but the same for any shading model;
      *  hair always takes it); 2 integrates numerically over every texel of the probes (the slow
-     *  reference), which has no tile classification and so runs every branch for every pixel. Takes
+     *  reference mode), which has no tile classification and so runs every branch for every pixel. Takes
      *  a whole number from 0 to 2. @defaultValue 0 */
     viewProbeDiffuseIntegralMethod: integer('viewProbeDiffuseIntegralMethod', 0, [0, 2]),
   }))()
@@ -671,7 +664,6 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
      *  (reprojected to where this probe stood); false, the world's bounce probes alone.
      *  @defaultValue true */
     viewProbeProbeRadianceHistory: flag('viewProbeProbeRadianceHistory', true),
-    // 0.005, under the reference's 0.1: in a street the light comes from along the wall, where a surface's cosine is small, and a direction with no ray gives none; at 0.07 a wall still loses 6 % (declared, 2026-11-01).
     /** The least share of the cosine lobes, from 0 to 1, for which a ray is traced: a direction
      *  under it gives its ray to a more probable one, which is traced as four. Takes a number from
      *  0 to 1. @defaultValue 0.005 */
@@ -816,7 +808,7 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     viewProbeProbeCacheSpatialFilter: flag('viewProbeProbeCacheSpatialFilter', true),
     /** Whether the trace tiles of the world's probes are ordered by the direction they trace, in
      *  groups of 64 tiles, before they are traced, so that the rays of a subgroup point the same
-     *  way (false by default, as the reference). @defaultValue false */
+     *  way. @defaultValue false */
     viewProbeProbeCacheSortTraceTiles: flag('viewProbeProbeCacheSortTraceTiles', false),
     /** Radians: the angle past which a neighbouring world probe's ray, seen from this probe, no
      *  longer weighs in the radiance filter; larger filters nearby features and leaks more. Takes a
@@ -1046,7 +1038,6 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
 /** The diffuse grid gather's settings. */
 const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    // The diffuse grid gather (`finalGatherMethod` 'diffuseGrid'): the reference's, distances in metres where it has centimetres.
     /** How the indirect light of the opaque surfaces is gathered: 'viewProbes' (the default),
      *  probes placed on the screen that trace the screen and the scene, filtered in space and time,
      *  or 'diffuseGrid', the world's probes placed round the pixels, their irradiance and
@@ -1160,7 +1151,6 @@ const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
     ),
   }))()
 
-/** The resampled gather's settings (`finalGatherMethod` 'reservoirs'): the reference's resampled gather variables, with their defaults; distances in metres where it has centimetres. */
 const RESAMPLED_GATHER_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The reduction from the image at which a ray is traced and a reservoir made and resampled,
@@ -1333,7 +1323,6 @@ export const VIEW_PROBE_RULES = /* @__PURE__ */ (() =>
 /** The view probes setting `field` of a runtime's context (`contextReader`): its default where the
  *  context holds none. */
 export const readViewProbeSetting = /* @__PURE__ */ contextReader(VIEW_PROBE_RULES)
-/** Whether the near occlusion switch is on in a runtime's context, as the probes resolve it: the reference mode (`viewProbeExactMode`) turns it off. */
 export const readNearOcclusion = (context: Parameters<typeof readViewProbeSetting>[0]) =>
   readViewProbeSetting(context, 'viewProbeNearOcclusion') &&
   !readViewProbeSetting(context, 'viewProbeExactMode')
@@ -1480,7 +1469,6 @@ export function translucentMarkSettings(
   const downsample = values.viewProbeTranslucencyReflectionsMarkDownsampleFactor
   return {
     downsample,
-    // The pyramid's level 0 is the full image (the reference's first level is half of it): one level further than the reference names.
     hizMip: Math.max(Math.floor(Math.log2(downsample)), 1),
     hizTest: values.viewProbeTranslucencyReflectionsHizOcclusionTest,
     invFade,

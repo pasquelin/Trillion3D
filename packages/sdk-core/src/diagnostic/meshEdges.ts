@@ -1,10 +1,5 @@
 import type { ColorInput } from '../world/math/color.ts'
 
-/**
- * The edges of every triangle the image shows, laid over whatever view is drawn
- * (`world.diagnostic.meshEdges`), as the reference lays its `MeshEdges` over its lit view: the
- * lit image with its wireframe, an editor's « both ».
- */
 export interface MeshEdgesOptions {
   /** Their colour; each surface's own base colour where left out or `null`. @defaultValue null */
   color?: ColorInput | null

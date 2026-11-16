@@ -3,7 +3,7 @@
  * and the schema of its tools (`../../llm/terrainSchema.ts`): one place for both.
  */
 
-/** The quads a component's side may hold: 2^n from 16 to 256, as the reference's component sizes.
+/**
  *  Any other is refused (`TERRAIN_GRAIN`): the terrain never resamples. */
 export const TERRAIN_GRAINS: readonly number[] = [16, 32, 64, 128, 256]
 

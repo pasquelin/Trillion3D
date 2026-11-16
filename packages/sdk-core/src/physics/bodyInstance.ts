@@ -1,8 +1,6 @@
 import { MAX_ANGULAR_VELOCITY } from './layout.ts'
 import type { PhysicsBodyOptions } from './options.ts'
 
-/** What a rigid body is made with beyond its shape and matter, as Unreal's `BodyInstance` sets it:
- *  its fastest spin, its centre of mass moved, its inertia scaled, whether it starts awake. */
 export interface BodyInstanceSettings {
   /** Fastest spin, rad/s. */ readonly maxAngularVelocity: number
   /** The centre of mass moved off the shape's, metres in the object's frame before its scale. */

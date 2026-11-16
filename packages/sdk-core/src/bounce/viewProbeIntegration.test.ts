@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { viewProbeSettings } from './viewProbeOptions.fixture.ts'
 import { DIFFUSE_INTEGRAL_METHOD } from './viewProbeOptions.ts'
 
-test("the reference mode takes the slow reference's switches over the settings", () => {
+test("the reference mode takes its switches over the settings", () => {
   const reference = viewProbeSettings({
     viewProbeExactMode: true,
     viewProbeProbeCache: true,
@@ -38,7 +38,7 @@ test("the reference mode takes the slow reference's switches over the settings",
   )
 })
 
-test("the fast update fraction is read as 0.001 at least, the reference's floor", () => {
+test("the fast update fraction is read as 0.001 at least", () => {
   const inverse = (viewProbeFastUpdateFraction: number) =>
     viewProbeSettings({ viewProbeFastUpdateFraction }).fastUpdateInverseFraction
   assert.equal(inverse(0.1), 10)
@@ -100,7 +100,7 @@ test('the integration’s tiles are classified by default, and not where the swi
   assert.deepEqual(
     [settings({}).tileClassification, settings({}).integralMethod],
     [true, 0],
-    'the reference’s defaults',
+    'the defaults',
   )
   assert.equal(
     settings({ viewProbeIntegrationTileClassification: false }).tileClassification,
@@ -139,7 +139,6 @@ test('the translucent surfaces mark the probe cache by default, at a quarter of 
   const mip = (factor: number) =>
     viewProbeSettings({ viewProbeTranslucencyReflectionsMarkDownsampleFactor: factor }).cache
       .translucentMark?.hizMip
-  // A texel of the read level covers a downsampled pixel, the reference's levels (0, 0, 1, 2, 3, 5 of a half-size first level) one further in our full-size pyramid.
   assert.deepEqual([1, 2, 4, 8, 16, 64].map(mip), [1, 1, 2, 3, 4, 6])
   const off = viewProbeSettings({
     viewProbeTranslucencyReflectionsProbeCache: false,
@@ -154,7 +153,7 @@ test('the translucent surfaces mark the probe cache by default, at a quarter of 
   assert.deepEqual([bare?.hizTest, bare?.invFade], [false, 1 / 16])
 })
 
-test('the diffuse grid gather is a setting of the reference’s names and defaults, the view probes the default method, distances in metres', () => {
+test('the diffuse grid gather is a setting with its names and defaults, the view probes the default method, distances in metres', () => {
   const settings = viewProbeSettings({})
   assert.equal(settings.finalGather, 'viewProbes')
   assert.deepEqual(settings.diffuseGrid, {

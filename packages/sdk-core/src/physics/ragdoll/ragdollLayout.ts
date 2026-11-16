@@ -231,10 +231,8 @@ export const RAGDOLL_TUNE_WORDS = 4
  * RAGDOLL_LIMITS, each joint's limits of a made ragdoll set in place on its live joint — a
  * behaviour's change of them (`perform('limits')`, `'softLimits'`) —: `op, id, part count, 0`,
  * then per part its four limits and its soft limit as RAGDOLL gives them (`normal half cone, plane
- * half cone, twist min, twist max, margin, frequency, damping`; the root's read by none). Its
- * joints' frames and their cones' middles are kept, and its bodies, their motion and its grips; no
- * body is woken, as Unreal's `SetSwingLimit` and `SetTwistLimit` wake none: a body at rest stays
- * at rest, the limits holding once it wakes. A count that is not the ragdoll's is refused.
+ * half cone, twist min, twist max, margin, frequency, damping`; the root's read by none).
+ * A count that is not the ragdoll's is refused.
  */
 export const RAGDOLL_LIMITS_WORDS = 4
 export const RAGDOLL_LIMITS_PART_WORDS = 7

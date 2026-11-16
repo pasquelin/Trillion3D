@@ -1,5 +1,3 @@
-// The surface atlas's settings at a level of the global illumination (`levelSettings.ts`): the rows of the reference's scalability levels over
-// the settings' defaults, which a setting a host names overrides.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -24,7 +22,7 @@ import { resolveSurfaceAtlasSettings } from './levelSettings.ts'
 const at = (level: (typeof VIEW_PROBE_LEVELS)[number], options = {}) =>
   resolveSurfaceAtlasSettings(options, level, {} as SurfaceAtlasSettings)
 
-test('the defaults are the reference’s highest levels’ row: the ultra and cinematic levels hold no row of their own', () => {
+test('the defaults are the highest levels’ row: the ultra and cinematic levels hold no row of their own', () => {
   const defaults = resolveSettings(SURFACE_ATLAS_RULES, {})
   assert.deepEqual(at('ultra'), defaults)
   assert.deepEqual(at('cinematic'), defaults)
@@ -43,7 +41,7 @@ test('the defaults are the reference’s highest levels’ row: the ultra and ci
   )
 })
 
-test('the rays through the scene’s triangles: radiosity traced off at every level (the field’s march, a walk in compute costing many times it), its biases and the self-intersection avoidance the reference’s', () => {
+test('the rays through the scene’s triangles: radiosity traced off at every level (the field’s march, a walk in compute costing many times it), its biases and the self-intersection avoidance at their defaults', () => {
   const defaults = resolveSettings(SURFACE_ATLAS_RULES, {})
   const traced = {
     surfaceAtlasRadiosityHardwareRayTracing: false,
@@ -70,7 +68,7 @@ test('the rays through the scene’s triangles: radiosity traced off at every le
   assert.equal(settingFits(rule, -1), false)
 })
 
-test('the culling of the placements the rays can meet is the reference’s: mode 3, 300 m, 1 degree, the least draw distance and the box distance on, the sky excluded, and no level changes it', () => {
+test('the culling of the placements the rays can meet is: mode 3, 300 m, 1 degree, the least draw distance and the box distance on, the sky excluded, and no level changes it', () => {
   const culling = {
     rayTracingCulling: 3,
     rayTracingCullingRadius: 30000,
@@ -95,7 +93,7 @@ test('the culling of the placements the rays can meet is the reference’s: mode
   )
 })
 
-test('the high level holds the reference’s row of the atlas, the imprints, the lights and the radiosity, and the balanced preset the medium one over it', () => {
+test('the high level holds the row of the atlas, the imprints, the lights and the radiosity, and the balanced preset the medium one over it', () => {
   const high = at('high')
   assert.deepEqual(
     [
