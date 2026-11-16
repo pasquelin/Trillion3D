@@ -21,8 +21,8 @@ const BOTH = [false, true]
  *  at develop ddd6f045a0, whose texts had moved since the first print, and equal at the head of the
  *  path tracing module's branch. */
 const DEVELOP = {
-  trace: '7ba7c39c4cbb9c6c312f304b4ac9d1d6d660f97480646de67b75d101261ceb59',
-  finish: 'ba72874097cff525eb3207e40d5812701f8043e671c89d2085678b907a9f817e',
+  trace: '9a6edaa752c04e4b588a32f8ff8e4fdf2f441b1eecd36e7527bc490269d0c82e',
+  finish: '1b0e53f15b69a5f158094322f6187803ed5bd5fd85af022c93fb3f3f06e5a214',
   shade: '70e2815ff1880077fb0deb55ec8e0c517ee7fe9e63760201100b358d0b1ea903',
   others: '7595bb34277d67ffe5e37f9c7514f7dbf0737e49ec97ec07dc49207db1150f97',
 }

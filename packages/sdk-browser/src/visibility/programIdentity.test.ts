@@ -30,12 +30,12 @@ import { MARKED_DEPTH_SHADERS } from '../gpu/core/engineShaders.markedDepth.fixt
  *  cluster's depth bias by its placement's layer (`placementLayer`), the pixel's triangle reads an
  *  imprint's rank in the low bits of that bias (`imprintRowRank`) — no word of a copy. */
 const DEVELOP = {
-  decode: '42f89e7b64410535fd3c44d908d69548562a27fb1216e6b8a5b6fefefde0411c',
+  decode: 'fc76be5fa1de18922061884c7c554006dcfa5cfb515e40a722eaa6d13cf1c765',
   bins: '2d6dde383c1fd6a11d2d4cc629ce1b4b339b43bf8384383913b63b927f17d1a7',
   raster: '1f22bfd735d630055b3dd2748ae5aaacbed1e8fad1c901fbae9f0d8b1c4e6da3',
   tessellation: '47ea6554942dfb94f9aa870ea0bef18607f5a83ac2842b191f5998d088397f1b',
-  shade: 'a984f505d54f906cb3ee21b71a3853902ae652e70262a21d29bf224bef7b4cc9',
-  markedDepth: 'bf5292ea9eb52eba3558ecb1bdadb2f4a1947b051f8ddd0aed32d8ccf08a5d3c',
+  shade: '92e2b0681f56a352460e09c0fff0c35306cf48e279c2e195dc93b6c3f5e9f703',
+  markedDepth: '36b7a36a657f2883686a1716176ee6bf46796812b85ece6a910e558d090713a0',
 }
 
 test('the visibility’s programs of a session that draws no copy are develop’s texts', () => {
