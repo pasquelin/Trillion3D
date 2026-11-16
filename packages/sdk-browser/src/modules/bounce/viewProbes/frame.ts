@@ -732,7 +732,7 @@ const fieldOcclusionOf = (base: ViewProbeSettings) =>
 const reservoirOcclusionOf = (base: ViewProbeSettings, width: number) =>
   reservoirSearchesOcclusion(base, width) ? reservoirOcclusionSettings(base, width) : undefined
 
-/** THE FIELD'S NEAR OCCLUSION, over the tile the radius names. */
+/** THE FIELD'S NEAR OCCLUSION (`diffuseGridNearOcclusionRadius`, run for the field with a reach of twice the radius in pixels), over the tile the radius names. */
 export const encodeFieldOcclusion = (rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) =>
   encodeTileOcclusion(rt, encoder, fieldOcclusionOf)
 

@@ -210,6 +210,8 @@ const tileClassification = (overflow: boolean) =>
 const TILE_CLASSIFICATION = tileClassification(false)
 const TILE_CLASSIFICATION_OVERFLOW = tileClassification(true)
 
+/** The tile classification's program over the integration's reduction `integrate`, the integral method `integral` and the `samples` of a tile; with `overflow`, over the tiles of one closure past
+ *  the first (`TILE_OVERFLOW_BINDINGS`). */
 export const tileShader = (
   integrate: number,
   integral: number,

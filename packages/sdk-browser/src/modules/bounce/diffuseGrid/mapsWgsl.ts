@@ -191,7 +191,8 @@ const probeOutsideWgsl = (filterableMip: boolean) =>
 /**
  * THE OCCLUSION MAPS (`occlusionMaps`, the unfiltered path): for every probe the frame queued, a workgroup, a texel of its occlusion map — `resolution` texels a side and a border of
  * one, the border the texel its wrap names — holds the distance the probe's ray in that direction went and its square, `(d, d²)`, the distance of a two-sided surface four times (a ray that met one is not an
- * occluder). The probe's validity is read from the global field, its coarse mip through the hardware's filter where `filterableMip`, as in the layout (`occlusionEntries`).
+ * occluder). The map reads the raw atlas of the probe's rays at the texel in the same direction, whatever the two resolutions are: where they differ
+ * the nearest texel is taken here. The probe's validity (its inside a surface) is read from the global field, its coarse mip through the hardware's filter where `filterableMip`, as in the layout (`occlusionEntries`).
  */
 export const occlusionProgram = (
   resolution: number,

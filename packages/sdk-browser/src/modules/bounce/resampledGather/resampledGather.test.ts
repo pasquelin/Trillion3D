@@ -1,4 +1,5 @@
 
+// The resampled gather: its programs are modules a device takes, and carry the steps of the passes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
