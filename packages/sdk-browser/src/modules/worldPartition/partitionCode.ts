@@ -223,10 +223,13 @@ class GridHandle implements StreamingGrid {
   readonly priority: number
   readonly #grid: PartitionGrid
   readonly #owner: Owner
-  /** @internal Made by `WorldPartition.grids`. */
-  constructor(owner: Owner, grid: PartitionGrid, rank: number) {
+  readonly #written: Set<PartitionGrid>
+  /** @internal Made by `WorldPartition.grids`, the grids whose range the page moved off the
+   *  compiled one kept in `written`. */
+  constructor(owner: Owner, grid: PartitionGrid, rank: number, written: Set<PartitionGrid>) {
     if (!compiled.has(grid)) compiled.set(grid, grid.range)
     this.#owner = owner
+    this.#written = written
     this.#grid = grid
     this.name = grid.name ?? null
     this.rank = rank
@@ -249,6 +252,8 @@ class GridHandle implements StreamingGrid {
     // frame reads no module's word.
     refusePartitionOff("A grid's loadingRange", this.#owner)
     this.#grid.range = next
+    if (next === compiled.get(this.#grid)) this.#written.delete(this.#grid)
+    else this.#written.add(this.#grid)
     moved(this.#owner)
   }
 }
@@ -270,15 +275,19 @@ function modelFinder(runtime: WorldParts['runtime']) {
 /** What hears a world's cells: the page's listeners (`WorldPartition.onCell`). */
 type Heard = Listeners<[event: StreamingCellEvent<LoadedModel>]>
 
+/** The page's grids: each one's handle, made once, and those whose range it moved off the compiled
+ *  one, whichever model holds them now. */
+type Grids = { handles: WeakMap<PartitionGrid, GridHandle>; written: Set<PartitionGrid> }
+
 /** The grids of `model`'s partition (`WorldPartition.grids`), each one's handle made once in
  *  `grids`, the main grids first. */
-function gridHandles(parts: WorldParts, grids: WeakMap<PartitionGrid, GridHandle>, model: LoadedModel) {
+function gridHandles(parts: WorldParts, grids: Grids, model: LoadedModel) {
   if (!(model as Partial<LoadedModel> | null)?.isLoadedModel)
     refusal('grids')(`must be given a model scene.load gave, got ${String(model)}`)
   const cells = modelPartitions(model)[0]
   return (cells?.grids ?? []).map((grid, rank) => {
-    let handle = grids.get(grid)
-    if (!handle) grids.set(grid, (handle = new GridHandle(parts, grid, rank)))
+    let handle = grids.handles.get(grid)
+    if (!handle) grids.handles.set(grid, (handle = new GridHandle(parts, grid, rank, grids.written)))
     return handle
   })
 }
@@ -307,18 +316,16 @@ function streamingComplete(
 
 /** What the page's partition let go when the world partition module stops: its sources — the
  *  frames stream around the camera alone —, its cells' listeners and the feed's teller, and every
- *  grid of the scene's models given back its compiled loading range; the next frame wishes again. */
-function letGo(parts: WorldParts, sources: SourceHandle[], heard: Heard) {
-  const { partition: feed, runtime } = parts
+ *  grid whose range it moved given back its compiled loading range — a model's the scene holds no
+ *  longer too, so one added again streams by it —; the next frame wishes again. */
+function letGo(parts: WorldParts, sources: SourceHandle[], heard: Heard, written: Set<PartitionGrid>) {
+  const { partition: feed } = parts
   for (const source of sources) released.add(source)
   sources.length = 0
   heard.clear()
   feed.tell = undefined
-  for (const model of runtime.models)
-    for (const grid of modelPartitions(model)[0]?.grids ?? []) {
-      const range = compiled.get(grid)
-      if (range !== undefined) grid.range = range
-    }
+  for (const grid of written) grid.range = compiled.get(grid)!
+  written.clear()
   moved(parts)
 }
 
@@ -328,7 +335,7 @@ function letGo(parts: WorldParts, sources: SourceHandle[], heard: Heard) {
 function createPartition(parts: WorldParts): { handle: WorldPartition; release(): void } {
   const { partition: feed, runtime } = parts
   const sources: SourceHandle[] = []
-  const grids = new WeakMap<PartitionGrid, GridHandle>()
+  const grids: Grids = { handles: new WeakMap(), written: new Set() }
   const heard: Heard = createListeners<[event: StreamingCellEvent<LoadedModel>]>()
   const modelOf = modelFinder(runtime)
   const tell: NonNullable<PartitionFeed['tell']> = (event, placement) => {
@@ -380,7 +387,7 @@ function createPartition(parts: WorldParts): { handle: WorldPartition; release()
       }
     },
   }
-  return { handle, release: () => letGo(parts, sources, heard) }
+  return { handle, release: () => letGo(parts, sources, heard, grids.written) }
 }
 
 /** Each world's partition, made at its first ask, by the world's feed (`WorldParts.partition`, one
