@@ -1,9 +1,7 @@
 // Whether a session's views shade their single-layer water: the one reading of the water module's
 // word and of the water's setting, which the row's `wanted`, the code's passes and the reflections'
 // front layer share.
-import {
-  readSingleLayerWaterSetting,
-} from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
+import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** The water module runs and the session's `singleLayerWater` setting, as every layer resolves it,
