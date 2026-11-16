@@ -14,7 +14,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { holdSkyLight } from './skyLightHeld.ts'
 
 /**
- * What the frame holds of the sky light, apart from its capture's encoding (`./encodeSkyLight.ts`):
+ * What the frame holds of the sky light, apart from its capture's encoding (`../../modules/sky/skyLight/encodeCapture.ts`):
  * the light the sky module gives (`setSkyLightSource`), whether the bounce waits for it
  * (`skyLightPending`), and what the programs read it with (`skyLightReadOf`). The passes that read
  * the light import this module alone, never the capture that draws the scene.

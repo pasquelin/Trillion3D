@@ -11,7 +11,7 @@ import { airShapeKey, airShapeOf } from '../../lighting/atmosphere/shape.ts'
 import { createFogStandIns } from '../../lighting/fog/read.ts'
 import { applySkyToRuntime, followSkyModule } from './encodeCloudsSky.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { encodeSkyCapture } from './encodeSkyLight.ts'
+import { encodeSkyCapture } from '../../modules/sky/skyLight/encodeCapture.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'
 import { skyLightStateOf } from './skyLightState.ts'
 
