@@ -7,15 +7,15 @@ import { SCREEN_MARCH_WGSL } from '../../../visibility/hiz/gpu/screenMarch.ts'
 import { SCREEN_MARCH_END_WGSL } from '../../../visibility/hiz/gpu/screenMarchBase.ts'
 import type { MarchLanes } from '../../../visibility/hiz/gpu/screenMarchLanes.ts'
 import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
-import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
-import { REFLECTION_CONSTANTS_WGSL } from '../../reflections/constantsWgsl.ts'
+import { DIRECT_LIGHT_WGSL } from '../../../lighting/direct/lightWgsl.ts'
+import { REFLECTION_CONSTANTS_WGSL } from '../../../lighting/reflections/constantsWgsl.ts'
 import {
   REFLECTION_DEPTH_BINDING,
   REFLECTION_GROUP,
   REFLECTION_LINEAR_DEPTH_WGSL,
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
-} from '../../rays/view/viewLayout.ts'
+} from '../../../lighting/rays/view/viewLayout.ts'
 
 /** The most lights (suns, or local lights) one run gives a self shadow: a layer each of the grid. */
 export const SELF_SHADOW_MAX_LIGHTS = 8

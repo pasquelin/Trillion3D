@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { lightAffectsSphere } from './affects.ts'
-import type { VsmProjectionLight } from '../vsm/projection/projectionPass.ts'
+import type { VsmProjectionLight } from '../../../lighting/shadows/vsm/projection/projectionPass.ts'
 
 const point = (z: number, radius: number): VsmProjectionLight => ({
   type: 'point',

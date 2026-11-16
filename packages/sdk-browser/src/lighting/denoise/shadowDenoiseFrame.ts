@@ -18,7 +18,7 @@ import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { commitOnSubmit, retire } from '../../gpu/core/frameRetire.ts'
 import { chainReady } from '../deferred/fullscreen.ts'
-import type { SelfShadowRect } from '../shadows/firstPerson/selfShadowWindow.ts'
+import type { SelfShadowRect } from '../../modules/shadows/firstPerson/selfShadowWindow.ts'
 import { groupFor } from '../../gpu/bind/cachedGroup.ts'
 import {
   inputDeps,

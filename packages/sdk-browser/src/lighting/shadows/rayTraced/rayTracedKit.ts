@@ -22,7 +22,7 @@ import { sceneMaskStageOf } from '../../rays/sceneTrace/sceneMaskStage.ts'
 import { sceneMaskedLayoutEntries } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceGroupBinder } from '../../rays/sceneTrace/sceneTraceGroup.ts'
 import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
-import type { SelfShadowRect } from '../firstPerson/selfShadowWindow.ts'
+import type { SelfShadowRect } from '../../../modules/shadows/firstPerson/selfShadowWindow.ts'
 import {
   RAY_TRACED_BINDINGS as B,
   RAY_TRACED_ENTRY,

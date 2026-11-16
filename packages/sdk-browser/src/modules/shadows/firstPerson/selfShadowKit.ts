@@ -15,8 +15,8 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { arrayView } from '../../../gpu/core/textureViews.ts'
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
 import { groupFor } from '../../../gpu/bind/cachedGroup.ts'
-import { reflectionGroup, reflectionLightView } from '../../rays/view/group.ts'
-import { reflectionLayout } from '../../rays/view/layouts.ts'
+import { reflectionGroup, reflectionLightView } from '../../../lighting/rays/view/group.ts'
+import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { selfShadowWindows, type SelfShadowRect } from './selfShadowWindow.ts'
 import {
   SELF_SHADOW_BINDINGS as B,

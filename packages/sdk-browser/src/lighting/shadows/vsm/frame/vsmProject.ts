@@ -19,7 +19,7 @@ import { encodeVsmVisualize, vsmVisualizeRequest } from '../projection/visualize
 import {
   encodeFirstPersonSelfShadow,
   keepFirstPersonSelfShadow,
-} from '../../firstPerson/selfShadow.ts'
+} from '../../../../modules/shadows/firstPerson/selfShadow.ts'
 import {
   afterBoth,
   encodeOnePassLocalSelfShadow,

@@ -1,6 +1,6 @@
 import { HALF_PI } from '../../../../../math/src/constants.ts'
 import { sphereMeetsCone } from '../../../../../math/src/geometry/sphere.ts'
-import type { VsmProjectionLight } from '../vsm/projection/projectionPass.ts'
+import type { VsmProjectionLight } from '../../../lighting/shadows/vsm/projection/projectionPass.ts'
 
 /**
  * Whether `light` can light a sphere (`centre`, `radius`, the first-person objects' bounds): a sun always; a local light when the sphere lies

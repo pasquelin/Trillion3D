@@ -1,16 +1,16 @@
-// The first-person self shadow of the projection (`../../firstPerson/selfShadow.ts`): which lights give it this image, and how the local lights' is taken
+// The first-person self shadow of the projection (`../../../../modules/shadows/firstPerson/selfShadow.ts`): which lights give it this image, and how the local lights' is taken
 // into the masks the projection reads.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
   firstPersonLocalSelfShadowOn,
   firstPersonSelfShadowOn,
-} from '../../firstPerson/selfShadow.ts'
+} from '../../../../modules/shadows/firstPerson/selfShadow.ts'
 import {
   encodeLocalSelfShadows,
   localLightsReachFirstPerson,
   type LocalSelfShadow,
-} from '../../firstPerson/selfShadowLocal.ts'
+} from '../../../../modules/shadows/firstPerson/selfShadowLocal.ts'
 import type { PerLightInputs } from '../projection/perLightPass.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'
 import { sunCount } from '../projection/projectionView.ts'

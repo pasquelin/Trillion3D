@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { destroyRetired } from '../../../../gpu/core/frameRetire.ts'
 import { IDLE_KEEP_IMAGES } from '../../../../gpu/core/idleKeep.ts'
-import { gridFor } from '../../firstPerson/selfShadowKit.ts'
-import { keepFirstPersonSelfShadow } from '../../firstPerson/selfShadow.ts'
+import { gridFor } from '../../../../modules/shadows/firstPerson/selfShadowKit.ts'
+import { keepFirstPersonSelfShadow } from '../../../../modules/shadows/firstPerson/selfShadow.ts'
 import { selfShadowLights } from './vsmSelfShadow.ts'
 
 ;(globalThis as { GPUTextureUsage?: unknown }).GPUTextureUsage ??= { STORAGE_BINDING: 8 }
