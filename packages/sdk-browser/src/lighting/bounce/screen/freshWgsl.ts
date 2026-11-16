@@ -26,9 +26,9 @@ fn spFreshAt(at:vec2i)->SpFreshAt{
 }`,
   )
 
-/** What the integration left of a pixel at its texel \`texel\` (\`spFreshOf\`), the four words of its one texel
- *  (\`SCREEN_PROBE_FORMATS.integrated\`, at `integrated` of group 0; the offsets of a downsampled integration at `offsets`):
- *  its light, then the share of it that moves and, below zero, that its probes only estimated it (\`noise\`) as half floats,
+/** What the integration left of a pixel at its texel `texel` (`spFreshOf`), the four words of its one texel
+ *  (`SCREEN_PROBE_FORMATS.integrated`, at `integrated` of group 0; the offsets of a downsampled integration at `offsets`):
+ *  its light, then the share of it that moves and, below zero, that its probes only estimated it (`noise`) as half floats,
  *  then its rough specular and its back. */
 export const spFresh = (integrate: number, integrated: number, offsets: number) =>
   wgslBlock(
