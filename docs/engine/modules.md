@@ -4,7 +4,7 @@ A module is a whole feature a scene, a quality preset, the page or the editor sw
 the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation, the
 post effects, the hardware benchmark, the guides, the path tracing, the browser compiler, the
 heterogeneous volumes, the decals, the subsurface scattering, the sampled lighting, the
-single-layer water, the GPU deformation, the ambient occlusion. Each
+single-layer water, the GPU deformation, the ambient occlusion, the hair strands. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -15,7 +15,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -39,23 +39,26 @@ life of the world's effect chain, `EffectsLife`, made with the world's parts ove
 life of the world's hardware benchmark, `BenchmarkLife`, made with its device; the life of the
 world's guides, `GuidesLife`, made with the world's parts over its guide set; the life of the
 world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of its
-subsurface scattering, the life of its sampled lighting, the life of its single-layer water and the
-life of its ambient occlusion, each a `SlotLife` (`createSlotLife`, the one life of a module behind
-a row of the pass slots), made with the world's parts over its gate; the life of the world's
-deformation, `DeformationLife` (`createDeformationLife`), made with the world's parts over its gate;
-the stop of the world's ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules).
+subsurface scattering, the life of its sampled lighting, the life of its single-layer water, the
+life of its ambient occlusion and the life of its hair strands, each a `SlotLife`
+(`createSlotLife`, the one life of a module behind a row of the pass slots), made with the world's
+parts over its gate; the life of the world's deformation, `DeformationLife`
+(`createDeformationLife`), made with the world's parts over its gate; the stop of the world's
+ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules).
 The manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
-volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion)
-runs from the world's creation, its start building and fetching nothing then, so a word that
-switches it off stops it. A stop written while a session opens is honoured as it opens: no session
-was open to give back through, and the session's preparation made what the module held then. The
+volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion,
+the hair) runs from the world's creation, its start building and fetching nothing then, so a word
+that switches it off stops it. A stop written while a session opens is honoured as it opens: no
+session was open to give back through, and the session's preparation made what the module held
+then. The
 lives the hooks switch are held together in the context (`Lives`), and a session the world opened
 tells each that hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through
 `WorldModules.opened`, which walks them): the particles', the effects', the guides', the volumes',
-the decals', the subsurface scattering's, the sampled lighting's, the water's and the ambient
-occlusion's give back what that session holds of their module while it is off — every effect kind
-off —, through their own release, and do nothing while it runs. The deformation's is told only after
+the decals', the subsurface scattering's, the sampled lighting's, the water's, the ambient
+occlusion's and the hair strands' give back what that session holds of their module while it is
+off — every effect kind off —, through their own release, and do nothing while it runs. The
+deformation's is told only after
 a turn no session heard: a session reads its word as it is prepared, not at each frame, so the one
 the world opens next follows the word as it stands then (`Engine.followDeformation`), a start as a
 stop.
@@ -82,9 +85,11 @@ code fetched, the sampled lighting no pass, no history, no program and no code f
 walked by the lit passes, the water no pass, no target nor mask of its passes and no code
 fetched (its passes' programs, once made, kept for a start), the deformation no record, no result, no pass and no code fetched, every deformed model
 drawn at its rest pose, the ambient occlusion no pass, no target, no history and no code fetched, the
-lighting applying none. What a page declared for it stays declared (the physics' bodies,
-joints and settings, the terrains' nodes and what was written into them, the sounds and what was
-asked of them, the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the skeletons, morph weights, waves and soft bodies the
+lighting applying none, the hair no strand drawn, shadowed nor laid, nothing in their place, their
+file unread, nothing of theirs on the GPU and no code fetched. What a page declared for it stays
+declared (the physics' bodies, joints and settings, the terrains' nodes and what was written into
+them, the sounds and what was asked of them,
+the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the skeletons, morph weights, waves and soft bodies the
 deformation moves) and is read again when it starts. The rule, the same for every module:
 
 - A synchronous declaration is accepted while it is off — a field on a node, a scene's data, a
@@ -542,6 +547,45 @@ renderer's (its row and whether an image casts its ray-traced rays), `kit.fixtur
 and the shader texts' (its programs, its frame's state, its code as its family loads it),
 `device/kit.fixture.ts` the runtime its tests draw it in.
 
+The hair strands keep it so (`modules/hair/`, the world's `SlotGate` and its `createSlotLife`): the
+grooms of a compiled scene drawn strand by strand — their visibility, light, shadows, composition
+and debug views, drawn behind their row of the renderer's pass slots (`HAIR_SLOT`, below) —, on by
+default. The module is a switch over the setting `hairStrands`, not the setting itself: a world
+that says nothing draws exactly as before the module, and a saved scene, the page or the editor
+that writes the setting off still turns the strands off while the module runs (no quality level
+writes it). The
+gate is one record for the world's life, handed by reference to every session it opens
+(`EngineContext.hairGate`); the one reader the row and the code share (`hairWanted`) reads it — off,
+no strand is drawn whatever the setting says; on, or in a session no world opened, the setting
+decides. No call is refused: a groom is the compiled scene's (its cache's `hairStrands.bin`, read by
+the session's reader, `file/engine.ts`), no page call makes one, and the settings are declarations,
+kept as written while it is off and read again at its start. Off (`drawn` false), the row wants no
+image, so its code is never fetched and the strands' file is not read; a code that arrived before
+draws none — its visibility gives back what a view may still hold and returns, its other points
+find no drawn view, its ask asks nothing of the temporal pass's patch of their velocity. Nothing is
+drawn in their place: the compiler writes no card nor mesh beside the curves, so the image is the
+one `hairStrands: false` draws. The stop gives back at once, through the open session
+(`Engine.releasePassSlot`, the code's `releaseHairStrands`), the scene's groups, every view's
+strands — their targets, samples, nodes, sets, scattering table and the sky occlusion the ambient
+occlusion laid on them — and the debug views' passes, retired with the image that may still name
+them, the file's read under way left to land on nothing; a view parked or let go gives back its own
+share (`PassSlotCode.releaseView`); a session opened after the stop is told so as it opens
+(`SlotLife.opened`); a world being disposed leaves it to its session's close. What stays: the file
+the session's reader read, kept parsed as the cache's data, the strands' coverage table and the
+stand-in of their draws, made once on the device as the programs are. The start turns the gate on
+and has the open session draw its views again once (`Engine.passSlotStarted`): the next image makes
+the scene again from the file read. The strands follow no deformation: the compiler lays them in
+the scene's space, each group placed by the identity, bound to no skeleton, so the deformation
+module off — the head they grow on drawn at rest — draws them where it draws them on. What other
+owners read of them whatever the module says stays where it is: the hair shading model's text every
+lit program carries (`lighting/direct/hairBsdfWgsl.ts`); behind the module's light doors, the words
+of their visibility the temporal pass and the shadow maps lay their work by (`visibility/engine.ts`)
+and the read side of a drawn view (`view/engine.ts`), whose passes bind none while it is off; and
+the ambient occlusion's pass over them (`skyAo/engine.ts`), which finds no drawn view. Its doors:
+`world/engine.ts` is the core's (the gate), `engine.ts` the renderer's (its row, its rule and the
+lent shadow over the surfaces), the parts' doors as below, `kit.fixture.ts` the tests' and the
+shader texts'.
+
 The compiler keeps it so (`compiler/fitGate.ts`, `refuseFitOff`, `compilerForFit` and
 `createCompilerLife`): the model compiler run in the page — the `browserCompiler` family, its host
 and thread workers, `trillion3d-compiler.wasm` —, fetched by the first `prepareInBrowser`,
@@ -580,13 +624,14 @@ lighting's `sampledLights`; the frame reads the module's word alone. The water m
 over its setting instead (`singleLayerWater`): a saved scene, the page and the explorer turned the
 water off by it before the module, and still do while the module runs; so is the ambient occlusion
 module over its settings (`ambientOcclusion…`), which a saved scene, a quality level and the page
-wrote before the module.
+wrote before the module, and the hair module over the strands' `hairStrands`, which a saved scene,
+the page and the editor wrote before it.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
 benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
-water, the deformation or the ambient occlusion, is off only where a
+water, the deformation, the ambient occlusion or the hair, is off only where a
 word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
@@ -626,7 +671,10 @@ while its module runs (`deformationOn`): as it is prepared, as a source joins it
 manifest is read, and at the module's start; the ambient occlusion: the `ambientOcclusion` family —
 its passes, their programs and the views' state, with the sky occlusion of the hair strands its
 passes alone draw —, asked only by an image whose module runs and whose settings, bounce and view
-draw it (`occlusionWanted`).
+draw it (`occlusionWanted`); the hair: the `hair` family — the strands' scene, views, visibility,
+lighting, composition, shadow over the surfaces, debug views and their programs —, asked only by
+an image of a session whose cache carries strands while its module runs and its `hairStrands` is on
+(`hairWanted`), which alone reads the strands' file.
 A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
@@ -639,7 +687,7 @@ subsurface scattering's `subsurfaceArrival.test.ts`, the sampled lighting's
 `sampledLightsModule.test.ts` and `sampledLightsArrival.test.ts`, the water's `waterModule.test.ts`
 and `waterArrival.test.ts`, the deformation's `deformationModule.test.ts` and
 `deformationTurn.test.ts`, the ambient occlusion's `ambientOcclusionModule.test.ts` and
-`passSlotArrival.test.ts`);
+`passSlotArrival.test.ts`, the hair's `hairModule.test.ts` and `hairArrival.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -686,6 +734,10 @@ deformation alone writes the time scale into the banks' clocks; while it is off 
 nor posed. The ambient occlusion's (`ambientOcclusion`, its ray-traced method's settings with it)
 are the ambient occlusion module's: only its passes read them, and the lighting's keep of the scene
 trace for its rays reads them through the module's word; while it is off the lighting applies none.
+The hair strands' (`hairStrands`, the family whole) are the hair module's: only the strands' passes
+read them, and the passes of other owners over the strands — the shadow maps', the bounce's, the sky
+light's trace, the sampled lighting's, the temporal pass's, the ambient occlusion's pass over them —
+read the view the strands' code drew, none while the module is off.
 The physical camera's
 exposure (`exposureApplyPhysicalCamera`, reading a depth of field's aperture where the chain holds
 one, drawn or not) is the exposure's, and the light shafts' own glow (`shaftBloom*`) the sky's. The
@@ -742,14 +794,16 @@ ahead of its descriptor —, the compiler — `compiler/` in the
 browser, named in place, where the native build writes its WebAssembly —, the deformation —
 `modules/deformation/`, its doors the renderer's `engine.ts`, the core's pass labels
 `labels/engine.ts`, the soft bodies' source `soft/engine.ts` and the world's word on its sessions
-`world/engine.ts` ([GPU deformation](gpu-deformation.md)) —, the hair strands — `hair/` in the
-browser and in the core, named in place ahead of their descriptor (below) — and the animation, whose
+`world/engine.ts` ([GPU deformation](gpu-deformation.md)) —, the hair strands — `modules/hair/`,
+behind them too, and their file's reader `hair/` in the core, named in place (below) — and the
+animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
 
-**The hair strands' border.** The grooms drawn strand by strand are two folders held to a module's
-doors ahead of their descriptor: their passes, `sdk-browser/src/hair/`, and their file's reader,
-`sdk-core/src/hair/` (`hairStrandsFile.ts`, which the passes read inside the module). Their doors
+**The hair strands' border.** The grooms drawn strand by strand are the hair module's folders:
+their passes, `sdk-browser/src/modules/hair/`, their descriptor, `sdk-core/src/modules/hair/`, and
+their file's reader, `sdk-core/src/hair/` (`hairStrandsFile.ts`, which the passes read inside the
+module), named in place. Their doors
 follow the bundles that read them, so that no door moves a file into a bundle that did not hold it
 and none closes a ring: the renderer's, `engine.ts` — their row of the pass slots (`HAIR_SLOT`,
 its rule `hairWanted`) and their shadow over the surfaces as the shadow maps' projection calls it
@@ -761,10 +815,11 @@ session's reader of their file, `file/engine.ts`; the ambient occlusion's pass o
 `skyAo/engine.ts`, which the ambient occlusion's family alone holds; and the debug lines pass every
 instrument draws its text with, `debugLines/engine.ts`, which stays the strands' while it draws in
 its buffer the boxes their GPU writes (the deep shadows' frusta, the macro groups' and the voxel
-nodes' boxes, laid by the strands' own limits). A part's files stand at the module's root until the
-tree move joins them to its folder. The tests, the engine's shader texts and the strands' GPU
-proofs read the rest through the kits (`hair/kit.fixture.ts`, and the file's in the core). What
-other features read beside the strands lives with them: the debug views' list of lines and mini
+nodes' boxes, laid by the strands' own limits); and the core's, `world/engine.ts`: the module's
+word on a world's images. A part's files stand at the module's root until the tree move joins them
+to its folder. The tests, the engine's shader texts and the strands' GPU
+proofs read the rest through the kits (`modules/hair/kit.fixture.ts`, and the file's in the core).
+What other features read beside the strands lives with them: the debug views' list of lines and mini
 font (`diagnostic/see/debugLines.ts`, `debugFont.ts`), the hair shading model's text every lit
 program carries (`lighting/direct/hairBsdfWgsl.ts`), the bind groups kept while their pipeline and
 resources stay the same (`gpu/bind/boundGroups.ts`) and the Morton code the volumes' voxel grid
@@ -775,10 +830,10 @@ sky light's trace (`lighting/skyLightTraced/`), the sampled lighting's (`modules
 the temporal pass's velocity of the strands (`post/taa/velocity.ts`, `surfaceVelocityWgsl.ts`) and
 the settings' contracts (`sdk-core/src/contracts/hairStrands*.ts`).
 
-Their passes are drawn behind a row of the renderer's pass slots, ahead of their module: their code
-is the `hair` family (`hair/hairCode.ts`) — their scene, views, visibility, lighting, composition,
-shadow over the surfaces and debug views, and their programs —, fetched by the first image of a
-session whose cache carries strands (`EngineContext.hairStrandsFile`) while they are on
+Their passes are drawn behind a row of the renderer's pass slots: their code is the `hair` family
+(`modules/hair/hairCode.ts`) — their scene, views, visibility, lighting, composition, shadow over
+the surfaces and debug views, and their programs —, fetched by the first image of a session whose
+cache carries strands (`EngineContext.hairStrandsFile`) while their module runs and they are on
 (`hairStrands`; `hairWanted`, the one rule of the row and the code), so the renderer's chunk holds
 none of it (`scripts/build/not-in-renderer.ts`) but the row, its rule, the lent call and the read
 side above. Their visibility is encoded once the tone table is baked (`afterToneTable`), their light

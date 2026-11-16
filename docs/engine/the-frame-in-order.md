@@ -143,9 +143,9 @@ the nearest translucent layer, its debug views), the subsurface scattering
 ([Subsurface scattering](subsurface-scattering.md)), the single-layer water
 ([Single-layer water](material-graph/single-layer-water.md): its passes and their own programs; the
 blend program's water stage, every predicate the frame reads of it and the camera's place against
-it stay in the renderer, `modules/water/engine.ts`), the hair strands (`hair/`: their visibility,
-lighting, composition, shadow over the surfaces and debug views; the words, tiles, voxels' texts
-and debug lines the renderer's own passes bind stay in it, behind their part doors; the temporal
+it stay in the renderer, `modules/water/engine.ts`), the hair strands (`modules/hair/`: their
+visibility, lighting, composition, shadow over the surfaces and debug views; the words, tiles,
+voxels' texts and debug lines the renderer's own passes bind stay in it, behind their part doors; the temporal
 pass's patch of the strands' velocity — its three programs, the layout of the strands' group and
 its rule — stays the temporal pass's, made only where the strands' code asks it, at the frame's
 entry of an image that may draw them, `askStrandsVelocity`, or where an image patches them).
