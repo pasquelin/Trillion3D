@@ -6,7 +6,11 @@
 // - the content of packages/, scripts/, tests/, bench/ and docs/ (TypeScript, WGSL, Rust, C++,
 //   Markdown, JSON), a term's words met in any case and inside identifiers — camel, snake or
 //   kebab (`screenProbeView`, `VSM_PAGE`, `surface-cache`) —, or across a line's break in prose;
-// - the world's setting families and keys (`settings:<family>`) and the module names (`modules`).
+// - the world's setting families and keys (`settings:<family>`) and the module names (`modules`);
+// - the backticked words of comments and docs, never of code, that cite a symbol of another
+//   engine's sources (`foreign symbol`, `cited-symbols.ts`): one of its source files, a class of
+//   its prefixes, a flag of its naming, or a name of camel words our code neither declares nor
+//   uses, the type libraries' and `LIBRARY_NAMES` aside.
 // Today's names are counted per file and term in `check-own-names-baseline.json`, a ratchet that
 // falls to empty with the rename: a count above it fails, a file it lacks included; one below it
 // passes and asks for the baseline to be lowered. A place that must name a product is in
@@ -19,10 +23,13 @@ import {
   ALLOWED,
   CONSOLE_TERM,
   CONSOLE_VARIABLE,
+  FOREIGN_SYMBOL_TERM,
+  LIBRARY_NAMES,
   TERMS,
   type Allowed,
   type Term,
 } from './own-names-terms.ts'
+import { isForeignSymbol, knownNames, regionsOf, type Known } from './cited-symbols.ts'
 
 /** A word of an identifier or of prose: an acronym, or a lower-case run after one capital. */
 const WORD = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g
@@ -44,6 +51,9 @@ for (const openers of OPENERS.values()) openers.sort((a, b) => b.words.length - 
 
 /** One forbidden term met: where, the term, and the line it stands in (the path for a path). */
 type Hit = { file: string; line: number; term: string; context: string }
+
+/** A term met at a place of a text. */
+type Found = { index: number; term: string }
 
 const sameWord = (spelt: string, word: string, plural = false) =>
   spelt === word || (plural && spelt === `${word}s`)
@@ -93,7 +103,7 @@ function termAt(
 
 /** Every forbidden term of `text`, the content of `file`, in order, each with its line. */
 export function ownNameHits(file: string, text: string): Hit[] {
-  const found: { index: number; term: string }[] = []
+  const found: Found[] = []
   const word = new RegExp(WORD.source, 'g')
   const next = (from: number) => {
     word.lastIndex = from
@@ -106,6 +116,26 @@ export function ownNameHits(file: string, text: string): Hit[] {
   }
   for (const match of text.matchAll(CONSOLE_VARIABLE))
     found.push({ index: match.index, term: CONSOLE_TERM })
+  return placed(file, text, found)
+}
+
+/** A backticked word. */
+const TICKED = /`([^`\n]+)`/g
+
+/** The symbols of another engine the comments of `text`, the content of `file`, cite in backticks,
+ *  `known` the tree's own names (`knownNames`), in order, each with its line. */
+export function foreignSymbolHits(file: string, text: string, known: Known): Hit[] {
+  const found: Found[] = []
+  for (const [start, end] of regionsOf(text, file).comments)
+    for (const tick of text.slice(start, end).matchAll(TICKED))
+      if (isForeignSymbol(tick[1]!, known))
+        found.push({ index: start + tick.index, term: FOREIGN_SYMBOL_TERM })
+  return placed(file, text, found)
+}
+
+/** The hits of `text`, the content of `file`, at the places `found`, in order, each with its line
+ *  and the line it stands in. */
+function placed(file: string, text: string, found: Found[]): Hit[] {
   found.sort((a, b) => a.index - b.index)
   let line = 1
   let counted = 0
@@ -204,6 +234,7 @@ const SELF = new Set([
   'scripts/check/check-own-names.ts',
   'scripts/check/check-own-names.test.ts',
   'scripts/check/own-names-terms.ts',
+  'scripts/check/cited-symbols.ts',
   BASELINE,
 ])
 const CONTENT_ROOT = /^(?:packages|scripts|tests|bench|docs)\//
@@ -216,11 +247,17 @@ async function repositoryHits(): Promise<Hit[]> {
   const files = repositoryFiles()
   if (!files) throw new Error('Not a Git repository.')
   const hits = pathHits(files)
+  const texts = new Map<string, string>()
   for (const file of files) {
     if (!CONTENT_ROOT.test(file) || !CONTENT_TYPE.test(file)) continue
     if (VENDORED.test(file) || SELF.has(file)) continue
     const text = readFileSync(join(REPOSITORY_ROOT, file), 'utf8')
-    if (!text.includes('\0')) appendAll(hits, ownNameHits(file, text))
+    if (!text.includes('\0')) texts.set(file, text)
+  }
+  const known = knownNames(REPOSITORY_ROOT, files, texts, LIBRARY_NAMES)
+  for (const [file, text] of texts) {
+    appendAll(hits, ownNameHits(file, text))
+    appendAll(hits, foreignSymbolHits(file, text, known))
   }
   const families = await import('../../packages/sdk-core/src/runtime/settingFamilies.ts')
   const table = await import('../../packages/sdk-core/src/modules/table.ts')

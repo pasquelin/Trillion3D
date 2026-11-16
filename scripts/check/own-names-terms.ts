@@ -1,6 +1,7 @@
 // The names `check:own-names` refuses (`scripts/check/check-own-names.ts`): the products of another
-// engine's maker, its console variables and the names it gave its systems, and "the reference"
-// written for that engine; and the few places that must name a product, each with why. The
+// engine's maker, its console variables and the names it gave its systems, "the reference" written
+// for that engine, and the symbols of its sources our comments cite; the names of the libraries we
+// read, which are none of them; and the few places that must name a product, each with why. The
 // universal words of 3D — clipmap, froxel, hierarchical Z, distance field, radiosity, reservoir,
 // final gather, bent normal, sky light, hair strands, light shafts, HLOD, virtual texturing,
 // cascades — are none of them.
@@ -101,6 +102,50 @@ const QUOTED = /(?<=[`'"])r\.[A-Z][A-Za-z0-9]+/
 export const CONSOLE_VARIABLE = new RegExp(`${DOTTED.source}|${QUOTED.source}`, 'g')
 export const CONSOLE_TERM = 'r.* console variable'
 
+/** A backticked word of a comment or a doc citing a symbol of another engine's sources
+ *  (`cited-symbols.ts`). */
+export const FOREIGN_SYMBOL_TERM = 'foreign symbol'
+
+/** Names of camel words our comments and docs cite from the libraries and formats we read, which
+ *  our code neither declares nor uses: no other engine's symbols. */
+export const LIBRARY_NAMES: readonly string[] = [
+  // The browser's exceptions, by their names.
+  'AbortError',
+  'DataCloneError',
+  'InvalidStateError',
+  'NotAllowedError',
+  'NotFoundError',
+  'NotSupportedError',
+  'OperationError',
+  'QuotaExceededError',
+  'SecurityError',
+  'TimeoutError',
+  'VersionError',
+  // The scene formats' schemas, records and properties the compiler reads.
+  'CustomData',
+  'CylinderLight',
+  'DomeLight',
+  'FaceSet',
+  'GeometryLight',
+  'PolyMesh',
+  'PortalLight',
+  'ShadowAPI',
+  'ShapingAPI',
+  'TransparencyFactor',
+  'TransparentColor',
+  'UsdLux',
+  // A scene library's faces and geometry, which a bench oracle and the sphere's parts follow.
+  'BackSide',
+  'DoubleSide',
+  'FrontSide',
+  'SphereGeometry',
+  // An image container's format, the system's resident memory counter, the WebGPU
+  // implementation's runner the bench drives.
+  'AsyncRunner',
+  'RssAnon',
+  'VkFormat',
+]
+
 /** A place allowed to name a product: a file, and the lines of it that may (all when none). */
 export type Allowed = { file: string; line?: RegExp }
 
@@ -108,13 +153,12 @@ export type Allowed = { file: string; line?: RegExp }
 const GUARD = /unreal\|epic/i
 
 export const ALLOWED: readonly Allowed[] = [
-  // The rename that takes those names out spells each one it replaces: its map, its tests and the
-  // patterns that find the engine's citations, and the delta it writes of the public names it
-  // replaced, old beside new, for the site and the editor.
+  // The rename that takes those names out spells each one it replaces: its map, its tests and its
+  // replace, and the delta it writes of the public names it replaced, old beside new, for the site
+  // and the editor.
   { file: 'scripts/rename/own-names-map.json' },
   { file: 'scripts/rename/public-delta.md' },
   { file: 'scripts/rename/rename-own-names.test.ts' },
-  { file: 'scripts/rename/rename-regions.ts' },
   { file: 'scripts/rename/rename-text.ts' },
   // A licence's own identifier, which names its vendor: the audit must read it as written.
   { file: 'scripts/release/asset-license-audit.ts', line: /quixel-epic-engine/ },
