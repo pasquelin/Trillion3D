@@ -92,10 +92,10 @@ test('a lamp whose graph waits for a refused compiler leaves no image waiting: d
     assert.equal(lightFunctionsWaiting(rt), false, 'still at rest within the pause')
     assert.equal(atlas.changes, changes, 'nothing of its slot drawn')
     assert.deepEqual(causes, [], 'not drawn again within the pause')
-    t.mock.timers.tick(RETRY_AFTER_CAP_MS)
-    assert.deepEqual(causes, [CAUSE.programLanded], 'drawn again once at its end')
     const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
     try {
+      t.mock.timers.tick(RETRY_AFTER_CAP_MS)
+      assert.deepEqual(causes, [CAUSE.programLanded], 'drawn again once at its end')
       atlasImage()
       await served.demand.settled()
     } finally {
