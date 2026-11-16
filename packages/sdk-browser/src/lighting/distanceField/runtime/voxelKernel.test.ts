@@ -1,21 +1,18 @@
 // The pace of a runtime field's build on the page's device (`createVoxelKernel`, `createImagePace`, `pacedChunk`), on a device that runs
-// no shader: a chunk an image the page submits, each after the image's own work ended, sized to the share of an image the frame leaves
-// free (`imageShareMs`) of the device and of the page's thread — where every chunk fell to the least, sized from the whole of a chunk's
-// time on a device that pays 1.5 ms a chunk whatever its size: a chart's fields in after 33 s (#1598). The device's part is a voxel's
-// cost, the slope of its least times from the smallest chunk read to the largest (`marginalMs`), on its passes' own timestamps; where it
-// times none or wrote no pair, the thread's part sizes the chunk alone; a chunk at most doubles; on the world's clock, the most a batch
-// holds whatever the reads and the thread took. An aborted build ends with the abort's reason and frees what it made.
-// Mutants, each red: `await pace.turn(signal)` removed from the kernel's loop (every chunk goes before the first image);
-// `standing ? Infinity :` dropped from `imageShareMs`, or `if (shareMs === Infinity) return most` from `pacedChunk` (the world clock's
-// build takes other images); the slope as the least a voxel took (the chunks held near the first's); its floor at none, its ceiling at
-// the least a voxel took; a size read again taking its last reading; the cap (`Math.min(held, 2 * count)` as `held`); the thread's part
-// out of the size; the time to the results read where no pair is; an unwritten or reversed pair read as a time; the query set left out
-// of what a build frees.
+// no shader: a chunk sent each image the page submits, sized to the share of an image the frame leaves free (`imageShareMs`) of the
+// device and of the page's thread — where every chunk fell to the least, sized from the whole of a chunk's time on a device that pays
+// 1.5 ms a chunk whatever its size: a chart's fields in after 33 s (#1598). The device's part is a voxel's cost, the slope of its least
+// times from the smallest chunk read to the largest (`marginalMs`), on its passes' own timestamps; where it times none or wrote no pair,
+// the thread's part sizes the chunk alone; a chunk is twice the largest landed at most; on the world's clock, the most a batch holds
+// whatever the reads and the thread took. An aborted build ends with the abort's reason and frees what it made. Chunks in flight:
+// `voxelKernelFlight.test.ts`.
+// Mutants, each red: `standing ? Infinity :` dropped from `imageShareMs`, or `if (shareMs === Infinity) return most` from `pacedChunk`
+// (the world clock's build takes other images); the slope as the least a voxel took (the chunks held near the first's); its floor at
+// none, its ceiling at the least a voxel took; a size read again taking its last reading; the cap (`Math.min(held, 2 * count)` as
+// `held`); the thread's part out of the size; the time to the results read where no pair is; an unwritten or reversed pair read as a
+// time; the query set left out of what a build frees.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
-import { DISTANCE_FIELD_KERNEL_WORKGROUP as WORKGROUP } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
-import type { VoxelJob } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import {
   createImagePace,
   createVoxelKernel,
@@ -25,83 +22,21 @@ import {
   pacedChunk,
   readChunkTime,
 } from './voxelKernel.ts'
+import {
+  BEGIN,
+  buildOf,
+  deviceOf,
+  device,
+  firstTimed,
+  groups,
+  job,
+  settle,
+  type Stamps,
+} from './voxelKernel.fixture.ts'
+import { DISTANCE_FIELD_KERNEL_WORKGROUP as WORKGROUP } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
 
-installGpuGlobals()
-
-/** The first timestamp of every pass a timing device writes, nanoseconds. */
-const BEGIN = 1_000_000_000n
-
-/** The two timestamps a timing device writes for a pass over `voxels` voxels. */
-type Stamps = (voxels: number) => readonly [bigint, bigint]
-
-/** The timestamps of a device whose passes take `fixedNs` whatever their size, `ns` more a voxel, and `noise(k)` more the k-th read. */
-function deviceOf(ns: number, fixedNs = 0, noise: (k: number) => number = () => 0): Stamps {
-  let k = 0
-  return (voxels) => [BEGIN, BEGIN + BigInt(fixedNs + voxels * ns + noise(k++))]
-}
-
-/** A device that times its first pass, `ns` a voxel, and writes `then` for every pass after it. */
-function firstTimed(ns: number, then: readonly [bigint, bigint]): Stamps {
-  let read = 0
-  return (voxels) => (read++ ? then : [BEGIN, BEGIN + BigInt(voxels * ns)])
-}
-
-/** A device that runs no shader: it counts the chunks submitted and what it made that was freed, reads every chunk back at once —
- *  `read` told as each read goes —, and ends the work submitted before a chunk when the test says (`done`). Given `stamps`, it times
- *  passes (`timestamp-query`): the head of each chunk's read-back holds the two timestamps `stamps` gives the voxels it dispatched. */
-function device(read = () => {}, stamps?: Stamps) {
-  const seen = { submits: 0, destroyed: 0 }
-  const working: (() => void)[] = []
-  let voxels = 0
-  const pass = {
-    setPipeline() {},
-    setBindGroup() {},
-    dispatchWorkgroups: (groups: number) => void (voxels = groups * WORKGROUP),
-    end() {},
-  }
-  const destroy = () => void seen.destroyed++
-  const gpu = {
-    limits: { maxStorageBufferBindingSize: 1 << 28 },
-    features: new Set(stamps ? ['timestamp-query'] : []),
-    createShaderModule: () => ({}),
-    createComputePipelineAsync: async () => ({ getBindGroupLayout: () => ({}) }),
-    createBuffer: () => ({
-      destroy,
-      mapAsync: async () => read(),
-      getMappedRange(at: number, size: number) {
-        return stamps && at === 0
-          ? BigUint64Array.from(stamps(voxels)).buffer
-          : new ArrayBuffer(size)
-      },
-      unmap() {},
-    }),
-    createQuerySet: () => ({ destroy }),
-    createBindGroup: () => ({}),
-    createCommandEncoder: () => ({
-      beginComputePass: () => pass,
-      resolveQuerySet() {},
-      copyBufferToBuffer() {},
-      finish: () => ({}),
-    }),
-    queue: {
-      writeBuffer() {},
-      submit: () => void seen.submits++,
-      onSubmittedWorkDone: () => new Promise<void>((done) => working.push(done)),
-    },
-  }
-  const done = () => working.splice(0).forEach((end) => end())
-  return { gpu: gpu as unknown as GPUDevice, seen, done }
-}
-
-/** A job of `count` voxels whose points are none of the test's concern. */
-const job = (count: number) =>
-  ({ words: new Uint32Array(4), doubt: 0, mips: [], count, fill() {} }) as unknown as VoxelJob
-
-/** Lets every promise the kernel waits on that can go, go. */
-const settle = () => new Promise((resolve) => setImmediate(resolve))
-
-test('a build takes one chunk an image the page submits, none before it, each once the image’s own work ended', async () => {
-  const { gpu, seen, done } = device()
+test('a build sends one chunk an image the page submits, none before it, and lands each in order the image after', async () => {
+  const { gpu, seen } = device()
   // No share given: after its first chunk of 64 workgroups, the least, 16, an image.
   const pace = createImagePace(() => 0)
   const landed: number[] = []
@@ -109,16 +44,12 @@ test('a build takes one chunk an image the page submits, none before it, each on
     landed.push(first),
   )
   await settle()
-  done()
-  await settle()
   assert.equal(seen.submits, 0, 'none before an image')
-  for (let image = 1; image <= 4; image++) {
+  for (let image = 1; image <= 5; image++) {
     pace.submitted()
     await settle()
-    assert.equal(seen.submits, image - 1, `image ${image}: the image's work not ended yet`)
-    done()
-    await settle()
-    assert.equal(seen.submits, image, `image ${image}`)
+    assert.equal(seen.submits, Math.min(image, 4), `image ${image}`)
+    assert.equal(landed.length, image - 1, `image ${image}: the last one's results land the next`)
   }
   await built
   assert.deepEqual(
@@ -129,7 +60,7 @@ test('a build takes one chunk an image the page submits, none before it, each on
 
 /** What a build on a device timing passes with `stamps`, or none, frees once aborted while its chunk waits for an image. */
 async function freedOnAbort(stamps?: Stamps) {
-  const { gpu, seen } = device(undefined, stamps)
+  const { gpu, seen } = device({ stamps })
   const abort = new AbortController()
   const built = createVoxelKernel(
     gpu,
@@ -180,44 +111,6 @@ test('a voxel’s cost to the device is the slope of its least times from the sm
   near(marginalMs(times), 0.2 / 1024, 'never above the least a voxel took')
 })
 
-/** How a build's device and thread behave (`buildOf`): the milliseconds a read-back comes back after it goes, the device's two
- *  timestamps for a pass where it times passes, the nanoseconds the page's thread takes a voxel to take a chunk's results, and
- *  whether the session is on the world's clock. */
-interface Machine {
-  readMs?: number
-  stamps?: Stamps
-  landNs?: number
-  standing?: boolean
-}
-
-/** What a build of `voxels` voxels does at 60 Hz on `machine`, on the test's `clock` (`performance.now`): the voxels of each of its
- *  chunks, and the images it takes. */
-async function buildOf(clock: { now: number }, voxels: number, machine: Machine) {
-  const { readMs = 1, stamps, landNs = 0, standing = false } = machine
-  const { gpu, done } = device(() => void (clock.now += readMs), stamps)
-  const pace = createImagePace(() => imageShareMs(1000 / 60, 10, standing))
-  const chunks: number[] = []
-  let built = false
-  const building = createVoxelKernel(gpu, pace)(job(voxels), (_, results) => {
-    chunks.push(results.length / 2)
-    clock.now += (results.length / 2) * landNs * 1e-6
-  })
-  void building.then(() => (built = true))
-  await settle()
-  let images = 0
-  for (; !built && images < 4096; images++) {
-    pace.submitted()
-    await settle()
-    done()
-    await settle()
-  }
-  await building
-  return { chunks, images }
-}
-
-/** `workgroups`, in voxels. */
-const groups = (...workgroups: number[]) => workgroups.map((count) => count * WORKGROUP)
-
 test('a device that pays a part of its time whatever a chunk’s size has its chunks sized from a voxel’s cost, whatever its read-back took', async (t: TestContext) => {
   const clock = { now: 0 }
   t.mock.method(performance, 'now', () => clock.now)
@@ -252,9 +145,10 @@ test('a reading high by its scatter neither holds the chunks small for good nor 
   const highOdd = deviceOf(25, 2_500_000, (k) => (k % 2 ? 400_000 : 0))
   const even = await buildOf(clock, voxels, { stamps: highEven })
   const odd = await buildOf(clock, voxels, { stamps: highOdd })
-  assert.deepEqual(even.chunks.slice(0, 9), groups(64, 35, 70, 127, 254, 486, 972, 822, 822))
+  // A chunk is twice the largest landed at most: after 4096 voxels and 2240, 8192.
+  assert.deepEqual(even.chunks.slice(0, 9), groups(64, 35, 108, 216, 432, 639, 1041, 834, 834))
   assert.ok(even.chunks.every((count) => count * 25e-6 <= 1000 / 600))
-  assert.deepEqual(odd.chunks.slice(0, 3), groups(64, 40, 80), 'a slope falling with the voxels')
+  assert.deepEqual(odd.chunks.slice(0, 3), groups(64, 40, 128), 'a slope falling with the voxels')
 })
 
 test('a pair the device left unwritten, or whose end reads before its beginning, is no reading of it', async (t: TestContext) => {
