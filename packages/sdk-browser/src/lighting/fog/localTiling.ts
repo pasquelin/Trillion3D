@@ -19,7 +19,7 @@ const tileStride = (maxCount: number) => 1 + ceilDiv(maxCount, 4)
  * The tiling of a view of `width` × `height` pixels by tiles of `size` pixels a side, the last tile of a
  * row or a column reaching past the view where the side does not divide it; none for a view with no
  * pixel. The words are the lists of every tile, then one flag a volume the culling pass keeps for the
- * depth pyramid's verdicts (`localCullWgsl.ts`): the buffer is made for the grid, whatever its size.
+ * depth pyramid's verdicts (`../../modules/fog/localCullWgsl.ts`): the buffer is made for the grid, whatever its size.
  * Written into `out` where one is given (an image allocates none), else into a new object.
  */
 export function localFogTiling(

@@ -48,7 +48,7 @@ export const INJECT_BINDING = {
 } as const
 const b = INJECT_BINDING
 
-/** A light's shadow, read as the fog volume reads it (`../fog/programs.ts`): one sample of the light's virtual
+/** A light's shadow, read as the fog volume reads it (`../../modules/fog/programs.ts`): one sample of the light's virtual
  *  shadow map at the cell's point, the sun's and a local light's alike. */
 const SHADOW = directShadowWgsl({
   vsm: {

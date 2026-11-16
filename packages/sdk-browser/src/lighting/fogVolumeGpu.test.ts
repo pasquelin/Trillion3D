@@ -1,6 +1,6 @@
 import { ComputeRun } from '../gpu/core/lazyComputePass.ts'
 import { skyLightStandIn } from '../modules/sky/skyLight/standIn.ts'
-// The fog volume's work on the kit's device (`./fog/gpu.ts`): its passes dispatched, its history
+// The fog volume's work on the kit's device (`../modules/fog/gpu.ts`): its passes dispatched, its history
 // kept and refused, and the cubemap's texture, its levels written (`./fog/cubemapGpu.ts`).
 import { cloudShadowStandIn } from './atmosphere/cloudShadowStandIn.ts'
 import test from 'node:test'
@@ -11,14 +11,14 @@ import { resolveFogCubemap } from '../../../sdk-core/src/scene/core/fogCubemap.t
 import { installGpuDeviceLedger } from '../gpu/core/deviceLedger.ts'
 import { FOG_VOLUME_FRAME_AT } from './fog/layout.ts'
 import { rectAtlasStandIn } from './rectLightAtlas/bindings.ts'
-import { createFogVolumeGpu, type FogVolumeInputs } from './fog/gpu.ts'
+import { createFogVolumeGpu, type FogVolumeInputs } from '../modules/fog/gpu.ts'
 import { createFogStandIns } from './fog/read.ts'
 import { createFogCubemap } from './fog/cubemapGpu.ts'
 import { CAM, image } from './fogVolumeRun.fixture.ts'
 import { fakeHizDepth } from './shadows/vsm/hizDepth.fixture.ts'
 import { createLightFunctionStandIns } from './lightFunction/standIns.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import { sunFogResources } from './fog/sunFunction/frame.ts'
+import { sunFogResources } from '../modules/fog/sunFunction/frame.ts'
 import { createDeferredPlaceholders } from './deferred/setup.ts'
 import { vsmOrStandIns } from './shadows/vsm/frame/vsmConsumers.ts'
 import { projectedMaps } from './shadows/vsm/frame/vsmConsumers.fixture.ts'
@@ -153,7 +153,7 @@ test('the volume is handed the maps without the pool’s edge bounds and binds n
     const { gpu, volume } = await started(fakeDevice({ timed: true, limits }))
     const placeholders = createDeferredPlaceholders(gpu.device)
     const maps = projectedMaps(gpu.device, placeholders)
-    // What the frame hands the fog (`fogInputs.ts`); its programs, compiled on the kit's device, declare no bound.
+    // What the frame hands the fog (`../modules/fog/fogInputs.ts`); its programs, compiled on the kit's device, declare no bound.
     const vsm = vsmOrStandIns(maps, placeholders)
     assert.equal('edges' in vsm, false, `${storage}: the bounds handed`)
     const before = gpu.bindGroups.length

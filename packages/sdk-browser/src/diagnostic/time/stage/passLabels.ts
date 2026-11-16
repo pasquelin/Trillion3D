@@ -21,7 +21,7 @@ export const TREE_LEAVES_PASS = 'Trillion3D placement tree leaves'
 export const TREE_REFIT_PASS = 'Trillion3D placement tree refit'
 /** The light functions' atlas render pass (`../../../lighting/lightFunction/atlas.ts`). */
 export const LIGHT_FUNCTION_ATLAS_PASS = 'Trillion3D light function atlas'
-/** The sun's light function drawn for the volumetric fog (`../../../lighting/fog/sunFunction/frame.ts`). */
+/** The sun's light function drawn for the volumetric fog (`../../../modules/fog/sunFunction/frame.ts`). */
 export const FOG_SUN_LIGHT_FUNCTION_PASS = 'Trillion3D fog sun light function'
 /** The bake of a toon profile's images into the patterns the lights read (`../../../lighting/toon/bake.ts`). */
 export const TOON_PROFILE_BAKE_PASS = 'Trillion3D toon profile bake'
@@ -177,7 +177,7 @@ export const VOLUMETRIC_LIGHT_PASS = 'Trillion3D volumetric lightmap light'
 /** The debug view that draws a sphere for each sample of the volumetric lightmap, into the lit image (`../../../lighting/volumetricLightmap/visualize.ts`). */
 export const VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS = 'Trillion3D volumetric lightmap visualize'
 /** The fog's volume, built before the lighting reads it: the furthest depth of its cells, the light
- *  each scatters, the sum along each column (`../../../lighting/fog/passes.ts`). */
+ *  each scatters, the sum along each column (`../../../modules/fog/passes.ts`). */
 export const FOG_VOLUME_PASS = 'Trillion3D fog volume'
 /** The translucency lighting volume: the light of every light injected into the two cascades of cells around the camera, filtered
  *  and packed, which the see-through surfaces lit from it read (`../../../lighting/translucency/gpu.ts`). */

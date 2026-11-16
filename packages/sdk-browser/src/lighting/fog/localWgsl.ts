@@ -59,7 +59,7 @@ fn localFogTileWords()->u32{return arrayLength(&localFogTiles);}`,
 
 /**
  * THE LISTS OF THE VOLUMES OVER EACH TILE OF THE SCREEN, as the programs that lay the volumes read them
- * (`localCullWgsl.ts` writes them): the list of a tile is a count, then the numbers of its volumes,
+ * (`../../modules/fog/localCullWgsl.ts` writes them): the list of a tile is a count, then the numbers of its volumes,
  * four to a word, in the order they are drawn, from the word `localFogListAt` finds it at. A program
  * that has a pixel finds its tile by the pixel (`localFogListAt`, the tile it lies in, the last row and
  * column taking what lies past them); the fog's cells have none, and find it by the screen place of
