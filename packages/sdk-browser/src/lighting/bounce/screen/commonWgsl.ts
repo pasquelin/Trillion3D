@@ -65,9 +65,9 @@ fn spCosine(n:vec3f)->array<f32,9>{return ${cosineLobeShader('n')};}`,
 
 /**
  * THE PLACES: the tile's jitter, the atlas's addresses and the parameters' flag. The probes' tiles are cut from the image's
- * corner, and the pixel a tile's uniform probe stands on moves by a Hammersley point of the tile's side every frame
- * (`spTileJitter`), `tileJitters` of them coming round; the adaptive probes of a tile stand on pixels of the tile's own
- * (`spAdaptivePixel`), each sample a Hammersley point of a seed the tile and the frame's jitter give.
+ * corner, and the pixel a tile's uniform probe stands on is a Hammersley point of the tile's side at the jitter index the
+ * parameters hold (`spTileJitter`, `tileJitters` of them; held at the first, `params.ts`); the adaptive probes of a tile
+ * stand on pixels of the tile's own (`spAdaptivePixel`), each sample a Hammersley point of a seed the tile and that jitter give.
  */
 const SP_PLACES = wgslBlock(
   'SP_PLACES',

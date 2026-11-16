@@ -1,8 +1,8 @@
 // The one probe a pixel's weights rest on, behind a step of its surface (`integrateWgsl.ts`, `spPickProbes`, `spOnSurfaceOnScreen`;
 // #1598): a van's rear face at 47 m whose four corners held the road's probes and one on its wheel, 47 cm behind the face under the
-// bumper — the plane test weighs it half, the road's nothing —, read that wheel's dark nook whole once normalised: black at the
-// images the tiles' jitter put a probe there. The way from the pixel to the probe tells the step from a surface that turns: such a
-// pixel is estimated from the probes round it, that one left out; every other pixel reads its probes as before, bit for bit.
+// bumper — the plane test weighs it half, the road's nothing —, read that wheel's dark nook whole once normalised: black where a
+// probe stood there. The way from the pixel to the probe tells the step from a surface that turns: such a pixel is estimated from
+// the probes round it, that one left out; every other pixel reads its probes as before, bit for bit.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -29,13 +29,14 @@ function pick(depthAt: (x: number) => number, weights: Weights, foliage = false)
   pixels[1] = PROBE_AT[0]! | (PROBE_AT[1]! << 16)
   const probe = pointAt([PROBE_AT[0]! + 0.5, PROBE_AT[1]! + 0.5], z(PROBE_AT[0]!))
   const run = shaderRun<{
-    spPickProbes: (pixel: number[], offset: number[], s: object, depth: number) => Picked
+    spPickProbes: (pixel: number[], s: object, depth: number) => Picked
   }>(code, ['spPickProbes'], {
     sp: { size: [64, 64, 16, 0], grid: [4, 4, 4, 0], mode: [0, 0, 0, 0], frames: [0, 0, 0, 0] },
     spInterpolation: () => ({
       w: [...weights.w],
       fallback: [...weights.fallback],
       near: [...weights.near],
+      blend: [0.25, 0.25, 0.25, 0.25],
       tile: [0, 0],
     }),
     spAdaptiveCorner: (tile: number[]) => ({ place: tile, weight: [0, 0], found: false }),
@@ -55,7 +56,7 @@ function pick(depthAt: (x: number) => number, weights: Weights, foliage = false)
     foliage,
     backface: false,
   }
-  return run.spPickProbes(PIXEL_AT, [0, 0], s, depthAt(PIXEL_AT[0]!))
+  return run.spPickProbes(PIXEL_AT, s, depthAt(PIXEL_AT[0]!))
 }
 
 const close = (a: readonly number[], b: readonly number[]) =>

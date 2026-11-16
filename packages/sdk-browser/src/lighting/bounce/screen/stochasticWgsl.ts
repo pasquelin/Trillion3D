@@ -3,19 +3,17 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
 import { downsampleBase, fourRooksJitter } from '../../../../../math/src/wgsl/sampling.ts'
-import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { SP_INTEGRATE_CELLS } from './integratePassWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
 import { SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
 
-/** The bindings of the pass that picks, for each pixel, the texel of the downsampled integration it reads: the image's normals and flags, the offsets written, the blue noise. */
+/** The bindings of the pass that picks, for each pixel, the texel of the downsampled integration it reads: the image's normals and flags, the offsets written. */
 export const STOCHASTIC_BINDINGS = bindingTable({
   params: [0, 'uniform'],
   normals: [1, 'float'],
   flags: [2, 'uint'],
   offsets: [3, { store: F.offsets }],
-  blue: [15, 'float'],
 })
 
 const S = STOCHASTIC_BINDINGS.at
@@ -28,9 +26,9 @@ const BORDER_CELLS = 4 * CACHE - 4
 
 /**
  * THE TEXEL EACH PIXEL READS of the integration run at a reduction of two (`stochasticOffsets`, `screenProbeIntegrateDownsampleFactor`): the integration lit the pixel
- * of each two by two block that the four-rooks pattern names (`fourRooksJitter`, turned by the probes' gather state's frame, `sp.frames.x`, the one the integration turns its own by, so that the weights describe the pixel it lit), so a pixel
- * is rebuilt from the four cells round it — the block's own and its neighbours, which the pixel's place in the block makes the ones to its upper left, upper
- * right, lower left and lower right —, one of which it takes, picked by the blue noise with the odds of their weights.
+ * of each two by two block that the four-rooks pattern names (`fourRooksJitter`, held at its first turn, the one the integration lights its cells at, so that the weights
+ * describe the pixel it lit: no history of the pixel's light averages a turn), so a pixel is rebuilt from the four cells round it — the block's own and its neighbours,
+ * which the pixel's place in the block makes the ones to its upper left, upper right, lower left and lower right —, of which it takes the one that weighs most.
  *
  * A workgroup of 8 × 8 pixels caches the depth and the normal of the pixel each cell of its 4 × 4 cells and the ring round them stands for (`cachedDepth`,
  * `cachedNormal`: the device depth, none (-1) for a pixel that is no lit surface or for a cell past the image, and its normal): the pixel the integration lit for
@@ -39,8 +37,7 @@ const BORDER_CELLS = 4 * CACHE - 4
  * (`upWeights`) are the triangle filter of the distance, in pixels, between the pixel and the pixel each cell stands for — `(2 - |dx|)(2 - |dy|)` —,
  * times the plane weight, `exp2(-5000 · (the cell's point's distance to the pixel's plane over the pixel's depth)²)` for a cell with a surface, and the
  * normal weight, the square of one less the angle between the normals (radians, held to one), none for a cell past the image's
- * downsampled size. The cell is picked (`upOffset`) by the prefix sums of the weights and a number of the blue noise at the stochastic lighting's frame, in
- * the order of the cells; the offset to it (`x` in bit 0, `y` in bit 1) is written beside whether the weights add to a hundredth at least (bit 2): else no cell can stand for
+ * downsampled size. The cell is the one that weighs most (`upOffset`), the first in the order of the cells where several do; the offset to it (`x` in bit 0, `y` in bit 1) is written beside whether the weights add to a hundredth at least (bit 2): else no cell can stand for
  * the pixel, and the temporal pass does not trust the light it reads.
  */
 const STOCHASTIC_KERNEL = wgslBlock(
@@ -49,7 +46,7 @@ const STOCHASTIC_KERNEL = wgslBlock(
   `@group(0) @binding(${S.offsets}) var offsetsOut:texture_storage_2d<${F.offsets},write>;
 var<workgroup> cachedDepth:array<array<f32,${CACHE}>,${CACHE}>;
 var<workgroup> cachedNormal:array<array<vec3f,${CACHE}>,${CACHE}>;
-fn upJitter(cell:vec2u)->vec2u{return fourRooksJitter(cell,sp.frames.x);}
+fn upJitter(cell:vec2u)->vec2u{return fourRooksJitter(cell,0u);}
 /** The cell of the cache the thread \`index\` of the workgroup fills in the ring round the cells inside: the first row, the two end cells of each row between, the last row. */
 fn upBorderCoord(index:u32)->vec2u{
  if(index<${CACHE}u){return vec2u(index,0u);}
@@ -81,13 +78,12 @@ fn upWeights(pixel:vec2u,local:vec2u,s:SpSurface)->vec4f{
  }
  return weights;
 }
-/** The offset of the cell the number \`random\` of [0, 1) picks among the four weighed \`weights\`: the first whose prefix sum it does not pass, the last where none. */
-fn upOffset(random:f32,weights:vec4f)->vec2u{
- let upTo=vec4f(weights.x,weights.x+weights.y,weights.x+weights.y+weights.z,weights.x+weights.y+weights.z+weights.w);
- let draw=random*upTo.w;
- if(draw<=upTo.x&&weights.x>0.0){return vec2u(0u,0u);}
- if(draw<=upTo.y&&weights.y>0.0){return vec2u(1u,0u);}
- if(draw<=upTo.z&&weights.z>0.0){return vec2u(0u,1u);}
+/** The offset of the cell that weighs most of the four weighed \`weights\`, the first of those that weigh as much. */
+fn upOffset(weights:vec4f)->vec2u{
+ let most=max(max(weights.x,weights.y),max(weights.z,weights.w));
+ if(weights.x>=most){return vec2u(0u,0u);}
+ if(weights.y>=most){return vec2u(1u,0u);}
+ if(weights.z>=most){return vec2u(0u,1u);}
  return vec2u(1u,1u);
 }
 @compute @workgroup_size(${SIDE},${SIDE})
@@ -119,7 +115,7 @@ fn stochasticOffsets(@builtin(workgroup_id) group:vec3u,@builtin(local_invocatio
  var word=0u;
  if(lit){
   let weights=upWeights(pixel,local.xy,s);
-  let offset=upOffset(blueNoiseScalar(pixel,sp.frames.z),weights);
+  let offset=upOffset(weights);
   if(dot(weights,vec4f(1.0))>=0.01){word=offset.x|(offset.y<<1u)|4u;}
  }
  textureStore(offsetsOut,vec2i(pixel),vec4u(word,0u,0u,0u));
@@ -131,11 +127,5 @@ export const stochasticShader = (samples: readonly [number, number]) =>
   wgslProgram(
     `${spParams(S.params)}
 ${wgslConsts({ SP_INTEGRATE_DOWNSAMPLE: 2 })}`,
-    [
-      spCommon(samples),
-      spSurface(S.normals, S.flags),
-      blueNoiseWgsl(0, S.blue),
-      SP_INTEGRATE_CELLS,
-      STOCHASTIC_KERNEL,
-    ],
+    [spCommon(samples), spSurface(S.normals, S.flags), SP_INTEGRATE_CELLS, STOCHASTIC_KERNEL],
   )

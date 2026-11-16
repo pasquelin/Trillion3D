@@ -287,7 +287,7 @@ function occlusionGroup(g: GroupParts, kernels: ScreenProbeKernels) {
 
 /** The integration of the probes: the classification of the tiles it is dispatched over, the texel each pixel reads where it is downsampled, the integration. */
 function integrationGroups(g: GroupParts, kernels: ScreenProbeKernels) {
-  const { device, r, inputs, common, surface } = g
+  const { device, r, common, surface } = g
   const { cast } = kernels
   // The closures past the first integrate the tiles their pixels are in (the overflow tiles, `closureTilesOf`), not every tile of the view; where their region is not there yet, they integrate none.
   const flowing = g.closure !== undefined
@@ -314,12 +314,7 @@ function integrationGroups(g: GroupParts, kernels: ScreenProbeKernels) {
       groupOf(
         device,
         cast.stochastic,
-        namedEntries(STOCHASTIC_BINDINGS.at, {
-          ...common,
-          ...surface,
-          offsets: r.offsets,
-          blue: inputs.blue,
-        }),
+        namedEntries(STOCHASTIC_BINDINGS.at, { ...common, ...surface, offsets: r.offsets }),
       ),
     integrate: integration && integrateGroup(g, integration, tiles),
   }
@@ -361,7 +356,7 @@ function integrateGroup(
   )
 }
 
-/** The temporal pass's group, which blends what the integration left with its history. */
+/** The temporal pass's group, which writes what the integration left and blends the occlusion with its history. */
 function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
   const { device, r, inputs, features, last, turn, common, surface } = g
   const integrated = { integrated: r.integrated }
@@ -380,8 +375,6 @@ function temporalGroup(g: GroupParts, kernels: ScreenProbeKernels) {
       shadingOut: r.shading[turn],
       keptDepth: r.keptDepth[last],
       keptDepthOut: r.keptDepth[turn],
-      short: r.short[last],
-      shortOut: r.short[turn],
       vectors: inputs.vectors,
       blue: inputs.blue,
       ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks }),

@@ -313,7 +313,6 @@ function writeImageParameters(
   invertMatrix4(state.previousInverse, held.viewProjection)
   state.write(geometry, settings, {
     frame: phase,
-    previousFrame: Math.max(phase - 1, 0),
     history,
     screen,
     cache: !!cacheViews && settings.radianceCache,

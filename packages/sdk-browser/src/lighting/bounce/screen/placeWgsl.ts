@@ -115,7 +115,7 @@ fn adaptiveMark(@builtin(global_invocation_id) id:vec3u){
  let s=spSurfaceAt(pix);
  if(!s.lit){return;}
  // The placement weighs its samples' probes by their plane alone (no \`seen\`): a probe behind a step covers no sample by its way (\`spCoversSample\`).
- let covered=spInterpolation(pix,vec2f(0.0),s.P,s.N,spDepthOf(s.P),s.foliage,vec3f(0.0));
+ let covered=spInterpolation(pix,s.P,s.N,spDepthOf(s.P),s.foliage,vec3f(0.0));
  if(!spCoversSample(pix,s,covered)){atomicOr(&mask[at.tile.y*sp.grid.x+at.tile.x],1u<<at.rank);}
 }
 /** Whether the probe at the pixel \`to\` and the point \`Q\` stands on the surface of the sample \`pix\` (\`s\`) as the image shows it, the way

@@ -13,7 +13,7 @@ const PLACEMENT_AND_FILTER_MEANINGS = /* @__PURE__ */ (() =>
   ({
     screenProbes: `How a pixel gets its indirect light: from probes placed on the screen, one a tile of pixels, each tracing the screen, then the scene, then the world's bounce probes, filtered in space and time. A level sets the tile, the rays and the probes' format: ${levelRow('high')}; ${levelRow('ultra')}; ${levelRow('cinematic')}. off lights nothing the screen probes do (the pixels' indirect light is then black while the bounce is on), and the smooth quality preset writes the bounce off with it; the balanced preset is the high level with the irradiance field gathering the light (finalGatherMethod). true is the default level, false is off.`,
     screenProbeQuality:
-      "Scale on the screen probes' rays and tiles: the rays along a probe's side follow its square root (powers of two, clamped to 4 to 16); from 6 the tiles are halved, from 4 the jitter of the probes a pixel reads is.",
+      "Scale on the screen probes' rays and tiles: the rays along a probe's side follow its square root (powers of two, clamped to 4 to 16); from 6 the tiles are halved.",
     screenProbeUpdateSpeed:
       "Scale on how fast the indirect light follows a change: the frames a pixel's history holds follow the inverse of its square root, used from 0.5 to 8 (a value outside is clamped to it; the probes' budget follows it up to 4).",
     screenProbeAdaptiveFraction:
@@ -37,15 +37,13 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
     screenProbeMaxRayIntensity:
       "The most radiance a ray adds to its probe: a brighter ray is scaled down to it, so that a lit pixel's glare does not flicker in the probes. A number of the pre-exposed light (the light as the camera's exposure scales it, the reference's own unit), so a darker exposure holds a brighter scene radiance to it. Held to 100000 at most.",
     screenProbeTemporal:
-      "Whether a pixel's indirect light is blended with its history, reprojected through the last image's view; false, each image stands alone — and, holding no image of history, every pixel is shown through the young history's filter, its neighbours' mean, never its raw noise.",
+      "Whether the indirect light keeps a memory: the light each direction of a probe gathers is blended with what the last image's probes held there (none where a moving object is met), and a pixel's short-range occlusion with its own history, reprojected through the last image's view; false, each image stands alone — and, holding no image of history, every pixel is shown through the young history's filter, its neighbours' mean, never its raw noise.",
     screenProbeDownsampleFactor:
       "Pixels along a side of the tile one probe is placed on, used from 4 to 64 (a value below 4 is raised to 4, and the rule takes up to 64); -1 takes the level's row.",
     screenProbeTracingResolution:
       "Rays along a side of a probe's octahedron before the quality scales them, used from 4 to 16 (rounded up to a power of two; a value below 4 is raised to 4, and the rule takes up to 16); -1 takes the level's row.",
     screenProbeNumAdaptiveProbes:
       "Adaptive probes a tile may add (4 takes a 2 by 2 sample grid, 8 a 4 by 2, 16 or more a 4 by 4); a negative value takes the level's row.",
-    screenProbeFullResolutionJitterWidth:
-      "The width, in tiles, the point a pixel reads its probes from is jittered by (halved from quality 4); a negative value takes the level's row.",
     screenProbeOcclusionSlices:
       "View-space slices the short-range occlusion searches a pixel along; a value under 1 takes the level's row.",
     screenProbeOcclusionForegroundPower:
@@ -174,7 +172,7 @@ const FILTER_MEANINGS_REST = /* @__PURE__ */ (() =>
     screenProbeClearHistoryEveryFrame:
       "Whether the probes' history is cleared at every image, for debugging: each image then stands alone, as after a camera cut, every pixel shown through the young history's filter (its neighbours' mean, never its raw noise).",
     screenProbeMaxFramesAccumulated:
-      "The frames a pixel's history holds at most, from 1 (scaled by screenProbeUpdateSpeed, and a count past 15 is kept in four bits as a share of it): each new image enters at one over one plus the frames held.",
+      "The images the light of a probe's direction, and a pixel's short-range occlusion, hold at most, from 1 (scaled by screenProbeUpdateSpeed, and a count past 15 is kept in four bits as a share of it): each new image enters at one over one plus the images held.",
     screenProbeMaxRayDirections:
       "The directions a probe's rays turn through before they come round, from 1: each image traces each texel of the probe's octahedron through one of this many points of it, so that the history averages them. Should follow screenProbeMaxFramesAccumulated.",
     screenProbeExtraAmbientOcclusion:
@@ -215,7 +213,7 @@ const OCCLUSION_AND_TRACE_MEANINGS = /* @__PURE__ */ (() =>
     screenProbeShortRangeAODownsampleFactor:
       "The reduction, 1 or 2, the short-range occlusion is searched at (the pixels of the image over a texel of it): 2 searches a fourth of the pixels and rebuilds the others from their neighbours. -1 (the default) takes the level's own (high 2, ultra and cinematic 1). It is 1 where the occlusion is applied during the integration (screenProbeShortRangeAOApplyDuringIntegration) and the integration is asked another reduction (screenProbeIntegrateDownsampleFactor), or where it is not blended with its history (screenProbeOcclusionTemporal false).",
     screenProbeIntegrateDownsampleFactor:
-      'The reduction, 1 (the default) or 2, the integration of the probes runs at (the pixels of the image over a texel of it): 2 integrates a fourth of the pixels, one of each two by two block taken in turn over four images, which makes the pass faster but can blur some of the fine indirect light of a normal map; the temporal pass then rebuilds each pixel from the four texels round it, picked stochastically by their depth and normal. It is 1 where the short-range occlusion is applied during the integration (screenProbeShortRangeAOApplyDuringIntegration) at another reduction than this one (screenProbeShortRangeAODownsampleFactor), and where its tiles are not classified (screenProbeIntegrationTileClassification false). With both at 2 the occlusion is searched at the same reduction.',
+      'The reduction, 1 (the default) or 2, the integration of the probes runs at (the pixels of the image over a texel of it): 2 integrates a fourth of the pixels, the same one of each two by two block every image, which makes the pass faster but can blur some of the fine indirect light of a normal map; the temporal pass then rebuilds each pixel from the one of the four texels round it that its depth and normal weigh most. It is 1 where the short-range occlusion is applied during the integration (screenProbeShortRangeAOApplyDuringIntegration) at another reduction than this one (screenProbeShortRangeAODownsampleFactor), and where its tiles are not classified (screenProbeIntegrationTileClassification false). With both at 2 the occlusion is searched at the same reduction.',
     screenProbeIntegrationTileClassification:
       "Whether the integration of the probes is dispatched over lists of tiles of eight by eight pixels, one list for each of its three modes (true, the default): the simple mode takes the diffuse light over pi for the rough specular and samples nothing, the sampled mode samples the pixel's BRDF over the probes' radiance for its diffuse light where screenProbeDiffuseIntegralMethod asks it and samples the lobe of the rough specular, and the complete mode (any tile with a hair pixel) samples the whole sphere for hair; a tile with no lit pixel is cleared and integrated by none. A tile takes the most complete mode of its pixels. false, one dispatch over every pixel runs every branch for each of them (slower), and the integration is not downsampled (screenProbeIntegrateDownsampleFactor is then 1).",
     screenProbeDiffuseIntegralMethod:
@@ -248,9 +246,9 @@ const HISTORY_AND_SCREEN_TRACE_MEANINGS = /* @__PURE__ */ (() =>
     screenProbeRelativeSpeedThreshold:
       "The speed difference, over the probe's depth (a metre at least), from which the end of a ray counts as moving against its probe.",
     screenProbeFastUpdateFraction:
-      "The share of a pixel's light that must move (rays ending on moving surfaces) for its history to give way entirely (taken as 0.001 at least).",
+      "The share of a pixel's light that must move (rays ending on moving surfaces) for the histories it keeps beside its light — its short-range occlusion where no clamp holds it, its short-range illumination — to give way entirely (taken as 0.001 at least).",
     screenProbeMaxFastUpdate:
-      'The most the history gives way by where the light moves, from 0 to 1: nearer 1, faster to follow the change and noisier.',
+      'The most those histories give way by where the light moves, from 0 to 1: nearer 1, faster to follow the change and noisier.',
     screenProbeImportanceIncomingLighting:
       "Whether the importance sampling also follows the light that reaches the probe: each direction's probability is the cosine lobes' times the light's; false, the cosine lobes alone (with screenProbeImportanceSampling on).",
     screenProbeProbeRadianceHistory:
@@ -272,11 +270,11 @@ const HISTORY_AND_SCREEN_TRACE_MEANINGS = /* @__PURE__ */ (() =>
     screenProbeMaxIterations:
       "The most steps the screen trace's march takes through the depth pyramid.",
     screenProbeFixedJitterIndex:
-      "From 0 on, the temporal index of the probes' jitter, of the directions of their rays and of the history they read is this index held, for debugging and to inspect the sampling patterns (-1 by default: it moves with the image). When -1, stochasticLightingFixedStateFrameIndex holds it if that is set, else screenProbeFixedStateFrameIndex.",
+      "From 0 on, the temporal index of the directions of the probes' rays is this index held, for debugging and to inspect the sampling patterns (-1 by default: it moves with the image; the probes' places are held whatever it is). When -1, stochasticLightingFixedStateFrameIndex holds it if that is set, else screenProbeFixedStateFrameIndex.",
     screenProbeFixedStateFrameIndex:
-      "From 0 on, the frame index the noise of the probes' screen trace, of the short-range occlusion and of the last blend of the light is drawn at is this index held, for debugging (-1 by default: it moves with the image; stochasticLightingFixedStateFrameIndex wins over it). It also holds the probes' jitter while screenProbeFixedJitterIndex and stochasticLightingFixedStateFrameIndex are -1.",
+      "From 0 on, the frame index the noise of the probes' screen trace, of the short-range occlusion and of the rounding of the light a pixel keeps is drawn at is this index held, for debugging (-1 by default: it moves with the image; stochasticLightingFixedStateFrameIndex wins over it). It also holds the directions of the probes' rays while screenProbeFixedJitterIndex and stochasticLightingFixedStateFrameIndex are -1.",
     stochasticLightingFixedStateFrameIndex:
-      "From 0 on, the frame index the noise of the stochastic lighting is drawn at is this index held, for debugging (-1 by default: it moves with the image): the pixels' history test and the texel of the occlusion each pixel reads. It also holds the noise screenProbeFixedStateFrameIndex holds, and the probes' jitter while screenProbeFixedJitterIndex is -1.",
+      "From 0 on, the frame index the noise of the stochastic lighting is drawn at is this index held, for debugging (-1 by default: it moves with the image): the pixels' history test and the texel of the occlusion each pixel reads. It also holds the noise screenProbeFixedStateFrameIndex holds, and the directions of the probes' rays while screenProbeFixedJitterIndex is -1.",
   }) satisfies Partial<Record<ScreenProbeField, string>>)()
 
 /** The radiance cache of the world's probes, the thickness of the surfaces and the foliage. */

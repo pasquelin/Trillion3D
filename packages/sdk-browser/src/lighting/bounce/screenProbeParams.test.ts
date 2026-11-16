@@ -38,10 +38,7 @@ test('the screen probes flags say what each image can read: the screen, the hist
       F.materialAo,
   )
   const high = screenProbeSettings({ screenProbes: 'high' })
-  assert.equal(
-    screenProbeFlags(high, IMAGE_READS) & (F.stochastic | F.octahedral),
-    F.stochastic | F.octahedral,
-  )
+  assert.equal(screenProbeFlags(high, IMAGE_READS) & F.octahedral, F.octahedral)
   // The light the rays follow and the history it comes from are two settings of the importance sampling.
   const lit = (options: Parameters<typeof screenProbeSettings>[0]) =>
     screenProbeFlags(screenProbeSettings(options), IMAGE_READS) &
@@ -60,7 +57,6 @@ test('the screen probes flags leave out what an image has not: no history, no ve
   const first = {
     ...IMAGE_READS,
     frame: 0,
-    previousFrame: 0,
     history: false,
     screen: false,
     cache: false,
@@ -130,7 +126,6 @@ test('the screen probes parameters are the words of the settings and the image, 
   const previousInverse = [1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
   const image = (frame: number) => ({
     frame,
-    previousFrame: frame - 1,
     history: true,
     screen: true,
     cache: true,
@@ -153,14 +148,18 @@ test('the screen probes parameters are the words of the settings and the image, 
   assert.deepEqual(words(at.size), [1920, 1080, 16, 11])
   assert.deepEqual(
     words(at.frames),
-    [11, 11, 11, 0],
+    [11, 0, 11, 0],
     'no index fixed: every family on the view’s frame',
   )
   assert.deepEqual(words(at.grid), [120, 68, 102, 4080])
-  assert.deepEqual(words(at.mode), [3, 2, screenProbeFlags(settings, image(11)), 3])
+  assert.deepEqual(
+    words(at.mode),
+    [0, 0, screenProbeFlags(settings, image(11)), 3],
+    'the tile’s jitter held, the rays turning',
+  )
   assert.deepEqual(words(at.counts), [10, 8160, 50, 8])
   assert.deepEqual(floats(at.weights), [-10000, -1000, 0.005, 10].map(Math.fround))
-  assert.deepEqual(floats(at.spatial), [1000, 10 * DEG2RAD, 1, 200].map(Math.fround))
+  assert.deepEqual(floats(at.spatial), [1000, 10 * DEG2RAD, 0, 200].map(Math.fround))
   assert.deepEqual(floats(at.occlusion), [2, 3, 0.3, 1].map(Math.fround))
   assert.deepEqual(floats(at.scene), [0.05, 0.01, Math.cos(45 * DEG2RAD), 0.03].map(Math.fround))
   assert.deepEqual(floats(at.motion), [0.005, 10, 0.9, 0.0001].map(Math.fround))
@@ -204,7 +203,7 @@ test('the screen probes parameters are the words of the settings and the image, 
   write(geometry, settings, image(12))
   assert.deepEqual(
     [words(at.size)[3], words(at.mode).slice(0, 2), words(at.mode)[3]],
-    [12, [4, 3], 4],
+    [12, [0, 0], 4],
   )
   assert.ok(
     sent - first < SCREEN_PROBE_PARAMS.words,
@@ -221,8 +220,9 @@ test('the screen probes parameters are the words of the settings and the image, 
   )
   write(geometry, scale, { ...image(11), rays: {} as SceneRays })
   assert.equal(floats(at.trace)[0], 1, 'with rays through the triangles, one for every pixel')
-  // The fixed indices move the noise of three families apart (`frames`: the probes' gather state, their jitter, the stochastic lighting's) and the
-  // tile jitter and ray turn with the jitter; the view's own frame (`size.w`) stays: the noise of the passes that follow no fixed index.
+  // The fixed indices move the noise of two families apart (`frames`: the probes' gather state, the stochastic lighting's) and the rays'
+  // turn with the jitter's; the tile's jitter is held whatever they say; the view's own frame (`size.w`) stays: the noise of the passes
+  // that follow no fixed index.
   const held12 = (options: Parameters<typeof screenProbeSettings>[0]) => {
     write(geometry, screenProbeSettings(options), image(12))
     return [
@@ -231,25 +231,25 @@ test('the screen probes parameters are the words of the settings and the image, 
       ...words(at.mode).filter((_, k) => k !== 2),
     ]
   }
-  assert.deepEqual(held12({}), [12, 12, 12, 12, 4, 3, 4], 'none fixed: the view’s own frame')
+  assert.deepEqual(held12({}), [12, 12, 0, 12, 0, 0, 4], 'none fixed: the view’s own frame')
   assert.deepEqual(
     held12({ screenProbeFixedStateFrameIndex: 5 }),
-    [12, 5, 5, 12, 5, 5, 5],
-    'the probes’ state frame index holds their gather state and, alone, the jitter; the view’s frame and the stochastic lighting’s stay',
+    [12, 5, 0, 12, 0, 0, 5],
+    'the probes’ state frame index holds their gather state and, alone, the rays’ turn; the view’s frame and the stochastic lighting’s stay',
   )
   assert.deepEqual(
     held12({ screenProbeFixedJitterIndex: 6, screenProbeFixedStateFrameIndex: 5 }),
-    [12, 5, 6, 12, 6, 6, 6],
-    'the jitter index holds the jitter, the state frame index the gather state',
+    [12, 5, 0, 12, 0, 0, 6],
+    'the jitter index holds the rays’ turn, the state frame index the gather state',
   )
   assert.deepEqual(
     held12({ stochasticLightingFixedStateFrameIndex: 7, screenProbeFixedStateFrameIndex: 5 }),
-    [12, 7, 7, 7, 7, 7, 7],
-    'the stochastic lighting’s index wins over the probes’ state frame index, and holds the jitter too',
+    [12, 7, 0, 7, 0, 0, 7],
+    'the stochastic lighting’s index wins over the probes’ state frame index, and holds the rays’ turn too',
   )
   assert.deepEqual(
     held12({ stochasticLightingFixedStateFrameIndex: 7, screenProbeFixedJitterIndex: 6 }),
-    [12, 7, 6, 7, 6, 6, 6],
-    'the jitter index wins over the stochastic lighting’s for the jitter alone',
+    [12, 7, 0, 7, 0, 0, 6],
+    'the jitter index wins over the stochastic lighting’s for the rays’ turn alone',
   )
 })

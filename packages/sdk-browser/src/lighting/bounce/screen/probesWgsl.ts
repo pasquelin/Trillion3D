@@ -99,8 +99,8 @@ fn spOnSurfaceOnScreen(pixel:vec2u,P:vec3f,N:vec3f,z:f32,to:vec2u,Q:vec3f)->bool
 )
 
 /**
- * THE WEIGHTS OF THE PROBES ROUND A PIXEL: bilinear in the tile — the pixel's place in it cut to a whole pixel once the tile's
- * jitter and the read's noise are in —, each corner's by how near its plane the pixel's point lies
+ * THE WEIGHTS OF THE PROBES ROUND A PIXEL: bilinear between the four probes' pixels — the pixel's place cut to a whole pixel once the
+ * tile's jitter is in —, each corner's by how near its plane the pixel's point lies
  * — `exp2(scale · (distance / depth)²)`, the scale the parameters'. A kernel that reads them names the uniform probes it
  * reads (`spCornerProbe(tile)`: a record, or the surface's own where the record is not made yet) beside this block.
  */
@@ -126,17 +126,20 @@ fn spBehind(Q:vec3f,P:vec3f,seen:vec3f,depth:f32)->f32{
  let past=max(-dot(Q-P,seen)/depth-SP_BEHIND_TOLERANCE,0.0);
  return SP_BEHIND_SCALE*past*past;
 }
-/** The weights of the four uniform probes of the tile round a pixel: \`w\`, each by its plane, its place in the tile and, where
- *  \`seen\` is the image's normal, how far behind the pixel's surface it lies (\`spBehind\`); \`fallback\`, by a gentler plane alone,
- *  for a pixel the first leaves bare; \`near\`, by its place alone, each probe on a lit surface, for a pixel both leave bare
- *  (\`spPickProbes\`); \`tile\`, the first probe's tile. */
-struct SpWeights{w:vec4f,fallback:vec4f,near:vec4f,tile:vec2u,}
-fn spInterpolation(pixel:vec2u,noise:vec2f,P:vec3f,N:vec3f,depth:f32,foliage:bool,seen:vec3f)->SpWeights{
+/** The weights of the four uniform probes of the tile round a pixel: \`w\`, each by its plane, its place among them and,
+ *  where \`seen\` is the image's normal, how far behind the pixel's surface it lies (\`spBehind\`); \`fallback\`, by a gentler
+ *  plane alone, for a pixel the first leaves bare; \`near\`, by its place alone, each probe on a lit surface, for a pixel both
+ *  leave bare (\`spPickProbes\`); \`blend\`, the place alone, whatever the probe; \`tile\`, the first probe's tile. The place is
+ *  bilinear between the probes' own pixels (the tile's corner past its jitter): a probe weighs whole at its pixel and
+ *  nothing at its neighbours', so that a pixel's light, read from them alone, is continuous across every tile's border
+ *  wherever the probes on its plane hold its border. */
+struct SpWeights{w:vec4f,fallback:vec4f,near:vec4f,blend:vec4f,tile:vec2u,}
+fn spInterpolation(pixel:vec2u,P:vec3f,N:vec3f,depth:f32,foliage:bool,seen:vec3f)->SpWeights{
  let size=vec2f(sp.size.xy);
- let full=floor(clamp(vec2f(pixel)-vec2f(spTileJitter(sp.mode.x))+noise,vec2f(0.0),size-vec2f(1.0)));
+ let full=floor(clamp(vec2f(pixel)-vec2f(spTileJitter(sp.mode.x)),vec2f(0.0),size-vec2f(1.0)));
  let last=max(sp.grid.xy,vec2u(2u))-vec2u(2u);
  let tile=min(vec2u(full/f32(sp.size.z)),last);
- let bilinear=(full-vec2f(tile*sp.size.z)+vec2f(1.0))/f32(sp.size.z+2u);
+ let bilinear=saturate((full-vec2f(tile*sp.size.z))/f32(sp.size.z));
  let edge=sp.grid.xy-vec2u(1u);
  let a=spCornerProbe(tile);
  let b=spCornerProbe(min(tile+vec2u(1u,0u),edge));
@@ -152,17 +155,21 @@ fn spInterpolation(pixel:vec2u,noise:vec2f,P:vec3f,N:vec3f,depth:f32,foliage:boo
   bilinear.y*(1.0-bilinear.x),bilinear.y*bilinear.x);
  let depthWeights=select(vec4f(0.0),exp2(spDepthWeight(foliage)*(relative+behind)),valid);
  let fallbackWeights=select(vec4f(0.0),exp2(sp.weights.y*relative),valid);
- return SpWeights(blend*depthWeights,blend*fallbackWeights,select(vec4f(0.0),blend,valid),tile);
+ return SpWeights(blend*depthWeights,blend*fallbackWeights,select(vec4f(0.0),blend,valid),blend,tile);
 }
-/** The weight of an adaptive probe at pixel \`probePixel\`, of world point \`probe\`, for a pixel: its plane's and how far behind the pixel's
- *  surface it lies (\`spBehind\`, where \`seen\` is the image's normal), as the uniform ones', and its nearness along the nearer axis of the
- *  tile's side; the fallback's, by the gentler plane alone, in \`y\`. */
-fn spAdaptiveWeight(pixel:vec2u,P:vec3f,N:vec3f,depth:f32,foliage:bool,probePixel:vec2u,probe:vec3f,seen:vec3f)->vec2f{
+/** The weights of a probe of world point \`probe\` by the plane alone, for a pixel: its plane's and how far behind the pixel's surface it
+ *  lies (\`spBehind\`, where \`seen\` is the image's normal), as the uniform ones'; the fallback's, by the gentler plane alone, in \`y\`. */
+fn spPlaneWeights(P:vec3f,N:vec3f,depth:f32,foliage:bool,probe:vec3f,seen:vec3f)->vec2f{
  let away=abs(dot(probe,N)-dot(P,N))/depth;
  let relative=away*away;
+ return vec2f(exp2(spDepthWeight(foliage)*(relative+spBehind(probe,P,seen,depth))),exp2(sp.weights.y*relative));
+}
+/** The weight of an adaptive probe at pixel \`probePixel\`, of world point \`probe\`, for a pixel: by its plane (\`spPlaneWeights\`) and its
+ *  nearness along the nearer axis of the tile's side — what the placement covers a sample by. */
+fn spAdaptiveWeight(pixel:vec2u,P:vec3f,N:vec3f,depth:f32,foliage:bool,probePixel:vec2u,probe:vec3f,seen:vec3f)->vec2f{
  let across=abs(vec2f(probePixel)-vec2f(pixel));
  let corner=1.0-saturate(min(across.x,across.y)/f32(sp.size.z));
- return vec2f(exp2(spDepthWeight(foliage)*(relative+spBehind(probe,P,seen,depth))),exp2(sp.weights.y*relative))*corner;
+ return spPlaneWeights(P,N,depth,foliage,probe,seen)*corner;
 }`,
 )
 

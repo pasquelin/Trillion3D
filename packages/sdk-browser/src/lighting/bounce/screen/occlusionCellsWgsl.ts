@@ -10,8 +10,7 @@ import { spOcclusionRead } from './occlusionReadWgsl.ts'
  * counted from the cell before the first its pixels' picks are counted from (`spCellOrigin`), each held to the image's cells — with
  * the surface each cell's texel stands for (`spSurfaceAt` at `spOcclusionPixel`: its point, its normal, whether it is a lit surface and
  * of which kind) and the word of its occlusion texel (`spOcclusionWord`, unpacked where it is read, as the pass unpacks it:
- * `spOcclusionOfWord`); the pre-blur near what moves reads its taps there too where they fall in the tile (`spPreTap`). A
- * pixel's pick weighed up to four cells' surfaces and its neighbourhood eight more, each three texture reads and an unprojection, and
+ * `spOcclusionOfWord`). A pixel's pick weighed up to four cells' surfaces and its neighbourhood eight more, each three texture reads and an unprojection, and
  * the workgroup's pixels read every cell about twelve times over: the workgroup reads each once (36 cells for 64 pixels at a
  * downsample of two, 100 at one) and every pixel reads them back from its memory, the same numbers bit for bit; a cell of the sky
  * costs its depth alone. Every thread of the workgroup fills its share before any reads (`temporal`'s barrier), the threads past the

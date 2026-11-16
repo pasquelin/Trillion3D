@@ -152,8 +152,8 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  "ultra" */
     screenProbes: choice('screenProbes', DEFAULT_SCREEN_PROBE_LEVEL, SCREEN_PROBE_LEVELS),
     /** Scale on the screen probes' rays and tiles: the rays along a probe's side follow its square
-     *  root (powers of two, clamped to 4 to 16); from 6 the tiles are halved, from 4 the jitter of
-     *  the probes a pixel reads is. Takes a finite number above 0. @defaultValue 1 */
+     *  root (powers of two, clamped to 4 to 16); from 6 the tiles are halved. Takes a finite
+     *  number above 0. @defaultValue 1 */
     screenProbeQuality: positive('screenProbeQuality', 1),
     /** Scale on how fast the indirect light follows a change: the frames a pixel's history holds
      *  follow the inverse of its square root, used from 0.5 to 8 (a value outside is clamped to it;
@@ -195,7 +195,9 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  lit pixel's glare does not flicker in the probes. Takes a finite number above 0.
      *  @defaultValue 10 */
     screenProbeMaxRayIntensity: positive('screenProbeMaxRayIntensity', 10),
-    /** Whether a pixel's indirect light is blended with its history, reprojected through the last
+    /** Whether the indirect light keeps a memory: the light each direction of a probe gathers is
+     *  blended with what the last image's probes held there (none where a moving object is met),
+     *  and a pixel's short-range occlusion with its own history, reprojected through the last
      *  image's view; false, each image stands alone — and, holding no image of history, every pixel
      *  is shown through the young history's filter, its neighbours' mean, never its raw noise.
      *  @defaultValue true */
@@ -340,13 +342,6 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  4); a negative value takes the level's row. Takes a whole number from -1 to 64.
      *  @defaultValue -1 */
     screenProbeNumAdaptiveProbes: integer('screenProbeNumAdaptiveProbes', -1, [-1, 64]),
-    /** The width, in tiles, the point a pixel reads its probes from is jittered by (halved from
-     *  quality 4); a negative value takes the level's row. @defaultValue -1 */
-    screenProbeFullResolutionJitterWidth: number(
-      'screenProbeFullResolutionJitterWidth',
-      -1,
-      ANY_NUMBER,
-    ),
     /** View-space slices the short-range occlusion searches a pixel along; a value under 1 takes
      *  the level's row. Takes a whole number from -1 to 16. @defaultValue -1 */
     screenProbeOcclusionSlices: integer('screenProbeOcclusionSlices', -1, [-1, 16]),
@@ -370,9 +365,10 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
       'level',
       IRRADIANCE_FORMAT_CHOICES,
     ),
-    /** The frames a pixel's history holds at most, from 1 (scaled by screenProbeUpdateSpeed, and a
-     *  count past 15 is kept in four bits as a share of it): each new image enters at one over one
-     *  plus the frames held. Takes a whole number of at least 1. @defaultValue 10 */
+    /** The images the light of a probe's direction, and a pixel's short-range occlusion, hold at
+     *  most, from 1 (scaled by screenProbeUpdateSpeed, and a count past 15 is kept in four bits as
+     *  a share of it): each new image enters at one over one plus the images held. Takes a whole
+     *  number of at least 1. @defaultValue 10 */
     screenProbeMaxFramesAccumulated: count(
       'screenProbeMaxFramesAccumulated',
       SCREEN_PROBE_CONSTANTS.maxFramesAccumulated,
@@ -526,11 +522,11 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
       [-1, 2],
     ),
     /** The reduction, 1 (the default) or 2, the integration of the probes runs at (the pixels of
-     *  the image over a texel of it): 2 integrates a fourth of the pixels, one of each two by two
-     *  block taken in turn over four images, which makes the pass faster but can blur some of the
-     *  fine indirect light of a normal map; the temporal pass then rebuilds each pixel from the
-     *  four texels round it, picked stochastically by their depth and normal. Takes a whole number
-     *  from 1 to 2. @defaultValue 1 */
+     *  the image over a texel of it): 2 integrates a fourth of the pixels, the same one of each two
+     *  by two block every image, which makes the pass faster but can blur some of the fine indirect
+     *  light of a normal map; the temporal pass then rebuilds each pixel from the one of the four
+     *  texels round it that its depth and normal weigh most. Takes a whole number from 1 to 2.
+     *  @defaultValue 1 */
     screenProbeIntegrateDownsampleFactor: integer(
       'screenProbeIntegrateDownsampleFactor',
       1,
@@ -637,12 +633,13 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     /** The speed difference, over the probe's depth (a metre at least), from which the end of a ray
      *  counts as moving against its probe. Takes a finite number above 0. @defaultValue 0.005 */
     screenProbeRelativeSpeedThreshold: positive('screenProbeRelativeSpeedThreshold', 0.005),
-    /** The share of a pixel's light that must move (rays ending on moving surfaces) for its history
-     *  to give way entirely (taken as 0.001 at least). Takes a finite number above 0. @defaultValue
-     *  0.1 */
+    /** The share of a pixel's light that must move (rays ending on moving surfaces) for the
+     *  histories it keeps beside its light — its short-range occlusion where no clamp holds it,
+     *  its short-range illumination — to give way entirely (taken as 0.001 at least). Takes a
+     *  finite number above 0. @defaultValue 0.1 */
     screenProbeFastUpdateFraction: positive('screenProbeFastUpdateFraction', 0.1),
-    /** The most the history gives way by where the light moves, from 0 to 1: nearer 1, faster to
-     *  follow the change and noisier. Takes a number from 0 to 1. @defaultValue 0.9 */
+    /** The most those histories give way by where the light moves, from 0 to 1: nearer 1, faster
+     *  to follow the change and noisier. Takes a number from 0 to 1. @defaultValue 0.9 */
     screenProbeMaxFastUpdate: number('screenProbeMaxFastUpdate', 0.9, [0, 1]),
     /** Whether the importance sampling also follows the light that reaches the probe: each
      *  direction's probability is the cosine lobes' times the light's; false, the cosine lobes
@@ -1005,15 +1002,16 @@ const RADIANCE_CACHE_RULES = /* @__PURE__ */ (() =>
       -1,
       ANY_NUMBER,
     ),
-    /** From 0 on, the temporal index of the probes' jitter, of the directions of their rays and of
-     *  the history they read is this index held, for debugging and to inspect the sampling patterns
-     *  (-1 by default: it moves with the image). Takes a whole number from -1 to 2147483647.
+    /** From 0 on, the temporal index of the directions of the probes' rays is this index held, for
+     *  debugging and to inspect the sampling patterns (-1 by default: it moves with the image; the
+     *  probes' places are held whatever it is). Takes a whole number from -1 to 2147483647.
      *  @defaultValue -1 */
     screenProbeFixedJitterIndex: integer('screenProbeFixedJitterIndex', -1, [-1, INT32_RANGE[1]]),
     /** From 0 on, the frame index the noise of the probes' screen trace, of the short-range
-     *  occlusion and of the last blend of the light is drawn at is this index held, for debugging
-     *  (-1 by default: it moves with the image; stochasticLightingFixedStateFrameIndex wins over
-     *  it). Takes a whole number from -1 to 2147483647. @defaultValue -1 */
+     *  occlusion and of the rounding of the light a pixel keeps is drawn at is this index held,
+     *  for debugging (-1 by default: it moves with the image;
+     *  stochasticLightingFixedStateFrameIndex wins over it). Takes a whole number from -1 to
+     *  2147483647. @defaultValue -1 */
     screenProbeFixedStateFrameIndex: integer('screenProbeFixedStateFrameIndex', -1, [
       -1,
       INT32_RANGE[1],
@@ -1566,7 +1564,6 @@ function namedKnobs(values: ScreenProbeValues, row: LevelKnobs): LevelKnobs {
     downsampleFactor: namedOr(values.screenProbeDownsampleFactor, row.downsampleFactor),
     tracingResolution: namedOr(values.screenProbeTracingResolution, row.tracingResolution),
     adaptiveProbes: namedOr(values.screenProbeNumAdaptiveProbes, row.adaptiveProbes),
-    jitterWidth: namedOr(values.screenProbeFullResolutionJitterWidth, row.jitterWidth),
     occlusionSlices:
       values.screenProbeOcclusionSlices < 1
         ? row.occlusionSlices
@@ -1698,7 +1695,6 @@ export function resolveScreenProbes(
     downsampleFactor: reference
       ? REFERENCE_MODE_SIDES.downsample
       : clamp(knobs.downsampleFactor / (quality >= 6 ? 2 : 1), ...DOWNSAMPLE_RANGE),
-    jitterWidth: knobs.jitterWidth * (quality >= 4 ? 0.5 : 1),
     tracingResolution: reference ? REFERENCE_MODE_SIDES.tracing : tracingResolution,
     gatherResolution: reference ? REFERENCE_MODE_SIDES.gather : gatherResolution,
     spatialFilterPasses:

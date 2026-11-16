@@ -76,10 +76,6 @@ type GatherKnobs = {
   /** Rays along a side of the octahedron a probe traces. */
   tracingResolution: number
   irradianceFormat: IrradianceFormat
-  /** Whether a pixel reads one probe of its four (drawn by noise) rather than the four. */
-  stochasticInterpolation: boolean
-  /** How far, in tiles, the probes a pixel reads are jittered. */
-  jitterWidth: number
   /** Texels along the side of a world probe's radiance map (the radiance cache): the probe traces this side squared rays
    *  at most, half that side where nothing asks for more. */
   radianceProbeResolution: number
@@ -94,16 +90,13 @@ type GatherKnobs = {
 /** What a level holds. */
 export type LevelKnobs = OcclusionKnobs & GatherKnobs
 
-/** The levels' values: each casting level's tile, probes, rays, irradiance format, interpolation, jitter and
- *  occlusion search. */
+/** The levels' values: each casting level's tile, probes, rays, irradiance format and occlusion search. */
 export const SCREEN_PROBE_LEVEL_KNOBS: Readonly<Record<CastingLevel, LevelKnobs>> = {
   high: {
     downsampleFactor: 32,
     adaptiveProbes: 16,
     tracingResolution: 8,
     irradianceFormat: 'octahedral',
-    stochasticInterpolation: true,
-    jitterWidth: 1,
     occlusionDownsample: 2,
     occlusionPyramid: true,
     occlusionForegroundPower: 1.5,
@@ -119,8 +112,6 @@ export const SCREEN_PROBE_LEVEL_KNOBS: Readonly<Record<CastingLevel, LevelKnobs>
     adaptiveProbes: 8,
     tracingResolution: 8,
     irradianceFormat: 'sh3',
-    stochasticInterpolation: false,
-    jitterWidth: 1,
     occlusionDownsample: 1,
     occlusionPyramid: false,
     occlusionForegroundPower: 1,
@@ -136,8 +127,6 @@ export const SCREEN_PROBE_LEVEL_KNOBS: Readonly<Record<CastingLevel, LevelKnobs>
     adaptiveProbes: 4,
     tracingResolution: 16,
     irradianceFormat: 'sh3',
-    stochasticInterpolation: false,
-    jitterWidth: 0.5,
     occlusionDownsample: 1,
     occlusionPyramid: false,
     occlusionForegroundPower: 1,
@@ -191,9 +180,6 @@ export const SCREEN_PROBE_CONSTANTS = {
   /** The weight under which a probe of the last image is not read for the importance sampling's light, the
    *  same scale in the exponent. */
   importanceHistoryMinWeight: 0.1,
-  /** The scale of the plane test a pixel's jittered neighbour passes, in the exponent, and the weight it
-   *  must keep (the minimum an interpolation reads). */
-  jitterPlaneWeightScale: -1000000,
   /** The bilinear weight under which a texel of the last image is not read as history. */
   historyMinWeight: 0.01,
   /** Levels of refinement of the importance sampling past a probe's own resolution: the parallel path the

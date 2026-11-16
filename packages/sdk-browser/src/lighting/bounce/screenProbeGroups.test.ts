@@ -88,7 +88,6 @@ const own = () => ({
   youngMarks: {},
   shading: pair(),
   keptDepth: pair(),
-  short: pair(),
 })
 
 /** The resources of a view with the closures past the first described by `closures`. */
@@ -107,8 +106,6 @@ const closureResources = (closures: unknown) =>
     mips: { all: {}, levels: [{}] },
     ...own(),
     info: pair(),
-    // The probes' records of the mover's level, the view's, which every closure's temporal pass carries its history by.
-    levels: pair(),
     closures,
   }) as unknown as ScreenProbeResources
 
@@ -127,7 +124,6 @@ test('a group set is made again when an input comes back after another, never th
     history: pair(),
     shading: pair(),
     keptDepth: pair(),
-    short: pair(),
   }) as unknown as ScreenProbeResources
   const groupsOf = createScreenProbeGroups(device, kernels, resources, [])
   const a = inputsOf('a'),

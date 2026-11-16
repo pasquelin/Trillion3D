@@ -1,6 +1,6 @@
 // The classified integration's workgroup tile of the probes' coefficients (`spCoefficientTile`, `screen/probeTileWgsl.ts`), run in JavaScript by `shaderRun`
 // on the shipped program: the coefficients a pixel reads from it are the texture's own, bit for bit, read with no load of the texture
-// for a probe the tile holds, and the tile holds every probe a pixel of its workgroup reads at a jitter of a tile or less. (#1598)
+// for a probe the tile holds, and the tile holds every probe a pixel of its workgroup reads. (#1598)
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
@@ -35,14 +35,14 @@ function irradiance() {
   return texture
 }
 
-/** The tile and its reader over `texture`, the probes' tile `side` pixels, the jitter `width`, the octahedral irradiance where `octahedral`. */
-function tileRun(texture: ReturnType<typeof irradiance>, side = 16, width = 1, octahedral = false) {
+/** The tile and its reader over `texture`, the probes' tile `side` pixels, the octahedral irradiance where `octahedral`. */
+function tileRun(texture: ReturnType<typeof irradiance>, side = 16, octahedral = false) {
   return shaderRun<{
     spFillCoefficientTile: (first: number[], lane: number) => void
     spCoefficientAt: (atlas: number[], k: number) => number[]
     spCoefficientTileOriginOf: (first: number[]) => number[]
   }>(classified, ['spFillCoefficientTile', 'spCoefficientAt', 'spCoefficientTileOriginOf'], {
-    sp: { size: [1535, 1092, side, 0], spatial: [0, 0, width, 0] },
+    sp: { size: [1535, 1092, side, 0] },
     spFlag: () => octahedral,
     probeIrradiance: texture,
     spCoefficientTile: [],
@@ -60,7 +60,7 @@ test('a pixel reads its probes’ coefficients from the workgroup’s tile, the 
   const filled = texture.loads
   assert.equal(filled, PROBE_TILE_SIDE * PROBE_TILE_SIDE * 9, 'the tile’s texels, each loaded once')
   const origin = run.spCoefficientTileOriginOf([160, 96])
-  assert.deepEqual(origin, [8, 4], 'the probe a tile and a jitter before the first pixel’s')
+  assert.deepEqual(origin, [9, 5], 'the probe a tile before the first pixel’s')
   for (let y = origin[1]! - 1; y <= origin[1]! + PROBE_TILE_SIDE; y++)
     for (let x = origin[0]! - 1; x <= origin[0]! + PROBE_TILE_SIDE; x++)
       for (let k = 0; k < 9; k++) {
@@ -80,7 +80,7 @@ test('a pixel reads its probes’ coefficients from the workgroup’s tile, the 
 
 test('where the probes keep an octahedral irradiance the tile loads nothing, and every read goes to the texture', () => {
   const texture = irradiance()
-  const run = tileRun(texture, 16, 1, true)
+  const run = tileRun(texture, 16, true)
   for (let lane = 0; lane < LANES; lane++) run.spFillCoefficientTile([160, 96], lane)
   assert.equal(texture.loads, 0, 'no texel loaded')
   // A probe the tile would hold is read from the texture: the tile holds nothing.
@@ -88,35 +88,34 @@ test('where the probes keep an octahedral irradiance the tile loads nothing, and
   assert.equal(texture.loads, 2, 'the read and the comparison')
 })
 
-/** The probes along one axis a pixel at `p` reads (`spInterpolation`): its place less the tile's jitter `jitter`, plus its own `noise`, held
- *  to the image of `size` pixels; the probe of its tile, held to the last but one, and the next, held to the last. */
-function cornersOf(p: number, jitter: number, noise: number, side: number, size: number) {
+/** The probes along one axis a pixel at `p` reads (`spInterpolation`): its place less the tile's jitter `jitter`, held to the image of
+ *  `size` pixels; the probe of its tile, held to the last but one, and the next, held to the last. */
+function cornersOf(p: number, jitter: number, side: number, size: number) {
   const grid = Math.ceil(size / side)
-  const full = Math.floor(Math.min(Math.max(p - jitter + noise, 0), size - 1))
+  const full = Math.floor(Math.min(Math.max(p - jitter, 0), size - 1))
   const tile = Math.min(Math.floor(full / side), Math.max(grid, 2) - 2)
   return [tile, Math.min(tile + 1, grid - 1)]
 }
 
-test('the tile holds every probe a pixel of its workgroup reads at a jitter of a tile or less, at any reduction of the integration up to two', () => {
-  for (const [side, width, reduction] of [
-    [16, 1, 1],
-    [16, 1, 2],
-    [8, 0.5, 1],
-    [32, 1, 1],
-    [32, 1, 2],
+test('the tile holds every probe a pixel of its workgroup reads, at any jitter of its tile and any reduction of the integration up to two', () => {
+  for (const [side, reduction] of [
+    [16, 1],
+    [16, 2],
+    [8, 1],
+    [32, 1],
+    [32, 2],
   ] as const) {
-    const run = tileRun(irradiance(), side, width)
+    const run = tileRun(irradiance(), side)
     const span = INTEGRATE_TILE_SIDE * reduction
     for (let first = 0; first < 1535; first += span) {
       const origin = run.spCoefficientTileOriginOf([first, first])[0]!
       for (let p = first; p < Math.min(first + span, 1535); p++)
         for (const jitter of [0, side - 1])
-          for (const noise of [-side * width, side * width])
-            for (const corner of cornersOf(p, jitter, noise, side, 1535))
-              assert.ok(
-                corner >= origin && corner < origin + PROBE_TILE_SIDE,
-                `side ${side}, width ${width}, reduction ${reduction}: pixel ${p} reads probe ${corner}, the tile ${origin} to ${origin + PROBE_TILE_SIDE - 1}`,
-              )
+          for (const corner of cornersOf(p, jitter, side, 1535))
+            assert.ok(
+              corner >= origin && corner < origin + PROBE_TILE_SIDE,
+              `side ${side}, reduction ${reduction}: pixel ${p} reads probe ${corner}, the tile ${origin} to ${origin + PROBE_TILE_SIDE - 1}`,
+            )
     }
   }
 })
@@ -137,7 +136,6 @@ test('the classified integrations, the view’s and the overflow tiles’, read 
     )
     assert.match(code, / spFillCoefficientTile\(first\*SP_INTEGRATE_DOWNSAMPLE,/, where)
     assert.match(code, /\(\*sum\)\[k\]\+=spCoefficientAt\(atlas,k\)\*weight;/, where)
-    assert.match(code, /return luminance\(spCoefficientAt\(atlas,0u\)\);/, where)
     assertProgramAssembles(code, 'integrateSimple', where)
   }
   const every = integrateShader(1, 1, 0, [4, 2], true, false, 1, false)

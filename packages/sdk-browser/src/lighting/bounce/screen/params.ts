@@ -22,9 +22,11 @@ function putWords(
   const at = P.at
   const { values } = settings
   // The passes drawn at the view's frame index take it. A fixed index moves three families apart, each with a word of `frames`:
-  // the probes' gather state (the probes' screen trace, the short-range occlusion, the light's last blend: the fixed state frame index, over
+  // the probes' gather state (the probes' screen trace, the short-range occlusion, the words' dither: the fixed state frame index, over
   // which the stochastic lighting's wins), the probes' jitter (the fixed jitter index, else the stochastic lighting's, else the fixed state
-  // frame index: also the tile jitter and the ray directions' turn) and the stochastic lighting's (the history test, the occlusion texel).
+  // frame index: the ray directions' turn) and the stochastic lighting's (the history test, the occlusion texel). The tile's jitter is
+  // held, this image's and the last's (`mode.xy`): no history of the pixels' light averages the probes' placement, and a grid that stays
+  // where it stood shows a still view still, its probes' memory read where each stood.
   const view = image.frame
   const { screenProbeFixedJitterIndex: jitterIndex, screenProbeFixedStateFrameIndex: stateIndex } =
     values
@@ -37,7 +39,7 @@ function putWords(
     words,
     at.frames,
     lighting >= 0 ? lighting : stateIndex >= 0 ? stateIndex : view,
-    jitter,
+    0,
     lighting >= 0 ? lighting : view,
     values.screenProbeScreenTracesMinimumOccupancy,
   )
@@ -46,8 +48,8 @@ function putWords(
   putVec4(
     words,
     at.mode,
-    jitter % C.tileJitters,
-    (fixed >= 0 ? fixed : image.previousFrame) % C.tileJitters,
+    0,
+    0,
     screenProbeFlags(settings, image),
     jitter % values.screenProbeMaxRayDirections,
   )
@@ -78,7 +80,7 @@ function putWeights(staged: Float32Array, settings: ScreenProbeSettings) {
     at.spatial,
     v.screenProbeSpatialFilterPositionWeightScale,
     v.screenProbeSpatialFilterMaxHitAngle * DEG2RAD,
-    settings.jitterWidth,
+    0,
     v.screenProbeMaxTraceDistance,
   )
   putVec4(

@@ -136,7 +136,7 @@ test('the four cells round a pixel weigh by the triangle of their distance, the 
   assert.deepEqual(edge.slice(1), [0, 0, 0])
 })
 
-test('the pixel each cell stands for in the weights is the one the integration lit: both turn by the probes’ gather state frame, the stochastic lighting’s frame leaving it alone', () => {
+test('the pixel each cell stands for in the weights is the one the integration lit, at every image the same: no frame turns it', () => {
   const sp = { size: [64, 64, 16, 0], frames: [1, 0, 2, 0] }
   const { upJitter } = shaderRun<{ upJitter: (cell: number[]) => number[] }>(
     stochasticShader([4, 2]),
@@ -158,6 +158,14 @@ test('the pixel each cell stands for in the weights is the one the integration l
       upJitter(cell),
       spIntegratePixel(cell).map((pixel, axis) => pixel - cell[axis] * 2),
     )
+  // Another image, every frame index moved: the same pixels.
+  const later = { size: [64, 64, 16, 0], frames: [6, 5, 7, 0] }
+  const { upJitter: upLater } = shaderRun<{ upJitter: (cell: number[]) => number[] }>(
+    stochasticShader([4, 2]),
+    ['upJitter'],
+    { sp: later },
+  )
+  assert.deepEqual(upLater([2, 3]), upJitter([2, 3]))
 })
 
 test('the surface a cell weighs by is that of the pixel the integration lit, held in the image as it holds it: a cell of an odd image’s last row or column is never left without one', () => {
@@ -181,18 +189,17 @@ test('the surface a cell weighs by is that of the pixel the integration lit, hel
   assert.match(code, /const SP_INTEGRATE_DOWNSAMPLE:u32=2u;/)
 })
 
-test('the cell a pixel takes is picked by the prefix sums of the four weights and the noise, in the order of the cells, never one that weighs nothing, the last where none is reached', () => {
-  const { upOffset } = shaderRun<{ upOffset: (random: number, weights: number[]) => number[] }>(
+test('the cell a pixel takes is the one that weighs most, the first in the order of the cells where several do: no noise draws it', () => {
+  const { upOffset } = shaderRun<{ upOffset: (weights: number[]) => number[] }>(
     stochasticShader([4, 2]),
     ['upOffset'],
     {},
   )
-  assert.deepEqual(upOffset(0.4, [1, 0, 0, 1]), [0, 0])
-  assert.deepEqual(upOffset(0.6, [1, 0, 0, 1]), [1, 1], 'the cells that weigh nothing are skipped')
-  assert.deepEqual(upOffset(0.2, [0, 1, 1, 1]), [1, 0])
-  assert.deepEqual(upOffset(0.5, [0, 1, 1, 1]), [0, 1])
-  assert.deepEqual(upOffset(0.9, [0, 1, 1, 1]), [1, 1])
-  assert.deepEqual(upOffset(0.5, [0, 0, 0, 0]), [1, 1])
+  assert.deepEqual(upOffset([1, 0, 0, 1]), [0, 0])
+  assert.deepEqual(upOffset([0.2, 0.9, 0.1, 0.3]), [1, 0])
+  assert.deepEqual(upOffset([0, 0.1, 0.5, 0.4]), [0, 1])
+  assert.deepEqual(upOffset([0, 0.1, 0.2, 0.4]), [1, 1])
+  assert.deepEqual(upOffset([0, 0, 0, 0]), [0, 0], 'none weighs: the first')
 })
 
 test('the ring of the cache round the cells inside is filled by twenty threads, each cell once: the first row, the two end cells of each row between, the last row', () => {
