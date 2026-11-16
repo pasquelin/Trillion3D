@@ -5,7 +5,8 @@
 // holds is refused on that reading, never tried again on it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStage, play, type Load } from './paceGrid.fixture.ts'
+import { play } from './paceGrid.fixture.ts'
+import { createStage, type Load } from './paceGridStage.fixture.ts'
 import { display, type Shot } from './paceGridQueue.fixture.ts'
 
 /** The script before each frame's submit, ms: the measured charts'. */

@@ -3,7 +3,8 @@
 // one spike of 40 or 100 ms, a step of +30 % or a drift of ±20 %, played through the loop
 // (`paceGrid.fixture.ts`) and held to the rule (`paceGridRule.fixture.ts`), one table a family of
 // rules (`paceGridTable.fixture.ts`).
-import { createStage, play, type Load } from './paceGrid.fixture.ts'
+import { play } from './paceGrid.fixture.ts'
+import { createStage, type Load } from './paceGridStage.fixture.ts'
 import { holdingSchedules, unpaced, type Holding } from './paceGridOracle.fixture.ts'
 import { display, PRESENT_MS } from './paceGridQueue.fixture.ts'
 import {
