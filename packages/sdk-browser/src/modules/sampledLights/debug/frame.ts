@@ -17,6 +17,7 @@ import {
   drawScreenPass,
   screenPassGroup,
   screenPassPipeline,
+  screenPassReady,
 } from '../../../diagnostic/see/screenPass.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../../../diagnostic/see/debugLines.ts'
@@ -221,7 +222,7 @@ function drawVisualize(
     tiles: [],
   })
   const debugPixels = debugPixelsOf(rt)
-  const pipeline = visualize.pipeline.get()
+  const pipeline = screenPassReady(visualize.pipeline)
   if (!pipeline || !debugPixels) return
   const layout = overviewLayout(view)
   const single = !isOverview(view)

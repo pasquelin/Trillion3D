@@ -9,6 +9,7 @@ import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import {
   screenPassGroup,
   screenPassPipeline,
+  screenPassReady,
   drawScreenPass,
 } from '../../../../diagnostic/see/screenPass.ts'
 import { TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
@@ -343,7 +344,7 @@ function drawHeatmap(
   }))
   if (!scene) return
   const heat = (state.heat ??= heatmapPass(device))
-  const pipeline = heat.pipeline.get()
+  const pipeline = screenPassReady(heat.pipeline)
   if (!pipeline) return
   device.queue.writeBuffer(
     heat.block,

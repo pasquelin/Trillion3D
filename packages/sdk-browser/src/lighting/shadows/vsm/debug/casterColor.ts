@@ -8,8 +8,8 @@ import {
   drawScreenPass,
   screenPassGroup,
   screenPassPipeline,
+  screenPassReady,
 } from '../../../../diagnostic/see/screenPass.ts'
-import { chainReady } from '../../../deferred/fullscreen.ts'
 import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import { ROOT_WORDS_WGSL } from '../../casters/rootWordsWgsl.ts'
 import {
@@ -100,7 +100,8 @@ export function encodeShadowCasterColor(
   let pipeline = pipelines.get(device)
   if (!pipeline)
     pipelines.set(device, (pipeline = screenPassPipeline(device, PASS, CODE, 'fsCasterColor')))
-  if (!chainReady(pipeline)) return
+  const made = screenPassReady(pipeline)
+  if (!made) return
   let block = params.get(device)
   if (!block)
     params.set(
@@ -112,7 +113,6 @@ export function encodeShadowCasterColor(
       })),
     )
   device.queue.writeBuffer(block, 0, new Float32Array([...gpu.displaySize, 0, 0]))
-  const made = pipeline.get()!
   drawScreenPass(encoder, PASS, made, gpu.displayView, [
     screenPassGroup(device, made, [
       { buffer: block },
