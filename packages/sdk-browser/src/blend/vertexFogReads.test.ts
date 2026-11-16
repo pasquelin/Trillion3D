@@ -60,7 +60,7 @@ test('a layer is lit by its material’s mode alone, whatever its blending mode:
   for (const text of [plain, volume]) {
     assert.match(
       text,
-      /if\(BLEND_LIGHTING==L_FORWARD&&\(litFromCodeOf\(flags\)==TL_FORWARD\|\|modelFlag\(flags\)==6u\)\)\{return blendLights\(/,
+      /if\(BLEND_LIGHTING==L_FORWARD&&\(litFromCodeOf\(flags\)==LIT_LIGHTS\|\|modelFlag\(flags\)==6u\)\)\{return blendLights\(/,
     )
     assert.match(text, /blendLightsSet\(in,front,g,s,V\);/)
     assert.match(text, /return vec3f\(0\.0\);\n\}/)

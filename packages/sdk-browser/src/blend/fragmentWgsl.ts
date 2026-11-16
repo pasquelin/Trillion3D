@@ -116,7 +116,7 @@ const volumeLightCall = (selfShadow: boolean) =>
 
 /** Whether a layer of flags `flags` walks the declared lights, the forward branch of `blendLightsOf`: its pipeline's lighting is forward, and
  *  its material's mode too, or it is a shadow catcher. The views of the lit image read the same test (`blendViewLight`). */
-const WALKS_LIGHTS = `${BLEND_LIGHTING}==L_FORWARD&&(litFromCodeOf(flags)==TL_FORWARD||modelFlag(flags)==${MODEL_FLAG.shadow}u)`
+const WALKS_LIGHTS = `${BLEND_LIGHTING}==L_FORWARD&&(litFromCodeOf(flags)==LIT_LIGHTS||modelFlag(flags)==${MODEL_FLAG.shadow}u)`
 
 /** The light of a layer by how its material is lit (`blendLightsOf`): the mode alone says it, whatever the layer's blend mode, and the
  *  plan puts each layer in the pipeline of its lighting (`BLEND_LIGHTINGS`, `blendLightingOf`), so the pipeline's constant `BLEND_LIGHTING`
@@ -190,7 +190,7 @@ fn blendViewLight(in:VSOut,front:bool,g:BlendGrads,surface:BlendSurface,V:vec3f,
  }
  let shows=code==${LIT_VIEW.reflections}u||code==${LIT_VIEW.lighting}u||code==${LIT_VIEW.indirectDiffuse}u;
  if(!shows||modelFlag(flags)==${MODEL_FLAG.shadow}u){discard;return vec4f(0.0);}
- translucentGiSingle=litFromCodeOf(flags)==TL_NON_DIRECTIONAL;
+ translucentGiSingle=litFromCodeOf(flags)==LIT_VOLUME_AMBIENT;
  var lights=vec3f(0.0);
  if(code==${LIT_VIEW.lighting}u){lights=blendLightsOf(in,front,g,s,V,flags);}
  else{blendLightsSet(in,front,g,s,V);}
@@ -250,7 +250,7 @@ const blendFragmentBodyText = (
    if(surfaceModel==${MODEL_FLAG.shadow}u){alpha=catcherAlpha(alpha,lights);}
    else{
     // The bounce, one fetch of the translucency global illumination volume, and the reflection (\`forwardIndirect\`); only the non-directional mode takes the volume's constant band.
-    translucentGiSingle=litFromCodeOf(flags)==TL_NON_DIRECTIONAL;
+    translucentGiSingle=litFromCodeOf(flags)==LIT_VOLUME_AMBIENT;
     let indirect=forwardIndirect(rgb,m,indirectF0(rgb,m),clamped,s.N,V,in.view,in.position,s.ao,!blendUnreflecting(flags));
     rgb=litSurface(lights,indirect[0],environmentLighting(rgb,m,s.N,s.ao),indirect[1],s.emissive,s.N,in.view,s.ao);
    }
