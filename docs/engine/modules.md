@@ -1572,8 +1572,10 @@ settings (`lighting/reflections/settings.ts`): off, the settings resolve as `ref
 'off'` whatever it says — no ray traced, the surfaces reading the probes' field, the front layer
 traced by none —, and the same reading answers the row's `wanted` — with the view's facts: an image
 wants the code where the active view holds its reflection, is lit (a raw view traces nothing) and
-the settings trace the reflections or the see-through surfaces (`reflectionsWanted`, `wanted.ts`),
-which the kernels' ask reads too —, the reading of the code the
+the settings trace the reflections or the see-through surfaces (`reflectionsWanted`, `wanted.ts`);
+the kernels' ask reads the same facts but the reflections' own setting alone
+(`reflectionKernelsWanted`): the see-through surfaces traced alone bind none of the trace's kernels —,
+the reading of the code the
 renderer calls (`reflectionsCode`, none while the module is off), the code's ask of the kernels and
 the debug view of the reflection rays. The view stays staged whatever the module says: the screen
 probes and the translucency's light read it, and its staging, its lit image and the probes' needs
