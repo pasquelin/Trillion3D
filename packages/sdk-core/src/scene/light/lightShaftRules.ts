@@ -86,15 +86,28 @@ export const resolveLightShaftLight = (fields: Readonly<Record<string, unknown>>
     ),
   )
 
-/** The direction the shafts come from: the override when it is not nil, else `direction`, the
- *  light's own (from the light toward the scene, as it shines), unit or not. */
+/** The direction the shafts come from, written into `out`: the override, made unit, when it is not
+ *  nil, else `direction`, the light's own (from the light toward the scene, as it shines), unit or
+ *  not. Allocation-free. */
 export function lightShaftDirection(
   light: LightShaftLight,
-  direction: readonly [number, number, number],
+  direction: ArrayLike<number>,
+  out: [number, number, number],
 ) {
-  const [x, y, z] = light.shaftOverrideDirection
+  const override = light.shaftOverrideDirection
+  const x = override[0],
+    y = override[1],
+    z = override[2]
   const squared = x * x + y * y + z * z
-  if (!(squared > 0)) return direction
+  if (!(squared > 0)) {
+    out[0] = direction[0]
+    out[1] = direction[1]
+    out[2] = direction[2]
+    return out
+  }
   const length = Math.sqrt(squared)
-  return [x / length, y / length, z / length] as const
+  out[0] = x / length
+  out[1] = y / length
+  out[2] = z / length
+  return out
 }

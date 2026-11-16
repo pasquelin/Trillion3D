@@ -60,10 +60,13 @@ export const lightShaftPrograms = oncePerDevice((device: GPUDevice) => {
     passes,
     temporal,
     sampler: postSamplers(device).clamped,
-    /** Whether the programs `names` are compiled, asked of the device where they are not. */
-    ready: (names: readonly (LightShaftPass | 'temporal')[]) =>
-      names.every((name) => (name === 'temporal' ? temporal : passes[name]).pipeline.ask().ready),
+    /** Whether the program `name` is compiled, asked of the device where it is not. */
+    ready: (name: LightShaftProgramName) =>
+      (name === 'temporal' ? temporal : passes[name]).pipeline.ask().ready,
   }
 })
+
+/** A program of the shafts: a pass's, or the temporal filter's. */
+export type LightShaftProgramName = LightShaftPass | 'temporal'
 
 export type LightShaftPrograms = ReturnType<typeof lightShaftPrograms>
