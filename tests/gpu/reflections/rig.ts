@@ -14,7 +14,10 @@ import {
 import { reflectionGroup } from '../../../packages/sdk-browser/src/lighting/rays/view/group.ts'
 import { createHitCards } from '../../../packages/sdk-browser/src/lighting/reflections/hitCards.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import { createReflectionPipelines } from '../../../packages/sdk-browser/src/modules/reflections/reflectionStages.ts'
+import {
+  createReflectionPipelines,
+  encodeReflectionTrace,
+} from '../../../packages/sdk-browser/src/modules/reflections/kit.fixture.ts'
 import {
   adoptLitImage,
   holdLitImage,
@@ -25,7 +28,6 @@ import {
   HDR_FORMAT,
   hdrTargetDescriptor,
 } from '../../../packages/sdk-browser/src/scene/targetFormats.ts'
-import { encodeReflectionTrace } from '../../../packages/sdk-browser/src/modules/reflections/trace/traceEncode.ts'
 import { usedAxis } from '../../../packages/sdk-browser/src/lighting/reflections/grids.ts'
 import { lightProfileStandIn } from '../../../packages/sdk-browser/src/lighting/lightProfile/profileStandIn.ts'
 import { noLayerMotion } from '../../../packages/sdk-browser/src/blend/layerMotionHeld.ts'

@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { fogLights } from '../../../modules/reflections/sceneTrace.fixture.ts'
+import { fogLights } from '../../../modules/reflections/kit.fixture.ts'
 import type { Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
 import { traceSceneEntries, traceSceneShader } from './traceSceneWgsl.ts'
 

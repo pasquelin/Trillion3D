@@ -236,6 +236,15 @@ export const families = {
     'planar reflections',
     () => import('../../modules/planarReflections/planarReflectionsCode.ts'),
   ),
+  /** The traced reflections' trace — its kernels, encode, groups and stages, the hit lighting's own
+   *  passes, the radiance cache's stage, the see-through surfaces drawn by rays —
+   *  (`../../modules/reflections/reflectionsCode.ts`), behind their row of the renderer's pass slots
+   *  (`../../frame/slots/table.ts`), fetched by the first image of every session, whose first image
+   *  waits for the trace's kernels as when its preparation made them. */
+  reflections: family(
+    'traced reflections',
+    () => import('../../modules/reflections/reflectionsCode.ts'),
+  ),
   /** The hair strands' passes — their visibility, lighting, composition, shadow over the surfaces
    *  and debug views — (`../../modules/hair/hairCode.ts`), behind their row of the renderer's pass
    *  slots (`../../frame/slots/table.ts`), fetched by the first image of a session whose cache

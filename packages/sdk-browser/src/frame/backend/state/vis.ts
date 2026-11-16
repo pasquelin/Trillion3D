@@ -10,7 +10,7 @@ import type {
 import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import { SHADE_UNIFORM_WORDS } from '../../../visibility/shader/request.ts'
 import type { GpuHiz } from '../../../visibility/hiz/gpu/types.ts'
-import type { ReflectionPipelines } from '../../../modules/reflections/reflectionStages.ts'
+import type { ReflectionPipelines } from '../../../modules/reflections/engine.ts'
 import type { GpuRaster } from '../../../visibility/raster/raster.ts'
 import { MAX_DRAW_SLOTS } from '../../../visibility/bins/contract.ts'
 import type { BinStages, GpuBins } from '../../../visibility/bins/bins.ts'
@@ -120,7 +120,8 @@ export interface WebgpuVisState {
   /** The keys of the graph classes the path tracer shades its hits with and the resolve may not hold (a blended surface's graph): kept from release while the tracer places them. */
   pathTracedClasses: readonly number[]
   gpuHiz: GpuHiz | undefined
-  /** The reflection's kernels (`../../../lighting/reflections/gpu.ts`), made with the Hi-Z. */
+  /** The reflection's trace kernels, asked by the traced reflections' code once it arrived
+   *  (`askReflectionKernels`, `../../../modules/reflections/reflectionStages.ts`): none before. */
   reflectionPipelines: ReflectionPipelines | undefined
   /** The visibility buffer both rasters write and the software raster
    *  (`../../../visibility/raster/raster.ts`). */

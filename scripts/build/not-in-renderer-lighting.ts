@@ -5,7 +5,7 @@ import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules that light the image behind the renderer's pass slots — the ambient
  *  occlusion, the sampled lighting, the fog, the translucency lighting volume, the reflection
- *  captures, the automatic exposure —, each with its folders and the files of it the renderer holds
+ *  captures, the traced reflections, the automatic exposure —, each with its folders and the files of it the renderer holds
  *  all the same (`NotInCore`). */
 export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
   {
@@ -115,6 +115,22 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
       'sdk-browser/src/modules/reflectionCaptures/engine.js',
       'sdk-browser/src/modules/reflectionCaptures/capturesLent.js',
     ],
+  },
+  {
+    // The traced reflections' trace, fetched with its family (`modules/reflections/reflectionsCode.ts`)
+    // by the first image of a session: the trace's kernels and their following of the surface
+    // cache's light format, its encode, groups and stages, the scene stage's hardware twin, the
+    // meshes' fields stage, the hit lighting's own passes, the radiance cache's stage, the
+    // accumulation and the last filter, and the see-through surfaces drawn by rays. What the
+    // lighting, the screen probes, the forward programs and the debug views read of a view's
+    // reflection whatever the trace does is no part of it (`lighting/reflections/`: the view, its
+    // target, lit image, front layer, grids and the trace's state, the march's, sample's, reach's
+    // and resolve's texts).
+    name: 'the traced reflections',
+    under: ['sdk-browser/src/modules/reflections/'],
+    // Their row of the pass slots and the reading of their code once its family arrived, which the
+    // renderer calls where it called it before (`engine.js`): no pass.
+    held: ['sdk-browser/src/modules/reflections/engine.js'],
   },
   {
     // The automatic exposure's measure, fetched with its family
