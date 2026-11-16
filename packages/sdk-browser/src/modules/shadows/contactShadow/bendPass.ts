@@ -1,7 +1,12 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../../sdk-core/src/page/format.ts'
 import type { ContactShadowView } from '../../../../../sdk-core/src/scene/light/contactShadowView.ts'
-import { autoKernel } from '../../../gpu/core/computeStages.ts'
+import {
+  computeStorageTextureEntry,
+  computeTextureEntry,
+  computeUniformEntry,
+} from '../../../gpu/core/computeBindings.ts'
+import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { uniformStride } from '../../../session/memory/pools.ts'
@@ -11,6 +16,7 @@ import {
   bendDispatchList,
   type BendDispatchList,
 } from '../../../lighting/contactShadow/bendDispatches.ts'
+import { BEND_OUTPUT_FORMAT } from '../../../lighting/contactShadow/bendTarget.ts'
 import { BEND_BINDING, BEND_ENTRY, BEND_PARAMS, BEND_WGSL } from './bendWgsl.ts'
 
 /** The intensity modes (`contactShadowIntensityMode`), the kernels' pipeline constant: by the surface the ray hit, by the pixel's depth,
@@ -18,26 +24,51 @@ import { BEND_BINDING, BEND_ENTRY, BEND_PARAMS, BEND_WGSL } from './bendWgsl.ts'
 export type BendIntensityMode = 0 | 1 | 2
 
 const LABEL = 'Trillion3D contact shadow (screen-space march)'
-/** One kernel a mode, once a device, compiled off the frame. */
-const KERNELS = [0, 1, 2].map((mode) =>
-  autoKernel(`${LABEL} mode ${mode}`, BEND_WGSL, BEND_ENTRY, { INTENSITY_MODE: mode }),
-)
+
+/** The kernels of a device: one layout, the dispatch's parameters read at a dynamic offset, and a
+ *  kernel a mode on it, compiled off the frame — a group over one output serves every mode and
+ *  every dispatch. */
+const kernelsOf = oncePerDevice((device: GPUDevice) => {
+  const layout = device.createBindGroupLayout({
+    label: LABEL,
+    entries: [
+      computeUniformEntry(BEND_BINDING.params, {
+        hasDynamicOffset: true,
+        minBindingSize: BEND_PARAMS.words * 4,
+      }),
+      computeTextureEntry(BEND_BINDING.depth, 'depth'),
+      computeTextureEntry(BEND_BINDING.flags, 'uint', '2d-array'),
+      computeStorageTextureEntry(BEND_BINDING.output, BEND_OUTPUT_FORMAT),
+    ],
+  })
+  const pipelineLayout = device.createPipelineLayout({ label: LABEL, bindGroupLayouts: [layout] })
+  const module = device.createShaderModule({ label: LABEL, code: BEND_WGSL })
+  const stages = [0, 1, 2].map((mode) =>
+    preparedComputeStage(
+      device,
+      pipelineLayout,
+      module,
+      BEND_ENTRY,
+      { INTENSITY_MODE: mode },
+      `${LABEL} mode ${mode}`,
+    ),
+  )
+  return { layout, stages }
+})
 
 /** The kernels of the three modes as the stages a frame waits for before it runs the screen-space march: one list a device, made once. */
-export const bendStages = oncePerDevice((device: GPUDevice) =>
-  KERNELS.map((kernel) => kernel(device)),
-)
+export const bendStages = (device: GPUDevice) => kernelsOf(device).stages
 
-/** The group a slot of the parameters is bound through for one output, kept while the kernel and the textures it reads stay. */
-interface SlotGroup {
-  kernel: GPUComputePipeline
+/** The group over one output, kept while the textures it reads and the parameters' buffer stay. */
+interface OutputGroup {
   depth: GPUTextureView
   flags: GPUTextureView
+  params: GPUBuffer
   group: GPUBindGroup
 }
 
-/** The groups of each output view by slot: they go with the view (a session's target let go), never held by the device past it. */
-const outputGroups = new WeakMap<GPUTextureView, (SlotGroup | undefined)[]>()
+/** The group of each output view: it goes with the view (a session's target let go), never held by the device past it. */
+const outputGroups = new WeakMap<GPUTextureView, OutputGroup>()
 
 /** What a device holds for the march: the parameters of its dispatches, a slot each. */
 interface BendState {
@@ -69,36 +100,30 @@ const stateOf = oncePerDevice((device: GPUDevice): BendState => {
   }
 })
 
-/** The group of slot `slot` over `inputs`' textures for `kernel`: the held one where it names them, else made again (the
- *  kernel's layout asked then: each ask of an automatic layout answers a new object). */
-function slotGroup(
-  device: GPUDevice,
-  state: BendState,
-  kernel: GPUComputePipeline,
-  slot: number,
-  inputs: BendInputs,
-) {
-  let groups = outputGroups.get(inputs.output)
-  if (!groups) outputGroups.set(inputs.output, (groups = []))
-  const held = groups[slot]
-  if (held?.kernel === kernel && held.depth === inputs.depth && held.flags === inputs.flags)
+/** The group over `inputs`' textures and `params`: the held one where it names them, else made again. */
+function outputGroup(device: GPUDevice, params: GPUBuffer, inputs: BendInputs) {
+  const held = outputGroups.get(inputs.output)
+  if (held?.depth === inputs.depth && held.flags === inputs.flags && held.params === params)
     return held.group
   const group = device.createBindGroup({
     label: LABEL,
-    layout: kernel.getBindGroupLayout(0),
+    layout: kernelsOf(device).layout,
     entries: [
       {
         binding: BEND_BINDING.params,
-        resource: { buffer: state.params, offset: slot * state.stride, size: BEND_PARAMS.words * 4 },
+        resource: { buffer: params, offset: 0, size: BEND_PARAMS.words * 4 },
       },
       { binding: BEND_BINDING.depth, resource: inputs.depth },
       { binding: BEND_BINDING.flags, resource: inputs.flags },
       { binding: BEND_BINDING.output, resource: inputs.output },
     ],
   })
-  groups[slot] = { kernel, depth: inputs.depth, flags: inputs.flags, group }
+  outputGroups.set(inputs.output, { depth: inputs.depth, flags: inputs.flags, params, group })
   return group
 }
+
+/** The dynamic offset a dispatch binds its parameters at, written in place. */
+const OFFSET = [0]
 
 const PASS: GPUComputePassDescriptor = { label: LABEL }
 
@@ -185,7 +210,7 @@ export function encodeBendContactShadow(
   encoder: GPUCommandEncoder,
   inputs: BendInputs,
 ) {
-  const kernel = KERNELS[clamp(Math.trunc(inputs.settings.mode) || 0, 0, 2)](device).get()
+  const kernel = bendStages(device)[clamp(Math.trunc(inputs.settings.mode) || 0, 0, 2)].get()
   if (!kernel) return false
   const state = stateOf(device)
   const list = bendDispatchList(inputs.projection, inputs.size, inputs.min, inputs.max)
@@ -199,9 +224,11 @@ export function encodeBendContactShadow(
   device.queue.writeBuffer(state.params, first * stride, state.floats, 0, (used * stride) / 4)
   const pass = encoder.beginComputePass(PASS)
   pass.setPipeline(kernel)
+  const group = outputGroup(device, state.params, inputs)
   for (let k = 0; k < used; k++) {
     const { groups } = list.dispatches[k]!
-    pass.setBindGroup(0, slotGroup(device, state, kernel, first + k, inputs))
+    OFFSET[0] = (first + k) * stride
+    pass.setBindGroup(0, group, OFFSET)
     pass.dispatchWorkgroups(groups[0], groups[1], groups[2])
   }
   pass.end()
