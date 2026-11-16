@@ -32,7 +32,7 @@ import {
   TRACED_MASK_FLAGS,
   TRACED_MASK_SET_SHIFT,
   TRACED_MATERIAL_AT,
-} from '../../reflections/translucency/materialWords.ts'
+} from './materialWords.ts'
 import { CORNER_WORD } from './sceneHitCornersWgsl.ts'
 import { SCENE_COPY_WGSL } from './sceneCopyWgsl.ts'
 import { NO_SCENE_MASKS, sceneMaskKey, type SceneMaskPrograms } from './sceneMaskPrograms.ts'

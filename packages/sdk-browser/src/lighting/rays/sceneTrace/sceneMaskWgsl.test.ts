@@ -18,7 +18,7 @@ import {
   writeTracedMaterial,
   TRACED_MATERIAL_AT as A,
   TRACED_MATERIAL_WORDS,
-} from '../../reflections/translucency/materialWords.ts'
+} from './materialWords.ts'
 
 const surface = {
   baseColor: [1, 1, 1],

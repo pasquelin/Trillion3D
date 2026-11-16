@@ -21,7 +21,7 @@ import {
   tracedMaterialsOf,
   type TracedMask,
   type TracedSurface,
-} from '../../reflections/translucency/materialWords.ts'
+} from './materialWords.ts'
 import { createCullGroups, encodeSceneCull } from './sceneCullPass.ts'
 import type { MaskHold } from './sceneMaskHold.ts'
 import { sceneMaskNone } from './sceneMaskNone.ts'
