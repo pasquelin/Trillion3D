@@ -17,13 +17,6 @@ import {
 } from '../../rays/meshTrace/stageLayout.ts'
 import type { MeshDistanceFieldTraceSettings } from '../../../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
 import type { ReflectionSettings } from '../../../../../sdk-core/src/contracts/reflectionOptions.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
-import {
-  clipmapExtent,
-  clipmapResolution,
-  numClipmaps,
-} from '../../../../../sdk-core/src/lighting/globalDistanceField.ts'
-import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import { reflectionLayout } from '../../rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace.ts'
 import type { TraceLayouts } from './traceGroups.ts'
@@ -138,27 +131,6 @@ export function reflectionMeshesOf(
       (kernel = reflectionMeshKernel(device, stages.layouts, stages.light)),
     )
   return meshStageOf(rt, device, encoder, state, kernel, trace, viewProjection, rays)
-}
-
-/**
- * The band over a surface in which the global field `field` holds the surface and what stands on it as one, into `band`
- * (`ReflectionView.fieldVoxel`, `fieldSlope`; `reflectionFieldBand`, `meshesWgsl.ts`): the half voxel of the finest clipmap, metres, and the
- * half voxel of the clipmap that holds a point at most per metre of its distance from the eye — a point past a clipmap's half side lies in the
- * next, whose half side reaches `exponent` times as far, its half voxel `1 / resolution` of it. None where the field has no clipmap, or where
- * the scene stage does not march it (`marched` false: the scene's triangles answer, exactly, or nothing does).
- */
-export function fieldBandOf(
-  field: GlobalDistanceFieldSettings | undefined,
-  marched: boolean,
-  band: [number, number],
-) {
-  band[0] = 0
-  band[1] = 0
-  if (!field || !marched || numClipmaps(field) === 0) return band
-  const resolution = clipmapResolution(field)
-  band[0] = clipmapExtent(field, 0) / resolution / CM
-  band[1] = field.globalDistanceFieldClipmapExponent / resolution
-  return band
 }
 
 /** The groups of the lists of the rays traced (written by the first compaction, read by the trace) over a buffer, kept for the buffer. */

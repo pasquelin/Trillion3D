@@ -1,17 +1,11 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { isPending, isReady, REFLECTION_HIT_GROUP } from '../rays/sceneTrace/sceneMaskHold.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { mirrorRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'
 import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { ReflectionTrace } from './traceState.ts'
-import { wants } from './wanted.ts'
+import { reflectionSceneRays } from './frame.ts'
 import { hardwareKernelKey, hardwareReflectionMaker } from './reflectionPipelines.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
-
-/** The scene trace the lighting made for this image's reflections where they cast their rays through the scene's triangles: none where the settings or the view say otherwise, or the scene has no acceleration structures. */
-export function reflectionSceneRays(rt: WebgpuPagesRuntime, settings: ReflectionSettings) {
-  return wants(rt, settings) ? mirrorRaysOf(rt.surfaceCache?.lighting, rt.run.frame) : undefined
-}
 
 /** The scene trace of this image and the compiled scene stage that casts the reflections' rays through it, none where the image's rays are
  *  marched through the field instead: the settings or the view say so, the lighting made no scene trace for them (the scene has no acceleration
