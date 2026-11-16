@@ -116,7 +116,7 @@ const ROW = {
 }
 
 /** What the table holds between two images: no reading. */
-const NO_READING = new Float32Array(0)
+const NO_READING: Float32Array = new Float32Array(0)
 
 /** The table being written: the text it goes to, the pixel's reading and the line it is at — one
  *  record, written in place by each image that shows it. */
