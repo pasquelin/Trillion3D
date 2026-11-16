@@ -108,16 +108,28 @@ test('a session whose scene holds no fog never loads the fog’s code', async ()
 })
 
 test('a quiet view is drawn again for the sun’s light function of the fog by its code alone', async () => {
-  // A view that holds nothing of the fog: the function's state is the code's, which a view holds
-  // none of while the code is absent, and the row's term answers none.
+  // A code whose function always waits: while it is absent the row's term answers none, whatever
+  // the code would say; once it arrived, the code's answer.
+  const waiting = { encode() {}, drawsAgain: () => true }
+  const served = servedFamily('fog', () => Promise.resolve({ passSlot: waiting }))
   const rt = { gpu: {} } as unknown as WebgpuPagesRuntime
-  assert.equal(slotDrawsAgain(rt, 'fogSunLightFunction'), false, 'the code absent: no run held')
-  const served = servedFamily('fog', loadFogCode)
-  served.open()
   try {
+    assert.equal(served.demand.held(), undefined, 'the code absent')
+    assert.equal(slotDrawsAgain(rt, 'fogSunLightFunction'), false, 'the code absent: no run held')
+    served.open()
+    await served.demand.load()
+    assert.equal(slotDrawsAgain(rt, 'fogSunLightFunction'), true, 'the code’s answer once arrived')
+  } finally {
+    served.restore()
+  }
+})
+
+test('the fog’s code answers the term by the sun’s light function’s wait', async () => {
+  const served = servedFamily('fog', loadFogCode)
+  try {
+    served.open()
     const { passSlot } = await served.demand.load()
     assert.equal(passSlot.drawsAgain, sunFogWaiting, 'the term answered by the function’s wait')
-    assert.equal(slotDrawsAgain(rt, 'fogSunLightFunction'), false, 'no function drawn: none held')
   } finally {
     served.restore()
   }
