@@ -628,7 +628,8 @@ export function ensureStandIns(held: State, device: GPUDevice, beerFormat: GPUTe
 
 /** The world's seconds the playing volumes advance at an image of `clocks`, the world's time its own
  *  (`GraphClocks.time`, never the real one): since the last image that placed one (`lastClock`, set
- *  to it where this one `places` one), none at the first, never back. */
+ *  to it where this one `places` one), none at the first, never back. A paused
+ *  world's volume stands, a dilated one plays slower, and a sleep of the page leaps nothing. */
 export function playbackSeconds(
   scene: { lastClock: number },
   clocks: { time: number },
