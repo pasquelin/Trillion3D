@@ -20,6 +20,9 @@ import type { ResolvedFogVolume } from '../../../../sdk-core/src/scene/volume/co
 /** The program's place and the values' first texel of an object's graph (`createGraphValues`). */
 type GraphWords = (object: ResolvedFogVolume) => readonly [number, number]
 
+/** The graph word of an object written with none. */
+const NO_GRAPH = [0, 0] as const
+
 /** The shapes' codes in a record's `boundsMin.w`. */
 const VOXEL_SHAPE = { sphere: 0, box: 1 } as const
 
@@ -141,8 +144,8 @@ function writeObject(
   put(out, base + at.sphere, centre[0], centre[1], centre[2], radius)
   put(out, base + at.albedo, albedo[0], albedo[1], albedo[2], extinction)
   put(out, base + at.emissive, emissive[0], emissive[1], emissive[2])
-  const [program, texel] = graphOf?.(object) ?? [0, 0]
-  put(wordsOf(out), base + at.graph, program, texel)
+  const graph = graphOf?.(object) ?? NO_GRAPH
+  put(wordsOf(out), base + at.graph, graph[0], graph[1])
   return true
 }
 

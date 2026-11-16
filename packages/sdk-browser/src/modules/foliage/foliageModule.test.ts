@@ -15,10 +15,8 @@ import { families } from '../../session/host/families.ts'
 import { createWorldSettings } from '../../session/world/settings.ts'
 import { registerWorld } from '../../session/world/session.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
-import { worldSceneMethods } from '../../session/world/sceneMethods.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import type { WorldParts } from '../../session/world/worldParts.ts'
-import type { Guides } from '../guides/engine.ts'
 import { keptCopies } from '../../session/world/models/copyData.ts'
 import { placedCopies } from '../../session/world/models/modelCopies.fixture.ts'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
@@ -26,7 +24,7 @@ import { createFoliageLife } from './life/engine.ts'
 import { refuseModuleOff } from '../../session/world/liveModuleState.ts'
 import { heldSurface, modelSurface } from './modelSurface.ts'
 import { copiesOf } from './surfaceCopies.fixture.ts'
-import { served } from './surface.fixture.ts'
+import { queriesOver, served } from './surface.fixture.ts'
 
 await families.modelCopies.load()
 
@@ -129,28 +127,6 @@ test('the stop lets go of the surfaces its models hold, read again once it runs'
   await copies.surface()
   assert.ok(heldSurface(copies), 'read again')
 })
-
-/** The world's queries at once over `modules`, as the world makes them (`worldMethods`): whether the
- *  foliage runs is the modules' own word (`WorldModules.runs`). */
-function queriesOver(modules: ReturnType<typeof createWorldModules>) {
-  const runtime = {
-    moveNamed: () => {},
-    explorer: null,
-    models: new Set<LoadedModel>(),
-    opened: async () => false,
-    leftBehind: () => undefined,
-  }
-  return worldSceneMethods(
-    () => ({}) as never,
-    {} as HTMLCanvasElement,
-    () => null,
-    runtime,
-    () => undefined,
-    {} as Guides,
-    modules.page,
-    () => modules.runs('foliage'),
-  )
-}
 
 test('the world’s queries at once are refused while its foliage is off', (t) => {
   const world = foliageWorld(t, {})

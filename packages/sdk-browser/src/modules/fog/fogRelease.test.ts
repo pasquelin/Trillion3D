@@ -6,25 +6,18 @@
 // step of the pass slots'.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { draw, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { passSlotEngine } from '../../frame/slots/run.ts'
 import { destroyAllRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
 import { loadFogCode } from './kit.fixture.ts'
-import { fogSession } from './fogSession.fixture.ts'
+import { drawnUntil, fogSession } from './fogSession.fixture.ts'
 import { disposeLocalFog, type LocalFogGpu } from '../../frame/render/localFogGpu.ts'
-import { later } from './localFogView.fixture.ts'
 
-/** Draws images of `fog`'s session until its view holds the lists' buffer, or sixteen, the passes
- *  asked off the frame let settle between them. */
-async function drawnUntilTiled(fog: ReturnType<typeof fogSession>) {
-  for (let image = 0; image < 16 && !fog.session.rt.gpu.localFog?.tiles; image++) {
-    await draw(fog.session.backend, 1)
-    await later()
-  }
-  return !!fog.session.rt.gpu.localFog?.tiles
-}
+/** Draws images of `fog`'s session until its view holds the lists' buffer (`drawnUntil`). */
+const drawnUntilTiled = (fog: ReturnType<typeof fogSession>) =>
+  drawnUntil(fog, () => !!fog.session.rt.gpu.localFog?.tiles)
 
 test("the fog's stop gives back the local volumes' lists of the session, retired with the image that may name them, and the next image makes them again", async () => {
   const served = servedFamily('fog', loadFogCode)

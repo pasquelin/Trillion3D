@@ -48,8 +48,9 @@ const RESUME_DISPATCHES = 2
 /** What a pass that tests no previous pyramid writes for its matrix. */
 const ZERO_MATRIX = new Float32Array(16)
 const NO_VIEW = [0, 0]
-/** @internal A chain that tests no pyramid: the cut in one pass, and the shadow maps' chain of a frame with no kept pyramid (`shadowSide`). */
-export const NO_SIGHT = {
+/** A chain that tests no pyramid: the cut in one pass, and the shadow maps' chain of a frame with
+ *  no kept pyramid (`shadowSide`); the first value of every sight record. */
+const NO_SIGHT: Readonly<TessellationSight> = {
   mode: OCCLUSION_NONE,
   prevViewProj: ZERO_MATRIX,
   depthMap: NO_VIEW,
@@ -102,10 +103,6 @@ function encodeLevels(
   resume: boolean,
 ) {
   const split = dispatchOffset(pass, DISPATCH_SPLIT)
-  const run = (program: 'plan' | 'split', pipeline: GPUComputePipeline) => {
-    compute.setBindGroup(0, groups.of(program, pass, input))
-    compute.setPipeline(pipeline)
-  }
   const seed = programs.seed.get(),
     plan = programs.plan.get(),
     splitting = programs.split.get(),
@@ -118,20 +115,33 @@ function encodeLevels(
   compute.setPipeline(seed)
   compute.dispatchWorkgroupsIndirect(lists, (headerWord(pass) + LIST_TESS_DISPATCH) * 4)
   if (resumeArgs && resuming) {
-    run('plan', resumeArgs)
+    runProgram(compute, groups, 'plan', pass, input, resumeArgs)
     compute.dispatchWorkgroups(1)
     compute.setBindGroup(0, groups.of('seed', pass, input))
     compute.setPipeline(resuming)
     compute.dispatchWorkgroupsIndirect(dispatch, dispatchOffset(pass, DISPATCH_RESUME))
   }
   for (let level = 0; level < MAX_SPLIT_LEVELS; level++) {
-    run('plan', plan)
+    runProgram(compute, groups, 'plan', pass, input, plan)
     compute.dispatchWorkgroups(1)
-    run('split', splitting)
+    runProgram(compute, groups, 'split', pass, input, splitting)
     compute.dispatchWorkgroupsIndirect(dispatch, split)
   }
-  run('plan', visibleArgs)
+  runProgram(compute, groups, 'plan', pass, input, visibleArgs)
   compute.dispatchWorkgroups(1)
+}
+
+/** `pipeline` set in `compute` over the group of `program` for `pass` on `input`. */
+function runProgram(
+  compute: GPUComputePassEncoder,
+  groups: Groups,
+  program: 'plan' | 'split',
+  pass: RasterPass,
+  input: GpuRasterInput,
+  pipeline: GPUComputePipeline,
+) {
+  compute.setBindGroup(0, groups.of(program, pass, input))
+  compute.setPipeline(pipeline)
 }
 
 /** What writes the uniform of a chain (`TESS_CHAIN_SHADOW`, or a pass of the cut): its regions of the
@@ -140,24 +150,31 @@ function uniformWriter(device: GPUDevice, resources: TessellationResources) {
   const floats = new Float32Array(TESS_UNIFORM.words),
     ints = new Uint32Array(floats.buffer)
   const { layout, capacity } = resources
+  /** The regions of the chain written, rewritten in place at each write. */
+  const regions = {
+    args: 0,
+    queue: layout.queue,
+    visible: 0,
+    occluded: layout.occluded,
+    windows: layout.windows,
+    dispatch: 0,
+    disp: layout.disp,
+    list: 0,
+    lost: 0,
+    layered: false,
+  }
   return (
     chain: number,
     view: TessellationView,
     settings: TessellationSettings,
     sight: TessellationSight,
   ) => {
-    const regions = {
-      args: layout.args[chain]!,
-      queue: layout.queue,
-      visible: layout.visible[chain]!,
-      occluded: layout.occluded,
-      windows: layout.windows,
-      dispatch: chain * PASS_DISPATCH_WORDS,
-      disp: layout.disp,
-      list: chain < RASTER_PASSES.length ? headerWord(chain as RasterPass) : 0,
-      lost: layout.lost + chain * LOSS_WORDS,
-      layered: chain >= RASTER_PASSES.length,
-    }
+    regions.args = layout.args[chain]!
+    regions.visible = layout.visible[chain]!
+    regions.dispatch = chain * PASS_DISPATCH_WORDS
+    regions.list = chain < RASTER_PASSES.length ? headerWord(chain as RasterPass) : 0
+    regions.lost = layout.lost + chain * LOSS_WORDS
+    regions.layered = chain >= RASTER_PASSES.length
     writeTessellationUniform(floats, ints, view, settings, capacity, regions, sight)
     device.queue.writeBuffer(resources.uniforms[chain]!, 0, floats)
   }
@@ -165,49 +182,49 @@ function uniformWriter(device: GPUDevice, resources: TessellationResources) {
 
 /** The pyramid `pass` tests its patches against and what its test reads of the views: the main
  *  pass's the previous image's, the post pass's this image's, once the main pass's depth built it;
- *  none where the cut runs in one pass. Sets `pyramid` to it (the stand-in where there is none). */
+ *  none where the cut runs in one pass, written in place into `sight`, the pass's record. Sets
+ *  `pyramid` to it (the stand-in where there is none). */
 function passSight(
   pass: RasterPass,
   occlusion: TessellationOcclusion,
   resources: TessellationResources,
   pyramid: PassPyramid,
-): TessellationSight {
+  sight: TessellationSight,
+) {
   const main = pass === RASTER_PASS_MAIN
   const source = occlusion.previous && (main ? occlusion.previous : occlusion.current())
   if (source) resources.keepOccluded()
   pyramid.view = source?.view ?? resources.standIn.pyramid
   pyramid.levels = source?.levels ?? resources.standIn.levels
   const { uniforms } = occlusion
-  return {
-    mode: !source ? OCCLUSION_NONE : main ? OCCLUSION_MAIN : OCCLUSION_POST,
-    prevViewProj: uniforms.prevViewProj ?? ZERO_MATRIX,
-    depthMap: uniforms.depthMap,
-    prevDepthMap: uniforms.prevDepthMap ?? NO_VIEW,
-    prevSize: uniforms.prevSize ?? NO_VIEW,
-    maxOccluded: resources.maxOccluded,
-    mainArgs: resources.layout.args[RASTER_PASS_MAIN]!,
-  }
+  sight.mode = !source ? OCCLUSION_NONE : main ? OCCLUSION_MAIN : OCCLUSION_POST
+  sight.prevViewProj = uniforms.prevViewProj ?? ZERO_MATRIX
+  sight.depthMap = uniforms.depthMap
+  sight.prevDepthMap = uniforms.prevDepthMap ?? NO_VIEW
+  sight.prevSize = uniforms.prevSize ?? NO_VIEW
+  sight.maxOccluded = resources.maxOccluded
+  sight.mainArgs = resources.layout.args[RASTER_PASS_MAIN]!
 }
 
 /** `pass` of the cut begins, before its binning, on the image's `input`: its uniform written with
- *  the pyramid it tests (`passSight`, which sets `pyramid`), whether it takes up what the main pass
- *  hid kept in `resumes`, its state cleared. */
+ *  the pyramid it tests (`passSight`, which sets `pyramid` and writes the pass's record `sight`),
+ *  whether it takes up what the main pass hid kept in `resumes`, its state cleared. */
 function beginPass(
   encoder: GPUCommandEncoder,
   input: GpuRasterInput,
   pass: RasterPass,
   resources: TessellationResources,
   pyramid: PassPyramid,
+  sight: TessellationSight,
   resumes: boolean[],
   write: ReturnType<typeof uniformWriter>,
 ) {
   const { displaced, view, settings, occlusion } = input.tessellation!
   resources.follow(displaced)
-  const sight = passSight(pass, occlusion, resources, pyramid)
+  passSight(pass, occlusion, resources, pyramid, sight)
   resumes[pass] = pass !== RASTER_PASS_MAIN && sight.mode !== OCCLUSION_NONE
   write(pass, view, settings, sight)
-  const [offset, size] = resources.argsRange(pass)
-  encoder.clearBuffer(resources.tess, offset, size)
+  resources.clearArgs(encoder, pass)
 }
 
 /**
@@ -220,35 +237,48 @@ function beginPass(
  * chunk of casters (`clear`); the cut's passes have dealt with their lists by then.
  */
 function shadowSide(resources: TessellationResources, write: ReturnType<typeof uniformWriter>) {
-  let given: { view: TessellationView; settings: TessellationSettings } | undefined
-  /** The image gave its numbers (`prepare`) and no chain has written its uniforms from them yet: they are written when the first chain begins, or with the sight. */
+  /** The image's numbers (`prepare`), rewritten in place: a shadow map has no projection nor
+   *  height of its own, its threshold and level-of-detail scale given. */
+  const view: TessellationView = { projection: 0, height: 0, threshold: 0, lodScale: 1 }
+  const settings: TessellationSettings = {
+    tessellationDicingRate: 0,
+    tessellationMaxPatchesPerGroup: 0,
+  }
+  /** The image gave its numbers (`prepare`) and no chain has written its uniforms from them yet:
+   *  they are written when the first chain begins, or with the sight. */
   let unwritten = false
-  /** The sight of a shadow chain testing `mode` of the pyramid. */
-  const sightOf = (mode: number): TessellationSight => ({
-    ...NO_SIGHT,
-    mode,
-    maxOccluded: resources.capacity.visible,
-    mainArgs: resources.layout.args[TESS_CHAIN_SHADOW]!,
-  })
+  /** The sights of the two chains testing the pyramid, rewritten in place (`sightOf`). */
+  const mainSight: TessellationSight = { ...NO_SIGHT, mode: OCCLUSION_MAIN }
+  const postSight: TessellationSight = { ...NO_SIGHT, mode: OCCLUSION_POST }
+  /** `sight` as the instance's buffers stand now. */
+  const sightOf = (sight: TessellationSight) => {
+    sight.maxOccluded = resources.capacity.visible
+    sight.mainArgs = resources.layout.args[TESS_CHAIN_SHADOW]!
+    return sight
+  }
   const writeBoth = (main: TessellationSight, post: TessellationSight) => {
-    write(TESS_CHAIN_SHADOW, given!.view, given!.settings, main)
-    write(TESS_CHAIN_SHADOW_POST, given!.view, given!.settings, post)
+    write(TESS_CHAIN_SHADOW, view, settings, main)
+    write(TESS_CHAIN_SHADOW_POST, view, settings, post)
   }
   return {
     resources,
     prepare(
       displaced: Pick<DisplacementRecords, 'ints' | 'version'>,
-      settings: TessellationSettings,
+      given: TessellationSettings,
       threshold: number,
       lodScale: number,
     ) {
       resources.follow(displaced)
-      given = { view: { projection: 0, height: 0, threshold, lodScale }, settings }
+      view.threshold = threshold
+      view.lodScale = lodScale
+      settings.tessellationDicingRate = given.tessellationDicingRate
+      settings.tessellationMaxPatchesPerGroup = given.tessellationMaxPatchesPerGroup
       unwritten = true
     },
-    /** The frame keeps a pyramid to test against: the main pass's chain tests the previous frame's, the post pass's this frame's. */
+    /** The frame keeps a pyramid to test against: the main pass's chain tests the previous
+     *  frame's, the post pass's this frame's. */
     sight() {
-      writeBoth(sightOf(OCCLUSION_MAIN), sightOf(OCCLUSION_POST))
+      writeBoth(sightOf(mainSight), sightOf(postSight))
       unwritten = false
     },
     clear(encoder: GPUCommandEncoder, post: boolean) {
@@ -257,8 +287,7 @@ function shadowSide(resources: TessellationResources, write: ReturnType<typeof u
         writeBoth(NO_SIGHT, NO_SIGHT)
         unwritten = false
       }
-      const [offset, size] = resources.argsRange(post ? TESS_CHAIN_SHADOW_POST : TESS_CHAIN_SHADOW)
-      encoder.clearBuffer(resources.tess, offset, size)
+      resources.clearArgs(encoder, post ? TESS_CHAIN_SHADOW_POST : TESS_CHAIN_SHADOW)
     },
   }
 }
@@ -289,6 +318,8 @@ export function createTessellation(
   const programs = createTessellationPrograms(device, clipping, rasters)
   const pyramids = standInPyramids(resources)
   const resumes = RASTER_PASSES.map(() => false)
+  /** Each pass's sight, rewritten in place as it begins (`passSight`). */
+  const sights = RASTER_PASSES.map((): TessellationSight => ({ ...NO_SIGHT }))
   const groups = createTessellationGroups(device, programs.layouts, {
     work,
     lists,
@@ -307,7 +338,7 @@ export function createTessellation(
     begin(encoder: GPUCommandEncoder, input: GpuRasterInput, pass: RasterPass) {
       current = input
       if (pass === RASTER_PASS_MAIN) losses.begin(encoder)
-      beginPass(encoder, input, pass, resources, pyramids[pass]!, resumes, write)
+      beginPass(encoder, input, pass, resources, pyramids[pass]!, sights[pass]!, resumes, write)
     },
     encodeLevels: (compute: GPUComputePassEncoder, pass: RasterPass) =>
       encodeLevels(

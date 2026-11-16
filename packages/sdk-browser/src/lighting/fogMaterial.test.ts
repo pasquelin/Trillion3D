@@ -148,12 +148,12 @@ test('the objects of a volume write their graph word, and their values one block
   // parameters and the one of its texture words.
   assert.deepEqual([...words.slice(at(1), at(1) + 2)], [1, 0])
   assert.deepEqual([...words.slice(at(2), at(2) + 2)], [1, 2])
-  assert.deepEqual([...new Float32Array(values.words.buffer, 0, 3)], [0.5, 0.25, 1])
+  assert.deepEqual([...new Float32Array(values.all.buffer, 0, 3)], [0.5, 0.25, 1])
   a.graph!.set('albedo', [0.1, 0.2, 0.3, 1])
   values.reset()
   values.add(a, set, () => undefined)
   assert.deepEqual(
-    [...new Float32Array(values.words.buffer, 0, 3)].map((x) => +x.toFixed(2)),
+    [...new Float32Array(values.all.buffer, 0, 3)].map((x) => +x.toFixed(2)),
     [0.1, 0.2, 0.3],
   )
 })

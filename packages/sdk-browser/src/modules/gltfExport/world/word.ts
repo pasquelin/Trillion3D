@@ -1,11 +1,7 @@
 import { topOf } from '../../../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { worldOfScene } from '../../../session/world/session.ts'
-import type { World } from '../../../session/world/world.ts'
+import { moduleWordsOfScene } from '../../../session/world/session.ts'
 import { refuseModuleOff } from '../../../session/world/liveModuleState.ts'
-
-/** The words of the world whose scene `scene` is, none for a scene of no world. */
-const wordsOf = (scene: object) => (worldOfScene(scene) as World | undefined)?.modules
 
 /**
  * THE GLTF EXPORT MODULE'S WORD, read where an export asks it: the words of the world whose scene
@@ -16,7 +12,7 @@ const wordsOf = (scene: object) => (worldOfScene(scene) as World | undefined)?.m
  * no world holds them.
  */
 export function refuseGltfExportOff(call: string, scene: object, root: Object3D) {
-  refuseModuleOff(call, 'gltfExport', wordsOf(scene))
+  refuseModuleOff(call, 'gltfExport', moduleWordsOfScene(scene))
   const top = topOf(root)
-  if (top !== scene) refuseModuleOff(call, 'gltfExport', wordsOf(top))
+  if (top !== scene) refuseModuleOff(call, 'gltfExport', moduleWordsOfScene(top))
 }

@@ -127,10 +127,9 @@ function putInstance(out: Float32Array, at: number, p: Planned, eye: ArrayLike<n
     volume.heightFalloff * LOCAL_FOG_FALLOFF_SCALE,
     volume.heightOffset,
   )
-  const [r, g, b] = volume.albedo
-  putSlot(out, base + LOCAL_FOG_INSTANCE.albedo, r, g, b, volume.scatteringDistribution)
-  const [er, eg, eb] = volume.emissive
-  putSlot(out, base + LOCAL_FOG_INSTANCE.emissive, er, eg, eb, 0)
+  const { albedo: a, emissive: e } = volume
+  putSlot(out, base + LOCAL_FOG_INSTANCE.albedo, a[0], a[1], a[2], volume.scatteringDistribution)
+  putSlot(out, base + LOCAL_FOG_INSTANCE.emissive, e[0], e[1], e[2], 0)
 }
 
 /** The view written into `out` (`LOCAL_FOG_SLOT.projection`, `screen`, `tiling`): the rows of its

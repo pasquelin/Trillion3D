@@ -3,9 +3,8 @@
 // waits for it, and its images tessellate; a view that comes to hold one after the preparation draws
 // it flat while the code is on its way — the image of `tessellation` off, no frame waiting, no
 // instance held —, a page's read waiting for the code, and the images after its programs landed
-// tessellate. The code
-// lends the renderer the tessellation once loaded, for the process: the tests that need it absent
-// come first.
+// tessellate. The code lends the renderer the tessellation once loaded, for the process: the tests
+// that need it absent come first.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -17,9 +16,7 @@ import {
 import { tessellationWanted } from '../../visibility/tessellation/wanted.ts'
 import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { displacedSession } from './displacedSession.fixture.ts'
-
-/** The code as its family loads it. */
-const code = () => import('./displacementCode.ts')
+import { loadDisplacementCode as code } from './kit.fixture.ts'
 
 /** The label the code's round is tracked under on the compile ledger. */
 const CODE = 'displacement code'

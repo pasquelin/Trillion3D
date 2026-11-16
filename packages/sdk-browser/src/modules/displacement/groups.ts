@@ -116,11 +116,15 @@ function bindingEntries(
   return frameEntries(name, current) ?? ownedEntries(name, pass, owned)
 }
 
+/** A group of a program and a pass, and what it names (`createWebgpuBindIdentity`). */
+type HeldGroup = { identity: WebgpuBindIdentity; group?: GPUBindGroup }
+
 /**
  * The tessellation's bind groups, one for each program and pass of the cut, each made again only
  * when a resource it names moved (`createWebgpuBindIdentity`): the frame's geometry, page table,
  * atlas and visibility uniform — at the offset of the pass's entry, as the binning's group does
- * (`../../visibility/raster/bindings.ts`) — and what the tessellation owns. The input is the frame's, read live.
+ * (`../../visibility/raster/bindings.ts`) — and what the tessellation owns. The input is the
+ * frame's, read live.
  */
 export function createTessellationGroups(
   device: GPUDevice,
@@ -129,14 +133,16 @@ export function createTessellationGroups(
 ) {
   let current: TessInput
   const read = () => current
-  const held = new Map<string, { identity: WebgpuBindIdentity; group?: GPUBindGroup }>()
+  /** Each program's groups, by pass. */
+  const held = new Map<TessProgram, (HeldGroup | undefined)[]>()
   return {
     /** The group of `program` for `pass` over `input`: the pass's own, made when a resource moved. */
     of(program: TessProgram, pass: number, input: TessInput) {
       current = input
-      const key = `${program}${pass}`
-      let slot = held.get(key)
-      if (!slot) held.set(key, (slot = { identity: createWebgpuBindIdentity() }))
+      let byPass = held.get(program)
+      if (!byPass) held.set(program, (byPass = []))
+      let slot = byPass[pass]
+      if (!slot) byPass[pass] = slot = { identity: createWebgpuBindIdentity() }
       const layout = layouts[program]!
       slot.identity.entries[0] ??= TESS_PROGRAMS[program].flatMap((name) =>
         bindingEntries(name, pass, read, owned),

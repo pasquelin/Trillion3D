@@ -11,10 +11,10 @@ import type { FoliageLife } from '../../../session/world/worldModules.ts'
  * world whose settings are `settings` (`turnFoliage`), which its copies that scale with the density
  * read, and writes those copies again (`densityTurned`, the copies' family's where it arrived: no
  * copy came before it) — drawn at its density while the module runs, none of them while it is off
- * —, and the stop lets go of the surfaces the models of its scene hold (`models`, a read on its way
- * refused by the stop's own `MODULE_OFF`, naming who held it off: `offBy`;
- * `releaseSurface`, the surfaces' family's where it arrived), a read of one on its way stopped:
- * `model.surface()` reads them again once the module runs. A world being disposed (`disposed`)
+ * —, and the stop lets go of the surfaces the models of its scene hold (`models`; `releaseSurface`,
+ * the surfaces' family's where it arrived), a read of one on its way stopped and refused by the
+ * stop's own `MODULE_OFF`, naming who held it off (`offBy`): `model.surface()` reads them again
+ * once the module runs. A world being disposed (`disposed`)
  * turns nothing: its scene names no world from then on.
  */
 export function createFoliageLife(
