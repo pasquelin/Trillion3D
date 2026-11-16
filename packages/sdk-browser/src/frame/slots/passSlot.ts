@@ -27,7 +27,10 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  `beforeMarking`: the light lists made, before the shadow maps' pages are marked
  *  (`../render/encodeLights.ts`); `beforeFog`: the indirect light composed, before the fog's
  *  volume is built (`../render/preLight.ts`); `litPass`: the lit pass bound and its view written,
- *  before it draws (`lightSurfaces`). */
+ *  before it draws (`lightSurfaces`); `markedLayers`: among the transparents' layers the sun's page
+ *  marking reads, their groups bound over the lights resolved ahead of it, before their front pass
+ *  (`../render/encodeBlend.ts`, `encodeMarkedLayers`); `inTransparents`: within the transparents,
+ *  after the layers drawn under the water and before those drawn over it (`encodeBlend`). */
 export type PassPoint =
   | 'occlusion'
   | 'litImage'
@@ -42,6 +45,8 @@ export type PassPoint =
   | 'beforeMarking'
   | 'beforeFog'
   | 'litPass'
+  | 'markedLayers'
+  | 'inTransparents'
 
 /** What a point hands the passes encoded at it: one record, refilled at each call. */
 export interface PassFrame {

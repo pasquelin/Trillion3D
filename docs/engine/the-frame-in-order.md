@@ -51,13 +51,18 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   transparents (`encodeVolumeAndScattering`), the view's subsurface settings read ahead of it
   whether a code arrived or not; `overImage` over the composed image, among the debug views
   (`encodeOverImage`), the sampled lighting's under the subsurface scattering's by the table's
-  order. A row's code chooses
+  order; `markedLayers` among the transparents' layers the sun's page marking reads, their groups
+  bound over the lights resolved ahead of it, before their front pass (`encodeMarkedLayers`), and
+  `inTransparents` within the transparents, after the layers drawn under the water and before those
+  drawn over it (`encodeBlend`) — at both the lights' key the transparents are lit with resolved
+  just before (`heldDirectLightResources`). A row's code chooses
   at each of its points whether it draws there (the volumes' composition, under the transparents or
   over them).
 - `askPassSlots`, the last ask of a frame's entry (`askFramePipelines`), fetches the code of each
   row the image wants (`PassSlot.wanted`, a superset of what the code draws or writes), and has
   each row whose code arrived ask the programs its next image binds (`PassSlotCode.ask`, the
-  decals' programs of every decal of the scene), as the entry asks the renderer's own: a code that
+  decals' programs of every decal of the scene, the water's own programs and, once they landed,
+  its subgroup tile list), as the entry asks the renderer's own: a code that
   arrived by the preparation's end has them made for the first image, one that arrives after it
   holds the frame that binds them on them, as any program a frame binds. What is known ahead is
   made ahead, what is not is swapped in, never waited for with a frozen image:
@@ -116,7 +121,10 @@ The renderer's chunk never holds a row's code: `check:bundle-size` refuses one o
 the decals ([Decals](../sdk/material-graph/decals.md)), the sampled lighting
 (`modules/sampledLights/`: the lights' power, its samples, the fog's volume, the lit surfaces and
 the nearest translucent layer, its debug views), the subsurface scattering
-([Subsurface scattering](subsurface-scattering.md)).
+([Subsurface scattering](subsurface-scattering.md)), the single-layer water
+([Single-layer water](material-graph/single-layer-water.md): its passes and their own programs; the
+blend program's water stage, every predicate the frame reads of it and the camera's place against
+it stay in the renderer, `modules/water/engine.ts`).
 
 ## An image that fills, cut at its fills
 

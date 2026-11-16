@@ -13,9 +13,8 @@ import { encodeBlendExpansion } from '../../blend/expand/expansionFrame.ts'
 import { orderBlendPasses } from '../../blend/order/order.ts'
 import { encodeTransparentInstances } from '../../blend/transparent/draw.ts'
 import { encodeDistortion } from '../../blend/distortion.ts'
-import { encodeWater, encodeWaterDepth } from '../../modules/water/passes/waterPass.ts'
-import { waterTargetsOf } from '../../modules/water/waterTargets.ts'
-import { waterViewOf } from '../../modules/water/engine.ts'
+import { takeWaterShown, waterViewOf } from '../../modules/water/engine.ts'
+import { encodePoint } from '../slots/run.ts'
 import { encodeAfterWater, encodeCloudDebugView } from './encodeClouds.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
 import {
@@ -154,8 +153,9 @@ function bindBlendGroups(
 /**
  * What the sun's page marking reads of the transparents (`encodeVsmFrame`), drawn before the image's
  * lights, on the groups `bindBlend` makes again over the lights once they are made:
- *  - the single-layer water's depth (`encodeWaterDepth`), where the scene has water drawn
- *    (`drawsWaterBeforeMarking`): the marking marks the sun's pages at the water's surface;
+ *  - the single-layer water's depth (its pass slot's row, at the `markedLayers` point), where the
+ *    scene has water drawn (`drawsWaterBeforeMarking`): the marking marks the sun's pages at the
+ *    water's surface;
  *  - the transparents' front pass (`encodeFrontPass`), where the translucent surfaces' shadow is traced
  *    and the image before left the marking no front layer to read (`drawsFrontBeforeMarking`): the
  *    marking reads this image's own, and the pass is not drawn again after the lights.
@@ -176,7 +176,7 @@ export function encodeMarkedLayers(
   const contract = directLightResources(rt)
   bindBlendGroups(rt, device, contract)
   rt.timing.transparentPrepareMs += msSince(cpuStart)
-  if (water) countBlendDraws(rt, encodeWaterDepth(rt, device, encoder, contract))
+  if (water) encodePoint(rt, 'markedLayers', device, encoder, rt.run.gate.cam)
   if (front) encodeFrontPass(rt, device, encoder)
 }
 
@@ -254,7 +254,8 @@ function traceTransparentEncoding(rt: WebgpuPagesRuntime) {
 }
 
 /** The layers of an image, drawn at the place `encodeBlend` gives them: `before` the water (the camera under it; the layers go into the
- *  image at once) or after it, where `waterDrawn` is what the water drew. After the water, what the image held back for it is laid first. */
+ *  image at once) or after it, where `water` is the surface the water shaded, none where it drew none. After the water, what the image
+ *  held back for it is laid first. */
 function drawLayers(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -263,15 +264,14 @@ function drawLayers(
   tone: ArrayLike<number> | undefined,
   draws: ReturnType<typeof layerDraws>,
   before: boolean,
-  waterDrawn: number,
+  water: GPUTextureView | undefined,
 ) {
   const { vis, gpu, blendState } = rt
   const main = gpu.translucency
   // The layers drawn smaller than the image: their size, once the water has written its depth: the scene's depth at it is taken at the first pass that draws (`layersReady`).
   beginTranslucencyScale(rt, device)
   // The sky, the fog, the haze and the clouds the image held back, over the water now shaded, before any layer is drawn over them.
-  if (!before)
-    encodeAfterWater(rt, waterDrawn ? waterTargetsOf(rt, device).views.specular : undefined)
+  if (!before) encodeAfterWater(rt, water)
   // The strands, over the sky and the fog laid, before any layer is drawn when the setting puts them there.
   composeHairStrands(rt, device, encoder, 'beforeTranslucent')
   if (contract)
@@ -302,7 +302,7 @@ function drawLayers(
  *  what lies behind. They go into the translucency target, which the image composes once the depth
  *  of field has read it (`encodeDistortion`, `drawBlendPass`, `drawParticles`, `composeLayers`) —
  *  but for the layers of the pass before it, which the depth of field blurs, and the single-layer water,
- *  shaded over the scene before any of them (`encodeWater`): with the depth of field
+ *  shaded over the scene before any of them (its pass slot's row, `inTransparents`): with the depth of field
  *  drawn and layers in both passes (`splitsTranslucency`), the same draws run once for them,
  *  composed onto the lit image at once, then for the others —, and the layers of the pass after the
  *  motion blur, which go into the second set of targets (`TranslucencyTargets.late`). Where
@@ -327,11 +327,12 @@ export function encodeBlend(
   // The camera under the water has the layers drawn before the water, composed at once into the image the water is shaded over (the
   // reference's under-water translucency view); the others have the water first, then the layers.
   const before = waterViewOf(rt).stage === 'before'
-  if (before) drawLayers(rt, device, encoder, contract, tone, draws, true, 0)
-  // The single-layer water, over the scene without it, before the layers that refract or blend it.
-  const waterDrawn = contract ? encodeWater(rt, device, encoder, contract) : 0
-  if (contract) countBlendDraws(rt, waterDrawn)
-  if (!before) drawLayers(rt, device, encoder, contract, tone, draws, false, waterDrawn)
+  if (before) drawLayers(rt, device, encoder, contract, tone, draws, true, undefined)
+  // The single-layer water (its pass slot's row), over the scene without it, before the layers that
+  // refract or blend it: the surface it shaded, none where it drew none — its code absent included.
+  if (contract) encodePoint(rt, 'inTransparents', device, encoder, rt.run.gate.cam)
+  const water = takeWaterShown()
+  if (!before) drawLayers(rt, device, encoder, contract, tone, draws, false, water)
   // The strands, over the layers composed in the lit image, before the translucency composed after the depth of field.
   composeHairStrands(rt, device, encoder, 'afterTranslucent')
   // The debug view of the cloud tracing replaces the clouds, over the translucent layers drawn.
