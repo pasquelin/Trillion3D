@@ -36,14 +36,14 @@ export function tellLighting(
 /** The lighting told the probes left it nothing this image: it reads their occlusion alone, which is none, over the sky light's irradiance (mode bit 0),
  *  never the black a pixel the probes could not read has where they gather — except where the host switched the probes off under a bounce it asked (`screenProbesCut`):
  *  their light is then told, none of it left, so the pixels are black, as the reference's are with its screen probe gather off. The probes' pass
- *  tells it where they cast none (`modules/bounce/screen/frame.ts`), and the pre-light step where their code is absent. */
+ *  tells it where it skips an image it casts in (`modules/bounce/screen/frame.ts`); an image that casts none tells it through `castNoProbes`. */
 export function leaveToSkyLight(rt: WebgpuPagesRuntime, settings: ScreenProbeSettings) {
   if (rt.gpu.deferred) tellLighting(rt.gpu.deferred, settings, screenProbesCut(rt) ? 0 : 1)
 }
 
-/** An image whose screen probes the bounce's code cannot place, the code absent: the lighting told the probes left it nothing
- *  (`leaveToSkyLight`), and no count of an image before kept as this one's (`ScreenProbeStore.metrics`), as their pass does where
- *  it casts none. */
+/** An image that casts no screen probe — their pass casting none (`screenProbesCast`, `modules/bounce/screen/frame.ts`), or the
+ *  bounce's code absent (the pre-light step) —: the lighting told the probes left it nothing (`leaveToSkyLight`), and no count of an
+ *  image before kept as this one's (`ScreenProbeStore.metrics`). The one rule of both. */
 export function castNoProbes(rt: WebgpuPagesRuntime) {
   leaveToSkyLight(rt, screenProbeSettingsOf(rt))
   if (rt.bounce.screen) rt.bounce.screen.metrics = undefined
