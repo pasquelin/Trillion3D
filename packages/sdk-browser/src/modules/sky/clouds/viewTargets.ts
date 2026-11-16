@@ -12,7 +12,7 @@ import type { CloudDrawn } from './viewChoice.ts'
  * the quarter-size one), the traced images (the colour, the secondary colour with two surfaces, the
  * depth) and the colour a trace writes before the haze pass lays its haze over it, and the two
  * reconstructed images that take turns as the destination and the history. A texture of another
- * size or kind is made again, the one it replaces destroyed: the plan's history (`advanceCloudView`)
+ * size or kind is made again, the one it replaces retired: the plan's history (`advanceCloudView`)
  * is never read of a texture that was made again, the caller asking a cut. The reconstructed image
  * with the fog laid on it, for the translucent surfaces, is one more (`fogged`).
  */
@@ -29,7 +29,11 @@ const IMAGE_TEXEL_BYTES = 8,
 /** The images of one cloud image: its colour, its secondary colour with two surfaces, its depth
  *  (`depth` is unset on an image made without one: the unhazed image's with one surface). */
 export interface CloudImages {
-  readonly key: string
+  /** The texels a side the images were made at, and whether with the secondary colour: what an
+   *  ask is compared to, by number. */
+  readonly width: number
+  readonly height: number
+  readonly withSecondary: boolean
   readonly colour: GPUTexture
   readonly secondary?: GPUTexture
   readonly depth: GPUTexture
@@ -79,7 +83,11 @@ type CloudDeferred =
 /** The scene's depth range textures: the half-size one, and the quarter-size one with two
  *  surfaces. */
 export interface CloudDepthRange {
-  readonly key: string
+  /** The allocated size the textures were made for, and whether with the quarter-size one: what
+   *  an ask is compared to, by number. */
+  readonly width: number
+  readonly height: number
+  readonly withQuarter: boolean
   readonly half: GPUTexture
   readonly quarter?: GPUTexture
   readonly views: { readonly half: GPUTextureView; readonly quarter?: GPUTextureView }
@@ -89,8 +97,6 @@ export interface CloudDepthRange {
 /** Whether an image holds a depth: always, never, or with its second surface alone (the unhazed
  *  image's depth is the closest surface's, which the haze pass reads). */
 type ImageDepth = boolean | 'withSecondary'
-
-const sizeKey = (size: Size) => `${size.width}x${size.height}`
 
 function imagesOf(
   device: GPUDevice,
@@ -112,7 +118,9 @@ function imagesOf(
     deep = depth === true || (depth === 'withSecondary' && secondary) ? make('depth') : undefined
   const count = 1 + (second ? 1 : 0) + (deep ? 1 : 0)
   return {
-    key: `${sizeKey(size)}|${secondary}|${depth}`,
+    width: size.width,
+    height: size.height,
+    withSecondary: secondary,
     colour,
     secondary: second,
     depth: deep!,
@@ -142,7 +150,12 @@ function imageSlot(device: GPUDevice, label: string, usage: number, depth: Image
   let held: CloudImages | undefined
   return {
     get(size: Size, secondary: boolean) {
-      if (held?.key !== `${sizeKey(size)}|${secondary}|${depth}`) {
+      // Compared by number: the slot's kind of depth is its own.
+      if (
+        held?.width !== size.width ||
+        held.height !== size.height ||
+        held.withSecondary !== secondary
+      ) {
         const old = held
         if (old) retireImages(device, old)
         held = imagesOf(device, label, size, usage, secondary, depth)
@@ -175,15 +188,26 @@ function rangeSlot(device: GPUDevice) {
     })
   const slot = {
     get(allocated: Size, view: Size, quarter: boolean): CloudDepthRange {
+      // Compared by number: the textures' sizes follow the allocated size alone.
+      if (
+        held?.width === allocated.width &&
+        held.height === allocated.height &&
+        held.withQuarter === quarter
+      )
+        return held
+      // Retired, not destroyed: the image being encoded may still name the textures replaced.
+      if (held) {
+        retire(device, held.half)
+        if (held.quarter) retire(device, held.quarter)
+      }
       const sizes = depthRangeSizes(allocated, view)
-      const key = `${sizeKey(sizes.half.texture)}|${quarter}`
-      if (held?.key === key) return held
-      slot.release()
       const half = make('half', sizes.half),
         second = quarter ? make('quarter', sizes.quarter) : undefined
       const texels = (image: ImageSize) => image.texture.width * image.texture.height
       return (held = {
-        key,
+        width: allocated.width,
+        height: allocated.height,
+        withQuarter: quarter,
         half,
         quarter: second,
         views: { half: half.createView(), quarter: second?.createView() },
