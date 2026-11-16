@@ -184,24 +184,29 @@ function gatherPasses(time: TimeRecord, at: number, outside: boolean, into: GpuG
     count = rows[at + SAMPLE_WORD.passCount]
   if (rowStillAt(time.passes, first) < 0) return
   const side = outside ? LABELS : 0,
-    stagePasses = new Uint16Array(STAGE_COLUMNS.length)
+    stagePasses = new Uint16Array(STAGE_COLUMNS.length),
+    { touched } = into
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each window.
+  let touches = 0
   for (let k = first; k < first + count; k++) {
     const p = rowAt(time.passes, k),
       id = time.passes.rows![p + PASS_WORD.name],
       key = side + id,
       ms = time.passes.rows![p + PASS_WORD.ownMs]
-    if (!into.counts[key]) into.touched.push(key)
+    if (!into.counts[key]) touched[touches++] = key
     into.counts[key]++
     stagePasses[outside ? OUTSIDE_AT : time.stages[id]]++
     if (Number.isFinite(ms)) into.sums[key] += ms
     else into.voided[key] = 1
   }
-  for (const key of into.touched) {
+  if (touched.length !== touches) touched.length = touches
+  for (let t = 0; t < touches; t++) {
+    const key = touched[t]
     if (!into.voided[key]) appendTo(into.labelValues, key, into.sums[key])
     into.labelPasses[key] = Math.max(into.labelPasses[key], into.counts[key])
     into.sums[key] = into.counts[key] = into.voided[key] = 0
   }
-  into.touched.length = 0
   stagePasses.forEach((n, c) => (into.stagePasses[c] = Math.max(into.stagePasses[c], n)))
 }
 
