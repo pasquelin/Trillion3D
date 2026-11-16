@@ -19,4 +19,5 @@ export const BOUNCE_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { bounce: false },
 })

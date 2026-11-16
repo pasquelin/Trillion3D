@@ -19,4 +19,5 @@ export const SHADOWS_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { shadowQuality: 0 },
 })

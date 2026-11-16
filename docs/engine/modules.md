@@ -13,9 +13,19 @@ engine feature becomes one, the physics first. The page's side is [sdk/modules.m
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
 `ModuleDescriptor`), in its own folder under `sdk-core/modules/<name>/descriptor.ts`: its `name`,
 its `summary` (one sentence, what an editor's list and the API reference show), `enabledByDefault`,
-the modules it `requires`, its `parts` (sub-features, each switched alone) and the fields it reads
-by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blank summary, a part
-named twice, a module that requires itself and data in no field of its parts.
+the modules it `requires`, its `parts` (sub-features, each switched alone), the fields it reads
+by identity (`data`), the settings it is a switch over (`switches`: each with the value at which
+the module, running, draws what it draws while off, typed by the settings families' fields so a renamed
+setting or a value it cannot take fails the type check) and the diagnostic modes whose views its
+own code draws (`views`, the instruments' debug views). An editor reads both from the table to
+show a module's settings beside its switch and to follow its views; neither is a second switch:
+the module's word stays the one. `defineModule` freezes it, its switches and views with it, and
+refuses (`TypeError`) a blank summary, a part named twice, a module that requires itself and data
+in no field of its parts. `session/world/moduleSwitches.test.ts` reads each module's switches
+where the engine decides what it draws — its row of the pass slots, or the one reader of its word
+with its setting — and proves them there: drawn while it runs, nothing at the switches' off
+values, nothing while it is off; `modules/instruments/debugViewsWanted.test.ts` proves the
+instruments' views are exactly the modes their row wants.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
 stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucencyVolume, reflectionCaptures, planarReflections, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, pawn, worldPartition, sortedTranslucency, reflections, bounce, shadows), and `EngineModuleName`. It is the one list: a world's
@@ -1415,7 +1425,7 @@ code is the `fog` family (`modules/fog/fogCode.ts`) — the volume, its lights, 
 terms, voxelisation and the sun's light function drawn for it, the local volumes' plan, lists, sky
 term and preparation, and their programs —, fetched by the first image of a session whose scene's
 height fog builds a volume under the run's settings or that holds a local fog volume while
-`localFogVolumeSupport` is on and the module runs (the row's `wanted`), so the renderer's chunk holds none of it
+`localFogVolumeSupport` and `localFogVolumes` are on and the module runs (the row's `wanted`), so the renderer's chunk holds none of it
 (`scripts/build/not-in-renderer.ts`) but the row and the call the code lends as it loads
 (`fogVolumePass`, the volume built inside the renderer's encode of the fog). Its local volumes' steps
 stand at `lightsPushed`, `depthPyramidBuilt` and `skyLightWritten`, the sun's light function at
@@ -1958,5 +1968,6 @@ hooks in `session/world/worldModules.ts` (a context field bound once what it sta
 make its existing switch, if any, write the page's word on it. Write its row of `MODULE_FILES`
 (`scripts/build/module-files.ts`: the families, workers and resources it alone asks, each with a
 test that a world whose module is off never asks for it; empty lists where it has none), and tag
-in `MODULE_SETTING_FAMILIES` the settings families that act through it alone. A row in the table
+in `MODULE_SETTING_FAMILIES` the settings families that act through it alone, and in its
+`switches` the settings it is a switch over, read in `moduleSwitches.test.ts`. A row in the table
 of [sdk/modules.md](../sdk/modules.md) follows.

@@ -21,4 +21,5 @@ export const REFLECTION_CAPTURES_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { reflectionCaptures: false },
 })

@@ -15,4 +15,5 @@ export const VOLUMES_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { heterogeneousVolumes: false },
 })

@@ -163,6 +163,24 @@ reads the same split for its own build from `scripts/build/module-files.ts`
 ([engine/modules.md](../engine/modules.md), "Files"), and hides a setting whose family acts
 through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/llm`).
 
+Each module's descriptor (`ModuleDescriptor`, read from the engine's table `ENGINE_MODULES`) also
+names the settings it is a switch over (`switches`), each with the value at which the module,
+running, draws what it draws while off — an editor shows them beside the module's switch, which
+stays the one switch —, and the diagnostic modes whose views its own code draws (`views`). The
+switches: `shadows` `shadowQuality: 0`; `reflections` `reflectionQuality: 'off'`; `bounce`
+`bounce: false`; `ambientOcclusion` `ambientOcclusion: false` with `rayTracedAmbientOcclusion:
+'off'`; `autoExposure` `exposureMethod: 'manual'`; `fog` `volumetricFogQuality: 'off'` with
+`localFogVolumes: false`; `translucencyVolume` `translucencyVolume: false`; `sortedTranslucency`
+`oitSortedPixels: false`; `water` `singleLayerWater: false`; `subsurface` `subsurfaceScattering:
+false`; `hair` `hairStrands: false`; `displacement` `tessellation: false`; `reflectionCaptures`
+`reflectionCaptures: false`; `volumes` `heterogeneousVolumes: false`; `bakedLight`
+`volumetricLightmap: false`; `worldPartition` `hlodEnabled: false`, its part `hlod`'s; `pathTracing`
+`pathTracing: false` and `sampledLights` `sampledLights: false`, each the page's word on its module.
+The other modules name none. The views: the instruments' debug views drawn over the image, each
+by its mode — the shadow maps' casters and clipmap in virtual space, the rect lights' and the light
+profiles' atlases, the surface cache's tables and boxes, the world's and the screen probes' views,
+the reflection's traces, the scene's and the material's views (`INSTRUMENTS_MODULE.views`).
+
 | Module | What it is | Parts | Default |
 | - | - | - | - |
 | `sky` | The air, the sun, the sky light, the height fog, the clouds and a backdrop ([Sky module](lights/sky-module.md)). Its code — the sky light's capture, the clouds and their shadow maps, the backdrop — is fetched only by a world whose sky runs with a sky light, clouds or a backdrop: off, or of air and sun alone, nothing of it is fetched or held. Turned on after the first image, the world draws as with it off, no frame held, until its code arrived and every part it draws is ready — the sky light's cube, the clouds' programs and shadow maps, the backdrop, the air's variants they read —, then shows every part at once, in one image: never a sky half made; turned off, the session gives back all it holds of the sky. | `atmosphere`, `sun`, `skyLight`, `heightFog`, `clouds`, `backdrop` | off |

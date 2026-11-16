@@ -11,7 +11,9 @@ import { defineModule } from '../descriptor.ts'
  * them. Nothing is refused: the mode and the settings stay as written, and the views are drawn again
  * where it is switched back on. The diagnostic modes the lit programs draw in place of the image
  * (a raw view of the base colour, the lighting…) are no part of it: they are the page's word on
- * what the image shows. It has no parts.
+ * what the image shows. Its views are the modes `world.diagnostic` asks one of them by, those its
+ * row wants alone (`debugViewsWanted`), in the order the diagnostic modes are declared
+ * (`DIAGNOSTICS`). It has no parts.
  */
 export const INSTRUMENTS_MODULE = defineModule({
   name: 'instruments',
@@ -20,4 +22,24 @@ export const INSTRUMENTS_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  views: [
+    'virtual-shadow-map-shadow-casters',
+    'virtual-shadow-map-clipmap-virtual-space',
+    'rect-light-atlas',
+    'light-profile-atlas',
+    'surface-cache-direct-stats',
+    'surface-cache-indirect-stats',
+    'surface-cache-direct-lighting-stats',
+    'surface-cache-scene-stats',
+    'surface-cache-primitive-groups',
+    'radiance-cache-stats',
+    'screen-probe-gather-debug',
+    'screen-probe-placement',
+    'screen-probe-traces',
+    'reflection-traces',
+    'radiance-cache-probes',
+    'scene-visualization',
+    'material-properties',
+    'screen-probe-tile-stats',
+  ],
 })

@@ -21,4 +21,5 @@ export const AUTO_EXPOSURE_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { exposureMethod: 'manual' },
 })

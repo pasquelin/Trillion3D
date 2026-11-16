@@ -19,4 +19,5 @@ export const BAKED_LIGHT_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { volumetricLightmap: false },
 })
