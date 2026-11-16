@@ -36,6 +36,7 @@ import { SLOT_METRIC_KEYS } from '../slots/passSlot.ts'
 import { toneTableMetrics } from '../../lighting/toneLut.ts'
 import { vsmFrameMetrics } from '../../lighting/shadows/vsm/frame/vsmStats.ts'
 import { releaseEngineVsm } from '../../lighting/shadows/vsm/frame/engineVsm.ts'
+import { disposeDenoise } from '../../lighting/shadows/vsm/denoise/denoisePass.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { disposeViewPasses, releaseWebgpuView, useWebgpuView } from '../backend/state/viewSwitch.ts'
 import type { WebgpuView } from '../backend/state/view.ts'
@@ -347,6 +348,8 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
     disposeSkyModule,
     ({ lights }) => lights.tiles?.dispose(),
     ({ lights }) => releaseEngineVsm(lights),
+    // The shadow masks' denoise holds its ring, tile lists and scratch by the session's handle.
+    ({ gpu }) => gpu.device && disposeDenoise(gpu.device),
     ({ lights }) => releaseShadowCasters(lights),
     ({ bounce }) => (bounce.probes?.dispose(), (bounce.probes = undefined)),
     ({ bounce }) => releaseTranslucencyCache(bounce),
