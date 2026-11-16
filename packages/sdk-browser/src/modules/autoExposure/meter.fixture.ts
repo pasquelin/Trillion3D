@@ -11,15 +11,16 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import type { SceneChain } from '../../post/filters/sceneChain.ts'
 import { METER_PARAMS, METER_WORDS, WEIGHT_ONE } from '../../post/exposure/meterLayout.ts'
-import { luminanceReading, writeMeterParams } from '../../post/exposure/meterParams.ts'
+import { luminanceReading } from '../../post/exposure/meterParams.ts'
 import {
   meterNote,
-  meterWriter,
   noteImage,
   startingRun,
   takeNote,
   type MeterInput,
 } from '../../post/exposure/meterRun.ts'
+import { writeMeterParams } from './meterUniform.ts'
+import { meterWriter } from './meterWriter.ts'
 import { ADAPT_WGSL } from './meterWgsl.ts'
 
 export const AT = METER_PARAMS.at

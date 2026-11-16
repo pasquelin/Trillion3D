@@ -25,7 +25,6 @@ import { askScreenProbes } from '../../lighting/bounce/screen/frame.ts'
 import { log } from '../../diagnostic/events/log.ts'
 import { compiledOrSwapped, takeRefusals } from '../../lighting/deferred/compileLedger.ts'
 import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
-import { askExposure } from '../../post/exposure/frame.ts'
 import { askFinish } from '../../post/finish/frame.ts'
 import { askEffectPrograms, askFusedVelocity } from '../../modules/effects/engine.ts'
 import { askEffectChain } from '../render/effectsFrame.ts'
@@ -161,8 +160,7 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * refraction, display-filter and holdout pipelines (`askBlendReach`), the atmosphere's passes once the scene
  * declares one (`askAtmosphere`), the scene's volume objects its fog shows nowhere named
  * (`noticeVolumesUnseen`; the fog's volume is its code's, asked with the pass slots'), the translucency lighting volume's once a blended surface is lit from it
- * (`askTranslucencyVolume`), the screen probes' kernels once the level casts them (`askScreenProbes`), the blue noise the shadows and the probes read (`askBlueNoise`), the automatic exposure's measure once an image
- * lit by declared lamps asks it (`askExposure`), the local exposure's passes once its settings
+ * (`askTranslucencyVolume`), the screen probes' kernels once the level casts them (`askScreenProbes`), the blue noise the shadows and the probes read (`askBlueNoise`; the automatic exposure's measure is its code's, asked with the pass slots'), the local exposure's passes once its settings
  * ask them and the compositions that finish the image (`askFinish`), the programs an effect pass that
  * draws needs — the bloom's convolution (`askEffectPrograms`) —, the velocity stage's program once a pass reads the motion
  * (`askVelocity`), the visibility raster once the targets it spans are made —,
@@ -292,7 +290,6 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   askTranslucencyGi(rt, device)
   askBlueNoise(rt, device)
   askScreenProbes(rt, device)
-  askExposure(rt, device)
   askFinish(rt, device, preparing)
   askEffectPrograms(rt, device, preparing)
   askEffectChain(rt, device, preparing)

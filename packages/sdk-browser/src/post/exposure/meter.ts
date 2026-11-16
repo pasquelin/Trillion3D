@@ -2,13 +2,16 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createReadbackRing, type ReadbackRing } from '../../gpu/core/readbackRing.ts'
 import type { HeldExposure } from '../../../../sdk-core/src/contracts/exposureManual.ts'
 import type { ExposureMeterMaskImage } from '../../../../sdk-core/src/contracts/exposureMeterMask.ts'
-import type { ExposureValues } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
-import { meterPrograms } from '../../modules/autoExposure/meterPrograms.ts'
-import { createMeterBuffers, type MeterBuffers } from '../../modules/autoExposure/meterBuffers.ts'
-import { createMeasure, encodeMeterPass } from '../../modules/autoExposure/meterMeasure.ts'
+import {
+  EXPOSURE_MIDDLE_GREY,
+  type ExposureValues,
+} from '../../../../sdk-core/src/contracts/exposureOptions.ts'
+import {
+  exposureMeasureOf,
+  type MeterMeasured,
+} from '../../modules/autoExposure/meter/engine.ts'
 import {
   meterNote,
-  meterWriter,
   noteImage,
   runChanged,
   startingRun,
@@ -17,7 +20,15 @@ import {
   type MeterInput,
   type MeterRun,
 } from './meterRun.ts'
-import { GREY_AT, LOCAL_AT, READBACK_BYTES, SCALES_AT, SHOWN_AT } from './meterLayout.ts'
+import {
+  EXPOSURE_BYTES,
+  GREY_AT,
+  LOCAL_AT,
+  METER_LABEL,
+  READBACK_BYTES,
+  SCALES_AT,
+  SHOWN_AT,
+} from './meterLayout.ts'
 import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
 
 /** Exposures that can be in flight back to the CPU at once: one an image, never a wait. */
@@ -31,6 +42,22 @@ const SETTLED_STOPS = 1 / 256
 const WAIT_IMAGES = 16
 /** A view's automatic exposure (`createExposureMeter`). */
 export type ExposureMeter = ReturnType<typeof createExposureMeter>
+
+/** What the exposure buffer starts from, and the reference's own: an exposure of 1 asking 1, a
+ *  compensation of 1, shown at 1, a local mean of 1 and the middle grey of that compensation. */
+const START = new Float32Array([1, 1, 1, 1, 1, 1, Math.log2(EXPOSURE_MIDDLE_GREY), 0, 1, 1, 0, 0])
+
+/** The view's exposure buffer (`EXPOSURE_BYTES`), started at `START`: what the measure's update
+ *  leaves or a held exposure writes, which the composition, the finishing and the readback copy. */
+function createExposureBuffer(device: GPUDevice) {
+  const exposure = device.createBuffer({
+    label: METER_LABEL,
+    size: EXPOSURE_BYTES,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+  })
+  device.queue.writeBuffer(exposure, 0, START)
+  return exposure
+}
 
 /** What the last readback said — the exposure and the one its mean asked, 0 before any came
  *  back, and the local exposure's mean gain, 1 before —, the number of the exposures the engine
@@ -112,63 +139,82 @@ function createShownRecord(run: MeterRun) {
  *  middle grey the local exposure pulls toward (`grey`) and the scales its contrast curves give at
  *  the frame's mean, the highlights' then the shadows' (`scales`), into the finishing's uniform. */
 function meterCopies(
-  buffers: MeterBuffers,
+  exposure: GPUBuffer,
   ring: ReadbackRing,
   read: ReturnType<typeof createMeterReadback>['read'],
 ) {
   const show = (encoder: GPUCommandEncoder, view: GPUBuffer, at: number) =>
-    encoder.copyBufferToBuffer(buffers.exposure, SHOWN_AT, view, at, 4)
+    encoder.copyBufferToBuffer(exposure, SHOWN_AT, view, at, 4)
   return {
     show,
     leave(encoder: GPUCommandEncoder, view: GPUBuffer, at: number) {
       show(encoder, view, at)
       const staging = ring.take(read.holds)
       if (staging) {
-        encoder.copyBufferToBuffer(buffers.exposure, 0, staging, 0, 8)
-        encoder.copyBufferToBuffer(buffers.exposure, LOCAL_AT, staging, 8, 4)
+        encoder.copyBufferToBuffer(exposure, 0, staging, 0, 8)
+        encoder.copyBufferToBuffer(exposure, LOCAL_AT, staging, 8, 4)
       }
     },
     grey: (encoder: GPUCommandEncoder, into: GPUBuffer, at: number) =>
-      encoder.copyBufferToBuffer(buffers.exposure, GREY_AT, into, at, 4),
+      encoder.copyBufferToBuffer(exposure, GREY_AT, into, at, 4),
     scales: (encoder: GPUCommandEncoder, into: GPUBuffer, at: number) =>
-      encoder.copyBufferToBuffer(buffers.exposure, SCALES_AT, into, at, 8),
+      encoder.copyBufferToBuffer(exposure, SCALES_AT, into, at, 8),
   }
 }
 type MeterCopies = ReturnType<typeof meterCopies>
 
 /**
- * The meter's update of its exposure buffer and what comes with it: the measure and the update
- * (`encode`), then the scale shown copied into the view's uniform and the words into the readback's
- * staging buffer; or the exposure the engine holds written by the CPU where it changed (`hold`),
- * and the scale shown copied into the view's uniform alone: the CPU knows the exposure, nothing
- * comes back. Each image is recorded as it was shown (`createShownRecord`).
+ * The view's measure over its exposure buffer `exposure`, the automatic exposure's code's
+ * (`exposureMeasureOf`), none while the code is absent: made with the meter where the view's
+ * exposure is measured (`measuring`), else by the first image that measures (`now`), and given back
+ * at the module's stop (`release`, retired with the image that may still name it: whether it held
+ * one) or with the view (`dispose`). A held exposure needs none.
+ */
+function heldMeasure(device: GPUDevice, exposure: GPUBuffer, run: MeterRun, measuring: boolean) {
+  let measured: MeterMeasured | undefined = measuring
+    ? exposureMeasureOf(device, exposure, run)
+    : undefined
+  return {
+    now: () => (measured ??= exposureMeasureOf(device, exposure, run)),
+    release() {
+      const held = !!measured
+      measured?.retire()
+      measured = undefined
+      return held
+    },
+    dispose() {
+      measured?.dispose()
+      measured = undefined
+    },
+  }
+}
+
+/**
+ * The meter's update of its exposure buffer `exposure` and what comes with it: the measure and the
+ * update (`encode`, `heldMeasure`), then the scale shown copied into the view's uniform and the
+ * words into the readback's staging buffer; or the exposure the engine holds written by the CPU
+ * where it changed (`hold`), and the scale shown copied into the view's uniform alone: the CPU
+ * knows the exposure, nothing comes back. Each image is recorded as it was shown
+ * (`createShownRecord`).
  */
 function createMeterUpdate(
   device: GPUDevice,
-  buffers: MeterBuffers,
+  exposure: GPUBuffer,
   copies: MeterCopies,
   read: ReturnType<typeof createMeterReadback>['read'],
+  measuring: boolean,
 ) {
-  const measure = createMeasure(device, buffers)
   const run = startingRun()
-  const writeMeter = meterWriter(device, buffers.uniform, run)
   const record = createShownRecord(run)
-  // The curve table the GPU holds, which is not the one the last image saw when that was a held one.
-  let uploaded: Float32Array | undefined
+  const measure = heldMeasure(device, exposure, run, measuring)
   return {
     run,
-    /** Encodes the update of the image `input` hands, in one compute pass, its exposure over its
-     *  pre-exposure copied into `view` — the composition's uniform — at byte `at`, and its
-     *  exposure to the readback. The curve's table is written to the GPU when it is not the one
-     *  the meter holds. */
+    /** Encodes the measure and the update of the image `input` hands, in one compute pass, its
+     *  exposure over its pre-exposure copied into `view` — the composition's uniform — at byte
+     *  `at`, and its exposure to the readback. */
     encode(encoder: GPUCommandEncoder, input: MeterInput, view: GPUBuffer, at: number) {
-      if (input.curve !== uploaded) {
-        device.queue.writeBuffer(buffers.curve, 0, input.curve as Float32Array<ArrayBuffer>)
-        uploaded = input.curve
-      }
-      const rows = writeMeter(input)
       takeNote(record.note, input)
-      encodeMeterPass(encoder, meterPrograms(device), buffers, measure.of(encoder, input, rows))
+      measure.now()?.encode(encoder, input)
       copies.leave(encoder, view, at)
       record.taken(encoder, Number.NaN, true)
     },
@@ -183,7 +229,7 @@ function createMeterUpdate(
       at: number,
     ) {
       takeNote(record.note, input)
-      if (writeHeld(device, buffers.exposure, held, input.preExposure, run)) record.wrote()
+      if (writeHeld(device, exposure, held, input.preExposure, run)) record.wrote()
       copies.show(encoder, view, at)
       read.last = read.asked = held.exposure
       read.local = 1
@@ -196,7 +242,9 @@ function createMeterUpdate(
       record.taken(encoder, Number.NaN, false)
     },
     unmeasured: record.unmeasured,
-    logLuma: measure.logLuma,
+    logLuma: (encoder: GPUCommandEncoder, quarter: GPUTextureView, size: readonly number[]) =>
+      measure.now()?.logLuma(encoder, quarter, size),
+    releaseMeasure: measure.release,
     dispose: measure.dispose,
   }
 }
@@ -205,10 +253,12 @@ function createMeterUpdate(
  * A VIEW'S EXPOSURE BUFFER, THE ONE SOURCE OF WHAT THE IMAGE IS SHOWN AT, MEASURED ON THE GPU AND
  * READ BACK A FEW IMAGES LATE. The image the composition reads — radiance multiplied by the image's
  * pre-exposure, before exposure — goes through the measure (the histogram's or the basic method's)
- * and the update (`../../modules/autoExposure/meterWgsl.ts`) in one compute pass (`encode`); an
- * exposure the engine holds without measuring, a number or the manual method, is written into the
- * same buffer by the CPU (`hold`). Either way the exposure over the pre-exposure is copied, on the GPU, into the
- * composition's view uniform, so the image is shown at the exposure it was given, no frame late,
+ * and the update (`../../modules/autoExposure/meterWgsl.ts`) in one compute pass (`encode`), the
+ * automatic exposure module's code, made with the meter where the view's exposure is measured
+ * (`measuring`) and given back at the module's stop (`releaseMeasure`); an exposure the engine
+ * holds without measuring, a number or the manual method, is written into the same buffer by the
+ * CPU (`hold`), which needs none of that code. Either way the exposure over the pre-exposure is
+ * copied, on the GPU, into the composition's view uniform, so the image is shown at the exposure it was given, no frame late,
  * and the local exposure's middle grey into the finishing's (`copyGrey`); the exposure goes also
  * into a staging buffer of the engine's one readback ring (`createReadbackRing`), which brings it
  * to the CPU a few images later: `last`, the exposure the CPU's own readers use.
@@ -221,11 +271,11 @@ function createMeterUpdate(
  * are the meter's once that image is submitted (`createShownRecord`): a frame dropped leaves the
  * meter as the last image that ran left it.
  */
-export function createExposureMeter(device: GPUDevice) {
-  const buffers = createMeterBuffers(device)
+export function createExposureMeter(device: GPUDevice, measuring: boolean) {
+  const exposure = createExposureBuffer(device)
   const { read, ring } = createMeterReadback(device)
-  const copies = meterCopies(buffers, ring, read)
-  const { run, ...update } = createMeterUpdate(device, buffers, copies, read)
+  const copies = meterCopies(exposure, ring, read)
+  const { run, ...update } = createMeterUpdate(device, exposure, copies, read, measuring)
   return joined({
     /** The exposure the last readback brought, 0 until one has. */
     get last() {
@@ -266,14 +316,16 @@ export function createExposureMeter(device: GPUDevice) {
     /** Copies the scales the local exposure's contrast curves give at the frame's mean into the
      *  finishing's uniform (`meterCopies`). */
     copyScales: copies.scales,
-    /** The basic method's setup for the scene's chain (`SceneChain.begin`). */
+    /** The basic method's setup for the scene's chain (`SceneChain.begin`): none without a measure. */
     logLuma: update.logLuma,
+    /** The measure given back at the module's stop (`createMeterUpdate`): whether it held one. */
+    releaseMeasure: update.releaseMeasure,
     /** After the image's submit: its copy maps. */
     submitted: () => ring.submitted(),
     dispose() {
       ring.destroy()
       update.dispose()
-      buffers.dispose()
+      exposure.destroy()
     },
   })
 }
