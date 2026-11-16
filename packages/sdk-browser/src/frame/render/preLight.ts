@@ -1,11 +1,7 @@
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { encodeHeldVsmProjection } from '../../lighting/shadows/vsm/frame/vsmProject.ts'
-import {
-  encodeDepthPyramid,
-  keepReflectionGrids,
-  stageReflections,
-  traceReflections,
-} from '../../lighting/reflections/frame.ts'
+import { encodeDepthPyramid, stageReflections } from '../../lighting/reflections/frame.ts'
+import { keepReflectionGrids, traceReflections } from '../../lighting/reflections/traceFrame.ts'
 import { drawHeldVolumeMarks } from '../../blend/radianceMark.ts'
 import { flushRadianceCache } from '../../lighting/bounce/cache/cacheFrame.ts'
 import { encodeFieldPixels } from '../../lighting/bounce/irradianceField/cache.ts'

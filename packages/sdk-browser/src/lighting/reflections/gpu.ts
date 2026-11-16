@@ -7,18 +7,14 @@ import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { REFLECTION_CENSUS_BYTES, createReflectionCensus } from './census.ts'
 import { createFrontLayer, frontLayerBytes } from './frontLayer.ts'
 import { createLitImage, litImageBytes } from './litImage.ts'
-import { newMeshStageState } from '../bounce/screen/meshStage.ts'
-import { createTraceGroups, type TraceInputs } from './trace/traceGroups.ts'
 import {
   REFLECTION_DEPTH_FORMAT,
-  REFLECTION_GRID_FORMAT,
   createKernelTexture,
-  createReflectionGrids,
   depthBytes,
   gridBytes,
   resolvedBytes,
-  type ReflectionGrids,
 } from './grids.ts'
+import { createReflectionTrace } from './traceState.ts'
 import { createReflectionViewWriter, type ReflectionFrame } from './viewWrite.ts'
 import { createReflectionSettingsReader } from './settings.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
@@ -58,20 +54,13 @@ export function reflectionBytes(
   )
 }
 
-/** The target the last pass writes, the view uniform, the resolved pixels the opaque surface's
- *  resolve writes (`trace/trace.ts`), and the depth the view keeps of its last image. */
+/** The view uniform and the depth the view keeps of its last image. */
 function createReflectionTargets(device: GPUDevice, width: number, height: number) {
   const uniform = device.createBuffer({
     label: 'Trillion3D reflection view',
     size: REFLECTION_VIEW_BYTES,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
-  const resolved = createKernelTexture(
-    device,
-    'Trillion3D reflection resolved',
-    [width, height],
-    REFLECTION_GRID_FORMAT,
-  )
   // The depth the march walked in the last image the trace kept (`reflectionKeptDepth`, `past.ts`): the opaque one, a covering pane folded over it where the image folds the transparents.
   const depth = createKernelTexture(
     device,
@@ -79,7 +68,7 @@ function createReflectionTargets(device: GPUDevice, width: number, height: numbe
     [width, height],
     REFLECTION_DEPTH_FORMAT,
   )
-  return { uniform, resolved, depth }
+  return { uniform, depth }
 }
 
 /** The reflection target of a record of `closures` closures a pixel, two layers for each (`layersOf`), and the traced reflections of the closures past the first
@@ -108,13 +97,10 @@ function createLayeredTarget(device: GPUDevice, width: number, height: number, c
 
 /** What each image of a reflection writes in place, and the groups it keeps: the reflection group
  *  over the depth it was bound with (`GpuHiz.depth`), the lit image and the lighting's view — two
- *  kept, the two HDR targets taking turns (`reflectionGroup`) —, what the image tells its view, what
- *  the trace reads, and the Hi-Z
- *  full build's pass. */
+ *  kept, the two HDR targets taking turns (`reflectionGroup`) —, what the image tells its view, and
+ *  the Hi-Z full build's pass. */
 function reflectionImageState() {
   return {
-    /** Whether the mirror rays' program was seen compiling, and has not cast its first image (`hardware.ts`). */
-    mirrorProgramWaited: false,
     group: { identity: createWebgpuBindIdentity(2), slots: [] as (GPUBindGroup | undefined)[] },
     /** The forward programs' group (`forwardReflectionGroup`). */
     forward: createProgramGroups(),
@@ -128,7 +114,6 @@ function reflectionImageState() {
       size: [0, 0],
       depthDrawn: false,
     } as ReflectionFrame,
-    inputs: {} as TraceInputs,
     /** The Hi-Z full build's pass (the transparents' fold), timed alone, opened lazily. */
     depthPass: new LazyComputePass(REFLECTION_PASS),
   }
@@ -146,8 +131,6 @@ function reflectionImageCounters(depthView: GPUTextureView) {
     litFrame: NEVER_SEEN,
     /** The number of the engine's image the view (`ReflectionFrame`) was last staged at: the passes beside the traces read it only for that image. */
     stagedFrame: NEVER_SEEN,
-    /** What the image's trace asked of the hit lighting's state (`traceReflections`), folded once at the end of the image (`keepReflectionGrids`): one record the reflection keeps and fills in place, `set` false where the image traced nothing. */
-    litAsk: { set: false, grid: [0, 0] as [number, number], vertices: 0 },
     revision: undefined as number | undefined,
     /** The reflections' turn (`ReflectionView.temporal`), advanced every image
      *  (`stageReflectionImage`). */
@@ -157,34 +140,18 @@ function reflectionImageCounters(depthView: GPUTextureView) {
   }
 }
 
-/**
- * A view's reflection at `width × height`: the target the last pass writes, its last lit image
- * (`lit`, which holds what it was drawn with: the next image reprojects its hits with its
- * view-projection), the grids the trace and its accumulation write (`grids.ts`), made
- * by the first image that traces — a view never lit makes none —, the view uniform and its writer,
- * and what each image writes in place. `blends`, whether the scene has any, sizes the transparents'
- * front layer (`createFrontLayer`); the budget counts the grids from the start (`reflectionBytes`).
- */
-export function createScreenReflection(
+/** The target of a record of the closures a pixel holds and the closures' sides over it
+ *  (`createLayeredTarget`), made again when that count changes (`follow`). */
+function followedTarget(
   device: GPUDevice,
   width: number,
   height: number,
   blends: boolean,
-  statistics = false,
-  closures = 1,
+  statistics: boolean,
+  closures: number,
 ) {
-  const { uniform, resolved, depth } = createReflectionTargets(device, width, height)
   let layered = createLayeredTarget(device, width, height, closures)
-  const lit = createLitImage(device, width, height)
-  let grids: ReflectionGrids | undefined
-  const front = createFrontLayer(device, width, height, blends)
-  const census = createReflectionCensus(device, statistics)
-  // What the accumulation reads for the surfaces' vectors where the velocity stage drew none: no
-  // surface moves by itself.
-  const noVectors = standInTexture(device, 'Trillion3D reflection no vectors', VECTOR_FORMAT)
   return joined({
-    device,
-    noVectors: noVectors.createView(),
     /** The target the last pass writes: two layers a closure (`layersOf`), the first closure's the first two. */
     get target() {
       return layered.target
@@ -209,35 +176,66 @@ export function createScreenReflection(
         reflectionBytes(width, height, blends, statistics, old.closures)
       )
     },
-    lit,
-    /** The opaque surface's grids (`grids.ts`), made when first read, by the first image that traces. */
-    get grids() {
-      grids ??= createReflectionGrids(device, 'Trillion3D reflection grid', [width, height], true)
-      return grids
+    dispose() {
+      layered.past.dispose()
+      layered.target.destroy()
     },
-    /** The opaque surface's resolved pixels (`resolveWgsl.ts`); the front surface's are its own (`frontLayer.ts`). */
-    resolvedView: resolved.createView(),
+  })
+}
+
+/**
+ * A view's reflection at `width × height`: the target the last pass writes, its last lit image
+ * (`lit`, which holds what it was drawn with: the next image reprojects its hits with its
+ * view-projection), the view uniform and its writer, and what each image writes in place — what the
+ * screen probes, the translucency's light, the lighting and the screen's march read whatever the
+ * trace does —; and the trace's own state (`traced`, `traceState.ts`): its resolved pixels, and the
+ * grids it and its accumulation write (`grids.ts`), made by the first image that traces — a view
+ * never lit makes none. `blends`, whether the scene has any, sizes the transparents' front layer
+ * (`createFrontLayer`); the budget counts the grids from the start (`reflectionBytes`).
+ */
+export function createScreenReflection(
+  device: GPUDevice,
+  width: number,
+  height: number,
+  blends: boolean,
+  statistics = false,
+  closures = 1,
+) {
+  const { uniform, depth } = createReflectionTargets(device, width, height)
+  const target = followedTarget(device, width, height, blends, statistics, closures)
+  const lit = createLitImage(device, width, height)
+  const front = createFrontLayer(device, width, height, blends)
+  const census = createReflectionCensus(device, statistics)
+  const depthView = depth.createView()
+  const traced = createReflectionTrace(
+    device,
+    width,
+    height,
+    joined(target, { depthView, census, front }),
+  )
+  // What the accumulation reads for the surfaces' vectors where the velocity stage drew none: no
+  // surface moves by itself.
+  const noVectors = standInTexture(device, 'Trillion3D reflection no vectors', VECTOR_FORMAT)
+  return joined(target, {
+    device,
+    noVectors: noVectors.createView(),
+    lit,
     uniform,
-    ...reflectionImageCounters(depth.createView()),
+    ...reflectionImageCounters(depthView),
     /** The transparents' front layer (`frontLayer.ts`): a texel of each target without blends. */
     front,
     writeView: createReflectionViewWriter(device, uniform),
-    /** The trace's bind groups, every kernel's, kept while their inputs stay
-     *  (`encodeReflectionTrace`). */
-    trace: createTraceGroups(device),
-    /** What the meshes' fields stage keeps between two images: the grid's resources and the groups made over them (`trace/meshes.ts`). */
-    meshes: newMeshStageState(),
+    /** The trace's own state (`traceState.ts`): its resolved pixels, grids, groups and inputs. */
+    traced,
     /** The counters the trace's rays add to, read back a few images late (`census.ts`). */
     census,
     /** The reflections' settings of the context, resolved once while none moves (`settings.ts`). */
     settings: createReflectionSettingsReader(),
     ...reflectionImageState(),
     dispose() {
-      layered.past.dispose()
-      layered.target.destroy()
+      target.dispose()
       lit.image.texture.destroy()
-      grids?.destroy()
-      resolved.destroy()
+      traced.dispose()
       depth.destroy()
       uniform.destroy()
       front.dispose()

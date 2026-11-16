@@ -503,7 +503,7 @@ export function directLightResources(rt: WebgpuPagesRuntime) {
   shadowResources(rt, active)
   bounceResources(rt, lit)
   skyResources(rt, active)
-  // The share of the radiance the opaque trace wrote this image (`../../lighting/reflections/frame.ts`).
+  // The share of the radiance the opaque trace wrote this image (`../../lighting/reflections/traceFrame.ts`).
   contractResources.reflection = lit ? rt.gpu.reflection?.targetView : undefined
   fogResources(rt, active)
   litPassResources(rt, lit)

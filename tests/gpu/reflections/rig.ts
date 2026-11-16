@@ -153,11 +153,11 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
     fog: { cubemap: standIns.fog.cubemap, sampler: standIns.fog.sampler },
     // No screen probes: no vectors, every surface still, as an image without them binds.
     vectors: reflection.noVectors,
-    // No layers' motion: the stand-in a set without its target binds (`reflections/frame.ts`).
+    // No layers' motion: the stand-in a set without its target binds (`reflections/traceFrame.ts`).
     layerMotion: noLayerMotion(device),
     // The blue noise the rays are drawn from.
     blue: noiseViewOn(device),
-    // No light function nor profile: the stand-ins an image without them binds (`reflections/frame.ts`).
+    // No light function nor profile: the stand-ins an image without them binds (`reflections/traceFrame.ts`).
     lightFunction: standIns.lightFunction,
     lightProfile: lightProfileStandIn(device),
   }
@@ -181,14 +181,14 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
       const group = reflectionGroup(reflection, depth, over.lightView, skyLightStandIn(device))
       encodeReflectionTrace(
         encoder,
-        reflection,
+        reflection.traced,
         pipelines,
         inputs,
         group,
         frame.size,
         [settings.block, settings.blockY],
         settings.frontBlock,
-        // The grid this image uses, as the frame sizes it (`reflections/frame.ts`).
+        // The grid this image uses, as the frame sizes it (`reflections/traceFrame.ts`).
         [
           usedAxis(frame.size[0], settings.block, settings.frontBlock[0]),
           usedAxis(frame.size[1], settings.blockY, settings.frontBlock[1]),
