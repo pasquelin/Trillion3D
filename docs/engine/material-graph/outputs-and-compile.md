@@ -73,21 +73,31 @@ default) load the `materialGraph` family (`graphCode.ts`), so the compiler stays
 **The compiler on demand** (`graphCompiler.ts`). The passes that compile a graph they draw — a
 surface's program, the post-process pass, the light functions' atlas, the fog's voxels, the
 heterogeneous volumes, the decals — reach the compiler through one door, `compileHeld`, which reads
-it from the `materialGraph` family: a page whose scene holds no graph never downloads it. No compile
-is reached while it is absent (`compilerAbsent`) — on its way, or its round refused and the pause
-before the next running —, since `compileKept` keeps what a compile throws as the graph's refusal:
-- A session's preparation starts its round where its scene holds a graph and waits for that round
-  before it reads a surface (`graphsArriving`), so its first image wears every graph; an object
-  joining waits for it before its classes are read (`classGate.ts`).
-- A surface read while it is absent has no program (`programOf` gives none): a graph written in
-  place keeps the record and rows the surface wore, a surface first read is read as one with no
-  graph (`compilerHolds`); each is written again at the first follow after it arrived, held as any
-  write in place is while its classes compile, and the scene moves in place once its rows took it.
-- The post-process materials, the light functions' slots, the decals, the fog's voxels and the
-  heterogeneous volumes draw without their graph meanwhile.
-- Its round is followed at each frame's entry (`askGraphCompiler`) as a pass slot's code is: waited
-  for at the preparation, swapped in after it; a runtime is told of its arrival from its first
-  frame on, so a view at rest that a pass asked it from is drawn again.
+it from the `materialGraph` family: a page whose scene holds no graph never downloads it. While it is
+absent (`compilerAbsent`) — on its way, or its round refused and the pause before the next running —
+`compileKept`, which every compile goes through and which keeps what a compile throws as the graph's
+refusal, answers none and reaches no compile: every domain reads that as a graph with no program
+yet, and what is kept is only ever a compile's answer.
+- A session's preparation starts its round, once a device is granted, where its scene holds a graph
+  in any domain — its surfaces, decals, fog objects, heterogeneous volumes, post-process materials,
+  lights' functions (`sceneGraphs.ts`) — and waits for that round before its first frame asks a
+  program (`graphsArriving`), so its first image wears every graph; an object joining waits for it
+  before it reads any program, its blend programs' included (`joinWebgpuSource`).
+- A surface read while it is absent — first read, or written in place — is read at once as one with
+  no graph, every other value it brings taken (`awaitCompiler`): before the compiler first arrived no
+  surface ever wore a compiled graph. Its record is written again at the first follow after it
+  arrived, held as any write in place is while its classes compile; the scene moves in place once
+  its rows took it, and the blend programs are built again where a blended surface's graph is not in
+  them (`followBlendGraphs`). A record the collector took no longer waits.
+- The post-process materials, the light functions' slots — the atlas's and those drawn apart from it
+  (`readyMaterial`) —, the decals, the fog's voxels and the heterogeneous volumes draw without their
+  graph meanwhile; the closures a pixel keeps are counted again once it arrived.
+- It is asked per session: by its preparation's or a join's wait, or by a pass inside one of its
+  frames (`enterGraphFrame`). Its round is followed at each frame's entry (`askGraphCompiler`) as a
+  pass slot's code is: waited for at the preparation, swapped in after it; a session that asked it is
+  told of its arrival, and of the end of a refused round's pause, from its first frame on
+  (`frame/slots/arrivalTelling.ts`, shared with the pass slots), so a view at rest is drawn again; a
+  session that holds no graph neither waits, fetches nor draws again for it.
 - A family's refusal is never a graph's: the round refused is told once on the world's error
   channel (`FAMILY_LOAD_FAILED`, `familyRefusals`), the preparation goes on, nothing is kept nor named of the graph, no round
   is asked within the pause, and the first ask after it starts the round that compiles it.
