@@ -1,6 +1,7 @@
 import type { HeterogeneousVolumeField } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { heldLightingCache } from './liveShadingGpu.ts'
-import { dropHeld, type State } from './liveShadingState.ts'
+import type { State } from './liveShadingState.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
@@ -39,7 +40,9 @@ export function ambientOcclusionOf(c: {
   pipeline: GPUComputePipeline | undefined
   resolution: readonly number[]
   lodFactor: number
-  id: string
+  /** The key the volume's occlusion is held by and its label, the volume's record's (`VolumeResources.aoKey`): no text made an image. */
+  key: string
+  label: string
   holdout: boolean
   settings: Settings
   indirectMode: number
@@ -49,8 +52,14 @@ export function ambientOcclusionOf(c: {
 }) {
   const { held, device, settings } = c
   if (!c.pipeline || c.holdout || !ambientOcclusionOn(settings, c.indirectMode)) {
-    // The occlusion is off for this volume: its texture goes with it.
-    dropHeld(held, (key) => key.startsWith(`ao:${c.id}:`))
+    // The occlusion is off for this volume: its texture goes with it, found by its key, where each
+    // image walked every held resource with a closure and a key made for each.
+    const texture = held.caches.get(c.key)
+    if (texture) {
+      // The image being encoded may still name it.
+      retire(device, texture)
+      held.caches.delete(c.key)
+    }
     return undefined
   }
   const size = ambientOcclusionResolution(
@@ -58,7 +67,7 @@ export function ambientOcclusionOf(c: {
     settings('heterogeneousVolumesAmbientOcclusionDownsampleFactor'),
     c.lodFactor,
   )
-  const texture = heldLightingCache(held.caches, device, `ao:${c.id}:`, size, `${c.id} occlusion`)
+  const texture = heldLightingCache(held.caches, device, c.key, size, c.label)
   // The farthest ray is held to the shadow rays' and the most steps to the march's (`:76`, `:81`).
   const distance = new Uint32Array(
     new Float32Array([

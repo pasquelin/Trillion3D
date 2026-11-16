@@ -156,6 +156,9 @@ export interface State {
   /** The clocks the volumes the view's last image placed read (`timeReadOf`): the world's time where one plays on (`placementOf`'s
    *  `moving`), 0 for none; the hold draws the view again where it moved since (`heterogeneousVolumesPlaying`). */
   animated: number
+  /** The options whose held resources the view let go of, a bit each, as its last image found them off (`releaseSwitchedOff`):
+   *  walked again only where one more turned off since. */
+  released: number
 }
 
 /** The views' states, by the view's key (`viewKey`), and the scenes', by the runtime. */
