@@ -82,13 +82,14 @@ export function createHairScene(
     strands,
     groups,
     instances,
-    // The commands of an image being encoded may still name the buffers.
-    dispose: () =>
-      retire(device, {
-        destroy() {
-          for (const group of groups) group.destroy()
-        },
-      }),
+    // The commands of an image being encoded may still name the buffers: each retired with its bytes.
+    dispose() {
+      for (const { points, tangents, curves } of groups) {
+        retire(device, points)
+        retire(device, tangents)
+        retire(device, curves)
+      }
+    },
   }
 }
 

@@ -90,12 +90,9 @@ export function dropBendTarget(rt: object, device: GPUDevice) {
   const target = held.get(rt)
   if (!target) return
   held.delete(rt)
-  retire(device, {
-    destroy() {
-      target.texture.destroy()
-      target.ranks.destroy()
-    },
-  })
+  // Each retired with its bytes: the image being encoded may still name it.
+  retire(device, target.texture)
+  retire(device, target.ranks)
 }
 
 /** The ranks of the lights `target`'s layers hold, in the order of the layers, written for the lit passes. */

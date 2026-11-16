@@ -83,13 +83,11 @@ export function createRenderCurveScene(
     offsets,
     counts,
     words,
-    dispose: () =>
-      retire(device, {
-        destroy() {
-          clusters.destroy()
-          instances.destroy()
-        },
-      }),
+    // Each retired with its bytes: the image being encoded may still name it.
+    dispose() {
+      retire(device, clusters)
+      retire(device, instances)
+    },
   }
 }
 

@@ -399,9 +399,8 @@ export function releaseShadowDenoise(gpu: { viewKey?: object }, replaced = false
 
 function dropHistory(state: State, key: string | number, held: History) {
   state.histories.delete(key)
-  retire(state.device, {
-    destroy: () => held.pair.flatMap(texturesOf).forEach((t) => t.destroy()),
-  })
+  // Each texture retired with its bytes: the image being encoded may still name it.
+  for (const texture of held.pair.flatMap(texturesOf)) retire(state.device, texture)
 }
 
 function dropLight(state: State, key: string | number, light: LightCache) {

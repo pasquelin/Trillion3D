@@ -320,15 +320,14 @@ function makeAtlases(
       if (texture) clearByCopies(encoder, texture, zeros!)
       else clearLayer(encoder, name, physical[name])
     },
-    dispose: () =>
-      retire(device, {
-        destroy() {
-          allocator.destroy()
-          for (const texture of kept.values()) texture.destroy()
-          blocks?.staging.destroy()
-          zeros?.destroy()
-        },
-      }),
+    // Each retired with its bytes (the allocator declares those of what it made): the image being
+    // encoded may still name them.
+    dispose() {
+      retire(device, allocator)
+      for (const texture of kept.values()) retire(device, texture)
+      if (blocks) retire(device, blocks.staging)
+      if (zeros) retire(device, zeros)
+    },
   }
 }
 

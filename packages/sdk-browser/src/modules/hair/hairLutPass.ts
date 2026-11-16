@@ -81,12 +81,10 @@ export function createHairLut(
     view,
     key: `scattering ${hairLutKey(settings)}`,
     bytes: size[0] * size[1] * size[2] * 8,
-    dispose: () =>
-      retire(device, {
-        destroy() {
-          texture.destroy()
-          params.destroy()
-        },
-      }),
+    // Each retired with its bytes: the image being encoded may still name it.
+    dispose() {
+      retire(device, texture)
+      retire(device, params)
+    },
   }
 }
