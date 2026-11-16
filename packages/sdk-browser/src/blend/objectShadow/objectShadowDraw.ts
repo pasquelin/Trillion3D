@@ -59,7 +59,7 @@ export const objectShadowDrawStates = new WeakMap<object, ObjectShadowDrawState>
  * Lets go of the view's pass: its buffers, and the table the blends read (`releaseObjectShadowRead`), which stays with `keepProfiles` while it holds the light profiles
  * (the view still draws its blends, only without a shadow context).
  */
-export function releaseObjectShadowDraw(rt: WebgpuPagesRuntime, keepProfiles = false) {
+export function releaseObjectShadowDraw(rt: { gpu: { viewKey?: object } }, keepProfiles = false) {
   const key = viewKey(rt.gpu)
   const state = objectShadowDrawStates.get(key)
   releaseObjectShadowRead(rt.gpu, keepProfiles)

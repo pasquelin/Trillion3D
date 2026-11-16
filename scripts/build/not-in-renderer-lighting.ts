@@ -192,7 +192,11 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     under: ['sdk-browser/src/modules/shadows/'],
     // Their row of the pass slots, the fetch of their code and the reading of it once its family
     // arrived, which the renderer calls where it called it before (`engine.js`): the settings read,
-    // no pass.
-    held: ['sdk-browser/src/modules/shadows/engine.js'],
+    // no pass; and the world's gate on their images, which the core holds and the frame's one gate
+    // on the shadows reads (`world/gate.ts`).
+    held: [
+      'sdk-browser/src/modules/shadows/world/gate.js',
+      'sdk-browser/src/modules/shadows/engine.js',
+    ],
   },
 ]

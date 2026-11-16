@@ -27,6 +27,7 @@ import { RECT_LIGHT_PICTURES_MODULE } from './rectLightPictures/engine.ts'
 import { REFLECTION_CAPTURES_MODULE } from './reflectionCaptures/engine.ts'
 import { REFLECTIONS_MODULE } from './reflections/engine.ts'
 import { SAMPLED_LIGHTS_MODULE } from './sampledLights/engine.ts'
+import { SHADOWS_MODULE } from './shadows/engine.ts'
 import { SKY_MODULE } from './sky/descriptor.ts'
 import { SORTED_TRANSLUCENCY_MODULE } from './sortedTranslucency/engine.ts'
 import { STATS_MODULE } from './stats/engine.ts'
@@ -85,6 +86,7 @@ export const ENGINE_MODULES = Object.freeze([
   SORTED_TRANSLUCENCY_MODULE,
   REFLECTIONS_MODULE,
   BOUNCE_MODULE,
+  SHADOWS_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */

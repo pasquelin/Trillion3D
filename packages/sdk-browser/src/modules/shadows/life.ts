@@ -1,0 +1,107 @@
+// What the shadows' code does over a session's life beside its frames: the maps' programs made for a
+// session that wants them after its first image (the code's ask, `askShadowPrograms`), so its
+// shadows swap in once, and all the session holds of the shadows given back at the module's stop
+// (`releaseShadows`), whatever the settings keep while it runs.
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { releaseEveryView } from '../../frame/backend/state/view.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { foldsProfiles } from '../../gpu/core/objectShadowRead.ts'
+import { firstImageShown, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
+import { releaseDenoise } from '../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
+import { disposeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeHeld.ts'
+import { destroyEngineVsm } from '../../lighting/shadows/vsm/frame/vsmRelease.ts'
+import {
+  landShadows,
+  shadowsLanded,
+  shadowsAsked,
+  unlandShadows,
+} from '../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { releaseObjectShadowDraw } from '../../blend/objectShadow/objectShadowDraw.ts'
+import { releaseFieldShadow } from './classic/fieldShadow/fieldShadowKit.ts'
+import { releaseFirstPersonSelfShadow } from './firstPerson/selfShadow.ts'
+import { releaseObjectShadows } from './perObject/objectShadowFrame.ts'
+import { releaseRayTracedLocal } from './rayTraced/rayTracedLocal.ts'
+import { wantedVsmPipelines } from './vsm/frame/vsmPlan.ts'
+
+/** The name the maps' programs asked after a session's first image are tracked under. */
+const PROGRAMS_LABEL = 'shadows maps programs'
+
+/** The sessions, by their lights' state, whose maps' programs the code's ask is making, each with
+ *  the token of its ask: a stop forgets it, so a landing after the stop lands nothing. */
+const asking = new WeakMap<object, object>()
+
+/**
+ * The code's ask at each frame's entry (`PassSlotCode.ask`): the maps' programs of the session `rt`
+ * whose view may draw a shadow (`shadowsAsked`) and that holds none it draws with
+ * (`shadowsLanded`). Before its first image the preparation makes them and waits for them
+ * (`prepareShadowPipelines`): the session holds them then. After it — the module turned on, a
+ * quality raised from 0, the code refused at the preparation — they are asked off the frame
+ * (`wantedVsmPipelines`), the session drawing the image of `shadowQuality: 0` meanwhile
+ * (`shadowsOn`), no frame held, their round tracked as a program swapped in; their landing — each
+ * made or refused, a refused one asked again where it is first used, as at the preparation — swaps
+ * the shadows in and draws the view again, told once. Nothing asked while one is under way.
+ */
+export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { lights } = rt
+  if (shadowsLanded(lights) || asking.has(lights) || !shadowsAsked(rt)) return
+  if (!firstImageShown(device)) {
+    landShadows(lights)
+    return
+  }
+  const token = {}
+  asking.set(lights, token)
+  const made = Promise.allSettled(wantedVsmPipelines(rt, device)).then(() => {
+    if (asking.get(lights) !== token) return
+    asking.delete(lights)
+    landShadows(lights)
+    rt.run.gate.resourcesChanged(CAUSE.programLanded)
+  })
+  trackSwapped(device, made, PROGRAMS_LABEL)
+}
+
+/** What a view of the session — its share of the GPU group `gpu` — holds of the shadows given back,
+ *  retired where an image may still name it: the ray-traced local, first-person, field and
+ *  per-object shadows'. A view parked or disposed (`PassSlotCode.releaseView`). */
+export function releaseShadowsView(gpu: { viewKey?: object }) {
+  releaseRayTracedLocal(gpu)
+  releaseFirstPersonSelfShadow(gpu)
+  releaseFieldShadow(gpu)
+  releaseObjectShadows(gpu)
+}
+
+/**
+ * The shadows module's stop (`PassSlotCode.release`): all the session `rt` holds of the shadows
+ * given back, whatever `shadowDynamicDeallocationMode` keeps while the module runs — each view's
+ * share (`releaseShadowsView`) and its per-object depth pass's buffers, the light profiles' table
+ * the blends read kept where it folds them, as the per-object shadows off keep it; the maps with
+ * their pool, tables, mask and readbacks, the casters' words, diff and feed, each retired with the
+ * image that may still name it; the denoise's scratch and tile lists, the maps' debug view —; and
+ * the maps' programs forgotten, an ask under way with them, so the module's next start asks them
+ * again (`askShadowPrograms`). Whether it held any: the image after is then drawn again.
+ */
+export function releaseShadows(rt: WebgpuPagesRuntime) {
+  const { lights, gpu } = rt
+  const device = gpu.device
+  const held = shadowsLanded(lights) || asking.has(lights) || !!lights.vsm
+  asking.delete(lights)
+  unlandShadows(lights)
+  const keepProfiles = foldsProfiles(rt.vis.blendPipelines?.objectShadowRead)
+  releaseEveryView(rt, (share) => {
+    releaseShadowsView(share)
+    releaseObjectShadowDraw({ gpu: share }, keepProfiles)
+    return false
+  })
+  const vsm = lights.vsm
+  lights.vsm = undefined
+  if (vsm) retireOrDestroy(device, { destroy: () => destroyEngineVsm(vsm) })
+  const casters = { rootWords: lights.rootWords, casts: lights.casts, casters: lights.casters }
+  lights.rootWords = undefined
+  lights.casts = undefined
+  lights.casters = undefined
+  retireOrDestroy(device, { destroy: () => releaseShadowCasters(casters) })
+  if (device) releaseDenoise(device)
+  disposeVsmVisualizeView(rt)
+  return held
+}
