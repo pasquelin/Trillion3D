@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createLightProfileAtlas } from './profileAtlas.ts'
+import { createLightProfileAtlas } from '../../modules/lightProfiles/profileAtlas.ts'
 import { lightProfileBindEntries, lightProfileLayoutEntries } from './profileBindings.ts'
 
 test('the layout entries are a float 2D array and a filtering sampler, the bind entries the atlas’s view and sampler', () => {

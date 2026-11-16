@@ -152,9 +152,9 @@ export const families = {
    *  `prepareInBrowser`, `listNodesInBrowser` and a ragdoll's fit (`ragdoll.refit`,
    *  `ragdoll.fitPart`), fetched by the first compilation. */
   browserCompiler: family('compiler', () => import('../../compiler/pageCompile.ts')),
-  /** The reader of an IES file into a light profile (`../../lighting/lightProfile/ies/iesCode.ts`), behind
+  /** The reader of an IES file into a light profile (`../../modules/lightProfiles/ies/iesCode.ts`), behind
    *  `loader.lightProfile`, fetched by the first file read. */
-  lightProfile: family('light profile', () => import('../../lighting/lightProfile/ies/iesCode.ts')),
+  lightProfile: family('light profile', () => import('../../modules/lightProfiles/ies/iesCode.ts')),
   /** The ambient occlusion's passes (`../../modules/ambientOcclusion/aoCode.ts`), behind its row of
    *  the renderer's pass slots (`../../frame/slots/table.ts`), fetched by the first image that
    *  wants it. */

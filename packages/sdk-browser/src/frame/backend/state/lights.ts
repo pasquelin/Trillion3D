@@ -12,7 +12,7 @@ import {
 import type { GpuLightTiles } from '../../../lighting/tiles/tiles.ts'
 import { createDrawnLights, type DrawnLights } from '../../../lighting/lightDrawRange.ts'
 import type { LightFunctionFrame } from '../../../lighting/lightFunction/frame.ts'
-import type { LightProfileFrame } from '../../../lighting/lightProfile/frame.ts'
+import type { LightProfileFrame } from '../../../modules/lightProfiles/frame.ts'
 import type { LightShapeFrame } from '../../../lighting/lightShape/frame.ts'
 import type { RectLightAtlasFrame } from '../../../lighting/rectLightAtlas/frame.ts'
 import type { AmbientCubemapFrame } from '../../../lighting/deferred/ambientCubemapFrame.ts'
@@ -46,7 +46,7 @@ export interface WebgpuLightState {
    *  (`../../../lighting/lightFunction/frame.ts`). */
   lightFunction?: LightFunctionFrame
   /** The light profiles' atlas and the profiles read, made when a light names one
-   *  (`../../../lighting/lightProfile/frame.ts`). */
+   *  (`../../../modules/lightProfiles/frame.ts`). */
   lightProfile?: LightProfileFrame
   /** The light shapes' visualization: when its switch last toggled, and the instances' buffer (`../../../lighting/lightShape/frame.ts`). */
   lightShape?: LightShapeFrame
