@@ -37,7 +37,7 @@ use trillion3d_math::vector::vec3::point_f32;
 /// spaces (`mikk_tangents`, `mikk.rs`), whether a vertex's normal weighs each triangle by its area
 /// times its angle there (`weighted_normals`) — a skinned mesh's build rebuilding only the frames
 /// that are not whole (`frames::FrameRules::of`) —, and how far its skinned weld lets two corners
-/// differ (`skinned_weld`). Each is the reference's default when none is named.
+/// differ (`skinned_weld`). Each is its default when none is named.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InputRules {
     pub recompute_normals: bool,
@@ -58,8 +58,8 @@ impl Default for InputRules {
     }
 }
 impl InputRules {
-    /// The rules of a mesh already built — an HLOD builder's, whose build the reference's builders
-    /// tell to rebuild no normal and no tangent, or an object's own level 0 —: its frames kept as
+    /// The rules of a mesh already built — an HLOD builder's, whose build is told
+    /// to rebuild no normal and no tangent, or an object's own level 0 —: its frames kept as
     /// made, only those that are not whole rebuilt; the rest the defaults.
     pub fn as_made() -> Self {
         Self {

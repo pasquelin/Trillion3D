@@ -81,7 +81,7 @@ impl Faces {
 /// holds —; a sheet lying in the face apart from it — a pane on the facade a box closes — is none,
 /// nor a ribbon's long sides, nor an edge whose ends lie within `ON_FACE` of each other — a
 /// sphere's pole drawn by copies a rounding apart —, nor any edge inside the box — a card, a leaf
-/// —, nor one two pieces run: every other open border stays free, as the reference leaves it.
+/// —, nor one two pieces run: every other open border stays free.
 pub fn cut_border(
     positions: &[f32],
     indices: &[u32],

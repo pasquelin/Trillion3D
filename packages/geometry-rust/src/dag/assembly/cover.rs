@@ -15,8 +15,7 @@ use trillion3d_page_codec::{FLAG_COLOR, FLAG_NORMAL, FLAG_TANGENT};
 /// What an assembly takes of an instance's part: the triangles of the roots of its primitive's DAG
 /// and the vertices they use, each attribute its pages carry on them, the largest error the roots
 /// were made at (`DagCluster::lod_error`) and the ball around their balls
-/// (`DagCluster::sphere`): the one cluster the part's DAG ends in, as the reference's instance
-/// names it.
+/// (`DagCluster::sphere`): the one cluster the part's DAG ends in.
 #[derive(Clone, Debug)]
 pub struct RootCover {
     pub positions: Vec<f32>,
