@@ -19,7 +19,6 @@ import {
   REFLECTION_TRACE_BINDINGS,
   traceLayouts,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
-import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 /** What the trace reads of the frame: its surface targets, the lights, the global
  *  distance field its scene stage marches and the surface cache its hits are read in. */
@@ -321,31 +320,52 @@ function surfaceGroups(
 /** The resources the trace's groups name, recorded in the identity they are made again when it moves. */
 function recordGroupInputs(reflection: TraceResources, stages: object, inputs: TraceInputs) {
   const { targetView, resolvedView, depthView, grids, trace, front, census } = reflection
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
   const { next } = trace.identity
-  next.length = 0
-  next.push(
-    stages,
-    targetView,
-    resolvedView,
-    depthView,
-    grids,
-    front.grids,
-    front.views.flags,
-    census.buffer,
-  )
-  next.push(front.views.normals, front.views.lobes, front.views.traced, inputs.flags)
-  next.push(front.views.resolved)
-  next.push(inputs.normals, inputs.lobes, inputs.lights)
-  next.push(inputs.fog.cubemap, inputs.fog.sampler)
-  next.push(inputs.field, inputs.field.readGeneration, inputs.vectors, inputs.blue)
-  next.push(inputs.layerMotion)
+  let n = 0
+  next[n++] = stages
+  next[n++] = targetView
+  next[n++] = resolvedView
+  next[n++] = depthView
+  next[n++] = grids
+  next[n++] = front.grids
+  next[n++] = front.views.flags
+  next[n++] = census.buffer
+  next[n++] = front.views.normals
+  next[n++] = front.views.lobes
+  next[n++] = front.views.traced
+  next[n++] = inputs.flags
+  next[n++] = front.views.resolved
+  next[n++] = inputs.normals
+  next[n++] = inputs.lobes
+  next[n++] = inputs.lights
+  next[n++] = inputs.fog.cubemap
+  next[n++] = inputs.fog.sampler
+  next[n++] = inputs.field
+  next[n++] = inputs.field.readGeneration
+  next[n++] = inputs.vectors
+  next[n++] = inputs.blue
+  next[n++] = inputs.layerMotion
   const { hit } = inputs
-  next.push(hit.tables, hit.depth, hit.final, hit.feedback, hit.grid, hit.instances)
+  next[n++] = hit.tables
+  next[n++] = hit.depth
+  next[n++] = hit.final
+  next[n++] = hit.feedback
+  next[n++] = hit.grid
+  next[n++] = hit.instances
   const sides = reflection.closureSides?.sides
   if (sides)
-    for (const side of sides)
-      next.push(side.flagsView, side.resolvedView, side.targetView, side.grids)
-  if (inputs.closureNormals) appendAll(next, inputs.closureNormals)
+    for (let at = 0; at < sides.length; at++) {
+      const side = sides[at]
+      next[n++] = side.flagsView
+      next[n++] = side.resolvedView
+      next[n++] = side.targetView
+      next[n++] = side.grids
+    }
+  const normals = inputs.closureNormals
+  if (normals) for (let at = 0; at < normals.length; at++) next[n++] = normals[at]
+  if (next.length !== n) next.length = n
 }
 
 /** The bind groups of `reflection`'s trace over `inputs` on `layouts`, made again when a resource

@@ -76,11 +76,25 @@ function forwardReflectionGroup(
   scene: ForwardScene | undefined,
 ) {
   const { device, forward } = reflection
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
   const { next } = forward.identity
-  next.length = 0
-  next.push(depth, lightView, sky.cube, sky.harmonics, sky.params)
-  if (scene)
-    next.push(scene.image, scene.params, scene.grid, scene.table, scene.final, scene.raw, scene.sky)
+  let n = 0
+  next[n++] = depth
+  next[n++] = lightView
+  next[n++] = sky.cube
+  next[n++] = sky.harmonics
+  next[n++] = sky.params
+  if (scene) {
+    next[n++] = scene.image
+    next[n++] = scene.params
+    next[n++] = scene.grid
+    next[n++] = scene.table
+    next[n++] = scene.final
+    next[n++] = scene.raw
+    next[n++] = scene.sky
+  }
+  if (next.length !== n) next.length = n
   return (
     heldProgramGroup(forward) ??
     keptProgramGroup(

@@ -80,19 +80,26 @@ export function radianceCacheStage(
   let held = bound.get(who)
   if (!held) bound.set(who, (held = { ids: createWebgpuBindIdentity() }))
   const { ids } = held
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
   const { next } = ids
-  next.length = 0
-  next.push(
-    kernels.layout,
-    grids,
-    inputs.flags,
-    inputs.normals,
-    inputs.lobes,
-    inputs.lights,
-    inputs.blue,
-  )
-  next.push(inputs.fog.cubemap, inputs.fog.sampler, params, probes.uniform, probes.table)
-  next.push(cache.final, cache.raw, cache.sky)
+  let n = 0
+  next[n++] = kernels.layout
+  next[n++] = grids
+  next[n++] = inputs.flags
+  next[n++] = inputs.normals
+  next[n++] = inputs.lobes
+  next[n++] = inputs.lights
+  next[n++] = inputs.blue
+  next[n++] = inputs.fog.cubemap
+  next[n++] = inputs.fog.sampler
+  next[n++] = params
+  next[n++] = probes.uniform
+  next[n++] = probes.table
+  next[n++] = cache.final
+  next[n++] = cache.raw
+  next[n++] = cache.sky
+  if (next.length !== n) next.length = n
   const moved = ids.moved()
   if (!held.group || moved) {
     const C = RADIANCE_CACHE_BINDINGS.at
