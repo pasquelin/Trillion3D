@@ -10,7 +10,7 @@ import {
 } from '../../denoise/shadowDenoiseFrame.ts'
 import { idleTooLong } from '../../../gpu/core/idleKeep.ts'
 import { localMaskMerge, type LocalMaskFormat, type LocalMaskLayers } from '../localMaskMerge.ts'
-import type { SelfShadowRect } from '../firstPerson/selfShadowWindow.ts'
+import type { SelfShadowRect } from '../../../modules/shadows/firstPerson/selfShadowWindow.ts'
 import { lastTracedAt, releaseRayTracedGroups, runRayTracedShadow } from './rayTracedKit.ts'
 import { RAY_TRACED_MERGE_ENTRY, rayTracedMergeProgram } from './rayTracedWgsl.ts'
 

@@ -137,7 +137,7 @@ world.shadows = { shadowPrefilteredDistant: null } // back to the default: off
 ## The first-person pixels' own shadow
 
 `shadowFirstPersonSelfShadow` (false) gives first-person
-pixels a screen-traced shadow (`lighting/shadows/firstPerson/selfShadow.ts`) after the suns' masks
+pixels a screen-traced shadow (`modules/shadows/firstPerson/selfShadow.ts`) after the suns' masks
 are projected. Four kernels:
 
 - _downsample_: per half-resolution pixel, keeps the first-person pixel of its four with the
