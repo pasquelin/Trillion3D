@@ -1,7 +1,6 @@
 import { DEG2RAD } from '../../../../../../math/src/constants.ts'
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { sameValues } from '../../../../../../math/src/matrix/matrixElements.ts'
-import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { normalizeVector3OrZero } from '../../../../../../math/src/vector/vector.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightShadow.ts'

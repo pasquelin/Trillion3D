@@ -20,7 +20,7 @@ import {
   traceLayouts,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
-import type { MoverListRun } from '../../movers/moverList.ts'
+import type { MoverListRun } from '../../../lighting/movers/moverList.ts'
 
 /** What the trace reads of the frame: its surface targets, the lights, the global
  *  distance field its scene stage marches and the surface cache its hits are read in. */

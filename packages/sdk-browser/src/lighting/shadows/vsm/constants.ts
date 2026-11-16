@@ -53,14 +53,6 @@ export const VSM_PYRAMID_MIPS = Math.log2(VSM_PAGE_TEXELS)
 /** Texels a row of the kept stale rects (`occlusion/occlusionResources.ts`, rgba32uint): 4096
  *  bytes, a whole number of the 256-byte rows a buffer-to-texture copy takes. */
 export const VSM_KEPT_RECTS_WIDTH = 256
-// The pool's edge bounds (`edgeBoundsWgsl.ts`): their tiles, and the bytes they take a page
-// (`layoutBytes.ts`).
-/** The texels of a tile's side. */
-export const VSM_EDGE_TILE_TEXELS = 4
-/** The tiles across a page. */
-export const VSM_EDGE_TILES_ACROSS = VSM_PAGE_TEXELS / VSM_EDGE_TILE_TEXELS
-/** The bytes of a page's bounds: two words a tile, an eighth of the page's own. */
-export const VSM_EDGE_PAGE_BYTES = VSM_EDGE_TILES_ACROSS * VSM_EDGE_TILES_ACROSS * 2 * 4
 const VSM_LOG2_COVER_CELLS = 3
 const VSM_COVER_CELL_MASK = 3
 /** One full map's page table block: `VSM_LEVEL0_PAGES` wide, 128 + 64 tall (mip tail below level 0). */
