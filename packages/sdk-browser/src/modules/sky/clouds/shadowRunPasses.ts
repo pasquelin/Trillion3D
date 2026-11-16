@@ -1,5 +1,6 @@
 import { AIR_BINDING } from '../../../lighting/atmosphere/binding.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
 import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
 import { cloudShadowDispatch, type createCloudShadowPasses } from './shadow.ts'
 import { createCloudShadowHistory, type CloudShadowHistory } from './shadowHistory.ts'
@@ -196,9 +197,12 @@ export function createCloudShadowSlots(device: GPUDevice) {
   function release(k: number) {
     const slot = slots[k]
     if (!slot) return
-    for (const t of new Set([...slot.textures, ...slot.whole])) t.destroy()
-    slot.trace.destroy()
-    slot.blend.destroy()
+    // Retired, never destroyed: the image being encoded may bind them. The filter's input is the
+    // first of the whole maps and one of the textures: given back once.
+    for (const t of slot.textures) retire(device, t)
+    for (const t of slot.whole) if (!slot.textures.includes(t)) retire(device, t)
+    retire(device, slot.trace)
+    retire(device, slot.blend)
     slots[k] = undefined
   }
   return {
