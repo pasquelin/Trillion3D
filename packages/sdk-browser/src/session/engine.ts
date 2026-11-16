@@ -15,7 +15,7 @@ import { readDistanceFields } from '../lighting/distanceField/fieldsLoad.ts'
 import { readMeshCards } from '../lighting/surfaceCache/cardsLoad.ts'
 import { rayTracingReader } from '../lighting/rays/sceneTrace/rayTracingLoad.ts'
 import { hairStrandsReader } from '../modules/hair/file/engine.ts'
-import { readVolumetricLightmap, type ReadLightmap } from '../modules/bakedLight/file/engine.ts'
+import { lightmapAtOpen, volumetricLightmapReader } from '../modules/bakedLight/file/engine.ts'
 import { unmetered } from '../geometry/cluster/byteMeter.ts'
 import type { MeshDistanceField } from '../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { MeshCards } from '../../../sdk-core/src/lighting/meshCardsFile.ts'
@@ -132,6 +132,7 @@ const moduleGates = (options: ExplorerSession['options']) => ({
   autoExposureGate: options.autoExposureGate,
   displacementGate: options.displacementGate,
   virtualTexturesGate: options.virtualTexturesGate,
+  bakedLightGate: options.bakedLightGate,
 })
 
 /** What the session's options hand the engine as they are. */
@@ -187,6 +188,12 @@ function optionContext(session: ExplorerSession) {
   }
 }
 
+/** What the context holds of the scene's lightmap: its reader, and what the session opened with. */
+type LightmapContext = Pick<
+  EngineContext,
+  'volumetricLightmapFile' | 'volumetricLightmapData' | 'readVolumetricLightmapCell'
+>
+
 /** The context the engine is built on: the scene, the readers of the cache, the session's lights. */
 function engineContext(
   session: ExplorerSession,
@@ -194,7 +201,7 @@ function engineContext(
   lights: Awaited<ReturnType<typeof sessionLights>>,
   distanceFields: MeshDistanceField[] | undefined,
   meshCards: MeshCards[] | undefined,
-  volumetricLightmap: ReadLightmap | undefined,
+  lightmap: LightmapContext,
 ): EngineContext {
   const { canvas, metadata, signal, diagnosticChannel, diagnose } = session
   const { indices, streamer, pageCache } = inputs.pageSources
@@ -241,8 +248,7 @@ function engineContext(
     hairStrandsFile: hairStrandsReader(metadata, inputs.base, signal, unmetered),
     sparseVolumesFile: sparseVolumesReader(metadata, inputs.base, signal, unmetered),
     lightProfileFile: lightProfileReader(inputs.base, signal),
-    volumetricLightmapData: volumetricLightmap?.data,
-    readVolumetricLightmapCell: volumetricLightmap?.readCell,
+    ...lightmap,
     frameBudget: inputs.frameBudget,
     orthographicView: inputs.orthographic,
   })
@@ -292,15 +298,22 @@ export async function prepareExplorerEngine(session: ExplorerSession, inputs: In
   const { readRange } = inputs.pageSources.pageCache
   // The lights the source declared, the sidecars the cache carries — the meshes' distance fields
   // and cards, none for a cache whose meshes built none — and the scene's baked indirect light,
-  // none for a cache whose job baked none: read together, none waiting on another. One that fails
-  // stops the others' reads.
+  // none for a cache whose job baked none nor while the baked light module is off: read together,
+  // none waiting on another. One that fails stops the others' reads.
   const failed = new AbortController()
   const reading = signalWith(failed.signal, session.signal)
-  const [lights, distanceFields, meshCards, volumetricLightmap] = await Promise.all([
+  const file = volumetricLightmapReader(
+    session.metadata,
+    inputs.base,
+    reading,
+    unmetered,
+    readRange,
+  )
+  const [lights, distanceFields, meshCards, read] = await Promise.all([
     sessionLights(session, inputs.base, inputs.lights),
     readDistanceFields(session.metadata, inputs.base, reading, unmetered, readRange),
     readMeshCards(session.metadata, inputs.base, reading, unmetered),
-    readVolumetricLightmap(session.metadata, inputs.base, reading, unmetered, readRange),
+    lightmapAtOpen(session.options, file),
   ]).catch((error) => {
     failed.abort(error)
     throw error
@@ -311,7 +324,11 @@ export async function prepareExplorerEngine(session: ExplorerSession, inputs: In
     lights,
     distanceFields,
     meshCards,
-    volumetricLightmap,
+    {
+      volumetricLightmapFile: file,
+      volumetricLightmapData: read?.data,
+      readVolumetricLightmapCell: read?.readCell,
+    },
   )
   const engine = inputs.factory(context)
   await prepareEngine(session, engine)

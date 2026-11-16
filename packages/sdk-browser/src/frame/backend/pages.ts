@@ -21,6 +21,7 @@ import { followLightProfiles } from '../../modules/lightProfiles/engine.ts'
 import { followLightFunctions } from '../../modules/lightFunctions/engine.ts'
 import { followRectLightPictures } from '../../modules/rectLightPictures/engine.ts'
 import { followVirtualTextures } from '../../modules/virtualTextures/session/engine.ts'
+import { followBakedLight } from '../../modules/bakedLight/engine.ts'
 import { reflectionCaptureHosts } from '../render/reflectionCaptureState.ts'
 import { recaptureReflections } from '../render/encodeReflectionCapture.ts'
 import { renderPlanarReflections } from '../render/encodePlanarReflection.ts'
@@ -70,13 +71,15 @@ function drawFrame(rt: WebgpuPagesRuntime, camera: ViewCamera) {
 
 /** The session's following of the modules' words it is told of: the deformation's
  *  (`Engine.followDeformation`) and those of the modules the renderer's own frame fills for — the
- *  light profiles, the light functions, the rect light pictures, the virtual textures' streaming. */
+ *  light profiles, the light functions, the rect light pictures, the virtual textures' streaming,
+ *  the baked light. */
 const moduleFollows = (rt: WebgpuPagesRuntime) => ({
   followDeformation: () => followDeformationGate(rt),
   followLightProfiles: () => followLightProfiles(rt),
   followLightFunctions: () => followLightFunctions(rt),
   followRectLightPictures: () => followRectLightPictures(rt),
   followVirtualTextures: () => followVirtualTextures(rt),
+  followBakedLight: () => followBakedLight(rt),
 })
 
 /** WebGPU raster of cluster pages, cut on the GPU — frustum and per-cluster error band —, its one
