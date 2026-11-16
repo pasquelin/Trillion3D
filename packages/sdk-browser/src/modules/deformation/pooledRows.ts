@@ -73,7 +73,7 @@ export function pooledDeformationRows(
      *  ledger and what it funds stay as they were —, else into one twice as large at least
      *  (`grownLength`), which the caller frees `held`'s buffer for. Into the table held, only the
      *  rows of the blocks that read otherwise than they were written are written (`writeRows`):
-     *  those a growth appended, as the reference uploads the primitives an update added alone. */
+     *  those a growth appended. */
     upload(
       device: GPUDevice,
       base: number,

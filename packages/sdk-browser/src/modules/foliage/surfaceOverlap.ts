@@ -100,14 +100,13 @@ function boxModel(model: Model) {
 }
 
 /**
- * The first triangle of the surfaces the scene's models hold the box meets, at once
- * (`world.overlapNow`, the reference's `OverlapBlockingTestByChannel` against complex collision):
- * each model as `raycastNow` tests it (`testOne`, `./surfaceWalk.ts`), at each of its worlds — a
- * model's instances at each copy drawn whose box the box's own meets in the object's frame
- * (`copyIndex.ts`) —, a tile whose node collides with nothing passed by; `null` for none. The box is
- * checked at its door (`boxQuery`) and tested in the world, each leaf's triangles brought there,
- * exact under any placement; no world more is looked at once one met it. The walk makes nothing:
- * what is made is the answer. No model is held past the query, one that throws included.
+ * The first triangle of the surfaces the scene's models hold the box meets, at once: each model as
+ * `raycastNow` tests it (`testOne`, `./surfaceWalk.ts`), at each of its worlds — a model's instances
+ * at each copy drawn whose box the box's own meets in the object's frame (`copyIndex.ts`) —, a tile
+ * whose node collides with nothing passed by; `null` for none. The box is checked at its door
+ * (`boxQuery`) and tested in the world, each leaf's triangles brought there, exact under any
+ * placement; no world more is looked at once one met it. The walk makes nothing: what is made is the
+ * answer. No model is held past the query, one that throws included.
  */
 export function overlapNow(models: Models, query: BoxQuery): SurfaceOverlap | null {
   asked.query = query

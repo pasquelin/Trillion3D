@@ -27,7 +27,6 @@ import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'
 /** The dispatches of one capture that read the filter block at a dynamic offset: the mips and the filter of every level. */
 const FILTER_SLOTS = 64
 
-/** The side of the cube the diffuse light is convolved into before it is copied to the mips: the reference's temporary cube. */
 const TEMPORARY_SIDE = 1 << (CAPTURE_DIFFUSE_RESULT_MIPS - 1)
 
 const uniform = (
@@ -52,8 +51,8 @@ const arrayMip = (texture: GPUTexture, mip: number) =>
 /**
  * WHAT THE CAPTURES WRITE INTO AND READ, for cubes of side `side` and room for `capacity` captures, made again when either changes:
  * - the captured cube, one scratch cube: the faces of the capture being made, then its mips;
- * - the filtered cubes, one texture of `capacity` cubes (the reference's cube array), a capture's layer written by the roughness filter
- *   and, with the diffuse light on, its four smallest mips by the diffuse programs;
+ * - the filtered cubes, one texture of `capacity` cubes, a capture's layer written by the roughness filter and, with the diffuse light
+ *   on, its four smallest mips by the diffuse programs;
  * - the temporary cube of 8 texels the exhaustive diffuse light is convolved into and halved in, before it is copied;
  * - the capture's harmonics, seven vectors, and the blocks of the passes;
  * and the bind groups of the face copy, the filter and the diffuse passes over them. The filter's are the sky light's (`filterBindGroup`).

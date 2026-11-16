@@ -1,4 +1,3 @@
-// The resampled gather: its programs are modules a device takes, and carry the steps of the reference's passes.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -43,7 +42,7 @@ test('a slot of parameters is the 256 bytes of a dynamic offset', () => {
   assert.ok(PARAM_SLOT.count > PARAM_SLOT.bilateral)
 })
 
-test('the ray kernel is a module a device takes, validating the last reservoirs with the reference’s weights', () => {
+test('the ray kernel is a module a device takes, validating the last reservoirs with its weights', () => {
   const code = reservoirTraceProgram()
   assertProgramAssembles(code, undefined, RESERVOIR_TRACE_ENTRY)
   assert.match(code, /h\.m\*=clamp\(old\/max\(now,1e-6\),0\.03,1\.0\);/)
@@ -52,7 +51,7 @@ test('the ray kernel is a module a device takes, validating the last reservoirs 
   assert.match(code, /h\.s\.radiance=t\.radiance\/rs\.exposure\.y;/)
 })
 
-test('the resampling kernels merge the nine temporal neighbours once and the spiral of spatial ones, as the reference does', () => {
+test('the resampling kernels merge the nine temporal neighbours once and the spiral of spatial ones', () => {
   const code = resampleProgram()
   for (const entry of Object.values(RESAMPLE_ENTRIES))
     assertProgramAssembles(code, undefined, entry)
@@ -89,7 +88,7 @@ test('no WGSL reserved word names anything in the reservoir programs', () => {
     assert.doesNotMatch(code, reserved)
 })
 
-test('the occlusion trace is a fraction of half the screen’s height with a tolerance in the view’s depth, as the reference’s, and the GGX lobe and the untonemap hold off a zero', () => {
+test('the occlusion trace is a fraction of half the screen’s height with a tolerance in the view’s depth, and the GGX lobe and the untonemap hold off a zero', () => {
   const resample = resampleProgram()
   assert.match(resample, /let len=rs\.spatial\.y\*rsScreenHeight\(r\.depth\);/)
   assert.match(resample, /let halfHeight=reflectionView\.slab\.x\*0\.5\*view\.viewport\.y;/)
@@ -99,7 +98,7 @@ test('the occlusion trace is a fraction of half the screen’s height with a tol
   assert.match(image, /c\/max\(1\.0-rsLuma\(c\),0\.000001\)/)
 })
 
-test('the reservoir programs hold none of the reference’s names', () => {
+test('the reservoir programs hold no product name', () => {
   for (const code of [reservoirTraceProgram(), resampleProgram(), imageProgram()])
     assert.doesNotMatch(code, /unreal|epic|lumen|nanite|substrate|megalights|restir/i)
 })

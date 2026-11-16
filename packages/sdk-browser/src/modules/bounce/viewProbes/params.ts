@@ -188,8 +188,8 @@ function putTraced(staged: Float32Array, settings: ViewProbeSettings, image: Vie
   staged[at.lit + 1] = image.exposure ?? 1
 }
 
-/** The short-range global illumination's numbers: its furthest reach as a share of the image's width (the reference's fraction of the screen, never under the occlusion's two tiles, never over
- *  one) and the steps a slice takes to reach it (the occlusion's, over the square root of the two reaches). */
+/** The short-range global illumination's numbers: its furthest reach as a share of the image's width and the steps a slice takes to reach it (the occlusion's, over the square root of the two
+ *  reaches). */
 function putGi(staged: Float32Array, geometry: ViewProbeGeometry, settings: ViewProbeSettings) {
   const { values: v } = settings
   const aoFraction = (2 * geometry.tile) / geometry.width

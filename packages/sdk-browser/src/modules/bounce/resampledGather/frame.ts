@@ -152,7 +152,7 @@ export interface Held {
   /** The image the last reservoirs, then the last accumulated light, were written at (a pass switched off leaves its history behind). */
   temporalImage: number
   accumulateImage: number
-  /** Whether the reset of the temporal resampling was on at the last image, and one is still to be done (the reference clears its switch once the reset is made: here it resets when the setting turns on). */
+  /** Whether the reset of the temporal resampling was on at the last image, and one is still to be done. */
   resetAsked: boolean
   resetPending: boolean
   turn: 0 | 1
@@ -462,12 +462,9 @@ const lightEntries = (
 ]
 
 /**
- * THE RESAMPLED GATHER OF THE PIXELS' INDIRECT LIGHT (`finalGatherMethod` 'reservoirs'), in the order of the reference's: the last image's reservoirs validated every N images (their rays traced again),
- * the first rays — one for each texel of the reservoir view, a uniform direction of the hemisphere, traced through the scene's triangles and lit by the imprints the hit meets —, the temporal resampling (or,
- * without history, a cleared history), the spatial passes, the upsampling and integration to the pixels, the temporal accumulation, the bilateral filter, then the one write of the lighting's words
- * (`writeIndirectWords`). Nothing while a kernel compiles or the frame lacks the scene trace of the image, the imprints, the surfaces or the vectors' reach: the lighting then takes the sky light's irradiance.
- * Nothing either, the gather idle, where the bounce does not light the image (`bounceLitImage`): the image of `bounce: false` is the sky light's.
- * An image allocates nothing: what it reads, plans and binds is written over in records the view keeps.
+ * Nothing while a kernel compiles or the frame lacks the scene trace of the image, the imprints, the surfaces or the vectors' reach: the lighting then takes the sky light's irradiance. Nothing either, the
+ * gather idle, where the bounce does not light the image (`bounceLitImage`): the image of `bounce: false` is the sky light's. An image allocates nothing: what it reads, plans and binds is written over in
+ * records the view keeps.
  */
 export function encodeResampledGather(
   rt: WebgpuPagesRuntime,

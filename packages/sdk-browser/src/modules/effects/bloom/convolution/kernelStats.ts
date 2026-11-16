@@ -28,8 +28,6 @@ export interface KernelStats {
   maxScatter: Vec4
 }
 
-/** Texels along a side of a group of the reference's surveys, which the survey's reach is a whole
- *  number of. */
 const TILE = 8
 /** Texels of margin the survey reaches past the centre's footprint. */
 const SURVEY_MARGIN = 4

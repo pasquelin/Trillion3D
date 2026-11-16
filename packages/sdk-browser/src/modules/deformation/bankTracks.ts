@@ -213,8 +213,7 @@ export const votesFor = (voter: BankVoter, root: ClusterRoot<PageRec>, rank: num
 /** Whether root `rank`, `root`, playing `track` animates for one of the `voters` that draw it
  *  (`votesFor`, `animates`): the finest any of them asks. It is the one state every view draws the
  *  root in and every shadow holds of it: the root's rows read one record, the camera's rasters and
- *  the shadows' alike, in every image. The reference also poses a skinned mesh once a frame, at the
- *  finest level its views ask. */
+ *  the shadows' alike, in every image. */
 function animatesForAny(
   root: ClusterRoot<PageRec>,
   rank: number,

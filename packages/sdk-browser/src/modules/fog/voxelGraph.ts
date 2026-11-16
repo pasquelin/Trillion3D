@@ -13,14 +13,9 @@ import { tileDeclarations, SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virt
 import { FOG_BINDING } from '../../lighting/fog/bindings.ts'
 
 /**
- * THE GRAPHS OF THE VOXELISED OBJECTS (`SceneFogVolume.graph`): an object that wears a graph of the
- * volume domain gives, at the centre of each cell it covers, the albedo (`baseColor`, held to
- * [0, 1]), the extinction (`subsurfaceColor`'s red channel, from 0 to the limit a half float holds)
- * and the emissive light (`emissive`, the same limits) the graph computes, in place of its material's
- * numbers: the outputs the voxelisation of the reference reads. Its context is the cell's centre in
- * the world, the camera, the object's origin and the time; it has no texture coordinate and no
- * normal. A texture it reads is read through the colour atlas, at the footprint of the cell found at
- * the cells beside (`mgNeighbour`).
+ * Its context is the cell's centre in the world, the camera, the object's origin and the time; it has
+ * no texture coordinate and no normal. A texture it reads is read through the colour atlas, at the
+ * footprint of the cell found at the cells beside (`mgNeighbour`).
  *
  * The programs of the objects of an image — the distinct graphs, by the text they compile to — are
  * the functions of one voxelisation program (`voxelGraphWgsl`), made when the set changes

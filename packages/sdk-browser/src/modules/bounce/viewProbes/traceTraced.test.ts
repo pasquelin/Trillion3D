@@ -1,4 +1,4 @@
-// The view probes' scene stage cast through the scene's triangles (`traceTracedWgsl.ts`): the program assembles and binds clear of the cut's tables, and its ray starts as the reference starts it.
+// The view probes' scene stage cast through the scene's triangles (`traceTracedWgsl.ts`): the program assembles and binds clear of the cut's tables, and its ray starts.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -114,7 +114,7 @@ test('the hit’s placement has a speed to measure only where a pose moved since
   )
 })
 
-test('the ray starts as the reference starts it: off the surface along the normal, no nearer than the bias, pulled back only if it did not reach its end', () => {
+test('the ray starts off the surface along the normal, no nearer than the bias, pulled back only if it did not reach its end', () => {
   const ray = PROGRAM.slice(PROGRAM.indexOf('fn spTracedRay('), PROGRAM.indexOf('@compute'))
   const steps = [
     'var rayBias=sp.traced.x;',
@@ -160,7 +160,7 @@ test('the ray starts off the surface along its normal by the normal bias, the no
   )
 })
 
-test('the self-intersection modes are the reference’s: 0 culls the back faces, 1 traces again once, 2 passes the near hits', () => {
+test('the self-intersection modes: 0 culls the back faces, 1 traces again once, 2 passes the near hits', () => {
   assert.deepEqual(SELF_INTERSECTION, { cull: 0, retrace: 1, skip: 2 })
   for (const [name, value] of [
     ['ST_AVOID_CULL', 0],

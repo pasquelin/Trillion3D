@@ -457,7 +457,7 @@ function meshesOf(
 }
 
 /** Whether the history of the probes is read: the last image of the view left one, drawn with the view-projection the last lit image holds and at the same size. It is
- *  dropped as the reference drops it: on a cut of the view (`historyCut`) and when asked to be cleared at every image. */
+ *  dropped: on a cut of the view (`historyCut`) and when asked to be cleared at every image. */
 function historyKept(
   rt: WebgpuPagesRuntime,
   state: ViewProbeView,
@@ -516,10 +516,9 @@ function runOf(
   return run
 }
 
-/** What the image reads of the last: its geometry, its history where one is kept (`historyKept`),
- *  the screen where it is traced — the depth drawn and the lit image held of this view, no cut since (`screenTraceable`); the view of the
- *  indirect diffuse light alone traces no screen (the reference skips it for that view): the rays
- *  all go to the scene stage —, and the surfaces' `vectors` where the history is read. */
+/** What the image reads of the last: its geometry, its history where one is kept (`historyKept`), the screen where it is traced — the
+ *  depth drawn and the lit image held of this view, no cut since (`screenTraceable`); the view of the indirect diffuse light alone traces
+ *  no screen: the rays all go to the scene stage —, and the surfaces' `vectors` where the history is read. */
 function imageReads(
   rt: WebgpuPagesRuntime,
   state: ViewProbeView,
@@ -737,7 +736,7 @@ const fieldOcclusionOf = (base: ViewProbeSettings) =>
 const reservoirOcclusionOf = (base: ViewProbeSettings, width: number) =>
   reservoirSearchesOcclusion(base, width) ? reservoirOcclusionSettings(base, width) : undefined
 
-/** THE FIELD'S NEAR OCCLUSION (`diffuseGridNearOcclusionRadius`, the reference's `ComputeScreenSpaceNearOcclusion` run for the field with a reach of twice the radius in pixels), over the tile the radius names. */
+/** THE FIELD'S NEAR OCCLUSION, over the tile the radius names. */
 export const encodeFieldOcclusion = (rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) =>
   encodeTileOcclusion(rt, encoder, fieldOcclusionOf)
 

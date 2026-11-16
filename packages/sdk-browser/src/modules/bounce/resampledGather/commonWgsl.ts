@@ -47,10 +47,10 @@ export const LIGHT_FORMAT = 'rgba16float' as const
 export const FRAMES_FORMAT = 'rg32float' as const
 
 /**
- * THE RESERVOIRS: a reservoir holds one sample of a ray (its direction and density, the light it brought back, how far it went, the normal it hit, whether it hit) and the weights that
- * say how it was chosen (`wSum`, `m`, `w`), with the linear depth and the normal of the surface it belongs to — four words of four in a pool (bit for bit: the packed words are no floats) (`rsAt`), the set picking the pool and the half of it. The
- * normals are held as two 16-bit coordinates of the equal-area octahedron (`rsPack`), the density as it is (the reference's 10-bit normals and 11-bit light are finer here). `rsUpdate` streams a
- * sample in, `rsMerge` another reservoir, `rsWill` asks whether a merge would change the sample; the jitter of the pixel a reservoir stands on turns with the frame (`rsPixel`).
+ * THE RESERVOIRS: a reservoir holds one sample of a ray (its direction and density, the light it brought back, how far it went, the normal it hit, whether it hit) and the weights that say how it was chosen (`wSum`, `m`, `w`), with the linear
+ * depth and the normal of the surface it belongs to — four words of four in a pool (bit for bit: the packed words are no floats) (`rsAt`), the set picking the pool and the half of it. The normals are held as two 16-bit coordinates of the
+ * equal-area octahedron (`rsPack`), the density as it is. `rsUpdate` streams a sample in, `rsMerge` another reservoir, `rsWill` asks whether a merge would change the sample; the jitter of the pixel a reservoir stands on turns with the frame
+ * (`rsPixel`).
  */
 export const RESERVOIR_WGSL = wgslBlock(
   'RESERVOIR_WGSL',

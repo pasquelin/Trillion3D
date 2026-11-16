@@ -25,9 +25,8 @@ const OUTLINE_STRUCT = wgslStruct(
  * - `over` takes, down its column, the nearest of those, `√(dx² + dy²)`, and lays the colour over
  *   the display image where it is within the line's width, its last pixel weighed by the share it
  *   covers: a pixel of the selection itself is left as it is, so only the silhouette's outside is
- *   lined — the whole silhouette, as Unreal's editor lines its selection: where the scene hides the
- *   nearest selected pixel, the line is its occluded border, fainter.
- * `overPresent` writes the canvas the composition presented to as well.
+ *   lined — the whole silhouette: where the scene hides the nearest selected pixel, the line is its
+ *   occluded border, fainter. `overPresent` writes the canvas the composition presented to as well.
  */
 export const OUTLINE_WGSL = wgslProgram(
   `
@@ -72,8 +71,8 @@ fn lineAt(pixel:vec4f)->vec4f{
    if(d<nearest){nearest=d;shown=held.y;}else if(d==nearest){shown=max(shown,held.y);}
   }
  }
- // Where the scene hides the selection, Unreal's occluded border: a diagonal pattern at half the
- // display's resolution, 0.2 and 0.68 of the line (\`PostProcessSelectionOutline.usf\`).
+ // Where the scene hides the selection: a diagonal pattern at half the display's resolution, 0.2
+ // and 0.68 of the line (\`PostProcessSelectionOutline.usf\`).
  let pattern=f32(((u32(at.x)>>1u)+(u32(at.y)>>1u))%2u)*0.6;
  let seen=mix(mix(0.2,1.0,pattern),1.0,shown);
  let share=clamp(outline.width+1.0-sqrt(nearest),0.0,1.0)*outline.color.a*seen;

@@ -18,11 +18,11 @@ import { surfaceTree, type SurfaceTree } from './surfaceTree.ts'
  * THE SURFACE OF A COMPILED MODEL, as its page reads it (`model.surface()`): the triangles its
  * cook's colliders are made of (`physics.json`, each tile's `surface`), every collider at each node
  * that places it, in the model's own frame — what a ray or a box is tested against at once
- * (`surfaceQueries.ts`), and what a fill covers (the reference's `ApplyPaintBucket_Add` over a
- * mesh's triangles). A mesh's collision is its collision cut, within its measured tolerance of the
- * drawn level 0 (`physics_cook/cut.rs`); a regular grid's, the grid as drawn. A node drawing
- * through a skin places none, as its collision is its ragdoll. The nodes stand where the file put
- * them: a pose the page gives a node of the model does not move its surface.
+ * (`surfaceQueries.ts`), and what a fill covers. A mesh's collision is its collision cut, within
+ * its measured tolerance of the drawn level 0 (`physics_cook/cut.rs`); a regular grid's, the grid
+ * as drawn. A node drawing through a skin places none, as its collision is its ragdoll. The nodes
+ * stand where the file put them: a pose the page gives a node of the model does not move its
+ * surface.
  */
 export interface ModelSurface {
   /** Three floats a vertex, in the model's own frame, metres. */

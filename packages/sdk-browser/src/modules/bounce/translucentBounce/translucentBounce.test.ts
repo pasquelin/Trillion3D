@@ -32,7 +32,7 @@ import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 const values = resolveSettings(TRANSLUCENT_BOUNCE_RULES, {})
 
-test('the grid is the reference’s: cells of 32 pixels, slices on the logarithm of the distance out to 80 metres', () => {
+test('the grid is made of cells of 32 pixels, slices on the logarithm of the distance out to 80 metres', () => {
   const grid = translucentBounceGrid(values, 1920, 1080, 0.1, 80)
   assert.deepEqual([grid.x, grid.y, grid.z, grid.shift], [60, 34, 26, 5])
   assert.deepEqual([grid.logZScale, grid.logZOffset, grid.zScale], [1, 1, 4])
@@ -51,7 +51,7 @@ test('the grid is the reference’s: cells of 32 pixels, slices on the logarithm
     80,
   )
   assert.deepEqual([odd.x, odd.y, odd.shift], [40, 23, 5])
-  // A cell’s footprint is read in the pyramid’s texel two cells across (the reference’s mip, half the image’s size, one level above the cell’s), four where a cell is a pixel.
+  // A cell’s footprint is read in the pyramid’s texel two cells across, four where a cell is a pixel.
   assert.deepEqual([5, 1, 0].map(translucentBounceFootprintLevel), [6, 2, 2])
   // No span, one slice.
   assert.equal(translucentBounceGrid(values, 64, 64, 0.1, 0.05).z, 1)
@@ -65,7 +65,7 @@ test('the end distance is the setting scaled by the scene’s view distance over
     )
   assert.equal(end(), 80, 'the default view distance leaves it')
   assert.equal(end(160000), 80, 'a field kept farther for the reflections is no longer volume')
-  assert.equal(end(20000), 80, 'the reference’s default, the setting itself')
+  assert.equal(end(20000), 80, 'the default, the setting itself')
   assert.equal(end(10000), 40)
   assert.ok(Math.abs(end(1000) - 8) < 1e-12, 'the scale is held to 0.1')
   assert.equal(end(1e7, 5), 5, 'and to 1')
@@ -125,7 +125,7 @@ test('a constant radiance projected on the harmonics gives its irradiance back: 
   // The volume the surfaces read holds four times that sum, the factor the reading takes out.
   const light = [sh.c[0].map((c) => 4 * c), [1, 2, 3].map((k) => 4 * luminance(sh.c[k]))]
   // The nine cones of a cell stand at the centres of the texels of the equal-area octahedron, one of them on the pole +z and none on -z: their
-  // linear bands do not cancel along z, as the reference’s do not. Across the horizon they do, and the irradiance is π times the radiance.
+  // linear bands do not cancel along z. Across the horizon they do, and the irradiance is π times the radiance.
   for (const N of [
     [0.6, 0.8, 0],
     [1, 0, 0],
@@ -146,7 +146,7 @@ test('a constant radiance projected on the harmonics gives its irradiance back: 
   }
 })
 
-test('the volume’s own cache is the reference’s: three levels of 24 cells over 2.08 m that cover 80 m, maps of 8 texels, a pool of 128 by 128 probes', () => {
+test('the volume’s own cache holds three levels of 24 cells over 2.08 m that cover 80 m, maps of 8 texels, a pool of 128 by 128 probes', () => {
   const shape = translucencyCacheShape(values, 80)
   assert.deepEqual(shape, {
     cascadeLevels: 3,
@@ -202,7 +202,7 @@ test('a trace workgroup’s block of cone texels touches no more cells a side th
   )
 })
 
-test('the quality presets write the reference’s rows of the volume: cells of 128, 64 and 32 pixels, the march from the third level, four cones at the top', () => {
+test('the quality presets write the rows of the volume: cells of 128, 64 and 32 pixels, the march from the third level, four cones at the top', () => {
   const levels = TRANSLUCENT_BOUNCE_PRESET_LEVELS
   assert.deepEqual(levels.smooth, {})
   assert.deepEqual(levels.balanced, {
@@ -223,7 +223,6 @@ test('the quality presets write the reference’s rows of the volume: cells of 1
     translucentBounceProbeCacheProbeResolution: 16,
     translucentBounceProbeCacheNumProbesToTraceBudget: 350,
   })
-  // The default level, the one that writes nothing, is the reference’s third row: cells of 32 pixels, the march on, three cones a side.
   assert.deepEqual(
     [
       values.translucentBounceGridPixelSize,

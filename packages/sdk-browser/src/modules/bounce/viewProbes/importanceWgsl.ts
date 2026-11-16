@@ -205,7 +205,7 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
   pdf=spCosinePdf(index,equalAreaDecode((vec2f(t)+vec2f(0.5))/f32(SP_TRACE)));
   if(lit){
    let kept=pdf>=sp.weights.z;
-   // The probability of the light is kept in a half float, as the reference's single-channel half target holds it.
+   // The probability of the light is kept in a half float.
    let share=unpack2x16float(pack2x16float(vec2f(light/max(sums[0],1e-4),0.0))).x;
    pdf*=share*f32(SP_RAYS);
    if(kept){pdf=max(pdf,sp.weights.z);}

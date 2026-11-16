@@ -12,11 +12,7 @@ import { convolutionsFor, type Convolution } from './dofConvolutions.ts'
 import { COC_TILE, MAX_DILATE_RADIUS, SCATTER_GROUP_MARGIN } from './dofLayout.ts'
 
 /**
- * WHAT ONE IMAGE DRAWS, decided on the processor from the settings, the lens and the image's size —
- * the reference's order of decisions: the rings and the post-filter, the scatter modes, the recombine
- * quality, the gather's size, the circle of confusion's largest radii, and from those the layers to
- * gather, the tiles' dilations, the mip levels of the setup and the budget of scattered sprites. A
- * plan with `idle` set draws nothing (the blur is smaller than a pixel). The settings are the
+ * A plan with `idle` set draws nothing (the blur is smaller than a pixel). The settings are the
  * contract's, already within their ranges (`depthOfFieldRules.ts`): the plan clamps none of them.
  */
 

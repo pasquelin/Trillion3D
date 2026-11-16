@@ -11,11 +11,11 @@ import {
   type ViewProbeGeometry,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 
-/** The tile of pixels the near occlusion of the diffuse grid is searched over, from its radius in pixels: the search reaches two tiles (`2 · sp.size.z`), the reference's `MaxScreenTraceFraction` of twice the radius. */
+/** The tile of pixels the near occlusion of the diffuse grid is searched over, from its radius in pixels: the search reaches two tiles (`2 · sp.size.z`). */
 const TILE_RANGE = [4, 64] as const
 
-/** The settings a near occlusion run for another gather than the probes' runs on: the view's, with the tile of `tile` pixels (held to 4 and 64) and no short-range global illumination (the bent normal follows the view's, as the reference's pass does); none of the
- *  probes' passes runs, so nothing else of them is read. Made once for a settings object and a tile. */
+/** The settings a near occlusion run for another gather than the probes' runs on: the view's, with the tile of `tile` pixels (held to 4 and 64) and no short-range global illumination; none of the probes' passes runs, so nothing else of them is read. Made once
+ *  for a settings object and a tile. */
 const derived = new WeakMap<ViewProbeSettings, Map<number, ViewProbeSettings>>()
 function tileSettings(base: ViewProbeSettings, tile: number) {
   const size = clamp(Math.round(tile), ...TILE_RANGE)

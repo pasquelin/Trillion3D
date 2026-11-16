@@ -5,14 +5,11 @@ import type {
   ViewProbeSettings,
 } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 
-/** The frames a probe of the diffuse grid's cache that no pixel marks is kept before it is given back: the reference's (the cache's own default),
- *  the field sharing every other setting of the probe caches. */
 const FRAMES_TO_KEEP_PROBES = 8
 
 /**
- * The shape of the diffuse grid's cache of probes (`diffuseGrid*`): the levels, the cells a side of each, the growth from one to the next and the pool the atlas holds,
- * the reference's own of the diffuse grid gather. The levels' reach is the first's extent, a half-extent in
- * metres here as everywhere in the engine's caches.
+ * The shape of the diffuse grid's cache of probes (`diffuseGrid*`): the levels, the cells a side of each, the growth from one to the next and the pool the atlas holds.
+ * The levels' reach is the first's extent, a half-extent in metres here as everywhere in the engine's caches.
  */
 export const diffuseGridShape = (field: DiffuseGridSettings): BounceShape => ({
   cascadeLevels: field.clipmaps,
@@ -47,9 +44,9 @@ export const diffuseGridCacheSettings = (screen: ViewProbeSettings): ViewProbeSe
 }
 
 /**
- * The extents of the atlases the field's probes keep beside the probe cache's own (`CalculateIrradiance`): the irradiance maps — a probe's square of
- * `irradianceResolution` texels with a border of one all round, so that a bilinear read at its edge needs nothing beyond it (the reference's `+ 2` border) — and the occlusion maps likewise,
- * `rowProbes` probes along a row of the pool (`probeRowOf`), the rows the pool holds.
+ * The extents of the atlases the field's probes keep beside the probe cache's own (`CalculateIrradiance`): the irradiance maps — a probe's square of `irradianceResolution` texels with a
+ * border of one all round, so that a bilinear read at its edge needs nothing beyond it — and the occlusion maps likewise, `rowProbes` probes along a row of the pool (`probeRowOf`), the rows
+ * the pool holds.
  */
 export function diffuseGridAtlases(
   field: DiffuseGridSettings,

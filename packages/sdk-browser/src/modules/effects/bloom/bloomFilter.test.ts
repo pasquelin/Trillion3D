@@ -101,7 +101,7 @@ test('a blur keeps its two uniform buffers across sizes, and sends the words tha
   assert.equal(gpu.writes.length, 6, 'a sample scale moved: both kernels again')
 })
 
-test('the levels blur by the reference radii, and from 7 texels the first pass halves the width', () => {
+test('the levels blur by their radii, and from 7 texels the first pass halves the width', () => {
   // A 1080p image: its levels are 960 … 30 texels wide, a level's blur the share of its width
   // its size times the scale says, in percent, the radius half of that across.
   const radii = chainSizes(1920, 1080, BLOOM_LEVEL_COUNT).map(([width], level) =>

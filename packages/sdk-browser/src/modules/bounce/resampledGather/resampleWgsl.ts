@@ -25,8 +25,7 @@ export const resampleEntries = () => [
 
 /**
  * THE JACOBIAN of a neighbour's sample for the pixel in hand (`rsJacobian`): the ratio of the solid angles the hit subtends from the neighbour's point and from this one — the cosine at the hit over
- * the squared distance, new over old —, zero where it is not a number or lies outside a tenth to ten (the fireflies of extreme reweights); one for a ray that missed. The reference
- * tells a miss by a normal of zero, which a real normal can sum to; the sample says it hit.
+ * the squared distance, new over old —, zero where it is not a number or lies outside a tenth to ten (the fireflies of extreme reweights); one for a ray that missed.
  */
 const JACOBIAN_WGSL = wgslBlock(
   'RESERVOIR_JACOBIAN_WGSL',
@@ -51,7 +50,7 @@ const JACOBIAN_WGSL = wgslBlock(
 const SCREEN_CAST_WGSL = wgslBlock(
   'RESERVOIR_SCREEN_CAST_WGSL',
   [],
-  `/** The world length of half the screen's height at 'depth' (the tangent of half the vertical field times the depth under a perspective; the same everywhere under an orthographic projection, where the reference's multiplier is a unit that no longer scales with the screen): the occlusion trace's length is a fraction of it. */
+  `/** The world length of half the screen's height at 'depth' (the tangent of half the vertical field times the depth under a perspective; the same everywhere under an orthographic projection): the occlusion trace's length is a fraction of it. */
 fn rsScreenHeight(depth:f32)->f32{
  let halfHeight=reflectionView.slab.x*0.5*view.viewport.y;
  return select(halfHeight,halfHeight*depth,slabPerspective(reflectionView.slab));
@@ -118,7 +117,6 @@ fn ${RESAMPLE_ENTRIES.temporal}(@builtin(global_invocation_id) id:vec3u){
     h.s.radiance*=rs.exposure.y;
     h.s.pdf*=rs.exposure.y;
     h.m=min(h.m,20.0);
-    // The reference's Jacobian of the temporal merge is off (it makes fireflies): the weight is the sample's density alone.
     rsMerge(&r,h,h.s.pdf,noise);
     break;
    }
