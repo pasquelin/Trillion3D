@@ -44,36 +44,17 @@ interface HairCustomDepthTargets {
 export function createHairCustomDepth(device: GPUDevice, image: GPUBuffer) {
   // Made by the first image, and again by the first after a `dispose`.
   let rule: UniformBlock | undefined
-  let texture: GPUTexture | undefined
-  let view: GPUTextureView | undefined
-  const drop = () => {
-    if (texture) retire(device, texture)
-    texture = view = undefined
-  }
-  const binds = boundGroups<HairTiles, HairNodes, HairCustomDepthTargets>(
-    1,
-    (made, layoutOf, tiles, nodes, targets) =>
-      made.createBindGroup({
-        layout: layoutOf.getBindGroupLayout(0),
-        entries: sequentialEntries([
-          { buffer: image },
-          { buffer: tiles.data },
-          targets.nodeIndexView,
-          { buffer: nodes.nodeData },
-          targets.coverageView,
-          { buffer: rule!.buffer },
-        ]),
-      }),
-  )
+  const depth = createDepthTarget(device)
+  const binds = customDepthBinds(image, () => rule!.buffer)
   return {
     /** The depth written the last image it was asked for, none before or once it was given back. */
     get view() {
-      return view
+      return depth.view
     },
     /** Gives the texture back, which no pass reads. */
-    release: drop,
+    release: depth.drop,
     dispose() {
-      drop()
+      depth.drop()
       retireOrDestroy(device, rule?.buffer)
       rule = undefined
     },
@@ -91,16 +72,7 @@ export function createHairCustomDepth(device: GPUDevice, image: GPUBuffer) {
       size: readonly [number, number],
       coverageThreshold: number,
     ) {
-      if (!texture || texture.width !== size[0] || texture.height !== size[1]) {
-        drop()
-        texture = device.createTexture({
-          label: LABEL,
-          size: { width: size[0], height: size[1] },
-          format: DEPTH_FORMAT,
-          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-        })
-        view = texture.createView()
-      }
+      const view = depth.sizedTo(device, size)
       const draw = pipeline(device).get()
       rule ??= uniformBlock(device, `${LABEL} rule`, 16)
       rule.words.f[0] = coverageThreshold
@@ -109,7 +81,7 @@ export function createHairCustomDepth(device: GPUDevice, image: GPUBuffer) {
         label: LABEL,
         colorAttachments: [],
         depthStencilAttachment: {
-          view: view!,
+          view,
           depthLoadOp: 'clear',
           depthClearValue: 0,
           depthStoreOp: 'store',
@@ -125,6 +97,57 @@ export function createHairCustomDepth(device: GPUDevice, image: GPUBuffer) {
     },
   }
 }
+
+/** The depth target of a view's custom depth (`createHairCustomDepth`): made at the image's size,
+ *  made again where that size moves, its texture retired with the image that may still name it. */
+function createDepthTarget(device: GPUDevice) {
+  let texture: GPUTexture | undefined
+  let view: GPUTextureView | undefined
+  const drop = () => {
+    if (texture) retire(device, texture)
+    texture = view = undefined
+  }
+  return {
+    /** The target's view, none before the first image or once it was given back. */
+    get view() {
+      return view
+    },
+    drop,
+    /** The target's view at `size`, made at that size on `made` where it is not. */
+    sizedTo(made: GPUDevice, size: readonly [number, number]) {
+      if (!texture || texture.width !== size[0] || texture.height !== size[1]) {
+        drop()
+        texture = made.createTexture({
+          label: LABEL,
+          size: { width: size[0], height: size[1] },
+          format: DEPTH_FORMAT,
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        })
+        view = texture.createView()
+      }
+      return view!
+    },
+  }
+}
+
+/** The bind groups of the pass over the tiles (`createHairCustomDepth`): the image's buffer, the
+ *  tiles, the image's nodes and coverage, and the rule `rule` answers. */
+const customDepthBinds = (image: GPUBuffer, rule: () => GPUBuffer) =>
+  boundGroups<HairTiles, HairNodes, HairCustomDepthTargets>(
+    1,
+    (made, layoutOf, tiles, nodes, targets) =>
+      made.createBindGroup({
+        layout: layoutOf.getBindGroupLayout(0),
+        entries: sequentialEntries([
+          { buffer: image },
+          { buffer: tiles.data },
+          targets.nodeIndexView,
+          { buffer: nodes.nodeData },
+          targets.coverageView,
+          { buffer: rule() },
+        ]),
+      }),
+  )
 
 /** A view's custom depth (`createHairCustomDepth`). */
 export type HairCustomDepth = ReturnType<typeof createHairCustomDepth>
