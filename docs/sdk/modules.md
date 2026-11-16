@@ -82,8 +82,8 @@ occlusion's family is asked only by an image whose module runs and whose setting
 bounce, a lit view —: a page whose worlds switch it off, or whose settings turn it off, never asks
 it. The world partition's family is asked only by `world.partition()` while its module runs: a page
 whose worlds never ask their partition, or switch it off, never asks it. The bounce's family is
-asked only by a session whose module runs and whose host asks the bounce, or whose reservoirs
-gather the pixels, as its preparation starts: a page whose worlds switch it off, or that switches
+asked only by a session whose module runs and whose host asks the bounce, as its preparation
+starts (the reservoirs gather none without the bounce): a page whose worlds switch it off, or that switches
 the bounce off, never asks it. The shadows' family is asked only by a session whose module runs, whose
 `shadowQuality` is above 0 and whose view draws the lit image, as its preparation starts: a page
 whose worlds switch them off, or whose lights take no shadow, never asks it. The pawn's family is asked

@@ -1051,8 +1051,8 @@ trace's kernels, encode, groups and stages, the see-through surfaces drawn by ra
 preparation of every session starts while its module runs (`reflectionsAhead`, `REFLECTIONS_SLOT`); the light
 that bounces: the `bounce` family — the probes and their pool, the radiance cache, the screen
 probes, the irradiance field, the reservoir gather and the translucency volume's making —, asked as
-the preparation of a session starts while its module runs and its host asks the bounce or its
-reservoirs gather the pixels (`bounceAhead`, `BOUNCE_SLOT`); the light
+the preparation of a session starts while its module runs and its host asks the bounce
+(`bounceAhead`, `BOUNCE_SLOT`); the light
 profiles: none, as the frame fills their atlas inside the renderer and the cache's profile files
 are no build's, the IES reader — the `lightProfile` family — fetched by the page's
 `loader.lightProfile`, which names no world, whatever the module says; the light functions: none,
@@ -1653,21 +1653,25 @@ life made with the leaves' lives, `worldLeafLivesOf`); its one reading (`bounceR
 module runs and the session is not waking for its code): off, it reads off whatever the host says —
 the image `bounce: false` draws, the pixels reading the sky light's irradiance —, and the same
 reading answers the row's `wanted` (the module runs and the host asks the bounce, its code's
-readiness aside — `bounceAsked` —, or the reservoirs gather the pixels), the probes' rig
+readiness aside — `bounceAsked`; the reservoirs gather none without it), the probes' rig
 (`bounceRigOwed`) and the reading of the code the renderer calls (`bounceCode`, none while the
 module is off). No call is refused: the switch and the settings are declarations, kept as written
 while it is off and read again at its start. The stop gives back at once, through the open session
 (`Engine.releasePassSlot`, the code's `releaseBounce`), what `bounce: false` keeps — the probes and
 their radiance cache (a rig under way forgotten, its landing keeping nothing), the irradiance
 field's and the translucency volume's own caches, the screen probes' kernels and the field's
-occlusion — and every view's screen probes, translucency volume and reservoirs, retired with the
-image that may still name them; a session opened after the stop is told so as it opens
+occlusion, the meshes' grid and the stand-ins the probes bind — and every view's screen probes,
+translucency volume and reservoirs, retired with the image that may still name them, the last
+image's counts and a refused rig's reason forgotten; a session opened after the stop is told so as it opens
 (`SlotLife.opened`), fetches no code and bounces nothing. A session opened while the module is off,
 or one whose stop gave back what it held, wakes for its code at the module's start
 (`WebgpuBounceState.waking`): its word reads off — the image of the module off, no frame held —
 while the code is fetched and rigs the probes again, and the code's ask wakes it once they stand,
-were refused or none is owed (`wakeBounce`, after the rig it asks at each frame's entry), told once
-as a resource change; the probes then converge as after a first rig. Its code is the `bounce` family
+were refused or none is owed, and the screen probes' kernels the image reads — or the short-range
+occlusion's where the field or the reservoirs gather — answered (`wakeBounce`, `askScreenProbes`,
+after the rig it asks at each frame's entry), told once as a resource change; so does a session
+whose preparation ended without the code (`followBounceCode`), and a refused round is told once
+(`bounce-unavailable`, the bounce's reason); the probes then converge as after a first rig. Its code is the `bounce` family
 (`modules/bounce/bounceCode.ts`), fetched as the preparation of a session starts where an image
 would run it (`bounceAhead`), so the first image waits for it no longer than it waited for the
 probes before they moved; the renderer's chunk holds none of it
