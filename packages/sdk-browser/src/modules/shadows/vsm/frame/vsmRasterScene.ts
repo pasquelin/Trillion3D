@@ -152,7 +152,7 @@ export function vsmRasterScene(
   const { camera } = scene
   camera.eye = cam.eye
   camera.view = cam.view
-  camera.threshold = shadowSelectionPixelError(rt)
+  camera.threshold = shadowSelectionPixelError(rt, shadows)
   writeWorld(rt, cut, tables, scene.world)
   // The draw distances the objects name: an object out of its own casts nothing.
   scene.drawDistance = casterDrawDistance(rt, cut, held.distance)

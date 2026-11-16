@@ -94,19 +94,21 @@ test('the patches’ program binds at most the eight storage buffers any device 
 test('the map’s view scales its pixels per unit by the shadows’ level of detail, which is two to the minus the bias times the streaming quality', () => {
   assert.match(wgslModule(VSM_TESS_VIEW_WGSL), /lens\.focal\*tu\.edgesPerPixel\*tu\.lodScale/)
   // A runtime by the type the functions take; each call a runtime of its own, so that the scale worked out once for an image (`run.frame`) is its own.
-  const rt = (bias: number, quality: number): Parameters<typeof shadowSelectionPixelError>[0] => ({
-    context: { shadowGeometryLodBias: bias },
+  const rt = (quality: number): Parameters<typeof shadowSelectionPixelError>[0] => ({
     services: { residency: { qualityScale: quality } },
     run: { frame: 1, gate: { pixelError: 2 } },
   })
-  assert.equal(shadowLodScale(rt(1, 1)), 0.5, 'the default bias halves the factors')
-  assert.equal(shadowLodScale(rt(0, 1)), 1)
-  assert.equal(shadowLodScale(rt(2, 0.5)), 0.125)
+  // The settings the maps are planned with, their bias.
+  const lod = (bias: number, quality: number) =>
+    shadowLodScale(rt(quality), { shadowGeometryLodBias: bias })
+  assert.equal(lod(1, 1), 0.5, 'the default bias halves the factors')
+  assert.equal(lod(0, 1), 1)
+  assert.equal(lod(2, 0.5), 0.125)
   // A quality scale falls by a few percent an update: it keeps its step until it is nearer the next one, never drops to the coarser at the first move.
-  assert.equal(shadowLodScale(rt(0, 0.97)), 1)
-  assert.equal(shadowLodScale(rt(0, 0.8)), 2 ** -0.5)
+  assert.equal(lod(0, 0.97), 1)
+  assert.equal(lod(0, 0.8), 2 ** -0.5)
   // The casters' clusters are judged by the image's tolerance over the same scale.
-  assert.equal(shadowSelectionPixelError(rt(2, 0.5)), 2 / shadowLodScale(rt(2, 0.5)))
+  assert.equal(shadowSelectionPixelError(rt(0.5), { shadowGeometryLodBias: 2 }), 2 / lod(2, 0.5))
 })
 
 test('the uniform carries the shadow chain’s scale', () => {

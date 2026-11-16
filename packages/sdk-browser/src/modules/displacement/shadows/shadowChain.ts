@@ -402,7 +402,7 @@ export function vsmShadowTessellation(
       tessellationMaxPatchesPerGroup: readTessellationSetting(rt, 'tessellationMaxPatchesPerGroup'),
     },
     rt.run.selectionUniforms.pixelError,
-    shadowLodScale(rt),
+    shadowLodScale(rt, vsm.state.maps.shadows),
   )
   chain.bind(shadow, input, vsm.res, kinds)
   return chain
