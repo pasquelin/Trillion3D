@@ -7,7 +7,7 @@ heterogeneous volumes, the decals, the subsurface scattering, the sampled lighti
 single-layer water, the GPU deformation, the ambient occlusion, the hair strands, the fog, the
 translucency lighting volume, the reflection captures, the planar reflections, the light profiles, the light functions, the automatic exposure, the rect light pictures, the
 displaced relief, the virtual textures' streaming, the baked light, the foliage, the instruments, the glTF export, the pawn, the world
-partition's page control, the sorted translucency, the traced reflections. Each
+partition's page control, the sorted translucency, the traced reflections, the light that bounces. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -18,7 +18,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucencyVolume, reflectionCaptures, planarReflections, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, pawn, worldPartition, sortedTranslucency, reflections), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucencyVolume, reflectionCaptures, planarReflections, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, pawn, worldPartition, sortedTranslucency, reflections, bounce), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -44,7 +44,7 @@ world's guides, `GuidesLife`, made with the world's parts over its guide set; th
 world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of its
 subsurface scattering, the life of its sampled lighting, the life of its single-layer water, the
 life of its ambient occlusion, the life of its hair strands, the life of its fog, the life of its
-translucency lighting volume, the life of its reflection captures, the life of its planar reflections, the life of its sorted translucency, the life of its traced reflections, the life of its light profiles, the life of its light functions, the life of its automatic exposure, the life of its rect light pictures, the life of its displaced relief, the life of its virtual textures' streaming, the life of its baked light and the life of its instruments, each a `SlotLife` (`createSlotLife`, the one
+translucency lighting volume, the life of its reflection captures, the life of its planar reflections, the life of its sorted translucency, the life of its traced reflections, the life of its light that bounces, the life of its light profiles, the life of its light functions, the life of its automatic exposure, the life of its rect light pictures, the life of its displaced relief, the life of its virtual textures' streaming, the life of its baked light and the life of its instruments, each a `SlotLife` (`createSlotLife`, the one
 life of a module behind a row of the pass slots, and of the light profiles, the light
 functions, the rect light pictures, the virtual textures' streaming and the baked light, which have no row: their turn has the open session follow the word,
 `Engine.followLightProfiles`, `Engine.followLightFunctions`, `Engine.followRectLightPictures`, `Engine.followVirtualTextures`, `Engine.followBakedLight`, through `followTurned`, each the one follow of `frame/slots/moduleFollow.ts`, `followAtlasModule`: on, whether something is worn again; off, the module's own stop, what it retired destroyed at once outside a frame; the settings written, and an image asked, only where the image may change), made with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
@@ -56,7 +56,7 @@ its modules and bound to its controls once they are made, `bindPawn`).
 The manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
 volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion,
-the hair, the fog, the translucency volume, the reflection captures, the planar reflections, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the pawn, the world partition, the sorted translucency, the traced reflections) runs from the world's creation, its start building and fetching nothing then, so a word
+the hair, the fog, the translucency volume, the reflection captures, the planar reflections, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the pawn, the world partition, the sorted translucency, the traced reflections, the light that bounces) runs from the world's creation, its start building and fetching nothing then, so a word
 that switches it off stops it. A stop written while a session opens is honoured as it opens: no
 session was open to give back through, and the session's preparation made what the module held
 then. The
@@ -64,7 +64,7 @@ lives the hooks switch are held together in the context (`Lives`), and a session
 tells each that hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through
 `WorldModules.opened`, which walks them): the particles', the effects', the guides', the volumes',
 the decals', the subsurface scattering's, the sampled lighting's, the water's, the ambient
-occlusion's, the hair strands', the fog's, the translucency volume's, the reflection captures', the planar reflections', the sorted translucency's, the traced reflections', the light profiles', the light functions', the automatic exposure's, the rect light pictures', the displaced relief's, the virtual textures', the baked light's and the instruments' give back what that session holds of
+occlusion's, the hair strands', the fog's, the translucency volume's, the reflection captures', the planar reflections', the sorted translucency's, the traced reflections', the light that bounces', the light profiles', the light functions', the automatic exposure's, the rect light pictures', the displaced relief's, the virtual textures', the baked light's and the instruments' give back what that session holds of
 their module while it is off — every effect kind off —, through their own release, and do nothing while it runs. The
 deformation's is told only after
 a turn no session heard: a session reads its word as it is prepared, not at each frame, so the one
@@ -99,7 +99,7 @@ file unread, nothing of theirs on the GPU and no code fetched, the fog no volume
 fog volume drawn — the light buffer holding none —, nothing of theirs on the GPU and no code fetched,
 the height fog's analytic law drawn all the same, the translucency volume no volume made, nothing
 of it on the GPU and no code fetched, the surfaces lit from it reading black, the reflection captures no
-capture made, nothing of them on the GPU and no code fetched, the lighting reading none, the planar reflections no mirrored view drawn nor laid, nothing of them on the GPU and no code fetched, the image a scene holding none draws, the sorted translucency no layer sorted, nothing of it on the GPU and no code fetched, every layer blended in drawing order, the traced reflections no ray traced, nothing of them on the GPU and no code fetched, the image `reflectionQuality: 'off'` draws, the light profiles no atlas, no profile file
+capture made, nothing of them on the GPU and no code fetched, the lighting reading none, the planar reflections no mirrored view drawn nor laid, nothing of them on the GPU and no code fetched, the image a scene holding none draws, the sorted translucency no layer sorted, nothing of it on the GPU and no code fetched, every layer blended in drawing order, the traced reflections no ray traced, nothing of them on the GPU and no code fetched, the image `reflectionQuality: 'off'` draws, the light that bounces no probe rigged, nothing of it on the GPU and no code fetched, the image `bounce: false` draws, the light profiles no atlas, no profile file
 asked and no profile read held, every lamp shining as one with none, the light functions no atlas
 drawn, no program asked and no function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, no measure, buffer nor readback held and no code fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn and none of its programs asked, every rectangle shining as one that names no picture, the displacement nothing tessellated, no raster holding an instance and no code fetched, the displaced surfaces drawn flat and cast flat, the virtual textures no feedback written, read back nor heard, no tile read nor copied, no warm-up asked and no pool grown, every texture drawn from what its pages hold, the baked light no lightmap read from the cache nor made and none held, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, its code never fetched, the instruments no debug view drawn over the image, nothing copied, kept nor marked for one and no code fetched, the glTF export no export written and its writer never fetched, the pawn no controller of the character nor of a pawn made, the camera standing where it stood, and its code neither fetched nor waited for, the world partition none of the page's sources, grids' ranges nor cells' listeners held, no HLOD cell held, read nor drawn and its code never fetched. What a page declared for it stays
 declared (the physics' bodies, joints and settings, the terrains' nodes and what was written into
@@ -987,7 +987,7 @@ editor's export of a project that switched it off, a site whose every world leav
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
 benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
 water, the deformation, the ambient occlusion, the hair, the fog, the translucency volume, the reflection captures, the planar reflections, the light profiles, the light functions, the automatic exposure, the rect light pictures, the
-displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the pawn, the world partition, the sorted translucency or the traced reflections, is off only where a word switches it off: a site that says nothing of it keeps its files).
+displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the pawn, the world partition, the sorted translucency, the traced reflections or the light that bounces, is off only where a word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
 (`WORKERS`) and resources (`RESOURCES`, `build-bundle.ts`) it alone asks, named as those lists
@@ -1049,6 +1049,10 @@ asked only by an image of a session whose blend programs collect the layers a pi
 module runs (`sortedTranslucencyWanted`); the traced reflections: the `reflections` family — the
 trace's kernels, encode, groups and stages, the see-through surfaces drawn by rays —, asked as the
 preparation of every session starts while its module runs (`reflectionsAhead`, `REFLECTIONS_SLOT`); the light
+that bounces: the `bounce` family — the probes and their pool, the radiance cache, the screen
+probes, the irradiance field, the reservoir gather and the translucency volume's making —, asked as
+the preparation of a session starts while its module runs and its host asks the bounce or its
+reservoirs gather the pixels (`bounceAhead`, `BOUNCE_SLOT`); the light
 profiles: none, as the frame fills their atlas inside the renderer and the cache's profile files
 are no build's, the IES reader — the `lightProfile` family — fetched by the page's
 `loader.lightProfile`, which names no world, whatever the module says; the light functions: none,
@@ -1099,7 +1103,7 @@ the baked light's `bakedLightModule.test.ts`, the foliage's `foliageModule.test.
 `debugViewsArrival.test.ts`, the glTF export's `gltfExportModule.test.ts`, the pawn's
 `pawnModuleOff.test.ts` and `pawnModuleStop.test.ts`, the world partition's
 `worldPartitionModule.test.ts` and `worldPartitionHlod.test.ts`, the traced reflections'
-`reflectionsModule.test.ts`);
+`reflectionsModule.test.ts`, the light that bounces' `bounceModule.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -1200,6 +1204,13 @@ The reflections' (`reflections`) is no module's: the traced reflections module i
 (`reflectionContrast`, `reflectionSpecularScale`), the lobes the lighting resolves and the rows the
 screen probes share are read all the same, as at `reflectionQuality: 'off'`, the image the module off
 draws.
+The bounce's (`indirectLight`: the screen probes, the final gather's method, the radiance cache, the
+reservoirs, the irradiance field) is no module's: the bounce module is a switch over the `bounce`
+switch and these settings, and while it is off the rows the reflections share with the screen probes
+and the short-range occlusion the ambient occlusion reads are read all the same. The translucency
+volume's light (`translucencyGi`, the family whole) is the bounce module's: the volume, its own
+radiance cache, its trace, filter and format are made by the bounce's code alone, and the
+see-through surfaces read the volume's stand-in where none is made.
 The instruments have no family of their own: the debug settings their views read
 (`shadowShowStats`, `lightGridDebug`, `oitDebug`, `cloudShadowMapDebug`, `translucencyVolumeDebug`,
 `globalDistanceFieldDebugShowStats`, the atlases', the surface cache's and the probes' debug rows…)
@@ -1272,7 +1283,8 @@ lighting volume — `modules/translucencyVolume/` in the browser and in the core
 behind them too (below) —, the planar reflections — `modules/planarReflections/` in the browser and
 in the core, behind them too (below) —, the sorted translucency — `modules/sortedTranslucency/` in the browser and
 in the core, behind them too (below) —, the traced reflections — `modules/reflections/` in the
-browser and in the core, behind them too (below) —, the light profiles —
+browser and in the core, behind them too (below) —, the light that bounces — `modules/bounce/` in
+the browser and in the core, behind them too (below) —, the light profiles —
 `modules/lightProfiles/` in the browser and in the core, no row of theirs, their code riding with
 the renderer (above) —, the light functions — `modules/lightFunctions/` in the browser and in
 the core, no row of theirs either (above) —, the automatic exposure — `modules/autoExposure/` in
@@ -1620,6 +1632,51 @@ debug views read of a view's reflection whatever the trace does stays outside
 (`lighting/reflections/`: the view, its target, lit image, front layer, closures' sides, the trace's
 records and grids, the march's, sample's, reach's and resolve's texts, the hit lighting's list and
 lit texts). Its settings family is no module's (above).
+
+**The light that bounces.** The world's probes and their pool, the radiance cache, the screen
+probes, the irradiance field, the reservoir gather and the translucency volume's making are the
+bounce module (`sdk-core/src/modules/bounce/`, the world's `SlotGate` and its `createSlotLife`), on
+by default, and stand behind a row of the pass slots (`BOUNCE_SLOT`, `modules/bounce/engine.ts`),
+held to their doors (`check:module-borders`: the renderer's `engine.ts`, the core's
+`world/engine.ts`, the tests' kit). The module is a switch over the `bounce` switch and the screen
+probes' settings, not in their place: a world that says nothing bounces exactly as before the
+module, and the host's word and the settings still decide while it runs. The gate is one record for
+the world's life, handed by reference to every session it opens (`EngineContext.bounceGate`, its
+life made with the leaves' lives, `worldLeafLivesOf`); its one reading (`bounceRuns`,
+`world/gate.ts`) is folded into the session's word on the bounce every image reads
+(`WebgpuBounceState.wanted`, `frame/backend/state/bounce.ts`: the host's word `asked`, while the
+module runs and the session is not waking for its code): off, it reads off whatever the host says —
+the image `bounce: false` draws, the pixels reading the sky light's irradiance —, and the same
+reading answers the row's `wanted` (the module runs and the host asks the bounce, its code's
+readiness aside — `bounceAsked` —, or the reservoirs gather the pixels), the probes' rig
+(`bounceRigOwed`) and the reading of the code the renderer calls (`bounceCode`, none while the
+module is off). No call is refused: the switch and the settings are declarations, kept as written
+while it is off and read again at its start. The stop gives back at once, through the open session
+(`Engine.releasePassSlot`, the code's `releaseBounce`), what `bounce: false` keeps — the probes and
+their radiance cache (a rig under way forgotten, its landing keeping nothing), the irradiance
+field's and the translucency volume's own caches, the screen probes' kernels and the field's
+occlusion — and every view's screen probes, translucency volume and reservoirs, retired with the
+image that may still name them; a session opened after the stop is told so as it opens
+(`SlotLife.opened`), fetches no code and bounces nothing. A session opened while the module is off,
+or one whose stop gave back what it held, wakes for its code at the module's start
+(`WebgpuBounceState.waking`): its word reads off — the image of the module off, no frame held —
+while the code is fetched and rigs the probes again, and the code's ask wakes it once they stand,
+were refused or none is owed (`wakeBounce`, after the rig it asks at each frame's entry), told once
+as a resource change; the probes then converge as after a first rig. Its code is the `bounce` family
+(`modules/bounce/bounceCode.ts`), fetched as the preparation of a session starts where an image
+would run it (`bounceAhead`), so the first image waits for it no longer than it waited for the
+probes before they moved; the renderer's chunk holds none of it
+(`scripts/build/not-in-renderer-lighting.ts`) but the row and the reading of its code, which the
+probes' rig, the lights' encode, the pre-light step, the surface cache's lighting and the frame's
+asks call where they called it before it moved. The translucency volume's kernels are asked in the
+frame's asks at the place they always were (`askTranslucencyGi`, `frame/loop/framePipelines.ts`),
+once the code is there: the preparation fetched it ahead, so a world that says nothing compiles
+them in the same order. What the lighting, the translucent pass, the fog, the reflections and the
+debug views read of the bounce whatever it does stays outside (`lighting/bounce/`: the settings,
+the rules of what casts, the marks' shapes, the words the lighting reads and the sky light's
+stand-in, the screen probes' store, stand-ins and meshes' grid, the holds' releases;
+`lighting/translucencyGi/`: the volume's texture or its stand-in, its layout, settings and read
+texts). Its settings families (above): `indirectLight` is no module's, `translucencyGi` is its own.
 
 **The instruments.** The views drawn over the composed image that belong to no module behind a row
 of its own stand behind one row of the pass slots (`DEBUG_VIEWS_SLOT`,
