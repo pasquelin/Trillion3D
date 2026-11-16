@@ -8,4 +8,6 @@ export interface HairFrameState {
   scene?: HairScene
   reading?: Promise<void>
   failed: boolean
+  /** The visibility's failure said to the runtime's diagnostics, made once with the state (`encodeHairStrands`). */
+  visibilityFail?: (error: unknown) => void
 }
