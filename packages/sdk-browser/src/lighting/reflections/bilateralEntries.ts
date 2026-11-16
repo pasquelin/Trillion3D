@@ -30,6 +30,14 @@ const NOT_REFLECTING = [
   'textureStore(frontOut,coord,vec4u(0u,0u,bitcast<u32>(reflectionFrontDepth(coord)),0u));',
 ] as const
 
+/** What a surface's last pass reads of its pixel: the opaque one its normal, lobe and flags alone, its depth read only where a filter may run
+ *  (`reflectingSurfaceAt`, `bilateralTop`) — nothing it writes reads its point or its view; the front one the whole pixel, the environment
+ *  it writes through its lobes reading its point, its view and their decoding (`bilateralEnvironment`). */
+const OWN = [
+  'let own=reflectingSurfaceAt(coord,flags);',
+  'let own=reflectingPixelAt(1u,coord,flags);',
+] as const
+
 /** What a kernel does before it reads its pixel: the clear empties the resolved pixel and the history,
  *  so the accumulation's window and the next image's history read nothing of an earlier image there — each but where its tile's word `t`
  *  says the tile already holds it empty (`REFLECTION_EMPTY_RESOLVED`, `REFLECTION_EMPTY_HISTORY`, `tiles.ts`): the zeros it would write are there. */
@@ -55,7 +63,7 @@ fn ${name}(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec
  ${BEFORE[kind]}
  let flags=surfaceFlagsAt(coord);
  if(!surfaceReflects(flags)){${NOT_REFLECTING[layer]}return;}
- let own=reflectingPixelAt(${layer}u,coord,flags);
+ ${OWN[layer]}
  ${SEEN[kind](layer)}
  ${WRITE[layer]}
 }`

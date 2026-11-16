@@ -8,6 +8,7 @@ import {
   youngTaps,
 } from '../../../../math/src/wgsl/youngHistory.ts'
 import { surfaceReflects } from '../../materials/surface/surfaceModel.ts'
+import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { BILATERAL_ENTRIES } from './bilateralEntries.ts'
 import { FRONT_TRACED_FORMAT } from './frontLayer.ts'
@@ -191,7 +192,9 @@ fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
  let young=share>0.0;
  // A converged, quiet pixel keeps its own before any more is read; a pixel whose radius stays under a pixel keeps it too.
  if(!(reflectionDone(REFLECTION_BILATERAL)&&(noisy||young))){return texelRadiance(held.xy);}
- let depth=surfaceLinearDepth(own.P);
+ // The pixel's point, its depth read here, where a filter may run: the opaque surface's last pass reads none before (\`reflectingSurfaceAt\`).
+ let P=surfacePointAt(layer,coord);
+ let depth=surfaceLinearDepth(P);
  let radius=bilateralRadius(coord,own,depth,share,frames);
  if(!(radius>=1.0)){return texelRadiance(held.xy);}
  let taps=reflectionFilterTaps(share,frames);
@@ -213,7 +216,7 @@ fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
   // the pixel's depth and the angle between the two normals over the lobe's half angle; none where it holds no surface's normal — the
   // front surface absent there this image, its history handed on for the next image (\`temporalHeld\`), its depth none. A neighbour that
   // weighs nothing is read no further: it added nothing.
-  let edge=reflectionNeighbourEdge(tap,layer,own.P,own.N,depth,halfAngle);
+  let edge=reflectionNeighbourEdge(tap,layer,P,own.N,depth,halfAngle);
   if(!(edge>0.0)){continue;}
   let theirs=reflectionDenoised(texelRadiance(n.xy));
   // Luminance weight: a neighbour as far from the pixel as its own spread weighs half, whole as the history is young, where the
@@ -224,6 +227,18 @@ fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
   total+=w;
  }
  return reflectionLinear(weightedUntonemap(sum/total,share));
+}
+/** The pixel \`coord\` of flags \`flags\` of the opaque surface as its last pass reads it before it filters (\`bilateralOpaque\`):
+ *  \`reflectingPixelAt\`'s normal, roughness, lobe and flags, and of the lobes' state what its shares and its write read (\`hasCoat\`: on where
+ *  the flags carry lobes, the coat's weight, \`packedCoat\` — as \`lobesAt\` sets them, a cloth's texel holding no coat), nothing else
+ *  decoded and no depth read: its point and view none, read where a filter runs (\`bilateralTop\`). */
+fn reflectingSurfaceAt(coord:vec2i,flags:u32)->ReflectingPixel{
+ let normal=surfaceNormalAt(coord);
+ let w=surfaceLobeWordsAt(coord,flags);
+ lobes.on=(flags&${PHYSICAL_SURFACE_FLAG}u)!=0u;
+ lobes.coat=packedCoat(w).x;
+ let raw=surfaceTopOf(w,normal);
+ return ReflectingPixel(vec3f(0.0),normalize(normal.xyz),vec3f(0.0),normal.a,raw.xyz,reflectionSmoothed(raw.w),0.0,flags);
 }
 /** What a pixel reflects, for the last pass: the ray its lobe traces, denoised (\`ray\`); the environment through its base lobe (\`field\`), the
  *  rough light of both its lobes; and the share of each lobe the ray answers (\`share\`, the base's and the coat's: a bare lobe's \`reflectionTraceShare\` of its roughness, the reference's
