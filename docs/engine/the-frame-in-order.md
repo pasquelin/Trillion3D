@@ -81,6 +81,13 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   an image of the view passed the row's point, then as the row reads it for a view that draws none
   (`PassSlot.idleMetric`, `slotMetric`): one rule whether the code arrived, in this session or
   another, or not.
+- A row may fill no resource of the lit program: the sampled lighting's code writes the light it
+  leaves the local lights' pass at its `litPass` point — none where it is absent or not wanted —,
+  and the lit contract's sampled cuts are on only once that code lit a pass (`sampledLightsKey`):
+  while it is absent, and from its stop until it lit again, the lit passes walk the lights. What a
+  code leaves the other owners (the samples the shadow maps' marking reads, the fog's volume) is a
+  record of its read side, none while it is absent; what they call inside their own passes (the
+  translucency volume's cells, the hair strands' draws) it lends as it loads.
 - Shader text another owner's program reads, bind entries and stand-ins stay with that owner, never
   with the row, so no program changes, or waits, for a code being absent. A row's per-view state is
   kept by its code under the view's key (`viewState`, counted by `viewStateBytes`) and released with
@@ -102,7 +109,7 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   asking the code where the image wants it.
 
 The renderer's chunk never holds a row's code: `check:bundle-size` refuses one of its sources there
-(`scripts/build/not-in-renderer.ts`) but the row's door. The rows: the ambient occlusion
+(`scripts/build/not-in-renderer.ts`) but the row's door and its read side. The rows: the ambient occlusion
 ([Ambient occlusion](ambient-occlusion.md)), the path tracer
 ([Path tracer](../sdk/path-tracer-and-its-denoiser.md)), the heterogeneous volumes
 ([Heterogeneous volumes](../sdk/lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)),
