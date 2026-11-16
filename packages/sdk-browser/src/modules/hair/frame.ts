@@ -68,6 +68,8 @@ function startReading(rt: WebgpuPagesRuntime, state: HairFrameState, device: GPU
       rt.run.gate.resourcesChanged(CAUSE.hairStrands)
     })
     .catch((error: unknown) => {
+      // Let go while it was read — the module stopped, its read aborted — or closed: none to tell.
+      if (rt.hair !== state) return
       state.failed = true
       rt.diag.diagnosticFailure('hair-strands-load-failed', error)
     })
@@ -480,4 +482,15 @@ export function releaseHairStrands(rt: Pick<WebgpuPagesRuntime, 'hair' | 'gpu' |
   rt.hair?.scene?.dispose()
   rt.hair = undefined
   return held
+}
+
+/** The hair module stopped, or a session closing (`PassSlotCode.release`): the strands' buffers
+ *  given back (`releaseHairStrands`), and the file the session's reader read let go
+ *  (`HairStrandsReader.forget`) — the parsed groups are views into the whole file, which a module
+ *  off holds no more —, so the start reads and verifies it again. Not an image that may draw none
+ *  while the module runs (the setting off): the file stays read for the setting's return. Whether
+ *  the strands held any buffer. */
+export function stopHairStrands(rt: WebgpuPagesRuntime) {
+  rt.context.hairStrandsFile?.forget()
+  return releaseHairStrands(rt)
 }

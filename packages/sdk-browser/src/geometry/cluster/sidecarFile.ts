@@ -4,6 +4,8 @@ import type { ByteMeter } from './byteMeter.ts'
 import { checked } from './checked.ts'
 import { fetchVerified } from './pages.ts'
 import { verifiedRun } from './verified.ts'
+import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
+import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /**
  * A SIDECAR FILE OF A CACHE (`meshCards.bin`, `distanceFields.bin`, `volumetric-lightmap.bin`, the voxel
@@ -50,7 +52,7 @@ export function announcedSidecar<S extends { readonly file: string }>(
  * The reader of a sidecar that waits to be wanted: its file read at the first call and kept, a rejection too (`readSidecar`), then
  * `parse`d. No reader for a cache whose manifest has no such section, and nothing is read.
  */
-export function sidecarReader<S extends { readonly file: string }, T>(
+function sidecarReader<S extends { readonly file: string }, T>(
   metadata: ClusterManifest,
   key: string,
   assertSection: (section: unknown) => S | undefined,
@@ -66,6 +68,45 @@ export function sidecarReader<S extends { readonly file: string }, T>(
     (reading ??= readSidecar(metadata, key, assertSection, base, signal, meter).then((file) =>
       parse(new Uint8Array(file!.bytes), file!.section),
     ))
+}
+
+/** A sidecar's reader a module lets go of at its stop (`forgettingSidecarReader`): read at the
+ *  first call and kept, a rejection too, until `forget`. */
+export type ForgettingReader<T> = (() => Promise<T>) & { forget(): void }
+
+/**
+ * The reader of a sidecar its module lets go of when it stops: read as `sidecarReader` reads it —
+ * at the first call, kept, a rejection too —, until `forget` lets that read go, its bytes with it,
+ * and aborts a download still under way (each read under a signal of its own, which the session's
+ * aborts too): the next call reads and verifies the file again, the one read then under way. No
+ * reader for a cache whose manifest has no such section, and nothing is read.
+ */
+export function forgettingSidecarReader<S extends { readonly file: string }, T>(
+  metadata: ClusterManifest,
+  key: string,
+  assertSection: (section: unknown) => S | undefined,
+  parse: (bytes: Uint8Array<ArrayBuffer>, section: S) => T,
+  base: string,
+  signal: AbortSignal | undefined,
+  meter: ByteMeter,
+): ForgettingReader<T> | undefined {
+  const reading = () => {
+    const own = new AbortController()
+    const signals = signalWith(own.signal, signal)
+    const read = sidecarReader(metadata, key, assertSection, parse, base, signals, meter)
+    return read && { read, own }
+  }
+  const first = reading()
+  if (!first) return undefined
+  let current = first
+  return Object.assign(() => current.read(), {
+    forget() {
+      // A download under way stops: its rejection lands where its asker, gone, says nothing.
+      current.own.abort(ABANDONED)
+      // The manifest that announced the file still does: a read let go is made again.
+      current = reading()!
+    },
+  })
 }
 
 /** The first `bytes` of the file at `url`, by a Range: a server that answers the whole file gives
