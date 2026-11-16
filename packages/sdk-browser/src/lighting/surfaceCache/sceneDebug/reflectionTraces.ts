@@ -3,9 +3,6 @@ import { autoKernel } from '../../../gpu/core/computeStages.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { REFLECTION_SURFACES_WGSL } from '../../reflections/surfacesWgsl.ts'
-import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
-import { LOBES_LIGHTING_WGSL } from '../../direct/lobesWgsl.ts'
-import { TOON_TABLES_NONE_WGSL } from '../../toon/tablesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../../reflections/texelWgsl.ts'
 import { REFLECTION_TRACE_BINDINGS } from '../../reflections/trace/traceBindings.ts'
 import { reflectionsPending } from '../../reflections/gpu.ts'
@@ -33,7 +30,6 @@ const YELLOW = gpuLineColor(1, 1, 0)
 /** @internal Read by reflectionTraces.test.ts. */
 export const reflectionTraceWgsl = wgslProgram(
   `struct Query{cursor:vec4f}
-@group(0) @binding(${B.lights}) var<storage,read> directLights:DirectLights;
 @group(0) @binding(${AT.query}) var<uniform> query:Query;
 @group(0) @binding(${AT.fresh}) var freshTexels:texture_2d<u32>;
 @group(0) @binding(${AT.found}) var<storage,read_write> found:array<vec4f,2>;
@@ -58,16 +54,7 @@ export const reflectionTraceWgsl = wgslProgram(
  gpuLineWorld(point,end,pack4x8unorm(vec4f(saturate(radiance),1.0)));
  gpuLineCross(end,${CROSS_SIZE},${YELLOW});
 }`,
-  [
-    // What the surfaces' lobes decode calls, as the reflection's own trace declares it (`../../reflections/trace/trace.ts`):
-    // the lights' struct, the lobes' setters, no toon table; the kernel reads none of the lights' or the lobes' buffers.
-    DIRECT_LIGHT_WGSL,
-    LOBES_LIGHTING_WGSL,
-    TOON_TABLES_NONE_WGSL,
-    REFLECTION_SURFACES_WGSL,
-    REFLECTION_TEXEL_WGSL,
-    gpuLineSink(AT.lines, AT.count),
-  ],
+  [REFLECTION_SURFACES_WGSL, REFLECTION_TEXEL_WGSL, gpuLineSink(AT.lines, AT.count)],
 )
 
 const kernel = autoKernel(
