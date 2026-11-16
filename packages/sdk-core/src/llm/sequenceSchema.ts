@@ -25,6 +25,7 @@ const number = (description: string, defaultValue?: number): JsonSchemaProperty 
   defaultValue === undefined
     ? { type: 'number', description }
     : { type: 'number', default: defaultValue, description }
+/** A number of seconds meaning `description`, with its default where it has one. */
 const seconds = (description: string, defaultValue?: number): JsonSchemaProperty => ({
   ...number(description, defaultValue),
   unit: 'seconds',
@@ -37,7 +38,7 @@ const held = (description: string): JsonSchemaProperty => ({ type: 'object', des
 const completion = named(
   ['keep', 'restore'],
   'restore',
-  "What is left once the sequence stops or ends: 'restore' gives back the values found before its first write, 'keep' the last frame's (Keep State).",
+  "What is left once the sequence stops or ends: 'restore' gives back the values found before its first write, 'keep' the last frame's.",
 )
 /** A section's span and eases. */
 const SPAN = {
@@ -337,6 +338,9 @@ const LENS_MEANINGS: Record<keyof typeof FILM_CAMERA_FIELDS, string> = {
   cropAspectRatio: 'The aspect ratio the film is cropped to, 0 for none.',
 }
 
+/** The unit each lens field that counts in one is counted in: the focal lengths, the film and the
+ *  nearest focus in millimetres, the manual focus in metres; an f-stop, a squeeze, a count and a
+ *  ratio in none. */
 const LENS_UNITS: Partial<Record<keyof typeof FILM_CAMERA_FIELDS, SettingUnit>> = {
   focalLength: 'millimetres',
   focusDistance: 'metres',

@@ -25,7 +25,10 @@ export interface JsonSchemaProperty {
    *  opacity's —, a coefficient or a scale, each within its items' bounds, which a form draws as
    *  numbers and never as a picker. */
   format?: 'color' | 'linear-rgb'
-  /**
+  /** What the number — or each number of a list — is counted in (`SettingUnit`): `'metres'`,
+   *  `'centimetres'`, an angle's `'radians'` or `'degrees'`, `'seconds'`, `'kilograms'`, `'kelvin'`,
+   *  `'percent'`…, which a form shows beside it and converts for its reader, the value kept in this
+   *  unit; absent, a count, a factor or a ratio.
    *  Every schema a form reads carries it (`OBJECT_DEFAULTS_SCHEMA`, `WORLD_SETTINGS_SCHEMA`,
    *  `SKY_SCHEMA`, `CAMERA_POST_PROCESS_SCHEMA`, `PARTICLE_EMITTER_SCHEMA`, `RAGDOLL_SCHEMA`,
    *  `ARM_CAMERA_SCHEMA`, `SEQUENCE_SCHEMA`, `FILM_CAMERA_SCHEMA`, `STRUCTURED_FIELDS_SCHEMA`); a
@@ -178,6 +181,9 @@ export interface ObjectDefault {
   readonly format?: 'color' | 'linear-rgb'
 }
 
+/** One field of a type of `OBJECT_DEFAULTS_SCHEMA` as a form draws it, read from its declaration:
+ *  its kind, the names a word takes, a colour's three linear channels, the bounds its rule holds it
+ *  to where it has one, and its meaning. */
 export interface ObjectFieldSchema extends JsonSchemaProperty {
   /** The object may hold none, `null` in its defaults: the engine then works its value out as the
    *  description says (`ObjectDefault.resolved`). */
@@ -197,14 +203,19 @@ export interface MaterialInputs {
 }
 
 /**
- * Every field is written in every state, and read there where a pass of that state reads
+ * What a material of one kind reads, its row: each field (`parameters`) and map (`maps`) a value of
+ * which changes what the engine draws or simulates of what wears it — a word its passes read of its
+ * material record or its lobes, or of the surface itself, the triangles it draws, its body's matter,
+ * or for a kind of another domain what that domain's resolve reads — in some state of the kind:
+ * fresh, or holding one switch (a non-default value of a switch or a word, a glow, a sheen, a
+ * declared specular, a transmission, a height map that fades), a shading model, a blend or both, or
+ * wearing a graph, with one such switch. Every field is written in every state, and read there where a pass of that state reads
  * what it changes. What a material of the kind reads is its row less what its shading model and its
  * blend leave unread together (`joint`) or, where they are not listed together, less what each
  * leaves unread (`shadingModels`, `blends`); less, where it wears a graph, what a worn graph leaves
  * unread (`graph`), and where it wears none, the settings only a graph reads
  * (`MaterialReads.graph`). A field it does not read is taken all the same, by its member and by
- * `fields().set`, kept, and drawn as if it were not written, as an inactive pin's value is kept and
- * ignored — but a map its family never reads (a tone ramp, a matcap's colour map, an unlit family's
+ * `fields().set`, kept, and drawn as if it were not written — but a map its family never reads (a tone ramp, a matcap's colour map, an unlit family's
  * normal map), which a material refuses at the write.
  */
 export interface MaterialKindReads extends MaterialInputs {
@@ -237,7 +248,8 @@ export interface MaterialKindReads extends MaterialInputs {
 
 /** What a graph changes of what a material reads (`material.graph`). */
 export interface MaterialGraphReads {
-  /** For each output of a surface's graph, the fields and maps that stand for it. A graph worn replaces those its kind lists (`MaterialKindReads.graph`),
+  /** For each output of a surface's graph, the fields and maps that stand for it. A graph worn replaces
+   *  those its kind lists (`MaterialKindReads.graph`),
    *  whether or not it wires the output: an unwired output takes its default (`GRAPH_OUTPUTS`). */
   readonly outputs: Readonly<Record<string, readonly string[]>>
   /** The settings only a graph reads, each by the output whose wire it acts on: unread where the
