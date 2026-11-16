@@ -1,7 +1,8 @@
 # Volumetric lightmap
 
 Baked by the compiler (`lightmapBake`, [COMPILER.md](../compiler/volumetric-lightmap.md#volumetric-lightmap)),
-read by position (`lighting/volumetricLightmap/`, `sdk-core/src/lighting/volumetricLightmapFile.ts`;
+read by position (`lighting/volumetricLightmap/`, the read side, and `modules/bakedLight/`, the baked light module's
+frame step, resources, streamer and reader; `sdk-core/src/lighting/volumetricLightmapFile.ts`;
 file: [FORMAT.md](../format/volumetric-lightmapbin.md#volumetric-lightmapbin)).
 `parseVolumetricLightmap(bytes)`; `createVolumetricLightmapTextures(device, data)` (nine 3D textures);
 `writeVolumetricLightmapView(words, at, data, shown)` (four `vec4f`; zeros when absent or `shown`, the
@@ -40,3 +41,7 @@ if(staticIntensity>0.0){
 least 0) while `volumetricLightmap` is on, else 0. The session reads the file with the manifest
 (`readVolumetricLightmap`, `modules/bakedLight/fileLoad.ts`, checked against its size and
 digest; `EngineContext.volumetricLightmapData`); textures are made once (`volumetricLightmapOf`).
+All of it is the baked light module's (`bakedLight`, [modules](modules.md)): while it is off the
+session's opening reads no file and the frame makes nothing, every reader answering black as for a
+scene baked with none; its stop lets go of the file read (`volumetricLightmapReader`, forgotten)
+and retires the textures, and the first image after its start reads the file again.
