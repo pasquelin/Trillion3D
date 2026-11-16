@@ -26,7 +26,9 @@ sky light or a surface that gives light come later (`wakeForRig`). What the rest
 whatever the bounce does stays in `lighting/bounce/` — settings, the rules of what casts, the marks'
 shapes, the writer of the lighting's words, the holds' releases, the screen probes' store
 (`screen/store.ts`: the settings' watch, the metrics, the meshes' grid the reflections share, the
-stand-ins — the grid and the stand-ins given back at the module's stop, `ScreenProbeStore.release`), the meshes' stage the reflections run too (`screen/meshStage.ts`) — and in
+stand-ins — the grid and the stand-ins given back at the module's stop, `ScreenProbeStore.release`, the
+grid kept where the reflections' meshes' stage culls through it: the store its one owner, which gives it
+back at a later stop that finds none culling or at its disposal), the meshes' stage the reflections run too (`screen/meshStage.ts`) — and in
 `lighting/translucencyGi/` — the volume's texture or its stand-in the blends and the fog bind, its
 layout, settings and read texts. Tests, proofs and the bench read the module's interior through its
 kit (`modules/bounce/kit.fixture.ts`).
