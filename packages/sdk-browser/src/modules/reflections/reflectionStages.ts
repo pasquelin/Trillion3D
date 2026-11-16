@@ -71,16 +71,21 @@ export const createReflectionPipelines = (
 ) => (statistics ? counting : silent)(device, light)
 export type ReflectionPipelines = NonNullable<Awaited<ReturnType<typeof createReflectionPipelines>>>
 
+/** The trace's kernels of the session `rt` on `device`: with the counting of the rays where it
+ *  counts them (`reflectionStatistics`), for the format `light` the surface cache's final light is
+ *  stored in, by default the one it is stored in now. */
+const sessionKernels = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  light = surfaceCacheLightOf(rt, device),
+) => createReflectionPipelines(device, rt.setup.reflectionStatistics, light)
+
 /** The trace's kernels of the session `rt` made on `device` by its preparation, beside the depth
  *  pyramid they march (`prepareReflectionKernels`, which awaits them): its first image finds them
  *  made; a device that cannot make them rejects them (`WEBGPU_REFLECTIONS_UNAVAILABLE`), and the
  *  preparation, refused, refuses the scene. */
 export async function makeReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  rt.vis.reflectionPipelines = await createReflectionPipelines(
-    device,
-    rt.setup.reflectionStatistics,
-    surfaceCacheLightOf(rt, device),
-  )
+  rt.vis.reflectionPipelines = await sessionKernels(rt, device)
 }
 
 /** The name the kernels' compile is tracked under on the compile ledger. */
@@ -109,11 +114,7 @@ export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) 
   if (vis.reflectionPipelines || kernelsAsked.has(vis) || !reflectionsWanted(rt)) return
   kernelsAsked.add(vis)
   const swapped = firstImageShown(device)
-  const made = createReflectionPipelines(
-    device,
-    rt.setup.reflectionStatistics,
-    surfaceCacheLightOf(rt, device),
-  ).then(
+  const made = sessionKernels(rt, device).then(
     (kernels) => {
       vis.reflectionPipelines ??= kernels
       if (swapped) rt.run.gate.resourcesChanged(CAUSE.programLanded)

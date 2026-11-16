@@ -199,7 +199,7 @@ export const blendContext = (rt: WebgpuPagesRuntime) => {
     world: heldVariant(rt),
     closures: limitOf(rt.vis),
     rasters: rt.vis.rasters,
-    frontLayer: tracesFrontLayer(rt.context),
+    frontLayer: tracesFrontLayer(rt),
     layerMotion: taaWanted(rt.gpu),
     waterReflects: waterTraces(rt),
     radianceMark:
