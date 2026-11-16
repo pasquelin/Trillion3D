@@ -28,6 +28,7 @@ import { releaseFirstPersonSelfShadow } from './firstPerson/selfShadow.ts'
 import { releaseObjectShadows } from './perObject/objectShadowFrame.ts'
 import { releaseRayTracedLocal } from './rayTraced/rayTracedLocal.ts'
 import { wantedVsmPipelines } from './vsm/frame/vsmPipelines.ts'
+import { forgetSetMove } from './vsm/frame/vsmSetMove.ts'
 
 /** The name the maps' programs asked after a session's first image are tracked under. */
 const PROGRAMS_LABEL = 'shadows maps programs'
@@ -89,14 +90,16 @@ export function releaseShadowsView(gpu: { viewKey?: object }) {
  * their pool, tables, mask and readbacks — a pool refused forgotten —, the casters' words, diff and
  * feed, each retired with the image that may still name it, the translucent casters' nodes let go; the denoise's scratch, tile lists and uniform ring, the contact
  * shadows' march, the capsule shadows' view, layers and factors, the maps' debug view —; and
- * the maps' programs forgotten, an ask under way with them, so the module's next start asks them
- * again (`askShadowPrograms`). Whether it held any: the image after is then drawn again.
+ * the maps' programs forgotten, an ask under way with them and a move of the maps' set
+ * (`setMoveHeld`), so the module's next start asks them again (`askShadowPrograms`). Whether it held
+ * any: the image after is then drawn again.
  */
 export function releaseShadows(rt: WebgpuPagesRuntime) {
   const { lights, gpu } = rt
   const device = gpu.device
   const held = shadowsLanded(lights) || asking.has(lights) || !!lights.vsm
   asking.delete(lights)
+  forgetSetMove(lights)
   unlandShadows(lights)
   const keepProfiles = foldsProfiles(rt.vis.blendPipelines?.objectShadowRead)
   releaseEveryView(rt, (share) => {

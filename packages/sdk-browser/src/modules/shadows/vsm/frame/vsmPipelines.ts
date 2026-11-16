@@ -256,10 +256,12 @@ const compiledFor = new WeakMap<VsmLayout, CompiledFor>()
  *  or none while one compiles, the missing ones swapped in at once (`compiledOrSwapped`): the
  *  marking, the page management, the raster and the stale write what the next read and advance the
  *  cache, so the frame plans nothing while one compiles. Before the session's first image the frames
- *  wait for them; after it — a setting that makes the set again, `shadowVirtualEnable` among them —
- *  none is held: the images go on without the set's shadows, every view drawn, and the landing draws
- *  them again (`programLanded`), the set's frame whole from its first plan. Compiled pipelines stay
- *  so: nothing is looked up again for the same graphs and settings. */
+ *  wait for them; after it none is held: a set the settings make again over the same kind of maps
+ *  waits for its pipelines before it replaces the set held (`vsmSetMove.ts`); otherwise — the maps
+ *  switched between virtual and classic (`shadowVirtualEnable`), the overdraw view, a first set — the
+ *  images go on without the set's shadows, every view drawn, and the landing draws them again
+ *  (`programLanded`), the set's frame whole from its first plan. Compiled pipelines stay so: nothing
+ *  is looked up again for the same graphs and settings. */
 export function framePipelinesCompiled(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -288,16 +290,40 @@ export function framePipelinesCompiled(
     known.tiers.twoSided = now.tiers.twoSided
     return known.tiers
   }
-  const stages = [
-    ...framePipelines(rt, device, layout, pageLayout, now.tiers.voxels),
-    ...setStages(rt, device, layout, pageLayout, now.tiers.voxels),
-  ]
+  const stages = layoutStages(rt, device, layout, pageLayout, now.tiers.voxels)
   let ready = true
   for (const stage of stages)
     ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
   if (!ready) return undefined
   compiledFor.set(layout, now)
   return now.tiers
+}
+
+/** Every pipeline a frame over `layout` waits for or swaps in (`framePipelinesCompiled`): its passes'
+ *  (`framePipelines`) and those it binds after its plan (`setStages`). */
+function layoutStages(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: VsmLayout,
+  pageLayout: GPUBindGroupLayout,
+  voxels: boolean,
+) {
+  return [
+    ...framePipelines(rt, device, layout, pageLayout, voxels),
+    ...setStages(rt, device, layout, pageLayout, voxels),
+  ]
+}
+
+/** The compiles of every pipeline a frame over `layout` waits for (`layoutStages`), each asked off
+ *  the frame (`PreparedPipeline.prepare`: no frame waits for it), where one is not compiled; none
+ *  where each is, or without the shadow page group. What a set the settings make again waits for
+ *  before it replaces the set held (`vsmSetMove.ts`). */
+export function layoutCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
+  const pageLayout = rt.lights.pageLayout
+  if (!pageLayout) return undefined
+  const stages = layoutStages(rt, device, layout, pageLayout, voxelsPresent(rt))
+  if (stages.every((stage) => stage.ready)) return undefined
+  return stages.map((stage) => stage.prepare())
 }
 
 /** The pipelines a frame over `layout` binds after its plan, swapped in with its passes' at once

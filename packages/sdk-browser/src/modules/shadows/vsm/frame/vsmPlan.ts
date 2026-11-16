@@ -40,6 +40,7 @@ import { castingLights, frameLights } from '../../../../lighting/shadows/vsm/fra
 import { followRoots } from '../../../../lighting/shadows/casters/castDiff.ts'
 import { followDistantWorld } from './distantFollow.ts'
 import { framePipelinesCompiled, throttleOn } from './vsmPipelines.ts'
+import { forgetSetMove, heldMaps } from './vsmSetMove.ts'
 
 /** A light as the projection pass reads it (`VsmProjectionLight`), kept by its frame and written again at each (`writeProjectionLight`):
  *  every kind's fields in one shape, those its kind has not at rest — a sun's no position, range nor cone, a local light's no first-person
@@ -121,12 +122,14 @@ export function writeProjectionLight(
  * A frame in which no light takes a shadow (`castingLights`: the shadows off, no light that casts,
  * nothing that casts into the maps): no set is made; one held is freed
  * (`shadowDynamicDeallocationMode` 1) or kept with its cache dropped (the casters change
- * unseen, and a later plan draws every light uncached), the world's change boxes are dropped with
- * the cache they would stale, and no light reads a shadow. Always false: the frame has no plan.
+ * unseen, and a later plan draws every light uncached), a move of it forgotten (`setMoveHeld`), the
+ * world's change boxes are dropped with the cache they would stale, and no light reads a shadow.
+ * Always false: the frame has no plan.
  */
 function planNoShadows(rt: WebgpuPagesRuntime) {
   const { lights } = rt,
     { vsm } = lights
+  forgetSetMove(lights)
   if (vsm) {
     if (readShadowSetting(rt, 'shadowDynamicDeallocationMode') === 1) releaseEngineVsm(lights)
     else dropEngineVsmCache(vsm, rt.run.frame)
@@ -276,7 +279,7 @@ export function planVsmFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Eng
   const { list, vsm } = ready
   let { tiers } = ready
   const { state } = vsm
-  state.maps = vsmMapSettings(rt)
+  state.maps = heldMaps(rt, vsm, vsmMapSettings(rt))
   followDepthOfField(rt, cam, state.maps.shadows.shadowMaxDofResolutionBias, state.maps.dof)
   // The world's cells that switched between their placements and their HLOD actors are declared
   // here; a cluster entering or leaving residency is the cull's (`lodDeltaInvalidates`).

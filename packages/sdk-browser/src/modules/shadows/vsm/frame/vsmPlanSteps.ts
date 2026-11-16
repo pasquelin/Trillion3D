@@ -2,11 +2,19 @@
 // frame's lights, its projection reserved, and the lights' projection records.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { planVirtualShadowFrame, VsmFrameLight } from '../frameSetup.ts'
-import { askedOfLayout, fullMapsFor, maskNeedsFor, sunMapsFor, vsmAsked } from '../../../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
+import {
+  askedOfLayout,
+  fullMapsFor,
+  maskNeedsFor,
+  sunMapsFor,
+  vsmAsked,
+  type VsmAsked,
+} from '../../../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
 import { dynamicHzbOf, vsmCoverHolds } from '../../../../lighting/shadows/vsm/layout.ts'
 import { grantEngineVsm } from './vsmGrant.ts'
 import { growEngineVsm, regrowEngineVsm } from './vsmRegrow.ts'
 import type { EngineVsm } from './engineVsm.ts'
+import { forgetSetMove, setMoveHeld } from './vsmSetMove.ts'
 import { ensureMasks, masksGrowth, sharedMaskSize } from '../../../../lighting/shadows/vsm/frame/vsmMask.ts'
 import { ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
 import { outOfMemoryContext } from '../../../../session/memory/outOfMemory.ts'
@@ -22,16 +30,35 @@ type Vsm = NonNullable<Lights['vsm']>
 const channels = new Map<string, number>()
 
 /** The set that holds the frame's maps, its projection reserved; undefined when none can. More
- *  maps or suns than the tables hold: grown in place, else the set made again. */
+ *  maps or suns than the tables hold: grown in place, else the set made again. Made again by the
+ *  settings (`settingsRemake`): the set held stays — grown in place where it is short — while the
+ *  next set's pipelines compile (`setMoveHeld`), then is replaced. */
 export function heldVsm(rt: WebgpuPagesRuntime, device: GPUDevice, list: VsmFrameLight[]) {
   let vsm = rt.lights.vsm
   const wanted = fullMapsFor(list)
   const short = !!vsm && (vsm.res.layout.fullMapCapacity < wanted || vsm.sunMaps < sunMapsFor(list))
-  const asked = vsmAsked(rt),
-    kept = vsm && askedOfLayout(vsm.res.layout)
+  const asked = vsmAsked(rt)
+  const remade = !!vsm && settingsRemake(vsm, asked)
+  if (
+    vsm &&
+    remade &&
+    setMoveHeld(rt, device, list, vsm, asked, wanted) &&
+    (!short || growEngineVsm(device, list, vsm, wanted))
+  )
+    return reserveProjection(rt, device, vsm, list) ? vsm : undefined
+  forgetSetMove(rt.lights)
+  if (!vsm || remade || (short && !growEngineVsm(device, list, vsm, wanted)))
+    vsm = grantEngineVsm(rt, device, list, wanted)
+  else if (!short) vsm = regrowEngineVsm(rt, device, list, vsm)
+  return vsm && reserveProjection(rt, device, vsm, list) ? vsm : undefined
+}
+
+/** Whether the settings `asked` make the set `vsm` again. */
+function settingsRemake(vsm: EngineVsm, asked: VsmAsked) {
   // The pool size the setting asks moved: the pool is made again and its pages dropped, as the
   // reference makes a pool whose size changed again.
-  const poolMoved = !!vsm && vsm.poolAsked !== asked.poolPages
+  if (vsm.poolAsked !== asked.poolPages) return true
+  const kept = askedOfLayout(vsm.res.layout)
   // The occlusion culling turned on or off, or its second layer, the pages kept from one frame to
   // the next (`shadowCache`) turned on or off, or the cover of the local lights' receivers
   // (`shadowUseReceiverMaskLocal`) asked where the set's cover holds the suns' alone, or the cover
@@ -40,19 +67,15 @@ export function heldVsm(rt: WebgpuPagesRuntime, device: GPUDevice, list: VsmFram
   // asked still works. The prefiltered distant shadow (`shadowPrefilteredDistant`)
   // turned on or off: the set made again, with its pools or without, as the reference makes its pool
   // again.
-  const moved =
-    !!kept &&
-    (kept.occlusion !== asked.occlusion ||
-      kept.dynamicHzb !== dynamicHzbOf(asked.occlusion, asked.cacheEnabled, asked.dynamicHzb) ||
-      kept.cacheEnabled !== asked.cacheEnabled ||
-      kept.prefilteredDistant !== asked.prefilteredDistant ||
-      kept.classic !== asked.classic ||
-      kept.overdraw !== asked.overdraw ||
-      !vsmCoverHolds(kept.coverMode, asked.coverMode))
-  if (!vsm || moved || poolMoved || (short && !growEngineVsm(device, list, vsm, wanted)))
-    vsm = grantEngineVsm(rt, device, list, wanted)
-  else if (!short) vsm = regrowEngineVsm(rt, device, list, vsm)
-  return vsm && reserveProjection(rt, device, vsm, list) ? vsm : undefined
+  return (
+    kept.occlusion !== asked.occlusion ||
+    kept.dynamicHzb !== dynamicHzbOf(asked.occlusion, asked.cacheEnabled, asked.dynamicHzb) ||
+    kept.cacheEnabled !== asked.cacheEnabled ||
+    kept.prefilteredDistant !== asked.prefilteredDistant ||
+    kept.classic !== asked.classic ||
+    kept.overdraw !== asked.overdraw ||
+    !vsmCoverHolds(kept.coverMode, asked.coverMode)
+  )
 }
 
 /**
