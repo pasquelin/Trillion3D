@@ -13,7 +13,7 @@
  * once compiled (`pageCompile.ts`), and each run's workers are its call's, ended with it.
  */
 import { moduleOff } from '../../../sdk-core/src/contracts/errorCodes.ts'
-import type { ModuleState } from '../../../sdk-core/src/modules/descriptor.ts'
+import type { ModuleReason, ModuleState } from '../../../sdk-core/src/modules/descriptor.ts'
 import { signalWith } from '../../../sdk-core/src/runtime/followSignal.ts'
 import { topOf } from '../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
@@ -25,6 +25,12 @@ import type { BrowserListOptions, BrowserSource } from './browserCompile.ts'
 
 /** What a refusal calls a ragdoll's fit, `refit`'s and `fitPart`'s alike. */
 const FIT = "A ragdoll's fit"
+
+/** What a compiler module's stop aborts the world's fits with: who switched it off. A marker, no
+ *  error: each fit it stops is refused by an error of its own (`moduleOff`), never one shared. */
+interface FitsStopped {
+  readonly by: ModuleReason
+}
 
 /** The world whose scene holds `root`, none under no world's scene or a disposed world's. */
 const worldOf = (root: Object3D) => worldOfScene(topOf(root)) as World | undefined
@@ -40,8 +46,8 @@ export function refuseFitOff(root: Object3D) {
 /**
  * The compiler module's life in a world (`CompilerLife`), its state read by `state`
  * (`world.modules.state('compiler')`): `signal` gives the stop the world's fits run under now;
- * `stop`, the module's, aborts it with the module's refusal (`MODULE_OFF`, naming how the source
- * that holds it off switches it on), and `start` makes a new one for the fits from then on. A world
+ * `stop`, the module's, aborts it with who switched the module off (`FitsStopped`), each fit then
+ * refused by its own error (`MODULE_OFF`, naming how that source switches it on), and `start` makes a new one for the fits from then on. A world
  * being disposed (`disposed`) stops its modules: that stop aborts nothing — its scene names no world
  * from then on, and a fit under way goes on as one under no world's scene.
  */
@@ -55,7 +61,7 @@ export function createCompilerLife(
       runs = new AbortController()
     },
     stop() {
-      if (!disposed()) runs.abort(moduleOff(FIT, 'compiler', state().by))
+      if (!disposed()) runs.abort({ by: state().by } satisfies FitsStopped)
     },
     signal: () => runs.signal,
   }
@@ -78,7 +84,7 @@ export async function compilerForFit(root: Object3D) {
       try {
         return await fitRagdollInPage(source, { ...job, signal }, forced)
       } catch (error) {
-        throw stop.aborted ? stop.reason : error
+        throw stop.aborted ? moduleOff(FIT, 'compiler', (stop.reason as FitsStopped).by) : error
       }
     },
   }
