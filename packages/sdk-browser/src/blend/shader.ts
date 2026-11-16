@@ -38,7 +38,7 @@ import {
   type ObjectShadowAtlasRead,
 } from '../gpu/core/objectShadowRead.ts'
 import { PROFILE_FOLDED_WGSL, selfShadowText } from './objectShadow/objectShadowSelfWgsl.ts'
-import { withWaterBody } from '../modules/water/waterBodyLane.ts'
+import { withWaterBody } from '../modules/water/engine.ts'
 import { BLEND_MAPS_WGSL } from './mapsWgsl.ts'
 import { clipDirective, type Clipping } from '../gpu/core/clipDistances.ts'
 import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'

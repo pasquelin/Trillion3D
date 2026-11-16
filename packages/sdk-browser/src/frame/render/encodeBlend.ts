@@ -15,7 +15,7 @@ import { encodeTransparentInstances } from '../../blend/transparent/draw.ts'
 import { encodeDistortion } from '../../blend/distortion.ts'
 import { encodeWater, encodeWaterDepth } from '../../modules/water/passes/waterPass.ts'
 import { waterTargetsOf } from '../../modules/water/waterTargets.ts'
-import { waterViewOf } from '../../modules/water/waterView.ts'
+import { waterViewOf } from '../../modules/water/engine.ts'
 import { encodeAfterWater, encodeCloudDebugView } from './encodeClouds.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
 import {

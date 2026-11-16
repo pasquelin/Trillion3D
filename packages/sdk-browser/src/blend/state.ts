@@ -24,7 +24,7 @@ import { planState, planTotals } from './plan/planState.ts'
 import type { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import type { GeometryBlock } from '../geometry/rows/page/pageRowMaterial.ts'
 import type { NodeIndex } from '../frame/render/movedNode.ts'
-import type { WaterTargets } from '../modules/water/waterTargets.ts'
+import type { WaterTargets } from '../modules/water/engine.ts'
 import type { FrontOutputs } from '../lighting/reflections/frontLayer.ts'
 
 /** A transparent item: one blended root's placement, drawn from its pages cluster by cluster, as
