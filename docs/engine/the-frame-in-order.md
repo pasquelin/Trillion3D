@@ -81,7 +81,9 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   over them; the hair strands' composition, before the layers or after them).
 - `askPassSlots`, the last ask of a frame's entry (`askFramePipelines`), fetches the code of each
   row the image wants (`PassSlot.wanted`, a superset of what the code draws or writes), and has
-  each row whose code arrived ask the programs its next image binds (`PassSlotCode.ask`, the
+  each row the image wants whose code arrived — never one it does not want, whose code another
+  session or an earlier view loaded: a raw view rigs no probe; what such a row holds is given back
+  by its release — ask the programs its next image binds (`PassSlotCode.ask`, the
   decals' programs of every decal of the scene, the water's own programs and, once they landed,
   its subgroup tile list, the fog's volume's pipelines once the image builds it), as the entry asks the renderer's own (`askSlotPrograms`): a code that
   arrived by the preparation's end has them made for the first image — one that arrived after the
