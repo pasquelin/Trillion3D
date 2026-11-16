@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import {
   finishSeparateFog,
   planSeparateFog,
@@ -79,12 +80,15 @@ test('the textures are blurred and laid over the image once, and only if the fog
   assert.equal(skipped.gpu.fogSeparate?.look, undefined)
 })
 
-test('a fog that does not ask for the scattering is drawn plainly, and the textures a view made are let go', () => {
+test('a fog that does not ask for the scattering is drawn plainly, and the textures a view made are let go, retired with the image that may name them', () => {
   const calls: string[] = []
   const rt = runtime({}, stateWith(calls, true))
-  assert.equal(planSeparateFog(rt, {} as GPUDevice, {} as EngineCamera, false), false)
-  assert.deepEqual(calls, ['dispose'])
+  const device = {} as GPUDevice
+  assert.equal(planSeparateFog(rt, device, {} as EngineCamera, false), false)
   assert.equal(rt.gpu.fogSeparate, undefined)
+  assert.deepEqual(calls, [], 'retired, not destroyed under the image')
+  destroyRetired(device)
+  assert.deepEqual(calls, ['dispose'])
 })
 
 test('the history is marked as written, at this image and under this temporal state, only where the filter ran', () => {
