@@ -4,14 +4,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { assertProgramAssembles, unbalanced } from '../../gpu/core/wgslNames.fixture.ts'
-import { integrateShader, tileShader, TILE_OVERFLOW_BINDINGS } from './screen/integratePassWgsl.ts'
-import { kernelShapeOf, screenProbeSources, shapeKey } from './screen/kernels.ts'
-import { OCCLUSION_OVERFLOW_BINDING, occlusionShader } from './screen/occlusionWgsl.ts'
+import { integrateShader, tileShader, TILE_OVERFLOW_BINDINGS } from '../../modules/bounce/screen/integratePassWgsl.ts'
+import { kernelShapeOf, screenProbeSources, shapeKey } from '../../modules/bounce/screen/kernels.ts'
+import { OCCLUSION_OVERFLOW_BINDING, occlusionShader } from '../../modules/bounce/screen/occlusionWgsl.ts'
 import {
   OCCLUSION_TRIANGLES_OVERFLOW_BINDING,
   occlusionTrianglesEntries,
   occlusionTrianglesProgram,
-} from './screen/occlusionTrianglesWgsl.ts'
+} from '../../modules/bounce/screen/occlusionTrianglesWgsl.ts'
 
 const settings = screenProbeSettings({ screenProbes: 'ultra' })
 

@@ -26,13 +26,13 @@ import {
   REFLECTION_MESH_TRACE_STORAGE_BUFFERS,
   SCREEN_MESH_TRACE_STORAGE_BUFFERS,
   traceMeshShader,
-} from './traceMeshWgsl.ts'
+} from '../../../modules/bounce/screen/traceMeshWgsl.ts'
 import {
   TRACE_MESH_LIST,
   traceMeshEntries,
   traceMeshListEntries,
 } from '../../rays/meshTrace/stageLayout.ts'
-import { TRACE_SCENE_BINDINGS, traceMeshSceneEntries, traceSceneEntries } from './traceSceneWgsl.ts'
+import { TRACE_SCENE_BINDINGS, traceMeshSceneEntries, traceSceneEntries } from '../../../modules/bounce/screen/traceSceneWgsl.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 const LIMITS = {

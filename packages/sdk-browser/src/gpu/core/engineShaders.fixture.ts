@@ -48,7 +48,7 @@ import { LIGHTING_SHADERS, LIT_PASS_SHADERS } from './engineShaders.lighting.fix
 import { TAA_SHADERS } from './engineShaders.taa.fixture.ts'
 import { closureTilesWgsl } from '../../visibility/closureTiles/closureTilesWgsl.ts'
 import { closureFlagsWgsl } from '../../lighting/reflections/closureFlags.ts'
-import { integrateShader, tileShader } from '../../lighting/bounce/screen/integratePassWgsl.ts'
+import { integrateShader, tileShader } from '../../modules/bounce/screen/integratePassWgsl.ts'
 import { vsmVariants } from './engineShaders.vsm.fixture.ts'
 import { BLEND_SHADERS } from './engineShaders.blend.fixture.ts'
 import { HAIR_SHADERS } from './engineShaders.hair.fixture.ts'

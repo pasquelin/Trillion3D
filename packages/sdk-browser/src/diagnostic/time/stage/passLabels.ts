@@ -145,7 +145,7 @@ export const LIGHT_TILES_PASS = 'Trillion3D light tiles v1'
  *  the snapshot's follow-up —; the "Bounce" step is read under this name, not by its rank. */
 export const BOUNCE_PASS = 'Trillion3D bounce v1'
 /** The screen probes' compute pass: the probes placed on the image, traced, filtered, read by each pixel
- *  and blended with its history (`../../../lighting/bounce/screen/encode.ts`); timed with the bounce. */
+ *  and blended with its history (`../../../modules/bounce/screen/encode.ts`); timed with the bounce. */
 export const SCREEN_PROBE_PASS = 'Trillion3D screen probes'
 /** The reflections' compute pass of the depth pyramid's nearest mips (`../../../lighting/reflections/frame.ts`). */
 export const REFLECTION_PASS = 'Trillion3D reflections'

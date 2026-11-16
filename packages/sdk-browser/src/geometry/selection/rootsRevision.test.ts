@@ -179,7 +179,7 @@ const WRITES = [
   'sdk-browser/src/geometry/dag/pack/packRoots.ts p.mark[w]',
   'sdk-browser/src/geometry/dag/pack/packRoots.ts p.mark[w]',
   'sdk-browser/src/geometry/dag/runtime/runtimeOps.ts packed.mark[w]',
-  'sdk-browser/src/lighting/bounce/screen/traceWgsl.ts seen.moving',
+  'sdk-browser/src/modules/bounce/screen/traceWgsl.ts seen.moving',
   'sdk-browser/src/geometry/partition/cells.ts frame.hidden',
   'sdk-browser/src/lighting/distanceField/objectTable.ts entry.mark',
   'sdk-browser/src/lighting/distanceField/objectTable.ts entry.moving',

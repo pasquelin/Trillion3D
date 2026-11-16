@@ -6,8 +6,8 @@ import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbe
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
-import { SP_DIFFUSE_METHOD, SP_ROUGH_LERP } from './screen/integrateWgsl.ts'
-import { kernelShapeOf, screenProbeSources } from './screen/kernels.ts'
+import { SP_DIFFUSE_METHOD, SP_ROUGH_LERP } from '../../modules/bounce/screen/integrateWgsl.ts'
+import { kernelShapeOf, screenProbeSources } from '../../modules/bounce/screen/kernels.ts'
 import {
   INTEGRATE_TILE_ARGS_WORDS,
   INTEGRATE_TILE_SIDE,

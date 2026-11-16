@@ -8,7 +8,7 @@ import {
 } from '../../../modules/sky/skyLight/read.ts'
 import { heldProgramGroup, keptProgramGroup } from '../../../gpu/bind/programGroups.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import type { ScreenProbeView } from '../../bounce/screen/view.ts'
+import type { ScreenProbeView } from '../../../modules/bounce/screen/view.ts'
 import { reflectionHitLayout, reflectionLayout, reflectionSceneLayout } from './layouts.ts'
 import {
   REFLECTION_DEPTH_BINDING,

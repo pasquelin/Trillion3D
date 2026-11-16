@@ -59,7 +59,7 @@ test('a view with no temporal state takes the noise’s clock: its phase moves w
 test('the screen probes, the occlusion, the shadows and the subsurface read the phase of the lighting, never the absolute rank', () => {
   const at = (path: string) => new URL(path, import.meta.url)
   for (const file of [
-    at('../../bounce/screen/frame.ts'),
+    at('../../../modules/bounce/screen/frame.ts'),
     // The occlusion's, through its kit.
     AO_FRAME_SOURCE,
     at('../../shadows/vsm/frame/vsmProject.ts'),

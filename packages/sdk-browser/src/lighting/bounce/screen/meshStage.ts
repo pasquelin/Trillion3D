@@ -21,15 +21,15 @@ import {
 } from '../../rays/meshTrace/gridPasses.ts'
 import { MESH_TRACE_BINDING } from '../../rays/meshTrace/traceWgsl.ts'
 import { startedTracedKernel } from '../../../modules/bounce/cache/cacheKernels.ts'
-import { raysKey, type CastKernels, type KernelShape } from './kernels.ts'
+import { raysKey, type CastKernels, type KernelShape } from '../../../modules/bounce/screen/kernels.ts'
 import { hasSubgroups } from '../../../gpu/core/subgroups.ts'
-import { traceMeshSceneLayout } from './traceSceneWgsl.ts'
+import { traceMeshSceneLayout } from '../../../modules/bounce/screen/traceSceneWgsl.ts'
 import {
   compactMeshShader,
   REFLECTION_MESH_TRACE_STORAGE_BUFFERS,
   SCREEN_MESH_TRACE_STORAGE_BUFFERS,
   traceMeshShader,
-} from './traceMeshWgsl.ts'
+} from '../../../modules/bounce/screen/traceMeshWgsl.ts'
 import {
   traceMeshEntries,
   traceMeshListEntries,

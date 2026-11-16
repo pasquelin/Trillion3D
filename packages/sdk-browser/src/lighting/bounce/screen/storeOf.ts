@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { screenProbeSettingsReaderOf } from './settingsOf.ts'
-import { createScreenProbeStore } from './store.ts'
+import { createScreenProbeStore } from '../../../modules/bounce/screen/store.ts'
 
 type StoreHolder = Pick<WebgpuPagesRuntime, 'bounce' | 'run' | 'diag'>
 

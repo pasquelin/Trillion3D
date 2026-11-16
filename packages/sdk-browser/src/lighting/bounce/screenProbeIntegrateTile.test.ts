@@ -1,4 +1,4 @@
-// The classified integration's workgroup tile of the probes' coefficients (`spCoefficientTile`, `screen/probeTileWgsl.ts`), run in JavaScript by `shaderRun`
+// The classified integration's workgroup tile of the probes' coefficients (`spCoefficientTile`, `modules/bounce/screen/probeTileWgsl.ts`), run in JavaScript by `shaderRun`
 // on the shipped program: the coefficients a pixel reads from it are the texture's own, bit for bit, read with no load of the texture
 // for a probe the tile holds, and the tile holds every probe a pixel of its workgroup reads at a jitter of a tile or less. (#1598)
 import test from 'node:test'
@@ -6,9 +6,9 @@ import assert from 'node:assert/strict'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
-import { integrateShader } from './screen/integratePassWgsl.ts'
-import { kernelShapeOf, screenProbeSources } from './screen/kernels.ts'
-import { PROBE_TILE_SIDE } from './screen/probeTileWgsl.ts'
+import { integrateShader } from '../../modules/bounce/screen/integratePassWgsl.ts'
+import { kernelShapeOf, screenProbeSources } from '../../modules/bounce/screen/kernels.ts'
+import { PROBE_TILE_SIDE } from '../../modules/bounce/screen/probeTileWgsl.ts'
 import { INTEGRATE_TILE_SIDE } from './screen/screenProbeLayout.ts'
 
 const ultra = screenProbeSources(

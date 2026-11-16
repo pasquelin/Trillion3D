@@ -6,7 +6,7 @@ import {
   probeLitCompactProgram,
   probeLitDirectProgram,
   probeLitFinishProgram,
-} from '../../lighting/bounce/screen/hitLitWgsl.ts'
+} from '../../modules/bounce/screen/hitLitWgsl.ts'
 import {
   cacheLitCompactProgram,
   cacheLitDirectProgram,
@@ -14,7 +14,7 @@ import {
 } from '../../modules/bounce/cache/cacheHitLitWgsl.ts'
 import { cacheTracedProgramOf } from '../../modules/bounce/cache/cacheTraceWgsl.ts'
 import { lightGridBuildProgram } from '../../lighting/rays/lightGrid/lightGridWgsl.ts'
-import { traceTracedShader } from '../../lighting/bounce/screen/traceTracedWgsl.ts'
+import { traceTracedShader } from '../../modules/bounce/screen/traceTracedWgsl.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 
 /** The scene stage through the scene's triangles with no hit lighting, with its first pass, and the second pass's program; the compaction and the sort. */
