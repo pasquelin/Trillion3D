@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { renderWebgpuPages } from '../render/render.ts'
 import { awayCamera } from '../backend/drawnQuad.fixture.ts'
+import { camera } from '../backend/testScenes.fixture.ts'
 import { HZ120 } from '../scale/scaleFit.fixture.ts'
 import { slottedQuad } from './slot.fixture.ts'
 
@@ -58,6 +59,29 @@ test('an image the device still runs before the tick of its refresh leaves no ti
   rt.run.gpuFramesInFlight = 1
   tick(4, false)
   assert.equal(flight.missed, 0)
+})
+
+test('an image waiting for its slot behind one that missed its refresh goes on the canvas a whole refresh later, on the phase the miss set — never at its old slot, a refresh after the late one', async () => {
+  // Two ticks a slot: the image of refresh 0 on the canvas at refresh 2, due on the display at 3;
+  // the image of refresh 2 waits for refresh 4. The first still runs at refresh 3: shown at 4, a
+  // refresh late. The second's slot moves with it, a whole refresh (`interactiveFrame.ts`
+  // `waitsForDevice`): on the canvas at 5, shown at 6 — two refreshes after the late one, as their
+  // frames began; at its old slot it would be shown at 5, one refresh after it.
+  const { rt, tick } = await slottedQuad(2)
+  tick(0, false)
+  renderWebgpuPages(rt, awayCamera())
+  await new Promise((done) => setImmediate(done))
+  rt.run.gpuFramesInFlight = 1
+  tick(1, true)
+  assert.equal(tick(2, false).length, 1, 'the image of refresh 0 at its slot')
+  renderWebgpuPages(rt, camera())
+  assert.ok(at120(rt.run.presentDue, 3.5), 'the image of refresh 2 waits for refresh 4')
+  tick(3, false, true)
+  assert.ok(at120(rt.run.presentDue, 4.5), `moved a whole refresh: ${rt.run.presentDue}`)
+  // The device ran the late image: the one behind it still runs.
+  rt.run.gpuFramesInFlight = 1
+  assert.equal(tick(4, true).length, 0, 'not at its old slot')
+  assert.equal(tick(5, true).length, 1, 'on the canvas a refresh later')
 })
 
 test('the loop leaves ticks out behind a miss a pause at most, and never on a lost device', async () => {
