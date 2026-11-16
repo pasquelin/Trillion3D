@@ -56,6 +56,7 @@ import {
   vsmDenoiseTilesWgsl,
 } from './denoiseTilesWgsl.ts'
 import { PN_REACH, vsmPenumbraWgsl } from './penumbraWgsl.ts'
+import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 
 const STEP: GPUComputePassDescriptor = { label: VSM_DENOISE_PASS }
 const TILES_STEP: GPUComputePassDescriptor = { label: VSM_DENOISE_TILES_PASS }
@@ -78,6 +79,14 @@ export interface DenoiseView {
 
 /** @internal The filter dispatches a frame's denoise runs for `iterations` filter passes: those, and the last copy of the listed tiles into the mask (0 for 0). */
 export const denoisePasses = (iterations: number) => (iterations <= 0 ? 0 : iterations + 1)
+
+/** The filter passes the shadow mask denoise (`shadowDenoise`) runs under `shadows` over a kind of light whose rays are counted
+ *  by `rays`, `iterations`' count; none for off, nor for a kind that takes no ray: its filtered read holds no grain to remove. */
+export const maskDenoiseIterations = (
+  shadows: ShadowValues,
+  rays: 'shadowRayCountDirectional' | 'shadowRayCountLocal',
+  iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
+) => (shadows.shadowDenoise && shadows[rays] ? shadows[iterations] : 0)
 
 /** The suns' penumbra of a frame (`penumbraWgsl.ts`): for each of the first `PENUMBRA_SUNS` suns, four words — the direction
  *  toward it (world) and the tangent of its angular radius, 0 for a sun of no disk —, and the first layer of their occluders'
@@ -379,6 +388,14 @@ export const prepareDenoise = (device: GPUDevice, kinds: readonly DenoiseKind[])
       return [compileOf(pipeline), compileOf(stats)]
     }),
   ]
+}
+
+/** The kernels a filter of `kind` runs, those `denoiseReady` waits for: its filter and its tile pass, and the marking and the
+ *  arguments every kind shares. */
+export const denoiseStages = (device: GPUDevice, kind: DenoiseKind) => {
+  const { pipeline, stats } = pipesOf(device, kind)
+  const { mark, args } = markPipesOf(device)
+  return [pipeline, stats, mark, args]
 }
 
 /** Whether the kernels of `kind` (the filter and the tile pass) are compiled (the denoise waits for them; the masks stay as written meanwhile). */
