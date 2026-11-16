@@ -24,6 +24,7 @@ import { createSkyTable, skyTableBytes, type SkyTable } from '../../lighting/sky
 import { queueWords } from './queueWgsl.ts'
 import { PT_STEPS, PT_VIEW_STRIDE } from './viewWgsl.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { levelView } from '../../gpu/core/textureViews.ts'
 
 /** The accumulated images of one parity of the ping-pong: a sample reads the image before's and writes this one's, and the next reverses them. */
 export interface PathTracingImages {
@@ -32,8 +33,10 @@ export interface PathTracingImages {
   readonly normal: GPUTexture
   /** The error chain: the luminance sum, the sum of its square and the count a pixel, with its mip levels (adaptive sampling's). */
   readonly variance: GPUTexture
-  /** The first level of the error chain, which the trace reads the samples a pixel has gathered from. */
+  /** The first level of the error chain, which the trace reads the samples a pixel has gathered from, and each level alone, which
+   *  the chain's mips read and write. */
   readonly varianceTop: GPUTextureView
+  readonly varianceLevels: readonly GPUTextureView[]
   /** The depth of the camera's hit, as the frame stores it, the nearest of the samples. */
   readonly depth: GPUTexture
   /** The views the denoiser binds, made with the images, and the images as a copy names them. */
@@ -130,6 +133,7 @@ type PathTracingMakers = ReturnType<typeof pathTracingMakers>
 /** The accumulated images of parity `parity`, their error chain of `levels` levels. */
 function imageSet(make: PathTracingMakers, parity: number, levels: number): PathTracingImages {
   const variance = make.texture(`variance ${parity}`, PT_VARIANCE_FORMAT, levels)
+  const varianceLevels = Array.from({ length: levels }, (_, level) => levelView(variance, level))
   const radiance = make.texture(`radiance ${parity}`, PT_RADIANCE_FORMAT),
     albedo = make.texture(`albedo ${parity}`, PT_AOV_FORMAT),
     normal = make.texture(`normal ${parity}`, PT_AOV_FORMAT),
@@ -139,7 +143,8 @@ function imageSet(make: PathTracingMakers, parity: number, levels: number): Path
     albedo,
     normal,
     variance,
-    varianceTop: variance.createView({ baseMipLevel: 0, mipLevelCount: 1 }),
+    varianceTop: varianceLevels[0]!,
+    varianceLevels,
     depth,
     radianceView: radiance.createView(),
     albedoView: albedo.createView(),
