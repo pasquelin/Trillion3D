@@ -12,6 +12,7 @@ import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { MATERIAL_RECORD_WORDS } from './materialLayout.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
+import { surfaceVariant } from '../../geometry/pages/surfaceVariant.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { tinted } from '../graph/tinted.fixture.ts'
@@ -97,6 +98,79 @@ test('a surface first read while the compiler is on its way is read as one with 
     assert.ok(now.rows !== undefined && now.block, 'the record and the rows of its graph')
     assert.deepEqual(released(), [surface], 'released once: the scene moved in place')
     assert.deepEqual(released(), [])
+  } finally {
+    served.restore()
+  }
+})
+
+/** `plain` and three variants of it, each its own surface over its material's one record. */
+const wearersOf = (plain: PageSurface) => [
+  plain,
+  ...[
+    { vertexColors: true, flatShading: false, twoSided: false },
+    { vertexColors: false, flatShading: true, twoSided: false },
+    { vertexColors: false, flatShading: false, twoSided: true },
+  ].map((variant) => surfaceVariant(plain, new Map(), variant)),
+]
+
+/** How many times the versions of `surfaces` are read from now: once a write of one of them
+ *  (`refresh`), and by nothing else a follow with no write heard does. */
+function versionReads(surfaces: PageSurface[]) {
+  const reads = { count: 0 }
+  for (const surface of surfaces) {
+    let version = surface.version
+    Object.defineProperty(surface, 'version', {
+      get: () => (reads.count++, version),
+      set: (value: number) => void (version = value),
+      configurable: true,
+      enumerable: true,
+    })
+  }
+  return reads
+}
+
+test("a record its material and its variants share, held at the compiler's arrival, reads its wearers once, not once a wearer; all released once its classes landed", async () => {
+  const { table, l, read, released, arrived, served } = compilingTable()
+  try {
+    const wearers = wearersOf(G.standardSurface({ graph: tinted() }))
+    for (const surface of wearers) assert.equal(read(surface).rows, undefined, 'no program yet')
+    table.follow(l)
+    const classes = landWhenTold(table)
+    await arrived()
+    assert.equal(table.follow(l), false, 'arrived: held as their classes compile')
+    assert.equal(classes.asked.length, wearers.length, 'each wearer told once')
+    assert.deepEqual(released(), [], 'none released while held')
+    classes.compiled = true
+    assert.equal(table.follow(l), true, 'their rows written once their classes landed')
+    assert.deepEqual(new Set(released()), new Set(wearers), 'each released once')
+    for (const surface of wearers) assert.ok(read(surface).rows !== undefined, 'its graph worn')
+  } finally {
+    served.restore()
+  }
+})
+
+test("a record its material and its variants share, whose hold ends at the compiler's arrival, writes each wearer once: the hold's end wrote them all", async () => {
+  const { table, l, read, released, arrived, served } = compilingTable()
+  try {
+    const wearers = wearersOf(G.standardSurface({ graph: tinted() }))
+    for (const surface of wearers) read(surface)
+    table.follow(l)
+    const classes = landWhenTold(table)
+    // A cutoff written on the material, so on each of its variants: their rows move class.
+    for (const surface of wearers) {
+      surface.alphaTest = 0.5
+      surfaceWritten(surface)
+    }
+    table.follow(l)
+    assert.ok(classes.asked.length > 0, 'held: its move told')
+    assert.deepEqual(released(), [], 'none released while held')
+    classes.compiled = true
+    const reads = versionReads(wearers)
+    await arrived()
+    assert.equal(table.follow(l), true, 'their rows written at the arrival')
+    assert.equal(reads.count, wearers.length, 'each wearer written once')
+    assert.deepEqual(new Set(released()), new Set(wearers), 'each released once')
+    for (const surface of wearers) assert.ok(read(surface).rows !== undefined, 'its graph worn')
   } finally {
     served.restore()
   }
