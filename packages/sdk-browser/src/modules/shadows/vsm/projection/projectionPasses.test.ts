@@ -8,20 +8,20 @@ import { wgslSource } from '../../../../../../math/src/wgsl/source.fixture.ts'
 import { commandArgs } from '../../../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from './projectionWgsl.ts'
 import { vsmPerLightProjectionWgsl } from './perLightProjectionWgsl.ts'
-import { vsmFragmentTraceWgsl } from '../../../direct/shadowTraceWgsl.ts'
+import { vsmFragmentTraceWgsl } from '../../../../lighting/direct/shadowTraceWgsl.ts'
 import {
   VSM_TRACE_KINDS_BOTH,
   VSM_TRACE_KINDS_LOCAL,
   VSM_TRACE_KINDS_SUN,
-} from '../trace/traceWgsl.ts'
-import { VSM_PROJECTION_MAX_PASS_LIGHTS, VSM_PROJECTION_VIEW_BYTES } from './projectionView.ts'
+} from '../../../../lighting/shadows/vsm/trace/traceWgsl.ts'
+import { VSM_PROJECTION_MAX_PASS_LIGHTS, VSM_PROJECTION_VIEW_BYTES } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
 import { writeVsmProjectionFrame, type VsmProjectionLight } from './projectionPass.ts'
 import { camera, sun } from './projectionScene.fixture.ts'
-import { pipelinesSettled } from '../../../deferred/compileLedger.ts'
-import { vsmLayout } from '../layout.ts'
-import { VSM_PROJECTION_HEADER_WORDS, VSM_PROJECTION_VIEW_WORD } from './projectionView.ts'
+import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
+import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import { VSM_PROJECTION_HEADER_WORDS, VSM_PROJECTION_VIEW_WORD } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
 import { projectionKit } from './projectionKit.fixture.ts'
-import { onePassMaskFormat } from './maskFormat.ts'
+import { onePassMaskFormat } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import { VSM_UNFILTERED_RAYS } from '../../../../../../sdk-core/src/contracts/shadowMapOptions.ts'
 
 const LAYOUT = vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })

@@ -3,14 +3,14 @@ import { pickKeyOf } from '../../../../frame/prepare/contractLight.ts'
 import { wantsContractLighting } from '../../../../frame/prepare/lit.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { compiledOrSwapped, firstImageShown, track } from '../../../deferred/compileLedger.ts'
-import { perLightPipelinesOf } from '../projection/perLightPipelines.ts'
+import { perLightPipelinesOf } from '../../../../modules/shadows/vsm/projection/perLightPipelines.ts'
 import {
   localsPipeline,
   pipelinesFor,
   sunsHairPass,
   sunsPipeline,
   type Pipelines,
-} from '../projection/projectionPipelines.ts'
+} from '../../../../modules/shadows/vsm/projection/projectionPipelines.ts'
 import type { onePassMaskFormat } from '../projection/maskFormat.ts'
 import { shadowsBatched, shadowsOn, shadowsOnePass } from './vsmGates.ts'
 import type { VsmLayout } from '../layout.ts'

@@ -151,7 +151,7 @@ export const PASSES: K.PassModel[] = [
     },
     sources: [
       K.core('contracts/shadowMapOptions.ts', 'SHADOW_MAP_RULES'),
-      K.engine('lighting/shadows/vsm/projection/projectionWgsl.ts', 'vsmProjectionGroups'),
+      K.engine('modules/shadows/vsm/projection/projectionWgsl.ts', 'vsmProjectionGroups'),
     ],
   },
   ...LIGHTING_PASSES,

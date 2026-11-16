@@ -8,19 +8,19 @@
  * struct (`vsmTraceLightWgsl`) the host brings.
  */
 import { wgslBlock, type WgslDecl } from '../../../../../../math/src/wgsl/decl.ts'
-import { VSM_CONSTANTS_WGSL } from '../constants.ts'
-import { vsmFilterableBytesWgsl } from '../filterableBytesWgsl.ts'
-import { VSM_PREFILTERED_WGSL } from '../prefilteredWgsl.ts'
+import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
+import { vsmFilterableBytesWgsl } from '../../../../lighting/shadows/vsm/filterableBytesWgsl.ts'
+import { VSM_PREFILTERED_WGSL } from '../../../../lighting/shadows/vsm/prefilteredWgsl.ts'
 import {
   VSM_HANDLE_WGSL,
   VSM_PAGE_ADDRESS_WGSL,
   VSM_PAGE_LOOKUP_WGSL,
   VSM_TABLE_ORIGIN_WGSL,
-} from '../pageTableWgsl.ts'
-import { VSM_TRACE_RESULT_WGSL } from '../trace/traceCommonWgsl.ts'
-import { VSM_ORTHO_OCCLUDER_WGSL } from '../trace/traceRayWgsl.ts'
-import { vsmProjectionSampleWgsl } from './projectionSampleWgsl.ts'
-import { VSM_PROJECTION_DATA_READ_WGSL, VSM_PROJECTION_DATA_WGSL } from './projectionDataWgsl.ts'
+} from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import { VSM_TRACE_RESULT_WGSL } from '../../../../lighting/shadows/vsm/trace/traceCommonWgsl.ts'
+import { VSM_ORTHO_OCCLUDER_WGSL } from '../../../../lighting/shadows/vsm/trace/traceRayWgsl.ts'
+import { vsmProjectionSampleWgsl } from '../../../../lighting/shadows/vsm/projection/projectionSampleWgsl.ts'
+import { VSM_PROJECTION_DATA_READ_WGSL, VSM_PROJECTION_DATA_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 
 /** A factor at most this is a receiver shadowed whole, no more traced. */
 const SHADOWED_WHOLE = 0.0001

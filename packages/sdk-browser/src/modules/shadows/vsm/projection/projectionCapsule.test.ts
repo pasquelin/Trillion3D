@@ -1,7 +1,7 @@
 // The local lights' one-pass projection reads the capsule shadows only in the program that asks: without them its text is the one it always was.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { vsmLayout } from '../layout.ts'
+import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { vsmLocalsProjectionWgsl, VSM_PROJECTION_BINDING } from './projectionWgsl.ts'
 
 const layout = vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })

@@ -2,7 +2,7 @@
 // constructors of its structures, and a hash of integers.
 import { mixWord } from '../../../../../math/src/scalar/integers.ts'
 import { GOLDEN_U32 } from '../../../../../math/src/constants.ts'
-import { vsmSunsProjectionWgsl } from './projection/projectionWgsl.ts'
+import { vsmSunsProjectionWgsl } from '../../../modules/shadows/vsm/projection/projectionWgsl.ts'
 import { vsmLayout } from './layout.ts'
 const LAYOUT = vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
 export const CODE = vsmSunsProjectionWgsl(LAYOUT)

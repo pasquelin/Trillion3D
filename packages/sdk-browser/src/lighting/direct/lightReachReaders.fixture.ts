@@ -9,8 +9,8 @@ import { F32_SCOPE } from '../shaderRunF32.fixture.ts'
 import {
   PROJECTION_CODE,
   PROJECTION_SCOPE,
-} from '../shadows/vsm/projection/projectionRun.fixture.ts'
-import { projectionKit } from '../shadows/vsm/projection/projectionKit.fixture.ts'
+} from '../../modules/shadows/vsm/projection/projectionRun.fixture.ts'
+import { projectionKit } from '../../modules/shadows/vsm/projection/projectionKit.fixture.ts'
 import {
   VSM_PROJECTION_HEADER_WORDS,
   VSM_PROJECTION_LIGHT_WORD,

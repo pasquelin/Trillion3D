@@ -15,7 +15,7 @@ import {
   WATER_VELOCITY_PASS,
 } from '../../../diagnostic/time/stage/passLabels.ts'
 import { encodeWaterSun } from '../../../lighting/shadows/vsm/frame/vsmWaterSun.ts'
-import type { VsmWaterSunSource } from '../../../lighting/shadows/vsm/projection/waterSunProjection.ts'
+import type { VsmWaterSunSource } from '../../shadows/vsm/projection/waterSunProjection.ts'
 import { encodeFieldWaterSun } from '../../shadows/classic/fieldShadow/fieldShadowWater.ts'
 import { drawBlendRuns } from '../../../blend/draw.ts'
 import { waterBlendGroup } from '../waterBlendGroups.ts'

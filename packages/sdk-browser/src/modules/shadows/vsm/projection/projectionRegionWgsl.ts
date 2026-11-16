@@ -2,9 +2,9 @@
  * The projection's region pieces (`projectionWgsl.ts`): the region test of a light at a pixel and the
  * light a subsurface receiver lets through its shadow.
  */
-import type { VsmInputType } from '../inputType.ts'
+import type { VsmInputType } from '../../../../lighting/shadows/vsm/inputType.ts'
 
-/** The light's region test (the receiver's trace: `../trace/receiverTraceWgsl.ts`) of the surfaces. */
+/** The light's region test (the receiver's trace: `../../../../lighting/shadows/vsm/trace/receiverTraceWgsl.ts`) of the surfaces. */
 export const VSM_PROJECTION_REGION_WGSL = /* wgsl */ `/** The region test: whether light k shades the pixel at all (in the view rect, a lit surface,
  *  where the lighting gives the light energy — localLightReaches —, not back-facing where the
  *  frame culls back-facing pixels, shadowCullBackfacingPixels, and the surface is neither a subsurface
@@ -22,7 +22,7 @@ fn vsmLightParticipates(k:u32,info:VsmSurfaceInfo,shiftedPositionIn:vec3f)->bool
 }
 `
 
-/** The light's region test of a strand (`../inputType.ts`): where the lighting gives the light energy, no
+/** The light's region test of a strand (`../../../../lighting/shadows/vsm/inputType.ts`): where the lighting gives the light energy, no
  *  back face culled — a strand has none —, as the reference spares its hair input. */
 const STRANDS_REGION_WGSL = /* wgsl */ `/** The region test of a strand: whether light k reaches it (localLightReaches; a sun always). */
 fn vsmLightParticipates(k:u32,info:VsmSurfaceInfo,shiftedPositionIn:vec3f)->bool{

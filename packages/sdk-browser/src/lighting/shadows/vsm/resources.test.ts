@@ -20,7 +20,7 @@ import {
 } from './markingWgsl.ts'
 import { vsmPageManagementKernels } from './pageManagementWgsl.ts'
 import { vsmPhysicalPageKernels } from './physicalPagesWgsl.ts'
-import { VSM_PROJECTION_VSM_SPECS } from './projection/projectionWgsl.ts'
+import { VSM_PROJECTION_VSM_SPECS } from '../../../modules/shadows/vsm/projection/projectionWgsl.ts'
 import { VSM_RENDER_CULL_SPECS } from '../../../modules/shadows/vsm/render/renderCullWgsl.ts'
 import { VSM_RENDER_BIN_SPECS } from '../../../modules/shadows/vsm/render/renderBinWgsl.ts'
 import {

@@ -1,6 +1,6 @@
 import { denoiseLayer, type DenoisePenumbra, type DenoiseView } from '../denoise/denoisePass.ts'
-import type { PerLightInputs } from '../projection/perLightPass.ts'
-import type { VsmProjectionLight } from '../projection/projectionPass.ts'
+import type { PerLightInputs } from '../../../../modules/shadows/vsm/projection/perLightPass.ts'
+import type { VsmProjectionLight } from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
 import type { VsmPerLightMask } from './vsmMask.ts'
 import type { VsmFrame } from './vsmProject.ts'
 import { afterBoth } from './vsmSelfShadow.ts'

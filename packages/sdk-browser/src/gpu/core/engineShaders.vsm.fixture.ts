@@ -32,7 +32,7 @@ import { vsmPhysicalPageKernels } from '../../lighting/shadows/vsm/physicalPages
 import {
   vsmLocalsProjectionWgsl,
   vsmSunsProjectionWgsl,
-} from '../../lighting/shadows/vsm/projection/projectionWgsl.ts'
+} from '../../modules/shadows/vsm/projection/projectionWgsl.ts'
 import { vsmRenderCullWgsl } from '../../modules/shadows/vsm/render/renderCullWgsl.ts'
 import { vsmRenderViewsWgsl } from '../../modules/shadows/vsm/render/renderViewsWgsl.ts'
 import { VSM_RENDER_ARGS_WGSL } from '../../modules/shadows/vsm/render/renderParamsWgsl.ts'
@@ -51,7 +51,7 @@ import {
   vsmTessDiceWgsl,
   vsmWindowFillSource,
 } from '../../modules/displacement/kit.fixture.ts'
-import { vsmPerLightProjectionWgsl } from '../../lighting/shadows/vsm/projection/perLightProjectionWgsl.ts'
+import { vsmPerLightProjectionWgsl } from '../../modules/shadows/vsm/projection/perLightProjectionWgsl.ts'
 import { vsmPruneLightGridWgsl } from '../../lighting/shadows/vsm/projection/lightGridWgsl.ts'
 import { vsmLayout } from '../../lighting/shadows/vsm/layout.ts'
 import {

@@ -1,10 +1,10 @@
 /**
  * The virtual shadow map projection compute passes, two, as the reference has two: each opaque pixel's
- * shadow of each light, the receiver's trace (`../trace/receiverTraceWgsl.ts`) evaluated 64 pixels a
+ * shadow of each light, the receiver's trace (`../../../../lighting/shadows/vsm/trace/receiverTraceWgsl.ts`) evaluated 64 pixels a
  * workgroup.
  *
  * THE SUNS' PASS (`vsmSunsEntryWgsl`). 8×8 groups, pixels in Z-order inside a group (group index →
- * Z-order decode). Every lane traces exactly its ray count (`../trace/traceWgsl.ts`): no vote stops a
+ * Z-order decode). Every lane traces exactly its ray count (`../../../../lighting/shadows/vsm/trace/traceWgsl.ts`): no vote stops a
  * half of the group early, and no barrier ties the lanes. A thread out of the rect or out of the light
  * traces as a no-op. Every sun of the frame is a layer of the suns' mask (`r32float`): its shadow
  * factor at each pixel.
@@ -21,7 +21,7 @@
  * suns' first. A thin-subsurface pixel gets no normal bias, no screen ray, no back-face cull, and lets
  * light through its shadow (`vsmSubsurfaceShadow`).
  *
- * THE INPUT TYPE (`../inputType.ts`). Both passes are one program each of the pixels they read, as the
+ * THE INPUT TYPE (`../../../../lighting/shadows/vsm/inputType.ts`). Both passes are one program each of the pixels they read, as the
  * reference's one shader of its input type: the opaque surfaces of the view's tiles, or the hair strands
  * over the list of all the tiles with strands (an indirect dispatch, `VSM_STRANDS_PIXEL_OF_WGSL`), the
  * strands' own masks written, or the single-layer water's surface over the list of the tiles that hold water
@@ -30,10 +30,10 @@
  * normal bias, the light's direction its normal (`vsmStrandReceiverOf`).
  */
 import { SUBSURFACE_FORMAT } from '../../../../materials/surface/subsurface.ts'
-import { vsmSubsurfaceModel, vsmTransmitsShadow } from '../subsurfaceModelWgsl.ts'
+import { vsmSubsurfaceModel, vsmTransmitsShadow } from '../../../../lighting/shadows/vsm/subsurfaceModelWgsl.ts'
 import { PHYSICAL_LOBES_FORMAT } from '../../../../materials/surface/physicalLobes.ts'
-import { LOBE_AXIS_WGSL } from '../../../lobeAxisWgsl.ts'
-import { subsurfaceDensity } from '../../../subsurfaceDensity.ts'
+import { LOBE_AXIS_WGSL } from '../../../../lighting/lobeAxisWgsl.ts'
+import { subsurfaceDensity } from '../../../../lighting/subsurfaceDensity.ts'
 import { isFirstPerson } from '../../../../materials/surface/surfaceModel.ts'
 import { VSM_PROJECTION_OPAQUE_WGSL, VSM_PROJECTION_PIXEL_WGSL } from './projectionPixelWgsl.ts'
 import { VSM_PROJECTION_SUBSURFACE_WGSL, vsmProjectionRegionWgsl } from './projectionRegionWgsl.ts'
@@ -44,44 +44,44 @@ import {
   vsmLocalsEntryWgsl,
   vsmSunsEntryWgsl,
 } from './projectionEntryWgsl.ts'
-import type { VsmInputType } from '../inputType.ts'
+import type { VsmInputType } from '../../../../lighting/shadows/vsm/inputType.ts'
 import { FLAT_INDEX_WGSL } from '../../../../gpu/dispatch/grid.ts'
-import { HAIR_TILE_ALL, HAIR_TILE_LISTS } from '../../../../modules/hair/visibility/engine.ts'
-import { VSM_LIGHT_GRID_WGSL } from './lightGridWgsl.ts'
+import { HAIR_TILE_ALL, HAIR_TILE_LISTS } from '../../../hair/visibility/engine.ts'
+import { VSM_LIGHT_GRID_WGSL } from '../../../../lighting/shadows/vsm/projection/lightGridWgsl.ts'
 import { vsmProjectionPrefilteredWgsl } from './projectionPrefilteredWgsl.ts'
-import { VSM_SHADOW_FILTER_WGSL } from '../trace/shadowFilterWgsl.ts'
+import { VSM_SHADOW_FILTER_WGSL } from '../../../../lighting/shadows/vsm/trace/shadowFilterWgsl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import type { WgslDecl } from '../../../../../../math/src/wgsl/decl.ts'
 import { ceilDivWgsl, zOrderDecode } from '../../../../../../math/src/wgsl/integer.ts'
 import { unprojectPoint, uvToNdc } from '../../../../../../math/src/wgsl/projection.ts'
 import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
-import { VSM_CONSTANTS_WGSL, VSM_PROJECTION_GROUP_SIZE } from '../constants.ts'
-import { VSM_PROJECTION_VIEW_STRUCT } from './projectionView.ts'
-import { VSM_PROJECTION_DATA_WGSL } from './projectionDataWgsl.ts'
-import { vsmBindingsWgsl, type VsmBindingSpec, vsmPoolLoadOf } from '../resources.ts'
+import { VSM_CONSTANTS_WGSL, VSM_PROJECTION_GROUP_SIZE } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_PROJECTION_VIEW_STRUCT } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
+import { VSM_PROJECTION_DATA_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
+import { vsmBindingsWgsl, type VsmBindingSpec, vsmPoolLoadOf } from '../../../../lighting/shadows/vsm/resources.ts'
 import {
   VSM_TRACE_KINDS_LOCAL,
   VSM_TRACE_KINDS_SUN,
   vsmTraceLightWgsl,
-} from '../trace/traceWgsl.ts'
-import { VSM_TRACE_COMMON_WGSL } from '../trace/traceCommonWgsl.ts'
-import { vsmReceiverTraceWgsl } from '../trace/receiverTraceWgsl.ts'
-import type { VsmLayout } from '../layout.ts'
-import { localLightReaches } from '../../../direct/lightReachWgsl.ts'
-import { DIRECT_LIGHT_WGSL } from '../../../direct/lightWgsl.ts'
-import { TILE_SLICE_WGSL, pixelCellWgsl, tileSliceWgsl } from '../../../direct/lightingWgsl.ts'
-import { SHADOW_SLICE_WGSL } from '../../../direct/shadowSlice.ts'
-import { VIEW_WGSL } from '../../../deferred/worldAtWgsl.ts'
+} from '../../../../lighting/shadows/vsm/trace/traceWgsl.ts'
+import { VSM_TRACE_COMMON_WGSL } from '../../../../lighting/shadows/vsm/trace/traceCommonWgsl.ts'
+import { vsmReceiverTraceWgsl } from '../../../../lighting/shadows/vsm/trace/receiverTraceWgsl.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import { localLightReaches } from '../../../../lighting/direct/lightReachWgsl.ts'
+import { DIRECT_LIGHT_WGSL } from '../../../../lighting/direct/lightWgsl.ts'
+import { TILE_SLICE_WGSL, pixelCellWgsl, tileSliceWgsl } from '../../../../lighting/direct/lightingWgsl.ts'
+import { SHADOW_SLICE_WGSL } from '../../../../lighting/direct/shadowSlice.ts'
+import { VIEW_WGSL } from '../../../../lighting/deferred/worldAtWgsl.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
-import { VSM_OVERFLOW_WGSL } from '../overflowWgsl.ts'
-import { ONE_PASS_MASK_WGSL, type onePassMaskFormat, VSM_SUN_MASK_FORMAT } from './maskFormat.ts'
+import { VSM_OVERFLOW_WGSL } from '../../../../lighting/shadows/vsm/overflowWgsl.ts'
+import { ONE_PASS_MASK_WGSL, type onePassMaskFormat, VSM_SUN_MASK_FORMAT } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 
 /** The projection's groups along `pixels`. */
 export const vsmProjectionGroups = (pixels: number) => ceilDiv(pixels, VSM_PROJECTION_GROUP_SIZE)
 
 /** Group 0: the VSM tables the projection reads, the overflow flags the local lights' pass sets
  *  (`VSM_OVERFLOW_ONE_PASS_MAX_LIGHTS`), the pool's slice 0, which every trace reads, and its edge
- *  bounds, which the suns' filtered read answers from where it can (`../edgeBoundsWgsl.ts`). */
+ *  bounds, which the suns' filtered read answers from where it can (`../../../../lighting/shadows/vsm/edgeBoundsWgsl.ts`). */
 export const VSM_PROJECTION_VSM_SPECS: readonly VsmBindingSpec[] = [
   { resource: 'uniforms', binding: 0 },
   { resource: 'pageTable', binding: 1 },
@@ -121,7 +121,7 @@ export const VSM_PROJECTION_BINDING = {
   /** The per-light pass alone (`perLightProjectionWgsl.ts`): the light's record (`perLightRecord.ts`), a
    *  uniform read at a dynamic offset. */
   perLight: 16,
-  /** The inputs `strands` and `water` (`../inputType.ts`): the tiles' counts, a uniform, and the list of all the
+  /** The inputs `strands` and `water` (`../../../../lighting/shadows/vsm/inputType.ts`): the tiles' counts, a uniform, and the list of all the
    *  tiles with strands or of the tiles that hold water; the depth of the nearest strand or of the water's surface
    *  takes the opaque depth's binding (`sceneDepth`), the water's normals the normals' (`normalRough`). */
   strandsCounts: 17,
@@ -186,7 +186,7 @@ export const STRANDS_TILE_SLICE_WGSL = tileSliceWgsl('vsmLightGrid')
 /** What the traces of a pass of `kinds` over the pixels of `input` take; a pass of the views of the virtual shadow maps (`visualize`,
  *  `visualizeWgsl.ts`) keeps the page its last ray read, binds the tables `specs` name and reads every tap (it shows the
  *  occluder's distance). The suns' passes answer a window from the pool's edge bounds where they decide it; a pass of local
- *  lights compiles no test and reads every tap (`vsmTraceWgsl`, `../trace/traceFilteredWgsl.ts`). */
+ *  lights compiles no test and reads every tap (`vsmTraceWgsl`, `../../../../lighting/shadows/vsm/trace/traceFilteredWgsl.ts`). */
 export const traceDeps = (
   layout: VsmLayout,
   kinds: number,
@@ -246,7 +246,7 @@ export const projectionCommon = (
   subsurfaceDensity,
 ]
 
-/** The suns' pass for the pool `layout` over the pixels of `input` (`../inputType.ts`); With the prefiltered distant shadow
+/** The suns' pass for the pool `layout` over the pixels of `input` (`../../../../lighting/shadows/vsm/inputType.ts`); With the prefiltered distant shadow
  *  (`layout.prefilteredDistant`), it binds the merged pool and samples each sun's clipmap in it before the
  *  trace. */
 export function vsmSunsProjectionWgsl(
@@ -284,7 +284,7 @@ fn vsmFilterableMergedLoad(i:u32)->u32{return vsmFilterableMerged[i];}`,
   )
 }
 
-/** The local lights' pass for the pool `layout` over the pixels of `input` (`../inputType.ts`), writing a
+/** The local lights' pass for the pool `layout` over the pixels of `input` (`../../../../lighting/shadows/vsm/inputType.ts`), writing a
  *  mask of `maskFormat`. The strands' reads the light grid's cells in the shadowed lights' grid alone
  *  (`STRANDS_TILE_SLICE_WGSL`). */
 export function vsmLocalsProjectionWgsl(

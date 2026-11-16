@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../../../tests/kit/fakeDevice/globals.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 import { localsPipeline, pipelinesFor, sunsHairPass, sunsPipeline } from './projectionPipelines.ts'
 import { perLightPipelinesOf } from './perLightPipelines.ts'
-import { dfaoPrograms } from '../../../distanceField/ao/pipelines.ts'
-import type { VsmInputType } from '../inputType.ts'
+import { dfaoPrograms } from '../../../../lighting/distanceField/ao/pipelines.ts'
+import type { VsmInputType } from '../../../../lighting/shadows/vsm/inputType.ts'
 
 installGpuGlobals()
 

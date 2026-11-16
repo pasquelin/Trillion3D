@@ -11,7 +11,7 @@ import { functionsOf } from '../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { F32_SCOPE } from '../../shaderRunF32.fixture.ts'
 import { vsmPixelPageMarkingWgsl } from './markingWgsl.ts'
-import { vsmLocalsProjectionWgsl } from './projection/projectionWgsl.ts'
+import { vsmLocalsProjectionWgsl } from '../../../modules/shadows/vsm/projection/projectionWgsl.ts'
 import { vsmLayout } from './layout.ts'
 import { saturate } from '../../../../../math/src/scalar/reals.ts'
 

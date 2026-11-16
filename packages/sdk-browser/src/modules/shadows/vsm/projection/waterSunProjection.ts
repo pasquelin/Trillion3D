@@ -6,18 +6,18 @@
  * bias and the same noise shade the water as the surfaces under it; the water pass multiplies its separated sun
  * by the layer of the forward sun (`modules/water/passes/waterSunShadow.ts`).
  */
-import { compiledOrSwapped, type LandingGate } from '../../../deferred/compileLedger.ts'
+import { compiledOrSwapped, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { namedEntries } from '../../../../gpu/core/computeBindings.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
-import { vsmPerFrameSet, type VsmResources } from '../resources.ts'
+import { vsmPerFrameSet, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
 import { VSM_PROJECTION_BINDING } from './projectionWgsl.ts'
 import { VSM_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { pipelinesFor, sunsPipeline, tablesGroup } from './projectionPipelines.ts'
 import { vsmProjectionReserve, vsmWaterState } from './projectionStore.ts'
-import { VSM_SUN_MASK_FORMAT } from './maskFormat.ts'
-import { sunCount } from './projectionView.ts'
+import { VSM_SUN_MASK_FORMAT } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
+import { sunCount } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
 import type { VsmProjectionFrame } from './projectionPass.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
