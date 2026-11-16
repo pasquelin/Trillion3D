@@ -2,7 +2,8 @@
  *  its doors — every pass's WGSL text, for the engine's shader texts
  *  (`gpu/core/engineShaders.hair.fixture.ts`) and the lit passes' layouts; the scene, the view, the
  *  visibility, their limits and words, and the samples' unpacking, for the GPU proofs of the
- *  strands (`tests/gpu/hair/`). None of it reaches the whole fake device
+ *  strands (`tests/gpu/hair/`); their code loaded as its family loads it. None of it reaches the
+ *  whole fake device
  *  (`tests/kit/fakeDevice/fakeDevice.ts`). Test code (`*.fixture.ts`): only a test, a fixture,
  *  `bench/`, `scripts/` or `tests/` may import it (`check:module-borders`). */
 export { binnedWgsl } from './binnedWgsl.ts'
@@ -92,3 +93,7 @@ export {
   FEEDBACK_WGSL,
   MARK_VALID_WGSL,
 } from './voxelWgsl.ts'
+
+/** The strands' code, loaded as its family loads it (`session/host/families.ts`): for a test that
+ *  serves the family itself (`frame/slots/passSlot.fixture.ts`, `servedFamily`). */
+export const loadHairCode = () => import('./hairCode.ts')

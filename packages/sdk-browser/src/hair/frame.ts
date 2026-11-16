@@ -20,7 +20,7 @@ import { HAIR_RASTER_DEFAULTS } from './rasterModes.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { createHairScene, encodeHairScene, planHairView, type HairScene } from './scene.ts'
 import type { HairShadowInputs, HairShadowLight } from './shadowCasters.ts'
-import { viewGpu } from '../frame/backend/state/view.ts'
+import { releaseEveryView } from '../frame/backend/state/view.ts'
 import { frameLights } from '../lighting/shadows/vsm/frame/vsmPlan.ts'
 import { vsmShadowed } from '../lighting/shadows/vsm/seenLights.ts'
 import { hairFlagsOf } from './visibilityBlocks.ts'
@@ -30,6 +30,7 @@ import { encodeHairVisibility } from './visibility.ts'
 import { armHairCullTrace } from './debugCull.ts'
 import { disposeHairDebug } from './debugView.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
+import { hairWanted } from './wanted.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
 
 /**
@@ -399,17 +400,17 @@ function fillInputs(rt: WebgpuPagesRuntime, cam: EngineCamera, inputs: HairFrame
 }
 
 /** Encodes the strands' work for this image on `encoder`, in the frame's order: after the base pass,
- *  before the shadows' pages are marked. Returns the strands of the image, none when it has none to
- *  show. */
+ *  before the shadows' pages are marked (the pass slots' `afterToneTable` point, `./hairCode.ts`).
+ *  Returns the strands of the image, none when it has none to show; none drawn and all given back
+ *  while the image may draw none (`hairWanted`). */
 export function encodeHairStrands(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
 ): HairVisibilityView | undefined {
-  rt.bounce.stage = undefined
-  if (!rt.context.hairStrandsFile || !readHairStrandsSetting(rt, 'hairStrands')) {
-    disposeHairStrands(rt)
+  if (!hairWanted(rt)) {
+    releaseHairStrands(rt)
     return undefined
   }
   const state = (rt.hair ??= { failed: false })
@@ -455,19 +456,28 @@ function ensureHairLut(device: GPUDevice, encoder: GPUCommandEncoder, view: Hair
   }
 }
 
-/** Gives the strands' buffers of a view back. */
-export function disposeHairView(gpu: Pick<WebgpuPagesRuntime['gpu'], 'hair'>) {
-  gpu.hair?.dispose()
-  gpu.hair = undefined
+/** Gives the strands' buffers of the view whose share of the GPU group is `gpu` back — a view
+ *  parked or let go (`PassSlotCode.releaseView`), or every view at a stop —, each retired with the
+ *  image that may still name it. Whether it held any. */
+export function releaseHairView(gpu: { viewKey?: object }) {
+  // The share the pass slots hand is the view's whole GPU group (`releaseSlotViews`).
+  const share = gpu as Pick<WebgpuPagesRuntime['gpu'], 'hair'>
+  const held = !!share.hair
+  share.hair?.dispose()
+  share.hair = undefined
+  return held
 }
 
-/** Gives the strands' buffers back: the scene's, and those of every view's slot, the drawn view's, the
- *  main view's and the persistent views'. */
-export function disposeHairStrands(rt: Pick<WebgpuPagesRuntime, 'hair' | 'gpu' | 'views'>) {
-  const { views } = rt
-  for (const view of [views.main, ...views.persistent]) disposeHairView(viewGpu(rt, view))
-  disposeHairView(rt.gpu)
-  disposeHairDebug(rt)
+/** Gives the strands' buffers back — the module's stop (`PassSlotCode.release`), a session's close
+ *  and an image that may draw none —: the scene's, those of every view, the drawn view's, the main
+ *  view's and the persistent views' (`releaseEveryView`), and the debug views' passes, each retired
+ *  with the image that may still name it, the file's read under way left to land on nothing.
+ *  Whether it held any. */
+export function releaseHairStrands(rt: Pick<WebgpuPagesRuntime, 'hair' | 'gpu' | 'views'>) {
+  let held = !!rt.hair
+  held = releaseEveryView(rt, releaseHairView) || held
+  held = disposeHairDebug(rt) || held
   rt.hair?.scene?.dispose()
   rt.hair = undefined
+  return held
 }
