@@ -19,9 +19,9 @@ import {
 import { SHADOWS_SLOT, prepareReserveShadowPipelines } from './engine.ts'
 import { createShadowsGate } from './world/engine.ts'
 import { askShadowPrograms } from './life.ts'
+import { prepareVsmPipelines } from './vsm/frame/vsmPipelines.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { prepareShadowPipelines } from '../../frame/prepare/lights.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** A session as the gate reads it: its world's word, its shadow quality, its view's mode, its
  *  lights' state and its own handle of the device. */
@@ -61,21 +61,20 @@ test("before the first image the word alone decides; after it, the maps' program
   assert.equal(shadowsOn(rt), false, 'a stop forgets them')
 })
 
-test("the code's ask asks none where the view draws no shadow; before the first image, a session its preparation did not land is landed off the frame", async () => {
+test("the code's ask asks none where the view draws no shadow; before the first image, a session its preparation did not land, with none to make, is landed at once", () => {
   const raw = runtimeOf()
   ;(raw.run as { diagnostic: string }).diagnostic = 'clusters'
+  assert.deepEqual(prepareVsmPipelines(raw, raw.gpu.device!), [], "a raw view's preparation compiles none")
   askShadowPrograms(raw, raw.gpu.device!)
   assert.equal(shadowsLanded(raw.lights), false, 'a raw view asks none')
   const off = runtimeOf(false)
   askShadowPrograms(off, off.gpu.device!)
   assert.equal(shadowsLanded(off.lights), false, 'the module off asks none')
-  // Opened with the module off, turned on while it loads: its preparation made no program.
+  // Opened with the module off, turned on while it loads: its preparation made no program, and a
+  // lights' state with no store lists none to make.
   const rt = runtimeOf()
-  Object.assign(rt.run, { gate: { resourcesChanged: () => {} } })
   askShadowPrograms(rt, rt.gpu.device!)
-  assert.equal(shadowsLanded(rt.lights), false, 'not landed before its programs')
-  await new Promise((done) => setImmediate(done))
-  assert.equal(shadowsLanded(rt.lights), true, 'landed once they were made')
+  assert.equal(shadowsLanded(rt.lights), true, 'landed at once')
 })
 
 test("a preparation whose view may draw a shadow lands the maps' programs it made; one whose view draws none lands none", async () => {
@@ -95,17 +94,16 @@ test("a preparation whose view may draw a shadow lands the maps' programs it mad
   }
 })
 
-test("an ask after the first image whose programs cannot be listed lands all the same, off the frame, told once: the frames ask them where they are first used", async () => {
+test("an ask after the first image whose programs cannot be listed lands all the same, at once, nothing told: the frames ask them where they are first used", async () => {
   const rt = runtimeOf()
   const told: number[] = []
   Object.assign(rt.run, { gate: { resourcesChanged: (cause: number) => told.push(cause) } })
   noteFirstImage(rt.gpu.device!)
   // A lights' state with no store: the list of the maps' programs throws, as a device without compute pipelines does.
   askShadowPrograms(rt, rt.gpu.device!)
-  assert.equal(shadowsLanded(rt.lights), false, 'off the frame')
+  assert.equal(shadowsLanded(rt.lights), true, 'the frame that asked draws them')
   await new Promise((done) => setImmediate(done))
-  assert.equal(shadowsLanded(rt.lights), true)
-  assert.deepEqual(told, [CAUSE.programLanded])
+  assert.deepEqual(told, [], 'nothing to tell')
 })
 
 test("a session closed while its preparation waited for the shadows' code compiles none of the maps' programs", async () => {
