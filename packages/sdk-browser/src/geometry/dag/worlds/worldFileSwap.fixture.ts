@@ -28,5 +28,13 @@ export function followed(shape: (world: PackedWorld) => void = () => {}) {
    *  draws. */
   const drawn = (placements: readonly number[], cell = 0) =>
     placements.map((w) => [placementDraws(world, w), follower.draws(0, cell)])
-  return { follower, world, away, refused, reach, drawn }
+  /** The placements of the files held under an actor, as they stand (`heldPlacements`). */
+  const held = () => {
+    const placements: number[] = []
+    follower.heldPlacements((w) => placements.push(w))
+    return placements
+  }
+  /** The packed page of the first root of cell `cell`'s actor. */
+  const rootOf = (cell: number) => follower.pageBase(0) + world.rootsOf[cell][0]
+  return { follower, world, away, refused, reach, drawn, held, rootOf }
 }

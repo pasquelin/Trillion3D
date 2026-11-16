@@ -29,11 +29,18 @@ import { ACTOR_ROW, checkLinkCell, LINK_WORDS, setLink, type PackedWorld } from 
 import type { WorldFiles } from './worldFiles.ts'
 import { ROOT_STATE, createTables, type Marks, type Tables } from './worldPlacementTables.ts'
 
-/** Whether root page `page` stands in `rows`: resident, or given up for good (`refused`) — its
- *  bytes never come, so no cell waits for it and the cell loads the rest, as the cut's readiness
- *  lets the rest of its group draw (`../../cut/readiness.ts`, `stands`). */
+/** What root page `page` is in `rows` (`ROOT_STATE`): resident, given up for good (`refused`), or
+ *  missing. */
+function rootStateIn(rows: PageResidency, page: number) {
+  if (rows.flag(page) !== 0) return ROOT_STATE.resident
+  return (rows.refused?.(page) ?? 0) !== 0 ? ROOT_STATE.refused : ROOT_STATE.missing
+}
+
+/** Whether root page `page` stands in `rows`: resident, or given up for good — its bytes never
+ *  come, so no cell waits for it and the cell loads the rest, as the cut's readiness lets the rest
+ *  of its group draw (`../../cut/readiness.ts`, `stands`). */
 const rootStands = (rows: PageResidency, page: number) =>
-  rows.flag(page) !== 0 || (rows.refused?.(page) ?? 0) !== 0
+  rootStateIn(rows, page) !== ROOT_STATE.missing
 
 /** Whether every root of placement `w`'s cover stands in the rows last received (`rootStands`): a
  *  primitive without its group structure is all roots. */
@@ -82,13 +89,6 @@ function recount(t: Tables, w: number) {
   t.covered[w] = now
   if (at >= 0) notResident(t, at, t.actorOf[w], now ? -1 : 1)
   if (g >= 0) t.files.count(g, 0, 0, now ? -1 : 1)
-}
-
-/** What actor root page `page` is in `rows` (`ROOT_STATE`): resident, given up for good, or
- *  missing. */
-function rootStateIn(rows: PageResidency, page: number) {
-  if (rows.flag(page) !== 0) return ROOT_STATE.resident
-  return rootStands(rows, page) ? ROOT_STATE.refused : ROOT_STATE.missing
 }
 
 /** Packed page `page`'s flags moved — resident, or given up for good —, or may have: an actor's

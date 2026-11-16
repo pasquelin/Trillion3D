@@ -25,7 +25,7 @@ test('a cell file whose cell can never show draws its sources: no hold that cann
   const failed = followed((world) => {
     world.parent[0] = world.parent[2] = 1
   })
-  failed.away.add(failed.follower.pageBase(0) + failed.world.rootsOf[2][0])
+  failed.away.add(failed.rootOf(2))
   failed.reach()
   failed.follower.placeInCell(0, 0, 0, 0, true)
   failed.follower.show(0, 2, CELL_TOLD.failed)
@@ -76,8 +76,8 @@ test('a file held while a sibling actor waits for refused room shows, and is hel
 // An actor with a root given up for good has a hole where that root lies (`refused`,
 // `worldPlacements.ts`): no file is held under it, its sources drawn there rather than nothing.
 test('a cell file under an actor with a root given up for good is not held: its sources fill the hole', () => {
-  const { follower, world, away, refused, reach, drawn } = followed()
-  const root = follower.pageBase(0) + world.rootsOf[0][0]
+  const { follower, away, refused, reach, drawn, rootOf } = followed()
+  const root = rootOf(0)
   away.add(root)
   refused.add(root)
   reach()
@@ -95,8 +95,8 @@ test('a cell file under an actor with a root given up for good is not held: its 
 
 test('a cell file under an actor whose hold failed for good shows once loaded: that actor never draws', () => {
   // Cell 0, a top, its actor's hold failed and its root page never resident.
-  const { follower, world, away, reach } = followed()
-  away.add(follower.pageBase(0) + world.rootsOf[0][0])
+  const { follower, away, reach, rootOf } = followed()
+  away.add(rootOf(0))
   reach()
   follower.placeInCell(0, 0, 0, 0, true)
   follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.failed)

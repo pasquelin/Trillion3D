@@ -32,10 +32,10 @@
  *
  * While a load blocks on slow streaming, a file it does not block on stays hidden too, wished and
  * loaded; one it blocks on shows once loaded, but under an actor, held as ever, the load waiting
- * for it till its cell swaps in — the cells swap during a block (`worldHeld.ts`). A file held back, or shown in an HLOD 0 cell that waits for its
- * swap, is asked again at each sync while it is (`watched`); a cell that starts or stops waiting
- * asks its files again (`markCell`). The files wished and not shown are counted: none left, every
- * main cell within range is visible (`shown`).
+ * for it till its cell swaps in — the cells swap during a block (`worldHeld.ts`). A file held
+ * back, or shown in an HLOD 0 cell that waits for its swap, is asked again at each sync while it
+ * is (`watched`); a cell that starts or stops waiting asks its files again (`markCell`). The files
+ * wished and not shown are counted: none left, every main cell within range is visible (`shown`).
  *
  * A file takes a word slot while a placement of the cut lies in it, given back with its last: the
  * placements' slots bound them (`PackedWorld.files`). Only the files something moved for are
@@ -109,12 +109,11 @@ function closeSlot(f: Files, g: number) {
   f.free.push(g)
 }
 
-/** Every slot waiting switched — those watched asked again, each as `holds` says (`FILE_HOLD`),
+/** Every slot waiting switched — those watched asked again, each as `holding` says (`FILE_HOLD`),
  *  every one when `all` —; whether a word moved. */
-function settleFiles(f: Files, holds: Files['holding'], all: boolean) {
+function settleFiles(f: Files, all: boolean) {
   for (let g = f.watched.pop(); g !== undefined; g = f.watched.pop()) f.marks.mark(g)
   if (all) for (const g of f.slotOf.values()) f.marks.mark(g)
-  f.holding = holds
   f.changed = false
   f.marks.drain(f.visit)
   return f.changed
@@ -195,14 +194,16 @@ const fileCounts = (f: Files) => ({
 })
 
 /** The files of `instances` instances of the world DAG, their words in `words`, one slot per
- *  placement slot, lying in `cellSlots` HLOD 0 cell slots. */
+ *  placement slot, lying in `cellSlots` HLOD 0 cell slots, each wished as `holding` says at a
+ *  sync (`FILE_HOLD`). */
 export function createWorldFiles(
   words: Uint32Array,
   instances: number,
   cellSlots: number,
   drawn: () => boolean,
+  holding: Files['holding'],
 ) {
-  const f = createFiles(words, instances, cellSlots, drawn, settleSlot)
+  const f = createFiles(words, instances, cellSlots, drawn, holding, settleSlot)
   return {
     ...fileSlots(f),
     ...fileCounts(f),
@@ -210,9 +211,9 @@ export function createWorldFiles(
     get slotRevision() {
       return f.slotRevision
     },
-    /** Every slot waiting switched, each wished as `holds` says (`FILE_HOLD`) — held back or
+    /** Every slot waiting switched, each wished as `holding` says (`FILE_HOLD`) — held back or
      *  watched, asked again at the next —, every slot when `all`; whether a word moved. */
-    settle: (holds: Files['holding'], all = false) => settleFiles(f, holds, all),
+    settle: (all = false) => settleFiles(f, all),
     /** Whether every file wished is shown as its main cell. */
     get shown() {
       return f.unshown.none
