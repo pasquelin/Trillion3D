@@ -44,8 +44,9 @@ type ReflectionReadOptions = ReflectionOptions &
  * until the trace's code is held and its kernels landed: the module turned on after the first image
  * draws the image of the module off, no frame held, until the kernels' landing, told once
  * (`askReflectionKernels`), swaps the trace in — never a view lit from a reflection no ray traced. A
- * reader made with none — the programs' choice at the preparation (`tracesFrontLayer`) — reads the
- * module's word alone: what the session's images trace once it holds them.
+ * reader made with none (`wordSettingsOf`: the row's wanted, the kernels' ask, the programs' choice
+ * at the preparation) reads the module's word alone: what the session's images trace once it holds
+ * them.
  */
 export function createReflectionSettingsReader(traceReady?: () => boolean) {
   const own = settingsWatch(REFLECTION_RULES)
@@ -67,8 +68,23 @@ export function createReflectionSettingsReader(traceReady?: () => boolean) {
   }
 }
 
-/** Whether the settings `options` hold trace the transparents' front layer (`ReflectionSettings.frontLayer`), `water`
- *  being whether the scene's single-layer water asks for it — none while the traced reflections module is off —:
- *  what the front stage is compiled for, before any image reads the reflections' own reader. */
-export const tracesFrontLayer = (options: ReflectionReadOptions, water?: WaterFrontSettings) =>
-  createReflectionSettingsReader()(options, water).frontLayer
+/** Each holder's reader made with none (`createReflectionSettingsReader`): made once a holder, so a
+ *  frame that reads it allocates nothing. */
+const wordReaders = new WeakMap<object, ReturnType<typeof createReflectionSettingsReader>>()
+
+/** The reflections' settings of the context `holder` holds as the traced reflections module's word
+ *  sets them, the session's readiness aside: what its images trace once it holds the trace's code
+ *  and kernels — read by the row's wanted, the kernels' ask and the programs' choice at the
+ *  preparation. Allocation-free once its reader is made. */
+export function wordSettingsOf(holder: { context: ReflectionReadOptions }) {
+  let read = wordReaders.get(holder)
+  if (!read) wordReaders.set(holder, (read = createReflectionSettingsReader()))
+  return read(holder.context)
+}
+
+/** Whether the settings of `holder` trace the transparents' front layer
+ *  (`ReflectionSettings.frontLayer`) as the module's word sets them (`wordSettingsOf`) — none while
+ *  the traced reflections module is off —: what the front stage is compiled for, before any image
+ *  reads the reflections' own reader. */
+export const tracesFrontLayer = (holder: { context: ReflectionReadOptions }) =>
+  wordSettingsOf(holder).frontLayer
