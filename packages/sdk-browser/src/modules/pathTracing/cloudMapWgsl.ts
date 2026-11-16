@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { cloudMaterialBindings } from '../../modules/sky/cloudMaterialCode.ts'
+import { cloudMaterialBindings } from '../sky/clouds/engine.ts'
 import { PT_CLOUD_MAP_FORMAT, PT_CLOUD_POINT_WGSL, PT_CLOUD_STRUCT } from './cloudMediumWgsl.ts'
 import { PT_RANDOM_WGSL } from '../../lighting/randomWgsl.ts'
 

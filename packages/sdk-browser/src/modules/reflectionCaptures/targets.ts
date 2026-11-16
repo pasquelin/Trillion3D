@@ -15,7 +15,7 @@ import {
   storageMip,
   wholeCube,
   wholeCubeArray,
-} from '../../modules/sky/cubeCaptureCode.ts'
+} from '../sky/skyLight/engine.ts'
 import {
   CAPTURE_DIFFUSE_REFERENCE_MIP,
   CAPTURE_DIFFUSE_RESULT_MIPS,
