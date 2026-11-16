@@ -68,10 +68,12 @@ function createPoseState(rig: RagdollRig, root: Object3D) {
 }
 type PoseState = ReturnType<typeof createPoseState>
 
-/** Tells the world the bones a draw wrote. */
-function tell(st: PoseState) {
-  if (st.posed.length) st.root._link?.posed(st.posed)
-  st.posed.length = 0
+/** Tells the world the `count` bones a draw wrote, the list written in place cut to them: emptied by
+ *  `length = 0`, it gave its store back and the next draw made one, at each frame. */
+function tell(st: PoseState, count: number) {
+  const { posed } = st
+  if (posed.length !== count) posed.length = count
+  if (count) st.root._link?.posed(posed)
 }
 
 /** Whether part `k`'s bone still holds the position (`p`) or the turn (`q`) the ragdoll last drew
@@ -165,6 +167,7 @@ function blendBone(
 function drawPose(st: PoseState, weights: Float32Array, fromSnapshot: boolean, bodies: number) {
   const { rig, anim, drawWorld, written, wrote, posed, world } = st,
     { parentAt, partOf, nodes } = rig
+  let n = 0
   for (let c = 0; c < nodes.length; c++) {
     const parent = parentAt[c] < 0 ? world : drawWorld.at[parentAt[c]],
       k = partOf[c]
@@ -175,20 +178,21 @@ function drawPose(st: PoseState, weights: Float32Array, fromSnapshot: boolean, b
       const node = nodes[c]
       if (!samePose(source, node.position.elements, node.quaternion.elements)) {
         poseQuietly(node, source.p, source.q)
-        posed.push(node)
+        posed[n++] = node
       }
       copyPose(written.at[k], source.p, source.q)
       wrote[k] = 1
     }
     compose(drawWorld.at[c], parent, source)
   }
-  tell(st)
+  tell(st, n)
 }
 
 /** What every part's bone still holds of the ragdoll's own pose — its place, its turn — goes
  *  back to the animation. */
 function restorePose(st: PoseState) {
   const { rig, anim, wrote, posed } = st
+  let n = 0
   for (let k = 0; k < rig.partAt.length; k++) {
     const c = rig.partAt[k],
       { position, quaternion } = rig.nodes[c]
@@ -196,10 +200,10 @@ function restorePose(st: PoseState) {
       q = holdsDrawn(st, k, 'q') ? anim.at[c].q : quaternion.elements
     if (sameNumbers(p, position.elements) && sameNumbers(q, quaternion.elements)) continue
     poseQuietly(rig.nodes[c], p, q)
-    posed.push(rig.nodes[c])
+    posed[n++] = rig.nodes[c]
   }
   wrote.fill(0)
-  tell(st)
+  tell(st, n)
 }
 
 /** What the animation holds of each part's bone — its place, its turn — while that holds the
