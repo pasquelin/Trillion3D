@@ -6,7 +6,7 @@ import {
 import type { SkyLightCubemap } from '../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
 import { cubemapPairFit, followMeasured } from '../../modules/sky/skyLight/cubemap.ts'
 import { takeFloatCube } from '../../modules/sky/skyLight/cubePeak.ts'
@@ -207,8 +207,10 @@ export function ambientCubemapResources(rt: Rt, lit: boolean) {
 /** The cube and the colour the last image bound, none while it had no light from the cube: what the translucency lighting volume injects the cube's mean colour from. */
 export const ambientCubemapReady = (rt: Rt) => rt.lights.ambientCubemap?.ready
 
-/** What a program that reads the cube binds where there is none: a black cube of one texel a face and a black colour. One for the device. */
-export const ambientCubemapStandIn = oncePerDevice((device: GPUDevice) => ({
+/** What a program that reads the cube binds where there is none: a black cube of one texel a face and a black colour, which no one
+ *  writes. One in the device's tenure (`oncePerSharedDevice`): every session binds the one, and the tenure's end destroys it,
+ *  never a session's close. */
+export const ambientCubemapStandIn = oncePerSharedDevice((device: GPUDevice) => ({
   view: standInTexture(device, 'Trillion3D no ambient cubemap', 'rgba16float', {
     layers: 6,
   }).createView({ dimension: 'cube' }),
