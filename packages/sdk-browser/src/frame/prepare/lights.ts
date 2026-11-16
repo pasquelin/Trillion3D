@@ -58,6 +58,8 @@ export async function prepareShadowPipelines(rt: WebgpuPagesRuntime, device: GPU
   if (!rt.lights.pageLayout) return
   // The shadows' code, on its way since the preparation started (`shadowsAhead`): none, no map made.
   await shadowsArriving(rt)
+  // A session closed while it waited compiles nothing more.
+  if (isCancelled(rt.signal)) return
   let shadowMaps: Promise<void>[] = []
   try {
     shadowMaps = shadowsCode()?.prepareVsmPipelines(rt, device) ?? []

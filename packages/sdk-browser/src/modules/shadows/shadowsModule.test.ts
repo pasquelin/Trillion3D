@@ -16,7 +16,7 @@ import {
   shadowsWanted,
   unlandShadows,
 } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
-import { SHADOWS_SLOT } from './engine.ts'
+import { SHADOWS_SLOT, prepareReserveShadowPipelines } from './engine.ts'
 import { createShadowsGate } from './world/engine.ts'
 import { askShadowPrograms } from './life.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
@@ -108,4 +108,29 @@ test("an ask after the first image whose programs cannot be listed lands all the
   await new Promise((done) => setImmediate(done))
   assert.equal(shadowsLanded(rt.lights), true)
   assert.deepEqual(told, [CAUSE.programLanded])
+})
+
+test("a session closed while its preparation waited for the shadows' code compiles none of the maps' programs", async () => {
+  const asked: string[] = []
+  const served = servedFamily('shadows', async () => ({
+    passSlot: {},
+    prepareVsmPipelines: () => (asked.push('maps'), []),
+    prepareReserveVsmPipelines: () => (asked.push('reserve'), []),
+  }))
+  try {
+    const rt = runtimeOf()
+    const closing = new AbortController()
+    Object.assign(rt, { signal: closing.signal })
+    Object.assign(rt.lights, { pageLayout: {} })
+    const reserve = prepareReserveShadowPipelines(rt, rt.gpu.device!)
+    closing.abort(new Error('SESSION_CLOSED'))
+    served.open()
+    await served.demand.load()
+    await reserve
+    // The code arrived, the session closed: its step resumes after the wait.
+    await prepareShadowPipelines(rt, rt.gpu.device!)
+    assert.deepEqual(asked, [], 'nothing compiled')
+  } finally {
+    served.restore()
+  }
 })
