@@ -79,12 +79,12 @@ test('the four probes round a pixel weigh by their place in the tile and by how 
   at([2, 2], { depth: -1 })
   assert.equal(pixel(20, 20).w[3], 0)
   assert.equal(pixel(20, 20).near[3], 0)
-  // Just off the plane the first test leaves little and the gentler one leaves most: the fallback.
+  // Just off the plane the first test leaves little of the probe's place weight and the gentler one leaves most: the fallback.
   at([2, 2], { P: [32, 0.2, 32] })
   const near = pixel(20, 20)
   assert.ok(
-    near.fallback[3] > 10 * near.w[3] && near.fallback[3] > 0.05,
-    `${near.w[3]} against ${near.fallback[3]}`,
+    near.fallback[3] > 10 * near.w[3] && near.fallback[3] > 0.5 * near.near[3],
+    `${near.w[3]} against ${near.fallback[3]}, of ${near.near[3]}`,
   )
 })
 

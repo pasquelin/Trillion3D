@@ -34,16 +34,12 @@ test('a cell of the integration lights the pixel of its block that the four-rook
   const at = run(2, 0, [64, 64])
   // The cell (3, 3) is the fourth of its block: rank 3, the pixel to the right on the top row.
   assert.deepEqual(at.spIntegratePixel([3, 3]), [7, 6])
-  assert.deepEqual(
-    at.spIntegratePixel([2, 2]),
-    [4, 5],
-    'the first of the block moved by the frame: the pixel below',
-  )
-  // The four cells of a block take four different pixels of their own blocks in one image, and the same cell takes the four in turn over four images.
+  assert.deepEqual(at.spIntegratePixel([2, 2]), [4, 5], 'the first of the block: the pixel below')
+  // The four cells of a block take four different pixels of their own blocks, the same at every image: the pattern's turn is held.
   const seen = new Set<string>()
   for (let frame = 0; frame < 4; frame++)
     seen.add(String(run(2, frame, [64, 64]).spIntegratePixel([2, 2])))
-  assert.equal(seen.size, 4)
+  assert.equal(seen.size, 1)
   // Held in the image: the last cell of an odd side stands for the last pixel.
   assert.deepEqual(run(2, 0, [7, 7]).spIntegratePixel([3, 3]), [6, 6])
   assert.deepEqual(run(2, 0, [7, 9]).spIntegrateSize(), [4, 5])
