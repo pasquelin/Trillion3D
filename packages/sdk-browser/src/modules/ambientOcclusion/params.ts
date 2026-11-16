@@ -39,7 +39,6 @@ export interface AoImage {
  *  one for each method's scratch (`writeAoParams`, `writeHorizonParams`). */
 export const createDepthTerms = () => new Float32Array(TAA_VIEW.words)
 
-/** The share of the depth a view-space radius is, per the 400 units of the view the reference locks it to. */
 const VIEW_SPACE_UNITS = 400
 /** Divides the radius, to leave room for the coarser levels' wider radii. */
 const RADIUS_SHARE = 4
@@ -127,12 +126,11 @@ function imageWords(out: Float32Array, pass: AoPass, image: AoImage, terms: Floa
 }
 
 /**
- * Writes the uniform of `pass` into `out` (`AO_PARAMS`): the settings as the reference's shader takes
- * them — the radius divided by the 400 units of the view, or the world's, then grown by the mip scale
- * once for each halving and shared out by four; the fade as a multiplier and an addend of the depth,
- * the fade radius held to a centimetre; the bias in thousandths — and the geometry of the pass: the
- * rectangle it draws, the coarser result and the neighbours it reads, the camera and the noise's offset
- * for this image.
+ * Writes the uniform of `pass` into `out` (`AO_PARAMS`): the settings — the radius divided by the 400
+ * units of the view, or the world's, then grown by the mip scale once for each halving and shared out
+ * by four; the fade as a multiplier and an addend of the depth, the fade radius held to a centimetre;
+ * the bias in thousandths — and the geometry of the pass: the rectangle it draws, the coarser result
+ * and the neighbours it reads, the camera and the noise's offset for this image.
  */
 export function writeAoParams(
   out: Float32Array,

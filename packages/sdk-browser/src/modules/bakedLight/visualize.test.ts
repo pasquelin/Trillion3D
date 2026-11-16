@@ -29,7 +29,7 @@ test('the spheres let go mid-encode retire their block till the image that may n
   assert.equal(destroyed.includes(buffer), true, 'destroyed once it settled')
 })
 
-test('the sample spheres default to the reference', () => {
+test('the sample spheres carry their defaults', () => {
   const s = resolveSettings(BAKED_LIGHT_VOLUME_RULES, {})
   assert.equal(s.bakedLightVolumeVisualize, false)
   assert.equal(s.bakedLightVolumeVisualizeRadiusScale, 0.01)

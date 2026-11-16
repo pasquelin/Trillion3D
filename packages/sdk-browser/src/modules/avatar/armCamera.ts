@@ -7,7 +7,6 @@ import { lagRotation, quaternionRotator, rotatorQuaternion } from './armRotation
 import { lagLocation } from './armLag.ts'
 import { createLagMarkers } from './armMarkers.ts'
 
-/** Unreal's floor on `CameraLagMaxTimeStep`: no sub-step shorter. */
 const LEAST_STEP = 1 / 200
 
 /** A turn the arm reads, as a rotator (`[pitch, yaw, roll]`, `armRotation.ts`) and as the
@@ -21,7 +20,7 @@ interface Turn {
 export interface ArmMount {
   /** Its pivot in the world: the eye, the body's origin, a node, each moved by `armPivot`. */
   pivot: Float64Array
-  /** The player's look (Unreal's control rotation). */
+  /** The player's look. */
   look: Turn
   /** Its parent's turn: the body's, or `armParent`'s. */
   parent: Turn
@@ -34,10 +33,6 @@ export interface ArmPose {
   origin: Float64Array
 }
 
-/**
- * What the arm works out of its settings when one is written (`ArmCamera.heard`), never in a frame
- * — Unreal's `OnRegister` floors the sub-step so —: the flags a frame branches on.
- */
 export interface ArmPlan {
   /** It reads the rotators of its turns — an axis held, or its rotation lagging —; else it takes
    *  the quaternion it follows as is. */
@@ -52,7 +47,6 @@ export interface ArmPlan {
   still: boolean
   /** Its markers show: `armDrawLagMarkers` on a lagging arm. */
   marks: boolean
-  /** The longest sub-step of a lag: `armLagMaxTimeStep`, never under Unreal's 1/200 s. */
   step: number
 }
 
@@ -85,9 +79,9 @@ function targetRotation(out: Float64Array, mount: ArmMount, s: ArmCameraSettings
   out[2] = s.armInheritRoll ? from[2] : 0
 }
 
-/** What the arm keeps from one frame to the next, Unreal's `PreviousDesiredLoc` and
- *  `PreviousDesiredRot`: where its lag held the origin, the rotator it turned to, and whether the
- *  lags start again at the next frame's (`snap`); and what a frame writes on the way. */
+/** What the arm keeps from one frame to the next: where its lag held the origin, the rotator it
+ *  turned to, and whether the lags start again at the next frame's (`snap`); and what a frame
+ *  writes on the way. */
 interface ArmState {
   plan: ArmPlan
   lagged: Float64Array
@@ -126,8 +120,7 @@ function turnArm(
   rotatorQuaternion(out, turned)
 }
 
-/** The origin lagged (`state.lagged`, Unreal's `PreviousDesiredLoc`) toward `origin`, its markers
- *  shown where they show; returns it. */
+/** The origin lagged toward `origin`, its markers shown where they show; returns it. */
 function followArm(state: ArmState, s: ArmCameraSettings, origin: Float64Array, delta: number) {
   const { lagged, plan } = state
   if (state.fresh) for (let k = 0; k < 3; k++) lagged[k] = origin[k]
@@ -159,10 +152,9 @@ function createArmSweep(changed: () => void) {
     changed()
   }
   return {
-    /** The share of the way from `origin` to `end` the camera may go: all of it with no collision,
-     *  no probe or no length (Unreal sweeps no arm of none, `TargetArmLength != 0`), else what the
-     *  last answer gave, a sweep asked again once answered. The collision off forgets the sweep asked: turned on again, the arm
-     *  asks one at once. */
+    /** The share of the way from `origin` to `end` the camera may go: all of it with no collision, no probe or no length, else
+     *  what the last answer gave, a sweep asked again once answered. The collision off forgets the sweep asked: turned on
+     *  again, the arm asks one at once. */
     share(
       s: ArmCameraSettings,
       probe: ArmProbe | undefined,
@@ -183,8 +175,7 @@ function createArmSweep(changed: () => void) {
 }
 
 /** The arm's plan worked out again after a write; a lag turned on starts from where the arm stood
- *  the frame before, as Unreal's keeps `PreviousDesiredLoc` and `PreviousDesiredRot` whether it
- *  lags or not. */
+ *  the frame before. */
 function hearArm(state: ArmState, s: ArmCameraSettings, { mount, armPose }: ArmBuffers) {
   const { plan } = state,
     { reads, lags } = plan
@@ -229,10 +220,9 @@ function placeArm(
 }
 
 /**
- * ONE ARM CAMERA, Unreal's `UpdateDesiredArmLocation` for any body (`ArmCameraSettings`): hung
- * where `buffers.mount` says, it writes the camera into `buffers.armPose`. It reads `settings` live,
- * and works out what a frame branches on when one is written (`heard`); `changed` is told when an
- * answer of the probe moves the camera, `guides` is where its lag markers are drawn.
+ * It reads `settings` live, and works out what a frame branches on when one is written (`heard`);
+ * `changed` is told when an answer of the probe moves the camera, `guides` is where its lag markers
+ * are drawn.
  */
 export function createArmCamera(
   settings: ArmCameraSettings,

@@ -1,6 +1,6 @@
 // No stop, steal, hold or seek steps the wave: each source runs through a gain of its own, eased in
-// from inside its buffer and out over a few milliseconds before it stops, as the reference fades a
-// voice it stops over 512 frames; a voice's nodes are let go once its last source ended.
+// from inside its buffer and out over a few milliseconds before it stops; a voice's nodes are let
+// go once its last source ended.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'

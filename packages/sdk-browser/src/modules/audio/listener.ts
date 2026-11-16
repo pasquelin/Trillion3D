@@ -25,10 +25,9 @@ export type ListenerNeeds = Pick<AudioNeeds, 'camera' | 'frames' | 'clock'> & {
   scene: Object3D
   physics: () => PhysicsSession | null
   engine: () => Engine | undefined
-  /** The world is headless (`worldParts`): as Unreal's world that allows no audio playback
-   *  (`FWorldInitializationValues::AllowAudioPlayback(false)`), it holds its sounds, audio volumes
-   *  and settings and plays nothing — no audio family fetched, no `AudioContext` made —, its
-   *  audio module on or off. */
+  /** The world is headless (`worldParts`): it holds its sounds, audio volumes and settings and
+   *  plays nothing — no audio family fetched, no `AudioContext` made —, its audio module on or
+   *  off. */
   silent?: boolean
 }
 

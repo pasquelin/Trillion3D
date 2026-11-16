@@ -1,6 +1,3 @@
-// What the tests of the basic method share: pictures as arrays of texels, the grid the measure
-// sums built as the setup and the chain's levels define it, the shipped lanes run over it, and the
-// reference's own sums of it by lane.
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import type { ExposureValues } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import { BASIC_SETUP_WGSL } from './basicWgsl.ts'
@@ -95,8 +92,8 @@ export function measureOf(settings: ExposureValues, grid: Picture, mask?: Mask) 
   return histogram
 }
 
-/** The grid's texels the lane `lane` sums, as the reference splits them: the grid's size times the
- *  lane's place over the lanes along an axis, whole texels. */
+/** The grid's texels the lane `lane` sums: the grid's size times the lane's place over the lanes
+ *  along an axis, whole texels. */
 function laneTexels(grid: Picture, lane: number) {
   const share = [lane % BASIC_SIDE, Math.floor(lane / BASIC_SIDE)]
   const range = (at: number, size: number) => [
@@ -110,9 +107,6 @@ function laneTexels(grid: Picture, lane: number) {
   return texels
 }
 
-/** What the reference's definition says of the grid: the mean log luminance weighted by the mask
- *  (no less than 0.05) and the darkest bucket's weight; and, lane by lane, the plain mean of the
- *  log luminance with the lane's texel count. */
 export function modelOf(settings: ExposureValues, grid: Picture, mask?: Mask) {
   const { scale, bias } = luminanceReading(settings)
   const logOf = (placed: number) => (placed - bias) / scale
@@ -136,8 +130,5 @@ export function modelOf(settings: ExposureValues, grid: Picture, mask?: Mask) {
   return { mean: weights > 0 ? weighted / weights : logOf(0), lanes }
 }
 
-/** The reference's log gain of the local exposure for a base layer at `base`, around the grey
- *  `grey`, with no thresholds and no detail: the base's distance from the grey scaled by the
- *  contrast of its side. */
 export const logGainOf = (base: number, grey: number, high: number, low: number) =>
   grey + (base - grey) * (base > grey ? high : low) - base

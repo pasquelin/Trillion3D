@@ -8,17 +8,10 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { HALF_PI, PI, TAU } from '../../../../math/src/constants.ts'
 
 /**
- * UNREAL'S ROTATOR ON OUR AXES: a turn as three angles, radians, `[pitch, yaw, roll]` ('s
- * order): the yaw about world +Y from −Z towards −X, then the pitch about the turned X, positive
- * looking up, then the roll about the view axis — the quaternion `Ry · Rx · Rz`, Unreal's `Z · Y · X`
- * on a y-up frame. Unreal's own (its X forward, Y right, Z up) is `(pitch, −yaw, −roll)`, and its
- * quaternion of ours `(x, y, z, w)` is `(z, −x, −y, w)`. A arm camera turns in rotators
- *: its inherited axes are picked one by one, its rotation lag steps the
- * difference of two of them.
+ * A arm camera turns in rotators : its inherited axes are picked one by one, its rotation lag steps
+ * the difference of two of them.
  */
 
-/** Unreal's `SMALL_TOLERANCE`: the tolerance of, and the time under which a
- *  lag's sub-steps stop. */
 export const SMALL_TOLERANCE = 1e-4
 
 /** Under this cosine follows the arc, above it the chord (`Slerp_NotNormalized`). */
@@ -49,7 +42,6 @@ export function quaternionRotator(out: Float64Array, q: ArrayLike<number>) {
     y = q[1],
     z = q[2],
     w = q[3]
-  // Unreal's `Z * X - W * Y`, its `X` our `z`, its `Y` our `−x`, its `Z` our `−y`.
   const test = w * x - y * z
   if (test < -SINGULARITY) {
     out[0] = -HALF_PI

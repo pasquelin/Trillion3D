@@ -1,12 +1,9 @@
 import { engineGuide, type Guides, type GuideShapeHandle } from '../guides/engine.ts'
 
-/** Unreal's lag markers' colours, linear: the origin green, the lagged origin yellow, the line
- * between green or, held by the lag's max distance, red. */
 const GREEN = [0, 1, 0] as const,
   YELLOW = [1, 1, 0] as const,
   RED = [1, 0, 0] as const
 
-/** Side of each marker's dot, CSS pixels: Unreal's sphere of 5 cm seen from an arm's length. */
 const DOT = 8
 
 /**

@@ -103,10 +103,7 @@ type MeasureNeeds = {
 }
 
 /**
- * One measure on `drawing`, stopped by `stopped`, once the measure of the adapter before it ended
- * (`before`): it waits for the device's work to finish — the reference flushes its renderer
- * first —, fetches its code, runs the benchmark on that device and keeps its result for the adapter
- * (`createPageStore`). A store that refuses keeps nothing.
+ * A store that refuses keeps nothing.
  */
 async function measureOn(
   { drawing, store, load, found }: MeasureNeeds,
@@ -127,7 +124,7 @@ async function measureOn(
   stopped.throwIfAborted()
   const measure = await waited(load(), stopped)
   stopped.throwIfAborted()
-  // On the device the world draws with, as the reference's benchmark runs on its renderer's: no device of its own to make and give back.
+  // On the device the world draws with: no device of its own to make and give back.
   const { result, adapter } = await measure(options, stopped, undefined, drawing)
   // Stopped while its last graphics round ran, which the device cannot recall: kept for none.
   stopped.throwIfAborted()

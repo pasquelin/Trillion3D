@@ -197,9 +197,8 @@ function placeIn(voice: Voice, ears: Ears) {
  * its cutoff (the air, occlusion, walls), its reverb share and its place in the listener's frame,
  * written to its nodes where they changed; its distance, priority and loudness kept for the
  * concurrency and the voices' ranks. A sound with no attenuation is heard as it is, in the middle;
- * one not placed round the listener stands in the listener's zone, as the reference hears a sound
- * that does not allow spatialization: no wall between them. Its Doppler is the frames' (`paced`).
- * Allocates nothing.
+ * one not placed round the listener stands in the listener's zone: no wall between them. Its
+ * Doppler is the frames' (`paced`). Allocates nothing.
  */
 export function hear(voice: Voice, ears: Ears, rooms: Rooms, volumes: readonly AudioVolume[]) {
   const sound = voice.sound,

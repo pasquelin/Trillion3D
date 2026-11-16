@@ -11,9 +11,9 @@ export const avatarKind = (kind: WorldControls) => kind === 'character' || kind 
  *  the next ask starts a new one. No frame waits for it (`session/frameFamilies.ts`). */
 export const avatarRound = () => (families.avatar.get(), families.avatar.settled())
 
-/** Whether the body of the avatar in hand left the world it was seen in (`ControlState.seen`): taken
- *  out of the scene, as Unreal's avatar destroyed. Read by the avatar's step (`avatarSteps.ts`) and by the
- *  module's start (`life/life.ts`), which lets go of a avatar whose body left while it was off. */
+/** Whether the body of the avatar in hand left the world it was seen in (`ControlState.seen`): taken out
+ *  of the scene. Read by the avatar's step (`avatarSteps.ts`) and by the module's start (`life/life.ts`),
+ *  which lets go of a avatar whose body left while it was off. */
 export function leftWorld(state: ControlState) {
   const body = state.avatar?.body
   if (!body) return false

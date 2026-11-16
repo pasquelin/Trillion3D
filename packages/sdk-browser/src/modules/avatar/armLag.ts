@@ -1,8 +1,6 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { SMALL_TOLERANCE } from './armRotation.ts'
 
-/** Unreal's `VInterpTo` snaps a gap under `SMALL_TOLERANCE` squared centimetres: 0.1 mm, in
- *  square metres. */
 const SNAP_SQUARED = SMALL_TOLERANCE * 1e-4
 
 const gap = new Float64Array(3),

@@ -1,6 +1,3 @@
-// The attenuation as the reference editor evaluates it (`AttenuationEval`, its shapes, its air, its
-// focus, its reverb send and its Doppler node), in metres: each curve and shape at points whose level
-// the reference's formulas give by hand.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { airCutoff, dopplerPitch, focusFactor, reverbWet, shapeGain } from './attenuation.ts'
@@ -24,7 +21,7 @@ const curveGain = (settings: SoundAttenuation, distance: number, falloff: number
     scale,
   )
 
-test('each curve falls over the falloff as the reference evaluates it', () => {
+test('each curve falls over the falloff', () => {
   const curve = (name: SoundAttenuation['curve'], extra: SoundAttenuation = {}) => ({
     curve: name,
     ...extra,

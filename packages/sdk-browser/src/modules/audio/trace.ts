@@ -59,8 +59,6 @@ function letsThrough(node: Object3D) {
   )
 }
 
-/** The body a line passes through: the nearest of `node` and the nodes above it that has one — the
- *  actor a sound hangs on, whose own body the reference's trace ignores —, none for no node. */
 function ownBody(session: PhysicsSession, node: Object3D | null) {
   for (let at = node; at; at = at.parent) {
     const id = session.engineIdOf(at)
@@ -117,14 +115,13 @@ async function drawnLine(engine: Engine | undefined, { from, to, ignore }: Line)
 /**
  * THE LINE-OF-SIGHT QUERY OF ONE WORLD, on the visibility channel: what first blocks the line from
  * one point to another, or `null` when it is clear. Every line asked in one tick goes in one batch:
- * one scene query of the physics, when it is on — its bodies answer by their visibility response,
- * so a body that overlaps or ignores it (a pane of glass, a hedge set so) lets the line through —,
- * else one dispatch of the engine's ray query on what the world draws, where a blended, transmissive
- * or cut-out surface lets it through. `ignore` names the node a sound hangs on, as the reference
- * ignores a sound's owner: on what is drawn it is passed through with its subtree, on the physics
- * the nearest body at it or above it is. It needs nothing of the audio: the listener holds it, and
- * a line cast fetches no audio family. Once the world is let go (`dispose`), every line unanswered
- * and every line asked after is refused by name.
+ * one scene query of the physics, when it is on — its bodies answer by their visibility response, so
+ * a body that overlaps or ignores it (a pane of glass, a hedge set so) lets the line through —, else
+ * one dispatch of the engine's ray query on what the world draws, where a blended, transmissive or
+ * cut-out surface lets it through. `ignore` names the node a sound hangs on: on what is drawn it is
+ * passed through with its subtree, on the physics the nearest body at it or above it is. It needs
+ * nothing of the audio: the listener holds it, and a line cast fetches no audio family. Once the
+ * world is let go (`dispose`), every line unanswered and every line asked after is refused by name.
  */
 export function createTracer(
   physics: () => PhysicsSession | null,
