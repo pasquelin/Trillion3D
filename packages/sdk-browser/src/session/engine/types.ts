@@ -41,8 +41,7 @@ import type { EngineDiagnostic, DiagnosticDetail } from '../../diagnostic/events
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { StreamPage } from '../../geometry/streaming/types.ts'
 import type { EngineSceneUpdates } from '../../placement/engineSceneUpdates.ts'
-import type { EffectsGate } from '../../modules/effects/world/engine.ts'
-import type { SlotGate } from '../world/worldModules.ts'
+import type { WorldModuleGates } from '../moduleGates.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -371,7 +370,7 @@ export interface CameraDisplay {
   weight: number
 }
 
-export interface EngineContext extends SettingOptions {
+export interface EngineContext extends SettingOptions, WorldModuleGates {
   source: Object3D
   metadata: ClusterManifest
   indices: Map<string, Uint32Array>
@@ -448,93 +447,6 @@ export interface EngineContext extends SettingOptions {
   maxFrameRate?: number
   /** The world's effect chain, drawn after temporal antialiasing; absent or empty, nothing is. */
   effects?: import('../../../../sdk-core/src/world/effect/chain.ts').EffectChain
-  /** The effects module's word on the chain (`EffectsGate`): the kinds it lets draw, read live;
-   *  absent, every kind draws. */
-  effectsGate?: EffectsGate
-  /** The path tracing module's word on the views (`SlotGate`): whether they are drawn by the
-   *  path tracer, read live; absent, the context's own `pathTracing` setting decides. */
-  pathTracingGate?: SlotGate
-  /** The volumes module's word on the heterogeneous volumes (`SlotGate`): whether they draw,
-   *  read live; absent, they do. */
-  volumesGate?: SlotGate
-  /** The decals module's word on the scene's decals (`SlotGate`): whether they draw, read live;
-   *  absent, they do. */
-  decalsGate?: SlotGate
-  /** The subsurface module's word on the images (`SlotGate`): whether they scatter the light
-   *  under the subsurface-profile surfaces, read live; absent, they do. */
-  subsurfaceGate?: SlotGate
-  /** The deformation module's word on the session (`SlotGate`): whether its models are drawn
-   *  deformed, read as it is prepared and as a source joins it, and followed when told
-   *  (`followDeformation`); absent, they are. */
-  deformationGate?: SlotGate
-  /** The sampled lights module's word on the images (`SlotGate`): whether they are lit by
-   *  the sampled lighting, read live; absent, the session's own `sampledLights` setting says. */
-  sampledLightsGate?: SlotGate
-  /** The water module's word on the images (`SlotGate`): whether they shade their single-layer
-   *  water, read live: off, none whatever the settings say; on or absent, the session's own
-   *  `singleLayerWater` setting says. */
-  waterGate?: SlotGate
-  /** The ambient occlusion module's word on the images (`SlotGate`): whether they may draw the
-   *  screen-space occlusion, read live: off, none whatever the settings say, its ray-traced method's
-   *  included; on or absent, the session's own `ambientOcclusion…` settings say. */
-  ambientOcclusionGate?: SlotGate
-  /** The hair module's word on the images (`SlotGate`): whether they may draw the hair strands,
-   *  read live: off, none whatever the settings say; on or absent, the session's own
-   *  `hairStrands` setting says. */
-  hairGate?: SlotGate
-  /** The fog module's word on the images (`SlotGate`): whether they may draw the volumetric fog's
-   *  volume and the local fog volumes, read live: off, none whatever the settings and the scene's
-   *  fog say, the height fog's analytic law drawn all the same; on or absent, they say. */
-  fogGate?: SlotGate
-  /** The translucency volume module's word on the images (`SlotGate`): whether they may make the
-   *  translucency lighting volume, read live: off, none whatever the settings say, the surfaces lit
-   *  from it reading black; on or absent, the session's own `translucencyVolume` setting says. */
-  translucencyVolumeGate?: SlotGate
-  /** The reflection captures module's word on the images (`SlotGate`): whether they may make the
-   *  scene's reflection captures, read live: off, none whatever the settings say, the lighting
-   *  reading none; on or absent, the session's own `reflectionCaptures` setting says. */
-  reflectionCapturesGate?: SlotGate
-  /** The planar reflections module's word on the images (`SlotGate`): whether they may draw the
-   *  scene's planar reflections, read live: off, no mirrored view drawn nor laid, the image a scene
-   *  holding none draws; on or absent, they are drawn. */
-  planarReflectionsGate?: SlotGate
-  /** The light profiles module's word on the images (`SlotGate`): whether their lamps wear the
-   *  profiles they name, read live: off, every lamp shines as one with none, no profile file asked
-   *  nor atlas made; on or absent, they wear them. */
-  lightProfilesGate?: SlotGate
-  /** The light functions module's word on the images (`SlotGate`): whether their lamps wear the
-   *  light functions they name, read live: off, every lamp shines as one that wears none, no atlas
-   *  drawn; on or absent, the view's own word and the settings say. */
-  lightFunctionsGate?: SlotGate
-  /** The rect light pictures module's word on the images (`SlotGate`): whether their rectangle
-   *  lights wear the pictures they name, read live: off, every rectangle shines as one that names
-   *  none, no atlas made nor drawn; on or absent, they wear the pictures the host registered. */
-  rectLightPicturesGate?: SlotGate
-  /** The automatic exposure module's word on the images (`SlotGate`): whether their exposure may be
-   *  measured, read live: off, an automatic exposure is held as the manual method holds it, nothing
-   *  measured; on or absent, the scene's exposure and the session's own `exposureMethod` say. */
-  autoExposureGate?: SlotGate
-  /** The displacement module's word on the images (`SlotGate`): whether their displaced surfaces
-   *  are tessellated, read live: off, they are drawn flat, nothing of the tessellation held nor
-   *  fetched; on or absent, the session's own `tessellation` setting and its scene say. */
-  displacementGate?: SlotGate
-  /** The virtual textures module's word on the images (`SlotGate`): whether they stream the tiles
-   *  their textures are read at, read live: off, no feedback, tile, warm-up ask nor pool growth,
-   *  every texture drawn from what its pages hold; on or absent, they stream. */
-  virtualTexturesGate?: SlotGate
-  /** The baked light module's word on the images (`SlotGate`): whether they read the light baked
-   *  into the cache, read live: off, the lightmap neither read nor made, every reader of it
-   *  answering black; on or absent, the session's own `volumetricLightmap` setting says. */
-  bakedLightGate?: SlotGate
-  /** The instruments module's word on the images (`SlotGate`): whether they may draw the debug
-   *  views over the composed image, read live: off, none whatever the diagnostic mode and the debug
-   *  settings say, their code never fetched; on or absent, they decide. */
-  instrumentsGate?: SlotGate
-  /** The sorted translucency module's word on the images (`SlotGate`): whether they may sort the
-   *  layers a pixel collects, read live: off, the layers blended in drawing order whatever the
-   *  settings say, the blend programs built without the stage that collects; on or absent, the
-   *  session's own `oitSortedPixels` setting says. */
-  sortedTranslucencyGate?: SlotGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
