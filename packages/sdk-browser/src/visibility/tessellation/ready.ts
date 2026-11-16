@@ -3,48 +3,109 @@
 // hold a frame after the session's first image: an image that may tessellate draws its displaced
 // surfaces flat until every program it binds of the tessellation landed, the set's landing drawing
 // the view again once. The shadow maps' chain is none of them: asked ahead by its own set, its
-// casters drawn flat while it compiles (`askTessellationShadows`).
+// casters drawn flat while it compiles (`askTessellationShadows`); nor is the velocity stage's
+// displaced program, which the stage swaps in on its own (`../../post/taa/velocityFrame.ts`).
+// A displaced class joins the set compiled: the scene's are asked with the first image, an object's
+// before it joins (`../../placement/append/classGate.ts`), a class a value written in place moves a
+// surface into before its rows carry it (`../../materials/table/materialHold.ts`); a set that landed
+// is not set back by a row of them streaming in.
 import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { compiledOrSwapped, firstImageShown } from '../../lighting/deferred/compileLedger.ts'
 import { ProgramSet } from '../../lighting/deferred/programSet.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { displacedVelocityProgram } from '../../post/taa/velocityFrame.ts'
 import {
   askTessellationShadows,
   tessellationPrograms,
 } from '../../modules/displacement/engine.ts'
 import { noteTessellating, tessellationDrawable } from './wanted.ts'
 
-/** What a runtime's word waits for: its programs, refilled at each entry, and their set, the one
- *  object the ledger follows to its landing; and whether the word was followed since the
+type Vis = WebgpuPagesRuntime['vis']
+
+/** What a runtime's word waits for: its programs, refilled where what they are made of moved, and
+ *  their set, the one object the ledger follows to its landing; what they were filled from — the
+ *  device, the kernels, the class set, the revision of the resident displaced classes and, before
+ *  the session's first image, the census and its revision —; whether they landed, so an entry where
+ *  none of it moved reads no program again; and whether the word was followed since the
  *  displacement's ask last took it (`takeFollowed`). */
-type Waited = { programs: PreparedPipeline<unknown>[]; set: ProgramSet; followed: boolean }
+type Waited = {
+  programs: PreparedPipeline<unknown>[]
+  set: ProgramSet
+  device: GPUDevice | undefined
+  kernels: readonly PreparedPipeline<unknown>[] | undefined
+  classes: Vis['shadeClasses']
+  revision: number
+  census: Vis['shadeCensus']
+  censusRevision: number
+  landed: boolean
+  followed: boolean
+}
 const waited = new WeakMap<WebgpuPagesRuntime, Waited>()
 
-/** Refills `into` with what the image binds of the tessellation on `device`: the kernels of the
- *  raster's instance (`tessellationPrograms`), the displaced pipelines of every class a resident
- *  displaced surface draws under, and the velocity stage's displaced program where it is drawn: one
- *  set, one landing. */
-function fillPrograms(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  into: PreparedPipeline<unknown>[],
-) {
-  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
-  // next write made one, at each image.
-  let n = 0
-  const kernels = tessellationPrograms(device, !!rt.setup.clipping, rt.vis.rasters)
-  if (kernels) for (let k = 0; k < kernels.length; k++) into[n++] = kernels[k]
-  const classes = rt.vis.shadeClasses
-  if (classes) {
-    const keys = presentClassKeys(rt.vis.displacedClasses)
-    for (let k = 0; k < keys.length; k++) into[n++] = classes.displaced(keys[k])
+function waitedOf(rt: WebgpuPagesRuntime) {
+  let held = waited.get(rt)
+  if (held) return held
+  const programs: PreparedPipeline<unknown>[] = []
+  held = {
+    programs,
+    set: new ProgramSet('Trillion3D tessellation', programs),
+    device: undefined,
+    kernels: undefined,
+    classes: undefined,
+    revision: -1,
+    census: undefined,
+    censusRevision: -1,
+    landed: false,
+    followed: false,
   }
-  const velocity = displacedVelocityProgram(rt, device)
-  if (velocity) into[n++] = velocity
+  waited.set(rt, held)
+  return held
+}
+
+/**
+ * Refills `held.programs` with what the image binds of the tessellation on `device`, where it moved
+ * since the last fill; whether it did. The kernels of the raster's instance (`tessellationPrograms`)
+ * and the displaced pipelines of every class a resident displaced surface draws under — and, while
+ * the session has shown no image, of every class a displaced surface of the scene draws under
+ * (`ShadeCensus.displaced`), as the first image waits for every class of the census
+ * (`layeredReady`): a row a move streams in later finds its own made. One set, one landing.
+ */
+function fillPrograms(rt: WebgpuPagesRuntime, device: GPUDevice, held: Waited) {
+  const kernels = tessellationPrograms(device, !!rt.setup.clipping, rt.vis.rasters),
+    classes = rt.vis.shadeClasses,
+    keys = presentClassKeys(rt.vis.displacedClasses),
+    revision = rt.vis.displacedClasses.revision,
+    census = firstImageShown(device) ? undefined : rt.vis.shadeCensus,
+    censusRevision = census ? census.revision : -1
+  if (
+    held.device === device &&
+    held.kernels === kernels &&
+    held.classes === classes &&
+    held.revision === revision &&
+    held.census === census &&
+    held.censusRevision === censusRevision
+  )
+    return false
+  held.device = device
+  held.kernels = kernels
+  held.classes = classes
+  held.revision = revision
+  held.census = census
+  held.censusRevision = censusRevision
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one.
+  const into = held.programs
+  let n = 0
+  if (kernels) for (let k = 0; k < kernels.length; k++) into[n++] = kernels[k]
+  if (classes) {
+    const scene = census?.displaced
+    if (scene) for (const key of scene) into[n++] = classes.displaced(key)
+    for (let k = 0; k < keys.length; k++)
+      if (!scene?.has(keys[k]!)) into[n++] = classes.displaced(keys[k]!)
+  }
   if (into.length !== n) into.length = n
+  return true
 }
 
 /**
@@ -52,21 +113,18 @@ function fillPrograms(
  * where the image may not tessellate (`tessellationDrawable`); else its programs (`fillPrograms`)
  * asked while the session has shown no image — the image waits for them, so it tessellates —, and
  * after it swapped in as one set (`compiledOrSwapped`): on once all landed, off meanwhile, no frame
- * held, the set's landing telling the frame gate once (`programLanded`). Called at each frame's
- * entry, after the class set the image shades with is chosen, before anything reads the word.
+ * held, the set's landing telling the frame gate once (`programLanded`). An entry where nothing the
+ * set is made of moved, once it landed, reads none of its programs. Called at each frame's entry,
+ * after the class set the image shades with is chosen, before anything reads the word.
  */
 export function followTessellationReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!tessellationDrawable(rt)) return noteTessellating(rt, false)
-  let held = waited.get(rt)
-  if (!held) {
-    const programs: PreparedPipeline<unknown>[] = []
-    held = { programs, set: new ProgramSet('Trillion3D tessellation', programs), followed: false }
-    waited.set(rt, held)
-  }
+  const held = waitedOf(rt)
   held.followed = true
-  fillPrograms(rt, device, held.programs)
-  const landed = compiledOrSwapped(device, held.set, rt.run.gate, CAUSE.programLanded)
-  noteTessellating(rt, landed || !firstImageShown(device))
+  if (fillPrograms(rt, device, held)) held.landed = false
+  if (!held.landed)
+    held.landed = compiledOrSwapped(device, held.set, rt.run.gate, CAUSE.programLanded)
+  noteTessellating(rt, held.landed || !firstImageShown(device))
   askTessellationShadows(rt, device)
 }
 
