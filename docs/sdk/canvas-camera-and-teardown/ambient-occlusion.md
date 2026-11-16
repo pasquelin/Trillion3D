@@ -72,6 +72,15 @@ pixel (a thin two-sided sheet and a silhouette keep the shading normal).
 
   A quiet view is redrawn until the history settles (231 images), then holds.
 
+How the pass resolves its edge cases:
+
+- Temporal-rejection sample set: the rotated 3x3.
+- A sample's radius is its hit distance.
+- The geometric normal reads depth at the clamped pixel and places it clamped.
+- Orthographic: the pixel radius is divided by the width (the silhouette test is five half-widths).
+- Horizon at half size: the spatial filter reads depth at the texel.
+- Spatial filter off: the last pass rescales the integral to one and applies power and intensity.
+
 ## Settings
 
 Lengths in metres.
@@ -133,7 +142,7 @@ radius scale:
 - `max` writes nothing: defaults (ceiling 100, climb 0.4, scale 1);
 - `cinematic`: as `max`, plus `ambientOcclusionHorizonAngles` 4.
 
-A value the page writes holds over the level. 
+A value the page writes holds over the level. Not offered: a falloff ratio, an upsample switch, a deprecated distance, a depth-bounds test, framebuffer compression.
 
 Frame metrics publish `ambientOcclusion: { method, drawn, bytes, why }`: method run, whether
 drawn, texture bytes, and the reason when the memory budget kept the view from being made. The
