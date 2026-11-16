@@ -9,7 +9,7 @@ import {
   volumeShadowsOn,
 } from '../../modules/volumes/engine.ts'
 import { bendResourcesOf } from '../../lighting/contactShadow/bendTarget.ts'
-import { lightProfileResources } from '../../lighting/lightProfile/frame.ts'
+import { lightProfileResources } from '../../modules/lightProfiles/frame.ts'
 import {
   ambientCubemapOn,
   ambientCubemapResources,
@@ -430,7 +430,7 @@ function litPassResources(rt: WebgpuPagesRuntime, lit: boolean) {
   contractResources.lightFunction = lit
     ? lightFunctionResources(rt, 'lightFunctionDeferred')
     : undefined
-  // The light profiles' atlas, where the scene names any (`../../lighting/lightProfile/frame.ts`).
+  // The light profiles' atlas, where the scene names any (`../../modules/lightProfiles/frame.ts`).
   contractResources.lightProfile = lit ? lightProfileResources(rt) : undefined
   // The screen-space contact shadows' array of the image (`../../lighting/contactShadow/bendTarget.ts`), none where it marched none.
   contractResources.contactBend = lit ? bendResourcesOf(rt) : undefined
