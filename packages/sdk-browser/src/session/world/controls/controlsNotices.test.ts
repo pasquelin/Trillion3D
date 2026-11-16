@@ -11,7 +11,7 @@ import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { handWorld, told } from './controlsHand.fixture.ts'
 import { worldControlsHandle } from './controlsHandle.ts'
 import { armOf } from './possession.ts'
-import type { Pawn } from '../../../modules/pawn/pawn.ts'
+import type { Pawn } from '../../../modules/pawn/engine.ts'
 
 test('inside `onUnpossessed` the pawn let go is still in hand; inside `onPossessed` the one taken is', () => {
   const { controls, frame } = handWorld()
