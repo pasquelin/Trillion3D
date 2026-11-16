@@ -4,6 +4,21 @@
 // compaction; and the translucency's composition and holdout, the programs that read its lighting volume, the
 // volume's own passes and its global illumination's.
 import { OBJECT_SHADOW_DEPTH_FOLD_WGSL } from '../../blend/objectShadow/objectShadowDepthFold.ts'
+import { cardDescentWgsl } from '../../lighting/surfaceCache/capture/cardDescentWgsl.ts'
+import {
+  cardClearSurfacesSource,
+  cardExportSource,
+  cardRasterSource,
+  cardRowsSource,
+} from '../../lighting/surfaceCache/capture/cardRasterWgsl.ts'
+import { LINES_FINISH_WGSL } from '../../lighting/surfaceCache/sceneDebug/gpuLines.ts'
+import { TARGET_BLIT_WGSL } from '../../lighting/surfaceCache/sceneDebug/hardware/target.ts'
+import { probePlacementWgsl } from '../../lighting/surfaceCache/sceneDebug/probePlacement.ts'
+import { tileQuadsWgsl } from '../../lighting/surfaceCache/sceneDebug/tileQuads.ts'
+import {
+  probeTraceLinesWgsl,
+  probeTraceSetupWgsl,
+} from '../../lighting/surfaceCache/sceneDebug/traceLines.ts'
 import { blendShader } from '../../blend/shader.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 import { FILTER_PROGRAM } from '../../lighting/translucency/filterWgsl.ts'
@@ -194,4 +209,19 @@ export const SURFACE_CACHE_SHADERS: Record<string, string> = {
   TRANSLUCENCY_GI_FILTER_PACKED: filterGiProgram('rg11b10ufloat'),
   TRANSLUCENCY_GI_INTEGRATE: integrateGiProgram('rgba16float', 'rgba16float'),
   TRANSLUCENCY_GI_INTEGRATE_PACKED: integrateGiProgram('rg11b10ufloat', 'rgba16float'),
+  // The capture's descent, raster (without and with the device's subgroups), rows, export and
+  // clears (`../../lighting/surfaceCache/capture/cardPipes.ts`).
+  CARD_DESCENT: cardDescentWgsl(),
+  CARD_RASTER: cardRasterSource(),
+  CARD_RASTER_SUBGROUPS: cardRasterSource(true),
+  CARD_ROWS: cardRowsSource(),
+  CARD_EXPORT: cardExportSource(),
+  CARD_CLEAR_SURFACES: cardClearSurfacesSource(),
+  // The scene views' kernels and draws (`../../lighting/surfaceCache/sceneDebug/`).
+  SCENE_DEBUG_LINES_FINISH: LINES_FINISH_WGSL,
+  SCENE_DEBUG_HARDWARE_BLIT: TARGET_BLIT_WGSL,
+  SCENE_DEBUG_PROBE_PLACEMENT: probePlacementWgsl,
+  SCENE_DEBUG_TILE_QUADS: tileQuadsWgsl,
+  SCENE_DEBUG_PROBE_TRACE_SETUP: probeTraceSetupWgsl,
+  SCENE_DEBUG_PROBE_TRACE_LINES: probeTraceLinesWgsl,
 }

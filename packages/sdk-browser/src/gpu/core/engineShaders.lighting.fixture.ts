@@ -82,6 +82,7 @@ import { lightShapeShader } from '../../lighting/lightShape/lightShapeWgsl.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { TILE_CLASS_NAMES, TILE_CLASSES } from '../../lighting/deferred/tileClass.ts'
 import { BEND_WGSL } from '../../lighting/contactShadow/bendWgsl.ts'
+import { SAMPLES_WGSL } from '../../diagnostic/inspection/reflections.ts'
 
 /** A light function slot drawn from a graph: a panned, tinted texture (the atlas bound, the time
  *  read), or the sine of the time on a colour (nothing bound). */
@@ -288,4 +289,5 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   VLM_VISUALIZE_WGSL,
   // The contact shadows' wavefront kernel (`../../lighting/contactShadow/bendPass.ts`).
   BEND_WGSL,
+  REFLECTION_INSPECTION_SAMPLES: SAMPLES_WGSL,
 }

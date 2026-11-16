@@ -2,6 +2,12 @@
 // composition, the sky light's faces, copies and filters, the backdrop, the atmosphere's tables, haze and
 // sky in each shape the quality settings make of them, and the light shafts.
 import { CLOUD_SHADOW_DEBUG_WGSL } from '../../modules/sky/clouds/shadowDebugWgsl.ts'
+import {
+  CLOUD_SHADOW_FILTER_PROGRAM,
+  CLOUD_SHADOW_TEMPORAL_PROGRAM,
+  CLOUD_SHADOW_TRACE_PROGRAM,
+} from '../../modules/sky/clouds/shadowWgsl.ts'
+import { SKY_OCCLUSION_FILTER_PROGRAM } from '../../modules/sky/clouds/skyOcclusionWgsl.ts'
 import { emptySpaceProgram } from '../../modules/sky/clouds/emptySpaceWgsl.ts'
 import { LIGHTNING_CODE } from '../../modules/sky/clouds/lightningWgsl.ts'
 import { cloudHazeProgram } from '../../modules/sky/clouds/traceHazeProgram.ts'
@@ -203,4 +209,9 @@ export const SKY_SHADERS: Record<string, string> = {
   lightShaftTemporalProgram,
   // The clouds' shadow and sky occlusion maps drawn over the image.
   CLOUD_SHADOW_DEBUG_WGSL,
+  // The clouds' shadow map — its march, its filter, its blend over time — and the sky occlusion's filter.
+  CLOUD_SHADOW_TRACE_CODE: CLOUD_SHADOW_TRACE_PROGRAM.code,
+  CLOUD_SHADOW_FILTER_PROGRAM,
+  CLOUD_SHADOW_TEMPORAL_PROGRAM,
+  SKY_OCCLUSION_FILTER_PROGRAM,
 }

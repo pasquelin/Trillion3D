@@ -27,7 +27,7 @@ const SAMPLE_FLOATS = 8
  * — its hit's distance and valid bit (`freshPack`) —, and the ray's direction
  * (the ray texture's second and third layers, `REFLECTION_RAY_DIRECTION` and `REFLECTION_RAY_CONE`; `../../lighting/reflections/texelWgsl.ts` lays the words out).
  */
-const SAMPLES_WGSL = wgslProgram(
+export const SAMPLES_WGSL = wgslProgram(
   `@group(0) @binding(0) var history:texture_2d<u32>;
 @group(0) @binding(1) var fresh:texture_2d<u32>;
 @group(0) @binding(2) var rays:texture_2d_array<u32>;

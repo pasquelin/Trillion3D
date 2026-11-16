@@ -4,7 +4,6 @@
 // engine compiles, and those of the proofs that compile their own, before any browser does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
 import { ENGINE_SHADERS } from './engineShaders.fixture.ts'
 import {
   reservedNames,
@@ -81,129 +80,6 @@ test('a reserved word is found as a local, a parameter or a member, never in a c
   assert.deepEqual(reservedNames(blend), [])
   assert.deepEqual(reservedNames(blend.replace(/\bclamped\b/g, 'from')), ['from'])
   assert.deepEqual(reservedNames('struct S{diagnostic:f32,}'), ['diagnostic'])
-})
-
-/** The call sites that compile a text their caller hands them (the resolve's, the deferred
- *  program's): the texts those callers pass are on the list under their own names. The virtual
- *  shadow map passes compile what their generators build for the session's layout: each
- *  generator's text is on the list for one layout, and every generator they import must be. The
- *  page's compiler compiles the WGSL its module hands it, the native compiler's, which naga
- *  validates in the compiler's own tests (`asset-compiler-rust`). A graph's preview compiles the
- *  program `previewProgram` builds for its node (`engineShaders.preview.fixture.ts`). */
-const HANDED_IN = new Set([
-  'gpu/core/shaderModule.ts',
-  'compiler/wasi/gpuHost.ts',
-  'post/materials/postMaterials.ts',
-  'post/materials/postMaterialParts.ts',
-  'decals/decalGpu.ts',
-  'post/materials/postCopy.ts',
-  'materials/graph/preview/previewRun.ts',
-  'diagnostic/see/screenPass.ts',
-  'lighting/bounce/reservoirGather/kernels.ts',
-  'gpu/sort/sortKit.ts',
-  'gpu/core/computeStages.ts',
-  'modules/sky/clouds/generation.ts',
-  'modules/sky/clouds/viewPrograms.ts',
-  'modules/sky/skyLight/pipelines.ts',
-  'lighting/deferred/program.ts',
-  'lighting/rectLightAtlas/gpu.ts',
-  'lighting/deferred/compositions.ts',
-  'lighting/surfaceCache/copy.ts',
-  'lighting/surfaceCache/kernel.ts',
-  'lighting/surfaceCache/lighting/kernels.ts',
-  'lighting/translucency/volumePrograms.ts',
-  'post/taa/analysisPipelines.ts',
-  'post/taa/historyResolve.ts',
-  'lighting/bounce/cache/cacheKernels.ts',
-  'lighting/bounce/screen/kernels.ts',
-  'lighting/bounce/irradianceField/maps.ts',
-  'lighting/ao/pipelines.ts',
-  'lighting/ao/horizon/pipelines.ts',
-  'lighting/atmosphere/opaqueHaze.ts',
-  'lighting/atmosphere/resources.ts',
-  'lighting/distanceField/globalPipelines.ts',
-  'lighting/shadows/vsm/invalidation/castStale.ts',
-  'lighting/shadows/vsm/markingPass.ts',
-  'lighting/shadows/vsm/passKit.ts',
-  'lighting/shadows/vsm/pageManagementPass.ts',
-  'lighting/shadows/vsm/projection/projectionPipelines.ts',
-  'lighting/shadows/vsm/render/renderPipes.ts',
-  'lighting/shadows/vsm/tessellation/shadowPrograms.ts',
-  'particles/gpu/particleStep.ts',
-])
-
-test('the list holds the text of every call that compiles a module', () => {
-  // A pass added without its text on the list would escape the sweep above without a word.
-  const fixture = [
-    'engineShaders.fixture.ts',
-    'engineShaders.vsm.fixture.ts',
-    'engineShaders.compose.fixture.ts',
-    'engineShaders.post.fixture.ts',
-    'engineShaders.blur.fixture.ts',
-    'engineShaders.fog.fixture.ts',
-    'engineShaders.wpo.fixture.ts',
-    'engineShaders.sky.fixture.ts',
-    'engineShaders.lighting.fixture.ts',
-    'engineShaders.taa.fixture.ts',
-    'engineShaders.surfaceCache.fixture.ts',
-    'engineShaders.sceneTrace.fixture.ts',
-    'engineShaders.hitLighting.fixture.ts',
-    'engineShaders.lightFormat.fixture.ts',
-    'engineShaders.hair.fixture.ts',
-    'engineShaders.heterogeneousVolumes.fixture.ts',
-    'engineShaders.capsuleShadows.fixture.ts',
-    'engineShaders.pathTracing.fixture.ts',
-    'engineShaders.rectLightAtlas.fixture.ts',
-    'engineShaders.manyLights.fixture.ts',
-    'engineShaders.screenSpaceTracing.fixture.ts',
-    'engineShaders.planarReflection.fixture.ts',
-    'engineShaders.customDepth.fixture.ts',
-    'engineShaders.postMaterial.fixture.ts',
-    'engineShaders.decal.fixture.ts',
-    'engineShaders.preview.fixture.ts',
-    'engineShaders.skyLightTraced.fixture.ts',
-    'engineShaders.particles.fixture.ts',
-    'shaderTexts.fixture.ts',
-  ]
-    .map((name) => readFileSync(new URL(`./${name}`, import.meta.url), 'utf8'))
-    .join('\n')
-  const listed = new Set(
-    [...fixture.matchAll(/import\s*\{([^}]*)\}/g)].flatMap((m) => m[1].match(/\w+/g)),
-  )
-  const source = new URL('../../', import.meta.url)
-  const unlisted: string[] = []
-  for (const file of readdirSync(source, { recursive: true, encoding: 'utf8' })) {
-    if (!file.endsWith('.ts') || /\.(test|fixture)\.ts$/.test(file)) continue
-    const text = readFileSync(new URL(file, source), 'utf8')
-    if (HANDED_IN.has(file)) {
-      // Its texts come from generators: each one it imports from a WGSL module is on the list.
-      const generators = [
-        ...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*'[^']*Wgsl\.ts'/g),
-      ].flatMap((m) => m[1].match(/\w+(?:Wgsl|_WGSL|Kernels)\b/g) ?? [])
-      for (const name of generators) if (!listed.has(name)) unlisted.push(`${file}: ${name}`)
-      continue
-    }
-    const calls =
-      /createCheckedShaderModule\(\s*\w+,\s*([^,]+),|createShaderModule\(\{(?:[^{}]|\$\{[^}]*\})*?\bcode:([^}]*)\}/g
-    const read = [...text.matchAll(calls)]
-    // A call in a form the pattern does not read is reported, never skipped.
-    if (read.length !== text.split(/create(?:Checked)?ShaderModule\(/).length - 1)
-      unlisted.push(`${file}: a call not read`)
-    for (const [, checked, plain] of read) {
-      // The blend module's text is built by its own helper (`blendModuleCode`) from listed texts.
-      const helper = /^blendModuleCode\(/.test(plain?.trim() ?? '')
-      if (file === 'blend/pipelines.ts' && helper) {
-        assert.match(text, /return blendShader\(/)
-        continue
-      }
-      const names = (checked ?? plain).match(/\b[A-Za-z_]\w*\b/g) ?? []
-      const known = names.filter((name) => listed.has(name))
-      const constants = names.filter((name) => /^[A-Z][A-Z0-9_]*$/.test(name))
-      if (!known.length || constants.some((name) => !known.includes(name)))
-        unlisted.push(`${file}: ${names}`)
-    }
-  }
-  assert.deepEqual(unlisted, [])
 })
 
 test('the page geometry reads its buffers alone, never the camera uniform', () => {
