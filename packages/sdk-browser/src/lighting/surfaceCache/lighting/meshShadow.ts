@@ -89,12 +89,13 @@ export const createMeshShadowState = (): MeshShadowState => ({
   group: meshListsGroup(),
 })
 
-/** Gives the memory of the lists back: the state holds none after, nor groups over it. */
-export function releaseMeshShadow(state: MeshShadowState) {
-  state.dfsh.view?.dispose()
+/** Gives the memory of the lists back: the state holds none after, nor groups over it. Retired with
+ *  the image that may still name them; `replaced`: the device was replaced, they go at once. */
+export function releaseMeshShadow(state: MeshShadowState, replaced = false) {
+  state.dfsh.view?.dispose(replaced)
   state.dfsh.view = undefined
   releaseDfshGroups(state.dfsh.groups)
-  state.store?.dispose()
+  state.store?.dispose(replaced)
   state.store = undefined
   releaseListsGroup(state.group)
 }
