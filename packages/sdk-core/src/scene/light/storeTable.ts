@@ -84,7 +84,7 @@ export interface LightTable extends LightLanes {
    *  atlas's sync (`modules/lightProfiles/profileSync.ts`) waits on, so that it scans the lights only then. */
   profileEpoch: number
   /** Rises when a rect that names a source texture is added or removed, or a rect's texture changes: what the rectangle atlas's
-   *  sync (`lighting/rectLightAtlas/frame.ts`) waits on. */
+   *  sync (`modules/rectLightPictures/frame.ts`) waits on. */
   rectAtlasEpoch: number
 }
 

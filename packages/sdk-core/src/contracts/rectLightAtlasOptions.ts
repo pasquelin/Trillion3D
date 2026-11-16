@@ -7,7 +7,7 @@ import {
 } from './settingRules.ts'
 
 /**
- * The run-time settings of the rectangle lights' source-texture atlas (`packages/sdk-browser/src/lighting/rectLightAtlas/`):
+ * The run-time settings of the rectangle lights' source-texture atlas (`packages/sdk-browser/src/modules/rectLightPictures/`):
  * the textures the rectangle lights name (`SceneLight.sourceTexture`) are kept in one square atlas, a slot each, with a chain of
  * mip levels the lighting reads by the solid angle the light covers. Run-time settings, as `./settingRules.ts` says: no compiler
  * job names them, so no manifest carries them; each is read again at each image, and each default is the reference's.

@@ -57,7 +57,7 @@ import {
   lightFunctionRevision,
 } from '../../modules/lightFunctions/engine.ts'
 import { encodeLightProfiles } from '../../modules/lightProfiles/engine.ts'
-import { encodeRectLightAtlas } from '../../lighting/rectLightAtlas/frame.ts'
+import { encodeRectLightAtlas } from '../../modules/rectLightPictures/frame.ts'
 import { encodeDistanceFields } from '../../lighting/distanceField/frame.ts'
 import {
   demandSurfaceCache,

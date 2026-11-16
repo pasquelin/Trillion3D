@@ -4,7 +4,7 @@ import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { levelView } from '../../gpu/core/textureViews.ts'
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { chainReady, preparedComputePipeline, preparedPipeline } from '../deferred/fullscreen.ts'
+import { chainReady, preparedComputePipeline, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import {
   RECT_ATLAS_ADD_PASS,
   RECT_ATLAS_CLEAR_PASS,

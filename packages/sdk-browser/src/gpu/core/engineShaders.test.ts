@@ -101,7 +101,7 @@ const HANDED_IN = new Set([
   'modules/sky/clouds/viewPrograms.ts',
   'modules/sky/skyLight/pipelines.ts',
   'lighting/deferred/program.ts',
-  'lighting/rectLightAtlas/gpu.ts',
+  'modules/rectLightPictures/gpu.ts',
   'lighting/deferred/compositions.ts',
   'lighting/surfaceCache/copy.ts',
   'lighting/surfaceCache/kernel.ts',
