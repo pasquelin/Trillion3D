@@ -93,7 +93,8 @@ export function encodeVolumetricLightmapVisualize(
     !gpu.surfaces ||
     !gpu.depthView
   )
-    return disposeVolumetricLightmapVisualize(rt)
+    // Mid-encode: an image still open may name the viewer's block, retired with it.
+    return disposeVolumetricLightmapVisualize(rt, device)
   const { viewer, lightmap: lightmapLayout, pipeline, indexBuffer, indexCount } = spheres(device)
   if (!chainReady(pipeline)) return
   const { data } = lightmap
