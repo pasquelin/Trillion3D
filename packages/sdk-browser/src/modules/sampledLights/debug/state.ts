@@ -10,9 +10,14 @@ import { DEBUG_PIXEL_BLOCK } from '../spatialDebugWgsl.ts'
 
 const samplesOf = new WeakMap<WebgpuPagesRuntime, { frame: number; samples: SampledSamples }>()
 
-/** Notes the samples the image `frame` of `rt` was lit with. */
-export const rememberSampled = (rt: WebgpuPagesRuntime, frame: number, samples: SampledSamples) =>
-  samplesOf.set(rt, { frame, samples })
+/** Notes the samples the image `frame` of `rt` was lit with: written into its record, made at its
+ *  first image. */
+export function rememberSampled(rt: WebgpuPagesRuntime, frame: number, samples: SampledSamples) {
+  const held = samplesOf.get(rt)
+  if (!held) return void samplesOf.set(rt, { frame, samples })
+  held.frame = frame
+  held.samples = samples
+}
 
 /** The samples the image `frame` of `rt` was lit with, none if it was lit with none. */
 export const sampledOfFrame = (rt: WebgpuPagesRuntime, frame: number) => {
