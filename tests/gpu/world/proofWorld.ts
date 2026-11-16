@@ -26,7 +26,7 @@ export const SDK_URL = pathToFileURL(
  *  held: that frame's metrics, or `null` when it never is. A held frame waits for the pages its
  *  cut lacks (`cutPending`): no page wait of the host's is needed between two frames — and none is
  *  made: `flush` draws barrier images (`settlePose`) that are drawn for the pending work, which
- *  keep the reflections' two consecutive lit images (`RadianceSettle`) from ever being verified. */
+ *  keep the reflections' two consecutive lit images from ever being verified. */
 export async function settle(world: MeasuredWorld, pose?: CameraPose) {
   return settleBy(world.gpuDevice, () => world.render(pose))
 }
