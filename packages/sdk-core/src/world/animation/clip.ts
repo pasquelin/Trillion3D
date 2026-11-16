@@ -36,11 +36,11 @@ export interface ClipEvent extends ClipMoment {
   readonly duration?: number
 }
 
-/** A window of a clip (a notify state): an event that lasts, its `duration` above 0
+/** A window of a clip: an event that lasts, its `duration` above 0
  *  (`isWindow`). */
 export type ClipWindow = ClipEvent & { readonly duration: number }
 
-/** Whether `event` is a window (a notify state): it lasts, its `duration` above 0. The one reading
+/** Whether `event` is a window: it lasts, its `duration` above 0. The one reading
  *  of an event's shape, beside it: the walk's (`actionEvents.ts`) and the glTF export's. */
 export const isWindow = (event: ClipEvent): event is ClipWindow => (event.duration ?? 0) > 0
 
