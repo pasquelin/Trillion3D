@@ -8,6 +8,9 @@ import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceF
 export interface FieldBuildRecord {
   /** The field's number, NaN where the build gave none. */
   mesh: number
+  /** The page's time it was asked (`performance.now`, ms): read beside the page's first image, it tells what held its ask — the scene of
+   *  fields asks its builds once every pass of the global field is compiled (`../scene.ts` `update`). */
+  askedAtMs: number
   /** Its triangles, and the voxels its plan names. */
   triangles: number
   voxels: number
@@ -47,7 +50,8 @@ export interface BuildClock {
 export function newBuildClock(): BuildClock {
   const now = performance.now()
   const record: FieldBuildRecord = {
-    ...{ mesh: NaN, triangles: NaN, voxels: NaN, queued: NaN, planMs: NaN, planTaskMs: NaN },
+    ...{ mesh: NaN, askedAtMs: now, triangles: NaN, voxels: NaN, queued: NaN },
+    ...{ planMs: NaN, planTaskMs: NaN },
     ...{ lineMs: NaN, programMs: NaN, firstChunkMs: NaN, chunksMs: NaN, chunks: 0 },
     ...{ smallest: NaN, largest: NaN, finishMs: NaN, finishTaskMs: NaN, cpu: false, totalMs: NaN },
   }

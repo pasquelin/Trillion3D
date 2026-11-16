@@ -48,8 +48,8 @@ function wholeIn(
 }
 
 // Mutants, each red: `fields.timed?.(build.clock.record)` dropped from `close`; `record.chunks++` dropped from `countedKernel`;
-// `clock.record.queued = fields.tasks.waiting?.() ?? NaN` dropped from `planOf`.
-test('a build’s record tells the workers’ queue when it planned, its plan, its chunks and its assembly', async () => {
+// `clock.record.queued = fields.tasks.waiting?.() ?? NaN` dropped from `planOf`; `askedAtMs: now` as `askedAtMs: NaN` in `newBuildClock`.
+test('a build’s record tells when it was asked, the workers’ queue when it planned, its plan, its chunks and its assembly', async () => {
   const records: FieldBuildRecord[] = []
   const tasks = { ...tasksIn(), waiting: () => 3 }
   const fields = createRuntimeFields(
@@ -59,10 +59,13 @@ test('a build’s record tells the workers’ queue when it planned, its plan, i
     uncounted,
     (record) => records.push(record),
   )
+  const before = performance.now()
   fields.fieldOf(root(treeOf(1)))
+  const after = performance.now()
   await settle()
   assert.equal(records.length, 1)
   const [record] = records
+  assert.ok(record.askedAtMs >= before && record.askedAtMs <= after, 'the page’s time it was asked')
   assert.equal(record.queued, 3)
   assert.equal(record.triangles, 4)
   assert.equal(record.chunks, 1, 'the kernel lands its voxels in one run')
