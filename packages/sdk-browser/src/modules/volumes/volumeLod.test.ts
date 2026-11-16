@@ -5,6 +5,7 @@ import { calcLod, lodFactor, NO_LOD, worldBoundsOf } from './volumeLod.ts'
 import { HV_BAKE_WGSL } from './preshadingBakeWgsl.ts'
 import { HV_PRESHADING_MIPS_WGSL, mipDispatchOf } from './preshadingMips.ts'
 import { dropHeld, type State } from './liveShadingState.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { lightingCacheResolution, volumeResolutionOf } from './liveShadingGpu.ts'
 
 const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
@@ -64,15 +65,19 @@ test('an explicit cache factor is held to 1/8 as the default one is', () => {
   assert.deepEqual(lightingCacheResolution([64, 64, 64], 0.01, 2), [512, 512, 512])
 })
 
-test('dropHeld lets go of the resources a predicate names', () => {
+test('dropHeld lets go of the resources a predicate names, retired with the image that may still name them', () => {
   const destroyed: string[] = []
   const entry = (key: string) => [key, { destroy: () => destroyed.push(key) }] as const
+  const device = {} as GPUDevice
   const held = {
+    device,
     buffers: new Map([entry('grid a'), entry('keep')]),
     steps: new Map([entry('beer 0 0')]),
     caches: new Map([entry('grid shadow debug x')]),
   } as unknown as State
   dropHeld(held, (key) => key.startsWith('grid ') || key.startsWith('beer'))
+  assert.deepEqual(destroyed, [], 'retired, not destroyed under the image')
+  destroyRetired(device)
   assert.deepEqual(destroyed.sort(), ['beer 0 0', 'grid a', 'grid shadow debug x'])
   assert.deepEqual([...held.buffers.keys()], ['keep'])
 })

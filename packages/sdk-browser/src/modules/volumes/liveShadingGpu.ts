@@ -3,6 +3,7 @@ import {
   type HeterogeneousVolumeField,
 } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
 import type { ResolvedHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { packVolume } from './liveShadingPack.ts'
 import { HV_ALL_LIGHTS } from './liveShadingPack.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -83,7 +84,8 @@ export function heldLightingCache(
   if (!texture) {
     for (const [other, old] of caches)
       if (other.startsWith(prefix)) {
-        old.destroy()
+        // The image being encoded may still name it.
+        retire(device, old)
         caches.delete(other)
       }
     caches.set(key, (texture = createLightingCache(device, size, label, mips)))
