@@ -213,13 +213,13 @@ function refreshProfileTable(
   const { samplingChannel } = reading.settings
   if (
     state.table &&
-    state.table.revision === reading.profilesRevision &&
+    state.table.revision === reading.registeredRevision &&
     state.table.samplingChannel === samplingChannel
   )
     return state.table
   state.table?.destroy()
-  const { profiles, profilesRevision } = reading
-  const table = createProfileTable(device, profiles, profilesRevision, samplingChannel)
+  const { profiles, registeredRevision } = reading
+  const table = createProfileTable(device, profiles, registeredRevision, samplingChannel)
   state.table = table
   state.bytes = (state.view?.bytes ?? 0) + table.bytes
   return table
