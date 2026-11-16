@@ -2,6 +2,8 @@ import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
+import { boundGroups } from '../../../gpu/bind/boundGroups.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import { RENDER_CURVE_COMPOSE_WGSL } from './rasterWgsl.ts'
 
@@ -29,27 +31,38 @@ const pipeline = oncePerDevice((device) => {
   })
 })
 
-/** Lays the image the curve raster drew (`RenderCurve.output`) on the lit image `target`. Nothing while the pipeline compiles. */
-export function encodeRenderCurveCompose(
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  curves: GPUTextureView,
-  target: GPUTextureView,
-) {
-  const draw = pipeline(device).get()
-  if (!draw) return
-  const pass = encoder.beginRenderPass({
-    label: LABEL,
-    colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
-  })
-  pass.setPipeline(draw)
-  pass.setBindGroup(
-    0,
+/** The lit image the pass lays the curves on, written in place by each image. */
+const composeTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
+const COMPOSE: GPURenderPassDescriptor = frameRecord({
+  label: LABEL,
+  colorAttachments: [composeTarget],
+})
+
+/** The bind group of the compose over the image the curve raster drew, kept while that image
+ *  stays (`boundGroups`): held by the view's curve raster (`createRenderCurve`). */
+export const composeBinds = () =>
+  boundGroups<GPUTextureView, undefined, undefined>(1, (device, draw, curves) =>
     device.createBindGroup({
       layout: draw.getBindGroupLayout(0),
       entries: sequentialEntries([curves]),
     }),
   )
+
+/** Lays the image the curve raster drew (`curves`, its `output`) on the lit image `target`, bound
+ *  through `binds` (`composeBinds`). Nothing while the pipeline compiles. */
+export function encodeRenderCurveCompose(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  binds: ReturnType<typeof composeBinds>,
+  curves: GPUTextureView,
+  target: GPUTextureView,
+) {
+  const draw = pipeline(device).get()
+  if (!draw) return
+  composeTarget.view = target
+  const pass = encoder.beginRenderPass(COMPOSE)
+  pass.setPipeline(draw)
+  pass.setBindGroup(0, binds(device, draw, curves, undefined, undefined))
   pass.draw(3)
   pass.end()
 }

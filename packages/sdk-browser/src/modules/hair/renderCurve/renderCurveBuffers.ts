@@ -14,21 +14,6 @@ import {
 export const renderCurveMaxVisibleClusters = (instanceCount: number, capBytes: number) =>
   clampLowWins(RENDER_CURVE_CLUSTERS_PER_INSTANCE * instanceCount, 1, Math.floor(capBytes / 8))
 
-/** What decides the buffers' sizes: they are made again when it changes. */
-export const renderCurveBuffersKey = (
-  common: RenderCurveCommon,
-  instanceCount: number,
-  maxVisible: number,
-) =>
-  [
-    common.resolution.join('x'),
-    common.numBinners,
-    common.maxTileAllocCount,
-    common.maxSegmentDataCount,
-    instanceCount,
-    maxVisible,
-  ].join(' ')
-
 /**
  * THE BUFFERS THE CURVE RASTER'S PASSES FILL, for an image of `common`'s size: the counters, the visible instances and the arguments
  * of the dispatch over them, the visible clusters, the binners' counts per tile and layer, the tile data and the binned segments, the

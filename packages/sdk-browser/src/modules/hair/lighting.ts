@@ -46,7 +46,6 @@ import type { HairFrameInputs } from './inputs.ts'
 import type { HairViewGpu } from './viewGpu.ts'
 import { HAIR_COMPOSE_IMAGE_WORDS } from './compositionWgsl.ts'
 import { encodeHairForwardColor } from './forward/forwardVisibility.ts'
-import { encodeRenderCurveCompose } from './renderCurve/composePass.ts'
 import { encodeHairGbufferOverride } from './gbufferOverridePass.ts'
 import { hairGbufferWriteMode } from './gbufferOverrideWgsl.ts'
 import {
@@ -567,8 +566,7 @@ export function encodeHairLighting(
   cam: EngineCamera,
 ) {
   // The curve raster's image goes on the lit surfaces whatever the strands do.
-  const curves = rt.gpu.hair?.renderCurve.output
-  if (curves && rt.gpu.hdrView) encodeRenderCurveCompose(device, encoder, curves, rt.gpu.hdrView)
+  if (rt.gpu.hdrView) rt.gpu.hair?.renderCurve.compose(encoder, rt.gpu.hdrView)
   const ready = hairLightingReady(rt, device)
   if (!ready) return
   const { view, program, sky, nodes, sampled } = ready
