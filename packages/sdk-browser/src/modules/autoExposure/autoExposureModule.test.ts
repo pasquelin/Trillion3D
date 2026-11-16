@@ -22,6 +22,7 @@ import {
   servedFamily,
   turn,
 } from '../../frame/slots/passSlot.fixture.ts'
+import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { EXPOSURE_AT } from '../../post/exposure/frame.ts'
 import { EXPOSURE_BYTES, METER_LABEL } from '../../post/exposure/meterLayout.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
@@ -166,9 +167,12 @@ test('the preparation of a world whose exposure is measured waits for the code, 
   const { preparing } = await preparationWaiting(session, 'autoExposure code')
   world.served.open()
   await preparing
-  await draw(session.backend, 1)
+  // The first image alone, read as it is encoded: a flush after it may draw the view again as it
+  // settles (`settlePose`), each of those images measured too.
+  session.backend.render(cameraAt(0, 5))
   assert.equal(measures(session), 1, 'the first image measured')
   assert.equal(preExposureOf(session.rt).held, undefined, 'its exposure the measure’s')
+  await session.backend.flush()
 })
 
 test('on: measured; off: all its views hold given back, none measured, the exposure held; on again: measured', async (t) => {
@@ -219,11 +223,14 @@ test('the module on, the manual method set: nothing asked nor measured; the sett
   Object.assign(session.rt.context, { exposureMethod: 'histogram' })
   settingsWritten(session.rt.context)
   // Images a turn apart, so the code the setting now asks lands and its programs compile: each
-  // one drawn, at the exposure the CPU knows until the measure is ready.
+  // one drawn as it is rendered, at the exposure the CPU knows until the measure is ready — the
+  // flush after it may draw the view again as the code and its programs land, which no frame
+  // waited for.
   for (let image = 0; image < 50 && measures(session) === 0; image++) {
     const drawn = session.drawnImages()
-    await draw(session.backend, 1)
+    session.backend.render(cameraAt(image * 0.02, 5))
     assert.equal(session.drawnImages(), drawn + 1, 'no frame held for the code nor its programs')
+    await session.backend.flush()
     await turn()
   }
   assert.ok(measures(session) > 0, 'the setting back: its code asked, the image measured')
