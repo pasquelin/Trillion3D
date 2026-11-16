@@ -65,16 +65,18 @@ export const DIGIT_GLYPH_BITS: readonly number[] = Array.from({ length: 10 }, (_
   glyphBits(String(digit)),
 )
 
-/** The segments of each character drawn so far, made once a character (`runsOf`). */
-const RUNS = new Map<string, readonly number[]>()
+/** The segments of each character drawn so far by its code point, made once a character
+ *  (`runsOf`). */
+const RUNS = new Map<number, readonly number[]>()
 
-/** The segments of the glyph of `char` as runs of lit cells, three numbers each: the row, and the
- *  first and last cell. Made at its first drawing and kept: a text drawn at every image makes none. */
-function runsOf(char: string) {
-  const known = RUNS.get(char)
+/** The segments of the glyph of the character of code point `code` as runs of lit cells, three
+ *  numbers each: the row, and the first and last cell. Made at its first drawing and kept: a text
+ *  drawn at every image makes none. */
+function runsOf(code: number) {
+  const known = RUNS.get(code)
   if (known) return known
   const runs: number[] = []
-  glyphOf(char).forEach((cells, row) => {
+  glyphOf(String.fromCodePoint(code)).forEach((cells, row) => {
     for (let at = 0; at < cells.length; at++) {
       if (cells[at] !== '#') continue
       let end = at
@@ -83,15 +85,20 @@ function runsOf(char: string) {
       at = end
     }
   })
-  RUNS.set(char, runs)
+  RUNS.set(code, runs)
   return runs
 }
+
+/** A new line's code point. */
+const NEW_LINE = 10
 
 /**
  * Hands `put` each segment (`x0`, `y0`, `x1`, `y1`, in pixels) of `text` written from the pixel (`x`, `y`) with
  * cells `cell` pixels wide: the middle of the cell a run starts in to the middle of the cell it ends in, so that
  * a line of width `cell` covers the lit cells exactly. A new line (`\n`) goes down by `FONT_CELLS.line` cells.
- * Returns the pixel the text ended at.
+ * Writes the pixel the text ended at — the pen after its last character — into `end`, where given. The text is read by code point, as a
+ * string's iteration reads it — a pair of surrogates one character, a lone one a character of its
+ * own —, by index: a text written at every image makes nothing.
  */
 export function textSegments(
   text: string,
@@ -99,24 +106,30 @@ export function textSegments(
   y: number,
   cell: number,
   put: (x0: number, y0: number, x1: number, y1: number) => void,
+  end?: { x: number; y: number },
 ) {
   let column = 0,
     line = 0
-  for (const char of text) {
-    if (char === '\n') {
+  for (let at = 0; at < text.length; at++) {
+    const code = text.codePointAt(at)!
+    // A pair of surrogates is one character: its second half is passed.
+    if (code > 0xffff) at++
+    if (code === NEW_LINE) {
       column = 0
       line++
       continue
     }
-    const runs = runsOf(char)
-    for (let at = 0; at < runs.length; at += 3) {
-      const py = y + (line * FONT_CELLS.line + runs[at]! + 0.5) * cell
+    const runs = runsOf(code)
+    for (let run = 0; run < runs.length; run += 3) {
+      const py = y + (line * FONT_CELLS.line + runs[run]! + 0.5) * cell
       const px = x + column * FONT_CELLS.advance * cell
-      put(px + (runs[at + 1]! + 0.5) * cell, py, px + (runs[at + 2]! + 0.5) * cell, py)
+      put(px + (runs[run + 1]! + 0.5) * cell, py, px + (runs[run + 2]! + 0.5) * cell, py)
     }
     column++
   }
-  return [x + column * FONT_CELLS.advance * cell, y + line * FONT_CELLS.line * cell] as const
+  if (!end) return
+  end.x = x + column * FONT_CELLS.advance * cell
+  end.y = y + line * FONT_CELLS.line * cell
 }
 
 /** The lit cells of the glyph of `char` as the bits of a word: the cell of row `r` and column `c` is bit `r * 3 + c`. */

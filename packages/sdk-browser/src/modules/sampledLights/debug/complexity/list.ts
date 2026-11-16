@@ -2,7 +2,7 @@
  * THE LIST THE LIGHT COMPLEXITY VIEW WRITES (pure, no GPU): the rows of text, where they stand, which light the cursor selects, and the dump to the console. A row is the light's share of the
  * sum of the weights (four decimals, in eight columns), whether it was seen (two decimals, six columns), its kind (seven columns) and its name.
  */
-import { textSegments } from '../../../../diagnostic/see/debugFont.ts'
+import { FONT_CELLS } from '../../../../diagnostic/see/debugFont.ts'
 import { TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import {
   COMPLEXITY_KIND,
@@ -13,9 +13,9 @@ import {
 import { dotVector3, lengthSqVector3 } from '../../../../../../math/src/vector/vector.ts'
 import { maxOf } from '../../../../../../math/src/sequence/lists.ts'
 
-/** The pixel size of a text cell, and so of a character (`textSegments`: four cells across) and of a row. */
+/** The pixel size of a text cell, and so of a character (`FONT_CELLS.advance`: four cells across) and of a row. */
 const CELL = 2
-const CHARACTER_WIDTH = textSegments('0', 0, 0, CELL, () => {})[0]
+const CHARACTER_WIDTH = FONT_CELLS.advance * CELL
 /** Where the list starts, as a share of the display, and the rows above the lights (the cell, the count, the column names). */
 const LIST_START = [0.05, 0.05] as const
 const HEADER_ROWS = 3
