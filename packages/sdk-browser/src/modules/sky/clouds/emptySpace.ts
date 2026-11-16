@@ -4,6 +4,7 @@ import {
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
 import { stageOver } from '../../../gpu/core/computeStages.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
 import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { airLayoutEntries } from '../../../lighting/atmosphere/programs.ts'
 import { DEFAULT_AIR_SHAPE, type AirShape } from '../../../lighting/atmosphere/shape.ts'
@@ -93,8 +94,9 @@ export function emptySpaceTableSlot(device: GPUDevice) {
     get bytes() {
       return held ? CLOUD_EMPTY_SPACE_SIDE * CLOUD_EMPTY_SPACE_SIDE * TABLE_TEXEL_BYTES : 0
     },
+    /** The table given back, retired with its bytes: the image being encoded may still name it. */
     release() {
-      held?.texture.destroy()
+      if (held) retire(device, held.texture)
       held = undefined
     },
   }
