@@ -18,7 +18,8 @@ import {
   shadowsAsked,
   unlandShadows,
 } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
-import { releaseObjectShadowDraw } from '../../blend/objectShadow/objectShadowDraw.ts'
+import { releaseObjectShadowDepths } from '../../blend/objectShadow/objectShadowDraw.ts'
+import { releaseObjectShadowRead } from '../../blend/objectShadow/objectShadowSelf.ts'
 import { releaseFieldShadow } from './classic/fieldShadow/fieldShadowKit.ts'
 import { releaseFirstPersonSelfShadow } from './firstPerson/selfShadow.ts'
 import { releaseObjectShadows } from './perObject/objectShadowFrame.ts'
@@ -63,18 +64,20 @@ export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
 
 /** What a view of the session — its share of the GPU group `gpu` — holds of the shadows given back,
  *  retired where an image may still name it: the ray-traced local, first-person, field and
- *  per-object shadows'. A view parked or disposed (`PassSlotCode.releaseView`). */
+ *  per-object shadows', and the per-object depth pass's buffers. A view parked or disposed
+ *  (`PassSlotCode.releaseView`). */
 export function releaseShadowsView(gpu: { viewKey?: object }) {
   releaseRayTracedLocal(gpu)
   releaseFirstPersonSelfShadow(gpu)
   releaseFieldShadow(gpu)
   releaseObjectShadows(gpu)
+  releaseObjectShadowDepths(gpu)
 }
 
 /**
  * The shadows module's stop (`PassSlotCode.release`): all the session `rt` holds of the shadows
  * given back, whatever `shadowDynamicDeallocationMode` keeps while the module runs — each view's
- * share (`releaseShadowsView`) and its per-object depth pass's buffers, the light profiles' table
+ * share (`releaseShadowsView`) with its per-object depth pass's buffers, the light profiles' table
  * the blends read kept where it folds them, as the per-object shadows off keep it; the maps with
  * their pool, tables, mask and readbacks, the casters' words, diff and feed, each retired with the
  * image that may still name it; the denoise's scratch and tile lists, the maps' debug view —; and
@@ -90,7 +93,7 @@ export function releaseShadows(rt: WebgpuPagesRuntime) {
   const keepProfiles = foldsProfiles(rt.vis.blendPipelines?.objectShadowRead)
   releaseEveryView(rt, (share) => {
     releaseShadowsView(share)
-    releaseObjectShadowDraw({ gpu: share }, keepProfiles)
+    releaseObjectShadowRead(share, keepProfiles)
     return false
   })
   const vsm = lights.vsm
