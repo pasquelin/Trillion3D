@@ -31,6 +31,7 @@ import {
   radianceProbeDrawWgsl,
   radianceProbeListWgsl,
 } from './radianceProbesWgsl.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 
 /**
  * THE SPHERES AT THE WORLD'S PROBES (`radianceCacheVisualize`, `radianceProbesWgsl.ts`): for each level the view asks for, a kernel lists the probes and the draw puts a sphere at
@@ -151,6 +152,10 @@ const release = (level: LevelBuffers) => {
   level.args.destroy()
 }
 
+/** Gives the buffers of a level outgrown back, retired with the image that may still name them. */
+const retireLevel = (device: GPUDevice, level: LevelBuffers) =>
+  retireOrDestroy(device, { destroy: () => release(level) })
+
 /** What the spheres keep between images (`createRadianceProbes`): each level's buffers and the
  *  cells they hold room for, the stand-in of a validity the probes lack, the view's words and the
  *  maps' uniform. */
@@ -169,7 +174,7 @@ interface SpheresKept {
 function levelBuffersOf(device: GPUDevice, kept: SpheresKept, level: number, cells: number) {
   const { levels, words } = kept
   if (cells > kept.capacity) {
-    levels.splice(0).forEach(release)
+    for (const held of levels.splice(0)) retireLevel(device, held)
     kept.capacity = cells
   }
   return (levels[level] ??= {

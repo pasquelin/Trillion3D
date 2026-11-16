@@ -55,6 +55,7 @@ import {
   hardwareTraceSceneEntries,
   hardwareTraceWgsl,
 } from './traceWgsl.ts'
+import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 
 const LABEL = 'Trillion3D debug scene visualization triangles'
 /** The shortest trace the view asks for, in centimetres, and the longest. */
@@ -132,7 +133,7 @@ const answerStages = oncePerDeviceKey((device: GPUDevice, key: string) => {
  *  place. */
 function sizedBuffer(device: GPUDevice, held: GPUBuffer | undefined, label: string, bytes: number) {
   if (held && held.size >= bytes) return held
-  held?.destroy()
+  retireOrDestroy(device, held)
   return device.createBuffer({
     label: `${LABEL} ${label}`,
     size: bytes,
