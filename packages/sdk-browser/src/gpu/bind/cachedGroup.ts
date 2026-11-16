@@ -1,6 +1,5 @@
 import { createWebgpuBindIdentity } from './bindIdentity.ts'
 import { entriesIdentity } from './entriesIdentity.ts'
-import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * One bind group, made again only where the layout or a resource it names is not what a call before named (`createWebgpuBindIdentity`). With a `depth` of two, a group whose resources take turns frame after frame
@@ -35,10 +34,12 @@ export function createCachedGroup(depth = 1) {
       entries: () => GPUBindGroupEntry[],
       label?: string,
     ) => {
+      // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and
+      // the next write made one, at each call.
       const { next } = identity
-      next.length = 0
-      next.push(layout)
-      appendAll(next, resources)
+      next[0] = layout
+      for (let k = 0; k < resources.length; k++) next[1 + k] = resources[k]
+      if (next.length !== 1 + resources.length) next.length = 1 + resources.length
       return made(device, layout, entries, label)
     },
     {
