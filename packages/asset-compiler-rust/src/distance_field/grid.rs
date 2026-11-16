@@ -70,7 +70,8 @@ fn mip0_bricks(size: Vec3, settings: &DistanceFieldSettings) -> [usize; 3] {
 /// is built at, ordered `x` fastest, then `y`, then `z`; one tile, the mesh's box and settings
 /// unchanged, when no axis of the field it would have is coarser than `DISTANCE_FIELD_TILE_VOXEL`.
 ///
-/// A mesh whose voxel would pass the tile voxel is cut into equal sub-boxes,
+/// A long mesh kept in one field would see its voxels grow with its length and its thin parts
+/// vanish. A mesh whose voxel would pass the tile voxel is cut into equal sub-boxes,
 /// each built at the tile voxel (the density lowered to it, never raised past the mesh's own), so
 /// the voxel stays the tile voxel along the mesh's whole length; a mesh that would need more than
 /// `MOST_TILES` keeps its one field. The tiles of a mesh overlap by

@@ -150,7 +150,8 @@ pub(super) fn order(a: &Sample, b: &Sample) -> std::cmp::Ordering {
         .then(a.position[2].total_cmp(&b.position[2]))
 }
 
-/// The samples a run starts with that share the first one's `min_ray_z`.
+/// The samples a run starts with that share the first one's `min_ray_z`. A cell's run is measured
+/// on the cell's own samples, never on another cell's.
 pub(super) fn span(samples: &[Sample]) -> usize {
     (samples.iter())
         .take_while(|sample| sample.min_ray_z == samples[0].min_ray_z)

@@ -34,7 +34,7 @@ const TILE_SLACK: f32 = 1e-4;
 /// normal map, the metal-roughness map, the specular, the emission, the occlusion and the
 /// anisotropy maps) reading a second texture set, which a quad does not carry apart from the
 /// first, or a graph drawing it that reads its place, a normal, a vertex colour or a texture set
-/// past the first (`GraphSurface::mesh`)
+/// past the first (`GraphSurface::mesh`).
 pub(super) fn reads_mesh(part: &Part, library: &Library, maps: Maps) -> bool {
     let outside = ([FLAG_UV, FLAG_UV1].into_iter())
         .filter_map(|flag| part.carried(flag))

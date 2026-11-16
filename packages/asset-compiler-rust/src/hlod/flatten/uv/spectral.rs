@@ -1,6 +1,9 @@
 //! Charts cut by spectral analysis of the surface and packed into one atlas, in single
 //! precision.
 //!
+//! Where the packing fails, these return an error; an allocation failure ends the process here as
+//! everywhere in the compiler. No progress callback is called.
+//!
 //! `chart` cuts a mesh into charts and gives each its plane coordinates:
 //!
 //! 1. the input is checked (`engine::input`): the false edges, when given, must lie between faces
