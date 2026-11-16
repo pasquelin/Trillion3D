@@ -35,7 +35,7 @@ test('a key held replays its bundle; one that moves records once more', () => {
     buffer = {} as GPUBuffer,
     into = pass()
   const frame = (first: number, second: number) => {
-    stream.keyed(LAYOUT).push(buffer, first, second)
+    stream.keyed(LAYOUT).word(buffer).word(first).word(second)
     stream.execute(into.pass, device, record)
   }
   frame(0, 16)
@@ -46,7 +46,7 @@ test('a key held replays its bundle; one that moves records once more', () => {
   assert.deepEqual(bundles[0].descriptor, LAYOUT, 'recorded for the layout the key opens with')
   frame(0, 32)
   assert.equal(bundles.length, 2, 'an offset that moved records')
-  stream.keyed({ ...LAYOUT }).push(buffer, 0, 32)
+  stream.keyed({ ...LAYOUT }).word(buffer).word(0).word(32)
   stream.execute(into.pass, device, record)
   assert.equal(bundles.length, 3, 'so does another layout')
 })
@@ -57,7 +57,7 @@ test('two keys held: a stream alternating between two inputs records each once',
     [a, b, c] = [{}, {}, {}] as GPUBuffer[],
     into = pass()
   const frame = (buffer: GPUBuffer) => {
-    stream.keyed(LAYOUT).push(buffer, 0)
+    stream.keyed(LAYOUT).word(buffer).word(0)
     stream.execute(into.pass, device, record)
   }
   for (let i = 0; i < 4; i++) frame(i % 2 ? b : a)
@@ -81,7 +81,7 @@ test('a replay gives back what its recording noted; a bundle forgotten is record
     into = pass()
   let walks = 0
   const walk: RecordBundle = (encoder) => (encoder.drawIndirect({} as GPUBuffer, 0), ++walks)
-  const frame = () => (stream.keyed(LAYOUT).push(7), stream.execute(into.pass, device, walk))
+  const frame = () => (stream.keyed(LAYOUT).word(7), stream.execute(into.pass, device, walk))
   assert.deepEqual([frame(), frame()], [1, 1], 'the note of the one walk')
   stream.forgetLatest()
   assert.deepEqual([frame(), frame()], [2, 2], 'walked again once forgotten')
