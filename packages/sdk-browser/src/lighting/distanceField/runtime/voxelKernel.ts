@@ -87,10 +87,11 @@ function programOf(device: GPUDevice) {
 
 /** A kernel's program as its builds read it: `ready()` once a build goes to the device without waiting — its pipeline landed, made or
  *  refused, or the session's images are the world's clock, whose builds wait for it so as to land in the same images run after run —;
- *  `program` held once it landed, never rejecting. While it is not ready, the workers measure builds whole (`runtimeFields.ts`). */
+ *  `program` held once it landed, never rejecting, holding nothing. While it is not ready, the workers measure builds whole
+ *  (`runtimeFields.ts`). */
 export interface KernelProgram {
   ready(): boolean
-  readonly program: Promise<unknown>
+  readonly program: Promise<void>
 }
 
 /** The kernel's pipeline on `device` asked ahead, no frame waiting for it: the first build finds it made
