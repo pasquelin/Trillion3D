@@ -6,7 +6,7 @@ import {
 import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { ledgerTentative } from '../../gpu/core/deviceLedger.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { followAtlasModule } from '../../frame/slots/moduleFollow.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
@@ -154,7 +154,7 @@ function stopBakedLight(rt: Rt) {
   rt.volumetricLightmap = undefined
   const { device } = gpu
   if (!device || !held) return held
-  if (made) retire(device, { destroy: made.dispose })
+  retireDisposable(device, made)
   gpu.deferred?.releaseVolumetricLight()
   disposeVolumetricLightmapVisualize(rt, device)
   return held
