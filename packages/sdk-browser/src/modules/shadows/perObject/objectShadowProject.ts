@@ -232,7 +232,7 @@ interface ProjectorKit {
   readonly order: number[]
   readonly orderScratch: number[]
   byLight: (a: number, b: number) => number
-  /** The local lights' pass, its layer written at each draw. */
+  /** The local lights' pass, its layer written at each draw and let go after it. */
   readonly localPass: { label: string; colorAttachments: [GPURenderPassColorAttachment] }
   readonly lights: Map<number, ProjectionRange>
   readonly ranges: ProjectionRange[]
@@ -318,6 +318,8 @@ function projectorOf(kit: ProjectorKit): ObjectShadowProjector {
       pass.setBindGroup(0, groupOf(kit, 'local', p.localLayout), drawOffset)
       pass.draw(3)
       pass.end()
+      // The layer is the image's: not named past its pass.
+      localPass.colorAttachments[0].view = undefined as never
       return true
     },
     sun(encoder, mapId, sunMask) {
