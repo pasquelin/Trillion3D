@@ -281,8 +281,9 @@ function writeShadingGrid(
   packed[T.shadingStep + 3] = gridSideOf(render[1], step)
 }
 
-/** The frame's jitter, its noise and its stochastic slot, then the shading history's draw index and
- *  whether the camera `stood`. */
+/** The frame's jitter, its noise and its stochastic slot, then the shading history's draw index,
+ *  whether the camera `stood`, and the jitter's phases, the images a still witness lasts
+ *  (`stillWitness`, `reprojectWgsl.ts`). */
 function writeJitter(state: TaaFrameState, stood: boolean) {
   packed[T.jitter] = state.jitter[0]
   packed[T.jitter + 1] = state.jitter[1]
@@ -290,6 +291,7 @@ function writeJitter(state: TaaFrameState, stood: boolean) {
   packed[T.jitter + 3] = stochasticSlot(state)
   packedWords[T.draws] = state.guideDraw
   packedWords[T.draws + 1] = stood ? 1 : 0
+  packedWords[T.draws + 3] = state.phases
 }
 
 /** The rates: the flicker rates for a frame `frameIntervalMs` long, whether the shading rejection
