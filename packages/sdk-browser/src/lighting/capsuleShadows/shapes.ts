@@ -109,7 +109,8 @@ export function writeShadowShapes(
   preViewTranslation: readonly [number, number, number],
 ) {
   let word = at
-  for (const body of bodies) {
+  for (let at = 0; at < bodies.length; at++) {
+    const body = bodies[at]
     const bone = skin(body.bone)
     const matrix = bone ? multiplyMatrix4(carried, localToWorld, bone) : localToWorld
     const scale = largestAxisScale(matrix)

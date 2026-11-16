@@ -24,6 +24,7 @@ import {
   type CapsuleImage,
   type CapsuleSources,
   type CapsuleState,
+  type CapsuleSunOutput,
 } from './frame.ts'
 import type { CapsuleLight } from './plan.ts'
 import { writeObjectShapes, type CapsuleObject } from '../../../lighting/capsuleShadows/gather.ts'
@@ -52,6 +53,33 @@ import {
  * normals the occlusion computed (`capsuleSkyShadows`). A scene with no such object costs a compare and holds nothing.
  */
 
+/** A record a pass is handed, written over in place. */
+type Writable<T> = { -readonly [K in keyof T]: T[K] }
+type Point = [number, number, number]
+type Rect = [number, number, number, number]
+/** The sky light's kind, which says which source gives the light directions (`CapsuleData.derive`). */
+type SkyKind = NonNullable<NonNullable<CapsuleData['derive']>['sky']>
+/** A light the direct passes trace toward, written over for each. */
+type HeldLight = Writable<CapsuleLight> & { position: Point; direction: Point }
+/** A distance-field caster of the indirect shadow: its placement's index and the object it stands for. */
+interface FieldCaster {
+  index: number
+  owner: CapsuleObject
+}
+
+/** What a light's pass is given: the frame's objects that cast a direct shadow, read once for the
+ *  image, and what they are traced over. */
+interface DirectFrame {
+  readonly objects: CapsuleObject[]
+  options: CapsuleShadowSettings
+  sources: CapsuleSources
+  device: GPUDevice
+  image: CapsuleImage
+}
+
+/** A session's capsule shadows: the state of its passes, the buffers its shapes and records are
+ *  written into, and the lists, records and jobs its passes are handed, written over in place at
+ *  each image — a frame that draws capsule shadows makes nothing once they hold as many. */
 interface Held {
   state: CapsuleState
   /** The frame the state's slots were last counted from the first of (`beginImage`). */
@@ -62,11 +90,61 @@ interface Held {
   recordFloats: Float32Array
   /** The layers of the local lights' capsule shadow the one-pass projection reads (`capsuleLocalLayers`). */
   layers:
-    { texture: GPUTexture; array: GPUTextureView; each: GPUTextureView[]; size: string } | undefined
+    | {
+        texture: GPUTexture
+        array: GPUTextureView
+        each: GPUTextureView[]
+        width: number
+        height: number
+      }
+    | undefined
+  /** The frame of the direct passes (`directFrame`). */
+  readonly direct: DirectFrame
+  /** The objects within a light's reach (`shapesWithin`), those that cast an indirect shadow from
+   *  capsules (`indirectData`), and each one's first and past-the-last shape. */
+  readonly near: CapsuleObject[]
+  readonly owners: CapsuleObject[]
+  readonly ranges: number[]
+  /** The distance-field casters of the image (`fieldCasters`): the first `fieldCount` stand, their
+   *  owners found by node in `ownerOf`. */
+  readonly fields: FieldCaster[]
+  fieldCount: number
+  readonly ownerOf: Map<object, CapsuleObject>
+  /** The cut's objects `ownerOf` was found from. */
+  ownersOf: readonly CapsuleObject[] | undefined
+  /** The indirect passes' data: its records' and casters' windows made again only where their
+   *  length or buffer moved. */
+  readonly data: Writable<CapsuleData> & { derive: { sky: SkyKind | undefined } }
+  /** The sources of the indirect factors: the frame's, with the meshes' fields where they cast. */
+  readonly indirectSources: Writable<CapsuleSources>
+  /** The jobs the passes are handed and the lights the direct ones trace toward. */
+  readonly directJob: Writable<Parameters<typeof encodeCapsuleDirectShadows>[3]> & {
+    data: Writable<CapsuleData>
+  }
+  readonly indirectJob: Writable<Parameters<typeof encodeCapsuleIndirectShadows>[3]>
+  readonly skyJob: Writable<Parameters<typeof encodeCapsuleSkyShadows>[3]>
+  readonly local: HeldLight
+  readonly sun: HeldLight
+  readonly sunOutput: Writable<CapsuleSunOutput>
+  /** A light's rectangle of the mask, then the whole view's, as the passes read them. */
+  readonly rect: Rect
+  readonly whole: Rect
+  /** The light mask's pass and the sky's, made once (`capsuleLightMask`, `capsuleSkyShadows`). */
+  readonly lightMask: (
+    encoder: GPUCommandEncoder,
+    light: VsmProjectionLight,
+    layer: GPUTextureView,
+    rect: readonly [number, number, number, number],
+  ) => void
+  readonly skyPass: (
+    encoder: GPUCommandEncoder,
+    bent: GPUTextureView,
+    size: readonly [number, number],
+  ) => GPUTextureView | undefined
 }
 
 const held = new WeakMap<object, Held>()
-const image: { -readonly [K in keyof CapsuleImage]: CapsuleImage[K] } = {
+const image: Writable<CapsuleImage> = {
   view: [0, 0],
   extent: [0, 0],
   projection: [],
@@ -76,6 +154,8 @@ const image: { -readonly [K in keyof CapsuleImage]: CapsuleImage[K] } = {
   far: 0,
   preViewTranslation: [0, 0, 0],
 }
+/** The translation the host's shapes are written with: none. */
+const ORIGIN: readonly [number, number, number] = [0, 0, 0]
 
 /** Counts the slots of the image from the first: once a frame, whichever pass asks first (the passes of one image take different slots). */
 function beginImage(rt: WebgpuPagesRuntime, h: Held) {
@@ -84,21 +164,70 @@ function beginImage(rt: WebgpuPagesRuntime, h: Held) {
   beginCapsuleImage(h.state)
 }
 
+/** A light record of the direct passes. */
+const heldLight = (directional: boolean): HeldLight => ({
+  directional,
+  position: [0, 0, 0],
+  direction: [0, 0, 1],
+  invRadius: 0,
+  sourceRadius: 0,
+  sourceAngle: 0,
+})
+
+/** What the session `rt` holds of the capsule shadows, made at its first image that draws one. */
+function makeHeld(rt: WebgpuPagesRuntime): Held {
+  const none = undefined as never
+  const h: Held = {
+    state: createCapsuleState(),
+    frame: -1,
+    shapes: new Float32Array(0),
+    records: new Uint32Array(0),
+    casterIndices: new Uint32Array(0),
+    recordFloats: new Float32Array(0),
+    layers: undefined,
+    direct: { objects: [], options: none, sources: none, device: none, image },
+    near: [],
+    owners: [],
+    ranges: [],
+    fields: [],
+    fieldCount: 0,
+    ownerOf: new Map(),
+    ownersOf: undefined,
+    data: { shapes: none, count: 0, records: undefined, casters: undefined, derive: { sky: none } },
+    indirectSources: { depth: none, flags: none, gate: none },
+    directJob: {
+      image,
+      settings: none,
+      sources: none,
+      light: none,
+      data: { shapes: none, count: 0 },
+      output: none,
+      scissor: undefined,
+    },
+    indirectJob: { image, settings: none, sources: none, data: none, output: factorsOutput },
+    skyJob: {
+      image,
+      settings: none,
+      sources: none,
+      data: none,
+      receiver: none,
+      size: none,
+      downsample: 1,
+    },
+    local: heldLight(false),
+    sun: heldLight(true),
+    sunOutput: { sunMask: none, layer: 0 },
+    rect: [0, 0, 0, 0],
+    whole: [0, 0, 0, 0],
+    lightMask: (encoder, light, layer, rect) => drawLightMask(h, encoder, light, layer, rect),
+    skyPass: (encoder, bent, size) => drawSkyPass(rt, h, encoder, bent, size),
+  }
+  return h
+}
+
 function heldOf(rt: WebgpuPagesRuntime): Held {
   let h = held.get(rt)
-  if (!h)
-    held.set(
-      rt,
-      (h = {
-        state: createCapsuleState(),
-        frame: -1,
-        shapes: new Float32Array(0),
-        records: new Uint32Array(0),
-        casterIndices: new Uint32Array(0),
-        recordFloats: new Float32Array(0),
-        layers: undefined,
-      }),
-    )
+  if (!h) held.set(rt, (h = makeHeld(rt)))
   return h
 }
 
@@ -107,61 +236,104 @@ function describe(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   return image
 }
 
+/** The sky light's kinds, a record each. */
+const STATIONARY_SKY: SkyKind = { wantsStaticShadowing: true, realTimeCapture: false }
+const MOVABLE_SKY: SkyKind = { wantsStaticShadowing: false, realTimeCapture: true }
+const STATIC_SKY: SkyKind = { wantsStaticShadowing: false, realTimeCapture: false }
+
 /** What the sky light is, for the light directions (`skyLightMode`): a movable one captures the scene as it is drawn, a stationary one has static shadowing. */
 function skyKindOf(rt: WebgpuPagesRuntime) {
   const mobility = rt.distanceFields?.skyLight?.light.mobility
-  return mobility
-    ? { wantsStaticShadowing: mobility === 'stationary', realTimeCapture: mobility === 'movable' }
-    : undefined
+  if (!mobility) return undefined
+  if (mobility === 'stationary') return STATIONARY_SKY
+  return mobility === 'movable' ? MOVABLE_SKY : STATIC_SKY
 }
 
-/** The indirect data of the objects that cast it: their shapes, and for each a light record, the object's position, from which the GPU derives the direction. */
+/** `into` written over with the objects of `objects` that cast a shadow of `kind` from capsules of
+ *  their own; how many. Indexed, in place. */
+function castingInto(
+  into: CapsuleObject[],
+  objects: readonly CapsuleObject[],
+  kind: 'direct' | 'indirect',
+) {
+  let count = 0
+  for (let at = 0; at < objects.length; at++) {
+    const o = objects[at]
+    if ((kind === 'direct' ? o.direct : o.indirect) && o.bodies.length) into[count++] = o
+  }
+  if (into.length !== count) into.length = count
+  return count
+}
+
+/** The first `length` words of `words`, as `before` hands them while it is that window, else a new one. */
+const windowOf = (before: Uint32Array | undefined, words: Uint32Array, length: number) =>
+  before && before.buffer === words.buffer && before.length === length
+    ? before
+    : words.subarray(0, length)
+
+/** The position a light record is written from (`writeRecord`). */
+const recordPosition: Point = [0, 0, 0]
+
+/** The record at `at` of the object `owner`: its position, which the GPU turns into the direction and the angle (`lightDirectionWgsl.ts`). */
+function writeRecord(h: Held, at: number, owner: CapsuleObject) {
+  const position = recordPosition
+  position[0] = owner.world[12]
+  position[1] = owner.world[13]
+  position[2] = owner.world[14]
+  writeLightDirection(
+    h.recordFloats,
+    h.records,
+    at * LIGHT_DIRECTION_WORDS,
+    position,
+    0,
+    minVisibilityOf(owner.minVisibility),
+  )
+}
+
+/** The indirect data of the objects that cast it: their shapes, and for each a light record, the object's position, from which the GPU
+ *  derives the direction, then those of the first `fieldCount` distance-field casters of `h.fields`; none where nothing casts. */
 function indirectData(
   h: Held,
   objects: readonly CapsuleObject[],
-  skyKind: NonNullable<CapsuleData['derive']>['sky'],
-  fields: readonly { readonly index: number; readonly owner: CapsuleObject }[] = [],
+  skyKind: SkyKind | undefined,
+  fieldCount: number,
 ): CapsuleData | undefined {
-  const owners = objects.filter((o) => o.indirect && o.bodies.length)
-  const room = owners.reduce((sum, o) => sum + o.bodies.length, 0)
-  if (!room && !fields.length) return undefined
+  const owners = h.owners
+  castingInto(owners, objects, 'indirect')
+  let room = 0
+  for (let at = 0; at < owners.length; at++) room += owners[at].bodies.length
+  if (!room && !fieldCount) return undefined
   if (h.shapes.length < room * CAPSULE_SHAPE_FLOATS)
     h.shapes = new Float32Array(room * CAPSULE_SHAPE_FLOATS)
-  const records = room + fields.length
+  const records = room + fieldCount
   if (h.records.length < records * LIGHT_DIRECTION_WORDS) {
     h.records = new Uint32Array(records * LIGHT_DIRECTION_WORDS)
     h.recordFloats = new Float32Array(h.records.buffer)
   }
-  /** The record of an object: its position, which the GPU turns into the direction and the angle (`lightDirectionWgsl.ts`). */
-  const record = (at: number, owner: CapsuleObject) =>
-    writeLightDirection(
-      h.recordFloats,
-      h.records,
-      at * LIGHT_DIRECTION_WORDS,
-      [owner.world[12], owner.world[13], owner.world[14]],
-      0,
-      minVisibilityOf(owner.minVisibility),
-    )
-  const ranges: number[] = []
-  const count = writeObjectShapes(h.shapes, owners, () => true, [0, 0, 0], ranges)
+  const ranges = h.ranges
+  const count = writeObjectShapes(h.shapes, owners, ORIGIN, ranges)
   for (let k = 0, at = 0; k < ranges.length; k += 2)
-    for (let shape = ranges[k]; shape < ranges[k + 1]; shape++, at++) record(at, owners[k / 2])
+    for (let shape = ranges[k]; shape < ranges[k + 1]; shape++, at++)
+      writeRecord(h, at, owners[k / 2])
   // The light records of the distance-field casters follow those of the capsules (the pass reads them there).
-  fields.forEach((field, k) => record(count + k, field.owner))
-  if (h.casterIndices.length < fields.length) h.casterIndices = new Uint32Array(fields.length)
-  fields.forEach((field, k) => (h.casterIndices[k] = field.index))
-  return {
-    shapes: h.shapes,
-    count,
-    records: h.records.subarray(0, records * LIGHT_DIRECTION_WORDS),
-    ...(fields.length && { casters: h.casterIndices.subarray(0, fields.length) }),
-    derive: { sky: skyKind },
+  if (h.casterIndices.length < fieldCount) h.casterIndices = new Uint32Array(fieldCount)
+  for (let k = 0; k < fieldCount; k++) {
+    writeRecord(h, count + k, h.fields[k].owner)
+    h.casterIndices[k] = h.fields[k].index
   }
+  const data = h.data
+  data.shapes = h.shapes
+  data.count = count
+  data.records = windowOf(data.records, h.records, records * LIGHT_DIRECTION_WORDS)
+  data.casters = fieldCount ? windowOf(data.casters, h.casterIndices, fieldCount) : undefined
+  data.derive.sky = skyKind
+  return data
 }
 
 /**
  * THE MOVABLE SKY LIGHT'S CAPSULE SHADOW, as the callback the occlusion takes (`DfaoInputs.skyShadows`): the bent normals it computed are darkened
  * by the shapes of the objects that cast an indirect shadow, the result the lit pass reads. None where the settings are off or no object casts.
+ * The callback is the session's, made once (`Held.skyPass`), the image's job written into its record: nothing made an image.
  */
 export function capsuleSkyShadows(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   const objects = capsuleObjectsOf(rt)
@@ -170,22 +342,30 @@ export function capsuleSkyShadows(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   const sources = capsuleSourcesOf(rt)
   if (!capsuleIndirectOn(options) || !sources) return undefined
   const h = heldOf(rt)
-  const data = indirectData(h, objects, skyKindOf(rt))
+  const data = indirectData(h, objects, skyKindOf(rt), 0)
   if (!data) return undefined
-  const device = rt.gpu.device!
-  const frame = describe(rt, cam)
-  return (encoder: GPUCommandEncoder, bent: GPUTextureView, size: readonly [number, number]) => {
-    beginImage(rt, h)
-    return encodeCapsuleSkyShadows(h.state, device, encoder, {
-      image: frame,
-      settings: options,
-      sources,
-      data,
-      receiver: bent,
-      size,
-      downsample: Math.max(1, Math.round(frame.extent[0] / size[0])),
-    })
-  }
+  const job = h.skyJob
+  job.image = describe(rt, cam)
+  job.settings = options
+  job.sources = sources
+  job.data = data
+  return h.skyPass
+}
+
+/** The sky light's capsule shadow over `bent`, `size` pixels, with the job the image wrote (`capsuleSkyShadows`). */
+function drawSkyPass(
+  rt: WebgpuPagesRuntime,
+  h: Held,
+  encoder: GPUCommandEncoder,
+  bent: GPUTextureView,
+  size: readonly [number, number],
+) {
+  beginImage(rt, h)
+  const job = h.skyJob
+  job.receiver = bent
+  job.size = size
+  job.downsample = Math.max(1, Math.round(job.image.extent[0] / size[0]))
+  return encodeCapsuleSkyShadows(h.state, rt.gpu.device!, encoder, job)
 }
 
 const layerTarget: GPURenderPassColorAttachment = frameRecord({
@@ -198,99 +378,122 @@ const maskTargets: GPUColorTargetState[] = [
 ]
 const maskOutput = { targets: maskTargets, attachments: [layerTarget] }
 
-/** What a light's pass is given: the frame's objects that cast a direct shadow, read once for the image. */
-interface DirectFrame {
-  readonly h: Held
-  readonly objects: readonly CapsuleObject[]
-  readonly options: CapsuleShadowSettings
-  readonly sources: CapsuleSources
-  readonly device: GPUDevice
-  readonly image: CapsuleImage
-}
-
-/** The frame of the direct passes, or none where the settings are off or no object casts a direct shadow: then no pass and no resource. */
+/** The frame of the direct passes, written into the session's record (`Held.direct`), or none where the settings are off or no object
+ *  casts a direct shadow: then no pass and no resource. */
 function directFrame(rt: WebgpuPagesRuntime, cam: EngineCamera): DirectFrame | undefined {
-  const objects = capsuleObjectsOf(rt).filter((o) => o.direct && o.bodies.length)
-  if (!objects.length) return undefined
+  if (!capsuleCasts(rt, 'direct')) return undefined
   const options = capsuleSettingsOf(rt)
   const sources = capsuleSourcesOf(rt)
   if (!capsuleDirectOn(options) || !sources) return undefined
   const h = heldOf(rt)
   beginImage(rt, h)
-  return { h, objects, options, sources, device: rt.gpu.device!, image: describe(rt, cam) }
+  const frame = h.direct
+  castingInto(frame.objects, capsuleObjectsOf(rt), 'direct')
+  frame.options = options
+  frame.sources = sources
+  frame.device = rt.gpu.device!
+  frame.image = describe(rt, cam)
+  return frame
 }
 
-/** The shapes of the objects within `reach` metres of `at` (all of them for a reach of infinity) in the frame's shape buffer; how many. */
-function shapesWithin(frame: DirectFrame, at: ArrayLike<number> | undefined, reach: number) {
-  const near = at
-    ? frame.objects.filter(
-        (o) => hypot3(o.world[12] - at[0], o.world[13] - at[1], o.world[14] - at[2]) < reach,
-      )
-    : frame.objects
-  const room = near.reduce((sum, o) => sum + o.bodies.length, 0) * CAPSULE_SHAPE_FLOATS
-  if (frame.h.shapes.length < room) frame.h.shapes = new Float32Array(room)
-  return near.length ? writeObjectShapes(frame.h.shapes, near, () => true, [0, 0, 0], []) : 0
+/** The shapes of the direct casters within `reach` metres of `at` (all of them for a reach of infinity) in the session's shape buffer; how
+ *  many. The casters within it listed in place (`Held.near`). */
+function shapesWithin(h: Held, at: ArrayLike<number> | undefined, reach: number) {
+  const { objects } = h.direct
+  const near = h.near
+  let count = 0,
+    room = 0
+  for (let k = 0; k < objects.length; k++) {
+    const o = objects[k]
+    if (at && !(hypot3(o.world[12] - at[0], o.world[13] - at[1], o.world[14] - at[2]) < reach))
+      continue
+    near[count++] = o
+    room += o.bodies.length
+  }
+  if (near.length !== count) near.length = count
+  if (h.shapes.length < room * CAPSULE_SHAPE_FLOATS)
+    h.shapes = new Float32Array(room * CAPSULE_SHAPE_FLOATS)
+  return count ? writeObjectShapes(h.shapes, near, ORIGIN, h.ranges) : 0
 }
 
 /**
  * THE CAPSULE SHADOWS OF THE LOCAL LIGHTS on the per-light path, as the callback the light's projection takes (`PerLightInputs.afterMask`): once a
  * light's layer of the mask is projected, the shapes of the objects that cast a direct shadow within its reach are traced toward it and the
  * result is taken into the layer by the minimum over the pixels the light reaches. None where the settings are off or no object casts one.
+ * The callback is the session's, made once (`Held.lightMask`).
  */
 export function capsuleLightMask(rt: WebgpuPagesRuntime, cam: EngineCamera) {
-  const frame = directFrame(rt, cam)
-  if (!frame) return undefined
-  return (
-    encoder: GPUCommandEncoder,
-    light: VsmProjectionLight,
-    layer: GPUTextureView,
-    rect: readonly [number, number, number, number],
-  ) => {
-    if (light.type === 'directional') return
-    layerTarget.view = layer
-    encodeLocalShadow(frame, encoder, light, maskOutput, [
-      rect[0],
-      rect[1],
-      rect[2] - rect[0],
-      rect[3] - rect[1],
-    ])
-  }
+  return directFrame(rt, cam) && heldOf(rt).lightMask
+}
+
+/** A local light's capsule shadow into its `layer` of the mask, over its rectangle `rect` (first and past-the-last pixels). */
+function drawLightMask(
+  h: Held,
+  encoder: GPUCommandEncoder,
+  light: VsmProjectionLight,
+  layer: GPUTextureView,
+  rect: readonly [number, number, number, number],
+) {
+  if (light.type === 'directional') return
+  layerTarget.view = layer
+  const scissor = h.rect
+  scissor[0] = rect[0]
+  scissor[1] = rect[1]
+  scissor[2] = rect[2] - rect[0]
+  scissor[3] = rect[3] - rect[1]
+  encodeLocalShadow(h, encoder, light, maskOutput, scissor)
 }
 
 /** The direct capsule shadow of a local light over `scissor` of the image, once an object within its reach casts one, into `output`. */
 function encodeLocalShadow(
-  frame: DirectFrame,
+  h: Held,
   encoder: GPUCommandEncoder,
   light: Exclude<VsmProjectionLight, { type: 'directional' }>,
   output: Parameters<typeof encodeCapsuleDirectShadows>[3]['output'],
-  scissor: readonly [number, number, number, number],
+  scissor: Rect,
 ) {
+  const frame = h.direct
   const count = shapesWithin(
-    frame,
+    h,
     light.position,
     light.radius + frame.options.capsuleMaxDirectOcclusionDistance,
   )
   if (!count) return
-  encodeCapsuleDirectShadows(frame.h.state, frame.device, encoder, {
-    image: frame.image,
-    settings: frame.options,
-    sources: frame.sources,
-    light: localLight(light),
-    data: { shapes: frame.h.shapes, count },
-    output,
-    scissor,
-  })
+  const job = directJob(h, count, localLight(h.local, light), output)
+  job.scissor = scissor
+  encodeCapsuleDirectShadows(h.state, frame.device, encoder, job)
 }
 
-/** A local light as the capsule pass reads it: its source radius is the light's own (0 where it has none: a point source takes the pass's default). */
-const localLight = (light: Exclude<VsmProjectionLight, { type: 'directional' }>): CapsuleLight => ({
-  directional: false,
-  position: [light.position[0], light.position[1], light.position[2]],
-  direction: [0, 0, 1],
-  invRadius: 1 / light.radius,
-  sourceRadius: light.sourceRadius ?? 0,
-  sourceAngle: 0,
-})
+/** The direct job of the image's frame (`Held.direct`) over `count` shapes, toward `light`, into `output`. */
+function directJob(
+  h: Held,
+  count: number,
+  light: CapsuleLight,
+  output: Parameters<typeof encodeCapsuleDirectShadows>[3]['output'],
+) {
+  const frame = h.direct
+  const job = h.directJob
+  job.image = frame.image
+  job.settings = frame.options
+  job.sources = frame.sources
+  job.light = light
+  job.data.shapes = h.shapes
+  job.data.count = count
+  job.output = output
+  job.scissor = undefined
+  return job
+}
+
+/** A local light as the capsule pass reads it, written into `into`: its source radius is the light's own (0 where it has none: a point
+ *  source takes the pass's default). */
+function localLight(into: HeldLight, light: Exclude<VsmProjectionLight, { type: 'directional' }>) {
+  into.position[0] = light.position[0]
+  into.position[1] = light.position[1]
+  into.position[2] = light.position[2]
+  into.invRadius = 1 / light.radius
+  into.sourceRadius = light.sourceRadius ?? 0
+  return into
+}
 
 /**
  * THE CAPSULE SHADOWS OF THE SUNS, taken into the layers of the suns' mask once their projection is encoded: for each sun, every shape that casts a
@@ -307,25 +510,20 @@ export function encodeCapsuleSunMasks(
 ) {
   const frame = directFrame(rt, cam)
   if (!frame) return
-  const count = shapesWithin(frame, undefined, Infinity)
+  const h = heldOf(rt)
+  const count = shapesWithin(h, undefined, Infinity)
   if (!count) return
   for (let layer = 0; layer < suns; layer++) {
     const sun = lights[layer]
-    encodeCapsuleDirectShadows(frame.h.state, frame.device, encoder, {
-      image: frame.image,
-      settings: frame.options,
-      sources: frame.sources,
-      light: {
-        directional: true,
-        position: [0, 0, 0],
-        direction: [-sun.direction[0], -sun.direction[1], -sun.direction[2]],
-        invRadius: 0,
-        sourceRadius: 0,
-        sourceAngle: 2 * Math.asin(clamp(sun.sourceRadius ?? 0, 0, 1)) * RAD2DEG,
-      },
-      data: { shapes: frame.h.shapes, count },
-      output: { sunMask, layer },
-    })
+    const light = h.sun
+    light.direction[0] = -sun.direction[0]
+    light.direction[1] = -sun.direction[1]
+    light.direction[2] = -sun.direction[2]
+    light.sourceAngle = 2 * Math.asin(clamp(sun.sourceRadius ?? 0, 0, 1)) * RAD2DEG
+    const output = h.sunOutput
+    output.sunMask = sunMask
+    output.layer = layer
+    encodeCapsuleDirectShadows(h.state, frame.device, encoder, directJob(h, count, light, output))
   }
 }
 
@@ -351,8 +549,9 @@ const localOutput = { targets: localTargets, attachments: [layerTarget] }
 
 /** The layers texture for `count` layers at the buffers' size, made again when either changes (the old one retired after the frames in flight). */
 function layersFor(h: Held, device: GPUDevice, extent: readonly [number, number], count: number) {
-  const size = `${extent}|${count}`
-  if (h.layers?.size === size) return h.layers
+  const kept = h.layers
+  if (kept?.width === extent[0] && kept.height === extent[1] && kept.each.length === count)
+    return kept
   const old = h.layers
   if (old) retire(device, { destroy: () => old.texture.destroy() })
   const texture = device.createTexture({
@@ -363,7 +562,8 @@ function layersFor(h: Held, device: GPUDevice, extent: readonly [number, number]
   })
   return (h.layers = {
     texture,
-    size,
+    width: extent[0],
+    height: extent[1],
     array: arrayView(texture),
     each: eachLayerView(texture, count),
   })
@@ -387,24 +587,27 @@ export function capsuleLocalLayers(
   const frame = directFrame(rt, cam)
   if ((!frame && !forced) || lights.length <= suns) return undefined
   const device = frame?.device ?? rt.gpu.device!
+  const h = heldOf(rt)
   // A light past the layers the device allows reads a share of 1 (the projection checks the layer count).
   const layers = layersFor(
-    frame?.h ?? heldOf(rt),
+    h,
     device,
     frame?.image.extent ?? rt.gpu.allocatedSize,
     Math.min(lights.length, device.limits.maxTextureArrayLayers),
   )
-  for (const view of layers.each) {
-    clearLayer.view = view
+  for (let k = 0; k < layers.each.length; k++) {
+    clearLayer.view = layers.each[k]
     encoder.beginRenderPass(CLEAR_LAYER).end()
   }
   if (!frame) return layers
-  const scissor = [0, 0, frame.image.view[0], frame.image.view[1]] as const
+  const scissor = h.whole
+  scissor[2] = frame.image.view[0]
+  scissor[3] = frame.image.view[1]
   for (let k = suns; k < layers.each.length; k++) {
     const light = lights[k]
     if (light.type === 'directional') continue
     layerTarget.view = layers.each[k]
-    encodeLocalShadow(frame, encoder, light, localOutput, scissor)
+    encodeLocalShadow(h, encoder, light, localOutput, scissor)
   }
   return layers
 }
@@ -432,20 +635,25 @@ const factorsOutput = {
   attachments: [factorsTarget],
 }
 
+/** The indirect factors of an image's size: the texture drawn, the buffer it is copied into, the
+ *  copy's records and the record of the factors drawn (`drawn`), made with them. */
 interface IndirectFactors {
   texture: GPUTexture
   view: GPUTextureView
   buffer: GPUBuffer
-  rowBytes: number
-  size: string
+  width: number
+  height: number
+  readonly from: GPUTexelCopyTextureInfo
+  readonly to: GPUTexelCopyBufferInfo
+  readonly size: readonly [number, number]
+  readonly drawn: { frame: number; buffer: GPUBuffer }
 }
 const factors = new WeakMap<object, IndirectFactors>()
 
 /** The factors' texture and buffer for an image of `extent` pixels, made again when it changes (the old ones retired after the frames in flight). */
 function factorsFor(rt: WebgpuPagesRuntime, device: GPUDevice, extent: readonly [number, number]) {
-  const size = `${extent}`
   const before = factors.get(rt)
-  if (before?.size === size) return before
+  if (before?.width === extent[0] && before.height === extent[1]) return before
   if (before) retire(device, { destroy: () => (before.texture.destroy(), before.buffer.destroy()) })
   const rowBytes = alignUp(extent[0], 256)
   const texture = device.createTexture({
@@ -460,25 +668,53 @@ function factorsFor(rt: WebgpuPagesRuntime, device: GPUDevice, extent: readonly 
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   })
   device.queue.writeBuffer(buffer, 0, new Uint32Array([rowBytes]))
-  const made = { texture, view: texture.createView(), buffer, rowBytes, size }
+  const made: IndirectFactors = {
+    texture,
+    view: texture.createView(),
+    buffer,
+    width: extent[0],
+    height: extent[1],
+    from: { texture },
+    to: { buffer, offset: FACTORS_OFFSET, bytesPerRow: rowBytes },
+    size: [extent[0], extent[1]],
+    drawn: { frame: -1, buffer },
+  }
   factors.set(rt, made)
   return made
 }
 
-/** The objects with a distance field that cast an indirect shadow: the placements of the mesh fields whose nodes ask, with the capsule object each stands for. */
-function fieldCasters(rt: WebgpuPagesRuntime, objects: readonly CapsuleObject[]) {
+/** The objects with a distance field that cast an indirect shadow: the placements of the mesh fields whose nodes ask, with the capsule object
+ *  each stands for. Written into `h.fields`, its first `h.fieldCount` standing; how many. The owners by node are
+ *  found again only where the cut's objects were read again (`capsuleObjectsOf` answers another
+ *  list), a record made only past those held: nothing made an image otherwise. */
+function fieldCasters(rt: WebgpuPagesRuntime, h: Held, objects: readonly CapsuleObject[]) {
+  h.fieldCount = 0
   const meshes = rt.distanceFields?.scene?.meshes
-  if (!meshes || meshes.count === 0) return []
-  const owners = new Map<object, CapsuleObject>()
-  for (const o of objects) if (o.indirect && o.node) owners.set(o.node, o)
-  const out: { index: number; owner: CapsuleObject }[] = []
+  if (!meshes || meshes.count === 0) return 0
+  if (h.ownersOf !== objects) {
+    h.ownersOf = objects
+    h.ownerOf.clear()
+    for (let at = 0; at < objects.length; at++) {
+      const o = objects[at]
+      if (o.indirect && o.node) h.ownerOf.set(o.node, o)
+    }
+  }
   // The index of a placement is its place in the table: the records are written there (`objectBuffers.ts`, `write`); its `rank` is the cut root's.
-  meshes.placements.forEach((placement, index) => {
-    const node = rootSource(placement.root as unknown as Parameters<typeof rootSource>[0])
-    const owner = node && owners.get(node)
-    if (owner) out.push({ index, owner })
-  })
-  return out
+  const placements = meshes.placements
+  for (let index = 0; index < placements.length; index++) {
+    const node = rootSource(
+      placements[index].root as unknown as Parameters<typeof rootSource>[0],
+    )
+    const owner = node && h.ownerOf.get(node)
+    if (!owner) continue
+    const field = h.fields[h.fieldCount]
+    if (field) {
+      field.index = index
+      field.owner = owner
+    } else h.fields[h.fieldCount] = { index, owner }
+    h.fieldCount++
+  }
+  return h.fieldCount
 }
 
 /**
@@ -500,7 +736,7 @@ export function encodeCapsuleIndirectFactors(
   const sources = capsuleSourcesOf(rt)!
   const h = heldOf(rt)
   const device = rt.gpu.device!
-  const fields = fieldCasters(rt, objects)
+  const fields = fieldCasters(rt, h, objects)
   const data = indirectData(h, objects, skyKindOf(rt), fields)
   if (!data) return
   beginImage(rt, h)
@@ -509,20 +745,22 @@ export function encodeCapsuleIndirectFactors(
   factorsClear.view = made.view
   encoder.beginRenderPass(FACTORS_CLEAR).end()
   factorsTarget.view = made.view
-  const drewAny = encodeCapsuleIndirectShadows(h.state, device, encoder, {
-    image: frame,
-    settings: options,
-    sources: { ...sources, ...(fields.length && { objects: rt.distanceFields!.scene!.meshes }) },
-    data,
-    output: factorsOutput,
-  })
-  if (!drewAny) return
-  encoder.copyTextureToBuffer(
-    { texture: made.texture },
-    { buffer: made.buffer, offset: FACTORS_OFFSET, bytesPerRow: made.rowBytes },
-    [frame.extent[0], frame.extent[1]],
-  )
-  drawn.set(rt, { frame: rt.run.frame, buffer: made.buffer })
+  const withFields = h.indirectSources
+  withFields.depth = sources.depth
+  withFields.flags = sources.flags
+  withFields.sky = sources.sky
+  withFields.lightmap = sources.lightmap
+  withFields.gate = sources.gate
+  withFields.objects = fields ? rt.distanceFields!.scene!.meshes : undefined
+  const job = h.indirectJob
+  job.image = frame
+  job.settings = options
+  job.sources = withFields
+  job.data = data
+  if (!encodeCapsuleIndirectShadows(h.state, device, encoder, job)) return
+  encoder.copyTextureToBuffer(made.from, made.to, made.size)
+  made.drawn.frame = rt.run.frame
+  drawn.set(rt, made.drawn)
 }
 
 /**
