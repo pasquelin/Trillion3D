@@ -33,11 +33,15 @@ export interface RectLightAtlasFrame {
   gpu: AtlasTexture
   /** The atlas's view, made with its texture: the one object programs' bind groups are keyed by. */
   view: GPUTextureView | undefined
+  /** What a program that reads the pictures binds (`rectAtlasResources`), made with the view. */
+  resources: { view: GPUTextureView; sampler: GPUSampler } | undefined
   /** The slot each light that names a picture holds, by light id, with what it holds it for. */
   readonly held: Map<string, { image: HostImage; share: string; slot: number }>
   /** The store's atlas epoch and the pictures' version the slots were last synced at. */
   epoch: number
   imagesVersion: number
+  /** The atlas's settings, read again into this one object each image (`readAtlasConfig`). */
+  readonly config: { -readonly [K in keyof AtlasConfig]: AtlasConfig[K] }
 }
 
 type Rt = WebgpuPagesRuntime
@@ -58,26 +62,38 @@ const frameOf = (rt: Rt): RectLightAtlasFrame =>
     manager: createRectLightAtlasManager(),
     gpu: noAtlasTexture(),
     view: undefined,
+    resources: undefined,
     held: new Map(),
     epoch: -1,
     imagesVersion: -1,
+    config: {
+      maxResolution: 0,
+      maxRatio: 0,
+      forceUpdate: false,
+      resetOnChange: false,
+      clear: false,
+      debugClear: false,
+      filterQuality: 0,
+      format: 0,
+    },
   })
 
-/** The atlas's settings of this image. */
-const rectLightAtlasConfig = (rt: Rt): AtlasConfig => ({
+/** The atlas's settings of this image, written over the frame's (`RectLightAtlasFrame.config`). */
+function readAtlasConfig(rt: Rt, config: RectLightAtlasFrame['config']): AtlasConfig {
   // No greater than the device's textures.
-  maxResolution: Math.min(
+  config.maxResolution = Math.min(
     readRectLightAtlasSetting(rt, 'rectLightAtlasMaxResolution'),
     rt.gpu.device?.limits.maxTextureDimension2D ?? Infinity,
-  ),
-  maxRatio: readRectLightAtlasSetting(rt, 'rectLightAtlasMaxTextureRatio'),
-  forceUpdate: readRectLightAtlasSetting(rt, 'rectLightAtlasForceUpdate'),
-  resetOnChange: readRectLightAtlasSetting(rt, 'rectLightAtlasResetOnChange'),
-  clear: readRectLightAtlasSetting(rt, 'rectLightAtlasClear'),
-  debugClear: readRectLightAtlasSetting(rt, 'rectLightAtlasDebugClear'),
-  filterQuality: readRectLightAtlasSetting(rt, 'rectLightAtlasFilterQuality'),
-  format: readRectLightAtlasSetting(rt, 'rectLightAtlasFormat'),
-})
+  )
+  config.maxRatio = readRectLightAtlasSetting(rt, 'rectLightAtlasMaxTextureRatio')
+  config.forceUpdate = readRectLightAtlasSetting(rt, 'rectLightAtlasForceUpdate')
+  config.resetOnChange = readRectLightAtlasSetting(rt, 'rectLightAtlasResetOnChange')
+  config.clear = readRectLightAtlasSetting(rt, 'rectLightAtlasClear')
+  config.debugClear = readRectLightAtlasSetting(rt, 'rectLightAtlasDebugClear')
+  config.filterQuality = readRectLightAtlasSetting(rt, 'rectLightAtlasFilterQuality')
+  config.format = readRectLightAtlasSetting(rt, 'rectLightAtlasFormat')
+  return config
+}
 
 /**
  * Gives each light that names a picture a slot for the picture the host registered under its id, and takes back the slot of a light that went
@@ -119,6 +135,7 @@ function setTexture(frame: RectLightAtlasFrame, device: GPUDevice, next: AtlasTe
   if (frame.gpu.texture && frame.gpu.texture !== next.texture) retire(device, frame.gpu.texture)
   frame.gpu = next
   frame.view = next.texture?.createView()
+  frame.resources = frame.view && { view: frame.view, sampler: postSamplers(device).mipped }
 }
 
 /** What an update asks of the device, encoded: the atlas made or cleared, the slots moved, the pictures drawn and filtered. */
@@ -178,7 +195,7 @@ export function encodeRectLightAtlas(rt: Rt, device: GPUDevice, encoder: GPUComm
   const { store } = rt.lights
   if (!rectLightPicturesOn(rt) || (store.sourceTextured === 0 && !rt.lights.rectAtlas)) return
   const frame = frameOf(rt)
-  const config = rectLightAtlasConfig(rt)
+  const config = readAtlasConfig(rt, frame.config)
   // The pipelines compile off the frame; the frames wait for them, and the lights are plain rectangles meanwhile.
   if (!rectAtlasProgramsReady(device, atlasFormatFor(device, config.format), config.debugClear))
     return
@@ -200,10 +217,7 @@ export function encodeRectLightAtlas(rt: Rt, device: GPUDevice, encoder: GPUComm
 
 /** The atlas's resources a program that reads the pictures binds, none while no light has a picture in it (`picturedRectLights`). */
 export function rectAtlasResources(rt: Rt) {
-  const frame = rt.lights.rectAtlas
-  if (!frame?.view || picturedRectLights(rt) === 0) return undefined
-  const { device } = rt.gpu
-  return { view: frame.view, sampler: postSamplers(device!).mipped }
+  return picturedRectLights(rt) === 0 ? undefined : rt.lights.rectAtlas?.resources
 }
 
 /** Hands the atlas to the retire list: the session's end, or no light names a picture. */

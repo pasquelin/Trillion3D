@@ -1,6 +1,12 @@
 import type { ResolvedReflectionCapture } from '../../../../sdk-core/src/scene/reflectionCapture/contracts.ts'
-import { readReflectionCaptureSettings } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
-import { createReflectionCaptures } from './capture.ts'
+import {
+  REFLECTION_CAPTURE_RULES,
+  readReflectionCaptureSettings,
+  type ReflectionCaptureField,
+  type ReflectionCaptureSettings,
+} from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
+import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { createReflectionCaptures, type CaptureRun } from './capture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
@@ -41,6 +47,45 @@ function skyDistanceOf(rt: WebgpuPagesRuntime) {
     : undefined
 }
 
+/** The settings' fields, listed once. */
+const SETTING_FIELDS = Object.keys(REFLECTION_CAPTURE_RULES) as ReflectionCaptureField[]
+
+/** Whether every setting of `rt` reads as `settings` holds it. */
+function settingsHeld(rt: WebgpuPagesRuntime, settings: ReflectionCaptureSettings) {
+  for (let at = 0; at < SETTING_FIELDS.length; at++) {
+    const field = SETTING_FIELDS[at]
+    if (readSetting(REFLECTION_CAPTURE_RULES, rt.context, field) !== settings[field]) return false
+  }
+  return true
+}
+
+/** The look each runtime's captures were last told, told again while nothing in it moved. */
+const runs = new WeakMap<WebgpuPagesRuntime, CaptureRun>()
+
+/** What the captures of `rt` are told at this look (`CaptureRun`): the one told last while the store's revision, the settings and the
+ *  sky's distance are as it holds them — nothing made an image —, else one made anew. */
+function runOf(
+  rt: WebgpuPagesRuntime,
+  store: NonNullable<WebgpuPagesRuntime['context']['sceneReflectionCapture']>,
+) {
+  const last = runs.get(rt)
+  const skyDistance = skyDistanceOf(rt)
+  if (
+    last?.revision === store.revision &&
+    last.skyDistance === skyDistance &&
+    settingsHeld(rt, last.settings)
+  )
+    return last
+  const run: CaptureRun = {
+    revision: store.revision,
+    captures: capturesOf(store),
+    settings: readReflectionCaptureSettings(rt),
+    skyDistance,
+  }
+  runs.set(rt, run)
+  return run
+}
+
 /** The image was submitted (the main view's, `skyLightSubmitted`): the captures are looked at.
  *  Whether one is due, which `startReflectionCapture` draws once the image's step is over. */
 export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
@@ -49,12 +94,10 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
   if (!store || !device) return false
   let captures = heldReflectionCaptures.get(rt)
   // No capture, or the module off (`reflectionCapturesRun`): nothing is read, made or kept.
-  const settings =
-    store.count === 0 || !reflectionCapturesRun(rt.context)
-      ? undefined
-      : readReflectionCaptureSettings(rt)
+  const run =
+    store.count === 0 || !reflectionCapturesRun(rt.context) ? undefined : runOf(rt, store)
   // No capture, the module or the setting off: the cubes are freed (nothing is made while it is off), and made again when a capture is added.
-  if (!settings?.reflectionCaptures) {
+  if (!run?.settings.reflectionCaptures) {
     if (captures) {
       captures.dispose((held) => retireOrDestroy(device, held))
       heldReflectionCaptures.delete(rt)
@@ -79,12 +122,7 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
     if (answered.has(rt)) captures.recapture()
     answered.set(rt, store.recaptures)
   }
-  return captures.due({
-    revision: store.revision,
-    captures: capturesOf(store),
-    settings,
-    skyDistance: skyDistanceOf(rt),
-  })
+  return captures.due(run)
 }
 
 /** The first reflection capture due drawn, in the step that finds the slot free, under way till

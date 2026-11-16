@@ -188,8 +188,8 @@ function groupsOf(
 ): LitListGroups {
   const { device } = reflection
   const lit = own.lit(grid, vertices)
-  const state = held.get(lit) ?? { identity: createWebgpuBindIdentity() }
-  held.set(lit, state)
+  let state = held.get(lit)
+  if (!state) held.set(lit, (state = { identity: createWebgpuBindIdentity() }))
   const { hit } = inputs
   const { views, sceneTrace } = rays
   const hits = own.hits(reflectionHitWords(true), grid)

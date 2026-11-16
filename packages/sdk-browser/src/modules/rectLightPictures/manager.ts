@@ -73,6 +73,8 @@ export function createRectLightAtlasManager() {
   let pendingAdds = false
   /** What the atlas was made under: a change of any is a reason to make it again. */
   let madeUnder: { maxResolution: number; format: number; filterQuality: number } | undefined
+  /** The size each slot's picture wants at the layout's mip bias, written over for each slot of each update. */
+  const wanted: Point = { x: 0, y: 0 }
 
   const place = (slot: AtlasSlot): SlotPlace =>
     slot.source && hasPlace(slot.rect)
@@ -127,7 +129,7 @@ export function createRectLightAtlasManager() {
       if (reused === undefined) slots.push(slot)
       else slots[id] = slot
       const size = sourceResolution(image, scaleOffset, maxRatio)
-      Object.assign(slot, { id, source: image, scaleOffset, refs: 1, cachedSize: { ...size } })
+      Object.assign(slot, { id, source: image, scaleOffset, refs: 1, cachedSize: size })
       slot.rect = newRect()
       slot.rect.size = { ...size }
       alignSlotSize(slot.rect)
@@ -181,8 +183,9 @@ export function createRectLightAtlasManager() {
       for (const slot of slots) {
         if (!slot.source) continue
         const size = toMip(
-          sourceResolution(slot.source, slot.scaleOffset, config.maxRatio),
+          sourceResolution(slot.source, slot.scaleOffset, config.maxRatio, wanted),
           state.layout.sourceMipBias,
+          wanted,
         )
         if (size.x > slot.rect.size.x || size.y > slot.rect.size.y) {
           if (hasPlace(slot.rect)) deleted.push(copyRect(slot.rect))
@@ -203,6 +206,8 @@ export function createRectLightAtlasManager() {
         cleanAtlas(state.layout, deleted)
         deleted = []
       }
+      // Nothing to pack nor draw again: the image's update asks nothing of the device.
+      if (!pendingAdds && refreshes === 0) return undefined
       const update: AtlasUpdate = {
         made: undefined,
         copies: false,

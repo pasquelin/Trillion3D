@@ -203,18 +203,22 @@ function createTextures(device: GPUDevice, size: readonly [number, number], bloc
 }
 type Textures = ReturnType<typeof createTextures>
 
-/** The textures given back. */
-const destroyTextures = (t: Textures) =>
-  [
-    t.radiance,
-    t.throughput,
-    t.background,
-    t.resolved,
-    ...t.history,
-    ...t.past,
-    t.finalRadiance,
-    t.finalThroughput,
-  ].forEach((texture) => texture.destroy())
+/** Each texture of `t` handed to `give`: retired, or destroyed where its device was replaced. */
+function giveTextures(t: Textures, give: (texture: GPUTexture) => void) {
+  give(t.radiance)
+  give(t.throughput)
+  give(t.background)
+  give(t.resolved)
+  give(t.history[0])
+  give(t.history[1])
+  give(t.past[0])
+  give(t.past[1])
+  give(t.finalRadiance)
+  give(t.finalThroughput)
+}
+
+/** A resource of a replaced device, which can run nothing more: destroyed at once. */
+const destroyNow = (resource: { destroy(): void }) => resource.destroy()
 
 /** What the stage keeps on a runtime between images. */
 interface TracedTranslucencyState {
@@ -237,15 +241,12 @@ interface TracedTranslucencyState {
   readonly sceneGroup: ReturnType<typeof sceneTraceGroupBinder>
 }
 
-/** The traced translucency's images and parameters of a view let go with it (retired with the frame that may still name them). */
-const states = viewState<TracedTranslucencyState>((state) =>
-  retire(state.device, {
-    destroy: () => {
-      if (state.textures) destroyTextures(state.textures)
-      state.params?.destroy()
-    },
-  }),
-)
+/** The traced translucency's images and parameters of a view let go with it, each retired with the frame that may still name it. */
+const states = viewState<TracedTranslucencyState>((state) => {
+  const { device } = state
+  if (state.textures) giveTextures(state.textures, (texture) => retire(device, texture))
+  if (state.params) retire(device, state.params)
+})
 
 /** The traced translucency's images and parameters of the view of `gpu` given back, retired with the
  *  image that may still name them — the traced reflections module's stop (`releaseReflections`):
@@ -255,7 +256,7 @@ export const releaseTracedTranslucency = (gpu: { viewKey?: object }) => states.r
 function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   let state = states.get(rt.gpu)
   if (state?.device !== device) {
-    if (state?.textures) destroyTextures(state.textures)
+    if (state?.textures) giveTextures(state.textures, destroyNow)
     state?.params?.destroy()
     state = {
       device,
@@ -346,11 +347,17 @@ function readyTrace(rays: SceneRays, device: GPUDevice, light: LightAtlasFormat)
     stagesPending,
   )?.kernel
   const denoise = denoiseKernels(device)
-  const [scale, add] = composePipelines(device)
+  const compose = composePipelines(device)
+  // Both draws compiled: nothing asked, no list made; else asked (`chainReady`).
   const ready =
-    trace?.stages.ready && denoise.every(({ stages }) => stages.ready) && chainReady(scale, add)
+    trace?.stages.ready &&
+    denoise.every(kernelReady) &&
+    ((compose[0].ready && compose[1].ready) || chainReady(compose[0], compose[1]))
   return ready ? trace : undefined
 }
+
+/** Whether a denoising kernel is compiled. */
+const kernelReady = (kernel: ReturnType<typeof denoiseKernels>[number]) => kernel.stages.ready
 
 /** The textures `state` holds for a view of `size` traced in blocks of `block` pixels a side: made
  *  again where either moved, the groups made over them forgotten and the history cut. */
@@ -362,10 +369,11 @@ function texturesOf(
 ) {
   const held = state.textures
   if (held?.size[0] === size[0] && held.size[1] === size[1] && held.block === block) return held
-  if (held) destroyTextures(held)
+  // Retired, not destroyed: an image still being encoded may name them.
+  if (held) giveTextures(held, (texture) => retire(device, texture))
   state.resolveGroup = undefined
-  state.denoiseGroups = [undefined, undefined]
-  state.spatialGroups = [undefined, undefined]
+  state.denoiseGroups[0] = state.denoiseGroups[1] = undefined
+  state.spatialGroups[0] = state.spatialGroups[1] = undefined
   state.lastFrame = -2
   return (state.textures = createTextures(device, size, block))
 }
@@ -425,21 +433,23 @@ function bindDenoise(
   device: GPUDevice,
   state: TracedTranslucencyState,
   normals: GPUTextureView,
-  [resolveKernel, temporalKernel, spatialKernel]: ReturnType<typeof denoiseKernels>,
+  kernels: ReturnType<typeof denoiseKernels>,
 ) {
   const textures = state.textures!,
     turn = state.turn
   if (state.normals !== normals) {
     state.normals = normals
-    state.denoiseGroups = [undefined, undefined]
-    state.spatialGroups = [undefined, undefined]
+    state.denoiseGroups[0] = state.denoiseGroups[1] = undefined
+    state.spatialGroups[0] = state.spatialGroups[1] = undefined
   }
+  // Every group of the turn made: nothing to make, nothing allocated.
+  if (state.resolveGroup && state.denoiseGroups[turn] && state.spatialGroups[turn]) return
   const D = RTT_DENOISE_BINDINGS
   const view = (texture: GPUTexture) => texture.createView()
   const params = { binding: D.params, resource: { buffer: state.params! } }
   state.resolveGroup ??= device.createBindGroup({
     label: 'Trillion3D traced translucency resolve',
-    layout: resolveKernel!.layouts[0],
+    layout: kernels[0]!.layouts[0],
     entries: [
       params,
       { binding: D.radiance, resource: view(textures.radiance) },
@@ -451,7 +461,7 @@ function bindDenoise(
   })
   state.denoiseGroups[turn] ??= device.createBindGroup({
     label: 'Trillion3D traced translucency temporal',
-    layout: temporalKernel!.layouts[0],
+    layout: kernels[1]!.layouts[0],
     entries: [
       params,
       { binding: D.resolved, resource: view(textures.resolved) },
@@ -464,7 +474,7 @@ function bindDenoise(
   })
   state.spatialGroups[turn] ??= device.createBindGroup({
     label: 'Trillion3D traced translucency spatial',
-    layout: spatialKernel!.layouts[0],
+    layout: kernels[2]!.layouts[0],
     entries: [
       params,
       { binding: D.history, resource: view(textures.history[1 - turn]) },
@@ -511,13 +521,20 @@ function encodeTraceAndDenoise(
   traced.dispatchWorkgroups(ceilDiv(textures.trace[0], SIDE), ceilDiv(textures.trace[1], SIDE))
   traced.end()
   const denoised = encoder.beginComputePass({ label: TRACED_TRANSLUCENCY_DENOISE_PASS })
-  const passGroups = [state.resolveGroup, state.denoiseGroups[turn]!, state.spatialGroups[turn]!]
-  denoise.forEach(({ entry, stages }, pass) => {
+  for (let pass = 0; pass < denoise.length; pass++) {
+    const { entry, stages } = denoise[pass]!
     denoised.setPipeline(stages.pipelineOf(entry))
-    denoised.setBindGroup(0, passGroups[pass]!)
+    denoised.setBindGroup(
+      0,
+      pass === 0
+        ? state.resolveGroup!
+        : pass === 1
+          ? state.denoiseGroups[turn]!
+          : state.spatialGroups[turn]!,
+    )
     denoised.setBindGroup(1, groups.reflection)
     denoised.dispatchWorkgroups(ceilDiv(size[0], SIDE), ceilDiv(size[1], SIDE))
-  })
+  }
   denoised.end()
 }
 

@@ -165,8 +165,8 @@ const readsNeighbours = (
   frontBlock: readonly [number, number],
   reconstruct: readonly [boolean, boolean],
 ) => {
-  const [x, y] = side === 'opaque' ? block : frontBlock
-  return reconstruct[side === 'opaque' ? 0 : 1] || x !== 1 || y !== 1
+  const blocks = side === 'opaque' ? block : frontBlock
+  return reconstruct[side === 'opaque' ? 0 : 1] || blocks[0] !== 1 || blocks[1] !== 1
 }
 
 /** The classification's workgroups, written in place each image (`classifyGroups`). */
@@ -261,17 +261,24 @@ function dispatchReflectionMeshes(
   traced?: readonly [GPUBindGroup, GPUBindGroup],
 ) {
   if (!lists.meshRays) return
-  for (const [at, stage, texels, over] of [
-    [0, meshes.compact, groups.meshCompact, lists.pending],
-    [1, meshes.trace, groups.meshTrace, lists.meshRays],
-  ] as const) {
-    pass.setPipeline(stage.pipeline)
-    pass.setBindGroup(0, texels[parity])
-    pass.setBindGroup(TRACE_MESH_GROUP, stage.group)
-    // The list of the rays traced is the surface's own (a closure past the first has its grids').
-    pass.setBindGroup(TRACE_MESH_LIST, traced ? traced[at] : stage.list)
-    pass.dispatchWorkgroupsIndirect(over, 0)
-  }
+  dispatchMeshStage(pass, meshes.compact, groups.meshCompact[parity], traced?.[0], lists.pending)
+  dispatchMeshStage(pass, meshes.trace, groups.meshTrace[parity], traced?.[1], lists.meshRays)
+}
+
+/** One dispatch of the meshes' stage `stage` over the list `over`, its texels' group `texels`: the list of the rays traced is the surface's own
+ *  (`list`, a closure past the first has its grids'), else the stage's. */
+function dispatchMeshStage(
+  pass: GPUComputePassEncoder,
+  stage: MeshStageRun['compact'],
+  texels: GPUBindGroup,
+  list: GPUBindGroup | undefined,
+  over: GPUBuffer,
+) {
+  pass.setPipeline(stage.pipeline)
+  pass.setBindGroup(0, texels)
+  pass.setBindGroup(TRACE_MESH_GROUP, stage.group)
+  pass.setBindGroup(TRACE_MESH_LIST, list ?? stage.list)
+  pass.dispatchWorkgroupsIndirect(over, 0)
 }
 
 /** The mirror rays through the scene's triangles over the list `over` (`trace.ts`): the trace of the rays, then the answer from the triangles they met (the second dispatch sees the first's writes), the groups those of the surface `hit` and `answer` name. */
@@ -346,10 +353,14 @@ function tracedSceneOf(
   grid: readonly [number, number],
 ) {
   tracedScene.stage = hardware
-  tracedScene.groups = hardwareTraceGroups(reflection, inputs, rays, hardware.light, {
-    lit: hardware.lit,
+  tracedScene.groups = hardwareTraceGroups(
+    reflection,
+    inputs,
+    rays,
+    hardware.light,
+    hardware.lit,
     grid,
-  })
+  )
   return tracedScene
 }
 
@@ -405,8 +416,8 @@ function encodeSurface(
   if (label === REFLECTION_TRACE_PASS) {
     pass.setPipeline(run.stages[side].classify)
     pass.setBindGroup(0, run.groups[side].classify[run.parity])
-    const [x, y] = classifyGroups(run.size, opaque ? run.block : run.frontBlock, classifying)
-    pass.dispatchWorkgroups(x, y)
+    classifyGroups(run.size, opaque ? run.block : run.frontBlock, classifying)
+    pass.dispatchWorkgroups(classifying[0], classifying[1])
   }
   if (label === REFLECTION_HIT_LIGHTING_PASS && opaque && lit && traced && inputs.rays)
     encodeHitLighting(

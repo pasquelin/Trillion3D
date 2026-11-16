@@ -62,10 +62,12 @@ export const newLayout = (width = FIRST_ATLAS_SIDE, height = width): AtlasLayout
   freeRects: [],
 })
 
-/** The size `size` has at mip level `mip`. */
-export const toMip = (size: Point, mip: number): Point => {
+/** The size `size` has at mip level `mip`, written into `out` (`size` itself may be it). */
+export const toMip = (size: Point, mip: number, out: Point = { x: 0, y: 0 }): Point => {
   const div = 2 ** mip
-  return { x: ceilDiv(size.x, div), y: ceilDiv(size.y, div) }
+  out.x = ceilDiv(size.x, div)
+  out.y = ceilDiv(size.y, div)
+  return out
 }
 
 /** The highest mip level a slot of `size` is read at: the levels its short side holds, less the last. */
@@ -90,19 +92,25 @@ export function alignSlotSize(rect: AtlasRect) {
 /** The mip levels of an atlas of `size`: the levels its short side holds, less the last (a whole number of the float log). */
 export const atlasMipCount = (size: Point) => Math.floor(Math.log2(Math.min(size.x, size.y)))
 
-/** The picture's size, in texels, as the atlas wants it: the share of the picture the light shows, its proportions held to `maxRatio` by stretching the short side. */
+/** The picture's size, in texels, as the atlas wants it, written into `out`: the share of the picture the light shows, its proportions held to `maxRatio` by stretching the short side. */
 export function sourceResolution(
   image: { readonly width: number; readonly height: number } | undefined,
   scaleOffset: readonly number[],
   maxRatio: number,
+  out: Point = { x: 0, y: 0 },
 ): Point {
-  if (!image) return { x: 1, y: 1 }
+  if (!image) {
+    out.x = 1
+    out.y = 1
+    return out
+  }
   const sx = scaleOffset[0] * image.width
   const sy = scaleOffset[1] * image.height
   const ratioYX = sy / sx
   const ratioXY = sx / sy
   // A share that rounds to no texel is held to one.
-  const out = { x: Math.max(1, Math.trunc(sx)), y: Math.max(1, Math.trunc(sy)) }
+  out.x = Math.max(1, Math.trunc(sx))
+  out.y = Math.max(1, Math.trunc(sy))
   const threshold = clamp(maxRatio, 1, 16)
   if (ratioYX > threshold) out.x = Math.trunc(out.x * (ratioYX / threshold))
   else if (ratioXY > threshold) out.y = Math.trunc(out.y * (ratioXY / threshold))
