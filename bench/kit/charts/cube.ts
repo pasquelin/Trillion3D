@@ -36,10 +36,14 @@ export const cube: Chart = {
     const shape = geometry.box(SIDE, SIDE, SIDE)
     const paint = material.meshStandard({ color: '#c4c4c4', roughness: 0.5 })
     const cubes = shownNodes(world, () => object.mesh(shape, paint))
+    // The world's time the cubes were last turned to: none at first and once the count changes, so
+    // the cubes it adds turn too. A paused clock writes no turn: the engine may hold the image.
+    let turnedAt = NaN
     // The grid of `count`, its side the fewest rows that hold them, the camera framing it whole.
     const lay = (count: number) => {
       const side = Math.ceil(Math.sqrt(count))
       cubes.show(count)
+      turnedAt = NaN
       for (let k = 0; k < count; k++) {
         const row = Math.floor(k / side)
         const column = k % side
@@ -53,6 +57,8 @@ export const cube: Chart = {
       world.camera.updateMatrixWorld(true)
     }
     world.beforeFrame(({ time }) => {
+      if (time === turnedAt) return
+      turnedAt = time
       for (let k = 0; k < cubes.count; k++) cubes.nodes[k]!.rotation.y = time * HALF_PI
     })
     return {
