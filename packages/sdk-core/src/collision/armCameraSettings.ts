@@ -2,7 +2,8 @@ import type { CollisionChannel } from '../physics/body/engine.ts'
 import type { Object3D } from '../world/object/object3d.ts'
 
 /**
- * The arm hangs from a pivot — the character's eye,
+ * THE ARM CAMERA A CAMERA STANDS ON, for the character and for any avatar `world.controls.possess` takes
+ * (`sdk-browser/src/modules/avatar/armCamera.ts`). The arm hangs from a pivot — the character's eye,
  * an avatar's body, a node (`armParent`) — moved by `armPivot` in that frame and by `armTargetOffset` in
  * the world: that is its origin. It turns as the look or as its parent, axis by axis (`armFollowsLook`, `armInherit…`), its
  * rotation lagging by `armRotationLagSpeed`; its origin lags by `armLagSpeed`, at most
@@ -12,7 +13,9 @@ import type { Object3D } from '../world/object/object3d.ts'
  * through the avatar's own bodies — every one under its node —, and the camera stops where it meets
  * what blocks: the module answers the sweep between two frames, so a frame draws the clear share
  * the last answer gave.
- * Lengths in metres, angles in radians, speeds per second, times in seconds.
+ * Lengths in metres, angles in radians, speeds per second, times in seconds. Its fields fall in
+ * four categories: the camera's place (`ArmReach`), its turn (`ArmTurn`), its collision
+ * (`ArmCollision`), its lag (`ArmLag`).
  */
 export interface ArmCameraSettings extends ArmReach, ArmTurn, ArmCollision, ArmLag {}
 
@@ -38,7 +41,8 @@ export interface ArmReach {
   armPivot: readonly [number, number, number] | null
   /** The node the arm hangs from in place of the body: a bone of the character's model
    *  (`model.bone('head')`), a socket, any node, read where the frame draws it, after the
-   *  animation; `null` (the default) is the body.
+   *  animation; `null` (the default) is the body. A node seen in the world and taken out of it lets
+   *  the arm fall back to the body; put back, it is hung from again.
    */
   armParent: Object3D | null
 }
@@ -109,8 +113,8 @@ export interface ArmLag {
   armDrawLagMarkers: boolean
 }
 
-/**
- * The table `world.controls.arm…` read before anything is written. */
+/** The character's arm: the defaults (`ARM_CAMERA_DEFAULTS`, `armCameraDefaults.ts`), but of no length
+ *  and turning as the look — a first-person camera at the eye. The table `world.controls.arm…` read before anything is written. */
 export const CHARACTER_ARM_DEFAULTS: Readonly<ArmCameraSettings> = Object.freeze({
   armLength: 0,
   // Frozen: the arrays every arm starts from are never written in place.
