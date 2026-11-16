@@ -1,4 +1,5 @@
 import { ledgerAdmitted, ledgerRoom } from '../../gpu/core/deviceLedger.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { DN_FLAG_HAS_VARIANCE, DN_SPATIAL_PASSES } from './denoiseSpatialWgsl.ts'
 import { DN_FLAG_RANKED, DN_FLAG_SINGLE_CHANNEL } from './denoisePrepassWgsl.ts'
 import {
@@ -97,7 +98,12 @@ export function denoiseGpuOf(
   }
   if (state.refused?.key === key && state.refused.room === ledgerRoom(device)) return undefined
   const old = state.gpu
-  const held = old && { bytes: state.bytes, dispose: () => old.destroy() }
+  // Given back with the image that may still name it (`retireDisposable`), its bytes counted as the new one's room.
+  const bytes = state.bytes
+  const held = old && {
+    bytes,
+    dispose: () => retireDisposable(device, { bytes, dispose: () => old.destroy() }),
+  }
   state.gpu = undefined
   forgetDenoiseHistory(state)
   const asked = denoiseBytes(device, size, needs)

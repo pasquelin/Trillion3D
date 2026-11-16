@@ -2,6 +2,7 @@ import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { ledgerAdmitted, ledgerRoom } from '../../gpu/core/deviceLedger.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { createBlocks } from './blocks.ts'
 import { admitCloudMap, cloudRefusalHolds, tracedCloudsOf } from './cloudFrame.ts'
 import { forgetDenoiseHistory } from './encodeDenoise.ts'
@@ -103,8 +104,14 @@ export function admitResources(
     room.weighted,
     room.copies,
   )
+  // The resources replaced are given back with the image that may still name them (`retireDisposable`), their bytes counted as the
+  // new ones' room.
+  const heldBytes = old ? state.bytes + old.inPlaceBytes() : 0
   const admitted = ledgerAdmitted(device, {
-    held: old && { bytes: state.bytes + old.inPlaceBytes(), dispose: () => old.destroy() },
+    held: old && {
+      bytes: heldBytes,
+      dispose: () => retireDisposable(device, { bytes: heldBytes, dispose: () => old.destroy() }),
+    },
     asked,
     what: 'the path tracer',
     make: () =>
