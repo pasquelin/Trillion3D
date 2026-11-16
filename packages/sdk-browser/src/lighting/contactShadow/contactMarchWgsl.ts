@@ -3,7 +3,7 @@ import { ndcToPixel } from '../../../../math/src/wgsl/projection.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 
 /** The march's reads of the scene's depth along a ray, evenly spaced to its reach. */
-export const CONTACT_STEPS = 8
+const CONTACT_STEPS = 8
 /** How far the march reaches, in rays' lengths: a sixteenth past the ray, where its far end has faded to nothing. The far end fades
  *  over the eighth before it, as the mean of a last step dithered over that eighth falls (`contactFade`). */
 const CONTACT_REACH = 17 / 16
@@ -11,9 +11,9 @@ const CONTACT_FADE_RATE = 8
 /** The margin a ray meets what it passes behind within, in steps' depth (`contactTolerance`): twice a step. */
 const COMPARE_TOLERANCE_SCALE = 2
 /** The halvings that find where a ray first goes behind the depth, at most: a step's span brought to a pixel (`contactRay`). */
-export const CONTACT_MAX_HALVINGS = 6
+const CONTACT_MAX_HALVINGS = 6
 /** The places a ray goes behind the depth that the march weighs, at most: past them it meets nothing. */
-export const CONTACT_MAX_CROSSINGS = 2
+const CONTACT_MAX_CROSSINGS = 2
 /** The nearest a hit is told, in rays' lengths: a distance of 0 says none (`HIT_OCCLUSION`). */
 const NEAREST_HIT = 1 / 16
 /** The ray, in the screen's half heights at the pixel's depth, of a hair pixel under a light with no dynamic shadow and of a
