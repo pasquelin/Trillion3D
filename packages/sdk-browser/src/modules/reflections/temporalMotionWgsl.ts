@@ -1,7 +1,10 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { ndcToPixel, pixelToNdc } from '../../../../math/src/wgsl/projection.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
-import { REFLECTION_LAYER_WGSL, REFLECTION_TRACE_BINDINGS as B } from '../../lighting/reflections/trace/traceBindings.ts'
+import {
+  REFLECTION_LAYER_WGSL,
+  REFLECTION_TRACE_BINDINGS as B,
+} from '../../lighting/reflections/trace/traceBindings.ts'
 import { REFLECTION_SURFACES_WGSL } from '../../lighting/reflections/surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../../lighting/reflections/texelWgsl.ts'
 import {

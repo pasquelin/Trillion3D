@@ -13,7 +13,10 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { ATLAS_CALLS, oneLevel, simulatedAtlas } from '../../../lighting/bounce/atlas.fixture.ts'
 import { TABLE_WIDTH, tableExtent } from '../../../lighting/bounce/atlas.ts'
 import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
-import { spCacheRead, type CacheGatherScope } from '../../../lighting/bounce/screen/cacheReadWgsl.ts'
+import {
+  spCacheRead,
+  type CacheGatherScope,
+} from '../../../lighting/bounce/screen/cacheReadWgsl.ts'
 import { SP_CACHE_RECORD } from './cacheRecordWgsl.ts'
 import { spCommon } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { raysShader } from './importanceWgsl.ts'

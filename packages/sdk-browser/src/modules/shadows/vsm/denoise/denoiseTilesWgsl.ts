@@ -19,7 +19,10 @@ import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { ONE_PASS_MASK_WGSL } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import { DENOISE_PARAMS_WGSL, PACKED_WORDS, TILE_BINDING } from './denoiseWgsl.ts'
-import { DENOISE_GROUP, type DenoiseKind } from '../../../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
+import {
+  DENOISE_GROUP,
+  type DenoiseKind,
+} from '../../../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
 
 /** The tiles a filter of `iterations` passes (n) has to reach: the sum of the probes of its passes, 2 + 4 + .. + 2^n pixels, in tiles of `DENOISE_GROUP`. */
 export const denoiseTileReach = (iterations: number) =>
