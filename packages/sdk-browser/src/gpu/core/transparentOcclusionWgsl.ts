@@ -9,6 +9,7 @@ import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
 import { HIZ_KERNEL_TEXELS } from '../../visibility/hiz/counts.ts'
 import { HIZ_OPAQUE_LAYER } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 
+/** The override that makes the pyramid walk the coarser one's (`transparentOcclusionShader`). */
 export const TRANSPARENT_REFERENCE_TEST = 'TRANSPARENT_REFERENCE_TEST'
 
 /** The box too small for the pyramid's first level to be exact: the culling layer starts at half resolution, so
@@ -46,6 +47,14 @@ const HIDDEN_BY_DEPTH_WGSL = wgslFn(
  *    `unculled`, `neverCulled`) reject nothing at all;
  *  - the verdict is written for EVERY entry every frame, never accumulated: a frame that does
  *    not encode this kernel leaves no remainder of it (the caller then clears the buffer).
+ *
+ *  - a footprint under sixteen pixels a side is read at full resolution in the opaque depth (`hiddenByDepth`), the
+ *    pyramid's first level being half resolution;
+ *  - the pyramid walk is one of two (the override `TRANSPARENT_REFERENCE_TEST`, the setting
+ *    `hizTransparentTest`): the finer level's, as above, or the coarser one's — the lowest level that
+ *    holds the rectangle in four texels a side (`hiddenByReferencePyramid`). The finer level's
+ *    minimum is never less than the coarser one's over the same rectangle, so it rejects at least
+ *    what the coarser one's rejects; neither rejects a cluster in front of the depth.
  *
  * The verdict only drops clusters ENTIRELY behind already-drawn opaque. It reorders nothing:
  * the compact keeps its table order, whose rejected entries leave as those the cut did not

@@ -16,6 +16,7 @@ import { ditherLight, packLight, unpackLight } from './smallFloatWgsl.ts'
 import { workgroupSortWgsl } from './workgroupSortWgsl.ts'
 import { workgroupSumLoop } from './workgroupSumWgsl.ts'
 
+/** In big integers: the definition of the hash without a wrapped product. */
 const mixBig = (x: number) => {
   const M = 0xffffffffn
   let h = (BigInt(x) * 0x9e3779b1n) & M
