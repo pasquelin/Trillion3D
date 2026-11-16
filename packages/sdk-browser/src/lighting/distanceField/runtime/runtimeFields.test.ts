@@ -175,6 +175,75 @@ test('a barrier waits for the step a build takes — its plan, its chunk, its as
   assert.equal(distanceFieldsSettled(rt), undefined)
 })
 
+// The device measures one build at a time and the workers' halves run beside it: where each build waited for the one ahead to end, every
+// build's two trips to the workers stood one after the other, the device idle through them (#1598). Mutants, each red: the plan of the
+// build behind not asked as the one ahead measures (`if (line[0]) void planOf(fields, line[0])` removed); every build behind planned at
+// once (`for (const behind of line) void planOf(fields, behind)`); the device waiting for an assembly (`void assemble(` as
+// `await assemble(`); the barrier ending at its first round (`if (!fields.working.size) return` as `return`).
+test('the build behind plans while the one ahead measures, one plan ahead, and a build is assembled while the one behind measures', async () => {
+  const pace = createImagePace(() => 0)
+  const tasks = tasksIn()
+  const seen: string[] = []
+  // A build is told by its tetrahedron's size, its largest coordinate.
+  const size = (positions: Float32Array) => Math.max(...positions)
+  let assembled!: () => void
+  const told: RuntimeFieldTasks = {
+    plan: (positions, doubleSided) => {
+      seen.push(`plan ${size(positions)}`)
+      return tasks.plan(positions, doubleSided)
+    },
+    finish: (mesh, positions, doubleSided, measured) => {
+      seen.push(`assemble ${size(positions)}`)
+      const field = tasks.finish(mesh, positions, doubleSided, measured)
+      // The first assembly lands when the test lets it.
+      if (size(positions) !== 0.5) return field
+      return new Promise((done) => (assembled = () => done(field)))
+    },
+  }
+  const paced: VoxelKernel = async (job, land) => {
+    seen.push('measure')
+    await pace.turn()
+    return dropping(job, land)
+  }
+  const runtime = createRuntimeFields(() => paced, told, assert.ifError, uncounted)
+  const rt = { distanceFields: { runtime, pace } } as unknown as WebgpuPagesRuntime
+  const placed = [0.5, 1, 2].map((edge) =>
+    root(rayTracingTreeOf(...(Object.values(tetrahedron(edge)) as [number[], number[]]))!),
+  )
+  placed.forEach((one) => runtime.fieldOf(one))
+  await settle()
+  assert.deepEqual(
+    [...seen],
+    ['plan 0.5', 'plan 1', 'measure'],
+    'the second plans as the first measures; the third waits',
+  )
+  const barrier: string[] = []
+  pace.submitted()
+  void distanceFieldsSettled(rt)!.then(() => barrier.push('settled'))
+  await settle()
+  assert.deepEqual(
+    seen.slice(3),
+    ['assemble 0.5', 'plan 2', 'measure'],
+    'the second measures while the first is assembled, and the third plans',
+  )
+  assert.deepEqual([...barrier], [], 'the barrier waits for the assembly in flight')
+  assembled()
+  await settle()
+  assert.deepEqual(barrier, ['settled'], 'and ends once it landed, the second waiting')
+  assert.equal(runtime.version, 1)
+  pace.submitted()
+  await distanceFieldsSettled(rt)
+  pace.submitted()
+  await distanceFieldsSettled(rt)
+  assert.equal(runtime.building, false)
+  assert.equal(runtime.version, 3)
+  assert.ok(
+    placed.every((one) => runtime.fieldOf(one)),
+    'every field built',
+  )
+  assert.equal(new Set(placed.map((one) => runtime.fieldOf(one)!.mesh)).size, 3, 'three numbers')
+})
+
 test("the material's two-sidedness reaches both CPU halves of the build", async () => {
   const sides: boolean[] = []
   const fields = createRuntimeFields(() => dropping, tasksIn(sides), assert.ifError, uncounted)

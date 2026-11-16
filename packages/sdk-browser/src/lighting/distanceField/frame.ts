@@ -232,14 +232,14 @@ export function distanceFieldsSubmitted(rt: Pick<WebgpuPagesRuntime, 'distanceFi
   pageStatsSubmitted(rt)
 }
 
-/** Held once the runtime fields' builds take no step the last image let go — the one under way waits for an image's turn
- *  (`VoxelPace.turn`), or none is queued —, its plan, chunk or assembly landed whatever the workers and the device took: a barrier's
- *  wait (`../../frame/render/flush.ts`), so a world flushed after each image builds a field in the same images, run after run (#1598).
- *  None while no build is queued. */
+/** Held once the runtime fields' builds take no step the last image let go — no half of one in the workers, and the one the device
+ *  measures waits for an image's turn (`VoxelPace.turn`), or none is queued —, their plans, chunk and assemblies landed whatever the
+ *  workers and the device took: a barrier's wait (`../../frame/render/flush.ts`), so a world flushed after each image builds a field in
+ *  the same images, run after run (#1598). None while no build is queued. */
 export function distanceFieldsSettled(rt: Pick<WebgpuPagesRuntime, 'distanceFields'>) {
   const state = rt.distanceFields
   if (!state?.runtime?.building) return undefined
-  return Promise.race([state.runtime.idle(), state.pace.asked()])
+  return state.runtime.settled(state.pace.asked)
 }
 
 /** Frees the distance fields of `rt`. */
