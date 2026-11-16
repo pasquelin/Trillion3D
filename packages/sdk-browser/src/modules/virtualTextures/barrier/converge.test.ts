@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MAP_CHOICES, PICK_BLENDS, PICK_TAPS } from '../../materials/virtual/pickCounts.ts'
+import { MAP_CHOICES, PICK_BLENDS, PICK_TAPS } from '../../../materials/virtual/pickCounts.ts'
 import {
   FEEDBACK_EVERY,
   FEEDBACK_MISSING,
@@ -10,11 +10,11 @@ import {
   PICK_SHIFT,
   createWebgpuTileFeedback,
   feedbackStrideOf,
-} from '../../materials/virtual/feedback.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { TILE_REQUEST_WGSL } from '../../materials/virtual/requestWgsl.ts'
-import { SHADE_REQUEST_WGSL } from '../../visibility/shader/request.ts'
-import { blendRequestWgsl } from '../../blend/requestWgsl.ts'
+} from '../../../materials/virtual/feedback.ts'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { TILE_REQUEST_WGSL } from '../../../materials/virtual/requestWgsl.ts'
+import { SHADE_REQUEST_WGSL } from '../../../visibility/shader/request.ts'
+import { blendRequestWgsl } from '../../../blend/requestWgsl.ts'
 import {
   convergeBound,
   convergedBefore,
@@ -22,7 +22,7 @@ import {
   drawnAtSize,
   texturesConverged,
 } from './convergeRules.ts'
-import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
+import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
 
 // A pixel named ONE map, blend level and tap, picked by its position. A sliver of a
 // surface — three pixels at the edge of a lamp — named nothing it reads, and the settled image
@@ -129,7 +129,7 @@ test('a page made resident after the last drain image draws one more image', () 
 
 // A convergence image named, on every pixel, the first missing pick: a pixel never posted the
 // resident tiles it reads, so a surface whose normal tile was missing everywhere left its base
-// tile unstamped (`../../materials/virtual/stampWgsl.ts`), and the GPU's queue gave it up while the image read it. The
+// tile unstamped (`../../../materials/virtual/stampWgsl.ts`), and the GPU's queue gave it up while the image read it. The
 // asking rows now alternate with rows that post their own read, swapping each image.
 test('a convergence image asks the missing picks on every other row and posts the read on the others', () => {
   assert.ok(

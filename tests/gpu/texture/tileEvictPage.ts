@@ -3,7 +3,7 @@
 // and the queue comes back in the feedback readback to the pool.
 import { createWebgpuTileAtlas } from '../../../packages/sdk-browser/src/materials/virtual/atlas/atlas.ts'
 import { createWebgpuTileFeedback } from '../../../packages/sdk-browser/src/materials/virtual/feedback.ts'
-import { createTilePublish } from '../../../packages/sdk-browser/src/modules/virtualTextures/publish.ts'
+import { createTilePublish } from '../../../packages/sdk-browser/src/modules/virtualTextures/engine.ts'
 import { stampedPlace } from '../../../packages/sdk-browser/src/materials/virtual/stamp.fixture.ts'
 import { poolEncoding } from '../../../packages/sdk-browser/src/materials/texture/blockFormats.ts'
 import { tileLayout } from '../../../packages/sdk-browser/src/materials/texture/tiles.ts'

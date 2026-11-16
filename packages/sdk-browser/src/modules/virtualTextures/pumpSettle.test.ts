@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pumpOf } from './pump.fixture.ts'
-import { hearsEveryPixel, verifyImages } from './convergeRules.ts'
+import { hearsEveryPixel, verifyImages } from './barrier/convergeRules.ts'
 
 test('a tile left waiting for its bytes is asked again by the next pass and lands with them, though no feedback names it again', () => {
   let bytesIn = false

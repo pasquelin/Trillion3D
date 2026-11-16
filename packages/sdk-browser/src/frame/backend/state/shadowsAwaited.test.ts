@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shadowsAwaited, type WebgpuLightState } from './lights.ts'
 import { createVsmViewSettles, noteVsmFrame, stampVsmStats } from './vsmSettle.ts'
-import { drainsAgain } from '../../../modules/virtualTextures/convergeRules.ts'
+import { drainsAgain } from '../../../modules/virtualTextures/kit.fixture.ts'
 import type { VsmFramePlan } from '../../../lighting/shadows/vsm/frameSetup.ts'
 
 /** The images a barrier drains at most (`SHADOW_DRAIN_LIMIT`). */
