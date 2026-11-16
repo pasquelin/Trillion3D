@@ -480,9 +480,13 @@ function drawCards(
 ) {
   const { cache, raster } = state
   const atlases = state.atlases!
-  cardViews.length = 0
-  for (const page of toDraw)
-    cardViews.push(cardPageView(cache.cards.at(page.card), page.uv, page.captureRect))
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each capture.
+  for (let k = 0; k < toDraw.length; k++) {
+    const page = toDraw[k]
+    cardViews[k] = cardPageView(cache.cards.at(page.card), page.uv, page.captureRect)
+  }
+  if (cardViews.length !== toDraw.length) cardViews.length = toDraw.length
   const targets = {
     side: atlases.captureSide,
     viewRows: atlases.viewRows,
@@ -498,14 +502,15 @@ function drawCards(
 /** The pages drawn and the pages copied read from now on, whole or not: what a budget cut from a view is
  *  not drawn, and the page is not asked again for it. The pages copied and refreshed among them. */
 function confirmDrawn(cache: SurfaceCache) {
-  confirmed.length = 0
   let copied = 0,
     refreshed = 0
-  for (const page of drawnPages) {
-    confirmed.push(page.page)
+  for (let k = 0; k < drawnPages.length; k++) {
+    const page = drawnPages[k]
+    confirmed[k] = page.page
     if (page.copyCard >= 0) copied++
     if (page.refresh) refreshed++
   }
+  if (confirmed.length !== drawnPages.length) confirmed.length = drawnPages.length
   confirmPages(cache, confirmed)
   return { copied, refreshed }
 }
@@ -529,8 +534,10 @@ function capture(
   const shaded = new Set<CapturePage>()
   if (image && shading.shade(state.pass, image, atlases.capture.ids))
     for (const at of image.pages) shaded.add(toDraw[at]!)
-  drawnPages.length = 0
-  for (const page of pages) if (page.copyCard >= 0 || shaded.has(page)) drawnPages.push(page)
+  let drawn = 0
+  for (let k = 0; k < pages.length; k++)
+    if (pages[k].copyCard >= 0 || shaded.has(pages[k])) drawnPages[drawn++] = pages[k]
+  if (drawnPages.length !== drawn) drawnPages.length = drawn
   kernels.encode(
     state.pass,
     drawnPages,
@@ -690,13 +697,18 @@ function eyesOf(rt: WebgpuPagesRuntime, cam: EngineCamera, state: SurfaceCacheFr
     field,
   )
   origins.length = 1
-  streamingOrigins.length = 0
-  rt.views.persistent.forEach((view, at) => {
-    if (view.drawnBeside === undefined || view.parked) return
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  const { persistent } = rt.views
+  let streaming = 0
+  for (let at = 0; at < persistent.length; at++) {
+    const view = persistent[at]
+    if (view.drawnBeside === undefined || view.parked) continue
     const slot = (streamingSlots[at] ??= [0, 0, 0])
     for (let k = 0; k < 3; k++) slot[k] = view.cam.eye[k] * CM
-    streamingOrigins.push(slot)
-  })
+    streamingOrigins[streaming++] = slot
+  }
+  if (streamingOrigins.length !== streaming) streamingOrigins.length = streaming
   addStreamingViewOrigins(
     origins,
     streamingOrigins,

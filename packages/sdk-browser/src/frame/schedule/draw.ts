@@ -39,9 +39,12 @@ export function createPageAsks({ streamer, streaming, engine }: PageAsks) {
   return () => {
     const missing = engine.pendingUrls()
     streaming.queueCached(missing)
-    head.length = 0
-    for (let i = 0; i < missing.length && head.length < PAGE_REQUEST_BATCH; i++)
-      if (!streamer.has(missing[i]) && !streamer.failed(missing[i])) head.push(missing[i])
+    // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+    // next write made one, at each frame.
+    let n = 0
+    for (let i = 0; i < missing.length && n < PAGE_REQUEST_BATCH; i++)
+      if (!streamer.has(missing[i]) && !streamer.failed(missing[i])) head[n++] = missing[i]
+    if (head.length !== n) head.length = n
     streaming.ask(head)
   }
 }

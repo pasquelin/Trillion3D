@@ -650,15 +650,21 @@ function collectViews(
   most: number,
   ranksOf: (placement: number) => readonly number[],
 ) {
-  sources.length = drawn.length = 0
+  // Both written in place, cut to their count: emptied by `length = 0`, each gave its store back
+  // and the next write made one, at each capture.
+  let count = 0,
+    pagesDrawn = 0
   for (let at = 0; at < pages.length; at++) {
     const ranks = ranksOf(pages[at]!.placement)
     if (!ranks.length) continue
-    if (sources.length > 0 && sources.length + ranks.length > most) break
-    for (const place of ranks.slice(0, most)) sources.push({ view: views[at]!, place })
-    drawn.push(at)
+    if (count > 0 && count + ranks.length > most) break
+    const taken = Math.min(ranks.length, most)
+    for (let k = 0; k < taken; k++) sources[count++] = { view: views[at]!, place: ranks[k] }
+    drawn[pagesDrawn++] = at
   }
-  return sources.length
+  if (sources.length !== count) sources.length = count
+  if (drawn.length !== pagesDrawn) drawn.length = pagesDrawn
+  return count
 }
 
 /** The views `held.sources` (`n` of them) of the cache's pages `held.marks` drawn into `targets`: the views' table and parameters written, then the
@@ -769,8 +775,9 @@ export function createCardRaster(
       if (!s || !tables || !compiled()) return undefined
       if (!collectViews(held.sources, drawn, pages, views, targets.viewRows, ranksOf))
         return undefined
-      held.marks.length = 0
-      for (let at = 0; at < drawn.length; at++) held.marks.push(pages[drawn[at]!]!.page)
+      const { marks } = held
+      for (let at = 0; at < drawn.length; at++) marks[at] = pages[drawn[at]!]!.page
+      if (marks.length !== drawn.length) marks.length = drawn.length
       const b = encodeViews(rt, device, encoder, held, rasterGroup, s, tables, targets)
       return {
         pages: drawn,
