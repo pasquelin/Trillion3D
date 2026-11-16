@@ -3,9 +3,8 @@ import { worldControls, type WorldControls } from '../camera.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import type { CONTROL_SETTINGS, ControlSetting, Controller } from './controlsSettings.ts'
 import { givenMoves, type CharacterControlInput } from '../../../camera/controls/characterGiven.ts'
-import { pawnKind, pawnRound } from '../../../modules/pawn/pawnUse.ts'
+import { pawnKind, pawnRound, type Pawn } from '../../../modules/pawn/engine.ts'
 import { families } from '../../host/families.ts'
-import type { Pawn } from '../../../modules/pawn/pawn.ts'
 import { CHARACTER_ARM_DEFAULTS } from '../../../../../sdk-core/src/collision/springArmSettings.ts'
 import { armOf } from './possession.ts'
 import type { ViewTargetEyes } from '../../../physics/session/engine.ts'
@@ -77,7 +76,8 @@ export interface PawnHands {
  *  (`possession.ts`): the pawn in hand while `kind` is `'pawn'`, the kind it took the controls
  *  from — which `unpossess` gives back —, and whether the body in hand was seen in a world — once
  *  it leaves it the pawn is let go, a controller made again meanwhile (a new camera) forgetting
- *  nothing. */
+ *  nothing. While the world's pawn module is off (`pawnsOff`, `modules/pawn/life/life.ts`), the
+ *  character and a pawn are held as declared: none made, none waited for, nothing fetched. */
 export type ControlState = {
   kind: WorldControls
   enabled: boolean
@@ -89,12 +89,14 @@ export type ControlState = {
   pawn: Pawn | null
   before: WorldControls | null
   seen: boolean
+  pawnsOff: boolean
 }
 
-/** The state of controls of `kind`, listening, nothing made yet, nothing in hand. */
+/** The state of controls of `kind`, listening, nothing made yet, nothing in hand, the pawn module
+ *  running. */
 export const controlState = (kind: WorldControls): ControlState => ({
   ...{ kind, enabled: true, current: null, waiting: false, round: null, disposed: false },
-  ...{ hands: null, pawn: null, before: null, seen: false },
+  ...{ hands: null, pawn: null, before: null, seen: false, pawnsOff: false },
 })
 
 /** The settings of the spring arm: a possessed pawn's own while one is in hand, and what the
@@ -126,11 +128,13 @@ function leave(state: ControlState) {
 
 /** The controller of `state.kind`: the character kept standing, taken again (`PawnHands.resume`);
  *  or one made; or none while the pawn family it needs is on its way, its round heard (`hear`).
- *  No frame waits for it meanwhile. */
+ *  No frame waits for it meanwhile. The pawn module off, the character and a pawn are made none and
+ *  waited for by no round: their family is never asked. */
 function take(state: ControlState, make: () => Controller | null, invalidate: () => void) {
   const resumed = state.hands?.resume() ?? null
-  state.current = resumed ?? make()
-  state.waiting = !state.current && pawnKind(state.kind)
+  const held = state.pawnsOff && pawnKind(state.kind)
+  state.current = resumed ?? (held ? null : make())
+  state.waiting = !state.current && !held && pawnKind(state.kind)
   if (state.waiting) hear(state, invalidate)
   return resumed
 }

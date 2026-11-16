@@ -1,5 +1,5 @@
 import { families } from '../../host/families.ts'
-import { pawnKind } from '../../../modules/pawn/pawnUse.ts'
+import { pawnKind } from '../../../modules/pawn/engine.ts'
 import type { ControlSetting } from './controlsSettings.ts'
 import type { ControlState, ControlsLoop } from './controlsSlot.ts'
 

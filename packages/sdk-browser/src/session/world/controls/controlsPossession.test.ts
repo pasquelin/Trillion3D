@@ -14,7 +14,7 @@ import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.f
 import { floorPhysics } from '../characterSource.fixture.ts'
 import { createWorldFrames } from '../frames/frames.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
-import type { Pawn } from '../../../modules/pawn/pawn.ts'
+import type { Pawn } from '../../../modules/pawn/engine.ts'
 
 /** The floor fixture's body, told `onLand` as it comes down on the floor; each body made counted. */
 function landingPhysics() {

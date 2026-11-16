@@ -1,6 +1,6 @@
 import type { SpringArmSettings } from '../../../../../sdk-core/src/collision/springArmSettings.ts'
 import { SPRING_ARM_DEFAULTS } from '../../../../../sdk-core/src/collision/springArmDefaults.ts'
-import type { Pawn, PawnTarget } from '../../../modules/pawn/pawn.ts'
+import type { Pawn, PawnTarget } from '../../../modules/pawn/engine.ts'
 import type { WorldControls } from '../camera.ts'
 import type { ControlState } from './controlsSlot.ts'
 import { checkTarget, keptArmValue } from './armChecks.ts'
@@ -165,7 +165,9 @@ export function possession(
      * pointer and `input` then reach it alone, and the camera stands on its arm. The pawn in hand
      * before is let go; the character let go keeps standing where it was, taken again as it stood.
      * Taking the one in hand again does nothing. A target that is neither is refused with
-     * `INVALID_PAWN`. Taken at the call, its controller is made once the pawn family has come.
+     * `INVALID_PAWN`. Taken at the call, its controller is made once the pawn family has come; while
+     * the world's pawn module is off (`world.modules.set('pawn', false)`), it is taken all the same
+     * and its controller made once the module runs.
      */
     possess(target: PawnTarget) {
       checkTarget(target)

@@ -7,11 +7,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { createCharacterCameraControls } from '../../../modules/pawn/characterControls.ts'
 import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
-import type { ArmControls } from '../../../modules/pawn/armControls.ts'
-import { createPawnCameraControls } from '../../../modules/pawn/pawnControls.ts'
-import type { Pawn } from '../../../modules/pawn/pawn.ts'
+import type { ArmControls, Pawn } from '../../../modules/pawn/engine.ts'
+import {
+  createCharacterCameraControls,
+  createPawnCameraControls,
+} from '../../../modules/pawn/kit.fixture.ts'
 import { handWorld, linked, respawning, told } from './controlsHand.fixture.ts'
 
 type HandWorld = ReturnType<typeof handWorld>

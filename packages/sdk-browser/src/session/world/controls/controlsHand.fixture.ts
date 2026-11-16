@@ -8,7 +8,7 @@ import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
 import type { CharacterSource } from './controlTargets.ts'
-import type { Pawn } from '../../../modules/pawn/pawn.ts'
+import type { Pawn } from '../../../modules/pawn/engine.ts'
 
 /** `world.controls` of `kind` over the camera `view.camera` names and a floor's physics — `extra`
  *  joined to it —, each character body it makes and each frame it asks counted (`made`), what a
