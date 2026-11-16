@@ -105,6 +105,8 @@ export function createReflectionTrace(
     get grids() {
       return grids.get()
     },
+    /** The opaque surface's grids if a read made them, none made (`keepReflectionGrids`). */
+    peekGrids: grids.peek,
     /** The grids given back through `give` — the traced reflections module's stop —, made again by
      *  the next read: whether it held any. */
     releaseGrids: grids.release,

@@ -412,6 +412,8 @@ export function heldGrids(device: GPUDevice, label: string, width: number, heigh
   let grids: ReflectionGrids | undefined
   return {
     get: () => (grids ??= createReflectionGrids(device, label, [width, height], true)),
+    /** The grids if a read made them, none made: what folds them at the end of an image whether it traced or not. */
+    peek: () => grids,
     /** The grids given back through `give`: whether there were any. */
     release(give: (made: ReflectionGrids) => void) {
       if (!grids) return false

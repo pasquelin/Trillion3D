@@ -205,12 +205,13 @@ export function traceReflections(
 export function keepReflectionGrids(rt: WebgpuPagesRuntime) {
   const reflection = rt.gpu.reflection
   if (!reflection) return
-  const { litAsk, grids } = reflection.traced
+  const { traced } = reflection,
+    { litAsk } = traced
   const ask = litAsk.set ? litAsk : undefined
-  grids.keepLit(rt.run.frame, ask)
+  // Only the grids a trace made: a view never traced, or none since the module's start, makes none here.
+  traced.peekGrids()?.keepLit(rt.run.frame, ask)
   reflection.front.grids.keepLit(rt.run.frame, ask)
-  // The grids of a closure past the first exist once it was traced.
   for (const side of reflection.closureSides?.sides ?? [])
-    if (side.written) side.grids.keepLit(rt.run.frame, ask)
+    side.peekGrids()?.keepLit(rt.run.frame, ask)
   litAsk.set = false
 }

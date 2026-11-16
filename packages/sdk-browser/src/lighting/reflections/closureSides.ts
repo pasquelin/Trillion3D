@@ -41,8 +41,11 @@ export interface ClosureSide {
   readonly marked: GPUBuffer
   /** The closure's grids, made when first read. */
   readonly grids: ReflectionGrids
+  /** The closure's grids if a read made them, none made (`keepReflectionGrids`). */
+  peekGrids(): ReflectionGrids | undefined
   /** The closure's grids given back through `give` — the traced reflections module's stop —, made
-   *  again by the next read: whether it held any. */
+   *  again by the next read, and its layers of the target unwritten again (`written`): what they hold
+   *  is of before the stop, never read after a start. Whether it held any grids. */
   releaseGrids(give: (grids: ReflectionGrids) => void): boolean
   dispose(): void
 }
@@ -134,7 +137,11 @@ function createClosureSide(
     get grids() {
       return grids.get()
     },
-    releaseGrids: grids.release,
+    peekGrids: grids.peek,
+    releaseGrids(give) {
+      this.written = false
+      return grids.release(give)
+    },
     dispose() {
       for (const made of [flags, lobes, resolved, marks, marked]) made.destroy()
       grids.release((made) => made.destroy())

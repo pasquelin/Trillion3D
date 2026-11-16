@@ -70,6 +70,20 @@ test("a closure's grids are given back, made again by the next read", () => {
   assert.notEqual(side!.grids, made, 'made again by the next read')
 })
 
+test("a closure's stop leaves its layers of the target unwritten: the first closure's are copied in again after a start", () => {
+  const { device } = fakeDevice()
+  const target = device.createTexture({
+    size: [8, 4, 4],
+    format: 'rgba16float',
+    usage: GPUTextureUsage.TEXTURE_BINDING,
+  })
+  const [side] = createClosureSides(device, 8, 4, 2, target, 2).sides
+  void side!.grids
+  side!.written = true
+  side!.releaseGrids(() => {})
+  assert.equal(side!.written, false)
+})
+
 test("the meshes' grid the trace made of its own is given back, never one the screen probes lend", () => {
   const { device } = fakeDevice()
   const traced = createReflectionTrace(device, 8, 4, {} as never)

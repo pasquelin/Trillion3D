@@ -7,6 +7,8 @@ import { IDLE_KEEP_IMAGES } from '../../gpu/core/idleKeep.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { keepReflectionGrids } from './traceFrame.ts'
 import { createReflectionGrids } from '../../lighting/reflections/grids.ts'
+import { createClosureSides } from '../../lighting/reflections/closureSides.ts'
+import { createReflectionTrace } from '../../lighting/reflections/traceState.ts'
 
 const gridsOf = () => {
   installGpuGlobals()
@@ -19,7 +21,10 @@ const gridsOf = () => {
 test('images that trace nothing (screen reflections) still fold the windows, so the hit lighting’s state is let go after the window', () => {
   const grids = gridsOf()
   const front = gridsOf()
-  const traced = { grids, litAsk: { set: false, grid: [0, 0] as [number, number], vertices: 0 } }
+  const traced = {
+    peekGrids: () => grids,
+    litAsk: { set: false, grid: [0, 0] as [number, number], vertices: 0 },
+  }
   const reflection = { front: { grids: front }, traced }
   const rt = (frame: number) =>
     ({ gpu: { reflection }, run: { frame } }) as unknown as WebgpuPagesRuntime
@@ -33,6 +38,26 @@ test('images that trace nothing (screen reflections) still fold the windows, so 
   for (let frame = 2; frame <= 3 * IDLE_KEEP_IMAGES; frame++) keepReflectionGrids(rt(frame))
   assert.notEqual(grids.lit([8, 8], 1), big)
   assert.notEqual(front.lit([8, 8], 1), bigFront)
+})
+
+test('a view never traced makes no grids at the end of its images, the opaque surface’s nor a closure’s', () => {
+  installGpuGlobals()
+  const { device } = fakeDevice()
+  const target = device.createTexture({
+    size: [8, 4, 4],
+    format: 'rgba16float',
+    usage: GPUTextureUsage.TEXTURE_BINDING,
+  })
+  const closureSides = createClosureSides(device, 8, 4, 2, target, 2)
+  const traced = createReflectionTrace(device, 8, 4, {} as never)
+  const front = { grids: gridsOf() }
+  const rt = {
+    gpu: { reflection: { traced, front, closureSides } },
+    run: { frame: 1 },
+  } as unknown as WebgpuPagesRuntime
+  keepReflectionGrids(rt)
+  assert.equal(traced.peekGrids(), undefined)
+  assert.equal(closureSides.sides[0]!.peekGrids(), undefined)
 })
 
 test('the hits asked by an image are folded at its end: the window keeps the big buffer the first window asked, and lets it go when the second asks less', () => {
