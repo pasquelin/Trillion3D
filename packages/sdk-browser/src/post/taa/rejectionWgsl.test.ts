@@ -183,8 +183,14 @@ test('the rejection widens its clamp by the blur of the lesser total variation i
   // The shading rejection (the reference's `MeasureRejection`) takes the total variation term whatever the mode.
   assert.match(text, /clampError\[r\]=max\(max\(vec3f\(Q\),leastBlurred\[r\]\),boxSize\[r\]\*/)
   assert.doesNotMatch(text, /select\(vec3f\(0\.0\),leastBlurred/)
-  assert.match(text, /relaxing,flickerOn\);/)
-  assert.equal(text.match(/,flickerOn\)/g)?.length, 2)
+  // Both measures — of the last image's history and of the resurrected frame — are handed the flicker
+  // gate, never the mode.
+  const calls = [...text.matchAll(/=measureRejection\(([^)]*)\)/g)].map((m) => m[1].split(','))
+  assert.equal(calls.length, 2)
+  for (const args of calls) {
+    assert.ok(args.includes('flickerOn'), `the gate: ${args.join()}`)
+    assert.ok(!args.some((a) => /rates|shadingResponsive/.test(a)), `no mode: ${args.join()}`)
+  }
   // The mode is the uniform's, read once, by the flicker measure, which follows it with a branch the whole workgroup takes together
   // (the reference's `ComputeMoireError`).
   assert.equal(text.match(/view\.rates\.z/g)?.length, 1)
