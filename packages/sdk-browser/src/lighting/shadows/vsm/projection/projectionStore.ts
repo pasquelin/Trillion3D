@@ -115,16 +115,6 @@ export const vsmLightGridFor = (device: GPUDevice, state: VsmProjectionState, wo
  *  the stand-in until its file lands). */
 export const projectionReady = (state: VsmProjectionState) => !!state.blueNoiseView
 
-/** The view uniform and the blue noise the projection of `res` reads: what a blended surface's
- *  trace reads too (`vsmTraceFactor`), the same view and noise. None before the set's
- *  first reservation. */
-export function vsmProjectionShared(res: VsmResources) {
-  const state = res.projection
-  return state?.uniform && state.blueNoiseView
-    ? { view: state.uniform, noise: state.blueNoiseView }
-    : undefined
-}
-
 /** Frees what the projection of `res` holds, with the set (`destroyEngineVsm`). */
 export function releaseVsmProjection(res: VsmResources) {
   const state = res.projection
