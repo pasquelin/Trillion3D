@@ -50,3 +50,32 @@ test("a row's code arriving after the preparation's last ask has its programs as
     served.restore()
   }
 })
+
+// A row's code that arrived before the preparation asks at each of its entries' asks, and not once
+// more at its end (`slotsAsking`): nothing arrived during the wait, so the preparation waits for
+// nothing more. Each entry's ask reads the scene's volume count once before the rows ask
+// (`noticeVolumesUnseen`): an ask made outside an entry's reads the count of the entry before it.
+test("a row's code that arrived before the preparation asks once at each entry, never again at its end", async () => {
+  const volumes = {
+    reads: 0,
+    values: [],
+    get count() {
+      volumes.reads++
+      return 0
+    },
+  }
+  const asks: number[] = []
+  const code: PassSlotCode = { ask: () => void asks.push(volumes.reads) }
+  const served = servedFamily('ambientOcclusion', async () => ({ passSlot: code }))
+  served.open()
+  await served.demand.load()
+  const session = litSession({ sceneVolumes: volumes as never })
+  try {
+    await session.backend.prepare()
+    assert.ok(asks.length > 0, 'its programs asked at the preparation')
+    assert.equal(new Set(asks).size, asks.length, `one ask an entry, none after: ${asks.join()}`)
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
