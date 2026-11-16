@@ -12,6 +12,7 @@
  * refuses and its writes are the fields family's (`fieldWrite.ts`).
  */
 import { isRecord, isSwitchSet, refusal } from '../../contracts/nameMatch.ts'
+import { currentKeys } from '../../contracts/renamedNames.ts'
 import {
   resolveSetting,
   settingFits,
@@ -169,10 +170,11 @@ export const fieldKind = (type: FieldOwner, name: string): Kind | undefined =>
  * value its member holds (a switch beside a shadow distance read as its metres, a list a copy):
  * `options` themselves where they hold no `null` and nothing the check gives back changed, else a
  * copy. One that names no field of `type` — a light's `position`, a
- * material's map, a bloom's `levels` — is the maker's own to read.
+ * material's map, a bloom's `levels` — is the maker's own to read. One named as it was before it
+ * was renamed — a saved scene's, a page's — is read under its new name (`currentKeys`).
  */
 export function checkOptions<T extends object>(type: FieldOwner, options: T): T {
-  const named = options as Readonly<Record<string, unknown>>
+  const named = currentKeys(options) as Readonly<Record<string, unknown>>
   let kept = named as Record<string, unknown>
   for (const field in named) {
     const value = named[field]
