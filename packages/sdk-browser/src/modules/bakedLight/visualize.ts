@@ -14,12 +14,12 @@ import {
   SURFACE_WORDS_FORMAT,
   viewOf,
 } from '../../materials/surface/surfaceOutputs.ts'
-import { chainReady } from '../deferred/fullscreen.ts'
-import { askSpheresPipeline, beginSpheresPass } from '../debugSpheres.ts'
+import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { askSpheresPipeline, beginSpheresPass } from '../../lighting/debugSpheres.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
-import { LIGHTING_ONLY_BRIGHTNESS } from '../direct/litViewWgsl.ts'
+import { LIGHTING_ONLY_BRIGHTNESS } from '../../lighting/direct/litViewWgsl.ts'
 import { lightViewCode } from '../../visibility/shader/shadeMode.ts'
-import { volumetricLightmapLayoutEntries } from './textures.ts'
+import { volumetricLightmapLayoutEntries } from '../../lighting/volumetricLightmap/textures.ts'
 import {
   VISUALIZE_VIEWER_WORDS,
   VLM_VISUALIZE_WGSL,

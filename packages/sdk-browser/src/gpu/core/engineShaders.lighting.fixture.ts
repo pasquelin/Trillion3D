@@ -29,7 +29,7 @@ import {
   CAPTURE_COPY_CODE,
   CAPTURE_DIFFUSE_CODE,
 } from '../../lighting/reflectionCapture/captureWgsl.ts'
-import { VLM_VISUALIZE_WGSL } from '../../lighting/volumetricLightmap/visualizeWgsl.ts'
+import { VLM_VISUALIZE_WGSL } from '../../modules/bakedLight/visualizeWgsl.ts'
 import { VOLUMETRIC_LIGHT_WGSL } from '../../lighting/deferred/volumetricLightWgsl.ts'
 import { lightFunctionRenderWgsl } from '../../lighting/lightFunction/renderWgsl.ts'
 import { graphSlotWgsl, graphSlotOf } from '../../lighting/lightFunction/graphSlot.ts'
@@ -280,6 +280,6 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   TV_DEBUG_CULL_WGSL,
   TV_DEBUG_BOXES_WGSL,
   TV_DEBUG_VISUALIZE_WGSL,
-  // The volumetric lightmap's samples as spheres (`../../lighting/volumetricLightmap/visualize.ts`).
+  // The volumetric lightmap's samples as spheres (`../../modules/bakedLight/visualize.ts`).
   VLM_VISUALIZE_WGSL,
 }

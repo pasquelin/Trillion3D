@@ -19,7 +19,7 @@ file: [FORMAT.md](../format/volumetric-lightmapbin.md#volumetric-lightmapbin)).
 Finest bricks, where the file keeps cells (`loadingCellSize`), stream: atlas room at most
 `volumetricLightmapBrickMemory` MB (default 30); each image, cells within
 `volumetricLightmapLoadingRange` metres (default 64) are Range-read nearest first
-(`lighting/volumetricLightmap/cells.ts`). A cell the room cannot hold is told once
+(`modules/bakedLight/cells.ts`). A cell the room cannot hold is told once
 (`volumetric-lightmap-room`); a failed read, `volumetric-lightmap-cell-failed`. The fog's static term:
 
 ```wgsl
@@ -38,5 +38,5 @@ if(staticIntensity>0.0){
 
 `staticIntensity` is the height fog's `volumetric.staticLightingScatteringIntensity` (default 1, at
 least 0) while `volumetricLightmap` is on, else 0. The session reads the file with the manifest
-(`readVolumetricLightmap`, `lighting/volumetricLightmap/fileLoad.ts`, checked against its size and
+(`readVolumetricLightmap`, `modules/bakedLight/fileLoad.ts`, checked against its size and
 digest; `EngineContext.volumetricLightmapData`); textures are made once (`volumetricLightmapOf`).

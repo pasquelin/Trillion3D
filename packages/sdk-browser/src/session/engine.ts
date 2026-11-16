@@ -18,7 +18,7 @@ import { hairStrandsReader } from '../modules/hair/file/engine.ts'
 import {
   readVolumetricLightmap,
   type ReadLightmap,
-} from '../lighting/volumetricLightmap/fileLoad.ts'
+} from '../modules/bakedLight/fileLoad.ts'
 import { unmetered } from '../geometry/cluster/byteMeter.ts'
 import type { MeshDistanceField } from '../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { MeshCards } from '../../../sdk-core/src/lighting/meshCardsFile.ts'

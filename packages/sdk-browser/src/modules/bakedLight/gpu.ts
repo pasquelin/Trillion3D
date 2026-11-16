@@ -7,8 +7,14 @@ import {
   type VolumetricLightmapData,
 } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
 import { bricksOf, brickBytes, createCellStreamer } from './cells.ts'
-import { createVolumetricLightmapTextures, volumetricLightmapGroupEntries } from './textures.ts'
-import { VOLUMETRIC_LIGHTMAP_VIEW_WORDS, writeVolumetricLightmapView } from './view.ts'
+import {
+  createVolumetricLightmapTextures,
+  volumetricLightmapGroupEntries,
+} from '../../lighting/volumetricLightmap/textures.ts'
+import {
+  VOLUMETRIC_LIGHTMAP_VIEW_WORDS,
+  writeVolumetricLightmapView,
+} from '../../lighting/volumetricLightmap/view.ts'
 
 /** What streams the finest bricks into a lightmap: the reader of a cell, the memory in megabytes the
  *  loaded bricks may take, and what is told of a cell that fails or does not fit. */
