@@ -5,6 +5,7 @@
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { viewProj } from '../../../frame/backend/helpers.ts'
@@ -30,9 +31,21 @@ const GUARD_BAND = 0.55
 const LEAST_FADE = 0.01
 
 /** The one-texel separated sun the composite reads where the programs keep no sun apart, one a device. */
-const noSun = oncePerDevice((device) =>
-  standInTexture(device, 'Trillion3D water stand-in', WATER_NORMALS_FORMAT).createView(),
-)
+const noSun = oncePerDevice((device) => {
+  const texture = standInTexture(device, 'Trillion3D water stand-in', WATER_NORMALS_FORMAT)
+  return { texture, view: texture.createView() }
+})
+
+/** The water module stopped: the stand-in of the separated sun made on `device` — the session's
+ *  handle — let go, retired with the image that may still name it; made again by the next
+ *  composite. Whether one was made. */
+export function forgetWaterStandIn(device: GPUDevice) {
+  const made = noSun.known(device)
+  if (!made) return false
+  noSun.forget(device)
+  retire(device, made.texture)
+  return true
+}
 
 /** The composite's water group of `targets`, made once for them: the depth and mask behind the water, the surface and the separated sun the
  *  shading wrote (a one-texel stand-in where the programs keep no sun apart), the water's depth and the tiles' list. */
@@ -50,7 +63,7 @@ export function waterCompositeGroup(device: GPUDevice, targets: WaterTargets) {
       { binding: WATER_BINDINGS.specular, resource: views.specular },
       { binding: WATER_BINDINGS.waterDepth, resource: views.waterDepth },
       { binding: WATER_BINDINGS.tiles, resource: { buffer: targets.tileList } },
-      { binding: WATER_BINDINGS.sun, resource: views.sun ?? noSun(device) },
+      { binding: WATER_BINDINGS.sun, resource: views.sun ?? noSun(device).view },
     ],
   }))
 }
