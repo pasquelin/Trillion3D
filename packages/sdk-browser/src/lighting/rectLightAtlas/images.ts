@@ -47,7 +47,7 @@ export function createRectLightImages() {
       refreshed.clear()
       return taken
     },
-    /** Rises with each picture registered, replaced or forgotten.
+    /** Rises with each picture registered, replaced or forgotten. */
     get version() {
       return version
     },
