@@ -1,10 +1,13 @@
 // Shared builders of the radiance cache's hit lighting state tests: the holder, the lists, the kernels and the lit attempt.
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { tracedOf } from '../../modules/bounce/cache/radianceCache.ts'
+import {
+  type CacheLitHolder,
+  cacheLitResourcesFor,
+  tracedOf,
+  traceLitOrCards,
+} from '../../modules/bounce/kit.fixture.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
-import { cacheLitResourcesFor } from '../../modules/bounce/cache/cacheHitLit.ts'
-import { traceLitOrCards, type CacheLitHolder } from '../../modules/bounce/cache/cacheLitState.ts'
 
 export const holder = (over: Partial<CacheLitHolder> = {}): CacheLitHolder => ({
   hitLit: undefined,

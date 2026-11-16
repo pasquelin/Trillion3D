@@ -1,20 +1,18 @@
 // The reflections' hit lighting texts the engine compiles (`lighting/reflections/hitLighting/`), read by the shaders' Node tests.
 import { reflectionTraceShader } from '../../modules/reflections/kit.fixture.ts'
 import { litCompactProgram } from '../../lighting/reflections/hitLighting/litWgsl.ts'
-import { SORT_TRACES_WGSL } from '../../lighting/reflections/translucency/sortWgsl.ts'
-import {
-  probeLitCompactProgram,
-  probeLitDirectProgram,
-  probeLitFinishProgram,
-} from '../../modules/bounce/screen/hitLitWgsl.ts'
-import {
+importimport {
   cacheLitCompactProgram,
   cacheLitDirectProgram,
   cacheLitFinishProgram,
-} from '../../modules/bounce/cache/cacheHitLitWgsl.ts'
-import { cacheTracedProgramOf } from '../../modules/bounce/cache/cacheTraceWgsl.ts'
+  cacheTracedProgramOf,
+  probeLitCompactProgram,
+  probeLitDirectProgram,
+  probeLitFinishProgram,
+  traceTracedShader,
+} from '../../modules/bounce/kit.fixture.ts'
+ { SORT_TRACES_WGSL } from '../../lighting/reflections/translucency/sortWgsl.ts'
 import { lightGridBuildProgram } from '../../lighting/rays/lightGrid/lightGridWgsl.ts'
-import { traceTracedShader } from '../../modules/bounce/screen/traceTracedWgsl.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 
 /** The scene stage through the scene's triangles with no hit lighting, with its first pass, and the second pass's program; the compaction and the sort. */

@@ -5,7 +5,7 @@ import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules that light the image behind the renderer's pass slots — the ambient
  *  occlusion, the sampled lighting, the fog, the translucency lighting volume, the reflection
- *  captures, the traced reflections, the automatic exposure —, each with its folders and the files of it the renderer holds
+ *  captures, the traced reflections, the automatic exposure, the light that bounces —, each with its folders and the files of it the renderer holds
  *  all the same (`NotInCore`). */
 export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
   {
@@ -157,5 +157,22 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
       'sdk-browser/src/modules/autoExposure/engine.js',
       'sdk-browser/src/modules/autoExposure/meter/lent.js',
     ],
+  },
+  {
+    // The light that bounces, fetched with its family (`modules/bounce/bounceCode.ts`) as a
+    // session's preparation starts where an image would run it: the probes and their pool, the
+    // radiance cache and its hit lighting, the screen probes' kernels, passes and views, the
+    // irradiance field, the reservoir gather, the translucency volume's making and its own cache,
+    // and their programs. What the lighting, the blends, the fog, the reflections and the debug views
+    // read of it whatever it does is no part of it (`lighting/bounce/`: the settings, the rules of
+    // what casts, the marks' shapes, the words the lighting reads and the sky light's stand-in, the
+    // screen probes' store and stand-ins, the holds' releases; `lighting/translucencyGi/`: the
+    // volume's texture or its stand-in, its layout, settings and read texts).
+    name: 'the light that bounces',
+    under: ['sdk-browser/src/modules/bounce/'],
+    // Its row of the pass slots, what decides it and the reading of its code once its family
+    // arrived, which the renderer calls where it called it before (`engine.js`): the settings read,
+    // no pass.
+    held: ['sdk-browser/src/modules/bounce/engine.js'],
   },
 ]

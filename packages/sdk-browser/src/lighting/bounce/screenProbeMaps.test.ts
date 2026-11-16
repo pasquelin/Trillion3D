@@ -4,7 +4,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spHistoryDepth } from './screen/historyWgsl.ts'
 import { spCommon } from './screen/commonWgsl.ts'
-import { spProbeRecords, spProbeWord, spSurface } from '../../modules/bounce/screen/probesWgsl.ts'
+import {
+  spProbeRecords,
+  spProbeWord,
+  spSurface,
+} from '../../modules/bounce/kit.fixture.ts'
 import {
   equalAreaDecode,
   equalAreaEncode,

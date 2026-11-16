@@ -6,7 +6,9 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { SP_ASIDE } from './screen/historyWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
-import { temporalShader } from '../../modules/bounce/screen/temporalWgsl.ts'
+import {
+  temporalShader,
+} from '../../modules/bounce/kit.fixture.ts'
 import { LONGEST, settledPixel, temporalPixel } from './temporalPixel.fixture.ts'
 import { words, asideOf, written, filterField } from './screenProbeYoung.fixture.ts'
 

@@ -3,20 +3,30 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { digest } from './lightAtlasFormat.digest.fixture.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { cacheFilterProgram } from '../../modules/bounce/cache/cacheFilterWgsl.ts'
-import { cacheFixupProgram } from '../../modules/bounce/cache/cacheFixupWgsl.ts'
 import {
   cacheFilterEntries,
+  cacheFilterProgram,
   cacheFixupEntries,
+  cacheFixupProgram,
   cacheSplatEntries,
-  cacheTilesEntries,
-  cacheTraceEntries,
-} from '../../modules/bounce/cache/cacheBindings.ts'
-import {
   cacheSplatProgramOf,
+  cacheTilesEntries,
   cacheTracedProgramOf,
+  cacheTraceEntries,
   cacheTraceProgramOf,
-} from '../../modules/bounce/cache/cacheTraceWgsl.ts'
+  irradianceEntries,
+  irradianceProgram,
+  occlusionEntries,
+  occlusionProgram,
+  raysEntries,
+  raysShader,
+  screenStageShader,
+  traceGiEntries,
+  traceGiProgram,
+  traceMeshShader,
+  traceSceneEntries,
+  traceSceneShader,
+} from '../../modules/bounce/kit.fixture.ts'
 import {
   cacheBytes,
   cacheTempBytes,
@@ -28,18 +38,7 @@ import {
   fieldGatherEntries,
   fieldGatherProgram,
 } from '../../lighting/bounce/irradianceField/gatherWgsl.ts'
-import {
-  irradianceEntries,
-  irradianceProgram,
-  occlusionEntries,
-  occlusionProgram,
-} from '../../modules/bounce/irradianceField/mapsWgsl.ts'
-import { raysEntries, raysShader } from '../../modules/bounce/screen/importanceWgsl.ts'
-import { screenStageShader } from '../../modules/bounce/screen/stageShader.ts'
 import { traceMeshEntries } from '../../lighting/rays/meshTrace/stageLayout.ts'
-import { traceMeshShader } from '../../modules/bounce/screen/traceMeshWgsl.ts'
-import { traceSceneEntries, traceSceneShader } from '../../modules/bounce/screen/traceSceneWgsl.ts'
-import { traceGiEntries, traceGiProgram } from '../../modules/bounce/translucencyGi/traceWgsl.ts'
 import { lightWordsOf } from './lightWords.ts'
 import {
   WORD_LIGHT_FORMAT,

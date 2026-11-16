@@ -9,15 +9,19 @@ import { limitOf, stageBindingCounts } from '../../../../../tests/kit/fakeDevice
 import { reflectionSceneLayout } from '../rays/view/layouts.ts'
 import { REFLECTION_GROUP } from '../rays/view/viewLayout.ts'
 import { reachedBindings } from './reachedBindings.fixture.ts'
-import { cacheTracedProgramOf, cacheTraceProgramOf } from '../../modules/bounce/cache/cacheTraceWgsl.ts'
 import {
-  CACHE_TRACED_HIT,
   CACHE_TRACE_HIT,
-  cacheTraceEntries,
+  CACHE_TRACED_HIT,
   cacheTracedLayouts,
-} from '../../modules/bounce/cache/cacheBindings.ts'
-import { traceSceneEntries, traceSceneShader, TRACE_SCENE_HIT } from '../../modules/bounce/screen/traceSceneWgsl.ts'
-import { traceTracedEntries, traceTracedShader } from '../../modules/bounce/screen/traceTracedWgsl.ts'
+  cacheTracedProgramOf,
+  cacheTraceEntries,
+  cacheTraceProgramOf,
+  TRACE_SCENE_HIT,
+  traceSceneEntries,
+  traceSceneShader,
+  traceTracedEntries,
+  traceTracedShader,
+} from '../../modules/bounce/kit.fixture.ts'
 import { TRACE_TRACED_HIT } from '../rays/sceneTrace/tracedBindings.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 

@@ -7,7 +7,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { placeShader } from '../../modules/bounce/screen/placeWgsl.ts'
+import {
+  placeShader,
+} from '../../modules/bounce/kit.fixture.ts'
 
 const program = placeShader([4, 2])
 

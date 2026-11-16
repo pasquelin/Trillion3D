@@ -7,10 +7,10 @@ import {
   dropMarks,
   dropTemp,
   dropTraceAtlas,
+  type FrameAtlases,
   tempFor,
   traceAtlasFor,
-  type FrameAtlases,
-} from '../../modules/bounce/cache/frameAtlases.ts'
+} from '../../modules/bounce/kit.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'

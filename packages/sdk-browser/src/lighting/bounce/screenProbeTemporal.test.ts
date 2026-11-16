@@ -6,11 +6,13 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { spCommon } from './screen/commonWgsl.ts'
-import { SP_OCCLUSION_CELLS } from '../../modules/bounce/screen/occlusionWgsl.ts'
+import {
+  INTEGRATE_BINDINGS,
+  SP_OCCLUSION_CELLS,
+  spIntegrate,
+  temporalShader,
+} from '../../modules/bounce/kit.fixture.ts'
 import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
-import { spIntegrate } from '../../modules/bounce/screen/integrateWgsl.ts'
-import { INTEGRATE_BINDINGS } from '../../modules/bounce/screen/integratePassWgsl.ts'
-import { temporalShader } from '../../modules/bounce/screen/temporalWgsl.ts'
 
 type OcclusionPick = { cell: number[]; moved: number[]; valid: boolean }
 type Surface = { lit: boolean; P: number[]; N: number[] }

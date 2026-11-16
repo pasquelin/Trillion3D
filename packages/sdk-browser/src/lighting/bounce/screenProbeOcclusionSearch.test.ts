@@ -7,8 +7,11 @@ import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbe
 import type { ScreenProbeOptions } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { spCommon } from './screen/commonWgsl.ts'
-import { kernelShapeOf, occlusionSource } from '../../modules/bounce/screen/kernels.ts'
-import { occlusionTrianglesProgram } from '../../modules/bounce/screen/occlusionTrianglesWgsl.ts'
+import {
+  kernelShapeOf,
+  occlusionSource,
+  occlusionTrianglesProgram,
+} from '../../modules/bounce/kit.fixture.ts'
 
 /** The occlusion's kernel at the level `high` (the occlusion at half the image's size) over its texel (5, 7), which stands this image
  *  for the pixel (11, 14) of its cell — not twice the texel —, at the frame 3: where it drew its blue noise (the coordinates and the
