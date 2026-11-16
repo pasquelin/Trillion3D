@@ -27,7 +27,9 @@ export function refusePartitionOff(
   call: string,
   { partition, modules }: { partition: Pick<PartitionFeed, 'running'>; modules: Pick<WorldModules, 'page'> },
 ) {
-  refuseModuleOff(call, 'worldPartition', modules.page, partition.running !== false)
+  // Its own word first, before the words are reached: a poll at every frame creates nothing.
+  if (partition.running !== false) return
+  refuseModuleOff(call, 'worldPartition', modules.page)
 }
 
 /** The streaming settings `options` name (`resolveWorldStreaming`, written in `into` when given),
