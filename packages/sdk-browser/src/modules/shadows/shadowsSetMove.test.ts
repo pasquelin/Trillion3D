@@ -7,9 +7,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
-import { settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { maskNeedsFor, vsmAsked } from '../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
+import { planMapSettings, setMoveOf } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { heard, shadowed, shadowsHeld, type Session } from './shadowedWorld.fixture.ts'
 import {
   heldImages,
@@ -150,4 +151,25 @@ test("the masks of the set held follow the settings of its last plan: none made 
   assert.equal(needs.localLights, 16, 'the lights a pixel keeps of its last plan')
   await landed(session, land, causes)
   assert.equal(maskNeedsFor(rt, []).occluders, false, 'the settings asked, once swapped')
+})
+
+test('a move is one record: the set held, the settings it is planned with, what the next set is asked, its landing', async (t) => {
+  const { session, held, hold, land } = await levelThree(t)
+  const { rt } = session
+  hold()
+  Object.assign(rt.context, MOVED)
+  const causes = heard(session)
+  await heldImages(session, held, 1)
+  const move = setMoveOf(rt.lights)
+  assert.ok(move, 'the move under way')
+  assert.equal(move.from, held)
+  assert.equal(held.state.maps, move.maps, 'the set held planned with the settings the record holds')
+  assert.equal(move.asked.occlusion, false, 'what the next set is asked')
+  assert.equal(move.landed, false)
+  land()
+  for (let waited = 0; waited < 200 && !causes.includes(CAUSE.programLanded); waited++) await turn()
+  assert.equal(move.landed, true, 'landed')
+  assert.equal(planMapSettings(rt).shadows.shadowQuality, 5, 'the session plans with its own from then')
+  await draw(session.backend, 2)
+  assert.equal(setMoveOf(rt.lights), undefined, 'forgotten once the next set swapped in')
 })
