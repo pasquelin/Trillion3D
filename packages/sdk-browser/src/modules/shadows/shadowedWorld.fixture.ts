@@ -45,7 +45,11 @@ export function shadowedWorld(t: TestContext, settings: Record<string, unknown> 
     if (on) session?.backend.passSlotStarted()
     else if (session) released.push(session.backend.releasePassSlot('shadows'))
   })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, shadows: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { shadows: life },
+  })
   t.after(() => {
     modules.dispose()
     session?.close()

@@ -36,7 +36,11 @@ test("the trace's word turns its world's gate and tells the world; a session ope
   const gate = createReflectionsGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, reflections: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { reflections: life },
+  })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('reflections')
   assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])

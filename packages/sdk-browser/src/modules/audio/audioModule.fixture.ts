@@ -16,7 +16,7 @@ export function worldOf(t: TestContext) {
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => void drawn++,
-    audio: world.listener._life,
+    lives: { audio: world.listener._life },
   })
   t.after(() => modules.dispose())
   return { ...world, modules, drawn: () => drawn }

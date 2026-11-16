@@ -38,7 +38,7 @@ function sortedWorld(t: TestContext, settings: Record<string, unknown> = {}) {
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    sortedTranslucency: life,
+    lives: { sortedTranslucency: life },
   })
   t.after(() => {
     modules.dispose()
@@ -74,7 +74,7 @@ test("the sorting's word turns its world's gate and tells the world; a session o
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    sortedTranslucency: life,
+    lives: { sortedTranslucency: life },
   })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('sortedTranslucency')

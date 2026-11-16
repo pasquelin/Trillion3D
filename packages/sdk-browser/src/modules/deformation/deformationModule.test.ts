@@ -31,7 +31,7 @@ function worldOf(t: TestContext) {
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    deformation: life,
+    lives: { deformation: life },
     animation: animations,
   })
   t.after(() => modules.dispose())

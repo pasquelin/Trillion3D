@@ -67,7 +67,7 @@ function profiledWorld(t: TestContext, read = ANSWERED) {
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    lightProfiles: life,
+    lives: { lightProfiles: life },
   })
   t.after(async () => {
     modules.dispose()
@@ -102,7 +102,7 @@ test("the profiles' word turns their world's gate and tells the world; a session
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    lightProfiles: life,
+    lives: { lightProfiles: life },
   })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('lightProfiles')

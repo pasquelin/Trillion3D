@@ -38,7 +38,7 @@ function sampledWorld(t: TestContext) {
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    sampledLights: life,
+    lives: { sampledLights: life },
   })
   const settings = createWorldSettings()
   followSettingWord(settings, modules.page, 'sampledLights')

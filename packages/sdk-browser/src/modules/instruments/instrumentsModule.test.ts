@@ -57,7 +57,11 @@ function instrumentsWorld(t: TestContext) {
     if (drawn) session?.backend.passSlotStarted()
     else if (session) released.push(session.backend.releasePassSlot('debugViews', !opened))
   })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, instruments: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { instruments: life },
+  })
   t.after(async () => {
     modules.dispose()
     await session?.close()

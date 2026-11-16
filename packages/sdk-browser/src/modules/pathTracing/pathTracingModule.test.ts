@@ -39,7 +39,11 @@ async function tracedWorld(t: TestContext) {
   const life = createSlotLife(gate, (on) => {
     if (!on) world.runtime.explorer?.engine.releasePassSlot('pathTracing')
   })
-  const modules = createWorldModules({ canvas: {} as never, changed() {}, pathTracing: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed() {},
+    lives: { pathTracing: life },
+  })
   t.after(() => modules.dispose())
   await running(world, () => true)
   world.runtime.explorer!.setSurfaceCache('runtimeMeshCards', false)
