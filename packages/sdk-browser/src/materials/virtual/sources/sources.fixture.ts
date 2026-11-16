@@ -1,5 +1,5 @@
 // The tile sources of a fake device over an atlas of one host texture, as the sources' tests and a still classic sun's
-// (`../../../lighting/shadows/classic/stillCascadesNotes.test.ts`) drive them.
+// (`../../../modules/shadows/classic/stillCascadesNotes.test.ts`) drive them.
 import assert from 'node:assert/strict'
 import { createTileSources } from './sources.ts'
 import { createTileCounters } from '../counters.ts'

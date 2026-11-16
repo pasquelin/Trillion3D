@@ -71,7 +71,7 @@ import {
   vsmWorldGroup,
   type VsmRasterWork,
 } from './renderEncode.ts'
-import { createAtlasRaster, type AtlasFrame } from '../../classic/atlas/atlasRaster.ts'
+import { createAtlasRaster, type AtlasFrame } from '../../../../modules/shadows/classic/atlas/atlasRaster.ts'
 import { vsmOcclusionContext, vsmTwoPass } from '../occlusion/occlusionPass.ts'
 import {
   prepareVsmDescent,

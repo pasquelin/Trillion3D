@@ -1,5 +1,5 @@
-import { vsmAtlasCopyInWgsl } from '../../lighting/shadows/classic/atlas/atlasCopyWgsl.ts'
-import { vsmAtlasRasterWgsl } from '../../lighting/shadows/classic/atlas/atlasRasterWgsl.ts'
+import { vsmAtlasCopyInWgsl } from '../../modules/shadows/classic/atlas/atlasCopyWgsl.ts'
+import { vsmAtlasRasterWgsl } from '../../modules/shadows/classic/atlas/atlasRasterWgsl.ts'
 import { clipmapVirtualSpaceWgsl } from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
 import {
   vsmVisualizeLocalsWgsl,

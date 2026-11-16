@@ -50,7 +50,7 @@ import {
   TESS_READ_PLAIN_WGSL,
 } from '../queueWgsl.ts'
 import { visTriangle } from '../../../visibility/visWords.ts'
-import { DRAW_LIFT_WGSL } from '../../../lighting/shadows/classic/atlas/atlasTileWgsl.ts'
+import { DRAW_LIFT_WGSL } from '../../shadows/classic/atlas/atlasTileWgsl.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../lighting/shadows/vsm/constants.ts'
 import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
 import { VSM_CASTER_PROJECTION_WGSL } from '../../../lighting/shadows/vsm/render/renderCasterWgsl.ts'

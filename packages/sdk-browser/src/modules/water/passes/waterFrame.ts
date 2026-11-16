@@ -7,8 +7,8 @@ import { readSingleLayerWaterSetting } from '../../../../../sdk-core/src/contrac
 import {
   forwardFieldSun,
   type ForwardFieldSun,
-} from '../../../lighting/shadows/classic/fieldShadow/fieldShadowWater.ts'
-import { releaseFieldWaterMask } from '../../../lighting/shadows/classic/fieldShadow/fieldShadowKit.ts'
+} from '../../shadows/classic/fieldShadow/fieldShadowWater.ts'
+import { releaseFieldWaterMask } from '../../shadows/classic/fieldShadow/fieldShadowKit.ts'
 import { waterExclusionsOf } from '../waterExclusions.ts'
 import { waterSunLayer } from '../../../lighting/shadows/vsm/frame/vsmWaterSun.ts'
 import {

@@ -16,7 +16,7 @@ import {
 } from '../../../diagnostic/time/stage/passLabels.ts'
 import { encodeWaterSun } from '../../../lighting/shadows/vsm/frame/vsmWaterSun.ts'
 import type { VsmWaterSunSource } from '../../../lighting/shadows/vsm/projection/waterSunProjection.ts'
-import { encodeFieldWaterSun } from '../../../lighting/shadows/classic/fieldShadow/fieldShadowWater.ts'
+import { encodeFieldWaterSun } from '../../shadows/classic/fieldShadow/fieldShadowWater.ts'
 import { drawBlendRuns } from '../../../blend/draw.ts'
 import { waterBlendGroup } from '../waterBlendGroups.ts'
 import { emptyGroup } from '../../../blend/transmission/distortionGroups.ts'

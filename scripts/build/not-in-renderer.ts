@@ -122,7 +122,7 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/modules/water/passes/',
       'sdk-browser/src/lighting/shadows/vsm/frame/vsmWaterSun.js',
       'sdk-browser/src/lighting/shadows/vsm/projection/waterSunProjection.js',
-      'sdk-browser/src/lighting/shadows/classic/fieldShadow/fieldShadowWater.js',
+      'sdk-browser/src/modules/shadows/classic/fieldShadow/fieldShadowWater.js',
     ],
     // Its read side stands at the folder's root, outside `passes/` — its row and predicates, the
     // camera's place against it, the blend program's water stage and pipelines, its exclusion table,
