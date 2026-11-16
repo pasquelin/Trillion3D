@@ -310,8 +310,23 @@ function streamingComplete(
     : undefined
   if (answer !== undefined) return answer
   // No session draws: nothing streams, a partitioned model's cells wait for one.
-  for (const model of runtime.models) if (modelPartitions(model).length) return false
-  return true
+  return !anyPartitioned(runtime.models)
+}
+
+/** Whether a model of the walk under way is partitioned (`anyPartitioned`): one flag, so the walk's
+ *  visit is one function made once. */
+let partitioned = false
+const notePartitioned = (model: LoadedModel) => {
+  if (!partitioned && modelPartitions(model).length) partitioned = true
+}
+
+/** Whether one of `models` is partitioned, walked by the collection's own `forEach` with a visit
+ *  made once: a page polls the streaming's completion at every frame, and a `for…of` made an
+ *  iterator at each poll. */
+function anyPartitioned(models: Pick<ReadonlySet<LoadedModel>, 'forEach'>) {
+  partitioned = false
+  models.forEach(notePartitioned)
+  return partitioned
 }
 
 /** What the page's partition let go when the world partition module stops: its sources — the
