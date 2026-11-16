@@ -2,7 +2,14 @@ import type { DistanceFieldOcclusionSettings } from '../../../../../sdk-core/src
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { AO_DOWNSAMPLE, CONE_DIRECTIONS, TILE_SIZE, occlusionBuffers, tileCounts } from './cones.ts'
+import {
+  AO_DOWNSAMPLE,
+  CONE_DIRECTIONS,
+  TILE_SIZE,
+  occlusionBuffers,
+  tileCounts,
+  type OcclusionBuffers,
+} from './cones.ts'
 import { CONE_GLOBAL_GROUP } from './coneGlobalWgsl.ts'
 import { COMBINE_GROUP } from './combineWgsl.ts'
 import { CULL_GROUP } from './cullWgsl.ts'
@@ -61,10 +68,15 @@ export interface DfaoInputs extends Omit<DfaoSources, 'vectors'> {
 
 const floats = new Float32Array(DFAO_PARAMS.words)
 const words = new Uint32Array(floats.buffer)
+/** The grid's and the cones' sizes and the tiles of an image, written over by each pass that reads them. */
+const sized: OcclusionBuffers = { grid: [0, 0], cones: [0, 0] }
+const tiled: [number, number] = [0, 0]
+/** The groups that pack the image from either texture of the history (`packGroups`), by the texture. */
+const PACKS = ['pack0', 'pack1'] as const
 
 /** The normals and depths grid, and the cones' visibilities set to one. */
 function encodeGrid(programs: DfaoPrograms, view: DfaoView, groups: Record<string, GPUBindGroup>) {
-  const { grid, cones } = occlusionBuffers(view.shape.extent)
+  const { grid, cones } = occlusionBuffers(view.shape.extent, sized)
   const pass = steps.pass(GRID_PASS)
   dispatchOn(
     pass,
@@ -95,7 +107,7 @@ function encodeTileLists(
   groups: Record<string, GPUBindGroup>,
   image: DfaoImage,
 ) {
-  const tiles = tileCounts(image.view[0], image.view[1])
+  const tiles = tileCounts(image.view[0], image.view[1], tiled)
   const first = steps.pass(CULL_PASS)
   dispatchOn(
     first,
@@ -138,29 +150,27 @@ function scatter(
   )
 }
 
-/** The cones traced against the global field and the meshes' fields, then combined into bent normals. */
+/** The cones traced against the global field and the meshes' fields where `global` and `traced`, then combined into bent normals. */
 function encodeCones(
   programs: DfaoPrograms,
   view: DfaoView,
   groups: Record<string, GPUBindGroup>,
-  using: { global: boolean; objects: boolean; settings: DistanceFieldOcclusionSettings },
+  global: boolean,
+  traced: boolean,
+  settings: DistanceFieldOcclusionSettings,
 ) {
-  const { cones } = occlusionBuffers(view.shape.extent)
+  const { cones } = occlusionBuffers(view.shape.extent, sized)
   const pass = steps.pass(CONES_PASS)
-  if (using.global) {
+  if (global) {
     dispatchOn(
       pass,
-      programs.coneGlobal(using.objects),
+      programs.coneGlobal(traced),
       groups.coneGlobal,
       ceilDiv(cones[0], CONE_GLOBAL_GROUP),
       ceilDiv(cones[1], CONE_GLOBAL_GROUP),
     )
   }
-  const objects = using.objects
-    ? programs
-        .coneObjects({ global: using.global, traverseMips: using.settings.traverseMips })
-        .get()
-    : undefined
+  const objects = traced ? programs.coneObjects(global, settings.traverseMips).get() : undefined
   if (objects) {
     pass.setPipeline(objects)
     pass.setBindGroup(0, groups.coneObjects)
@@ -185,37 +195,45 @@ function encodeHistory(
   programs: DfaoPrograms,
   view: DfaoView,
   groups: Record<string, GPUBindGroup>,
-  using: { read: boolean; stability: boolean },
+  read: boolean,
+  stability: boolean,
 ) {
-  const size = view.shape.extent
-  const [width, height] = occlusionBuffers(size).grid
   const pass = steps.pass(HISTORY_PASS)
-  const step = (program: 'upsampleOnly' | 'updateHistory' | 'filterHistory') => {
-    dispatchOn(
-      pass,
-      programs.single[program],
-      groups[program],
-      ceilDiv(width, HISTORY_GROUP),
-      ceilDiv(height, HISTORY_GROUP),
-    )
-  }
-  step(using.read ? 'updateHistory' : 'upsampleOnly')
-  const stable = using.read && using.stability
-  if (stable) step('filterHistory')
+  historyStep(pass, programs, view, groups, read ? 'updateHistory' : 'upsampleOnly')
+  const stable = read && stability
+  if (stable) historyStep(pass, programs, view, groups, 'filterHistory')
   return stable ? view.historyAt : ((1 - view.historyAt) as 0 | 1)
+}
+
+/** One step of the history (`encodeHistory`) over the grid. */
+function historyStep(
+  pass: GPUComputePassEncoder,
+  programs: DfaoPrograms,
+  view: DfaoView,
+  groups: Record<string, GPUBindGroup>,
+  program: 'upsampleOnly' | 'updateHistory' | 'filterHistory',
+) {
+  const { grid } = occlusionBuffers(view.shape.extent, sized)
+  dispatchOn(
+    pass,
+    programs.single[program],
+    groups[program],
+    ceilDiv(grid[0], HISTORY_GROUP),
+    ceilDiv(grid[1], HISTORY_GROUP),
+  )
 }
 
 /** The image the history ended in, in the texture `at` of the history (`encodeHistory`), packed into the buffer the lit pass
  *  reads (`packWgsl.ts`). */
 function encodePack(programs: DfaoPrograms, view: DfaoView, group: GPUBindGroup) {
-  const [width, height] = occlusionBuffers(view.shape.extent).grid
+  const { grid } = occlusionBuffers(view.shape.extent, sized)
   const pass = steps.pass(PACK_PASS)
   dispatchOn(
     pass,
     programs.single.pack,
     group,
-    ceilDiv(width, HISTORY_GROUP),
-    ceilDiv(height, HISTORY_GROUP),
+    ceilDiv(grid[0], HISTORY_GROUP),
+    ceilDiv(grid[1], HISTORY_GROUP),
   )
 }
 
@@ -236,6 +254,22 @@ function dfaoViewOf(state: DfaoState, device: GPUDevice, inputs: DfaoInputs) {
   return ensureDfaoView(state, device, asked)
 }
 
+/** What the image's uniform and groups are given, written over at each image (`uploadDfao`): frame
+ *  records, the image's sources let go after the ask. */
+const history: DfaoHistory = frameRecord({ lastView: undefined })
+const scene: DfaoScene = frameRecord({
+  objects: 0,
+  sphereIndices: 0,
+  distances: { object: 0, global: 0 },
+})
+const sources: DfaoSources = frameRecord({
+  depth: undefined as never,
+  surfaceNormals: undefined as never,
+  vectors: undefined as never,
+  field: undefined,
+  objects: undefined,
+})
+
 /** The image's parameters written and the bind groups of its passes. */
 function uploadDfao(
   device: GPUDevice,
@@ -244,65 +278,54 @@ function uploadDfao(
   inputs: DfaoInputs,
   reading: boolean,
 ) {
-  const history: DfaoHistory = { lastView: reading ? view.lastView : undefined }
-  writeDfaoParams(
-    floats,
-    words,
-    inputs.image,
-    inputs.settings,
-    {
-      objects: inputs.objects?.count ?? 0,
-      sphereIndices: programs.sphere.indexCount,
-      distances: inputs.distances,
-    },
-    history,
-  )
+  history.lastView = reading ? view.lastView : undefined
+  scene.objects = inputs.objects?.count ?? 0
+  scene.sphereIndices = programs.sphere.indexCount
+  scene.distances = inputs.distances
+  writeDfaoParams(floats, words, inputs.image, inputs.settings, scene, history)
   device.queue.writeBuffer(view.params, 0, floats)
-  return dfaoGroups(
-    device,
-    programs,
-    view,
-    { ...inputs, vectors: inputs.vectors ?? programs.noVectors },
-    view.historyAt,
-  )
+  sources.depth = inputs.depth
+  sources.surfaceNormals = inputs.surfaceNormals
+  sources.vectors = inputs.vectors ?? programs.noVectors
+  sources.field = inputs.field
+  sources.objects = inputs.objects
+  const groups = dfaoGroups(device, programs, view, sources, view.historyAt)
+  sources.depth = sources.surfaceNormals = sources.vectors = undefined as never
+  sources.field = sources.objects = undefined
+  return groups
 }
 
 /** The passes of an image in order: the grid, the tile lists and the cones, the history and the pack; the view's history moved on. */
 function encodeDfaoChain(
-  c: Dfao & {
-    device: GPUDevice
-    encoder: GPUCommandEncoder
-    groups: ReturnType<typeof dfaoGroups>
-    inputs: DfaoInputs
-    global: boolean
-    traced: boolean
-    reading: boolean
-  },
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  programs: Dfao['programs'],
+  view: Dfao['view'],
+  groups: ReturnType<typeof dfaoGroups>,
+  inputs: DfaoInputs,
+  global: boolean,
+  traced: boolean,
+  reading: boolean,
 ) {
-  const { device, encoder, programs, view, groups, inputs, global, traced } = c
   const { settings, image } = inputs
   if (traced) clearTileLists(encoder, view)
   steps.begin(encoder)
   encodeGrid(programs, view, groups)
   if (traced) encodeTileLists(programs, view, groups, image)
-  encodeCones(programs, view, groups, { global, objects: traced, settings })
-  const at = encodeHistory(programs, view, groups, {
-    read: c.reading,
-    stability: settings.stabilityPass,
-  })
+  encodeCones(programs, view, groups, global, traced, settings)
+  const at = encodeHistory(programs, view, groups, reading, settings.stabilityPass)
   const lit = inputs.skyShadows?.(
     steps.apart(),
     view.history[at].view,
-    occlusionBuffers(view.shape.extent).grid,
+    occlusionBuffers(view.shape.extent, sized).grid,
   )
-  encodePack(programs, view, lit ? dfaoPackFrom(device, programs, view, lit) : groups[`pack${at}`])
+  encodePack(programs, view, lit ? dfaoPackFrom(device, programs, view, lit) : groups[PACKS[at]])
   steps.end()
   view.historyAt = at
   view.historyValid = settings.useHistory
-  view.lastView = [
-    Math.floor(image.view[0] / AO_DOWNSAMPLE),
-    Math.floor(image.view[1] / AO_DOWNSAMPLE),
-  ]
+  const last = (view.lastView ??= [0, 0])
+  last[0] = Math.floor(image.view[0] / AO_DOWNSAMPLE)
+  last[1] = Math.floor(image.view[1] / AO_DOWNSAMPLE)
 }
 
 /**
@@ -325,14 +348,12 @@ export function encodeDistanceFieldOcclusion(
   const traced = settings.objects && !!objects && objects.count > 0
   if (!global && !traced) return undefined
   const programs = dfaoPrograms(device)
-  const shape = { global, traverseMips: settings.traverseMips }
   // Every pipeline of the chain asked here, before the view, the params or the history move.
-  if (!dfaoProgramsReady(programs, { global, objects: traced ? shape : undefined }))
-    return undefined
+  if (!dfaoProgramsReady(programs, global, traced, settings.traverseMips)) return undefined
   const view = dfaoViewOf(state, device, inputs)
   if (!view) return undefined
   const reading = settings.useHistory && view.historyValid && !inputs.historyCut
   const groups = uploadDfao(device, programs, view, inputs, reading)
-  encodeDfaoChain({ device, encoder, programs, view, groups, inputs, global, traced, reading })
+  encodeDfaoChain(device, encoder, programs, view, groups, inputs, global, traced, reading)
   return view
 }
