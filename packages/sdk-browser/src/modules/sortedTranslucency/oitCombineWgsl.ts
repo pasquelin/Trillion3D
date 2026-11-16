@@ -66,6 +66,7 @@ export const OIT_WALK_WGSL = wgslBlock(
  if((frag&OIT_POOL_BIT)!=0u){return oitB[i];}
  return oit[i];
 }
+// The handle of a pixel's fragment by its rank: a slot below the samples, past them the pool's node of the rank minus the samples (from 0).
 fn oitRefAt(header:u32,slotOrNode:u32)->u32{
  if(slotOrNode<oitParams.samples){return oitSlotRef(oitPixOf(header),slotOrNode);}
  return oitNodeRef(slotOrNode-oitParams.samples+1u);
