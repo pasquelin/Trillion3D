@@ -98,8 +98,11 @@ test('a growth under a session at rest, its start under way, makes no compute of
   const session = sessionOf(gpu.device, gate, [still()])
   await session.prepared()
   gate.drawn = true
+  const made = () => [gpu.computePipelines.length, gpu.buffers.length]
+  const before = made()
   const joining = { pages: [morphed()], world: {} }
   await prepareDeformationGrowth(session.rt as never, gpu.device, [joining] as never, [])
+  assert.deepEqual(made(), before, 'no pipeline nor buffer made')
   assert.deepEqual([session.rt.vis.deformationCompute, deformationStages.known(gpu.device)], [
     undefined,
     undefined,
