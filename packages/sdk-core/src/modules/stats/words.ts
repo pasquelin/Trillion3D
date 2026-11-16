@@ -2039,7 +2039,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'control.qualityAuto': word(
     'Auto',
-    'Each group at the level the hardware benchmark kept for this machine; with none kept, the benchmark runs once (a few seconds of the GPU) and max draws until it answers.',
+    'Each group at the level the hardware benchmark kept for this machine; with none kept, the benchmark runs once beside the drawing (3 s at most) and Balanced draws until it answers.',
   ),
   'control.custom': word(
     'Custom',
