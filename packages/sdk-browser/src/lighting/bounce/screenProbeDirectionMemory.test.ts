@@ -6,6 +6,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { SP_QUANTIZE } from './screen/gatherWgsl.ts'
 import {
   GATHER,
   LONGEST,
@@ -124,19 +127,38 @@ test('a direction no mover touches nor stands beside averages as many images as 
   assert.ok(variance > 0.8 * expected && variance < 1.25 * expected, `${variance} for ${expected}`)
 })
 
-test('a probe on a mover reads its marked history, seven images at most, marks every direction, and drops it all where it stops', () => {
+/** How far a probe may move across the hit of code `CODE` and keep its view of it within half a texel: half a texel's breadth on the
+ *  sphere (the square root of its solid angle, the equal-area map's) times the hit's distance, read as the filter reads it. */
+const REACH =
+  0.5 *
+  (Math.sqrt(4 * Math.PI) / GATHER) *
+  shaderRun<{ spHitFromCode: (code: number) => number }>(
+    wgslModule(SP_QUANTIZE),
+    ['spHitFromCode'],
+    {},
+  ).spHitFromCode(CODE)
+
+test('a probe on a mover keeps a direction the images over which it moves across the hit by half a texel at most, and writes it still: where it stops, it reads it on', () => {
   const held = (images: number): Texels => new Map([['0,0', [0, 0, 0, -(HIT + images)]]])
-  const moving = (images: number, fresh: number) =>
-    image(() => [1, 1, 1, fresh], held(images), { speed: 0.03 }).history.get('0,0')!
+  /** The word the probe writes at texel (0, 0), its history holding `images` images of none, moving `speed` metres an image, its ray `fresh`. */
+  const moving = (speed: number, fresh = CODE, images = 6) =>
+    image(() => [1, 1, 1, fresh], held(images), { speed }).history.get('0,0')!
   for (const fresh of [-CODE, CODE]) {
-    const word = moving(6, fresh)
-    assert.ok(word[3]! < 0, `a mover's, its ray ${fresh < 0 ? 'moving' : 'still'} against it`)
-    assert.equal(-word[3]! & 15, 7, 'seven images')
-    assert.ok(Math.abs(word[0]! - 1 / 7) < 1e-12, 'the new light at a seventh')
+    const word = moving(REACH / 4.5, fresh)
+    assert.ok(word[3]! > 0, `written still, its ray ${fresh < 0 ? 'moving' : 'still'} against it`)
+    assert.equal(word[3]! & 15, 4, 'four images: the hit crosses half a texel in four and a half')
+    assert.ok(Math.abs(word[0]! - 1 / 4) < 1e-12, 'the new light at a quarter')
   }
-  assert.equal(-moving(7, CODE)[3]! & 15, 7, 'held to seven')
-  const stopped = image(() => [0.5, 0.5, 0.5, CODE], new Map([['0,0', moving(6, CODE)]]))
-  assert.deepEqual(stopped.filtered.get('0,0'), [0.5, 0.5, 0.5, CODE], 'stopped: its light alone')
+  assert.equal(moving(0.001)[3]! & 15, 7, 'slow: six images and this one')
+  assert.equal(moving(0.001, CODE, LONGEST)[3]! & 15, 15, 'held to the longest')
+  const fast = moving(REACH / 0.5)
+  assert.equal(fast[3]! & 15, 1, 'fast: half a texel in under an image, its ray alone')
+  assert.ok(Math.abs(fast[0]! - 1) < 1e-12)
+  // Where it stops, the still probe reads on what the mover wrote: four images and this one.
+  const stopped = image(() => [0.5, 0.5, 0.5, CODE], new Map([['0,0', moving(REACH / 4.5)]]))
+  assert.equal(stopped.history.get('0,0')![3]! & 15, 5)
+  const light = stopped.filtered.get('0,0')!
+  assert.ok(Math.abs(light[0]! - (0.25 + (0.5 - 0.25) / 5)) < 1e-12, `${light}`)
 })
 
 test('a texel no ray fell in keeps its history’s hit and mixes its none in; with no history it knows nothing', () => {
