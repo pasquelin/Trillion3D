@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import { rayTracingTreeOf } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import type { TrackedRoot } from '../objectTable.ts'
@@ -185,7 +186,7 @@ test('the build behind plans while the one ahead measures, one plan ahead, and a
   const tasks = tasksIn()
   const seen: string[] = []
   // A build is told by its tetrahedron's size, its largest coordinate.
-  const size = (positions: Float32Array) => Math.max(...positions)
+  const size = (positions: Float32Array) => maxOf(positions)
   let assembled!: () => void
   const told: RuntimeFieldTasks = {
     plan: (positions, doubleSided) => {
