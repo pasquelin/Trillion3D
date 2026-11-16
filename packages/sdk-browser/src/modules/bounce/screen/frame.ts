@@ -454,7 +454,7 @@ function runOf(
     device,
     settings,
     bound.occlusionTriangles,
-    bound.closures.map((closure) => closure.occlusionTriangles),
+    bound.closureOcclusionTriangles,
   )
   return {
     kernels,
