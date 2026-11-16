@@ -100,7 +100,7 @@ async function openScene(canvas: HTMLCanvasElement, cut: SceneCut, pose?: Pose) 
   world.camera.position.set(1.2, 3.3, 8.6)
   world.camera.lookAt(0, 1.1, 0)
   world.camera.updateMatrixWorld(true)
-  // `world.ready` is the device: the first session opens after the quality is decided (the benchmark of an `auto` world) and the models are loaded, and a frame drawn before draws nothing and
+  // `world.ready` is the device: the first session opens after the levels of its first image are written (an `auto` world's benchmark measures beside its frames) and the models are loaded, and a frame drawn before draws nothing and
   // steps no clip. The motion starts once the session stands, so that its frames are the ones that move the lamp.
   for (let opened = false, i = 0; !opened; i++) {
     if (i >= OPENING_FRAMES)
