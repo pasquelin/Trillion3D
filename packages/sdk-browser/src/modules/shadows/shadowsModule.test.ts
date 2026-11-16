@@ -1,9 +1,9 @@
 // The shadows module's word (`shadowsRun`, folded into `shadowsWanted` and the frame's one gate
 // `shadowsOn`): off, no light takes a shadow and the row wants nothing — the image of
 // `shadowQuality: 0`; before the first image the word alone decides, as the preparation waits for
-// the code; after it, the shadows swap in only once the code is held and the maps' programs landed,
-// and a stop forgets them; the code's ask lands them at once before the first image, the
-// preparation having made them.
+// the code; after it, the shadows swap in only once the code landed the maps' programs, and a stop
+// forgets them; the code's ask lands them at once before the first image, the preparation having
+// made them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -16,7 +16,6 @@ import {
   shadowsWanted,
   unlandShadows,
 } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
-import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { SHADOWS_SLOT } from './engine.ts'
 import { createShadowsGate } from './world/engine.ts'
 import { askShadowPrograms } from './life.ts'
@@ -47,23 +46,16 @@ test('the module off: no light takes a shadow and the row wants no image, whatev
   assert.equal(shadowsOn(runtimeOf(true, 0)), false, 'shadowQuality 0')
 })
 
-test('before the first image the word alone decides; after it, the code held and the programs landed', async () => {
-  const served = servedFamily('shadows', async () => ({ passSlot: {} }))
+test("before the first image the word alone decides; after it, the maps' programs landed by the code", () => {
   const rt = runtimeOf()
-  try {
-    assert.equal(shadowsOn(rt), true, 'the preparation: the word, the code absent')
-    noteFirstImage(rt.gpu.device!)
-    assert.equal(shadowsOn(rt), false, 'after the first image: no code held')
-    served.open()
-    await served.demand.get()
-    assert.equal(shadowsOn(rt), false, 'the code held, its programs not landed')
-    landShadows(rt.lights)
-    assert.equal(shadowsOn(rt), true, 'swapped in once they landed')
-    unlandShadows(rt.lights)
-    assert.equal(shadowsOn(rt), false, 'a stop forgets them')
-  } finally {
-    served.restore()
-  }
+  assert.equal(shadowsOn(rt), true, 'the preparation: the word, nothing landed')
+  noteFirstImage(rt.gpu.device!)
+  assert.equal(shadowsOn(rt), false, 'after the first image: nothing landed')
+  landShadows(rt.lights)
+  assert.equal(shadowsOn(rt), true, 'swapped in once they landed')
+  assert.equal(shadowsOn(runtimeOf(false)), false, 'the module off')
+  unlandShadows(rt.lights)
+  assert.equal(shadowsOn(rt), false, 'a stop forgets them')
 })
 
 test("the code's ask before the first image lands the programs the preparation makes, and none where the view draws no shadow", () => {

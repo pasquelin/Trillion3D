@@ -1106,6 +1106,9 @@ the baked light's `bakedLightModule.test.ts`, the foliage's `foliageModule.test.
 `reflectionsModule.test.ts`, the light that bounces' `bounceModule.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()`, `ragdoll.catalogue()` and the ragdoll tools fetch them whether it runs or not,
+the material graph's compiler is the `materialGraph` family, no module's — a session fetches it as
+its scene first holds a graph, whatever module draws the graph, and a page whose scene holds none
+never does ([Outputs and compile](material-graph/outputs-and-compile.md)) —,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
 does not list, fails the type check; a worker or a resource it does not list, or a name two modules
 declare, fails `module-files.test.ts`. `moduleRoots` names a build's roots from it — always asked:
@@ -1726,8 +1729,8 @@ into the frame's one gate (`shadowsOn`, `lighting/shadows/vsm/frame/vsmGates.ts`
 programs' key, the plan, the contact and capsule shadows, the lights' inputs and the frame's
 settling read: off, the image of `shadowQuality: 0`. Before a session's first image that gate is
 the word alone (`shadowsWanted`), since the key is chosen at the preparation's first step and the
-preparation waits for the code; after it, the word while the session is ready — the code held and
-the maps' programs it draws with landed (`shadowsLanded`) —: a module turned on, a quality raised
+preparation waits for the code; after it, the word while the session is ready — the maps' programs
+it draws with landed (`shadowsLanded`), which only the code lands —: a module turned on, a quality raised
 from 0 or a code refused at the preparation draws the image of `shadowQuality: 0`, no frame held,
 until the code's ask lands them (`askShadowPrograms`, `modules/shadows/life.ts`), told once. The
 stop gives back all a session holds of the shadows whatever `shadowDynamicDeallocationMode` keeps
