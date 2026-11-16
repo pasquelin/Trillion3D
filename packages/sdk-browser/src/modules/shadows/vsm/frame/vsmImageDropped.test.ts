@@ -34,7 +34,7 @@ test('an image dropped between its shadow plan and its frame end lets go of what
     frameScratch: scratch,
     rasterScene: raster,
   } as unknown as EngineVsm
-  vsmImageDropped({ lights: { vsm } })
+  vsmImageDropped({ lights: { vsm } } as unknown as Parameters<typeof vsmImageDropped>[0])
   assert.deepEqual(namedBy(scratch, raster), LET_GO)
 })
 

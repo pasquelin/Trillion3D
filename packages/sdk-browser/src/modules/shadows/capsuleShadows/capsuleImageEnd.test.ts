@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { capsuleLightMask, capsuleSkyShadows, endCapsuleImage } from './host.ts'
 import { castingSession } from './castingSession.fixture.ts'
+import { vsmImageDropped } from '../vsm/frame/vsmFrameEnd.ts'
 
 test("an image's sources are let go at its end: a depth replaced since is named by none", async () => {
   const { rt, cam, depth, drawDepth } = castingSession()
@@ -31,4 +32,15 @@ test('an object taken out of the scene is named by none of the casters past the 
   assert.equal(capsuleSkyShadows(rt, cam), undefined, 'the next image casts nothing')
   endCapsuleImage(rt)
   assert.ok(await collectUntil(() => taken.deref() === undefined), 'the object let go')
+})
+
+// Fails where a dropped image lets go of the capsule records only through a shadow plan: an image
+// dropped with none keeps its depth named until the next capsule image.
+test('an image dropped unsubmitted lets go its sources as a frame end does, with no shadow plan standing', async () => {
+  const { rt, cam, depth, drawDepth } = castingSession()
+  assert.ok(capsuleSkyShadows(rt, cam) && capsuleLightMask(rt, cam), 'both shadows prepared')
+  const drawn = new WeakRef(depth())
+  drawDepth()
+  vsmImageDropped(rt)
+  assert.ok(await collectUntil(() => drawn.deref() === undefined), 'the dropped image’s depth let go')
 })

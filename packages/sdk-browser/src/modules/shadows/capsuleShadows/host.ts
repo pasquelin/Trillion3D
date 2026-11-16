@@ -807,7 +807,7 @@ function letGoImage(h: Held) {
  * light no pass of the image bound (`letGoUnusedReads`) —, so a module stopped between two images (the baked light's lightmap, the sky's
  * read) is named by none of them past the next image; the next image writes them again before it reads them.
  */
-export function endCapsuleImage(rt: WebgpuPagesRuntime) {
+export function endCapsuleImage(rt: Pick<WebgpuPagesRuntime, 'layout'>) {
   forgetCapsuleSources(rt)
   const h = held.get(rt)
   if (h) {

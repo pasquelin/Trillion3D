@@ -39,7 +39,7 @@ interface Scan {
 const scans = new WeakMap<object, Scan>()
 const settings = {} as CapsuleShadowSettings
 
-function scanOf(rt: WebgpuPagesRuntime): Scan {
+function scanOf(rt: object): Scan {
   let s = scans.get(rt)
   if (!s)
     scans.set(
@@ -56,7 +56,9 @@ function scanOf(rt: WebgpuPagesRuntime): Scan {
 
 /** The objects of the cut whose nodes cast a capsule shadow, read again when the roots — their list, their count, the roots
  *  their ranks name (`ranksEpoch`, which a compaction of the ranks moves) — or any node's switches moved. */
-export function capsuleObjectsOf(rt: WebgpuPagesRuntime): readonly CapsuleObject[] {
+export function capsuleObjectsOf(
+  rt: Pick<WebgpuPagesRuntime, 'layout'>,
+): readonly CapsuleObject[] {
   const h = scanOf(rt)
   const roots = rt.layout.selectionRoots,
     epoch = rt.layout.ranksEpoch
