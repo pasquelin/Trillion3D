@@ -75,6 +75,7 @@ test("a point's width scales the source across, its length with it, and its heig
     listOf(tapered).flatMap((x, i, all) =>
       i % 3 === 0 && Math.abs(x - at) < 1e-3 ? [all[i + 2]] : [],
     )
+  // From 8 m to 16 m by the half cosine: a quarter of the way, 14.6 % of the widening.
   const quarter = 4 * (1 + 0.5 - 0.5 * Math.cos(Math.PI / 4))
   near([minOf(across(3)), maxOf(across(3))], [-quarter, quarter], 1e-3, 'a quarter')
   near([minOf(across(6)), maxOf(across(6))], [-6, 6], 1e-3, 'halfway')

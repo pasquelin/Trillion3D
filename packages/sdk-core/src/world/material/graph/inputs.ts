@@ -196,7 +196,13 @@ export class InputGraph extends MathGraph {
     const { position, filterWidth, ...props } = options
     return this.wire('noise', { position, filterWidth }, given(props))
   }
-  /**
+  /** A vector noise of `position` (the world position where not wired): `cellnoise` (the default) a
+   *  random colour, each channel 0 to 1, for each unit cell of the lattice; `voronoi` the point
+   *  nearest to the position among the points jittered in the cells (rgb) and its distance (a) —
+   *  every position of one Voronoi cell finds the same point, the cell's identifier, which a
+   *  `cellnoise` of it turns into a random colour for each cell. The point is taken in the lattice
+   *  half a cell over at quality 3, and for the half-cell points at quality 2: its rgb is then the
+   *  point's position plus 0.5 on each axis.
    *  `quality`, 1 to 4, searches 8, 16, 27 or 32 cells; `tiling` repeats the lattice every
    *  `tileSize` cells. */
   vectorNoise(options: VectorNoiseOptions = {}) {

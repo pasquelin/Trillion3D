@@ -1,3 +1,4 @@
+// The mobility of a light: stationary by default.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Light } from './light.ts'

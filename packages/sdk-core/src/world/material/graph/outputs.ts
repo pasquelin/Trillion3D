@@ -36,7 +36,8 @@ export const GRAPH_OUTPUTS = {
 } as const satisfies Record<string, { type: ValueType; fallback: readonly number[] }>
 
 /**
- * A pixel of a
+ * The shading models a graph's `shadingModel` output names, by the number it gives (the rounded
+ * value). A pixel of a
  * lit surface takes its model from the output where the graph wires it, the
  * material's own where it does not. The cloth model (`cloth`) reads its fuzz colour from the
  * `subsurfaceColor` output and its amount from the `cloth` output, a pixel of any other model
@@ -67,8 +68,11 @@ export const GRAPH_SHADING_MODELS = {
 /** The name of an output of a graph. */
 export type GraphOutput = keyof typeof GRAPH_OUTPUTS
 
-/**
- *  A decal is read under `'blend'` or
+/** How the surface blends (`alphaModeOf`): what decides whether its opacity or its mask is read; or
+ *  one of the two modes that change what a blended surface reads
+ *  (its `blending`): `'alphaComposite'` reads what `'blend'` reads, its colour already multiplied
+ *  by its opacity, and `'alphaHoldout'`, which holds out what lies behind by its opacity and adds
+ *  no colour, reads its opacity alone (`HOLDOUT_OUTPUTS`). A decal is read under `'blend'` or
  *  `'alphaComposite'` (`decalOutputActive`). */
 export type GraphBlend = AlphaMode | 'alphaComposite' | 'alphaHoldout'
 

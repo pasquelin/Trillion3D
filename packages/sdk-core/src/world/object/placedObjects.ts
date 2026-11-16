@@ -11,6 +11,8 @@ export type CubeCaptureSettings = Omit<SceneCubeCapture, 'id' | 'matrix'>
 export type FogSphereSettings = Omit<SceneFogSphere, 'id' | 'matrix'>
 
 /**
+ * A NODE THE SESSION DRAWS AN OBJECT OF ITS OWN FOR: placed where the node stands — its world
+ * matrix the object's place —, drawn while it and every node above it are visible, gone with it.
  * It moves, hangs under
  * another node and is copied (`clone`) as any node; its `settings` are read at each frame, a write applying from the next.
  */

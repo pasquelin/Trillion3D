@@ -1,3 +1,6 @@
+// The curve of a spline mesh: Hermite segments through the points, Catmull-Rom tangents where a
+// point gives none, a share of a segment's length turned back into its parameter, and copies
+// tiled along a segment.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
