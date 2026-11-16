@@ -12,7 +12,8 @@ import { eyeMarkAsked } from './eyeMarker.ts'
 import { sceneVisualizeTraced } from './hardware/wants.ts'
 
 /** A runtime of the main view under the mode `diagnostic`, its world's gate `gate`, its screen
- *  probes' settings `values` (a store that answers them), its surface cache's settings `cache`. */
+ *  probes' options `values` (in its context, which the view's settings reader reads,
+ *  `screenProbeSettingsOf`), its surface cache's settings `cache`. */
 function runtime(
   gate: ReturnType<typeof createInstrumentsGate>,
   diagnostic: string,
@@ -21,10 +22,10 @@ function runtime(
 ) {
   const view = {}
   return {
-    context: { instrumentsGate: gate },
+    context: { instrumentsGate: gate, ...values },
     run: { diagnostic },
     views: { active: view, main: view },
-    bounce: { screen: { read: () => ({ values }) } },
+    bounce: {},
     surfaceCache: { busy: false, settings: cache },
   } as unknown as WebgpuPagesRuntime
 }
