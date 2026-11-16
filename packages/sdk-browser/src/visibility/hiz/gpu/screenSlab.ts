@@ -56,10 +56,18 @@ export function eyeToPixelSpread(m: ArrayLike<number>, height: number) {
  * perspective the scale is 1. Under an orthographic projection depth does not shrink with distance,
  * so the scale falls with the depth range, a power of ten: ten to the minus whole digits of the
  * range's size past one, up to nine — a range of 1 or less keeps 1, one of 1000 gives 0.001. The
- * range is counted in centimetres (the world is in metres): 10 m is a range of 1000.
+ * range is counted in centimetres (the world is in metres): 10 m is a range of 1000. `relative`
+ * times one is `relative` to the bit, as a perspective keeps it.
  */
-export function screenRelativeThickness(m: ArrayLike<number>, relative: number) {
-  if (m[3] !== 0 || m[7] !== 0 || m[11] !== 0) return relative
+export const screenRelativeThickness = (m: ArrayLike<number>, relative: number) =>
+  relative * 10 ** -screenDepthDigits(m)
+
+/** The whole digits the depth scale of `screenRelativeThickness` takes off (the scale is ten to
+ *  their minus): 0 under a perspective, 0 to 9 under an orthographic projection. A whole number:
+ *  a frame's writer scales its thicknesses where it stores them (`relative * 10 ** -digits`), where
+ *  a scaled thickness returned by a call it did not inline was boxed at each image. */
+export function screenDepthDigits(m: ArrayLike<number>) {
+  if (m[3] !== 0 || m[7] !== 0 || m[11] !== 0) return 0
   const range = CENTIMETRES_PER_METRE / length3(m[2], m[6], m[10])
-  return relative * 10 ** -Math.trunc(clamp(Math.log10(range), 0, 9))
+  return Math.trunc(clamp(Math.log10(range), 0, 9))
 }
