@@ -45,6 +45,8 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
+import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 
 const CACHE_FILTER_PROGRAM = cacheFilterProgram(WORD_LIGHT_FORMAT)
 const CACHE_FIXUP_PROGRAM = cacheFixupProgram(WORD_LIGHT_FORMAT)
@@ -262,4 +264,28 @@ test('the maps are made where the shape is chosen, and refused with the measurem
   )
   assert.equal(cache.views, undefined)
   assert.equal(cache.bytes, 0)
+})
+
+// Caught: the maps wrapped in a resource of no bytes, which the ledger counts 0 given back until
+// the image's submit (the room grows by nothing at the release).
+test("the maps given back are retired whole, their bytes given back to the budget at once, destroyed once the image settled", () => {
+  const { device, destroyed } = fakeDevice({
+    limits: { maxTextureDimension2D: 8192, maxTextureArrayLayers: 256 },
+  })
+  const limit = 1 << 30
+  const ledger = installGpuDeviceLedger(device, { limit: () => limit })
+  const kernels = { tiles: { layout: {} } } as unknown as CacheKernels
+  const wiring = { slots: 64 } as unknown as CacheWiring
+  const cache = createRadianceCache(device, { light: 'r32uint', kernels }, wiring, () => undefined)
+  cache.follow(screenProbeSettings(), 1)
+  assert.ok(cache.views, 'the maps made')
+  const { bytes } = cache
+  assert.ok(bytes > 0)
+  const image = openEncoder(device, () => device.createCommandEncoder())
+  const gone = destroyed.length
+  cache.dispose()
+  assert.equal(destroyed.length, gone, 'standing while the image is open')
+  assert.equal(ledger.room - (limit - ledger.bytes), bytes, 'their bytes given back at once')
+  destroyRetired(device, image)
+  assert.ok(destroyed.length > gone, 'destroyed once it settled')
 })
