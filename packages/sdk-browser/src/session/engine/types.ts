@@ -490,6 +490,10 @@ export interface EngineContext extends SettingOptions {
    *  translucency lighting volume, read live: off, none whatever the settings say, the surfaces lit
    *  from it reading black; on or absent, the session's own `translucencyVolume` setting says. */
   translucencyVolumeGate?: SlotGate
+  /** The reflection captures module's word on the images (`SlotGate`): whether they may make the
+   *  scene's reflection captures, read live: off, none whatever the settings say, the lighting
+   *  reading none; on or absent, the session's own `reflectionCaptures` setting says. */
+  reflectionCapturesGate?: SlotGate
   /** The light profiles module's word on the images (`SlotGate`): whether their lamps wear the
    *  profiles they name, read live: off, every lamp shines as one with none, no profile file asked
    *  nor atlas made; on or absent, they wear them. */
@@ -522,6 +526,11 @@ export interface EngineContext extends SettingOptions {
    *  views over the composed image, read live: off, none whatever the diagnostic mode and the debug
    *  settings say, their code never fetched; on or absent, they decide. */
   instrumentsGate?: SlotGate
+  /** The sorted translucency module's word on the images (`SlotGate`): whether they may sort the
+   *  layers a pixel collects, read live: off, the layers blended in drawing order whatever the
+   *  settings say, the blend programs built without the stage that collects; on or absent, the
+   *  session's own `oitSortedPixels` setting says. */
+  sortedTranslucencyGate?: SlotGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
