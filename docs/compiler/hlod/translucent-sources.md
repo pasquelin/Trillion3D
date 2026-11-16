@@ -20,3 +20,18 @@ is 0.6: the texel holds 0.6 of the pane over 0.4 of the core behind it; before a
 0.08/0.09/0.10, roughness 0.6, it bakes to about 0.24/0.31/0.37, metallic 0.18, roughness 0.27.
 `surfaceOnly` bakes the surface alone: an approximation's views skip it and show what lies behind,
 a merged atlas bakes its own colour.
+
+What a merged atlas folds into a translucent part's texels is no surface of the merged mesh. Left
+in, the core's sides are still surface the actor's cluster DAG (`clusterDag`) simplifies, each
+surface priced on its own: a coarser level holds each within a pixel where it is drawn, a pixel a
+kilometre away spans more than the half metre between wall and core, and wherever a coarser level
+moves the wall in or the core out, the core's own dark, rough texels stand nearest the eye — the
+far tower takes its core's look, a change no error of a distance counts. So a triangle leaves the
+mesh when every point a lattice samples on it looks along its own normal first at the back of a
+part seen through — the ray the bake casts inward from that part, turned back —, and, where the
+flattened material draws both faces, its back looks first at the back of another surface, into a
+closed one. The wall alone stands for both at every level, its texels holding both, and the DAG has
+fewer triangles to cut. Whatever no such part covers stays: the core's top, a surface behind an
+opaque one, one a pane looks at face on, or one behind a pane modelled as a box, whose inner face
+looks at it. `surfaceOnly` folds nothing, and takes nothing out. The distance field and the cards
+of the cell's actors read the mesh as it is left (`hlod/flatten/merge/flat/folded.rs`).
