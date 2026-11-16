@@ -21,6 +21,7 @@ import { shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { families, familiesArriving } from '../../session/host/families.ts'
 
 export type { CapsuleSources } from './capsuleShadows/frame.ts'
+export type { ForwardFieldSun } from './classic/fieldShadow/fieldShadowWater.ts'
 export type { BendSettings } from './contactShadow/bendPass.ts'
 export type { SelfShadowRect } from './firstPerson/selfShadowWindow.ts'
 export type { ObjectShadowFrame } from './perObject/objectShadowFrame.ts'

@@ -5,7 +5,7 @@ import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules that light the image behind the renderer's pass slots — the ambient
  *  occlusion, the sampled lighting, the fog, the translucency lighting volume, the reflection
- *  captures, the traced reflections, the automatic exposure, the light that bounces —, each with its folders and the files of it the renderer holds
+ *  captures, the traced reflections, the automatic exposure, the light that bounces, the shadows —, each with its folders and the files of it the renderer holds
  *  all the same (`NotInCore`). */
 export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
   {
@@ -178,5 +178,21 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
       'sdk-browser/src/modules/bounce/world/gate.js',
       'sdk-browser/src/modules/bounce/engine.js',
     ],
+  },
+  {
+    // The shadows, fetched with their family (`modules/shadows/shadowsCode.ts`) as a session's
+    // preparation starts where a light takes a shadow: the shadow maps — their plan, pool, marking,
+    // raster, projection, denoise, views and frame end —, the classic atlas and the field shadows,
+    // the capsule, contact, first-person, per-object and ray-traced shadows, and their programs.
+    // What the lighting, the blends, the water, the strands and the debug views read of them
+    // whatever they draw is no part of them (`lighting/shadows/`: the gates, the maps' settings,
+    // layouts, bytes and texts, the masks' formats, the casters of the per-object shadows, the held
+    // states' releases; `lighting/capsuleShadows/`, `lighting/contactShadow/`).
+    name: 'the shadows',
+    under: ['sdk-browser/src/modules/shadows/'],
+    // Their row of the pass slots, the fetch of their code and the reading of it once its family
+    // arrived, which the renderer calls where it called it before (`engine.js`): the settings read,
+    // no pass.
+    held: ['sdk-browser/src/modules/shadows/engine.js'],
   },
 ]

@@ -4,13 +4,8 @@ import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
 import type { WaterPipelines } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { readSingleLayerWaterSetting } from '../../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
-import {
-  forwardFieldSun,
-  type ForwardFieldSun,
-} from '../../shadows/classic/fieldShadow/fieldShadowWater.ts'
-import { releaseFieldWaterMask } from '../../shadows/classic/fieldShadow/fieldShadowKit.ts'
+import { shadowsCode, type ForwardFieldSun } from '../../shadows/engine.ts'
 import { waterExclusionsOf } from '../waterExclusions.ts'
-import { waterSunLayer } from '../../shadows/vsm/frame/vsmWaterSun.ts'
 import {
   waterFiltersField,
   waterFiltersSun,
@@ -119,16 +114,19 @@ function writeWaterSun(
   separated: boolean,
 ) {
   // The sun's shadow is projected over the listed tiles (from the water's depth, before or after the shading).
-  const sunLayer = separated && waterFiltersSun(settings) ? waterSunLayer(rt, device) : -1
+  // The shadows' code projects them, none while it is absent: no light takes a shadow then.
+  const shadows = shadowsCode()
+  const sunLayer =
+    separated && waterFiltersSun(settings) ? (shadows?.waterSunLayer(rt, device) ?? -1) : -1
   const fieldSun =
     separated && waterFiltersField(settings, !!rt.distanceFields)
-      ? forwardFieldSun(rt, device)
+      ? shadows?.forwardFieldSun(rt, device)
       : undefined
   // Both masks are read at the one layer of the water's uniform (`filters.z`): the field cascade is traced into the layer the projection's mask holds the forward sun at,
   // else the sun's own rank in the frame's projected suns, so a cascade whose rank differs from the projection's is still laid.
   const fieldSunLayer = fieldSun ? (sunLayer >= 0 ? sunLayer : fieldSun.entry.layer) : -1
   // The water's sun mask lives only while the water uses the field shadow.
-  if (!fieldSun) releaseFieldWaterMask(rt.gpu)
+  if (!fieldSun) shadows?.releaseFieldWaterMask(rt.gpu)
   waterSun.sunLayer = sunLayer
   waterSun.fieldSunLayer = fieldSunLayer
   waterSun.fieldSun = fieldSun
@@ -148,13 +146,13 @@ export function openWaterFrame(
   key?: Partial<ContractKey>,
 ): WaterFrame | undefined {
   if (!drawsWater(rt)) {
-    releaseFieldWaterMask(rt.gpu)
+    shadowsCode()?.releaseFieldWaterMask(rt.gpu)
     return undefined
   }
   const { gpu, blendState } = rt
   const pipelines = litBlendPipelines(rt, device, key).water
   if (!pipelines || !gpu.hdrView || !gpu.depthView || !gpu.depthTexture || !blendState.argsBuffer) {
-    releaseFieldWaterMask(gpu)
+    shadowsCode()?.releaseFieldWaterMask(gpu)
     return undefined
   }
   return waterFrameOf(rt, device, encoder, pipelines, gpu.hdrView, gpu.depthView, gpu.depthTexture)

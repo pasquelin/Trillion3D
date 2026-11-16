@@ -14,9 +14,7 @@ import {
   WATER_TILES_PASS,
   WATER_VELOCITY_PASS,
 } from '../../../diagnostic/time/stage/passLabels.ts'
-import { encodeWaterSun } from '../../shadows/vsm/frame/vsmWaterSun.ts'
-import type { VsmWaterSunSource } from '../../shadows/engine.ts'
-import { encodeFieldWaterSun } from '../../shadows/classic/fieldShadow/fieldShadowWater.ts'
+import { shadowsCode, type VsmWaterSunSource } from '../../shadows/engine.ts'
 import { drawBlendRuns } from '../../../blend/draw.ts'
 import { waterBlendGroup } from '../waterBlendGroups.ts'
 import { emptyGroup } from '../../../blend/transmission/distortionGroups.ts'
@@ -318,7 +316,7 @@ export function encodeSunShadow(f: WaterFrame) {
   let drawn = 0
   if (f.sunLayer >= 0) {
     const steps = sunShadowRun.begin(encoder)
-    const mask = encodeWaterSun(rt, steps, sunSource)
+    const mask = shadowsCode()?.encodeWaterSun(rt, steps, sunSource)
     steps.end()
     if (mask) {
       drawSunShadow(f, pipeline, mask)
@@ -326,7 +324,13 @@ export function encodeSunShadow(f: WaterFrame) {
     }
   }
   if (f.fieldSun) {
-    const mask = encodeFieldWaterSun(device, encoder, f.fieldSun, f.fieldSunLayer, sunSource)
+    const mask = shadowsCode()?.encodeFieldWaterSun(
+      device,
+      encoder,
+      f.fieldSun,
+      f.fieldSunLayer,
+      sunSource,
+    )
     if (mask) {
       drawSunShadow(f, pipeline, mask)
       drawn += 3
