@@ -3,7 +3,7 @@ import { retriableError } from '../geometry/cluster/checked.ts'
 import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
-import { ownMemoryPages, PAGE_BYTES } from '../compiler/wasmLimits.ts'
+import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
 
 /**
  * Loader of the SDK WebAssembly module (`packages/page-codec-wasm`). There is only one module,

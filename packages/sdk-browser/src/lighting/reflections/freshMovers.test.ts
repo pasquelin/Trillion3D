@@ -6,12 +6,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { reflectionSeenWgsl } from './seen.ts'
 import { REFLECTION_MOVERS_WGSL } from './moversWgsl.ts'
 import { REFLECTION_RESOLVE_WGSL } from './resolveWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
+import { reconstruction, RESOLVE_SCOPE } from './resolveRun.fixture.ts'
 
 type Words = number[]
 interface Texels {
@@ -91,18 +91,9 @@ function resolvedOver(coord: number[], moving: number[][], scope: object) {
     wgslModule(REFLECTION_RESOLVE_WGSL),
     ['resolvePixel'],
     {
-      surfaceFlagsAt: () => 0,
-      surfaceReflects: () => true,
-      reflectionPixelTraces: () => true,
-      reflectionGridSize: () => [16, 16],
-      reflectionJitter: () => [0, 0],
-      reflectionRayTraces: () => true,
-      reflectionRayDepth: () => 1,
-      reflectionDenoised: (c: number[]) => c,
-      reflectionLinear: (c: number[]) => c,
+      ...RESOLVE_SCOPE,
       // No movers' list this image: no ray is asked whether it went through a place a mover left (`resolveLeft.test.ts`).
       reflectionMoversListed: () => false,
-      freshIn: {},
       textureLoad: (_: object, g: number[]) => {
         const mover = moving.some(([x, y]) => x === g[0] && y === g[1])
         return texels.freshPack(mover ? [0, 0, 1] : [0.5, 0.5, 0.5], mover ? 5 : 20, mover)
@@ -135,29 +126,12 @@ test('a pixel that borrows a mover’s light from a neighbour’s ray is told it
   assert.equal(resolved([4, 3], [[2, 3]]).moves, true)
 })
 
-/** What the resolve writes for the pixel (5, 5) of a lobe of roughness 0.3 traced a ray a pixel, its own ray's still: its reconstruction
- *  reads two neighbours, (7, 5) and (5, 7), each weighing one on its lobe but where `weights` says otherwise. */
+/** What the resolve writes for the pixel (5, 5) of a rough lobe's reconstruction (`reconstruction`, its neighbours weighed but where
+ *  `weights` says otherwise), its own ray's still. */
 const reconstructed = (moving: number[][], weights: Record<string, number> = {}) =>
   resolvedOver([5, 5], moving, {
-    surfaceTopAt: () => [0, 0, 1, 0.3],
-    lobeAlpha: () => 0.09,
-    reflectionBlock: () => [1, 1],
-    reflectionPickedPixel: (g: number[]) => g,
-    reflectionDone: () => true,
-    reflectionView: {
-      spread: [4, 0, 0.5, 0],
-      reconstructionScale: 1,
-      viewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-      taps: [2, 0, 0, 0],
-    },
-    reflectingPixelAt: () => ({ P: [0, 0, 0], V: [0, 0, 1], top: 0.3, topN: [0, 0, 1] }),
-    reflectionTopLobe: () => ({ lobe: [0, 0, 0, 0.09], across: 0.09 }),
-    reflectionFrameOf: () => ({ T: [1, 0, 0], B: [0, 1, 0] }),
-    resolveCentreWeight: () => 1,
-    reflectionReuseSeed: () => [0, 0],
-    reflectionReuseTap: (k: number) => (k === 0 ? [0.5, 0] : [0, 0.5]),
+    ...reconstruction(weights),
     reflectionRayData: (g: number[]) => ({ Q: [g[0], g[1], 0], d: [0, 0, 1], pdf: 1 }),
-    reflectionReuseWeight: (...args: number[][]) => weights[`${args[5]![0]},${args[5]![1]}`] ?? 1,
   })
 
 test('a rough pixel whose light a reconstruction’s neighbour lends from a mover is told its light is a mover’s; a neighbour that weighs nothing lends none', () => {

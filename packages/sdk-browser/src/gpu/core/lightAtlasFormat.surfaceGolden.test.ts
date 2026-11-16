@@ -20,7 +20,7 @@ import { bindingsOf } from './copyWords.fixture.ts'
 import { lightWordsOf, lightWordsWgsl } from './lightWords.ts'
 import { indirectWordsWgsl } from '../../lighting/surfaceCache/indirectWords.ts'
 import { radianceRawFormat } from '../../lighting/bounce/cache/cacheLayout.ts'
-import { irradianceFieldFormat } from '../../lighting/bounce/irradianceField/mapsWgsl.ts'
+import { irradianceFieldFormat } from '../../modules/bounce/kit.fixture.ts'
 import { ensureSurfaceAtlases } from '../../lighting/surfaceCache/atlases.ts'
 import { createCaptureKernels } from '../../lighting/surfaceCache/copy.ts'
 import {

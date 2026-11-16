@@ -7,11 +7,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_MOVERS_WGSL } from './moversWgsl.ts'
 import { REFLECTION_RESOLVE_WGSL } from './resolveWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
+import { reconstruction, RESOLVE_SCOPE } from './resolveRun.fixture.ts'
 
 type Words = number[]
 const texels = shaderRun<{
@@ -95,16 +95,7 @@ function resolvedOver(coord: number[], went: number[][], scope: object, listed =
     wgslModule(REFLECTION_RESOLVE_WGSL),
     ['resolvePixel'],
     {
-      surfaceFlagsAt: () => 0,
-      surfaceReflects: () => true,
-      reflectionPixelTraces: () => true,
-      reflectionGridSize: () => [16, 16],
-      reflectionJitter: () => [0, 0],
-      reflectionRayTraces: () => true,
-      reflectionRayDepth: () => 1,
-      reflectionDenoised: (c: number[]) => c,
-      reflectionLinear: (c: number[]) => c,
-      freshIn: {},
+      ...RESOLVE_SCOPE,
       textureLoad: () => texels.freshPack(LIGHT, 20, false),
       reflectionMoversListed: () => listed,
       reflectionRayData: (g: number[]) => (
@@ -154,29 +145,9 @@ test('where the list is not this image’s, no pixel is told so and no ray is re
   assert.deepEqual(checker([5, 3], [[3, 3]], false), { left: false, light: LIGHT, reads: [] })
 })
 
-/** The pixel (5, 5) of a lobe of roughness 0.3 traced a ray a pixel: its reconstruction reads two neighbours, (7, 5) and (5, 7), each
- *  weighing one on its lobe but where `weights` says otherwise. */
+/** The pixel (5, 5) of a rough lobe's reconstruction (`reconstruction`): its neighbours weighed but where `weights` says otherwise. */
 const reconstructed = (went: number[][], weights: Record<string, number> = {}) =>
-  resolvedOver([5, 5], went, {
-    surfaceTopAt: () => [0, 0, 1, 0.3],
-    lobeAlpha: () => 0.09,
-    reflectionBlock: () => [1, 1],
-    reflectionPickedPixel: (g: number[]) => g,
-    reflectionDone: () => true,
-    reflectionView: {
-      spread: [4, 0, 0.5, 0],
-      reconstructionScale: 1,
-      viewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-      taps: [2, 0, 0, 0],
-    },
-    reflectingPixelAt: () => ({ P: [0, 0, 0], V: [0, 0, 1], top: 0.3, topN: [0, 0, 1] }),
-    reflectionTopLobe: () => ({ lobe: [0, 0, 0, 0.09], across: 0.09 }),
-    reflectionFrameOf: () => ({ T: [1, 0, 0], B: [0, 1, 0] }),
-    resolveCentreWeight: () => 1,
-    reflectionReuseSeed: () => [0, 0],
-    reflectionReuseTap: (k: number) => (k === 0 ? [0.5, 0] : [0, 0.5]),
-    reflectionReuseWeight: (...args: number[][]) => weights[`${args[5]![0]},${args[5]![1]}`] ?? 1,
-  })
+  resolvedOver([5, 5], went, reconstruction(weights))
 
 test('a rough pixel is told so where a reconstruction’s neighbour it weighs went through a place a mover left; not by one that weighs nothing', () => {
   assert.equal(reconstructed([[7, 5]]).left, true, 'a neighbour’s ray')

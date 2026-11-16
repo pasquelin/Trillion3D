@@ -82,7 +82,7 @@ test('under each view of a lighting term the kept image is lit as beauty, held, 
 test('the screen probes trace the screen under the view of the indirect diffuse light', () => {
   // Their screen stage reads the kept image, beauty's under every view: no view turns it off.
   const frame = readFileSync(
-    new URL('../../lighting/bounce/screen/frame.ts', import.meta.url),
+    new URL('../../modules/bounce/screen/frame.ts', import.meta.url),
     'utf8',
   )
   const from = frame.indexOf('function imageReads(')

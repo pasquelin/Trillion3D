@@ -6,14 +6,8 @@
 import ts from 'typescript'
 import { BEGIN_CALLS, isMethod, nameOf, type Tree } from './program.fixture.ts'
 import { calledOn, callsOf } from './callers.fixture.ts'
-import {
-  declaredType,
-  literalsOf,
-  literalType,
-  memberType,
-  partsOf,
-  typeOf,
-} from './types.fixture.ts'
+import { declaredType, literalType, memberType, typeOf } from './types.fixture.ts'
+import { literalsOf, partsOf } from './literals.fixture.ts'
 import { ABSENT, filled, isWritten, text, type Key, type Value } from './value.fixture.ts'
 import { along, holeValues, valueOf } from './values.fixture.ts'
 import { gather, placeOf, type Gathered, type Waiting } from './labels.fixture.ts'
