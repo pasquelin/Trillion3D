@@ -25,8 +25,8 @@ import {
 } from './deepShadowMath.ts'
 import {
   deepShadowMaskBinds,
+  deepShadowMaskPipeline,
   deepShadowOffset,
-  deepShadowPipelines,
   encodeDeepShadowMask,
   type DeepShadowMaskTarget,
   type HairDeepShadows,
@@ -550,7 +550,7 @@ function batchFrameOf(
   frame.noise = noiseViewOn(device)
   frame.phase = lightingPhase(rt)
   frame.voxelPipeline = voxelized ? voxelTransmittancePipeline(device, inputs.voxel!) : undefined
-  frame.deepPipeline = view.deepShadows ? deepShadowPipelines(device)?.mask : undefined
+  frame.deepPipeline = view.deepShadows ? deepShadowMaskPipeline(device) : undefined
   frame.lightGroup = lightGroup
   frame.light = ready.light
   frame.environment = ready.environment
