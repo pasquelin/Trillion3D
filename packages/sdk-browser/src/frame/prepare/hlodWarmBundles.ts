@@ -9,7 +9,8 @@
 export const PREFETCH_BUNDLES = 16
 
 /** The ranks of `ranks` — listed coarsest first, those resident from the start left out — that lie
- *  in their first `PREFETCH_BUNDLES` bundles, `bundleOf` naming each one's. */
+ *  in their first `PREFETCH_BUNDLES` bundles, `bundleOf` naming each one's, and how many bundles
+ *  they lie in. */
 export function firstBundles<B>(ranks: readonly number[], bundleOf: (rank: number) => B) {
   const bundles = new Set<B>(),
     kept: number[] = []
@@ -21,5 +22,5 @@ export function firstBundles<B>(ranks: readonly number[], bundleOf: (rank: numbe
     }
     kept.push(rank)
   }
-  return kept
+  return { ranks: kept, bundles: bundles.size }
 }

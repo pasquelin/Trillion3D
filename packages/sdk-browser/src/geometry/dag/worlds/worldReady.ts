@@ -135,16 +135,22 @@ function actorDrawn(r: Ready, base: number, cell: number) {
   return r.warmth.hlodOn && !drawsIn(r, base + cell) && (up < 0 || drawsIn(r, base + up))
 }
 
+/** Whether the actor of cell `cell`, at cell slot `at`, every root and row of it there, draws
+ *  nothing: each of its roots given up for good, and no row of its own. One with a part of its
+ *  roots given up draws the rest, a hole where they lie — as it shows from afar. */
+const drawsNothing = (r: Ready, at: number, cell: number) =>
+  r.rowsOf[cell] === 0 && r.refused[at] === r.rootsOf[cell].length
+
 /** Whether an actor draws over cell `cell` at `base`, not shown: the first up the chain — its own,
- *  or the actor of a cell over it — the distance rule draws (`actorDrawn`), there to be seen whole:
- *  built (`stands`) and every root of it resident — which an actor whose hold failed for good never
- *  is, nor one with a root given up for good, a hole where it lies. None drawn, or one drawn that
- *  is not there whole, no actor draws over the cell. */
+ *  or the actor of a cell over it — the distance rule draws (`actorDrawn`), there to be seen:
+ *  built (`stands`), every root of it resident or given up for good, and its rows placed — which
+ *  an actor whose hold failed for good never is —, drawing something (`drawsNothing`). None drawn,
+ *  or one drawn that is not there, no actor draws over the cell. */
 function actorOver(r: Ready, base: number, cell: number) {
   for (let over = cell; over >= 0; over = r.parent[over]) {
     if (!actorDrawn(r, base, over)) continue
     const at = base + over
-    return stands(r, over) && r.missing[at] === 0 && r.refused[at] === 0
+    return stands(r, over) && r.missing[at] === 0 && !drawsNothing(r, at, over)
   }
   return false
 }

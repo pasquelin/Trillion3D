@@ -14,11 +14,14 @@
  * not placed or not resident (`missing`) and, for an HLOD 0 cell, its placements not resident
  * (`unready`) — a row, linked whose root cover is not, or waiting for its root —; per file, the
  * same of its own placements. A root given up for good stands as a resident one (`rootStands`):
- * its bytes never come, so the cell loads the rest; an actor's such roots are counted apart
- * (`refused`): that actor has a hole where they lie, and no cell file is held under it
- * (`worldReady.ts`, `actorOver`). A placement is counted again once a residency
- * at most: its pages moving together count it once. What moved marks its cell — its parent too,
- * for an actor's roots and rows, whose load counts them — to be switched again (`Marks`).
+ * its bytes never come, so the cell loads the rest. An actor's world DAG roots so given up are
+ * counted apart (`refused`): that actor has a hole where they lie, and one all of whose roots are
+ * given up, with no row, draws nothing, so no cell file is held under it (`worldReady.ts`,
+ * `drawsNothing`). Those are the world DAG's roots alone: an actor row's hole is its own mesh's,
+ * which the file's placement of that mesh shows alike, so its root stands as resident and the file
+ * stays held. A placement is counted again once a residency at most: its pages moving together
+ * count it once. What moved marks its cell — its parent too, for an actor's roots and rows, whose
+ * load counts them — to be switched again (`Marks`).
  */
 import type { PageResidency, ResidencyChanges } from '../../../gpu/core/selection.ts'
 import type { PackedDag } from '../types.ts'

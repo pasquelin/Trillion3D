@@ -163,7 +163,7 @@ function createPrefetchOf(dag: Dag, cells: number) {
     })
     const bundle = (rank: number) => bundleOf[rank],
       byBundle = (a: number, b: number) => bundle(a) - bundle(b)
-    prefetchRanks = streamed.map((ranks) => firstBundles(ranks.sort(byBundle), bundle))
+    prefetchRanks = streamed.map((ranks) => firstBundles(ranks.sort(byBundle), bundle).ranks)
     return prefetchRanks[cell]
   }
 }
