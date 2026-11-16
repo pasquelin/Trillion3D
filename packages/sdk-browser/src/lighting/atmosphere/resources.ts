@@ -1,6 +1,6 @@
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
-import { askedComputeStage } from '../../gpu/core/computeStages.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import type { AirBindingName } from './binding.ts'
 import { FRAME_FLOATS } from './frame.ts'
@@ -54,11 +54,13 @@ function createAirTables(device: GPUDevice, shape: AirShape) {
 export interface AirPass {
   readonly program: AirProgram
   readonly layout: GPUBindGroupLayout
-  readonly pipeline: ReturnType<typeof askedComputeStage>
+  readonly pipeline: ReturnType<typeof stageOver>
 }
 
-/** The compute passes, each made when first asked: its layout, and its entry's pipeline asked
- *  then, off the frame. */
+/** The compute passes, each made when first wanted: its layout, and its entry's pipeline compiled
+ *  then, off the frame — asked (`held`, the frames wait for it), or only started where a sky not
+ *  shown yet warms a variant no image draws with (`AtmosphereGpu.variant`); asked again at each
+ *  `held` call, so a variant started first is waited for once an image wants it. */
 function createAirPasses(device: GPUDevice, shape: AirShape, failed: (error: unknown) => void) {
   const made = new Map<AirProgramName, AirPass>()
   const entries: Record<string, [string, string]> = {
@@ -71,7 +73,7 @@ function createAirPasses(device: GPUDevice, shape: AirShape, failed: (error: unk
     capture360: ['capture360Main', 'Trillion3D air capture haze'],
     distantSky: ['distantSkyMain', 'Trillion3D air distant sky'],
   }
-  return (name: Exclude<AirProgramName, 'sky'>) => {
+  return (name: Exclude<AirProgramName, 'sky'>, held = true) => {
     let pass = made.get(name)
     if (!pass) {
       const program = AIR_PROGRAM_MAKERS[name](shape)
@@ -79,13 +81,12 @@ function createAirPasses(device: GPUDevice, shape: AirShape, failed: (error: unk
         entries: airLayoutEntries(program.bindings, GPUShaderStage.COMPUTE, shape),
       })
       const [entry, label] = entries[name]
-      pass = {
-        program,
-        layout,
-        pipeline: askedComputeStage(device, [layout], program.code, entry, label, failed),
-      }
+      const pipeline = stageOver(device, [layout], program.code, entry, label)
+      pipeline.prepare().catch(failed)
+      pass = { program, layout, pipeline }
       made.set(name, pass)
     }
+    if (held) pass.pipeline.ask()
     return pass
   }
 }
@@ -182,7 +183,9 @@ export function createAirResources(
   // The passes the shape makes at once: the transmittance table's is none where it makes no table.
   const asked = [
     ...(shape.transmittance.on ? [pass('transmittance')] : []),
-    ...(['multiScatter', 'publish', 'skyView', 'haze', 'distantSky'] as const).map(pass),
+    ...(['multiScatter', 'publish', 'skyView', 'haze', 'distantSky'] as const).map((name) =>
+      pass(name),
+    ),
   ]
   let volumesMade: GPUBuffer | undefined
   return {
