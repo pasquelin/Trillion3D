@@ -1,3 +1,4 @@
+import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import type { SceneMaskPrograms } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import type { PathTracingSettings, PathTracingProgress } from './framePlan.ts'
 
@@ -47,14 +48,17 @@ const PATH_TRACING_RESTART_FIELDS = [
   'pathTracingCloudRoughnessCutoff',
 ] as const satisfies readonly (keyof PathTracingSettings)[]
 
-/** What a run was begun with, and what the next image compares itself to. */
+/** What a run was begun with, and what the next image compares itself to: copies, never what an image writes in place. */
 export interface PathTracingRun {
-  readonly settings: string
+  /** The values of the settings that restart, in the order of `PATH_TRACING_RESTART_FIELDS`. */
+  readonly settings: readonly unknown[]
   readonly size: readonly [number, number]
   readonly scene: number
   readonly lights: number
   readonly camera: Float64Array
-  readonly sky: string
+  readonly sky: Float64Array
+  readonly air: number
+  readonly clouds: string
   /** What the rays cut the masked surfaces by: the graph programs of the any-hit test (a set is one array for one content, compared by identity) and the revision of the cutout words (`SceneTrace.cutoutRevision`). */
   readonly cutBy: SceneMaskPrograms
   readonly cutoutRevision: number
@@ -62,31 +66,40 @@ export interface PathTracingRun {
   readonly baseExposure: number
 }
 
-/** What an image knows of itself, to compare to the run held. */
+/** What an image knows of itself, to compare to the run held: the camera its world matrix then its projection, the sky the uniform of
+ *  the sky light (none without), the version of the traced air (0 without) and the key of the clouds (`cloudsKey`); the lists are
+ *  the image's, written in place. */
 export interface PathTracingInputs {
   readonly settings: PathTracingSettings
   readonly size: readonly [number, number]
   readonly scene: number
   readonly lights: number
   readonly camera: ArrayLike<number>
-  readonly sky: string
+  readonly sky: ArrayLike<number>
+  readonly air: number
+  readonly clouds: string
   readonly cutBy: SceneMaskPrograms
   readonly cutoutRevision: number
   readonly exposure: number
 }
 
-/** The settings that restart, as one string to compare. */
-const settingsKey = (settings: PathTracingSettings) =>
-  PATH_TRACING_RESTART_FIELDS.map((field) => `${settings[field]}`).join('|')
+/** Whether `settings` hold the values `held` lists of the settings that restart, field by field. */
+function sameSettings(held: readonly unknown[], settings: PathTracingSettings) {
+  for (let at = 0; at < PATH_TRACING_RESTART_FIELDS.length; at++)
+    if (!Object.is(held[at], settings[PATH_TRACING_RESTART_FIELDS[at]!])) return false
+  return true
+}
 
-/** The run an image begins. */
+/** The run an image begins: what it compares copied. */
 export const runOf = (inputs: PathTracingInputs): PathTracingRun => ({
-  settings: settingsKey(inputs.settings),
-  size: inputs.size,
+  settings: PATH_TRACING_RESTART_FIELDS.map((field) => inputs.settings[field]),
+  size: [inputs.size[0], inputs.size[1]],
   scene: inputs.scene,
   lights: inputs.lights,
   camera: Float64Array.from(inputs.camera),
-  sky: inputs.sky,
+  sky: Float64Array.from(inputs.sky),
+  air: inputs.air,
+  clouds: inputs.clouds,
   cutBy: inputs.cutBy,
   cutoutRevision: inputs.cutoutRevision,
   baseExposure: inputs.exposure,
@@ -98,17 +111,16 @@ export function restartReason(
   inputs: PathTracingInputs,
 ): string | undefined {
   if (!held) return 'first image'
-  if (held.settings !== settingsKey(inputs.settings)) return 'settings'
+  if (!sameSettings(held.settings, inputs.settings)) return 'settings'
   if (held.size[0] !== inputs.size[0] || held.size[1] !== inputs.size[1]) return 'size'
   if (held.scene !== inputs.scene) return 'scene'
   if (held.lights !== inputs.lights) return 'lights'
-  if (held.sky !== inputs.sky) return 'sky'
+  if (!sameValues(held.sky, inputs.sky) || held.air !== inputs.air || held.clouds !== inputs.clouds)
+    return 'sky'
   if (held.cutBy !== inputs.cutBy || held.cutoutRevision !== inputs.cutoutRevision) return 'cutout'
   const high = Math.max(held.baseExposure, inputs.exposure)
   if (high > 16 * Math.min(held.baseExposure, inputs.exposure)) return 'exposure'
-  const { camera } = held
-  if (camera.length !== inputs.camera.length) return 'camera'
-  for (let at = 0; at < camera.length; at++) if (camera[at] !== inputs.camera[at]) return 'camera'
+  if (!sameValues(held.camera, inputs.camera)) return 'camera'
   return undefined
 }
 
@@ -118,22 +130,16 @@ export interface PathTracingCounters extends Omit<PathTracingProgress, 'hasHisto
   frameIndex: number
 }
 
-/** The counters at the start of a run: the sample 0, the frame index kept. */
-export const restarted = (counters: PathTracingCounters): PathTracingCounters => ({
-  iteration: 0,
-  frameIndex: counters.frameIndex,
-  lastDenoiserMode: counters.lastDenoiserMode,
-})
+/** The counters at the start of a run, in place: the sample 0, the frame index kept. */
+export function restartCounters(counters: PathTracingCounters) {
+  counters.iteration = 0
+}
 
-/** The counters after an image: a sample traced counts one, in the sample and in the frame index; the denoiser's mode is the one it ran at. */
-export function advanced(
-  counters: PathTracingCounters,
-  traced: boolean,
-  denoiserMode: number,
-): PathTracingCounters {
-  return {
-    iteration: counters.iteration + (traced ? 1 : 0),
-    frameIndex: counters.frameIndex + (traced ? 1 : 0),
-    lastDenoiserMode: denoiserMode,
+/** The counters after an image, in place: a sample traced counts one, in the sample and in the frame index; the denoiser's mode is the one it ran at. */
+export function advanceCounters(counters: PathTracingCounters, traced: boolean, denoiserMode: number) {
+  if (traced) {
+    counters.iteration++
+    counters.frameIndex++
   }
+  counters.lastDenoiserMode = denoiserMode
 }

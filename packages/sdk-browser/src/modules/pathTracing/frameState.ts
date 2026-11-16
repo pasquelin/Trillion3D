@@ -10,7 +10,7 @@ import { newDenoiseState, releaseDenoise, type DenoiseState } from './encodeDeno
 import type { PathTracingGpu } from './gpuState.ts'
 import { pathTracingRefused, releasePathTracingRays } from './ownRays.ts'
 import { hasRayTracing } from '../../lighting/rays/sceneTrace/runtimeRays.ts'
-import type { PathTracingCounters, PathTracingRun } from './restart.ts'
+import type { PathTracingCounters, PathTracingInputs, PathTracingRun } from './restart.ts'
 
 /** What the path tracer keeps of a view between images. */
 export interface PathTracingState {
@@ -24,6 +24,12 @@ export interface PathTracingState {
   bytes: number
   blocks?: PathTracingBlocks
   run?: PathTracingRun
+  /** What the image knows of itself (`followRun`), written in place by each: the camera's two matrices, the sky light's uniform in a
+   *  list of its own (`skyValues`). */
+  readonly inputs: { -readonly [K in keyof PathTracingInputs]: PathTracingInputs[K] } & {
+    readonly camera: Float64Array
+    skyValues: Float64Array
+  }
   counters: PathTracingCounters
   /** The lights of the run: how many (the records themselves are on the GPU). */
   lightCount: number
@@ -80,6 +86,20 @@ function stateOf(rt: WebgpuPagesRuntime): PathTracingState {
       (state = {
         gpuKey: '',
         bytes: 0,
+        inputs: {
+          settings: undefined as unknown as PathTracingInputs['settings'],
+          size: [0, 0],
+          scene: 0,
+          lights: 0,
+          camera: new Float64Array(32),
+          sky: new Float64Array(0),
+          skyValues: new Float64Array(0),
+          air: 0,
+          clouds: '',
+          cutBy: undefined as unknown as PathTracingInputs['cutBy'],
+          cutoutRevision: 0,
+          exposure: 1,
+        },
         counters: { iteration: 0, frameIndex: 0, lastDenoiserMode: 1 },
         lightCount: 0,
         lightsPending: false,

@@ -13,7 +13,7 @@ import {
 } from './framePlan.ts'
 import type { SettledImage } from './frameRun.ts'
 import { encodeErrorMips, encodeNormalSpace } from './imageStages.ts'
-import { advanced } from './restart.ts'
+import { advanceCounters } from './restart.ts'
 
 /** What a path-traced image leaves for the lit image to be drawn with. */
 export interface PathTracedImage {
@@ -90,7 +90,7 @@ export function shownImage(
     image,
     shown: denoised?.shown,
   }
-  state.counters = advanced(counters, traced !== undefined, planned.pathTracingDenoiser ? 1 : 0)
+  advanceCounters(counters, traced !== undefined, planned.pathTracingDenoiser ? 1 : 0)
   state.accumulating = frame.needsMoreRays || frame.denoise
   return {
     wiper: settings.pathTracingWiperMode,
