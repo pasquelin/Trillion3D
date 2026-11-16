@@ -5,7 +5,7 @@ import { PAGE_INFO_STRUCT_WGSL, normalAtlasWgsl } from '../../visibility/shader/
 /** The stage's bindings, named once: the text and the layout print them. `normals` is the float
  *  pool's normal atlas (`../../gpu/core/floatAtlas.ts`); `pages` the rows deformed, the decoded
  *  clusters of the frame's visible list or of the shadow casters', or the float-pool blocks'
- *  (`../deformation/pooledRows.ts`); `list` the work buffer of the decode that made them, whose
+ *  (`pooledRows.ts`); `list` the work buffer of the decode that made them, whose
  *  list names the decoded clusters to deform (`../../visibility/decode/contract.ts`); `image` the
  *  dispatch's record. */
 export const DEFORMATION_BINDING = {
