@@ -121,7 +121,7 @@ const from = new Float64Array(4),
   step = new Float64Array(3),
   lerped = new Float64Array(3)
 
-/** `previous` brought toward `desired` over `delta` seconds as `QInterpTo` does once, both rotators;
+/** `previous` brought toward `desired` over `delta` seconds as one eased turn does, both rotators;
  *  written into `previous`. */
 function interpOnce(
   previous: Float64Array,
@@ -139,7 +139,7 @@ function interpOnce(
  * arm turned to last, brought toward `desired` over `delta` seconds at `speed`, written into
  * `previous`. Past `maxStep` seconds with `substep`, the way is cut in steps of `maxStep` at most,
  * each toward a target that moves on a straight line of rotator from `previous` to `desired` (their
- * difference normalised, axis by axis); otherwise one `QInterpTo` over the whole `delta`.
+ * difference normalised, axis by axis); otherwise one eased turn over the whole `delta`.
  */
 export function lagRotation(
   previous: Float64Array,
