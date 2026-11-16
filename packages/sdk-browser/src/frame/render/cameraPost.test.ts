@@ -1,3 +1,6 @@
+// The context a view reads its settings in: the session's own for a camera with no post-process —
+// nothing made —, else the camera's settings over it, a number blended by the weight, the rest set whole;
+// made again once something it reads moved.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'

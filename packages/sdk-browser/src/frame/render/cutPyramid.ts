@@ -108,7 +108,9 @@ export function writeCutOcclusion(
 }
 
 /**
- * Returns the pyramid the main pass reads.
+ * The occlusion `uniforms` run in two passes against the primed pyramid (`primeHiz.ts`), the one
+ * taken in place of the previous image's: its matrix is this image's own,
+ * its depth map this image's, its size the primed draw's. Returns the pyramid the main pass reads.
  */
 function primedOcclusion(uniforms: SelectionUniforms, primed: PrimeBuilt): CutPyramid {
   uniforms.occlusion = OCCLUSION_TWO_PASS

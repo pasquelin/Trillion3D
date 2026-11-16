@@ -20,6 +20,7 @@ const press = (
   ...keys,
 })
 
+/** An editor's scheme: Alt + left turns, the middle button pans, Alt + right dollies, the right button flies. */
 const ALT_CHORD_SCHEME: PivotGestures = {
   rotate: [{ button: 0, alt: true }],
   pan: [{ button: 1 }],
