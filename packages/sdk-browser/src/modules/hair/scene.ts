@@ -175,6 +175,11 @@ export function planHairView(
   return macroGroups
 }
 
+/** The one compute pass of the tangents and the bounds (`encodeHairScene`). */
+const BOUNDS_PASS: GPUComputePassDescriptor = {
+  label: `${HAIR_STRANDS_PASS_PREFIX}bounds and tangents`,
+}
+
 /**
  * Encodes the strands' work for an image on `encoder`, in one compute pass: the tangents of the
  * groups that have none yet, then the instances' bounds and the macro groups' bounds and voxel sizes
@@ -189,7 +194,7 @@ export function encodeHairScene(
   let pending = false
   for (const group of scene.groups) pending ||= !group.tangentsWritten
   if (bounds.update.entryCount === 0 && !pending) return
-  const pass = encoder.beginComputePass({ label: `${HAIR_STRANDS_PASS_PREFIX}bounds and tangents` })
+  const pass = encoder.beginComputePass(BOUNDS_PASS)
   for (const group of scene.groups) encodeHairTangents(device, pass, group)
   encodeHairBounds(device, pass, bounds)
   pass.end()

@@ -27,6 +27,10 @@ import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels
 
 /** The target of an image the pass writes nothing to but clears: the depth of the nearest strand. */
 const CLEARED_TARGET: GPUColorTargetState = { format: HAIR_ONLY_DEPTH_FORMAT, writeMask: 0 }
+/** The pass that resolves the transmittance's bits. */
+const RESOLVE_PASS: GPUComputePassDescriptor = {
+  label: `${HAIR_STRANDS_PASS_PREFIX}transmittance resolve`,
+}
 
 const shaderModule = oncePerDevice((device) =>
   device.createShaderModule({ code: TRANSMITTANCE_WGSL }),
@@ -299,9 +303,7 @@ export function encodeTransmittance(
   }
   pass.end()
   if (!bits || !pipelines.resolve) return
-  const resolve = encoder.beginComputePass({
-    label: `${HAIR_STRANDS_PASS_PREFIX}transmittance resolve`,
-  })
+  const resolve = encoder.beginComputePass(RESOLVE_PASS)
   resolve.setPipeline(pipelines.resolve)
   resolve.setBindGroup(
     0,

@@ -45,7 +45,19 @@ export function createHairCustomDepth(device: GPUDevice, image: GPUBuffer) {
   // Made by the first image, and again by the first after a `dispose`.
   let rule: UniformBlock | undefined
   const depth = createDepthTarget(device)
-  const binds = customDepthBinds(image, () => rule!.buffer)
+  const binds = customDepthBinds(image)
+  // The pass's depth, the target of the image's size, written in place by each image.
+  const target: GPURenderPassDepthStencilAttachment = {
+    view: undefined as unknown as GPUTextureView,
+    depthLoadOp: 'clear',
+    depthClearValue: 0,
+    depthStoreOp: 'store',
+  }
+  const passDescriptor: GPURenderPassDescriptor = {
+    label: LABEL,
+    colorAttachments: [],
+    depthStencilAttachment: target,
+  }
   return {
     /** The depth written the last image it was asked for, none before or once it was given back. */
     get view() {
@@ -72,25 +84,16 @@ export function createHairCustomDepth(device: GPUDevice, image: GPUBuffer) {
       size: readonly [number, number],
       coverageThreshold: number,
     ) {
-      const view = depth.sizedTo(device, size)
+      target.view = depth.sizedTo(device, size)
       const draw = pipeline(device).get()
       rule ??= uniformBlock(device, `${LABEL} rule`, 16)
       rule.words.f[0] = coverageThreshold
       rule.send()
-      const pass = encoder.beginRenderPass({
-        label: LABEL,
-        colorAttachments: [],
-        depthStencilAttachment: {
-          view,
-          depthLoadOp: 'clear',
-          depthClearValue: 0,
-          depthStoreOp: 'store',
-        },
-      })
+      const pass = encoder.beginRenderPass(passDescriptor)
       if (draw) {
         pass.setViewport(0, 0, size[0], size[1], 0, 1)
         pass.setPipeline(draw)
-        pass.setBindGroup(0, binds(device, draw, tiles, nodes, targets))
+        pass.setBindGroup(0, binds(device, draw, tiles, nodes, targets, rule.buffer))
         pass.drawIndirect(tiles.drawArgs, HAIR_ALL_TILES_DRAW)
       }
       pass.end()
@@ -131,11 +134,12 @@ function createDepthTarget(device: GPUDevice) {
 }
 
 /** The bind groups of the pass over the tiles (`createHairCustomDepth`): the image's buffer, the
- *  tiles, the image's nodes and coverage, and the rule `rule` answers. */
-const customDepthBinds = (image: GPUBuffer, rule: () => GPUBuffer) =>
-  boundGroups<HairTiles, HairNodes, HairCustomDepthTargets>(
+ *  tiles, the image's nodes and coverage, and the rule — part of what a group is kept for, so the
+ *  rule made again after a `dispose` is the one bound. */
+const customDepthBinds = (image: GPUBuffer) =>
+  boundGroups<HairTiles, HairNodes, HairCustomDepthTargets, GPUBuffer>(
     1,
-    (made, layoutOf, tiles, nodes, targets) =>
+    (made, layoutOf, tiles, nodes, targets, rule) =>
       made.createBindGroup({
         layout: layoutOf.getBindGroupLayout(0),
         entries: sequentialEntries([
@@ -144,7 +148,7 @@ const customDepthBinds = (image: GPUBuffer, rule: () => GPUBuffer) =>
           targets.nodeIndexView,
           { buffer: nodes.nodeData },
           targets.coverageView,
-          { buffer: rule() },
+          { buffer: rule },
         ]),
       }),
   )

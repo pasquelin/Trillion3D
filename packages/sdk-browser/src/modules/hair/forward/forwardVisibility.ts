@@ -28,14 +28,29 @@ import { blankForwardLayout, forwardLayout, type ForwardLayout } from './forward
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** The strands' targets and buffers the forward raster reads and writes. */
-const sourcesOf = (gpu: HairViewGpu, { targets, nodes }: HairViewRecord): Sources => ({
-  view: gpu.viewBlock.buffer,
-  sceneDepth: gpu.inputs.depthView!,
-  nodes,
-  transmittance: targets.transmittanceView,
-  hairDepth: targets.hairOnlyDepthView,
-  coverage: targets.coverageView,
-})
+const sourcesOf = (
+  gpu: HairViewGpu,
+  { targets, nodes }: HairViewRecord,
+  light: GPUTextureView | undefined,
+): Sources => {
+  const s = imageSources
+  s.view = gpu.viewBlock.buffer
+  s.sceneDepth = gpu.inputs.depthView!
+  s.nodes = nodes
+  s.transmittance = targets.transmittanceView
+  s.hairDepth = targets.hairOnlyDepthView
+  s.coverage = targets.coverageView
+  s.light = light
+  return s
+}
+
+/** The sources of an image, written in place (`sourcesOf`): a group that keeps them copies them (`grouped`). */
+const imageSources = frameRecord({} as { -readonly [K in keyof Sources]: Sources[K] })
+
+/** The one compute pass of the forward visibility. */
+const VISIBILITY_PASS: GPUComputePassDescriptor = {
+  label: `${HAIR_STRANDS_PASS_PREFIX}forward visibility`,
+}
 
 /** @internal The forward raster's resources for `layout` over `capacity` samples at the image's size: those held where they are for
  *  that size, those bins and tiles and that many samples — compared in place, their making not asked (`makeForward`) —, else made. */
@@ -145,18 +160,15 @@ export function encodeHairForward(
   const { inputs, members, drawn, imageBlock, tileRect } = gpu
   const { buffers, nodes } = record
   clearForward(encoder, resources)
-  const pass = encoder.beginComputePass({ label: `${HAIR_STRANDS_PASS_PREFIX}forward visibility` })
+  const pass = encoder.beginComputePass(VISIBILITY_PASS)
   encodeForwardVisibility(
     device,
     pass,
     pipelines,
     resources,
-    sourcesOf(gpu, record),
-    members.map((member, at) => ({
-      drawn: drawn[at]!,
-      curves: member.group.curves,
-      curveCount: member.group.curveCount,
-    })),
+    sourcesOf(gpu, record, undefined),
+    members,
+    drawn,
     inputs.size,
   )
   encodeHairTiles(
@@ -197,7 +209,7 @@ export function encodeHairForwardColor(
   const { forward, record } = gpu
   const pipelines = forwardPipelines(device)
   if (!forward || !record || !pipelines) return undefined
-  const sources: Sources = { ...sourcesOf(gpu, record), light }
+  const sources = sourcesOf(gpu, record, light)
   encodeForwardColor(device, encoder, pipelines, forward as ForwardResources, sources)
   return forward.color
 }

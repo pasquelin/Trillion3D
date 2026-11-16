@@ -30,6 +30,10 @@ const shaderModule = oncePerDevice((device) => device.createShaderModule({ code:
 const fillModule = oncePerDevice((device) => device.createShaderModule({ code: MSAA_FILL_WGSL }))
 
 const TRIANGLES: GPUPrimitiveState = { topology: 'triangle-list', cullMode: 'none' }
+/** The pass that resolves the samples of each band. */
+const RESOLVE_PASS: GPUComputePassDescriptor = {
+  label: `${HAIR_STRANDS_PASS_PREFIX}visibility resolve`,
+}
 const MULTISAMPLE: GPUMultisampleState = { count: HAIR_MSAA_SAMPLES }
 
 /** The pipeline that draws the ribbons of pass `pass` of a pixel's samples: the second is moved by
@@ -237,9 +241,7 @@ export function encodeHairMsaa(
       render.draw(instance.pointCount * SEGMENT_VERTICES)
     }
     render.end()
-    const compute = encoder.beginComputePass({
-      label: `${HAIR_STRANDS_PASS_PREFIX}visibility resolve`,
-    })
+    const compute = encoder.beginComputePass(RESOLVE_PASS)
     compute.setPipeline(resolve)
     for (let k = 0; k < count; k++) {
       const band = bands[k]!
