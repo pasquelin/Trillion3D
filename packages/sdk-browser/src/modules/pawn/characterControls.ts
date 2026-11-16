@@ -1,6 +1,11 @@
-import { controllerState, createChangeGate, createControlBase, live } from './base.ts'
-import { controlPose, type ControlPose } from './pose.ts'
-import { createHead, HEAD_DEFAULTS, headLock, type PersonHead } from './look.ts'
+import {
+  controllerState,
+  createChangeGate,
+  createControlBase,
+  live,
+} from '../../camera/controls/base.ts'
+import { controlPose, type ControlPose } from '../../camera/controls/pose.ts'
+import { createHead, HEAD_DEFAULTS, headLock, type PersonHead } from '../../camera/controls/look.ts'
 import { createCharacterEye } from '../../../../sdk-core/src/collision/characterEye.ts'
 import {
   HUMAN_BODY,
@@ -8,8 +13,8 @@ import {
   type CharacterSettings,
 } from '../../../../sdk-core/src/collision/characterSettings.ts'
 import type { CharacterMode } from '../../../../sdk-core/src/collision/characterModes.ts'
-import { createBodySlot, trackCharacterKeys } from './characterInput.ts'
-import { createRestingBody } from './restingBody.ts'
+import { createBodySlot, trackCharacterKeys } from '../../camera/controls/characterInput.ts'
+import { createRestingBody } from '../../camera/controls/restingBody.ts'
 import {
   advanceCharacter,
   createCharacterBuffers,
@@ -22,21 +27,21 @@ import {
   updateCharacter,
   type CharacterRig,
 } from './characterUpdate.ts'
-import { ARM_DEFAULTS, type CharacterArmSettings } from './characterArm.ts'
-import type { CharacterControlInput } from './characterGiven.ts'
-import type { CameraControlBase, ControlCamera } from './types.ts'
-import { createSpringArm } from '../pawn/springArm.ts'
-import type { ArmControls } from '../pawn/armControls.ts'
+import { ARM_DEFAULTS, type CharacterArmSettings } from '../../camera/controls/characterArm.ts'
+import type { CharacterControlInput } from '../../camera/controls/characterGiven.ts'
+import type { CameraControlBase, ControlCamera } from '../../camera/controls/types.ts'
+import { createSpringArm } from './springArm.ts'
+import type { ArmControls } from './armControls.ts'
 import type { Guides } from '../../modules/guides/engine.ts'
-import { rethrow, type Report } from '../pawn/pageCalls.ts'
+import { rethrow, type Report } from './pageCalls.ts'
 
 /**
  * A CHARACTER, seen through its eyes: a body with mass that walks, runs, jumps and falls, and
  * collides with the bodies of the world's physics as an upright capsule.
  *
- * The pointer turns the head as in first person (`look.ts`). The keys, by `KeyboardEvent.code`
- * so every keyboard layout plays the same keys: W/S or the up and down arrows walk forward
- * and back, A/D or the side arrows strafe, Space jumps, C crouches
+ * The pointer turns the head as in first person (`../../camera/controls/look.ts`). The keys, by
+ * `KeyboardEvent.code` so every keyboard layout plays the same keys: W/S or the up and down arrows
+ * walk forward and back, A/D or the side arrows strafe, Space jumps, C crouches
  * (`canCrouch`); in water the body swims where the head looks, Space rising and the crouch key sinking,
  * and with `flying` set it flies so. The body does not start
  * or stop at once: on a floor it gathers speed by `maxAcceleration` and brakes by
@@ -48,13 +53,14 @@ import { rethrow, type Report } from '../pawn/pageCalls.ts'
  * The camera is the eye, `eyeHeight` above the feet, bobbing with the stride by `headBob` and
  * dipping on a landing by `landingDip` (`sdk-core/src/collision/characterEye.ts`); both ride on
  * the eye after the body's step and never move the body. The camera stands on the engine's one
- * spring arm (`characterArm.ts`, `../pawn/springArm.ts`), hung from the eye, from `armPivot` in the
- * body's frame — its feet turned by the look's yaw alone — or from a node (`armParent`, a bone):
- * with `armLength` above 0 it stands behind, seen from outside, the pointer turning the arm round the
- * body and the keys walking where it looks. A host that moves the camera
+ * spring arm (`../../camera/controls/characterArm.ts`, `springArm.ts`), hung from the eye, from
+ * `armPivot` in the body's frame — its feet turned by the look's yaw alone — or from a node
+ * (`armParent`, a bone): with `armLength` above 0 it stands behind, seen from outside, the pointer
+ * turning the arm round the body and the keys walking where it looks. A host that moves the camera
  * itself teleports the body's eye there, at rest, the camera on the eye or on the arm. A game hands
- * the body its walk in place of the keys through `input` (`characterGiven.ts`). A still character —
- * grounded, no speed, no key, no dip left, the arm at rest — emits nothing, so the scene stays still.
+ * the body its walk in place of the keys through `input`
+ * (`../../camera/controls/characterGiven.ts`). A still character — grounded, no speed, no key, no dip left, the arm at rest — emits nothing, so
+ * the scene stays still.
  */
 export interface CharacterCameraControls
   extends CameraControlBase, PersonHead, CharacterSettings, CharacterArmSettings {

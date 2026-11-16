@@ -124,10 +124,10 @@ export const families = {
     'model copies',
     () => import('../../session/world/models/modelCopiesCode.ts'),
   ),
-  /** What the player drives (`../../camera/pawn/pawnCode.ts`): the character's controls, a possessed
-   *  pawn's and the spring arm they stand the camera on, fetched by the first world whose controls
-   *  ask for one (`world.controls.kind = 'character'`, `world.controls.possess`). */
-  pawn: family('pawn', () => import('../../camera/pawn/pawnCode.ts')),
+  /** What the player drives (`../../modules/pawn/pawnCode.ts`): the character's controls, a
+   *  possessed pawn's and the spring arm they stand the camera on, fetched by the first world whose
+   *  controls ask for one (`world.controls.kind = 'character'`, `world.controls.possess`). */
+  pawn: family('pawn', () => import('../../modules/pawn/pawnCode.ts')),
   /** A compiled model's images shown live in place of their cooked chains, and given back
    *  (`../world/models/modelImagesCode.ts`), behind `model.setImage` and `model.resetImage`,
    *  fetched by the first of them. */

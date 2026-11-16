@@ -3,9 +3,9 @@ import { worldControls, type WorldControls } from '../camera.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import type { CONTROL_SETTINGS, ControlSetting, Controller } from './controlsSettings.ts'
 import { givenMoves, type CharacterControlInput } from '../../../camera/controls/characterGiven.ts'
-import { pawnKind, pawnRound } from '../../../camera/pawn/pawnUse.ts'
+import { pawnKind, pawnRound } from '../../../modules/pawn/pawnUse.ts'
 import { families } from '../../host/families.ts'
-import type { Pawn } from '../../../camera/pawn/pawn.ts'
+import type { Pawn } from '../../../modules/pawn/pawn.ts'
 import { CHARACTER_ARM_DEFAULTS } from '../../../../../sdk-core/src/collision/springArmSettings.ts'
 import { armOf } from './possession.ts'
 import type { ViewTargetEyes } from '../../../physics/session/engine.ts'
@@ -50,8 +50,8 @@ export interface HandsDeps {
 }
 
 /**
- * THE PAWN FAMILY'S PART OF `world.controls` (`pawnHands.ts`), made once a controller of the
- * character or a pawn is: what a world that plays neither never fetches nor steps — the character
+ * THE PAWN FAMILY'S PART OF `world.controls` (`modules/pawn/pawnHands.ts`), made once a controller
+ * of the character or a pawn is: what a world that plays neither never fetches nor steps — the character
  * let go while a pawn is in hand (`park`, `resume`, `parked`, `end`), a pawn let go released
  * (`release`), the arm of the controller in place worked out again at a write and whether that
  * write moves the camera of what the player drives (`heard`), what a pawn's controller and the

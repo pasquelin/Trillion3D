@@ -5,8 +5,8 @@
  * go, the halves of the world's loop a pawn steps. Fetched by the first world whose controls ask for
  * one; a world that plays none never fetches it, nor steps any of it.
  */
-import { createCharacterCameraControls } from '../controls/characterControls.ts'
-import type { ControlCamera } from '../controls/types.ts'
+import { createCharacterCameraControls } from './characterControls.ts'
+import type { ControlCamera } from '../../camera/controls/types.ts'
 import { createPawnCameraControls } from './pawnControls.ts'
 
 /** The controls of the character (`'character'`) or of a possessed pawn (`'pawn'`) over `camera`. */
@@ -18,4 +18,4 @@ export const pawnCameraControls = (
   kind === 'character'
     ? createCharacterCameraControls(camera, surface)
     : createPawnCameraControls(camera, surface)
-export { createPawnHands } from '../../session/world/controls/pawnHands.ts'
+export { createPawnHands } from './pawnHands.ts'

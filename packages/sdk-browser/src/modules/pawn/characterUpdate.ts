@@ -1,20 +1,24 @@
-import type { createChangeGate } from './base.ts'
-import { readInput, type BodySlot, type CharacterKeys } from './characterInput.ts'
-import { readGivenInput } from './characterGiven.ts'
+import type { createChangeGate } from '../../camera/controls/base.ts'
+import {
+  readInput,
+  type BodySlot,
+  type CharacterKeys,
+} from '../../camera/controls/characterInput.ts'
+import { readGivenInput } from '../../camera/controls/characterGiven.ts'
 import type { CharacterCameraControls } from './characterControls.ts'
-import type { createHead } from './look.ts'
-import type { ControlPose } from './pose.ts'
-import type { ControlCamera } from './types.ts'
+import type { createHead } from '../../camera/controls/look.ts'
+import type { ControlPose } from '../../camera/controls/pose.ts'
+import type { ControlCamera } from '../../camera/controls/types.ts'
 import type { createCharacterEye } from '../../../../sdk-core/src/collision/characterEye.ts'
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import {
   rotateByQuaternion,
   yawPitchQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
-import type { SpringArm } from '../pawn/springArm.ts'
-import { quaternionRotator } from '../pawn/armRotation.ts'
-import { createArmBuffers, hangingFrom, nodeMount } from '../pawn/armMount.ts'
-import { followPose } from '../pawn/followPose.ts'
+import type { SpringArm } from './springArm.ts'
+import { quaternionRotator } from './armRotation.ts'
+import { createArmBuffers, hangingFrom, nodeMount } from './armMount.ts'
+import { followPose } from './followPose.ts'
 
 /** Where a crouched eye stands over the feet, in halves of the crouched body: its centre and four fifths of its half height above. */
 const CROUCHED_EYE = 1.8
@@ -145,7 +149,7 @@ function placeAtEye(rig: CharacterRig) {
   return writePose(rig, origin, orientation)
 }
 
-/** Places the camera on the arm (`../pawn/springArm.ts`) where the last advance left the body, over
+/** Places the camera on the arm (`springArm.ts`) where the last advance left the body, over
  *  the seconds it lived; returns whether the camera moved, and emits `change` when it did. In first
  *  person (`armLength` 0) the arm hangs from the bobbing eye, and the camera frames no point. */
 export function placeCharacter(rig: CharacterRig) {

@@ -1,6 +1,6 @@
 // `world.controls` over a floor's physics, for the tests of what a pawn taken in hand and let go of
 // is told, and of where the controls go back (`controlsLetGo.test.ts`, `controlsLost.test.ts`).
-import '../../../camera/pawn/pawnFamily.fixture.ts'
+import './pawnFamily.fixture.ts'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { CharacterSettings } from '../../../../../sdk-core/src/collision/characterSettings.ts'
@@ -8,7 +8,7 @@ import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
 import type { CharacterSource } from './controlTargets.ts'
-import type { Pawn } from '../../../camera/pawn/pawn.ts'
+import type { Pawn } from '../../../modules/pawn/pawn.ts'
 
 /** `world.controls` of `kind` over the camera `view.camera` names and a floor's physics — `extra`
  *  joined to it —, each character body it makes and each frame it asks counted (`made`), what a

@@ -1,6 +1,6 @@
 // `world.controls.possess`: a pawn taken in hand, its input routed, its camera on its own spring arm;
 // one at a time; `unpossess` giving the controls back, a character let go standing where it was.
-import '../../../camera/pawn/pawnFamily.fixture.ts'
+import './pawnFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
@@ -9,7 +9,7 @@ import type { VehicleInput } from '../../../../../sdk-core/src/physics/index.ts'
 import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
-import type { Pawn, PawnInput } from '../../../camera/pawn/pawn.ts'
+import type { Pawn, PawnInput } from '../../../modules/pawn/pawn.ts'
 
 /** Numbers rounded to the micrometre. */
 const round = (values: ArrayLike<number>) =>

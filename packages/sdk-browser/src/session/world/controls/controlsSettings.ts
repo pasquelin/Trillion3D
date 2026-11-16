@@ -11,7 +11,7 @@ import { ARM_DEFAULTS } from '../../../camera/controls/characterArm.ts'
 import type { CharacterControlInput } from '../../../camera/controls/characterGiven.ts'
 import type { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
 import type { worldControls } from '../camera.ts'
-import type { ArmControls } from '../../../camera/pawn/armControls.ts'
+import type { ArmControls } from '../../../modules/pawn/armControls.ts'
 
 /** The limits and speeds the handle keeps for its controller, at the controllers' own defaults. */
 export const CONTROL_SETTINGS = {

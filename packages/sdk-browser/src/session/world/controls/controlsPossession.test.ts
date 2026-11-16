@@ -1,7 +1,7 @@
 // `possess` inside a frame — from a pawn's drive, from the character's landing, from a mixer's event
 // —, `unpossess` with the character in hand, and what a pawn let go or the character taken again is
 // told, as Unreal's `APlayerController::Possess` and `UnPossess` do.
-import '../../../camera/pawn/pawnFamily.fixture.ts'
+import './pawnFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
@@ -14,7 +14,7 @@ import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.f
 import { floorPhysics } from '../characterSource.fixture.ts'
 import { createWorldFrames } from '../frames/frames.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
-import type { Pawn } from '../../../camera/pawn/pawn.ts'
+import type { Pawn } from '../../../modules/pawn/pawn.ts'
 
 /** The floor fixture's body, told `onLand` as it comes down on the floor; each body made counted. */
 function landingPhysics() {

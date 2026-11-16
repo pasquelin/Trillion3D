@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { CharacterSettings } from '../../../../../sdk-core/src/collision/characterSettings.ts'
-import type { PawnInput } from '../../../camera/pawn/pawn.ts'
+import type { PawnInput } from '../../../modules/pawn/pawn.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
 import { handWorld, linked } from './controlsHand.fixture.ts'
 

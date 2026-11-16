@@ -1,5 +1,5 @@
 // The character's input given by the game (`world.controls.input`), read in place of the keys.
-import '../../../camera/pawn/pawnFamily.fixture.ts'
+import './pawnFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixtureDrag } from '../../../camera/controls/controls.fixture.ts'

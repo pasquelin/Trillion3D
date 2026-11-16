@@ -1,6 +1,6 @@
 // Where the character's camera hangs: a point of its body turned by the look's yaw alone
 // (`armPivot`), lowered with a crouch; a node — a bone — read where the frame draws it (`armParent`).
-import '../../../camera/pawn/pawnFamily.fixture.ts'
+import './pawnFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'

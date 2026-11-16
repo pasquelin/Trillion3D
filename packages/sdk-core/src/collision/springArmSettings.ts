@@ -4,8 +4,8 @@ import type { Object3D } from '../world/object/object3d.ts'
 /**
  * THE SPRING ARM A CAMERA STANDS ON, Unreal's `USpringArmComponent` (`SpringArmComponent.cpp`
  * `UpdateDesiredArmLocation`), for the character and for any pawn `world.controls.possess` takes
- * (`sdk-browser/src/camera/pawn/springArm.ts`). The arm hangs from a pivot — the character's eye, a
- * pawn's body, a node (`armParent`) — moved by `armPivot` in that frame and by `armTargetOffset` in
+ * (`sdk-browser/src/modules/pawn/springArm.ts`). The arm hangs from a pivot — the character's eye,
+ * a pawn's body, a node (`armParent`) — moved by `armPivot` in that frame and by `armTargetOffset` in
  * the world: that is its origin. It turns as the look or as its parent, axis by axis (`armFollowsLook`, `armInherit…`), its
  * rotation lagging by `armRotationLagSpeed`; its origin lags by `armLagSpeed`, at most
  * `armLagMaxDistance` behind, in sub-steps of `armLagMaxTimeStep`. The camera stands `armLength`
