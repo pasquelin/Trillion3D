@@ -4,6 +4,8 @@
  * among the bodies that overlap, and how deep it goes. A mesh with none is a body with every default.
  */
 export interface WaterBodyOptions {
+  /** Whether the body has a material laid over the image when the camera is under its surface; true by default: every body
+   *  gets its default underwater material. The camera test keeps only the bodies that have one. */
   underwaterPostProcess?: boolean
   /** The rank of the body among those that overlap: the higher is weighed first among bodies that both have waves or both have
    *  none; 0 by default. */
