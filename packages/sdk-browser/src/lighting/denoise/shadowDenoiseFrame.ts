@@ -636,13 +636,13 @@ function releaseSignal(gpu: { viewKey?: object }, signal: DenoiseSignalKind) {
   if (signal === 'occlusion' && state.rejection) {
     const { texture } = state.rejection
     state.rejection = undefined
-    retire(state.device, { destroy: () => texture.destroy() })
+    retire(state.device, texture)
   }
   if (signal === 'diffuse') {
     for (const work of state.work) {
       const weight = work.weight
       work.weight = undefined
-      if (weight) retire(state.device, { destroy: () => weight.texture.destroy() })
+      if (weight) retire(state.device, weight.texture)
     }
   }
   for (const [key, held] of state.histories) if (ownedBy(signal, key)) dropHistory(state, key, held)
