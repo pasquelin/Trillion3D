@@ -28,6 +28,14 @@ export interface TextureSlot {
 /** The bytes of a four-component slot. */
 const SLOT_BYTES = 16
 
+/** `list`, written in place up to `count`, cut there where it was longer: a refill that keeps its
+ *  length keeps its store, where emptying it by `length = 0` gave the store back and the next write
+ *  made one (docs/engine/rules-across-files.md, "No garbage in a frame"). */
+function endAt<T>(list: T[], count: number) {
+  if (list.length !== count) list.length = count
+  return list
+}
+
 /**
  * THE VALUES A COMPILED GRAPH READS, laid out: the vector slots first (a scalar or vector parameter
  * each, one slot a name), then the texture words (the slot of each texture in the colour atlas, the scene node of each sparse volume).
@@ -67,11 +75,11 @@ export class Slots {
   /** The scene node each sparse volume slot of `graph` reads now, in the order of the slots,
    *  written into `into` — a list the caller holds, which a frame refills making nothing. */
   sparseNodes(graph: MaterialGraph, into: number[] = []) {
-    into.length = 0
     const { textures } = this
+    let count = 0
     for (let i = 0; i < textures.length; i++)
-      if (textures[i].source !== undefined) into.push(this.sourceOf(textures[i], graph))
-    return into
+      if (textures[i].source !== undefined) into[count++] = this.sourceOf(textures[i], graph)
+    return endAt(into, count)
   }
 
   /** The texture `slot`, a texture's, of `graph`, a graph of the program's text, reads now: the one
@@ -86,11 +94,11 @@ export class Slots {
   /** The texture each texture slot of `graph` reads now (`textureOf`), in the order of the slots,
    *  written into `into` — a list the caller holds, which a frame refills making nothing. */
   current(graph: MaterialGraph, into: Texture[] = []) {
-    into.length = 0
     const { textures } = this
+    let count = 0
     for (let i = 0; i < textures.length; i++)
-      if (textures[i].source === undefined) into.push(this.textureOf(textures[i], graph))
-    return into
+      if (textures[i].source === undefined) into[count++] = this.textureOf(textures[i], graph)
+    return endAt(into, count)
   }
 
   /** The words of texture slots, rounded up to whole four-word slots. */
