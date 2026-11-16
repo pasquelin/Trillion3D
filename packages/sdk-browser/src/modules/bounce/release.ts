@@ -14,6 +14,7 @@ import { dropIrradianceField } from '../../lighting/bounce/irradianceFieldHold.t
 import { dropTranslucencyCache } from '../../lighting/translucencyGi/cacheHold.ts'
 import { disposeTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
 import { releaseReservoirGather } from './reservoirGather/frame.ts'
+import { forgetBounceRefusal } from '../../frame/prepare/bounce.ts'
 import type { ScreenProbeStore } from '../../lighting/bounce/screen/store.ts'
 
 /** What the view of `gpu` holds of the bounce given back, retired on `device`: its screen probes,
@@ -38,6 +39,7 @@ function releaseState(device: GPUDevice | undefined, bounce: WebgpuPagesRuntime[
   bounce.irradianceField = bounce.translucency = undefined
   bounce.sceneEpoch = -1
   bounce.probesUpdated = 0
+  forgetBounceRefusal(bounce)
   if (probes) retireOrDestroy(device, { destroy: probes.dispose })
   if (irradianceField)
     retireOrDestroy(device, { destroy: () => dropIrradianceField(irradianceField) })

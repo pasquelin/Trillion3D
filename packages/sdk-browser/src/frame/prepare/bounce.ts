@@ -45,6 +45,12 @@ export function setWebgpuBounce(rt: WebgpuPagesRuntime, on: boolean) {
   rt.run.gate.resourcesChanged(CAUSE.bounceSwitched)
 }
 
+/** The bounce's refusal forgotten at its module's stop (`releaseBounce`): a rig the device refused, or one whose inputs were
+ *  missing, is tried again once the module starts; the host's word off stays said. */
+export function forgetBounceRefusal(bounce: WebgpuPagesRuntime['bounce']) {
+  if (bounce.reason !== BOUNCE_OFF) bounce.reason = null
+}
+
 /** Why the bounce cannot be rigged yet, or null: the host switched it off, the lamps are not in their buffer, the deferred lighting is not made. */
 function missingInput(rt: WebgpuPagesRuntime) {
   if (!rt.bounce.asked) return BOUNCE_OFF
