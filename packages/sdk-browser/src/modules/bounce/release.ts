@@ -3,10 +3,10 @@
 // (`Engine.releasePassSlot`), and the session's close once its views let theirs go
 // (`releaseSlotsHeld`). What `bounce: false` keeps — the probes and their radiance cache, the
 // irradiance field's and the translucency volume's own caches, the screen probes' kernels and the
-// field's occlusion, the meshes' grid the probes culled — goes too, and a session that holds any wakes for its code again
+// field's occlusion, the meshes' grid the probes culled, the stand-ins their kernels bind — goes too, and a session that holds any wakes for its code again
 // (`WebgpuBounceState.waking`): the module started, its images draw the module off's until the
 // probes are rigged again, converging as after a first rig. What the lighting holds whatever the
-// bounce does — the screen probes' store, its settings and stand-ins, the views' words — stays.
+// bounce does — the screen probes' store and its settings, the views' words — stays.
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
