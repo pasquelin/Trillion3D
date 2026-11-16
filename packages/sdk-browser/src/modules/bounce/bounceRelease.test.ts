@@ -46,3 +46,13 @@ test('the stop leaves no count of the probes it gave back: the metrics say none 
   releaseBounce(rt)
   assert.equal(screen.metrics, undefined)
 })
+
+test("the stop forgets a refused rig, tried again at the module's start; the host's word off stays said", () => {
+  const { rt, bounce } = stoppedSession()
+  bounce.reason = 'bounce unavailable: the device refused the pool'
+  releaseBounce(rt)
+  assert.equal(bounce.reason, null)
+  bounce.reason = 'the bounce is switched off; create the explorer with bounce: true'
+  releaseBounce(rt)
+  assert.match(bounce.reason ?? '', /switched off/)
+})
