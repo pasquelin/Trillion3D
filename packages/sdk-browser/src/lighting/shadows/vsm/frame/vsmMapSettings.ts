@@ -13,7 +13,6 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { noDofBias } from '../dofBias.ts'
 import type { VsmMapSettings, VsmMovedLights, VsmShadowMoves } from '../mapSettings.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
-import { frameRecord } from '../../../../frame/frameRecord.ts'
 import type { VsmAsked } from './vsmLightMaps.ts'
 
 /** The watch of each session's shadow settings (`followShadowSettings`), how many readings it found
@@ -49,29 +48,48 @@ function followShadowSettings(rt: WebgpuPagesRuntime) {
  *  watch's object, which the next plan rewrites — a reader that keeps them copies them. */
 export const plannedShadowSettings = (rt: WebgpuPagesRuntime) => watches.get(rt)?.read
 
-/** The shadow settings the session holds, resolved into the one object each call rewrites. */
-const shadows = {} as ShadowValues
 /** The light store before any plan's note: no light, its counts unknown. */
 const NO_LIGHTS: VsmMovedLights = { slotOf: () => -1, revision: [], membersEpoch: Number.NaN }
-const moves: VsmShadowMoves = frameRecord({
-  lights: NO_LIGHTS,
-  settings: Number.NaN,
-  casters: true,
-  texels: Number.NaN,
-})
-const mapSettings = {
-  ...{ shadows, frame: 0, sceneFrame: 0 },
-  ...{ dof: noDofBias(), firstPerson: { active: false } },
-  moves,
+
+/** The map settings of each session (`sessionMapSettings`): its shadow settings resolved, its frame
+ *  numbers and the records its plans write — the depth of field's bias, the first-person clipmap,
+ *  the moves. Two worlds on one page never read each other's. */
+const sessionSettings = new WeakMap<object, SessionMapSettings>()
+
+/** A session's map settings record: a plan writes its numbers and moves into it. */
+type SessionMapSettings = HeldMapSettings & { moves: VsmShadowMoves }
+
+/** The map settings record of the session `rt`, made at its first read and rewritten by each
+ *  `vsmMapSettings` after: the one the session's plans keep (`EngineVsm.state.maps`). Not resolved
+ *  here. */
+export function sessionMapSettings(rt: object): SessionMapSettings {
+  let held = sessionSettings.get(rt)
+  if (!held) {
+    const moves: VsmShadowMoves = {
+      lights: NO_LIGHTS,
+      settings: Number.NaN,
+      casters: true,
+      texels: Number.NaN,
+    }
+    held = {
+      ...{ shadows: {} as ShadowValues, frame: 0, sceneFrame: 0 },
+      ...{ dof: noDofBias(), firstPerson: { active: false } },
+      moves,
+    }
+    sessionSettings.set(rt, held)
+  }
+  return held
 }
 
 /** The shadow settings the session holds and the scene frame, as the maps' setup reads them
- *  (`VsmMapSettings`): the one object, rewritten by each call. */
+ *  (`VsmMapSettings`): the session's one record (`sessionMapSettings`), rewritten by each call.
+ *  Allocation-free after the session's first. */
 export function vsmMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
-  resolveSettingsStamped(SHADOW_RULES, rt.context, shadows)
-  mapSettings.frame = rt.run.frame
-  mapSettings.sceneFrame = rt.views.mainImages
-  return mapSettings
+  const held = sessionMapSettings(rt)
+  resolveSettingsStamped(SHADOW_RULES, rt.context, held.shadows)
+  held.frame = rt.run.frame
+  held.sceneFrame = rt.views.mainImages
+  return held
 }
 
 /** Map settings a plan may write its frame's numbers into: a copy a set held for a move keeps (`SetMove.maps`). */
@@ -133,6 +151,7 @@ export function noteShadowMoves(
   rt: WebgpuPagesRuntime,
   ask: Pick<CastDiffAsk, 'diff' | 'state'> | null,
 ) {
+  const { moves } = sessionMapSettings(rt)
   moves.lights = rt.lights.store
   moves.settings = followShadowSettings(rt)
   moves.casters = rt.lights.changes.count() > 0 || (!!ask && (ask.diff || ask.state))
