@@ -270,6 +270,11 @@ fn a_built_mesh_gets_a_cluster_dag_only_when_asked_and_instances_keep_theirs() {
         "a merged mesh is a plain mesh by default"
     );
     assert!(layer(json!({"clusterDag": true})).cluster_dag);
+    assert!(!layer(json!({"clusterDag": false})).cluster_dag);
+    for builder in ["approximate", "simplify"] {
+        assert!(!layer(json!({"builder": builder})).cluster_dag, "{builder}");
+        assert!(layer(json!({"builder": builder, "clusterDag": true})).cluster_dag);
+    }
     let kept = layer(json!({"builder": "instanced"}));
     assert_eq!(
         (kept.builder, kept.cluster_dag),
