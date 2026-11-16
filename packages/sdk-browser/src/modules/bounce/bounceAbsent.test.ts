@@ -5,6 +5,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 
 test('an image of the bounce asked while its code is absent tells the lighting the sky light, and casts no probe', async (t) => {
   // Every load of the family refused: the code never arrives.
@@ -45,4 +47,18 @@ test('an image of the bounce asked while its code is absent tells the lighting t
   assert.equal(rt.bounce.screen?.metrics, undefined, 'no count of probes kept')
   assert.match(rt.bounce.reason ?? '', /code could not be loaded/, 'the refusal is the reason')
   assert.equal(failures.filter((code) => code === 'bounce-unavailable').length, 1, 'told once')
+})
+
+test("a code refused at the preparation: the programs of the module off's image are waited for there, the first image drawn on them", async (t) => {
+  const served = servedFamily('bounce', async () => ({ passSlot: {} }), 1_000)
+  t.after(served.restore)
+  served.open()
+  const session = litSession({ bounce: true })
+  t.after(session.close)
+  await session.backend.prepare()
+  assert.equal(session.rt.bounce.waking, true, 'the session wakes for its code')
+  assert.equal(pipelinesCompiling(session.rt.gpu.device), false, 'the preparation waited for them all')
+  session.backend.render(cameraAt(0, 5))
+  assert.equal(session.backend.metrics().imagesHeldEmpty, 0, 'the first image is drawn, never held')
+  await session.backend.flush()
 })
