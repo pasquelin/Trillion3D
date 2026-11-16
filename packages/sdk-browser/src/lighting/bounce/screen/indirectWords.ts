@@ -97,7 +97,9 @@ const paramWords = new Uint32Array(4)
 const paramFloats = new Float32Array(paramWords.buffer)
 
 function heldOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const [width, height] = rt.gpu.targetSize
+  const size = rt.gpu.targetSize
+  const width = size[0],
+    height = size[1]
   let state = heldIndirectWords.get(rt.gpu)
   if (state && state.size[0] === width && state.size[1] === height) return state
   heldIndirectWords.release(rt.gpu)
@@ -124,6 +126,9 @@ function heldOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   heldIndirectWords.set(rt.gpu, state)
   return state
 }
+
+/** The writer's pass descriptor: one, never one an image. */
+const WORDS_PASS: GPUComputePassDescriptor = { label: 'Trillion3D indirect words' }
 
 /**
  * THE ONE WRITE OF THE WORDS THE LIGHTING READS OF THE PIXELS' INDIRECT LIGHT, for a source other than the screen probes (`indirectSourceOf`): the irradiance field's gather, the screen's own
@@ -168,7 +173,7 @@ export function writeIndirectWords(
       ],
     })
   }
-  const pass = encoder.beginComputePass({ label: 'Trillion3D indirect words' })
+  const pass = encoder.beginComputePass(WORDS_PASS)
   dispatchOn(pass, kernel.stage, state.group, ceilDiv(state.size[0], 8), ceilDiv(state.size[1], 8))
   pass.end()
   state.frame = rt.run.frame
