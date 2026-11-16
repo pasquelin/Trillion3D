@@ -8,7 +8,7 @@
 import { families, familiesArriving } from '../../session/host/families.ts'
 import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { destroyRetired, runAll } from '../../gpu/core/frameRetire.ts'
+import { runAll } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
@@ -17,6 +17,7 @@ import { frameRecord } from '../frameRecord.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import { PASS_SLOTS } from './table.ts'
 import { arrivalTelling } from './arrivalTelling.ts'
+import { moduleStopped } from './moduleFollow.ts'
 import type {
   PassFrame,
   PassPoint,
@@ -50,6 +51,17 @@ const PASSED = PASS_SLOTS.map(() => new WeakSet<object>())
 /** What a point hands its passes, refilled at each call. */
 const passFrame = frameRecord({} as PassFrame)
 
+/** The ranks of the rows standing at each point, in the table's order: found once, never at a
+ *  frame, so a point walks its own rows alone. */
+const POINT_ROWS = new Map<PassPoint, number[]>()
+PASS_SLOTS.forEach((slot, at) => {
+  for (const point of slot.points) {
+    const rows = POINT_ROWS.get(point)
+    if (rows) rows.push(at)
+    else POINT_ROWS.set(point, [at])
+  }
+})
+
 /** The passes of the rows standing at `point`, in the table's order, whose code arrived: each
  *  encoded where the renderer called it before it moved. A row whose code is absent draws nothing:
  *  the image is drawn without it while it is on its way (`askPassSlots`). */
@@ -63,11 +75,12 @@ export function encodePoint(
   passFrame.device = device
   passFrame.encoder = encoder
   passFrame.cam = cam
-  for (let at = 0; at < PASS_SLOTS.length; at++) {
-    const slot = PASS_SLOTS[at]
-    if (!slot.points.includes(point)) continue
+  const rows = POINT_ROWS.get(point)
+  if (!rows) return
+  for (let i = 0; i < rows.length; i++) {
+    const at = rows[i]
     PASSED[at].add(viewKey(rt.gpu))
-    slotCode(slot)?.encode?.(rt, point, passFrame)
+    slotCode(PASS_SLOTS[at])?.encode?.(rt, point, passFrame)
   }
 }
 
@@ -183,10 +196,16 @@ export function slotsReplaceLighting(rt: WebgpuPagesRuntime) {
   return false
 }
 
+/** The row answering to each term of a quiet view drawn again (`PassSlot.term`), found once. */
+const TERM_ROWS = new Map(
+  PASS_SLOTS.flatMap((row) => (row.term ? [[row.term, row] as const] : [])),
+)
+
 /** Whether the row answering to the term `term` draws a quiet view again (`PassSlot.term`): its
- *  code's answer (`PassSlotCode.drawsAgain`), none while its code is absent — it holds no run. */
+ *  code's answer (`PassSlotCode.drawsAgain`), none while its code is absent — it holds no run.
+ *  Read every frame: allocation-free. */
 export function slotDrawsAgain(rt: WebgpuPagesRuntime, term: EveryImageTerm) {
-  const slot = PASS_SLOTS.find((row) => row.term === term)
+  const slot = TERM_ROWS.get(term)
   return !!(slot && slotCode(slot)?.drawsAgain?.(rt))
 }
 
@@ -213,10 +232,7 @@ export function pruneSlots(device: GPUDevice) {
  */
 function releasePassSlot(rt: WebgpuPagesRuntime, family: PassSlotFamily, mark: boolean) {
   const slot = PASS_SLOTS.find((row) => row.family === family)
-  const held = !!(slot && slotCode(slot)?.release?.(rt))
-  if (held && rt.gpu.device) destroyRetired(rt.gpu.device)
-  if (held || mark) settingsWritten(rt.context)
-  return held
+  return moduleStopped(rt, !!(slot && slotCode(slot)?.release?.(rt)), mark)
 }
 
 /** The session closing (`disposeWebgpuPages`): what each arrived code holds of the session itself

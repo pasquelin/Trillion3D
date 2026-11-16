@@ -13,7 +13,6 @@ import type { PassSlotCode } from './passSlot.ts'
 test("a row's code arriving after the preparation's last ask has its programs asked and landed before the preparation ends", async (t) => {
   const program = { asked: 0, landed: false }
   const code: PassSlotCode = {
-    encode: () => {},
     ask(_rt, device) {
       if (program.asked++) return
       const landing = new Promise<void>((land) => setTimeout(land, 5))

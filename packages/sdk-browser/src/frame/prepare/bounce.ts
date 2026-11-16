@@ -57,8 +57,8 @@ export function setWebgpuBounce(rt: WebgpuPagesRuntime, on: boolean) {
  * after the first image (`askBounce`, at each frame's entry); the module's start wakes it through its stop (`releaseBounce`). The
  * first image is drawn as it always was, its probes asked by the preparation.
  */
-function wakeForRig(rt: WebgpuPagesRuntime) {
-  if (rt.run.frame > 0 && !rt.bounce.pending && bounceRigOwed(rt)) rt.bounce.waking = true
+function wakeForRig(rt: WebgpuPagesRuntime, owed = bounceRigOwed(rt)) {
+  if (rt.run.frame > 0 && !rt.bounce.pending && owed) rt.bounce.waking = true
 }
 
 /** The bounce's refusal forgotten at its module's stop (`releaseBounce`): a rig the device refused, or one whose inputs were
@@ -165,8 +165,10 @@ function codeRefused(rt: WebgpuPagesRuntime) {
 export function askBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { bounce } = rt
   if (bounce.reason === CODE_REFUSED) bounce.reason = null
-  wakeForRig(rt)
-  if (bounceRigOwed(rt) && !bounce.pending && !missingInput(rt)) rig(rt, device)
+  // Read once: the wake below moves none of what it reads.
+  const owed = bounceRigOwed(rt)
+  wakeForRig(rt, owed)
+  if (owed && !bounce.pending && !missingInput(rt)) rig(rt, device)
 }
 
 /**

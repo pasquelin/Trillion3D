@@ -40,18 +40,8 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
     rt.context.preparationStep?.(name)
     return work()
   }
-  // The material graph's compiler, fetched as the session's preparation started where its scene wears
-  // a graph (`../../session/prepare.ts`), is waited for before any program is asked, where any domain
-  // of the scene wears one (`sceneGraphs`): every graph's program, its rasters' first, its decals',
-  // its fog's and volumes', its post-process materials' and its light functions', is compiled for the
-  // first image (`graphsArriving`).
-  const arriving = graphsArriving(sceneGraphs(rt), rt)
-  if (arriving) await arriving
-  holdGraphRasters(rt, gpuDevice)
-  // The deformation stage's pipelines compile from now on, beside the lighting programs and every
-  // step below, for roots that deform while its module runs: the step that makes its compute finds
-  // them on the device.
-  deformationAhead(rt, gpuDevice, deformsAny(rt.layout.selectionRoots))
+  // The modules' codes below are fetched first, so their downloads run beside the material graph's
+  // compiler's, which they do not wait for: each only asks its family.
   // The traced reflections' code fetched from now on, while their module runs: the step that makes
   // the depth pyramid makes their kernels with it, beside the visibility programs
   // (`prepareReflectionKernels`), and finds the code there.
@@ -66,6 +56,18 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // track it (`askPassSlots`), and its end waits for it, so the word the session is given after it
   // (`Engine.applySky`) is drawn by the first image, as before it moved.
   skyAhead(rt)
+  // The material graph's compiler, fetched as the session's preparation started where its scene wears
+  // a graph (`../../session/prepare.ts`), is waited for before any program is asked, where any domain
+  // of the scene wears one (`sceneGraphs`): every graph's program, its rasters' first, its decals',
+  // its fog's and volumes', its post-process materials' and its light functions', is compiled for the
+  // first image (`graphsArriving`).
+  const arriving = graphsArriving(sceneGraphs(rt), rt)
+  if (arriving) await arriving
+  holdGraphRasters(rt, gpuDevice)
+  // The deformation stage's pipelines compile from now on, beside the lighting programs and every
+  // step below, for roots that deform while its module runs: the step that makes its compute finds
+  // them on the device.
+  deformationAhead(rt, gpuDevice, deformsAny(rt.layout.selectionRoots))
   await preparePrograms(rt, gpuDevice, step)
   preparePresenter(rt, gpuDevice)
   await prepareGeometryAndBlend(rt, gpuDevice, step)
