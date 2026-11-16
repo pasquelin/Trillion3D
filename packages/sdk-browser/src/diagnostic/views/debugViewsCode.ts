@@ -1,0 +1,111 @@
+// THE DEBUG VIEWS' CODE, the `debugViews` family (`session/host/families.ts`): the views drawn over
+// the composed image that belong to no module behind a row of their own, encoded at the
+// `overImageLate` point in the order they lie on the image, the mapping of what they copied for
+// the CPU once an image is submitted, and what they hold of the session given back — as the pass
+// slots call them once the family arrived (`frame/slots/run.ts`). Their row and what decides it
+// are `./engine.ts` and `./wanted.ts`; a page that asks none of them never fetches this code.
+import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
+import {
+  disposeShadowCasterBounds,
+  encodeShadowCasterBounds,
+} from '../../lighting/shadows/vsm/debug/casterBounds.ts'
+import {
+  disposeClipmapVirtualSpace,
+  encodeClipmapVirtualSpace,
+} from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
+import {
+  clipmapStatsSubmitted,
+  disposeClipmapStats,
+  encodeClipmapStats,
+} from '../../lighting/shadows/vsm/debug/clipmapStats.ts'
+import {
+  clusterStatsSubmitted,
+  disposeClusterStats,
+  encodeClusterStats,
+} from '../../lighting/shadows/vsm/debug/clusterStats.ts'
+import { disposeOitDebugView, encodeOitDebug } from '../../blend/oit/oitDebugView.ts'
+import {
+  disposeCloudShadowDebug,
+  encodeCloudShadowDebug,
+} from '../../frame/render/encodeCloudShadowDebug.ts'
+import { disposeLightGridDebug, encodeLightGridDebug } from '../../lighting/tiles/debug/gridDebug.ts'
+import {
+  disposeTranslucencyVolumeDebug,
+  encodeTranslucencyVolumeDebug,
+  translucencyVolumeDebugSubmitted,
+} from '../../lighting/translucency/debug.ts'
+import {
+  disposePageStats,
+  encodeGlobalFieldStats,
+  pageStatsSubmitted,
+} from '../../lighting/distanceField/debug/pageStats.ts'
+import {
+  disposeRectLightAtlasDebug,
+  encodeRectLightAtlasDebug,
+} from '../../lighting/rectLightAtlas/debug.ts'
+import {
+  disposeLightProfileDebug,
+  encodeLightProfileDebug,
+} from '../../lighting/lightProfile/debug.ts'
+import {
+  disposeSceneDebug,
+  encodeSceneDebug,
+  sceneDebugSubmitted,
+} from '../../lighting/surfaceCache/sceneDebug/frame.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+
+/** What each view holds of a session, given back — its text, lines, readbacks, buffers and
+ *  textures, a texture or a buffer an image being encoded may name retired with it —, each
+ *  answering whether it held any. The programs made once a device stay. */
+const RELEASES: readonly ((rt: WebgpuPagesRuntime) => boolean)[] = [
+  disposeShadowCasterBounds,
+  disposeClipmapVirtualSpace,
+  disposeClipmapStats,
+  disposeOitDebugView,
+  disposeClusterStats,
+  disposeCloudShadowDebug,
+  disposeLightGridDebug,
+  disposeTranslucencyVolumeDebug,
+  disposePageStats,
+  disposeRectLightAtlasDebug,
+  disposeLightProfileDebug,
+  disposeSceneDebug,
+]
+
+export const passSlot: PassSlotCode = {
+  /** The views over the composed image, each drawn where it is asked and giving back what it
+   *  holds where it is not, in the order they lie on the image as before they moved: the shadow
+   *  casters' boxes, the clipmap in virtual space, the clipmap's statistics, the sorted
+   *  translucency's figures, the clusters' table, the clouds' maps, the light grid, the
+   *  translucency volume's boxes and table, the global field's page statistics, the two atlases,
+   *  the surface cache's tables and boxes. */
+  encode(rt, _point, { device, encoder, cam }) {
+    encodeShadowCasterBounds(rt, device, encoder, cam)
+    encodeClipmapVirtualSpace(rt, device, encoder)
+    encodeClipmapStats(rt, device, encoder, cam)
+    encodeOitDebug(rt, device, encoder, cam)
+    encodeClusterStats(rt, device, encoder, cam)
+    encodeCloudShadowDebug(rt, device, encoder, cam)
+    encodeLightGridDebug(rt, device, encoder)
+    encodeTranslucencyVolumeDebug(rt, device, encoder, cam)
+    encodeGlobalFieldStats(rt, device, encoder, cam)
+    encodeRectLightAtlasDebug(rt, device, encoder, cam)
+    encodeLightProfileDebug(rt, device, encoder, cam)
+    encodeSceneDebug(rt, device, encoder, cam)
+  },
+  /** The image submitted: what the views copied for the CPU mapped. */
+  submitted(rt) {
+    translucencyVolumeDebugSubmitted(rt)
+    sceneDebugSubmitted(rt)
+    clipmapStatsSubmitted(rt)
+    clusterStatsSubmitted(rt)
+    pageStatsSubmitted(rt)
+  },
+  /** The session closing, or a stop: what every view holds of the session given back. Whether
+   *  any held some. */
+  release(rt) {
+    let held = false
+    for (const release of RELEASES) held = release(rt) || held
+    return held
+  },
+}

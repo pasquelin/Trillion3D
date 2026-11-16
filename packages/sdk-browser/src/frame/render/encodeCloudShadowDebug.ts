@@ -33,12 +33,12 @@ const states = new WeakMap<WebgpuPagesRuntime, DebugState>()
 const words = new Float32Array(24)
 const scratch = new Float64Array(16)
 
-/** Gives the lines of a runtime back. */
+/** Gives the lines of a runtime back; whether it held them. */
 export function disposeCloudShadowDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
   state?.text.dispose()
   state?.lines.dispose()
-  states.delete(rt)
+  return states.delete(rt)
 }
 
 /** @internal The matrix from clip space to the world, scene metres, of a map whose own goes to centimetres from `camera`: scaled to metres, then moved to the camera. */
@@ -95,7 +95,7 @@ export function encodeCloudShadowDebug(
   const set = cloudShadowOf(rt)
   const shadow = quality?.cloudShadowMapDebug ? set?.frames?.[0] : undefined
   const sky = quality?.cloudSkyAODebug ? set?.skyFrame : undefined
-  if (!shadow && !sky) return disposeCloudShadowDebug(rt)
+  if (!shadow && !sky) return void disposeCloudShadowDebug(rt)
   if (!set || !gpu.displayView) return
   let state = states.get(rt)
   if (!state)

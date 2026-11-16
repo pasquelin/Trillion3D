@@ -76,12 +76,12 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return state
 }
 
-/** Gives the text and the readback of a runtime back. */
+/** Gives the text and the readback of a runtime back; whether it held them. */
 export function disposeClipmapStats(rt: object) {
   const state = states.get(rt as WebgpuPagesRuntime)
   state?.overlay.dispose()
   state?.ring.destroy()
-  states.delete(rt as WebgpuPagesRuntime)
+  return states.delete(rt as WebgpuPagesRuntime)
 }
 
 /** After the frame's submit: the copy of the rects maps, and lands a few frames late. */
@@ -102,7 +102,7 @@ export function encodeClipmapStats(
   const vsm = rt.lights?.vsm
   const wanted = vsm?.state.maps.shadows.shadowShowClipmapStats ?? -1
   const lane = wanted >= 0 ? vsm?.plan?.projected.filter((l) => l.clipmap)[wanted] : undefined
-  if (!vsm || !lane?.clipmap || !gpu.displayView) return disposeClipmapStats(rt)
+  if (!vsm || !lane?.clipmap || !gpu.displayView) return void disposeClipmapStats(rt)
   const state = stateOf(rt, device)
   const levelCount = lane.clipmap.levels.length
   if (state.firstId !== lane.firstId) {

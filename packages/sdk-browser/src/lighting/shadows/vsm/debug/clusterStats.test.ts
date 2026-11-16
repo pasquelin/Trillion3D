@@ -1,11 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  CLUSTER_STATS_HOLD,
-  clusterStatsRows,
-  mapClusterCounts,
-  showsClusterStats,
-} from './clusterStats.ts'
+import { CLUSTER_STATS_HOLD, clusterStatsRows, mapClusterCounts } from './clusterStats.ts'
+import { showsClusterStats } from '../throttle.ts'
 
 test('the sections: all, 1 or a list holding clusters show the table; none, basic or other sections do not', () => {
   for (const on of ['all', '1', 'ALL', 'basic,Clusters', ' clusters '])

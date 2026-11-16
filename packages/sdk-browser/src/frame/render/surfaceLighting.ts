@@ -1,4 +1,3 @@
-import { encodeGlobalFieldStats } from '../../lighting/distanceField/debug/pageStats.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { clearValueOf } from '../../../../sdk-core/src/world/math/packedColour.ts'
@@ -43,20 +42,10 @@ import { encodePoint, slotSwitches, slotsReplaceLighting } from '../slots/run.ts
 import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import { encodeTranslucencyVolume } from '../../lighting/translucency/frame.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
-import { encodeRectLightAtlasDebug } from '../../lighting/rectLightAtlas/debug.ts'
-import { encodeLightProfileDebug } from '../../lighting/lightProfile/debug.ts'
-import { encodeShadowCasterBounds } from '../../lighting/shadows/vsm/debug/casterBounds.ts'
-import { encodeOitDebug } from '../../blend/oit/oitDebug.ts'
-import { encodeClipmapStats } from '../../lighting/shadows/vsm/debug/clipmapStats.ts'
-import { encodeLightGridDebug } from '../../lighting/tiles/debug/gridDebug.ts'
-import { encodeTranslucencyVolumeDebug } from '../../lighting/translucency/debug.ts'
 import { encodeTranslucencyVolumeSpheres } from '../../lighting/translucency/debugSpheres.ts'
 import { encodeVolumetricLightmapVisualize } from '../../lighting/volumetricLightmap/visualize.ts'
-import { encodeCloudShadowDebug } from './encodeCloudShadowDebug.ts'
-import { encodeClusterStats } from '../../lighting/shadows/vsm/debug/clusterStats.ts'
-import { encodeClipmapVirtualSpace } from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
 import { encodeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
-import { encodeSceneDebug } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
+import { screenProbeStoreOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { beginDisplayFilter, endDisplayFilter } from './encodeDisplayFilter.ts'
 import {
   bindBlend,
@@ -328,28 +317,21 @@ function encodeOverImage(
   // The pass slots' views over the image and the guides: the hair strands' debug views, the sampled
   // lighting's, then the subsurface scattering's.
   encodePoint(rt, 'overImage', device, encoder, cam)
-  // The virtual shadow maps' shadow caster boxes, over the image when asked.
-  encodeShadowCasterBounds(rt, device, encoder, cam)
-  encodeClipmapVirtualSpace(rt, device, encoder)
+  // The virtual shadow maps' views of what the projection drew, over the image when asked: the
+  // renderer's own, as a census shape draws one.
   encodeVsmVisualizeView(rt, device, encoder, cam)
-  encodeClipmapStats(rt, device, encoder, cam)
-  // The sorted translucency's figures of the pixel under the cursor, over the image when asked.
-  encodeOitDebug(rt, device, encoder, cam)
-  encodeClusterStats(rt, device, encoder, cam)
-  // The clouds' shadow and sky occlusion maps, over the image when asked.
-  encodeCloudShadowDebug(rt, device, encoder, cam)
-  // The light grid's cells, over the image when asked.
-  encodeLightGridDebug(rt, device, encoder)
-  // The translucency lighting volume's boxes and table, over the image when asked.
-  encodeTranslucencyVolumeDebug(rt, device, encoder, cam)
-  // The global distance field's page statistics, over the image when asked.
-  encodeGlobalFieldStats(rt, device, encoder, cam)
-  // The rectangle lights' atlas, drawn over the image when asked.
-  encodeRectLightAtlasDebug(rt, device, encoder, cam)
-  // The light profiles' atlas, drawn over the image when asked.
-  encodeLightProfileDebug(rt, device, encoder, cam)
-  // The surface cache's tables and boxes, over the image too.
-  encodeSceneDebug(rt, device, encoder, cam)
+  // The passes of the `overImageLate` point (`../slots/table.ts`): the debug views over the image
+  // whose code is the `debugViews` family's (`../../diagnostic/views/debugViewsCode.ts`) — the
+  // shadow casters' boxes, the clipmap in virtual space and its statistics, the sorted
+  // translucency's figures, the clusters' table, the clouds' maps, the light grid, the
+  // translucency volume's table, the global field's page statistics, the two atlases and the
+  // surface cache's tables and boxes —, each when asked.
+  encodePoint(rt, 'overImageLate', device, encoder, cam)
+  // The session's store of the screen probes' settings made by its first image at the latest, as
+  // the surface cache's debug views made it before they moved, whether or not their code came: the
+  // frame's metrics publish it (`bounceState`), the reflections' meshes and the translucency's own
+  // cache read it once it stands.
+  screenProbeStoreOf(rt)
 }
 
 /** @internal Whether the display colour is written beside the canvas: where something reads it, a

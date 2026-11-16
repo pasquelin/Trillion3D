@@ -36,7 +36,9 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  to the lit image, before the translucency volume is built (`encodeSurfaceLighting`);
  *  `beforeLayers`: what the image held back for the water laid, before the distortion and the
  *  translucent layers (`drawLayers`); `afterLayers`: the translucent layers composed, before the
- *  cloud tracing's debug view (`encodeBlend`). */
+ *  cloud tracing's debug view (`encodeBlend`); `overImageLate`: over the composed image once the
+ *  `overImage` rows and the shadow maps' views lie on it, last of what lies over it
+ *  (`encodeOverImage`). */
 export type PassPoint =
   | 'occlusion'
   | 'litImage'
@@ -57,6 +59,7 @@ export type PassPoint =
   | 'afterSkyTraced'
   | 'beforeLayers'
   | 'afterLayers'
+  | 'overImageLate'
 
 /** What a point hands the passes encoded at it: one record, refilled at each call. */
 export interface PassFrame {

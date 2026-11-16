@@ -1,7 +1,5 @@
 // The shadow maps' frame end: what this frame hands the next, and the counters read back late.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { clipmapStatsSubmitted } from '../debug/clipmapStats.ts'
-import { clusterStatsSubmitted } from '../debug/clusterStats.ts'
 import { VSM_COUNTERS } from '../constants.ts'
 import { finishVirtualShadowFrame } from '../frameSetup.ts'
 import { keepFilterableHistory, keepVsmFrame } from '../pageManagementEncode.ts'
@@ -192,14 +190,13 @@ export function vsmImageDropped(rt: { lights: { vsm?: EngineVsm } }) {
 }
 
 /** After the frame's submit: the feedback, counters and shadow views' requests
- *  copies map, and land a few frames late. */
+ *  copies map, and land a few frames late. The statistics drawn over the image map theirs with the
+ *  debug views' code (`../../../../diagnostic/views/debugViewsCode.ts`). */
 export function vsmSubmitted(rt: { lights: { vsm?: EngineVsm } }) {
   const vsm = rt.lights.vsm
   if (!vsm) return
   vsm.feedback.afterSubmit()
   vsm.statsReadback.submitted()
-  clipmapStatsSubmitted(rt)
-  clusterStatsSubmitted(rt)
   vsm.accumulate.afterSubmit()
   vsmDescentRequestsSubmitted(vsm.res)
 }

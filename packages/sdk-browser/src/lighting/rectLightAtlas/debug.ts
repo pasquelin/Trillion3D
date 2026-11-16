@@ -1,5 +1,6 @@
 import { readRectLightAtlasSetting } from '../../../../sdk-core/src/contracts/rectLightAtlasOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { rectLightAtlasAsked } from '../../diagnostic/views/wanted.ts'
 import {
   RECT_ATLAS_BLIT_PASS,
   RECT_ATLAS_DEBUG_PASS,
@@ -74,9 +75,7 @@ export function encodeRectLightAtlasDebug(
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
 ) {
-  const asked =
-    readRectLightAtlasSetting(rt, 'rectLightAtlasDebug') || rt.run.diagnostic === 'rect-light-atlas'
-  if (!asked) return disposeRectLightAtlasDebug(rt)
+  if (!rectLightAtlasAsked(rt)) return void disposeRectLightAtlasDebug(rt)
   const frame = rt.lights.rectAtlas
   if (!frame?.gpu.texture) return
   overlay.encode(rt, device, encoder, cam, ({ width, shown, picture, upload }) => {
