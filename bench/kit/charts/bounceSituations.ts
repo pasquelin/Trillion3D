@@ -192,9 +192,9 @@ export function carSituation(world: StageWorld, engine: ChartEngine): Situation 
 
 /** The lamps' floor and wall: the wall's front depth, the lamps' height, how far before the wall
  *  they shine, how far apart the still ones stand — the green one sweeping between them —, their
- *  cones, narrow enough that none reaches the wall, and their strength in candelas. */
+ *  cones, narrow enough that none reaches the wall. */
 export const LAMPS = { wallZ: -1.5, height: 2.6, before: 1, apart: 2, outer: 0.34, inner: 0.18 }
-/** The sweeping lamp's light. */
+/** The sweeping lamp's light; each lamp's strength, in candelas. */
 const GREEN_LIGHT = '#00ff00'
 const CANDELAS = 20
 

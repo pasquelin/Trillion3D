@@ -13,7 +13,7 @@ import type { ControlSpec, Value } from '../controls.ts'
 /** A point, an offset or a size of the world, in metres. */
 export type Vec3 = readonly [number, number, number]
 
-/** The world a chart dresses, and a node a chart makes in it. */
+/** The world a chart dresses. */
 export type ChartWorld = Engine.World
 
 /** What a chart builds its world with, the makers it calls of each family a page imports, and no
@@ -26,6 +26,7 @@ export interface ChartEngine {
   readonly math: Pick<typeof Engine.math, 'color'>
   readonly object: Pick<typeof Engine.object, 'mesh'>
 }
+/** A node a chart makes in its world. */
 export type ChartNode = ReturnType<ChartEngine['object']['mesh']>
 /** A light a chart makes. */
 type ChartLight = ReturnType<ChartEngine['light']['spot']>

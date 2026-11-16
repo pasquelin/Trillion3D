@@ -101,14 +101,15 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
       const block = object.mesh(boxOfHalf(geometry, BLOCK), glow)
       const standing = pillar(engine, PILLAR_AT)
       world.scene.add(metal, block, standing.node)
+      // The pillar and its image in the floor, which no motion moves.
+      const still = [standing.box, mirrored(standing.box, blur)]
       const walked = ghostDressed(world, block, {
         rest: REST,
         from: BLOCK_FROM,
         signature: [-0.5, -0.5, 1],
         boxes: ({ mover }) => {
           const moving: ChartBox = { centre: mover, half: BLOCK }
-          const { box } = standing
-          return [moving, mirrored(moving, blur), box, mirrored(box, blur)]
+          return [moving, mirrored(moving, blur), ...still]
         },
         isolates: {
           history: 'reflections',

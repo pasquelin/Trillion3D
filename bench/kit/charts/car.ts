@@ -5,11 +5,11 @@
  * behind the sunlit end of its way, which the car's red tints as it stands there, every pass of a
  * page's world left as a page leaves it: the shadow maps and their filter, the indirect light, the
  * short-range occlusion, the reflections, the temporal antialiasing (the contact shadow, which a
- * light casts only when asked, is not). Whatever darkens or smears the ground or the wall round a car that moves
- * shows here, on surfaces that hold nothing else; each pass has its switch in the panel, so the one
- * that leaves the smear is the one whose switch takes it away. The charts of one pass each
- * (`shadow-cache.ts`, `contact-shadow.ts`, `indirect-light.ts`, `temporal-resolve.ts`, the
- * reflections') hold its cure; this one holds their meeting, as a street does: it isolates no
+ * light casts only when asked, is not). Whatever darkens or smears the ground or the wall round a
+ * car that moves shows here, on surfaces that hold nothing else; each pass has its switch in the
+ * panel, so the one that leaves the smear is the one whose switch takes it away. The charts of one
+ * pass each (`shadow-cache.ts`, `contact-shadow.ts`, `indirect-light.ts`, `temporal-resolve.ts`,
+ * the reflections') hold its cure; this one holds their meeting, as a street does: it isolates no
  * history (`Isolation`, `history: 'every'`), its mark is the car's presence in the passes that light
  * the room — hidden, the car is drawn and lights, shades and is reflected in nothing. Its signature
  * is its red, which the bounce carries to the light wall where it stops (`showsAt`): the bounce
@@ -18,8 +18,9 @@
  * Its page drives the car to and fro at the speed chosen, a turn at each end, its way run summed
  * from the frames' seconds, so a new speed goes on from where the car stands; the pause stands it,
  * the freeze stands it and draws no image, keeping the last on screen (`stand`). A proof walks its
- * motions (`ghostWalk`, the page's player left out: the page drives the car itself): the car from the shaded end of its way to the sunlit one at the default
- * speed, stopping by the light wall, the camera strafed, both.
+ * motions (`ghostWalk`, the page's player left out: the page drives the car itself): the car from
+ * the shaded end of its way to the sunlit one at the default speed, stopping by the light wall,
+ * the camera strafed, both.
  */
 import {
   turned,
@@ -62,23 +63,20 @@ export const SPEED = 8
 /** Where the sun's light carries a point down to the ground over a metre of height: its way along
  *  the light, from the sun's place toward the origin. */
 const SLANT: readonly [number, number] = [-SUN_AT[0] / SUN_AT[1], -SUN_AT[2] / SUN_AT[1]]
+/** How far the sun's light carries the car's top across the ground, along x and z (`SLANT`). */
+const SHIFT = [SLANT[0] * TOP, SLANT[1] * TOP] as const
 
 /** The ground the car's shadow may lie on with the car at `x`: the box spanning its base and its
- *  top carried down the sun's light (`SLANT`) — the shadow of a box lies within them. */
+ *  top carried down the sun's light (`SHIFT`) — the shadow of a box lies within them. */
 function shadowBox(x: number): ChartBox {
   const { centre, half } = carBox(x)
-  const shift = [SLANT[0] * TOP, SLANT[1] * TOP] as const
-  const lo = [
-    centre[0] - half[0] + Math.min(0, shift[0]),
-    centre[2] - half[2] + Math.min(0, shift[1]),
-  ]
-  const hi = [
-    centre[0] + half[0] + Math.max(0, shift[0]),
-    centre[2] + half[2] + Math.max(0, shift[1]),
-  ]
+  const x0 = centre[0] - half[0] + Math.min(0, SHIFT[0])
+  const x1 = centre[0] + half[0] + Math.max(0, SHIFT[0])
+  const z0 = centre[2] - half[2] + Math.min(0, SHIFT[1])
+  const z1 = centre[2] + half[2] + Math.max(0, SHIFT[1])
   return {
-    centre: [(lo[0]! + hi[0]!) / 2, 0, (lo[1]! + hi[1]!) / 2],
-    half: [(hi[0]! - lo[0]!) / 2, 0.001, (hi[1]! - lo[1]!) / 2],
+    centre: [(x0 + x1) / 2, 0, (z0 + z1) / 2],
+    half: [(x1 - x0) / 2, 0.001, (z1 - z0) / 2],
   }
 }
 
