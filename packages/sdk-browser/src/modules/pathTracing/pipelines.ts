@@ -482,8 +482,8 @@ export const pathTracingMaker = heldMakerOf(pathTracingPipelinesOver)
  *  (`../../gpu/core/pipelineCache.ts`) is found made then, never compiled again. */
 export function forgetTracerPipelines(device: GPUDevice) {
   commonStagesOf.forget(device)
-  pathTracingPipelinesOver.forget(device)
-  pathTracingMaker.forget(device)
+  pathTracingPipelinesOver.forgetDevice(device)
+  pathTracingMaker.forgetDevice(device)
 }
 
 /** The stage that ends each bounce: the view of the payload where one is asked for (`isPayloadView`), the finish otherwise. The other is never asked, so never compiled. */
