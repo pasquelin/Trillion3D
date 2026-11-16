@@ -75,7 +75,7 @@ export const WEBGPU_REQUIRED_LIMITS = {
   // bind ten in it (`../../gpu/core/vertexTextures.ts`, `grantsVertexTextures`).
   maxStorageBuffersInVertexStage: Infinity,
   // The fragment stage's own count, where the browser has one: the sorted translucency's collect binds ten in it
-  // (`../../blend/oit/oitResources.ts`, `grantsOit`).
+  // (`../../blend/oit/oitDevice.ts`, `grantsOit`).
   maxStorageBuffersInFragmentStage: Infinity,
   maxColorAttachmentBytesPerSample: Infinity,
   // The virtual shadow maps (`../../lighting/shadows/vsm/`): workgroup votes and page lists, mask storage textures.

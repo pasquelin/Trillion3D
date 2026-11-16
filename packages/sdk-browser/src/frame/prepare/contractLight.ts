@@ -53,7 +53,7 @@ import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/
 import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { waterExclusionVolumes, waterSeparates, waterTraces } from '../../modules/water/engine.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
-import { oitProgramsAsked } from '../../blend/oit/oitResources.ts'
+import { oitProgramsAsked } from '../../blend/oit/oitDevice.ts'
 import { settingsRevision } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { readOrderIndependentTranslucencySetting as readOitSetting } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
 import { volumetricShadowsOn } from '../../lighting/shadows/perObject/objectShadowFeed.ts'
