@@ -17,10 +17,11 @@ import { createAtlasTexture, fitAtlasTexture, type AtlasTexture } from './atlasT
 import type { AtlasShape, LightFunctionPlan } from './plan.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
+import { texturesStream } from '../virtualTextures/session/engine.ts'
 
-/** What tells whether a clock a slot reads moved since the view's last image (`clockMoves`): the
- *  runtime. */
-type ClockOf = Parameters<typeof clockMoves>[0]
+/** What tells whether a clock a slot reads moved since the view's last image (`clockMoves`), and
+ *  whether its session streams its textures (`texturesStream`): the runtime. */
+type ClockOf = Parameters<typeof clockMoves>[0] & Parameters<typeof texturesStream>[0]
 
 /** What the atlas keeps of a slot it drew: the material, its version, the format it was drawn in,
  *  the slots of its textures in the colour atlas (empty for none) and whether they were read at the
@@ -73,8 +74,11 @@ function fitGiven(atlas: Atlas, count: number, bytes: number) {
 
 /** The slots to draw: new ones, those whose material was written, those whose textures are not yet
  *  read at the detail the slot shows, and those that read a clock that moved since the view's last
- *  image of `rt` (`clockMoves`) — not a paused world's. Sets `waiting` for a slot not ready: such an
- *  image is drawn again; and `animated`, the clocks the slots read. */
+ *  image of `rt` (`clockMoves`) — not a paused world's. A slot drawn while the session streams no
+ *  texture (`texturesStream`, the virtual textures module off) is kept, its tiles answered warm, but
+ *  drawn as read at the detail its pages hold, never at the one its slot shows: once they stream
+ *  again it is drawn again as soon as they are. Sets `waiting` for a slot not ready: such an image is
+ *  drawn again; and `animated`, the clocks the slots read. */
 function dueSlots(
   atlas: Atlas,
   plan: LightFunctionPlan,
@@ -86,6 +90,7 @@ function dueSlots(
 ) {
   atlas.waiting = false
   atlas.animated = 0
+  const streams = texturesStream(rt)
   const due: Due[] = []
   plan.slots.forEach(({ material }, index) => {
     const places = lightFunctionTextures(material).map((texture) => maps.slotOf(texture))
@@ -99,11 +104,12 @@ function dueSlots(
       kept.version === material.version &&
       kept.format === format &&
       kept.places === key &&
-      (kept.warm || !warm) &&
+      (kept.warm || !warm || !streams) &&
       !clockMoves(rt, animated)
     atlas.waiting ||= missing || !warm
     atlas.animated |= animated
-    if (!missing && (fresh || !same)) due.push({ index, key, places: places as number[], warm })
+    if (!missing && (fresh || !same))
+      due.push({ index, key, places: places as number[], warm: warm && streams })
   })
   return due
 }
