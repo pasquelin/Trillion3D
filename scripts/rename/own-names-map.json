@@ -6,6 +6,7 @@
     "identifiers: one group per term. A form is [from, to]: camel (`screenProbe`), Pascal (`ScreenProbe`), SCREAMING (`SCREEN_PROBE`), matched as whole words of an identifier, inside longer ones too (`traceScreenProbes`), a plural `s` carried; a prose form (one with a space on either side) is also matched capitalised, in title case, in capitals and with `-`, `_` or a line break between its words. An acronym in a camel identifier takes the Pascal form (`isVSMPage` -> `isPagedShadowPage`); alone in prose it takes the prose form. `only`: the path prefixes a group applies to.",
     "The script sorts every form longest first; the order below is for reading.",
     "keep: names never touched though a term stands in them.",
+    "exclude: what this pass keeps as it is, because caches already cooked hold it (`rename-kept.ts`); a second pass lifts it with a format version bump once cooks can be made again. paths: the prefixes of the files neither moved nor edited — the Rust crates the compiler links and the files the build hashes into the cooked key (`packages/asset-compiler-rust/build.rs`, `build_inputs.rs`), the TypeScript printed into them or from them (`scripts/build/generate-shared-rules.ts`), and the fixture an excluded test reads; a name such a TypeScript file exports or imports by name keeps its spelling in every file. keys: the strings a cooked file or a compile job holds, and the crate folders other files cite, kept wherever they stand whole as code (a backticked word, a string, a fenced block), never in a sentence; one with `in`, only in the files those prefixes name (the readers and the format pages), where the same word is elsewhere a name of ours.",
     "public: the names the site and the editor call, written to `public-delta.md` with every public name the scan finds changed.",
     "Universal words of 3D stay: clipmap, froxel, hierarchical Z / HZB, distance field, radiosity, reservoir, ReSTIR, final gather, bent normal, sky light, hair strands, light shafts, HLOD, virtual texturing, cascades."
   ],
@@ -33,16 +34,69 @@
     ".md",
     ".json"
   ],
-  "exclude": [
-    "scripts/rename/",
-    "packages/asset-compiler-rust/vendor/",
-    "packages/physics-jolt-wasm/JoltPhysics",
-    "graphify-out/"
-  ],
+  "exclude": {
+    "paths": [
+      "scripts/rename/",
+      "graphify-out/",
+      "packages/physics-jolt-wasm/JoltPhysics",
+      "packages/asset-compiler-rust/",
+      "packages/geometry-rust/",
+      "packages/page-codec-wasm/",
+      "packages/math/rust/",
+      "packages/physics-jolt-wasm/cook/",
+      "packages/physics-jolt-wasm/src/blob.h",
+      "packages/physics-jolt-wasm/src/layout.h",
+      "packages/physics-jolt-wasm/src/mesh.h",
+      "packages/physics-jolt-wasm/src/softSettings.h",
+      "packages/physics-jolt-wasm/src/words.h",
+      "packages/sdk-node/src/messages/messages.json",
+      "packages/sdk-core/src/contracts/meshCardsAbi.ts",
+      "packages/sdk-core/src/contracts/writtenFormats.ts",
+      "scripts/build/shared-rules/abi.ts",
+      "scripts/build/shared-rules/formats.ts",
+      "scripts/build/shared-rules/meshAbi.ts",
+      "scripts/build/shared-rules/meshCards.ts",
+      "tests/fixtures/physics/pawn-body-patch.bin"
+    ],
+    "keys": [
+      "meshCards.bin",
+      "volumetric-lightmap.bin",
+      "meshCardsMs",
+      "volumetricLightmapMs",
+      "maxMeshCards",
+      "meshCardMinDensity",
+      "meshCardNormalThreshold",
+      "MAX_MESH_CARDS",
+      "card_representation",
+      "volumetric_lightmap",
+      "pawn-body-patch.bin",
+      {
+        "key": "meshCards",
+        "in": [
+          "packages/sdk-browser/src/lighting/surfaceCache/cardsLoad.ts",
+          "packages/sdk-core/src/lighting/meshCardsFile.ts",
+          "docs/compiler/mesh-cards.md",
+          "docs/format/meshcardsbin.md"
+        ]
+      },
+      { "key": "cards", "in": ["docs/format/meshcardsbin.md"] },
+      { "key": "cardBytes", "in": ["docs/format/meshcardsbin.md"] },
+      { "key": "MESH_CARDS_FLAG_", "in": ["docs/format/meshcardsbin.md"] },
+      {
+        "key": "volumetricLightmap",
+        "in": [
+          "packages/sdk-browser/src/modules/bakedLight/fileLoad.ts",
+          "packages/sdk-core/src/contracts/compilerJob.ts",
+          "docs/compiler/volumetric-lightmap.md",
+          "docs/format/volumetric-lightmapbin.md"
+        ]
+      }
+    ]
+  },
   "folders": [
     [
       "packages/asset-compiler-rust/src/card_representation",
-      "packages/asset-compiler-rust/src/panel_representation"
+      "packages/asset-compiler-rust/src/imprint_representation"
     ],
     [
       "packages/asset-compiler-rust/src/volumetric_lightmap",
@@ -187,7 +241,7 @@
         ["unrealSlerp", "shortArcSlerp"],
         ["ueQInterpTo", "zUpQInterpTo"],
         ["fromUnreal", "fromZUp"],
-        ["ueRotator", "zUpRotator"],
+        ["ueRotator", "rotatorOfZUp"],
         ["unrealLag", "zUpLag"],
         ["toUnreal", "toZUp"],
         ["ueSlerp", "zUpSlerp"]
@@ -218,7 +272,7 @@
       "forms": [
         ["AVSM_INVALID_PIXEL_OFFSET", "ADAPTIVE_VOLUME_SHADOW_NO_OFFSET"],
         ["HAIR_AABB_PRECISION_SCALE", "HAIR_BOUNDS_QUANTUM_SCALE"],
-        ["SUB_ALLOCATION_RES_LEVEL", "SHARED_PAGE_PANEL_LEVEL"],
+        ["SUB_ALLOCATION_RES_LEVEL", "SHARED_PAGE_IMPRINT_LEVEL"],
         ["SUBSTRATE_TILE_SIZE", "CLOSURE_TILE_SIZE"],
         ["HAIR_MAX_VOXEL_SIZE", "HAIR_VOXEL_SIZE_MAX"],
         ["HAIR_MIN_VOXEL_SIZE", "HAIR_VOXEL_SIZE_MIN"],
@@ -229,8 +283,8 @@
         ["VOXEL_HAIR_MASK", "HAIR_VOXEL_MASK"],
         ["HAIR_TILE_SIZE", "HAIR_TILE_EDGE"],
         ["AVSM_NULL_PTR", "ADAPTIVE_VOLUME_SHADOW_NULL"],
-        ["MAX_RES_LEVEL", "MAX_PANEL_LEVEL"],
-        ["MIN_RES_LEVEL", "MIN_PANEL_LEVEL"]
+        ["MAX_RES_LEVEL", "MAX_IMPRINT_LEVEL"],
+        ["MIN_RES_LEVEL", "MIN_IMPRINT_LEVEL"]
       ]
     },
     {
@@ -374,28 +428,28 @@
     {
       "term": "mesh card",
       "forms": [
-        ["meshCard", "meshPanel"],
-        ["MeshCard", "MeshPanel"],
-        ["MESH_CARD", "MESH_PANEL"],
-        ["meshcards", "meshpanels"],
-        ["mesh card", "mesh panel"]
+        ["meshCard", "meshImprint"],
+        ["MeshCard", "MeshImprint"],
+        ["MESH_CARD", "MESH_IMPRINT"],
+        ["meshcards", "meshimprints"],
+        ["mesh card", "mesh imprint"]
       ]
     },
     {
       "term": "card atlas",
       "forms": [
-        ["cardAtlas", "panelAtlas"],
-        ["CardAtlas", "PanelAtlas"],
-        ["CARD_ATLAS", "PANEL_ATLAS"],
-        ["card atlas", "panel atlas"]
+        ["cardAtlas", "imprintAtlas"],
+        ["CardAtlas", "ImprintAtlas"],
+        ["CARD_ATLAS", "IMPRINT_ATLAS"],
+        ["card atlas", "imprint atlas"]
       ]
     },
     {
       "term": "card",
       "forms": [
-        ["card", "panel"],
-        ["Card", "Panel"],
-        ["CARD", "PANEL"]
+        ["card", "imprint"],
+        ["Card", "Imprint"],
+        ["CARD", "IMPRINT"]
       ]
     },
     {
@@ -491,15 +545,16 @@
     {
       "term": "distance field occlusion",
       "forms": [
-        ["distanceFieldOcclusion", "fieldOcclusion"],
-        ["DistanceFieldOcclusion", "FieldOcclusion"],
-        ["DISTANCE_FIELD_OCCLUSION", "FIELD_OCCLUSION"],
-        ["distance field occlusion", "field occlusion"]
+        ["distanceFieldOcclusion", "fieldSkyOcclusion"],
+        ["DistanceFieldOcclusion", "FieldSkyOcclusion"],
+        ["DISTANCE_FIELD_OCCLUSION", "FIELD_SKY_OCCLUSION"],
+        ["distance field occlusion", "field sky occlusion"]
       ]
     },
     {
       "term": "distance field shadow",
       "forms": [
+        ["distanceFieldShadows", "fieldShadowCascade"],
         ["distanceFieldShadow", "fieldShadow"],
         ["DistanceFieldShadow", "FieldShadow"],
         ["DISTANCE_FIELD_SHADOW", "FIELD_SHADOW"],
@@ -662,7 +717,7 @@
       "term": "sequencer",
       "forms": [
         ["sequencer", "sequencePlayer"],
-        ["Sequencer", "SequencePlayer"],
+        ["Sequencer", "SequenceEditor"],
         ["SEQUENCER", "SEQUENCE_PLAYER"],
         ["sequencer", "sequence player"]
       ]
@@ -749,7 +804,7 @@
     {
       "kind": "setting family",
       "from": "distanceFieldOcclusion",
-      "to": "fieldOcclusion"
+      "to": "fieldSkyOcclusion"
     },
     {
       "kind": "setting family",
@@ -834,7 +889,7 @@
     {
       "kind": "SDK export",
       "from": "MeshCardsSettingsWire",
-      "to": "MeshPanelsSettingsWire"
+      "to": "MeshImprintsSettingsWire"
     },
     {
       "kind": "SDK export",
