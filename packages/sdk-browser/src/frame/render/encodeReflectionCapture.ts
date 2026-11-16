@@ -76,6 +76,13 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
   })
 }
 
+/** The session's reflection captures given up with it: the lighting reads none, their cube array,
+ *  records and depth stand-in destroyed (`ReflectionCaptures.dispose`). */
+export function disposeReflectionCaptures(rt: WebgpuPagesRuntime) {
+  heldReflectionCaptures.get(rt)?.dispose()
+  heldReflectionCaptures.delete(rt)
+}
+
 /** The page asked the reflection captures again (`recaptureReflectionCaptures`): the main view
  *  alone draws once, its hold broken, whose image's look reads the ask and starts them; their
  *  landing draws the views with the new cubes (`captured`). No scene or resource revision moves,
