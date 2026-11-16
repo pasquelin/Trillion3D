@@ -49,8 +49,8 @@ import {
   objectShadowFrameOf,
   releaseObjectShadows,
   type ProjectedLight,
-} from '../../perObject/objectShadowFrame.ts'
-import { objectShadowsOn } from '../../perObject/objectShadowFeed.ts'
+} from '../../../../modules/shadows/perObject/objectShadowFrame.ts'
+import { objectShadowsOn } from '../../../../modules/shadows/perObject/objectShadowFeed.ts'
 import { objectShadowContributor } from './vsmObjectShadow.ts'
 import {
   contributorsHoldKey,

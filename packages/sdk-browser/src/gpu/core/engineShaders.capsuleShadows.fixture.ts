@@ -32,7 +32,7 @@ import {
 import {
   objectShadowLocalShader,
   objectShadowSunShader,
-} from '../../lighting/shadows/perObject/objectShadowProjectWgsl.ts'
+} from '../../modules/shadows/perObject/objectShadowProjectWgsl.ts'
 import { selfShadowMergeProgram } from '../../modules/shadows/firstPerson/selfShadowWgsl.ts'
 import { rayTracedAoProgram } from '../../modules/ambientOcclusion/kit.fixture.ts'
 import {
