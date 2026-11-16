@@ -18,6 +18,10 @@ export const shadowsOnePass = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
 export const shadowsBatched = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   shadowsOnePass(rt) && readShadowSetting(rt, 'clusteredDeferredShading')
 
+/** Whether the nodes that switch the volumetric translucent shadow on cast it: the project switch, with the classic maps alone. */
+export const volumetricShadowsOn = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  !readShadowSetting(rt, 'shadowVirtualEnable') && readShadowSetting(rt, 'translucentObjectShadows')
+
 /** Whether the project traces the translucent surfaces' shadow (`shadowTranslucentQuality` above 0). */
 export const tracesTranslucent = (rt: WebgpuPagesRuntime) => rt.setup.translucentShadow.quality > 0
 

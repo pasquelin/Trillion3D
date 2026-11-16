@@ -22,6 +22,7 @@ import {
   type ObjectShadowTableInput,
 } from './objectShadowSubjects.ts'
 import { OBJECT_SHADOW_DEFAULTS, type ObjectShadowSettings } from './translucentShadowRules.ts'
+import { volumetricShadowsOn } from '../../../lighting/shadows/vsm/frame/vsmGates.ts'
 
 /**
  * THE FEED OF THE TRANSLUCENT OBJECT SHADOWS: what the scene tells the subjects' table (`objectShadowSubjects`) each image. The objects are
@@ -102,10 +103,6 @@ const held = new WeakMap<object, Held>()
 
 /** The frame the gate was read at, by context: it is read once an image. */
 const read = new WeakMap<object, { frame: number; on: boolean }>()
-
-/** Whether the nodes that switch the volumetric translucent shadow on cast it: the project switch, with the classic maps alone. */
-export const volumetricShadowsOn = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  !readShadowSetting(rt, 'shadowVirtualEnable') && readShadowSetting(rt, 'translucentObjectShadows')
 
 /** Whether the translucent object shadows are made: the volumetric ones' switch, or a blended surface that asks its shadow casting. The one
  *  gate of the whole feature, read once an image. */
