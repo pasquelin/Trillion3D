@@ -317,8 +317,11 @@ export function createFogVolumeResources(
     texturesOf: textures.texturesOf,
     tracedOf: textures.tracedOf,
     release,
+    /** Destroys all of it at once: given back whole after the image that may name it
+     *  (`retireDisposable`), none of it retired a second time. */
     dispose() {
-      release()
+      textures.held.destroy()
+      textures.tracedHeld.destroy()
       frame.buffer.destroy()
       standIn?.texture.destroy()
       tracedStandIn?.texture.destroy()

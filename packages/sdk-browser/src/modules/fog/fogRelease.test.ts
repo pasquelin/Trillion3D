@@ -181,3 +181,22 @@ test("with no device, the local volumes' lists go at once, the one release the f
   )
   assert.equal(disposeLocalFog(gpu), false, 'nothing left')
 })
+
+test("the volume's passes retired whole are destroyed whole once the image that named them settled, the next one open: no texture retired a second time", () => {
+  installGpuGlobals()
+  const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 1 << 30 })
+  const before = ledger.bytes
+  const resources = createFogVolumeResources(device, () => {})
+  const grid = { x: 4, y: 4, z: 4, pixelSize: 8 }
+  assert.ok(resources.texturesOf(grid), 'its grid made')
+  assert.ok(resources.tracedOf(grid, 1), 'its traced shadows made')
+  const image = openEncoder(device, () => device.createCommandEncoder())
+  retireDisposable(device, resources)
+  // The next image is encoded while the one that named the volume settles.
+  const next = openEncoder(device, () => device.createCommandEncoder())
+  destroyRetired(device, image)
+  assert.equal(ledger.bytes, before, 'every byte destroyed, none held behind the next image')
+  destroyRetired(device, next)
+  destroyAllRetired(device)
+})

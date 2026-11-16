@@ -1,4 +1,3 @@
-import { retire } from '../../gpu/core/frameRetire.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import { allocatedTextures, createHeldTextures, listedBytes } from '../../gpu/core/heldTextures.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
@@ -158,12 +157,14 @@ export function createTranslucencyResources(device: GPUDevice, failed: (error: u
         () => textureRequest(device, dim, temporal, blur, marking),
       )
     },
+    /** Destroys all of it at once: given back whole after the image that may name it
+     *  (`retireDisposable`, `disposeTranslucencyVolume`), none of it retired a second time. */
     dispose() {
-      held.release()
+      held.destroy()
       markStandIn.destroy()
       listStandIn.destroy()
       frame.buffer.destroy()
-      ranks.dispose()
+      ranks.destroy()
     },
   }
 }
@@ -183,8 +184,10 @@ function createRanks(device: GPUDevice) {
         'Trillion3D translucency volume lights',
       ))
     },
-    dispose() {
-      if (ranks) retire(device, ranks)
+    /** Destroys the buffer at once: its holder is given back after the image (`dispose`). */
+    destroy() {
+      ranks?.destroy()
+      ranks = undefined
     },
   }
 }
