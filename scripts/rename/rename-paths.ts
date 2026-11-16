@@ -3,8 +3,8 @@
 // link, a path from the repository's root, a partial path into a moved folder — written to where
 // its target goes, from where its own file goes.
 import { posix } from 'node:path'
-import { escape, renameText, type Form, type Matcher, type Span } from './rename-text.ts'
-import type { Regions } from './rename-regions.ts'
+import { escape, renameText, type Form, type Matcher } from './rename-text.ts'
+import type { Regions, Span } from '../check/cited-symbols.ts'
 
 /** Where a path goes; the same path once renamed goes nowhere else. */
 export type PathRenamer = (path: string) => string

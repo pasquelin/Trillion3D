@@ -24,8 +24,9 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
-import { compileMatcher, renameText, type Form, type Group, type Matcher, type Span } from './rename-text.ts'
-import { addDeclared, deleteCitations, regionsOf, type Known } from './rename-regions.ts'
+import { compileMatcher, renameText, type Form, type Group, type Matcher } from './rename-text.ts'
+import { deleteCitations } from './rename-regions.ts'
+import { knownNames, regionsOf, type Known, type Span } from '../check/cited-symbols.ts'
 import { excludedNames, keeper, type Keeper } from './rename-kept.ts'
 import {
   anchorRenamer,
@@ -162,31 +163,15 @@ function unmatchedEntries(
   return unmatched
 }
 
-/** The content files' texts, and the tree's own names: what its code declares, and the names of
- *  its files, its submodules' included (a backticked `SpringPart.h` of the physics library is no
- *  citation). */
+/** The content files' texts, and the tree's own names (`knownNames`). */
 function readTexts(root: string, files: readonly string[], wanted: (file: string) => boolean) {
   const texts = new Map<string, string>()
-  const declared = new Set<string>()
   for (const file of files) {
     if (!wanted(file)) continue
     const text = readFileSync(join(root, file), 'utf8')
-    if (text.includes('\0')) continue
-    texts.set(file, text)
-    if (!file.endsWith('.md') && !file.endsWith('.json')) addDeclared(text, declared)
+    if (!text.includes('\0')) texts.set(file, text)
   }
-  let nested: string[] = []
-  try {
-    nested = git(root, 'ls-files', '-z', '--recurse-submodules').split('\0')
-  } catch {
-    // A git without submodule listing: the tree's own names suffice.
-  }
-  const own = new Set(files)
-  for (const file of nested)
-    if (!own.has(file) && /\.(?:h|hpp)$/.test(file) && existsSync(join(root, file)))
-      addDeclared(readFileSync(join(root, file), 'utf8'), declared)
-  const basenames = new Set([...files, ...nested].map((file) => posix.basename(file)))
-  return { texts, known: { basenames, declared } satisfies Known }
+  return { texts, known: knownNames(root, files, texts) }
 }
 
 /** What the run would do in the tree at `root`, nothing changed yet. */

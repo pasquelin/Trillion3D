@@ -4,14 +4,13 @@
 // (`spawn` keeps its `pawn`), a plural `s` carried. A camel, Pascal or SCREAMING form fits the identifier it stands in; a prose form is
 // matched in every case and across `-`, `_`, spaces or a line's break.
 
+import type { Span } from '../check/cited-symbols.ts'
+
 /** A rename: the old spelling and the new one. */
 export type Form = readonly [from: string, to: string]
 
 /** One term's forms; `only`: the path prefixes it applies to. */
 export type Group = { term: string; forms: readonly Form[]; only?: readonly string[] }
-
-/** A half-open range of a text. */
-export type Span = readonly [start: number, end: number]
 
 /** Where a text stands: its file, and the separator a path segment's words take (`-`, `_`). */
 export type Place = { file: string; style?: '-' | '_' }

@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { applyPlan, planRename } from './rename-own-names.ts'
 import { loadMap, type RenameMap } from './rename-map.ts'
-import { regionsOf, withoutCitations } from './rename-regions.ts'
+import { withoutCitations } from './rename-regions.ts'
+import { regionsOf } from '../check/cited-symbols.ts'
 import { compileMatcher, renameText } from './rename-text.ts'
 
 const MAP = loadMap(join(import.meta.dirname, 'own-names-map.json'))
