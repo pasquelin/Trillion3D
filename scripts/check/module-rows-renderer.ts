@@ -286,15 +286,19 @@ export const RENDERER_MODULES = [
   },
   // The sky — the sky light's capture, the clouds, their shadow maps, the backdrop —, behind the
   // renderer's pass slots too: its code the `sky` family. Its doors the renderer's (`engine.ts`:
-  // its row, the word kept for its code and the reading of it), the world's word on its images
-  // (`world/`) and the code doors the path tracer, the reflection captures, the planar reflections
-  // and the instruments compose (`*Code.ts`). Its crossings are counted, not failed on: the read
-  // side every lit pass binds (`skyLight/read.ts` and its kin, `clouds/translucentRead.ts`) and the
-  // descriptor's parts and quality settings (`sdk-core/src/modules/sky/`) are read in place by
-  // the lighting and the core.
+  // its row, the word kept for its code and the reading of it), the read side's every lit pass,
+  // ray, cache and blend binds whatever the module says (`read/engine.ts`: the sky light's read,
+  // layout, cube texts and stand-in, the clouds' read for the blends, whether its parts are
+  // shown), the core's (the
+  // descriptor's parts, the quality settings and the light fields), the world's word on its images
+  // (`world/`), and the parts' the other families' code composes and no frame of the renderer reads:
+  // the clouds' material and maps' debug text, which the path tracer and the instruments compose
+  // (`clouds/engine.ts`), and the sky light's capture, which the reflection captures and the planar
+  // reflections compose (`skyLight/engine.ts`). Tests read the rest through the kits
+  // (`kit.fixture.ts`, `clouds/kit.fixture.ts`).
   {
     name: 'sky',
     folders: ['packages/sdk-browser/src/modules/sky/', 'packages/sdk-core/src/modules/sky/'],
-    held: false,
+    held: true,
   },
 ] as const satisfies readonly BorderedModule[]
