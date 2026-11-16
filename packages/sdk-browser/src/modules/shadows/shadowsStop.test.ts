@@ -38,7 +38,10 @@ test('the stop gives back every buffer and texture the shadows made; the start m
   assert.ok(drawing.contact > 0, "the contact shadows' march and its ranks")
   assert.ok(drawing.capsule > 0, "the capsule shadows' layers")
   assert.ok(rt.lights.vsm && shadowsLanded(rt.lights))
+  // A pool the device refused once (`vsmGrant.ts`): the next start asks it again.
+  rt.lights.vsmRefusal = { wanted: 1 } as never
   world.modules.page.set('shadows', false)
+  assert.equal(rt.lights.vsmRefusal, undefined, 'the refusal forgotten')
   assert.deepEqual(world.released, [true], 'the stop found the shadows held')
   assert.deepEqual(shadowsHeld(session), NOTHING)
   assert.equal(rt.lights.vsm, undefined)
