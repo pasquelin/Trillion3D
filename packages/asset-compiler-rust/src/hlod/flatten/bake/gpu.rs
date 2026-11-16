@@ -93,7 +93,6 @@ fn program(graphs: Option<&str>) -> String {
         include_str!("gpu/tile.wgsl"),
         include_str!("gpu/walk.wgsl"),
         include_str!("gpu/shade.wgsl"),
-        include_str!("gpu/layers.wgsl"),
         include_str!("gpu/frame.wgsl"),
         include_str!("gpu/texture.wgsl"),
     ]

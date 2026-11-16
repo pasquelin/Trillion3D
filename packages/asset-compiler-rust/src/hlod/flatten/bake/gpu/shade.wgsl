@@ -129,30 +129,82 @@ fn drawn(t: u32, at: vec2f, ray: vec3f) -> bool {
 }
 
 // What a surface shows at a point: its linear base colour, shading normal, roughness and metallic,
-// the share of what lies behind it its own layer covers (`covers`) and the share its specular lobe
-// covers (`lobe`, `opacity`), its linear emission, its specular, its base colour's alpha (factor,
-// texture and vertex colour) and, drawn by a graph, its occlusion (one for any other surface, whose
-// occlusion map a tile reads apart, `occlusion_of`), and the tint it lays on the light it lets
-// through (`passes`).
+// the share of what lies behind it its own layer covers (`covers`), its linear emission, its
+// specular, its base colour's alpha (factor, texture and vertex colour) and, drawn by a graph, its
+// occlusion (one for any other surface, whose occlusion map a tile reads apart, `occlusion_of`).
 struct Shade {
     colour: vec3f,
     normal: vec3f,
     rough_metal: vec2f,
     covers: f32,
-    lobe: f32,
     emission: vec3f,
     specular: f32,
     alpha: f32,
     occlusion: f32,
-    passes: vec3f,
 }
 
 // An opaque surface's shade of base colour `colour`, shading normal `normal`, roughness and
-// metallic `rough_metal`, emission `emission` and specular `specular`: its layer and its lobe
-// cover all of the pixel, it tints nothing, its alpha and its occlusion are one.
+// metallic `rough_metal`, emission `emission` and specular `specular`: its layer covers all of the
+// pixel, its alpha and its occlusion are one.
 fn opaque_shade(colour: vec3f, normal: vec3f, rough_metal: vec2f, emission: vec3f,
     specular: f32) -> Shade {
-    return Shade(colour, normal, rough_metal, 1.0, 1.0, emission, specular, 1.0, 1.0, vec3f(1.0));
+    return Shade(colour, normal, rough_metal, 1.0, emission, specular, 1.0, 1.0);
+}
+
+// The share of a texel surface `s` covers with its own layer, the rest showing what lies behind
+// it, `alpha` the base colour's alpha there (factor, texture and vertex colour) and `metal` its
+// metallic there (`../seen.rs`): all of it for a surface neither blended nor transmitting; else its
+// opacity where it draws blended, times, where it transmits, the larger of the share it does not
+// transmit and its metallic.
+fn covers(s: u32, alpha: f32, metal: f32) -> f32 {
+    let misc = bitcast<vec4f>(materials[s + 1u]);
+    let cut = bitcast<vec4f>(materials[s + 2u]);
+    var opacity = 1.0;
+    if cut.w != 0.0 {
+        opacity = clamp(alpha, 0.0, 1.0);
+    }
+    if misc.w <= 0.0 {
+        return opacity;
+    }
+    let lit = max(1.0 - misc.w, metal);
+    return opacity * clamp(lit, 0.0, 1.0);
+}
+
+// What a translucent texel or pixel shows, composed over the layers it meets front to back
+// (`../seen.rs`): each channel but the normal summed at the share each layer covers of what the
+// layers before it left, and the share no layer has covered yet (`left`). The capture's views
+// (`capture.wgsl`'s `view_pixel`) and the merge's tiles (`tile.wgsl`'s `seen_behind`) compose by
+// it alike.
+struct Seen {
+    colour: vec3f,
+    rough_metal: vec2f,
+    emission: vec3f,
+    specular: f32,
+    left: f32,
+}
+
+// No layer met yet: nothing summed, all of the texel left.
+fn nothing_seen() -> Seen {
+    return Seen(vec3f(0.0), vec2f(0.0), vec3f(0.0), 0.0, 1.0);
+}
+
+// `seen` with the channels of `s` added at `share` of the texel, taken from what was left.
+fn seen_with(seen: Seen, s: Shade, share: f32) -> Seen {
+    return Seen(seen.colour + s.colour * share, seen.rough_metal + s.rough_metal * share,
+        seen.emission + s.emission * share, seen.specular + s.specular * share,
+        seen.left - share);
+}
+
+// `seen` with the layer of `s` met behind the layers summed in it, at the share of what they left
+// that it covers (`covers`).
+fn laid_behind(seen: Seen, s: Shade) -> Seen {
+    return seen_with(seen, s, seen.left * s.covers);
+}
+
+// `seen` closed by `last`, the last layer met, standing for what no layer covered where nothing
+// opaque lies behind: a pane against the sky keeps its own colour.
+fn stood_for(seen: Seen, last: Shade) -> Seen {
+    return seen_with(seen, last, seen.left);
 }
 
 // Whether source triangle `t`'s surface draws both faces (the surface's maps record's fourth word).
@@ -174,9 +226,8 @@ fn vertex_normal(t: u32, at: vec2f) -> vec3f {
 
 // What `t` shows at `at`, its footprint's barycentric steps `steps`: linear base colour tinted by
 // the vertex colour, the vertex normal bent by the normal map over the triangle's cotangent frame,
-// roughness and metallic, the shares of what lies behind it its layer and its lobe cover, its
-// emission — its factor times its map's colour — and its specular — its input times its map's
-// alpha.
+// roughness and metallic, the share of what lies behind it it covers, its emission — its factor
+// times its map's colour — and its specular — its input times its map's alpha.
 fn shade(t: u32, at: vec2f, steps: Footprint) -> Shade {
     let s = surface_of(t);
     if is_graph(s) {
@@ -227,7 +278,8 @@ fn shade(t: u32, at: vec2f, steps: Footprint) -> Shade {
         let r = read_uv(t, at, s, 4u, steps);
         specular = specular * filtered(more.y, wraps(s, 4u), r.uv, r.across).w;
     }
-    return surface_shade(s, colour, normal, rough_metal, emission, specular, base.w, 1.0);
+    let cover = covers(s, base.w, rough_metal.y);
+    return Shade(colour, normal, rough_metal, cover, emission, specular, base.w, 1.0);
 }
 
 // Whether `x` is a NaN, tested on its bits, which no compiler folds away.
