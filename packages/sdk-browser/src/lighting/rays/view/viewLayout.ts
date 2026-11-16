@@ -73,7 +73,7 @@ import { skyLightReadWgsl } from '../../../modules/sky/skyLight/read.ts'
  *    the one the rays are shortest at (`y`), the width of the noise added to a roughness (`z`), the scale of the sphere a probe is read through (`w`);
  *    `cacheTrace`: the metres a ray goes at the first roughness (`x`) and at the second (`y`), and whether the probes are drawn stochastically (`z`);
  *  - `translucent`, what the forward programs reflect of the scene (`translucentWgsl.ts`): the quality of the march of the last lit image (`x`, 0: none) and whether they
- *    read the radiance cache (`y`, one or zero), the hit lighting's switches (`z`) and its mode (`w`, `hitLighting/constants.ts`);
+ *    read the radiance cache (`y`, one or zero), the hit lighting's switches (`z`) and its mode (`w`, `../hit/constants.ts`);
  *  - `jitter`, the device offset the temporal anti-aliasing shifts `viewProj` by (`xy`) and the one it shifted
  *    `radianceViewProj` by (`zw`): what the surfaces' vectors, drawn without it, are compared after;
  *  - `radianceInverse`, the inverse of `radianceViewProj` (zero where it has none): its third column the last image's eye as a

@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { REFLECTION_SIDE } from './constants.ts'
-import { LIT_BOUNCE_VECS } from './hitLighting/constants.ts'
+import { LIT_BOUNCE_VECS } from '../rays/hit/constants.ts'
 import { createList, resetList } from '../../gpu/dispatch/list.ts'
 import { listBytes } from '../../gpu/dispatch/listBytes.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'

@@ -25,10 +25,10 @@ import {
 import { CACHE_LIT_FRONT, CACHE_LIT_MARK, CACHE_LIT_TWO_SIDED } from './cache/cacheLitMark.ts'
 import { RADIANCE_CACHE_PARAMS } from './cache/cacheLayout.ts'
 import { cacheTracedProgramOf } from './cache/cacheTraceWgsl.ts'
-import { singleBounceLightWord } from '../reflections/hitLighting/listPasses.ts'
+import { singleBounceLightWord } from '../rays/hit/listPasses.ts'
 import { RETRY_MS } from '../../gpu/core/backoff.ts'
 import { retryAt } from '../../gpu/core/refusal.ts'
-import { HIT_LIGHT_MODE } from '../reflections/hitLighting/constants.ts'
+import { HIT_LIGHT_MODE } from '../rays/hit/constants.ts'
 
 const MARKING = cacheTracedProgramOf(WORD_LIGHT_FORMAT, undefined, true)
 const PLAIN = cacheTracedProgramOf(WORD_LIGHT_FORMAT)

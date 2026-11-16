@@ -1,7 +1,7 @@
 // The radiance cache's hit lighting: the passes over a list, in order, with the host's view group.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { encodeLitList, type LitListRun } from '../reflections/hitLighting/listPasses.ts'
+import { encodeLitList, type LitListRun } from '../rays/hit/listPasses.ts'
 
 test('the passes over a list run in order, the list emptied first where the kernels empty it, the scene trace’s group set where the host says', () => {
   const calls: string[] = []

@@ -23,7 +23,7 @@ import {
   hardwareMaskedTraceLayout,
 } from '../trace/traceBindings.ts'
 import { SORT_BINDINGS, SORT_TRACES_WGSL } from '../translucency/sortWgsl.ts'
-import type { LitListKernels, LitListResources } from './listPasses.ts'
+import type { LitListKernels, LitListResources } from '../../rays/hit/listPasses.ts'
 import { LIT_COMPACT_BINDINGS as C, LIT_MATERIAL_FORMAT, litCompactProgram } from './litWgsl.ts'
 
 const SORT_ENTRIES = ['sortTracesByMaterial'] as const

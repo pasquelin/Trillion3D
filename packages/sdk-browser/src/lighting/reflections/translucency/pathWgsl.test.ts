@@ -1,7 +1,8 @@
 // The traced translucency's path (`pathWgsl.ts`): its events, its bending, its ends.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { TRACED_PATH_WGSL, TRACED_PATH_OFFSET } from './pathWgsl.ts'
+import { TRACED_PATH_OFFSET } from '../../rays/hit/constants.ts'
+import { TRACED_PATH_WGSL } from './pathWgsl.ts'
 
 const { text } = TRACED_PATH_WGSL
 

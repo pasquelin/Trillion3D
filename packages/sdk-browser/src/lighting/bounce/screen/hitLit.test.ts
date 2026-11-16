@@ -2,8 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { hit } from '../hitLighting.fixture.ts'
-import { singleBounceLightWord } from '../../reflections/hitLighting/listPasses.ts'
-import { HIT_LIGHT_MODE } from '../../reflections/hitLighting/constants.ts'
+import { singleBounceLightWord } from '../../rays/hit/listPasses.ts'
+import { HIT_LIGHT_MODE } from '../../rays/hit/constants.ts'
 import { reservedNames } from '../../../gpu/core/wgslNames.fixture.ts'
 import {
   probeLitCompactProgram,
@@ -11,7 +11,7 @@ import {
   probeLitFinishProgram,
 } from './hitLitWgsl.ts'
 import { probeHitLitOf, releaseProbeHitLit } from './hitLitStage.ts'
-import type { LitListResources } from '../../reflections/hitLighting/listPasses.ts'
+import type { LitListResources } from '../../rays/hit/listPasses.ts'
 import type { CacheHitLighting } from '../cache/cacheHitLit.ts'
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'

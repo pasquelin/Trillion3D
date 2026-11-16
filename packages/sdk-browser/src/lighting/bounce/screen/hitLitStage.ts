@@ -9,7 +9,7 @@ import {
   type LitListGroups,
   type LitListResources,
   type LitListRun,
-} from '../../reflections/hitLighting/listPasses.ts'
+} from '../../rays/hit/listPasses.ts'
 import { lightProfileBindEntries } from '../../lightProfile/profileBindings.ts'
 import type { CacheHitLighting } from '../cache/cacheHitLit.ts'
 import { rayFogBindEntries } from '../../rays/view/rayFog.ts'

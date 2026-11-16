@@ -32,7 +32,7 @@ import {
   reflectionFrontWgsl,
   reflectionLightViewWgsl,
 } from '../../rays/view/viewLayout.ts'
-import { TRACED_MATERIAL_WORD_WGSL } from './materialWord.ts'
+import { TRACED_MATERIAL_WORD_WGSL } from '../../rays/sceneTrace/materialWord.ts'
 import { TRACED_MATERIAL_WGSL } from '../../rays/sceneTrace/materialWords.ts'
 import { REFLECTION_REACH_WGSL } from '../reach.ts'
 import { TRACED_PATH_WGSL } from './pathWgsl.ts'

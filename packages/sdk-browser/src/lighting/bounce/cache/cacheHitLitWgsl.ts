@@ -17,18 +17,10 @@ import { SKY_READ_WGSL } from '../../atmosphere/skyReadWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
 import { lightFunctionLayoutEntry } from '../../lightFunction/bindings.ts'
 import { lightProfileLayoutEntries } from '../../lightProfile/profileBindings.ts'
-import { hitLightModeWgsl, LIT_SINGLE_VECS } from '../../reflections/hitLighting/constants.ts'
-import {
-  litDirectHostWgsl,
-  litListWgsl,
-  litPathHostOf,
-} from '../../reflections/hitLighting/hostWgsl.ts'
+import { hitLightModeWgsl, LIT_SINGLE_VECS } from '../../rays/hit/constants.ts'
+import { litDirectHostWgsl, litListWgsl, litPathHostOf } from '../../rays/hit/hostWgsl.ts'
 import { LIT_THREADS } from '../../reflections/hitLighting/litWgsl.ts'
-import {
-  LIT_RESOLVE_WGSL,
-  litPathWgsl,
-  litScaleWgsl,
-} from '../../reflections/hitLighting/pathWgsl.ts'
+import { LIT_RESOLVE_WGSL, litPathWgsl, litScaleWgsl } from '../../rays/hit/pathWgsl.ts'
 import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneMaskWgsl } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from '../../rays/sceneTrace/sceneTraceWgsl.ts'
@@ -208,7 +200,7 @@ ${tileKernel(
 }
 
 /**
- * THE FIRST PASS (`cacheLitDirect`, a thread a hit of the sorted list): the ray of the hit's texel is cast again from just short of the hit (`litPath`, `reflections/hitLighting/pathWgsl.ts`), from its probe's centre, with no face culled and the translucent primitives passed
+ * THE FIRST PASS (`cacheLitDirect`, a thread a hit of the sorted list): the ray of the hit's texel is cast again from just short of the hit (`litPath`, `rays/hit/pathWgsl.ts`), from its probe's centre, with no face culled and the translucent primitives passed
  * as the trace cast it; the hit's material, the lights and their shadow rays make its light, a hit on the back of a surface that is not two-sided ending the path with none. The cache's rays have one bounce and no refraction, no reflection captures, and a shadow ray
  * toward the sun runs as far as the probes' reach.
  */

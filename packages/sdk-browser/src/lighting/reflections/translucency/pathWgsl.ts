@@ -2,9 +2,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { frameAround } from '../../../../../math/src/wgsl/basis.ts'
 import { luminance } from '../../../../../math/src/wgsl/color.ts'
 import { visibleGgxHalf } from '../../../../../math/src/wgsl/sampling.ts'
-
-/** How far a path starts past the surface it left, in metres (0.05 cm). */
-export const TRACED_PATH_OFFSET = 0.0005
+import { TRACED_PATH_OFFSET } from '../../rays/hit/constants.ts'
 
 /** The blend modes of a hit's material as the path reads them. */
 const TRACED_BLEND = { opaque: 0, translucent: 1 } as const

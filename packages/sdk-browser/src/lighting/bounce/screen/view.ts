@@ -2,7 +2,7 @@ import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/scr
 import { ledgerAdmitted, type HeldAllocation } from '../../../gpu/core/deviceLedger.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { gpuAllocator } from '../../../gpu/core/resourceAllocator.ts'
-import type { LitListResources } from '../../reflections/hitLighting/listPasses.ts'
+import type { LitListResources } from '../../rays/hit/listPasses.ts'
 import { createScreenProbeGroups } from './groups.ts'
 import type { PassRanks } from './groupParts.ts'
 import type { ScreenProbeKernels } from './kernels.ts'

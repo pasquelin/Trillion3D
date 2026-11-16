@@ -1,5 +1,5 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { MASK_WORD } from '../../rays/sceneTrace/sceneTraceWgsl.ts'
+import { MASK_WORD } from './sceneTraceWgsl.ts'
 
 /**
  * `stMaterialWordOf`: where in the scene trace's table begin the material words of a hit met through the placement `placement` in the record `record` — the one resolver of every per-hit material read

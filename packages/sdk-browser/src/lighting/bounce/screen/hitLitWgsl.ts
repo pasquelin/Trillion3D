@@ -13,17 +13,9 @@ import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
 import { lightFunctionLayoutEntry } from '../../lightFunction/bindings.ts'
 import { lightProfileLayoutEntries } from '../../lightProfile/profileBindings.ts'
-import { hitLightModeWgsl, LIT_SINGLE_VECS } from '../../reflections/hitLighting/constants.ts'
-import {
-  LIT_RESOLVE_WGSL,
-  litPathWgsl,
-  litScaleWgsl,
-} from '../../reflections/hitLighting/pathWgsl.ts'
-import {
-  litDirectHostWgsl,
-  litListWgsl,
-  litPathHostOf,
-} from '../../reflections/hitLighting/hostWgsl.ts'
+import { hitLightModeWgsl, LIT_SINGLE_VECS } from '../../rays/hit/constants.ts'
+import { LIT_RESOLVE_WGSL, litPathWgsl, litScaleWgsl } from '../../rays/hit/pathWgsl.ts'
+import { litDirectHostWgsl, litListWgsl, litPathHostOf } from '../../rays/hit/hostWgsl.ts'
 import { LIT_THREADS } from '../../reflections/hitLighting/litWgsl.ts'
 import { rayFogLayoutEntries } from '../../rays/view/rayFog.ts'
 import {
@@ -190,7 +182,7 @@ fn spLitCompact(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups)
 }
 
 /**
- * THE FIRST PASS (`spLitDirect`, a thread a hit of the sorted list): the ray of the hit's texel is cast again from just short of the hit (`litPath`, `reflections/hitLighting/pathWgsl.ts`), from where the stage that marked it started it
+ * THE FIRST PASS (`spLitDirect`, a thread a hit of the sorted list): the ray of the hit's texel is cast again from just short of the hit (`litPath`, `rays/hit/pathWgsl.ts`), from where the stage that marked it started it
  * (`spTracedStart`) and as it avoided the geometry it started on (the culling and the skipping of the near hits, `surfaceCacheHardwareRayTracingAvoidSelfIntersections`); the hit's material, the lights and their shadow rays make its light,
  * a hit on the back of a surface that is not two-sided ending the path with none. The probes' rays have one bounce and no refraction, no reflection captures, and a shadow ray toward the sun runs as far as the
  * furthest a probe's ray looks (`screenProbeMaxTraceDistance`).
