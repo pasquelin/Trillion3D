@@ -2,7 +2,8 @@
 // the atlas encoded, the image's time stamped once drawn (`clockedView`), the next
 // hold asking (`lightFunctionsWaiting`): a slot whose graph reads the world's time draws the view
 // again while that time moves, neither while its world is paused nor while a reference stands it;
-// a paused world's slot is not drawn again.
+// a paused world's slot is not drawn again. Its redraws for the time are no new content
+// (`drawnAnew`): what caches the slot's light settles again for a slot drawn anew alone.
 import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -58,6 +59,7 @@ test('a slot whose graph reads the world’s time draws the view again while it 
   const changes = atlas.changes
   image()
   assert.ok(atlas.changes > changes, 'the slot is drawn')
+  assert.equal(atlas.drawnAnew, 1, 'drawn anew: new content')
   assert.deepEqual(
     [atlas.waiting, atlas.animated],
     [false, WORLD_TIME],
@@ -69,11 +71,13 @@ test('a slot whose graph reads the world’s time draws the view again while it 
   let drawn = atlas.changes
   image()
   assert.ok(atlas.changes > drawn, 'its slot drawn again at the time that moved')
+  assert.equal(atlas.drawnAnew, 1, 'a redraw for the time is no new content: no update owed')
   assert.equal(asked(), false, 'the world is paused: nothing asks')
   drawn = atlas.changes
   image()
   assert.equal(atlas.changes, drawn, 'paused: its slot is not drawn again')
   image(still)
+  assert.equal(atlas.drawnAnew, 2, 'another material in the slot: new content')
   view.step()
   assert.deepEqual(
     [atlas.waiting, atlas.animated, asked()],

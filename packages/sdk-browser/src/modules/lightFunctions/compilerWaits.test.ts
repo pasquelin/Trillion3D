@@ -3,7 +3,7 @@
 // (`lightFunctionsWaiting`): a view at rest is not drawn again at each image while the compiler is on
 // its way, nor through a refused round's pause, however long it keeps failing. It is drawn again once
 // at the pause's end and once at the arrival (`askGraphCompiler`: the frame's runtime asked it), and
-// its slot is drawn then. No fixture holds the compiler here: the family is the test's own
+// its slot is drawn then, as new content (`drawnAnew`), which the surface cache settles again for. No fixture holds the compiler here: the family is the test's own
 // (`servedFamily`), every load of its first round refused; the pause's timer is the test's to move.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -91,6 +91,7 @@ test('a lamp whose graph waits for a refused compiler leaves no image waiting: d
     for (let at = 0; at < 3; at++) image()
     assert.equal(lightFunctionsWaiting(rt), false, 'still at rest within the pause')
     assert.equal(atlas.changes, changes, 'nothing of its slot drawn')
+    assert.equal(atlas.drawnAnew, 0, 'no content drawn')
     assert.deepEqual(causes, [], 'not drawn again within the pause')
     const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
     try {
@@ -105,6 +106,14 @@ test('a lamp whose graph waits for a refused compiler leaves no image waiting: d
     assert.deepEqual(causes, [CAUSE.programLanded, CAUSE.programLanded], 'and once it arrived')
     atlasImage()
     assert.ok(atlas.changes > changes, 'its slot drawn once it arrived')
+    // Its program compiles on the tests' device, the timers real again: the images until it is drawn.
+    t.mock.timers.reset()
+    for (let wait = 0; wait < 10 && !atlas.drawnAnew; wait++) {
+      await new Promise((landed) => setTimeout(landed, 20))
+      atlasImage()
+    }
+    atlasImage()
+    assert.equal(atlas.drawnAnew, 1, 'drawn as new content, once')
   } finally {
     before()
     served.restore()

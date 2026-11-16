@@ -43,7 +43,7 @@ import { maxOf } from '../../../../../math/src/sequence/lists.ts'
  * lacks is left out of the image (`pending`): it is lit as one with no light function until it is ready, and the frame is not
  * held meanwhile (`markStandalonePending`). A map not yet read at the detail its slot of the atlas would show keeps its light in,
  * read at the detail there is. A light joining or leaving those marked (`moved`) settles the cache's light again
- * (`standaloneUploaded`).
+ * (`lightFunctionsUploaded`).
  */
 
 /** What the pass keeps from one image to the next: the bits that mark the lights, and the buffer of the blocks. */

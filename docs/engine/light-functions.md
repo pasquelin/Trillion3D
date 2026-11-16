@@ -44,7 +44,9 @@ Used by:
 - Translucent layers where `lightFunctionTranslucent` is set; translucency volume injection where
   `lightFunctionDeferred` is.
 - Surface cache light term (`declaredIrradiance`, `irradianceTerm`): a light the function dims to
-  nothing casts none.
+  nothing casts none. The cache's light settles again when a slot it reads is drawn with new content
+  (`LightFunctionAtlas.drawnAnew`, `lightFunctionContent`: drawn at last, another material, one
+  written, another format or maps' slots — never a clock's nor a detail's redraw).
 - Where `lightFunctionBounce` is set: radiance cache trace (eye: cascades' uniform `BounceGrid.eye`)
   and screen probes' scene trace (`TRACE_SCENE_LIGHT_FUNCTION`, binding 16). Probes retrace
   (`restart`) when the atlas changes (`LightFunctionAtlas.changes`, `lightFunctionRevision`); a
