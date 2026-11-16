@@ -146,3 +146,17 @@ test('opened with the module off, turned on after its first image: the code fetc
   await settleImages(session, 1)
   assert.deepEqual([held(session).rigged, held(session).wanted], [true, true], 'then bounced')
 })
+
+test("the session's close gives back the probes and their caches through the bounce's release, each once", async (t) => {
+  const world = bouncedWorld(t)
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  await untilRigged(session)
+  assert.ok(held(session).resources > 0, 'the probes rigged')
+  // Its disposal never throws: the world's own close after the test finds nothing left.
+  session.backend.dispose()
+  assert.equal(held(session).resources, 0, 'all given back')
+  const destroyed = session.gpu.destroyed.filter(({ label }) => /bounce|radiance cache/.test(label ?? ''))
+  assert.equal(new Set(destroyed).size, destroyed.length, 'none destroyed twice')
+})

@@ -1,6 +1,7 @@
 // What the translucency volume's own radiance cache keeps between two images, and its release,
-// apart from its pass (`cache.ts`): the frame's metrics give it back at a device's loss whatever
-// the bounce does, and read no kernel of it.
+// apart from its pass (`cache.ts`): the lights' encode gives it back where the image works no probe
+// whatever the bounce does, and the bounce's release at its stop and the session's close
+// (`releaseBounce`); neither reads a kernel of it.
 import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { WebgpuBounceState } from '../../frame/backend/state/bounce.ts'
 import type { ProbeHold } from '../../modules/bounce/engine.ts'
