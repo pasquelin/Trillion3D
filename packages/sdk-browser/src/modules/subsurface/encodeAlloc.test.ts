@@ -29,8 +29,10 @@ const encoder = {
   beginRenderPass: () => pass,
 } as unknown as GPUCommandEncoder
 
-/** Every stage compiled, every group made: the image draws them all. */
-const stage = { get: () => ({}) }
+/** Every stage compiled — one pipeline held, as a compiled stage hands back the one it holds —,
+ *  every group made: the image draws them all. */
+const compiled = {}
+const stage = { get: () => compiled }
 const STAGES = 'mark lists argsTiles clear setupMain setupPass argsScatter mip sampled'
 const pipelines = Object.fromEntries(
   `${STAGES} horizontal vertical variance recombineTile copyTile`
