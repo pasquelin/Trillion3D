@@ -230,6 +230,7 @@ const bounds = frameRecord({
   perspective: true,
 })
 const cells: [number, number, number] = [0, 0, 0]
+const cellsGrid = { x: 0, y: 0, z: 0, pixelSize: 0 }
 const sphere: SunFogSphere = { centre: [0, 0, 0], radius: 0 }
 const fade = { distance: 0, disabled: 0 }
 
@@ -272,7 +273,7 @@ function sunWithoutAtlas(rt: WebgpuPagesRuntime) {
 function volumeCells(rt: WebgpuPagesRuntime, cell: number, slices: number): Vec3 {
   const width = rt.gpu.targetSize[0],
     height = rt.gpu.targetSize[1]
-  const grid = cellGrid(width, height, cell, slices)
+  const grid = cellGrid(width, height, cell, slices, undefined, cellsGrid)
   cells[0] = Math.min(ceilDiv(width, grid.pixelSize), grid.x)
   cells[1] = Math.min(ceilDiv(height, grid.pixelSize), grid.y)
   cells[2] = grid.z
@@ -327,7 +328,7 @@ function groupFor(
   layout: GPUBindGroupLayout,
   given: GPUBuffer,
   bytes: number,
-  maps: GPUBindGroupEntry[],
+  maps: readonly GPUBindGroupEntry[],
 ) {
   if (sameGroup(state, layout, given, bytes, maps)) return state.group!
   state.groupOf = [layout, given, bytes, ...maps.map(({ resource }) => resource)]
@@ -410,7 +411,7 @@ function writeNext(
   if (next.data.length !== bytes) next.data = new Uint8Array(bytes)
   next.data.fill(0)
   writeStandaloneLight(next.data.buffer, 0, light, 0)
-  next.data.set(new Uint8Array(ready.block), STANDALONE_LIGHT_BYTES)
+  next.data.set(ready.bytes, STANDALONE_LIGHT_BYTES)
   fade.distance = lightFunctionFadeOf(light)
   fade.disabled = lightFunctionDisabledOf(light)
   writeSunFogView(next.view, slice, axes, side, true, eye, fade)
