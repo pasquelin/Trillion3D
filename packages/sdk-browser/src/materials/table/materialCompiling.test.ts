@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable } from './materialTable.ts'
 import { F, landWhenTold, layers, lit, sentWords } from './materialTable.fixture.ts'
-import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { collectUntil, gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { MATERIAL_RECORD_WORDS } from './materialLayout.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
@@ -179,7 +179,6 @@ test("a record its material and its variants share, whose hold ends at the compi
 test("a wearer read after one the collector took is written at the compiler's arrival all the same, released once", async () => {
   const { table, l, read, released, arrived, served } = compilingTable()
   try {
-    const collect = gcOf()
     const plain = G.standardSurface({ graph: tinted() })
     const variant = (vertexColors: boolean) =>
       surfaceVariant(plain, new Map(), { vertexColors, flatShading: !vertexColors, twoSided: false })
@@ -189,11 +188,8 @@ test("a wearer read after one the collector took is written at the compiler's ar
     const kept = variant(false)
     for (const surface of [plain, kept]) read(surface)
     table.follow(l)
-    for (let round = 0; round < 10 && gone.deref(); round++) {
-      collect()
-      await new Promise((settled) => setTimeout(settled, 0))
-    }
-    assert.equal(gone.deref(), undefined, 'the first wearer collected')
+    // Each turn collects before it reads: a read of the reference keeps its target to the turn's end.
+    assert.ok(await collectUntil(() => !gone.deref(), 10), 'the first wearer collected')
     // Their classes compiled already: the arrival's write holds nothing, and reads every wearer.
     landWhenTold(table).compiled = true
     await arrived()
