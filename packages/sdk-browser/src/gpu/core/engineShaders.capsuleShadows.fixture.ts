@@ -5,6 +5,10 @@ import {
   type CapsuleMode,
 } from '../../lighting/capsuleShadows/capsuleShadowWgsl.ts'
 import { capsuleHooks } from '../../lighting/capsuleShadows/hooks.ts'
+import {
+  SELF_SHADOW_ENTRIES,
+  selfShadowProgram,
+} from '../../lighting/shadows/firstPerson/selfShadowWgsl.ts'
 import { lightDirectionShader } from '../../lighting/capsuleShadows/lightDirectionWgsl.ts'
 import {
   fieldShadowTraceProgram,
@@ -90,4 +94,12 @@ export const CAPSULE_SHADOW_SHADERS: Record<string, string> = {
   FIELD_SHADOW_UPSAMPLE_WATER: fieldShadowUpsampleProgram('water'),
   TRANSLUCENT_OBJECT_SHADOW_LOCAL: objectShadowLocalShader(),
   TRANSLUCENT_OBJECT_SHADOW_SUN: objectShadowSunShader(),
+  // The first-person self shadow's kernels, the march with the lanes' occupancy given up on or not.
+  ...Object.fromEntries(
+    Object.entries(SELF_SHADOW_ENTRIES).map(([name, entry]) => [
+      `SELF_SHADOW_${name.toUpperCase()}`,
+      selfShadowProgram(entry, 'none'),
+    ]),
+  ),
+  SELF_SHADOW_TRACE_POLYFILL: selfShadowProgram(SELF_SHADOW_ENTRIES.trace, 'polyfill'),
 }

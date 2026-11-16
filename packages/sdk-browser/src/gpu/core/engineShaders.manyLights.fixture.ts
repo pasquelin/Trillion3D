@@ -16,7 +16,16 @@ import { SUNS_LAYOUT } from '../../lighting/shadows/vsm/layout.fixture.ts'
 import { vsmSampleMarkingWgsl } from '../../lighting/manyLightsSampled/vsmSampleMarkingWgsl.ts'
 import { frontLightWgsl } from '../../lighting/manyLightsSampled/frontLightWgsl.ts'
 import { injectProgram } from '../../lighting/translucency/injectWgsl.ts'
-import { volumeHashText, volumeSampleText } from '../../lighting/manyLightsSampled/volumeText.ts'
+import {
+  volumeHashText,
+  volumeSampleText,
+  volumeTraceText,
+} from '../../lighting/manyLightsSampled/volumeText.ts'
+import {
+  volumeCompactArgsText,
+  volumeCompactResetText,
+  volumeCompactText,
+} from '../../lighting/manyLightsSampled/volumeTraceWgsl.ts'
 import { hairLightPassWgsl } from '../../hair/hairLightWgsl.ts'
 import { hairSurfaceTraceWgsl } from '../../lighting/manyLightsSampled/hairSurfaceTraceWgsl.ts'
 import { hairMaskWgsl, hairSampleWgsl } from '../../lighting/manyLightsSampled/hairWgsl.ts'
@@ -84,6 +93,12 @@ export const SAMPLED_LIGHTS_SHADERS: Record<string, string> = {
   SAMPLED_VOLUME_SAMPLE: volumeSampleText(false),
   SAMPLED_VOLUME_SAMPLE_PYRAMID: volumeSampleText(true),
   SAMPLED_VOLUME_HASH: volumeHashText(),
+  // The volume's traced shadows, with and without a filterable mip of the field, and their compaction.
+  SAMPLED_VOLUME_TRACE: volumeTraceText(false),
+  SAMPLED_VOLUME_TRACE_FILTERED_MIP: volumeTraceText(true),
+  SAMPLED_VOLUME_COMPACT_RESET: volumeCompactResetText(),
+  SAMPLED_VOLUME_COMPACT: volumeCompactText(),
+  SAMPLED_VOLUME_COMPACT_ARGS: volumeCompactArgsText(),
   SAMPLED_HAIR_SURFACE_TRACE: hairSurfaceTraceWgsl(),
   SAMPLED_HAIR_DRAWS: hairSampleWgsl(),
   SAMPLED_HAIR_MASKS: hairMaskWgsl(false),

@@ -1,4 +1,11 @@
-import { vsmAtlasCopyInWgsl } from '../../lighting/shadows/classic/atlas/atlasCopyWgsl.ts'
+import {
+  vsmAtlasCopyInWgsl,
+  vsmAtlasCopyOutWgsl,
+} from '../../lighting/shadows/classic/atlas/atlasCopyWgsl.ts'
+import { vsmAtlasBinWgsl } from '../../lighting/shadows/classic/atlas/atlasBinWgsl.ts'
+import { ACCUMULATE_WGSL } from '../../lighting/shadows/vsm/statsAccumulate.ts'
+import { CASTER_COLOR_WGSL } from '../../lighting/shadows/vsm/debug/casterColor.ts'
+import { VSM_VIEW_PROGRAM } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
 import { vsmAtlasRasterWgsl } from '../../lighting/shadows/classic/atlas/atlasRasterWgsl.ts'
 import { clipmapVirtualSpaceWgsl } from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
 import {
@@ -66,6 +73,7 @@ import {
 } from '../../lighting/shadows/vsm/froxel/froxelBuildWgsl.ts'
 import { vsmFroxelPageMarkingWgsl } from '../../lighting/shadows/vsm/froxel/froxelMarkWgsl.ts'
 import {
+  VSM_THROTTLE_CLEAR_WGSL,
   VSM_THROTTLE_PROCESS_WGSL,
   VSM_THROTTLE_UPDATE_WGSL,
 } from '../../lighting/shadows/vsm/throttleWgsl.ts'
@@ -190,7 +198,14 @@ export function vsmVariants() {
   const classic = vsmLayout({ ...layoutOptions, classic: true })
   variants.VSM_ATLAS_RASTER = vsmAtlasRasterWgsl(classic)
   variants.VSM_ATLAS_COPY_IN = vsmAtlasCopyInWgsl(classic)
+  variants.VSM_ATLAS_COPY_OUT = vsmAtlasCopyOutWgsl(classic)
+  variants.VSM_ATLAS_BIN = vsmAtlasBinWgsl()
   variants.VSM_CLIPMAP_VIRTUAL_SPACE = clipmapVirtualSpaceWgsl(layout)
+  // The throttle's clear, the stats' accumulation, and the debug views' false colours.
+  variants.VSM_THROTTLE_CLEAR = VSM_THROTTLE_CLEAR_WGSL
+  variants.VSM_STATS_ACCUMULATE = ACCUMULATE_WGSL
+  variants.VSM_CASTER_COLOR = CASTER_COLOR_WGSL
+  variants.VSM_VIEW = VSM_VIEW_PROGRAM
   for (const kind of ['sun', 'light', 'r32uint', 'rg32uint', 'rgba32uint'] as const)
     variants[`VSM_DENOISE_${kind.toUpperCase()}`] = vsmDenoiseWgsl(kind)
   for (const kind of ['sun', 'light', 'r32uint', 'rg32uint', 'rgba32uint'] as const)

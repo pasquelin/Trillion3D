@@ -57,7 +57,7 @@ fn gpuLineCross(p:vec3f,size:f32,color:u32){
   )
 
 /** The kernel that turns the count into the arguments of the draw: six vertices, a quad, for each line held. */
-const FINISH_WGSL = wgslProgram(
+export const LINES_FINISH_WGSL = wgslProgram(
   `${DEBUG_LINE_STRUCT}
 @group(0) @binding(0) var<storage,read_write> sinkCount:atomic<u32>;
 @group(0) @binding(1) var<storage,read_write> drawArgs:array<u32>;
@@ -71,7 +71,7 @@ const FINISH_WGSL = wgslProgram(
   [],
 )
 
-const finish = autoKernel(`${LABEL} finish`, FINISH_WGSL, 'gpuLinesFinish')
+const finish = autoKernel(`${LABEL} finish`, LINES_FINISH_WGSL, 'gpuLinesFinish')
 
 /** A kernel of the views that append lines (`autoKernel`, made for a device). */
 export type LineStage = ReturnType<ReturnType<typeof autoKernel>>
