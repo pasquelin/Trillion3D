@@ -24,7 +24,7 @@ import {
 } from './decalFrame.ts'
 import { heldCompiles, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { createDecalGpu } from './decalGpu.ts'
-import { decalProgramOf, usableDecalProgram } from './decalProgram.ts'
+import { decalProgramOf, usableDecalProgram } from './kit.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { clockedView } from '../../materials/graph/clocks.fixture.ts'
