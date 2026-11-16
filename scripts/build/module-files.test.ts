@@ -50,7 +50,11 @@ test('a build names each module its own families, workers and resources, and eve
     'beside/joltPhysicsThreads.wasm',
   ])
   assert.deepEqual(roots.modules.stats, ['statsPanel.js'])
-  assert.deepEqual(roots.modules.sky, ['beside/cloudPattern.bin', 'beside/cloudNoise.bin'])
+  assert.deepEqual(roots.modules.sky, [
+    'sky.js',
+    'beside/cloudPattern.bin',
+    'beside/cloudNoise.bin',
+  ])
   assert.equal(roots.always[0], 'entry.js', "the page's entry first")
   const always = ['session.js', 'ragdoll.js', 'ragdollStage.js', 'pageWorker.js']
   // The animation's families: the page's makers, which name no world, fetch them.
@@ -93,7 +97,7 @@ test('a file is listed with every module whose roots alone reach it, sorted, and
   const roots: FileRoots = {
     always: ['entry.js', 'pageWorker.js'],
     // The physics' worker and WebAssembly lie beside the bundle, out of the graph; the sky asks
-    // nothing.
+    // nothing here.
     modules: {
       stats: ['panel.js'],
       physics: ['physics.js', 'physicsWorker.js', 'joltPhysics.wasm'],
