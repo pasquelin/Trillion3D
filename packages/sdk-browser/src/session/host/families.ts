@@ -252,6 +252,12 @@ export const families = {
    *  session whose image would run it starts (`bounceAhead`), whose frame entries rig the probes once
    *  it arrived, as they did before it moved. */
   bounce: family('bounce', () => import('../../modules/bounce/bounceCode.ts')),
+  /** The shadows' code — the shadow maps, the classic atlas and the field shadows, the capsule,
+   *  contact, first-person, per-object and ray-traced shadows — (`../../modules/shadows/shadowsCode.ts`),
+   *  behind their row of the renderer's pass slots (`../../frame/slots/table.ts`), fetched as the
+   *  preparation of a session where a light takes a shadow starts (`shadowsAhead`), whose step that
+   *  makes the maps' pipelines waits for it, as it made them before they moved. */
+  shadows: family('shadows', () => import('../../modules/shadows/shadowsCode.ts')),
   /** The hair strands' passes — their visibility, lighting, composition, shadow over the surfaces
    *  and debug views — (`../../modules/hair/hairCode.ts`), behind their row of the renderer's pass
    *  slots (`../../frame/slots/table.ts`), fetched by the first image of a session whose cache

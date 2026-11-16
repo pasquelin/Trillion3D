@@ -5,7 +5,7 @@ import {
   cardCaptureDropped,
   cardCaptureSubmitted,
 } from '../../lighting/surfaceCache/capture/cardRequests.ts'
-import { vsmImageDropped, vsmSubmitted } from '../../modules/shadows/vsm/frame/vsmFrameEnd.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import {
   commitSubmitted,
@@ -222,7 +222,7 @@ export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   // Each release runs whatever another threw; the first error is thrown once all ran.
   runAll([
     () => cardCaptureDropped(rt.run),
-    () => vsmImageDropped(rt),
+    () => shadowsCode()?.vsmImageDropped(rt),
     () => dropHeld(rt, dropped),
     () => dropSubmitted(dropped),
     () => settleFrameSelection(timing, false),
@@ -260,7 +260,7 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   cardCaptureSubmitted(rt.run)
   slotsSubmitted(rt)
   hzbOcclusionSubmitted(rt)
-  vsmSubmitted(rt)
+  shadowsCode()?.vsmSubmitted(rt)
   oitDebugSubmitted(rt)
   distanceFieldsSubmitted(rt)
 }

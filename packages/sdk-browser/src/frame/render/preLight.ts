@@ -1,5 +1,5 @@
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
-import { encodeHeldVsmProjection } from '../../modules/shadows/vsm/frame/vsmProject.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { encodeDepthPyramid, stageReflections } from '../../lighting/reflections/frame.ts'
 import { reflectionsCode } from '../../modules/reflections/engine.ts'
 import { drawHeldVolumeMarks } from '../../blend/radianceMark.ts'
@@ -14,7 +14,6 @@ import { writeSkyLightParams } from './encodeSkyLight.ts'
 import { encodeQueuedBounce } from './encodeLights.ts'
 import { encodeSkyOcclusion } from './encodeSkyOcclusion.ts'
 import { encodePlanarReflections } from '../../modules/planarReflections/engine.ts'
-import { encodeCapsuleIndirectFactors } from '../../modules/shadows/capsuleShadows/host.ts'
 import { encodeLightShaftOcclusion } from '../../modules/sky/lightShafts/frame.ts'
 import {
   encodeScreenSpaceIndirect,
@@ -60,7 +59,7 @@ export function encodePreLight(
   // written (`writeSkyLightParams`), which says whether the image has one.
   encodeSkyOcclusion(rt, encoder, cam)
   // The indirect capsule shadows, drawn into the buffer the indirect pass reads (R: after the diffuse indirect and the occlusion, before the direct lights).
-  encodeCapsuleIndirectFactors(rt, encoder, cam)
+  shadowsCode()?.encodeCapsuleIndirectFactors(rt, encoder, cam)
   // The light's read uniform, written again with this image's occlusion: the capture and a first write were made on this image's air before the surface cards (`encodeDirectLights`).
   writeSkyLightParams(rt, device)
   // The passes of the `skyLightWritten` point (`../slots/table.ts`): the sky light's term in the
@@ -84,7 +83,7 @@ export function encodePreLight(
   // The shadow of each direct light, projected per light once the indirect light is composed and just before the light itself is
   // lit, as the reference does. Nothing before reads the result: the resolve alone does.
   const projection = compute.begin(encoder)
-  encodeHeldVsmProjection(rt, projection)
+  shadowsCode()?.encodeHeldVsmProjection(rt, projection)
   projection.end()
   // The reflection grids' keeping windows fold every image, whether the view is lit or not and whether the trace, the screen's march or none ran
   // — by the traced reflections' code, none while it is absent or its module off.

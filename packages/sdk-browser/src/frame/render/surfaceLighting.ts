@@ -6,7 +6,7 @@ import { imagePart, waitsForSlot } from './encoder.ts'
 import { encodeShadingFurnace } from '../../lighting/deferred/furnaceFrame.ts'
 import { viewUniformCopy } from '../../lighting/deferred/viewCopy.ts'
 import { encodeLightShapes } from '../../lighting/lightShape/frame.ts'
-import { finishVsmFrame } from '../../modules/shadows/vsm/frame/vsmFrameEnd.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { composesOffscreen } from '../../diagnostic/experiments/gpuVariant.ts'
 import { encodeTaaPass, taaRenderJitter } from '../../post/taa/frame.ts'
 import { encodeVelocity } from '../../post/taa/velocityFrame.ts'
@@ -40,7 +40,6 @@ import { encodePoint, slotSwitches, slotsReplaceLighting } from '../slots/run.ts
 import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeVolumetricLightmapVisualize } from '../../modules/bakedLight/samples/engine.ts'
-import { encodeVsmVisualizeView } from '../../modules/shadows/vsm/debug/visualizeView.ts'
 import { screenProbeStoreOf } from '../../lighting/bounce/screen/storeOf.ts'
 import { beginDisplayFilter, endDisplayFilter } from './encodeDisplayFilter.ts'
 import {
@@ -312,7 +311,7 @@ function encodeOverImage(
   encodePoint(rt, 'overImage', device, encoder, cam)
   // The virtual shadow maps' views of what the projection drew, over the image when asked: the
   // renderer's own, as a census shape draws one.
-  encodeVsmVisualizeView(rt, device, encoder, cam)
+  shadowsCode()?.encodeVsmVisualizeView(rt, device, encoder, cam)
   // The passes of the `overImageLate` point (`../slots/table.ts`): the debug views over the image
   // whose code is the `debugViews` family's (`../../modules/instruments/debugViewsCode.ts`) — the
   // shadow casters' boxes, the clipmap in virtual space and its statistics, the sorted
@@ -395,7 +394,7 @@ function composeImage(
     gpu.presenter!.composed(gpu.displayTexture!, gpu.displaySize[0], gpu.displaySize[1])
   encodeOverImage(rt, device, encoder, cam, guided)
   // The transparents read this frame's maps: the frame's buffers swap only now.
-  finishVsmFrame(rt, encoder)
+  shadowsCode()?.finishVsmFrame(rt, encoder)
   // The materials over the lit image the next image's reflections read, once every pass read it.
   run.gpuDrawCalls += encodeSsrInputBlendables(rt, device, encoder)
   // Every pass of the image that reads or writes the HDR target is encoded: the lit image becomes

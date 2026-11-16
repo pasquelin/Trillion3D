@@ -25,6 +25,7 @@ import {
 import { mainCanvasImage } from '../io/displayRead.ts'
 import { reflectionsAhead } from '../../modules/reflections/engine.ts'
 import { bounceAhead } from '../../modules/bounce/engine.ts'
+import { shadowsAhead } from '../../modules/shadows/engine.ts'
 
 /** Builds every GPU resource an image needs, once; `gpuDevice` is then kept as `gpu.device`. A
  *  backend closed or a device lost starts no further step; the teardown releases what steps built. */
@@ -46,6 +47,9 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // The bounce's code fetched from now on, where the image would run it: the frame entries of the
   // steps below rig the probes once it arrived (`askPassSlots`), and the preparation's end at last.
   bounceAhead(rt)
+  // The shadows' code fetched from now on, where a light takes a shadow: the step that makes the
+  // maps' pipelines waits for it (`shadowsArriving`) and finds it there.
+  shadowsAhead(rt)
   await preparePrograms(rt, gpuDevice, step)
   preparePresenter(rt, gpuDevice)
   await prepareGeometryAndBlend(rt, gpuDevice, step)

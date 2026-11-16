@@ -2,7 +2,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { rewritesSurfaces, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { encodeSurfaceRewrite } from '../../lighting/deferred/surfaceOverride.ts'
-import { finishVsmFrame } from '../../modules/shadows/vsm/frame/vsmFrameEnd.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { adoptLitImage } from '../../lighting/reflections/litImage.ts'
 import type { beginDisplayFilter } from './encodeDisplayFilter.ts'
 import { encodeUnlitLights } from './captureLights.ts'
@@ -36,7 +36,7 @@ export function finishUncomposed(
   composeLateOnto(rt, gpu.device!, encoder, [gpu.hdrView!])
   overrides.readLit?.(encoder, gpu.hdrView!, gpu.targetSize, gpu.allocatedSize, gpu.depthView)
   if (filter) filter.active = false
-  finishVsmFrame(rt, encoder)
+  shadowsCode()?.finishVsmFrame(rt, encoder)
   adoptLitImage(gpu)
   return false
 }
