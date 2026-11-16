@@ -1,8 +1,8 @@
 /**
  * THE CAR OF BLOCKS (#1598) the car's chart drives in its street (`car.ts`) and the colour bounce's
- * along its white wall (`colour-bounce.ts`): a body and a roof of its paint, a grey cabin, four dark
- * wheels that turn as it rolls. It drives along x, its sides facing ±z; its ground point is the
- * middle of its body over the ground.
+ * along its white wall (`colour-bounce-car.ts`): a body and a roof of its paint, a grey cabin, four
+ * dark wheels that turn as it rolls. It drives along x, its sides facing ±z; its ground point is
+ * the middle of its body over the ground.
  */
 import type { ChartBox, ChartEngine, ChartNode, Vec3 } from './chart.ts'
 

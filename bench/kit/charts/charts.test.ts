@@ -3,8 +3,8 @@
 // Node module, nothing of the bench's Dawn side —, so the site's page runs it as it is; every motion
 // a pure function of time, all of a chart's ending on one pose, which its proof's fresh worlds
 // take; the page's controls play the chosen motion at the world's time, a headless world's ticks
-// standing for its frames; a chart's situations shown one at a time, each made once. What a chart
-// keeps of its world for the passes it judges is `isolation.test.ts`'s.
+// standing for its frames. What a chart keeps of its world for the passes it judges is
+// `isolation.test.ts`'s.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
@@ -126,43 +126,6 @@ test('the cube chart lays the count of cubes asked, up and down, the camera back
   assert.ok(world.camera.position.z > near, 'the camera frames the grid')
   pressControl('count', 25)
   assert.equal(world.scene.children.length, room + 25)
-})
-
-/** The situations a chart offers by its `situation` choice, none where it has no such choice. */
-function situationsOf({ controls }: (typeof CHARTS)[number]) {
-  const choice = controls?.situation
-  return Array.isArray(choice) ? (choice as readonly string[]) : []
-}
-
-// Mutants: a situation's nodes made anew at each choice, red on the nodes met again; the nodes of
-// the situation left kept in the scene, red on the count.
-test('a chart’s situations each dress its world and its view, and choosing them back and forth leaves the scene as it was', async (t) => {
-  freshPanels(t)
-  for (const chart of CHARTS.filter((each) => situationsOf(each).length > 0)) {
-    const { world, dressed: chartWorld } = await dressed(t, chart)
-    controls(chart.controls ?? {}, chartWorld.onChange)
-    const names = situationsOf(chart)
-    const met = new Map<string, { nodes: readonly object[]; eye: string }>()
-    for (const name of [...names, ...names.toReversed()]) {
-      pressControl('situation', name)
-      const { x, y, z } = world.camera.position
-      const now = { nodes: [...world.scene.children], eye: `${x} ${y} ${z}` }
-      assert.ok(now.nodes.length > 0, `${chart.id}, ${name}: dressed`)
-      const first = met.get(name)
-      if (!first) {
-        met.set(name, now)
-        continue
-      }
-      assert.equal(now.nodes.length, first.nodes.length, `${chart.id}, ${name}: as many nodes`)
-      assert.ok(
-        now.nodes.every((node) => first.nodes.includes(node)),
-        `${chart.id}, ${name}: the nodes it made, none made again`,
-      )
-      assert.equal(now.eye, first.eye, `${chart.id}, ${name}: its own view`)
-    }
-    const views = new Set([...met.values()].map(({ eye }) => eye))
-    assert.equal(views.size, names.length, `${chart.id}: a view a situation`)
-  }
 })
 
 // Mutant: the player placing the pose of the motion's start whatever the time, red on the place.

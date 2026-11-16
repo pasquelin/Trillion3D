@@ -158,6 +158,18 @@ export function pillar({ geometry, material, object }: ChartEngine, at: Vec3, ha
   return { node, box }
 }
 
+/** Stands `world` before `background`, sRGB, no sky drawn, at a fixed exposure: an automatic one
+ *  would keep a history of its own. The room's stage, and any chart's that stands as it does. */
+export function stage(
+  world: Pick<ChartWorld, 'scene' | 'exposure'>,
+  math: ChartEngine['math'],
+  background: string,
+) {
+  world.scene.background = math.color(background)
+  world.scene.sky = { atmosphere: false, sun: false, skyLight: false, clouds: false }
+  world.exposure = 1
+}
+
 /** Builds the room in `world`; returns its floor, its wall, its sun and its sky light. */
 export function room(
   world: Pick<ChartWorld, 'scene' | 'exposure'>,
@@ -191,9 +203,7 @@ export function room(
     contactShadowLength: sunContact,
   })
   const sky = light.hemisphere({ color: '#ffffff', groundColor: '#7a7a7a', intensity: 1 })
-  world.scene.background = math.color(background)
-  world.scene.sky = { atmosphere: false, sun: false, skyLight: false, clouds: false }
-  world.exposure = 1
+  stage(world, math, background)
   world.scene.add(floor, wall, sun, sky)
   return { floor, wall, sun, sky }
 }

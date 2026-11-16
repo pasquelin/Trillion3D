@@ -8,8 +8,15 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { CHARTS } from './index.ts'
-import { isGhost, type Carrier, type Chart, type ChartWorld, type History } from './chart.ts'
-import { dressed, freshPanels, headlessWorld } from './charts.fixture.ts'
+import {
+  isGhost,
+  type Carrier,
+  type Chart,
+  type ChartMover,
+  type ChartWorld,
+  type History,
+} from './chart.ts'
+import { colourOf, dressed, freshPanels, headlessWorld } from './charts.fixture.ts'
 import { controls, pressControl } from '../controls.ts'
 import { LIGHTING_SWITCHES } from './room.ts'
 
@@ -251,14 +258,8 @@ test('a ghost chart’s mark hides its signature and shows it again, isolated', 
   }
 })
 
-/** The signature `dot(colour, signature)` of the colour `mover` shows: its material's emissive one
- *  where it gives off light, else its own. */
-function signatureOf(mover: ChartNodeOf, signature: readonly number[]) {
-  const material = (mover as unknown as { material: Record<'color' | 'emissive', Rgb> }).material
-  const { r, g, b } =
-    material.emissive.r + material.emissive.g + material.emissive.b > 0
-      ? material.emissive
-      : material.color
+/** The signature `dot(colour, signature)` of the colour `mover` shows (`colourOf`). */
+function signatureOf(mover: ChartMover, signature: readonly number[]) {
+  const { r, g, b } = colourOf(mover)
   return r * signature[0]! + g * signature[1]! + b * signature[2]!
 }
-type Rgb = { r: number; g: number; b: number }
