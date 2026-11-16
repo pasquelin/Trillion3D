@@ -16,7 +16,7 @@ import { followTessellation } from './follow.ts'
 import { createTessellationPrograms } from './programs.ts'
 import { lendTessellation } from './lent.ts'
 import { releaseDisplacement } from './release.ts'
-import { shadowChainPrograms, vsmShadowTessellation } from './shadows/shadowChain.ts'
+import { askShadowChain, vsmShadowTessellation } from './shadows/shadowChain.ts'
 
 /**
  * What the image that tessellates binds of it, asked at a frame's entry once the code arrived
@@ -45,5 +45,5 @@ lendTessellation({
   follow: followTessellation,
   programs: createTessellationPrograms,
   shadow: vsmShadowTessellation,
-  shadowPrograms: shadowChainPrograms,
+  askShadows: askShadowChain,
 })

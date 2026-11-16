@@ -370,16 +370,17 @@ const settings = frameRecord<TessellationSettings>({
   tessellationMaxPatchesPerGroup: 0,
 })
 
-/** The chain's programs of the maps' raster context of `rt` on `device`, its chain made ahead where
- *  the image may cast tessellated shadows — a kind of light asks them (`kindsOf`) —, so that the
- *  image's word on the tessellation waits for them with the kernels and their landing is that
- *  word's (`../../../visibility/tessellation/ready.ts`); none where the maps hold no raster context
- *  for the session's graph outputs yet: the frame that makes one swaps its chain in itself
- *  (`vsmShadowTessellation`). */
-export function shadowChainPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
+/** The chain of the maps' raster context of `rt` on `device` made and asked ahead at a frame's
+ *  entry where the image may cast tessellated shadows — a kind of light asks them (`kindsOf`) —, by
+ *  its own set (`ShadowPrograms.ready`): before the session's first image that image waits for it,
+ *  after it the set is swapped in, the casters drawn flat meanwhile (`vsmShadowTessellation`), and
+ *  the image's word on the tessellation (`../../../visibility/tessellation/ready.ts`) never waits
+ *  for it, nor follows its pipelines. Nothing where the maps hold no raster context for the
+ *  session's graph outputs yet: the frame that makes one asks its chain itself. */
+export function askShadowChain(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const ctx = rt.lights.vsm?.res.render
-  if (!kindsOf(rt) || !ctx || ctx.device !== device || ctx.held !== rt.vis.rasters) return undefined
-  return chainFor(ctx).programs.all
+  if (!kindsOf(rt) || !ctx || ctx.device !== device || ctx.held !== rt.vis.rasters) return
+  chainFor(ctx).programs.ready(rt.run.gate)
 }
 
 /** The chain over the maps `res` lets go of the instance it was last bound to — the displacement

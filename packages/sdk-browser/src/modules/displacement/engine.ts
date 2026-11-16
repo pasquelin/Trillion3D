@@ -4,7 +4,7 @@
  * rule (`displacementWanted`: the module's word, the setting and the material table), whether the
  * session tessellates what its scene displaces (`displacementOn`), whether the code arrived
  * (`tessellationArrived`), the follow of a raster's instance and the programs the code lends as it
- * loads (`followTessellation`, `tessellationPrograms`, `tessellationShadowPrograms`) — and the types
+ * loads (`followTessellation`, `tessellationPrograms`, `askTessellationShadows`) — and the types
  * of what a raster holds of it. Its code — the instance, its programs, resources, losses and
  * kernels, the patterns' table, and what the module's stop gives back — is the `displacement`
  * family's (`./displacementCode.ts`), fetched by the first image of a session that may tessellate;
@@ -20,10 +20,10 @@ export type { Tessellation } from './tessellation.ts'
 export type { TessellationResources } from './resources.ts'
 export { displacementOn, displacementWanted } from './wanted.ts'
 export {
+  askTessellationShadows,
   followTessellation,
   tessellationArrived,
   tessellationPrograms,
-  tessellationShadowPrograms,
 } from './lent.ts'
 
 /** The displacement's row of the pass slots: wanted where the session may tessellate

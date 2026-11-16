@@ -2,7 +2,8 @@
 // the image draws of it (`tessellationWanted`, `./wanted.ts`). The tessellation's programs never
 // hold a frame after the session's first image: an image that may tessellate draws its displaced
 // surfaces flat until every program it binds of the tessellation landed, the set's landing drawing
-// the view again once.
+// the view again once. The shadow maps' chain is none of them: asked ahead by its own set, its
+// casters drawn flat while it compiles (`askTessellationShadows`).
 import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { compiledOrSwapped, firstImageShown } from '../../lighting/deferred/compileLedger.ts'
 import { ProgramSet } from '../../lighting/deferred/programSet.ts'
@@ -11,8 +12,8 @@ import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { displacedVelocityProgram } from '../../post/taa/velocityFrame.ts'
 import {
+  askTessellationShadows,
   tessellationPrograms,
-  tessellationShadowPrograms,
 } from '../../modules/displacement/engine.ts'
 import { noteTessellating, tessellationDrawable } from './wanted.ts'
 
@@ -24,9 +25,8 @@ const waited = new WeakMap<WebgpuPagesRuntime, Waited>()
 
 /** Refills `into` with what the image binds of the tessellation on `device`: the kernels of the
  *  raster's instance (`tessellationPrograms`), the displaced pipelines of every class a resident
- *  displaced surface draws under, the shadow maps' chain where a kind of light casts tessellated
- *  shadows (`tessellationShadowPrograms`), and the velocity stage's displaced program where it is
- *  drawn: one set, one landing. */
+ *  displaced surface draws under, and the velocity stage's displaced program where it is drawn: one
+ *  set, one landing. */
 function fillPrograms(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -38,8 +38,6 @@ function fillPrograms(
   const classes = rt.vis.shadeClasses
   if (classes)
     for (const key of presentClassKeys(rt.vis.displacedClasses)) into.push(classes.displaced(key))
-  const shadows = tessellationShadowPrograms(rt, device)
-  if (shadows) for (const program of shadows) into.push(program)
   const velocity = displacedVelocityProgram(rt, device)
   if (velocity) into.push(velocity)
 }
@@ -64,6 +62,7 @@ export function followTessellationReady(rt: WebgpuPagesRuntime, device: GPUDevic
   fillPrograms(rt, device, held.programs)
   const landed = compiledOrSwapped(device, held.set, rt.run.gate, CAUSE.programLanded)
   noteTessellating(rt, landed || !firstImageShown(device))
+  askTessellationShadows(rt, device)
 }
 
 /** Whether the image's word of `rt` was followed with the displacement's code arrived since the

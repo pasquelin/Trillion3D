@@ -844,9 +844,10 @@ waits for them, so that image tessellates; after it swapped in (`compiledOrSwapp
 a material that starts displacing, the module or the setting turned on —, the word off and the
 displaced clusters drawn flat, the velocity's flat program swapped in too, until the whole set
 landed, its landing drawing the view again once (`programLanded`). The shadow maps' chain's
-programs are in that set where a kind of light casts tessellated shadows and the maps hold a raster
-context (`tessellationShadowPrograms`); a context made later swaps its chain in on its own, its
-casters flat meanwhile. The stop gives back at once, through the open session
+programs are none of that set: where a kind of light casts tessellated shadows and the maps hold a
+raster context, each entry asks them ahead by their own set (`askTessellationShadows`) — the first
+image waits for them, after it they are swapped in —, and a context made later swaps its chain in on
+its own, its casters flat meanwhile, the displaced surfaces of the image tessellated all the same. The stop gives back at once, through the open session
 (`Engine.releasePassSlot`, the code's `release`), every view's instance — the drawn one's, the main
 one's and those drawn beside it, by their share of the visibility group —, retired with the image
 that may still name it (`GpuRaster.releaseTessellation`), the shadow maps' chain forgetting the
