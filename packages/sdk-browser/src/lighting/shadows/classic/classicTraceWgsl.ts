@@ -219,7 +219,9 @@ fn pagedShadowClassicShadow(light:PagedShadowProjectionLight,P:vec3f,n:vec3f,axi
  *   brought back toward light by its weight (`classicCascadeBlend`); past the last cascade it is lit. An orthographic view has no cascade.
  * - A LOCAL LIGHT reads its map (a cube face, or the spot's) at the finest mip the dense marking made resident at the receiver.
  *
- * The filter's result is sharpened by the light's factor, then squared
+ * The biases are in the units of the map: a depth bias and a transition (the ramp the visibility falls over) in distance — a sun's the settings' times a texel
+ * of the cascade's sphere, a point light's a share of its range, a spot's centimetres —, a slope bias of the settings' times a texel times the receiver's slope, and
+ * the transition widened where the surface turns from the light (`classicReceiverTransitionScale`). The filter's result is sharpened by the light's factor, then squared
  * (`classicShaped`), before a sun's cascades are blended and faded out.
  */
 const CLASSIC_PROGRAM = (pool: WgslDecl) =>

@@ -83,7 +83,8 @@ export const depthLoads =
  * (`hizSource`, its plane's slopes and nearest corner), the coarser texels of every layer by the
  * oracle's reductions (`hizReduceCeil`, `hizReduceNearestCeil`). `word` is the texel the shipped
  * readers load (`hizTexel`'s place, a layer); `levels` the levels uniform. `planes` is the build's
- * mode.
+ * mode (`hizTrace` `'planes'`, which the march tests of the planes pin; false, the closest depth of
+ * each centre).
  */
 export function depthField(
   width: number,

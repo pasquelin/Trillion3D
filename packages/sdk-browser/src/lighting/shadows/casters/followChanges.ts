@@ -1,5 +1,7 @@
 /**
- * The diff of the instances' boxes (`castDiff.ts`) sees a placement move, appear or leave; it cannot see a cluster's shadow
+ * THE CHANGES NO PLACEMENT SAYS, declared by the CPU as the boxes of the clusters they touch: a
+ * surface's alpha mode or cutoff moved, a world cell switched between its placements and its HLOD
+ * actor, a root drawn at other distances. The diff of the instances' boxes (`castDiff.ts`) sees a placement move, appear or leave; it cannot see a cluster's shadow
  * change where it stands, so the cluster's sphere is boxed here (`growClusterBox`) and entered into
  * the world's changes (`WebgpuLightState.changes`), which the invalidation reads beside the diff's
  * list. Streaming — a cluster entering or leaving residency, a colour tile arriving — declares

@@ -1,4 +1,5 @@
-// The shadow raster's candidates and cull carry no such test: the maps
+// The sun's far-shadow test reaches the subjects that are no cluster geometry, and every caster the engine draws is made of
+// clusters (`casters/casterFeed.ts`). The shadow raster's candidates and cull carry no such test: the maps
 // take every cluster caster, near or far, whatever a root's mark says; the suns' mesh lists of the surface atlas
 // take all but the placements that cast none.
 import test from 'node:test'

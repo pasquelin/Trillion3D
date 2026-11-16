@@ -13,7 +13,8 @@ import { createList } from '../../gpu/dispatch/list.ts'
 import { listBytes } from '../../gpu/dispatch/listBytes.ts'
 
 /**
- * THE TRACED REFLECTIONS OF A CLOSURE PAST THE FIRST: what the reflections keep for each such closure — its flags (the pixels that
+ * THE TRACED REFLECTIONS OF A CLOSURE PAST THE FIRST (the tiles of the overflow region classified with the closure's
+ * index, traced, and resolved into a layer of the resolved target of their own): what the reflections keep for each such closure — its flags (the pixels that
  * hold it, `closureFlags.ts`), its grids (the tile lists, the rays, the screen stage's hits and the history, `grids.ts`), its resolved pixels and its two layers
  * of the reflection target (layers `2k` and `2k + 1`, `layersOf`) — beside the first closure's, which is the view's. Shared with it: the view uniform, the depth,
  * the lit image, the front layer, the hit shading's state and the kept depth. The kernels are the first closure's, bound to the closure's textures.

@@ -13,7 +13,7 @@ import { pagedShadowCountsClusters } from '../throttleRules.ts'
 
 /** @internal The frames a map stays listed after it drew its last cluster. */
 export const CLUSTER_STATS_HOLD = 180
-/** The most maps listed. */
+/** The most maps listed (32 of one page and 96 of many). */
 const MOST_LISTED = 128
 const READBACKS = 2
 const MARGIN_X = 10

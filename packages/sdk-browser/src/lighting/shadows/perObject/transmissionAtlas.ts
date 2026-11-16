@@ -139,7 +139,7 @@ export function packTranslucentShadows(
 /**
  * The mapping of a shadow's rectangle in its atlas of `side` texels, as the lights' reads take it: at `tileAt` the half size of the rectangle and
  * its centre (the clip space's x and y into texture coordinates), at `interiorAt` the corners of the interior the reads stay inside, from the
- * border's inside to one border past the rectangle's far side.
+ * border's inside to one border past the rectangle's far side (`X + 2 * border + resolution` for the far corner).
  */
 export function writeShadowTile(
   out: { [index: number]: number },

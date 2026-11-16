@@ -77,6 +77,11 @@ const TIERS_DRAWN = Array.from({ length: drawnKey(true, true) + 1 }, (_, held) =
  *  rows while the table holds a row of each. */
 export const pagedShadowRenderTiersDrawn = ({ twoSided, voxels }: CompiledTiers) =>
   TIERS_DRAWN[drawnKey(twoSided, voxels)]!
+/** The pages a side of the window a record draws spans: the raster windows, the cull
+ *  emitting a record a window of a caster's page rect and the raster drawing it over a viewport of
+ *  that many pages (`renderRasterWgsl.ts`): the hardware raster's (`PAGED_SHADOW_RASTER_WINDOW_PAGES`, 4) and
+ *  the software raster's (8, the page table cache side: the page table entries its group
+ *  keeps in its own memory, `renderSoftwareWgsl.ts`). */
 export const PAGED_SHADOW_RENDER_WINDOW_PAGES = 4
 export const PAGED_SHADOW_RENDER_WINDOW_PAGES_SOFTWARE = WINDOW_PAGE_SIDE
 /** Words of a view pass's indirect arguments: the cull's 3; the bin's 3, a thread a record

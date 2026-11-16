@@ -1,4 +1,7 @@
-// The shipped `classicSun` and `classicSpot` run in JavaScript (`shaderRun`), every
+// The ramp a sun's and a spot's classic shadow falls over (`classicTraceWgsl.ts`, `classicRampScale`), in
+// distance (`classicBias.fixture.ts` brings it out of the normalised depth range), taken to the
+// depth of the map the receiver reads by the depth a unit of distance takes there (`pagedShadowMapDepthScale` for a cascade,
+// `pagedShadowDepthPerDistance` for a spot). The shipped `classicSun` and `classicSpot` run in JavaScript (`shaderRun`), every
 // texel of their filter's window holding one stored depth, at depth scales their maps have: a cascade is drawn in a
 // clipmap level deep a thousand times its radius (`shadowClipmapZRangeScale`), a spot's map is a perspective one whose
 // depth a unit of distance takes falls with the square of the distance from its near plane (0.1 cm). The sun's is also
@@ -21,7 +24,7 @@ const USER = { userBias: 0.5, userSlope: 0.5 }
 /** The sun's one cascade, from the near plane at 1 to 10 at a field of 45° each side: the sphere of its slice centres on
  *  its far plane, through its far corners (√200); its depth bias and resolution. */
 const CASCADE = { distance: 10, radius: Math.sqrt(200), depthBias: 10, resolution: 2048 }
-/** The spot's range. */
+/** The spot's range, its transition scale and its map's near plane. */
 const SPOT = { range: 6, transitionScale: 60, near: 0.001 }
 /** The ramps in distance (a spot's in the fixture's centimetres, whose near plane is 0.1). */
 const SUN_RAMP = cascadeBiasInDistance(
@@ -75,6 +78,7 @@ const shadowsOf = (stored: number, receiver: number, perDistance: number, f32 = 
     pagedShadowHandleOffset: () => 0,
   })
 
+/** A light record of `kind` (1 spot, 2 sun) at the bias factors. */
 const light = (kind: number) => ({
   kind,
   mapId: 0,
