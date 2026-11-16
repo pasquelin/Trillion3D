@@ -40,15 +40,18 @@ import {
 export const vsmThrottled = (shadows: ShadowValues) =>
   shadows.shadowDynamicResolutionTimeBudgetMs > 0 || shadows.shadowDynamicResolutionLoadBudget > 0
 
+/** The sections that hold every one (`all` or `1`), and a list naming the clusters', read without
+ *  regard to case or the blanks round a name: tested without making a string, as the debug views'
+ *  row reads them at every frame's entry. */
+const EVERY_SECTION = /^\s*(?:all|1)\s*$/i
+const CLUSTERS_SECTION = /(?:^|,)\s*clusters\s*(?:,|$)/i
+
 /**
- * @internal Whether the stats sections `sections` (`shadowShowStats`) hold the clusters': `all` or `1` every section, `basic` the basic ones alone, else a comma-separated list of section
- * names, read without regard to case (`vsmCountsClusters`, which the clusters table drawn over the image reads too, `debug/clusterStats.ts`).
+ * Whether the stats sections `sections` (`shadowShowStats`) hold the clusters': `all` or `1` every section, `basic` the basic ones alone, else a comma-separated list of section
+ * names, read without regard to case: the throttle's (`vsmCountsClusters`, which the clusters table drawn over the image reads too, `debug/clusterStats.ts`) and the debug views' row's.
  */
-export function showsClusterStats(sections: string) {
-  const text = sections.trim().toLowerCase()
-  if (text === 'all' || text === '1') return true
-  return text.split(',').some((name) => name.trim() === 'clusters')
-}
+export const showsClusterStats = (sections: string) =>
+  EVERY_SECTION.test(sections) || CLUSTERS_SECTION.test(sections)
 
 /** Whether the settings show the clusters each map draws (`shadowShowStats`): the throttle's buffers then count them, its kernels running only when it is asked. */
 export const vsmCountsClusters = (shadows: ShadowValues) =>
