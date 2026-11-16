@@ -751,7 +751,7 @@ function tracedLights(
 ): readonly Tracing[] {
   const entries = frameLights(rt, 'plan', cam)
   let count = 0
-  // The place of a light among those that draw a deep shadow, counted along (`deepShadowIndex`).
+  // The place of a light among those that draw a deep shadow, counted along (`deepShadowLights`'s order).
   let deepIndex = 0
   for (let at = 0; at < entries.length; at++) {
     const source = entries[at]!.light
