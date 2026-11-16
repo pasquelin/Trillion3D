@@ -171,7 +171,7 @@ test('the diffuse method picks the irradiance of the probes, the pixel’s BRDF 
   )
   assert.match(
     code,
-    /\}else if\(method==SP_METHOD_SAMPLED&&mode!=SP_TILE_SIMPLE\)\{\n {2}light=spSampledDiffuse\(picked,pixel,s\.N,s\.hair&&mode>=SP_TILE_COMPLETE\)\*distantIlluminationRescale\(albedo,ao\);/,
+    /\}else if\(method==SP_METHOD_SAMPLED&&mode!=SP_TILE_SIMPLE\)\{\n {2}light=spSampledDiffuse\(picked,s\.N,s\.hair&&mode>=SP_TILE_COMPLETE\)\*distantIlluminationRescale\(albedo,ao\);/,
   )
   assert.doesNotMatch(
     code,

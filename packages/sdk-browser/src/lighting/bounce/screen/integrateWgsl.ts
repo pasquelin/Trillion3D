@@ -8,7 +8,6 @@ import {
   bilinear1,
   bilinear3,
   hammersley16,
-  rand3dPcg16,
   sampleSphereEven,
   uniformDiskConcentric,
   visibleGgxHalf,
@@ -267,16 +266,17 @@ fn spRoughLerp(roughness:f32,foliage:bool,lobed:bool)->f32{
 /**
  * THE LIGHT THE PROBES GIVE ALONG A DIRECTION: the radiance of the probe at an atlas place along the point of its octahedron `uv` in the level `level` of its filtered radiance
  * (`probeGather`: one texture of `SP_MIP_LEVELS` levels, the border wrapped already, `SP_MIP_BORDER` texels wide at the finest), bilinear (`spProbeRadiance`), and the light the probes
- * `picked` give along a direction, each one's radiance there, weighed (`spProbeLight`); `spSampleSeed` is the scramble of the Hammersley points a pixel draws its samples by: a hash of the
- * pixel and the image's rank modulo eight.
+ * `picked` give along a direction, each one's radiance there, weighed (`spProbeLight`); `SP_SAMPLE_SEED` is the scramble of the Hammersley points every pixel draws its samples by,
+ * none: the samples of a pixel are its lobe's own points, the same at every image and continuous from pixel to pixel — a scramble by the pixel and the image's rank was a draw only a
+ * history of the pixel's light averaged, and no such history is kept (`temporalWgsl.ts`).
  */
 const probeLightWgsl = (mips: number) =>
   wgslBlock(
     `SP_PROBE_LIGHT(${mips})`,
-    [SP_PICKED, bilinear3, equalAreaEncode, rand3dPcg16],
+    [SP_PICKED, bilinear3, equalAreaEncode],
     `const SP_MIP_LEVELS:u32=${mips}u;
 const SP_MIP_BORDER:u32=${2 ** (mips - 1)}u;
-fn spSampleSeed(pixel:vec2u)->vec2u{return rand3dPcg16(vec3i(vec2i(pixel),i32(sp.size.w%8u))).xy;}
+const SP_SAMPLE_SEED:vec2u=vec2u(0u);
 /** The radiance of the probe at \`atlas\` in the level \`level\` of its filtered radiance (the border wrapped already) at the point \`uv\` of its octahedron: bilinear. */
 fn spProbeRadiance(level:u32,atlas:vec2u,uv:vec2f)->vec3f{
  let side=(sp.counts.w+2u*SP_MIP_BORDER)>>level;
@@ -350,11 +350,10 @@ fn spRoughSpecular(pixel:vec2u,s:SpSurface,picked:SpPicked,irradiance:vec3f,sky:
  }
  let V=viewToEye(s.P);
  let v=intoFrame(frame,V);
- let seed=spSampleSeed(pixel);
  let level=spRoughLevel();
  var sum=vec3f(0.0);
  for(var i=0u;i<SP_ROUGH_SAMPLES;i++){
-  var e=hammersley16(i,SP_ROUGH_SAMPLES,seed);
+  var e=hammersley16(i,SP_ROUGH_SAMPLES,SP_SAMPLE_SEED);
   e.y=(e.y-0.5)*SP_ROUGH_BIAS+0.5;
   var L=sampleSphereEven(e);
   if(!sphere){
@@ -374,8 +373,8 @@ fn spRoughSpecular(pixel:vec2u,s:SpSurface,picked:SpPicked,irradiance:vec3f,sky:
  * diffuse light over pi (the mean radiance of its hemisphere) by `spRoughLerp`. Else `ROUGH_SAMPLES` points of
  * the lobe are drawn (`visibleGgxHalf`, the visible normals of a GGX distribution of the roughness held to 0.2 at least, so that no
  * lobe is narrower than two texels of a sixteen-wide probe, round the pixel's normal — the base layer's, under a clear coat —, or, for a pixel with
- * an anisotropic lobe (the lobes target, `lobes`), the widths along and across its axis, in the frame of its axis), each by a Hammersley point scrambled by a hash of the pixel and the
- * image's rank modulo eight (the second dimension pulled a tenth toward the middle, away from the grazing normals), turned to the
+ * an anisotropic lobe (the lobes target, `lobes`), the widths along and across its axis, in the frame of its axis), each by a Hammersley point, unscrambled (`SP_SAMPLE_SEED`)
+ * (the second dimension pulled a tenth toward the middle, away from the grazing normals), turned to the
  * direction a ray leaves the view by (`2 (V·H) H − V`; the point itself, over the whole sphere, for a hair pixel of a complete tile, whose shading is
  * weighed over the sphere when the lighting composes it), and read from the probes the pixel interpolates (`spProbeLight`: each probe's filtered radiance at
  * that direction, bilinear in its octahedron, the border wrapped as an octahedron's, weighed as the diffuse's are; the
@@ -428,7 +427,7 @@ fn distantIlluminationRescale(albedo:vec3f,ao:f32)->vec3f{
 
 /**
  * THE DIFFUSE LIGHT OF A PIXEL WHERE ITS BRDF IS SAMPLED (`spSampledDiffuse`): `DIFFUSE_SAMPLES` directions drawn by the diffuse BRDF (`uniformDiskConcentric` lifted to the cosine-weighted
- * hemisphere round the pixel's normal; the whole sphere, `sampleSphereEven`, for a hair pixel of a complete tile), each by a Hammersley point scrambled as the rough specular's, the
+ * hemisphere round the pixel's normal; the whole sphere, `sampleSphereEven`, for a hair pixel of a complete tile), each by a Hammersley point as the rough specular's, the
  * radiance of the probes `picked` along each read in the coarsest level of their filtered radiance, the sum scaled by pi over the count: the cosine weight and the BRDF's cancel the
  * density. The caller puts it under the occlusion (`distantIlluminationRescale`).
  */
@@ -445,12 +444,11 @@ const sampledDiffuseWgsl = (mips: number) =>
       PI,
     ],
     `const SP_DIFFUSE_SAMPLES:u32=${DIFFUSE_SAMPLES}u;
-fn spSampledDiffuse(picked:SpPicked,pixel:vec2u,N:vec3f,sphere:bool)->vec3f{
- let seed=spSampleSeed(pixel);
+fn spSampledDiffuse(picked:SpPicked,N:vec3f,sphere:bool)->vec3f{
  let frame=frameAround(N);
  var sum=vec3f(0.0);
  for(var i=0u;i<SP_DIFFUSE_SAMPLES;i++){
-  let e=hammersley16(i,SP_DIFFUSE_SAMPLES,seed);
+  let e=hammersley16(i,SP_DIFFUSE_SAMPLES,SP_SAMPLE_SEED);
   var L=sampleSphereEven(e);
   if(!sphere){
    let disk=uniformDiskConcentric(e);
@@ -571,7 +569,7 @@ fn spDiffuse(picked:SpPicked,pixel:vec2u,s:SpSurface,ao:f32,lit:vec3f,mode:u32)-
   light=spPickedIrradiance(picked,lit,ao);
   if(ao>0.0){light*=bouncedOcclusion(albedo,ao)/ao;}
  }else if(method==SP_METHOD_SAMPLED&&mode!=SP_TILE_SIMPLE){
-  light=spSampledDiffuse(picked,pixel,s.N,s.hair&&mode>=SP_TILE_COMPLETE)*distantIlluminationRescale(albedo,ao);
+  light=spSampledDiffuse(picked,s.N,s.hair&&mode>=SP_TILE_COMPLETE)*distantIlluminationRescale(albedo,ao);
  }${
    at.numerical
      ? `else if(method==SP_METHOD_NUMERICAL&&mode==SP_TILE_EVERY){

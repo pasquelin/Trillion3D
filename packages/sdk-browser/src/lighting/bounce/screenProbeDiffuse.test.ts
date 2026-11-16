@@ -26,18 +26,17 @@ test('the diffuse light of a pixel that samples its BRDF is the mean of eight co
   const run = (sphere: boolean, N: number[]) => {
     const seen: number[][] = []
     const sampled = shaderRun<{
-      spSampledDiffuse: (picked: object, pixel: number[], N: number[], sphere: boolean) => number[]
+      spSampledDiffuse: (picked: object, N: number[], sphere: boolean) => number[]
     }>(code, ['spSampledDiffuse'], {
       spProbeLight: (_picked: object, direction: number[], level: number) => {
         seen.push(direction)
         assert.equal(level, 0, 'the coarsest level of a gather of one')
         return [1, 1, 1]
       },
-      spSampleSeed: () => [0, 0],
       // Eight points of the unit square, and a map of the square to a disc of radius 0.7.
       hammersley16: (index: number) => [(index + 0.5) / 8, ((index * 3) % 8) / 8 + 1 / 16],
       uniformDiskConcentric: (e: number[]) => e.map((x) => (x - 0.5) * 1.4),
-    }).spSampledDiffuse({ atlas: [], weights: [1, 0, 0, 0], valid: true }, [0, 0], N, sphere)
+    }).spSampledDiffuse({ atlas: [], weights: [1, 0, 0, 0], valid: true }, N, sphere)
     return { light: sampled, seen }
   }
   const hemisphere = run(false, [0, 0.6, 0.8])
