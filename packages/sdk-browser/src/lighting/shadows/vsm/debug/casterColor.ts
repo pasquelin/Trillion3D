@@ -10,6 +10,7 @@ import {
   screenPassPipeline,
 } from '../../../../diagnostic/see/screenPass.ts'
 import { chainReady } from '../../../deferred/fullscreen.ts'
+import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import { ROOT_WORDS_WGSL } from '../../casters/rootWordsWgsl.ts'
 import {
   MOBILITY_DEFORMS,
@@ -65,6 +66,17 @@ export const CASTER_COLOR_WGSL = CODE
 
 const pipelines = new WeakMap<GPUDevice, ReturnType<typeof screenPassPipeline>>()
 const params = new WeakMap<GPUDevice, GPUBuffer>()
+
+/** Gives back what the false colour holds on the device of `rt` — its uniform, retired with the
+ *  image that may still name it, and its pipeline —, made again at its next image; whether it held
+ *  any. */
+export function releaseShadowCasterColor(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
+  const { device } = rt.gpu
+  if (!device) return false
+  retireOrDestroy(device, params.get(device))
+  const piped = pipelines.delete(device)
+  return params.delete(device) || piped
+}
 
 /**
  * Paints the false colour of the shadow casters view over the display image (before the boxes). Nothing is drawn while the pipeline compiles or a table it reads is missing.

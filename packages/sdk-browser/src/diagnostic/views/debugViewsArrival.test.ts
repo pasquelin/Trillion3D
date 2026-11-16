@@ -5,7 +5,9 @@
 // code; one opened asking it ends its preparation once the code arrived; a view that comes to ask it
 // draws on without it, no frame held, and a page's read waits for it and reads it drawn; a code
 // refused keeps the view drawing, told once for its round; and the code's release gives back what
-// the views hold of the session. What waits is read on the compile ledger of the session's own
+// the views hold of the session — the lines and, on its device, the shadow casters' false colour's
+// uniform and pipeline, retired with the image that may name them —, made again by the next image
+// that draws the view. What waits is read on the compile ledger of the session's own
 // handle of the device, the one its frame gate reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -19,6 +21,7 @@ import {
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 
 /** The round of their code on the compile ledger (`askPassSlots`). */
 const CODE = 'debugViews code'
@@ -26,6 +29,8 @@ const CODE = 'debugViews code'
 const VIEW = 'virtual-shadow-map-shadow-casters'
 /** What the debug views' lines draw with: the render pass, and the buffers it makes. */
 const LINES = 'debug lines'
+/** The uniform the shadow casters' false colour draws with (`casterColor.ts`). */
+const COLOURS = 'Trillion3D shadow caster colours'
 
 /** The debug views' code, loaded as its family loads it (`session/host/families.ts`). */
 const loadCode = () => import('./debugViewsCode.ts')
@@ -36,13 +41,16 @@ function viewSession() {
   return { ...session, lines: () => session.passes(`render Trillion3D hair strands ${LINES}`) }
 }
 
-/** Draws `count` images, flushed, until the lines are drawn: their pipeline compiles off the
- *  frame. Whether they were. */
-async function drawnUntilLines(session: ReturnType<typeof viewSession>, count = 8) {
-  for (let image = 0; image < count && session.lines() === 0; image++)
-    await draw(session.backend, 1)
-  return session.lines() > 0
+/** Draws `count` images, flushed, until `done`: the views' pipelines compile off the frame.
+ *  Whether it came. */
+async function drawnUntil(session: ReturnType<typeof viewSession>, done: () => boolean, count = 8) {
+  for (let image = 0; image < count && !done(); image++) await draw(session.backend, 1)
+  return done()
 }
+
+/** Draws images until the lines are drawn (`drawnUntil`). */
+const drawnUntilLines = (session: ReturnType<typeof viewSession>) =>
+  drawnUntil(session, () => session.lines() > 0)
 
 test('a session that asks no debug view runs its frames and never loads their code', async () => {
   const served = servedFamily('debugViews', loadCode)
@@ -116,22 +124,28 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
   }
 })
 
-test('the release gives back what the views hold of the session, and holds nothing after', async () => {
+test('the release gives back what the views hold of the session, retired, holds nothing after, and the next image makes it again', async () => {
   const served = servedFamily('debugViews', loadCode)
   served.open()
   const session = viewSession()
   const { passSlot } = await loadCode()
-  /** The lines' buffers the device destroyed. */
-  const destroyedLines = () =>
-    session.gpu.destroyed.filter((resource) => resource.label?.includes(LINES)).length
+  const { buffers, destroyed } = session.gpu
+  /** The false colour's uniforms the device made, in order. */
+  const colours = () => buffers.filter((buffer) => buffer.label === COLOURS)
   try {
     await session.backend.prepare()
     session.backend.setDiagnostic(VIEW)
-    assert.ok(await drawnUntilLines(session), 'the view drawn')
-    const before = destroyedLines()
+    const drawn = () => session.lines() > 0 && colours().length > 0
+    assert.ok(await drawnUntil(session, drawn), 'the view drawn, its false colour with it')
+    const lines = buffers.filter((buffer) => buffer.label?.includes(LINES))
+    const [colour] = colours()
     assert.equal(passSlot.release!(session.rt), true, 'it held the view')
-    assert.ok(destroyedLines() > before, "the lines' buffers given back")
+    destroyRetired(session.rt.gpu.device!)
+    assert.ok(lines.length > 0 && lines.every((buffer) => destroyed.includes(buffer)), 'lines')
+    assert.ok(destroyed.includes(colour!), "the false colour's uniform given back")
     assert.equal(passSlot.release!(session.rt), false, 'nothing held after')
+    const madeAgain = () => colours().length > 1
+    assert.ok(await drawnUntil(session, madeAgain), 'made again by the next image')
   } finally {
     session.close()
     served.restore()
