@@ -1,5 +1,5 @@
 /** WHETHER THIS IMAGE'S BOUNCE CASTS ITS RAYS THROUGH THE SCENE'S TRIANGLES: the bounce's rules the
- *  lighting reads to keep the scene trace for the image (`surfaceCache/lighting/frame.ts`), with no
+ *  lighting reads to keep the scene trace for the image (`../surfaceCache/lighting/frame.ts`), with no
  *  kernel; the screen probes' own stand in `screen/cast.ts`. */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { litProbes } from '../../frame/prepare/lit.ts'
