@@ -25,8 +25,7 @@ export const isGraphError = (error: unknown): error is EngineError =>
   error instanceof EngineError && error.code === 'INVALID_MATERIAL'
 
 /** `error` naming `node` where it names none: a refusal raised while a node compiles is that
- *  node's, as the reference names the expression on top of its stack
- * (`FHLSLMaterialTranslator::Error`). */
+ *  node's. */
 export function namedAt(error: unknown, node: number) {
   if (isGraphError(error) && typeof error.details.node !== 'number') error.details.node = node
   return error

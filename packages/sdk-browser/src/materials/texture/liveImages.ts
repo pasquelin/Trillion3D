@@ -2,8 +2,7 @@ import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 
 /**
  * THE TEXTURE RECORDS A LIVE PICTURE DRAWS IN PLACE OF THEIR COOKED CHAIN: a compiled model's
- * image replaced (`LoadedModel.setImage`), as Unreal updates a texture asset's resource in place
- * for every material that samples it. The catalogue lays such a record
+ * image replaced (`LoadedModel.setImage`). The catalogue lays such a record
  * out from its picture, never from its chain (`../virtual/catalogue.ts`); a slot laid out the other
  * way no longer fits it (`../virtual/live.ts`, `pictureFits`), and takes a new one. Held weakly: a
  * record let go is forgotten.

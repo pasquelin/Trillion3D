@@ -10,21 +10,13 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { BLEND_FIELDS } from './blendFields.ts'
 
 /**
- * THE PARAMETER BLENDING OF A BLENDED CLOSURE: a subtree of the closure tree that does not fit the pixel's closures is mixed into
- * one closure, its parameters combined operator by operator as the reference's blending of two closures does, deepest first
- * (the horizontal mix, the add, the vertical layering, the weight), each node giving a
- * coverage and the parameters weighed by it. The parameters mixed are those of our slabs: the base colour, the metalness, the
+ * The parameters mixed are those of our slabs: the base colour, the metalness, the
  * specular, the roughness, the emission, the occlusion and the normal (in the tangent space); the lobes (the anisotropy, the coat, the
  * cloth, the subsurface colour) are those of the subtree's first slab. The slabs carry no mean free path nor thickness, so a top is
- * an opaque slab: its transmittance is zero (the reference's slab transmittance of the layering, Substrate.ush:3225, with no medium), the
+ * an opaque slab: its transmittance is zero, the
  * base shows only where the top is absent (SurfaceBottom, ShadingCommon.ush:233) and the top adds no scattered albedo.
  *
- * The add follows the reference's rule per quantity: the quantities that add light are summed, the others
- * are mixed by the share. The emission is summed; the diffuse albedo, F0 and F90 are summed and held to one, in the reference's own
- * quantities: each slab's (base colour, metalness, specular) is taken to them as the reference's conversion does:
- * diffuse albedo = base colour x (1 - metalness), F0 = lerp(0.08 x specular, base colour, metalness)
- * (F90 = 1, which has nothing to bake into F0), the sum of the
- * albedos and of the F0s is held to one (F90 stays one), and the result is brought back to (base, metalness, specular). That
+ * That
  * inverse is exact where the sum can be written so, as the sum of dielectrics (a grey F0 up to the specular's most), of metals (no
  * albedo), of a metal and a dielectric of the same hue; our three scalars have five degrees of freedom to the two colours' six, so
  * elsewhere it is the nearest that holds the F0 and the albedo together: the metalness is the share of the F0's colour part against
@@ -111,7 +103,7 @@ function addReflectance(id: number, a: string, b: string) {
  * The lines of the function that blends the subtree rooted at `root` of `nodes`, over the structure `MgBlend` of `suffix`: each node a
  * local, each leaf its slab's attributes (an unwired one its fallback) with a coverage of one. A horizontal mix and an add mix their
  * children's parameters by their normalised coverages (the foreground's share of the mix, a child's of the sum), a weight scales the
- * coverage, a vertical layering weighs the top by its coverage and the base by what the top leaves uncovered (Substrate.ush:3233-3235).
+ * coverage, a vertical layering weighs the top by its coverage and the base by what the top leaves uncovered.
  */
 export function blendBody(
   nodes: readonly ClosureNode[],

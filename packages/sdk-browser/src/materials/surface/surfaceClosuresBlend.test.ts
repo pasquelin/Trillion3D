@@ -25,7 +25,7 @@ test('every operator blends: the weight scales the coverage, the mix and the add
   assert.match(text, /let tc\d+=saturate\(b\d+\.cov\);/)
   assert.match(text, /let cv\d+=tc\d+\+\(1\.0-tc\d+\)\*bc\d+;/)
   assert.match(text, /saturate\(b\d+\.cov\+b\d+\.cov\)/)
-  // The add sums what adds light, as the reference's: the emission, and the diffuse albedo and the F0 held to one, given back as base colour, metalness and specular.
+  // The add sums what adds light: the emission, and the diffuse albedo and the F0 held to one, given back as base colour, metalness and specular.
   const add = text.match(/let dd(\d+)=saturate\(b(\d+)\.base\*\(1\.0-b\d+\.metal\)\+/)
   assert.ok(add, 'the albedos are summed and saturated')
   assert.match(

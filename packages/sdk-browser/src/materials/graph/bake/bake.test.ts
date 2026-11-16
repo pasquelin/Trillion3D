@@ -168,7 +168,7 @@ test('a graph reading a vector noise bakes, its functions the prelude’s', () =
   assert.deepEqual(near(run(wire, [0.5, 0.5]).baseColor), near(cell), 'that cell’s colour')
 })
 
-test('a graph of closures bakes the one closure its tree folds into, as Unreal bakes a simplified material', () => {
+test('a graph of closures bakes the one closure its tree folds into', () => {
   for (const blended of [true, false]) {
     const g = material.graph('surface')
     const red = g.slab({ baseColor: g.constant(1, 0, 0), roughness: g.constant(0.2) })

@@ -1,5 +1,3 @@
-// The vector noise node of the material graph (`graphNoise.test.ts`): Unreal's VectorNoise, a cell's
-// random colour and the Voronoi cell's point, run here as the shaders run them (`shaderRun`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -27,11 +25,6 @@ const run = shaderRun<{
   },
 )
 
-/** The cells the reference searches at `quality` (`VoronoiNoise3D_ALU`), in its order — the x offset
- *  outermost, z innermost —, each as its lattice point (the position's lattice, or the one half a
- *  cell over: `shift`) and the hash's cell: the 27 about the half-cell lattice at 3, else the 8
- *  corners — each followed by its half-cell lattice's, its hash 467 over, at 2 —, and 24 along the
- *  axes at 4. */
 function searched(v: V3, quality: number) {
   const cells: { cell: V3; shift: number; hash: number; o: readonly number[] }[] = []
   const add = (o: readonly number[], shift = 0, hash = 0) =>
@@ -54,8 +47,6 @@ function searched(v: V3, quality: number) {
   return cells
 }
 
-/** The point the reference finds for `v` at `quality`, and its distance: the nearest of the
- *  searched cells' points, found one by one, the later of two at one distance. */
 function nearest(v: V3, quality: number) {
   let best = { point: [] as number[], distance: Infinity, o: [] as readonly number[] }
   for (const { cell, shift, hash, o } of searched(v, quality)) {
@@ -110,11 +101,10 @@ test('the Voronoi point is the one the distance noise finds, and every position 
         Math.abs(run.mgNoiseVoronoi(v, quality, false, 512) - (distance! * 2 - 1)) < 1e-5,
         `quality ${quality} at ${v}`,
       )
-      // The point and its distance are those of the nearest of the cells the reference searches.
       const found = nearest(v, quality)
       assert.ok(near([...seed, distance!], [...found.point, found.distance]), `${quality}: ${v}`)
       // A step towards the point keeps the position in its Voronoi cell: the same point, nearer.
-      // At quality 3 the point is given in the lattice half a cell over, as the reference gives it.
+      // At quality 3 the point is given in the lattice half a cell over.
       if (quality === 2) continue
       const at = quality === 3 ? seed.map((c) => c - 0.5) : seed
       const towards = v.map((c, i) => c + (at[i]! - c) * (0.02 / distance!)) as V3
@@ -124,7 +114,7 @@ test('the Voronoi point is the one the distance noise finds, and every position 
     }
 })
 
-test('the point is searched along the three axes at quality 4, as the reference searches it', () => {
+test('the point is searched along the three axes at quality 4', () => {
   const along = [0, 0, 0]
   for (let i = 0; i < 600; i++) {
     const v: V3 = [((i * 0.618034) % 7) + 0.05, ((i * 0.414214) % 5) - 2, ((i * 0.732051) % 6) + 1]
@@ -153,17 +143,13 @@ const tiedRun = (tied: Readonly<Record<string, number[]>>) =>
     },
   )
 
-test('of two points at one distance the later the reference searches is kept, at each quality', () => {
-  // The cells x+1 and y+1 mirrored about the position: they tie, and the reference, its x offset
-  // outermost, searches y+1 first and keeps x+1 — at quality 4 among the corners of the position's
-  // cell, at 3 among the 27 cells half a cell over.
+test('of two points at one distance the later searched is kept, at each quality', () => {
   const corners = tiedRun({ '1,0,0': [0, 65535, 0], '0,1,0': [65535, 0, 65535] })
   const [, , z4] = corners.mgVectorVoronoi([0.5, 0.5, 0], 4, false, 512)
   assert.equal(z4, -0.5, 'the point of the cell x+1, its jitter (-0.5, 0.5, -0.5)')
   const [x3, y3] = corners.mgVectorVoronoi([0, 0, -0.5], 3, false, 512)
   assert.ok(x3! > 0.5 && y3! < 0.5, `the point of the cell x+1: ${x3}, ${y3}`)
-  // At quality 4 the cells x-1 and x+2, along the axis, tie a cell and a half away: the reference
-  // searches x-1 first and keeps x+2.
+  // At quality 4 the cells x-1 and x+2, along the axis, tie a cell and a half away.
   const axis = tiedRun({ '-1,0,0': [65535, 65535, 0], '2,0,0': [0, 65535, 65535] })
   assert.deepEqual(axis.mgVectorVoronoi([0.5, 0.5, 0], 4, false, 512).slice(0, 3), [1.5, 0.5, 0.5])
 })
@@ -192,8 +178,7 @@ test('a Voronoi cell keeps its point, and the colour a cell noise gives it, acro
     for (const v of POSITIONS) {
       const seed = run.mgVectorVoronoi(v, quality, false, 512).slice(0, 3)
       // The segment from the position to its cell's point lies in the cell: where it crosses a
-      // face of the lattice, both sides find the same point — summed from another lattice point,
-      // as the reference sums it, to its last bits —, which a cell noise colours alike.
+      // face of the lattice, both sides find the same point, which a cell noise colours alike.
       const axis = [0, 1, 2].find((i) => Math.floor(v[i]!) !== Math.floor(seed[i]!))
       if (axis === undefined) continue
       const face = Math.max(Math.floor(v[axis]!), Math.floor(seed[axis]!))

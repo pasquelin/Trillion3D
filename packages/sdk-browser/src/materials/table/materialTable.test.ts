@@ -148,7 +148,7 @@ test("a record holds, in its flags, whether the lights cast contact shadows on i
   assert.equal(
     asked({ contactShadows: true, water: true }),
     0,
-    'the reference’s water is no translucent blend mode',
+    'the water is no translucent blend mode',
   )
 })
 
