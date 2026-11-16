@@ -50,6 +50,8 @@ function releaseState(device: GPUDevice | undefined, bounce: WebgpuPagesRuntime[
  *  retired (`ScreenProbeStore.release`). Whether it held any. */
 function releaseStore(device: GPUDevice | undefined, screen: ScreenProbeStore | undefined) {
   if (!screen) return false
+  // What the last image counted is of probes given back: none until an image casts them again.
+  screen.metrics = undefined
   const given = screen.release()
   if (given) retireOrDestroy(device, { destroy: given })
   const held = !!(given || screen.kernels || screen.fieldOcclusion)

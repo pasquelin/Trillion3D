@@ -5,8 +5,7 @@ import { reflectionsCode } from '../../modules/reflections/engine.ts'
 import { drawHeldVolumeMarks } from '../../blend/radianceMark.ts'
 import { bounceCode } from '../../modules/bounce/engine.ts'
 import { indirectSourceOf } from '../../lighting/bounce/screen/cast.ts'
-import { leaveToSkyLight, writeIndirectWords } from '../../lighting/bounce/screen/indirectWords.ts'
-import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
+import { castNoProbes, writeIndirectWords } from '../../lighting/bounce/screen/indirectWords.ts'
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import { encodePoint } from '../slots/run.ts'
 import { encodeFogVolume, resolveImageFogMedium } from './encodeFogVolume.ts'
@@ -140,7 +139,7 @@ function encodeIndirectLight(
   // Where the bounce's code is absent no probe is placed, and the lighting is told so, as the probes' pass tells it where they cast none.
   const code = bounceCode(rt)
   const placed = code?.placeScreenProbes(rt, encoder)
-  if (!code) leaveToSkyLight(rt, screenProbeSettingsOf(rt))
+  if (!code) castNoProbes(rt)
   // The probe pass held for the placement: it marks the cells the probes just placed stand in — from the last image's, where they cast none this image —,
   // before the radiance cache's update that follows fills every cell they read.
   encodeQueuedBounce(rt, encoder, placed?.marks)

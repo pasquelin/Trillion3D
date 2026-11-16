@@ -28,10 +28,13 @@ test('an image of the bounce asked while its code is absent tells the lighting t
     set(foliage, albedo, intensity, mode)
   }
   const drawn = session.drawnImages()
+  // A count an image before left in the store, which no image of the code absent may keep as its own.
+  rt.bounce.screen!.metrics = { probes: 64 } as never
   await draw(session.backend, 1)
   assert.equal(session.drawnImages(), drawn + 1, 'the image is drawn, never held for the code')
   assert.equal(told.length, 1, 'the lighting is told once an image')
   assert.ok(told[0] === 0 || told[0] === 1, `the sky light's words: mode ${told[0]}`)
   assert.equal(rt.bounce.probes, undefined, 'no probe rigged')
   assert.equal(rt.gpu.screenProbes, undefined, 'no screen probe cast')
+  assert.equal(rt.bounce.screen?.metrics, undefined, 'no count of probes kept')
 })
