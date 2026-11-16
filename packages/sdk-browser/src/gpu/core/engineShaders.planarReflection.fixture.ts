@@ -2,7 +2,7 @@
 import {
   PLANAR_COMPOSITE_CODE,
   PLANAR_PREFILTER_CODE,
-} from '../../modules/planarReflections/wgsl.ts'
+} from '../../modules/planarReflections/kit.fixture.ts'
 
 export const PLANAR_REFLECTION_SHADERS: Record<string, string> = {
   PLANAR_REFLECTION_PREFILTER: PLANAR_PREFILTER_CODE,

@@ -227,6 +227,15 @@ export const families = {
     'sorted translucency',
     () => import('../../modules/sortedTranslucency/sortedTranslucencyCode.ts'),
   ),
+  /** The planar reflections' passes — the mirrored views drawn before the main view, their images
+   *  prefiltered and laid over its reflection, their programs —
+   *  (`../../modules/planarReflections/planarReflectionsCode.ts`), behind their row of the
+   *  renderer's pass slots (`../../frame/slots/table.ts`), fetched by the first image of a session
+   *  whose scene holds a planar reflection. */
+  planarReflections: family(
+    'planar reflections',
+    () => import('../../modules/planarReflections/planarReflectionsCode.ts'),
+  ),
   /** The hair strands' passes — their visibility, lighting, composition, shadow over the surfaces
    *  and debug views — (`../../modules/hair/hairCode.ts`), behind their row of the renderer's pass
    *  slots (`../../frame/slots/table.ts`), fetched by the first image of a session whose cache
