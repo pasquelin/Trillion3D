@@ -1,5 +1,6 @@
 import type { DisplacementRecords } from '../../materials/table/displacementRecord.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
+import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
 import { arrayView } from '../../gpu/core/textureViews.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
 import { HIZ_LEVELS } from '../../visibility/hiz/gpu/pyramidTexture.ts'
@@ -33,6 +34,8 @@ function standInPyramid(device: GPUDevice) {
   return {
     pyramid: arrayView(texture),
     levels,
+    /** The bytes its texture and levels hold. */
+    bytes: levels.size + madeTextureBytes(texture),
     dispose() {
       levels.destroy()
       texture.destroy()
@@ -144,6 +147,13 @@ export function createTessellationResources(device: GPUDevice, asked: Tessellati
     /** Clears the arguments of `chain` in `encoder`, before the chain's seeding. */
     clearArgs: (encoder: GPUCommandEncoder, chain: number) =>
       encoder.clearBuffer(tess, layout.args[chain]! * 4, PASS_ARG_WORDS * 4),
+    /** The bytes its buffers and its stand-in hold, the occluded patches as they stand: what a retire
+     *  of the tessellation whole declares (`retireDisposable`). */
+    get bytes() {
+      let bytes = tess.size + dispatch.size + occluded.buffer.size + standIn.bytes
+      for (const uniform of uniforms) bytes += uniform.size
+      return bytes
+    },
     dispose() {
       tess.destroy()
       dispatch.destroy()
