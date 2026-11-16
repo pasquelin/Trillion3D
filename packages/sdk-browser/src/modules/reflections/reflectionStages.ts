@@ -103,6 +103,15 @@ const kernelsAsked = new WeakSet<object>()
  *  at every ask — until the format moves or the module starts again (`forgetRefusedKernels`). */
 const kernelsRefused = new WeakMap<object, LightAtlasFormat>()
 
+/** Whether the kernels of the session whose visibility state is `vis` were refused for the format
+ *  `light` (`kernelsRefused`): not asked again for it. */
+export const kernelsRefusedFor = (vis: object, light: LightAtlasFormat) =>
+  kernelsRefused.get(vis) === light
+
+/** The count of each session's starts of the module past the first (`forgetRefusedKernels`): a
+ *  refusal of kernels asked before the last start lands stale. */
+const kernelsStarts = new WeakMap<object, number>()
+
 /** What a session is told of the trace's kernels its device refused, once each refusal
  *  (`rt.diag`): its images trace nothing meanwhile. */
 const KERNELS_REFUSED = 'reflection-kernels-refused'
@@ -126,7 +135,7 @@ export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) 
   const { vis } = rt
   if (vis.reflectionPipelines || kernelsAsked.has(vis) || !reflectionKernelsWanted(rt)) return
   const light = surfaceCacheLightOf(rt, device)
-  if (kernelsRefused.get(vis) === light) return
+  if (kernelsRefusedFor(vis, light)) return
   kernelsAsked.add(vis)
   const swapped = firstImageShown(device)
   const made = sessionKernels(rt, device, light).then(
@@ -135,14 +144,28 @@ export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) 
       vis.reflectionPipelines ??= kernels
       if (swapped) rt.run.gate.resourcesChanged(CAUSE.programLanded)
     },
-    (error: unknown) => {
-      kernelsAsked.delete(vis)
-      kernelsRefused.set(vis, light)
-      rt.diag.diagnosticFailure(KERNELS_REFUSED, error)
-    },
+    kernelsRefusal(rt, light),
   )
   if (swapped) trackSwapped(device, made, KERNELS_LABEL)
   else track(device, made, true, KERNELS_LABEL)
+}
+
+/** @internal What the refusal of the kernels of the session `rt` asked now for the format `light`
+ *  does once it lands: the ask over, the refusal kept (`kernelsRefused`) and told once (`rt.diag`)
+ *  — unless the module started again meanwhile (`forgetRefusedKernels`): stale, it is ignored, so
+ *  the start asks them again and tells its own refusal. */
+export function kernelsRefusal(
+  rt: Pick<WebgpuPagesRuntime, 'vis' | 'diag'>,
+  light: LightAtlasFormat,
+) {
+  const { vis } = rt
+  const start = kernelsStarts.get(vis) ?? 0
+  return (error: unknown) => {
+    kernelsAsked.delete(vis)
+    if ((kernelsStarts.get(vis) ?? 0) !== start) return
+    kernelsRefused.set(vis, light)
+    rt.diag.diagnosticFailure(KERNELS_REFUSED, error)
+  }
 }
 
 /** The format each session's kernels were last asked for, while it is another than the one held
@@ -150,10 +173,12 @@ export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) 
 const askedLight = new WeakMap<object, LightAtlasFormat>()
 
 /** The refusals of the kernels of the session whose visibility state is `vis` forgotten — the traced
- *  reflections module's stop (`releaseReflections`) —: its next start asks them again. */
+ *  reflections module's stop (`releaseReflections`) —, those still in flight made stale
+ *  (`kernelsRefusal`): its next start asks them again. */
 export function forgetRefusedKernels(vis: object) {
   kernelsRefused.delete(vis)
   askedLight.delete(vis)
+  kernelsStarts.set(vis, (kernelsStarts.get(vis) ?? 0) + 1)
 }
 
 /**
