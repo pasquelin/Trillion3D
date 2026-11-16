@@ -1,3 +1,4 @@
+import { sortStable } from '../../../../../math/src/sequence/stableSort.ts'
 import { OBJECT_SHADOW_BORDER } from './translucentShadowRules.ts'
 
 /**
@@ -93,19 +94,35 @@ class Layout {
   }
 }
 
-/** The order the shadows are placed in: the larger area first. Sorts `shadows` in place and returns it. */
-export const sortByArea = <T extends TranslucentShadowRect>(shadows: T[]) =>
-  shadows.sort((a, b) => b.resolutionX * b.resolutionY - a.resolutionX * a.resolutionY)
+/** The larger area first. */
+const byArea = (a: TranslucentShadowRect, b: TranslucentShadowRect) =>
+  b.resolutionX * b.resolutionY - a.resolutionX * a.resolutionY
+
+/** The order the shadows are placed in: the larger area first, equals in the order given. Sorts the first `count` of `shadows` in
+ *  place through `scratch` (`sortStable`), which a caller that sorts every image keeps, and returns them. */
+export function sortByArea<T extends TranslucentShadowRect>(
+  shadows: T[],
+  count = shadows.length,
+  scratch: T[] = [],
+) {
+  sortStable(shadows, count, byArea, scratch)
+  return shadows
+}
 
 /**
- * The slot of each shadow, in the order given (largest first, `sortByArea`), and the count of atlases used. A shadow that does not fit
- * the atlas in hand opens a new one; one that does not fit an empty atlas gets no slot (`null`).
+ * The slot of each of the first `count` shadows, in the order given (largest first, `sortByArea`), and the count of atlases used. A
+ * shadow that does not fit the atlas in hand opens a new one; one that does not fit an empty atlas gets no slot (`null`).
  */
-export function packTranslucentShadows(shadows: readonly TranslucentShadowRect[], side: number) {
+export function packTranslucentShadows(
+  shadows: readonly TranslucentShadowRect[],
+  side: number,
+  count = shadows.length,
+) {
   const slots: (TranslucentShadowSlot | null)[] = []
   let atlases = 0
   let layout: Layout | null = null
-  for (const s of shadows) {
+  for (let k = 0; k < count; k++) {
+    const s = shadows[k]!
     const w = s.resolutionX + OBJECT_SHADOW_BORDER * 2
     const h = s.resolutionY + OBJECT_SHADOW_BORDER * 2
     let at = layout?.add(w, h) ?? null

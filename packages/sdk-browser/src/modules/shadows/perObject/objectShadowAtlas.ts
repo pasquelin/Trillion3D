@@ -38,18 +38,40 @@ export interface ObjectShadowAtlases {
 
 interface Held {
   device: GPUDevice
+  /** The side of every atlas. */
+  side: number
   atlases: TranslucentShadowAtlas[]
   texture: GPUTexture
-  array: GPUTextureView
+  /** What the frames are given, its slots written in place at each image (`null` past the image's subjects). */
+  readonly given: {
+    readonly atlases: TranslucentShadowAtlas[]
+    readonly slots: (TranslucentShadowSlot | null)[]
+    readonly texture: GPUTexture
+    readonly array: GPUTextureView
+  }
 }
 const held = new WeakMap<object, Held>()
-/** The packing order, reused: it names the last frame's subjects until a session's close. */
-const order: {
-  subject: ObjectShadowSubject
+
+/** A subject in the packing order: its place in the frame's list and its rectangle. */
+interface Ordered {
   index: number
   resolutionX: number
   resolutionY: number
-}[] = frameRecord([])
+}
+/** The packing order, written in place with a count at each image, and the scratch it is sorted through (`sortByArea`). */
+const order: Ordered[] = frameRecord([])
+const orderScratch: Ordered[] = frameRecord([])
+
+/** A view's last packing: the side and the rectangles (x then y, in the packing order) it was made from, and its slots in that
+ *  order. A frame whose rectangles are the same takes it again: the packing is made only where a subject's size, their count or
+ *  their order moved. */
+interface Packing {
+  side: number
+  count: number
+  readonly sizes: number[]
+  packed: ReturnType<typeof packTranslucentShadows>
+}
+const packings = new WeakMap<object, Packing>()
 
 /** One texture of `count` atlases, `TRANSLUCENT_SHADOW_TARGETS` layers each: a single sampled texture for the readers, one view a layer for the targets. */
 function makeAtlases(device: GPUDevice, side: number, count: number): Held {
@@ -76,7 +98,32 @@ function makeAtlases(device: GPUDevice, side: number, count: number): Held {
       ),
     }
   })
-  return { device, atlases, texture, array: arrayView(texture) }
+  const given = { atlases, slots: [], texture, array: arrayView(texture) }
+  return { device, side, atlases, texture, given }
+}
+
+/** The packing of the first `count` of `order` into squares of `side` texels, the view's last one where it was made from the same
+ *  rectangles (`Packing`). */
+function packingOf(key: object, side: number, count: number) {
+  let packing = packings.get(key)
+  if (!packing) {
+    packing = { side: -1, count: -1, sizes: [], packed: { slots: [], atlases: 0 } }
+    packings.set(key, packing)
+  }
+  const { sizes } = packing
+  let same = packing.side === side && packing.count === count
+  for (let k = 0; k < count; k++) {
+    const { resolutionX, resolutionY } = order[k]!
+    if (sizes[k * 2] !== resolutionX || sizes[k * 2 + 1] !== resolutionY) same = false
+    sizes[k * 2] = resolutionX
+    sizes[k * 2 + 1] = resolutionY
+  }
+  if (!same) {
+    packing.side = side
+    packing.count = count
+    packing.packed = packTranslucentShadows(order, side, count)
+  }
+  return packing.packed
 }
 
 /** Lets go of the view's atlases (a view leaving, or a frame with no subject). */
@@ -86,6 +133,7 @@ export function releaseObjectShadowAtlases(gpu: { viewKey?: object }) {
   if (!kept) return
   retire(kept.device, kept.texture)
   held.delete(key)
+  packings.delete(key)
 }
 
 /**
@@ -102,28 +150,24 @@ export function objectShadowAtlasesOf(
     releaseObjectShadowAtlases(rt.gpu)
     return undefined
   }
-  order.length = 0
-  subjects.forEach((subject, index) =>
-    order.push({
-      subject,
-      index,
-      resolutionX: subject.projection.resolutionX,
-      resolutionY: subject.projection.resolutionY,
-    }),
-  )
-  sortByArea(order)
-  const packed = packTranslucentShadows(order, side)
-  const slots: (TranslucentShadowSlot | null)[] = new Array(subjects.length).fill(null)
-  order.forEach((o, k) => (slots[o.index] = packed.slots[k]!))
+  const count = subjects.length
+  for (let index = 0; index < count; index++) {
+    const { projection } = subjects[index]!
+    const o = (order[index] ??= { index: 0, resolutionX: 0, resolutionY: 0 })
+    o.index = index
+    o.resolutionX = projection.resolutionX
+    o.resolutionY = projection.resolutionY
+  }
+  sortByArea(order, count, orderScratch)
   const key = viewKey(rt.gpu)
+  const packed = packingOf(key, side, count)
   let kept = held.get(key)
-  if (
-    kept?.device !== device ||
-    kept.atlases.length !== packed.atlases ||
-    kept.atlases.some((a) => a.side !== side)
-  ) {
+  if (kept?.device !== device || kept.atlases.length !== packed.atlases || kept.side !== side) {
     if (kept) retire(kept.device, kept.texture)
     held.set(key, (kept = makeAtlases(device, side, packed.atlases)))
   }
-  return { atlases: kept.atlases, slots, texture: kept.texture, array: kept.array }
+  const { slots } = kept.given
+  for (let k = count; k < slots.length; k++) slots[k] = null
+  for (let k = 0; k < count; k++) slots[order[k]!.index] = packed.slots[k]!
+  return kept.given
 }
