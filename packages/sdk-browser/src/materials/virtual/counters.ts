@@ -93,6 +93,8 @@ class TileCountsHeld {
     this.lastMs = unbounded ? null : ms
     if (!unbounded && ms > (this.peakMs ?? -1)) this.peakMs = ms
   }
+  /** What `metrics` writes into: one record, the same at each read, so a read makes none. */
+  readonly read = noTileMetrics()
   /** The metrics of these counts, those every seat shares read from `shared` where a seat's are
    *  its residency's tally. */
   metrics(
@@ -101,9 +103,35 @@ class TileCountsHeld {
     family: string,
     shared?: { readonly served: number; readonly scratches: number },
   ) {
-    return tileMetrics(this, shared ?? this, atlases, reads, family)
+    return tileMetrics(this, shared ?? this, atlases, reads, family, this.read)
   }
 }
+
+/** A record of a streamer's metrics with nothing read yet, every field laid at once. */
+const noTileMetrics = () =>
+  ({
+    texturePoolBytes: 0,
+    texturePoolFormat: '',
+    texturePoolLayers: 0,
+    textureTilesResident: 0,
+    textureResidentBytes: 0,
+    textureTilesRequested: 0,
+    textureTilesAtLevel: 0,
+    textureMissingLevels: 0,
+    textureTilesPending: 0,
+    textureTilesDeferred: 0,
+    textureTilesServed: 0,
+    textureTilesEvicted: 0,
+    textureTilesRefused: 0,
+    textureBytesLastFrame: 0,
+    textureUploadMs: null as number | null,
+    textureUploadPeakMs: null as number | null,
+    textureLevelReads: null as number | null,
+    textureLevelsDecoded: null as number | null,
+    textureLevelCacheBytes: null as number | null,
+    textureScratchBuilds: 0,
+    textureLiveBytes: 0,
+  }) satisfies TextureFrameMetrics
 
 /** The counters of a streamer, none fed yet. */
 export function createTileCounters() {
@@ -125,8 +153,12 @@ interface FedCounters {
   scratches: number
 }
 
+/** What `tileTotals` writes into, read at once by `tileMetrics`. */
+const totals = { bytes: 0, layers: 0, resident: 0, residentBytes: 0, evicted: 0, refused: 0 }
+
 /** The totals of the atlases' pools, in one walk: one per total would be six walks and their
- *  closures, each frame. An atlas's pools are summed apart, then the atlases. */
+ *  closures, each frame. An atlas's pools are summed apart, then the atlases. Written into one
+ *  record (`totals`). */
 function tileTotals(atlases: readonly WebgpuTileAtlas[]) {
   let bytes = 0,
     layers = 0,
@@ -155,7 +187,13 @@ function tileTotals(atlases: readonly WebgpuTileAtlas[]) {
     evicted += atlas.evictions
     refused += atlas.refused
   }
-  return { bytes, layers, resident, residentBytes, evicted, refused }
+  totals.bytes = bytes
+  totals.layers = layers
+  totals.resident = resident
+  totals.residentBytes = residentBytes
+  totals.evicted = evicted
+  totals.refused = refused
+  return totals
 }
 
 function tileMetrics(
@@ -167,31 +205,31 @@ function tileMetrics(
     liveBytes,
   }: { levels?: Pick<HeldLevels, 'inFlight' | 'fetched' | 'bytes'>; liveBytes: number },
   family: string,
+  into: ReturnType<typeof noTileMetrics>,
 ) {
-  const totals = tileTotals(atlases)
-  return {
-    texturePoolBytes: totals.bytes,
-    texturePoolFormat: family,
-    texturePoolLayers: totals.layers,
-    textureTilesResident: totals.resident,
-    textureResidentBytes: totals.residentBytes,
-    textureTilesRequested: counters.requested,
-    textureTilesAtLevel: counters.atLevel,
-    textureMissingLevels: counters.missingAverage,
-    textureTilesPending: counters.pending,
-    textureTilesDeferred: counters.deferred,
-    textureTilesServed: shared.served,
-    textureTilesEvicted: totals.evicted,
-    textureTilesRefused: totals.refused,
-    textureBytesLastFrame: counters.bytesLastFrame,
-    textureUploadMs: counters.worked ? counters.lastMs : null,
-    textureUploadPeakMs: counters.peakMs,
-    textureLevelReads: levels ? levels.inFlight : null,
-    textureLevelsDecoded: levels ? levels.fetched : null,
-    textureLevelCacheBytes: levels ? levels.bytes : null,
-    textureScratchBuilds: shared.scratches,
-    textureLiveBytes: liveBytes,
-  } satisfies TextureFrameMetrics
+  const sums = tileTotals(atlases)
+  into.texturePoolBytes = sums.bytes
+  into.texturePoolFormat = family
+  into.texturePoolLayers = sums.layers
+  into.textureTilesResident = sums.resident
+  into.textureResidentBytes = sums.residentBytes
+  into.textureTilesRequested = counters.requested
+  into.textureTilesAtLevel = counters.atLevel
+  into.textureMissingLevels = counters.missingAverage
+  into.textureTilesPending = counters.pending
+  into.textureTilesDeferred = counters.deferred
+  into.textureTilesServed = shared.served
+  into.textureTilesEvicted = sums.evicted
+  into.textureTilesRefused = sums.refused
+  into.textureBytesLastFrame = counters.bytesLastFrame
+  into.textureUploadMs = counters.worked ? counters.lastMs : null
+  into.textureUploadPeakMs = counters.peakMs
+  into.textureLevelReads = levels ? levels.inFlight : null
+  into.textureLevelsDecoded = levels ? levels.fetched : null
+  into.textureLevelCacheBytes = levels ? levels.bytes : null
+  into.textureScratchBuilds = shared.scratches
+  into.textureLiveBytes = liveBytes
+  return into
 }
 
 export type TileCounters = ReturnType<typeof createTileCounters>
