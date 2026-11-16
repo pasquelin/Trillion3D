@@ -21,7 +21,7 @@ export function createPreviousRanks(device: GPUDevice) {
   let slots = 0
   let lastImage = -2
   // The lights' epochs and count the words were last written for, and whether they are the identity (each light at the rank it had: the image before had this very list), so that an unchanged list needs no rewrite.
-  let signature = { scene: -1, simple: -1, total: -1 }
+  const signature = { scene: -1, simple: -1, total: -1 }
   let settled = false
   function ensure(total: number) {
     if (buffer && total <= slots) return
@@ -76,12 +76,19 @@ export function createPreviousRanks(device: GPUDevice) {
         words[rank] = before === undefined ? 0 : before + 1
         if (key !== undefined) (simple ? simpleNext : sceneNext).set(key, rank)
       }
-      ;[sceneShown, sceneNext] = [sceneNext, sceneShown]
-      ;[simpleShown, simpleNext] = [simpleNext, simpleShown]
+      // The maps trade places: the one just filled is shown, the other filled next.
+      const shownScene = sceneNext
+      sceneNext = sceneShown
+      sceneShown = shownScene
+      const shownSimple = simpleNext
+      simpleNext = simpleShown
+      simpleShown = shownSimple
       lastImage = image
       // The words are the identity only where the list is the one the image before computed for.
       settled = same
-      signature = { scene: store.epoch, simple: store.simple.epoch, total }
+      signature.scene = store.epoch
+      signature.simple = store.simple.epoch
+      signature.total = total
       send()
       return buffer!
     },

@@ -47,52 +47,66 @@ function createPowerLayout(device: GPUDevice) {
   })
 }
 
-/** The frame uniform of an image: the eye, the exposures and the switches. */
-function powerFrameWords(input: LightPowerImage, valid: boolean) {
-  const words = new ArrayBuffer(POWER_FRAME_WORDS * 4)
-  new Float32Array(words).set([
-    input.eye[0]!,
-    input.eye[1]!,
-    input.eye[2]!,
-    1,
-    input.preExposure,
-    input.exposure,
-    0,
-    0,
-  ])
-  new Uint32Array(words).set(
-    [input.measured ? 1 : 0, valid ? 1 : 0, input.lightFunctions ? 1 : 0, 0],
-    8,
-  )
-  return words
+/** The frame uniform of an image, written into `floats` and the words over the same bytes: the eye, the exposures and the switches. */
+function writePowerFrame(
+  floats: Float32Array,
+  words: Uint32Array,
+  input: LightPowerImage,
+  valid: boolean,
+) {
+  floats[0] = input.eye[0]!
+  floats[1] = input.eye[1]!
+  floats[2] = input.eye[2]!
+  floats[3] = 1
+  floats[4] = input.preExposure
+  floats[5] = input.exposure
+  floats[6] = 0
+  floats[7] = 0
+  words[8] = input.measured ? 1 : 0
+  words[9] = valid ? 1 : 0
+  words[10] = input.lightFunctions ? 1 : 0
+  words[11] = 0
 }
 
-/** The bind group of an image: the lights, the power before and now, the ratios and the exposure before, kept while none of them is replaced (the two turns of the ping-pong keep a group each). */
+/** What an image's group binds beside the image's own inputs: the power before and now, the ratios and the exposure before (written before each ask). */
+interface PowerBound {
+  frame: GPUBuffer
+  input: LightPowerImage
+  before: GPUBuffer
+  now: GPUBuffer
+  ratios: GPUBuffer
+  exposureBefore: GPUBuffer
+}
+
+/** The group's entries over what `bound` holds now. */
+const powerEntries = (bound: PowerBound): GPUBindGroupEntry[] => [
+  { binding: POWER_BINDING.frame, resource: { buffer: bound.frame } },
+  { binding: POWER_BINDING.lights, resource: { buffer: bound.input.lights } },
+  { binding: POWER_BINDING.atlas, resource: bound.input.lightFunction },
+  { binding: POWER_BINDING.before, resource: { buffer: bound.before } },
+  { binding: POWER_BINDING.now, resource: { buffer: bound.now } },
+  { binding: POWER_BINDING.ratios, resource: { buffer: bound.ratios } },
+  { binding: POWER_BINDING.exposureBefore, resource: { buffer: bound.exposureBefore } },
+  { binding: POWER_BINDING.previous, resource: { buffer: bound.input.previous } },
+]
+
+/** The bind group of an image: the lights, the power before and now, the ratios and the exposure before, kept while none of them is replaced (the two turns of the ping-pong keep a group each).
+ *  `named` is the list the group's names are written into, `entries` lists `bound`'s entries where a group is made. */
 function powerGroup(
   group: ReturnType<typeof createPassGroup>,
-  held: {
-    frame: GPUBuffer
-    input: LightPowerImage
-    before: GPUBuffer
-    now: GPUBuffer
-    ratios: GPUBuffer
-    exposureBefore: GPUBuffer
-  },
+  bound: PowerBound,
+  named: unknown[],
+  entries: () => GPUBindGroupEntry[],
 ) {
-  const { frame, input, before, now, ratios, exposureBefore } = held
-  return group.get(
-    [frame, input.lights, input.lightFunction, before, now, ratios, exposureBefore, input.previous],
-    () => [
-      { binding: POWER_BINDING.frame, resource: { buffer: frame } },
-      { binding: POWER_BINDING.lights, resource: { buffer: input.lights } },
-      { binding: POWER_BINDING.atlas, resource: input.lightFunction },
-      { binding: POWER_BINDING.before, resource: { buffer: before } },
-      { binding: POWER_BINDING.now, resource: { buffer: now } },
-      { binding: POWER_BINDING.ratios, resource: { buffer: ratios } },
-      { binding: POWER_BINDING.exposureBefore, resource: { buffer: exposureBefore } },
-      { binding: POWER_BINDING.previous, resource: { buffer: input.previous } },
-    ],
-  )
+  named[0] = bound.frame
+  named[1] = bound.input.lights
+  named[2] = bound.input.lightFunction
+  named[3] = bound.before
+  named[4] = bound.now
+  named[5] = bound.ratios
+  named[6] = bound.exposureBefore
+  named[7] = bound.input.previous
+  return group.get(named, entries)
 }
 
 /** The two buffers of power the images take turns with, and the buffer of ratios and previous ranks, of `capacity` lights. */
@@ -113,6 +127,8 @@ function createPowerBuffers(device: GPUDevice, capacity: number) {
   }
 }
 
+const POWER_PASS: GPUComputePassDescriptor = { label: 'Trillion3D sampled light power' }
+
 /** The pass that measures the change of the power of each light, a thread each. */
 function dispatchPower(
   encoder: GPUCommandEncoder,
@@ -120,7 +136,7 @@ function dispatchPower(
   group: GPUBindGroup,
   lightCount: number,
 ) {
-  const pass = encoder.beginComputePass({ label: 'Trillion3D sampled light power' })
+  const pass = encoder.beginComputePass(POWER_PASS)
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, group)
   pass.dispatchWorkgroups(Math.max(1, ceilDiv(lightCount, POWER_DELTA_THREADS)))
@@ -156,8 +172,17 @@ export function createLightPower(device: GPUDevice, failed: (error: unknown) => 
   let turn = 0
   let lastImage = -2
   let done = -1
+  // What an image writes, in place: the frame's words, the pre-exposure, the group's names and what it binds.
+  const frameBytes = new ArrayBuffer(POWER_FRAME_WORDS * 4)
+  const frameFloats = new Float32Array(frameBytes)
+  const frameWords = new Uint32Array(frameBytes)
+  const preExposure = new Float32Array(1)
+  const named: unknown[] = []
+  const bound = { frame } as PowerBound
+  const entries = () => powerEntries(bound)
   const release = () => {
-    for (const buffer of [...power, ...(ratios ? [ratios] : [])]) retire(device, buffer)
+    for (const buffer of power) retire(device, buffer)
+    if (ratios) retire(device, ratios)
     power = []
     ratios = undefined
     capacity = 0
@@ -180,18 +205,17 @@ export function createLightPower(device: GPUDevice, failed: (error: unknown) => 
       lastImage = input.image
       done = input.image
       turn ^= 1
-      const words = powerFrameWords(input, valid)
-      device.queue.writeBuffer(frame, 0, words)
+      writePowerFrame(frameFloats, frameWords, input, valid)
+      device.queue.writeBuffer(frame, 0, frameBytes)
       // The pre-exposure the power of this image is measured under is the next image's 'before'.
-      device.queue.writeBuffer(exposures[turn]!, 0, new Float32Array([input.preExposure]))
-      const group = powerGroup(groups, {
-        frame,
-        input,
-        before: power[turn ^ 1]!,
-        now: power[turn]!,
-        ratios: ratios!,
-        exposureBefore: exposures[turn ^ 1]!,
-      })
+      preExposure[0] = input.preExposure
+      device.queue.writeBuffer(exposures[turn]!, 0, preExposure)
+      bound.input = input
+      bound.before = power[turn ^ 1]!
+      bound.now = power[turn]!
+      bound.ratios = ratios!
+      bound.exposureBefore = exposures[turn ^ 1]!
+      const group = powerGroup(groups, bound, named, entries)
       dispatchPower(encoder, pipeline, group, input.lightCount)
       return ratios
     },
