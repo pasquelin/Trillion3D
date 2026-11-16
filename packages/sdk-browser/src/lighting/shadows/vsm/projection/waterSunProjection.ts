@@ -6,7 +6,8 @@
  * bias and the same noise shade the water as the surfaces under it; the water pass multiplies its separated sun
  * by the layer of the forward sun (`modules/water/passes/waterSunShadow.ts`).
  */
-import { chainReady } from '../../../deferred/fullscreen.ts'
+import { compiledOrSwapped, type LandingGate } from '../../../deferred/compileLedger.ts'
+import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { namedEntries } from '../../../../gpu/core/computeBindings.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
@@ -38,10 +39,13 @@ export interface VsmWaterSunSource {
 
 const WATER_PASS: GPUComputePassDescriptor = { label: VSM_PROJECTION_PASS }
 
-/** Whether the suns' program over the water is compiled (it is asked to compile otherwise). */
-export function waterSunProjectionReady(device: GPUDevice, res: VsmResources) {
+/** Whether the suns' program over the water is compiled; one that is not is swapped in
+ *  (`compiledOrSwapped`): asked before the session's first image, the first image waiting for it,
+ *  and after it started with no frame held — the water turned on later never freezes the image —,
+ *  the water's sun drawn unshadowed by the maps until it lands and the landing telling `gate`. */
+export function waterSunProjectionReady(device: GPUDevice, res: VsmResources, gate: LandingGate) {
   const p = pipelinesFor(device, res.layout)
-  return chainReady(sunsPipeline(p, 'water'))
+  return compiledOrSwapped(device, sunsPipeline(p, 'water'), gate, CAUSE.programLanded)
 }
 
 /** The mask of the water's sun shadow for `layers` suns at `width` × `height`, made again when its size moved. */

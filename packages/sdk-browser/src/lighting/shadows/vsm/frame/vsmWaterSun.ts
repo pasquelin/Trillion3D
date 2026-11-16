@@ -10,7 +10,8 @@ import {
 
 /** The layer of the suns' mask that holds the forward directional light (the one the water's separated sun is,
  *  `SceneLightStore.forwardDirectionalSlot`), or −1 where this frame does not project it: no projection, no
- *  forward light, a light that casts no shadow, or the program over the water still compiling. */
+ *  forward light, a light that casts no shadow, or the program over the water still compiling — swapped in, no frame held for it
+ *  past the session's first image (`waterSunProjectionReady`). */
 export function waterSunLayer(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const vsm = rt.lights.vsm,
     plan = vsm?.plan,
@@ -24,7 +25,7 @@ export function waterSunLayer(rt: WebgpuPagesRuntime, device: GPUDevice) {
     slot < 0 ||
     !held?.uniform ||
     !held.blueNoiseView ||
-    !waterSunProjectionReady(device, vsm.res)
+    !waterSunProjectionReady(device, vsm.res, rt.run.gate)
   )
     return -1
   const suns = sunCount(scratch.context.lights)
