@@ -97,8 +97,9 @@ const kernelsAsked = new WeakSet<object>()
  * them (`makeReflectionKernels`): the module turned on, or its code arrived, after the depth
  * pyramid was made. Asked before the session's first image,
  * the frames wait for them (`track`, held) — the preparation's end waits, so its first image traces
- * as when the preparation made them —; after it, the image draws on without the trace, the compile a
- * program swapped in (`trackSwapped`), and its landing draws the view again
+ * as when the preparation made them —; after it, the image draws on as with the module off (its
+ * settings read `reflectionQuality: 'off'` until they landed, `reflectionsTraceReady`), the compile a
+ * program swapped in (`trackSwapped`), and its landing, told once, draws the view again, traced
  * (`CAUSE.programLanded`). A refusal (`WEBGPU_REFLECTIONS_UNAVAILABLE`, a device that cannot run the
  * trace) after the preparation leaves the view staged and traced by none, and the next ask asks them
  * again.

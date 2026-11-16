@@ -192,6 +192,8 @@ function followedTarget(
  * grids it and its accumulation write (`grids.ts`), made by the first image that traces — a view
  * never lit makes none. `blends`, whether the scene has any, sizes the transparents' front layer
  * (`createFrontLayer`); the budget counts the grids from the start (`reflectionBytes`).
+ * `traceReady`, whether the session holds the trace's code and kernels, which its settings read
+ * (`createReflectionSettingsReader`): none, the module's word alone.
  */
 export function createScreenReflection(
   device: GPUDevice,
@@ -200,6 +202,7 @@ export function createScreenReflection(
   blends: boolean,
   statistics = false,
   closures = 1,
+  traceReady?: () => boolean,
 ) {
   const { uniform, depth } = createReflectionTargets(device, width, height)
   const target = followedTarget(device, width, height, blends, statistics, closures)
@@ -230,7 +233,7 @@ export function createScreenReflection(
     /** The counters the trace's rays add to, read back a few images late (`census.ts`). */
     census,
     /** The reflections' settings of the context, resolved once while none moves (`settings.ts`). */
-    settings: createReflectionSettingsReader(),
+    settings: createReflectionSettingsReader(traceReady),
     ...reflectionImageState(),
     dispose() {
       target.dispose()
