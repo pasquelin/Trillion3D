@@ -1,10 +1,10 @@
 // The types the pass-site scan reads (`../passSites.fixture.ts`), as written, no type check: the
 // annotation of a variable, a parameter or a property, a member's along a property path in the
 // tree's interfaces, classes and aliases (`Pick`, `Omit` and their kind read through, an intersection
-// opened, `ReturnType<typeof f>` read in what `f` returns), what a call returns, the type an object
-// literal or a method's object is declared with (a callback's literal by the type arguments its call
-// writes, a part's of a `joined` object that object's), and the strings a union of string literals
-// says.
+// opened, `ReturnType<typeof f>` read in what `f` returns, each part of a `joined` object it
+// returns), what a call returns, the type an object literal or a method's object is declared with (a
+// callback's literal by the type arguments its call writes, a part's of a `joined` object that
+// object's), and the strings a union of string literals says.
 import ts from 'typescript'
 import {
   fits,
@@ -14,7 +14,6 @@ import {
   isJoinedCall,
   isMethod,
   joinedOf,
-  joinedPart,
   MAX_DEPTH,
   nameOf,
   returnedExpressions,
@@ -124,22 +123,29 @@ export function memberType(tree: Tree, type: string, name: string): string | und
   return undefined
 }
 
+/** The parts the returned `expr` makes its object of, the last first (its member wins): itself, or
+ *  each part of a `joined` call, of any number of parts (`joined(target, { … })`). */
+const madePartsOf = (expr: ts.Expression): readonly ts.Expression[] =>
+  ts.isParenthesizedExpression(expr)
+    ? [expr.expression]
+    : ts.isCallExpression(expr) && expr.expression.getText() === 'joined'
+      ? [...expr.arguments].reverse()
+      : [expr]
+
 /** The type of the property `name` of the objects the function `fn` (by name) returns, as written:
  *  what the value its object literal gives the property is declared with. */
 function madeMemberType(tree: Tree, fn: string, name: string): string | undefined {
   for (const one of tree.functions.get(fn) ?? []) {
     const body = (one as ts.FunctionLikeDeclaration).body
     const returned = !body ? [] : ts.isBlock(body) ? returnedExpressions(body) : [body]
-    for (const expr of returned) {
-      const literal = ts.isParenthesizedExpression(expr)
-        ? expr.expression
-        : (joinedPart(expr) ?? expr)
-      const given = ts.isObjectLiteralExpression(literal)
-        ? literal.properties.map(heldValue).find((held) => held?.[0] === name)
-        : undefined
-      const type = given && declaredType(tree, given[1])
-      if (type !== undefined) return type
-    }
+    for (const expr of returned)
+      for (const literal of madePartsOf(expr)) {
+        const given = ts.isObjectLiteralExpression(literal)
+          ? literal.properties.map(heldValue).find((held) => held?.[0] === name)
+          : undefined
+        const type = given && declaredType(tree, given[1])
+        if (type !== undefined) return type
+      }
   }
   return undefined
 }
