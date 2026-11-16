@@ -69,7 +69,7 @@ function stateOf(key: object) {
   return state
 }
 
-/** The luminance of the scene colour tint, the working space's weights (the reference's too). */
+/** The luminance of the scene colour tint, the working space's weights. */
 function tintLuminance(rt: WebgpuPagesRuntime) {
   const film = filmSettings(rt)
   return (

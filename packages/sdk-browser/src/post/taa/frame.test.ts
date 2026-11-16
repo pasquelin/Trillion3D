@@ -49,7 +49,7 @@ test("without accumulation this frame, the render matrix is the camera's and com
   assert.equal(taaRenderMatrix(rt, cam), cam.viewProjection)
 })
 
-test('a capture whose view holds the pass accumulates its images like any view (the screenshot run-up of the reference)', () => {
+test('a capture whose view holds the pass accumulates its images like any view', () => {
   const { rt, cam, encoded, frame } = runtime()
   rt.capture.capturing = true
   assert.ok(frame(false))

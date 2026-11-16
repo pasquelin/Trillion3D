@@ -180,13 +180,13 @@ test('the LDR luma a texel writes is the byte the anti-aliaser reads, the other 
 
 test('the rejection widens its clamp by the blur of the lesser total variation in both modes; the mode is the flicker measure’s alone', () => {
   const text = wgslSource(rejectShadingShader('rgba8unorm'))
-  // The shading rejection (the reference's `MeasureRejection`) takes the total variation term whatever the mode.
+  // The shading rejection takes the total variation term whatever the mode.
   assert.match(text, /clampError\[r\]=max\(max\(vec3f\(Q\),leastBlurred\[r\]\),boxSize\[r\]\*/)
   assert.doesNotMatch(text, /select\(vec3f\(0\.0\),leastBlurred/)
   assert.match(text, /relaxing,flickerOn\);/)
   assert.equal(text.match(/,flickerOn\)/g)?.length, 2)
-  // The mode is the uniform's, read once, by the flicker measure, which follows it with a branch the whole workgroup takes together
-  // (the reference's `ComputeMoireError`).
+  // The mode is the uniform's, read once, by the flicker measure, which follows it with a branch the whole workgroup takes
+  // together.
   assert.equal(text.match(/view\.rates\.z/g)?.length, 1)
   assert.match(text, /fn shadingResponsive\(\)->bool\{return view\.rates\.z>0\.0;\}/)
   assert.equal(text.match(/if\(shadingResponsive\(\)\)\{/g)?.length, 1)

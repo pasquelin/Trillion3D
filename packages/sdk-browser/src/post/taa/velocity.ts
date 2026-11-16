@@ -177,9 +177,6 @@ function nameVelocityInputs(next: unknown[], inputs: VelocityInputs, view: unkno
   next[17] = inputs.previous
 }
 
-/** What the strands' velocity patch reads (`surfaceVelocityShader`): the nearest strand's depth, the share of a pixel the strands cover, the
- *  pixels' sample lists and the samples; how a pixel takes its velocity from them (`type`, `hairVelocityType`), the share of coverage from which it
- *  writes one (`coverageThreshold`) and the velocity, in the reference's pixel unit, above which its history restarts (`threshold`). */
 export interface HairVelocityInputs {
   readonly type: 'closest' | 'average' | 'max'
   readonly coverageThreshold: number

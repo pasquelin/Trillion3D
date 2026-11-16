@@ -1,20 +1,18 @@
 // The frame a texel may be resurrected from is measured as it stands against the image's own 3×3
 // (#1598). A car driving away from a still view uncovers the kerb beside it, in its own shadow; the
 // frame kept for resurrection is older, the car nearer then, its shadow elsewhere. Brought onto the
-// image within the frame's own 3×3 first — as the reference brings the last image's history and the
-// resurrected frame's —, a frame whose neighbours spanned the image's value, the kerb's dark line
-// beside its lit face, measured as the image whatever its texel held: the lit face, or the old
-// shadow's edge, was taken back, and the next image, its history rejected, took it back again — the
-// old frame's specks along the kerb behind the car, image after image. A frame that holds the image
-// is still resurrected.
-// Run in JavaScript from the shipped text: the rejection of the last image's history and of the
-// resurrected frame's, over a band of lanes in lockstep, the field alike down the band.
-// Mutants, each red here: the frame brought onto the image again (`otherBoxes`, `otherInput`,
-// `otherHistory` and `annihilateToGuideW3` back in the measure); the image held to the frame's 3×3
-// (`measureRejection(exposedInput,exposedOther,exposedOther,…)`); the frame's history taken for the
-// image's (`…,exposedInput,exposedInput,exposedInput,…`): the lit face is resurrected; the last
-// image's history measured in the frame's place (`exposedHistory` for `exposedOther`): the frame that
-// holds the kerb is not.
+// image within the frame's own 3×3 first —, a frame whose neighbours spanned the image's value, the
+// kerb's dark line beside its lit face, measured as the image whatever its texel held: the lit face,
+// or the old shadow's edge, was taken back, and the next image, its history rejected, took it back
+// again — the old frame's specks along the kerb behind the car, image after image. A frame that holds
+// the image is still resurrected. Run in JavaScript from the shipped text: the rejection of the last
+// image's history and of the resurrected frame's, over a band of lanes in lockstep, the field alike
+// down the band. Mutants, each red here: the frame brought onto the image again (`otherBoxes`,
+// `otherInput`, `otherHistory` and `annihilateToGuideW3` back in the measure); the image held to the
+// frame's 3×3 (`measureRejection(exposedInput,exposedOther,exposedOther,…)`); the frame's history
+// taken for the image's (`…,exposedInput,exposedInput,exposedInput,…`): the lit face is resurrected;
+// the last image's history measured in the frame's place (`exposedHistory` for `exposedOther`): the
+// frame that holds the kerb is not.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'

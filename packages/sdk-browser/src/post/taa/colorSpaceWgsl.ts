@@ -59,12 +59,9 @@ export const isNormalizedFormat = (format: GPUTextureFormat) => format.endsWith(
  *  `1/(2^bits − 1)`: what a stochastic rounding into it moves a channel by (`ditherUnorm`). */
 export const codeStepOf = (format: GPUTextureFormat) => 1 / (2 ** minOf(mantissaBitsOf(format)) - 1)
 
-/** The words a pixel of the scene colour the shading rejection hands the history update takes in
- *  its buffer (`sceneColorWgsl`): four half floats in two, whatever the history's colour format.
- *  DEVIATION, declared: the reference writes this colour as 11-11-10 floats, 4 bytes; ours holds four
- *  half floats in 8 bytes, a deliberate departure for speed: the hardware unpacks them where the
- *  11-11-10 word is decoded in software at every tap of the history update, measured about 25% faster
- *  on that pass. The values are the same, since every 11-11-10 value is exact in a half. */
+/** The words a pixel of the scene colour the shading rejection hands the history update takes in its
+ *  buffer (`sceneColorWgsl`): four half floats in two, whatever the history's colour format. The
+ *  values are the same, since every 11-11-10 value is exact in a half. */
 export const SCENE_COLOR_WORDS = 2
 /** The words a render texel takes in that buffer: its colour's (`SCENE_COLOR_WORDS`), then the
  *  reprojection's word (`reprojectWgsl.ts`), which the history update reads beside the colours of

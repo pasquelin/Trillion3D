@@ -10,8 +10,8 @@ import { GRID_DEPTH } from './finishSizes.ts'
 /**
  * The weights of a colour's channels in the luminance the grain's zones read: the grading gamut's
  * luminance row carried through the matrix from that gamut to sRGB — the matrix applied to the
- * row, as the reference writes it, so that blue weighs under 0 and a blue pixel reads as dark;
- * the same three numbers at every image, baked into the shader (`grainWeight`).
+ * row, so that blue weighs under 0 and a blue pixel reads as dark; the same three numbers at
+ * every image, baked into the shader (`grainWeight`).
  */
 const GRAIN_LUMA = /* @__PURE__ */ (() => {
   const [x, y, z] = FILM.numbers.luma

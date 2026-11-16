@@ -12,8 +12,6 @@ import { POST_BLEND, POST_GIVEN, POST_VIEW, type PostBlend } from './postLayout.
 import type { PostProgram } from './postProgram.ts'
 import { lerp } from '../../../../math/src/scalar/reals.ts'
 
-/** The bits of the stencil test's mask, the reference's (`ManualStencilTestMask`): the pixel is kept where the reference value is equal to
- *  its stencil, below it or above it. */
 const STENCIL_EQUAL = 1
 const STENCIL_LESS = 2
 const STENCIL_GREATER = 4
