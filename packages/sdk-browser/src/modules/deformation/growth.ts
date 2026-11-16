@@ -32,6 +32,8 @@ import { markWebgpuLost, stopped } from '../../frame/io/lost.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { later } from '../../frame/scheduling.ts'
+import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 
 /**
  * The session can move what `roots` bring, the float geometries of the `pages` that read them
@@ -150,12 +152,29 @@ async function restartDeformation(rt: WebgpuPagesRuntime, asked: SessionDeformat
   placeDeformation(rt, true)
 }
 
-/** The start's restart of `rt` (`restartDeformation`), its refusal said and the session left at
- *  rest, held where a page's read waits for it (`trackSwapped`): the image it reads deforms. */
+/** A refused restart of `rt` — its code's round, or its compute — followed again once the pause
+ *  the families keep after a refused round passed (`RETRY_AFTER_CAP_MS`, `onDemand.ts`): the code's
+ *  next round starts then, a compute is made again, and the models deform once both stand. The
+ *  session held weakly: one closed meanwhile asks nothing, one whose module stopped follows that. */
+function followAfterPause(rt: WebgpuPagesRuntime) {
+  const held = new WeakRef(rt)
+  later(() => {
+    const session = held.deref()
+    if (session) followDeformationGate(session)
+  }, RETRY_AFTER_CAP_MS)
+}
+
+/** The start's restart of `rt` (`restartDeformation`), held where a page's read waits for it
+ *  (`trackSwapped`): the image it reads deforms. Refused, it is said, the session left at rest, and
+ *  asked again after the families' pause (`followAfterPause`): never left at rest until the
+ *  module's word next moves. */
 function askRestart(rt: WebgpuPagesRuntime, asked: SessionDeformation) {
   restarting.set(rt, asked)
   const made = restartDeformation(rt, asked)
-    .catch((error: unknown) => rt.diag.diagnosticFailure('deformation-unavailable', error))
+    .catch((error: unknown) => {
+      rt.diag.diagnosticFailure('deformation-unavailable', error)
+      followAfterPause(rt)
+    })
     .finally(() => {
       if (restarting.get(rt) === asked) restarting.delete(rt)
     })
@@ -165,7 +184,8 @@ function askRestart(rt: WebgpuPagesRuntime, asked: SessionDeformation) {
 /**
  * The deformation module's word followed by the open session `rt` (`Engine.followDeformation`),
  * outside any frame, as its world's life tells it of a turn or of its opening
- * (`createDeformationLife`), and as a source joins it at rest while the module runs. Off, a
+ * (`createDeformationLife`), as a source joins it at rest while the module runs, and once the pause
+ * after a refused restart passed (`followAfterPause`). Off, a
  * session whose deformation is not at rest gives back all the stage's code holds of it and holds
  * its models at rest (`restDeformation`, the code's) — one whose code never arrived holds no more
  * of it than a stage its device may have built ahead, let go, and is only made at rest
