@@ -178,7 +178,10 @@ function keyOf(key: unknown, refuse: ReturnType<typeof refusal>): ExposureCurveK
 }
 
 /**
- * Keys of another tangent mode keep theirs.
+ * The tangents of the `auto` keys, from their neighbours, set after an edit:
+ * the first key leaves flat; an inner cubic key takes the slope between its neighbours' values over
+ * their span (arriving and leaving the same); the last cubic key arrives flat; around a constant
+ * segment the tangent that meets it is zero. Keys of another tangent mode keep theirs.
  */
 function setAutoTangents(keys: ExposureCurveKey[]) {
   const last = keys.length - 1

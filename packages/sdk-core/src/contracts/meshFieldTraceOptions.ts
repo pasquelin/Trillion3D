@@ -14,7 +14,7 @@ import {
  * (`./worldFieldOptions.ts`) over the first stretch of each ray. It is more exact, and costs more where
  * meshes overlap. The view's meshes are culled to a grid of cells along the screen and the depth, each ray of a
  * pixel marching through the meshes its cell lists; the global field takes the ray over past
- * `meshFieldTraceDistance`.
+ * `meshFieldTraceDistance`. Each setting has its default; lengths are in centimetres.
  * - `meshFieldTrace` (`r.…TraceMeshSDFs`, off) and `meshFieldTraceAllow`
  *   (`r.…TraceMeshSDFs.Allow`, on, the quality's): whether the rays trace the meshes' fields; both must hold,
  *   and the device must grant the storage buffers a stage binds (nine the view probes', ten the reflections'), else its

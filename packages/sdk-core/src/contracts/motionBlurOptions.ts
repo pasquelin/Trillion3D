@@ -43,6 +43,7 @@ type MotionBlurLevel = (typeof MOTION_BLUR_LEVELS)[number]
 /** A level that draws. */
 type MotionBlurRunningLevel = Exclude<MotionBlurLevel, 'off'>
 
+/** Samples a pixel gathers at most, by level: 4, 8, 12 and 16. */
 export const MOTION_BLUR_SAMPLES: Readonly<Record<MotionBlurRunningLevel, number>> = {
   low: 4,
   medium: 8,
@@ -51,7 +52,7 @@ export const MOTION_BLUR_SAMPLES: Readonly<Record<MotionBlurRunningLevel, number
 }
 
 /**
- * The settings of how the motion blur is drawn, by field:
+ * The settings of how the motion blur is drawn, by field, each with its default:
  * - `motionBlurQuality` (`'veryHigh'`): the level, `'off'`, `'low'`, `'medium'`, `'high'` or
  *   `'veryHigh'` — 16 samples a pixel at most; the grain shows at the coarser levels, `low`
  *   taking 4; `'off'` draws no blur;
@@ -131,6 +132,11 @@ export type MotionBlurSettings = SettingOptions<typeof MOTION_BLUR_RULES>
 /** The settings of how the motion blur is drawn as the engine reads them: every field set. */
 export type MotionBlurValues = SettingValues<typeof MOTION_BLUR_RULES>
 
+/** What each quality level below the top writes of the quality and the half-resolution gather:
+ *  no blur at `smooth`, the high level at `balanced` and
+ *  `fine`, the half-resolution gather on at the first two; `max` writes nothing, the very high
+ *  level and the full-resolution gather (`runtime/qualityLevels.ts`), which `cinematic` writes
+ *  too. */
 export const MOTION_BLUR_PRESET_LEVELS = {
   smooth: { motionBlurQuality: 'off', motionBlurHalfResGather: true },
   balanced: { motionBlurQuality: 'high', motionBlurHalfResGather: true },
@@ -139,7 +145,9 @@ export const MOTION_BLUR_PRESET_LEVELS = {
 } as const
 
 /**
- * - `amount`, from 0 to 1: the
+ * The settings of the pass (`effect.motionBlur`), by field, each with its default but
+ * `amount`:
+ * - `amount` (0.05: a walking camera keeps its detail), from 0 to 1: the
  *   strength of the blur — the streak is this share of the motion of one `targetFps` frame; linear:
  *   1 doubles the streak, 0 removes it, and is off;
  * - `max` (5), from 0 to 100: the longest streak, in percent of the image's width, which keeps a
@@ -177,6 +185,8 @@ export type MotionBlurOptions = SettingOptions<typeof MOTION_BLUR_PASS_RULES>
 /** The motion blur as the engine reads it: every field set. */
 export type ResolvedMotionBlur = Readonly<SettingValues<typeof MOTION_BLUR_PASS_RULES>>
 
+/** The amount and the longest streak under which the blur draws nothing: a pass
+ *  of either is idle. */
 export const MOTION_BLUR_LEAST = 0.001
 
 /** The strength of the blur the view draws: the pass's `amount` scaled by `motionBlurScale`, or the

@@ -35,6 +35,10 @@ export type GraphTextureFile = {
   repeatFirst?: boolean
 }
 
+/** A material drawn by a graph, as a job names it: the graph — made with `MaterialGraph`, or its
+ *  saved form —, the image each of its texture nodes reads, by the node's rank, and the material's
+ *  own clip value (`Material.opacityMaskClipValue`) where it names one: its HLOD cuts a mask where
+ *  the runtime does (`maskClipValue`). */
 export type GraphMaterial = {
   /** The graph, made with `MaterialGraph` or its saved form. */
   graph: MaterialGraph | GraphData

@@ -26,6 +26,7 @@ import {
  * power and the intensity bring back to one either way). Run-time settings, as `./settingRules.ts` says.
  */
 
+/** Lengths are in metres here: one metre is this many centimetres. */
 const CM = CENTIMETRES_PER_METRE
 
 /** The methods the occlusion is found by, the default first. */

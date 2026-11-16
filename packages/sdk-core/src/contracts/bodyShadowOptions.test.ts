@@ -16,6 +16,7 @@ test('the body shadows are on at half resolution, with their default reach', () 
   assert.equal(defaults.capsuleDirectShadows, true)
   assert.equal(defaults.capsuleIndirectShadows, true)
   assert.equal(defaults.bodyShadowsFullResolution, false)
+  // 400 and 200 centimetres, 60 degrees and 22.5 degrees in radians.
   assert.equal(defaults.capsuleMaxDirectOcclusionDistance, 4)
   assert.equal(defaults.capsuleMaxIndirectOcclusionDistance, 2)
   assert.equal(defaults.bodyShadowFadeAngleFromVertical, Math.PI / 3)

@@ -46,6 +46,7 @@ test('a job naming streaming grids writes them as the compiler reads them and re
     [{ partitionGrids: [{}, {}] }, /partitionGrids\[1\]: name is required/],
     [{ partitionGrids: [{}, { name: 'a:b' }] }, /none of :\./],
     [{ partitionGrids: [{ name: 'A' }, { name: 'a' }] }, /names a grid already/],
+    // The first grid left unnamed is the default grid of its scheme.
     [{ partitionGrids: [{}, { name: 'mainpartition' }] }, /names a grid already/],
     [{ partitionScheme: 'spatialHash', partitionGrids: [{}, { name: 'MainGrid' }] }, /already/],
     [

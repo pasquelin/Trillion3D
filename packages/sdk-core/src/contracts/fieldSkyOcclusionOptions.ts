@@ -17,7 +17,7 @@ import {
  * casts shadows, and the bounce is off (with it on, its probes carry the sky and the view probes its visibility). The
  * light's own settings
  * (`modules/sky/skyLight.ts`: the distance, contrast, exponent, minimum, tint and combine mode) shape what it makes
- * of the bent normal.
+ * of the bent normal. Each setting has its default; lengths are in centimetres, as the sky light's.
  * - `fieldSkyOcclusion` (on) and `fieldSkyOcclusionQuality` (2): whether
  *   it is allowed, and its method, 0 off, 1 medium (the global field alone), 2 high (the meshes' fields too);
  * - `fieldSkyOcclusionObjects` (on): whether the meshes' fields are traced, at the
@@ -155,6 +155,7 @@ export interface FieldSkyOcclusionSettings {
   historyWeight: number
   historyDistanceThreshold: number
   specularMode: number
+  /** The strength of the specular occlusion, held to 0.1 at the least. */
   specularStrength: number
   objectsPerCullTile: number
 }

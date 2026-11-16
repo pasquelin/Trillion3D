@@ -4,8 +4,8 @@
  *
  * `objectSettings` sets, for every object of the scene, the settings of `OBJECT_SETTINGS`:
  * - `spatiallyLoaded`: the object streams on the partition's main grid, drawn while the view lies
- *   within the grid's loading range of its cell
- *   or is loaded with the scene and always drawn (`false`). An animated object — skinned,
+ *   within the grid's loading range of its cell — `true` by default, for every
+ *   object —, or is loaded with the scene and always drawn (`false`). An animated object — skinned,
  *   morphed, or moved by a clip itself or through a parent — streams too, and no HLOD stands for it
  *   past its cell's range;
  * - `skinnedInstance`: the skinned object plays a clip baked into the scene's animation banks on
@@ -15,6 +15,9 @@
  *   the scene's units, tested on the sphere of its bounds, on their centre for one instance of an
  *   instanced mesh (`DrawDistanceSettings`) — `false` (the default) none: it is drawn at every
  *   distance. The cut applies it (`cutDrawDistanceCulling` for an instance, `cutOptions.ts`).
+ * - `runtimeGrid`: the name of the streaming grid the object streams on (`partitionGrids`) — the
+ *   first grid when it names none or one the job does not hold; an object
+ *   attached under another streams on its topmost object's grid.
  * - `farField`: the object is drawn by a view's primed depth (`hizPrime`), `false` by default.
  * - `hlodInclude`: the object may enter an HLOD layer — `true` by default —, or none whatever a
  *   mark, a rule or the default gives it (`false`);

@@ -44,8 +44,9 @@
  *   and its record keeps the fit's ratio (`true`, the default), or it is the direction of their
  *   mean alone (`false`);
  * - `voxelOpacity`: a voxel's record carries its coverage as its opacity and no coverage is handed
- *   over to its neighbours (`true`), or the coverage is handed over (`false`, the default)
- *   one a `voxelize`
+ *   over to its neighbours (`true`), or the coverage is handed over (`false`, the default) — the
+ *   engine draws no voxel by its opacity, a material alone;
+ *   the six `voxel…` settings are read only for a mesh drawn as voxels far away — one a `voxelize`
  *   match or its own glTF `extras` names — and, from an HLOD `voxel` layer's own `meshBuild`, for
  *   the voxels of its cells (`voxelLevel` changes nothing there: every level of a cell is voxels);
  * - `allowAssemblies`: the assembly a mesh's glTF `extras.assembly` names — `parts`, meshes by

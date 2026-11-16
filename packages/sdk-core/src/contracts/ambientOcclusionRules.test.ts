@@ -11,6 +11,8 @@ import { resolveSetting, resolveSettings, type SettingRule } from './settingRule
 
 test('the ambient occlusion settings read by their rules with their defaults, its lengths in metres', () => {
   const values = resolveSettings(AMBIENT_OCCLUSION_RULES, {})
+  // The defaults (intensity 0.5, radius 200 centimetres, fade 8000 and 5000 centimetres, power 2, bias 3,
+  // quality 50, mip blend 0.6, scale 1.7, threshold 0.01) and the rows of the default quality level.
   assert.deepEqual(values, {
     ambientOcclusion: true,
     ambientOcclusionIntensity: 0.5,
@@ -30,6 +32,8 @@ test('the ambient occlusion settings read by their rules with their defaults, it
     ambientOcclusionMipLevelFactor: 0.4,
     ambientOcclusionRadiusScale: 1,
     ambientOcclusionWithViewProbes: false,
+    // The pixel passes, the compute pass's smoothing on where it is made, the disc search and the horizon search's defaults: its own radius of 200 centimetres, two directions,
+    // a 5 × 5 spatial filter, the thickness bias 0.5, both filters on, the temporal share 0.1.
     ambientOcclusionCompute: 0,
     ambientOcclusionComputeSmooth: true,
     ambientOcclusionMethod: 'disc',
@@ -43,6 +47,8 @@ test('the ambient occlusion settings read by their rules with their defaults, it
     ambientOcclusionHorizonTemporal: true,
     ambientOcclusionHorizonSpatial: true,
     ambientOcclusionHorizonBlend: 0.1,
+    // The ray-traced occlusion: left automatic (the volume decides, off), the volume's one sample, 200 centimetres and full intensity,
+    // one-sided geometry and no mask test.
     rayTracedAmbientOcclusion: 'auto',
     rayTracedAmbientOcclusionAllowed: true,
     rayTracedAmbientOcclusionEnabled: false,
@@ -86,6 +92,7 @@ test('the ambient occlusion settings read by their rules with their defaults, it
 })
 
 test('the quality levels write the rows of the levels under the default one, the top level none', () => {
+  // The default quality level is the top one: `max` writes nothing, `fine` the row of the level under it.
   assert.deepEqual(Object.keys(AMBIENT_OCCLUSION_PRESET_LEVELS), [
     'smooth',
     'balanced',
@@ -160,6 +167,7 @@ test('the ambient occlusion’s quality picks its resolutions and its samples', 
     { ambientOcclusionRadius: 0.001, ambientOcclusionRadiusScale: 0.5 },
   ])
     assert.equal(settings(off).enabled, false, JSON.stringify(off))
+  // The smooth level writes no resolution at all: the first level.
   assert.equal(settings(AMBIENT_OCCLUSION_PRESET_LEVELS.smooth).enabled, false)
   assert.equal(settings(AMBIENT_OCCLUSION_PRESET_LEVELS.balanced).enabled, true)
 })

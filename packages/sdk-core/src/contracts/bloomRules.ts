@@ -23,7 +23,7 @@ const BLOOM_QUALITY_LEVELS = ['off', 'lowest', 'low', 'medium', 'high', 'highest
 /** A quality level of the bloom. */
 export type BloomQualityLevel = (typeof BLOOM_QUALITY_LEVELS)[number]
 
-/**
+/** How many Gaussian levels draw, by level, the widest first: 3, 3, 4, 5 and 6.
  *  The tint of a level is the same at every quality, so a lower quality carries less of the glow. */
 export const BLOOM_QUALITY_STAGES: Readonly<Record<Exclude<BloomQualityLevel, 'off'>, number>> = {
   lowest: 3,
@@ -84,8 +84,11 @@ export type BloomSettings = SettingOptions<typeof BLOOM_RULES>
 /** The settings of how the bloom is drawn as the engine reads them: every field set. */
 export type BloomValues = SettingValues<typeof BLOOM_RULES>
 
-/**
- *  The blur's own settings are
+/** What each quality level below the top writes of the quality and the convolution's resolution:
+ *  five Gaussian levels and the convolution at 25 % of the image's
+ *  width at `smooth`, five and 35.355 % at `balanced`, all six and 50 % at `fine`; `max` writes
+ *  nothing: six levels and half the width, the defaults, which are its row (`runtime/qualityLevels.ts`);
+ *  `cinematic` all six and the whole width. The blur's own settings are
  *  the Gaussian blur's (`./gaussianBlurRules.ts`). */
 export const BLOOM_PRESET_LEVELS = {
   smooth: { bloomQuality: 'high', bloomScreenPercentage: 25 },
