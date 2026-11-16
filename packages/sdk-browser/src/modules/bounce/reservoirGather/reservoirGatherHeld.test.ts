@@ -9,7 +9,7 @@ import { viewStateBytes } from '../../../frame/backend/state/viewState.ts'
 import { heldOf, releaseReservoirGather, reservoirResourcesOf } from './frame.ts'
 
 /** A view's share of the GPU group, drawn at 64 × 32. */
-const viewGpu = () => ({ targetSize: [64, 32] as [number, number] })
+const viewGpu = () => ({ viewKey: undefined as object | undefined, targetSize: [64, 32] })
 
 // Caught: the stop answering whether a state stood, which an idle gather leaves without resources:
 // the stop then says "held" and an image is drawn again for nothing.
@@ -37,11 +37,14 @@ test("the budget admits the gather's resources, as many bytes as it counts; refu
   const small = fakeDevice()
   installGpuDeviceLedger(small.device, { limit: () => 1024 })
   const refused = { gpu: viewGpu() }
-  assert.equal(reservoirResourcesOf(refused, small.device, heldOf(refused), 1), undefined)
+  assert.equal(
+    reservoirResourcesOf(refused as never, small.device, heldOf(refused as never), 1),
+    undefined,
+  )
   const roomy = fakeDevice()
   const ledger = installGpuDeviceLedger(roomy.device, { limit: () => 1 << 30 })
   const admitted = { gpu: viewGpu() }
-  const made = reservoirResourcesOf(admitted, roomy.device, heldOf(admitted), 1)
+  const made = reservoirResourcesOf(admitted as never, roomy.device, heldOf(admitted as never), 1)
   assert.ok(made, 'made')
   assert.equal(made.bytes, ledger.bytes, 'its bytes as the ledger counts them')
 })

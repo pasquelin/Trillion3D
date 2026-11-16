@@ -262,7 +262,7 @@ test('the setting turned on after the last image, then the module started: an im
   const session = await world.open()
   await settleImages(session)
   world.modules.page.set('bakedLight', false)
-  session.rt.context.volumetricLightmap = true
+  Object.assign(session.rt.context, { volumetricLightmap: true })
   settingsWritten(session.rt.context)
   world.modules.page.set('bakedLight', true)
   assert.deepEqual(world.followed, [false, true], 'the start reads the setting as written now')
