@@ -1,6 +1,7 @@
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { screenPassReady } from '../../diagnostic/see/screenPass.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
@@ -91,7 +92,8 @@ const boxGroups = () =>
 /** The words of a block of counts, written before each is sent. */
 const countWords = new Uint32Array(4)
 
-/** Empties the lines the GPU writes and has each kernel of `boxes` write its boxes, in a compute pass each. */
+/** Empties the lines the GPU writes and has each kernel of `boxes` write its boxes, in a compute pass each. A kind
+ *  with no box asks no kernel: a view's text draws none (`NO_BOXES`), and compiles nothing of them. */
 function encodeGpuBoxes(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -104,8 +106,9 @@ function encodeGpuBoxes(
   for (let at = 0; at < BOXES.length; at++) {
     const kind = BOXES[at]!
     const box = boxes[kind[0]]
+    if (!box?.count) continue
     const stage = KERNELS[kind[0]](device).get()
-    if (!box || !box.count || !stage) continue
+    if (!stage) continue
     countWords[0] = box.count
     device.queue.writeBuffer(counts[at]!, 0, countWords)
     const pass = encoder.beginComputePass(BOX_PASSES[at])
@@ -121,7 +124,8 @@ function encodeGpuBoxes(
 
 /**
  * THE LINES OF THE DEBUG VIEWS OVER THE DISPLAY: the host's lines (`DebugLines`) and the boxes the GPU writes (`DebugGpuBoxes`) in one buffer,
- * drawn as quads of `LINE_WIDTH` pixels with no depth test, over the image. Made when a view is first shown; its pipeline compiles off the frame.
+ * drawn as quads of `LINE_WIDTH` pixels with no depth test, over the image. Made when a view is first shown; its pipelines compile off the frame
+ * with no image held for them, as a diagnostic view's screen pass (`screenPassReady`): the lines are drawn from the image they landed.
  * Its buffers are retired with the image that may still name them (`dispose`, on the device its owner holds then; destroyed at once where it
  * holds none): an instrument may close its view while an image is encoded.
  */
@@ -148,7 +152,7 @@ export function createDebugLinesGpu(device: GPUDevice) {
       gpuBoxes: DebugGpuBoxes,
       appended?: DebugAppendedLines,
     ) {
-      const draw = pipeline.get()
+      const draw = screenPassReady(pipeline)
       if (!draw) return
       writeViews(device, buffers, viewWords, viewProjection, size)
       device.queue.writeBuffer(buffers.lines, 0, drawn.data, 0, drawn.count * DEBUG_LINE_FLOATS)
@@ -182,8 +186,9 @@ export function createDebugLinesGpu(device: GPUDevice) {
   }
 }
 
-/** The two pipelines of the lines (`createDebugLinesGpu`), compiling off the frame: one for the
- *  lines over everything, one for those drawn against the opaque depth. */
+/** The two pipelines of the lines (`createDebugLinesGpu`), compiling off the frame, started, none
+ *  asked — no image waits for a debug view's lines —: one for the lines over everything, one for
+ *  those drawn against the opaque depth. */
 function linePipelines(device: GPUDevice) {
   const module = device.createShaderModule({ label: LABEL, code: DEBUG_LINES_DRAW_WGSL })
   const pipelineOf = (fragment: string) =>
@@ -206,7 +211,7 @@ function linePipelines(device: GPUDevice) {
         ],
       },
       primitive: { topology: 'triangle-list', cullMode: 'none' },
-    }).ask()
+    }).start()
   return { pipeline: pipelineOf('debugLineFs'), depthPipeline: pipelineOf('debugLineDepthFs') }
 }
 
@@ -261,7 +266,7 @@ function drawAgainstDepth(
   buffers: LineBuffers,
   appended: DebugAppendedLines,
 ) {
-  const againstDepth = depthPipeline.get()
+  const againstDepth = screenPassReady(depthPipeline)
   if (!againstDepth || !appended.depth) return
   pass.setPipeline(againstDepth)
   pass.setBindGroup(
