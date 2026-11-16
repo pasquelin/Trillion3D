@@ -3,7 +3,8 @@
 // collects land off the frame, a few images later. Meanwhile the row fetches no code for programs that
 // still collect (`SORTED_TRANSLUCENCY_SLOT.wanted`), and the object shadow's packed table reserves no
 // rows for a depth no pass will fold (`sortsFoldedDepth`) — as while `oitSortedPixels` is off —, nor
-// while the sorting's code is absent: no pass collects then.
+// while the sorting's code is absent: no pass collects then. Whether the sorting is asked is one
+// reading the sorting's draw and the fold's table share (`oitAsked`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -11,6 +12,7 @@ import { heldCompiles, pipelinesSettled } from '../../lighting/deferred/compileL
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { sortsFoldedDepth, startDepthFold } from '../../blend/objectShadow/objectShadowDepthFold.ts'
 import { SORTED_TRANSLUCENCY_SLOT } from './engine.ts'
+import { oitAsked } from './world/engine.ts'
 import { sortedTranslucencyArrived } from './kit.fixture.ts'
 
 /** The pass that folds the depth into the packed table, by its label. */
@@ -54,4 +56,15 @@ test('the packed table reserves the depth’s rows only while the sorting’s co
     false,
     'off, the programs not yet built again: no rows reserved',
   )
+})
+
+test('the sorting asked is one reading: the module running, both switches on, the separate translucency sorted', () => {
+  const asked = (context: object) =>
+    oitAsked({ context: { oitSortedPixels: true, ...context } } as unknown as WebgpuPagesRuntime)
+  assert.equal(asked({}), true, 'the project switch on, the rest as by default')
+  assert.equal(asked({ sortedTranslucencyGate: { drawn: false } }), false, 'the module off')
+  assert.equal(asked({ oitSortedPixels: false }), false, 'the project switch off')
+  assert.equal(asked({ oitSortedPixelsEnable: false }), false, 'the run-time switch off')
+  assert.equal(asked({ oitPassType: 1 }), false, 'the standard translucency alone sorted')
+  assert.equal(asked({ oitPassType: 2 }), true, 'the separate translucency sorted')
 })

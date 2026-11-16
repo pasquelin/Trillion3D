@@ -1583,9 +1583,9 @@ the page that sets it on still sorts while the module runs. The gate is one reco
 life, handed by reference to every session it opens (`EngineContext.sortedTranslucencyGate`, held
 beside the other slot modules' words, its life made with the leaves' lives, `worldLeafLivesOf`); its
 one reader (`sortedTranslucencyRuns`, `world/gate.ts`) is read by the world's variant of the blend
-programs (`worldVariant`, `frame/prepare/contractLight.ts`), the row's `wanted`, the code's own
-reading of the sorting asked (`oitAsked`) and the object shadow's fold of the depth into its table
-(`sortsFoldedDepth`) — off, the programs are built again without the stage that collects, as for
+programs (`worldVariant`, `frame/prepare/contractLight.ts`), the row's `wanted`, and the one
+reading of the sorting asked beside it (`oitAsked`, `world/gate.ts`), which the code's own ask and
+draw and the object shadow's fold of the depth into its table (`sortsFoldedDepth`) share — off, the programs are built again without the stage that collects, as for
 `oitSortedPixels: false`, the layers blended at once in drawing order meanwhile; on, or in a session
 no world opened, the switch decides. No call is refused: the settings (`oit…`) are declarations,
 kept as written while it is off and read again at its start. The stop gives back at once, through
