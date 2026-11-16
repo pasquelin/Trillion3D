@@ -1,12 +1,12 @@
-import { clipPixelX, clipPixelY } from '../../../../../math/src/projection/clip.ts'
-import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { clipPixelX, clipPixelY } from '../../../../math/src/projection/clip.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import {
   LIGHT_SHAFT_LIGHT_DISTANCE,
   lightShaftDirection,
   type LightShaftLight,
-} from '../../../../../sdk-core/src/modules/sky/lightShafts.ts'
-import type { ImageSize, Size } from '../clouds/reconstructLayout.ts'
+} from '../../../../sdk-core/src/modules/sky/lightShafts.ts'
+import type { ImageSize, Size } from '../../modules/sky/clouds/reconstructLayout.ts'
 
 /**
  * WHAT THE LIGHT SHAFTS ARE MADE OF, the one table every pass reads: the shafts are drawn in a

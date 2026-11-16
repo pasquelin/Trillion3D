@@ -38,7 +38,7 @@ export const DEFERRED_BINDINGS = {
    *  table, a texture of words read by load — the contract programs'. */
   lightFunctionAtlas: 43,
   /** The light shafts' occlusion mask the fog's inscattering is multiplied by
-   *  (`../../modules/sky/lightShafts/frame.ts`), a sampled texture read through `fogSampler`: the
+   *  (`../lightShafts/frame.ts`), a sampled texture read through `fogSampler`: the
    *  contract programs'. */
   fogLightShaft: 44,
   /** The sky light's cubes, their sampler, harmonics and the view's uniform (`DEFERRED_SKY_LIGHT_BINDINGS`). */

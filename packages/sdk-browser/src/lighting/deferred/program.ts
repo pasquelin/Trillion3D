@@ -83,7 +83,7 @@ export interface DirectLightResources extends Partial<ContractKey> {
    *  samples (`hazeSampledWgsl`); absent, the stand-in. */
   haze?: GPUTextureView
   /** The light shafts' occlusion mask the fog's inscattering is multiplied by this image
-   *  (`../../modules/sky/lightShafts/frame.ts`); absent, the white stand-in. */
+   *  (`../lightShafts/frame.ts`); absent, the white stand-in. */
   lightShaft?: GPUTextureView
   /** What the screen probes left of the pixels' indirect light this image (`../bounce/screen/indirectWgsl.ts`): the
    *  history they keep, a texture the bounce program reads by load; absent, the stand-in that says none ran. */

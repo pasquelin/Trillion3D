@@ -1,7 +1,7 @@
-import type { SkyQualityValues } from '../../../../../sdk-core/src/modules/sky/quality.ts'
-import type { EngineCamera } from '../../../camera/engineCamera.ts'
-import type { TaaFrameState } from '../../../post/taa/frameState.ts'
-import { cameraSeen, type CameraImage } from '../../../frame/backend/state/previousCamera.ts'
+import type { SkyQualityValues } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
+import type { TaaFrameState } from '../../post/taa/frameState.ts'
+import { cameraSeen, type CameraImage } from '../../frame/backend/state/previousCamera.ts'
 import {
   lightShaftWritten,
   writeLightShaftView,

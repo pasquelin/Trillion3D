@@ -31,8 +31,8 @@ import { opaqueHazeProgram } from '../../lighting/atmosphere/opaqueHazeWgsl.ts'
 import { airShapeOf, DEFAULT_AIR_SHAPE } from '../../lighting/atmosphere/shape.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/quality.ts'
-import { lightShaftProgram } from '../../modules/sky/lightShafts/wgsl.ts'
-import { lightShaftTemporalProgram } from '../../modules/sky/lightShafts/temporalWgsl.ts'
+import { lightShaftProgram } from '../../lighting/lightShafts/wgsl.ts'
+import { lightShaftTemporalProgram } from '../../lighting/lightShafts/temporalWgsl.ts'
 
 /** The settings of the shapes of the air that are listed besides the defaults'. */
 const AIR_SHAPES = {
@@ -198,7 +198,7 @@ export const SKY_SHADERS: Record<string, string> = {
   AIR_OPAQUE_HAZE: opaqueHazeProgram(
     airShapeOf(resolveSettings(SKY_QUALITY_RULES, { aerialFastOnOpaque: false })),
   ).code,
-  // The light shafts' passes and their temporal filter (`../../modules/sky/lightShafts/`).
+  // The light shafts' passes and their temporal filter (`../../lighting/lightShafts/`).
   lightShaftProgram,
   lightShaftTemporalProgram,
   // The clouds' shadow and sky occlusion maps drawn over the image.

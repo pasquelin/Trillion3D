@@ -1,14 +1,14 @@
-import { LIGHT_SHAFT_BLUR_SAMPLES } from '../../../../../sdk-core/src/modules/sky/lightShafts.ts'
-import type { LightShaftLight } from '../../../../../sdk-core/src/modules/sky/lightShafts.ts'
-import type { SkyQualityValues } from '../../../../../sdk-core/src/modules/sky/quality.ts'
+import { LIGHT_SHAFT_BLUR_SAMPLES } from '../../../../sdk-core/src/modules/sky/lightShafts.ts'
+import type { LightShaftLight } from '../../../../sdk-core/src/modules/sky/lightShafts.ts'
+import type { SkyQualityValues } from '../../../../sdk-core/src/modules/sky/quality.ts'
 import {
   computeSamplerEntry,
   computeTextureEntry,
   computeUniformEntry,
-} from '../../../gpu/core/computeBindings.ts'
-import { depthTermsAhead } from '../../../post/taa/view.ts'
-import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
-import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
+} from '../../gpu/core/computeBindings.ts'
+import { depthTermsAhead } from '../../post/taa/view.ts'
+import { HDR_FORMAT } from '../../scene/targetFormats.ts'
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import {
   LIGHT_SHAFT_FORMAT,
   LIGHT_SHAFT_MASK_FORMAT,

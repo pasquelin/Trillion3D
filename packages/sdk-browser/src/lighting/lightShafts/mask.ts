@@ -1,5 +1,5 @@
-import { FOG_VIEW_SLOT } from '../../../lighting/fog/viewSlots.ts'
-import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
+import { FOG_VIEW_SLOT } from '../fog/viewSlots.ts'
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { lightShaftBounds, type LightShaftSizes } from './layout.ts'
 
 /** Floats the mask's two slots of the fog's view block hold. */

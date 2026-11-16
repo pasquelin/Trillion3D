@@ -433,7 +433,7 @@ function fogResources(rt: WebgpuPagesRuntime, active: boolean) {
 /** What the lit view reads of the passes before it: light shafts, light functions, screen probes,
  *  ambient occlusion, volumetric lightmap, sky occlusion. */
 function litPassResources(rt: WebgpuPagesRuntime, lit: boolean) {
-  // The light shafts' occlusion mask the fog is multiplied by (`../../modules/sky/lightShafts/frame.ts`).
+  // The light shafts' occlusion mask the fog is multiplied by (`../../lighting/lightShafts/frame.ts`).
   contractResources.lightShaft = lit ? rt.gpu.lightShafts?.mask : undefined
   // The light functions' atlas and table (`../../modules/lightFunctions/frame.ts`).
   contractResources.lightFunction = lit

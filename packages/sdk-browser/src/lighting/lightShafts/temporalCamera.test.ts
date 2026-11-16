@@ -1,10 +1,10 @@
-import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
+import { NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
 // A light shaft chain's history reprojects by the view's camera of the image before (`beginCamera`) where the image it was
 // drawn for is that one; a chain that skipped an image since reads no camera, and starts again, as after a cut.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_CAMERA, cameraSeen } from '../../../frame/backend/state/previousCamera.ts'
-import { createTaaFrameState } from '../../../post/taa/frameState.ts'
+import { NO_CAMERA, cameraSeen } from '../../frame/backend/state/previousCamera.ts'
+import { createTaaFrameState } from '../../post/taa/frameState.ts'
 import { lightShaftPassSizes } from './layout.ts'
 import { writeLightShaftTemporalView } from './temporalDescribe.ts'
 import { createLightShaftHistory } from './temporalHistory.ts'

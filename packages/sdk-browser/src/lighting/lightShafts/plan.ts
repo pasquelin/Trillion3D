@@ -1,6 +1,6 @@
-import type { SkyQualityValues } from '../../../../../sdk-core/src/modules/sky/quality.ts'
-import type { LightShaftLight } from '../../../../../sdk-core/src/modules/sky/lightShafts.ts'
-import type { Size } from '../clouds/reconstructLayout.ts'
+import type { SkyQualityValues } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import type { LightShaftLight } from '../../../../sdk-core/src/modules/sky/lightShafts.ts'
+import type { Size } from '../../modules/sky/clouds/reconstructLayout.ts'
 import type { LightShaftPass, LightShaftTechnique } from './describe.ts'
 import { LIGHT_SHAFT_MASK_FORMAT, lightShaftPassSizes, type LightShaftOrigin } from './layout.ts'
 

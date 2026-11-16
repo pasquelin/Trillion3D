@@ -1,6 +1,6 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFloatAtlas } from '../../gpu/core/floatAtlas.ts'
-import { LIGHT_SHAFT_NO_MASK } from '../../modules/sky/lightShafts/layout.ts'
+import { LIGHT_SHAFT_NO_MASK } from '../lightShafts/layout.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { arrayView } from '../../gpu/core/textureViews.ts'

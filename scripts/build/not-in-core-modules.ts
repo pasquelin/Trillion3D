@@ -14,7 +14,7 @@ import { NOT_IN_CORE_LIGHTING } from './not-in-core-lighting.ts'
  *  light the image and of those that draw in it. */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
-    // The sky: its passes, programs, captures, clouds, light shafts and backdrop, drawn by the
+    // The sky: its passes, programs, captures, clouds and backdrop, drawn by the
     // renderer, whose chunk holds them (`modules/sky/` of the browser): a world fetches none of it
     // before its first image, and one that never draws none at all.
     name: 'the sky',
