@@ -172,21 +172,20 @@ export function throttleOn(
   maps: VsmMapSettings,
 ) {
   if (!vsmThrottled(maps.shadows) && !vsmCountsClusters(rt, maps.shadows)) return false
-  const now = {
-    translucent: tracesTranslucent(rt),
-    froxels: viewMarkingOf(rt) === 'froxels',
-    water: marksWater(rt),
-  }
+  // Compared in place: a frame whose programs stand as found makes no record.
+  const translucent = tracesTranslucent(rt),
+    froxels = viewMarkingOf(rt) === 'froxels',
+    water = marksWater(rt)
   const known = throttleReadyFor.get(layout)
   if (
     known &&
-    known.translucent === now.translucent &&
-    known.froxels === now.froxels &&
-    known.water === now.water
+    known.translucent === translucent &&
+    known.froxels === froxels &&
+    known.water === water
   )
     return true
   if (!chainReady(...throttledPipelines(rt, device, layout))) return false
-  throttleReadyFor.set(layout, now)
+  throttleReadyFor.set(layout, { translucent, froxels, water })
   return true
 }
 
@@ -285,34 +284,42 @@ export function framePipelinesCompiled(
 ): CompiledTiers | undefined {
   const pageLayout = rt.lights.pageLayout
   if (!pageLayout) return undefined
-  const now: CompiledFor = {
-    tiers: { twoSided: rt.vis.materialTable.twoSided, voxels: voxelsPresent(rt) },
-    rasters: rt.vis.rasters,
-    translucent: tracesTranslucent(rt),
-    froxels: viewMarkingOf(rt) === 'froxels',
-    water: marksWater(rt),
-    counters: vsmCountersOn(device),
-  }
+  // Compared in place: a frame whose pipelines stand as found makes no record.
+  const twoSided = rt.vis.materialTable.twoSided,
+    voxels = voxelsPresent(rt),
+    rasters = rt.vis.rasters,
+    translucent = tracesTranslucent(rt),
+    froxels = viewMarkingOf(rt) === 'froxels',
+    water = marksWater(rt),
+    counters = vsmCountersOn(device)
   const known = compiledFor.get(layout)
   if (
     known &&
-    known.rasters === now.rasters &&
-    known.tiers.voxels === now.tiers.voxels &&
-    known.translucent === now.translucent &&
-    known.froxels === now.froxels &&
-    known.water === now.water &&
-    known.counters === now.counters
+    known.rasters === rasters &&
+    known.tiers.voxels === voxels &&
+    known.translucent === translucent &&
+    known.froxels === froxels &&
+    known.water === water &&
+    known.counters === counters
   ) {
-    known.tiers.twoSided = now.tiers.twoSided
+    known.tiers.twoSided = twoSided
     return known.tiers
   }
-  const stages = layoutStages(rt, device, layout, pageLayout, now.tiers.voxels)
+  const stages = layoutStages(rt, device, layout, pageLayout, voxels)
   let ready = true
   for (const stage of stages)
     ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
   if (!ready) return undefined
-  compiledFor.set(layout, now)
-  return now.tiers
+  const made: CompiledFor = {
+    tiers: { twoSided, voxels },
+    rasters,
+    translucent,
+    froxels,
+    water,
+    counters,
+  }
+  compiledFor.set(layout, made)
+  return made.tiers
 }
 
 /** Every pipeline a frame over `layout` waits for or swaps in (`framePipelinesCompiled`): its passes'
