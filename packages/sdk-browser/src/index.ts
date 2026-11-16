@@ -172,6 +172,7 @@ export type { BoxTransformLot, MultiplyLot } from './geometry/decode/batchRuntim
 export { framingFromBounds } from './camera/framing.ts'
 export { presentationColorDiagnostic } from './diagnostic/events/presentationDiagnostic.ts'
 export { createGpuPageCache, type GpuPageCacheOptions } from './geometry/pages/pool/pages.ts'
+export type { PageCacheStats } from './geometry/pages/pool/cacheOps.ts'
 export type { ResidentPage } from './geometry/pages/pool/types.ts'
 export type { EvictionOrder } from './geometry/pages/pool/eviction.ts'
 export type {
