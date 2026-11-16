@@ -281,8 +281,8 @@ export interface ExplorerRuleApi {
 }
 
 /** The rectangles' pictures' writers: what the world's lights hand this session (`syncLightPictures`). A picture registered, replaced,
- *  forgotten or written in place draws the views again (`Engine.refreshLightPictures`): no setting is written, nothing of the lights is
- *  read again. */
+ *  forgotten or written in place (one registered: `RectLightImages.refresh`) draws the views again (`Engine.refreshLightPictures`): no
+ *  setting is written, nothing of the lights is read again. */
 function pictureWriters({ check, context, engine }: Inputs) {
   /** Draws the views again where the pictures' version moved from `version`: a write that changed nothing — the same image, an
    *  id no picture is registered under — draws nothing. */
@@ -299,11 +299,7 @@ function pictureWriters({ check, context, engine }: Inputs) {
     },
     refreshRectLightTexture(id: string) {
       check()
-      const images = context.rectLightImages
-      if (!images) return
-      const version = images.version
-      images.refresh(id)
-      drawn(images, version)
+      if (context.rectLightImages?.refresh(id)) engine.refreshLightPictures()
     },
   }
 }

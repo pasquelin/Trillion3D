@@ -224,3 +224,35 @@ test('a session opened while the rect light pictures are off and held nothing is
   const followed = told.said.slice(said).filter((name) => name === 'rectLightPictures')
   assert.deepEqual([followed.length, told.frames], [1, 0])
 })
+
+/** What `session`'s device made of the rectangles' pictures so far: their textures, buffers and
+ *  groups, by their labels and their layouts'. */
+const madeForPictures = ({ gpu }: Session) => [
+  gpu.textures.filter((made) => made.label?.startsWith('Trillion3D rect light')).length,
+  gpu.buffers.filter((made) => made.label?.startsWith('rect light')).length,
+  gpu.bindGroups.filter((group) =>
+    (group.layout as { label?: string }).label?.startsWith('rect light'),
+  ).length,
+]
+
+test('a live picture refreshed every image is drawn again into its place, making no texture, buffer nor group once warm', async (t) => {
+  const world = picturedWorld(t)
+  const session = world.open()
+  await session.backend.prepare()
+  await settleImages(session)
+  const images = session.rt.context.rectLightImages!
+  /** One image of the picture written in place by the host (a video's frame). */
+  const refreshed = async () => {
+    images.refresh('window')
+    refreshLightPictures(session.rt)
+    await settleImages(session, 1)
+  }
+  await refreshed()
+  const made = madeForPictures(session)
+  const copies = session.gpu.imageCopies.length
+  const place = placeOf(session)
+  for (let image = 0; image < 8; image++) await refreshed()
+  assert.equal(session.gpu.imageCopies.length - copies, 8, 'the picture copied again each image')
+  assert.deepEqual(madeForPictures(session), made, 'into what the first refresh made')
+  assert.equal(placeOf(session), place, 'in the place it holds')
+})
