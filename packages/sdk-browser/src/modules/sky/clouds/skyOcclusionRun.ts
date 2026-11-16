@@ -3,6 +3,7 @@ import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import type { CloudSkyOcclusionLight } from '../../../../../sdk-core/src/modules/sky/cloudSkyOcclusion.ts'
 import type { CloudSkyMapFrame } from '../../../lighting/atmosphere/cloudShadowRead.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
 import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
 import { cloudShadowDispatch } from './shadow.ts'
 import { CLOUD_SHADOW_FORMAT, CLOUD_SHADOW_LAYOUT, type CloudShadowImage } from './shadowLayout.ts'
@@ -62,13 +63,13 @@ interface RunState {
   slot?: SkyOcclusionSlot
 }
 
-/** The slot given back: its textures and blocks destroyed. */
-function releaseSlot(state: RunState) {
+/** The slot given back: its textures and blocks retired with the image that may still bind them. */
+function releaseSlot(device: GPUDevice, state: RunState) {
   const { slot } = state
   if (!slot) return
-  for (const t of slot.textures) t.destroy()
-  slot.trace.destroy()
-  slot.filterBlock.destroy()
+  for (const t of slot.textures) retire(device, t)
+  retire(device, slot.trace)
+  retire(device, slot.filterBlock)
   state.slot = undefined
 }
 
@@ -77,7 +78,7 @@ function releaseSlot(state: RunState) {
 function slotFor(device: GPUDevice, state: RunState, side: number, filtered: boolean) {
   const key = `${side}${filtered ? 'f' : ''}`
   if (state.slot?.key === key) return state.slot
-  releaseSlot(state)
+  releaseSlot(device, state)
   const texture = (label: string) =>
     device.createTexture({
       label: `Trillion3D cloud sky occlusion ${label}`,
@@ -181,6 +182,6 @@ export function createSkyOcclusionRun(
         },
       }
     },
-    release: () => releaseSlot(state),
+    release: () => releaseSlot(device, state),
   }
 }
