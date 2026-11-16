@@ -12,7 +12,7 @@ import {
   reflectionLayout,
   reflectionSceneLayout,
 } from '../rays/view/layouts.ts'
-import { reflectionTraceShader } from '../reflections/trace/trace.ts'
+import { reflectionTraceShader } from '../../modules/reflections/trace/trace.ts'
 import {
   hardwareFinishLayout,
   hardwareFinishSceneLayout,

@@ -27,7 +27,7 @@ import { composeLateOnto, composeTranslucency } from '../../blend/translucencyCo
 import { layerDraws } from '../../blend/translucencyPhase.ts'
 import { effectsShown } from '../../modules/effects/engine.ts'
 import { keepsLitImage } from '../../lighting/reflections/frame.ts'
-import { encodeTracedTranslucency } from '../../lighting/reflections/translucency/stage.ts'
+import { encodeTracedTranslucency } from '../../modules/reflections/translucency/stage.ts'
 import { blendLightResources } from '../../blend/lighting.ts'
 import { directLightResources, heldDirectLightResources } from '../prepare/contractLight.ts'
 import { holdoutOn } from '../prepare/alphaHoldout.ts'

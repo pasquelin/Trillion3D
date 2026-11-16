@@ -6,7 +6,7 @@ import {
 } from './settingRules.ts'
 
 /**
- * The reflections' hit lighting (`packages/sdk-browser/src/lighting/reflections/hitLighting/`), settings of the reflections family
+ * The reflections' hit lighting (`packages/sdk-browser/src/modules/reflections/hitLighting/`), settings of the reflections family
  * (`./reflectionOptions.ts`, which lists `HIT_LIGHTING_RULES`): run-time settings as `./settingRules.ts` says, each default the reference's.
  *
  * WHAT IT IS. A reflection ray that meets the scene's triangles reads the light the surface cache holds at the hit. With the hit lighting the

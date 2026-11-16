@@ -35,7 +35,7 @@ export interface ClosureSide {
   written: boolean
   /** The first closure's two layers copied into the closure's, on `encoder`, after the trace wrote them: what the closure reads until its own are written (`written`). */
   copyFirst(encoder: GPUCommandEncoder): void
-  /** The tracing tiles its overflow tiles are in, a word each (zero between images), and the list of the marked ones the classification runs over (`trace/closureClassify.ts`). */
+  /** The tracing tiles its overflow tiles are in, a word each (zero between images), and the list of the marked ones the classification runs over (`../../modules/reflections/trace/closureClassify.ts`). */
   readonly marks: GPUBuffer
   readonly marked: GPUBuffer
   /** The closure's grids, made when first read. */
@@ -46,7 +46,7 @@ export interface ClosureSide {
 /** The layers of the reflection target for a record of `closures` closures: two for each. */
 export const layersOf = (layers: number, closures: number) => layers * Math.max(1, closures)
 
-/** Bytes the reflections hold for one closure past the first at `width × height`: its grids, its resolved pixels, its flags, and the marks and the list of the tiles its classification lists (`trace/closureClassify.ts`). */
+/** Bytes the reflections hold for one closure past the first at `width × height`: its grids, its resolved pixels, its flags, and the marks and the list of the tiles its classification lists (`../../modules/reflections/trace/closureClassify.ts`). */
 export const closureSideBytes = (width: number, height: number) =>
   gridBytes(width, height, true) +
   resolvedBytes(width, height) +

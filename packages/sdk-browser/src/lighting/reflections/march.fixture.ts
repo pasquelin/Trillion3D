@@ -1,6 +1,6 @@
 // The shipped march over depth images in an orthographic view, for its tests (`march.test.ts`,
 // `marchFront.test.ts`).
-import { reflectionRunner } from './scene.fixture.ts'
+import { reflectionRunner } from '../../modules/reflections/scene.fixture.ts'
 import { viewOf } from './sceneView.fixture.ts'
 import { depthField, depthImage } from './depthField.fixture.ts'
 import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'

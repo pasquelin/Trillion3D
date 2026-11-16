@@ -7,7 +7,7 @@
 // the other parity's group, whose history read is the one the image wrote, writes that texel. No
 // engine resource is written: the history the image wrote stays for the next image.
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import type * as Trace from '../../../packages/sdk-browser/src/lighting/reflections/trace/trace.ts'
+import type * as Trace from '../../../packages/sdk-browser/src/modules/reflections/trace/trace.ts'
 import type * as Constants from '../../../packages/sdk-browser/src/lighting/reflections/constants.ts'
 import type * as Image from '../../../packages/sdk-browser/src/lighting/translucencyGi/image.ts'
 import type * as Bindings from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
@@ -28,7 +28,7 @@ export const SURFACES = ['opaque', 'front'] as const
 export async function loadGlassEngine(root: string) {
   const at = <T>(path: string) => engineModule<T>(root, `packages/sdk-browser/src/${path}`)
   const [trace, constants, image, bindings, filterable, slot, reproject] = await Promise.all([
-    at<typeof Trace>('lighting/reflections/trace/trace.ts'),
+    at<typeof Trace>('modules/reflections/trace/trace.ts'),
     at<typeof Constants>('lighting/reflections/constants.ts'),
     at<typeof Image>('lighting/translucencyGi/image.ts'),
     at<typeof Bindings>('gpu/core/computeBindings.ts'),

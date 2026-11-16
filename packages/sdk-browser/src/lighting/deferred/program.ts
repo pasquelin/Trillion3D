@@ -68,7 +68,7 @@ export interface DirectLightResources extends Partial<ContractKey> {
   /** The ambient cubemap's cube, whole with its mips, and its colour (`ambientCubemapFrame.ts`); absent, the stand-in of a black cube.
    *  Bound only by a program that reads it (`ContractKey.cubeless`). */
   ambientCubemap?: { view: GPUTextureView; colour: GPUBuffer }
-  /** The reflection target the opaque trace wrote (`../reflections/trace/trace.ts`); absent, a zero
+  /** The reflection target the opaque trace wrote (`../../modules/reflections/trace/trace.ts`); absent, a zero
    *  substitute. */
   reflection?: GPUTextureView
   /** What the sky light is read with this image (`SkyLightReadSet`); absent, the stand-in that gives no

@@ -44,7 +44,7 @@ import { skyOcclusionRead } from '../../lighting/distanceField/ao/state.ts'
 import { skyOcclusionPlanned } from '../render/encodeSkyOcclusion.ts'
 import { toonDataOn, toonTexelsOf } from '../../lighting/toon/buffer.ts'
 import { followToonProfiles } from '../../lighting/toon/follow.ts'
-import { capsuleIndirectPlanned, capsuleIndirectRead } from '../../lighting/capsuleShadows/host.ts'
+import { capsuleIndirectPlanned, capsuleIndirectRead } from '../../lighting/shadows/capsuleShadows/host.ts'
 import { lobesHeld, rowsWearLobes } from './lobesTarget.ts'
 import { castsContactShadows } from '../../lighting/contactShadow/frame.ts'
 import { bounceRigOwed, litProbes, litView, wantsContractLighting } from './lit.ts'
@@ -503,7 +503,7 @@ export function directLightResources(rt: WebgpuPagesRuntime) {
   shadowResources(rt, active)
   bounceResources(rt, lit)
   skyResources(rt, active)
-  // The share of the radiance the opaque trace wrote this image (`../../lighting/reflections/traceFrame.ts`).
+  // The share of the radiance the opaque trace wrote this image (`../../modules/reflections/traceFrame.ts`).
   contractResources.reflection = lit ? rt.gpu.reflection?.targetView : undefined
   fogResources(rt, active)
   litPassResources(rt, lit)

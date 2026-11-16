@@ -9,7 +9,7 @@ import { withoutComments } from '../../../../math/src/wgsl/comments.fixture.ts'
 import type { Vec3 } from '../../../../math/src/vector/vectorTuple.ts'
 import { screenEdgeVignette } from '../../../../math/src/wgsl/projection.ts'
 import { reflectionStagesWgsl } from './wgsl.ts'
-import { reflectionSceneTraceWgsl } from './sceneTrace.ts'
+import { reflectionSceneTraceWgsl } from '../../modules/reflections/sceneTrace.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 import { origin, ahead } from './rayPoints.fixture.ts'
 
