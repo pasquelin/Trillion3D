@@ -1,5 +1,5 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { wgslBlock, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { rand3dPcg16 } from '../../../../../math/src/wgsl/sampling.ts'
 import { INVERSE_PI } from '../../../../../math/src/wgsl/constants.ts'
 import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
@@ -10,22 +10,26 @@ import {
   lightTexel,
   type LightAtlasFormat,
 } from '../../../gpu/core/lightAtlasFormat.ts'
+import { ENVIRONMENT_IRRADIANCE_WGSL } from '../../direct/environmentIrradianceWgsl.ts'
+import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
 import { indirectWordsWgsl } from '../indirectWords.ts'
 import { lightWordsOf } from '../../../gpu/core/lightWords.ts'
 import { lightingCommonWgsl } from './commonWgsl.ts'
 
 /**
  * THE FINAL LIGHT OF THE CARDS' TEXELS: a workgroup a tile of a list of the update context, a thread a texel, which
- * holds what the surface sends back — the albedo it is decoded to (`scDecodeAlbedo`: squared, and, under a boost, lifted
- * in luminance) over π times the light it receives, the direct and the indirect — none while the radiosity is off —, plus its emission, none of it
- * under zero or not a number, a texel that is not on the page of an image's work left as it is. The light is
- * kept, as the direct and the indirect are, multiplied by the pre-exposure, and dithered in the last place of its word
- * by a hash of the texel and the image. `combineDirect` follows the direct light, over the direct list;
+ * holds what the surface sends back (`cardLight`) — the albedo it is decoded to (`scDecodeAlbedo`: squared, and, under a boost, lifted
+ * in luminance) over π times the light it receives, the direct and the indirect — none while the radiosity is off — and the
+ * environment's at its normal, plus its emission, none of it under zero or not a number, a texel that is not on the page of an
+ * image's work left as it is. The light is kept, as the direct and the indirect are, multiplied by the pre-exposure, and dithered in
+ * the last place of its word by a hash of the texel and the image. `combineDirect` follows the direct light, over the direct list;
  * `combineIndirect` follows the radiosity, over its own.
  *
  * Bindings: 0 the parameters, 1 the tables, 2 the context, 3 the albedo (as stored: the square root of the colour), 4 the
  * emission (a layer of words of light, or a float texture where the atlas is compressed), 5 the direct light, 6 the
- * indirect light (words, `indirectWords.ts`), 7 the final light, written; the direct and final light are stored in the format of the atlas's light.
+ * indirect light (words, `indirectWords.ts`), 7 the final light, written; the direct and final light are stored in the format of
+ * the atlas's light; 8 the normal (its card-space components, as `surfaceTexel` reads them), 9 the lights, for the environment's
+ * coefficients.
  */
 
 export const COMBINE_BINDINGS = {
@@ -36,19 +40,40 @@ export const COMBINE_BINDINGS = {
   direct: 5,
   indirect: 6,
   out: 7,
+  normal: 8,
+  lights: 9,
 } as const
 
 export const COMBINE_ENTRIES = ['combineDirect', 'combineIndirect'] as const
 
-/** A light none of whose channels is under zero, an infinity or not a number: such a channel is zero. The
- *  capture's copy of the light (`../copyWgsl.ts`) shares it. */
-export const FINITE_LIGHT_WGSL = wgslBlock(
+/** A light none of whose channels is under zero, an infinity or not a number: such a channel is zero. Every write of
+ *  the cards' final light takes it (`cardLight`). */
+const FINITE_LIGHT_WGSL = wgslBlock(
   'LIGHTING_FINITE_WGSL',
   [],
   `fn finiteLight(v:vec3f)->vec3f{
  let ones=vec3u(0x7f800000u);
  let finite=(bitcast<vec3u>(v)&ones)!=ones;
  return select(vec3f(0.0),max(v,vec3f(0.0)),finite);
+}`,
+)
+
+/**
+ * THE LIGHT A CARD'S TEXEL SENDS BACK (`cardLight`), the one law of every write of the cards' final light — the combine's and
+ * the capture's, which starts a page with the light it carries (`lightsProgramOf`, `../copyWgsl.ts`): the albedo `albedo`
+ * (decoded) over π times what the texel receives — `received`, its direct and indirect light, and the environment's irradiance
+ * at its normal `N` (`environmentIrradiance`, the deferred lighting's own law), both at the pre-exposure `preExposure` the light
+ * is kept at — plus its emission `emission`, none of it under zero or not a number (`finiteLight`). The environment's term is the
+ * diffuse light the deferred lighting gives the same surface from it (`environmentLightingFrom`), the card's albedo standing
+ * for its diffuse colour as for every other term of the card, under no occlusion: the cards keep none, their lights' none either
+ * but their shadows. A world with no environment adds zero, and the light is the one the direct and the indirect give. The program
+ * that lists it names the light buffer (`directLights`).
+ */
+export const CARD_LIGHT_WGSL = wgslFn(
+  'cardLight',
+  [FINITE_LIGHT_WGSL, INVERSE_PI, ENVIRONMENT_IRRADIANCE_WGSL],
+  `fn cardLight(albedo:vec3f,received:vec3f,emission:vec3f,N:vec3f,preExposure:f32)->vec3f{
+ return finiteLight((received+environmentIrradiance(N)*preExposure)*albedo*INVERSE_PI+emission);
 }`,
 )
 
@@ -61,6 +86,8 @@ export const combineWgsl = (compressed: boolean, light: LightAtlasFormat) => {
 @group(0) @binding(${COMBINE_BINDINGS.direct}) var directAtlas:texture_2d<${lightAtlasScalar(light)}>;
 @group(0) @binding(${COMBINE_BINDINGS.indirect}) var indirectAtlas:texture_2d<u32>;
 @group(0) @binding(${COMBINE_BINDINGS.out}) var outFinal:texture_storage_2d<${light},write>;
+@group(0) @binding(${COMBINE_BINDINGS.normal}) var normalAtlas:texture_2d<f32>;
+@group(0) @binding(${COMBINE_BINDINGS.lights}) var<storage,read> directLights:DirectLights;
 fn combine(list:u32,group:vec3u,n:vec3u,at:vec3u){
  let tile=flatGroup(group,n);
  if(tile>=ctxListed(list)){return;}
@@ -71,7 +98,8 @@ fn combine(list:u32,group:vec3u,n:vec3u,at:vec3u){
  let direct=${lightLoad(light, 'directAtlas', 'texel')};
  let indirect=select(vec3f(0.0),${words === 1 ? 'unpackLight(textureLoad(indirectAtlas,texel,0).x)' : 'indirectRead(indirectAtlas,texel)'},lgFlag(FLAG_RADIOSITY));
  let emission=${compressed ? 'textureLoad(emissiveAtlas,texel,0).xyz' : 'unpackLight(textureLoad(emissiveAtlas,texel,0).x)'};
- let light=finiteLight((direct+indirect)*albedo*INVERSE_PI+emission);
+ let N=scDecodeNormal(scCard(scPageW(page,0u)),textureLoad(normalAtlas,texel,0).xy);
+ let light=cardLight(albedo,direct+indirect,emission,N,lp.preExposure);
  let noise=f32(rand3dPcg16(vec3i(texel.x,texel.y,i32(lp.noiseFrame%8u)+2)).x)/65536.0;
  textureStore(outFinal,texel,${lightTexel(light, 'light', 'noise')});
 }
@@ -88,8 +116,8 @@ fn combineIndirect(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups) n
         tables: COMBINE_BINDINGS.tables,
         context: { binding: COMBINE_BINDINGS.context, access: 'read' },
       }),
-      FINITE_LIGHT_WGSL,
-      INVERSE_PI,
+      DIRECT_LIGHT_WGSL,
+      CARD_LIGHT_WGSL,
       packLight,
       unpackLight,
       ditherLight,

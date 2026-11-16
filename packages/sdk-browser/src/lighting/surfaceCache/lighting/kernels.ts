@@ -596,6 +596,8 @@ export function shapedKernels(
         sampled(C.direct, lightAtlasSampleType(light)),
         sampled(C.indirect, 'uint'),
         writes(C.out, light),
+        sampled(C.normal),
+        computeBufferEntry(C.lights, ro),
       ],
     ),
   }

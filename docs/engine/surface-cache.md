@@ -79,8 +79,9 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
 
   **Copy** writes the pages into the atlas (depth as `1 - z` in sixteen bits, 65535 for no surface);
   with `surfaceCacheDilationMode` 2 a texel with no surface gets the mean of its neighbours.
-  **Lights** writes the starting light: the carried light, and as final light captured albedo over π
-  times it plus captured emission; none without `surfaceCacheResampleLighting`.
+  **Lights** writes the starting light: the carried light, and as final light the combine's law
+  (`cardLight`) over it, the captured albedo and emission and the environment's irradiance at the
+  captured normal; none without `surfaceCacheResampleLighting`.
 
 - **Compressed atlas** (`compress.ts`, `compressWgsl.ts`; `surfaceCacheCompress` 1 and 2). After the
   copy, a kernel per layer (BC7 albedo, BC5 normal, BC6H emission) encodes the pages' 4 × 4 blocks into
@@ -124,9 +125,15 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
     sky light; no ray exceeds `…MaxRayIntensity` (40) times the exposure. Rays are averaged with their
     four neighbours' (off-plane probes left out) and projected on two spherical-harmonic bands; a texel
     integrates the four nearest probes against the cosine lobe, blended over the last four images.
-  - _Final light_: albedo (decoded, `surfaceCacheDiffuseColorBoost`) over π times direct plus indirect
-    light, plus emission, times the cached lighting pre-exposure; written after the direct light and
-    again after the radiosity.
+  - _Final light_ (`cardLight`, `combineWgsl.ts`): albedo (decoded, `surfaceCacheDiffuseColorBoost`)
+    over π times direct plus indirect light plus the environment's irradiance at the texel's normal
+    (an ambient, a sky over a ground, a probe: `environmentIrradiance`, the deferred lighting's own
+    law, `direct/environmentIrradianceWgsl.ts`), plus emission, times the cached lighting
+    pre-exposure; written after the direct light and again after the radiosity. The environment's
+    term is the diffuse light the deferred lighting gives the surface from it, under no occlusion as
+    the cards' other terms; it is not in the direct layer, so the direct-light view shows the lights
+    alone. It adds zero where the world declares no environment. A ray that misses reads the sky light
+    alone (`skyProbeRadiance`), never the environment, so the radiosity counts it once a bounce.
 
   Probe atlases: 64 + 24 MiB at 4096. Lighting settles in 256 images.
 

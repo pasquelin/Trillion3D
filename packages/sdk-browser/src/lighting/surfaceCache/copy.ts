@@ -19,6 +19,7 @@ import {
   COPY_COMPRESSED_WGSL,
   COPY_WGSL,
   copyEntryPoints,
+  LIGHTS_BINDINGS,
   lightsProgramOf,
   resampleLightingProgramOf,
   resampleProgramOf,
@@ -165,7 +166,8 @@ const copyEntries = (formats: AtlasFormats, compressed: boolean) => [
     : [write(8, formats.albedo), write(9, formats.normal), write(10, formats.emissive)]),
 ]
 
-/** The lights' entries: the capture atlas's light read, the atlas's light written. */
+/** The lights' entries: the capture atlas's light read, the atlas's light written, the capture atlas's normal and the lights read for the
+ *  environment's light (`LIGHTS_BINDINGS`). */
 const lightsEntries = (formats: AtlasFormats, light: LightAtlasFormat) => [
   computeTextureEntry(3, 'float'),
   computeTextureEntry(4, 'uint'),
@@ -179,6 +181,8 @@ const lightsEntries = (formats: AtlasFormats, light: LightAtlasFormat) => [
   computeBufferEntry(12, ro),
   computeBufferEntry(13, ro),
   computeBufferEntry(14, 'storage'),
+  computeTextureEntry(LIGHTS_BINDINGS.normal, 'float'),
+  computeBufferEntry(LIGHTS_BINDINGS.lights, ro),
 ]
 
 /** The layout entries of the kernels of an atlas `compressed` or not and its light stored in `light`, past their parameters (binding 0, the
@@ -217,6 +221,8 @@ interface CaptureInputs extends ResampleInputs {
   readonly words: GPUTextureView
   /** Their lobes: the clear coat's weight and roughness, where the flags say a surface has a lobe. */
   readonly lobes: GPUTextureView
+  /** The scene's lights (`DirectLights`), whose environment the light a page starts with takes (`lightsProgramOf`). */
+  readonly lights: GPUBuffer
 }
 
 /** What the kernels run with in an image. */
@@ -297,8 +303,9 @@ const copyReads = (atlases: SurfaceAtlases) => {
   ]
 }
 
-/** The resources of the lights: the capture's colours and light, the pages' light, the tables and the factors. */
-const lightsReads = (atlases: SurfaceAtlases, tables: GPUBuffer) => {
+/** The resources of the lights: the capture's colours and light, the pages' light, the tables and the factors, the capture's normal and the
+ *  scene's `lights`. */
+const lightsReads = (atlases: SurfaceAtlases, tables: GPUBuffer, lights: GPUBuffer) => {
   const { physical: p, capture: c } = atlases
   return [
     c.albedo,
@@ -313,17 +320,19 @@ const lightsReads = (atlases: SurfaceAtlases, tables: GPUBuffer) => {
     { buffer: tables },
     { buffer: atlases.captureFactors },
     { buffer: atlases.factors },
+    c.normal,
+    { buffer: lights },
   ]
 }
 
 /** The bind group entries of `kernel` after its parameters, the pages' entries and the tile lists: the resources it names,
- *  numbered as its layout lists them (`layoutEntriesOf`) from binding 3. `shaded` are the shaded surfaces of the capture's
- *  kernels, which the resolve alone reads. */
+ *  numbered as its layout lists them (`layoutEntriesOf`) from binding 3. `shaded` are what the capture's kernels after the shading
+ *  read beside the atlases: the shaded surfaces, which the resolve alone reads, and the lights, which the lights' kernel alone reads. */
 function bindingsOf(
   kernel: Kernel,
   atlases: SurfaceAtlases,
   tables: GPUBuffer,
-  shaded: Pick<CaptureInputs, 'colours' | 'words' | 'lobes'> | undefined,
+  shaded: Pick<CaptureInputs, 'colours' | 'words' | 'lobes' | 'lights'> | undefined,
   energy: GPUBuffer,
 ) {
   switch (kernel) {
@@ -338,7 +347,7 @@ function bindingsOf(
     case 'encode':
       return sequentialEntries([...captureLayers(atlases), { buffer: atlases.blocks!.staging }], 3)
     case 'lights':
-      return sequentialEntries(lightsReads(atlases, tables), 3)
+      return sequentialEntries(lightsReads(atlases, tables, shaded!.lights), 3)
   }
 }
 
@@ -495,6 +504,7 @@ function groupOf(ctx: CaptureContext, kernel: Kernel, inputs: ResampleInputs | C
   named[4] = shaded?.colours
   named[5] = shaded?.words
   named[6] = shaded?.lobes
+  named[7] = shaded?.lights
   return ctx.kernels[kernel].group(named, () => [
     { binding: 0, resource: { buffer: ctx.params[kernel] } },
     { binding: 1, resource: { buffer: held.pageBuffer! } },

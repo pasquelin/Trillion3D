@@ -23,7 +23,8 @@ import {
 } from '../../gpu/core/lightAtlasFormat.ts'
 import { workgroupSumLoop } from '../../gpu/core/workgroupSumWgsl.ts'
 import { CARD_WORDS } from '../../../../sdk-core/src/lighting/surfaceCache/cardRecords.ts'
-import { FINITE_LIGHT_WGSL } from './lighting/combineWgsl.ts'
+import { CARD_LIGHT_WGSL } from './lighting/combineWgsl.ts'
+import { DIRECT_LIGHT_WGSL } from '../direct/lightWgsl.ts'
 import { SHADOW_FACTOR_ATLAS_WGSL } from './lighting/shadowMaskWgsl.ts'
 import {
   CARD_NORMAL_WGSL,
@@ -84,7 +85,7 @@ export const CAPTURE_COMMON = wgslBlock(
   [],
   `${CAPTURE_PARAMS.wgsl}
 ${wgslConsts({
-  TILE_SIZE: TILE,
+  CAPTURE_TILE: TILE,
   FLAG_COPY: PAGE_FLAGS.copy,
   FLAG_FLIPPED: PAGE_FLAGS.flipped,
   FLAG_DILATE: PAGE_FLAGS.dilate,
@@ -111,7 +112,7 @@ fn workAt(slot:u32,lane:vec2u)->Work{
  w.uv=bitcast<vec4f>(pageList[w.page*4u+2u]);
  w.copy=pageList[w.page*4u+3u].x;
  w.flags=w.info.w;
- w.local=tile*TILE_SIZE+lane;
+ w.local=tile*CAPTURE_TILE+lane;
  w.capture=w.rect.xy+w.local;
  return w;
 }
@@ -354,8 +355,8 @@ fn resampleLightingPages(@builtin(workgroup_id) group:vec3u,@builtin(num_workgro
   textureStore(outDirect,at,${lightTexelPlain(light, 'vec3f(0.0)')});
   ${indirectStore(words, 'outIndirect', 'at', 'vec3f(0.0)')}
   if(lane==0u){
-   textureStore(outFrames,at/i32(TILE_SIZE),vec4u(0u));
-   let first=factorTileWord(w.capture/TILE_SIZE,params.captureSide/TILE_SIZE);
+   textureStore(outFrames,at/i32(CAPTURE_TILE),vec4u(0u));
+   let first=factorTileWord(w.capture/CAPTURE_TILE,params.captureSide/CAPTURE_TILE);
    for(var i=0u;i<FACTOR_TILE_WORDS;i++){newFactors[first+i]=0u;}
   }
   return;
@@ -376,9 +377,9 @@ fn resampleLightingPages(@builtin(workgroup_id) group:vec3u,@builtin(num_workgro
   direct=${lightReaderOf(light)}(directAtlas,b,s.weights);
   if(params.radiosity!=0u){
    indirect=${words === 1 ? 'scLight4' : 'scIndirect4'}(indirectAtlas,b,s.weights);
-   frames=f32(textureLoad(framesAtlas,vec2i(s.uv*scAtlasSide())/i32(TILE_SIZE),0).x);
+   frames=f32(textureLoad(framesAtlas,vec2i(s.uv*scAtlasSide())/i32(CAPTURE_TILE),0).x);
   }
-  let first=factorTileWord(vec2u(s.uv*scAtlasSide())/TILE_SIZE,u32(scAtlasSide())/TILE_SIZE);
+  let first=factorTileWord(vec2u(s.uv*scAtlasSide())/CAPTURE_TILE,u32(scAtlasSide())/CAPTURE_TILE);
   for(var i=0u;i<FACTOR_TILE_WORDS;i++){factors[i]=oldFactors[first+i];}
  }`
 
@@ -395,8 +396,8 @@ const resampleLightingStore = (
  framesSum[lane]=frames;
  ${workgroupSumLoop(TILE * TILE, 'framesSum[lane]+=framesSum[lane+stride];')}
  if(lane==0u){
-  textureStore(outFrames,at/i32(TILE_SIZE),vec4u(u32(round(framesSum[0]/f32(TILE_SIZE*TILE_SIZE))),0u,0u,0u));
-  let first=factorTileWord(w.capture/TILE_SIZE,params.captureSide/TILE_SIZE);
+  textureStore(outFrames,at/i32(CAPTURE_TILE),vec4u(u32(round(framesSum[0]/f32(CAPTURE_TILE*CAPTURE_TILE))),0u,0u,0u));
+  let first=factorTileWord(w.capture/CAPTURE_TILE,params.captureSide/CAPTURE_TILE);
   for(var i=0u;i<FACTOR_TILE_WORDS;i++){newFactors[first+i]=atomicLoad(&keptFactors[i]);}
  }
 }`
@@ -568,7 +569,9 @@ export const COPY_WGSL = copyWgsl(false)
 export const COPY_COMPRESSED_WGSL = copyWgsl(true)
 
 /** The carry of a texel's light in the lights' kernel, the light stored in `light`: the word format carries the words of the capture atlas into the atlas
- *  as they are, the others decode the light of the capture atlas, make the final light of it and store all three. */
+ *  as they are, the others decode the light of the capture atlas, make the final light of it and store all three. The final light is the
+ *  combine's law (`cardLight`, `lighting/combineWgsl.ts`), the environment's light at the captured normal of the page's card included: a page
+ *  starts with the light the combine would give it, whatever image the lighting first lists it in. */
 const lightsBody = (light: LightAtlasFormat, words: number) => {
   if (light === WORD_LIGHT_FORMAT)
     return ` let p=vec2i(w.capture);
@@ -578,11 +581,12 @@ const lightsBody = (light: LightAtlasFormat, words: number) => {
   direct=textureLoad(capDirect,p,0).x;
   if(params.radiosity!=0u){
    indirect=textureLoad(capIndirect,p,0).x;
-   frames=textureLoad(capFrames,p/i32(TILE_SIZE),0).x;
+   frames=textureLoad(capFrames,p/i32(CAPTURE_TILE),0).x;
   }
   let albedo=scDecodeAlbedo(textureLoad(capAlbedo,p,0).xyz);
   let emission=unpackLight(textureLoad(capEmissive,p,0).x);
-  lit=packLight(finiteLight((unpackLight(direct)+unpackLight(indirect))*albedo*INVERSE_PI+emission));
+  let N=scDecodeNormal(scCard(w.info.z),textureLoad(capNormal,p,0).xy);
+  lit=packLight(cardLight(albedo,unpackLight(direct)+unpackLight(indirect),emission,N,params.preExposure));
  }
  textureStore(outDirect,at,vec4u(direct,0u,0u,0u));
  textureStore(outIndirect,at,vec4u(indirect,0u,0u,0u));
@@ -595,11 +599,12 @@ const lightsBody = (light: LightAtlasFormat, words: number) => {
   direct=${lightLoad(light, 'capDirect', 'p')};
   if(params.radiosity!=0u){
    indirect=${words === 1 ? 'unpackLight(textureLoad(capIndirect,p,0).x)' : 'indirectRead(capIndirect,p)'};
-   frames=textureLoad(capFrames,p/i32(TILE_SIZE),0).x;
+   frames=textureLoad(capFrames,p/i32(CAPTURE_TILE),0).x;
   }
   let albedo=scDecodeAlbedo(textureLoad(capAlbedo,p,0).xyz);
   let emission=unpackLight(textureLoad(capEmissive,p,0).x);
-  lit=finiteLight((direct+indirect)*albedo*INVERSE_PI+emission);
+  let N=scDecodeNormal(scCard(w.info.z),textureLoad(capNormal,p,0).xy);
+  lit=cardLight(albedo,direct+indirect,emission,N,params.preExposure);
  }
  textureStore(outDirect,at,${lightTexelPlain(light, 'direct')});
  ${indirectStore(words, 'outIndirect', 'at', 'indirect')}
@@ -607,10 +612,14 @@ const lightsBody = (light: LightAtlasFormat, words: number) => {
 `
 }
 
+/** The bindings of the lights' kernel past its first fifteen (`lightsProgramOf`): the capture atlas's normal and the lights. */
+export const LIGHTS_BINDINGS = { normal: 15, lights: 16 } as const
+
 /** The kernel that writes the light the pages start with into the atlas, its direct and final light stored in `light`. Bindings 3 to 7: the capture atlas's
  *  albedo, emission, direct and indirect light and accumulation, read; 8 to 11 the atlas's direct, indirect
- *  and final light and the radiosity's accumulation, written; 12 the tables, for the albedo's decode; 13 the capture
- *  atlas's factor atlas, read, and 14 the atlas's, written. */
+ *  and final light and the radiosity's accumulation, written; 12 the tables, for the albedo's and the normal's decode; 13 the capture
+ *  atlas's factor atlas, read, and 14 the atlas's, written; 15 the capture atlas's normal and 16 the lights, for the environment's light
+ *  (`LIGHTS_BINDINGS`, `cardLight`). */
 export const lightsProgramOf = (light: LightAtlasFormat) => {
   const words = lightWordsOf(light)
   return wgslProgram(
@@ -625,13 +634,15 @@ export const lightsProgramOf = (light: LightAtlasFormat) => {
 @group(0) @binding(11) var outFrames:texture_storage_2d<r32uint,write>;
 @group(0) @binding(13) var<storage,read> capFactors:array<u32>;
 @group(0) @binding(14) var<storage,read_write> outFactors:array<u32>;
+@group(0) @binding(${LIGHTS_BINDINGS.normal}) var capNormal:texture_2d<f32>;
+@group(0) @binding(${LIGHTS_BINDINGS.lights}) var<storage,read> directLights:DirectLights;
 ${ENTRY(
   'lightsPages',
   `${lightsBody(light, words)} if(all(lane.xy==vec2u(0u))){
-  textureStore(outFrames,at/i32(TILE_SIZE),vec4u(frames,0u,0u,0u));
+  textureStore(outFrames,at/i32(CAPTURE_TILE),vec4u(frames,0u,0u,0u));
   // The tile keeps the factors of its lights as the capture atlas's tile held them, none where the light is not carried.
-  let captured=factorTileWord(w.capture/TILE_SIZE,params.captureSide/TILE_SIZE);
-  let placed=factorTileWord(vec2u(at)/TILE_SIZE,params.atlasSide/TILE_SIZE);
+  let captured=factorTileWord(w.capture/CAPTURE_TILE,params.captureSide/CAPTURE_TILE);
+  let placed=factorTileWord(vec2u(at)/CAPTURE_TILE,params.atlasSide/CAPTURE_TILE);
   for(var i=0u;i<FACTOR_TILE_WORDS;i++){
    var kept=0u;
    if(params.resample!=0u){kept=capFactors[captured+i];}
@@ -645,8 +656,8 @@ ${ENTRY(
       SHADOW_FACTOR_ATLAS_WGSL,
       packLight,
       unpackLight,
-      INVERSE_PI,
-      FINITE_LIGHT_WGSL,
+      DIRECT_LIGHT_WGSL,
+      CARD_LIGHT_WGSL,
       surfaceCacheRecordsWgsl(0, 12, 'read'),
       ...lightStoreDeps(light),
       ...(words === 1 ? [] : [indirectWordsWgsl(words)]),
