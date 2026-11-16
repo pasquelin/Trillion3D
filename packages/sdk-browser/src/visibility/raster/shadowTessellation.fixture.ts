@@ -8,6 +8,8 @@ import { shadowPageLayout } from '../../lighting/shadows/casters/pageGroup.ts'
 import { createVsmResources } from '../../lighting/shadows/vsm/resources.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noteTessellating, tessellationDrawable } from '../tessellation/wanted.ts'
+import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
 
 /** The rig: `ask(context)` asks the frame's chain over the maps of `vsm`, `landings` the causes
  *  the frame gate heard, `rtOf(context)` the runtime it is asked for. */
@@ -45,7 +47,12 @@ export function shadowTessellationRig() {
     noteTessellating(rt, tessellationDrawable(rt))
     return rt
   }
-  const vsm = { res, renderedStamp: 7 }
-  const ask = (context: object) => vsmShadowTessellation(rtOf(context), device, vsm, pageLayout)
+  const vsm = { res, renderedStamp: 7, state: { maps: { shadows: { shadowGeometryLodBias: 0 } } } }
+  const ask = (context: object) => {
+    // The maps planned with the settings of `context`, as the frame's plan leaves them (`state.maps`).
+    const bias = readSetting(SHADOW_RULES, context as never, 'shadowGeometryLodBias')
+    vsm.state.maps.shadows.shadowGeometryLodBias = bias
+    return vsmShadowTessellation(rtOf(context), device, vsm, pageLayout)
+  }
   return { device, raster, vsm, ask, rtOf, landings }
 }
