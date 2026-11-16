@@ -18,13 +18,11 @@ import {
   type BenchmarkTargets,
 } from './benchmarkTargets.ts'
 
-/** Strips the long pass's length is measured over, the milliseconds it is then sized to, and the
- *  most strips it draws. */
+/** Strips the long pass's length is measured over, the milliseconds it is then sized to — one
+ *  pass, which the frames drawn beside it wait for —, and the most strips it draws. */
 const LONG_MEASURED_DRAWS = 5
-const LONG_MILLISECONDS = 500
+const LONG_MILLISECONDS = 100
 const LONG_MAX_DRAWS = 2000
-/** Iterations encoded in one submission. */
-const ITERATIONS_A_SUBMIT = 10
 /** The test that reads the vertex buffer. */
 const ATTRIBUTES_METHOD = GPU_METHODS.findIndex((method) => method.name === 'vertexAttributes')
 
@@ -97,45 +95,53 @@ function writeHeights(device: GPUDevice, targets: BenchmarkTargets, workScale: n
   return scales
 }
 
-/** Submits a run: the long pass, closed by timestamp 0, then each test of each iteration in its own
- *  pass, closed by its timestamp; a submission every ten iterations. */
-function submitRun(
+/** Submits the long pass, `draws` strips closed by timestamp 0, and waits for it. */
+async function warmUp(
   device: GPUDevice,
   pipelines: Pipelines,
   targets: BenchmarkTargets,
   draws: number,
-  scales: number[],
 ) {
-  const querySet = targets.timed.sets[0]
-  let encoder = device.createCommandEncoder({ label: 'Trillion3D benchmark' })
+  const encoder = device.createCommandEncoder({ label: 'Trillion3D benchmark' })
   longPass(encoder, pipelines, targets, draws, {
-    querySet,
+    querySet: targets.timed.sets[0],
     beginningOfPassWriteIndex: STAMPS,
     endOfPassWriteIndex: 0,
   })
-  let write = 0
-  for (let iteration = 0; iteration < GPU_BENCHMARK_ITERATIONS; iteration++) {
-    if (iteration % ITERATIONS_A_SUBMIT === 0) {
-      device.queue.submit([encoder.finish()])
-      encoder = device.createCommandEncoder({ label: 'Trillion3D benchmark' })
-    }
-    for (let method = 0; method < GPU_METHODS.length; method++) {
-      const pass = encoder.beginRenderPass({
-        label: `Trillion3D benchmark ${GPU_METHODS[method].name}`,
-        colorAttachments: [{ view: targets.writes[write], loadOp: 'load', storeOp: 'store' }],
-        timestampWrites: {
-          querySet,
-          beginningOfPassWriteIndex: 1 + 2 * (iteration * GPU_METHODS.length + method),
-          endOfPassWriteIndex: 2 + 2 * (iteration * GPU_METHODS.length + method),
-        },
-      })
-      pass.setPipeline(pipelines.methods[method])
-      drawMethod(pass, targets, method, scales[iteration], iteration, write)
-      pass.end()
-      write = 1 - write
-    }
-  }
   device.queue.submit([encoder.finish()])
+  await device.queue.onSubmittedWorkDone()
+}
+
+/** Submits iteration `iteration` at `scale`, each test in its own pass closed by its timestamps,
+ *  one submission a pass, each waited for before the next: the frames of a world drawing on the
+ *  device are submitted between them, waiting for one pass at most. */
+async function submitIteration(
+  device: GPUDevice,
+  pipelines: Pipelines,
+  targets: BenchmarkTargets,
+  scale: number,
+  iteration: number,
+) {
+  const querySet = targets.timed.sets[0]
+  for (let method = 0; method < GPU_METHODS.length; method++) {
+    // The tests alternate the two targets, each pass reading the one the pass before it wrote.
+    const write = (iteration * GPU_METHODS.length + method) % 2
+    const encoder = device.createCommandEncoder({ label: 'Trillion3D benchmark' })
+    const pass = encoder.beginRenderPass({
+      label: `Trillion3D benchmark ${GPU_METHODS[method].name}`,
+      colorAttachments: [{ view: targets.writes[write], loadOp: 'load', storeOp: 'store' }],
+      timestampWrites: {
+        querySet,
+        beginningOfPassWriteIndex: 1 + 2 * (iteration * GPU_METHODS.length + method),
+        endOfPassWriteIndex: 2 + 2 * (iteration * GPU_METHODS.length + method),
+      },
+    })
+    pass.setPipeline(pipelines.methods[method])
+    drawMethod(pass, targets, method, scale, iteration, write)
+    pass.end()
+    device.queue.submit([encoder.finish()])
+    await device.queue.onSubmittedWorkDone()
+  }
 }
 
 /** The first `count` timestamps of `queries`, resolved and read back. */
@@ -151,7 +157,7 @@ const readStamps = (device: GPUDevice, queries: Queries, count: number) =>
     (mapped) => new BigUint64Array(mapped.slice(0, count * 8)),
   )
 
-/** The strips the long pass draws to last half a second: five timed, then scaled. */
+/** The strips the long pass draws to last `LONG_MILLISECONDS`: five timed, then scaled. */
 async function longDraws(device: GPUDevice, pipelines: Pipelines, targets: BenchmarkTargets) {
   const encoder = device.createCommandEncoder({ label: 'Trillion3D benchmark long measure' })
   longPass(encoder, pipelines, targets, LONG_MEASURED_DRAWS, {
@@ -168,9 +174,12 @@ async function longDraws(device: GPUDevice, pipelines: Pipelines, targets: Bench
 
 /**
  * The graphics test on `device`, which must have GPU timestamps (`benchmarkPipelines.ts`,
- * `benchmarkTargets.ts`). `run` measures each test at a work scale — 70 iterations of every test,
- * timed between the timestamps that close their passes, normalized by their work and made robust
- * (`measuresOf`) — and answers the timestamps too; `destroy` gives everything back.
+ * `benchmarkTargets.ts`). `run` measures each test at a work scale — up to 70 iterations of every
+ * test, each asked of `more` before it runs, timed between the timestamps that
+ * close their passes, normalized by their work and made robust (`measuresOf`) — after the long pass
+ * where it `warms` (timestamp 0 then closes it; a run that does not warm leaves it as the last one
+ * wrote it), and answers the timestamps and the iterations run too; `destroy` gives everything
+ * back.
  */
 export async function createGpuBenchmark(device: GPUDevice) {
   const pipelines = await createBenchmarkPipelines(device)
@@ -178,12 +187,20 @@ export async function createGpuBenchmark(device: GPUDevice) {
   return {
     async run(
       workScale: number,
-    ): Promise<{ measures: BenchmarkMeasure[]; stamps: BigUint64Array }> {
-      const draws = await longDraws(device, pipelines, targets)
+      warms: boolean,
+      more: (iteration: number) => boolean,
+    ): Promise<{ measures: BenchmarkMeasure[]; stamps: BigUint64Array; iterations: number }> {
+      if (warms) {
+        const draws = await longDraws(device, pipelines, targets)
+        await warmUp(device, pipelines, targets, draws)
+      }
       const scales = writeHeights(device, targets, workScale)
-      submitRun(device, pipelines, targets, draws, scales)
-      const stamps = await readStamps(device, targets.timed, STAMPS)
-      return { measures: measuresOf(stamps, scales), stamps }
+      let iterations = 0
+      while (iterations < GPU_BENCHMARK_ITERATIONS && more(iterations))
+        await submitIteration(device, pipelines, targets, scales[iterations], iterations++)
+      const count = 1 + 2 * iterations * GPU_METHODS.length
+      const stamps = await readStamps(device, targets.timed, count)
+      return { measures: measuresOf(stamps, scales.slice(0, iterations)), stamps, iterations }
     },
     destroy: () => targets.destroy(),
   }
