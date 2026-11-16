@@ -7,7 +7,7 @@ import { uploadMaterials } from './materialUpload.ts'
 import { takeRank, writeEntry } from './materialWrite.ts'
 import { readAhead, summarize, type Ahead } from './materialSummary.ts'
 import {
-  compilerHolds,
+  awaitCompiler,
   dropHolds,
   hold,
   holdEnded,
@@ -203,8 +203,8 @@ function recordOf(p: MaterialRecords, mat: MaterialSurface, layers: MaterialLaye
  * (`holdEnds`). `checked`: the hold of its record just ended, nothing more to wait on. What `mat`
  * brings to its rows is read once: what tells whether the write may hold the record
  * (`writeMayHold`), and what its rows take where it does not — a write that moves no class reads
- * no other wearer. None of it either for a surface read before that wears a graph while the
- * material graph's compiler is absent (`compilerHolds`): it is written once it arrived.
+ * no other wearer. A surface that wears a graph while the material graph's compiler is absent is
+ * read as one with no graph, and written again once it arrived (`awaitCompiler`).
  */
 function refresh(
   p: MaterialRecords,
@@ -215,7 +215,7 @@ function refresh(
 ) {
   let seen = p.seen.get(mat)
   const first = !seen
-  if (compilerHolds(p, mat, first)) return
+  awaitCompiler(p, mat)
   if (!seen) {
     seen = surfaceSeen(entry.rank)
     p.seen.set(mat, seen)
@@ -314,7 +314,7 @@ function follow(p: MaterialRecords, layers: MaterialLayers) {
 }
 
 /** The surfaces read wearing a graph while the material graph's compiler was absent, written now it
- *  arrived (`compilerHolds`): each held as a write in place is where its rows move into classes not
+ *  arrived (`awaitCompiler`): each held as a write in place is where its rows move into classes not
  *  compiled yet; those whose rows took their new values at once handed to `followReleased`, as at a
  *  hold's end — the scene moved in place, the shadow pages over them cut again. */
 function followCompiled(p: MaterialRecords, layers: MaterialLayers) {
