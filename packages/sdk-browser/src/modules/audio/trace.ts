@@ -59,6 +59,8 @@ function letsThrough(node: Object3D) {
   )
 }
 
+/** The body a line passes through: the nearest of `node` and the nodes above it that has one — the
+ *  actor a sound hangs on, whose own body the trace ignores —, none for no node. */
 function ownBody(session: PhysicsSession, node: Object3D | null) {
   for (let at = node; at; at = at.parent) {
     const id = session.engineIdOf(at)

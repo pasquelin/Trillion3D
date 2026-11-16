@@ -1,3 +1,5 @@
+// The attenuation (its shapes, its air, its focus, its reverb send and its Doppler node), in metres: each curve
+// and shape at points whose level the formulas give by hand.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { airCutoff, dopplerPitch, focusFactor, reverbWet, shapeGain } from './attenuation.ts'

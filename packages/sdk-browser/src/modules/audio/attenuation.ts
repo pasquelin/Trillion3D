@@ -5,7 +5,8 @@ import { RAD2DEG } from '../../../../math/src/constants.ts'
 import { length3, lengthVector3 } from '../../../../math/src/vector/vector.ts'
 
 /**
- * Pure: the voices read it whenever the sound or the listener moved; nothing here allocates.
+ * HOW LOUD AND HOW MUFFLED A SOUND REACHES THE LISTENER, from where the two stand: the attenuation, its air absorption,
+ * its listener focus and its reverb send, in metres and degrees. Pure: the voices read it whenever the sound or the listener moved; nothing here allocates.
  */
 
 /** The fewest metres a falloff spans, and the fewest degrees a cone's falloff does. */
