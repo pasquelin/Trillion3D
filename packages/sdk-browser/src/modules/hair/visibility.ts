@@ -11,7 +11,8 @@ import { coverageMapPipelines, encodeCoverageMapping } from './coverageMapPass.t
 import { encodeHairDeepShadows } from './deepShadowPass.ts'
 import { encodeHairVoxels } from './voxelPass.ts'
 import { encodeHairMsaa, msaaPipelines } from './msaaPass.ts'
-import { RENDER_CURVE_SEGMENT_BYTES, renderCurveCommon } from './renderCurve/renderCurveMath.ts'
+import { RENDER_CURVE_SEGMENT_BYTES } from './renderCurve/renderCurveMath.ts'
+import type { RenderCurveSource } from './renderCurve/renderCurvePass.ts'
 import { encodeHairForward } from './forward/forwardVisibility.ts'
 import { forwardNodeCount } from './forward/forwardMath.ts'
 import { encodeHairClearSamples, encodeHairRaster, rasterPipelines } from './rasterPass.ts'
@@ -624,28 +625,28 @@ function encodeCurveRaster(
   gpu: HairViewGpu,
   depthView: GPUTextureView,
 ) {
-  const { inputs } = gpu
-  if (!inputs.renderCurve) return gpu.renderCurve.release()
-  gpu.renderCurve.encode(
-    encoder,
-    renderCurveCommon(
-      inputs.size[0],
-      inputs.size[1],
-      inputs.renderCurve.binners,
-      inputs.renderCurve.rasterizers,
-      inputs.renderCurve.minCoverage,
-      storageBufferCap(device.limits) / RENDER_CURVE_SEGMENT_BYTES,
-    ),
-    depthView,
-    {
-      scene: gpu.scene,
-      viewProjection: inputs.viewProjection,
-      projection: inputs.camera.projection,
-      perspective: inputs.camera.perspective !== 0,
-      eye: inputs.camera.eye,
-    },
+  const { inputs, renderCurve } = gpu
+  if (!inputs.renderCurve) return renderCurve.release()
+  const common = renderCurve.common(
+    inputs.size[0],
+    inputs.size[1],
+    inputs.renderCurve.binners,
+    inputs.renderCurve.rasterizers,
+    inputs.renderCurve.minCoverage,
+    storageBufferCap(device.limits) / RENDER_CURVE_SEGMENT_BYTES,
   )
+  curveSource.scene = gpu.scene
+  curveSource.viewProjection = inputs.viewProjection
+  curveSource.projection = inputs.camera.projection
+  curveSource.perspective = inputs.camera.perspective !== 0
+  curveSource.eye = inputs.camera.eye
+  renderCurve.encode(encoder, common, depthView, curveSource)
 }
+
+/** What an image of the curve raster reads of the view (`encodeCurveRaster`), written in place by each image. */
+const curveSource = frameRecord({ perspective: false } as {
+  -readonly [K in keyof RenderCurveSource]: RenderCurveSource[K]
+})
 
 /**
  * Encodes the strands' visibility of an image on `encoder`, after their bounds (`encodeHairScene`)
