@@ -14,7 +14,7 @@ import { OBJECT_SHADOW_SERIES_WGSL } from '../../lighting/shadows/perObject/obje
 import { BLEND_LIGHT_STRENGTH_WGSL } from '../viewLayout.ts'
 import { INSTANCE_ITEM_MASK } from '../runs.ts'
 import { allocateExtras, extraRead, extraWrite } from '../vertexExtras.ts'
-import { programAsks } from '../water/waterBodyLane.ts'
+import { programAsks } from '../../modules/water/waterBodyLane.ts'
 import type { CloudVertexText, VertexReads } from '../cloudVertexText.ts'
 
 /**

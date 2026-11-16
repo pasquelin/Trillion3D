@@ -1,10 +1,10 @@
-import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { fresnelSchlick } from '../../../../math/src/wgsl/lighting.ts'
-import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
-import { WATER_COPY_BINDINGS as C, WATER_MASK_BINDINGS as M } from './waterLayout.ts'
-import { WATER_MATH_WGSL } from './waterMathWgsl.ts'
-import { waterTileVertexWgsl } from './waterTileVertexWgsl.ts'
+import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { fresnelSchlick } from '../../../../../math/src/wgsl/lighting.ts'
+import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
+import { WATER_COPY_BINDINGS as C, WATER_MASK_BINDINGS as M } from '../waterLayout.ts'
+import { WATER_MATH_WGSL } from '../waterMathWgsl.ts'
+import { waterTileVertexWgsl } from '../waterTileVertexWgsl.ts'
 
 /**
  * THE WATER PASS'S FULL-SCREEN PROGRAMS, each its own module with its uniform `water` in group 0.

@@ -10,7 +10,7 @@ import { vsmMapSettings } from './vsmFarShadow.ts'
 import { marksSunPages, tracesTranslucent } from './vsmGates.ts'
 import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
 import { viewMarking, type VsmMarkingFront } from '../markingPass.ts'
-import { waterDepthPrepassWanted } from '../../../../blend/water/waterTargets.ts'
+import { waterDepthPrepassWanted } from '../../../../modules/water/waterTargets.ts'
 
 /** The image the marking last ran for: its number (`WebgpuRun.frame`) and the size it drew at. */
 export interface VsmFrontSeen {

@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { LIT_VIEW } from '../../lighting/direct/litViewWgsl.ts'
-import { close } from '../blendModel.fixture.ts'
+import { close } from '../../blend/blendModel.fixture.ts'
 import {
   DIFFUSE_GREY,
   GREY,
@@ -15,8 +15,8 @@ import {
   fragment,
   surface,
   watcher,
-} from '../litView.fixture.ts'
-import { blendShader } from '../shader.ts'
+} from '../../blend/litView.fixture.ts'
+import { blendShader } from '../../blend/shader.ts'
 import { waterWgsl } from './waterStageWgsl.ts'
 
 const WATER = blendShader(VIEW_KEY, { water: waterWgsl(VIEW_KEY) })

@@ -7,7 +7,7 @@ import { lightAtlasFormat, type LightAtlasFormat } from '../../../gpu/core/light
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { WebgpuBounceState } from '../../../frame/backend/state/bounce.ts'
 import { indirectSourceOf } from '../screen/cast.ts'
-import { waterFrontOf } from '../../../blend/water/waterReflection.ts'
+import { waterFrontOf } from '../../../modules/water/waterReflection.ts'
 import { createMarkSurface, type MarkSurface } from '../pool/pool.ts'
 import {
   encodeHeldProbes,

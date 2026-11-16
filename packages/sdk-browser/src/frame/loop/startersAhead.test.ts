@@ -12,7 +12,7 @@ import { census } from './framePipelines.fixture.ts'
 import { settledRt } from './hold.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import { waterScenePipelines } from '../../blend/water/waterSceneStages.ts'
+import { waterScenePipelines } from '../../modules/water/passes/waterSceneStages.ts'
 import { oitCombinePipelines } from '../../blend/oit/oitResources.ts'
 
 /** A scene where each starter of the list has something to start, and the names of what was

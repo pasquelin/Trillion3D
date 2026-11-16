@@ -1,9 +1,9 @@
-import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { zOrderDecode } from '../../../../math/src/wgsl/integer.ts'
-import { GROUP_GRID_WGSL, indirectArgsWgsl } from '../../gpu/dispatch/grid.ts'
-import { WATER_TILE_BINDINGS as T, WATER_TILE_PIXELS } from './waterLayout.ts'
-import { WATER_MATH_WGSL } from './waterMathWgsl.ts'
+import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { zOrderDecode } from '../../../../../math/src/wgsl/integer.ts'
+import { GROUP_GRID_WGSL, indirectArgsWgsl } from '../../../gpu/dispatch/grid.ts'
+import { WATER_TILE_BINDINGS as T, WATER_TILE_PIXELS } from '../waterLayout.ts'
+import { WATER_MATH_WGSL } from '../waterMathWgsl.ts'
 
 /**
  * THE TILES THAT HOLD WATER: the target cut into tiles of `WATER_TILE_PIXELS` pixels across, a list of
