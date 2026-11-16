@@ -81,9 +81,11 @@ function missingInput(rt: WebgpuPagesRuntime) {
  */
 export function ensureBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { bounce } = rt
-  // A raw view rigs no probe, as its row asks nothing (`drawsLit`, `askSlotPrograms`).
-  if (bounce.probes || bounce.pending || bounce.reason || !drawsLit(rt.run.diagnostic)) return
+  if (bounce.probes || bounce.pending || bounce.reason) return
   const missing = missingInput(rt)
+  // A raw view rigs no probe, as its row asks nothing (`drawsLit`, `askSlotPrograms`), and records
+  // no input it lacks — a lit view may find it —; the host's word off is said whatever the view.
+  if (!drawsLit(rt.run.diagnostic) && missing !== BOUNCE_OFF) return
   if (!missing) return rig(rt, device)
   bounce.reason = missing
   publish(rt)
