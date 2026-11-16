@@ -23,6 +23,7 @@ const SLOT_MODULES = [
   ['fog', true],
   ['translucencyVolume', true],
   ['reflectionCaptures', true],
+  ['planarReflections', true],
   ['sortedTranslucency', true],
   ['autoExposure', true],
   ['displacement', true],

@@ -210,6 +210,10 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  frame and by the code it asks: off, no reflection capture made whatever the settings say; on
    *  or absent (a measurement's session), the session's own `reflectionCaptures` setting says. */
   reflectionCapturesGate?: SlotGate
+  /** The planar reflections module's word on the world's images (`SlotGate`), read live by the
+   *  frame and by the code it asks: off, no mirrored view drawn nor laid; on or absent (a
+   *  measurement's session), the scene's planar reflections are drawn. */
+  planarReflectionsGate?: SlotGate
   /** The light profiles module's word on the world's images (`SlotGate`), read live by the frame:
    *  off, every lamp shines as one with no profile; on or absent (a measurement's session), the
    *  lamps wear the profiles they name. */

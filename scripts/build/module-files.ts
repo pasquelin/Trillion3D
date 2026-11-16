@@ -122,6 +122,9 @@ export const MODULE_FILES = {
   // or whose `reflectionCaptures` setting is off: their row wants no image, the lighting reading
   // none.
   reflectionCaptures: { families: ['reflectionCaptures'], workers: [], resources: [] },
+  // A world whose planar reflections are off asks them not, nor one whose scene holds none: their
+  // row wants no image, no mirrored view drawn.
+  planarReflections: { families: ['planarReflections'], workers: [], resources: [] },
   // None: the frame fills their atlas inside the renderer, and the cache's profile files are no
   // build's; the IES reader (the `lightProfile` family) is fetched by the page's `loader.lightProfile`,
   // which names no world, whatever a world says.

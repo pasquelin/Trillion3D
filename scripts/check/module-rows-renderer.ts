@@ -105,6 +105,18 @@ export const RENDERER_MODULES = [
     ],
     held: true,
   },
+  // The planar reflections, behind the renderer's pass slots too: their code the
+  // `planarReflections` family; their doors the slots' row with the four calls the renderer makes
+  // where it made them before, each the code's once it arrived, and the world's word on their
+  // images (`world/`); tests read the rest through the kit.
+  {
+    name: 'planarReflections',
+    folders: [
+      'packages/sdk-browser/src/modules/planarReflections/',
+      'packages/sdk-core/src/modules/planarReflections/',
+    ],
+    held: true,
+  },
   // The sorted translucency's own passes, behind the renderer's pass slots too: their code the
   // `sortedTranslucency` family; their doors the slots' row with the reading of their code the
   // renderer calls where it called it before, and the world's word on their images (`world/`);
