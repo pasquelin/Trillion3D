@@ -778,6 +778,8 @@ export function askScreenProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { waking } = rt.bounce
   if (!bounceLitAhead(rt)) return true
   const source = indirectSourceOf(rt)
+  // A bounced image the field or the reservoirs gather asks their occlusion's kernel as it encodes: nothing is read ahead of it.
+  if (!waking && source !== 'probes') return true
   const store = screenProbeStoreOf(rt)
   const settings = store.read(rt.context)
   const kernels = screenProbeKernelsOf(store)
@@ -786,7 +788,7 @@ export function askScreenProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
     const made = kernels.kernelsFor(device, settings, cacheLightOf(rt, device, settings), closures)
     return !!made || store.reason !== null
   }
-  if (!waking || (source !== 'field' && source !== 'reservoirs')) return true
+  if (source !== 'field' && source !== 'reservoirs') return true
   const width = rt.gpu.targetSize[0]
   const occlusion = source === 'field' ? fieldOcclusionOf(settings) : reservoirOcclusionOf(settings, width)
   return !occlusion || !!kernels.occlusionFor(device, occlusion) || store.reason !== null
