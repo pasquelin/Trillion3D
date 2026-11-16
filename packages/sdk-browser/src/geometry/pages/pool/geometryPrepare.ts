@@ -9,6 +9,7 @@ import type { PageRec, DeformationOutput } from '../../selection/types.ts'
 import type { GeometryBlock } from '../../rows/page/pageRowMaterial.ts'
 
 import { createVertexPool, type VertexPool } from './geometryPool.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 type GeometryBlocks = Map<Geometry['attributes'], GeometryBlock>
 type PooledRows = PooledTable | undefined
@@ -56,7 +57,7 @@ interface Packing {
 
 /** Places the deformation block after `count` vertices and the result blocks after it: a
  *  growth's table is written into the one placed before it while that holds it, the rows that
- *  changed alone, else replaces it, which is freed. */
+ *  changed alone, else replaces it, which is retired with the image that may still name it. */
 const placePooled = (g: Packing, count: number) => {
   const deformation = g.deformation()
   deformation?.place(count * 3)
@@ -68,7 +69,9 @@ const placePooled = (g: Packing, count: number) => {
     (attributes) => g.geometryBlocks.get(attributes)!,
     held,
   )
-  if (held && held.table !== g.pooledDeformation?.table) held.table.destroy()
+  // Retired, never destroyed at once: a layout drawn outside any frame — a turn of the deformation
+  // module, a source joining — may come while an image held for its slot still binds it.
+  if (held && held.table !== g.pooledDeformation?.table) retire(g.device, held.table)
 }
 
 /** The pool's buffers and the blocks re-placed, the owners told. */
