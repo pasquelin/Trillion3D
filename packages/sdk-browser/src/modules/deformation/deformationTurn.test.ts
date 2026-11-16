@@ -153,8 +153,14 @@ test('a stop before the code arrived leaves the session at rest, nothing made', 
 
 test('a deforming source that joins a running session with no code joins at rest, then deforms', async () => {
   const gpu = fakeDevice()
-  const session = sessionOf(gpu.device, { drawn: true }, [still()])
+  const gate = { drawn: true }
+  const session = sessionOf(gpu.device, gate, [still()])
   await session.prepared()
+  gate.drawn = false
+  assert.equal(follow(session.rt), false, 'it held nothing: no image asked')
+  assert.equal(session.deformation().still, true)
+  gate.drawn = true
+  assert.equal(follow(session.rt), false)
   const joining = { pages: [morphed()], world: {} } as (typeof session.roots)[number]
   session.roots.push(joining)
   joinDeformation(session.rt as never, [joining] as never, 1)
