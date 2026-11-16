@@ -265,6 +265,11 @@ const historySet = (device: GPUDevice, size: readonly [number, number], at: numb
     moments: make('moments', 'rgba16float'),
     frames: make('frames', 'rg32uint'),
   }
+  const exposure = device.createBuffer({
+    label: `Trillion3D sampled exposure ${at}`,
+    size: 16,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  })
   return {
     ...textures,
     views: {
@@ -273,13 +278,14 @@ const historySet = (device: GPUDevice, size: readonly [number, number], at: numb
       moments: textures.moments.createView(),
       frames: textures.frames.createView(),
     },
-    exposure: device.createBuffer({
-      label: `Trillion3D sampled exposure ${at}`,
-      size: 16,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    }),
-    destroy() {
-      for (const resource of [...Object.values(textures), this.exposure]) resource.destroy()
+    exposure,
+    /** Each texture and the exposure handed to `give` (`Resources.release`). */
+    release(give: (held: GPUTexture | GPUBuffer) => void) {
+      give(textures.diffuse)
+      give(textures.specular)
+      give(textures.moments)
+      give(textures.frames)
+      give(exposure)
     },
   }
 }
@@ -370,29 +376,30 @@ function makeResources(device: GPUDevice, g: SampledGeometry, lights: number) {
       size: SAMPLED_PARAMS_WORDS * 4,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     }),
-    destroy() {
-      for (const resource of [
-        bitmask,
-        samples,
-        rays,
-        resolvedDiffuse,
-        resolvedSpecular,
-        composite,
-        resources.allocator,
-        resources.data,
-        resources.args,
-        resources.downAllocator,
-        resources.downData,
-        resources.downArgs,
-        resources.compactData,
-        resources.compactCount,
-        resources.compactArgs,
-        resources.hashRaw,
-        ...resources.guides,
-        ...resources.histories,
-        resources.params,
-      ])
-        resource.destroy()
+    /** Every texture and buffer the resources hold, each handed to `give` (the retire list, where an
+     *  image still being encoded may name it), so the device's books count each one given back. */
+    release(give: (held: GPUTexture | GPUBuffer) => void) {
+      give(bitmask)
+      give(samples)
+      give(rays)
+      give(resolvedDiffuse)
+      give(resolvedSpecular)
+      give(composite)
+      give(resources.allocator)
+      give(resources.data)
+      give(resources.args)
+      give(resources.downAllocator)
+      give(resources.downData)
+      give(resources.downArgs)
+      give(resources.compactData)
+      give(resources.compactCount)
+      give(resources.compactArgs)
+      give(resources.hashRaw)
+      give(resources.guides[0])
+      give(resources.guides[1])
+      resources.histories[0].release(give)
+      resources.histories[1].release(give)
+      give(resources.params)
     },
   }
   return resources
@@ -1782,10 +1789,10 @@ function releaseGroups(state: SampledKitState) {
   state.frontLight?.release()
 }
 
-/** A view's groups let go and its resources retired (never destroyed at once), the next image making them again. */
+/** A view's groups let go and its resources retired one by one (never destroyed at once), the next image making them again. */
 function releaseKit(k: Kit, state: SampledKitState) {
   releaseGroups(state)
-  if (state.resources) retire(k.device, state.resources)
+  if (state.resources) state.resources.release((held) => retire(k.device, held))
   state.resources = undefined
   state.held = undefined
 }
@@ -2093,7 +2100,7 @@ function createAskedStages(device: GPUDevice, layouts: Layouts, failed: (error: 
       )),
   }
   const release = () => {
-    if (complexity) retire(device, { destroy: complexity.dispose })
+    complexity?.release()
   }
   return { stages, release }
 }

@@ -9,6 +9,7 @@ import {
   computeStorageTextureEntry,
 } from '../../../../gpu/core/computeBindings.ts'
 import { askedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { variantLabel, type ContractKey } from '../../../../lighting/deferred/contractCuts.ts'
 import { DEFERRED_BINDINGS } from '../../../../lighting/deferred/bindings.ts'
 import { createPassGroup } from '../../../../lighting/deferred/passGroup.ts'
@@ -88,6 +89,8 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
     failed,
   )
   const costGroup = createPassGroup(device, costLayout)
+  // The cursor's words, rewritten for each replay.
+  const requestWords = new Uint32Array(4)
   let replay:
     | {
         label: string
@@ -133,7 +136,9 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
         const made = replayFor(image)
         const stage = made.stage.get()
         if (stage) {
-          device.queue.writeBuffer(requestBuffer, 0, new Uint32Array([...request.cursor, 0, 0]))
+          requestWords[0] = request.cursor[0]
+          requestWords[1] = request.cursor[1]
+          device.queue.writeBuffer(requestBuffer, 0, requestWords)
           const group = made.group.get([...image.groupKeys, requestBuffer, entries, result], () => [
             ...image.groupEntries(),
             { binding: B.complexityRequest, resource: { buffer: requestBuffer } },
@@ -171,9 +176,10 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
         request.encoded('cost')
       }
     },
-    dispose() {
-      requestBuffer.destroy()
-      entries.destroy()
+    /** Gives the buffers back, each retired with the image that may still name it, and forgets the groups. */
+    release() {
+      retire(device, requestBuffer)
+      retire(device, entries)
       replay?.group.release()
       costGroup.release()
     },
