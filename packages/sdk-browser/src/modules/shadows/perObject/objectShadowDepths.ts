@@ -501,7 +501,7 @@ function drawAtlases(
 
 /** Whether a subject's slot lies in atlas `index`. */
 function holdsSlot(slots: ObjectShadowFrame['atlases']['slots'], index: number) {
-  for (const slot of slots) if (slot?.atlas === index) return true
+  for (let k = 0; k < slots.length; k++) if (slots[k]?.atlas === index) return true
   return false
 }
 
