@@ -561,7 +561,7 @@ export type TracedSceneKernel = ReturnType<typeof tracedSceneKernel>
 
 /**
  * THE TRACED SCENE STAGE'S KERNEL for the rays a side of a probe, the samples of a tile and the fog on the rays of `shape`, made when a scene has acceleration
- * structures (the store keeps it for its shape and device, `ScreenProbeStore.tracedMakerFor`): compiled off the frame and not waited for by the
+ * structures (the store keeps it for its shape and device, `ScreenProbeKernelStore.tracedMakerFor`): compiled off the frame and not waited for by the
  * kernels over the probes — until it is `ready` the rays are marched through the global distance field (`traceScene`), as they are where
  * the scene has none. With `hitLit` its hits on triangles are marked for the hit lighting's passes (`hitLitWgsl.ts`).
  */

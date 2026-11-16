@@ -13,28 +13,17 @@ import {
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
-import { reflectionSceneLayout } from '../../rays/view/layouts.ts'
 import {
   encodeMeshGrid,
   type MeshGridHeld,
   type MeshGridInputs,
 } from '../../rays/meshTrace/gridPasses.ts'
 import { MESH_TRACE_BINDING } from '../../rays/meshTrace/traceWgsl.ts'
-import { startedTracedKernel } from '../../../modules/bounce/cache/cacheKernels.ts'
-import { raysKey, type CastKernels, type KernelShape } from '../../../modules/bounce/screen/kernels.ts'
-import { hasSubgroups } from '../../../gpu/core/subgroups.ts'
-import { traceMeshSceneLayout } from '../../../modules/bounce/screen/traceSceneWgsl.ts'
-import {
-  compactMeshShader,
-  REFLECTION_MESH_TRACE_STORAGE_BUFFERS,
-  SCREEN_MESH_TRACE_STORAGE_BUFFERS,
-  traceMeshShader,
-} from '../../../modules/bounce/screen/traceMeshWgsl.ts'
-import {
-  traceMeshEntries,
-  traceMeshListEntries,
-  traceMeshParamsEntries,
-} from '../../rays/meshTrace/stageLayout.ts'
+
+/** The storage buffers the widest stage of the screen probes that traces the meshes binds in all (`meshStageKernel`). */
+export const SCREEN_MESH_TRACE_STORAGE_BUFFERS = 9
+/** The same of the reflections (`reflectionMeshKernel`). */
+export const REFLECTION_MESH_TRACE_STORAGE_BUFFERS = 10
 
 /** The meshes' fields trace's settings, read by the stamped reader into this one object. */
 const values = resolveSettings(MESH_DISTANCE_FIELD_TRACE_RULES, {})
@@ -83,70 +72,24 @@ export function meshTraceSettingsOf(
   return settings
 }
 
-/**
- * THE KERNELS OF THE MESHES' FIELDS STAGE for the rays a side of a probe, the samples of a tile and the fog of `shape` (`traceMeshesBlock`, `compactMeshesBlock`): the first compaction (`compact`) and the trace
- * (`trace`), the first over the scene stage's group 0, the second over its own (`traceMeshSceneEntries`), each over the reflection group the scene stages read, the group 2 they share and the list of the rays traced in a group 3 of its own (written by the first, read by the
- * second). Compiled off the frame and not waited for (the store keeps it, `ScreenProbeStore.meshesFor`): until they are `ready` the rays are marched through the global distance field alone, as they are where
- * the meshes' fields are not traced.
- */
-export function meshStageKernel(
-  device: GPUDevice,
-  shape: Pick<KernelShape, 'side' | 'samples' | 'heightFog' | 'light'>,
-  kernels: Pick<CastKernels, 'traceScene'>,
-) {
-  const label = `Trillion3D SCREEN_PROBE_MESHES ${raysKey(shape)}|${shape.light}`
-  const group = device.createBindGroupLayout({ label, entries: traceMeshEntries() })
-  // The first compaction reads the grid's uniform alone.
-  const paramsGroup = device.createBindGroupLayout({
-    label: `${label} grid`,
-    entries: traceMeshParamsEntries(),
-  })
-  // The group 0 of the trace: the scene stage's less what it does not read.
-  const sceneLayout = traceMeshSceneLayout(device, shape.heightFog, shape.light)
-  const compaction = hasSubgroups(device) ? 'native' : 'polyfill'
-  // Each stage keeps the started kernel itself: what it holds is read live (`ready` turns true once it is compiled), never copied.
-  const stage = (write: boolean) => {
-    const list = device.createBindGroupLayout({
-      label: `${label} ${write ? 'written' : 'read'} list`,
-      entries: traceMeshListEntries(write),
-    })
-    const started = startedTracedKernel(
-      device,
-      `${label} ${write ? 'compaction' : 'trace'}`,
-      [
-        write ? kernels.traceScene.layout : sceneLayout,
-        reflectionSceneLayout(device),
-        write ? paramsGroup : group,
-        list,
-      ],
-      write
-        ? compactMeshShader(shape.side, shape.samples, compaction)
-        : traceMeshShader(shape.side, shape.samples, shape.heightFog, shape.light),
-      write ? 'compactMeshRays' : 'traceMeshes',
-    )
-    return {
-      list,
-      get ready() {
-        return started.ready
-      },
-      pipeline: started.pipeline,
-    }
-  }
-  const compact = stage(true),
-    trace = stage(false)
-  return {
-    group,
-    paramsGroup,
-    compact,
-    trace,
-    get ready() {
-      return compact.ready && trace.ready
-    },
-  }
+/** What the stage of either caller is drawn with (`meshStageOf`): the screen probes' kernels
+ *  (`meshStageKernel`, the bounce's code) or the reflections' (`reflectionMeshKernel`) — the layouts
+ *  of the group 2 and of the grid, and the two stages, each read once `ready`. */
+export interface MeshStageKernel {
+  group: GPUBindGroupLayout
+  paramsGroup: GPUBindGroupLayout
+  compact: MeshStageHalf
+  trace: MeshStageHalf
+  readonly ready: boolean
 }
 
-/** What the stage of either caller is drawn with (`meshStageOf`). */
-export type MeshStageKernel = ReturnType<typeof meshStageKernel>
+/** One stage of the meshes' kernels: the layout of its list of the rays traced and its pipeline,
+ *  compiled off the frame and read once `ready`. */
+export interface MeshStageHalf {
+  list: GPUBindGroupLayout
+  readonly ready: boolean
+  pipeline(): GPUComputePipeline
+}
 
 /** What the stage dispatches with: the pipelines of its first compaction and its trace, each with its group 2 (`TRACE_MESH_GROUP`) and the group of the list of the rays traced
  *  (`TRACE_MESH_LIST`). */

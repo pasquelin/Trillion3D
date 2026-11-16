@@ -4,7 +4,8 @@
  * starts (`bounceAhead`) and the code once its family arrived (`bounceCode`), which the probes' rig,
  * the lights' encode, the pre-light step and the frame's convergence call where they called it
  * before it moved, nothing while it is absent — and the types of what the lighting and the frame
- * hold for it: the probes, the screen probes' store, view, resources and added stage, the radiance
+ * hold for it: the probes, the screen probes' kernels, inputs, field occlusion, view, resources and
+ * added stage, the radiance
  * cache's hit lighting, the irradiance field's maps, offsets and pixels, the holds of a cache of
  * probes. Their code — the probes and their pool, the radiance cache, the screen probes, the
  * irradiance field, the reservoir gather — is the `bounce` family's (`./bounceCode.ts`). The read
@@ -22,9 +23,11 @@ export type { ProbeOffsets } from './irradianceField/offsets.ts'
 export type { FieldPixels } from './irradianceField/pixels.ts'
 export type { ProbeHold } from './probes/hold.ts'
 export type { GpuBounceProbes } from './probes/probes.ts'
+export type { ScreenProbeInputs } from './screen/groupParts.ts'
+export type { FieldOcclusion } from './screen/occlusionOnly.ts'
 export type { ScreenProbeResources } from './screen/resources.ts'
 export type { ScreenProbeStage } from './screen/stage.ts'
-export type { ScreenProbeStore } from './screen/store.ts'
+export type { ScreenProbeKernelStore } from './screen/kernelStore.ts'
 export type { ScreenProbeView } from './screen/view.ts'
 
 /** The bounce's code once its family arrived, none before: read by what the family holds, never by

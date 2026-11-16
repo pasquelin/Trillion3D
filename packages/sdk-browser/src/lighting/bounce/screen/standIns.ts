@@ -1,7 +1,7 @@
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { VECTOR_FORMAT } from '../../../post/taa/velocityWgsl.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
-import { CACHE_PDF_WORDS, radianceCacheFormats } from '../../../lighting/bounce/cache/cacheLayout.ts'
+import { CACHE_PDF_WORDS, radianceCacheFormats } from '../cache/cacheLayout.ts'
 
 /** The stand-ins of the radiance cache's maps (`createStandIns`). */
 export interface NoCache {
