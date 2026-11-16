@@ -277,8 +277,8 @@ function drawLayers(
   if (contract)
     countBlendDraws(rt, encodeDistortion(rt, device, encoder, vis.blendPipelines?.transmission))
   // The see-through surfaces drawn by rays in the lit image, where the image can trace them — by the traced reflections' code, none while it is
-  // absent —: the raster draws of the transparents are left out then (particles are still drawn).
-  const traced = !!reflectionsCode()?.encodeTracedTranslucency(rt, device, encoder)
+  // absent or its module off —: the raster draws of the transparents are left out then (particles are still drawn).
+  const traced = !!reflectionsCode(rt)?.encodeTracedTranslucency(rt, device, encoder)
   for (const { at, active, only } of draws) {
     if (!active) continue
     // The late layers draw into their own targets, which the draws read as the translucency target; under the water there are none.

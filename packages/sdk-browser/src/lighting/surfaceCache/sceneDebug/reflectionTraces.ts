@@ -9,6 +9,7 @@ import { TOON_TABLES_NONE_WGSL } from '../../toon/tablesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../../reflections/texelWgsl.ts'
 import { REFLECTION_TRACE_BINDINGS } from '../../reflections/trace/traceBindings.ts'
 import { reflectionsPending } from '../../reflections/gpu.ts'
+import { reflectionsRun } from '../../../modules/reflections/world/engine.ts'
 import {
   REFLECTION_LIGHT_VIEW_BINDING,
   REFLECTION_VIEW_BINDING,
@@ -99,7 +100,9 @@ function encodeReflectionTraces(
 ) {
   const reflection = rt.gpu.reflection
   const deferred = rt.gpu.deferred
-  if (!reflection || !deferred || reflectionsPending(reflection)) return false
+  // The traced reflections module off traces no ray: none to read, the grids it gave back not made again.
+  if (!reflection || !deferred || !reflectionsRun(rt.context) || reflectionsPending(reflection))
+    return false
   cursor.set([cursorAt[0], cursorAt[1], size[0], size[1]])
   device.queue.writeBuffer(query, 0, cursor)
   const surfaces: (GPUBindingResource | undefined)[] = []

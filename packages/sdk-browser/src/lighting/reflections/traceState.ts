@@ -77,7 +77,7 @@ export function createReflectionTrace(
     [width, height],
     REFLECTION_GRID_FORMAT,
   )
-  let grids: ReflectionGrids | undefined
+  const grids = heldGrids(device, width, height)
   return joined({
     device,
     get targetView() {
@@ -100,9 +100,11 @@ export function createReflectionTrace(
     resolvedView: resolved.createView(),
     /** The opaque surface's grids (`grids.ts`), made when first read, by the first image that traces. */
     get grids() {
-      grids ??= createReflectionGrids(device, 'Trillion3D reflection grid', [width, height], true)
-      return grids
+      return grids.get()
     },
+    /** The grids given back through `give` — the traced reflections module's stop —, made again by
+     *  the next read: whether it held any. */
+    releaseGrids: grids.release,
     /** The trace's bind groups, every kernel's, kept while their inputs stay
      *  (`encodeReflectionTrace`). */
     trace: createTraceGroups(device),
@@ -115,9 +117,26 @@ export function createReflectionTrace(
     /** Whether the mirror rays' program was seen compiling, and has not cast its first image (`hardware.ts`). */
     mirrorProgramWaited: false,
     dispose() {
-      grids?.destroy()
+      grids.release((made) => made.destroy())
       resolved.destroy()
     },
   })
 }
 export type ReflectionTrace = ReturnType<typeof createReflectionTrace>
+
+/** The opaque surface's grids of a view at `width × height` (`grids.ts`): made when first read, by
+ *  the first image that traces, and given back on asking, none made again before the next read. */
+function heldGrids(device: GPUDevice, width: number, height: number) {
+  let grids: ReflectionGrids | undefined
+  return {
+    get: () =>
+      (grids ??= createReflectionGrids(device, 'Trillion3D reflection grid', [width, height], true)),
+    /** The grids given back through `give`: whether there were any. */
+    release(give: (made: ReflectionGrids) => void) {
+      if (!grids) return false
+      give(grids)
+      grids = undefined
+      return true
+    },
+  }
+}

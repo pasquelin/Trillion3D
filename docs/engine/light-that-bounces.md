@@ -482,6 +482,9 @@ read whatever the trace does) and `modules/reflections/` (the trace, its kernels
 accumulation), settings `contracts/reflectionOptions.ts`, levels
 `contracts/reflectionLevels.ts`. Level (`reflectionQuality`) sets the pixel-block side one grid
 texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium` and `high`; `medium` marches the screen alone (no scene march, far trace or radiance cache).
+The trace is the `reflections` module, on by default, a switch over `reflectionQuality`: off, the
+settings resolve as `'off'` whatever the level says, the see-through surfaces are drawn by the
+raster, and the trace's code is never fetched ([Modules](modules.md)).
 
 - Classification pass lists each image: 8 × 8-texel tracing tiles where a pixel lobe is under the
   roughness a ray is cast for (`reflectionMaxRoughnessToTrace`) and 8 × 8-pixel resolve tiles where
