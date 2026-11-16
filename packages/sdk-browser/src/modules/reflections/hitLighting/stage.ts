@@ -193,32 +193,39 @@ function groupsOf(
   const { hit } = inputs
   const { views, sceneTrace } = rays
   const hits = own.hits(reflectionHitWords(true), grid)
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
   const { next } = state.identity
-  next.length = 0
+  let n = 0
   // The layouts follow the device and the light's format: `light` names them.
-  next.push(light, own.refined, hits, own.rays, own.fresh)
-  next.push(
-    pixels.flags,
-    pixels.normals,
-    pixels.lobes,
-    inputs.lights,
-    inputs.vectors,
-    reflection.depthView,
-    inputs.lightFunction,
-    inputs.lightProfile.view,
-    inputs.lightProfile.sampler,
-    lightGrid,
-  )
-  next.push(
-    inputs.fog.cubemap,
-    inputs.fog.sampler,
-    hit.tables,
-    hit.depth,
-    hit.indirect,
-    hit.feedback,
-    hit.instances,
-  )
-  next.push(views.nodes, views.frames, views.worlds, views.tree, sceneTrace.params)
+  next[n++] = light
+  next[n++] = own.refined
+  next[n++] = hits
+  next[n++] = own.rays
+  next[n++] = own.fresh
+  next[n++] = pixels.flags
+  next[n++] = pixels.normals
+  next[n++] = pixels.lobes
+  next[n++] = inputs.lights
+  next[n++] = inputs.vectors
+  next[n++] = reflection.depthView
+  next[n++] = inputs.lightFunction
+  next[n++] = inputs.lightProfile.view
+  next[n++] = inputs.lightProfile.sampler
+  next[n++] = lightGrid
+  next[n++] = inputs.fog.cubemap
+  next[n++] = inputs.fog.sampler
+  next[n++] = hit.tables
+  next[n++] = hit.depth
+  next[n++] = hit.indirect
+  next[n++] = hit.feedback
+  next[n++] = hit.instances
+  next[n++] = views.nodes
+  next[n++] = views.frames
+  next[n++] = views.worlds
+  next[n++] = views.tree
+  next[n++] = sceneTrace.params
+  if (next.length !== n) next.length = n
   // The scene trace's group of the first pass follows the image (its masks), outside the groups kept.
   if (!state.identity.moved() && state.groups) {
     state.groups.scene = maskedScene
