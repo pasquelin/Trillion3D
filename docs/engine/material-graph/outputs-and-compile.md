@@ -83,7 +83,9 @@ yet, and what is kept is only ever a compile's answer.
   lights' functions (`sceneGraphs.ts`) — and waits for that round before its first frame asks a
   program (`graphsArriving`), so its first image wears every graph; an object joining waits for it
   before it reads any program, its blend programs' included (`joinWebgpuSource`), and so do a world
-  DAG's roots whose actors wear a graph a page wrote on the scene's materials (`addWebgpuWorldRoots`).
+  DAG's roots whose actors wear a graph a page wrote on the scene's materials (`addWebgpuWorldRoots`);
+  a session closed, or a later write overtaking the join, during that wait ends it there, nothing of
+  it taken.
 - A surface read while it is absent — first read, or written in place — is read at once as one with
   no graph, every other value it brings taken (`awaitCompiler`): before the compiler first arrived no
   surface ever wore a compiled graph. Its record is written again at the first follow after it
@@ -92,11 +94,13 @@ yet, and what is kept is only ever a compile's answer.
   them (`followBlendGraphs`). A record the collector took no longer waits.
 - The post-process materials, the light functions' slots — the atlas's and those drawn apart from it
   (`readyMaterial`) —, the decals, the fog's voxels and the heterogeneous volumes draw without their
-  graph meanwhile; the closures a pixel keeps are counted again once it arrived.
+  graph meanwhile; the closures a pixel keeps are counted again once it arrived. A light function
+  waiting for it leaves no image waiting: a view at rest is not drawn again at each image meanwhile,
+  however long the family keeps failing, but by the arrival.
 - It is asked per session: by its preparation's or a join's wait, or by a pass inside one of its
   frames (`enterGraphFrame`). Its round is followed at each frame's entry (`askGraphCompiler`) as a
   pass slot's code is: waited for at the preparation, swapped in after it; a session that asked it is
-  told of its arrival, and of the end of a refused round's pause, from its first frame on
+  told of its arrival, and of the end of a refused round's pause on the engine's clock, from its first frame on
   (`frame/slots/arrivalTelling.ts`, shared with the pass slots), so a view at rest is drawn again; a
   session that holds no graph neither waits, fetches nor draws again for it.
 - A family's refusal is never a graph's: the round refused is told once on the world's error
