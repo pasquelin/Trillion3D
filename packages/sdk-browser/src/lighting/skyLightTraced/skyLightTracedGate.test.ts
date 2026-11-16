@@ -32,7 +32,7 @@ const runtime = (frame = 1, hair?: object) =>
 const hairOf = (jitterMode: number) => ({
   visible: true,
   inputs: { voxel: { jitterMode, densityScaleRaytracing: 2, steppingScaleRaytracing: 3 } },
-  voxel: { set: { paramsBuffer: {} } },
+  voxel: { encoded: { paramsBuffer: {} } },
 })
 
 test('the rays a pixel casts are held to the directions’ buffer only where the generation is decoupled', () => {

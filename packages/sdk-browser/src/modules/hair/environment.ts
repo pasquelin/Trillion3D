@@ -132,7 +132,7 @@ export function armHairEnvironment(rt: WebgpuPagesRuntime, device: GPUDevice, vi
   const env = environmentOf(view, device, hairLightSide(nodes.capacity))
   if (!env) return
   const sky = inputs.sky
-  env.mode = sky && view.voxel.set && inputs.voxel ? sky.integration : 'sh'
+  env.mode = sky && view.voxel.encoded && inputs.voxel ? sky.integration : 'sh'
   const { u, f } = env.words
   u[0] = inputs.components ?? 0
   u[1] = sky?.sampleCount ?? 1
@@ -212,7 +212,7 @@ function environmentStage(
 function groupOf(device: GPUDevice, view: HairViewGpu, env: HairEnvironment) {
   const nodes = view.record!.nodes
   const lut = view.lut!.view
-  const volume = env.mode === 'sh' ? undefined : view.voxel.set
+  const volume = env.mode === 'sh' ? undefined : view.voxel.encoded
   const noise = env.mode === 'uniform' ? noiseViewOn(device) : undefined
   const held = env.group
   if (

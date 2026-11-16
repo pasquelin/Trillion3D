@@ -219,7 +219,7 @@ const sampledLightSlots = (rt: WebgpuPagesRuntime) =>
 /** The strands' voxels the surfaces' rays are marched through (`sampledLightsHairVoxelTraces`), none where the view holds no hair or no volume of it. */
 export function hairVoxelsOf(rt: WebgpuPagesRuntime, values: SampledLightsSettings) {
   const hair = rt.gpu.hair
-  const set = hair?.voxel.set
+  const set = hair?.voxel.encoded
   const settings = hair?.inputs.voxel
   if (!values.sampledLightsHairVoxelTraces || !hair?.visible || !set || !settings) return undefined
   // The runtime's one record, written again at each ask.

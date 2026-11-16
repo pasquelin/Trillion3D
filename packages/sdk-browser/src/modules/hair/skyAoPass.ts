@@ -70,7 +70,7 @@ const pipelineOf = (() => {
 
 /** Whether the strands darken the occlusion this image: the setting is on, the image holds strands and their voxels. */
 const hairSkyAoWanted = (rt: WebgpuPagesRuntime) =>
-  readHairStrandsSetting(rt, 'hairSkyAO') && !!rt.gpu.hair?.visible && !!rt.gpu.hair.voxel.set
+  readHairStrandsSetting(rt, 'hairSkyAO') && !!rt.gpu.hair?.visible && !!rt.gpu.hair.voxel.encoded
 
 /** @internal The view's occlusion pass set for `size`: the one it holds where it is for that size — compared in place, its making
  *  not asked (`makeSkyAo`) —, else made; none where the device has no room, the view then holding none: the set it held was given
@@ -207,7 +207,7 @@ export function encodeHairSkyAo(
   occlusion: SkyAoOcclusion,
 ): GPUTextureView | undefined {
   const view = rt.gpu.hair
-  const voxels = view?.voxel.set
+  const voxels = view?.voxel.encoded
   const depth = rt.gpu.depthView
   const deferred = rt.gpu.deferred
   if (!view || !voxels || !view.inputs.voxel || !depth || !deferred || !hairSkyAoWanted(rt))
