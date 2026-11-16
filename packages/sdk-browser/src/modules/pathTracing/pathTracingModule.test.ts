@@ -196,8 +196,13 @@ test('a view parked or let go gives back its tracer, made anew by its next image
   const { device, rt } = bareRuntime()
   const state = stateOn(rt, device)
   let destroyed = 0
-  // The view's accumulation, targets and tables: a stand-in that counts its destroys.
-  state.gpu = { device, destroy: () => void destroyed++ } as unknown as typeof state.gpu
+  // The view's accumulation, targets and tables: a stand-in that counts its destroys, holding no
+  // table made again in place.
+  state.gpu = {
+    device,
+    inPlaceBytes: () => 0,
+    destroy: () => void destroyed++,
+  } as unknown as typeof state.gpu
   passSlot.releaseView!(rt.gpu)
   assert.equal(destroyed, 0, 'retired with the image that may still name it')
   destroyRetired(device)
