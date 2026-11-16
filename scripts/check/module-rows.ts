@@ -155,6 +155,14 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The volumetric fog and the local fog volumes, behind the renderer's pass slots too, ahead of
+  // their descriptor: their code the `fog` family; their door the slots' row with the volume the
+  // code lends the renderer's encode of the fog; tests read the rest through the kit.
+  {
+    name: 'fog',
+    folders: ['packages/sdk-browser/src/modules/fog/'],
+    held: true,
+  },
   // The browser compiler, its folder named in place: the native build writes its WebAssembly there
   // (`build-compiler-wasm.ts`) and other repositories' scripts read it there. Its code is the
   // `browserCompiler` family and its two workers' entries; its doors hold the page's names, the

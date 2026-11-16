@@ -18,7 +18,7 @@ import { askPerLightLights } from '../../lighting/shadows/vsm/frame/vsmAskProjec
 import { wantsContractLighting } from '../prepare/lit.ts'
 import { askBounce } from '../prepare/bounce.ts'
 import { askAtmosphere } from '../render/encodeAtmosphere.ts'
-import { askFogVolume } from '../render/encodeFogVolume.ts'
+import { noticeVolumesUnseen } from '../render/volumeFogNotice.ts'
 import { askTranslucencyVolume } from '../../lighting/translucency/frame.ts'
 import { askTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
 import { askScreenProbes } from '../../lighting/bounce/screen/frame.ts'
@@ -159,8 +159,8 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * compiles —, the
  * lobe code of a lobed surface (`askLobedPrograms`), the bounce's probes once a lamp, a sky light or a surface that gives light rigs them (`askBounce`), the per-light path's projection and lit pipelines (`askPerLightLights`), the transparent pass's responsiveness,
  * refraction, display-filter and holdout pipelines (`askBlendReach`), the atmosphere's passes once the scene
- * declares one (`askAtmosphere`), the fog's volume once the scene turns it on
- * (`askFogVolume`), the translucency lighting volume's once a blended surface is lit from it
+ * declares one (`askAtmosphere`), the scene's volume objects its fog shows nowhere named
+ * (`noticeVolumesUnseen`; the fog's volume is its code's, asked with the pass slots'), the translucency lighting volume's once a blended surface is lit from it
  * (`askTranslucencyVolume`), the screen probes' kernels once the level casts them (`askScreenProbes`), the blue noise the shadows and the probes read (`askBlueNoise`), the automatic exposure's measure once an image
  * lit by declared lamps asks it (`askExposure`), the local exposure's passes once its settings
  * ask them and the compositions that finish the image (`askFinish`), the programs an effect pass that
@@ -287,7 +287,7 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   askBlendReach(rt)
   askOit(rt, device)
   askAtmosphere(rt, device)
-  askFogVolume(rt, device)
+  noticeVolumesUnseen(rt)
   askTranslucencyVolume(rt, device)
   askTranslucencyGi(rt, device)
   askBlueNoise(rt, device)

@@ -5,7 +5,7 @@ import { f32Bits } from '../../../math/src/float/bits.ts'
 import { hizLevelWords } from '../visibility/hiz/gpu/levelsUniform.ts'
 import { pyramidBytes } from '../visibility/hiz/gpu/oracle.ts'
 import { packHizPyramid } from '../visibility/hiz/gpu/oracle.fixture.ts'
-import { LOCAL_CULL_PROGRAM, LOCAL_CULL_PYRAMID_PROGRAM } from '../modules/fog/localPrograms.ts'
+import { LOCAL_CULL_PROGRAM, LOCAL_CULL_PYRAMID_PROGRAM } from '../modules/fog/kit.fixture.ts'
 import type { LocalFogTiling } from './fog/localTiling.ts'
 
 /** The depth pyramid the program reads (`hizDepthWgsl`) of an image `width` × `height` pixels whose pixels left

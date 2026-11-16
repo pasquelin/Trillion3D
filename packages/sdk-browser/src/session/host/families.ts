@@ -194,6 +194,12 @@ export const families = {
    *  (`../../modules/water/passes/waterCode.ts`), behind its row of the renderer's pass slots
    *  (`../../frame/slots/table.ts`), fetched by the first image that may draw water. */
   water: family('single-layer water', () => import('../../modules/water/passes/waterCode.ts')),
+  /** The volumetric fog's and the local fog volumes' own passes — the volume, its lights, static
+   *  and traced terms, voxelisation and sun light function, the local volumes' plan, lists and sky
+   *  term — (`../../modules/fog/fogCode.ts`), behind their row of the renderer's pass slots
+   *  (`../../frame/slots/table.ts`), fetched by the first image of a session whose scene's fog
+   *  builds a volume or that holds a local fog volume. */
+  fog: family('fog', () => import('../../modules/fog/fogCode.ts')),
   /** The hair strands' passes — their visibility, lighting, composition, shadow over the surfaces
    *  and debug views — (`../../modules/hair/hairCode.ts`), behind their row of the renderer's pass
    *  slots (`../../frame/slots/table.ts`), fetched by the first image of a session whose cache

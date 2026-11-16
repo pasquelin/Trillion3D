@@ -9,17 +9,23 @@ import { CLOUD_FOG_MODEL_BIT, FOG_FREE_MODEL_BIT } from '../materials/surface/su
 import { SHADE_SHADER } from '../visibility/shader/shadeWgsl.ts'
 import { BLEND_SHADER, DIRECT_LIGHTING_SHADER } from '../gpu/core/shaderTexts.fixture.ts'
 import { surfaceWritten } from '../geometry/pages/surfaceWrites.ts'
-import { FOG_PROGRAMS, fogGraphProgram } from '../modules/fog/programs.ts'
+import {
+  FOG_PROGRAMS,
+  fogGraphProgram,
+  createGraphValues,
+  voxelGraphSet,
+  createFogVolumeResources,
+  FOG_VOXEL_FRAME,
+  FOG_VOXEL_OBJECT,
+  writeVoxelObjects,
+  createVoxelBuffers,
+} from '../modules/fog/kit.fixture.ts'
 import { FOG_VOLUME_FLAG } from './fog/frame.ts'
 import { CAM, frameScope, image } from './fogVolumeRun.fixture.ts'
-import { createGraphValues, voxelGraphSet } from '../modules/fog/voxelGraph.ts'
-import { createFogVolumeResources } from '../modules/fog/resources.ts'
 import { takeGraphRefusals } from '../materials/graph/kept.ts'
 import { graphSlotOf, writeGraphSlot, type GraphSlot } from './lightFunction/graphSlot.ts'
 import { WORLD_TIME } from '../materials/graph/clocks.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { FOG_VOXEL_FRAME, FOG_VOXEL_OBJECT, writeVoxelObjects } from '../modules/fog/voxelLayout.ts'
-import { createVoxelBuffers } from '../modules/fog/voxelGpu.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
 import { Texture as WorldTexture } from '../../../sdk-core/src/world/texture/texture.ts'

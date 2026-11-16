@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { injectProgram } from '../../lighting/translucency/injectWgsl.ts'
-import { FOG_PROGRAMS } from '../fog/programs.ts'
+import { FOG_PROGRAMS } from '../fog/kit.fixture.ts'
 import { FOG_PROGRAM_BINDINGS } from '../../lighting/fog/bindings.ts'
 import { volumeHashText, volumeSampleText, volumeTraceText } from './volumeText.ts'
 import {

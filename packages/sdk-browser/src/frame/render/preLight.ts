@@ -19,11 +19,9 @@ import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import { placeScreenProbes, traceScreenProbes } from '../../lighting/bounce/screen/frame.ts'
 import { encodePoint } from '../slots/run.ts'
 import { encodeFogVolume, resolveImageFogMedium } from './encodeFogVolume.ts'
-import { encodeSunFogFunction } from '../../modules/fog/sunFunction/frame.ts'
 import { encodeTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
 import { writeSkyLightParams } from './encodeSkyLight.ts'
 import { encodeQueuedBounce } from './encodeLights.ts'
-import { encodeLocalFog, encodeLocalFogSky } from '../../modules/fog/encodeLocalFog.ts'
 import { encodeSkyOcclusion } from './encodeSkyOcclusion.ts'
 import { encodePlanarReflections } from './encodePlanarReflection.ts'
 import { encodeCapsuleIndirectFactors } from '../../lighting/capsuleShadows/host.ts'
@@ -64,11 +62,10 @@ export function encodePreLight(
   encodeDepthPyramid(rt, encoder)
   // The screen-space contact shadow of the suns (`contactShadowMethod` 1), over the depth just complete: the lit term of a light reads it.
   encodeBendContactShadows(rt, device, encoder, cam)
-  // The lists of the local fog volumes over each tile, culled by the tile's frustum and by the pyramid
-  // just built: before the fog's volume and everything that lays the fog reads them.
-  const steps = compute.begin(encoder)
-  encodeLocalFog(rt, device, steps)
-  steps.end()
+  // The passes of the `depthPyramidBuilt` point (`../slots/table.ts`): the lists of the local fog
+  // volumes over each tile, culled by the tile's frustum and by the pyramid just built — before the
+  // fog's volume and everything that lays the fog reads them.
+  encodePoint(rt, 'depthPyramidBuilt', device, encoder, cam)
   // The sky light's occlusion by the distance fields, where no bounce lights the pixels: before the light's read uniform is
   // written (`writeSkyLightParams`), which says whether the image has one.
   encodeSkyOcclusion(rt, encoder, cam)
@@ -76,20 +73,19 @@ export function encodePreLight(
   encodeCapsuleIndirectFactors(rt, encoder, cam)
   // The light's read uniform, written again with this image's occlusion: the capture and a first write were made on this image's air before the surface cards (`encodeDirectLights`).
   writeSkyLightParams(rt, device)
-  // The sky light's term in the local fog volumes, which the passes below lay over the surfaces.
-  encodeLocalFogSky(rt, device, compute.begin(encoder))
-  compute.end()
+  // The passes of the `skyLightWritten` point (`../slots/table.ts`): the sky light's term in the
+  // local fog volumes, which the passes below lay over the surfaces.
+  encodePoint(rt, 'skyLightWritten', device, encoder, cam)
   // What every surface reflects, and the light the pixels receive from the probes, where the view is lit.
   if (overrides.lighting) encodeIndirectLight(rt, device, encoder, cam, overrides)
   // The medium of the fog's volume, resolved once for the image: the passes before it read it too.
-  const medium = resolveImageFogMedium(rt)
+  resolveImageFogMedium(rt)
   // The passes of the `beforeFog` point (`../slots/table.ts`): the sampled lighting of the volumes
   // (the fog's, shared by the translucency volume where it holds), before the fog is built and apart
-  // from it.
+  // from it; then the sun's light function the fog's volume reads, drawn for the medium resolved.
   encodePoint(rt, 'beforeFog', device, encoder, cam)
   // The fog's volume, built over the light lists and the sun's shadow maps just made, the opaque depth and the global illumination volume
   // of the see-through surfaces (`encodeTranslucencyGi`; its cells take that volume's light): the resolve, the blends and the sky read it.
-  encodeSunFogFunction(rt, device, encoder, cam, medium)
   encodeFogVolume(rt, device, compute.begin(encoder), cam, direct)
   compute.end()
   // The light shafts' occlusion, which the resolve multiplies the fog's inscattering by: its mask's slots are written into the

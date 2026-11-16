@@ -23,14 +23,12 @@ import {
   fogTracedProgram,
   fogGraphProgram,
   fogProgramsWithoutLocal,
-} from '../../modules/fog/programs.ts'
-import {
   LOCAL_CULL_PROGRAM,
   LOCAL_CULL_PYRAMID_PROGRAM,
   LOCAL_SKY_PROGRAM,
-} from '../../modules/fog/localPrograms.ts'
-import { voxelGraphSet } from '../../modules/fog/voxelGraph.ts'
-import { sunFogRenderWgsl } from '../../modules/fog/sunFunction/renderWgsl.ts'
+  voxelGraphSet,
+  sunFogRenderWgsl,
+} from '../../modules/fog/kit.fixture.ts'
 import { usableGraphStandalone } from '../../lighting/lightFunction/graphSlot.ts'
 
 /** The voxelisation of fog objects that wear a graph: a density from a parameter and the time, and one

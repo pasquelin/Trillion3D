@@ -109,6 +109,11 @@ const states = viewState<SunFog>((state) => {
   if (state.given) retire(state.device, state.given)
 })
 
+/** What the view of `gpu` keeps of the sun's light function for the fog given back, retired with
+ *  the image that may still name it — the fog's stop (`../release.ts`) —: whether it held any. The
+ *  next image whose sun wears one makes it again. */
+export const releaseSunFogView = (gpu: { viewKey?: object }) => states.release(gpu)
+
 /** What the volume reads where a view draws none, shared by every view of a device: the stand-in texture and a block of zeros, which says nothing is drawn. */
 const nothingDrawn = oncePerSharedDevice((device) => ({
   view: standInTexture(
