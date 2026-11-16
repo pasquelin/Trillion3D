@@ -4,13 +4,13 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { preparedComputePipeline } from '../../lighting/deferred/fullscreen.ts'
-import { HV_SHADOW_BYTES, type HeterogeneousShadowMap } from './beerShadowMapGpu.ts'
+import { HV_SHADOW_BYTES, type DensityVolumeShadowMap } from './beerShadowMapGpu.ts'
 import { PACK_WGSL } from './beerShadowMapPackWgsl.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The words a block of a map takes, the header of the shadow struct included. */
-const blockWords = (map: HeterogeneousShadowMap, precision: number) =>
+const blockWords = (map: DensityVolumeShadowMap, precision: number) =>
   HV_SHADOW_BYTES / 4 + map.resolution * map.resolution * map.faces * (precision ? 4 : 2)
 
 export interface PackResources {
@@ -48,7 +48,7 @@ export function encodePack(c: {
   encoder: GPUCommandEncoder
   resources: PackResources
   packed: GPUBuffer
-  maps: readonly HeterogeneousShadowMap[]
+  maps: readonly DensityVolumeShadowMap[]
   precision: number
   jobOf(rank: number): GPUBuffer
 }) {
@@ -95,7 +95,7 @@ export function encodePack(c: {
 }
 
 /** The words the packed buffer of `maps` takes: the header and the blocks. */
-export const packedWordsOf = (maps: readonly HeterogeneousShadowMap[], precision: number) =>
+export const packedWordsOf = (maps: readonly DensityVolumeShadowMap[], precision: number) =>
   1 +
   maxOf(maps.map((m) => m.slice)) +
   1 +

@@ -22,7 +22,7 @@ import {
   pagedShadowConsumerResources,
   pagedShadowOrStandIns,
 } from '../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
-import { publishHeterogeneousCamera } from './cameraMap.ts'
+import { publishDensityVolumeCamera } from './cameraMap.ts'
 import { createVolumeImage, downsampledSize } from './liveShadingGpu.ts'
 import { beerFormatOf } from './beerShadowMapGpu.ts'
 import { calcLod, type LodBounds } from './volumeLod.ts'
@@ -46,7 +46,7 @@ import {
   stepImage,
 } from './liveShadingState.ts'
 import { type SparseVolumes } from './file/sparseVolumeLoad.ts'
-import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
+import { publishDensityVolumeShadowBuffer } from './volumeShadowRead.ts'
 import { volumesDrawn, volumesUnderTransparents } from './wanted.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -113,7 +113,7 @@ const drawnVolumes = (rt: WebgpuPagesRuntime) =>
 function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
   const { gpu } = rt
   // The camera map is the image's own: made again by the image, or none.
-  if (phase === 'image') publishHeterogeneousCamera(gpu, undefined)
+  if (phase === 'image') publishDensityVolumeCamera(gpu, undefined)
   let found = states.get(viewKey(gpu))
   // Every image of every view ticks the keeping delay of a scene part no view holds any more, whichever way its last holder left.
   dropIdleScene(rt)
@@ -175,7 +175,7 @@ function forgetShadows(rt: WebgpuPagesRuntime, held: State) {
   // An empty list kept: none made where there was none to forget.
   if (held.maps.length) held.maps = []
   held.packedMaps = undefined
-  publishHeterogeneousShadowBuffer(rt.gpu, undefined)
+  publishDensityVolumeShadowBuffer(rt.gpu, undefined)
 }
 
 /** The held keys of the shadows' lists, of their beer maps, of the preshading's baked textures and

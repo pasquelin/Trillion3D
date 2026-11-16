@@ -1,14 +1,14 @@
 import { type EngineCamera } from '../../camera/engineCamera.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { publishHeterogeneousCamera } from './cameraMap.ts'
+import { publishDensityVolumeCamera } from './cameraMap.ts'
 import { beginFrame, type FrameContext, frameView } from './liveShadingContext.ts'
 import { composeVolumes } from './liveShadingCompose.ts'
 import { HV_FORMAT } from './liveShadingProgram.ts'
 import { builtShadowMaps } from './beerShadowMapGpu.ts'
 import { packAdaptiveMaps, packShadowMaps } from './liveShadingShadows.ts'
 import { encodeVolume } from './liveShadingVolume.ts'
-import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
+import { publishDensityVolumeShadowBuffer } from './volumeShadowRead.ts'
 import { encodeVoxelGridPhase } from './voxelGridFrame.ts'
 import { arrayView } from '../../gpu/core/textureViews.ts'
 
@@ -24,7 +24,7 @@ function finishShadows(c: FrameContext) {
   const { held, shadow, settings } = c
   if (shadow.adaptive) {
     packAdaptiveMaps(held, c.device, c.encoder, shadow, settings)
-    publishHeterogeneousShadowBuffer(c.rt.gpu, held.packedMaps)
+    publishDensityVolumeShadowBuffer(c.rt.gpu, held.packedMaps)
     return
   }
   held.maps = builtShadowMaps(
@@ -41,7 +41,7 @@ function finishShadows(c: FrameContext) {
     settings('densityVolumesShadowsPrecision'),
     shadow.jobOf,
   )
-  publishHeterogeneousShadowBuffer(c.rt.gpu, held.packedMaps)
+  publishDensityVolumeShadowBuffer(c.rt.gpu, held.packedMaps)
 }
 
 /** The camera's beer map and the volumes' radiance, stacked in the array the translucent layers read. */
@@ -65,7 +65,7 @@ function publishCameraMap(c: FrameContext, maps: [GPUTexture, GPUTexture]) {
     { texture: held.camera.texture, origin: [0, 0, 1] },
     extent,
   )
-  publishHeterogeneousCamera(c.rt.gpu, { view: held.camera.view, factor: c.factor })
+  publishDensityVolumeCamera(c.rt.gpu, { view: held.camera.view, factor: c.factor })
 }
 
 /**

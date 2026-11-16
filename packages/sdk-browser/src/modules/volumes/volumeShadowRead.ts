@@ -17,7 +17,7 @@ export const volumeShadowsOn = (rt: WebgpuPagesRuntime) =>
 const published = viewPublished<GPUBuffer>()
 
 /** The buffer that holds the maps of the lights the last image built for the volumes' shadows, none where the volumes cast none. */
-export const heterogeneousShadowBufferOf = published.of
+export const densityVolumeShadowBufferOf = published.of
 
 /** Gives the buffer of the maps the image built, or none (`undefined`). */
-export const publishHeterogeneousShadowBuffer = published.publish
+export const publishDensityVolumeShadowBuffer = published.publish

@@ -23,7 +23,7 @@ import {
 } from '../materials/surface/pixelModel.ts'
 import { writeTranslucentLightVolumeView } from '../lighting/translucency/read.ts'
 import { writeTranslucentBounceView } from '../lighting/translucentBounce/frame.ts'
-import { heterogeneousCameraOf } from '../modules/volumes/engine.ts'
+import { densityVolumeCameraOf } from '../modules/volumes/engine.ts'
 import { holdoutOn } from '../frame/prepare/alphaHoldout.ts'
 
 /** Diagnostic bits that the WHOLE pass carries: they do not depend on the item. None for beauty
@@ -162,7 +162,7 @@ function writeViewFrame(rt: WebgpuPagesRuntime, tiles: ReturnType<typeof directT
   // The translucency global illumination volume this image built, where the surfaces read their indirect light.
   writeTranslucentBounceView(rt, packed, VIEW.giGrid, VIEW.giZ)
   // The density volumes' camera map, where this image made one: whether it is read and the camera's pixels a texel covers.
-  const camera = heterogeneousCameraOf(rt.gpu)
+  const camera = densityVolumeCameraOf(rt.gpu)
   ints[VIEW.volumeCamera] = camera ? 1 : 0
   packed[VIEW.volumeCameraFactor] = camera?.factor ?? 1
   // The alpha holdout, which the layers of a held-out primitive read.

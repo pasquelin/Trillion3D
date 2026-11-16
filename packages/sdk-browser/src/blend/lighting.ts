@@ -9,7 +9,7 @@ import { FLAGS_VIEW } from '../materials/surface/surfaceOutputs.ts'
 import { translucentLightVolumeView } from '../lighting/translucency/read.ts'
 import { translucentBounceSampler, translucentBounceView } from '../lighting/translucentBounce/frame.ts'
 import { lightProfileResources } from '../modules/lightProfiles/engine.ts'
-import { cameraStandIn, heterogeneousCameraOf } from '../modules/volumes/engine.ts'
+import { cameraStandIn, densityVolumeCameraOf } from '../modules/volumes/engine.ts'
 import { lightProfileStandIn } from '../lighting/lightProfile/profileStandIn.ts'
 import { objectShadowReadResources } from './objectShadow/objectShadowSelf.ts'
 
@@ -74,7 +74,7 @@ export function blendLightResources(
   into.rectAtlas = profiles.rectView
   into.rectSampler = profiles.rectSampler
   // The density volumes' camera map this image made (composited with the translucency), or the stand-in that holds nothing.
-  into.volumeCamera = (!sky && heterogeneousCameraOf(rt.gpu)?.view) || cameraStandIn(device)
+  into.volumeCamera = (!sky && densityVolumeCameraOf(rt.gpu)?.view) || cameraStandIn(device)
   // The records and table of the translucent surfaces' own shadow the depth pass made this image, or the stand-ins that shadow nothing.
   into.objectShadow = objectShadowReadResources(rt, device)
   // The clouds' shade and the cloud image the programs that read the clouds read per vertex, or

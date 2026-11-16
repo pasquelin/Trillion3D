@@ -168,7 +168,7 @@ export function shadowSetup(
   return setup
 }
 
-/** Packs the maps the image built into the buffer the lit passes read (`heterogeneousShadowBufferOf`); none left where there are none. */
+/** Packs the maps the image built into the buffer the lit passes read (`densityVolumeShadowBufferOf`); none left where there are none. */
 export function packShadowMaps(
   held: State,
   device: GPUDevice,

@@ -33,7 +33,7 @@ import {
   sparseAllowed,
   sparseSlotsOf,
 } from './liveShadingProgram.ts'
-import { type HeterogeneousShadowMap } from './beerShadowMapGpu.ts'
+import { type DensityVolumeShadowMap } from './beerShadowMapGpu.ts'
 import type { PackResources } from './beerShadowMapPack.ts'
 import { type SparseVolumeFrameGpu, uploadSparseVolumeFrame } from './sparseVolumeGpu.ts'
 import { type SparseVolumes } from './file/sparseVolumeLoad.ts'
@@ -41,8 +41,8 @@ import type { VoxelGrids } from './voxelGridShadows.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { releaseEveryView } from '../../frame/backend/state/view.ts'
-import { publishHeterogeneousCamera } from './cameraMap.ts'
-import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
+import { publishDensityVolumeCamera } from './cameraMap.ts'
+import { publishDensityVolumeShadowBuffer } from './volumeShadowRead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { WORLD_TIME, clockMoves } from '../../materials/graph/clocks.ts'
 
@@ -150,7 +150,7 @@ export interface State {
   /** The voxel grids the last shadows phase built (`voxelGridShadows.ts`), for the passes that read them. */
   voxelGrids?: VoxelGrids
   /** The maps of the lights the last image built (packed by `packShadowMaps`). */
-  maps: HeterogeneousShadowMap[]
+  maps: DensityVolumeShadowMap[]
   /** The maps of the lights packed in one buffer for the passes that apply the lights (`beerShadowMapPack.ts`), none where there is none. */
   packedMaps?: GPUBuffer
   pack?: PackResources
@@ -307,8 +307,8 @@ export function releaseViewVolumes(gpu: { viewKey?: object }, replaced = false) 
       retireSceneGpu(scene, replaced)
     }
   }
-  publishHeterogeneousCamera(gpu, undefined)
-  publishHeterogeneousShadowBuffer(gpu, undefined)
+  publishDensityVolumeCamera(gpu, undefined)
+  publishDensityVolumeShadowBuffer(gpu, undefined)
   return !!found
 }
 
@@ -375,7 +375,7 @@ function compileVolumeGraph(graph: MaterialGraph) {
  *  nothing once compiled. */
 export function compiledOf(volume: ResolvedDensityVolume): CompiledGraph | undefined {
   if (!volume.graph) return undefined
-  const made = compileKept(volume.graph, 'heterogeneous', compileVolumeGraph)
+  const made = compileKept(volume.graph, 'densityVolume', compileVolumeGraph)
   return isRefusal(made) ? undefined : made
 }
 

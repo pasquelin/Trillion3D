@@ -10,7 +10,7 @@ export const HV_SHADOW_BYTES = 12 * 4
 
 /** The map of one light a frame built, for the passes that read the volumes' shadows (`hvBeerTransmittance`,
  *  `BEER_READ_WGSL`, with `uniform` as `hvShadow` and `view` as `hvBeerRead`). */
-export interface HeterogeneousShadowMap {
+export interface DensityVolumeShadowMap {
   /** The light's rank in the light buffer and its shadow slice, the key the lit passes find it by. */
   readonly rank: number
   readonly slice: number
@@ -182,7 +182,7 @@ export function builtShadowMaps(
   resolution: number,
   uniformOf: (rank: number) => GPUBuffer,
   imageOf: (key: string, size: readonly [number, number]) => GPUTexture,
-): HeterogeneousShadowMap[] {
+): DensityVolumeShadowMap[] {
   return lights.flatMap((light) => {
     const done = built.get(light.rank)
     if (!done) return []
