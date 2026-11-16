@@ -285,7 +285,9 @@ circle of confusion).
 
 The benchmark keeps it so (`modules/benchmark/benchmarkSource.ts`, `benchmarkLife`): it is on by
 default because a page that says nothing measures today — the preset `'auto'` (the default) with no
-result kept for the adapter runs the benchmark once, before the world's first image. Its result is
+result kept for the adapter runs the benchmark once, beside the world's frames: the world opens at
+once with every group at `balanced`, the run ends within 3 s (`BENCHMARK_MILLISECONDS`), and its
+levels are drawn as any quality change is, the image never held for it. Its result is
 data, kept in the page's local storage (`trillion3d.hardwareBenchmark`, one record, its version
 and adapter with it), else in the page's memory, and read while the module is off. Off, `'auto'`
 reads the result kept for the adapter, else draws every group at `max`, the level it holds today
@@ -1272,13 +1274,13 @@ types as values, each name through the narrowest door that holds it (a part's be
 the public face holds every public file of the module, and a program that starts at a scene node
 would hold them all through it.
 
-| Door | What it holds | Who may import it |
-| - | - | - |
-| `index.ts` | The public face: what a page gets (the public indexes re-export it). | The packages' public indexes (`sdk-core/src/index.ts`, `sdk-core/src/namedTypes.ts`, `sdk-browser/src/index.ts`), a test or a fixture, and files under `bench/`, `scripts/`, `tests/`; no engine source. |
-| `engine.ts` | What the rest of the engine reads of the module or the part, types included, and nothing more. | Any file. |
-| `kit.fixture.ts` | What tests and tools read beyond those: fixtures, the heavy internals (a session's host, the WebAssembly host), the layouts' words a test writes. | A test or a fixture, and files under `bench/`, `scripts/`, `tests/`; a build generator (`scripts/build/`) for the fixtures it re-exports alone. |
-| `generators.ts` | What the build's generators read of the module: product values no engine source reads through a door. | Files under `scripts/build/`, their tests included. |
-| `llm.ts` | The module's face to the LLM kit. | Files under `sdk-core/src/llm/`. |
+| Door             | What it holds                                                                                                                                     | Who may import it                                                                                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`       | The public face: what a page gets (the public indexes re-export it).                                                                              | The packages' public indexes (`sdk-core/src/index.ts`, `sdk-core/src/namedTypes.ts`, `sdk-browser/src/index.ts`), a test or a fixture, and files under `bench/`, `scripts/`, `tests/`; no engine source. |
+| `engine.ts`      | What the rest of the engine reads of the module or the part, types included, and nothing more.                                                    | Any file.                                                                                                                                                                                                |
+| `kit.fixture.ts` | What tests and tools read beyond those: fixtures, the heavy internals (a session's host, the WebAssembly host), the layouts' words a test writes. | A test or a fixture, and files under `bench/`, `scripts/`, `tests/`; a build generator (`scripts/build/`) for the fixtures it re-exports alone.                                                          |
+| `generators.ts`  | What the build's generators read of the module: product values no engine source reads through a door.                                             | Files under `scripts/build/`, their tests included.                                                                                                                                                      |
+| `llm.ts`         | The module's face to the LLM kit.                                                                                                                 | Files under `sdk-core/src/llm/`.                                                                                                                                                                         |
 
 `index.ts` and `engine.ts` are light: neither reaches by a static value import, through the
 module's files, its code — a file the code families or a worker load on demand, a worker's entry,

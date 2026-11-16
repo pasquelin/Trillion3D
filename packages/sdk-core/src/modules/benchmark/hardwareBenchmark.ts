@@ -8,6 +8,7 @@
  * is in the two, proved on the CPU.
  */
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { seriesValue } from './benchmarkSeries.ts'
 
 /** The work a run asks by default: ten runs of each processor test, and the graphics passes at ten
@@ -15,13 +16,20 @@ import { seriesValue } from './benchmarkSeries.ts'
 export const BENCHMARK_WORK_SCALE = 10
 /** The most work a run asks: a whole number from 1 to this. */
 const MAX_WORK_SCALE = 1000
-/** Warm-up rounds of the graphics test, each at `GPU_WARMUP_WORK_SCALE` of the work. */
-export const GPU_WARMUP_ROUNDS = 3
-/** The share of the work a warm-up round asks. */
+/** The share of the work the graphics probe asks: the round that reads the step of the device's
+ *  clock and the time a unit of work takes, before the measure. */
 export const GPU_WARMUP_WORK_SCALE = 0.15
-/** Seconds the last warm-up may take in all: past it, the full test is not run, lest the device
- *  hang. */
-export const GPU_FULL_TEST_SECONDS = 1
+/** The most a whole run takes, in milliseconds of the page's clock, its code fetched: a world under
+ *  `'auto'` draws beside it at a safe level, and the answer lands within it. The processor tests
+ *  take `CPU_MILLISECONDS` of it at most, the graphics probe a third of what is left, the measure
+ *  the rest: each stops at the iteration that would end past its share, the first one always run. */
+export const BENCHMARK_MILLISECONDS = 3000
+/** The most the processor tests take of a run, shared evenly between them: each runs `workScale`
+ *  times, or as many times as its share holds, once at least. */
+export const CPU_MILLISECONDS = 750
+/** Iterations the graphics measure's work is sized to run within its share at least: the robust
+ *  value of a series drops its first third (`seriesValue`), so two are kept. */
+const MIN_GPU_ITERATIONS = 3
 
 /** One test: its time per unit of work on the machine whose index is 100, and its weight in the
  *  index. */
@@ -95,10 +103,6 @@ export function weightedPerfIndex(
   return { index, steps }
 }
 
-/** Seconds the measured graphics tests took in all; -1 counted for each test not measured. */
-export const totalSeconds = (measures: readonly BenchmarkMeasure[]) =>
-  measures.reduce((sum, measure) => sum + measure.total, 0)
-
 /** The work iteration `iteration` asks of a run at `workScale`. */
 export const iterationWorkScale = (iteration: number, workScale: number) =>
   Math.fround((Math.fround(iteration / 10) + 1) * workScale)
@@ -155,3 +159,29 @@ export function timerStep(stamps: BigUint64Array) {
  *  is at `workScale`, held to `MAX_WORK_SCALE`. */
 export const steppedWorkScale = (workScale: number, step: number) =>
   Math.min(workScale * step, MAX_WORK_SCALE)
+
+/**
+ * The work the graphics measure asks: `stepped` (`steppedWorkScale`), held to what runs
+ * `MIN_GPU_ITERATIONS` iterations in `seconds` at the time a unit of work took in the probe —
+ * `measures` over its first `iterations` iterations at `probeScale` —, a whole number of at least 1
+ * (the result keeps it whole). On a coarse clock the stepped work is what makes a step a small share
+ * of each pass; a device too slow to run it in the time left is slow enough that its passes outlast
+ * many steps at the work it holds.
+ */
+export function boundedWorkScale(
+  stepped: number,
+  measures: readonly BenchmarkMeasure[],
+  probeScale: number,
+  iterations: number,
+  seconds: number,
+) {
+  let probed = 0,
+    measured = 0,
+    least = 0
+  for (let i = 0; i < iterations; i++) probed += iterationWorkScale(i, probeScale)
+  for (const { total } of measures) measured += Math.max(0, total)
+  for (let i = 0; i < MIN_GPU_ITERATIONS; i++) least += iterationWorkScale(i, 1)
+  const unitSeconds = probed > 0 ? measured / probed : 0
+  const fits = unitSeconds > 0 ? Math.floor(Math.max(0, seconds) / (unitSeconds * least)) : stepped
+  return clampLowWins(fits, 1, stepped)
+}
