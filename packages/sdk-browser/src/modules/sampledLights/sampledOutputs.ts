@@ -163,8 +163,13 @@ export const lendSampledLights = (code: SampledLent) => void (lent = code)
 
 /** The translucency volume's own cells sampled into `pass` (`SampledLent.translucencyCells`): none
  *  while the code is absent, the injection then lighting the cells by the walk of their lists. */
-export const sampledTranslucencyCells: SampledLent['translucencyCells'] = (...call) =>
-  lent?.translucencyCells(...call)
+export const sampledTranslucencyCells: SampledLent['translucencyCells'] = (
+  rt,
+  cam,
+  pass,
+  cascades,
+  dim,
+) => lent?.translucencyCells(rt, cam, pass, cascades, dim)
 
 /** Whether the strands are lit by the sampled lighting this image (`SampledLent.hairReady`): never
  *  while the code is absent, the strands then lit by the walk of their cell's lights. */
