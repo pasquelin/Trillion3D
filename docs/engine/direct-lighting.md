@@ -134,12 +134,17 @@ function with no atlas slot, else 0.
 (`lighting/contactShadow/`, `contactMarchWgsl.ts`.) Lit passes cast a short ray from each pixel toward
 each light through scene depth, with no noise: the same answer in every image. Eight even reads to a
 sixteenth past the ray; where one shows the ray behind the depth and the one before did not, halvings
-down to a pixel find where it first went behind. It meets what it went behind where it is no deeper
-than the margin (twice a step's depth) and that thing still holds it a step further: a ray passing far
-behind an object, or behind one thinner along the ray than a step, meets nothing. Own-texel reads
-never behind, off-screen hit = miss, two crossings weighed at most; the occlusion fades from 15/16 of
-the ray to the reach. Reads per ray: the pixel's depth and up to eight, and per crossing up to six
-halvings and one read past it; the hit's flags.
+down to a pixel find where it first went behind. Through a surface (both ends of the last bracket one
+surface, `SURFACE_EDGE`), the hit is at the crossing, interpolated; over a caster's edge (a jump
+toward the eye), it is where the ray comes into the caster's first pixel (`contactEntryInto`), and the
+margin is weighed there, not at the point the halvings stopped. It meets the thing where it is no
+deeper than the margin (four steps' depth: twice the reference's tolerance) and the thing still holds
+it a step further, the depth under that point carried along the plane of its pixel and its neighbours
+toward it (`contactGapUnder`): a ray passing far behind an object, or behind one thinner along the
+ray than a step, meets nothing; method 1 is the exact one for thin casters. Own-texel reads never
+behind, off-screen hit = miss, two crossings weighed at most; the occlusion fades from 15/16 of the
+ray to the reach. Reads per ray: the pixel's depth and up to eight, and per crossing up to six
+halvings and three reads past it (the pixel and two neighbours); the hit's flags.
 
 - Share passing = `1 − intensity`: `contactShadowCastingIntensity` (1) where the hit casts contact
   shadows (all but eyes), `contactShadowNonCastingIntensity` (0) where not.

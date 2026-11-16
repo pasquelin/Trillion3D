@@ -1,16 +1,19 @@
 // The march of a contact shadow's ray (`contactMarchWgsl.ts`), the shipped program run over stand-in scenes: an orthographic view
 // of 100 by 100 pixels, a ground at depth 0.5 under the pixel the ray leaves, a light along +x, a ray of 40 pixels (0.8 of the
-// view), whose margin is 0.4 of the device depth (twice a step's). Its answer is the geometry's alone: the same at every pixel of a
-// zone and in every image (the view's phase, `jitter.w`), never a pattern of where its reads fall.
+// view), whose margin is 0.4 of the device depth (four steps' depth). Its answer is the geometry's alone: the same at every pixel of
+// a zone, wherever in its pixel a ray starts and in every image (the view's phase, `jitter.w`), never a pattern of where its reads fall.
 //
 //   node --test packages/sdk-browser/src/lighting/contactShadow/contactMarch.test.ts
 //
-// Mutants, each red here (`packages/sdk-browser/src/lighting/contactShadow/contactMarchWgsl.ts`):
+// Mutants (the last three not run), each red here (`packages/sdk-browser/src/lighting/contactShadow/contactMarchWgsl.ts`):
 //   no halving:        sed -E -i '' 's/let halvings=u32\(min\(/let halvings=0u*u32(min(/' <file>
 //   no fade:           sed -E -i '' 's/return saturate\(\(\$\{wgslF32\(CONTACT_REACH\)\}-t\)\*\$\{wgslF32\(CONTACT_FADE_RATE\)\}\);/return 1.0;/' <file>
-//   no hold:           sed -E -i '' 's/if\(contactSampleAt\(along,entry\+stride,hairNoShadow\)\.gap>0\.0\)\{/if(true){/' <file>
-//   no margin:         sed -E -i '' 's/if\(first\.gap<thickness\)\{/if(true){/' <file>
+//   no hold:           sed -E -i '' 's/gap<thickness&&contactGapUnder\(along,entry\+stride,hairNoShadow\)>0\.0/gap<thickness/' <file>
+//   no margin:         sed -E -i '' 's/if\(gap<thickness&&/if(true\&\&/' <file>
 //   every crossing:    sed -E -i '' 's/if\(behind\)\{continue;\}//' <file>
+//   margin past edge:  sed -E -i '' 's/let gap=select\(first\.gap,first\.depth-\(contactOrigin\.z\+along\.z\*entry\),edge\);/let gap=first.gap;/' <file>
+//   entry in bracket:  sed -E -i '' 's/let entry=select\(mix\(a,b,gapA\/\(gapA-first\.gap\)\),clamp\(contactEntryInto\(along,first\.pixel\),a,b\),edge\);/let entry=mix(a,b,gapA\/(gapA-first.gap));/' <file>
+//   hold at a centre:  sed -E -i '' 's/contactGapUnder\(along,entry\+stride,hairNoShadow\)>0\.0/contactSampleAt(along,entry+stride,hairNoShadow).gap>0.0/' <file>
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -32,9 +35,10 @@ type Scene = (x: number) => number
 const PROGRAM = wgslModule(contactShadowWgsl('lights'))
 type Run = { contactShadow: (light: object, P: number[], L: number[], bits: number) => number }
 
-/** The share of the light the ray from the centre of pixel `px` lets through over `scene` at the image of phase `frame`, and the
- *  depth and flag reads it made. */
-function march(scene: Scene, px: number, frame = 0) {
+/** The share of the light the ray from the centre of pixel `px` (from `x` pixels across the view where given) lets through over `scene`
+ *  at the image of phase `frame`, the light along +x rising `rise` of the device depth a unit of x, and the depth and flag reads it
+ *  made. */
+function march(scene: Scene, px: number, frame = 0, rise = 0, x = px + 0.5) {
   let depths = 0
   let flags = 0
   const scope = {
@@ -67,8 +71,8 @@ function march(scene: Scene, px: number, frame = 0) {
   const { contactShadow } = shaderRun<Run>(PROGRAM, ['contactShadow'], scope)
   const light = contactShadow(
     { contactGi: [0.8, 0.7, 0.2, 1] },
-    [(px + 0.5) / 50 - 1, 0, GROUND],
-    [1, 0, 0],
+    [x / 50 - 1, 0, GROUND],
+    [1, 0, rise],
     LIGHT_SHADOWED.dynamic,
   )
   return { light, depths, flags }
@@ -132,16 +136,39 @@ test('a ray that passes far behind an object meets nothing', () => {
   assert.deepEqual(new Set(answers(far, span(44, 79))), new Set([1]))
 })
 
-test('the reads: the ground alone takes the eight steps, a crossing its halvings and the read a step past it', () => {
+test('a ray that passes behind a caster’s edge is weighed where it comes onto it: one boundary along the pixels', () => {
+  // A flat caster 0.45 in front of the ground from column 80 on, and rays rising `rise` · 0.8 of the depth over their 40 pixels: the
+  // ray from x comes onto the caster's edge (80 − x) / 40 of its length on, behind it by 0.45 − rise · 0.8 · (80 − x) / 40 — met where
+  // that is under the margin, wherever the halvings leave the point behind it.
+  const caster: Scene = (x) => (x < 80 ? GROUND : 0.95)
+  for (const rise of [0.1, 0.125, 0.15, 0.2]) {
+    for (let n = 0; n < 128; n++) {
+      const x = 44.1 + 0.25 * n
+      const met = march(caster, 0, 0, rise, x).light < 1
+      assert.equal(met, 0.45 - (rise * 0.8 * (80 - x)) / 40 < 0.4, `rise ${rise}, from ${x}`)
+    }
+  }
+})
+
+test('a caster the ray leaves a step past its edge holds it by the surface under the point: one answer', () => {
+  // A caster over columns 80 to 89, its face receding 0.0092 a column (one surface): a step past its edge, at x = 85.31, the ray at
+  // the ground's depth is 0.0007 behind the face, while the centre of that pixel stands 0.001 behind the ray.
+  const leaving: Scene = (x) => (x >= 80 && x < 90 ? 0.545 - 0.0092 * (x - 80) : GROUND)
+  const lights = span(0, 127).map((n) => march(leaving, 0, 0, 0, 44.1 + 0.25 * n).light)
+  assert.deepEqual(new Set(lights), new Set([CASTS]))
+})
+
+test('the reads: the ground alone takes the eight steps, a crossing its halvings and three reads a step past it', () => {
   const ground = march(() => GROUND, 50)
   assert.deepEqual([ground.depths, ground.flags], [1 + STEPS, 0], 'the pixel and its eight steps')
-  // From pixel 50 the sixth step lands past the edge at 80: three halvings bring its 5.3 pixels to under one, a read past it.
+  // From pixel 50 the sixth step lands past the edge at 80: three halvings bring its 5.3 pixels to under one; a step past the edge,
+  // the pixel there and its two neighbours toward the point.
   const met = march(block(80), 50)
-  assert.deepEqual([met.depths, met.flags], [1 + 6 + 3 + 1, 1], 'the hit reads its flags')
+  assert.deepEqual([met.depths, met.flags], [1 + 6 + 3 + 3, 1], 'the hit reads its flags')
   // Far behind: the crossing is weighed once, the steps behind it read, none of them weighed again.
   const behind = march((x) => (x >= 80 ? 0.95 : GROUND), 50)
   assert.deepEqual([behind.depths, behind.flags], [1 + STEPS + 3, 0])
-  const most = 1 + STEPS + MOST_CROSSINGS * (MOST_HALVINGS + 1)
+  const most = 1 + STEPS + MOST_CROSSINGS * (MOST_HALVINGS + 3)
   for (const scene of [block(80), block(90), (x: number) => (x % 6 === 0 ? 0.53 : GROUND)])
     for (const px of span(40, 79))
       assert.ok(march(scene, px).depths <= most, `at most ${most} reads`)
