@@ -174,7 +174,8 @@ fn spCosinePdf(index:u32,d:vec3f)->f32{
 }
 /** The probability direction texel \`t\` of probe \`index\` is sorted by: the cosine lobes' (\`spCosinePdf\`), times, where the light
  *  leads (\`lit\`), the share \`share\` of the probe's light it holds over the uniform one, held to the minimum where the lobes did not
- *  leave it under it; above every other where its history holds a mover's light (\`mover\`): its ray traced and refined first, so
+ *  leave it under it; above every other where its history holds a mover's light (\`mover\`, for a still probe: one on a mover marks every
+ *  direction it writes, \`probeFilterWgsl.ts\`, and sorts by its lobes and light alone): its ray traced and refined first, so
  *  the place a mover left takes its still light back the next image. NONE WHERE NO PIXEL ASKS ITS RAY (#1598): the ray \`ray\` the texel
  *  casts this image lies below the horizon of every pixel the probe stands for (\`spPdfWanted\`), where the nine coefficients' lobe still
  *  spilled — on a flat face a fifth of the sphere under it, a ray in five traced into the probe's own surface for no pixel —: sorted
@@ -247,7 +248,7 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  if(live){
   // The probability of the light is kept in a half float, as the reference's single-channel half target holds it.
   let share=unpack2x16float(pack2x16float(vec2f(light/max(sums[0],1e-4),0.0))).x;
-  pdf=spRayPdf(index,t,ray,lit,share,kept.mover);
+  pdf=spRayPdf(index,t,ray,lit,share,kept.mover&&probe.speed==0.0);
  }
  rays[lane]=spRayInfo(t,SP_IMPORTANCE_LEVELS,pdf);
  raysSort(lane);
