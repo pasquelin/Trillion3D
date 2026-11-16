@@ -1,6 +1,9 @@
 /**
- * A literal name is checked by TypeScript (`KnownName`), as
- * `GET_MEMBER_NAME_CHECKED` checks one at compile time.
+ * A FIELD BY NAME: a field named at run time — by a form, a
+ * saved file, an agent — is read and written through the fields family (`fields()`,
+ * `../../../sdk-browser/src/api/fieldsFamily.ts`), loaded once: the core carries no table of names
+ * nor check, and no engine object a member for them. A literal name is checked by TypeScript
+ * (`KnownName`), at compile time.
  */
 
 /**
