@@ -43,6 +43,8 @@ export function standInWorld(
     followed: 0,
     said: [] as string[],
     absent: new Set<string>(),
+    /** The word each slot release was given (`Engine.releasePassSlot`'s `mark`), by family. */
+    marks: [] as string[],
   }
   const release = (name: string) => (off?: readonly unknown[]) => {
     told.released++
@@ -53,7 +55,10 @@ export function standInWorld(
     releaseEffects: release('effects'),
     releaseParticles: release('particles'),
     releaseGuides: release('guides'),
-    releasePassSlot: (family: string) => release(family)() && !told.absent.has(family),
+    releasePassSlot: (family: string, mark = true) => {
+      told.marks.push(`${family} ${mark}`)
+      return release(family)() && !told.absent.has(family)
+    },
     passSlotStarted: () => void told.started++,
     followDeformation: () => (told.followed++, told.held),
   }

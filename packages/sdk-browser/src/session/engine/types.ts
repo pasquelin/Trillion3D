@@ -122,9 +122,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   releaseGuides(): boolean
   /** The module behind the pass slot row of `family` stopped: all the row's code holds of the
    *  session — every view's — given back (`PassSlotCode.release`), retired with the image that may
-   *  name it, and every view drawn again once, held or not — none held where its code never
-   *  arrived —: a still image's predicates read the row's word. Whether it held any. */
-  releasePassSlot(family: PassSlotFamily): boolean
+   *  name it, and every view drawn again once — held or not where the word turned (`mark`, by
+   *  default: none held where its code never arrived), a still image's predicates reading the row's
+   *  word; only where it held some for a session told as it opens while the module is off (`mark`
+   *  false), which read the word as it was prepared. Whether it held any. */
+  releasePassSlot(family: PassSlotFamily, mark?: boolean): boolean
   /** A module behind a pass slot row started: every view drawn again once, so a view at rest shows
    *  the row's image again — the gate's word moves nothing the frame's hold reads. */
   passSlotStarted(): void

@@ -3,16 +3,15 @@
 // back only where an encoder still open may name it, so a page that draws no more, or starts the
 // module again before its next image, keeps none of it alive nor counted; a session closing gives
 // back what every arrived code holds of it, in one step of the close, every row asked whatever
-// another threw; and every stop draws the views again, held or not — the code never arrived,
-// refused or holding nothing —, since a still image's predicates read the row's word. Any row's
-// code: a stand-in served under the occlusion's family (and the decals', a row after it).
+// another threw; and every turn of the word draws the views again, held or not — the code never
+// arrived, refused or holding nothing —, since a still image's predicates read the row's word, while
+// a session told as it opens with the module off (`mark` false) writes no setting where none was
+// held. Any row's code: a stand-in served under the occlusion's family (and the decals', a row after
+// it).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { openEncoder, retire } from '../../gpu/core/frameRetire.ts'
-import {
-  settingsRevision,
-  trackSettings,
-} from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { settingsRevision, trackSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { PassSlotCode } from './passSlot.ts'
 import { passSlotEngine, releaseSlotsHeld } from './run.ts'
@@ -107,5 +106,30 @@ test('a stop draws the views again where the code held nothing, and where it nev
     assert.notEqual(settingsRevision(rt.context), written, 'the views drawn again all the same')
   } finally {
     served.restore()
+  }
+})
+
+test('a session told as it opens with the module off marks its views only where the code held some', async () => {
+  const rt = { gpu: { device: {} }, context: trackSettings({}) } as unknown as WebgpuPagesRuntime
+  const engine = passSlotEngine(rt)
+  const written = settingsRevision(rt.context)
+  assert.equal(engine.releasePassSlot('volumes', false), false, 'its code never arrived')
+  const served = servedOcclusion(async () => ({ passSlot: standIn(() => false) }))
+  served.open()
+  try {
+    await served.demand.load()
+    assert.equal(engine.releasePassSlot('ambientOcclusion', false), false, 'holding nothing')
+    assert.equal(settingsRevision(rt.context), written, 'no setting written at the opening')
+  } finally {
+    served.restore()
+  }
+  const holding = servedOcclusion(async () => ({ passSlot: standIn(() => true) }))
+  holding.open()
+  try {
+    await holding.demand.load()
+    assert.equal(engine.releasePassSlot('ambientOcclusion', false), true)
+    assert.notEqual(settingsRevision(rt.context), written, 'held: the views drawn again')
+  } finally {
+    holding.restore()
   }
 })

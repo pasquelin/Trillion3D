@@ -271,7 +271,8 @@ const worldDeformationOf = (
  *  the word again, the row's code asked where the image wants it —, and, off, made first to give
  *  back all that code holds (`Engine.releasePassSlot`), an image asked whether it held some or not:
  *  a still image's predicates read the row's word. A session told as it `opened` while the module
- *  is off read the gate as it was prepared: an image asked only where it held some. A world being
+ *  is off read the gate as it was prepared: its views marked and an image asked only where it held
+ *  some (`releasePassSlot`'s `mark` false). A world being
  *  disposed releases nothing here: its session's close gives it back. */
 const slotTurned =
   (state: WorldState, runtime: () => WorldParts['runtime'], family: PassSlotFamily) =>
@@ -279,7 +280,7 @@ const slotTurned =
     if (state.disposed) return
     const session = runtime().explorer
     if (on) session?.engine.passSlotStarted()
-    const held = !on && !!session?.engine.releasePassSlot(family)
+    const held = !on && !!session?.engine.releasePassSlot(family, !opened)
     if (on || held || !opened) session?.invalidate()
   }
 
