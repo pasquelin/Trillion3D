@@ -1,0 +1,141 @@
+// The names `check:own-names` refuses (`scripts/check/check-own-names.ts`): the products of another
+// engine's maker, its console variables and the names it gave its systems, and "the reference"
+// written for that engine; and the few places that must name a product, each with why. The
+// universal words of 3D — clipmap, froxel, hierarchical Z, distance field, radiosity, reservoir,
+// final gather, bent normal, sky light, hair strands, light shafts, HLOD, virtual texturing,
+// cascades — are none of them.
+
+/** A forbidden term: its name in a report and in the baseline, and the spellings of its words.
+ *  `plural`: its last word may end in `s`. `proper`: alone and in lower case it is an English word
+ *  or a unit (`lumen`, `chaos`), counted only capitalised or inside an identifier. `notBefore`: the
+ *  words after it that give it another meaning. */
+export type Term = {
+  name: string
+  spellings: readonly (readonly string[])[]
+  plural?: boolean
+  proper?: boolean
+  notBefore?: ReadonlySet<string>
+}
+
+const one = (name: string, extra: Omit<Term, 'name' | 'spellings'> = {}): Term => ({
+  name,
+  spellings: [name.toLowerCase().split(' ')],
+  ...extra,
+})
+const plural = (name: string) => one(name, { plural: true })
+
+/** "the reference" followed by one of these is a picture or a number compared with, no engine. */
+const COMPARED_WORDS = `image images picture pictures frame frames render renders capture captures
+strip strips value values matrix matrices vector point points pixel pixels colour color data result
+results output outputs solution file files run runs measure measurement count sample samples scene
+scenes table list copy path tracer time times curve plane position direction length size
+implementation set level`
+const COMPARED = new Set(COMPARED_WORDS.split(/\s+/))
+
+export const TERMS: readonly Term[] = [
+  // Products and their maker.
+  one('Unreal'),
+  one('UE'),
+  one('Epic Games'),
+  one('Epic', { proper: true }),
+  one('Lumen', { proper: true }),
+  one('Nanite'),
+  { name: 'MegaLights', spellings: [['megalights'], ['mega', 'lights']] },
+  one('Substrate', { proper: true }),
+  one('Niagara'),
+  one('Chaos', { proper: true }),
+  { name: 'Metahuman', spellings: [['metahuman'], ['meta', 'human']], plural: true },
+  // The names its systems were given.
+  plural('virtual shadow map'),
+  plural('VSM'),
+  one('SMRT'),
+  plural('screen probe'),
+  plural('surface cache'),
+  plural('mesh card'),
+  plural('card atlas'),
+  one('short range AO'),
+  one('hit lighting'),
+  plural('translucency lighting volume'),
+  plural('translucency volume'),
+  one('translucency GI'),
+  plural('global distance field'),
+  plural('mesh distance field'),
+  plural('capsule shadow'),
+  plural('light function'),
+  {
+    name: 'volumetric lightmap',
+    spellings: [
+      ['volumetric', 'lightmap'],
+      ['volumetric', 'light', 'map'],
+    ],
+    plural: true,
+  },
+  plural('lighting channel'),
+  one('single layer water'),
+  plural('heterogeneous volume'),
+  plural('local fog volume'),
+  plural('HDRI backdrop'),
+  one('world partition'),
+  plural('pawn'),
+  { name: 'spring arm', spellings: [['spring', 'arm'], ['springarm']], plural: true },
+  one('custom depth'),
+  plural('reflection capture'),
+  plural('sequencer'),
+  plural('cine camera'),
+  { name: 'anim graph', spellings: [['anim', 'graph'], ['animgraph']], plural: true },
+  { name: 'blend space', spellings: [['blend', 'space'], ['blendspace']], plural: true },
+  plural('material function'),
+  plural('radiance cache'),
+  // The engine named without its name.
+  one('the reference', { notBefore: COMPARED }),
+  plural('reference engine'),
+]
+
+/** A console variable of that engine (`r.Lumen.*`, `r.Shadow.Virtual.Cache`): `r.` and
+ *  capitalised segments, or one segment opened by a quote or a backtick — never a field read
+ *  (`r.P`, `r.NoV`). */
+const DOTTED = /(?<![\w$.])r\.[A-Z][A-Za-z0-9]*(?:\.(?:[A-Z][A-Za-z0-9]*|\*))+/
+const QUOTED = /(?<=[`'"])r\.[A-Z][A-Za-z0-9]+/
+export const CONSOLE_VARIABLE = new RegExp(`${DOTTED.source}|${QUOTED.source}`, 'g')
+export const CONSOLE_TERM = 'r.* console variable'
+
+/** A place allowed to name a product: a file, and the lines of it that may (all when none). */
+export type Allowed = { file: string; line?: RegExp }
+
+/** The pattern each guard test below lists the products in. */
+const GUARD = /unreal\|epic/i
+
+export const ALLOWED: readonly Allowed[] = [
+  // Each test below asserts that no product name reaches the text of a generated shader, so its
+  // pattern lists the names it refuses; its other lines are counted.
+  // The object shadow pass's program.
+  { file: 'packages/sdk-browser/src/blend/objectShadow/objectShadow.test.ts', line: GUARD },
+  // The shadow casters' debug colouring program.
+  {
+    file: 'packages/sdk-browser/src/lighting/shadows/vsm/debug/casterColor.test.ts',
+    line: GUARD,
+  },
+  // The resampled bounce gather's programs.
+  {
+    file: 'packages/sdk-browser/src/modules/bounce/reservoirGather/reservoirGather.test.ts',
+    line: GUARD,
+  },
+  // The path tracer's cloud program.
+  { file: 'packages/sdk-browser/src/modules/pathTracing/cloudWgsl.test.ts', line: GUARD },
+  // The path tracer's programs.
+  { file: 'packages/sdk-browser/src/modules/pathTracing/programs.test.ts', line: GUARD },
+  // The path tracer's hit shading program.
+  { file: 'packages/sdk-browser/src/modules/pathTracing/shadeHitWgsl.test.ts', line: GUARD },
+  // The cube captures' programs.
+  { file: 'packages/sdk-browser/src/modules/reflectionCaptures/wgsl.test.ts', line: GUARD },
+  // The per-object shadow projection's local and sun programs.
+  {
+    file: 'packages/sdk-browser/src/modules/shadows/perObject/objectShadowProject.test.ts',
+    line: GUARD,
+  },
+  // The paged shadows' debug view program.
+  {
+    file: 'packages/sdk-browser/src/modules/shadows/vsm/projection/visualize.test.ts',
+    line: GUARD,
+  },
+]
