@@ -22,12 +22,10 @@ export const DEBUG_BOXES_BINDING = { frame: 0, marks: 1, lines: 2, count: 3 } as
 const DEBUG_VISUALIZE_BINDING = { frame: 0, viewer: 1, volume: 2 } as const
 
 const WORKGROUP = `@compute @workgroup_size(${TRANSLUCENCY_WORKGROUP},${TRANSLUCENCY_WORKGROUP},${TRANSLUCENCY_WORKGROUP})`
-/** The groups a dispatch over the cube takes along each axis of a 2D dispatch: `side` along the first, `side` squared along the second (the cube's depth slabs stacked). */
-export const debugGroups = (dim: number) => {
-  const side = ceilDiv(dim, TRANSLUCENCY_WORKGROUP)
-  return [side, side * side] as const
-}
-/** The cell of a thread in a 2D dispatch of `debugGroups`. */
+/** The groups a 2D dispatch over the cube takes along its first axis, `side`; along the second it
+ *  takes `side` squared (the cube's depth slabs stacked). A number, read at each image. */
+export const debugGroupSide = (dim: number) => ceilDiv(dim, TRANSLUCENCY_WORKGROUP)
+/** The cell of a thread in a 2D dispatch of `debugGroupSide`. */
 const CELL_OF = `vec3u(group.x*${TRANSLUCENCY_WORKGROUP}u+lane.x,(group.y%((dim+${TRANSLUCENCY_WORKGROUP - 1}u)/${TRANSLUCENCY_WORKGROUP}u))*${TRANSLUCENCY_WORKGROUP}u+lane.y,(group.y/((dim+${TRANSLUCENCY_WORKGROUP - 1}u)/${TRANSLUCENCY_WORKGROUP}u))*${TRANSLUCENCY_WORKGROUP}u+lane.z)`
 /** The corner of the cube of side 2 whose bits (x, y, z) are those of `corner`, the cube's own coordinates. */
 const TV_DEBUG_CORNER_WGSL = wgslBlock(
