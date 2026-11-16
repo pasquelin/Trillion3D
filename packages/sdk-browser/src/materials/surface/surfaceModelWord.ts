@@ -51,7 +51,7 @@ export const MODEL_WORD = {
   lane: { shift: 0, bits: 5 },
   dither: { shift: 5, bits: 1 },
   translucentShadow: { shift: 6, bits: 3 },
-  translucencyLighting: { shift: 9, bits: 2 },
+  litFrom: { shift: 9, bits: 2 },
   normalCurvature: { shift: 11, bits: 1 },
   subsurfaceOpacity: { shift: 12, bits: 8 },
   subsurfaceProfile: { shift: 20, bits: 8 },
@@ -108,7 +108,7 @@ export const TRANSLUCENT_SHADOW_MARK = { local: 1, localTrace: 2, directionalTra
  *  bits of the blend item's flags word that no item flag — a row's flags above the sixteenth never reach it,
  *  `ITEM_FLAG_BITS` —, no model lane, shadow mark or frame flag holds), where its fragments read them
  *  (`litFromCodeOf`, `../../lighting/translucency/readWgsl.ts`). */
-export const LIT_FROM_MODEL_SHIFT = MODEL_WORD.translucencyLighting.shift
+export const LIT_FROM_MODEL_SHIFT = MODEL_WORD.litFrom.shift
 export const LIT_FROM_FLAG_LOW = 16
 export const LIT_FROM_FLAG_HIGH = 29
 

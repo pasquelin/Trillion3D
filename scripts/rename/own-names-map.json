@@ -71,10 +71,6 @@
       "pawn-body-patch.bin",
       "BUILT_IN_FILTER.pawn",
       {
-        "key": "translucencyLighting",
-        "in": ["packages/sdk-browser/src/materials/surface/surfaceModelWord.ts"]
-      },
-      {
         "key": "meshCards",
         "in": [
           "packages/sdk-browser/src/lighting/surfaceCache/cardsLoad.ts",

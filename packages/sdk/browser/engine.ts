@@ -6,11 +6,18 @@ export type {
   BankTrack,
   DecodedBanks,
 } from '../../sdk-core/src/scene/core/animationBanks.ts'
+export type { ArmCameraSettings } from '../../sdk-core/src/collision/armCameraSettings.ts'
 export type {
   AtlasLanes,
   LaneCounts,
   TextureCompression,
 } from '../../sdk-browser/src/materials/texture/blockFormats.ts'
+export type {
+  Avatar,
+  AvatarInput,
+  AvatarTarget,
+} from '../../sdk-browser/src/modules/avatar/avatar.ts'
+export type { AvatarCameraControls } from '../../sdk-browser/src/modules/avatar/avatarControls.ts'
 export {
   BROWSER_RAM_BUDGET_MB,
   listNodesInBrowser,
@@ -30,6 +37,10 @@ export type { CharacterArmSettings } from '../../sdk-browser/src/camera/controls
 export type { CharacterCameraControls } from '../../sdk-browser/src/modules/avatar/characterControls.ts'
 export type { CharacterControlInput } from '../../sdk-browser/src/camera/controls/characterGiven.ts'
 export { controls } from '../../sdk-browser/src/modules/guides/transform/index.ts'
+export type {
+  ExactMode,
+  ReferenceOptions,
+} from '../../sdk-browser/src/frame/reference/referenceMode.ts'
 export type { FirstPersonCameraControls } from '../../sdk-browser/src/camera/controls/firstPersonControls.ts'
 export type { FlyCameraControls } from '../../sdk-browser/src/camera/controls/flyControls.ts'
 export { framingFromBounds } from '../../sdk-browser/src/camera/framing.ts'
@@ -93,22 +104,15 @@ export type { PanZoomCameraControls } from '../../sdk-browser/src/camera/control
 export type { ParticleHandle } from '../../sdk-browser/src/modules/particles/emitterSet.ts'
 export type { PartitionGrid } from '../../sdk-core/src/scene/core/tablePartition.ts'
 export type { PathRun } from '../../sdk-browser/src/camera/path.ts'
-export type { Avatar, AvatarInput, AvatarTarget } from '../../sdk-browser/src/modules/avatar/avatar.ts'
-export type { AvatarCameraControls } from '../../sdk-browser/src/modules/avatar/avatarControls.ts'
 export { texture } from '../../sdk-browser/src/materials/live/index.ts'
 export type { PixelImage } from '../../sdk-browser/src/materials/live/index.ts'
 export type { PlacementGrowth } from '../../sdk-browser/src/placement/engineSceneUpdates.ts'
 export type { PlacementLink } from '../../sdk-browser/src/placement/compose/gpuCompose.ts'
 export type { PlacementRows } from '../../sdk-browser/src/placement/rows/rows.ts'
-export type {
-  ExactMode,
-  ReferenceOptions,
-} from '../../sdk-browser/src/frame/reference/referenceMode.ts'
 export type { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export type { RenderScale } from '../../sdk-browser/src/frame/scale/renderScaleOption.ts'
 export type { SoundClassMix } from '../../sdk-browser/src/modules/audio/mix.ts'
 export type { SoundTraceHit, TracePoint } from '../../sdk-browser/src/modules/audio/trace.ts'
-export type { ArmCameraSettings } from '../../sdk-core/src/collision/armCameraSettings.ts'
 export type {
   SurfaceBuffer,
   SurfaceCapture,

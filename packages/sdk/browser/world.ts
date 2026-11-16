@@ -3,8 +3,8 @@ export { Action, advanceMixers, Mixer } from '../../sdk-core/src/world/animation
 export type { MontageOptions, RootMotion } from '../../sdk-core/src/world/animation/mixer.ts'
 export type {
   AnimationGraph,
-  GraphBlendSample,
   GraphBlendGrid,
+  GraphBlendSample,
   GraphBody,
   GraphCondition,
   GraphDefinition,
@@ -50,20 +50,20 @@ export {
   blending,
   colorSpace,
   composesWithBackground,
-  DEFAULT_TRANSLUCENCY_LIGHTING,
+  DEFAULT_LIT_FROM,
   filter,
-  importedTranslucencyLighting,
+  importedLitFrom,
+  litFrom,
   side,
   toneMapping,
-  translucencyLighting,
   translucencyPass,
   wrap,
 } from '../../sdk-core/src/world/constants/index.ts'
 export type {
   Blending,
+  LitFrom,
   Side,
   ToneMapping,
-  TranslucencyLighting,
   TranslucencyPass,
 } from '../../sdk-core/src/world/constants/index.ts'
 export { Bloom } from '../../sdk-core/src/world/effect/bloom.ts'
@@ -86,7 +86,6 @@ export type {
   CameraProjection,
 } from '../../sdk-core/src/world/camera/camera.ts'
 export type { CameraPostProcessSettings } from '../../sdk-core/src/world/camera/postProcess.ts'
-export type { FilmCameraOptions } from '../../sdk-core/src/world/camera/film/filmCamera.ts'
 export type { CineLensField, FocusMethod } from '../../sdk-core/src/world/camera/film/lensFields.ts'
 export type {
   Clip,
@@ -110,6 +109,17 @@ export type {
   SoundReverb,
   SoundShape,
 } from '../../sdk-core/src/modules/audio/soundSettings.ts'
+export {
+  CubeCapture,
+  FogSphere,
+  PlacedObject,
+  PlanarReflection,
+} from '../../sdk-core/src/world/object/placedObjects.ts'
+export type {
+  CubeCaptureSettings,
+  FogSphereSettings,
+  PlanarReflectionSettings,
+} from '../../sdk-core/src/world/object/placedObjects.ts'
 export { Curve, Path, Shape, SplineCurve } from '../../sdk-core/src/world/math/curves.ts'
 export type {
   CurveKey,
@@ -129,6 +139,7 @@ export { Euler } from '../../sdk-core/src/world/math/euler.ts'
 export type { EulerLike, XYZSink, XYZWLike, XYZWSink } from '../../sdk-core/src/world/math/likes.ts'
 export type { ExtrudeOptions } from '../../sdk-core/src/world/geometry/shape.ts'
 export type { FieldOwnerOf, FieldTarget } from '../../sdk-core/src/world/fields/fieldTypes.ts'
+export type { FilmCameraOptions } from '../../sdk-core/src/world/camera/film/filmCamera.ts'
 export { Frustum, Plane, Ray, Sphere, Triangle } from '../../sdk-core/src/world/math/volumes.ts'
 export { MaterialPart } from '../../sdk-core/src/world/material/graph/functions.ts'
 export type {
@@ -153,17 +164,6 @@ export type { InstancePlacements } from '../../sdk-core/src/world/object/instanc
 export { light, Light } from '../../sdk-core/src/world/light/light.ts'
 export type { LightParameters } from '../../sdk-core/src/world/light/lightParameters.ts'
 export type { LightProfile } from '../../sdk-core/src/world/light/lightProfile.ts'
-export {
-  FogSphere,
-  PlacedObject,
-  PlanarReflection,
-  CubeCapture,
-} from '../../sdk-core/src/world/object/placedObjects.ts'
-export type {
-  FogSphereSettings,
-  PlanarReflectionSettings,
-  CubeCaptureSettings,
-} from '../../sdk-core/src/world/object/placedObjects.ts'
 export { Material } from '../../sdk-core/src/world/material/material.ts'
 export { MaterialGraph } from '../../sdk-core/src/world/material/graph/api.ts'
 export type { MaterialInstance } from '../../sdk-core/src/world/material/materialInstance.ts'

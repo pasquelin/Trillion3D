@@ -93,7 +93,7 @@ export const MATERIAL_NODE_DESCRIPTIONS: Readonly<Record<NodeKind, string>> = {
     '`input` spread away from `pivot` (0.5) by `amount` (1): `(input - pivot) × amount + pivot`.',
   call: 'Calls `fn` with `inputs` wired to its inputs by name; returns the wire of each of its outputs, by name. An input not wired takes what the function says (`FunctionInputOptions`).',
   functionInput:
-    "An input of the function named `name`: what a call wires to it, cast to its type, or its preview (`FunctionInputOptions`).",
+    'An input of the function named `name`: what a call wires to it, cast to its type, or its preview (`FunctionInputOptions`).',
   collectionParameter:
     'The parameter `name` of the parameter collection `collection` (`collections.ts`): a scalar or a vector as the collection holds it, the value it holds now its default.',
 }
