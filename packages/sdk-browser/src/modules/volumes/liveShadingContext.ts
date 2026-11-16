@@ -135,6 +135,7 @@ function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
     steps: new Map(),
     maps: [],
     animated: 0,
+    released: 0,
   }
   states.set(viewKey(gpu), held)
   scene.holders.add(viewKey(gpu))
@@ -161,10 +162,13 @@ function forgetShadows(rt: WebgpuPagesRuntime, held: State) {
 }
 
 /** The held keys of the shadows' lists, of their beer maps, of the preshading's baked textures and
- *  boxes, and of the existence masks: what `releaseSwitchedOff` lets go of by its option. */
+ *  boxes, and of the existence masks: what `releaseSwitchedOff` lets go of by its option. The beer
+ *  maps' patterns are made once, where each test made its two. */
+const BEER_STEP = /^beer \d/
+const BEER_MAP = /^beer map (\d|pack)/
 const listKey = (key: string) => key.startsWith('avsm ')
 const beerMapKey = (key: string) =>
-  /^beer \d/.test(key) || /^beer map (\d|pack)/.test(key) || key === 'beer maps packed'
+  BEER_STEP.test(key) || BEER_MAP.test(key) || key === 'beer maps packed'
 const preshadingKey = (key: string) =>
   key.startsWith('bake:') || key.startsWith('min:') || key.includes(' sparse ')
 const maskKey = (key: string) => key.startsWith('mask:') || key.startsWith('dilated:')
@@ -187,9 +191,20 @@ const switchedOff = (key: string) =>
   (off.preshading && preshadingKey(key)) ||
   (off.masks && maskKey(key))
 
+/** The options `off` finds off, a bit each (`State.released`). */
+const offMask = () =>
+  (off.grids ? 1 : 0) |
+  (off.shadows ? 2 : 0) |
+  (off.lists ? 4 : 0) |
+  (off.camera ? 8 : 0) |
+  (off.preshading ? 16 : 0) |
+  (off.masks ? 32 : 0)
+
 /**
  * Lets go of what an option that is now off left held: the baked textures and the boxes' hierarchy of the preshading, the voxel grids and the lists of the
- * shadows, the existence masks; nothing walked where every option is on. (The occlusion's texture is let go of by its own pass.)
+ * shadows, the existence masks. The held resources are walked only at the image an option turned off (`State.released`, the options last let go of): while
+ * it stays off nothing makes what it named, so the images after walk nothing — where every image with an option off, as the defaults leave the shadows,
+ * the translucency and the preshading, walked all of them. (The occlusion's texture is let go of by its own pass.)
  */
 function releaseSwitchedOff(held: State, settings: Settings, rt: WebgpuPagesRuntime) {
   off.grids = !usesVoxelGrids(settings) && gridDebugModeOf(rt.run.diagnostic, settings) === 0
@@ -200,8 +215,9 @@ function releaseSwitchedOff(held: State, settings: Settings, rt: WebgpuPagesRunt
   off.preshading = !settings('heterogeneousVolumesPreshading')
   off.masks = !settings('heterogeneousVolumesUseExistenceMask')
   if (off.grids) held.voxelGrids = undefined
-  if (off.grids || off.lists || off.camera || off.preshading || off.masks)
-    dropHeld(held, switchedOff)
+  const mask = offMask()
+  if (mask & ~held.released) dropHeld(held, switchedOff)
+  held.released = mask
 }
 
 /** The two images of the volumes at the downsampled size, made again where it moved. */
