@@ -7,7 +7,8 @@
 // outside a frame, and the start traces again. A turn of the word is told to the world (`turned`,
 // which a world binds to its open session's release and image, `slotTurned`), and a session opened
 // while the module is off is told so, as a stop is, and traces none. Turned on after the session's
-// first image, no frame waits for any compile, the kernels swapped in once they landed.
+// first image, no frame waits for any compile, the kernels swapped in once they landed. A device
+// that cannot make the trace's kernels refuses the scene at its preparation, as it always did.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { REFLECTIONS_MODULE } from '../../../../sdk-core/src/modules/reflections/descriptor.ts'
@@ -21,6 +22,9 @@ type Session = ReturnType<typeof litSession>
 
 /** The grids of the opaque surface's trace, by their label (`traceState.ts`). */
 const GRID = 'Trillion3D reflection grid'
+
+/** The program of the trace's kernels, by its label (`reflectionStages.ts`). */
+const TRACE = 'Trillion3D reflection trace (subgroups'
 
 /** The lit quad's session opened with `settings` under a world's gate on its reflections, its
  *  modules over the trace's life (`createSlotLife`) told as a world tells its open session —
@@ -146,6 +150,22 @@ test("the module on, the setting off: nothing traced, as `reflectionQuality: 'of
   await session.backend.prepare()
   await draw(session.backend, 3)
   assert.equal(held(session).traces, false)
+})
+
+test("a device that cannot make the trace's kernels refuses the scene at its preparation, as it always did", async (t) => {
+  const world = tracedWorld(t)
+  const session = world.open()
+  const { device } = session.gpu
+  const make = device.createShaderModule.bind(device)
+  // The device's compiler refuses the trace's program alone.
+  device.createShaderModule = (descriptor) => {
+    const made = make(descriptor)
+    if (!descriptor.label?.includes(TRACE)) return made
+    const refused = [{ type: 'error', message: 'refused' }] as unknown as GPUCompilationMessage[]
+    return Object.assign(made, { getCompilationInfo: async () => ({ messages: refused }) })
+  }
+  world.served.open()
+  await assert.rejects(session.backend.prepare(), /WEBGPU_REFLECTIONS_UNAVAILABLE/)
 })
 
 test('opened with the module off, turned on after its first image: no frame held, the kernels swapped in once landed', async (t) => {

@@ -71,6 +71,18 @@ export const createReflectionPipelines = (
 ) => (statistics ? counting : silent)(device, light)
 export type ReflectionPipelines = NonNullable<Awaited<ReturnType<typeof createReflectionPipelines>>>
 
+/** The trace's kernels of the session `rt` made on `device` by its preparation, beside the depth
+ *  pyramid they march (`prepareReflectionKernels`, which awaits them): its first image finds them
+ *  made; a device that cannot make them rejects them (`WEBGPU_REFLECTIONS_UNAVAILABLE`), and the
+ *  preparation, refused, refuses the scene. */
+export async function makeReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  rt.vis.reflectionPipelines = await createReflectionPipelines(
+    device,
+    rt.setup.reflectionStatistics,
+    surfaceCacheLightOf(rt, device),
+  )
+}
+
 /** The name the kernels' compile is tracked under on the compile ledger. */
 const KERNELS_LABEL = 'Trillion3D reflection trace kernels'
 
@@ -81,12 +93,15 @@ const kernelsAsked = new WeakSet<object>()
 /**
  * The trace's kernels of the session `rt` asked of `device` where it holds none
  * (`vis.reflectionPipelines`) and the module runs (`reflectionsRun`): the traced reflections' row's ask (`PassSlotCode.ask`), at each frame's
- * entry once their code arrived and at the preparation's end. Asked before the session's first image,
+ * entry once their code arrived and at the preparation's end — where the preparation did not make
+ * them (`makeReflectionKernels`): the module turned on, or its code arrived, after the depth
+ * pyramid was made. Asked before the session's first image,
  * the frames wait for them (`track`, held) — the preparation's end waits, so its first image traces
  * as when the preparation made them —; after it, the image draws on without the trace, the compile a
  * program swapped in (`trackSwapped`), and its landing draws the view again
  * (`CAUSE.programLanded`). A refusal (`WEBGPU_REFLECTIONS_UNAVAILABLE`, a device that cannot run the
- * trace) leaves the view staged and traced by none, and the next ask asks them again.
+ * trace) after the preparation leaves the view staged and traced by none, and the next ask asks them
+ * again.
  */
 export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
