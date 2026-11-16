@@ -13,8 +13,7 @@ const NAMED = /^(scalar|vector|texture|sparseVolumeTexture)(Parameter|Sample)$/
  * What `read` gives of the first node of `graph` named `name` (of any name, `name` undefined) among
  * the kinds a name replaces the value of (`NAMED`) that gives anything, the nodes of the functions
  * its calls run taken where the call stands (as the program writes them, `flatten.ts`); none where
- * none does. A name given twice is the first's, as the reference keeps the first of a duplicated
- * parameter.
+ * none does.
  */
 function firstNamed<T>(
   graph: CallGraph,
@@ -75,8 +74,8 @@ export function assertParameterValue(graph: CallGraph, name: string, value: Para
 }
 
 /**
- * The value the parameter `name` takes where `graph` is drawn (Unreal's `GetScalarParameterValue`,
- * `GetVectorParameterValue`, `GetTextureParameterValue`): the one written to it (`set`) — an
+ * The value the parameter `name` takes where `graph` is drawn:
+ * the one written to it (`set`) — an
  * instance's own, else the nearest of its parents' —, else the default of its first node of that
  * name (`firstNamed`); none for a name no parameter holds.
  */

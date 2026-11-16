@@ -140,7 +140,7 @@ export class Camera extends Object3D {
   declare top: number
   /** Bottom edge of the orthographic box. @defaultValue -1 */
   declare bottom: number
-  /** How much wider than its field and its box the camera draws, from 0 to 1 (the reference's camera overscan): each half side of the
+  /** How much wider than its field and its box the camera draws, from 0 to 1: each half side of the
    *  picture grows by that share, a perspective's field as an orthographic box, so the view shows more around the same centre at the
    *  same size; its rays and its projection follow. A write of another redraws. @defaultValue 0 */
   declare overscan: number
@@ -186,10 +186,7 @@ export class Camera extends Object3D {
     listen(this.viewTarget, () => this._link?.pose(this))
   }
   /** `'perspective'` makes far things small; `'orthographic'` keeps every size, its box the camera's
-   *  `left`, `right`, `top` and `bottom` (the reference's camera Projection Mode). A write switches
-   *  it on the camera as it stands: its `type`, its projection matrix and its rays, and from the
-   *  next image the views drawn through it — their culling, shadows, guides and picking —, each
-   *  view's temporal history broken once, as the reference cuts a view whose projection switched.
+   *  `left`, `right`, `top` and `bottom`.
    *  Any other value is refused by name; a write of the one it holds costs nothing.
    *  @defaultValue "perspective" */
   get projection(): CameraProjection {
@@ -211,8 +208,8 @@ export class Camera extends Object3D {
     this.updateProjectionMatrix()
   }
   /** Whether the picture keeps the camera's own shape, its `aspect`: drawn at that shape inside the
-   *  canvas, or the view's rectangle, centred, the rest black bars (the reference's Constrain Aspect
-   *  Ratio); a ray through a canvas point (`canvasRay`, `world.raycast`) and the transform control
+   *  canvas, or the view's rectangle, centred, the rest black bars;
+   *  a ray through a canvas point (`canvasRay`, `world.raycast`) and the transform control
    *  read the picture there. Off, the picture takes the shape it is drawn over. A write of the other
    *  value redraws. @defaultValue false */
   get constrainAspectRatio() {
@@ -223,8 +220,8 @@ export class Camera extends Object3D {
     this._constrainAspectRatio = value
     this._link?.pose(this)
   }
-  /** The post-process settings this camera's view takes over the world's (the reference's camera
-   *  Post Process Settings): fields of the world's settings, each set where named, blended by
+  /** The post-process settings this camera's view takes over the world's:
+   *  fields of the world's settings, each set where named, blended by
    *  `postProcessBlendWeight` (`CameraPostProcessSettings`); `null`, the default, sets none. Read, a
    *  frozen copy of what was written, the fields left out or `null` dropped. A write of other
    *  settings is checked whole — one refused throws naming its field, the camera keeping what it
@@ -238,8 +235,8 @@ export class Camera extends Object3D {
     this._post = resolveCameraPost(settings)
     this._link?.pose(this)
   }
-  /** How much of its post-process settings the view takes (the reference's Post Process Blend
-   *  Weight): a number is taken that share of the way from the world's to the camera's, the rest
+  /** How much of its post-process settings the view takes:
+   *  a number is taken that share of the way from the world's to the camera's, the rest
    *  wholly once above 0; 0 or less takes none, 1 or more the camera's whole. A write of another
    *  weight redraws; of the one it holds, nothing. @defaultValue 1 */
   get postProcessBlendWeight() {

@@ -6,7 +6,6 @@ import { validateSceneLight } from '../../scene/light/validate.ts'
 import { mobilityOf } from '../../scene/light/fields.ts'
 import type { SceneLight } from '../../scene/light/contracts.ts'
 
-// The mobility of a light: stationary by default, as every light actor of the reference.
 const lamp = (mobility?: Light['mobility']) =>
   lampRecord(new Light('point', { intensity: 3, position: [1, 2, 3], mobility }), 'p', () => 40)!
 

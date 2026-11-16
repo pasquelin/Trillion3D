@@ -115,7 +115,7 @@ test('a directional lamp is the air’s sun or its second light: the index reach
 
 test('a directional lamp’s shadow distance reaches its record unless it is the default, and its clone', () => {
   const sun = new Light('directional')
-  assert.equal(sun.shadowDistance, 400, 'the reference’s 400 metres')
+  assert.equal(sun.shadowDistance, 400, '400 metres')
   assert.equal(
     'shadowDistance' in lampRecord(sun, 's', () => 9)!,
     false,

@@ -1,7 +1,4 @@
-// An animation of a checked field — a clip's track, a sequence's — checks its keys once, when it is
-// bound, as a write of the field checks them, with its very TypeError; each frame then writes the
-// field's unchecked store (`storeOf`), as Unreal's animation graph and sequence player set a property without
-// its editor's metadata: a hundred frames run no check. Counted by the reads of the field's rule.
+// Counted by the reads of the field's rule.
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
 import { animation } from '../animation/engine.ts'

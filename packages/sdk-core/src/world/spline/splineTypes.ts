@@ -6,16 +6,12 @@ export interface SplinePoint {
   /** Where the curve passes, `[x, y, z]`; with a `ground`, `y` is the height above it. */
   readonly position: readonly [number, number, number]
   /**
-   * The curve's direction and speed at this point, `[x, y, z]`: the Hermite tangent of the
-   * segments on either side, as Unreal's spline mesh `StartTangent` and `EndTangent` are, per
-   * segment rather than per metre. Left out, Catmull-Rom's: half the step from the point before to
+   * Left out, Catmull-Rom's: half the step from the point before to
    * the point after, the step to its one neighbour at either end.
    */
   readonly tangent?: readonly [number, number, number]
   /**
-   * The metres the mesh spans across at this point, above 0: the source's extent along its side
-   * axis is scaled to it — its length with it, and its height unless `scaleHeight` is `false` —,
-   * as Unreal's landscape spline scales a mesh to its width. Left out, the source's own width.
+   * Left out, the source's own width.
    * Between two points the width eases from one to the other.
    */
   readonly width?: number

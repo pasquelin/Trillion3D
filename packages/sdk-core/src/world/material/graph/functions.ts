@@ -2,7 +2,7 @@ import type { GraphNode, Pin } from './graph.ts'
 import { CallGraph, assertSavable } from './calls.ts'
 import { graphError } from './valueType.ts'
 
-/** The type a function input is cast to (Unreal's): one to four numbers, or a
+/** The type a function input is cast to: one to four numbers, or a
  *  texture object. */
 export type FunctionInputType = 'f1' | 'f2' | 'f3' | 'f4' | 'texture'
 
@@ -19,7 +19,7 @@ export const FUNCTION_INPUT_TYPES: readonly FunctionInputType[] = [
 export interface FunctionInputOptions {
   /** The type the value is cast to: a wider vector is cut, a scalar repeated; `'f3'` by default. */
   readonly type?: FunctionInputType
-  /** The value it reads where nothing is wired to `preview` (Unreal's `PreviewValue`): one to four
+  /** The value it reads where nothing is wired to `preview`: one to four
    *  numbers, zeros by default. A texture input has none: it needs a wire. */
   readonly value?: readonly number[]
   /** The wire it reads where the function is previewed, or called with nothing wired to it. */
@@ -50,7 +50,7 @@ export interface FunctionOutput {
 }
 
 /**
- * A MATERIAL PART (Unreal's Material Part): a named sub-graph whose inputs
+ * A MATERIAL PART: a named sub-graph whose inputs
  * (`functionInput`) and outputs (`output`) are named, called from any graph
  * (`graph.call(fn, inputs)`), one function shared by every graph that calls it — a write to it is a
  * write of their programs. Its nodes are those of a graph, its calls of other functions among
@@ -72,7 +72,7 @@ export class MaterialPart extends CallGraph {
     this.name = name
   }
 
-  /** An input of the function named `name` (Unreal's Function Input): what a call wires to it,
+  /** An input of the function named `name`: what a call wires to it,
    *  cast to its type, or its preview (`FunctionInputOptions`). */
   functionInput(name: string, options: FunctionInputOptions = {}) {
     const node = this.nodes.length

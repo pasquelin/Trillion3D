@@ -212,8 +212,7 @@ export function assertClosureNode(node: ClosureNodeInput, made: number) {
 }
 
 /**
- * Refuses a tree whose root does not exist or that reaches a node twice. A closure operator or slab is registered once, as a node of the
- * tree: the reference refuses a node used from two places (one registration of an expression).
+ * Refuses a tree whose root does not exist or that reaches a node twice.
  */
 export function assertClosureTree(nodes: readonly ClosureNode[], root: number) {
   if (!nodes[root]) throw graphError('the closure root does not exist', { root })

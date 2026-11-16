@@ -1,7 +1,4 @@
-// A camera's post-process settings: Unreal's and
-// `PostProcessBlendWeight`, the fields of the engine has, each a setting of
-// the world's (`../../runtime/settingFamilies.ts`) a camera's view sets over the world's
-//. The renderer blends them for the view it draws
+//The renderer blends them for the view it draws
 // (`packages/sdk-browser/src/frame/render/cameraPost.ts`).
 import { SETTING_FAMILIES } from '../../runtime/settingFamilies.ts'
 import { GRADE_FIELDS, type GradeField } from '../../contracts/colorGradingOptions.ts'
@@ -20,12 +17,7 @@ import type { UnionToIntersection } from '../../runtime/joined.ts'
 import { DEFAULT_VIGNETTE } from '../../scene/core/environment.ts'
 
 /**
- * The fields of the world's settings a camera's post-process may set, by family: those of Unreal's
- * the engine has — the automatic and local exposure and the manual camera,
- * the film grain, colour fringe, vignette's shape and scene tint, the film curve, white balance and
- * colour grade, the screen-space ambient occlusion and its ray-traced one, the screen-space
- * reflections' intensity, quality and roughness —, never a setting Unreal keeps in a console
- * variable. The colour grade's eighty numbers (`GRADE_FIELDS`) join the colour family's.
+ * The colour grade's eighty numbers (`GRADE_FIELDS`) join the colour family's.
  */
 const FAMILY_FIELDS = {
   exposure: [
@@ -123,8 +115,6 @@ const FAMILY_FIELDS = {
 /** The families of the world's settings a camera's post-process sets fields of. */
 type PostFamily = keyof typeof FAMILY_FIELDS
 
-/** The display's two numbers a camera's post-process sets over the world's own (`world.vignette`,
- *  `world.sharpness`): Unreal's `VignetteIntensity` and `Sharpen`. */
 const DISPLAY_RULES = {
   /** The vignette darkening the corners of the image, at least 0. */
   vignette: nonNegativeSetting('vignette', DEFAULT_VIGNETTE),
@@ -182,15 +172,11 @@ export const cameraPostFamilies = () =>
     ),
   ]) as Readonly<Record<string, PostFamily | 'display'>>
 
-/** The two numbers Unreal sets whole rather than blends (`SET_PP`): the ray-traced occlusion's. */
 const WHOLE_NUMBERS: ReadonlySet<string> = new Set([
   'rayTracedAmbientOcclusionRadius',
   'rayTracedAmbientOcclusionIntensity',
 ])
 
-/** Whether a camera's view takes `field` whole once its weight is above 0, as Unreal's `SET_PP`
- *  does — a switch, a choice, a whole number and the two numbers it sets so —, rather than blended
- *  its weight of the way (`LERP_PP`): every other number. */
 export const cameraPostBlendsWhole = (field: string, rule: SettingRule) =>
   rule.kind !== 'float' || WHOLE_NUMBERS.has(field)
 

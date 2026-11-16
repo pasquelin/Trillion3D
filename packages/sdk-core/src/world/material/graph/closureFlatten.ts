@@ -31,9 +31,8 @@ export interface FlatClosure {
   readonly root: number
   readonly terms: readonly WeightTerm[]
   readonly members: readonly ClosureMember[]
-  /** The vertical layerings this one is the base of, the outermost first. Its coverage stays its own here: the reference keeps a base's coverage and
-   * attenuates only its evaluation, the luminance weight by the top's coverage and throughput along the view and the
-   *  top-layer data weight (`:415`), never the coverage that is stored. The closure writer reads these layerings for the weight it stores beside the coverage. */
+  /** The vertical layerings this one is the base of, the outermost first.
+   *  The closure writer reads these layerings for the weight it stores beside the coverage. */
   readonly layers: readonly VerticalLayer[]
 }
 
@@ -44,9 +43,7 @@ interface VerticalLayer {
 }
 
 /**
- * Whether the closure's coverage can differ from one: a term from the root that is not a weight of one. A closure alone that does is still kept
- * with its coverage, which weighs its light and its emission as the reference's coverage weighs a single BSDF's (its luminance weight,
- * SubstrateExport.ush:1122).
+ * Whether the closure's coverage can differ from one: a term from the root that is not a weight of one.
  */
 export const carriesWeight = (closure: FlatClosure) =>
   closure.terms.some((term) => !(term.kind === 'weight' && term.value === 1))
@@ -58,9 +55,7 @@ export interface FlatClosures {
 }
 
 /**
- * The closures of the tree `nodes` rooted at `root`, at most `limit`. A tree with more is simplified as the reference does: the
- * operators (vertical, horizontal, add) are ordered by how many vertical bases they sit under, then by rank, and the deepest and latest
- * is blended into one closure, again and again until the closures fit; an operator the node asked to blend (`blend`) is so from the start.
+ * The closures of the tree `nodes` rooted at `root`, at most `limit`.
  * Closures are numbered in the order the tree is walked, the top before the base, the background before the foreground. The tree is the one
  * `assertClosureTree` accepted when the root was set.
  */

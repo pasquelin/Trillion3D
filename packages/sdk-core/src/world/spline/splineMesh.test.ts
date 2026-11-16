@@ -64,7 +64,6 @@ test("a point's width scales the source across, its length with it, and its heig
   )
   const flat = new SplineMesh(roadTile(), { points, scaleHeight: false }).segments[0]
   near(span(flat, 1), [-0.1, 0.1], 1e-4, 'height kept')
-  // From 8 m to 16 m by Unreal's half cosine: a quarter of the way, 14.6 % of the widening.
   const tapered = new SplineMesh(roadTile(), {
     points: [
       { position: [0, 0, 0], width: 8 },
@@ -197,7 +196,6 @@ test('the forward and up axes say how the source lies along the curve', () => {
     (_, i, p) => [p[i - (i % 3) + 2] + 1, p[i - (i % 3) + 1], -p[i - (i % 3)]][i % 3],
   )
   near(listOf(laid), expected, 1e-4)
-  // A source off the middle across is centred on the curve, as Unreal's Center Horizontally.
   along.geometry.translate(3, 0, 0)
   near(listOf(new SplineMesh(along, options).segments[0]), expected, 1e-4, 'centred')
   assert.throws(() => new SplineMesh(along, { forwardAxis: 'y', upAxis: 'y' }), RangeError)

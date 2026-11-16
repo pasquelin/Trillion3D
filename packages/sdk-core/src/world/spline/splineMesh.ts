@@ -32,9 +32,7 @@ function groundOf(ground: SplineGround | null) {
 }
 
 /**
- * A mesh laid along a curve: copies of a source mesh bent along each segment between two control
- * points, widened, banked and stretched as the points say — Unreal's landscape spline meshes, and
- * its spline mesh component with `tile` off. Each segment is a mesh of its own under this node,
+ * Each segment is a mesh of its own under this node,
  * wearing the source's material and fields, drawn, shadowed and met by rays as any mesh of the
  * world, and, with `collision`, a static body of its triangles.
  *
@@ -98,7 +96,6 @@ export class SplineMesh extends Group {
     this._points = keptPoints(points)
     this.lay(false)
   }
-  /** The source's axis laid along the curve, Unreal's `ForwardAxis`. @defaultValue "x" */
   get forwardAxis(): SplineAxis {
     return this._forwardAxis
   }
@@ -113,9 +110,6 @@ export class SplineMesh extends Group {
   set upAxis(axis: SplineAxis) {
     this.relay(this._source, this._forwardAxis, axis, false)
   }
-  /** Copies of the source laid end to end along each segment, as many as its length holds — 20 at
-   *  most, Unreal's landscape spline's —, each stretched a little to fit; `false`, one copy
-   *  stretched over each segment, as Unreal's spline mesh component lays it. @defaultValue true */
   get tile() {
     return this._tile
   }
@@ -123,8 +117,6 @@ export class SplineMesh extends Group {
     this._tile = tile
     this.lay(true)
   }
-  /** Whether a point's width scales the source's height with its width and length; `false` keeps
-   *  its height, Unreal's `No Z Scaling`. @defaultValue true */
   get scaleHeight() {
     return this._scaleHeight
   }

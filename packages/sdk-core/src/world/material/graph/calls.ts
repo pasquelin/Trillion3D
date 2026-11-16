@@ -18,7 +18,7 @@ function collectionReads(graph: CallGraph, into: [string, string][] = []) {
 }
 
 /**
- * THE GRAPHS THAT CALL MATERIAL PARTS (Unreal's Material Part Call): a graph holds the
+ * THE GRAPHS THAT CALL MATERIAL PARTS: a graph holds the
  * functions its call nodes run by name (`functions`), the named sub-graphs of `functions.ts`, and
  * hears each: a write to a function is a change of the program of every graph that calls it. A call
  * node's inputs are the function's inputs, wired by name; its outputs are the function's, in order.
