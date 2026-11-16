@@ -1,23 +1,22 @@
 // The WGSL text of `ENGINE_SHADERS` that depends on the format an atlas of light is stored in (`lightAtlasFormat.ts`): the passes that write or read the radiance cache's final maps
 // and the surface cache's direct, indirect and final light (and every pass whose rays read that final light at their hits), in each format but the word format, which the main
 // list holds (`CACHE_FILTER_PROGRAM`, `CACHE_FIXUP_PROGRAM`, `FIELD_IRRADIANCE_MAPS`, `FIELD_GATHER`, `SURFACE_CACHE_*`).
-import { cacheFilterProgram } from '../../modules/bounce/cache/cacheFilterWgsl.ts'
-import { cacheFixupProgram } from '../../modules/bounce/cache/cacheFixupWgsl.ts'
-import { fieldGatherProgram } from '../../lighting/bounce/irradianceField/gatherWgsl.ts'
 import {
+  cacheFilterProgram,
+  cacheFixupProgram,
+  cacheSplatProgramOf,
+  cacheTracedProgramOf,
+  cacheTraceProgramOf,
   irradianceProgram,
   occlusionProgram,
-} from '../../modules/bounce/irradianceField/mapsWgsl.ts'
-import { raysShader } from '../../modules/bounce/screen/importanceWgsl.ts'
-import { traceMeshShader } from '../../modules/bounce/screen/traceMeshWgsl.ts'
-import { traceSceneShader } from '../../modules/bounce/screen/traceSceneWgsl.ts'
-import { traceGiProgram } from '../../modules/bounce/translucencyGi/traceWgsl.ts'
-import {
-  cacheSplatProgramOf,
-  cacheTraceProgramOf,
-  cacheTracedProgramOf,
-} from '../../modules/bounce/cache/cacheTraceWgsl.ts'
-import { traceTracedShader } from '../../modules/bounce/screen/traceTracedWgsl.ts'
+  raysShader,
+  reservoirTraceProgram,
+  traceGiProgram,
+  traceMeshShader,
+  traceSceneShader,
+  traceTracedShader,
+} from '../../modules/bounce/kit.fixture.ts'
+import { fieldGatherProgram } from '../../lighting/bounce/irradianceField/gatherWgsl.ts'
 import { reflectionTraceShader } from '../../modules/reflections/kit.fixture.ts'
 import { combineWgsl } from '../../lighting/surfaceCache/lighting/combineWgsl.ts'
 import { directProgramOf } from '../../lighting/surfaceCache/lighting/directWgsl.ts'
@@ -36,7 +35,6 @@ import {
   resampleLightingProgramOf,
   resampleProgramOf,
 } from '../../lighting/surfaceCache/copyWgsl.ts'
-import { reservoirTraceProgram } from '../../modules/bounce/reservoirGather/traceWgsl.ts'
 import { radianceCacheProgram } from '../../lighting/reflections/radianceCache/wgsl.ts'
 import { sceneVisualizeWgsl } from '../../lighting/surfaceCache/sceneDebug/sceneVisualizeWgsl.ts'
 import {

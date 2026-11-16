@@ -6,7 +6,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { integrateShader } from '../../modules/bounce/screen/integratePassWgsl.ts'
+import {
+  integrateShader,
+} from '../../modules/bounce/kit.fixture.ts'
 
 const code = integrateShader(1, 1, 0, [4, 2], false, false, 1, true)
 /** The motion parameters: a speed past half a hundredth of the depth moves, an inverse fraction of ten, the fast update at most nine tenths. */

@@ -1,5 +1,8 @@
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
-import { kernelShapeOf, screenProbeSources } from '../../modules/bounce/screen/kernels.ts'
+import {
+  kernelShapeOf,
+  screenProbeSources,
+} from '../../modules/bounce/kit.fixture.ts'
 
 export const sources = screenProbeSources(
   kernelShapeOf(screenProbeSettings({ screenProbes: 'ultra' })),

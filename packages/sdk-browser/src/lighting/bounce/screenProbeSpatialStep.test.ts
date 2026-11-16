@@ -6,7 +6,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { spatialFilterShader } from '../../modules/bounce/screen/spatialWgsl.ts'
+import {
+  spatialFilterShader,
+} from '../../modules/bounce/kit.fixture.ts'
 
 const program = spatialFilterShader(4, [4, 2])
 

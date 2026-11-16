@@ -5,26 +5,26 @@ import { hit } from './hitLighting.fixture.ts'
 import { reservedNames } from '../../gpu/core/wgslNames.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 import {
-  cacheLitCompactProgram,
-  cacheLitDirectProgram,
-  cacheLitFinishProgram,
-} from '../../modules/bounce/cache/cacheHitLitWgsl.ts'
-import {
   CACHE_LIT_CALM_IMAGES,
+  CACHE_LIT_FRONT,
+  CACHE_LIT_MARK,
+  CACHE_LIT_TWO_SIDED,
   cacheHitLightWord,
   cacheLitAdmitted,
   cacheLitAsked,
+  cacheLitCompactProgram,
+  cacheLitDirectProgram,
+  cacheLitFinishProgram,
   cacheLitKernelsOf,
   cacheLitMostTiles,
   cacheLitRefusalWaits,
-  cacheLitTiles,
-  cacheTracedKernelOf,
   cacheLitRefused,
+  cacheLitTiles,
   cacheLitWanted,
-} from '../../modules/bounce/cache/cacheHitLit.ts'
-import { CACHE_LIT_FRONT, CACHE_LIT_MARK, CACHE_LIT_TWO_SIDED } from '../../modules/bounce/cache/cacheLitMark.ts'
+  cacheTracedKernelOf,
+  cacheTracedProgramOf,
+} from '../../modules/bounce/kit.fixture.ts'
 import { RADIANCE_CACHE_PARAMS } from './cache/cacheLayout.ts'
-import { cacheTracedProgramOf } from '../../modules/bounce/cache/cacheTraceWgsl.ts'
 import { singleBounceLightWord } from '../rays/hit/listPasses.ts'
 import { RETRY_MS } from '../../gpu/core/backoff.ts'
 import { retryAt } from '../../gpu/core/refusal.ts'

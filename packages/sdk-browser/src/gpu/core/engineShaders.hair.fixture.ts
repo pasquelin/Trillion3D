@@ -4,6 +4,9 @@
 // four or eight samples a pixel), the visibility by the hardware raster and its resolve, the materials of the samples, the depth of the nearest strand and the patch of
 // the surfaces, and the shadow maps' marking and projection over the strands.
 import {
+  screenStageShader,
+} from '../../modules/bounce/kit.fixture.ts'
+import {
   ADD_INDIRECT_WGSL,
   ADD_NODE_WGSL,
   ALLOCATE_PAGE_INDEX_WGSL,
@@ -75,7 +78,6 @@ import {
   voxelTransmittanceWgsl,
   WORKGROUP_TILES_WGSL,
 } from '../../modules/hair/kit.fixture.ts'
-import { screenStageShader } from '../../modules/bounce/screen/stageShader.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { vsmLayout } from '../../lighting/shadows/vsm/layout.ts'

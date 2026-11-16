@@ -8,7 +8,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { integrateShader } from '../../modules/bounce/screen/integratePassWgsl.ts'
+import {
+  integrateShader,
+} from '../../modules/bounce/kit.fixture.ts'
 
 /** The weights before the term, as they were written (`spInterpolation`, `spAdaptiveWeight`). */
 const OLD = `fn spInterpolationOld(pixel:vec2u,noise:vec2f,P:vec3f,N:vec3f,depth:f32,foliage:bool)->SpWeights{

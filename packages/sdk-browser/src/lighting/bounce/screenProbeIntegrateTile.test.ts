@@ -6,9 +6,12 @@ import assert from 'node:assert/strict'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
-import { integrateShader } from '../../modules/bounce/screen/integratePassWgsl.ts'
-import { kernelShapeOf, screenProbeSources } from '../../modules/bounce/screen/kernels.ts'
-import { PROBE_TILE_SIDE } from '../../modules/bounce/screen/probeTileWgsl.ts'
+import {
+  integrateShader,
+  kernelShapeOf,
+  PROBE_TILE_SIDE,
+  screenProbeSources,
+} from '../../modules/bounce/kit.fixture.ts'
 import { INTEGRATE_TILE_SIDE } from './screen/screenProbeLayout.ts'
 
 const ultra = screenProbeSources(

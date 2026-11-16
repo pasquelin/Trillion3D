@@ -5,7 +5,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { groupSpan, spatialFilterShader } from '../../modules/bounce/screen/spatialWgsl.ts'
+import {
+  groupSpan,
+  spatialFilterShader,
+} from '../../modules/bounce/kit.fixture.ts'
 
 /** The neighbour's light for a texel as the filter made it at the texel, every term of the pair with it (`60e411b69c`). */
 const AT_THE_TEXEL = `
