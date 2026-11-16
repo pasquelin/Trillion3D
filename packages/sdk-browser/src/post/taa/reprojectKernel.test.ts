@@ -9,7 +9,8 @@
 // one, one less else, none where it slides or the view was cut. Mutants, each red here, in
 // `reprojectWgsl.ts`: `carried` without `!isRestarted(bits)` (the cut keeps it) or without
 // `witnessHolds(v)` (the walk keeps it); the last word's read as `0u` (no image carries it); the
-// word's `|(witness<<…)` taken out (none stored); the sighting beside a ridge refused (none there).
+// word's `|(witness<<…)` taken out (none stored); the sighting beside a ridge refused (none there);
+// the edge's `select(neighbourEdge(seen),preliminary,preliminary>0.9)` back (the nine read always).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -87,6 +88,8 @@ interface Witnessing {
   phases?: number
   last?: number
   marks?: (u: number) => number[]
+  /** Where given, each texel the dilated vector is asked of, in the order asked. */
+  asked?: number[][]
 }
 
 /** The kernel run at texel (`x`, `ROW`) with the uniform's layers' words `layers` and `layer` over its
@@ -95,7 +98,7 @@ function reprojected(x: number, layers: number[], layer: Layer, witnessing: Witn
   /** The layer's value at texel (`u`, `y`), `none` off its texel or where it gives none. */
   const over = (none: number[], value?: number[]) => (u: number, y: number) =>
     u === layer.at && y === ROW && value ? value : none
-  const { still, cut, phases = 0, last = 0, marks } = witnessing
+  const { still, cut, phases = 0, last = 0, marks, asked } = witnessing
   const word = textureOf(() => [last * 2 ** WITNESS_SHIFT, 0, 0, 0]),
     field = textureOf(),
     scene: number[] = []
@@ -146,7 +149,10 @@ function reprojected(x: number, layers: number[], layer: Layer, witnessing: Witn
       textureDimensions: () => [W, W],
       // The scene's codecs: the dilated vector the texel's own, depths linear and exact, an occluder's
       // word its depth, no hole-filling velocity coded, the colour's packing none.
-      dilatedVector: ([u]: number[]) => (still ? [0, 0] : device(motionAt(u))),
+      dilatedVector: ([u, y]: number[]) => {
+        asked?.push([u, y])
+        return still ? [0, 0] : device(motionAt(u))
+      },
       decodeDepthError: () => 0,
       sceneDepthOf: (z: number) => z,
       pixelRadiusAt: () => 0.01,
@@ -247,4 +253,18 @@ test('a texel that slides, or under a view cut, carries no witness, a ridge or n
   assert.equal(wordAt(12, walking) >>> WITNESS_SHIFT, 0, 'sliding')
   const cut = { ...walking, still: true, cut: true }
   assert.equal(wordAt(12, cut) >>> WITNESS_SHIFT, 0, 'its history restarted')
+})
+
+test("a texel that took a neighbour's surface reads its neighbourhood's edge only where the velocity pass's edge is 0.9 or less, the word the same", () => {
+  /** Texel 12 took the surface right of it, the velocity pass's edge `of127` 127ths. */
+  const took = (of127: number) => (u: number) => (u === 12 ? [0x80 | of127, 0, 0, 6] : [0, 0, 0, 5])
+  // Whole, as on every still image: its own edge, no neighbour's vector read.
+  const whole: number[][] = []
+  const kept = wordAt(12, { still: true, marks: took(127), asked: whole })
+  assert.deepEqual(whole, [[12, ROW]], "the texel's own vector alone")
+  assert.equal((kept >>> 8) & 0xff, 255, 'its edge whole')
+  // At 0.9 or less, the nine neighbours' (`neighbourEdge`), here alike: the same word.
+  const low: number[][] = []
+  assert.equal(wordAt(12, { still: true, marks: took(114), asked: low }), kept)
+  assert.equal(low.length, 10, 'its own and its nine')
 })
