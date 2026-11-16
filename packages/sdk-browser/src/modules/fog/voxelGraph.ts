@@ -5,7 +5,7 @@ import type { ResolvedFogVolume } from '../../../../sdk-core/src/scene/volume/co
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { compileGraph, type CompiledGraph } from '../../materials/graph/compile.ts'
-import { outputCall, GRAPH_CONTEXT } from '../../materials/graph/program.ts'
+import { outputCall, GRAPH_CONTEXT } from '../../materials/graph/programText.ts'
 import { compileKept, isRefusal } from '../../materials/graph/kept.ts'
 import { tileDeclarations, SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { FOG_BINDING } from '../../lighting/fog/bindings.ts'

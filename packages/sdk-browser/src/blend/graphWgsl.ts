@@ -2,14 +2,14 @@ import { wgslBlock, type WgslDecl } from '../../../math/src/wgsl/decl.ts'
 import { unitOrZero } from '../../../math/src/wgsl/inverseTranspose.ts'
 import { BLEND_BINDINGS } from '../gpu/bind/bindLayout.ts'
 import { graphLobes, heldOutputs, outputCall } from '../materials/graph/outputsOf.ts'
-import { altSetOf } from '../materials/graph/state.ts'
+import { altSetOf } from '../materials/graph/uses.ts'
 import {
   isProgram,
   programOf,
   type GraphSurface,
   type SurfaceProgram,
 } from '../materials/graph/surfaceProgram.ts'
-import { VIEW_FORWARD_WGSL } from '../materials/graph/program.ts'
+import { VIEW_FORWARD_WGSL } from '../materials/graph/programText.ts'
 import {
   GRAPH_SHADING_MODELS,
   THIN_TRANSLUCENT_OUTPUTS,

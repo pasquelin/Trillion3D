@@ -1,16 +1,14 @@
-import { lowestBit } from '../../../../math/src/scalar/bits.ts'
-import { MAX_UV_SETS } from '../../../../sdk-core/src/page/format.ts'
 import type { MaterialDomain } from '../../../../sdk-core/src/contracts/volumeMaterial.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import type { GraphNode, Pin } from '../../../../sdk-core/src/world/material/graph/graph.ts'
 import type { GraphOutput } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
 import { outputMasks } from '../../../../sdk-core/src/world/material/graph/nodeSpecs.ts'
-import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
 import { Emitter } from './emitter.ts'
 import { isGraphError, namedAt, type GraphCheck } from './graphCheck.ts'
 import type { Slots } from './layout.ts'
 import { mask } from './vector.ts'
 import { constantOf, type Value } from './value.ts'
+import { noUses, type Uses } from './uses.ts'
 
 /** How a texture read finds the size of its footprint: from the screen's derivatives of the
  *  coordinate (`dpdx`, for a fragment program, whose pixels are neighbours), or by evaluating the
@@ -21,76 +19,6 @@ export type Derivatives = 'screen' | 'neighbours'
 /** The contexts a footprint's two neighbours are read in, which the host fills before it calls an
  *  output: the point a pixel to the right, then a pixel below. */
 export const NEIGHBOURS = ['mgNeighbour[0]', 'mgNeighbour[1]'] as const
-
-/** What the nodes reached read from the world: set while a graph is compiled. `sets` is the mask of
- *  the texture coordinate sets read, bit `i` the set `i`. */
-export interface Uses {
-  /** Whether the world's time is read (`GraphClocks.time`): a `time` node, a panner, a rotator. */
-  time: boolean
-  /** Whether the real time is read (`GraphClocks.realTime`): a `time` node with `ignorePause`. */
-  realTime: boolean
-  position: boolean
-  normal: boolean
-  colour: boolean
-  noise: boolean
-  /** Whether a vector noise is read (`VECTOR_NOISE_WGSL`). */
-  vectorNoise: boolean
-  textures: boolean
-  /** Whether a sparse volume texture is read, which the host binds the volumes of. */
-  sparseVolumes: boolean
-  /** Whether what the placement gives a copy of a model's instances is read (`perInstanceRandom`,
-   *  `perInstanceFadeAmount`): a pass that knows the drawn cluster's record has it. */
-  instance: boolean
-  sets: number
-}
-
-/** The lowest texture set past the first that `sets` (`Uses.sets`) names, none (0) where it names none:
- *  the one a pass that carries a single set past the first reads for all of them. */
-export const altSetOf = (sets: number) => {
-  const past = (sets >> 1) & ((1 << (MAX_UV_SETS - 1)) - 1)
-  return past ? lowestBit(past) + 1 : 0
-}
-
-/** The lowest texture set `sets` (`Uses.sets`) names, the first (0) where it names none. */
-const lowestSetOf = (sets: number) => (sets ? lowestBit(sets) : 0)
-
-/** The one texture set a raster carries for `what` (`lowestSetOf`): refused, naming `what`, where
- *  `sets` names more than one. */
-export function singleSetOf(sets: number, what: string) {
-  if (sets & (sets - 1))
-    throw graphError(`the ${what} names more than one texture set: a raster carries one`)
-  return lowestSetOf(sets)
-}
-
-/** A `Uses` with nothing read. */
-export const noUses = (): Uses => ({
-  time: false,
-  realTime: false,
-  position: false,
-  normal: false,
-  colour: false,
-  noise: false,
-  vectorNoise: false,
-  textures: false,
-  sparseVolumes: false,
-  instance: false,
-  sets: 0,
-})
-
-/** `from`'s reads united into `into`: the booleans or-ed, the sets of coordinates united. */
-export function mergeUses(into: Uses, from: Uses) {
-  into.time ||= from.time
-  into.realTime ||= from.realTime
-  into.position ||= from.position
-  into.normal ||= from.normal
-  into.colour ||= from.colour
-  into.noise ||= from.noise
-  into.vectorNoise ||= from.vectorNoise
-  into.textures ||= from.textures
-  into.sparseVolumes ||= from.sparseVolumes
-  into.instance ||= from.instance
-  into.sets |= from.sets
-}
 
 /** A texture read of the graph: its sample node and the output it was reached from, which a request
  *  for the tile it takes is made from. */

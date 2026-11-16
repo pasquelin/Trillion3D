@@ -1,4 +1,4 @@
-import { SCENE_TEXTURE_NUMBERS } from '../../materials/graph/nodesScene.ts'
+import { SCENE_TEXTURE_NUMBERS } from '../../materials/graph/sceneTextures.ts'
 
 /**
  * THE LAYOUT OF A POST-PROCESS MATERIAL'S PASS: one bind group, written once here and read by the program's text (`postWgsl.ts`)
