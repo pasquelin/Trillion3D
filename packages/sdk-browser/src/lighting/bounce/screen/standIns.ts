@@ -1,6 +1,8 @@
 import { standInBuffer, standInTexture } from '../../../gpu/core/standIns.ts'
 import { oncePerSharedDeviceKey } from '../../../gpu/core/deviceTenure.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
+import type { HeldAllocation } from '../../../gpu/core/deviceLedger.ts'
+import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { VECTOR_FORMAT } from '../../../post/taa/velocityWgsl.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { BOUNCE_ATLAS_FORMAT } from '../atlas.ts'
@@ -51,9 +53,9 @@ export type NoCache = ReturnType<typeof noRadianceCache> & { pdf: GPUBuffer }
  *  made again for another device or another `key`, the one before retired on its device (an image
  *  still encoded may bind it): `take` lets it go and answers what it made. */
 function heldStandIn<V, K>(
-  make: (device: GPUDevice, key: K) => { view: V; made: { destroy(): void }[] },
+  make: (device: GPUDevice, key: K) => { view: V; made: (GPUTexture | GPUBuffer)[] },
 ) {
-  let held: { device: GPUDevice; key: K; view: V; made: { destroy(): void }[] } | undefined
+  let held: { device: GPUDevice; key: K; view: V; made: (GPUTexture | GPUBuffer)[] } | undefined
   const take = () => {
     const made = held?.made ?? []
     held = undefined
@@ -101,18 +103,22 @@ export function createStandIns() {
     texelOf('Trillion3D empty poses', 'rgba32uint', { dimension: '2d-array' }),
   )
   const cache = heldStandIn(noCacheOf)
-  /** The stand-ins made let go, each made anew at its next ask: answers what destroys those let
-   *  go, for a caller whose image may still name them to retire (`ScreenProbeStore.release`); none
-   *  where none was made. */
-  const detach = () => {
+  /** The stand-ins made let go, each made anew at its next ask: answers them as a part — their bytes
+   *  and what destroys them —, for a caller whose image may still name them to retire whole
+   *  (`ScreenProbeStore.release`, `retireDisposable`); none where none was made. */
+  const detach = (): HeldAllocation | undefined => {
     const made = [vectors.take(), poses.take(), cache.take()].flat()
-    return made.length ? () => made.forEach((resource) => resource.destroy()) : undefined
+    if (!made.length) return undefined
+    return {
+      bytes: madeBytesOf(made),
+      dispose: () => made.forEach((resource) => resource.destroy()),
+    }
   }
   return {
     vectors: (device: GPUDevice) => vectors.of(device, undefined),
     poses: (device: GPUDevice) => poses.of(device, undefined),
     cache: (device: GPUDevice, light: LightAtlasFormat) => cache.of(device, light),
     detach,
-    dispose: () => detach()?.(),
+    dispose: () => detach()?.dispose(),
   }
 }
