@@ -54,12 +54,16 @@ export const taaReachPixels = (render: number, display: number) =>
  * every lane runs the same five, whatever its pixel — a 3 × 3 walk that skips four would run all
  * nine on a wave whose lanes skip different ones.
  *
- * A sample of another surface than the one the pixel follows (`otherSurface`) boxes as the kernel's
- * centre, as far as it is another: on a moving edge the box holds the pixel's own surface alone,
- * so the light history of a background a dark mover covers no longer passes it on the mover's
- * border, and the dark history of a mover no longer passes on the background (#1598). Its weight in
- * the kernel's colour is kept: the edge's anti-aliasing lies in the image and in the pixels of the
- * far surface's texels, whose box still spans the two. Where nothing moves apart, every sample is
+ * A sample of another surface than the one the pixel follows (`otherSurface`) boxes toward the
+ * kernel's centre by the share of the history pixel its surface cannot cover, a straight edge running
+ * between the two samples (`boxedTowardCentre`): on a moving edge the box holds the pixel's own
+ * surface and as much of the other as such an edge can give the pixel. A history holding the edge's
+ * coverage, brought along the exact motion, is kept, and the edge accumulates as at rest — the box of
+ * the pixel's surface alone held the history to this image's samples, and the jitter drew the edge
+ * as a staircase of render pixels that moved image after image —; the light history of a background
+ * a dark mover covers passes on the mover's border no further than such an edge allows — not at all
+ * where the pixel lies half a history pixel or more behind the mover's outermost sample (#1598).
+ * Each sample's weight in the kernel's colour is kept. Where nothing moves apart, every sample is
  * the pixel's surface and the box is the five's, bit for bit.
  */
 const kernelText = (filtered: boolean, p: Precision) => {
@@ -73,14 +77,16 @@ const kernelText = (filtered: boolean, p: Precision) => {
     'select(vec2i(-side.x,0),side,cornerX)',
     'select(vec2i(0,-side.y),side,cornerY)',
   ]
-  // The centre is the pixel's own sample, boxed as it is; it stands in for the others' of another
-  // surface.
-  const other = (slot: number) =>
-    slot === 0 ? `${F}(0.0)` : `${F}(otherSurface(at,followed,surfacesApart))`
+  // Each sample's offset and texel, which the box's shares read before the samples are placed.
+  const placed = offsets.map((d, s) => `let tapD${s}=${d};let tapAt${s}=clampTexel(k+tapD${s});`)
+  const labels = [1, 2, 3, 4].map((s) => `otherSurface(tapAt${s},followed,surfacesApart)`)
+  // The centre is the pixel's own sample, boxed as it is; the others box toward it as far as their
+  // surface cannot cover the pixel (`toCentre`), not at all where they show the pixel's.
+  const other = (slot: number) => (slot ? `${F}(toCentre.${'xyzw'[slot - 1]})` : `${F}(0.0)`)
   const boxed = (slot: number) => (slot === 0 ? 'sample' : 'mix(sample,centre,other)')
-  const tap = (d: string, slot: number) => `  {
-  let d=${d};
-  let at=clampTexel(k+d);
+  const tap = (slot: number) => `  {
+  let d=tapD${slot};
+  let at=tapAt${slot};
   let sample=${V4}(min(sceneColorAt(at),vec4f(inputMost)));
   let offset=${V2}(d)-ko;
   let weight=${slot === 4 ? `select(${F}(1.0),${F}(0.0),cornerX&&cornerY)*` : ''}taaWindow${S}(dot(offset,offset)*footprint)*toneWeight${S}(sample.rgb);
@@ -92,7 +98,13 @@ ${layerText(filtered, 'tap', V4)}${slot === 0 ? layerText(filtered, 'centre', V4
 ${layerText(filtered, 'vars', V4)} let side=select(vec2i(${KERNEL_STEP}),vec2i(-${KERNEL_STEP}),ko<${V2}(0.0));let square=abs(ko)>=${V2}(0.25);
  let footprint=factor*factor;let inputMost=${wgslF32(MAX_10_BIT_FLOAT)};let movesFar=view.quality.z!=0.0;
  let cornerX=movesFar&&square.x;let cornerY=movesFar&&square.y;let surfacesApart=view.layers.z!=0.0;
-${offsets.map(tap).join('')} let filtered=min(sum/total,${V4}(${F}(min(${wgslF32(LARGEST_SCENE_COLOR)},${wgslF32(HALF_MAX)}))));
+ ${placed.join('')}
+ // How far each other sample boxes as the centre, the pixel's centre placed as it lies before the
+ // anti-aliaser's shift: worked out only where some sample shows another surface — never on a still
+ // image, whose labels are all none (\`otherSurface\`).
+ let labels=vec4f(${labels.join(',')});var toCentre=vec4f(0.0);
+ if(any(labels>vec4f(0.0))){toCentre=boxedTowardCentre(ratio*(vec2f(ko0)+vec2f(at-k))*vec2f(side),ratio,labels,cornerX,cornerY);}
+${offsets.map((_, slot) => tap(slot)).join('')} let filtered=min(sum/total,${V4}(${F}(min(${wgslF32(LARGEST_SCENE_COLOR)},${wgslF32(HALF_MAX)}))));
 ${layerText(filtered, 'scaled', V4)}`
 }
 
@@ -219,10 +231,52 @@ const OTHER_SURFACE = `fn otherSurface(c:vec2i,followed:vec2f,apart:bool)->f32{
 }
 `
 
+/**
+ * How far each of the kernel's four other samples boxes as its centre (`kernelText`): its label
+ * (`labels`, how far it shows another surface than the pixel follows, `otherSurface`) times the share
+ * of the history pixel that surface cannot cover. The centre sample shows the pixel's surface and
+ * such a sample the other, so a straight edge runs between them; the most of the pixel such an edge
+ * gives the other surface, the samples showing what they show, is the share the box lets a history
+ * keep of it: a history holding the edge's coverage is never clipped, one holding more than any such
+ * edge allows is, at once (#1598). The pixel is a square a history pixel wide whose centre lies
+ * `toward` history pixels past the centre sample toward the kernel's near sample on each axis, the
+ * samples a render pixel, `ratio` history pixels, apart. With a and b its two components, the near
+ * samples at +x and +y, the share the edge leaves the other surface:
+ * - a near sample alone: 1/2 + a, the edge across that axis through the centre sample — the samples
+ *   of the other axis, the pixel's surface, hold it from leaning;
+ * - both near samples: all but the triangle the edge cuts off the centre's corner, 2(1/2 − a)(1/2 − b)
+ *   at the least, the edge through the centre sample at the slope (1/2 − b)/(1/2 − a);
+ * - a near sample, the corner and the other near sample the pixel's surface, the pixel wholly past the
+ *   centre sample on one axis: no more than the pixel's part past the diagonal through the centre and
+ *   corner samples, 1 − t²/2 on the near sample's side of it and t²/2 on the other, t = 1 − |a − b|;
+ * - a far sample: 1/2 − a, the edge across its axis through the centre sample;
+ * - the corner alone: the triangle the edge through both near samples cuts off the pixel's corner,
+ *   (a + b + 1 − ratio)²/2.
+ * Exact at a history twice the render's side, but where a near sample alone shows the other surface
+ * beside a corner and a far sample of the pixel's: the edge then runs no closer than through those
+ * two, inside the diagonal, which bounds it. About seventy operations, at a pixel some sample of
+ * which shows another surface; none read.
+ */
+const BOXED_TOWARD_CENTRE = `fn boxedTowardCentre(toward:vec2f,ratio:f32,labels:vec4f,cornerX:bool,cornerY:bool)->vec4f{
+ let alone=saturate(vec2f(0.5)+toward);
+ var near=vec2f(1.0)-(vec2f(1.0)-alone)*(vec2f(1.0)-labels.yx*saturate(2.0*toward.yx));
+ if(cornerX||cornerY){
+  let cornerLabel=select(labels.w,labels.z,cornerX);
+  let held=(1.0-cornerLabel)*(vec2f(1.0)-labels.yx)*select(0.0,1.0,max(toward.x,toward.y)>=0.5);
+  let t=saturate(vec2f(1.0)-abs(toward-toward.yx));
+  near=min(near,mix(vec2f(1.0),select(0.5*t*t,vec2f(1.0)-0.5*t*t,toward>=toward.yx),held));
+ }
+ let cut=saturate(toward.x+toward.y+1.0-ratio);
+ let corner=0.5*cut*cut;
+ let far=saturate(vec2f(0.5)-toward);
+ return labels*(vec4f(1.0)-vec4f(near,select(far.x,corner,cornerX),select(far.y,corner,cornerY)));
+}
+`
+
 /** The entry and the history pixel a lane takes: its place, its uv and the render texel it falls in. */
 const updateHeadText = ({ p, wave, half }: UpdateText) => {
   const { F } = p
-  return `${LANE_PIXEL}${rejectionShownText(p)}${OTHER_SURFACE}${updateEntry(wave, half)}
+  return `${LANE_PIXEL}${rejectionShownText(p)}${OTHER_SURFACE}${BOXED_TOWARD_CENTRE}${updateEntry(wave, half)}
  let ratio=view.viewport.x*view.render.z;let ratioP=${F}(ratio);
  let hp=vec2i(wg.xy)*vec2i(${updateTileOf(wave).join(',')})+lanePixel(lane);
  let pixel=vec2f(hp)+vec2f(0.5);
@@ -488,7 +542,9 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * Catmull-Rom taps of colour and validity; the kernel's five colours and the reprojection's words —
  * the texel's, and on an image where surfaces may move apart its kernel's four other texels' — are
  * words of the scene colour's buffer, beside one another (`sceneColorAt`, `sceneWordAt`), no fetch;
- * the vector of each far texel of the kernel's (`otherSurface`). On the grid of 2 × 2 the rejection
+ * the vector of each far texel of the kernel's (`otherSurface`), and, where one shows another
+ * surface, the share its edge leaves it (the pixel's place and `boxedTowardCentre`, about eighty
+ * operations, no read). On the grid of 2 × 2 the rejection
  * is three reads of one footprint of four grid texels (`analysisAt`) — the texel's own, the bilinear
  * tap, a gather of the four's bits —, 16 bytes the tap fetches, on every image.
  */

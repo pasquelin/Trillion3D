@@ -109,6 +109,39 @@ cubic gives. Three things follow:
 - reading the validity with one tap, which would pay for nine colour taps, buys no sharpness and
   is not done.
 
+## A moving silhouette's box
+
+(`kernelText`, `otherSurface`, `boxedTowardCentre`, `resolveWgsl.ts`, #1598.) The history update
+clamps a pixel's history to the box of the five samples of its kernel. On an image where surfaces
+may move apart, a sample that shows another surface than the one the pixel follows — a far texel
+that took a nearer surface's motion, the pixel following the nearer — is boxed toward the kernel's
+centre sample. Boxed as the centre whole, it held a moving silhouette's pixels to this image's
+samples alone: the edge was the jitter's, a staircase of render pixels that changed every image,
+where at rest it is the history's. A light background's history passing on a dark mover's border —
+the rim that rule was made for — is no truth either. Between the two lies the pixel's own coverage:
+the centre sample shows the pixel's surface and the other sample the other, so a straight edge runs
+between them, and the box lets the history keep of the other surface the most of the pixel, a square
+a history pixel wide, such an edge can give it. With `a` and `b` how far the pixel's centre lies past
+the centre sample toward the near sample on each axis, in history pixels, the share is:
+
+| What the other samples show                                                 | Share of the pixel                 |
+| --------------------------------------------------------------------------- | ---------------------------------- |
+| a near sample alone                                                         | `1/2 + a`                          |
+| both near samples                                                           | `1 − 2(1/2 − a)(1/2 − b)`          |
+| a near sample, the corner and the other near one the pixel's, the pixel wholly past the centre sample on an axis | no more than past the diagonal through the centre and corner samples |
+| a far sample                                                                | `1/2 − a`                          |
+| the corner alone                                                            | `(a + b + 1 − ratio)²/2`           |
+
+A history holding the edge's coverage, brought along the exact motion, is never clipped, so a moving
+edge accumulates as a still one does; one holding more of the other surface than any such edge allows
+is clipped at once, none of it kept where no such edge reaches the pixel — half a history pixel or
+more behind the mover's outermost sample. The bound is exact at a history twice the render's side
+but beside a corner and a far sample of the pixel's surface, where the diagonal bounds the line
+through those two. The shares hold a straight edge: a corner of the mover, or a mover thinner than a
+texel, can cover more of a pixel than they allow. Where nothing moves apart every label is none, the
+box the five's, bit for bit (`movingEdge.test.ts`, `movingSilhouette.test.ts`). Cost: one compare of
+the four labels a pixel; where one shows another surface, about eighty operations, no read.
+
 ## A still pixel's longer reach
 
 At half the display's side the jitter's 37 phases reach a display pixel with about a quarter of a
