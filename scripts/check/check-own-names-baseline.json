@@ -625,14 +625,11 @@
   "packages/sdk-browser/src/modules/volumes/liveShadingVolume.ts": {
     "foreign symbol": 1
   },
-  "packages/sdk-browser/src/modules/volumes/liveShadingWgsl.ts": {
-    "foreign symbol": 1
-  },
   "packages/sdk-browser/src/modules/volumes/preshadingBakeWgsl.ts": {
     "foreign symbol": 1
   },
   "packages/sdk-browser/src/modules/volumes/volumeLod.ts": {
-    "foreign symbol": 2
+    "foreign symbol": 1
   },
   "packages/sdk-browser/src/modules/volumes/voxelGrid/frustumGridBuild.ts": {
     "foreign symbol": 1

@@ -217,6 +217,9 @@ test('a shader file of another engine and a bare line citation in a comment are 
   assert.deepEqual(lines('// see volumeLod.ts:52 and (volumeLod.ts:52) at 12:30, a: 5, x:1'), [])
   assert.deepEqual(lines('const a = (:9)\nconst b = { x:42 }\n'), [])
   assert.deepEqual(lines('Read the pass (Composite.usf:26) and `:9`.', 'a.md'), [1, 1])
+  // Another line of our file, after it in a list, is ours; a lone line after a sentence is not.
+  assert.deepEqual(lines('| `frame/prepare/preparePages.ts:62`, `:67`, `:70` |', 'a.md'), [])
+  assert.deepEqual(lines('// read in volumeLod.ts:52, :60 and then the factor (`:877`)'), [1])
 })
 
 test('a name the code uses, or its end from an inner capital, is ours; a word of a comment is not', () => {

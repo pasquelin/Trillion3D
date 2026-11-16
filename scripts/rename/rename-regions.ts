@@ -3,7 +3,8 @@
 // brackets and the commas they leave.
 import { isCitation, type Known, type Span } from '../check/cited-symbols.ts'
 
-/** A backticked word, and the line numbers a citation may trail (`:12-40`, ` 443, 328`). */
+/** A backticked word, and the line numbers a citation may trail: a colon and a line or a range, or
+ *  numbers after a space, parted by commas. */
 const TICKED =
   /`([^`\n]+)`(?::\d+(?:[-–]\d+)?|[ \t]+\d+(?:[-–]\d+)?(?:,[ \t]*\d+(?:[-–]\d+)?)*(?![\w.]))?/g
 

@@ -5,20 +5,17 @@ import { DENSITY_VOLUME_INTERSECT_AABB } from './intersectAabbWgsl.ts'
  * THE LIVE SHADING OF A DENSITY VOLUME: the pipeline the volumes take by default. The volume's material is evaluated at each step of the march, never baked into a
  * grid first. A pass marches the ray of each pixel of the (downsampled) image through the volume's
  * bounds, from the camera to the opaque surface, adding the volume's emission and the light it
- * scatters toward the eye, and keeping the transmittance (
- * `RenderSingleScatteringWithLiveShading`; the march,
- * `RayMarchSingleScattering`). Before it, a pass fills the lighting cache: for each voxel of a 3D
- * texture over the bounds, the light the lights give the voxel's centre, shadowed by the scene and
- * by the volume itself (`RenderLightingCacheWithLiveShadingCS`, `ComputeInscattering`), so that the
- * march reads the in-scattered light with one fetch a step (the default `LightingCache` 2).
+ * scatters toward the eye, and keeping the transmittance. Before it, a pass fills the lighting
+ * cache: for each voxel of a 3D texture over the bounds, the light the lights give the voxel's
+ * centre, shadowed by the scene and by the volume itself, so that the march reads the in-scattered
+ * light with one fetch a step (the default `LightingCache` 2).
  *
  * The program that includes these declares what the volume and the frame provide:
  *
  * - `dv`, a uniform of `DvVolume`;
  * - `dvSampleExtinction`, `dvSampleAlbedo`, `dvSampleEmission(local, world)->vec3f`, the volume
- *   material's three outputs at a point (`subsurfaceColor`, `baseColor`, `emissive`;
- *`SampleExtinctionCoefficients` held to
- *   [0, 65000], the emission the same, the albedo to [0, 1]);
+ *   material's three outputs at a point (`subsurfaceColor`, `baseColor`, `emissive`; the
+ *   extinction held to [0, 65000], the emission the same, the albedo to [0, 1]);
  * - `dvSampleLightingCache(uvw)->vec3f` (the cache, filtered), `dvFog(cameraRelative, rayT)->vec4f`
  *   (the height and volumetric fog at a point of the ray: radiance in rgb, transmittance in alpha;
  *   one when the fog is off), `dvPreExposure()`;
