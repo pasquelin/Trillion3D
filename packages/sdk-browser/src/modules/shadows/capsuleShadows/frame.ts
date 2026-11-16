@@ -34,7 +34,11 @@ import {
   type CapsuleLight,
 } from './plan.ts'
 import { capsulePrograms, type CapsuleProgramKey } from './pipelines.ts'
-import { compiledOrSwapped, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
+import {
+  compiledOrSwapped,
+  firstImageShown,
+  type LandingGate,
+} from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { CAPSULE_SHAPE_FLOATS, LIGHT_DIRECTION_WORDS } from '../../../lighting/capsuleShadows/shapes.ts'
 import {
@@ -532,13 +536,16 @@ export const directionsLightmap = (programs: DirectionPrograms, sources: Capsule
 
 /** Whether a program derives the light directions over `sources`: the lightmap's where the session has one and it is
  *  compiled, else the sky light's. The lightmap's is asked while the session has not shown its first image, which waits
- *  for it, started after it, no frame held, the view drawn again once it lands (`compiledOrSwapped`): a lightmap that
- *  arrives after the first image swaps in at that landing, told once, the directions derived from the sky light until
- *  then — the shadows never left undrawn while it compiles. The sky light's is asked the same way. */
+ *  for it — the sky light's not asked beside it —, started after it, no frame held, the view drawn again once it lands
+ *  (`compiledOrSwapped`): a lightmap that arrives after the first image swaps in at that landing, told once, the
+ *  directions derived from the sky light until then — the shadows never left undrawn while it compiles. The sky light's
+ *  is asked the same way. */
 function directionsReady(device: GPUDevice, programs: DirectionPrograms, sources: CapsuleSources) {
   const { gate } = sources
-  if (sources.lightmap && compiledOrSwapped(device, programs.directions(true), gate, CAUSE.programLanded))
-    return true
+  if (sources.lightmap) {
+    if (compiledOrSwapped(device, programs.directions(true), gate, CAUSE.programLanded)) return true
+    if (!firstImageShown(device)) return false
+  }
   return compiledOrSwapped(device, programs.directions(false), gate, CAUSE.programLanded)
 }
 
