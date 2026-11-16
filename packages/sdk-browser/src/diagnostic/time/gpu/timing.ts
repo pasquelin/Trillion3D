@@ -13,8 +13,9 @@ import {
 } from './timingState.ts'
 import { NEVER } from './cadence.ts'
 
-/** A record of the timer's counts with nothing read yet, every field laid at once. */
-const noTimerStats = (): GpuTimerStats => ({
+/** What a read of the timer's counts takes in, written in place: compared with the record last
+ *  published, and copied into a new one only where a value moved. */
+const read: GpuTimerStats = {
   supported: false,
   reason: null,
   sampleEveryFrames: 0,
@@ -27,31 +28,58 @@ const noTimerStats = (): GpuTimerStats => ({
   pending: 0,
   maxPending: READBACKS,
   queryCount: 0,
-})
+}
 
-/** What the timer counted since the device opened (`GpuTimerStats`), written into `into` — the
- *  record the timer keeps, the same at each read, so a read makes none — and returned. */
-function timingStats(state: TimingState, into: GpuTimerStats) {
+/** Whether the timer's counts `a` and `b` say the same. */
+function sameStats(a: GpuTimerStats, b: GpuTimerStats) {
+  const x = a.skippedFrames,
+    y = b.skippedFrames
+  return (
+    a.supported === b.supported &&
+    a.reason === b.reason &&
+    a.sampleEveryFrames === b.sampleEveryFrames &&
+    a.sampledFrames === b.sampledFrames &&
+    a.completedSamples === b.completedSamples &&
+    a.droppedSamples === b.droppedSamples &&
+    a.invalidSamples === b.invalidSamples &&
+    a.unwrittenPairs === b.unwrittenPairs &&
+    a.pending === b.pending &&
+    a.queryCount === b.queryCount &&
+    x.unsupported === y.unsupported &&
+    x.interval === y.interval &&
+    x.busy === y.busy &&
+    x.disposed === y.disposed &&
+    x.answering === y.answering &&
+    x.overflow === y.overflow
+  )
+}
+
+/** What the timer counted since the device opened (`GpuTimerStats`): the record last published
+ *  (`held.last`) while nothing moved, so a read at rest makes none; a new one where a value did, the
+ *  one a caller holds never rewritten. */
+function timingStats(state: TimingState, held: { last?: GpuTimerStats }) {
   const { tally } = state
-  into.supported = state.enabled && !state.disposed
-  into.reason = state.disposed ? 'disposed' : state.enabled ? null : 'timestamp-query-unavailable'
-  into.sampleEveryFrames = state.every()
-  into.sampledFrames = tally.sampledFrames
-  into.completedSamples = tally.completedSamples
-  into.droppedSamples = tally.droppedSamples
-  into.invalidSamples = tally.invalidSamples
-  into.unwrittenPairs = tally.unwrittenPairs
-  Object.assign(into.skippedFrames, state.skippedFrames)
-  into.pending = readsInFlight(state)
+  read.supported = state.enabled && !state.disposed
+  read.reason = state.disposed ? 'disposed' : state.enabled ? null : 'timestamp-query-unavailable'
+  read.sampleEveryFrames = state.every()
+  read.sampledFrames = tally.sampledFrames
+  read.completedSamples = tally.completedSamples
+  read.droppedSamples = tally.droppedSamples
+  read.invalidSamples = tally.invalidSamples
+  read.unwrittenPairs = tally.unwrittenPairs
+  Object.assign(read.skippedFrames, state.skippedFrames)
+  read.pending = readsInFlight(state)
   // The timer's resources are made at the first sampled image: before, the capacity it will be made with.
-  into.queryCount =
+  read.queryCount =
     state.resources?.capacity ?? (state.enabled && !state.disposed ? QUERY_SET_SIZE : 0)
-  return into
+  const { last } = held
+  if (last && sameStats(last, read)) return last
+  return (held.last = { ...read, skippedFrames: { ...read.skippedFrames } })
 }
 
 export function createGpuTiming(device: GPUDevice, options: TimingOptions) {
   const state = createTimingState(device, options)
-  const stats = noTimerStats()
+  const stats: { last?: GpuTimerStats } = {}
   const timing = joined({
     get supported() {
       return state.enabled && !state.disposed
