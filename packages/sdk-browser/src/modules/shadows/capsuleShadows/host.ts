@@ -38,10 +38,12 @@ import { arrayView, eachLayerView } from '../../../gpu/core/textureViews.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { drawn } from '../../../lighting/capsuleShadows/indirectRead.ts'
 import {
+  capsuleCasts,
   capsuleIndirectPlanned,
   capsuleObjectsOf,
   capsuleSettingsOf,
   capsuleSourcesOf,
+  capsuleSourcesPlanned,
 } from '../../../lighting/capsuleShadows/planned.ts'
 
 /**
@@ -329,9 +331,7 @@ export function encodeCapsuleSunMasks(
 
 /** Whether any object casts a direct capsule shadow this image: the suns' mask and the lights' cannot then be held from the last projection. */
 export const capsuleCastsDirect = (rt: WebgpuPagesRuntime) =>
-  capsuleDirectOn(capsuleSettingsOf(rt)) &&
-  capsuleObjectsOf(rt).some((o) => o.direct && o.bodies.length) &&
-  !!capsuleSourcesOf(rt, true)
+  capsuleDirectOn(capsuleSettingsOf(rt)) && capsuleCasts(rt, 'direct') && capsuleSourcesPlanned(rt)
 
 const LAYER_FORMAT: GPUTextureFormat = 'r8unorm'
 const clearLayer: GPURenderPassColorAttachment = frameRecord({

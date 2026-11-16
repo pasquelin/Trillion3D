@@ -1,7 +1,7 @@
 // What the frame knows of the capsule shadows before any of their passes runs, whatever their code
 // does: the objects of the cut whose nodes cast them (`capsuleObjectsOf`), the view's settings
-// (`capsuleSettingsOf`), the frame's sources the passes read (`capsuleSourcesOf`), and whether this
-// image draws indirect capsule shadows (`capsuleIndirectPlanned`), which the lit programs' key reads at
+// (`capsuleSettingsOf`), the frame's sources the passes read (`capsuleSourcesOf`, `capsuleSourcesPlanned`)
+// and whether this image draws indirect capsule shadows (`capsuleIndirectPlanned`), which the lit programs' key reads at
 // the frame's entry (`frame/prepare/contractLight.ts`). Settings and the scene read, no pass: the
 // passes are the shadows' code (`../../modules/shadows/capsuleShadows/host.ts`).
 import {
@@ -96,30 +96,45 @@ export function capsuleObjectsOf(rt: WebgpuPagesRuntime): readonly CapsuleObject
 export const capsuleSettingsOf = (rt: WebgpuPagesRuntime) =>
   resolveSettingsInto(CAPSULE_SHADOW_RULES, rt.context, settings)
 
-/** The frame's sources of the capsule passes, or none while the frame lacks the depth or the flags. */
-export function capsuleSourcesOf(
-  rt: WebgpuPagesRuntime,
-  planning = false,
-): CapsuleSources | undefined {
-  const depth = rt.vis.gpuHiz?.depth()
-  const flags = rt.gpu.surfaces?.views()[FLAGS_VIEW]
-  if (!rt.gpu.device || !depth || !flags || (!planning && !rt.run.depthDrawn) || !shadowsOn(rt))
-    return undefined
-  // The lightmap is streamed by the image's own reads; planning only asks whether the frame can draw.
+/** Whether the frame can draw the capsule passes, before its depth is drawn: the device, the depth
+ *  and the flags they read stand and the shadows are on. A test, nothing made: asked at every
+ *  frame's entry (`capsuleIndirectPlanned`, `capsuleCastsDirect`). */
+export const capsuleSourcesPlanned = (rt: WebgpuPagesRuntime) =>
+  !!rt.gpu.device &&
+  !!rt.vis.gpuHiz?.depth() &&
+  !!rt.gpu.surfaces?.views()[FLAGS_VIEW] &&
+  shadowsOn(rt)
+
+/** The frame's sources of the capsule passes, or none while it cannot draw them
+ *  (`capsuleSourcesPlanned`) or its depth is not drawn. */
+export function capsuleSourcesOf(rt: WebgpuPagesRuntime): CapsuleSources | undefined {
+  if (!rt.run.depthDrawn || !capsuleSourcesPlanned(rt)) return undefined
+  const device = rt.gpu.device!
   return {
-    depth,
-    flags,
-    sky: planning ? undefined : skyLightReadOf(rt),
-    lightmap: planning ? undefined : volumetricLightmapOf(rt, rt.gpu.device),
+    depth: rt.vis.gpuHiz!.depth()!,
+    flags: rt.gpu.surfaces!.views()[FLAGS_VIEW]!,
+    sky: skyLightReadOf(rt),
+    lightmap: volumetricLightmapOf(rt, device),
     gate: rt.run.gate,
   }
 }
 
+/** Whether an object of the cut casts capsule shadows of `kind`: indirect, or direct from bodies of
+ *  its own. An indexed loop, nothing made: asked at every frame's entry. */
+export function capsuleCasts(rt: WebgpuPagesRuntime, kind: 'direct' | 'indirect') {
+  const objects = capsuleObjectsOf(rt)
+  for (let at = 0; at < objects.length; at++) {
+    const o = objects[at]
+    if (kind === 'indirect' ? o.indirect : o.direct && o.bodies.length > 0) return true
+  }
+  return false
+}
+
 /**
  * Whether this image will draw indirect capsule shadows: an object casts them, the settings allow it and the frame has what the pass reads. Asked at the
- * frame's entry to pick the lit program (`pickKeyOf`): the program holds the code that reads the factors only then.
+ * frame's entry to pick the lit program (`pickKeyOf`): the program holds the code that reads the factors only then. Nothing made.
  */
-export function capsuleIndirectPlanned(rt: WebgpuPagesRuntime) {
-  if (!capsuleObjectsOf(rt).some((o) => o.indirect)) return false
-  return capsuleIndirectOn(capsuleSettingsOf(rt)) && !!capsuleSourcesOf(rt, true)
-}
+export const capsuleIndirectPlanned = (rt: WebgpuPagesRuntime) =>
+  capsuleCasts(rt, 'indirect') &&
+  capsuleIndirectOn(capsuleSettingsOf(rt)) &&
+  capsuleSourcesPlanned(rt)
