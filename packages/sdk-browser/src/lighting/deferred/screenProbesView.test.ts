@@ -28,6 +28,7 @@ test('one image of screen probes encodes its passes in order, hands the lighting
     'probeArgs',
     'screenData',
     'genRays',
+    'listLightChanges',
     'traceScreen',
     'traceScene',
     'composite',
@@ -162,6 +163,7 @@ test('the screen probes leave out the passes their settings leave out, and cast 
   assert.deepEqual(dispatchedEntries(lean.h.dispatches).slice(6), [
     'probeArgs',
     'screenData',
+    'listLightChanges',
     'traceScreen',
     'traceScene',
     'composite',

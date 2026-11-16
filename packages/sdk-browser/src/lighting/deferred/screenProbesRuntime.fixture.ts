@@ -1,5 +1,9 @@
 // A runtime reduced to what the screen probes read of a frame, over the kit's device: the screen probes' tests and the occlusion's drive it.
 
+import {
+  SCENE_LIGHT_FLOATS,
+  SCENE_LIGHT_HEADER_FLOATS,
+} from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { VIEW_LAYOUT } from './worldAtWgsl.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWebgpuViews } from '../../frame/backend/state/view.ts'
@@ -36,7 +40,17 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
       screenProbes: undefined,
     },
     vis: { gpuHiz: await createGpuHiz(h.device, 64, 64), reflectionPipelines: {} },
-    lights: { buffer: {} as GPUBuffer, store: { unlit: false, count: 1, simple: { count: 0 } } },
+    // One light as the store packs it (its header, then its record), never written again: its epoch stays, so no image past the first finds a light changed.
+    lights: {
+      buffer: {} as GPUBuffer,
+      store: {
+        unlit: false,
+        count: 1,
+        simple: { count: 0 },
+        packed: new Float32Array(SCENE_LIGHT_HEADER_FLOATS + SCENE_LIGHT_FLOATS),
+        epoch: 0,
+      },
+    },
     blendState: createWebgpuBlendState(),
     run: {
       depthDrawn: true,
