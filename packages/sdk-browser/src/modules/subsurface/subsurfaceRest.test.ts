@@ -38,11 +38,10 @@ test('a view at rest draws the scattering again once its module starts, and draw
     assert.equal(scatterings(session), scattered, 'the word alone moves nothing the hold reads')
     session.backend.passSlotStarted()
     // Its programs, let go by the stop, are made again: still images until they landed.
-    for (let image = 0; image < 50 && scatterings(session) === scattered; image++) {
-      await drawStill(session)
-      await new Promise((land) => setTimeout(land, 1))
-    }
-    assert.ok(scatterings(session) > scattered, 'the start draws the still view with it again')
+    assert.ok(
+      await scatteredUntilDrawn(session, drawStill),
+      'the start draws the still view with it again',
+    )
   } finally {
     session.close()
     served.restore()
