@@ -102,12 +102,13 @@ const hlodWord = (context: object) =>
 
 /** The world's settings the foliage's copies read their density from, over `context`: its
  *  density (1 unsaid), its module stopped by its life where its gate says it is off. */
-function foliageSettings(context: Readonly<Record<string, unknown>>) {
+function foliageSettings(context: object) {
+  const said = context as { foliageDensityScale?: number; foliageGate?: { drawn?: boolean } }
   const settings = {
-    get: () => context.foliageDensityScale ?? 1,
+    get: () => said.foliageDensityScale ?? 1,
   } as unknown as WorldSettings
   const life = createFoliageLife(settings, () => new Set(), () => false, () => 'default')
-  if ((context.foliageGate as { drawn?: boolean } | undefined)?.drawn === false) life.stop()
+  if (said.foliageGate?.drawn === false) life.stop()
   return settings
 }
 
