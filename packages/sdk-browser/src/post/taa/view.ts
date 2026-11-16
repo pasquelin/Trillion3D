@@ -34,10 +34,9 @@ const T = TAA_VIEW.at,
  *  whether the image shows what the last one did (`still`, the velocity stage's verdict
  *  `Velocity.still`: the camera, the placements, the deformations, the offsets that read a clock and
  *  the resources as they were); and, beside them, the whole histories beyond one a still pixel's
- *  history may weigh this image (`reach`, `stillReachOf`; none where untold), which an image where
- *  something moves alone reads: a still image's view is held once its history is whole; and whether
- *  the images before it were still as many as settle a view (`settled`, `viewSettled`; not where
- *  untold), which a still image alone tells. */
+ *  history may weigh this image (`reach`, `stillReachOf`; none where untold), still or not; and
+ *  whether the images before it were still as many as settle a view (`settled`, `viewSettled`; not
+ *  where untold), which a still image alone tells. */
 export interface TaaLayerTerms {
   readonly motion: boolean
   readonly refracted: boolean
@@ -395,11 +394,11 @@ export function writeTaaView(
 
 /** The layers' word (`TaaView.layers`), on an image that is not still (`TaaLayerTerms.still`): their
  *  own motion where they drew it, the refraction where a refracting layer's distortion was drawn,
- *  that surfaces may move apart, and how far a still pixel's history reaches beyond one whole
- *  history (`reach`). On a still image every vector is none, the one the layers would give too: the
- *  four words are 0, every pass reads the dilated vector at the pixel alone, and every history
- *  weighs one whole history at most, as the hold counts it (`taaConverged`). Beside them, in the
- *  draws' word (`TaaView.draws.z`), whether a still image's view settled (`settled`). */
+ *  and that surfaces may move apart; on every image, how far a still pixel's history reaches beyond
+ *  one whole history (`reach`), which the hold counts its forgetting at (`taaForgettingImages`). On
+ *  a still image every vector is none, the one the layers would give too: the first three words are
+ *  0 and every pass reads the dilated vector at the pixel alone. Beside them, in the draws' word
+ *  (`TaaView.draws.z`), whether a still image's view settled (`settled`). */
 function writeLayers(terms: TaaLayerTerms | undefined) {
   const moving = !!terms && !terms.still
   packed[T.layers] = moving && terms.motion ? 1 : 0
@@ -408,9 +407,12 @@ function writeLayers(terms: TaaLayerTerms | undefined) {
   // another surface than the one a pixel follows toward the kernel's centre, by the share of the
   // pixel its own surface cannot cover (`otherSurface`, `boxedTowardCentre`, `resolveWgsl.ts`).
   packed[T.layers + 2] = moving ? 1 : 0
-  // The whole histories beyond one a still pixel's history weighs (`stillReach`, `resolveWgsl.ts`).
-  packed[T.layers + 3] = moving ? (terms.reach ?? 0) : 0
-  // Whether the view settled still: the shading rejection then measures a still quad's lift on its
-  // history held onto the image (`measureRejection`, `rejectionWgsl.ts`).
-  packedWords[T.draws + 2] = !moving && terms?.settled ? 1 : 0
+  // The whole histories beyond one a still pixel's history weighs (`stillReach`, `resolveWgsl.ts`),
+  // still or not: on a still image too each well aligned sample moves a thin edge's pixels by a
+  // sixteenth of its contrast with a history of one, and the hold waits for the reach's forgetting.
+  packed[T.layers + 3] = terms?.reach ?? 0
+  // Whether the view settled still, which a still image alone tells (`layersOf`, `frame.ts`): the
+  // shading rejection then measures a still quad's lift on its history held onto the image
+  // (`measureRejection`, `rejectionWgsl.ts`).
+  packedWords[T.draws + 2] = terms?.settled ? 1 : 0
 }
