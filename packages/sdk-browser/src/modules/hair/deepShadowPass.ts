@@ -92,30 +92,9 @@ const maskKernel = autoKernel(
   'hairDeepShadowMask',
 )
 
-/** The pipelines of the deep shadows, none while one compiles; held once all compiled, so an image asks them making nothing. */
-export function deepShadowPipelines(device: GPUDevice) {
-  const held = compiledPipelines.get(device)
-  if (held) return held
-  const front = frontPipeline(device).get()
-  const layers = layersPipeline(device).get()
-  const allocate = allocateKernel(device).get()
-  const mask = maskKernel(device).get()
-  if (!front || !layers || !allocate || !mask) return undefined
-  const made = { front, layers, allocate, mask }
-  compiledPipelines.set(device, made)
-  return made
-}
-
-/** The deep shadows' pipelines of each device once all compiled (`deepShadowPipelines`). */
-const compiledPipelines = new WeakMap<
-  GPUDevice,
-  {
-    readonly front: GPURenderPipeline
-    readonly layers: GPURenderPipeline
-    readonly allocate: GPUComputePipeline
-    readonly mask: GPUComputePipeline
-  }
->()
+/** The pipeline of the transmittance a light's deep shadow masks the strands with, none while it compiles: what the lighting
+ *  reads of the deep shadows (`encodeHairDeepShadows` drew them only once it compiled). */
+export const deepShadowMaskPipeline = (device: GPUDevice) => maskKernel(device).get()
 
 /** The atlas of the fronts and of the layers, and the buffers the slots are described in. `stride` is the
  *  bytes between two blocks a bind group names at an offset. */
@@ -478,11 +457,11 @@ function encodeDeepSlotViews(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   set: DeepSet,
-  pipelines: NonNullable<ReturnType<typeof deepShadowPipelines>>,
+  front: GPURenderPipeline,
+  layers: GPURenderPipeline,
   frame: HairDeepShadowFrame,
   slots: number,
 ) {
-  const { front, layers } = pipelines
   const layersTarget = (set.layersPass.colorAttachments as GPURenderPassColorAttachment[])[0]!
   for (let slot = 0; slot < slots; slot++) {
     const instances = frame.groupInstances[slotMacro[slot]!]
@@ -549,16 +528,19 @@ export function encodeHairDeepShadows(
 ): HairDeepShadows | undefined {
   const slots = deepShadowSlots(frame.macroGroups, frame.lights)
   if (!slots) return undefined
-  const pipelines = deepShadowPipelines(device)
-  if (!pipelines) return undefined
+  // Every pipeline asked of its device (`oncePerDevice`), the lighting's mask with them: none drawn while one compiles.
+  const front = frontPipeline(device).get()
+  const layers = layersPipeline(device).get()
+  const allocate = allocateKernel(device).get()
+  if (!front || !layers || !allocate || !deepShadowMaskPipeline(device)) return undefined
   const set = ensureDeepShadow(device, state, frame.settings.resolution, frame.fail)
   if (!set) return undefined
   const drawn = drawnOf(set)
   drawn.slotCount = slots
   writeDeepSlots(device, set, frame, slots)
   writeDeepLightMaps(device, set, frame, slots, drawn)
-  encodeDeepAllocate(device, encoder, set, pipelines.allocate, frame)
-  encodeDeepSlotViews(device, encoder, set, pipelines, frame, slots)
+  encodeDeepAllocate(device, encoder, set, allocate, frame)
+  encodeDeepSlotViews(device, encoder, set, front, layers, frame, slots)
   return drawn
 }
 
