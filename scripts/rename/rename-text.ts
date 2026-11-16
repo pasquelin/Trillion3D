@@ -3,7 +3,8 @@
 // (`scripts/check/check-own-names.ts`), the longest first, each matched whole — never inside a word
 // (`spawn` keeps its `pawn`), a plural `s` carried. A camel, Pascal or SCREAMING form fits the identifier it stands in; a prose form is
 // matched in every case and across `-`, `_`, spaces or a line's break. An article before a renamed
-// word follows its new first sound (`a pawn` -> `an avatar`).
+// word follows its new first sound (`a pawn` -> `an avatar`). A word a new name shares with the
+// word beside it is written once (`surface cache atlas` -> `surface atlas`).
 
 import type { Span } from '../check/cited-symbols.ts'
 
@@ -286,6 +287,57 @@ function articleBefore(
   return { at, length: article.length, spelled: agreedArticle(article, vowel, tick ? '' : to) }
 }
 
+/** The first candidate of `matcher` that matches `text` at `start` in `place`, `inProse` whether
+ *  that place is prose, and its hit. */
+function matchAt(matcher: Matcher, text: string, start: number, place: Place, inProse: boolean) {
+  for (const c of matcher.byKey.get(text.slice(start, start + 2).toLowerCase()) ?? []) {
+    if (c.term.only && !c.term.only.some((prefix) => place.file.startsWith(prefix))) continue
+    c.re.lastIndex = start
+    const hit = c.re.exec(text)
+    // Outside prose, words parted by a space or a line's break are two tokens of code (`Material`
+    // ending one line, `function` opening the next), never one name: only `-` or `_` join them.
+    if (hit && !(c.kind === 'prose' && /\s/.test(hit[0]) && !inProse)) return { c, hit }
+  }
+  return undefined
+}
+
+/** What parts two words of one name: nothing, a `-` or an `_`; in prose, also spaces or a line's
+ *  break (`JOIN`). Read after a word (`*_AFTER`) or before one (`*_BEFORE`). */
+const GAP_AFTER = { code: /[-_]?/y, prose: new RegExp(String.raw`(?:${JOIN})?`, 'y') }
+const GAP_BEFORE = { code: /[-_]?$/, prose: new RegExp(String.raw`(?:${JOIN})?$`) }
+/** A word as `WORD` reads one, at a place (`WORD_AT`) or ending a text (`WORD_END`). */
+const WORD_AT = new RegExp(WORD.source, 'y')
+const WORD_END = /(?:[A-Z]+|[A-Z]?[a-z]+)$/
+/** The first word of a name, and what parts it from the next. */
+const FIRST_WORD = /^([A-Z]+(?![a-z])|[A-Z]?[a-z]+)[^A-Za-z0-9]*/
+
+/** Whether `word` is `of` again, or its plural. */
+function sameWord(of: string, word: string) {
+  const [a, b] = [of.toLowerCase(), word.toLowerCase()]
+  return b === a || b === `${a}s` || b === `${a}es`
+}
+
+/** The word of `text` next after `end`, joined to it as one name is: its place and spelling. */
+function wordAfter(text: string, end: number, inProse: boolean) {
+  const gap = inProse ? GAP_AFTER.prose : GAP_AFTER.code
+  gap.lastIndex = end
+  const parted = gap.exec(text)?.[0] ?? ''
+  const start = end + parted.length
+  WORD_AT.lastIndex = start
+  const word = WORD_AT.exec(text)?.[0]
+  return word ? { start, end: start + word.length, word } : undefined
+}
+
+/** The word `before` ends with, joined to what follows as one name is, and what parts them. */
+function wordBefore(before: string, inProse: boolean) {
+  const gap = before.match(inProse ? GAP_BEFORE.prose : GAP_BEFORE.code)?.[0] ?? ''
+  const word = before.slice(0, before.length - gap.length).match(WORD_END)?.[0]
+  return word ? { word, gap } : undefined
+}
+
+/** How far before a match the word before it is looked for. */
+const WORD_REACH = 80
+
 /** What a rename of a text did: its new text, its count, and the count per term. */
 export type Renamed = { text: string; count: number; terms: Map<string, number> }
 
@@ -307,36 +359,66 @@ export function renameText(
   let count = 0
   for (let found = word.exec(text); found; found = word.exec(text)) {
     const start = found.index
-    if (text[start - 1] === '\\') continue
-    const list = matcher.byKey.get(text.slice(start, start + 2).toLowerCase())
-    if (!list || isFrozen(start)) continue
-    for (const c of list) {
-      if (c.term.only && !c.term.only.some((prefix) => place.file.startsWith(prefix))) continue
-      c.re.lastIndex = start
-      const hit = c.re.exec(text)
-      if (!hit) continue
-      // Outside prose, words parted by a space or a line's break are two tokens of code (`Material`
-      // ending one line, `function` opening the next), never one name: only `-` or `_` join them.
-      if (c.kind === 'prose' && /\s/.test(hit[0]) && !isProse(start)) continue
-      const end = start + hit[0].length
-      if (isFrozen(start, end) || inBlob(text, start, end)) break
-      const asProse = isProse(start) && !joinedAsCode(text, start, end, c.kind)
-      const next = render(c, hit, text, end, place, asProse)
-      // The article before it follows the new word's first sound (`a pawn` -> `an avatar`).
-      const article =
-        next === hit[0] ? undefined : articleBefore(text, last, start, [hit[0], next], prose)
-      if (article) {
-        out += text.slice(last, article.at) + article.spelled
-        last = article.at + article.length
+    if (text[start - 1] === '\\' || isFrozen(start)) continue
+    const inProse = isProse(start)
+    const matched = matchAt(matcher, text, start, place, inProse)
+    if (!matched) continue
+    const { c, hit } = matched
+    const end = start + hit[0].length
+    if (isFrozen(start, end) || inBlob(text, start, end)) continue
+    const asProse = inProse && !joinedAsCode(text, start, end, c.kind)
+    let next = render(c, hit, text, end, place, asProse)
+    // Where the text goes on after the match, and the characters before it left out.
+    let resume = end
+    let cut = 0
+    if (next !== hit[0]) {
+      // A word the new name ends with that the text goes on with (`surface cache atlas`), or
+      // starts with that the text stands after (`screenProbe` then `RadianceCache`), is written
+      // once; a word the text already held twice is not the rename's, and stays
+      // (`GlobalDistanceFieldField`).
+      const after = wordAfter(text, end, inProse)
+      const lastWord = next.match(WORD_END)?.[0] ?? ''
+      if (
+        after &&
+        sameWord(lastWord, after.word) &&
+        !sameWord(hit[0].match(WORD_END)?.[0] ?? '', after.word) &&
+        !isFrozen(after.start, after.end) &&
+        !matchAt(matcher, text, after.start, place, inProse)
+      ) {
+        if (after.word.length > lastWord.length)
+          next = plural(next, /[a-z]/.test(after.word) ? 's' : 'S')
+        resume = after.end
       }
-      out += text.slice(last, start) + next
-      last = end
-      word.lastIndex = end
-      if (next !== hit[0]) {
-        count++
-        terms.set(c.term.term, (terms.get(c.term.term) ?? 0) + 1)
+      const reach = Math.max(last, start - WORD_REACH)
+      // The word before, as written: in the new text where a rename ended near it.
+      const written = reach > start - WORD_REACH ? out.slice(-WORD_REACH) : ''
+      const before = wordBefore(written + text.slice(reach, start), inProse)
+      const was = wordBefore(text.slice(Math.max(0, start - WORD_REACH), start), inProse)
+      const first = next.match(FIRST_WORD)
+      if (
+        before &&
+        first &&
+        before.word.toLowerCase() === first[1]!.toLowerCase() &&
+        was?.word.toLowerCase() !== hit[0].match(FIRST_WORD)?.[1]!.toLowerCase() &&
+        before.gap.length <= start - last
+      ) {
+        next = next.slice(first[0].length)
+        if (!next) cut = before.gap.length
       }
-      break
+    }
+    // The article before it follows the new word's first sound (`a pawn` -> `an avatar`).
+    const article =
+      next === hit[0] || cut ? undefined : articleBefore(text, last, start, [hit[0], next], prose)
+    if (article) {
+      out += text.slice(last, article.at) + article.spelled
+      last = article.at + article.length
+    }
+    out += text.slice(last, start - cut) + next
+    last = resume
+    word.lastIndex = resume
+    if (next !== hit[0]) {
+      count++
+      terms.set(c.term.term, (terms.get(c.term.term) ?? 0) + 1)
     }
   }
   return { text: out + text.slice(last), count, terms }

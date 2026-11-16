@@ -346,7 +346,8 @@
         ["avsm", "adaptiveVolumeShadow"],
         ["Avsm", "AdaptiveVolumeShadow"],
         ["AVSM", "ADAPTIVE_VOLUME_SHADOW"],
-        ["AVSM", "adaptive volume shadow map"]
+        ["AVSM", "adaptive volume shadow map"],
+        ["avsm maps packed", "adaptive volume shadow map pack"]
       ]
     },
     {
@@ -357,6 +358,7 @@
         ["vsmShadow", "pagedShadowMap"],
         ["VsmShadow", "PagedShadowMap"],
         ["VSM_SHADOW", "PAGED_SHADOW_MAP"],
+        ["shadowVsmMaps", "shadowPagedMapCount"],
         ["shadowVsm", "shadowPagedMap"],
         ["ShadowVsm", "ShadowPagedMap"],
         ["SHADOW_VSM", "SHADOW_PAGED_MAP"],
@@ -936,6 +938,21 @@
       "kind": "setting key",
       "from": "irradianceFieldShortRangeAORadius",
       "to": "diffuseGridNearOcclusionRadius"
+    },
+    {
+      "kind": "setting key",
+      "from": "irradianceFieldGridResolution",
+      "to": "diffuseGridResolution"
+    },
+    {
+      "kind": "setting key",
+      "from": "screenProbeRadianceCache",
+      "to": "viewProbeCache"
+    },
+    {
+      "kind": "setting key",
+      "from": "screenProbeProbeRadianceHistory",
+      "to": "viewProbeRadianceHistory"
     },
     {
       "kind": "setting key",
