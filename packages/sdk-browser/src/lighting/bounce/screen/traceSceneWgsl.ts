@@ -29,10 +29,11 @@ import { rayFogWgsl } from './rayFogWgsl.ts'
 import { SCREEN_PROBE_FORMATS as F, bindingTable } from './screenProbeLayout.ts'
 import { spRays } from './traceWgsl.ts'
 import { poseTableEntry, sceneHitVelocityAt } from '../../rays/sceneTrace/sceneHitVelocityWgsl.ts'
+import { spLightChangesRead } from './lightChangesWgsl.ts'
 
 /** The scene stage's bindings: the probes' records and pixels, the ray words, the radiance and ends written (the ends read and
- *  written in place), the cascades' uniform, the lights (the sky they hold), the list of the rays the screen left, the engine's blue
- *  noise, and the radiance cache's maps. */
+ *  written in place), the cascades' uniform, the lights (the sky they hold), the image's light changes (`lightChangesWgsl.ts`), the list
+ *  of the rays the screen left, the engine's blue noise, and the radiance cache's maps. */
 export const TRACE_SCENE_BINDINGS = bindingTable({
   params: [0, 'uniform'],
   info: [1, { store: F.info, access: 'read-only' }],
@@ -43,6 +44,7 @@ export const TRACE_SCENE_BINDINGS = bindingTable({
   hit: [7, { store: F.hit, access: 'read-write' }],
   bounceGrid: [8, 'uniform'],
   lights: [10, 'buffer-read'],
+  changes: [11, 'uniform'],
   sceneRays: [12, 'buffer-read'],
   blue: [17, 'float'],
   cacheFinal: [18, 'uint'],
@@ -240,14 +242,21 @@ const SCENE_POSES = sceneHitVelocityAt(TRACE_SCENE_POSES.worlds, TRACE_SCENE_POS
  * end (`spFarOf`: the environment's light and the furthest a ray looks where the cache covers none; a ray the cache's probes met no surface along keeps the furthest a ray looks too). The sky light that leaks onto what the ray found joins its light (`spSkyLeak`,
  * at the ray's end), and, where `fog`, the height fog (`spRayFogged`, `rayFogWgsl.ts`) is laid over the whole from the probe's own point over the end the ray reached — the
  * distance of the hit of a march, the cache's distance or the furthest a ray looks for a ray that hit nothing —, the light written once (`spRayLit`). A hit of the field's march moves as a hit of the scene's triangles does (`spMarchMoving`): the field holds no velocity, so the hit takes the speed of the placement whose cards lit it, and keeps in the ray's word, as its end, the reach it
- * was marched to, not the distance it hit at: a grazing hit's distance is noise the filters cannot remove.
+ * was marched to, not the distance it hit at: a grazing hit's distance is noise the filters cannot remove. A hit on a surface whose direct light
+ * may have changed since the last image (a mover's shadow, a light moved or switched: \`spLightChanged\`) is marked moving as well: the memory by
+ * direction drops its light the next image, as it drops a mover's.
  */
 const sceneRay = (fog: boolean, light: LightAtlasFormat, filterableMip: boolean) =>
   wgslBlock(
     `SP_SCENE_RAY(${fog},${light},${filterableMip})`,
     fog
-      ? [spMarchWgsl(light, filterableMip), SCENE_POSES, rayFogWgsl(TRACE_SCENE_FOG)]
-      : [spMarchWgsl(light, filterableMip), SCENE_POSES],
+      ? [
+          spMarchWgsl(light, filterableMip),
+          SCENE_POSES,
+          spLightChangesRead(C.changes),
+          rayFogWgsl(TRACE_SCENE_FOG),
+        ]
+      : [spMarchWgsl(light, filterableMip), SCENE_POSES, spLightChangesRead(C.changes)],
     `struct SpScene{radiance:vec3f,word:u32,}
 /** What the radiance cache answers along \`d\` from the probe: its eight probes gathered for the ray alone, in the level the probe's number
  *  \`dither\` draws (\`spCacheDither\`), those on the side it leaves by kept, then what lies past the near scene. */
@@ -286,7 +295,9 @@ fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32)-
   end=far.distance;
   stored=far.stored;
  }
- return SpScene(spRayLit(radiance,probe,d,end,march.hit),spHitWord(stored,spMarchMoving(probe,march)));
+ // A hit on a still surface whose direct light changed since the last image is a mover's too (\`spLightChanged\`).
+ let moving=spMarchMoving(probe,march)||(march.hit&&spLightChanged(march.point));
+ return SpScene(spRayLit(radiance,probe,d,end,march.hit),spHitWord(stored,moving));
 }`,
   )
 

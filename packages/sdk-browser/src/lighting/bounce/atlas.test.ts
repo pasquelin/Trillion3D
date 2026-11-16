@@ -226,6 +226,8 @@ test('the kernels are keyed by what their code depends on: a switch of the occlu
       'fixup',
       // The tiles' classification and the integration read the probes' samples a tile.
       'integrate',
+      // The build of the image's light changes reads the probes' parameters, whose program holds the samples a tile.
+      'lightChanges',
       'occlusion',
       'place',
       // The temporal filter of the probes reads the probes' samples a tile, as the composite does.

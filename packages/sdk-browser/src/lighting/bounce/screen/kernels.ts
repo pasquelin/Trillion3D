@@ -23,6 +23,7 @@ import {
 import { occlusionEntries, occlusionShader, type OcclusionShape } from './occlusionWgsl.ts'
 import { placeShader, PLACE_BINDINGS } from './placeWgsl.ts'
 import { PROBE_FILTER_BINDINGS, probeFilterShader } from './probeFilterWgsl.ts'
+import { LIGHT_CHANGES_BINDINGS, lightChangesShader } from './lightChangesWgsl.ts'
 import { screenDataShader, SCREEN_DATA_BINDINGS } from './screenDataWgsl.ts'
 import { adaptiveSamples } from './screenProbeLayout.ts'
 import { STOCHASTIC_BINDINGS, stochasticShader } from './stochasticWgsl.ts'
@@ -243,6 +244,13 @@ const castHeadSources = (shape: KernelShape) => {
       raysEntries(shape.light),
       'genRays',
       'scatterLobes',
+    ),
+    // The image's light changes the stages mark their hits by (`lightChangesWgsl.ts`).
+    lightChanges: sourceOf(
+      `${samples}`,
+      lightChangesShader(samples),
+      LIGHT_CHANGES_BINDINGS.entries,
+      'listLightChanges',
     ),
   }
 }
@@ -468,6 +476,8 @@ export interface CastKernels {
   >
   screenData: Kernel<'screenData'>
   rays: Kernel<'genRays' | 'scatterLobes'>
+  /** The build of the image's light changes, before the trace (`lightChangesWgsl.ts`). */
+  lightChanges: Kernel<'listLightChanges'>
   traceScreen: Kernel<'traceScreen'>
   traceScene: Kernel<'traceScene' | 'traceFar'>
   composite: Kernel<'composite'>

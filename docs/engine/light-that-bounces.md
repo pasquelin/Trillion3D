@@ -238,7 +238,17 @@ The memory of the light, in ten lines (#1598):
   a traced one by its velocity, `spPoseHitMoving`). The meshes' fields answer what the screen cannot
   see of a mover within 1.8 m (its back, its far side): unmarked before #1598, the wall and floor
   near a moving block kept the light it hid for ten images, a soft shadow trailing it and settling
-  8 to 16 images after it stopped. A texel reads
+  8 to 16 images after it stopped. A hit on a still surface whose direct light may have changed
+  since the last image is marked so too, by every stage (`spLightChanged`, `lightChangesWgsl.ts`):
+  the image's light changes, built once an image in one workgroup before the trace, are the
+  shadow of each mover's cluster (its box now and before) from each light that casts shadows and
+  reaches it — a point whose segment to the lamp, or ray toward the sun, crosses the box — and the
+  reach now and before of each light the host found changed since the last image (moved, turned,
+  recoloured, switched; `lightChanges.ts`, by the light store's epoch and records; a sun that
+  changed marks every point). Unmarked before, the floor and the wall a moving column's shadow
+  crossed took the light it hid at a tenth an image (the lead's +4 of 3.9-5.3 k pixels in the
+  colour-bounce room, 0.5-1.6 k with the lamp's shadows off). Where nothing moved and no light
+  changed the list is empty: every hit as before, bit for bit. A texel reads
   the last image's four probes round where its probe stood, bilinear, each on its plane, and passes
   one with no images or a mover's word. No hit is weighed against the history's: a texel's nearest
   hit is one image's least of the one to four rays its noise lands in it, and on a wall seen aslant
@@ -247,7 +257,9 @@ The memory of the light, in ten lines (#1598):
   the marks and keeps 7 images at most (`SP_MOVING_IMAGES`): the mover's own light follows it. It
   writes every direction a mover's, so the image it stops its history is dropped: kept as a still
   one's, a stopped block's own lit face took 7 to 10 images to settle (#1598). A texel no ray fell
-  in keeps its history's light and hit; one with neither knows nothing. The importance sampling
+  in keeps its history's light and hit; one with neither knows nothing; one beside a texel a
+  mover's ray met this image reads none (`spMoverBeside`): a quarter of the directions a mover
+  newly covers had no ray the image it came. The importance sampling
   reads the same word (`spHistoryLighting`): a direction whose history is a mover's takes the
   largest pdf (`SP_MOVER_FIRST`) and is traced first. Cost: one pass over the probes' texels, four
   history reads a texel, at every level that casts; four reads more a texel in the rays' pass.

@@ -29,6 +29,7 @@ const fogScope = ({ lightW, seen }: Fog) => ({
  * `hits` (its light `[1, 2, 3]`) or leaves the ray, the radiance cache giving the light `[4, 5, 6]` at 12 metres (its `stored` end the ray's word keeps), with the scene
  * traces `on` or not, the height fog laid over its light where `fog` says. A `pose` says a pose moved since the last drawn frame (`SP_FLAG_POSES_MOVING`) and that the object `instance` that lit the hit went `speed` metres
  * (what `stHitVelocity` answers, asked with the hit's point from the eye, recorded in `asked`); none, the hit names no object and no pose moved.
+ * `changed` is what the image's light changes answer of the point a hit met (`spLightChanged`, asked at the points in `lit`).
  */
 function sceneRay(
   hits: boolean,
@@ -39,8 +40,10 @@ function sceneRay(
   stored = 12,
   fog?: Fog,
   pose?: { instance: number; speed: number },
+  changed = false,
 ) {
   const asked: unknown[][] = []
+  const lit: Vec3[] = []
   const marches: March[] = []
   const far: Vec3[] = []
   const { spSceneRay } = shaderRun<{
@@ -77,14 +80,28 @@ function sceneRay(
     },
     spFarOf: (point: Vec3) => (far.push(point), { radiance: [4, 5, 6], distance: 12, stored }),
     spHitWord: (distance: number, moving: boolean) => [distance, moving],
+    spLightChanged: (point: Vec3) => (lit.push(point), changed),
     // The sky light that leaks onto what the ray found: `leak` a metre of the way to where it leaks whole, none by default.
     spSkyLeak: (_: Vec3, distance: number) => [leak * distance, leak * distance, leak * distance],
     ...(fog && fogScope(fog)),
   })
   const probe = { P: [1, 1, 1], depth: 10, N: [0, 1, 0], speed }
   const ray = spSceneRay(probe, [1, 0, 0], missed, [3, 4], 8, 0.5)
-  return { ray, marches, far, asked }
+  return { ray, marches, far, asked, lit }
 }
+
+test('a hit on a still surface whose direct light changed since the last image is a mover’s, asked at the point it met; a ray the march leaves asks nothing', () => {
+  const changed = sceneRay(true, 0.5, true, 0, 0, 12, undefined, undefined, true)
+  assert.deepEqual(changed.ray.word, [20, true])
+  assert.deepEqual(changed.lit, [[8, 1, 1]], 'the hit’s point')
+  assert.deepEqual(sceneRay(true).ray.word, [20, false], 'its light the same: still')
+  const left = sceneRay(false, 0.5, true, 0, 0, 12, undefined, undefined, true)
+  assert.deepEqual(
+    [left.ray.word, left.lit],
+    [[12, false], []],
+    'the cache’s answer: no surface met',
+  )
+})
 
 test('a ray the march hits answers the light of its hit and the reach it was marched to as its end, and reads the radiance cache for none of it', () => {
   const { ray, marches, far } = sceneRay(true)
