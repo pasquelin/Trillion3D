@@ -5,11 +5,6 @@ import { DEG2RAD } from '../../../../math/src/constants.ts'
 import type { SceneLight } from './contracts.ts'
 import { validateRuledNumber } from './ruledFields.ts'
 
-/**
- * The defaults of a light's light pattern, the reference's, in the engine's metres: the scale
- * 1024 cm (10.24 m) a side, the fade distance 100000 cm (1 km), the brightness of a light whose
- * light pattern is disabled or faded out one half, and no cone for a rectangle.
- */
 export const LIGHT_PATTERN_DEFAULTS = {
   scale: [10.24, 10.24, 10.24],
   fadeDistance: 1000,
@@ -42,7 +37,6 @@ export const LIGHT_PATTERN_RULES = /* @__PURE__ */ (() =>
     ),
   }))()
 
-/** The widest cone, in degrees, a rectangle's light pattern opens: the reference clamps to it. */
 const LIGHT_PATTERN_CONE_LIMIT = 89
 
 /** The kinds of light a light pattern exists for besides the rectangle's cone: all of them. */

@@ -29,19 +29,15 @@ import {
 
 /** The volume of a height fog (`SceneHeightFog.volumetric`). */
 export interface SceneVolumetricFog {
-  /** How the light scatters in the volume, held to -0.99 to 0.99 at every run: 0 equally in every
-   *  direction, toward 1 onward where the light goes, toward -1 back to its source; beams seen from
-   *  the side need a value near 0, and the reference keeps it within ±0.9. Takes a number from
+  /**
+   *  Takes a number from
    *  -0.99 to 0.99. @defaultValue 0.2 */
   anisotropy?: number
   /** Share of each channel of the light a particle scatters, 0 to 1: water's is white, dust's
    *  darker. Takes an array of 3 finite numbers, each from 0 to 1. @defaultValue [1, 1, 1] */
   particleColor?: LinearRgb
-  /** Light the fog emits per channel, at least 0, for each metre a ray crosses, so the longer a ray
-   *  crosses the fog the more it adds: 1 is a hundredth per metre (the reference's number per
-   *  centimetre, divided by 10 000); where fogMatchesVolume is on, it is read in the reference's
-   *  other unit and follows the medium's density, its number times the density per centimetre, as
-   *  the fog's own colour scatters. Takes an array of 3 finite numbers, each of at least 0.
+  /**
+   *  Takes an array of 3 finite numbers, each of at least 0.
    *  @defaultValue [0, 0, 0] */
   glow?: LinearRgb
   /** Factor on the extinction the volume reads from the height fog, at least 0: above 1 the
@@ -112,9 +108,8 @@ const NO_FADE_IN = 1e8
  *  share from 0 —, what the sky's schema publishes (`../../llm/skySchema.ts`). */
 export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** How the light scatters in the volume, held to -0.99 to 0.99 at every run: 0 equally in every
-     *  direction, toward 1 onward where the light goes, toward -1 back to its source; beams seen
-     *  from the side need a value near 0, and the reference keeps it within ±0.9. Takes a number
+    /**
+     *  Takes a number
      *  from -0.99 to 0.99. @defaultValue 0.2 */
     anisotropy: numberSetting('anisotropy', VOLUMETRIC_FOG_DEFAULTS.anisotropy, [
       -DISTRIBUTION_LIMIT,
@@ -126,11 +121,8 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
       ...colourSetting('particleColor', VOLUMETRIC_FOG_DEFAULTS.particleColor),
       range: [0, 1] as const,
     },
-    /** Light the fog emits per channel, at least 0, for each metre a ray crosses, so the longer a
-     *  ray crosses the fog the more it adds: 1 is a hundredth per metre (the reference's number per
-     *  centimetre, divided by 10 000); where fogMatchesVolume is on, it is read in the reference's
-     *  other unit and follows the medium's density, its number times the density per centimetre, as
-     *  the fog's own colour scatters. Takes an array of 3 finite numbers, each of at least 0.
+    /**
+     *  Takes an array of 3 finite numbers, each of at least 0.
      *  @defaultValue [0, 0, 0] */
     glow: linearRgbSetting('glow', VOLUMETRIC_FOG_DEFAULTS.glow, atLeast(0)),
     /** Factor on the extinction the volume reads from the height fog, at least 0: above 1 the

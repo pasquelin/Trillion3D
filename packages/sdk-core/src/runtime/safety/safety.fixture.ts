@@ -17,12 +17,10 @@ export const reference: MeasuredCosts = {
   memoryBytes: 10,
   evictionsPerSecond: 0,
 }
-/** The reference with every duration set to `ms`. */
 export const timed = (ms: number): MeasuredCosts => ({
   ...reference,
   cpuMs: ms,
   gpuMs: ms,
   latencyMs: ms,
 })
-/** Half the reference's durations: beneficial under `config`. */
 export const faster = timed(5)

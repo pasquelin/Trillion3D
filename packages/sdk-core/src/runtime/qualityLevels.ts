@@ -4,9 +4,7 @@
  * `qualityNames.ts`'s. A preset is one level per group, the
  * level of its own name. `max` writes nothing: it is the registry's defaults, today's constants,
  * whatever they become. The other levels write only the settings their group has wired; a level
- * whose settings are not wired yet writes nothing, and reads as `max` would. `cinematic` is the
- * level above `max`: each group writes the values of the reference's fifth row for the settings
- * this engine has.
+ * whose settings are not wired yet writes nothing, and reads as `max` would.
  */
 import { SKY_PRESET_LEVELS } from '../modules/sky/engine.ts'
 import { VIEW_PROBE_PRESET_LEVELS } from '../bounce/viewProbeLevels.ts'
@@ -56,8 +54,6 @@ const UNWIRED: Readonly<Record<QualityLevel, QualityLevelValues>> = {
   cinematic: {},
 }
 
-/** The scale the cinematic level multiplies every object's draw distance by: the reference's last
- *  row, 10, against the 1 of `max` (`VIEW_DISTANCE_SCALE_LEVELS` holds the three below). */
 const CINEMATIC_VIEW_DISTANCE_SCALE = 10
 
 /** The engine's quality table. The edge smoothing's levels are the temporal anti-aliasing's
@@ -77,7 +73,7 @@ export const QUALITY_LEVELS: QualityLevels = {
     cinematic: { antialiasing: 'max', temporalHistoryPacked: false },
   },
   // The sky's effects levels write the atmosphere's eleven settings (`SKY_PRESET_LEVELS`): the
-  // reference's levels 0, 1 and 2, and the fifth; the clouds' and the sky light's other settings stay
+  // clouds' and the sky light's other settings stay
   // at their defaults at every level. They write the translucent light volume's cells a side and
   // its blur too (`TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS`): the first two levels' alone.
   effects: {
@@ -113,15 +109,6 @@ export const QUALITY_LEVELS: QualityLevels = {
     max: {},
     cinematic: { cutViewDistanceScale: CINEMATIC_VIEW_DISTANCE_SCALE },
   },
-  // The image effects' levels write the motion blur's quality and its half-resolution gather
-  // (`MOTION_BLUR_PRESET_LEVELS`), the bloom's quality and the convolution's resolution
-  // (`BLOOM_PRESET_LEVELS`) and the settings the reference's levels write of the depth of
-  // field (`DEPTH_OF_FIELD_PRESET_LEVELS`) and the tonemapper's quality and the colour fringe's
-  // (`FILM_PRESET_LEVELS`) and the screen-space occlusion's resolutions, ceiling, depth-pyramid climb and radius
-  // scale (`AMBIENT_OCCLUSION_PRESET_LEVELS`), and the light shafts' switch (`SKY_PRESET_LEVELS`); the
-  // cinematic level also writes the Gaussian blur's two settings (`GAUSSIAN_BLUR_PRESET_LEVELS`) and the
-  // colour table's size and shaper (`COLOR_GRADING_PRESET_LEVELS`); their other switches stay at their
-  // defaults at every level.
   imageEffects: {
     smooth: {
       ...MOTION_BLUR_PRESET_LEVELS.smooth,
@@ -208,11 +195,8 @@ export const QUALITY_LEVELS: QualityLevels = {
       ...TRANSLUCENT_BOUNCE_PRESET_LEVELS.cinematic,
     },
   },
-  // The foliage's levels write the share of the copies that scale with the density drawn and the
-  // grass's density (`FOLIAGE_PRESET_LEVELS`), the reference's `FoliageQuality` rows.
   foliage: FOLIAGE_PRESET_LEVELS,
-  // The textures' levels write the anisotropy ceilings (`TEXTURE_FILTERING_PRESET_LEVELS`): the
-  // reference's texture quality rows 0 to 2; its top and cinematic rows hold the defaults.
+  // The textures' levels write the anisotropy ceilings (`TEXTURE_FILTERING_PRESET_LEVELS`).
   textures: {
     smooth: TEXTURE_FILTERING_PRESET_LEVELS.smooth,
     balanced: TEXTURE_FILTERING_PRESET_LEVELS.balanced,

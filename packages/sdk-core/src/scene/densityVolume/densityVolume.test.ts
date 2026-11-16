@@ -1,5 +1,3 @@
-// The density volumes' contract: the reference component's defaults, the refusals, the store
-// and the animation.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DENSITY_VOLUME_RULES } from '../../contracts/densityVolumeOptions.ts'
@@ -8,7 +6,7 @@ import { densityVolumeBounds, resolveDensityVolume } from './contracts.ts'
 import { advanceDensityVolumeFrame } from './playback.ts'
 import { createSceneDensityVolumeStore } from './store.ts'
 
-test('a volume that names only its source takes the reference component defaults', () => {
+test('a volume that names only its source takes the component defaults', () => {
   const volume = resolveDensityVolume({ id: 'smoke', source: 3 })
   assert.deepEqual(
     { ...volume, matrix: undefined },
@@ -91,7 +89,7 @@ test('a playing volume advances by the frame rate, loops or stays within its fra
   )
 })
 
-test('the settings default to the reference cvars', () => {
+test('the settings default to their values', () => {
   assert.deepEqual(resolveSettings(DENSITY_VOLUME_RULES, {}), {
     densityVolumes: true,
     densityVolumesAllowed: true,
