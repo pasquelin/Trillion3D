@@ -91,22 +91,33 @@ const telling = PASS_SLOTS.map(() => arrivalTelling())
 
 /** The programs the next image binds of each row whose code arrived and that the image wants
  *  (`PassSlot.wanted`, read for this runtime), asked by that code (`PassSlotCode.ask`): at each
- *  frame's entry (`askPassSlots`), and once more at the preparation's end for a code that arrived
- *  after its last entry's ask (`finishPreparation`), so its programs are made for the first image
- *  too. A row the image does not want asks nothing — a code loaded by another session or an earlier
- *  view works for no view that does not draw it, a raw view rigs no probe —: what it gives back is
- *  its release's (`PassSlotCode.release`, `releaseView`). Whether a code asks any: none where no
- *  row's code has, so a preparation that asked none waits for nothing more. */
-export function askSlotPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
+ *  frame's entry (`askPassSlots`), and once more at the preparation's end for a row that did not
+ *  ask at its last entry's ask (`asked`, `slotsAsking`) — a code that arrived after it —, so its
+ *  programs are made for the first image too. A row the image does not want asks nothing — a code
+ *  loaded by another session or an earlier view works for no view that does not draw it, a raw
+ *  view rigs no probe —: what it gives back is its release's (`PassSlotCode.release`,
+ *  `releaseView`). Whether a code asks any: none where none asked, so a preparation whose rows all
+ *  asked before waits for nothing more. */
+export function askSlotPrograms(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  asked?: readonly boolean[],
+) {
   let asks = false
-  for (const slot of PASS_SLOTS) {
-    const code = slotCode(slot)
-    if (!code?.ask || !slot.wanted(rt)) continue
+  for (let at = 0; at < PASS_SLOTS.length; at++) {
+    const slot = PASS_SLOTS[at],
+      code = slotCode(slot)
+    if (asked?.[at] || !code?.ask || !slot.wanted(rt)) continue
     code.ask(rt, device)
     asks = true
   }
   return asks
 }
+
+/** The rows whose code asks the programs the next image binds (`askSlotPrograms`), by rank, read
+ *  for `rt` now: what the ask just made asked, which the preparation's end does not ask again. */
+export const slotsAsking = (rt: WebgpuPagesRuntime) =>
+  PASS_SLOTS.map((slot) => !!slotCode(slot)?.ask && slot.wanted(rt))
 
 /**
  * The code of each row the image wants (`PassSlot.wanted`) and that has not arrived, asked: its
