@@ -117,6 +117,8 @@ test('an image wants the code only where it would trace: the module on, a lit vi
   assert.equal(wanted(viewed(true, { reflectionQuality: 'off' })), false, 'the setting off')
   const glass = { reflectionQuality: 'off', rayTracedTranslucency: 'on' }
   assert.equal(wanted(viewed(true, glass)), true, 'the see-through surfaces traced')
+  const glassOff = { ...glass, reflectionsGate: { drawn: false } }
+  assert.equal(wanted(viewed(true, glassOff)), false, 'the module off: none traced, glass or not')
   const { passSlot } = await import('./reflectionsCode.ts')
   const { device } = fakeDevice()
   passSlot.ask?.(viewed(false), device)
