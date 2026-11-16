@@ -51,9 +51,10 @@ export interface QualityResolution {
 /** The quality a page asks when it creates a world (`WorldOptions.quality`). */
 export interface WorldQualityOptions {
   /** Every group at the level of this name, or `'auto'`: each group at the level the hardware
-   *  benchmark kept for this machine's adapter gives it (`max` until one is
-   *  known); the resolution stays the page's, or the display's default. Where none is kept for the
-   *  adapter, `'auto'` runs the benchmark once, before the first image, and keeps it — unless the
+   *  benchmark kept for this machine's adapter gives it; the resolution stays the page's, or the
+   *  display's default. Where none is kept for the adapter, `'auto'` opens the world at once with
+   *  every group at `balanced`, runs the benchmark beside the frames — 3 s at most — and keeps it,
+   *  its levels then drawn as any quality change is, the image never held for it — unless the
    *  benchmark module is off (`world.modules.set('benchmark', false)`): it then runs none, and
    *  every group stays at `max`; a run the page asks is `world.quality.benchmark()`.
    *  @defaultValue "auto" */
@@ -255,8 +256,9 @@ function presetAccessors(
  * over its render scale. A preset writes the registry's `quality` layer, a group the page sets its
  * `page` layer, which no preset overwrites. `scale` reads and writes the render scale the page asks,
  * and gives the last frame's metrics, which hold the size it was drawn at. Under `'auto'` the groups
- * take the levels of the hardware benchmark's result (`qualityHardware.ts`) ; the resolution stays the
- * page's or the display's default; with none kept, one run is made before the first image (`qualityHardware.ts`, `createWorldQuality`).
+ * take the levels of the hardware benchmark's result (`qualityHardware.ts`); the resolution stays the
+ * page's or the display's default; with none kept, one run is made beside the frames, the groups at
+ * a safe level until it lands.
  */
 export function createWorldQuality(
   settings: WorldSettings,
@@ -271,9 +273,9 @@ export function createWorldQuality(
   const auto = () => state.preset === 'auto'
   const hardware = qualityHardware(benchmark, () => auto() && writePreset())
   const levelOf = (group: QualityGroup): QualityLevel =>
-    auto() ? (hardware.levels()?.groups[group] ?? 'max') : (state.preset as QualityLevel)
-  /** Writes the preset's level of every group reading the kept
-   *  result the first time under `'auto'`. */
+    auto() ? hardware.level(group) : (state.preset as QualityLevel)
+  /** Writes the preset's level of every group, looking for the hardware's levels the first time
+   *  under `'auto'`. */
   const writePreset = () => {
     for (const group of QUALITY_GROUPS) writer.write(group, levelOf(group), 'quality')
     if (auto()) hardware.look()
@@ -290,7 +292,9 @@ export function createWorldQuality(
   writePreset()
   for (const [group, level] of Object.entries(options.groups ?? {}))
     quality.set(group as QualityGroup, level)
-  /** `decided` is settled once the quality is decided: under `'auto'`, the kept benchmark result read or the one run made; at once under a named preset. The world opens its first
-   *  session after it, so that no image is drawn at a quality the benchmark then changes. */
+  /** `decided` is settled once the levels of the first image are written: under `'auto'`, the kept
+   *  benchmark result read, else the run started beside the frames and the safe level written —
+   *  never its answer, which is drawn once it lands; at once under a named preset. The world
+   *  opens its first session after it. */
   return { quality, decided: hardware.settled }
 }

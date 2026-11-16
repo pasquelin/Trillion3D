@@ -103,7 +103,7 @@ test('two worlds on two devices of the adapter, in auto with nothing kept, measu
   const second = worldOf(t, 'auto', { store })
   await settle() // the second world's measure waits for the first one's, held in its first test
   first.worker.answer()
-  await Promise.all([first.decided(), second.decided()])
+  await settle() // the two runs, never waited for by either world's opening, answered
   assert.deepEqual([first.asked.loads, second.asked.loads], [1, 0], 'one measure for the two')
   assert.ok(second.quality.hardware?.cpuIndex, 'the second world draws what the first found')
   // Asked by the page in one turn: the second waits for the first and measures all the same.
