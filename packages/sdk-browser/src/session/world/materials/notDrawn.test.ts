@@ -8,7 +8,7 @@ import { createWorldMaterials } from './materials.ts'
 import { NOT_DRAWN, sayNotDrawnOnce } from './notDrawn.ts'
 import { hostSurface } from './surface.ts'
 import { noticeNotDrawn } from '../../../diagnostic/world/worldNotices.ts'
-import { EXTENSION_MAPS } from '../../../modules/gltfExport/materialExtensions.ts'
+import { EXTENSION_MAPS } from '../../../modules/gltfExport/kit.fixture.ts'
 
 /** A table and what it said, in order. */
 function listened() {

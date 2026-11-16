@@ -19,17 +19,6 @@ export type {
   SavedWaterBody,
 } from '../saved/format.ts'
 export type { SavedAside } from '../saved/modelAside.ts'
-export type { GlbExport, GltfExport, GltfExportOptions } from '../../modules/gltfExport/export.ts'
-export type { GltfBoundClip, GltfSkipped, GltfSkipReason } from '../../modules/gltfExport/context.ts'
-export type {
-  GltfAccessor,
-  GltfAnimation,
-  GltfDocument,
-  GltfImage,
-  GltfMesh,
-  GltfNode,
-  GltfPrimitive,
-} from '../../modules/gltfExport/document.ts'
 
 export type { QualityResolution, WorldQualityOptions } from './quality.ts'
 export type {

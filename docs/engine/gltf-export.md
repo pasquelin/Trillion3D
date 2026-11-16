@@ -6,6 +6,8 @@ the compiler compiles, or any viewer. The writer is `modules/gltfExport/`, loade
 (the `gltfExport` family, `session/host/families.ts`: none of it is in the core bundle; a plain
 dynamic import would be folded into it, `scripts/build/bundle-fold.ts`). The API is in
 [Picking, moving and saving](../sdk/canvas-camera-and-teardown/picking-moving-and-saving.md#exporting-gltf).
+It is the glTF export module's ([Engine modules](modules.md)): while the module of the world whose
+scene is written is off, the export is refused (`MODULE_OFF`) before the writer is fetched.
 
 ## The file
 

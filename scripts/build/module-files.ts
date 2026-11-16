@@ -142,6 +142,8 @@ export const MODULE_FILES = {
   // A world whose instruments are off asks it not: the debug views' row wants no image, whatever
   // the diagnostic mode and the debug settings say.
   instruments: { families: ['debugViews'], workers: [], resources: [] },
+  // An export of a world's scene whose module is off is refused before its writer is fetched.
+  gltfExport: { families: ['gltfExport'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the

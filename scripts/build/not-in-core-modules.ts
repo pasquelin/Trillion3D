@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments —, each with its
+ *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -433,6 +433,19 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/instruments/world/gate.js',
       'sdk-core/src/modules/instruments/descriptor.js',
+    ],
+  },
+  {
+    // The glTF export: the writer of a scene as a .glb or a .gltf document, fetched with the
+    // `gltfExport` family by the first export of a scene whose world runs the module.
+    name: 'the glTF export',
+    under: ['sdk-browser/src/modules/gltfExport/', 'sdk-core/src/modules/gltfExport/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/gltfExport/world/engine.ts`, `sdk-core/src/modules/gltfExport/engine.ts`): the
+    // refusal of an export while it is off, and the descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/gltfExport/world/word.js',
+      'sdk-core/src/modules/gltfExport/descriptor.js',
     ],
   },
 ]

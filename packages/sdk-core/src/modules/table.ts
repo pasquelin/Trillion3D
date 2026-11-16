@@ -14,6 +14,7 @@ import { FOLIAGE_MODULE } from './foliage/engine.ts'
 import { GUIDES_MODULE } from './guides/engine.ts'
 import { HAIR_MODULE } from './hair/engine.ts'
 import { INSTRUMENTS_MODULE } from './instruments/engine.ts'
+import { GLTF_EXPORT_MODULE } from './gltfExport/engine.ts'
 import { LIGHT_FUNCTIONS_MODULE } from './lightFunctions/engine.ts'
 import { LIGHT_PROFILES_MODULE } from './lightProfiles/engine.ts'
 import { PARTICLES_MODULE } from './particles/engine.ts'
@@ -67,6 +68,7 @@ export const ENGINE_MODULES = Object.freeze([
   BAKED_LIGHT_MODULE,
   FOLIAGE_MODULE,
   INSTRUMENTS_MODULE,
+  GLTF_EXPORT_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */
