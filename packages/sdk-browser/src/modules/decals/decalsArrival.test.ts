@@ -2,8 +2,9 @@
 // family served by the test behind a gate. A session whose scene holds a decal from its opening ends
 // its preparation once the code arrived, and lays the decal and adds its emission in its first
 // image; a decal added once its frames run is drawn without its code, no frame waiting for it, a
-// page's read waiting for it and reading the decal drawn once it arrived; a scene that holds none
-// never loads it. What waits is read on the compile ledger of the session's own handle of the
+// page's read waiting for it and reading the decal drawn once it arrived; once the code arrived after
+// the preparation, the frame's entry asks the programs of a decal no image draws, out of view, so the
+// image it comes into view in finds them made; a scene that holds none never loads it. What waits is read on the compile ledger of the session's own handle of the
 // device.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -17,6 +18,7 @@ import {
 } from '../../frame/slots/passSlot.fixture.ts'
 import { decalPasses, drawnUntil, firstImage, withSign } from './decalSession.fixture.ts'
 import { loadDecalCode } from './kit.fixture.ts'
+import { placed } from './decalRuntime.fixture.ts'
 
 /** The name the decals' code is tracked under on the compile ledger (`run.ts`, `CODE_LABELS`). */
 const CODE = 'decals code'
@@ -73,6 +75,30 @@ test('a session whose scene never holds a decal runs its frames and never loads 
     assert.deepEqual([served.asked(), served.demand.arrived], [0, false])
     assert.ok(session.drawnImages() > 0)
     assert.equal(decalPasses(session).laid, 0)
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test("a decal out of view, added once the code arrived after the preparation, has its programs asked by the frame's entry", async () => {
+  const served = servedFamily('decals', loadDecalCode)
+  served.open()
+  const decals = createSceneDecalStore()
+  const session = litSession({ sceneDecals: decals })
+  /** The decals' pipelines the session's device made: its fade, lay and emission (`decalGpu.ts`). */
+  const programs = () =>
+    session.gpu.renderPipelines.filter(({ label }) => label?.includes('Trillion3D decals ')).length
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    // Far beside the view: no image lays it, so no encode asks its programs (`drawOf`).
+    decals.add({ id: 'away', matrix: placed(1000), emissive: [1, 1, 1] })
+    session.backend.refreshFogVolumes()
+    await drawnUntil(session, () => programs() >= 3)
+    assert.ok(served.demand.arrived, 'its code arrived after the preparation')
+    assert.equal(programs(), 3, 'its fade, lay and emission asked at the entry')
+    assert.equal(decalPasses(session).laid, 0, 'none laid: out of view')
   } finally {
     session.close()
     served.restore()
