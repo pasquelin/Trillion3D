@@ -132,6 +132,9 @@ test('the module on, the volume and the local volumes switched off by their sett
   world.served.open()
   await fog.session.backend.prepare()
   assert.ok(await drawUntil(fog, () => fog.heightFog() > 0), 'the height fog drawn')
-  assert.deepEqual([fog.held(), fog.inBlock(), fog.published()], [0, 0, 0], 'none drawn')
+  // The settings draw nothing of the fog's own: its row wants no image, so its code is never asked
+  // and no view's local volumes are made — none published, nothing held.
+  assert.equal(world.served.asked(), 0, 'its family never asked')
+  assert.deepEqual([fog.held(), fog.inBlock(), fog.published()], [0, 0, undefined], 'none drawn')
   assert.equal(fog.session.rt.gpu.fogVolume?.gpu, undefined, 'no volume made')
 })
