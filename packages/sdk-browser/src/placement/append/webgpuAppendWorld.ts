@@ -25,17 +25,43 @@ import { shut } from '../growth/growthOf.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
 
+/** The join of a world DAG in flight on each session, settled whatever it answers: a second DAG
+ *  that asks to join meanwhile waits for it, then finds the place taken or free. */
+const joining = new WeakMap<WebgpuPagesRuntime, Promise<unknown>>()
+
 /** The session draws the world DAG `hold` holds, once its model's sources joined: `undefined` once
  *  its root waits to join the cut — or when there is nothing to draw: no DAG, no actor's surface
- *  built, another DAG the session draws —, else the refusal by name. */
+ *  built, another DAG the session draws —, else the refusal by name. One DAG joins at a time
+ *  (`joining`): two models that join together never both pass the place's test before either
+ *  holds it. */
 export async function addWebgpuWorldRoots(
   rt: WebgpuPagesRuntime,
   hold: WorldRootsHold,
 ): Promise<string | undefined> {
-  const { context, layout } = rt
   if (shut(rt)) return CLOSED
-  const dag = hold.dag
-  if (!dag || context.worldRoots) return undefined
+  if (!hold.dag) return undefined
+  for (let ahead = joining.get(rt); ahead; ahead = joining.get(rt)) {
+    await ahead
+    if (closed(rt)) return CLOSED
+  }
+  if (rt.context.worldRoots) return undefined
+  const join = joinWorldRoots(rt, hold, hold.dag)
+  const settled = join.catch(() => undefined)
+  joining.set(rt, settled)
+  try {
+    return await join
+  } finally {
+    if (joining.get(rt) === settled) joining.delete(rt)
+  }
+}
+
+/** `addWebgpuWorldRoots` once the place is the DAG's: nothing else joins one meanwhile. */
+async function joinWorldRoots(
+  rt: WebgpuPagesRuntime,
+  hold: WorldRootsHold,
+  dag: NonNullable<WorldRootsHold['dag']>,
+): Promise<string | undefined> {
+  const { context, layout } = rt
   // Its actors wear the scene's own materials, which carry no graph as built but one a page wrote on
   // them since: the material graph's compiler waited for before any of their programs is read, as a
   // source's join waits for it (`graphsArriving`).
