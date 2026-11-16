@@ -55,6 +55,10 @@ function createRecordBuffers(device: GPUDevice) {
     get spans() {
       return spans!
     },
+    /** Bytes of the two buffers. */
+    get bytes() {
+      return (objects?.size ?? 0) + (spans?.size ?? 0)
+    },
     /** Room for `need` objects. */
     room(need: number) {
       if (need <= capacity) return
@@ -106,6 +110,10 @@ function createGraphBuffers(device: GPUDevice) {
     },
     get buffer() {
       return buffer!
+    },
+    /** Bytes of the buffer of the values. */
+    get bytes() {
+      return buffer?.size ?? 0
     },
     /**
      * Starts an image's values: the function that gives each object's graph word and writes its
@@ -250,6 +258,10 @@ export function createVoxelBuffers(device: GPUDevice) {
     /** The buffer of their values. */
     get graphValues() {
       return graphs.buffer
+    },
+    /** Bytes of all its buffers: what its dispose frees. */
+    get bytes() {
+      return frame.size + records.bytes + graphs.bytes
     },
     /** The objects of `store` written for an image (`writeVoxelImage`): how many reach the volume. */
     write(

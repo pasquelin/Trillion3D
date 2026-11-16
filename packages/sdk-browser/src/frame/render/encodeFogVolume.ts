@@ -28,7 +28,7 @@ export interface FogVolumeState {
    *  lights the fog (`skyLightFogOf`): what the programs of the view read the fog through then. */
   skyRead?: FogRead
   revision?: number
-  /** Bytes of the textures the view holds for the fog. */
+  /** Bytes the view holds for the fog: its volume's textures and buffers (`FogVolumeGpu.bytes`), and its cubemap. */
   readonly bytes: number
 }
 
