@@ -127,11 +127,10 @@ test('a source removed, or let go at the stop, keeps its writes and moves nothin
 
 test('a range the page moved is given back at the stop though its model left the scene', async (t) => {
   const { grids, model } = gridModel()
-  const models = [model]
-  const { parts, modules } = partitionWorld(t, models)
+  const { parts, modules, models } = partitionWorld(t, [model])
   const partition = await worldPartition(parts)
   partition.grids(model)[0].loadingRange = 400
-  models.length = 0 // the model removed from the scene, to be added again later
+  models.clear() // the model removed from the scene, to be added again later
   modules.set('worldPartition', false)
   assert.equal(grids[0].range, 192, 'its compiled range back: added again, it streams by it')
 })
