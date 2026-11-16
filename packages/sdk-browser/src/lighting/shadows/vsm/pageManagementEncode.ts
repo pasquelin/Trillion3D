@@ -51,13 +51,13 @@ import {
   SLOT_APPEND_AVAILABLE,
   SLOT_APPEND_EMPTY,
   SLOT_MAIN,
-  ARGS_INIT_BYTES,
   vsmPageManagementContext,
   type KernelName,
   type Pipe,
   type VsmPageManagementContext,
   type VsmPageManagementFrame,
 } from './pageManagementPass.ts'
+import { ARGS_INIT_BYTES } from './bytes/passStateBytes.ts'
 
 const MAPPING_PASS: GPUComputePassDescriptor = { label: `${VSM_PASS_PREFIX}pageMapping` }
 const AFTER_RASTER_PASS: GPUComputePassDescriptor = { label: `${VSM_PASS_PREFIX}afterRaster` }

@@ -9,11 +9,11 @@ import { VSM_PER_PAGE_DISPATCH_WGSL, VSM_PER_PAGE_GROUP_XY } from './markingWgsl
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { uniformSlots } from '../../../session/memory/pools.ts'
 import {
-  VSM_PER_PAGE_BIN_COUNT,
   VSM_PER_PAGE_BIN_WORDS,
   vsmDispatchPerPageBin,
   vsmWritePerPageSlots,
 } from './markingPass.ts'
+import { VSM_PER_PAGE_BIN_COUNT } from './bytes/passStateBytes.ts'
 
 type Walk = { valid: boolean; handle: { id: number }; walkStart: number[] }
 

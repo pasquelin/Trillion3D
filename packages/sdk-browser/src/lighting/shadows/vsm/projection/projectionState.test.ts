@@ -13,7 +13,8 @@ import { writeVsmProjectionFrame } from './projectionPass.ts'
 import { projectionKit } from './projectionKit.fixture.ts'
 import { camera } from './projectionScene.fixture.ts'
 import { VSM_PROJECTION_VIEW_WORD } from './projectionView.ts'
-import { vsmProjectionBytesToMake, vsmProjectionReserve } from './projectionStore.ts'
+import { vsmProjectionReserve } from './projectionStore.ts'
+import { vsmProjectionBytesToMake } from '../bytes/passStateBytes.ts'
 import { releaseVsmProjection, vsmProjectionHeldBytes } from '../setHeld.ts'
 
 const OPTIONS = { coverMode: 'suns' as const, fullMapCapacity: 63, poolPages: 256 }

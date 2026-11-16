@@ -7,8 +7,8 @@
  * `all` bins of that frame (`VsmPerPageBins.all`) and, for a set that asks it, the directional-only ones
  * (`VsmPerPageBins.directionalOnly`), one uniform slot per bin, the device's `uniformStride` apart.
  */
+import { binSets, VSM_PER_PAGE_BIN_COUNT } from './bytes/passStateBytes.ts'
 import {
-  VSM_PER_PAGE_BIN_COUNT,
   VSM_PER_PAGE_BIN_WORDS,
   vsmDispatchPerPageBin,
   perPageSlot,
@@ -23,7 +23,7 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import type { VsmResources } from './resources.ts'
 import { writeChangedSlots } from '../../../gpu/core/writeChanged.ts'
-import { uniformSlotBytes, uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'
+import { uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
@@ -45,15 +45,6 @@ export const vsmPerPageDispatchEntries = (): GPUBindGroupLayoutEntry[] => [
   computeUniformEntry(0, { hasDynamicOffset: true, minBindingSize: 16 }),
   computeBufferEntry(1, 'read-only-storage'),
 ]
-
-/** The bin sets a dispatcher replays: the `all` bins, and with `directional` the directional-only ones. */
-const binSets = (directional: boolean) => (directional ? 2 : 1)
-
-/** Bytes a dispatcher holds on a device of `limits`: its slots, the device's `uniformStride` apart. */
-export const vsmPerPageDispatcherBytes = (
-  limits: Parameters<typeof uniformSlotBytes>[0],
-  directional = false,
-) => uniformSlotBytes(limits, binSets(directional) * VSM_PER_PAGE_BIN_COUNT)
 
 /** One per `VsmResources`: per-bin uniform slots, the device's `uniformStride` apart (a second set of
  *  bins where the set holds the prefiltered distant shadow), and the bind group over them and
