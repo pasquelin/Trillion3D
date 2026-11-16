@@ -1,4 +1,5 @@
-/** WebGPU's guaranteed `maxTextureDimension2D`, the side every device grants a target. Elsewhere
+/** WebGPU's guaranteed `maxTextureDimension2D`, the side every device grants a target. Tiles are
+ *  planned on it, not on the device's own limit: the image is the same, at the same factor and tiling, on every machine. Elsewhere
  *  it stands only for a device that names no limits; a real device's granted side bounds the
  *  atlases (`textureLimits`). */
 export const GUARANTEED_SIDE = 8192
