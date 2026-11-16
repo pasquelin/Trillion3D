@@ -375,10 +375,11 @@ function tracedSceneOf(
         groups: groups.cast.tracedScene(lit.kernels.traced.layouts, rays, previous),
       },
     }
+  const kernels = screenProbeKernelsOf(store)
   const kernel = rays.sceneTrace.maskHold.use(
     'screen bounce',
-    screenProbeKernelsOf(store).tracedKeyOf(settings, light),
-    screenProbeKernelsOf(store).tracedMakerFor(device, settings, light),
+    kernels.tracedKeyOf(settings, light),
+    kernels.tracedMakerFor(device, settings, light),
     isReady,
     isPending,
   )?.kernel
