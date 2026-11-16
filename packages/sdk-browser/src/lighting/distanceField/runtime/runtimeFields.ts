@@ -16,6 +16,7 @@ import { countedKernel, lap, newBuildClock, type FieldBuildRecord } from './buil
 import { cpuTakes, measureOnCpu } from './cpuMeasure.ts'
 import {
   close,
+  ENDED,
   finished,
   inWorkers,
   numberOf,
@@ -25,6 +26,7 @@ import {
   type RuntimeFieldTasks,
 } from './fieldLine.ts'
 import type { KernelProgram } from './voxelKernel.ts'
+import type { KernelLine } from './voxelLine.ts'
 
 /**
  * THE DISTANCE FIELDS OF THE MESHES A WORLD CUT AT RUN TIME (`runtimeMeshDistanceFields`): a mesh no compiler saw has no field, so one is built
@@ -32,10 +34,11 @@ import type { KernelProgram } from './voxelKernel.ts'
  * (`Primitive.rayTracing`), which every placement of the primitive shares and which is made only for a mesh that does not deform: a mesh that
  * does, or that has no tree, gets none. The build is cut in three where the work is: the CPU's first half (the scene, the grid, the bricks to
  * measure) and last (the voxels in doubt measured again, the field assembled) run in the page's workers (`tasks`), the voxels between them on
- * the device (`measureField`), so the page's frames never wait on a tree. A field is built once for each tree. The device measures one build
- * at a time, in the order they were asked, and the workers' halves run beside it: the build behind plans while the one ahead measures — one
- * plan ahead, so a world of a thousand meshes holds two plans, not a thousand —, and a build is assembled while the one behind measures. Where
- * each build waited for the one ahead to end, every build's two trips to the workers stood one after the other, the device idle through them.
+ * the device (`measureField`), so the page's frames never wait on a tree. A field is built once for each tree. The device sends one build
+ * at a time, in the order they were asked — the next one's chunks going once every voxel of the last one is sent, while its last chunks land
+ * (`KernelLine`) —, and the workers' halves run beside it: the build behind plans while the one ahead measures — one plan ahead, so a world
+ * of a thousand meshes holds two plans, not a thousand —, and a build is assembled while the one behind measures. Where each build waited
+ * for the one ahead to end, every build's two trips to the workers stood one after the other, the device idle through them.
  * While the kernel's program is not ready the device waits for nothing: the workers measure builds whole meanwhile, as many as they have
  * room for, and the device races them once it is (`cpuMeasure.ts`). Each build's parts are timed and told once it ends (`FieldBuildRecord`).
  * A placement asks (`fieldOf`) and gets none until its field is built, when `version` moves and the scene reads its roots again. A build that
@@ -99,32 +102,49 @@ async function assemble(fields: Fields, build: Build, measured: Measured) {
   if (field || !fields.cpu.has(build)) close(fields, build, field)
 }
 
-/** `build` measured by the device: the builds ahead of it, the kernel's program and its chunks timed on its clock. */
+/** The device's measure of `build` landed, then assembled beside the builds behind it; a failure said, and left to the workers' whole
+ *  measure where they have it. */
+async function landed(fields: Fields, build: Build, measuring: Promise<Measured>) {
+  let measured: Measured | undefined
+  try {
+    measured = await measuring
+  } catch (error) {
+    if (!fields.abort.signal.aborted) fields.failed(error)
+  }
+  if (measured && !fields.abort.signal.aborted && !build.closed)
+    await assemble(fields, build, measured)
+  else if (!fields.cpu.has(build)) close(fields, build)
+}
+
+/** `build` measured by the device — the builds ahead of it, the kernel's program and its chunks timed on its clock — and assembled once it
+ *  landed (`landed`): held once the device takes the next build, when every voxel of this one is sent (`KernelLine.sent`: the next one's
+ *  chunks go while its last ones land), else when they landed. */
 async function measureOnDevice(fields: Fields, build: Build, prepared: PreparedField) {
   const { clock } = build
   clock.record.lineMs = lap(clock)
   if (!ready(fields)) await fields.kernel.program
   clock.record.programMs = lap(clock)
-  return measureField(countedKernel(fields.kernel, clock), prepared)
+  // The kernel is asked as the measure starts: what it then has to send is this build's.
+  const measured = measureField(countedKernel(fields.kernel, clock), prepared)
+  void landed(fields, build, measured)
+  return fields.kernel.sent?.() ?? measured.then(ENDED, ENDED)
 }
 
 /** `build` taken by the device: planned — the one behind it then planning, one plan ahead, never more —, handed to the workers whole
  *  where they take it (`cpuTakes`), else measured, then assembled beside the builds behind it. */
 async function measureOne(fields: Fields, build: Build) {
   const { abort, line } = fields
-  let measured: Measured | undefined
   try {
     const prepared = await planOf(fields, build)
     if (prepared && !abort.signal.aborted && !build.closed) {
       if (line[0]) void planOf(fields, line[0])
       if (await cpuTakes(fields, build)) return measureOnCpu(fields, build, prepared)
-      measured = await measureOnDevice(fields, build, prepared)
+      return await measureOnDevice(fields, build, prepared)
     }
   } catch (error) {
     if (!abort.signal.aborted) fields.failed(error)
   }
-  if (measured && !abort.signal.aborted && !build.closed) void assemble(fields, build, measured)
-  else if (!fields.cpu.has(build)) close(fields, build)
+  if (!fields.cpu.has(build)) close(fields, build)
 }
 
 /** The next build the device takes: once its program is ready, one the workers measure whole and that has not ended — the device races
@@ -188,7 +208,7 @@ async function settledOf(fields: Fields, waiting: () => Promise<void>) {
  *  hears a build that did not end, `built` one that built a field: what the traces meet changed, a resource landed; `timed` each build's
  *  record once it ended. */
 export function createRuntimeFields(
-  kernelOf: (signal: AbortSignal) => VoxelKernel & Partial<KernelProgram>,
+  kernelOf: (signal: AbortSignal) => VoxelKernel & Partial<KernelProgram & KernelLine>,
   tasks: RuntimeFieldTasks,
   failed: (error: unknown) => void,
   built: () => void,

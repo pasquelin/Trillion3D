@@ -141,8 +141,8 @@ test('a barrier waits for the step a build takes — its plan, its chunk, its as
 // The device measures one build at a time and the workers' halves run beside it: where each build waited for the one ahead to end, every
 // build's two trips to the workers stood one after the other, the device idle through them (#1598). Mutants, each red: the plan of the
 // build behind not asked as the one ahead measures (`if (line[0]) void planOf(fields, line[0])` removed); every build behind planned at
-// once (`for (const behind of line) void planOf(fields, behind)`); the device waiting for an assembly (`void assemble(` as
-// `await assemble(`); the barrier ending at its first round (`if (!fields.working.size) return` as `return`).
+// once (`for (const behind of line) void planOf(fields, behind)`); the device waiting for an assembly (`void landed(` as
+// `await landed(`); the barrier ending at its first round (`if (!fields.working.size) return` as `return`).
 test('the build behind plans while the one ahead measures, one plan ahead, and a build is assembled while the one behind measures', async () => {
   const pace = createImagePace(() => 0)
   const tasks = tasksIn()
@@ -205,6 +205,32 @@ test('the build behind plans while the one ahead measures, one plan ahead, and a
     'every field built',
   )
   assert.equal(new Set(placed.map((one) => runtime.fieldOf(one)!.mesh)).size, 3, 'three numbers')
+})
+
+// A kernel that says when every voxel asked is sent (`KernelLine`) takes the next build then, while the last one's chunks land (#1599).
+// Mutant, red: `return fields.kernel.sent?.() ?? measured.then(ENDED, ENDED)` as `return measured.then(ENDED, ENDED)` (the second
+// build asked once the first landed).
+test('the device takes the next build once the kernel says every voxel of the last one is sent, and each lands as its own', async () => {
+  const asked: number[] = []
+  const lands: (() => void)[] = []
+  const measure: VoxelKernel = (job, land) => {
+    asked.push(job.count)
+    return new Promise((done) => lands.push(() => done(dropping(job, land))))
+  }
+  const kernel = Object.assign(measure, { sent: () => Promise.resolve() })
+  const fields = createRuntimeFields(() => kernel, tasksIn(), assert.ifError, uncounted)
+  const placed = [1, 2].map((edge) =>
+    root(rayTracingTreeOf(...(Object.values(tetrahedron(edge)) as [number[], number[]]))!),
+  )
+  placed.forEach((one) => fields.fieldOf(one))
+  await settle()
+  assert.equal(asked.length, 2, 'the second asked before the first landed')
+  assert.equal(fields.version, 0)
+  lands.forEach((land) => land())
+  await settle()
+  assert.ok(placed.every((one) => fields.fieldOf(one)))
+  assert.equal(new Set(placed.map((one) => fields.fieldOf(one)!.mesh)).size, 2, 'two numbers')
+  assert.equal(fields.building, false)
 })
 
 test("the material's two-sidedness reaches both CPU halves of the build", async () => {

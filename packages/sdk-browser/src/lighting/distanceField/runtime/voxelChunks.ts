@@ -102,10 +102,11 @@ function passMs(mapped: ArrayBuffer) {
   return begin > 0n && end >= begin ? Number(end - begin) / 1e6 : undefined
 }
 
-/** What a build makes for chunks of at most `most` voxels on `device`: the scene, the chunk's uniform, its points and its values, the
- *  two timestamps of its pass where the device times passes (`stamps`, resolved through `resolved`), the group that binds them to
- *  `program`, the read-backs a chunk's values and timestamps are copied into — one made at once, more as chunks fly (`take`), each
- *  given back once its chunk landed (`idle`) —, and on the CPU a chunk's values all ones; what it made on the device freed by `free`. */
+/** What the kernel makes for chunks of at most `most` voxels over a scene of `sceneBytes` at most on `device`, both told: the scene, the
+ *  chunk's uniform, its points and its values, the two timestamps of its pass where the device times passes (`stamps`, resolved through
+ *  `resolved`), the group that binds them to `program`, the read-backs a chunk's values and timestamps are copied into — one made at
+ *  once, more as chunks fly (`take`), each given back once its chunk landed (`idle`) —, and on the CPU a chunk's values all ones; what it
+ *  made on the device freed by `free`. The builds that follow one another use them while they hold them (`createVoxelKernel`). */
 export function chunkResources(
   device: GPUDevice,
   program: GPUComputePipeline,
@@ -143,6 +144,8 @@ export function chunkResources(
   return {
     device,
     program,
+    sceneBytes,
+    most,
     group,
     scene,
     params,
@@ -157,24 +160,27 @@ export function chunkResources(
   }
 }
 
-type Chunks = ReturnType<typeof chunkResources>
+export type Chunks = ReturnType<typeof chunkResources>
 type Land = Parameters<VoxelKernel>[1]
 
-/** A chunk sent and not landed: its first voxel and count, its read-back, the milliseconds the thread spent sending it, its mapping,
- *  which never rejects, and what came of it once it did — none, or the error it met. */
+/** A chunk sent and not landed: the resources it went through, its first voxel and count, where its job's results land, its read-back,
+ *  the milliseconds the thread spent sending it, its mapping, which never rejects, and what came of it once it did — none, or the error
+ *  it met. */
 export interface Sent {
+  readonly chunks: Chunks
   readonly first: number
   readonly count: number
+  readonly land: Land
   readonly read: GPUBuffer
   readonly sendMs: number
   mapped?: Promise<void>
   came?: { error?: unknown }
 }
 
-/** The chunk of `count` voxels from `first` sent: its points written as the plan's worker made them, its values all ones, its pass —
- *  both timestamps on it where the device times passes —, its values copied into a read-back of its own after the timestamps, and that
- *  read-back mapped. */
-export function sendChunk(chunks: Chunks, job: VoxelJob, first: number, count: number) {
+/** The chunk of `count` voxels from `first` of `job` sent through `chunks`, its results going to `land`: its points written as the plan's
+ *  worker made them, its values all ones, its pass — both timestamps on it where the device times passes —, its values copied into a
+ *  read-back of its own after the timestamps, and that read-back mapped. */
+export function sendChunk(chunks: Chunks, job: VoxelJob, first: number, count: number, land: Land) {
   const began = performance.now()
   const { device, points, params, values, unwritten, stamps, resolved } = chunks
   const read = chunks.take()
@@ -193,7 +199,7 @@ export function sendChunk(chunks: Chunks, job: VoxelJob, first: number, count: n
   }
   encoder.copyBufferToBuffer(values, 0, read, STAMP_BYTES, count * VALUE_BYTES)
   device.queue.submit([encoder.finish()])
-  const sent: Sent = { first, count, read, sendMs: performance.now() - began }
+  const sent: Sent = { chunks, first, count, land, read, sendMs: performance.now() - began }
   sent.mapped = mapped(sent)
   return sent
 }
@@ -229,17 +235,12 @@ export function nextChunk(
   return Math.min(byThread, pacedChunk(largest, deviceVoxels(times, shareMs), shareMs, most))
 }
 
-/** The oldest chunk of `flight` landed: its timestamps read where the device timed it (`passMs`), its results handed to `land` as they
- *  lie in the mapping — `land` copies what it keeps (`VoxelKernel`) —, its read-back given back, what it took read into `sizing` — the
- *  device's time where it timed the pass, never the time to the results. A mapping that failed is the device's failure, or the abort's. */
-export function landOldest(
-  chunks: Chunks,
-  flight: Sent[],
-  sizing: Sizing,
-  land: Land,
-  signal?: AbortSignal,
-) {
-  const { first, count, read, sendMs, came } = flight.shift()!
+/** The oldest chunk of `flight` landed: its timestamps read where the device timed it (`passMs`), its results handed to its job's `land`
+ *  as they lie in the mapping — `land` copies what it keeps (`VoxelKernel`) —, its read-back given back, what it took read into `sizing`
+ *  — the device's time where it timed the pass, never the time to the results. A mapping that failed is the device's failure, or the
+ *  abort's. */
+export function landOldest(flight: Sent[], sizing: Sizing, signal?: AbortSignal) {
+  const { chunks, first, count, land, read, sendMs, came } = flight.shift()!
   if (came?.error !== undefined) {
     // The signal's abort destroys the buffer under the mapping: that is the abort, not a device failure.
     signal?.throwIfAborted()

@@ -1,30 +1,15 @@
-import {
-  VoxelKernelRefused,
-  type VoxelJob,
-  type VoxelKernel,
-} from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
-import {
-  DISTANCE_FIELD_KERNEL_BATCH,
-  DISTANCE_FIELD_KERNEL_WGSL,
-  DISTANCE_FIELD_KERNEL_WORKGROUP,
-} from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
+import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
+import { DISTANCE_FIELD_KERNEL_WGSL } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
 import { checkShaderModule } from '../../../gpu/core/shaderModule.ts'
-import {
-  chunkResources,
-  ITEM_BYTES,
-  landOldest,
-  nextChunk,
-  noChunkTimes,
-  sendChunk,
-  type Sent,
-  type Sizing,
-} from './voxelChunks.ts'
+import { noChunkTimes, type Sizing } from './voxelChunks.ts'
+import { AT_ONCE, createVoxelLine, sharedWait, type KernelLine } from './voxelLine.ts'
 
 /**
  * THE COMPILER'S DISTANCE-FIELD KERNEL ON THE PAGE'S DEVICE (`asset-compiler-rust/src/distance_field/gpu.rs`, whose batches this follows):
  * the program is the compiler's own text (`distanceFieldKernel.ts`), one voxel an invocation, its value written at its own rank. A job's
  * scene is uploaded once; its voxels go in chunks, one sent each image the page submits (`VoxelPace.turn`) — never waiting for the last
- * one's results, which come back one to three images later: some fly, landed in order as they come, one an image (`FLIGHT`) —, the
+ * one's results, which come back one to three images later: some fly, landed in order as they come, one an image (`voxelLine.ts`
+ * `FLIGHT`), the next job's first chunk going the image after the last one's last —, the
  * first small, each next sized to the share of an image it is given (`VoxelPace.shareMs`, `pacedChunk`) of each of the two a chunk
  * holds: the device, and the page's thread, which writes the chunk's points as the plan's worker made them (`VoxelJob.points`) and
  * hands its results on as they lie in the mapping (`land`), read where the field is assembled, off the thread — where it made the
@@ -48,8 +33,6 @@ import {
  * Each chunk's results start all ones, which no voxel the kernel measures holds: a voxel a device dropped is told from one it wrote, and
  * measured again on the CPU (`landVoxels`).
  */
-
-const WORKGROUP = DISTANCE_FIELD_KERNEL_WORKGROUP
 
 const LABEL = 'distance field kernel'
 
@@ -99,7 +82,7 @@ export interface KernelProgram {
 export const startVoxelKernel = (device: GPUDevice) => void programOf(device)
 
 /** When a chunk of a build goes and what it may take: `turn` resolves once the page's next image is submitted — one waiter at a
- *  time, as the device measures one build at a time; it rejects with `signal`'s reason once that aborts —, and `shareMs` is the
+ *  time, as a kernel's chunks go through one line (`createVoxelLine`); it rejects with `signal`'s reason once that aborts —, and `shareMs` is the
  *  milliseconds of the device, and of the page's thread, a chunk may take of that image, none known while the refresh is not
  *  measured (`imageShareMs`): no chunk goes then. */
 export interface VoxelPace {
@@ -107,15 +90,12 @@ export interface VoxelPace {
   shareMs(): number | undefined
 }
 
-/** What `asked` answers while a build waits for its turn: shared, no promise is made for it. */
-const WAITING: Promise<void> = Promise.resolve()
-
 /** The pace of the page's images: `submitted()`, which the frame calls once an image's encoder went, lets the chunk waiting go; a
  *  chunk takes `shareMs()` of an image; `asked()` is held once a build waits for its turn — at once while one does —, one wait
  *  shared by all who ask, told by the next `turn`. Nothing is made by `submitted`, called every image. */
 export function createImagePace(shareMs: () => number | undefined) {
   let release: (() => void) | undefined
-  let asking: { told: Promise<void>; tell: () => void } | undefined
+  const asking = sharedWait()
   return {
     shareMs,
     turn(signal?: AbortSignal) {
@@ -128,8 +108,7 @@ export function createImagePace(shareMs: () => number | undefined) {
         }
         signal?.addEventListener('abort', abort, { once: true })
       })
-      asking?.tell()
-      asking = undefined
+      asking.tell()
       return turn
     },
     submitted() {
@@ -137,15 +116,7 @@ export function createImagePace(shareMs: () => number | undefined) {
       release = undefined
       go?.()
     },
-    asked() {
-      if (release) return WAITING
-      if (!asking) {
-        let tell!: () => void
-        const told = new Promise<void>((done) => (tell = done))
-        asking = { told, tell }
-      }
-      return asking.told
-    },
+    asked: () => (release ? AT_ONCE : asking.wait()),
   } satisfies VoxelPace & { submitted(): void; asked(): Promise<void> }
 }
 
@@ -165,23 +136,16 @@ export const imageShareMs = (
   standing: boolean,
 ) => (standing ? Infinity : refreshMs === null ? undefined : (refreshMs * headroomPercent) / 100)
 
-/** The chunks a build has in flight at most, sent and not landed, each with a read-back of its own: results came back within three
- *  images on an Apple GPU at 40 images a second (#1598), so four keep a chunk going every image. */
-const FLIGHT = 4
-
-/** The kernel of `device`: measures a job's voxels and hands the results back in order as `pace` lets it — a chunk sent each image the
- *  page submits while voxels remain, fewer than `FLIGHT` fly and the image's share is known, the oldest landed once its results came,
- *  one an image, so a late result delays only the sizes it reads into. What its chunks took is read from one job to the next (`Sizing`):
- *  the part every chunk pays and the knee are the device's, so the next mesh's first chunk is sized where the last one's came to —
- *  where each began again at 64 workgroups and doubled at most, so a mesh of some 80 000 voxels, the mirror chart's, was over before
- *  its chunks were of the share's size. A session on the world's clock flies one chunk at a time, landed in its image. A
- *  `VoxelKernelRefused` for a scene past one binding of the device; rejects when the device fails, or with the reason of `signal` once
- *  it is aborted: what it made is freed, its mappings in flight let go. Its program is told (`KernelProgram`). */
+/** The kernel of `device`: measures the jobs it is asked one after another through one line of chunks (`createVoxelLine`) and hands
+ *  each one's results back in order as `pace` lets it. What its chunks took is read from one job to the next (`Sizing`): the part every
+ *  chunk pays and the knee are the device's, so the next mesh's first chunk is sized where the last one's came to — where each began
+ *  again at 64 workgroups and doubled at most, so a mesh of some 80 000 voxels, the mirror chart's, was over before its chunks were of
+ *  the share's size. It tells its program (`KernelProgram`) and when every voxel asked is sent (`KernelLine`). */
 export function createVoxelKernel(
   device: GPUDevice,
   pace: VoxelPace,
   signal?: AbortSignal,
-): VoxelKernel & KernelProgram {
+): VoxelKernel & KernelProgram & KernelLine {
   const sizing: Sizing = { times: noChunkTimes(), threadVoxelMs: 0, largest: 0 }
   const program: KernelProgram = {
     ready: () => landed.has(device) || pace.shareMs() === Infinity,
@@ -190,39 +154,6 @@ export function createVoxelKernel(
       () => undefined,
     ),
   }
-  const measure: VoxelKernel = async (job: VoxelJob, land) => {
-    const sceneBytes = job.words.byteLength
-    if (sceneBytes > device.limits.maxStorageBufferBindingSize)
-      throw new VoxelKernelRefused(
-        `a mesh's distance-field tree takes ${sceneBytes >> 20} MB, past one binding, ${device.limits.maxStorageBufferBindingSize >> 20} MB`,
-      )
-    const program = await programOf(device)
-    const most = Math.min(
-      job.count,
-      DISTANCE_FIELD_KERNEL_BATCH,
-      Math.floor(device.limits.maxStorageBufferBindingSize / ITEM_BYTES),
-    )
-    const chunks = chunkResources(device, program, sceneBytes, most)
-    try {
-      device.queue.writeBuffer(chunks.scene, 0, job.words)
-      const flight: Sent[] = []
-      const depth = pace.shareMs() === Infinity ? 1 : FLIGHT
-      for (let first = 0; first < job.count || flight.length;) {
-        await pace.turn(signal)
-        if (flight[0]?.came) landOldest(chunks, flight, sizing, land, signal)
-        const share = pace.shareMs()
-        if (first === job.count || flight.length === depth || share === undefined) continue
-        const size = first || sizing.largest ? nextChunk(sizing, share, most) : WORKGROUP * 64
-        const count = Math.min(size, job.count - first)
-        flight.push(sendChunk(chunks, job, first, count))
-        first += count
-        if (depth > 1) continue
-        await flight[0].mapped
-        landOldest(chunks, flight, sizing, land, signal)
-      }
-    } finally {
-      chunks.free()
-    }
-  }
-  return Object.assign(measure, program)
+  const { measure, sent } = createVoxelLine(device, programOf, pace, sizing, signal)
+  return Object.assign(measure, program, { sent })
 }

@@ -1,0 +1,175 @@
+import {
+  VoxelKernelRefused,
+  type VoxelJob,
+  type VoxelKernel,
+} from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
+import {
+  DISTANCE_FIELD_KERNEL_BATCH,
+  DISTANCE_FIELD_KERNEL_WORKGROUP,
+} from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
+import {
+  chunkResources,
+  ITEM_BYTES,
+  landOldest,
+  nextChunk,
+  sendChunk,
+  type Chunks,
+  type Sent,
+  type Sizing,
+} from './voxelChunks.ts'
+import type { VoxelPace } from './voxelKernel.ts'
+
+/**
+ * THE LINE OF A RUN-TIME FIELD KERNEL'S JOBS (`voxelKernel.ts`): the jobs asked go through one line of chunks, in order. Once every voxel
+ * of a job is sent, the next job asked sends its first chunk at the next image, while the last one's chunks land; the resources hold one
+ * job after another while they hold them. Where each job waited for its last chunks to land and made its resources again, a build ended in
+ * one to three images sending nothing — on the mirror chart, as many as it sent (a mesh of some 80 000 voxels, a few chunks).
+ */
+
+/** The chunks the line has in flight at most, sent and not landed, each with a read-back of its own: results came back within three
+ *  images on an Apple GPU at 40 images a second (#1598), so four keep a chunk going every image. */
+const FLIGHT = 4
+
+const WORKGROUP = DISTANCE_FIELD_KERNEL_WORKGROUP
+
+/** What a kernel tells the line of builds that asks it (`runtimeFields.ts`): `sent()` is held once every voxel of the jobs asked so far
+ *  is sent — a job asked then sends its first chunk at the next image, while their last chunks land. */
+export interface KernelLine {
+  sent(): Promise<void>
+}
+
+/** A promise held at once: shared, none is made for each ask. */
+export const AT_ONCE: Promise<void> = Promise.resolve()
+
+/** One wait shared by all who ask (`wait`), made at the first ask after it was last told (`tell`). */
+export function sharedWait() {
+  let held: { told: Promise<void>; tell: () => void } | undefined
+  return {
+    wait() {
+      if (!held) {
+        let tell!: () => void
+        const told = new Promise<void>((done) => (tell = done))
+        held = { told, tell }
+      }
+      return held.told
+    },
+    tell() {
+      held?.tell()
+      held = undefined
+    },
+  }
+}
+
+/** A job in the line: its voxels, where they land, the most a chunk of it holds, its voxels sent, whether its scene was written, and how
+ *  its measure fails. */
+interface Asked {
+  readonly job: VoxelJob
+  readonly land: Parameters<VoxelKernel>[1]
+  readonly most: number
+  sent: number
+  started: boolean
+  readonly fail: (error: unknown) => void
+}
+
+const unsent = (asked: Asked) => asked.sent < asked.job.count
+
+/**
+ * The line of `device`'s kernel, its pipeline `programOf` gives: `measure` puts a job in line, held once its voxels landed, in order, as
+ * `pace` lets them — a chunk sent each image the page submits while voxels remain, fewer than `FLIGHT` fly and the image's share is known,
+ * the oldest landed once its results came, one an image, so a late result delays only the sizes it reads into; `sizing` reads what each
+ * chunk took, from one job to the next. A job's resources are the last one's where they hold it, else made anew once none of the last
+ * one's chunks flies, and freed once the line is empty. A session on the world's clock flies one chunk at a time, landed in its image.
+ * A `VoxelKernelRefused` for a scene past one binding of the device; every job in line rejects when the device fails, or with the reason
+ * of `signal` once it is aborted: what the line made is freed, its mappings in flight let go.
+ */
+export function createVoxelLine(
+  device: GPUDevice,
+  programOf: (device: GPUDevice) => Promise<GPUComputePipeline>,
+  pace: VoxelPace,
+  sizing: Sizing,
+  signal?: AbortSignal,
+) {
+  const jobs: Asked[] = []
+  const sending = sharedWait()
+  let running = false
+  const run = async () => {
+    running = true
+    const flight: Sent[] = []
+    let chunks: Chunks | undefined
+    try {
+      const program = await programOf(device)
+      const depth = pace.shareMs() === Infinity ? 1 : FLIGHT
+      // `asked`'s resources, its scene written: every voxel of the jobs before it is sent, so the queue runs theirs first.
+      const start = (asked: Asked) => {
+        if (asked.started) return chunks
+        const sceneBytes = asked.job.words.byteLength
+        if (!chunks || chunks.sceneBytes < sceneBytes || chunks.most < asked.most) {
+          if (flight.length) return undefined
+          const [bytes, most] = [
+            Math.max(chunks?.sceneBytes ?? 0, sceneBytes),
+            Math.max(chunks?.most ?? 0, asked.most),
+          ]
+          chunks?.free()
+          chunks = chunkResources(device, program, bytes, most)
+        }
+        device.queue.writeBuffer(chunks.scene, 0, asked.job.words)
+        asked.started = true
+        return chunks
+      }
+      while (jobs.length) {
+        const head = jobs.find(unsent)
+        if (head) start(head)
+        await pace.turn(signal)
+        if (flight[0]?.came) landOldest(flight, sizing, signal)
+        const share = pace.shareMs()
+        const asked = jobs.find(unsent)
+        if (!asked || flight.length === depth || share === undefined) continue
+        const held = start(asked)
+        if (!held) continue
+        const size =
+          asked.sent || sizing.largest ? nextChunk(sizing, share, asked.most) : WORKGROUP * 64
+        const count = Math.min(size, asked.job.count - asked.sent)
+        flight.push(sendChunk(held, asked.job, asked.sent, count, asked.land))
+        asked.sent += count
+        if (!jobs.some(unsent)) sending.tell()
+        if (depth > 1) continue
+        await flight[0].mapped
+        landOldest(flight, sizing, signal)
+      }
+    } catch (error) {
+      for (const asked of jobs.splice(0)) asked.fail(error)
+    } finally {
+      chunks?.free()
+      running = false
+      sending.tell()
+    }
+  }
+  const measure: VoxelKernel = (job, land) =>
+    new Promise<void>((done, fail) => {
+      const limit = device.limits.maxStorageBufferBindingSize
+      const sceneBytes = job.words.byteLength
+      if (sceneBytes > limit)
+        throw new VoxelKernelRefused(
+          `a mesh's distance-field tree takes ${sceneBytes >> 20} MB, past one binding, ${limit >> 20} MB`,
+        )
+      if (!job.count) return done()
+      let voxels = 0
+      jobs.push({
+        job,
+        most: Math.min(job.count, DISTANCE_FIELD_KERNEL_BATCH, Math.floor(limit / ITEM_BYTES)),
+        sent: 0,
+        started: false,
+        fail,
+        land(first, results) {
+          land(first, results)
+          voxels += results.length / 2
+          if (voxels < job.count) return
+          // Its last chunk: the line's oldest job, chunks landing in order.
+          jobs.shift()
+          done()
+        },
+      })
+      if (!running) void run()
+    })
+  return { measure, sent: () => (jobs.some(unsent) ? sending.wait() : AT_ONCE) }
+}
