@@ -110,6 +110,16 @@ export function releaseSurfaceRewrite(device: GPUDevice) {
   if (made) made.held = undefined
 }
 
+/** Lets the rewrite of `device` go, a session's close: the copy last rewritten and the block are
+ *  retired, its program dropped with them; a later ask makes it again. */
+export function disposeSurfaceRewrite(device: GPUDevice) {
+  const made = REWRITERS.get(device)
+  if (!made) return
+  releaseSurfaceRewrite(device)
+  retire(device, made.block)
+  REWRITERS.delete(device)
+}
+
 function heldOf(device: GPUDevice, made: Rewriter, surfaces: SurfaceBuffer) {
   if (made.held?.of === surfaces) return made.held
   releaseSurfaceRewrite(device)
