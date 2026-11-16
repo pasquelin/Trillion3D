@@ -37,11 +37,24 @@ const DIRECTIONS_LABEL = `${LABEL} light directions`
 const VERTEX = 1
 const FRAGMENT = 2
 
-/** What decides a shadow program: its mode and whether it traces the distance-field casters. */
+/** What decides a shadow program: its mode and whether it traces the distance-field casters; its
+ *  place among the programs a pass draws with (`CAPSULE_KEYS`). */
 export interface CapsuleProgramKey {
   readonly mode: CapsuleMode
   readonly casters: boolean
+  readonly index: number
 }
+
+/** The shadow programs the passes draw with, one key each: a pass names its own, nothing made. */
+export const CAPSULE_KEYS = {
+  directional: { mode: 'directional', casters: false, index: 0 },
+  point: { mode: 'point', casters: false, index: 1 },
+  indirect: { mode: 'indirect', casters: false, index: 2 },
+  indirectCasters: { mode: 'indirect', casters: true, index: 3 },
+  skylight: { mode: 'skylight', casters: false, index: 4 },
+} as const satisfies Record<string, CapsuleProgramKey>
+/** How many keys there are: a view keeps a group a key and a slot. */
+export const CAPSULE_KEY_COUNT = 5
 
 const programId = (key: CapsuleProgramKey) => `${key.mode}${key.casters ? ' casters' : ''}`
 
@@ -141,7 +154,15 @@ function upsamplePrograms(device: GPUDevice) {
       primitive: { topology: 'triangle-list' },
     })
   }, upsampleId)
-  return { layout, of: (key: CapsuleUpsampleKey) => pipelines.of(key) }
+  /** The pipeline of each list of targets asked, found by the list itself: a caller's targets are
+   *  a list it holds, so a draw asks with no key made (`pipelines` shares one by their content). */
+  const byTargets = new Map<readonly GPUColorTargetState[], ReturnType<typeof pipelines.of>>()
+  const of = (targets: readonly GPUColorTargetState[]) => {
+    let pipeline = byTargets.get(targets)
+    if (!pipeline) byTargets.set(targets, (pipeline = pipelines.of({ targets })))
+    return pipeline
+  }
+  return { layout, of }
 }
 
 /** The composition into a sun's mask: its layout and its compute stage. */
@@ -218,11 +239,13 @@ function directionPrograms(device: GPUDevice) {
  */
 export const capsulePrograms = oncePerDevice((device: GPUDevice) => {
   const shadows = shadowPrograms(device)
+  /** Each key's program, found by its place: no key's name made at a pass (`programId`). */
+  const byKey: ReturnType<typeof shadows.of>[] = []
   const upsample = upsamplePrograms(device)
   const compose = composePrograms(device)
   const directions = directionPrograms(device)
   return {
-    shadow: (key: CapsuleProgramKey) => shadows.of(key),
+    shadow: (key: CapsuleProgramKey) => (byKey[key.index] ??= shadows.of(key)),
     upsampleLayout: upsample.layout,
     composeLayout: compose.layout,
     composeSun: compose.stage,

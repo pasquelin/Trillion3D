@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { VolumetricLightmapGpu } from '../../bakedLight/engine.ts'
 import { lightmapGroupOf } from './frame.ts'
-import type { CapsuleView } from './view.ts'
+import { createCapsuleGroups, type CapsuleView } from './view.ts'
 
 /** A device that makes a group of its descriptor's label, counting them. */
 function labelledDevice() {
@@ -21,10 +21,12 @@ const PROGRAMS = { noLightmapLayout: {} as GPUBindGroupLayout }
 
 /** Whether a group `view` keeps was made over `lightmap`. */
 const names = (view: CapsuleView, lightmap: object) =>
-  [...view.groups.values()].some((kept) => (kept as { over: unknown[] }).over.includes(lightmap))
+  Object.values(view.groups)
+    .flat()
+    .some((kept) => kept.over.includes(lightmap))
 
 test('the lightmap a view stops reading is let go by the next image; the same one keeps its group', () => {
-  const view = { groups: new Map() } as unknown as CapsuleView
+  const view = { groups: createCapsuleGroups() } as unknown as CapsuleView
   const { device, made } = labelledDevice()
   const lightmap = { entries: () => [] } as unknown as VolumetricLightmapGpu
   const first = lightmapGroupOf(view, device, LAYOUT, PROGRAMS, lightmap)
@@ -32,7 +34,11 @@ test('the lightmap a view stops reading is let go by the next image; the same on
   assert.ok(names(view, lightmap), 'the lightmap read is named')
   lightmapGroupOf(view, device, LAYOUT, PROGRAMS, undefined)
   assert.equal(names(view, lightmap), false, 'the retired lightmap held no more')
-  assert.equal(view.groups.size, 1, 'one group of the lightmap, none kept beside it')
+  assert.deepEqual(
+    view.groups.lightmap.over,
+    [undefined],
+    'one group of the lightmap, over none now, none kept beside it',
+  )
   assert.deepEqual(made, [
     'Trillion3D capsule shadows lightmap',
     'Trillion3D capsule shadows no lightmap',
