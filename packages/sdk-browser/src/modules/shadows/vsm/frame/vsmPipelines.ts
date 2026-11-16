@@ -96,33 +96,26 @@ export function wantedVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
 function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
   const pageLayout = rt.lights.pageLayout
   if (!pageLayout) return []
+  const { shadows } = vsmMapSettings(rt)
+  const maskFormat = onePassMaskFormat(
+    readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel'),
+  )
   return [
     ...framePipelines(rt, device, layout, pageLayout, false).map(compileOf),
-    ...(vsmThrottled(vsmMapSettings(rt).shadows)
-      ? throttledPipelines(rt, device, layout).map(compileOf)
-      : []),
-    ...vsmProjectionStages(
-      device,
-      layout,
-      onePassMaskFormat(readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')),
-    ).map(compileOf),
+    ...(vsmThrottled(shadows) ? throttledPipelines(rt, device, layout).map(compileOf) : []),
+    ...vsmProjectionStages(device, layout, maskFormat).map(compileOf),
     ...(readShadowSetting(rt, 'shadowDenoise')
       ? prepareDenoise(device, [
           ...(readShadowSetting(rt, 'shadowDenoiseIterationsDirectional')
             ? (['sun'] as const)
             : []),
           ...(readShadowSetting(rt, 'shadowDenoiseIterations')
-            ? ([
-                'light',
-                onePassMaskFormat(
-                  readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel'),
-                ),
-              ] as const)
+            ? (['light', maskFormat] as const)
             : []),
         ])
       : []),
     // The penumbra the suns' disk spreads where they trace no ray, whatever the denoise's switch says.
-    ...(vsmSunOccluders(vsmMapSettings(rt).shadows) ? prepareDenoise(device, ['penumbra']) : []),
+    ...(vsmSunOccluders(shadows) ? prepareDenoise(device, ['penumbra']) : []),
     // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.
     compileOf(casterDecode(device)),
   ].filter((compile): compile is Promise<undefined> => compile !== undefined)
