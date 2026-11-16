@@ -329,8 +329,8 @@ function writeBlock(
   d.block[W('nodeBudget')] = sizes.nodeBudget
   d.block[W('listCap')] = d.listCap
   d.block[W('occlusion')] = twoPass ? OCCLUSION_TWO_PASS : 0
-  // The camera's switch of the too-coarse leaves' cull (`cutMinLodCulling`) is the shadow views' too, as the
-  // reference has one flag for its cluster cull; the other culls the host turned off are the camera's alone.
+  // The camera's switch of the too-coarse leaves' cull (`cutMinLodCulling`) is the shadow views' too; the
+  // other culls the host turned off are the camera's alone.
   d.block[W('cullOff')] &= CULL_MIN_LOD_OFF
   d.block[W('filterBase')] = 0
   d.device.queue.writeBuffer(d.uniform, 0, d.block)

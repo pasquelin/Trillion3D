@@ -1,11 +1,9 @@
 /**
- * THE FROXELS OF THE DEPTH (`froxelGrid.ts`): one workgroup a tile of 8 × 8 pixels, a thread a pixel.
- * Each reads its depth and takes its slice (`pagedShadowFroxelSlice`; no slice for the infinitely far, nor for
- * a pixel past the view); the slices of a tile are told apart in workgroup memory, and the first
- * thread of each slice appends the froxel to the list, counted by one atomic (`froxelCount`). The
- * reference reduces the 2×2 depths of the depth pyramid's first level to the same froxels, through a
- * hash of the slices; the froxels are the same, their order in the list is not. A froxel past the
- * list's room (`PagedShadowFroxelGrid.capacity`) is counted and not written (`pagedShadowFroxelArgs` holds the count to it).
+ * THE FROXELS OF THE DEPTH (`froxelGrid.ts`): one workgroup a tile of 8 × 8 pixels, a thread a pixel. Each reads its depth
+ * and takes its slice (`pagedShadowFroxelSlice`; no slice for the infinitely far, nor for a pixel past the view); the slices
+ * of a tile are told apart in workgroup memory, and the first thread of each slice appends the froxel to the list, counted
+ * by one atomic (`froxelCount`). A froxel past the list's room (`PagedShadowFroxelGrid.capacity`) is counted and not written
+ * (`pagedShadowFroxelArgs` holds the count to it).
  *
  * The list is one buffer of words (`FROXEL_LIST_HEADER_WORDS`, the marking's stage binds eight storage
  * buffers already): its first word the count, its second the count held to the room, then the froxels,

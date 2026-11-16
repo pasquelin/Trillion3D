@@ -17,11 +17,11 @@ const axes = [
 ]
 const box = { center: [0, 0, 0], axes, cull: { now: true }, high: [0, 0, 0, 1], low: [0, 0, 0] }
 
-// A box too wide for a test of its pages (`pagedShadowBoxPastPageLevel`) is seen without a page read, as the
-// reference's node, instance and chunk culls leave it — a cell over a district, a group a car drove
-// away from, read the map's stale rect page by page in one thread —: in the main pass its rect under
-// the previous view decides and no pyramid is asked; in the post pass its rect under this view, handed
-// to each layer's test. A placement's node and a cell of the tree alike.
+// A box too wide for a test of its pages (`pagedShadowBoxPastPageLevel`) is seen without a page read,
+// instance and chunk culls leave it — a cell over a district, a group a car drove away from, read the map's
+// stale rect page by page in one thread —: in the main pass its rect under the previous view decides and no
+// pyramid is asked; in the post pass its rect under this view, handed to each layer's test. A placement's
+// node and a cell of the tree alike.
 test('a box too wide for a test of its pages is seen without a page read', () => {
   let pass = C.CUT_MAIN
   let wide = true

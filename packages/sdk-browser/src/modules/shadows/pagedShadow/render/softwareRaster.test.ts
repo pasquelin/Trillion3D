@@ -91,10 +91,9 @@ test('a map’s view hands the clusters small in its pixels to the software rast
   assert.equal(run(32)(cand(1), 0, lens.focal, inside, false), false, 'no scale')
 })
 
-// A record draws a window of up to four pages a side (the reference's raster window,
-// `PAGED_SHADOW_RENDER_WINDOW_PAGES`; eight for the software raster), its rect clipped to the pages that
-// matter: the raster places the window's first page at the viewport's corner and draws every page of
-// the rect, which the extent it carries (`pagedShadowRecordExtent`) bounds.
+// A record draws a window of up to four pages a side, its rect clipped to the pages that matter: the
+// raster places the window's first page at the viewport's corner and draws every page of the rect, which
+// the extent it carries (`pagedShadowRecordExtent`) bounds.
 test('a record’s window: its rect of pages, its first page at the viewport’s corner', () => {
   const record = [0, 0, (10 | (20 << 8) | (12 << 16) | (21 << 24)) >>> 0, 0]
   const { pagedShadowRecordExtent, pagedShadowExtentPages } = shaderRun<{
@@ -149,10 +148,10 @@ test('the shadow maps’ software raster is the camera’s, its corners on the t
   }
 })
 
-// A group reads the pages of its record's window from the page table, at the index the bin put in the
-// record and a row of the table apart as the hardware raster reads them (`pagedShadowRenderPageOrigin`, which
-// the hardware fragment shares), into the memory it keeps them in (the reference's page table cache); a
-// page that is not one to draw at its level is none.
+// A group reads the pages of its record's window from the page table, at the index the bin put in the record
+// and a row of the table apart as the hardware raster reads them (`pagedShadowRenderPageOrigin`, which the
+// hardware fragment shares), into the memory it keeps them in; a page that is not one to draw at its level is
+// none.
 test('the software raster reads each page of its window from the page table by the record’s index', () => {
   const shadow = pagedShadowRenderSoftwareWgsl(LAYOUT)
   const stride = 128

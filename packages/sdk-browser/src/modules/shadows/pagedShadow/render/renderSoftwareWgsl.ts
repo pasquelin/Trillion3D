@@ -1,40 +1,33 @@
 /**
  * THE SHADOW RASTER'S SOFTWARE HALF: the records of the clusters small enough in their map's mip view
- * (`pagedShadowRenderSoftware`), rastered in compute by the engine's one
- * software raster (`../../../../visibility/raster/clusterWgsl.ts`, `clusterRasterKernels`): a group
- * of sixty-four threads a record, the cluster's corners transformed once into the group's memory,
- * a thread a triangle, the camera raster's setup (`setupSubpixel`, its subpixel grid and fill rule)
- * and its pixel walks, on the frame of its window (`rasterViewport`, `PAGED_SHADOW_RENDER_WINDOW_PAGES_SOFTWARE`
- * pages a side) — as the reference's software raster draws a cluster's window of pages (its pixels
- * written by a 32-bit `InterlockedMax` into the page pool, each through the page table entry
- * of its page, which the group keeps in its own memory).
+ * (`pagedShadowRenderSoftware`), rastered in compute by the engine's one software raster
+ * (`../../../../visibility/raster/clusterWgsl.ts`, `clusterRasterKernels`): a group of sixty-four threads a
+ * record, the cluster's corners transformed once into the group's memory, a thread a triangle, the camera
+ * raster's setup (`setupSubpixel`, its subpixel grid and fill rule) and its pixel walks, on the frame of its
+ * window (`rasterViewport`, `PAGED_SHADOW_RENDER_WINDOW_PAGES_SOFTWARE` pages a side).
  *
- * What differs from the camera's is the target's alone (`SHADOW_CLUSTER_TARGET`): the record names
- * the row, the map and its window of pages — the page table's index of the first, from which a lane
- * of the group reads each page's word into the group's memory as the pool origin of its page
- * (`pagedShadowRenderPageOrigin`), as the reference's group keeps its page table cache —; a corner is
- * placed as the hardware raster's vertex places it (`pagedShadowRenderWorld`, `pagedShadowRenderShifted`,
- * `pagedShadowRenderClip`) on the window (`pagedShadowRenderWindowAt`), by the view of its map (`pagedShadowSoftwareView`);
- * a face toward the light is the front one (the record's swapped bit turns the winding the setup
- * reads, `det`); a pixel joins the pool by `atomicMax` where its page is one to draw and a masked
- * row's cutout keeps it, as the hardware fragment does (`renderRasterWgsl.ts`), its dither at the
- * map's virtual pixel: the window's first texel plus the pixel's offset in the window, at its
- * centre; the cutout is evaluated only for a depth greater than the texel holds.
+ * What differs from the camera's is the target's alone (`SHADOW_CLUSTER_TARGET`): the record names the row, the map and its
+ * window of pages — the page table's index of the first, from which a lane of the group reads each page's word into the
+ * group's memory as the pool origin of its page (`pagedShadowRenderPageOrigin`) —; a corner is placed as the hardware
+ * raster's vertex places it (`pagedShadowRenderWorld`, `pagedShadowRenderShifted`, `pagedShadowRenderClip`) on the window
+ * (`pagedShadowRenderWindowAt`), by the view of its map (`pagedShadowSoftwareView`); a face toward the light is the front
+ * one (the record's swapped bit turns the winding the setup reads, `det`); a pixel joins the pool by `atomicMax` where its
+ * page is one to draw and a masked row's cutout keeps it, as the hardware fragment does (`renderRasterWgsl.ts`), its dither
+ * at the map's virtual pixel: the window's first texel plus the pixel's offset in the window, at its centre; the cutout is
+ * evaluated only for a depth greater than the texel holds.
  *
- * The dynamic layer's records write the pool's slice 0, what every reader samples; the static layer's
- * the static slice, merged into slice 0 after the raster (`pagedShadowMergePages`). The cull bins the two
- * layers apart (`PAGED_SHADOW_RENDER_SOFTWARE_BIN`, `_STATIC_BIN`): a group launches a record, the dynamic
- * layer's first, and a static record exists only where the set keeps a static slice (a static layer
- * needs a cached map). Where the device grants nine storage buffers a stage (`merged`,
- * `pagedShadowSoftwareMerged`) one entry point, `pagedShadowRenderSoftware`, rasters both layers' records in one
- * dispatch, as the reference's software raster does, binding both pool slices, each record writing
- * the slice of its layer. Otherwise two entry points each bind the one slice they write:
+ * The dynamic layer's records write the pool's slice 0, what every reader samples; the static layer's the static
+ * slice, merged into slice 0 after the raster (`pagedShadowMergePages`). The cull bins the two layers apart
+ * (`PAGED_SHADOW_RENDER_SOFTWARE_BIN`, `_STATIC_BIN`): a group launches a record, the dynamic layer's first, and a
+ * static record exists only where the set keeps a static slice (a static layer needs a cached map). Where the device
+ * grants nine storage buffers a stage (`merged`, `pagedShadowSoftwareMerged`) one entry point,
+ * `pagedShadowRenderSoftware`, rasters both layers' records in one dispatch, binding both pool slices, each record
+ * writing the slice of its layer. Otherwise two entry points each bind the one slice they write:
  * `pagedShadowRenderSoftware` the dynamic layer's records, `pagedShadowRenderSoftwareStatic` the static layer's. The
- * stage holds the eight storage buffers every device has — the page rows' five, the sorted records,
- * the page table and the pool's slice, the two slices' nine with the second —; a device with one
- * more binds the projection data too (`native`) and reads the record of the map, one with none reads
- * the views of the maps the bin laid in the sorted list, after its counts
- * (`PAGED_SHADOW_RENDER_SOFTWARE_VIEWS_WGSL`): the same words either way.
+ * stage holds the eight storage buffers every device has — the page rows' five, the sorted records, the page table
+ * and the pool's slice, the two slices' nine with the second —; a device with one more binds the projection data too
+ * (`native`) and reads the record of the map, one with none reads the views of the maps the bin laid in the sorted
+ * list, after its counts (`PAGED_SHADOW_RENDER_SOFTWARE_VIEWS_WGSL`): the same words either way.
  *
  * Group 0: the shadow page group's compute twin (`../../../../lighting/shadows/casters/pageGroup.ts`). Group 1: 0 the sorted
  * records, the software records first, the dynamic layer's then the static layer's, their two counts

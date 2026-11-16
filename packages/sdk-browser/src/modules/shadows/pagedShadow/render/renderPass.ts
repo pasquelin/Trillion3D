@@ -5,12 +5,8 @@
  * (page table, flags, receiver covers, uncached rects, projection data) and writes `res.pagePool`
  * and `res.rasterMarks`.
  *
- * As the reference renders its shadow views: the views of a pass
- * listed, then one cull over every caster and every view — each view selecting its own level of
- * detail —, the visible windows of pages binned by raster pipeline and drawn by one raster, every
- * view and every page of the pass at once. A pass holds every light's maps, however many lights and
- * levels the frame holds, up to the maps a dispatch of the cull lists (`renderViewPasses.ts`), as the
- * reference holds up to its views a pass.
+ * A pass holds every light's maps, however many lights and levels the frame holds, up to the maps a
+ * dispatch of the cull lists (`renderViewPasses.ts`).
  *
  * The records a pass emits — a window of pages a caster draws in a map's mip — are held by one list
  * whose room is the cut's cap of visible clusters (`cutMaxVisibleClusters`, within the device and the

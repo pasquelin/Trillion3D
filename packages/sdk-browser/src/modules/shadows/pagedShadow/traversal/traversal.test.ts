@@ -34,8 +34,7 @@ import { viewWord } from '../../../../geometry/dag/viewLayout.ts'
 const LAYOUT = SUNS_LAYOUT
 const CULL = pagedShadowRenderCullWgsl(LAYOUT)
 
-// The smallest projected edge scale of a ball of view-space centre `c` and radius `r`, as the
-// reference's `GetProjectedEdgeScales` derives its `.x` (the eye at zero looking down -z).
+// The smallest projected edge scale of a ball of view-space centre `c` and radius `r`.
 const smallestEdgeScale = (c: number[], r: number, near: number) => {
   const distSq = c[0]! ** 2 + c[1]! ** 2 + c[2]! ** 2
   const z = -c[2]!
@@ -51,13 +50,10 @@ const smallestEdgeScale = (c: number[], r: number, near: number) => {
   return z + r > near ? Math.max(z - r, near) * top : 0
 }
 
-// The shadow views' descent drops a node only where no cluster under it could be drawn in that map's
-// mip (`traversal/traversalWgsl.ts`, `pagedShadowDescentNeeded`): the error its clusters replace shows at the
-// edge scale of the node's ball, and a cluster's parent error shows at the edge scale of its own
-// ball, within the node's — the cull draws a cluster only where that error shows
-// (`pagedShadowRenderLodAt`). Random balls and errors under a node, perspective and orthographic maps, at the
-// finest mip and a coarser one; the scale is the reference's smallest edge scale of the ball, and
-// whatever shows at a cluster shows at the node, both multiplied out.
+// The shadow views' descent drops a node only where no cluster under it could be drawn in that map's mip
+// (`traversal/traversalWgsl.ts`, `pagedShadowDescentNeeded`): the error its clusters replace shows at the
+// edge scale of the node's ball, and a cluster's parent error shows at the edge scale of its own ball, within
+// the node's — the cull draws a cluster only where that error shows (`pagedShadowRenderLodAt`).
 test('a shadow view’s descent keeps every node a cluster under it could be drawn from', () => {
   const C = wgslConstants(CULL)
   const perspective = new Mat([1.2, 0, 0, 0, 0, 1.2, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0])

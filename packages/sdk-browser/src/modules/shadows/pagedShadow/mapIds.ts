@@ -1,15 +1,12 @@
 /**
- * THE ID HALF OF THE SHADOW MAP ARRAY, a frame's (`frameSetup.ts`): the ids of the maps in two ranges,
- * as the reference lays them (`AllocateShadowMapSlots`) — the maps of one page (a distant light's) from
- * id 0, in a range of fixed size (`PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS`), then the full maps from the end of it, the suns' clipmaps
- * first, then the local lights'. A frame's ids are then the slots up to the last full map's (`mapCount`), its
- * maps those it claimed (`claimedCount`), the slots between the two ranges holding none. In each range a light comes before the entries no light referenced.
- * A map is given its id by the order of its run (`PAGED_SHADOW_ID_RUN`) whatever the order it was claimed in:
- * a claim is the entry and its map count, and the ids are laid once every claim is made (`seal`).
- * Nothing is moved by a claim: the entries take their ids when the frame's plan is kept
- * (`PagedShadowCacheManager.commitIds`). A light is given its maps whatever the count: the map slots grow to
- * hold them (`planVirtualShadowFrame`). The next-map data each map leaves under its previous id is kept
- * here too. Where each map's table lies is the table packing's (`tableBlocks.ts`).
+ * THE ID HALF OF THE SHADOW MAP ARRAY, a frame's (`frameSetup.ts`): the ids of the maps in two ranges — the maps of one page (a distant light's) from id 0,
+ * in a range of fixed size (`PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS`), then the full maps from the end of it, the suns' clipmaps first, then the local lights'. A
+ * frame's ids are then the slots up to the last full map's (`mapCount`), its maps those it claimed (`claimedCount`), the slots between the two ranges
+ * holding none. In each range a light comes before the entries no light referenced. A map is given its id by the order of its run (`PAGED_SHADOW_ID_RUN`)
+ * whatever the order it was claimed in: a claim is the entry and its map count, and the ids are laid once every claim is made (`seal`). Nothing is moved by
+ * a claim: the entries take their ids when the frame's plan is kept (`PagedShadowCacheManager.commitIds`). A light is given its maps whatever the count: the
+ * map slots grow to hold them (`planVirtualShadowFrame`). The next-map data each map leaves under its previous id is kept here too. Where each map's table
+ * lies is the table packing's (`tableBlocks.ts`).
  */
 import {
   PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS,

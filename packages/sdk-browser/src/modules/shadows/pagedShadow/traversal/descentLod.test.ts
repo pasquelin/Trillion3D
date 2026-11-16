@@ -118,11 +118,10 @@ test('the reach of a node is its error in pixels over the ball’s edge scale, u
   assert.equal(pagedShadowDescentReach(node, 7), FLOAT32_MAX)
 })
 
-// A leaf too coarse is dropped (`viewFloor`) as the reference's cluster cull drops it
-// (the reference's cluster culling, `ProjectedEdgeScales.y < LODScale · UniformScale · MinLODError`): its
-// floor shows past the threshold at the largest edge scale of its ball, and no cluster of it waits
-// for a finer group. Every cluster of such a leaf is then not drawn in that mip by the cull
-// (`pagedShadowRenderLodAt`): the clusters' own balls lie in the leaf's, their errors at least its floor.
+// A leaf too coarse is dropped (`viewFloor`): its floor shows past the threshold at the largest edge
+// scale of its ball, and no cluster of it waits for a finer group. Every cluster of such a leaf is then
+// not drawn in that mip by the cull (`pagedShadowRenderLodAt`): the clusters' own balls lie in the
+// leaf's, their errors at least its floor.
 test('a leaf the descent drops as too coarse has none of its clusters drawn in that mip by the cull', () => {
   const lens = (viewToClip: Mat, mip: number) => ({
     focal: 0.5 * Math.abs(viewToClip[1][1]) * (C.PAGED_SHADOW_LEVEL0_TEXELS! >> mip),

@@ -1,18 +1,11 @@
 /**
- * THE SHADOW MASK DENOISE (`denoisePass.ts`), a deliberate addition beyond the reference (`shadowDenoise`,
- * `contracts/shadowMapOptions.ts`): an edge-aware a-trous filter over the masks the projection wrote, run
- * after it and before the lighting reads them. Each pass is a 5x5 kernel of the binomial taps 1 4 6 4 1,
- * their step doubling from one pass to the next (1, 2, 4, 8) and widening, up to twice, with the penumbra
- * the local variance of the mask shows (`dnReach`). A tap's weight is the product of
- *   - its distance to the plane of the pixel's surface, relative to the pixel's depth (`dnPlaneError`: the
- *     plane through the pixel with its normal, met by the tap's own ray), so a tap on another surface weighs
- *     nothing, and a tap on the same slanted one weighs as a tap on a flat one;
- *   - the normals' dot, to a power (`DN_NORMAL_POWER`);
- *   - the shadow value's difference, as a Gaussian (`DN_VALUE_SHARPNESS`), which keeps the hard edges.
- * A pixel whose probe (13 samples out to two steps: `dnProbed`) is wholly 0 or wholly 1 (fully shadowed, fully lit) is written as it is: the
- * lit and shadowed regions cost a read of thirteen texels and stay sharp, and a small block in a deep penumbra,
- * which sits within two texels of one of another value, is filtered. Only the lanes of a packed texel that vary are weighed, walked four at a time in registers. The sky (depth 0) is never
- * a tap, and the taps are held to the rect the pass filters (the pixels a per-light mask was written over).
+ * Each pass is a 5x5 kernel of the binomial taps 1 4 6 4 1, their step doubling from one pass to the next (1, 2, 4, 8) and widening, up to twice, with the penumbra the local variance of
+ * the mask shows (`dnReach`). A tap's weight is the product of - its distance to the plane of the pixel's surface, relative to the pixel's depth (`dnPlaneError`: the plane through the
+ * pixel with its normal, met by the tap's own ray), so a tap on another surface weighs nothing, and a tap on the same slanted one weighs as a tap on a flat one; - the normals' dot, to a
+ * power (`DN_NORMAL_POWER`); - the shadow value's difference, as a Gaussian (`DN_VALUE_SHARPNESS`), which keeps the hard edges. A pixel whose probe (13 samples out to two steps:
+ * `dnProbed`) is wholly 0 or wholly 1 (fully shadowed, fully lit) is written as it is: the lit and shadowed regions cost a read of thirteen texels and stay sharp, and a small block in a
+ * deep penumbra, which sits within two texels of one of another value, is filtered. Only the lanes of a packed texel that vary are weighed, walked four at a time in registers. The sky
+ * (depth 0) is never a tap, and the taps are held to the rect the pass filters (the pixels a per-light mask was written over).
  *
  * Three masks, one filter each: the suns' (`r32float`, a layer a sun), the per-light path's (`rgba8unorm`,
  * a layer a light: the square root of the share in every channel, the blue one read), and the one-pass

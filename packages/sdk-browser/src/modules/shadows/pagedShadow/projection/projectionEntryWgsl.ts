@@ -1,11 +1,9 @@
 /**
- * The projection's kernels (`projectionWgsl.ts`), two, as the reference has two: the suns', a pass for
- * the suns in which every lane traces every sun, its ray count alone; and the local lights', one pass in which every pixel traces the lights of its own cell of the
- * light grid and packs their shares in its mask. Each is a
- * function of the input type (`../../../../lighting/shadows/pagedShadow/inputType.ts`), as the reference's one shader is: the pixel of a group
- * of the view's tiles (the surfaces'), of a tile of the list of all the tiles with strands (the
- * strands', `PAGED_SHADOW_STRANDS_PIXEL_OF_WGSL`) or of a tile of the list of the tiles that hold water (the
- * water's, `PAGED_SHADOW_WATER_PIXEL_OF_WGSL`); it reads the projection's shapes, which its module declares.
+ * The projection's kernels (`projectionWgsl.ts`), two: the suns', a pass for the suns in which every lane traces every sun, its ray count alone; and the local
+ * lights', one pass in which every pixel traces the lights of its own cell of the light grid and packs their shares in its mask. Each is a function of the input
+ * type (`../../../../lighting/shadows/pagedShadow/inputType.ts`): the pixel of a group of the view's tiles (the surfaces'), of a tile of the list of all the tiles
+ * with strands (the strands', `PAGED_SHADOW_STRANDS_PIXEL_OF_WGSL`) or of a tile of the list of the tiles that hold water (the water's,
+ * `PAGED_SHADOW_WATER_PIXEL_OF_WGSL`); it reads the projection's shapes, which its module declares.
  */
 import { PAGED_SHADOW_PROJECTION_GROUP_SIZE } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
@@ -56,11 +54,9 @@ export const PAGED_SHADOW_PROJECTION_PIXEL_OF_WGSL = pagedShadowPixelOfWgsl(
 
 /** The pixel `groupIndex` (Z-order) of the tile of rank `rank` of the list of all the tiles with strands,
  *  inside the view's rect: the kernels' first step for the input `strands`. The pixel is a strand's at
- *  the depth of the nearest strand, valid where one is (the reference's hair input, whose pixel with no
- *  strand shades nothing); it reads no surface: no thin transmission (`opacity` −1, the reference's gate
- *  of its hair input), no subsurface, no coat, not a first-person one, its receiver plane facing the
- *  light (`hair`, which the slope of the trace reads, as the reference turns a hair's normal to the
- *  light). Its tail is the surfaces' pixel's (`PIXEL_TAIL`). */
+ *  the depth of the nearest strand, valid where one is; it reads no surface: no thin transmission, no
+ *  subsurface, no coat, not a first-person one, its receiver plane facing the light. Its tail is the
+ *  surfaces' pixel's (`PIXEL_TAIL`). */
 export const PAGED_SHADOW_STRANDS_PIXEL_OF_WGSL = wgslBlock(
   'PAGED_SHADOW_STRANDS_PIXEL_OF_WGSL',
   [zOrderDecode, hairTilePixel],
@@ -80,8 +76,8 @@ fn pagedShadowPixelOf(rank:u32,groupIndex:u32)->PagedShadowPixel{
  if(!p.info.valid){return p;}
 ${PIXEL_TAIL}
 /** A strand's receiver for the light \`light\`: the pixel's point moved toward the light by the normal
- *  bias, the light's direction standing for the normal a strand has none of (the reference's light vector
- *  for its hair input), light by light; no screen segment. */
+ *  bias, the light's direction standing for the normal a strand has none of, light by light; no screen
+ *  segment. */
 fn pagedShadowStrandReceiverOf(pixel:PagedShadowPixel,light:PagedShadowProjectionLight,participating:bool)->PagedShadowReceiver{
  var r:PagedShadowReceiver;
  r.P=pixel.shifted;

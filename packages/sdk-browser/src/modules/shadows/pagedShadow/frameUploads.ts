@@ -100,13 +100,13 @@ export function uploadNextMaps(state: PagedShadowFrameState, ids: PagedShadowMap
 
 /**
  * The prefiltered distant shadow's history, the words the frame's plan owns, where they changed alone:
- * whether the frame has a map that holds the feature (`filterable.active`), the share of the previous
- * frame the filter keeps (the setting's, 0 while the history holds no frame or the frame no such map)
- * and each of the suns' current map ids' previous id + 1, from the next-map data the ids hold — 0 for a
- * map with no previous one, as the reference's inverse of its next-map data. The suns' maps are
- * addressed from the first of them (`PagedShadowMapIds.sunBase`), this frame's in the ids and the previous
- * frame's (`PagedShadowCacheManager.prevFrame`) in the records, whose first the GPU is told. The regions the
- * frame end copies (the records, the page table, the receiver cover) are the GPU's.
+ * whether the frame has a map that holds the feature (`filterable.active`), the share of the previous frame
+ * the filter keeps (the setting's, 0 while the history holds no frame or the frame no such map) and each of
+ * the suns' current map ids' previous id + 1, from the next-map data the ids hold — 0 for a map with no
+ * previous one. The suns' maps are addressed from the first of them (`PagedShadowMapIds.sunBase`), this
+ * frame's in the ids and the previous frame's (`PagedShadowCacheManager.prevFrame`) in the records, whose
+ * first the GPU is told. The regions the frame end copies (the records, the page table, the receiver cover)
+ * are the GPU's.
  */
 export function uploadFilterableHistory(state: PagedShadowFrameState, ids: PagedShadowMapIds) {
   const { device, resources, cache } = state,

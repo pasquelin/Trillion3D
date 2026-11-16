@@ -251,11 +251,11 @@ export const PAGED_SHADOW_RENDER_SOFTWARE_COUNTS_WGSL = wgslBlock(
  *  otherwise, the page table and the raster marks. */
 const CULL_MARKS_STORAGE = 10
 
-/** Whether the cull marks the pages of the records it emits drawn, and leaves out the pages that are not
- *  ones to draw (`pagedShadowRenderEmit`), as the reference's cluster cull does: a device that grants ten storage
- *  buffers a stage (`CULL_MARKS_STORAGE`) binds the page table and the raster marks in the cull. A device
- *  that grants fewer has the bin that follows mark the pages of the record's rect that the cull matched,
- *  the same marks, and the raster leave out the pages that are not ones to draw (`pagedShadowRenderPageOrigin`). */
+/** Whether the cull marks the pages of the records it emits drawn, and leaves out the pages that are not ones to
+ *  draw (`pagedShadowRenderEmit`): a device that grants ten storage buffers a stage (`CULL_MARKS_STORAGE`) binds
+ *  the page table and the raster marks in the cull. A device that grants fewer has the bin that follows mark the
+ *  pages of the record's rect that the cull matched, the same marks, and the raster leave out the pages that are
+ *  not ones to draw (`pagedShadowRenderPageOrigin`). */
 export const pagedShadowCullMarks = (device: Pick<GPUDevice, 'limits'>) =>
   device.limits.maxStorageBuffersPerShaderStage >= CULL_MARKS_STORAGE
 

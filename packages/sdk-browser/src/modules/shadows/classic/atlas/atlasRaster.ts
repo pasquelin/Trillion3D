@@ -1,9 +1,6 @@
 /**
- * THE CLASSIC SHADOW MAPS' DEPTH PASSES (`shadowVirtualEnable` off), in the order of the reference's depth atlas: the atlas cleared (`ClearShadowDepth`), the cached depths copied into
- * the tiles (`CopyCachedShadowMap`: a triangle over each tile, `atlasCopyWgsl.ts`), the casters drawn over them with a depth test (`atlasRasterWgsl.ts`), then the tiles joined to the
- * pool the readers sample (`pagedShadowAtlasCopyOut`). The atlas has a layer for the dynamic casters and, where the pages are cached, one for the static casters; each layer is its own render
- * pass over the records of its own, sorted by page and layer after the cull's bin (`atlasBinWgsl.ts`). The voxel rows keep the pool raster (`renderEncode.ts`); the software raster is off in a classic frame (`rasterSettings`), every cluster being drawn here with the map's depth bias:
- * the copy out joins by maximum, so what the voxel rows wrote to the pool stays.
+ * The atlas has a layer for the dynamic casters and, where the pages are cached, one for the static casters; each layer is its own render pass over the records of its own, sorted by page and layer after the cull's bin (`atlasBinWgsl.ts`). The voxel rows keep the pool raster
+ * (`renderEncode.ts`); the software raster is off in a classic frame (`rasterSettings`), every cluster being drawn here with the map's depth bias: the copy out joins by maximum, so what the voxel rows wrote to the pool stays.
  */
 import {
   COMPUTE,

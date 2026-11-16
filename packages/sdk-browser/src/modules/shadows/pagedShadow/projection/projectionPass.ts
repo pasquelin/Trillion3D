@@ -437,14 +437,12 @@ function localExtras(target: PagedShadowProjectionTarget) {
 }
 
 /**
- * Projects the frame's lights (`writePagedShadowProjectionFrame`, written before), the opaque surfaces over the
- * whole view, in two passes as the reference does: the suns into `target.suns` (a layer a sun, the
- * share of its shadow at each pixel) and the local lights, in one pass, into `target.locals` (the shares
- * of the lights of the pixel's cell, four bits a light, `maskFormat.ts`). A pass is made where the
- * frame holds a light of its kind; the local lights' over the shadowed lights' grid of `res`, which the
- * marking pruned (`lightGridWgsl.ts`) and the lighting reads too (`pagedMapShadowedLightGrid`). Reads
- * `res.current` (page table, projection data, uniforms) and the pool; call after the frame's paged shadow map render and before `res.swapFrames()`.
- * False, and nothing encoded, while a pipeline it needs compiles.
+ * Projects the frame's lights (`writePagedShadowProjectionFrame`, written before), the opaque surfaces over the whole view, in two passes: the suns
+ * into `target.suns` (a layer a sun, the share of its shadow at each pixel) and the local lights, in one pass, into `target.locals` (the shares of
+ * the lights of the pixel's cell, four bits a light, `maskFormat.ts`). A pass is made where the frame holds a light of its kind; the local lights'
+ * over the shadowed lights' grid of `res`, which the marking pruned (`lightGridWgsl.ts`) and the lighting reads too (`pagedMapShadowedLightGrid`).
+ * Reads `res.current` (page table, projection data, uniforms) and the pool; call after the frame's paged shadow map render and before
+ * `res.swapFrames()`. False, and nothing encoded, while a pipeline it needs compiles.
  */
 export function encodeVirtualShadowProjection(
   steps: ComputeRun,

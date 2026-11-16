@@ -83,11 +83,11 @@ fn pagedShadowScreenRect(viewRect:vec4i,cull:PagedShadowBoxInView)->PagedShadowS
 /** Whether pyramid level \`level\` lies past the one where a page is 4x4 texels (level 0 half the mip):
  *  a rect of 4x4 texels there may span more than 2x2 pages. */
 fn pagedShadowPastPageLevel(level:i32)->bool{return level>i32(PAGED_SHADOW_LOG2_PAGE)-3;}
-/** Whether box cull \`cull\` is too wide for a test of its pages in a mip of \`levelTexels\` a side:
- *  its rect's level past the page's (\`pagedShadowPastPageLevel\`). The shadow views' descent sees such a box
- *  untested, as the reference's culls of its nodes, instances and instance chunks leave a rect past
- *  that level unclamped: a test of its pages would walk them one by one, the whole stale rect of the
- *  map for a node over a district, and the box's children, narrower, are each tested in turn. */
+/** Whether box cull \`cull\` is too wide for a test of its pages in a mip of \`levelTexels\` a side: its
+ *  rect's level past the page's (\`pagedShadowPastPageLevel\`). The shadow views' descent sees such a box
+ *  untested, instances and instance chunks leave a rect past that level unclamped: a test of its pages would
+ *  walk them one by one, the whole stale rect of the map for a node over a district, and the box's children,
+ *  narrower, are each tested in turn. */
 fn pagedShadowBoxPastPageLevel(cull:PagedShadowBoxInView,levelTexels:i32)->bool{
  return pagedShadowPastPageLevel(pagedShadowScreenRect(vec4i(0,0,levelTexels,levelTexels),cull).level);
 }

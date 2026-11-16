@@ -1,12 +1,10 @@
 /**
- * THE SHADOW RASTER'S DRAW: the records the cull emitted, sorted by tier (`renderBinWgsl.ts`), drawn
- * by the hardware raster a window at a time, as the reference's hardware raster draws a visible
- * cluster over its raster window: a viewport of `PAGED_SHADOW_RENDER_WINDOW_PAGES` pages a side, the record's
- * first page at its corner, into a dummy attachment of that size
- * (`renderTarget`): WebGPU has no 16384-wide viewport without a 16384² attachment. Each fragment finds
- * its page of the window and translates its pixel through the page table, drawn only on a page of the
- * record's rect that is a page to draw at this level, then joins the pool by a 32-bit
- * `atomicMax` — a static caster's into slice 0 as well.
+ * THE SHADOW RASTER'S DRAW: the records the cull emitted, sorted by tier (`renderBinWgsl.ts`), drawn by the
+ * hardware raster a window at a time: a viewport of `PAGED_SHADOW_RENDER_WINDOW_PAGES` pages a side, the
+ * record's first page at its corner, into a dummy attachment of that size (`renderTarget`): WebGPU has no
+ * 16384-wide viewport without a 16384² attachment. Each fragment finds its page of the window and translates
+ * its pixel through the page table, drawn only on a page of the record's rect that is a page to draw at this
+ * level, then joins the pool by a 32-bit `atomicMax` — a static caster's into slice 0 as well.
  *
  * One non-indexed `drawIndirect` per corner tier (vertex pulling, `pagedShadowRenderArgsBin`): a tier's
  * pipeline draws `PAGED_SHADOW_RENDER_CORNERS` corners a record (an override), vertex k of record p being

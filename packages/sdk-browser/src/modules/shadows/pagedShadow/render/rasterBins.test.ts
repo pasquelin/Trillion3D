@@ -153,9 +153,8 @@ test('the bin’s arguments size one software grid a layer and place the cursors
   assert.equal(run(5, 3, 7, 200).args[PAGED_SHADOW_RENDER_ARGS_BIN], 1, 'two hundred maps: still one group')
 })
 
-// The bin marks the pages the cull matched and no other (the reference's cull marks the pages it
-// keeps by the flag mask): the mask is the layer's stale mark, or the wanted mark of a cache state that
-// turned, as the cull put it in the record.
+// The bin marks the pages the cull matched and no other: the mask is the layer's stale mark, or the
+// wanted mark of a cache state that turned, as the cull put it in the record.
 test('the bin matches the pages by the marks the cull put in the record', () => {
   const K = wgslConstants(BIN)
   const run = shaderRun<{

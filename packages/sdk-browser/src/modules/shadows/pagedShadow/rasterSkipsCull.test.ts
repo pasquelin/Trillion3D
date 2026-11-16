@@ -19,9 +19,6 @@ import { CODE } from './rasterSkips.fixture.ts'
 
 const CULL = pagedShadowRenderCullWgsl(SUNS_LAYOUT)
 
-// The far-shadow test is the reference's CPU subject gathering's alone, which reaches the subjects that are
-// no cluster geometry: every caster here is a cluster (`casters/casterFeed.ts`), so a sun's maps take it at
-// any distance, and the candidates and the cull carry no such test.
 test('a sun takes every cluster caster whatever its distance, whether it casts far shadows or not', () => {
   const candidates = pagedShadowRenderCandidatesWgsl()
   const test = /pagedShadowFarShadowSkipped|pagedShadowRenderFarFlags|pagedShadowRenderFarDepth|farDepth|farDrop|farMeshes/
@@ -135,10 +132,9 @@ test('a displaced surface’s records are marked from its candidate to the raste
   assert.ok(drop > 0 && drop < vs.indexOf('pages['), 'dropped before its row is read')
 })
 
-// Each map's view selects its own level of detail (`pagedShadowRenderLodAt`), as the reference's shadow
-// views each select their clusters: the cut rule on the
-// cluster's error and its parent's in the view's own pixels. A sun level 200 m tall over 16 384
-// texels: 81.92 texels a metre at mip 0, a threshold of one texel.
+// Each map's view selects its own level of detail (`pagedShadowRenderLodAt`): the cut rule on the
+// cluster's error and its parent's in the view's own pixels. A sun level 200 m tall over 16 384 texels:
+// 81.92 texels a metre at mip 0, a threshold of one texel.
 test('a map’s view draws the clusters its own texels ask: the cut rule in its pixels', () => {
   const run = shaderRun<{
     pagedShadowRenderEdgeScale(...a: unknown[]): number
@@ -153,9 +149,9 @@ test('a map’s view draws the clusters its own texels ask: the cut rule in its 
   const focal = 0.5 * 0.01 * 16384
   const lens = { focal, near: 0, perspective: false }
   assert.equal(run.pagedShadowRenderEdgeScale([0, 0, 0], 1, identity, ortho, lens), 1, 'ortho: one')
-  // A perspective view: the ball's smallest projected edge scale (the reference's
-  // `GetProjectedEdgeScales`, `.x`). A ball of radius 10 on the axis 12 away: the depth of its
-  // nearest point, 2, times the cosine of the angle its tangent makes, sqrt(44) / 12.
+  // A perspective view: the ball's smallest projected edge scale. A ball of radius 10 on the
+  // axis 12 away: the depth of its nearest point, 2, times the cosine of the angle its tangent
+  // makes, sqrt(44) / 12.
   const perspective = new Mat([1.2, 0, 0, 0, 0, 1.2, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0])
   const seen = { focal, near: 0.1, perspective: true }
   const edge = (2 * Math.sqrt(44)) / 12

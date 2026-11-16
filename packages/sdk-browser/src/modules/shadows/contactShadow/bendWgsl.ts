@@ -28,8 +28,6 @@ export const BEND_PARAMS = fieldLayout('BendParams', [
   ['depthWords', 'vec4f'],
 ] as const)
 
-/** The edge threshold and the shadow's contrast, the reference's constants of its screen-space shadow (a pixel's depth is bilinear unless it
- *  differs from its neighbour's by more than 2 % of the depth left; the shadow's value is stretched four times about full light). */
 const BEND_EDGE_THRESHOLD = 0.02
 const BEND_CONTRAST = 4
 
@@ -49,7 +47,6 @@ ${BEND_PARAMS.wgsl}
 @group(0) @binding(${BEND_BINDING.output}) var bendOut:texture_storage_2d<${BEND_OUTPUT_FORMAT},write>;
 var<workgroup> bendDepths:array<f32,${READS * BEND_WAVE}>;
 
-/** The depth at a pixel, the far plane (0, reverse depth) off the image: what the reference's border sampler answers. */
 fn bendDepthAt(p:vec2i)->f32{
  if(any(p<vec2i(0))||any(p>=bend.wave.zw)){return 0.0;}
  return textureLoad(bendDepth,p,0);
@@ -144,7 +141,7 @@ fn ${BEND_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_in
  let contrast=${BEND_CONTRAST}.0;
  values=saturate(values*contrast+(1.0-contrast));
  hard=saturate(hard*contrast+(1.0-contrast));
- // A pixel with no surface (the far plane's depth, 0) has no thickness to march: it is lit. The reference divides by it.
+ // A pixel with no surface (the far plane's depth, 0) has no thickness to march: it is lit.
  let result=select(min(hard,dot(values,vec4f(0.25))),1.0,thickness[0]<=0.0);
  var occlusion=bend.intensity.x;
  if(INTENSITY_MODE==0u){

@@ -1,7 +1,6 @@
 /**
- * The paged shadow map projection compute passes, two, as the reference has two: each opaque pixel's
- * shadow of each light, the receiver's trace (`../../../../lighting/shadows/pagedShadow/trace/receiverTraceWgsl.ts`) evaluated 64 pixels a
- * workgroup.
+ * The paged shadow map projection compute passes, two: each opaque pixel's shadow of each light, the receiver's trace
+ * (`../../../../lighting/shadows/pagedShadow/trace/receiverTraceWgsl.ts`) evaluated 64 pixels a workgroup.
  *
  * THE SUNS' PASS (`pagedShadowSunsEntryWgsl`). 8×8 groups, pixels in Z-order inside a group (group index →
  * Z-order decode). Every lane traces exactly its ray count (`../../../../lighting/shadows/pagedShadow/trace/traceWgsl.ts`): no vote stops a
@@ -21,13 +20,12 @@
  * suns' first. A thin-subsurface pixel gets no normal bias, no screen ray, no back-face cull, and lets
  * light through its shadow (`pagedShadowSubsurfaceShadow`).
  *
- * THE INPUT TYPE (`../../../../lighting/shadows/pagedShadow/inputType.ts`). Both passes are one program each of the pixels they read, as the
- * reference's one shader of its input type: the opaque surfaces of the view's tiles, or the hair strands
- * over the list of all the tiles with strands (an indirect dispatch, `PAGED_SHADOW_STRANDS_PIXEL_OF_WGSL`), the
- * strands' own masks written, or the thin water's surface over the list of the tiles that hold water
+ * THE INPUT TYPE (`../../../../lighting/shadows/pagedShadow/inputType.ts`). Both passes are one program each of the pixels they read: the
+ * opaque surfaces of the view's tiles, or the hair strands over the list of all the tiles with strands (an indirect dispatch,
+ * `PAGED_SHADOW_STRANDS_PIXEL_OF_WGSL`), the strands' own masks written, or the thin water's surface over the list of the tiles that hold water
  * (the suns' pass alone, `PAGED_SHADOW_WATER_PIXEL_OF_WGSL`). A strand is spared the back-face cull (`pagedShadowProjectionRegionWgsl`) and the
- * screen ray (`PagedShadowTraceHost.input`), reads no thin transmission, and is moved toward each light by the
- * normal bias, the light's direction its normal (`pagedShadowStrandReceiverOf`).
+ * screen ray (`PagedShadowTraceHost.input`), reads no thin transmission, and is moved toward each light by the normal bias, the light's
+ * direction its normal (`pagedShadowStrandReceiverOf`).
  */
 import { SUBSURFACE_FORMAT } from '../../../../materials/surface/subsurface.ts'
 import {

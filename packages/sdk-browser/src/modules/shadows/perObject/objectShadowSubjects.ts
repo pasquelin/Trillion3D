@@ -38,7 +38,7 @@ export interface ObjectShadowLightRecord {
   readonly resolutionScale: number
 }
 
-/** One light x object translucent shadow of a view. It carries no depth bias: the reference's translucent depth stage and projection apply none. */
+/** One light x object translucent shadow of a view. */
 export interface ObjectShadowSubject {
   readonly lightId: number
   readonly primitiveId: number

@@ -308,10 +308,9 @@ fn pmKeepRequested(poolIndex:u32,prevMeta:u32,requestWord:u32,at:vec2u,projectio
  var nextMeta=nextMarks|viewBits|(prevMeta&PAGED_SHADOW_META_ANY_CLEARED);
  nextMeta|=select(0u,PAGED_SHADOW_META_DEFERRED,invalidated.y!=0u);
  let drawsNow=(nextMarks&PAGED_SHADOW_PAGE_ANY_STALE)!=0u;
- // A page an offset is allowed on, cached whole: its dynamic layer is marked stale so that the
- // raster's cull considers it (an offset that starts to move invalidates it), but it is neither
- // cleared nor drawn: its entry is not drawable and its words say nothing is stale.
- // (The debug switch does not skip it: it is no invalidation, and the reference keeps it, by the same single-page and coarse rule.)
+ // A page an offset is allowed on, cached whole: its dynamic layer is marked stale so that the raster's cull considers it (an
+ // offset that starts to move invalidates it), but it is neither cleared nor drawn: its entry is not drawable and its words say
+ // nothing is stale.
  if(!pmSkipDynamic(prevMeta,requestFine,projection)&&(prevMeta&PAGED_SHADOW_META_FORCE_CACHED)!=0u){
   nextMarks|=PAGED_SHADOW_PAGE_DYNAMIC_STALE;
   pagedShadowCount(PAGED_SHADOW_COUNT_WPO_CONSIDERED);

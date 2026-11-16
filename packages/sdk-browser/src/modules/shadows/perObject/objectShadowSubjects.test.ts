@@ -23,7 +23,7 @@ const prim = (over: Partial<ObjectShadowPrimitive> = {}): ObjectShadowPrimitive 
   ...over,
 })
 
-test('a pair is selected only when every condition of the reference holds', () => {
+test('a pair is selected only when every condition holds', () => {
   assert.equal(objectShadowSubjects(frame, [light], [prim()]).length, 1)
   assert.equal(
     objectShadowSubjects({ ...frame, settings: OBJECT_SHADOW_DEFAULTS }, [light], [prim()]).length,

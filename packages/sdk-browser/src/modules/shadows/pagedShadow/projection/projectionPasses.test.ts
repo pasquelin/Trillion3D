@@ -1,6 +1,6 @@
-// The projection is two passes, as the reference has two: the suns' (every sun a layer of the suns'
-// mask, every lane tracing its own ray count) and the local lights' (each pixel
-// walks its cell of the light grid, packs up to the configured number of lights in four bits each).
+// The projection is two passes: the suns' (every sun a layer of the suns' mask, every lane tracing
+// its own ray count) and the local lights' (each pixel walks its cell of the light grid, packs up
+// to the configured number of lights in four bits each).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { functionsOf } from '../../../../materials/texture/shaderRule.fixture.ts'

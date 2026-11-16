@@ -37,7 +37,7 @@ export const FIELD_SHADOW_UPSAMPLE_ENTRY = 'fieldShadowUpsample'
 
 /** The depth given to a pixel with no surface: far past any cascade. */
 const NO_SURFACE_DEPTH = '1.0e30'
-/** The tolerance of the upsample's depth weights, in metres (the reference's, 0.0001 centimetres). */
+/** The tolerance of the upsample's depth weights, in metres. */
 const DEPTH_EPSILON = '1.0e-6'
 
 /**

@@ -21,7 +21,7 @@ const bounds = {
   radius: 55,
 }
 
-test('the reference defaults: nothing is made until the project allows it', () => {
+test('the defaults: nothing is made until the project allows it', () => {
   assert.equal(S.projectEnabled, false)
   assert.equal(makesTranslucentObjectShadow(S), false)
   const on = { ...S, projectEnabled: true }

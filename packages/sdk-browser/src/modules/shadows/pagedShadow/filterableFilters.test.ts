@@ -43,7 +43,6 @@ test('the filter along a row: weights 1 4 6 4 1 over 16, an edge clamped, the ne
   const w = rowWorld()
   w.runLine('filterableX', [5, 0, 0], [SIDE, 1, 1], ALL)
   const temp = (x: number) => w.getByte(w.world.pagedShadowFilterableTemp, 0, x, 5)
-  // The whole row against the reference.
   for (let x = 0; x < SIDE; x++) assert.equal(temp(x), byteOf(sumAt(lit, x)), `texel ${x}`)
   // Spot values worked by hand: a lit run of five (the first texel's two taps are the clamped edge),
   // the weights of the taps lit at each side, nothing in the dark, the next page's dark texel.

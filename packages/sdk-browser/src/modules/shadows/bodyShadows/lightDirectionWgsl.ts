@@ -84,8 +84,7 @@ fn lightDirection(@builtin(global_invocation_id) id:vec3u){
 }`
 
 /** The program that derives the light directions of the records (the object's position in, the direction and angle out): from the baked light volume
- *  where the session has one, by the sky light's mode (`skyLightMode`); else from the sky light's harmonics, the direction they are strongest in, as the
- *  reference reads them of a movable sky light. */
+ *  where the session has one, by the sky light's mode (`skyLightMode`); else from the sky light's harmonics, the direction they are strongest in. */
 export const lightDirectionShader = (lightmap: boolean) =>
   wgslProgram(`${COMMON}${lightmap ? FROM_LIGHTMAP : FROM_SKY}`, [
     PI,
