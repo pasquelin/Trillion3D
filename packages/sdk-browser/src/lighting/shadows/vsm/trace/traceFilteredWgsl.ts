@@ -25,7 +25,7 @@
  * tiles its texels lie in (`vsmPcfEdge`). Where every texel it reads compares lit, the share is 1 without a tap; where every
  * one compares blocked, the weights are summed as the taps sum them without a read — for a receiver whose share alone is
  * read, its occluder's depth the mean of the tiles' farthest depths from the light (`vsmPcfUmbraDepth`), the occluder's side
- * nearest the receiver, which the penumbra a sun's disk spreads reads (`../denoise/penumbraWgsl.ts`); a subsurface receiver
+ * nearest the receiver, which the penumbra a sun's disk spreads reads (`../../../../modules/shadows/vsm/denoise/penumbraWgsl.ts`); a subsurface receiver
  * takes the taps' own. The test is conservative: its share is the taps', to the bit, and it leaves every other window to
  * them. A local light's window is the taps' at once, whatever the host: its
  * windows, receivers near their light and often lit at a grazing angle, are seldom decided, and the test read before each

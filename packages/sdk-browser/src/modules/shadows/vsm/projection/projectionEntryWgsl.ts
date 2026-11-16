@@ -178,7 +178,7 @@ const HAIR_SUN_STORE = `  var held=select(1.0,r.shadowFactor,r.rayCount>0u);
 
 /** The occluder's distance of each sun at the pixel, in the layer past the suns' that a mask of suns of no ray holds
  *  (`../../../../lighting/shadows/vsm/frame/vsmMask.ts`, `occluders`): what the trace stopped at where it shadowed, −1 where it shadowed nothing; the
- *  penumbra the sun's disk spreads its shadow by reads it (`../../../../lighting/shadows/vsm/denoise/penumbraWgsl.ts`). Every pixel is written, so that
+ *  penumbra the sun's disk spreads its shadow by reads it (`../denoise/penumbraWgsl.ts`). Every pixel is written, so that
  *  none keeps a distance of an earlier image under a shadow laid into the mask after the projection. A mask of no such
  *  layer (the strands', the water's) takes none. */
 const OCCLUDER_STORE = `

@@ -27,7 +27,7 @@ import {
   type DenoiseState,
   type Scratch,
   type TileBuffers,
-} from './denoiseHeld.ts'
+} from '../../../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {
@@ -35,8 +35,8 @@ import {
   VSM_DENOISE_TILES_PASS,
 } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
-import { chainReady, preparedComputePipeline } from '../../../deferred/fullscreen.ts'
-import type { PreparedPipeline } from '../../../deferred/fullscreen.ts'
+import { chainReady, preparedComputePipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import type { PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import {
   DENOISE_BINDING,
   DENOISE_FORMAT,

@@ -1,4 +1,4 @@
-import { denoiseLayer, type DenoisePenumbra, type DenoiseView } from '../denoise/denoisePass.ts'
+import { denoiseLayer, type DenoisePenumbra, type DenoiseView } from '../../../../modules/shadows/vsm/denoise/denoisePass.ts'
 import type { PerLightInputs } from '../../../../modules/shadows/vsm/projection/perLightPass.ts'
 import type { VsmProjectionLight } from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
 import type { VsmPerLightMask } from './vsmMask.ts'
@@ -9,7 +9,7 @@ import { afterBoth } from './vsmSelfShadow.ts'
  * A SHADOW THAT IS LAID INTO THE LIGHTS' MASKS BESIDE THE VIRTUAL MAPS' PROJECTION: the translucent object shadows today (`vsmObjectShadow.ts`). The projector walks the
  * contributors of the frame at each of the places the masks are made, instead of knowing each shadow: a local light's layer on the per-light path, the layers of the one-pass
  * path's packed lanes, the suns' mask, and the key the held projection compares. A contributor's shadow is smooth and the same at every image: it is laid after the
- * shadow mask denoise (`../denoise/`) where the masks are filtered layer by layer (a local light's layer, the suns' mask); the one-pass lanes are packed by the
+ * shadow mask denoise (`../../../../modules/shadows/vsm/denoise/`) where the masks are filtered layer by layer (a local light's layer, the suns' mask); the one-pass lanes are packed by the
  * projection itself, before it.
  */
 export interface MaskContributor {

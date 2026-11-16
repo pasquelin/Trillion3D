@@ -6,12 +6,12 @@ import {
   vsmVisualizePerLightWgsl,
   vsmVisualizeSunsWgsl,
 } from '../../lighting/shadows/vsm/projection/visualizeWgsl.ts'
-import { vsmDenoiseWgsl } from '../../lighting/shadows/vsm/denoise/denoiseWgsl.ts'
-import { vsmPenumbraWgsl } from '../../lighting/shadows/vsm/denoise/penumbraWgsl.ts'
+import { vsmDenoiseWgsl } from '../../modules/shadows/vsm/denoise/denoiseWgsl.ts'
+import { vsmPenumbraWgsl } from '../../modules/shadows/vsm/denoise/penumbraWgsl.ts'
 import {
   vsmDenoiseMarkWgsl,
   vsmDenoiseTilesWgsl,
-} from '../../lighting/shadows/vsm/denoise/denoiseTilesWgsl.ts'
+} from '../../modules/shadows/vsm/denoise/denoiseTilesWgsl.ts'
 import { maskGraphSets } from './engineShaders.mask.fixture.ts'
 import {
   CAST_ARGS_WGSL,

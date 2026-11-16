@@ -4,7 +4,7 @@
 // whatever the denoise draws. No pass.
 import type { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
-import type { DenoiseKind } from './denoiseWgsl.ts'
+import type { DenoiseKind } from '../../../../modules/shadows/vsm/denoise/denoiseWgsl.ts'
 
 /** The two textures a kind's passes alternate between, with the mask. */
 export interface Scratch {

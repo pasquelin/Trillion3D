@@ -17,7 +17,7 @@
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
-import { ONE_PASS_MASK_WGSL } from '../projection/maskFormat.ts'
+import { ONE_PASS_MASK_WGSL } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import {
   DENOISE_GROUP,
   DENOISE_PARAMS_WGSL,

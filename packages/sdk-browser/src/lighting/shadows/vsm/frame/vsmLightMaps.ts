@@ -59,7 +59,7 @@ export function castingCount(lights: readonly VsmFrameLight[]) {
 }
 
 /** Whether the suns trace no ray (`shadowRayCountDirectional` 0): their filtered read holds no penumbra of their disk, which
- *  the screen spreads from the occluder's distance of each (`../denoise/penumbraWgsl.ts`), kept in their mask past their
+ *  the screen spreads from the occluder's distance of each (`../../../../modules/shadows/vsm/denoise/penumbraWgsl.ts`), kept in their mask past their
  *  shares (`VsmMaskNeeds.occluders`). */
 export const vsmSunOccluders = (rt: Parameters<typeof readShadowSetting>[0]) =>
   readShadowSetting(rt, 'shadowRayCountDirectional') === 0
