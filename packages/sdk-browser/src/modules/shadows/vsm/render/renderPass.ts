@@ -245,11 +245,13 @@ export function encodeVsmRender(
   const stats = (ctx.stats ??= { passes: 0, records: 0, roomLimited: false, empty: false })
   if (!sizeLists(ctx, res, scene, frame, passes)) return said(stats, 0, 0, true, false)
   const work = bindFrame(ctx, res, scene, frame, room, passes)
-  // The leaves the shadow views asked for in the last frame, to the streaming, read back at the start of
-  // this one, before its descent clears them.
-  encodeVsmDescentRequests(device, encoder, res, work.descent.out!, work.descent.listCap)
   writeWork(work, res, scene, frame, passes, empty)
   vsmEncodeRaster(encoder, work)
+  // The leaves the shadow views asked for, to the streaming: copied behind the descent that wrote
+  // them, in its own encoder, so the copy is read at the ranks the readout was written with. Copied
+  // at the next frame's start instead, a readout written at one list size was read at the next
+  // frame's: a size that moved between the two laid the priorities where the page counts are read.
+  encodeVsmDescentRequests(device, encoder, res, work.descent.out!, work.descent.listCap)
   // The counts the cull made are the frame's feedback, which the next frame's throttle reads.
   const { throttle } = frame
   if (throttle)
