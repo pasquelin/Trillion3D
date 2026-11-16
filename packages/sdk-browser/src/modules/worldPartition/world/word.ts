@@ -1,4 +1,3 @@
-import { moduleOff } from '../../../../../sdk-core/src/contracts/errorCodes.ts'
 import {
   resolveWorldStreaming,
   type WorldStreaming,
@@ -6,7 +5,7 @@ import {
 } from '../../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import type { PartitionFeed } from '../../../geometry/partition/sourceFeed.ts'
 import type { WorldModules } from '../../../session/world/worldModules.ts'
-import { liveModuleState } from '../../../session/world/liveModuleState.ts'
+import { refuseModuleOff } from '../../../session/world/liveModuleState.ts'
 
 /**
  * THE WORLD PARTITION MODULE'S WORD. A call of the page's control of the partition —
@@ -28,9 +27,7 @@ export function refusePartitionOff(
   call: string,
   { partition, modules }: { partition: Pick<PartitionFeed, 'running'>; modules: Pick<WorldModules, 'page'> },
 ) {
-  if (partition.running !== false) return
-  const state = liveModuleState(modules.page, 'worldPartition')
-  if (state && !state.enabled) throw moduleOff(call, 'worldPartition', state.by)
+  refuseModuleOff(call, 'worldPartition', modules.page, partition.running !== false)
 }
 
 /** The streaming settings `options` name (`resolveWorldStreaming`, written in `into` when given),

@@ -32,7 +32,8 @@ import type { Ragdoll, RagdollOptions } from '../../../physics/ragdoll/engine.ts
 import { families } from '../../host/families.ts'
 import type { ModelCell } from './modelCellRead.ts'
 import type { ModelSurface } from '../../../modules/foliage/engine.ts'
-import { foliageWordOf, refuseFoliageOff } from '../../../modules/foliage/world/engine.ts'
+import { foliageWordsOf } from '../../../modules/foliage/world/engine.ts'
+import { refuseModuleOff } from '../liveModuleState.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions, nor the ragdoll its tables
@@ -236,8 +237,8 @@ export class LoadedModel extends Object3D {
    */
   async surface(): Promise<ModelSurface> {
     // Its world found now, while it stands: destroyed during the read, its own refusal stands.
-    const word = foliageWordOf(this)
-    const refuseOff = () => refuseFoliageOff(SURFACE_READ, word())
+    const words = foliageWordsOf(this)
+    const refuseOff = () => refuseModuleOff(SURFACE_READ, 'foliage', words())
     refuseOff()
     const { modelSurface } = await families.modelSurface.load()
     refuseOff()

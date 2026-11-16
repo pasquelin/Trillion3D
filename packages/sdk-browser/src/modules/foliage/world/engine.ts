@@ -1,9 +1,8 @@
 /**
  * The foliage's world door to the core: the module's word on a world — whether its copies that scale
- * with the density are drawn (`foliageDrawnIn`), turned by its life (`turnFoliage`) — and the
- * refusal of a call that needs the module while it is off (`refuseFoliageOff`, over the world's word
- * `foliageWordOf` reads), which a model's surface read and the world's queries at once make. It
- * reaches none of the queries' code: the surfaces and their queries load behind the code families
- * (`check:module-borders`).
+ * with the density are drawn (`foliageDrawnIn`), turned by its life (`turnFoliage`) — and the reader
+ * of the words of a node's world (`foliageWordsOf`), which a model's surface read is refused by
+ * while the module is off (`refuseModuleOff`). It reaches none of the queries' code: the surfaces
+ * and their queries load behind the code families (`check:module-borders`).
  */
-export { foliageDrawnIn, foliageWordOf, refuseFoliageOff, turnFoliage } from './word.ts'
+export { foliageDrawnIn, foliageWordsOf, turnFoliage } from './word.ts'

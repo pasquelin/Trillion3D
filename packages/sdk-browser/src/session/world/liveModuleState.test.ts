@@ -6,8 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { refuseFitOff } from '../../compiler/fitGate.ts'
-import { foliageWordOf } from '../../modules/foliage/world/engine.ts'
-import { liveModuleState } from './liveModuleState.ts'
+import { foliageWordsOf } from '../../modules/foliage/world/engine.ts'
+import { liveModuleState, refuseModuleOff } from './liveModuleState.ts'
 import { Scene } from './scene.ts'
 import { registerWorld } from './session.ts'
 import { createWorldModules } from './worldModules.ts'
@@ -35,9 +35,24 @@ test("a world disposed whose scene still names it: its export, its fit and its s
   for (const name of ['gltfExport', 'compiler', 'foliage'] as const) modules.page.set(name, false)
   await assert.rejects(scene.exportGltf(), { code: 'MODULE_OFF' })
   assert.throws(() => refuseFitOff(root), { code: 'MODULE_OFF' })
-  assert.equal(foliageWordOf(root)()?.enabled, false)
+  assert.equal(liveModuleState(foliageWordsOf(root)(), 'foliage')?.enabled, false)
   modules.dispose()
   assert.ok((await scene.exportGltf()).json, 'written, as before its module')
   refuseFitOff(root)
-  assert.equal(foliageWordOf(root)(), undefined, 'no word: a surface read goes on')
+  assert.equal(liveModuleState(foliageWordsOf(root)(), 'foliage'), undefined, 'no word: a read goes on')
+})
+
+test("one refusal of a module's calls: its part too, and none asked of the manager where the module's own word says it runs", () => {
+  const modules = createWorldModules({ canvas: {} as never, changed: () => {} })
+  modules.page.set('terrain', { grass: false })
+  assert.doesNotThrow(() => refuseModuleOff('terrain.create', 'terrain', modules.page))
+  assert.throws(() => refuseModuleOff('terrain.grass', 'terrain', modules.page, false, 'grass'), {
+    code: 'MODULE_OFF',
+    details: { module: 'terrain', part: 'grass' },
+  })
+  modules.page.set('terrain', false)
+  assert.throws(() => refuseModuleOff('terrain.create', 'terrain', modules.page), { code: 'MODULE_OFF' })
+  const unasked = { state: () => assert.fail('the manager asked') }
+  assert.doesNotThrow(() => refuseModuleOff('a hot call', 'terrain', unasked, true))
+  modules.dispose()
 })
