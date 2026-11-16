@@ -13,7 +13,7 @@ import {
   waterRank,
 } from '../plan/planCull.ts'
 import { pipelinesByVariant, stageDescriptors, type RankedPipelines } from '../stagePipelines.ts'
-import { oitLayouts } from './oitResources.ts'
+import { oitLayouts } from './oitDevice.ts'
 
 /** @internal Whether a plan rank draws a layer of a mode the pixels sort: a blend of mode `normal` or `additive`, not a transmissive layer nor the water. */
 export const oitRank = (rank: number) => {
