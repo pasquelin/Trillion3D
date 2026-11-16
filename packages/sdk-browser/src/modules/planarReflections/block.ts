@@ -4,7 +4,6 @@ import type { ResolvedPlanarReflection } from '../../../../sdk-core/src/scene/pl
 import type { PlanarPlane } from './mirror.ts'
 import { PLANAR_COMPOSITE_LAYOUT, PLANAR_PREFILTER_LAYOUT } from './wgsl.ts'
 
-/** The reference's smallest divisor (its delta): a fade whose start and end meet divides by this. */
 const DELTA = 1e-5
 
 /** The four words `x, y, z, w` at `at` of `words`, with no array made. */
@@ -65,9 +64,8 @@ export interface PrefilterView {
 }
 
 /**
- * The prefilter's block: the reflection image of `image` pixels and the lit image it reads, drawn in `source` pixels of a target of `allocated`; the kernel
- * (its radius in pixels, the reference's `clamp(roughness, 0, 0.04) * 0.5 * width`, and the reciprocal of the distance it is reached at); the plane; and the
- * mirrored camera's frame, whose axes turn a pixel into the world ray of unit view depth.
+ * The prefilter's block: the reflection image of `image` pixels and the lit image it reads, drawn in `source` pixels of a target of `allocated`; the kernel;
+ * the plane; and the mirrored camera's frame, whose axes turn a pixel into the world ray of unit view depth.
  */
 export function writePrefilterBlock(
   words: Float32Array,

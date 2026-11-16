@@ -1,7 +1,6 @@
-// A pool drawn as a mesh a particle (`ParticleBirth.mesh`), as Niagara's mesh renderer instances an
-// emitter's mesh at each particle: the mesh's corners, three a
-// triangle, read by the vertex index from its rows of its arena's tables (`meshDraw.ts`), scaled by
-// the particle's size — its height by its aspect — and turned: tumbling about an axis drawn at its
+// A pool drawn as a mesh a particle (`ParticleBirth.mesh`): the mesh's corners, three a triangle,
+// read by the vertex index from its rows of its arena's tables (`meshDraw.ts`), scaled by the
+// particle's size — its height by its aspect — and turned: tumbling about an axis drawn at its
 // birth by its rotation and spin, or its x axis along its velocity, turning about it.
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { rotateByQuaternion } from '../../../../../math/src/wgsl/quaternion.ts'

@@ -1,7 +1,7 @@
-// A pool's curves over life (`ParticleOverLife`), baked into one table the step and the draw read
-// (Niagara bakes its curves the same way, `CurveLUTDefaultWidth`): `CURVE_SAMPLES` samples from
-// birth to death, two `vec4f` each — the colour factor, then the size factor, the spin's integral
-// from birth, the speed factor and a word left at 0. Baked once a change, never per image.
+// A pool's curves over life (`ParticleOverLife`), baked into one table the step and the draw
+// read: `CURVE_SAMPLES` samples from birth to death, two `vec4f` each — the colour factor, then
+// the size factor, the spin's integral from birth, the speed factor and a word left at 0. Baked
+// once a change, never per image.
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import type {
   ParticleColorKey,
@@ -9,7 +9,7 @@ import type {
 } from '../../../../../sdk-core/src/modules/particles/particleModules.ts'
 import type { ParticleSpawn } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 
-/** Samples of a table, Niagara's curve width. */
+/** Samples of a table. */
 const CURVE_SAMPLES = 128
 /** Floats of a table: two `vec4f` a sample. */
 export const CURVE_FLOATS = CURVE_SAMPLES * 8

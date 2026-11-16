@@ -1,7 +1,7 @@
-// An effect's rate at the world's effects quality (`qualityShare.ts`), as Niagara's emitter
-// scalability scales its spawn count by quality level: the world sets each pool's level at its
-// frames, the step spawns its share of the rate — seen or not, culled none —, the one the emitter
-// was made or updated with, and a wrong share refuses its pool by name, told once.
+// An effect's rate at the world's effects quality (`qualityShare.ts`): the world sets each pool's
+// level at its frames, the step spawns its share of the rate — seen or not, culled none —, the
+// one the emitter was made or updated with, and a wrong share refuses its pool by name, told
+// once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
@@ -63,7 +63,7 @@ test("a pool spawns its share of the rate at the world's effects level, seen or 
   }
 })
 
-test("a burst spawns its share at the world's effects level, rounded down, one at least, as Niagara's", () => {
+test("a burst spawns its share at the world's effects level, rounded down, one at least", () => {
   const emitter = new ParticleEmitter({ capacity: 100, qualityShare: SHARE }),
     { pool } = emitter
   const burst = (effects: QualityLevel, count: number) => {

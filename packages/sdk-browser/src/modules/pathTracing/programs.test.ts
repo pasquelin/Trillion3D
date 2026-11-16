@@ -65,7 +65,7 @@ test('the accumulation, light grid and sky table programs have every entry', () 
     assertProgramAssembles(PT_SKY_BUILD_WGSL, entry, `the sky table ${entry}`)
 })
 
-test('the programs name no word of the reference', () => {
+test('the programs hold no product name', () => {
   const texts = [
     ptTraceProgram(),
     ptFinishProgram(),

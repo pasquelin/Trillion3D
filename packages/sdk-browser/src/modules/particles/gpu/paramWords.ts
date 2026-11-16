@@ -109,8 +109,8 @@ function writeKill(out: Float32Array, { killVolume: kill }: ResolvedSpawn) {
   out[at.killSphere] = sphere ? 1 : 0
 }
 
-/** Writes the collision's words as Unreal's GPU particles take its response: a bounce its
- *  restitution and one less its friction, a stop and a kill neither, a kill its death. */
+/** Writes the collision's words: a bounce its restitution and one less its friction, a
+ *  stop and a kill neither, a kill its death. */
 function writeCollision(out: Float32Array, { collision }: ResolvedSpawn) {
   const bounce = (collision?.response ?? 'bounce') === 'bounce'
   out[at.collide] = bounce ? (collision?.restitution ?? 0.5) : 0

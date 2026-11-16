@@ -1,13 +1,12 @@
 // A pool brought to the shape the page gave it while it lives (`ParticlePool.reshape`,
-// `webgpuParticles.ts`), as Niagara reallocates an emitter's data in place: another capacity, a room
-// of that size in its arena — in another where its own cannot grow so far —, the newest live
-// particles carried into it at the slots their birth numbers name (`arenas.ts`), so the ring goes on
-// where it stood; other births an image, nothing: its arena's partial windows hold a pool's births
-// up to its capacity; a space switched, every live particle re-expressed in the new frame by one
-// dispatch over its window, the first of the image's pass (`reframeWgsl.ts`). What is replaced is
-// retired, never destroyed under the image that copies from it (`../../../gpu/core/frameRetire.ts`).
-// Nothing is made at an image where the shape holds, and the effect is drawn at every image, before
-// and after: no frame without it.
+// `webgpuParticles.ts`): another capacity, a room of that size in its arena — in another where its
+// own cannot grow so far —, the newest live particles carried into it at the slots their birth
+// numbers name (`arenas.ts`), so the ring goes on where it stood; other births an image, nothing:
+// its arena's partial windows hold a pool's births up to its capacity; a space switched, every live
+// particle re-expressed in the new frame by one dispatch over its window, the first of the image's
+// pass (`reframeWgsl.ts`). What is replaced is retired, never destroyed under the image that copies
+// from it (`../../../gpu/core/frameRetire.ts`). Nothing is made at an image where the shape holds,
+// and the effect is drawn at every image, before and after: no frame without it.
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { settleFrame } from '../../../../../sdk-core/src/modules/particles/poolShape.ts'
 import { rotateByQuaternion } from '../../../../../math/src/quaternion/quaternion.ts'

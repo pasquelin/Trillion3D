@@ -1,8 +1,8 @@
-// A pool reshaped while it lives (`poolReshape.ts`, `arenas.ts`), as Niagara reallocates an
-// emitter's data in place: another capacity a room of that size in its arena, the newest live
-// particles carried to the slots their births name and the ring going on where it stood, the carry
-// retired — never destroyed under the image that copies through it —; other births an image, no
-// buffer made; a capacity no arena binds refused by name, the place kept.
+// A pool reshaped while it lives (`poolReshape.ts`, `arenas.ts`): another capacity a room of that
+// size in its arena, the newest live particles carried to the slots their births name and the ring
+// going on where it stood, the carry retired — never destroyed under the image that copies through
+// it —; other births an image, no buffer made; a capacity no arena binds refused by name, the
+// place kept.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'

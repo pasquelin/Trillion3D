@@ -1,6 +1,5 @@
-// An effect culled as Niagara culls a system (`poolCull.ts`): past its distance at once, out of the
-// view after its time out of it, then cleared, put to sleep or paused as its reaction says, and
-// woken when it passes again.
+// An effect culled: past its distance at once, out of the view after its time out of it, then
+// cleared, put to sleep or paused as its reaction says, and woken when it passes again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -53,7 +52,7 @@ test('out of the view an effect is culled once its time out of it is over; its s
   emitter.update({ origin: [12, 0, -10] })
   assert.equal(at(3), true, 'its sphere out too, past its second')
   const made = culling({ origin: [0, 0, 10], cull: { radius: 1 } })
-  assert.equal(made.at(0), true, 'made out of the view: culled at once, as Niagara’s')
+  assert.equal(made.at(0), true, 'made out of the view: culled at once')
   const seen = culling({ origin: [0, 0, -10], cull: { radius: 1 } })
   seen.at(0)
   seen.emitter.update({ origin: [0, 0, 10] })

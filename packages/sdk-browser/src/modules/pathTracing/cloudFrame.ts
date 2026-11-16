@@ -86,7 +86,7 @@ const numberOf = (thing: object) => {
   return numbers.get(thing)
 }
 const keys = new WeakMap<readonly GPUBindGroupEntry[], { part: CloudPart; key: string }>()
-/** The number of a clouds part and of each resource its material binds, the same for the same ones: a part or a texture made again restarts the accumulation, as a change of the scene's material does in the reference; the clouds' time does not (the reference's configuration holds none: the run holds one, `cloudsAtTime`). Made once for a part and its entries, which the sky replaces when they change. */
+/** The number of a clouds part and of each resource its material binds, the same for the same ones: a part or a texture made again restarts the accumulation; the clouds' time does not. Made once for a part and its entries, which the sky replaces when they change. */
 export function cloudsKey(clouds: PathTracingClouds | undefined) {
   if (!clouds) return 'none'
   const held = keys.get(clouds.entries)

@@ -4,14 +4,12 @@ import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { PT_ADAPTIVE_UTILS_WGSL } from './adaptiveUtilsWgsl.ts'
 
 /**
- * THE PATH TRACER'S DISPLAY (`ptDisplay`, drawn with the shared `fullscreen` vertex stage): the radiance of the pixel (the denoised one when the denoiser ran), scaled by the
- * view's pre-exposure, with the alpha turned to the frame's convention (1 less the tracer's) and held between 0 and 1. The depth of the frame is written as well (the reference's depth copy): the depth the
- * camera's rays accumulated, the nearest of the samples, in place of the one the raster left, so that what is drawn after the lit image (the translucent surfaces, the fog, the post process) works from the
- * tracer's own surfaces; a pixel whose rays escaped keeps the far plane's.
- * A component that overflowed half precision is held to its largest finite value. On top: the adaptive sampling's views (`adaptiveVisualize` 1 the pixels
- * still worked, coloured by the share of the samples they still need; 2 the sample count against the most; 3 and more a level of the error chain as its
- * perceptual error) and the progress bar of the samples gathered, which stays until the count is reached. The rainbow of the views is the shared `colorMapTurbo`
- * (`math/src/wgsl/turbo.ts`).
+ * THE PATH TRACER'S DISPLAY (`ptDisplay`, drawn with the shared `fullscreen` vertex stage): the radiance of the pixel (the denoised one when the denoiser ran), scaled by the view's pre-exposure, with the
+ * alpha turned to the frame's convention (1 less the tracer's) and held between 0 and 1. The depth of the frame is written as well: the depth the camera's rays accumulated, the nearest of the samples, in
+ * place of the one the raster left, so that what is drawn after the lit image (the translucent surfaces, the fog, the post process) works from the tracer's own surfaces; a pixel whose rays escaped keeps
+ * the far plane's. A component that overflowed half precision is held to its largest finite value. On top: the adaptive sampling's views (`adaptiveVisualize` 1 the pixels still worked, coloured by the
+ * share of the samples they still need; 2 the sample count against the most; 3 and more a level of the error chain as its perceptual error) and the progress bar of the samples gathered, which stays until
+ * the count is reached. The rainbow of the views is the shared `colorMapTurbo` (`math/src/wgsl/turbo.ts`).
  */
 export const PT_DISPLAY_WGSL = wgslBlock(
   'PT_DISPLAY_WGSL',

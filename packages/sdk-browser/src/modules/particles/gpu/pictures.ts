@@ -1,7 +1,7 @@
 // The pictures the pools' flipbooks name (`ParticleFlipbook.image`), one texture a picture whatever
-// the pools that share it, as Unreal's sprites share their material's texture: copied at the first
-// image that draws one of its pools, its mip levels drawn in that image's encoder, each the mean of
-// four texels of the one above (`drawImageLevels`), and given back once no pool names it.
+// the pools that share it: copied at the first image that draws one of its pools, its mip levels
+// drawn in that image's encoder, each the mean of four texels of the one above (`drawImageLevels`),
+// and given back once no pool names it.
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import type { HostImage } from '../../../../../sdk-core/src/contracts/hostImage.ts'
 import { drawImageLevels, heldImageTexture } from '../../../post/filters/heldImage.ts'

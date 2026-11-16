@@ -77,7 +77,7 @@ test('the sides of the air’s table and of the clouds’ map are held to the de
   assert.equal(volumeTablesBytes(512, 512), (512 * 512 + 2 * 512 * 512) * 16)
 })
 
-test('the cloud map’s side and samples are held to the reference’s ranges by the contract', () => {
+test('the cloud map’s side and samples are held to their ranges by the contract', () => {
   assert.equal(
     settings({ pathTracingCloudAccelerationMapResolution: 4096 })
       .pathTracingCloudAccelerationMapResolution,
@@ -88,7 +88,7 @@ test('the cloud map’s side and samples are held to the reference’s ranges by
   assert.throws(() => settings({ pathTracingCloudAccelerationMapNumSamples: 0 }), TypeError)
 })
 
-test('the options of the views hold the reference defaults', () => {
+test('the options of the views hold their defaults', () => {
   const defaults = settings({})
   assert.equal(defaults.pathTracingVisualizeIncludeTranslucent, true)
   assert.equal(defaults.pathTracingVisualizeSamplesPerPixel, 1)

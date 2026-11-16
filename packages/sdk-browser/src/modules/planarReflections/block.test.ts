@@ -74,7 +74,7 @@ test('the widened field and the image size', () => {
   assert.deepEqual([planarSide(100, 5), planarSide(100, 5)], [25, 25])
 })
 
-test('the composite block: the reference fades as scale and bias, the angle fade over the cosines', () => {
+test('the composite block: fades as scale and bias, the angle fade over the cosines', () => {
   const lake = resolvePlanarReflection({
     id: 'lake',
     matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3, 0, 1],

@@ -1,8 +1,8 @@
 // An arena of pools on the device (`arenas.ts`): one state buffer — each member's window, then its
 // slots —, its members' modules' words, their tables, their partial windows and the dispatches its
 // steps take, shared by every pool it holds, so one dispatch steps every pool of one set of modules
-// (`stepEncode.ts`), as Niagara's GPU dispatch steps the instances of one emitter script together. A
-// buffer that must hold more is grown by the engine's one growth by copy (`grownByCopy`).
+// (`stepEncode.ts`). A buffer that must hold more is grown by the engine's one growth by copy
+// (`grownByCopy`).
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { PARTICLE_FLOATS } from '../../../../../sdk-core/src/modules/particles/particles.ts'

@@ -1,11 +1,9 @@
-// A pool's draw order: a sorted pool's (`ParticleBirth.sort`), as Niagara sorts a GPU emitter's
-// particles by their view depth or distance before its translucent draw,
-// or a ribbon's, its particles' birth order (`ParticleBirth.ribbon`): the engine's pool sort
-// (`../../../gpu/sort/sortWgsl.ts`) over the pool's live window, each live slot ranked — by its key
-// between the window's nearest and farthest, the range one dispatch folds first, the farthest first;
-// by the ring's turn it was born in, the oldest first —, the slots of one rank in slot order, the dead
-// never listed. Its list is the slots the draw reads its particles at; its total the sprites' instances,
-// or twice it a ribbon's vertices.
+// A pool's draw order: a sorted pool's (`ParticleBirth.sort`), or a ribbon's, its particles' birth order
+// (`ParticleBirth.ribbon`): the engine's pool sort (`../../../gpu/sort/sortWgsl.ts`) over the pool's
+// live window, each live slot ranked — by its key between the window's nearest and farthest, the range
+// one dispatch folds first, the farthest first; by the ring's turn it was born in, the oldest first —,
+// the slots of one rank in slot order, the dead never listed. Its list is the slots the draw reads its
+// particles at; its total the sprites' instances, or twice it a ribbon's vertices.
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslStruct } from '../../../../../math/src/wgsl/decl.ts'
 import { POOL_SORT_WGSL, poolSortWordsWgsl } from '../../../gpu/sort/sortWgsl.ts'

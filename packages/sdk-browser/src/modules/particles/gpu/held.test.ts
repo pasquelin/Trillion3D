@@ -1,9 +1,8 @@
 // What a pool holds on the device while it does not step (`webgpuParticles.ts`): its modules
 // brought to the page's last change at every image, stepped or not; no state where the view culls
-// it from its birth, and its state given back where the view culls it to clear, as Niagara frees a
-// culled instance's data; one empty word for every binding with nothing to bind, given back with
-// the step; a mesh shape's triangles in rows of its arena's tables, given back once the shape is
-// another.
+// it from its birth, and its state given back where the view culls it to clear; one empty word for
+// every binding with nothing to bind, given back with the step; a mesh shape's triangles in rows
+// of its arena's tables, given back once the shape is another.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'

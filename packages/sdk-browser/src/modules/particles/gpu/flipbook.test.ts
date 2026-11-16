@@ -1,7 +1,7 @@
-// A sprite's picture played as a flipbook (`ParticleFlipbook`, Niagara's SubUV), run from the shipped
-// draw program on the processor, its words the ones the pool writes: the frame over the life, at a
-// rate, or drawn at birth from the slot's birth number, from a start frame; the frame's cell of the
-// grid and the next's; the texel's colour multiplying the particle's, its opacity the disc's place.
+// A sprite's picture played as a flipbook, run from the shipped draw program on the processor, its
+// words the ones the pool writes: the frame over the life, at a rate, or drawn at birth from the
+// slot's birth number, from a start frame; the frame's cell of the grid and the next's; the texel's
+// colour multiplying the particle's, its opacity the disc's place.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {

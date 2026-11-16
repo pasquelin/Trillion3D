@@ -1,8 +1,7 @@
 // The pools an image draws and their order (`gpu/webgpuParticleDraw.ts`): by their sort priority, the
 // lower behind, then far to near from the eye by origin, one emitter's smoke over the one behind it,
-// the pools of one place — one effect's — by their sort order hint then their emitter's order, as
-// Niagara draws a system's renderers; nothing sorted within a pool (a sorted pool sorts itself,
-// `gpu/poolSort.ts`).
+// the pools of one place — one effect's — by their sort order hint then their emitter's order;
+// nothing sorted within a pool (a sorted pool sorts itself, `gpu/poolSort.ts`).
 import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/particles.ts'
 import { translucencyPassBit } from '../../blend/translucencyPasses.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
