@@ -12,7 +12,7 @@ import {
   skyLightTracedCounts,
   skyLightTracedSettings,
 } from './skyLightTracedGate.ts'
-import { SKY_RAYS_SIDE } from './skyLightTracedWgsl.ts'
+import { SKY_RAYS_SIDE } from '../../modules/sky/skyLightTraced/skyLightTracedWgsl.ts'
 
 const device = (storageBuffers = 10, binding = 16) =>
   ({

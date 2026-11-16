@@ -3,7 +3,7 @@ import {
   skyCompositeProgram,
   skyRaysProgram,
   skyTraceProgram,
-} from '../../lighting/skyLightTraced/skyLightTracedWgsl.ts'
+} from '../../modules/sky/skyLightTraced/skyLightTracedWgsl.ts'
 
 /** The pass that draws the rays' directions, the trace (and the one that also marches the strands' voxels) and the composite. */
 export const SKY_LIGHT_TRACED_SHADERS: Record<string, string> = {

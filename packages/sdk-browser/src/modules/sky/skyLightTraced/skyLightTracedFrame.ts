@@ -1,38 +1,38 @@
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { RAY_TRACED_SHADOW_RULES } from '../../../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
-import type { RayTracedSkyLightSettings } from '../../../../sdk-core/src/contracts/rayTracedSkyLightOptions.ts'
-import { contextReader } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { dagReadGroupEntries } from '../../geometry/dag/shader/bindings.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { viewKey } from '../../frame/backend/state/viewKey.ts'
-import { imagesSinceChange } from '../../frame/render/noiseFrame.ts'
-import { lightingPhase } from '../surfaceCache/lighting/phase.ts'
-import { skyLightReadOf, skyLightStateOf } from '../../frame/render/skyLightState.ts'
-import { groupFor } from '../../gpu/bind/cachedGroup.ts'
-import { dispatchOn } from '../../gpu/core/computeStages.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
-import { preExposureOf } from '../../post/exposure/pre.ts'
-import { chainReady } from '../deferred/fullscreen.ts'
-import { skyTableSize } from '../skyTable/skyTableWgsl.ts'
-import type { ScreenReflection } from '../reflections/gpu.ts'
-import { reflectionLightView } from '../rays/view/group.ts'
-import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
-import { hizLevelZeroBindEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
-import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
-import { skyLightDiffuseBindEntries } from '../../modules/sky/read/engine.ts'
-import { heldDirectLightResources } from '../../frame/prepare/contractLight.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { RAY_TRACED_SHADOW_RULES } from '../../../../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
+import type { RayTracedSkyLightSettings } from '../../../../../sdk-core/src/contracts/rayTracedSkyLightOptions.ts'
+import { contextReader } from '../../../../../sdk-core/src/contracts/settingRules.ts'
+import type { EngineCamera } from '../../../camera/engineCamera.ts'
+import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { viewKey } from '../../../frame/backend/state/viewKey.ts'
+import { imagesSinceChange } from '../../../frame/render/noiseFrame.ts'
+import { lightingPhase } from '../../../lighting/surfaceCache/lighting/phase.ts'
+import { skyLightReadOf, skyLightStateOf } from '../../../frame/render/skyLightState.ts'
+import { groupFor } from '../../../gpu/bind/cachedGroup.ts'
+import { dispatchOn } from '../../../gpu/core/computeStages.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
+import { preExposureOf } from '../../../post/exposure/pre.ts'
+import { chainReady } from '../../../lighting/deferred/fullscreen.ts'
+import { skyTableSize } from '../../../lighting/skyTable/skyTableWgsl.ts'
+import type { ScreenReflection } from '../../../lighting/reflections/gpu.ts'
+import { reflectionLightView } from '../../../lighting/rays/view/group.ts'
+import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
+import { hizLevelZeroBindEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
+import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
+import { skyLightDiffuseBindEntries } from '../read/engine.ts'
+import { heldDirectLightResources } from '../../../frame/prepare/contractLight.ts'
 import {
   REFLECTION_DEPTH_BINDING,
   REFLECTION_LIGHT_VIEW_BINDING,
   REFLECTION_SKY_LIGHT,
   REFLECTION_VIEW_BINDING,
-} from '../rays/view/viewLayout.ts'
-import { isPending, isReady } from '../rays/sceneTrace/sceneMaskHold.ts'
-import { createSkyTable, type SkyTable } from '../skyTable/skyTable.ts'
-import { encodeSkyTable } from '../skyTable/skyTableEncode.ts'
-import { skyTableStagesOf } from '../skyTable/skyTableStages.ts'
-import { sceneRaysOf, type SceneRays } from '../surfaceCache/lighting/surfaceLighting.ts'
+} from '../../../lighting/rays/view/viewLayout.ts'
+import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { createSkyTable, type SkyTable } from '../../../lighting/skyTable/skyTable.ts'
+import { encodeSkyTable } from '../../../lighting/skyTable/skyTableEncode.ts'
+import { skyTableStagesOf } from '../../../lighting/skyTable/skyTableStages.ts'
+import { sceneRaysOf, type SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import {
   encodeSkyLightDenoise,
   skyLightImageWeight,
@@ -44,7 +44,7 @@ import {
   skyLightTracedCounts,
   skyLightTracedSettings,
   skyLightTracedWanted,
-} from './skyLightTracedGate.ts'
+} from '../../../lighting/skyLightTraced/skyLightTracedGate.ts'
 import { skyLightTracedKit } from './skyLightTracedKit.ts'
 import {
   releaseSkyLightTraced,
