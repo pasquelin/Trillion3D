@@ -1,11 +1,12 @@
-// The rows of the engine modules that draw in the renderer's image (`RENDERER_MODULES`): their
-// passes behind the renderer's pass slots (`frame/slots/`) or riding with the renderer, their doors
+// The rows of the engine modules that draw in the renderer's image through its pass slots
+// (`RENDERER_MODULES`): their passes behind the renderer's pass slots (`frame/slots/`), their doors
 // the renderer's and the world's word on their images. `MODULES` (`module-rows.ts`) takes them in
-// among its own rows, which `check-module-borders.ts` reads.
+// among its own rows, beside the modules whose code rides with the renderer
+// (`module-rows-riding.ts`), which `check-module-borders.ts` reads.
 import type { BorderedModule } from './module-rows.ts'
 
-/** The modules that draw in the renderer's image, each held to its border as every module is
- *  (`BorderedModule`). */
+/** The modules that draw in the renderer's image through its pass slots, each held to its border
+ *  as every module is (`BorderedModule`). */
 export const RENDERER_MODULES = [
   // The ambient occlusion, a drawing module behind the renderer's pass slots (`frame/slots/`): its
   // code the `ambientOcclusion` family, its doors the slots' row and the world's word on its images
@@ -157,31 +158,6 @@ export const RENDERER_MODULES = [
     ],
     held: true,
   },
-  // The light profiles, the atlas the lit programs read the lamps' IES shapes from: no pass of
-  // their own, their code riding with the renderer. Their doors the renderer's (`engine.ts`), a
-  // session's reader of the cache's profile files (`file/`) and the atlas's format and figures the
-  // lighting's stand-in and the debug views read (`atlas/`) and the world's word on their images
-  // (`world/`); the IES reader is the `lightProfile` family (`ies/iesCode.ts`).
-  {
-    name: 'lightProfiles',
-    folders: [
-      'packages/sdk-browser/src/modules/lightProfiles/',
-      'packages/sdk-core/src/modules/lightProfiles/',
-    ],
-    held: true,
-  },
-  // The light functions, the atlas the lamps' function materials are drawn into: their pass drawn
-  // inside the lights' step, their code riding with the renderer. Their doors the renderer's
-  // (`engine.ts`), which the fog's sun function and the surface cache read too, and the world's
-  // word on their images (`world/`).
-  {
-    name: 'lightFunctions',
-    folders: [
-      'packages/sdk-browser/src/modules/lightFunctions/',
-      'packages/sdk-core/src/modules/lightFunctions/',
-    ],
-    held: true,
-  },
   // The automatic exposure — the measure of the image the exposure adapts to —, behind the
   // renderer's pass slots too: its code the `autoExposure` family. Its doors the renderer's
   // (`engine.ts`: its row), the view's meter's (`meter/`: the measure its code lends) and the
@@ -228,47 +204,6 @@ export const RENDERER_MODULES = [
   {
     name: 'shadows',
     folders: ['packages/sdk-browser/src/modules/shadows/'],
-    held: true,
-  },
-  // The rect light pictures, the atlas the rectangle lights' pictures are drawn into: their passes
-  // drawn inside the lights' step, their code riding with the renderer. Their doors the renderer's
-  // (`engine.ts`), which the light profiles' resources, the fog's inputs and the atlas's debug view
-  // read too, and the world's word on their images (`world/`); tests read the passes' texts through
-  // the kit.
-  {
-    name: 'rectLightPictures',
-    folders: [
-      'packages/sdk-browser/src/modules/rectLightPictures/',
-      'packages/sdk-core/src/modules/rectLightPictures/',
-    ],
-    held: true,
-  },
-  // The virtual textures' streaming — the feedback an image leaves with, the requests read from it,
-  // the pump that serves them and the barrier's convergence —: no pass of the slots, its code riding
-  // with the renderer, which every textured scene's first image streams through. Its doors the
-  // renderer's (`engine.ts`: the seat's parts), the flush's (`barrier/`), the image's hearing
-  // (`hearing/`), the readers of its word (`session/`), the session's follow of a turn (`follow/`)
-  // and the world's word on its images (`world/`); tests and GPU proofs read the reduction's texts
-  // and stage and the barrier's rule through the kit. The read side stays in `materials/virtual/`.
-  {
-    name: 'virtualTextures',
-    folders: [
-      'packages/sdk-browser/src/modules/virtualTextures/',
-      'packages/sdk-core/src/modules/virtualTextures/',
-    ],
-    held: true,
-  },
-  // The baked light — the volumetric lightmap a baked scene carries —: no pass of the slots, its
-  // code riding with the renderer, whose lit image, capsule shadows, fog and strands read it. Its
-  // doors the renderer's (`engine.ts`), a session's reader of the cache's file (`file/`) and the
-  // world's word on its images (`world/`); the sweep of every WGSL text reads its samples' text
-  // through the kit. The read side stays in `lighting/volumetricLightmap/`.
-  {
-    name: 'bakedLight',
-    folders: [
-      'packages/sdk-browser/src/modules/bakedLight/',
-      'packages/sdk-core/src/modules/bakedLight/',
-    ],
     held: true,
   },
   // The instruments — the debug views drawn over the composed image —, behind the renderer's pass
