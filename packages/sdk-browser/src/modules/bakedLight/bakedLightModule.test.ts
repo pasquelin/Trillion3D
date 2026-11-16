@@ -7,6 +7,7 @@
 // session opened while it is off reads nothing.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { loadShadowsCode } from '../shadows/kit.fixture.ts'
 import { BAKED_LIGHT_MODULE } from '../../../../sdk-core/src/modules/bakedLight/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
@@ -216,7 +217,7 @@ test('on after the first image: its programs swapped in, no frame held, the ligh
 })
 
 test("the lightmap never leaves the image when the shadows' code arrives after the first image", async (t) => {
-  const served = servedFamily('shadows', () => import('../shadows/shadowsCode.ts'))
+  const served = servedFamily('shadows', loadShadowsCode)
   t.after(served.restore)
   const world = bakedWorld(t, { shadowQuality: 0 })
   const session = await world.open()
