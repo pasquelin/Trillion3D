@@ -33,6 +33,24 @@ import {
  * shows, for the temporal pass (only at the highest
  * scalability).
  *
+ * The live shading pipeline's settings:
+ * `…DownsampleFactor`, 1 — the image is rendered at 1 over this many pixels a side, 1 to 8 —;
+ * `…Jitter`, on — the march's start is jittered by blue noise —;
+ * `…MaxStepCount`, 512; `…StepSize`, -1 — the march's step in local units, none (-1) takes
+ * the voxel's — and `…ShadowStepSize`; `…MaxTraceDistance` and
+ * `…MaxShadowTraceDistance`, 30000; `…LightingCache`, 2 — 0 none, 1 caches the
+ * transmittance, 2 the in-scattering — and its `…DownsampleFactor`, 0 — the volume's
+ * resolution over this (0 takes the volume's own) —; `…DepthSort`, on; the fog
+ * applied to the volumes, `…HeightFog` and `…VolumetricFog` on and
+ * `…FogInscattering` 2 — 0 none, 1 the exact one, 2 a linear approximation —;
+ * `…IndirectLightingMode`, 0 — 0 none, 1 in the lighting cache, 2 by single scattering — and
+ * `…IndirectLighting`, 0, its factor (held at 0 or more): the mode counts while the image made a
+ * translucent light volume; `…Scalability`, 3 — 0 low, 1 high, 2 higher, 3 cinematic: below 3 the
+ * fog's in-scattering is the linear approximation and the indirect light the lighting cache's
+ * (level 2) or none;
+ * `…UseExistenceMask`, on — a mask, dilated, of the voxels with extinction culls the lighting cache
+ * (cinematic scalability) and the occlusion where there is none.
+ *
  * `…AmbientOcclusion`, off — whether the indirect light is darkened by an occlusion computed in the volume, at
  * a voxel resolution of the volume's over `…AmbientOcclusionDownsampleFactor`, 4, by `…RayCountX` x `…RayCountY` rays, 4 x 4,
  * each marched to `…MaxTraceDistance`, 1000, in at most `…MaxStepCount` steps, 64;
