@@ -1,5 +1,6 @@
 import type { SlotGate } from '../../../session/world/worldModules.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
+import { slotGateRuns } from '../../../session/moduleGates.ts'
 
 /**
  * THE TRACED REFLECTIONS MODULE'S WORD ON A WORLD'S IMAGES, one for the world's life, held with its
@@ -19,4 +20,4 @@ export const createReflectionsGate = (): SlotGate => ({ drawn: true })
  *  row of the pass slots, the reading of the code the renderer calls, the code's own ask and the
  *  debug view of the reflection rays share. Allocation-free. */
 export const reflectionsRun = (context: Pick<EngineContext, 'reflectionsGate'>) =>
-  context.reflectionsGate?.drawn !== false
+  slotGateRuns(context.reflectionsGate)
