@@ -65,6 +65,11 @@ import type { EngineModuleName } from './table.ts'
  * patches per group and its capacities by the instance its code holds and the image's input to it,
  * its shadows' two switches by the shadow maps' chain, each only while the image tessellates; while
  * it is off nothing tessellates and no row of the family changes an image.
+ * The texture filtering's (`textureFiltering`) is no module's: the streamed textures' anisotropy
+ * (`virtualTextureMaxAnisotropy`, `virtualTextureAnisotropicFiltering`) writes the headers every
+ * textured program reads its tiles by, and `textureMaxAnisotropy` filters the textures read whole,
+ * whatever the virtual textures module says, which governs which tiles are streamed, never how
+ * they are read.
  * Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */
