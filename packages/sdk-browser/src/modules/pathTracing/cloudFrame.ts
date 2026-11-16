@@ -6,6 +6,7 @@ import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.
 import { ATMOSPHERE_SLOT } from '../../../../sdk-core/src/scene/core/atmospherePack.ts'
 import { entriesIdentity } from '../../gpu/bind/entriesIdentity.ts'
 import { skyCode } from '../sky/engine.ts'
+import { skyShown } from '../sky/read/engine.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { PT_CLOUD_FLAG, PT_CLOUD_BYTES } from './cloudMediumWgsl.ts'
 import { PT_CLOUD_MAP_BINDINGS } from './cloudMapWgsl.ts'
@@ -38,7 +39,7 @@ export interface PathTracingClouds {
 }
 
 /**
- * The clouds the paths hold, none unless the air is held (the clouds' planet is the air's; a view of the payload holds them without tracing them), the setting is on, the device binds the finish's textures (`grantsPathTracedClouds`), the sky holds a clouds part in the main view and its material's textures have landed. Each part is
+ * The clouds the paths hold, none unless the air is held (the clouds' planet is the air's; a view of the payload holds them without tracing them), the setting is on, the device binds the finish's textures (`grantsPathTracedClouds`), the sky holds a clouds part in the main view, its material's textures have landed and it is shown (`skyShown`). Each part is
  * given a number, which the run's restart compares, so that the paths start over when the clouds change.
  */
 export function tracedCloudsOf(
@@ -51,7 +52,7 @@ export function tracedCloudsOf(
     return undefined
   const sky = skyCode()?.skyStateOf(rt)
   const entries = sky?.material?.entries
-  if (!sky?.part || !entries || !sky.part.settings.inMainView) return undefined
+  if (!sky?.part || !entries || !sky.part.settings.inMainView || !skyShown(rt)) return undefined
   return { part: sky.part, entries, time: sky.clock() }
 }
 

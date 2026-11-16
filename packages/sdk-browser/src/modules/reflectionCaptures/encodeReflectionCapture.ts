@@ -7,6 +7,7 @@ import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { captureSlotFree, drawnBy } from '../../frame/io/captureSlot.ts'
 import { heldReflectionCaptures, reflectionCaptureHosts } from '../../frame/render/reflectionCaptureState.ts'
 import { skyLightStateOf } from '../../frame/render/skyLightState.ts'
+import { skyShown } from '../sky/read/engine.ts'
 import { reflectionCapturesRun } from './world/gate.ts'
 
 /**
@@ -28,10 +29,11 @@ function capturesOf(store: NonNullable<WebgpuPagesRuntime['context']['sceneRefle
 /** The recaptures the host asked that the captures of a runtime have answered. */
 const answered = new WeakMap<WebgpuPagesRuntime, number>()
 
-/** The distance in metres past which a capture holds the sky: the sky light's threshold, where a sky light that is not static shines. */
+/** The distance in metres past which a capture holds the sky: the sky light's threshold, where a sky light that is not static shines
+ *  and the sky is shown (`skyShown`: none of it before it lands). */
 function skyDistanceOf(rt: WebgpuPagesRuntime) {
   const part = skyLightStateOf(rt).source?.part
-  return part && part.light.mobility !== 'static'
+  return part && part.light.mobility !== 'static' && skyShown(rt)
     ? part.light.skyDistanceThreshold / 100
     : undefined
 }
