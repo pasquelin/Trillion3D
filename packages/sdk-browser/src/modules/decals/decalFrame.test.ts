@@ -3,8 +3,9 @@
 // drawn, the emission added to the lit image once lit, and an image whose programs compile drawn
 // again, and one whose graph reads the world's time while it moves since the view's last image —
 // neither paused nor while a reference stands it —, which the hold itself asks: a world resumed
-// after a paused image draws it again, one out of sight asks nothing; a program no decal wears let
-// go, and a uniform made again let go with its group.
+// after a paused image draws it again, one out of sight asks nothing; a decal whose graph is written
+// in place drawn with the program of its new shape; a program no decal wears let go, and a uniform
+// made again let go with its group.
 import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -89,6 +90,27 @@ test('a decal whose graph reads the world’s time draws the view again while it
   assert.equal(image(), 0, 'out of sight')
   view.step()
   assert.equal(decalsWaiting(rt), false, 'a decal out of sight asks nothing')
+})
+
+test('a decal whose graph is written in place wears the program of its new shape', async () => {
+  const g = material.graph('deferredDecal')
+  g.output('baseColor', g.constant(1, 0, 0))
+  const store = createSceneDecalStore()
+  store.add({ id: 'edited', matrix: placed(0), graph: g })
+  const { device, rt, cam } = decalRuntime(store)
+  const encode = () => encodeDecals(rt, device, device.createCommandEncoder(), cam)
+  encode()
+  await landed()
+  assert.equal(encode(), 2, 'faded then laid')
+  const revision = store.revision
+  // Written in place: the store hears nothing, the graph's shape moves.
+  g.output('roughness', g.constant(0.5))
+  assert.equal(store.revision, revision)
+  // Was: the walk of the store's revision kept the old program, drawn with no time bound.
+  assert.equal(encode(), 0, 'nothing drawn while the program of its new shape compiles')
+  assert.equal(decalsWaiting(rt), true, 'the image is drawn again')
+  await landed()
+  assert.equal(encode(), 2, 'drawn with its new program')
 })
 
 test('a program no decal wears any more is let go, here and on the device; one still worn is kept', async () => {
