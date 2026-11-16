@@ -128,6 +128,7 @@ import {
   vsmRecordCapacity,
 } from '../../../../lighting/shadows/vsm/constants.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
+import { FLAGS_VIEW, viewOf } from '../../../../materials/surface/surfaceOutputs.ts'
 import {
   afterMasksOf,
   projectionDenoise,
@@ -155,6 +156,9 @@ export interface VsmFrame {
    *  dense marking wrote it. */
   atlas?: AtlasFrame
 }
+
+/** The place of the normals in the surfaces' views; the flags' is `FLAGS_VIEW`. */
+const NORMALS_VIEW = viewOf('normalRough')
 
 /** Says once per set that the GPU budget's room held the shadow raster's records short of the room
  *  asked, or held no list at all. */
@@ -475,8 +479,8 @@ function fillOpaqueSource(
   const { lights, gpu } = rt
   const source = scratch.opaque
   source.depth = gpu.depthView!
-  source.normalRough = views[1]
-  source.flags = views[3]
+  source.normalRough = views[NORMALS_VIEW]
+  source.flags = views[FLAGS_VIEW]
   source.subsurface = gpu.surfaces!.subsurfaceView
   source.lobes = gpu.surfaces!.lobesView
   // The local lights' pass walks the lights the lighting walks, in the cells of its grid.
@@ -609,7 +613,7 @@ function readLaidShadows(
   const { context } = image
   image.suns = sunCount(context.lights)
   image.maxLights = vsm.state.maps.shadows.shadowOnePassProjectionMaxLightsPerPixel
-  image.hairShadow = classicHairShadow(frame, context, steps, views[1])
+  image.hairShadow = classicHairShadow(frame, context, steps, views[NORMALS_VIEW])
   // The lights that give the first-person pixels a self shadow: their masks are projected again, not held.
   image.selfShadow = selfShadowLights(rt, vsm.state.maps.shadows, context.lights)
   image.selfLocals = image.selfShadow.locals ? views : undefined
