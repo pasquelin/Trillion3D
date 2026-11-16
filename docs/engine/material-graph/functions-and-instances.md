@@ -24,7 +24,7 @@ signature adds theirs. Compiling a graph that holds functions compiles `flattenC
 call replaced by the function's nodes, at any depth, a `functionInput` keeping its place with the
 call's wire in `preview`, or marked `called` where the call wires
 nothing and the input takes no default, refused only once reached. The `functionInput` handler
-(`nodesFunction.ts`) casts as `ValidCast`: a scalar repeated, a wider vector cut, a narrower one
+(`nodesFunction.ts`) casts: a scalar repeated, a wider vector cut, a narrower one
 refused. The flat graph's `origin` names, for each of its nodes, the caller's node — the call, for a
 function's node —, which a refusal is placed on (`placedError`). `holdsNode` reads a kind through
 functions (the merged cells' `objectPosition` test).

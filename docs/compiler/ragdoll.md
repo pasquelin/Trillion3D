@@ -211,9 +211,9 @@ below), its default the law's own value.
 | Setting | Meaning | Default |
 | - | - | - |
 | `minBoneSize` | 0 to 10: the size, metres, under which a bone joins its parent (20 cm) | `0.07` |
-| `minWeldSize` | 0 to 10: the size, metres, under which a bone is passed over (`MinWeldSize`) | `0.000001` |
+| `minWeldSize` | 0 to 10: the size, metres, under which a bone is passed over | `0.000001` |
 | `minVertices` | Whole 1 to 1000000: the fewest vertices a part holds | `8` |
-| `vertexWeight` | `dominant` or `any`: the bones a vertex counts for (`VertWeight`) | `dominant` |
+| `vertexWeight` | `dominant` or `any`: the bones a vertex counts for | `dominant` |
 | `bodyForAll` | Every bone with a vertex makes a part | `false` |
 | `radiusPercentile` | 0.5 to 1: the share of a part's vertices its radius reaches | `0.99` |
 | `mass` | 0.001 to 100000: the kilograms of a body `referenceHeight` tall | `75` |

@@ -29,7 +29,7 @@ world.shadows = { shadowCoarsePagesIncludeNonClusterCasters: null } // back to t
 ## Moving objects
 
 The box diff (`lighting/shadows/casters/castDiff.ts`) stales the pages of a
-placement's old and new box (`UpdatedTransform`; `rt.rootBoxes.written`).
+placement's old and new box (`rt.rootBoxes.written`).
 
 ## Settings now options
 
@@ -107,7 +107,7 @@ read by the projection instead of a trace. Toggling makes the shadow set again (
    `shadowClipmapCullDynamicTightly` taken as on, `pagedShadowClipmapConfig`). Level records carry
    `PAGED_SHADOW_MAP_PREFILTERED_DISTANT`, the clipmap index (flags bits 8 to 15, `pagedShadowClipmapLevelIndex`)
    and, in `dynamicDepthCullRange`, the band's clip depths (`buildLevel`).
-2. _The requests._ A requested page carries `PAGED_SHADOW_PAGE_PRIMARY`. `PropagateFilterableRequests`
+2. _The requests._ A requested page carries `PAGED_SHADOW_PAGE_PRIMARY`. The filter's propagation
    (`filterablePropagateWgsl.ts`, `encodePagedShadowPageMapping`) asks the covering coarser pages
    `PAGED_SHADOW_PAGE_SECONDARY` and fine.
 3. _The cull._ A caster is drawn where its box reaches in front of the band's outer end; one wholly
@@ -267,7 +267,7 @@ four bits. Order is the
 cell's list: shadowed lights with a multi-page map first, then single-page ones; lighting finds a
 lane by walking the same list (`pagedShadowMaskLaneOf`). A light whose lane is past the
 mask's capacity is not traced: lighting reads one sample of its map by map id (`pagedShadowSampleMapLocal`,
-`pagedShadow/sampleMapWgsl.ts`), lifted 200 cm toward the light (`SamplePagedShadowMapLocal`); the local
+`pagedShadow/sampleMapWgsl.ts`), lifted 200 cm toward the light; the local
 lit pass binds the shadow data for it (`DEFERRED_BINDINGS.pagedShadowUniforms` to `pagedShadowView`). A shadowed
 light's slice carries its record's rank in the projection's view (up to 1024 lights) and two flags,
 sun and single page (`shadowSliceOf`, `direct/shadowSlice.ts`).

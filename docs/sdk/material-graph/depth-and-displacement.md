@@ -34,7 +34,6 @@ distance. Material numbers:
 
 Read in a cutout's context, one texture coordinate set (one unit is a metre); follows the
 project's `tessellation` settings. A graph reading more is refused as above (surface drawn flat).
-Reference's `TessellationMultiplier` output does not exist here.
 
 Without a graph, a material's `displacementMap` gives the height: its red channel, linear data, at
 the texture's own set (`channel`), the same numbers applied. A graph that wires `displacement`
