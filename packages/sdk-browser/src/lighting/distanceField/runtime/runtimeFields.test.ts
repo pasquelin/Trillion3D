@@ -1,13 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
-import { rayTracingTreeOf } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { distanceFieldsSettled } from '../frame.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
 import type { RuntimeFieldTasks } from './fieldLine.ts'
-import { dropping, root, settle, tasksIn, tetrahedron, uncounted } from './runtimeFields.fixture.ts'
+import { dropping, root, settle, tasksIn, treeOf, uncounted } from './runtimeFields.fixture.ts'
 import { createImagePace } from './voxelKernel.ts'
 
 // A field built is told (`built`), the resources revision's move in a session (`frame.ts`): a held view is drawn again to place it
@@ -21,7 +20,7 @@ test('a field is built once for a tree, a few turns after it is asked, and the v
     assert.ifError,
     () => void built++,
   )
-  const tree = rayTracingTreeOf(...(Object.values(tetrahedron(1)) as [number[], number[]]))!
+  const tree = treeOf(1)
   const placed = root(tree)
   assert.equal(fields.fieldOf(placed), undefined, 'none while it is built')
   assert.equal(fields.version, 0)
@@ -40,9 +39,7 @@ test('a field is built once for a tree, a few turns after it is asked, and the v
 
 test('two trees get two fields with two numbers', async () => {
   const fields = createRuntimeFields(() => dropping, tasksIn(), assert.ifError, uncounted)
-  const [a, b] = [1, 2].map((size) =>
-    root(rayTracingTreeOf(...(Object.values(tetrahedron(size)) as [number[], number[]]))!),
-  )
+  const [a, b] = [1, 2].map((size) => root(treeOf(size)))
   fields.fieldOf(a)
   fields.fieldOf(b)
   await settle()
@@ -70,7 +67,7 @@ test('a build that fails is said once and not tried again', async () => {
     (error: unknown) => said.push(error),
     () => said.push('built'),
   )
-  const placed = root(rayTracingTreeOf(...(Object.values(tetrahedron(1)) as [number[], number[]]))!)
+  const placed = root(treeOf(1))
   fields.fieldOf(placed)
   await settle()
   fields.fieldOf(placed)
@@ -87,9 +84,7 @@ test('disposed, the fields queued are not built', async () => {
     return dropping(job, land)
   }
   const fields = createRuntimeFields(() => counting, tasksIn(), assert.ifError, uncounted)
-  const [a, b] = [1, 2].map((size) =>
-    root(rayTracingTreeOf(...(Object.values(tetrahedron(size)) as [number[], number[]]))!),
-  )
+  const [a, b] = [1, 2].map((size) => root(treeOf(size)))
   fields.fieldOf(a)
   fields.fieldOf(b)
   fields.dispose()
@@ -118,9 +113,7 @@ test('a barrier waits for the step a build takes — its plan, its chunk, its as
   const runtime = createRuntimeFields(() => paced, late, assert.ifError, uncounted)
   const rt = { distanceFields: { runtime, pace } } as unknown as WebgpuPagesRuntime
   assert.equal(distanceFieldsSettled(rt), undefined, 'none queued, none waited for')
-  runtime.fieldOf(
-    root(rayTracingTreeOf(...(Object.values(tetrahedron(1)) as [number[], number[]]))!),
-  )
+  runtime.fieldOf(root(treeOf(1)))
   const seen: string[] = []
   void distanceFieldsSettled(rt)!.then(() => seen.push('planned'))
   await settle()
@@ -170,9 +163,7 @@ test('the build behind plans while the one ahead measures, one plan ahead, and a
   }
   const runtime = createRuntimeFields(() => paced, told, assert.ifError, uncounted)
   const rt = { distanceFields: { runtime, pace } } as unknown as WebgpuPagesRuntime
-  const placed = [0.5, 1, 2].map((edge) =>
-    root(rayTracingTreeOf(...(Object.values(tetrahedron(edge)) as [number[], number[]]))!),
-  )
+  const placed = [0.5, 1, 2].map((edge) => root(treeOf(edge)))
   placed.forEach((one) => runtime.fieldOf(one))
   await settle()
   assert.deepEqual(
@@ -219,9 +210,7 @@ test('the device takes the next build once the kernel says every voxel of the la
   }
   const kernel = Object.assign(measure, { sent: () => Promise.resolve() })
   const fields = createRuntimeFields(() => kernel, tasksIn(), assert.ifError, uncounted)
-  const placed = [1, 2].map((edge) =>
-    root(rayTracingTreeOf(...(Object.values(tetrahedron(edge)) as [number[], number[]]))!),
-  )
+  const placed = [1, 2].map((edge) => root(treeOf(edge)))
   placed.forEach((one) => fields.fieldOf(one))
   await settle()
   assert.equal(asked.length, 2, 'the second asked before the first landed')
@@ -236,7 +225,7 @@ test('the device takes the next build once the kernel says every voxel of the la
 test("the material's two-sidedness reaches both CPU halves of the build", async () => {
   const sides: boolean[] = []
   const fields = createRuntimeFields(() => dropping, tasksIn(sides), assert.ifError, uncounted)
-  const tree = rayTracingTreeOf(...(Object.values(tetrahedron(1)) as [number[], number[]]))!
+  const tree = treeOf(1)
   fields.fieldOf({ ...root(tree), doubleSided: true })
   await settle()
   assert.deepEqual(sides, [true, true])
