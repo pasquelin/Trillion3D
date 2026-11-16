@@ -1,9 +1,11 @@
 // An action's clock moved by its mixer or by a graph, and what it passes on the way: the clip's
-// events,
+// events (`Action.onEvent`, `Action.onEventEnd`, `actionEvents.ts`),
 // its laps (`Action.onLoop`), its end (`Action.onFinished`), and the stretches
 // of the clip its root motion is read over (`rootMotion.ts`). Only an action that walks its clip
 // (`walksClip`: one that listens, takes root motion or holds a window open, which its move closes)
-// walks its stretches: the others move their time alone.
+// walks its stretches: the others move their time alone. What the listeners are told is held
+// until the update that passed it ends (`tell`, `actionTell.ts`), then told — its events, laps and
+// closes, then its ends.
 // Every time and weight a move hands on goes through `handed` (`handOver.ts`), never
 // a call's arguments: a move each frame makes nothing.
 import type { Action } from './mixer.ts'
@@ -26,13 +28,17 @@ import { endWindows, lapOf, leaveWindows, tellEvents, tellsEvents } from './acti
 import { COUNTED, GOAL, SINCE, START, STOP, UNTIL, handed } from './handOver.ts'
 
 /**
- * A `'once'`
+ * Moves `action` to `handed[GOAL]` seconds of its own time and walks what it passed: each stretch
+ * of the clip between two of its turning points — a lap's end, a ping-pong's turn, a once action's
+ * end. A `'once'`
  * action whose time moves onto its end stops there (`ends`), its fade and blend out ended with it,
  * told by `onFinished`; one that stands still at its end keeps playing, a held last pose. A driver
  * that ends its actions itself passes `ends` false (`animation.graph`); the mixer's update passes
  * the root take it samples (`take`), found once. A clock standing still keeps open only the windows
  * its action still tells (`tellsEvents`): a weight fallen to nothing or its listeners gone close
- * them, as a move would.
+ * them, as a move would. Then closes the windows of its clip open that do not hold the clock where
+ * the stretch leaves it (`leaveWindows`): all of them, told where a listener hears, for a move that
+ * tells nothing (`tellsEvents`).
  */
 export function moveAction(action: Action, ends = true, take = rootTakeOf(action)) {
   const from = action._time,
@@ -94,7 +100,9 @@ export function walkStretch(action: Action, mode: number, take: RootTake | null,
   leaveWindows(action, to < from, mode)
 }
 
-/** The most laps one update's move walks.
+/** The most laps one update's move walks. A move past them — a hitch, a speed of 1e30 — walks its
+ *  first `MOST_LAPS − 1` and, in place of the last, the one its clock lands in, so its windows stand
+ *  where its clock does; the laps between are told nothing and their root motion is not taken.
  *  A stretch of the log, the
  *  engine's own record of the updates made while the rich update was on its way, walks
  *  `MOST_LAPS` laps for each update it joined (`mixerLog.ts`'s `joins`): every lap of updates of a
@@ -147,8 +155,10 @@ function walkLaps(
 
 /**
  * One stretch of the clip, from clip time `handed[START]` to `handed[STOP]` either way: its events
- * told where the move `tells` them (`tellEvents`)
- * and the root motion of
+ * told where the move `tells` them (`tellEvents`) — forward each instant at `a ≤ t < b`, backward
+ * each at `b < t ≤ a`, an instant where the clock starts told and one where it arrives left to the
+ * next move; `closed` tells one at `b` too (a once action's end, a repeat's seam); each window it
+ * overlaps opened — and the root motion of
  * `take` taken.
  */
 function stretch(

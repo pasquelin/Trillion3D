@@ -1,4 +1,17 @@
-// A move is walked by the loop, the listeners and the weight its action had as it
+// What an action tells of its clip's events over one move of its clock (`actionTime.ts`), in its
+// order within each stretch of the move:
+// each instant the stretch passes (`Action.onEvent`), in the clock's order; then each
+// window open (`ClipEvent.duration`) the stretch no longer meets closed
+// (`onEventEnd`); then each window the stretch overlaps opened unless it is open
+// already, in the order the clock enters them — forward at their start,
+// backward at their end —: a window whose span the frame's range meets is gathered
+// however the clock came inside it: a seek, a play from its
+// middle, a fade in, a weight back above the threshold, a blend's new leader. Once the move is done,
+// each window open that does not hold the clock where it stands is closed (`leaveWindows`):
+// a window a repeat's seam passes through stays open.
+// What it tells is held until its update ended (`actionTell.ts`):
+// a listener that stops the action then finds the move whole. An action that counted for
+// nothing tells none and overlaps no window. A move is walked by the loop, the listeners and the weight its action had as it
 // moved (`modeOf`, `mixerLog.ts`), one an update logged while the rich update was on its way too.
 // The walk reads a clip's events as numbers made once a clip (`marksOf`), never the page's event
 // objects, whose shapes differ — an instant with no `duration`, one with —, and its stretch from
@@ -12,6 +25,8 @@ import { ENDS, EVENTS, PINGPONG, REPEAT, modeOf, tell, told } from './mixerLog.t
 import { flush } from './actionTell.ts'
 import { COUNTED, START, STOP, UNTIL, handed } from './handOver.ts'
 
+/** The weight by its fade an action tells its events from; an action passes it at that weight and
+ *  above. */
 const TELLING_WEIGHT = 1e-5
 
 /** Whether a move of `action`'s clock tells its clip's events: it has some, its listeners as it
@@ -87,6 +102,10 @@ function crosses(marks: Float64Array, k: number, closed: boolean) {
   return (b >= a ? t >= a && t < b : t > b && t <= a) || (closed && t === b)
 }
 
+/** Whether the stretch of the clock from clip time `handed[START]` to `handed[STOP]`, going `back`
+ *  or forward, meets the window of rank `k` in `marks`, from its start to its end: forward
+ *  `start <= b && end > a`, backward `start < a && end >= b`, `a` and `b` the stretch's two ends;
+ *  for a stretch of no length, whether it holds the clock there. */
 function meets(marks: Float64Array, k: number, back: boolean) {
   const a = handed[START],
     b = handed[STOP],
@@ -102,6 +121,12 @@ function isOpen(action: Action, k: number) {
 }
 
 /**
+ * Closes each window of `action`'s clip it holds open that the stretch of its clock from clip time
+ * `handed[START]` to `handed[STOP]`, going `back` or forward, does not meet — for a stretch of no
+ * length, that does not hold the clock there —, in the order they opened, told to `onEventEnd`:
+ * each taken out of `_open` in place,
+ * the later ones moved down, and held for its listener (`tell`) — `heard`, the one it had where that
+ * changed since, else its own as it stands when told —, told at once outside an update (`flush`).
  * No stretch (`timed` false) — a stop, a pause, a scrub, a graph's leader let go, a move that tells
  * nothing — closes them all.
  */
@@ -131,8 +156,10 @@ export function endWindows(
  *  `handed[UNTIL]` seconds of its time (`endWindows`), its time going `back` there or forward: at
  *  the clip time of that by the loop `mode` gives (`modeOf`, the action's own by default), in the
  *  lap the clock stands in (`lapOf`), the clip's clock going the other way in a ping-pong's turned
- *  lap; all of them for no time (`NaN`, a stop's).
- */
+ *  lap; all of them for no time (`NaN`, a stop's). The end of a move that tells its events
+ *  (`actionTime.ts`), going its own way, and of a seek, going the way the action plays: a window it
+ *  lands in stays open, since a seek sets the time alone and the next frame keeps each window its
+ *  range meets. */
 export function leaveWindows(action: Action, back: boolean, mode = modeOf(action)) {
   if (!action._opened) return
   const to = handed[UNTIL],
@@ -196,7 +223,11 @@ function openWindows(action: Action, back: boolean, mode: number) {
 }
 
 /**
- * All of it held until the update ends
+ * Tells the events of `action`'s clip the stretch of its clock from clip time `handed[START]` to
+ * `handed[STOP]` meets, either way: each instant it
+ * crosses (`crosses`) — forward in the clock's order, backward from the latest down —, where `mode`
+ * listens to them; then each window open it does not meet closed (`endWindows`); then each window it
+ * meets that is not open opened (`openWindows`). All of it held until the update ends
  * (`actionTell.ts`). Who closes the windows the stretch leaves is the move (`leaveWindows`).
  */
 export function tellEvents(action: Action, closed: boolean, mode: number) {
