@@ -1,17 +1,12 @@
 // What a shadow set takes beside its pool: the maps' own buffers, the passes' state, the mask and
 // the raster's lists, which the grant sets aside before it draws the pool
-// (`vsmGrant.ts`), and the projection's reserve each frame makes before any other shadow bytes.
+// (`vsmGrant.ts`); the projection's reserve each frame makes before any other shadow bytes is the
+// plan's (`vsmPlanSteps.ts`).
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { VsmFrameLight } from '../frameSetup.ts'
-import { ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
 import { vsmPmContextBytes } from '../pageManagementPass.ts'
-import {
-  projectionReady,
-  vsmProjectionBytesToMake,
-  vsmProjectionReserve,
-} from '../projection/projectionStore.ts'
+import { vsmProjectionBytesToMake } from '../projection/projectionStore.ts'
 import { VSM_CAST_PARAMS_BYTES } from '../invalidation/castInvalidationWgsl.ts'
-import { outOfMemoryContext } from '../../../../session/memory/outOfMemory.ts'
 import {
   maskNeedsFor,
   sunMapsFor,
@@ -22,7 +17,7 @@ import {
   vsmAsked,
 } from './vsmLightMaps.ts'
 import { engineVsmSideBytes, type EngineVsm } from './engineVsm.ts'
-import { ensureMasks, masksGrowth, sharedMaskSize } from './vsmMask.ts'
+import { masksGrowth, sharedMaskSize } from './vsmMask.ts'
 import { vsmRenderContextBytes } from '../setHeld.ts'
 import { vsmRenderFloorBytes } from '../render/renderLists.ts'
 import { vsmRenderParamSlots } from '../render/renderParams.ts'
@@ -101,36 +96,4 @@ export function vsmSetBytes(
 ) {
   const layout = vsmFirstSetLayout(rt, lights)
   return vsmResourceBytes(layout) + bytesBeside(rt, device, lights, 0, false)
-}
-
-/**
- * Makes what the frame projects with before any other shadow allocation of the frame — the masks,
- * a layer a sun and a texel a pixel for the local lights, the projection's view uniforms — when the
- * budget's room holds what they grow by: a larger canvas, more casting lights (`masksGrowth`). The
- * lists the raster then grows within the room cannot take theirs. Past it the lights read no
- * shadow this frame, said once a set, and the next frames ask again. The same while the engine's blue noise is not made
- * (the frames wait for it at their entry: `askBlueNoise`).
- */
-export function reserveProjection(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  vsm: EngineVsm,
-  list: readonly VsmFrameLight[],
-) {
-  const [width, height] = sharedMaskSize(rt, ...rt.gpu.allocatedSize)
-  const needs = maskNeedsFor(rt, list)
-  const growth = masksGrowth(vsm, width, height, needs) + vsmProjectionBytesToMake(vsm.res)
-  if (growth <= 0 || growth <= ledgerRoom(device)) {
-    ensureMasks(device, vsm, width, height, needs)
-    return projectionReady(vsmProjectionReserve(device, vsm.res))
-  }
-  if (!vsm.said.has('mask')) {
-    vsm.said.add('mask')
-    rt.diag.engineDiagnostic(
-      'gpu-out-of-memory',
-      'The GPU budget holds no shadow mask at this size: the lights cast no shadow',
-      outOfMemoryContext('shadow', growth),
-    )
-  }
-  return false
 }
