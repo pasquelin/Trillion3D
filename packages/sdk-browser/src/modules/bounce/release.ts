@@ -63,9 +63,12 @@ function releaseStore(
   if (!screen) return false
   // What the last image counted is of probes given back: none until an image casts them again.
   screen.metrics = undefined
+  // The meshes' grid given back retires its own buffers and textures (`viewResources`): the stand-ins
+  // alone are answered, the grid held all the same.
+  const grid = !gridCulled && !!screen.meshes.grid.view
   const given = screen.release(gridCulled)
   retireDisposable(device, given)
-  const held = !!(given || screen.kernels || screen.fieldOcclusion)
+  const held = !!(grid || given || screen.kernels || screen.fieldOcclusion)
   screen.fieldOcclusion?.dispose()
   screen.kernels?.dispose()
   screen.fieldOcclusion = screen.kernels = undefined
