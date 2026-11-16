@@ -270,7 +270,7 @@ ${tileDeclarations(SHADE_BINDINGS.data, 'data')}
 /**
  * What the hit's choice of a slab among the closures of its material reads and gives: the random number it draws by, the direction to the eye the ray came along, and the weight of the one chosen (the light of
  * the slab is multiplied by it; one where the material has one closure). A slab is chosen by the coverage the tops leave it times the colour it sends back (`hitSlabAlbedo`, its diffuse colour under what the
- * specular lobe keeps, plus the specular lobe's albedo at the angle of the ray, summed over the channels), as the reference weighs the slabs it chooses among.
+ * specular lobe keeps, plus the specular lobe's albedo at the angle of the ray, summed over the channels).
  */
 const SLAB_CHOICE_WGSL = wgslBlock(
   'SLAB_CHOICE_WGSL',
@@ -313,21 +313,18 @@ const withoutClosureTail = (g: ShadeGraph, weighted: boolean): ShadeGraph =>
     : g
 
 /**
- * THE SHADE OF THE HITS OF ONE CLASS OF SURFACES (`ptShadeHits`): the resolve's own text — its maps, factors, graph, normal map and lobes, in its order — run at a hit of a ray
- * in place of a pixel of the image (`shadeHit`: the head that makes the resolve's locals from `PtHit`, then `SURFACE_READS`, `SURFACE_NORMALS` and `SURFACE_TAIL` of `shadeWgsl.ts`), and its surface
- * stored as the path tracer's material record (`ptMaterialOfSurface`, `PtHitMaterial`). The hit sees the surface as the resolve would see it with the texture coordinate and the vertex
- * colour interpolated at the hit, no derivative (the texture is read at its finest, as the reference's path tracer reads it), the shading normal the triangle carries (turned to the ray's side, so the resolve's face test is one), and a
- * normal map's frame built from the texture coordinates (no tangents are stored). The pass runs over the paths of the bounce (the queue's list) and shades those whose hit is a surface of its class
- * (HIT_CLASS, its class key); where the view's pixels hold several closures (`weighted`) a material of several has the hit choose one of them by resampling on their weights and the record carries the weight of the choice (`ptHitMaterialStride`); the features of the class are the resolve's overrides (CLASS_KEY), the graph's program, if any, its own module.
- * A graph that reads what a copy of a model's instances carries reads the hit's copy words in a session that draws copies (`copies`, `PT_COPY_HIT_WGSL`), zeros in one that draws none:
- * every other graph's program is the same in both.
+ * THE SHADE OF THE HITS OF ONE CLASS OF SURFACES (`ptShadeHits`): the resolve's own text — its maps, factors, graph, normal map and lobes, in its order — run at a hit of a ray in place of a pixel of the image (`shadeHit`: the head that makes the resolve's locals from `PtHit`, then `SURFACE_READS`, `SURFACE_NORMALS` and `SURFACE_TAIL` of `shadeWgsl.ts`),
+ * and its surface stored as the path tracer's material record (`ptMaterialOfSurface`, `PtHitMaterial`). The hit sees the surface as the resolve would see it with the texture coordinate and the vertex colour interpolated at the hit, no derivative, the shading normal the triangle carries (turned to the ray's side, so the resolve's face test is one), and a
+ * normal map's frame built from the texture coordinates (no tangents are stored). The pass runs over the paths of the bounce (the queue's list) and shades those whose hit is a surface of its class (HIT_CLASS, its class key); where the view's pixels hold several closures (`weighted`) a material of several has the hit choose one of them by resampling on
+ * their weights and the record carries the weight of the choice (`ptHitMaterialStride`); the features of the class are the resolve's overrides (CLASS_KEY), the graph's program, if any, its own module. A graph that reads what a copy of a model's instances carries reads the hit's copy words in a session that draws copies (`copies`, `PT_COPY_HIT_WGSL`),
+ * zeros in one that draws none: every other graph's program is the same in both.
  */
 export const shadeHitProgram = (graph?: CompiledGraph, weighted = false, copies = false) => {
   const reads = copies && !!graph?.uses.instance
   const o: ShadeOptions = {
     voxel: false,
     displaced: false,
-    // A hit shades the first closure of a material of several (its blend and normal stay, the closure writer's coverages and stores, which need the resolve's own locals and declarations, do not) and adds the emission of the others, as the reference's hit sums the emission of every BSDF weighed by its coverage (PathTracingMaterialHitShader.usf:385-389).
+    // A hit shades the first closure of a material of several (its blend and normal stay, the closure writer's coverages and stores, which need the resolve's own locals and declarations, do not) and adds the emission of the others.
     graph: graph && withoutClosureTail(shadeGraph(graph, reads ? HIT_COPY : HIT_NO_COPY), weighted),
     screenFace: '1.0',
   }

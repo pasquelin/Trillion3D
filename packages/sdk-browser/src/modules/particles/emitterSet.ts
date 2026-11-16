@@ -77,19 +77,17 @@ export interface ParticleHandle {
    *  is off, a `burst`, an `advance` or a `restart` is checked and dropped: its start begins the
    *  effect from 0. */
   burst(count: number): void
-  /** Steps the effect `seconds` ahead at the next image, whatever `paused` says (Niagara's
-   *  `AdvanceSimulation`): a warm-up, a seek forward, in steps of a fifteenth of a second. While
-   *  the particles module is off, a `burst`, an `advance` or a `restart` is checked and dropped:
-   *  its start begins the effect from 0. */
-  advance(seconds: number): void
-  /** Empties it and starts its clock again from 0, its `warmup` stepped again (Niagara's reset):
-   *  with `advance`, a seek backward replays the same effect. While the particles module is off, a
+  /** Steps the effect `seconds` ahead at the next image, whatever `paused` says: a warm-up, a
+   *  seek forward, in steps of a fifteenth of a second. While the particles module is off, a
    *  `burst`, an `advance` or a `restart` is checked and dropped: its start begins the effect
    *  from 0. */
+  advance(seconds: number): void
+  /** Empties it and starts its clock again from 0, its `warmup` stepped again: with `advance`, a
+   *  seek backward replays the same effect. While the particles module is off, a `burst`, an
+   *  `advance` or a `restart` is checked and dropped: its start begins the effect from 0. */
   restart(): void
-  /** Its live particles at the GPU's last count, read back a few images late (Niagara's GPU
-   *  instance count): 0 until the first count lands, and while the particles module is off; a read
-   *  keeping the counts coming. */
+  /** Its live particles at the GPU's last count, read back a few images late: 0 until the first
+   *  count lands, and while the particles module is off; a read keeping the counts coming. */
   readonly alive: number
   /** The times it was emptied, whoever emptied it: its `restart`, its pool woken from a cull to
    *  clear, the particles module started again. A sequence's particles track that sets its age

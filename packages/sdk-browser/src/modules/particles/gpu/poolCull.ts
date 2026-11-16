@@ -1,10 +1,9 @@
-// An effect's scalability, as Niagara's world manager culls a system (
-// `DistanceCull`, `ViewBasedCulling`): past its `distance` from the eye at once, or its sphere out
-// of the view for `outsideView` seconds of the world; then it reacts as its `reaction` says —
-// `'pause'` (Niagara's PauseResume: held as it stands, drawn), `'asleep'` (DeactivateResume: it
-// spawns nothing, its particles live out), `'asleepAndClear'` (DeactivateImmediateResume: cleared)
-// — and wakes when it passes again: spawning again, a cleared one started again, its warm-up
-// stepped. It is tested at every image the world draws, against the main view.
+// An effect's scalability: past its `distance` from the eye at once, or its sphere out of the view
+// for `outsideView` seconds of the world; then it reacts as its `reaction` says — `'pause'`,
+// `'asleep'` (DeactivateResume: it spawns nothing, its particles live out), `'asleepAndClear'`
+// (DeactivateImmediateResume: cleared) — and wakes when it passes again: spawning again, a cleared
+// one started again, its warm-up stepped. It is tested at every image the world draws, against the
+// main view.
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import {
   frustumExcludesSphere,
@@ -41,8 +40,7 @@ export function seeView(
   view.time = seen.time
 }
 
-/** Whether `pool`'s `cull` culls it from `view`, the world's time it was last seen kept in `ring`
- *  (never, at its first image: an effect made out of the view is culled at once, as Niagara's). */
+/** Whether `pool`'s `cull` culls it from `view`, the world's time it was last seen kept in `ring`. */
 function culls(pool: ParticlePool, ring: PoolRing, view: CullView) {
   const cull = pool.spawn.cull,
     o = pool.origin,

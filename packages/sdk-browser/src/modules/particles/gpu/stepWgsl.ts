@@ -1,7 +1,7 @@
 // The particle step's programs (`webgpuParticles.ts`): `main` and `emit`, compiled for the modules
 // of the emitters that use them (`moduleSet.ts`), each dispatch stepping every pool of its set in
-// its arena (`arena.ts`) — as Niagara dispatches the emitters of one script together. A round's
-// plan (`planWgsl.ts`) and its bound (`boundWgsl.ts`) are one program each for every pool.
+// its arena (`arena.ts`). A round's plan (`planWgsl.ts`) and its bound (`boundWgsl.ts`) are one
+// program each for every pool.
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { stepFoldWgsl } from './stepFoldWgsl.ts'

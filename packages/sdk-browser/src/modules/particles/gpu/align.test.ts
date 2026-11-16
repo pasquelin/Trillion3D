@@ -1,7 +1,7 @@
 // A sprite along its velocity (`ParticleBirth.align`, `stretch`), run from the shipped draw program
 // on the processor: across the view by default; along its velocity as the view sees it, its length
-// lengthened by the way it goes across the view in `stretch` seconds, as Niagara's velocity-aligned
-// sprite; the view's up where it heads straight along the view; its words written by the pool.
+// lengthened by the way it goes across the view in `stretch` seconds; the view's up where it heads
+// straight along the view; its words written by the pool.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/emitter.ts'

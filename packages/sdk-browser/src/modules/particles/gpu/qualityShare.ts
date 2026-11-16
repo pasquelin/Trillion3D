@@ -1,10 +1,9 @@
-// The share of an effect's rate at the world's effects quality (`ParticleSpawn.qualityShare`), as
-// Niagara's emitter scalability scales its spawn count by quality level (
-// `SpawnCountScale`): the world sets each pool's level at its frames (`ParticlePool.effects`), the
-// step reads the share at each image (`PoolRing.share`). The shares are checked here, at the image,
-// so the core adds nothing for them: a wrong one refuses its pool by name. A spawn's shares are read
-// once — the spawn is made anew at each change —: the share record is the page's, of the page's
-// shape, never read at an image (docs/engine/rules-across-files.md, "No garbage in a frame").
+// The share of an effect's rate at the world's effects quality (`ParticleSpawn.qualityShare`): the
+// world sets each pool's level at its frames (`ParticlePool.effects`), the step reads the share at
+// each image (`PoolRing.share`). The shares are checked here, at the image, so the core adds nothing
+// for them: a wrong one refuses its pool by name. A spawn's shares are read once — the spawn is made
+// anew at each change —: the share record is the page's, of the page's shape, never read at an image
+// (docs/engine/rules-across-files.md, "No garbage in a frame").
 import type {
   ParticlePool,
   ResolvedSpawn,

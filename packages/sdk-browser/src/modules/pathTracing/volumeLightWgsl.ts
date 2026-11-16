@@ -2,11 +2,11 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { PT_LIGHTS_WGSL } from './lightsWgsl.ts'
 
 /**
- * THE STRETCH OF A RAY A LAMP LIGHTS IN A VOLUME (`PtVolumeSetup`, `ptPrepareVolumeLight(id, origin, direction, tMin, tMax)`): the part of `tMin` to `tMax` that lies in the lamp's reach (the sphere of its range, none being unbounded), cut for a spot by its
- * cone (the ray's overlap with the infinite cone of its outer angle) and for a rectangle by the plane of its face (pushed a millimetre forward, so that no sample lies on the light), with an estimate of the light the lamp gives along it
- * (`importance`, the brightest channel of its colour, a rectangle's times its area, a spot's by the cone's value at the point of the ray nearest its axis, times the length the stretch takes in the angle the lamp is seen under). A lamp that falls off by the inverse square is sampled
- * with a density that follows the inverse square of the distance to its centre (equi-angular: the angle seen from the centre is drawn evenly, `ptVolumeDistance`), the others evenly in length. `ptVolumeDistance(setup, e)` is the distance drawn
- * for `e` and the density of that choice along the ray. A ray through the lamp's centre has no angle to draw: it is drawn evenly (the reference divides by zero there). A lamp the ray does not meet, and the lamps at infinity, give none (`ptVolumeValid`).
+ * THE STRETCH OF A RAY A LAMP LIGHTS IN A VOLUME (`PtVolumeSetup`, `ptPrepareVolumeLight(id, origin, direction, tMin, tMax)`): the part of `tMin` to `tMax` that lies in the lamp's reach (the sphere of its range, none being unbounded), cut for a spot by its cone (the ray's overlap
+ * with the infinite cone of its outer angle) and for a rectangle by the plane of its face (pushed a millimetre forward, so that no sample lies on the light), with an estimate of the light the lamp gives along it (`importance`, the brightest channel of its colour, a rectangle's
+ * times its area, a spot's by the cone's value at the point of the ray nearest its axis, times the length the stretch takes in the angle the lamp is seen under). A lamp that falls off by the inverse square is sampled with a density that follows the inverse square of the distance to
+ * its centre (equi-angular: the angle seen from the centre is drawn evenly, `ptVolumeDistance`), the others evenly in length. `ptVolumeDistance(setup, e)` is the distance drawn for `e` and the density of that choice along the ray. A ray through the lamp's centre has no angle to
+ * draw: it is drawn evenly. A lamp the ray does not meet, and the lamps at infinity, give none (`ptVolumeValid`).
  */
 export const PT_VOLUME_LIGHT_WGSL = wgslBlock(
   'PT_VOLUME_LIGHT_WGSL',

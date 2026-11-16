@@ -1,10 +1,7 @@
-// A particle's collision with the scene's depth, as Unreal's GPU particles collide
-// (`CollideWithDepthBuffer`, its improved test,
-// `IMPROVED_DEPTH_BUFFER_COLLISION`, the depth buffer collision Niagara's GPU module keeps): the depth
-// where the particle heads, one radius ahead of it, read back into the pool's frame, within the
-// image drawn at the depth's top left; the plane of that point and two neighbours; the sphere of the
-// particle's radius reaching it within the step bounces, stops or dies; one behind it before the
-// move and after dies.
+// A particle's collision with the scene's depth: the depth where the particle heads, one radius ahead
+// of it, read back into the pool's frame, within the image drawn at the depth's top left; the plane of
+// that point and two neighbours; the sphere of the particle's radius reaching it within the step
+// bounces, stops or dies; one behind it before the move and after dies.
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { DIVISOR_FLOOR, FAR_VALUE } from '../../../../../math/src/wgsl/constants.ts'
 
@@ -16,11 +13,10 @@ export const DEPTH_BINDING_TEXT = `@group(${DEPTH_GROUP}) @binding(0) var sceneD
 @group(${DEPTH_GROUP}) @binding(1) var<storage, read> sights: array<Sight>;
 var<private> sight: Sight;`
 
-/** The scene's point at depth texel `texel` of the image drawn `size` texels at the depth's top
- *  left (`Step.drawnWidth`, `drawnHeight`), clamped within it, in the pool's frame (`Sight.unclip`),
- *  and its clip `w` (`Sight.clip`): where the depth holds no surface (the sky's, at infinity), a `w`
- *  past every bound (`FAR_VALUE`) — as Unreal's sky depth —, so a particle under the sky or beside
- *  it collides with nothing. */
+/** The scene's point at depth texel `texel` of the image drawn `size` texels at the depth's top left
+ *  (`Step.drawnWidth`, `drawnHeight`), clamped within it, in the pool's frame (`Sight.unclip`), and
+ *  its clip `w` (`Sight.clip`): where the depth holds no surface (the sky's, at infinity), a `w`
+ *  past every bound (`FAR_VALUE`) —, so a particle under the sky or beside it collides with nothing. */
 export const SCENE_POINT_WGSL = wgslBlock(
   'SCENE_POINT_WGSL',
   [DIVISOR_FLOOR, FAR_VALUE],
@@ -40,14 +36,8 @@ fn scenePoint(texel: vec2i, size: vec2f, s: Step) -> vec4f {
  * velocity), `dead`, and `dt`, the particle's place before the move `p.position.xyz`: the depth one
  * radius — the sprite's half width times `params.collide.z`, plus `params.collide.w` — ahead along
  * the move, within `params.collideBounds` of the particle's own along the view and of its two
- * neighbours' (a silhouette's edge is no plane); the plane through it, facing the view. As Unreal's
- * improved test: a sphere whose far side is in front of the plane before the move and whose near
- * side reaches it after, heading to it, takes the reflected velocity — its part along the plane
- * times `params.collide.y` (one less the friction), its part across reversed times
- * `params.collide.x` (the restitution) —, moves to where its near side meets the plane, then on with
- * it for the rest of the step (Unreal's own placement moves it along the normal by its distance, the
- * wrong way: not followed); `params.collideKill` kills it there. One wholly behind the plane before
- * the move and after dies.
+ * neighbours' (a silhouette's edge is no plane); the plane through it, facing the view. One wholly
+ * behind the plane before the move and after dies.
  */
 export const COLLISION_TEXT = /* wgsl */ `{
   let x0 = p.position.xyz;
@@ -71,7 +61,6 @@ export const COLLISION_TEXT = /* wgsl */ `{
       n = select(n, -n, dot(n, forward) > 0.0);
       let distance = dot(n, x0 - at.xyz);
       let toward = dot(n, moved);
-      // Unreal's \`d_back\` and \`d_front\`: the far side before the move, the near side after it.
       let rear = distance + radius;
       let lead = distance + toward - radius;
       if (rear >= 0.0 && lead <= 0.0 && toward < 0.0) {

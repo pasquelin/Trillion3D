@@ -17,7 +17,7 @@ export const queueWords = (levels: number, capacity: number) => queueListBase(le
  * (`ptArgsOut`, `argsProgram.ts`, written by a program of its own): a buffer is not an indirect argument and a writable storage binding in the same dispatch.
  *
  * A bounce is run in rounds: round 0 over the paths the bounce before handed it, every later round (`ptView.sampling.z`) over the paths the round before sent back, those whose ray went through a surface that did
- * not cover it and is traced again from the other side in the same bounce, as the reference's loop over the surfaces a ray crosses does; the program declares `ptQueue` and `ptView`.
+ * not cover it and is traced again from the other side in the same bounce; the program declares `ptQueue` and `ptView`.
  */
 export const PT_QUEUE_WGSL = wgslBlock(
   'PT_QUEUE_WGSL',

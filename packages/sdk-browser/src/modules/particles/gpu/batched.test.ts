@@ -1,7 +1,6 @@
-// Pools batched (#1286): every pool of an arena and a set of modules steps in one dispatch, as
-// Niagara's GPU dispatch steps the instances of one emitter script together. Proven on the fake
-// device, its kernels replayed through the shipped programs (`fakeParticleStep.ts`): pools stepped
-// together end as each stepped alone, bit for bit.
+// Pools batched (#1286): every pool of an arena and a set of modules steps in one dispatch. Proven
+// on the fake device, its kernels replayed through the shipped programs (`fakeParticleStep.ts`):
+// pools stepped together end as each stepped alone, bit for bit.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'

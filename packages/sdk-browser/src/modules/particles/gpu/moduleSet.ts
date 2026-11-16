@@ -1,6 +1,6 @@
 // The modules an emitter's step and draw compile (`stepWgsl.ts`, `particlesWgsl.ts`): read from what
 // its spawn holds, so a module it does not use costs no shader work, and emitters of the same set
-// share one program — as Niagara compiles one script per emitter, from its stack.
+// share one program, from its stack.
 import type { ResolvedSpawn } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { rangeOf } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import type { ShapeKind } from './spawnWgsl.ts'

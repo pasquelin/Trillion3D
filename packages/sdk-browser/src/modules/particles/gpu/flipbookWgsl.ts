@@ -1,7 +1,6 @@
-// A sprite's picture played as a flipbook (`ParticleFlipbook`), as Niagara's sprite vertex factory
-// reads a sub-image index (`SubImageSize`): the frame a slot's
-// particle shows — from its life, its age, or a draw at its birth —, the places of that frame and of
-// the next in the picture's grid, and the share of the next a blend takes.
+// A sprite's picture played as a flipbook (`ParticleFlipbook`): the frame a slot's particle shows —
+// from its life, its age, or a draw at its birth —, the places of that frame and of the next in the
+// picture's grid, and the share of the next a blend takes.
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import type { DrawModules } from './moduleSet.ts'
 import { BIRTH_RANDOM_WGSL } from './spawnWgsl.ts'
@@ -35,8 +34,7 @@ const FRAME_OF: Record<Exclude<DrawModules['flipbook'], 'none'>, string> = {
  * step with their numbers from 0, so a slot's particle is the last birth before the ring's next
  * (`draw.born`) that fell on it. `frameUvs` places a corner of the sprite in the frame and in the
  * next, round the frames, each frame a cell of the grid read row after row from the top left —
- * half a frame added before the row is taken, as Unreal's bias keeps a whole frame off the cell's
- * edge.
+ * half a frame added before the row is taken.
  */
 export const flipbookWgsl = (mode: Exclude<DrawModules['flipbook'], 'none'>) =>
   wgslBlock(

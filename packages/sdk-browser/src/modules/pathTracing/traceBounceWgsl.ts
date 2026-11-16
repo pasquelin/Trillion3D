@@ -38,14 +38,8 @@ export const PT_TRACE_STAGE_BINDINGS = {
 } as const
 
 /**
- * THE TRACE OF A BOUNCE (`ptTraceBounce(path, bounce, pixel, index)`): what a path's ray meets, written as the path's `PtHit` (`hitRecordWgsl.ts`) in `ptHits`, the surface's material left to the shade of the
- * hits. It draws the numbers the reference draws to choose among the hits of a run of translucent surfaces (so that the dimensions that follow stay where they are); the last bounce, with emissive
- * surfaces off, traces nothing and ends the path; where the air is traced the ray goes through it up to the nearest of the surface and the planet, through the clouds in the way too where they are traced (`clouds`, `ptVolumeTrack`), the throughput the walk begins with kept for the lamps' light of the volume (`PtPath.segment`, `pathTracingVolumeMISMode`); bounce 0 sends the camera's ray through the pixel point the path's jitter gives, ignoring the back faces of the surfaces as the raster does (the view of the kind of hit keeps them); every ray goes through the scene (`stTrace`, asking the barycentric
- * weights) and what it meets is given its attributes at the point (`stHitSurface`: texture coordinate, shading normal, vertex colour; the material is read at the finest of its textures, as the reference reads it with no derivative) and the surface its placement wears (`ptPlacements`, `PT_PLACEMENT_WORDS` a placement, its class by whether the triangle has attributes). A ray that meets
- * nothing escapes. Only the camera's ray meets a sky mesh (`ST_MEET_SKY`): the rays of the later bounces and the shadow rays go through it, to the sky light and to the miss, so the sky is not counted twice; none follows `rayTracingExcludeSky` (`ST_PATH_RAY`).
- * Where the session draws copies of models' instances whose graphs read them (`copies`), a hit also carries its copy's random number and fade from the eye
- * (`stCopyOf`, measured to the centre of the whole copy as the raster's resolve measures it), past its record (`PT_COPY_HIT_WGSL`); a session that draws none
- * runs this program without a word of them.
+ * THE TRACE OF A BOUNCE (`ptTraceBounce(path, bounce, pixel, index)`): what a path's ray meets, written as the path's `PtHit` (`hitRecordWgsl.ts`) in `ptHits`, the surface's material left to the shade of the hits. A ray that meets nothing escapes. Only the camera's ray meets a sky mesh (`ST_MEET_SKY`): the rays of the later bounces and the shadow rays go through it, to the sky light and to the miss, so the sky is not counted twice; none follows `rayTracingExcludeSky` (`ST_PATH_RAY`). Where the session draws copies of models' instances whose graphs read them (`copies`), a hit also carries its copy's
+ * random number and fade from the eye (`stCopyOf`, measured to the centre of the whole copy as the raster's resolve measures it), past its record (`PT_COPY_HIT_WGSL`); a session that draws none runs this program without a word of them.
  */
 export const PT_TRACE_BOUNCE_WGSL = (
   scene: { group: number; first: number },
@@ -96,7 +90,6 @@ fn ptTraceBounce(path:ptr<function,PtPath>,bounce:u32,pixel:vec2i,index:u32){
  let maxBounces=ptView.seeds.y;
  // A later round of a bounce goes on along the ray that went through a surface: only the first round sends the camera's ray.
  let camera=bounce==0u&&ptRound()==0u;
- // The numbers the reference draws to choose among the hits of a run of translucent surfaces: drawn all the same, once a bounce.
  if(ptRound()==0u){
   // The first of them opens the reservoir that chooses among the scattering events of the air and the surface the ray meets.
   (*path).ris=ptRand3(&(*path).rand).x;

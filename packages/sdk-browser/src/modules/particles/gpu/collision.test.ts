@@ -1,8 +1,8 @@
 // The collision with the scene's depth (`collisionWgsl.ts`), run from the shipped step program on
 // the processor (`stepRun.fixture.ts`): a floor four metres under a camera looking straight down,
 // its depth the image's; a particle falling onto it bounces at its restitution and friction, stops
-// or dies, as Unreal's GPU particles; one past the depth bounds, at a silhouette's edge or under the
-// sky passes; one crossing it from behind dies.
+// or dies; one past the depth bounds, at a silhouette's edge or under the sky passes; one crossing
+// it from behind dies.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -167,8 +167,6 @@ test('a particle about on the floor slides on from where it is, not jumped back 
 })
 
 test('the depth is compared one radius ahead, within the bounds; one wholly behind it dies', () => {
-  // As Unreal's improved depth collision: behind the surface before the move and after, dead; one
-  // coming out from behind it lives.
   assert.equal(alive(fall([0, -0.5, 0], [0, 3, 0])), false, 'behind it: dead')
   const out = fall([0, -0.5, 0], [0, 15, 0])
   assert.ok(alive(out) && near(out.position[1], 0.5), `out from behind: ${out.position}`)
