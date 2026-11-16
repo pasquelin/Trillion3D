@@ -14,7 +14,7 @@ import type { KernelProgram } from './voxelKernel.ts'
  */
 
 /** What a step's end is to whoever waits for it, whatever it was. */
-export const ENDED = () => undefined
+const ENDED = () => undefined
 
 /** The two halves of a build that run off the page's thread, as `run` says and told what they took (the triangles are nine floats each);
  *  the requests the workers hold queued; how many builds they may measure whole at once while the device cannot — none by default. */
