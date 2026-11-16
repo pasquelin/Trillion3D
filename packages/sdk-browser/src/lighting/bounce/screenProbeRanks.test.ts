@@ -54,3 +54,10 @@ test('the uniforms are all destroyed by one call, so that a rebuild of the group
   assert.equal(made.length, 5)
   assert.ok(made.every((buffer) => buffer.destroyed))
 })
+
+// Caught: the uniforms retired whole with no bytes declared (`retire` counts none of a part it did
+// not make itself): the budget got none back until the image's submit.
+test('the uniforms retired whole declare their bytes', () => {
+  const { device } = fakeDevice()
+  assert.equal(passRanks(device, 5).retiredBytes, 5 * 16)
+})
