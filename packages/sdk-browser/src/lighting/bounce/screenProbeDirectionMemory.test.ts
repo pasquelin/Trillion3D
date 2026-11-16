@@ -1,9 +1,11 @@
 // The memory of the screen probes' light, by direction (#1598, `probeFilterWgsl.ts` run in JavaScript by `shaderRun`): a still probe's
 // direction a mover met this image shows this image's light alone, the direction a mover left shows its still light again the next image,
 // and a direction no mover touches averages as many images as a pixel's history did, whatever passes elsewhere. The column's code is the
-// wall's, as a marched ray's end is its reach: the mark alone tells it.
+// wall's, as a marched ray's end is its reach: the mark alone tells it. A still wall whose rays land anew each image, their nearest hits
+// ranging from image to image, keeps every direction's history to the longest, and its read settles under the law's bound.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { probeFilterShader } from './screen/probeFilterWgsl.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
@@ -28,9 +30,15 @@ const PARAMS = {
 type Texel = number[]
 type Texels = Map<string, Texel>
 
-/** One image of the temporal filter of the probes over every texel of a lone wall probe (its surface still unless `speed`), its point
- *  where the last image's stood, `fresh` the composite's texel at each and `history` the last image's words: what it writes. */
-function image(fresh: (t: number[]) => Texel, history: Texels, speed = 0) {
+/** How an image of the filter is drawn: the probe's surface's speed (none: still), where its point stood in the last image (in tiles
+ *  from its own: there unless named), the longest history and the grid of the last image's probes (the probe's own alone unless named:
+ *  the others hold no history). */
+type Draw = { speed?: number; at?: number[]; longest?: number; grid?: number[] }
+
+/** One image of the temporal filter of the probes over every texel of a wall probe drawn as `draw` says, `fresh` the composite's texel
+ *  at each and `history` the last image's words of the probe: what it writes. */
+function image(fresh: (t: number[]) => Texel, history: Texels, draw: Draw = {}) {
+  const { speed = 0, at = [0, 0], longest = LONGEST, grid = PARAMS.grid } = draw
   const composite = {},
     historyRadiance = {},
     historyInfo = {},
@@ -42,7 +50,7 @@ function image(fresh: (t: number[]) => Texel, history: Texels, speed = 0) {
     program,
     ['probeFilter'],
     {
-      sp: PARAMS,
+      sp: { ...PARAMS, grid, counts: [longest, 1, 0, 0] },
       probePixels: [0],
       composite,
       historyRadiance,
@@ -50,7 +58,7 @@ function image(fresh: (t: number[]) => Texel, history: Texels, speed = 0) {
       filtered,
       historyOut,
       spProbeOrDead: () => probe,
-      spHistoryTile: () => [0, 0, 1],
+      spHistoryTile: () => [...at, 1],
       spTargetDither: () => 0.5,
       textureLoad: (texture: object, at: number[]) => {
         if (texture === composite) return fresh(at)
@@ -164,7 +172,7 @@ test('a direction no mover touches averages as many images as a pixel’s histor
 test('a probe on a mover keeps no mark: its directions follow their hits alone, seven images at most', () => {
   const held = (images: number): Texels => new Map([['0,0', [0, 0, 0, HIT + images]]])
   const moving = (images: number) =>
-    image(() => [1, 1, 1, -CODE], held(images), 0.03).history.get('0,0')!
+    image(() => [1, 1, 1, -CODE], held(images), { speed: 0.03 }).history.get('0,0')!
   const word = moving(6)
   assert.ok(word[3]! > 0, 'no mark')
   assert.equal(word[3]! & 15, 7, 'seven images')
@@ -175,13 +183,98 @@ test('a probe on a mover keeps no mark: its directions follow their hits alone, 
 test('a texel no ray fell in keeps its history’s hit and mixes its none in; with no history it knows nothing', () => {
   const none = (history: Texels) => image(() => [0, 0, 0, 0], history)
   const kept = none(new Map([['0,0', [0.6, 0.6, 0.6, HIT + 3]]]))
-  assert.deepEqual(
-    kept.filtered.get('0,0'),
-    [0.45, 0.45, 0.45, CODE],
-    'a quarter of none, the hit kept',
+  const [r, g, b, code] = kept.filtered.get('0,0')!
+  assert.ok(
+    [r, g, b].every((c) => Math.abs(c! - 0.45) < 1e-12) && code === CODE,
+    `a quarter of none, the hit kept: ${[r, g, b, code]}`,
   )
   assert.equal(kept.history.get('0,0')![3], HIT + 4)
   const empty = none(new Map())
   assert.deepEqual(empty.filtered.get('0,0'), [0, 0, 0, 0], 'no code: the spatial filter fills it')
   assert.equal(empty.history.get('0,0')![3], 0, 'no image')
+})
+
+/** A hit's code on a byte, the farther the higher, as `spHitCode` orders them. */
+const codeOf = (distance: number) => Math.round(Math.sqrt(distance / 655.04) * 254 + 1)
+
+/** A still wall probe seen `images` images under a longest history of `longest`, each image's composite drawn as the engine's: of the
+ *  four rays round a texel each lands in it at a quarter (`spCompositeRay`'s noise), their light summed, the nearest of their hits on a
+ *  wall seen aslant, 2 to 6 m, its code; none where none landed. `at(k)` is where the probe stood the image before, in tiles, among
+ *  the last image's probes `grid` (the others holding none). What each image's history holds of every direction (its images' code)
+ *  and the green of every direction's read. */
+function stillWall(
+  images: number,
+  longest: number,
+  at: (k: number) => number[] = () => [0, 0],
+  grid = PARAMS.grid,
+) {
+  const draw = draws(11)
+  let history: Texels = new Map()
+  const held: number[][] = []
+  const read: number[][] = []
+  for (let k = 0; k < images; k++) {
+    const fresh: Texels = new Map()
+    for (let t = 0; t < GATHER * GATHER; t++) {
+      let landed = 0,
+        nearest = Infinity
+      for (let ray = 0; ray < 4; ray++) {
+        const distance = 2 + 4 * draw()
+        if (draw() >= 0.25) continue
+        landed++
+        nearest = Math.min(nearest, distance)
+      }
+      const light = [0.5 * landed, 0.4 * landed, 0.3 * landed, landed ? codeOf(nearest) : 0]
+      fresh.set(String([t % GATHER, Math.floor(t / GATHER)]), light)
+    }
+    const written = image((t) => fresh.get(String(t))!, history, { at: at(k), longest, grid })
+    history = written.history
+    held.push([...history.values()].map((word) => word[3]! & 15))
+    read.push([...written.filtered.values()].map((texel) => texel[1]!))
+  }
+  return { held, read }
+}
+
+/** The relative deviation about `mean` of every direction's read from image `from` on. */
+const deviationOf = (read: readonly number[][], from: number, mean: number) => {
+  const values = read.slice(from).flat()
+  return Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length) / mean
+}
+
+/** One image's texel deviates by 0.87 of its light (four rays at a quarter); a history of the longest's images by the root of
+ *  a / (2 − a) of that, a its share: the bound, a quarter over it. */
+const settledBound = (longest: number) => 1.25 * 0.87 * Math.sqrt(1 / longest / (2 - 1 / longest))
+
+for (const longest of [10, 40])
+  test(`a still probe over a still wall, its rays drawn anew each image: every direction climbs to the longest (${longest}), its read settles`, () => {
+    const { held, read } = stillWall(4 * longest + 40, longest)
+    // From fifteen images past the longest's on, every direction holds the longest: the last code.
+    for (let k = Math.min(longest, 15) + 15; k < held.length; k++)
+      assert.ok(
+        held[k]!.every((code) => code === 15),
+        `image ${k}: ${minOf(held[k]!)} to ${maxOf(held[k]!)}`,
+      )
+    const deviation = deviationOf(read, 3 * longest, 0.4)
+    assert.ok(deviation < settledBound(longest), `${deviation} over ${settledBound(longest)}`)
+  })
+
+// The jitter is taken out of where a still probe stood (`spHistoryTile`); were it not, the place falls a sub-pixel off the probe's
+// own each image, sharing its weight with the neighbours of a grid of two by two that hold none.
+test('the same probe under the smoothing’s jitter, its place a sub-pixel off its own each image: the same memory, the same read', () => {
+  /** The Halton point of base `base` the smoothing's jitter takes at image `k`. */
+  const halton = (k: number, base: number) => {
+    let f = 1,
+      r = 0
+    for (let i = k + 1; i > 0; i = Math.floor(i / base)) {
+      f /= base
+      r += f * (i % base)
+    }
+    return r
+  }
+  // Less a half, in tiles of 16 pixels.
+  const jitter = (k: number) => [(halton(k, 2) - 0.5) / 16, (halton(k, 3) - 0.5) / 16]
+  const jittered = stillWall(80, LONGEST, jitter, [2, 2, 1, 0])
+  const still = stillWall(80, LONGEST)
+  for (let k = 25; k < 80; k++) assert.deepEqual(jittered.held[k], still.held[k], `image ${k}`)
+  const deviation = deviationOf(jittered.read, 3 * LONGEST, 0.4)
+  assert.ok(deviation < settledBound(LONGEST), `${deviation}`)
 })
