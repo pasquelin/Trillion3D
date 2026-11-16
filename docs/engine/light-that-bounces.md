@@ -167,10 +167,16 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
   the nine coefficients of the pixels' cosine lobes spill under a pixel's horizon, a fifth of the
   sphere on a flat face at the 0.005 least probability. The screen data keeps a ball round the
   pixels' normals (mean rounded to halves, farthest normal rounded up; two where one asks every
-  direction); a texel whose ray this image lies below its horizon gets no probability, and its
-  place goes to the most probable rays. Every normal lies in the ball, so nothing a pixel asks is
-  cut; on a flat face the cut is its horizon. Across an edge the ball keeps more, and those rays
-  go to the scene stage (above).
+  direction); a texel whose ray this image lies below its horizon is sorted under every other, and
+  its place goes to the most probable rays; one the merges leave (they take the lowest by threes)
+  is cast nowhere and counted nowhere (`SP_RAY_NONE`). Every normal lies in the ball, so nothing a
+  pixel asks is cut; on a flat face the cut is its horizon. Across an edge the ball keeps more, and
+  those rays go to the scene stage (above). The furnace (`furnaceHorizon.test.ts`): a radiance of 1
+  above a flat probe's plane reads 1 whatever its rays into the surface bring back. Before the cut,
+  a fifth of the rays went below (the lobes' spill over the 0.005 minimum) and met the probe's own
+  surface, whose light entered through the order-two kernel's positive lobes there: 1 + 0.03 times
+  that light, on a lamp-lit floor some 12 % of its bounced light. The cut casts as many rays (the
+  merges refine the most probable): it moves them, it saves none.
 - Ray marched through global distance field from where screen lost it (two biases back) to range
   radiance cache is trusted (`spLocalReachBiased`); hit gives surface cache final light at point
   (`scGlobalHit`; hit light fades in over first 1.5 voxels).
