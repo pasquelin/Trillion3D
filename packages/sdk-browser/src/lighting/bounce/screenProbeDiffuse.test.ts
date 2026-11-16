@@ -224,13 +224,10 @@ test('a pixel with backface diffuse light is told apart by what its material is,
   }
   assert.match(
     high.place!.code,
-    /spInterpolation\(pix,vec2f\(0\.0\),s\.P,s\.N,spDepthOf\(s\.P\),s\.foliage,vec3f\(0\.0\)\)/,
+    /spInterpolation\(pix,s\.P,s\.N,spDepthOf\(s\.P\),s\.foliage,vec3f\(0\.0\)\)/,
   )
   assert.match(high.place!.code, /spAdaptiveWeight\(pix,s\.P,s\.N,depth,s\.foliage,other/)
-  assert.match(
-    high.integrate!.code,
-    /spInterpolation\(pixel,offset,s\.P,s\.N,depth,s\.foliage,seen\)/,
-  )
+  assert.match(high.integrate!.code, /spInterpolation\(pixel,s\.P,s\.N,depth,s\.foliage,seen\)/)
   assert.match(high.screenData!.code, /spPdfLobe\(s\.N,s\.hair\|\|s\.foliage\)/)
   assert.match(high.screenData!.code, /spReproject\(pixel,s\.P,s\.N,s\.foliage,/)
   assert.match(high.temporal!.code, /spReproject\(id\.xy,s\.P,s\.N,s\.foliage,noise\)/)

@@ -99,11 +99,8 @@ test('every kernel reads the blue noise where the probes need a random number â€
     screenData: ['blueNoiseScalar(pixel,sp.frames.z)'],
     // The occlusion draws its slices and steps at its texel (`id`), not at the pixel the texel stands for, which the jitter moves.
     occlusion: ['blueNoiseVec2(id.xy,sp.frames.x)', 'fourRooksJitter(cell,sp.frames.x)'],
-    integrate: [
-      'blueNoiseScalar(pixel,sp.frames.y)',
-      'blueNoiseScalar(cell,sp.size.w%8u)',
-      'blueNoiseVec2(pixel,sp.frames.y)',
-    ],
+    // The integration draws nothing a pixel reads: its noise rounds its targets alone.
+    integrate: ['blueNoiseScalar(cell,sp.size.w%8u)'],
     temporal: [
       'blueNoiseScalar(id.xy,sp.frames.z)',
       'blueNoiseScalar(id.xy,sp.frames.x)',

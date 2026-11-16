@@ -103,8 +103,8 @@ test('each level holds its own row of the table, and true and false are the defa
       level,
     )
     assert.deepEqual(
-      [at.stochasticInterpolation, at.occlusionSlices, at.bentNormal, at.enabled],
-      [row.stochasticInterpolation, row.occlusionSlices, row.bentNormal, true],
+      [at.occlusionSlices, at.bentNormal, at.enabled],
+      [row.occlusionSlices, row.bentNormal, true],
       level,
     )
   }
