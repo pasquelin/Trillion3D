@@ -60,9 +60,16 @@ export async function askedVolumes() {
     volumeOfNode: (node) => (node === 0 ? entry : undefined),
     frame: () => frame,
   }
+  // The scene's part is made on the view's device (`sceneOf`): its uploads are retired there.
   const held = {
     device,
-    scene: { programs: new WeakMap(), uploads: new Map(), frames: new Map(), closed: false },
+    scene: {
+      device,
+      programs: new WeakMap(),
+      uploads: new Map(),
+      frames: new Map(),
+      closed: false,
+    },
     caches: new Map(),
     buffers: new Map(),
     steps: new Map(),
