@@ -75,16 +75,18 @@ export function hitScope(motion: { known: boolean; shift: number[]; moves: boole
   }
 }
 
-/** What a still true mirror at `depth` stores one image on (`temporalPixelOf`) from the history texel `texel` (`runScope`'s order):
- *  its own ray meeting the light `fresh` 20 m off, its hit still, the box its 3 × 3 draws from `fresh` up to `high`. */
+/** What a still true mirror at `depth` — or a lobe of `rough` — stores one image on (`temporalPixelOf`) from the history texel `texel`
+ *  (`runScope`'s order): its own ray meeting the light `fresh` 20 m off, its hit still, the box its 3 × 3 draws from `fresh` up to
+ *  `high`. */
 export function stillMirrorImage(
   texel: readonly unknown[],
   depth: number,
   fresh: number,
   high: number,
+  rough = 0,
 ) {
   const history = {}
-  return temporalPixelOf(0, {
+  return temporalPixelOf(rough, {
     ...runScope(history, orthoView(false, depth)),
     temporalShare: () => [fresh, 0, 0, 1],
     textureLoad: (texture: object) => (texture === history ? texel : [0, 0, 0, 0]),
