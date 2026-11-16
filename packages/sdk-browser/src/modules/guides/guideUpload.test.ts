@@ -225,3 +225,17 @@ test('the segments’ layout reads each end’s colour and the width where the p
   assert.deepEqual([at(2), at(4), at(3)], [6 * 4, 7 * 4, 8 * 4])
   assert.equal((renderPipelines[0].vertex.buffers as GPUVertexBufferLayout[])[0].arrayStride, F * 4)
 })
+
+test('the pass declares the bytes its packings hold, which its retire whole gives back', async () => {
+  const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device)
+  const encoder = device.createCommandEncoder()
+  const guides = createGuideSet(),
+    pass = createWebgpuGuidePass(device)
+  await pipelinesSettled(device)
+  guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
+  guides.points({ positions: [0, 0, 0, 1, 1, 1] })
+  pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
+  assert.ok(pass.bytes > 0, 'its uniforms and vertices made')
+  assert.equal(pass.bytes, ledger.bytes, 'as the device made them')
+})

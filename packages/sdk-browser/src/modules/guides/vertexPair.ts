@@ -66,6 +66,10 @@ export function createVertexPair(device: GPUDevice, label: string) {
     get corners() {
       return corners!
     },
+    /** The bytes both hold. */
+    get bytes() {
+      return (instances?.size ?? 0) + (corners?.size ?? 0)
+    },
     drop() {
       instances?.destroy()
       corners?.destroy()
