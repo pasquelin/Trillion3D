@@ -50,7 +50,8 @@ export type SourceView = {
 /**
  * What a world hands its sessions (`MeasuredWorldOptions.partition`): the page's sources and what
  * hears the cells, filled by the world's partition (`world.partition()`) — absent members cost a
- * frame nothing —, and the word the session that draws gives back.
+ * frame nothing —, the world partition module's word on the HLOD actors, and the word the session
+ * that draws gives back.
  */
 export type PartitionFeed = {
   /** The page's sources, in the order they were added; none before the first. */
@@ -68,4 +69,9 @@ export type PartitionFeed = {
   /** What the session that draws told of its cells said again to `tell` alone, set by its frames;
    *  nothing once that session is gone. */
   replay?: (tell: CellTold) => void
+  /** The world partition module's word on the HLOD actors (its part `hlod`), written by its life
+   *  alone (`createPartitionLife`) and read by its one reader (`partitionStreaming`): `false`, no
+   *  HLOD cell is held, read or drawn whatever `hlodEnabled` says; absent or `true`, the setting
+   *  decides. */
+  hlod?: boolean
 }

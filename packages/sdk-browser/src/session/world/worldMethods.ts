@@ -69,7 +69,8 @@ export function worldMethods(parts: WorldParts) {
     /** The world's ears and its sounds' clock and mix (`WorldListener`). */ listener,
     /** The world's partition (`WorldPartition`): streaming sources beside the camera, each grid's
      *  loading range, each cell's events, the streaming's completion; the same at every call, its
-     *  code fetched by the first. @example const partition = await world.partition() */
+     *  code fetched by the first. Refused (`MODULE_OFF`) while the world partition module is off,
+     *  before its code is fetched and as it arrives. @example const partition = await world.partition() */
     partition: () => worldPartition(parts),
     /** The world's clock: its time, its pause and its dilation, which every clocked part
      *  of it steps by (`WorldClock`). */
