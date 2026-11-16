@@ -151,6 +151,8 @@ function createArmSweep(changed: () => void) {
     /** The probe a sweep was asked of and not answered yet: asked again of another. */
     asked: ArmProbe | null = null
   const heard = (share: number) => {
+    // An answer to a sweep no longer asked (the collision turned off since) moves nothing.
+    if (!asked) return
     asked = null
     if (share === clear) return
     clear = share
@@ -159,14 +161,18 @@ function createArmSweep(changed: () => void) {
   return {
     /** The share of the way from `origin` to `end` the camera may go: all of it with no collision,
      *  no probe or no length (Unreal sweeps no arm of none, `TargetArmLength != 0`), else what the
-     *  last answer gave, a sweep asked again once answered. */
+     *  last answer gave, a sweep asked again once answered. The collision off forgets the sweep asked: turned on again, the arm
+     *  asks one at once. */
     share(
       s: SpringArmSettings,
       probe: ArmProbe | undefined,
       origin: Float64Array,
       end: Float64Array,
     ) {
-      if (!s.armCollision || s.armLength === 0 || !probe) return (clear = 1)
+      if (!s.armCollision || s.armLength === 0 || !probe) {
+        asked = null
+        return (clear = 1)
+      }
       if (asked !== probe) {
         asked = probe
         probe(origin, end, s.armProbeRadius, s.armProbeChannel, heard)
