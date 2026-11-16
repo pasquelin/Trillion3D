@@ -21,7 +21,7 @@ export const OBJECT_SETTINGS_OPTION = '--object-settings='
 /** The key of `objectSettings` holding its rules by object, in order. */
 export const OBJECT_SETTINGS_OBJECTS = 'objects'
 /** Whether an object streams on the partition's main grid — drawn while the view lies within the
- *  grid's loading range of its cell —, or is
+ *  grid's loading range of its cell — (`true`, the default for every object), or is
  *  loaded with the scene and always drawn (`false`). An animated object streams too, and no HLOD
  *  stands for it past its cell's range. */
 export const SPATIALLY_LOADED_SETTING = 'spatiallyLoaded'
@@ -37,8 +37,8 @@ export const SKINNED_INSTANCE_SETTING = 'skinnedInstance'
  *  `perInstance`, its bounds' centre (`cutDrawDistanceCulling`, `cutOptions.ts`). */
 export const DRAW_DISTANCE_SETTING = 'drawDistance'
 /** The streaming grid an object streams on, by its name (`partitionGrids`, `partitionAbi.ts`): the
- *  first grid when it names none or a grid the job does not hold.
- */
+ *  first grid when it names none or a grid the job does not hold. An
+ *  object attached under another streams on the grid of the topmost object above it. */
 export const RUNTIME_GRID_SETTING = 'runtimeGrid'
 /** Whether an object is a far-field object — drawn by a view's primed depth, the small coarse draw
  *  its pyramid is built from before its cut (`hizPrime`): `true`, or `false` (the default). */
@@ -68,7 +68,10 @@ export const OBJECT_SETTINGS = [
 export const DRAW_DISTANCE_SETTINGS = ['min', 'max', 'perInstance'] as const
 /** An object with a draw distance is drawn from the eye on unless its `min` says otherwise. */
 export const DEFAULT_DRAW_DISTANCE_MIN = 0
+/** An object has no farthest draw distance unless its `max` names one. */
 export const DEFAULT_DRAW_DISTANCE_MAX = 0
+/** An object's draw distance is that of an object of its own unless it says it is one instance of
+ *  an instanced mesh. */
 export const DEFAULT_DRAW_DISTANCE_PER_INSTANCE = false
 /** The settings of an instanced skinned object: `clip`, the animation it plays — its rank in the
  *  document or its name —; `looping`, whether its track wraps or holds its last pose; `playRate`,
@@ -88,18 +91,30 @@ export const SKINNED_INSTANCE_SETTINGS = [
 ] as const
 /** An object is not a far-field object unless a setting says so. */
 export const DEFAULT_FAR_FIELD = false
+/** An object streams on the main grid unless a setting says otherwise. */
 export const DEFAULT_SPATIALLY_LOADED = true
+/** An instanced skinned object's track loops unless a setting says otherwise. */
 export const DEFAULT_BANK_LOOPING = true
+/** An instanced skinned object plays its clip at its own pace unless a setting says otherwise. */
 export const DEFAULT_BANK_PLAY_RATE = 1
+/** An instanced skinned object starts its clip at its first second unless a setting says
+ *  otherwise. */
 export const DEFAULT_BANK_POSITION = 0
+/** An instanced skinned object's sampled bounds are kept as sampled unless a setting scales them. */
 export const DEFAULT_BANK_BOUNDS_SCALE = 1
+/** An instanced skinned object follows the run-time setting `animationMinScreenSize` unless a
+ *  setting names its own: 0. */
 export const DEFAULT_OBJECT_ANIMATION_MIN_SCREEN_SIZE = 0
 /** The mobilities an instanced skinned object may name: `static` and `stationary` make it
  *  HLOD-relevant — `stationary` taken as `static` —, `movable` keeps it out of every HLOD. */
 export const OBJECT_MOBILITIES = ['static', 'stationary', 'movable'] as const
 /** An instanced skinned object's mobility. */
 export type ObjectMobility = (typeof OBJECT_MOBILITIES)[number]
+/** An instanced skinned object is movable unless a setting says otherwise. */
 export const DEFAULT_OBJECT_MOBILITY = 'movable' satisfies ObjectMobility
+/** The frames a second a bank samples a clip at when its duration fits no usual rate (the compiler's
+ *  `rate.rs`); a clip that fits one is sampled at it, which its bake
+ *  records (`BankBake.rate`). */
 export const ANIMATION_BANK_SAMPLE_RATE = 30
 /** An instanced skinned object's settings as the compiler reads them, each left out when not
  *  named; the clip by rank or by name. */
@@ -154,8 +169,9 @@ export type ObjectSettingsJobWire = ObjectSettingsWire & {
   objects?: (ObjectSettingsWire & { match: HlodWireMatch })[]
 }
 
-/**
- *  Read by
+/** The rules of a node's numbers whose bounds are fixed, by its property: a world position offset's
+ *  disable distance and a draw distance of at least 0 metres, a custom stencil value a whole number
+ *  from 0 to 255. Read by
  *  the switches' own checks (`offsetSwitches.ts`) and by the check of a node's fields
  *  (`FIELD_RANGES`, `fieldCheck.ts`), which reads them without the node; the body shadow's own
  *  are its options' (`OBJECT_BODY_SHADOW_RULES`). */

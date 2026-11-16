@@ -21,7 +21,9 @@ import {
  * them. The view reads them again at each image (`packages/sdk-browser/src/lighting/toneLut.ts`),
  * and bakes the table again only when one of them, or the scene's display curve, changed.
  *
- * The grade and the curve's own settings shape the film curve — the scene's `filmic`
+ * Every setting has a default, so with nothing written the colours are the film
+ * curve's own: no white balance, no grade, the table 32 texels a side addressed by a logarithm of
+ * the light. The grade and the curve's own settings shape the film curve — the scene's `filmic`
  * display curve (`SceneEnvironment.toneMapping`) —; the grade, the white balance, the table and
  * the display's correction apply to every curve a scene may choose but `none`, which shows the
  * light as it is. The curve's expansion of a bright colour's gamut, its blue correction and its
@@ -263,6 +265,8 @@ const GRADE_RULES = /* @__PURE__ */ (() =>
   })()
 
 /**
+ * The colour settings by field, each with its default.
+ *
  * The method of the scene's `filmic` display curve: `tonemappingMethod` (`'filmic'`), the film
  * curve below, or `'standardAces'`, the standard output transform of the film industry's colour
  * system, in which the light is multiplied by `acesSceneColorMultiplier` (1.5) first. The

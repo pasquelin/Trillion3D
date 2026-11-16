@@ -24,6 +24,9 @@ import { clamp } from '../../../math/src/scalar/reals.ts'
  * scene's; these are the engine's own, read again at each image by the finishing
  * (`packages/sdk-browser/src/post/finish/`), which draws only the lit image of a view that shows
  * its beauty.
+ *
+ * Every setting has a default, so with nothing written the image is: the vignette on, the dither
+ * on, the grain, the fringe and the tint off.
  */
 
 /** The shapes of the vignette's falloff: the cosine-fourth law of a lens, and an oval whose edge
@@ -42,6 +45,8 @@ const FRINGE_LEVELS = ['off', 'high'] as const
 export const SHARPEN_MOST = 10
 
 /**
+ * The film settings by field, each with its default.
+ *
  * The grain multiplies the exposed linear light by a noise that has a mean of 1, weighted by the
  * light of the pixel (`filmGrainIntensity` is 0, off, by default):
  * - `filmGrainIntensity` (0): the grain's overall strength, 0 draws none; below the top quality it
@@ -86,7 +91,9 @@ export const SHARPEN_MOST = 10
  * The dither adds a triangular noise of one step of the display's channel to the colour shown, so
  * that a smooth gradient does not band: `quantizationDitheringBits` (0): 0 or less takes the step
  * from the display — 1/255 for an 8-bit one —, a number of bits from 1, any whole number, makes the
- * step 1/(2^bits − 1).
+ * step 1/(2^bits − 1). The dither is always drawn, with a new
+ * pattern each image; the step of 32 bits, 2.3e-10, is under what the display holds of a colour:
+ * the way to compare images pixel for pixel.
  *
  * The alpha channel: `propagateAlpha` (false). Off, the lit image's alpha carries nothing the post
  * stages read — they take the colour as it is — and the image shown is opaque. On, the alpha is the
@@ -236,6 +243,10 @@ export type FilmSettings = SettingOptions<typeof FILM_RULES>
 /** The film settings as the engine reads them: every field set. */
 export type FilmValues = SettingValues<typeof FILM_RULES>
 
+/** What each quality level below the top writes of the film's settings: no vignette and no
+ *  grain, and no fringe, at `smooth`; the vignette but no grain and no
+ *  fringe at `balanced`; all three at `fine` and at `cinematic`, as at `max`, which writes nothing
+ *  (`runtime/qualityLevels.ts`). */
 export const FILM_PRESET_LEVELS = {
   smooth: { tonemapperQuality: 0, chromaticAberrationQuality: 'off' },
   balanced: { tonemapperQuality: 2, chromaticAberrationQuality: 'off' },

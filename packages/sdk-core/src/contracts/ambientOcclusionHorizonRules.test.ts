@@ -93,6 +93,7 @@ test('the ray-traced occlusion is wanted where allowed, on and of an intensity, 
       .wanted,
     false,
   )
+  // The setting's rays win over the volume's where it is not -1, even at 0.
   assert.equal(
     settings({ rayTracedAmbientOcclusionPostProcessSamplesPerPixel: 4 }).rayTraced.samples,
     4,

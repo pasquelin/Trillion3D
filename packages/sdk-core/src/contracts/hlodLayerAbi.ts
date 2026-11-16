@@ -182,22 +182,28 @@ export interface HlodLayer {
    *  compiler builds it from the actor's own triangles in the world's space, at the settings of the
    *  scene's meshes (`meshBuild`'s `distanceField…`), into `distanceFields.bin`, and the suns'
    *  mesh lists of the surface atlas hold it where the actor is drawn — the shadow of the merged levels
-   *  on the imprints.
-   *  An `instanced` layer's objects
+   *  on the imprints. `true` by default for an `approximate` layer, `false` for a `merge`
+   *  or `simplify` layer. An `instanced` layer's objects
    *  draw their own meshes, which have their own fields; a `voxel` layer builds no triangles. */
   allowDistanceField?: boolean
-  /**
-   *  The
+  /** Whether an `instanced` layer draws the objects it takes without their cluster DAG: `false`,
+   *  the default, each keeps its own DAG, its source mesh placed, and the layer builds no mesh;
+   *  `true`, each is drawn at the last LOD of its mesh, its fallback mesh (`lodSelection:
+   *  'lowest'`). The
    *  layer stays instanced: the compiler makes each source mesh's fallback once, and the layer's
    *  objects are rows of it at their matrices — nothing is copied per object or per cell — drawn
    *  whole at every distance. A skinned, morphing or simulated object, and an assembly's, keeps
    *  its own mesh. @defaultValue false */
   disallowClusterDag?: boolean
-  /**
-   *  A `voxel` layer's names
+  /** How a `merge` or `simplify` layer builds the mesh of each actor it makes
+   *  (`HLOD_MESH_BUILD_SETTINGS`): what
+   *  its finest level keeps (`keptTriangles`, `trimmedError`), whether its near-collapsed
+   *  triangles are dropped (`dropNearCollapsed`), how much of it stays resident while its actor is
+   *  loaded (`alwaysResidentKib`, its cell's root pages), and how it keeps its shape
+   *  (`shapePreservation`, `edgeLengthBound`, `holdTextureCoordinates`). A `voxel` layer's names
    *  how its cells' voxels are sampled instead — `voxelRays`, `voxelLevel`, `voxelBackUp`,
-   *  `voxelSeparable`, `voxelNdf`, `voxelOpacity`, as a mesh's `meshBuild` names them.
-   */
+   *  `voxelSeparable`, `voxelNdf`, `voxelOpacity`, as a mesh's `meshBuild` names them. Each
+   *  setting left out takes its default. */
   meshBuild?: HlodMeshBuildWire
   /** Which objects an `instanced` layer takes by the size of their world box: `none`; `extent`,
    *  its largest half extent at least `minExtent` metres; `area`, its surface at least `minArea`

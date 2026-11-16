@@ -92,7 +92,7 @@ export type MaterialSettingsWire = {
 /** The key of a glTF material's `extras` naming its displacement — `"extras": { "displacement":
  *  { "texture": { "index": 3 }, "tessellation": true } }` —, the only source of it: glTF has no
  *  displacement map of its own. The material is displaced only when it names the map AND switches
- *  its tessellation on;
+ *  its tessellation on (`tessellation`, off by default);
  *  one that names the map alone draws flat. */
 export const DISPLACEMENT_EXTRA = 'displacement'
 /** What a material's `displacement` names: `texture`, a glTF `textureInfo` (`index`, and `texCoord`
@@ -106,8 +106,11 @@ export const DISPLACEMENT_EXTRA = 'displacement'
 export const DISPLACEMENT_KEYS = ['texture', 'tessellation', 'magnitude', 'center', 'fade'] as const
 /** The keys of a displacement's `fade` range. */
 export const DISPLACEMENT_FADE_KEYS = ['start', 'end'] as const
+/** A displacement's magnitude and center when it names none: 4 and a half. */
 export const DEFAULT_DISPLACEMENT_MAGNITUDE = 4
 export const DEFAULT_DISPLACEMENT_CENTER = 0.5
+/** A displacement's fade range when it names `true` or leaves a bound out: it starts at 4 pixels
+ *  and is gone at 1. */
 export const DEFAULT_DISPLACEMENT_FADE_START = 4
 export const DEFAULT_DISPLACEMENT_FADE_END = 1
 /** A material's displacement as the compiler writes it in the scene's material table: absent when

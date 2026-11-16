@@ -14,7 +14,8 @@ import {
  * `markedDepth` picks the feature: 0 off, 1 on with the targets made when an object asks and let go after, 2 on with the targets kept
  * once made, 3 as 2 with the stencil written too (each object's `markedDepthStencilValue`, 0 to 255, through its
  * `markedDepthStencilWriteMask`). `markedDepthTemporalAAJitter` (true) keeps the temporal jitter of the view in its
- * projection; off, the marked depth is drawn without it, steady.
+ * projection; off, the marked depth is drawn without it, steady. The pass's order and its fast clear have no
+ * setting here: the marked depth is a view of its own, drawn before the main view's, and WebGPU clears by no fast path.
  */
 export const MARKED_DEPTH_RULES = /* @__PURE__ */ (() =>
   rulesOf({

@@ -17,9 +17,9 @@ import {
 /** The lightmap's settings by field: `bakedLightVolume`, on — whether the precomputed light is
  *  read at all, by the fog's static term and the lighting of movable objects; off, every read
  *  answers black, as a scene without a lightmap does —, `bakedLightVolumeLoadingRange`, the
- *  distance in metres around the view within which the cells of the finest bricks are loaded
+ *  distance in metres around the view within which the cells of the finest bricks are loaded (64)
  *  —, and `bakedLightVolumeBrickMemory`, the memory in megabytes the
- *  loaded finest bricks may take; the cells nearest the view win it —,
+ *  loaded finest bricks may take (30); the cells nearest the view win it —,
  *  and the view of the samples: `bakedLightVolumeVisualize`, off — a sphere is drawn as an unlit surface at
  *  every sample of the lightmap, lit by the harmonics stored there —, `bakedLightVolumeVisualizeRadiusScale`,
  *  0.01 — the sphere's radius as a fraction of the world size of the brick it belongs to —, and
