@@ -15,6 +15,7 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import { bounceAsked } from '../../frame/backend/state/bounce.ts'
+import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { families } from '../../session/host/families.ts'
 import { bounceRuns } from './world/gate.ts'
 
@@ -43,13 +44,14 @@ export const bounceCode = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
  *  next still running (`resting`). Allocation-free. */
 export const bounceCodeRefused = () => families.bounce.resting()
 
-/** Whether the image would run the bounce's code: the module runs and the bounce is asked
- *  (`bounceAsked`, its code's readiness aside: its probes rigged, the screen probes cast, the
- *  irradiance field made, the reservoirs' gather). A superset of what the code draws: where it is
- *  false the code draws nothing, and the pre-light step tells the lighting the probes left it nothing
- *  (`castNoProbes`) as their pass does. Read from the host's and the module's words alone,
- *  allocation-free. */
-const bounceWanted = (rt: WebgpuPagesRuntime) => bounceAsked(rt)
+/** Whether the image would run the bounce's code: the view draws the lit image (`drawsLit`: a raw
+ *  diagnostic view, `clusters` and the like, rigs no probe and casts none), the module runs and the
+ *  bounce is asked (`bounceAsked`, its code's readiness aside: its probes rigged, the screen probes
+ *  cast, the irradiance field made, the reservoirs' gather). A superset of what the code draws: where
+ *  it is false the code draws nothing, and the pre-light step tells the lighting the probes left it
+ *  nothing (`castNoProbes`) as their pass does. Read from the view's, the host's and the module's
+ *  words alone, allocation-free. */
+const bounceWanted = (rt: WebgpuPagesRuntime) => drawsLit(rt.run.diagnostic) && bounceAsked(rt)
 
 /** The bounce's code fetched as the preparation of the session `rt` starts, where the image would
  *  run it (`bounceWanted`): the code is on its way before the step whose frame entry rigs the
