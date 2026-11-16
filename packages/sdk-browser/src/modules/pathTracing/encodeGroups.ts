@@ -1,14 +1,10 @@
-import {
-  dagReadGroupEntries,
-  dagReadResourcesInto,
-} from '../../geometry/dag/shader/bindings.ts'
-import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { dagReadGroupEntries, dagReadResourcesAt } from '../../geometry/dag/shader/bindings.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
 import { entriesIdentity } from '../../gpu/bind/entriesIdentity.ts'
 import { shadeBindEntries } from '../../gpu/bind/bindEntries.ts'
 import {
   sceneTraceGroupEntries,
-  sceneTraceGroupResources,
+  sceneTraceResourcesAt,
 } from '../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import { PT_AIR_BINDINGS } from './airMediumWgsl.ts'
@@ -138,48 +134,86 @@ export function createPathTracingGroups() {
     { binding: PT_ARGS_BINDINGS.queue, resource: { buffer: input.gpu.queue } },
   ]
   const argsOut = () => [{ binding: PT_ARGS_BINDINGS.out, resource: { buffer: input.gpu.args } }]
-  // The resources a group names, for its identity: one list, written for each group in turn — its cache copies it as it is asked.
-  const named: unknown[] = []
+  // The resources each group names, for its identity: a list a group, its cache copies it as it is
+  // asked, each written in place and cut to its count — one list emptied by `length = 0` before each
+  // group gave its store back and the next write made one, six times an image.
+  const named = {
+    trace0: [] as unknown[],
+    trace1: [] as unknown[],
+    finish0: [] as unknown[],
+    finish1: [] as unknown[],
+    shade0: [] as unknown[],
+    shade1: [] as unknown[],
+    argsView: [] as unknown[],
+    argsOut: [] as unknown[],
+  }
   return (next: PathTracingGroupInputs) => {
     input = next
     const { device, gpu, pipelines, rays, resolve, shade, variance, clouds } = next
     const cloudList = clouds ? cloudResources(gpu, clouds) : NO_RESOURCES
-    named.length = 0
-    named.push(gpu.blocks, gpu.states, gpu.queue, gpu.atmosphere, gpu.airDepthView, variance)
-    appendAll(dagReadResourcesInto(rays.views, named), cloudList)
-    groups.trace0 = caches.trace0(device, pipelines.traceLayouts[0], named, trace0)
-    sceneTraceGroupResources(rays.sceneTrace, named).push(gpu.placements, gpu.hits)
-    groups.trace1 = caches.trace1(device, pipelines.traceLayouts[1], named, trace1)
-    named.length = 0
-    named.push(
-      gpu.blocks,
-      gpu.states,
-      gpu.queue,
-      gpu.lights,
-      gpu.gridParams,
-      gpu.gridView,
-      gpu.gridDataView,
-      gpu.sky.radianceView,
-      gpu.sky.pdfView,
-      gpu.atmosphere,
-      gpu.airDepthView,
-    )
-    appendAll(dagReadResourcesInto(rays.views, named), cloudList)
-    groups.finish0 = caches.finish0(device, pipelines.finishLayouts[0], named, finish0)
-    sceneTraceGroupResources(rays.sceneTrace, named).push(gpu.hits, gpu.materials)
-    groups.finish1 = caches.finish1(device, pipelines.finishLayouts[1], named, finish1)
-    named.length = entriesIdentity(resolve, named)
-    groups.shade0 = caches.shade0(device, shade.layouts[0], named, shade0)
-    named.length = 0
-    named.push(gpu.blocks, gpu.queue, gpu.hits, gpu.materials)
-    if (shade.weighted) named.push(gpu.states, gpu.lights)
-    groups.shade1 = caches.shade1(device, shade.layouts[1], named, shade1)
-    named.length = 0
-    named.push(gpu.blocks, gpu.queue)
-    groups.argsView = caches.argsView(device, pipelines.argsLayouts[0], named, argsView)
-    named.length = 0
-    named.push(gpu.args)
-    groups.argsOut = caches.argsOut(device, pipelines.argsLayouts[1], named, argsOut)
+    let list = named.trace0,
+      n = 0
+    list[n++] = gpu.blocks
+    list[n++] = gpu.states
+    list[n++] = gpu.queue
+    list[n++] = gpu.atmosphere
+    list[n++] = gpu.airDepthView
+    list[n++] = variance
+    n = dagReadResourcesAt(rays.views, list, n)
+    for (let k = 0; k < cloudList.length; k++) list[n++] = cloudList[k]
+    if (list.length !== n) list.length = n
+    groups.trace0 = caches.trace0(device, pipelines.traceLayouts[0], list, trace0)
+    list = named.trace1
+    n = sceneTraceResourcesAt(rays.sceneTrace, list, 0)
+    list[n++] = gpu.placements
+    list[n++] = gpu.hits
+    if (list.length !== n) list.length = n
+    groups.trace1 = caches.trace1(device, pipelines.traceLayouts[1], list, trace1)
+    list = named.finish0
+    n = 0
+    list[n++] = gpu.blocks
+    list[n++] = gpu.states
+    list[n++] = gpu.queue
+    list[n++] = gpu.lights
+    list[n++] = gpu.gridParams
+    list[n++] = gpu.gridView
+    list[n++] = gpu.gridDataView
+    list[n++] = gpu.sky.radianceView
+    list[n++] = gpu.sky.pdfView
+    list[n++] = gpu.atmosphere
+    list[n++] = gpu.airDepthView
+    n = dagReadResourcesAt(rays.views, list, n)
+    for (let k = 0; k < cloudList.length; k++) list[n++] = cloudList[k]
+    if (list.length !== n) list.length = n
+    groups.finish0 = caches.finish0(device, pipelines.finishLayouts[0], list, finish0)
+    list = named.finish1
+    n = sceneTraceResourcesAt(rays.sceneTrace, list, 0)
+    list[n++] = gpu.hits
+    list[n++] = gpu.materials
+    if (list.length !== n) list.length = n
+    groups.finish1 = caches.finish1(device, pipelines.finishLayouts[1], list, finish1)
+    list = named.shade0
+    n = entriesIdentity(resolve, list)
+    if (list.length !== n) list.length = n
+    groups.shade0 = caches.shade0(device, shade.layouts[0], list, shade0)
+    list = named.shade1
+    n = 0
+    list[n++] = gpu.blocks
+    list[n++] = gpu.queue
+    list[n++] = gpu.hits
+    list[n++] = gpu.materials
+    if (shade.weighted) {
+      list[n++] = gpu.states
+      list[n++] = gpu.lights
+    }
+    if (list.length !== n) list.length = n
+    groups.shade1 = caches.shade1(device, shade.layouts[1], list, shade1)
+    list = named.argsView
+    list[0] = gpu.blocks
+    list[1] = gpu.queue
+    groups.argsView = caches.argsView(device, pipelines.argsLayouts[0], list, argsView)
+    named.argsOut[0] = gpu.args
+    groups.argsOut = caches.argsOut(device, pipelines.argsLayouts[1], named.argsOut, argsOut)
     return groups
   }
 }

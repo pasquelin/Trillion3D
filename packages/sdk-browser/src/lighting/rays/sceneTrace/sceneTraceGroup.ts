@@ -24,9 +24,15 @@ function nameResources(into: unknown[], at: number, sceneTrace: GroupTrace, mask
 /** The resources a group of the scene trace and its any-hit test names, in the order its bind identity compares them: written into `into`
  *  (emptied first) where a caller keeps one, so an image allocates none. */
 export const sceneTraceGroupResources = (sceneTrace: GroupTrace, into: unknown[] = []) => {
-  into.length = nameResources(into, 0, sceneTrace, true)
+  const end = nameResources(into, 0, sceneTrace, true)
+  if (into.length !== end) into.length = end
   return into
 }
+
+/** The resources `sceneTraceGroupResources` names, written into `into` from `at`, where a group names
+ *  them beside its own; the place past the last written. */
+export const sceneTraceResourcesAt = (sceneTrace: GroupTrace, into: unknown[], at: number) =>
+  nameResources(into, at, sceneTrace, true)
 
 /** The bind group entries of the scene trace and its any-hit test from `first` (`sceneMaskedLayoutEntries` is their layout). */
 export const sceneTraceGroupEntries = (sceneTrace: GroupTrace, first: number) => [
