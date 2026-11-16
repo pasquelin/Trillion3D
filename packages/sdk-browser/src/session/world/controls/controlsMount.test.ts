@@ -34,6 +34,17 @@ test('a crouch lowers `armPivot` by as much as it lowers the eye', () => {
   controls.dispose()
 })
 
+test('a host that writes the camera of a crouched body places its feet the crouched eye below, not the standing one', () => {
+  const { camera, controls, posture, placed } = standing()
+  posture.crouched = true
+  controls.update(1 / 60)
+  // The crouched eye stands 0.72 m over the feet: the camera written at it, the feet go to the floor.
+  camera.position.set(3, 0.72, 0)
+  controls.update(1 / 60)
+  assert.deepEqual(round(placed.at(-1)!), [3, 0, 0])
+  controls.dispose()
+})
+
 test('in first person `armOffset` moves the camera in the look’s frame, as Unreal’s socket offset', () => {
   const { camera, surface, controls } = standing()
   controls.armOffset = [0.5, 0, 0]

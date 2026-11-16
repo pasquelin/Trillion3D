@@ -126,12 +126,13 @@ function pivotOf(rig: CharacterRig, yaw: number, parent: CharacterRig['api']['ar
 /** Lives `delta` seconds of the body: a host's move of the camera teleports its eye there, the head
  *  turns, the keys or the game's input walk it, the eye bobs; the camera waits for `placeCharacter`. */
 export function advanceCharacter(rig: CharacterRig, delta: number) {
-  const { api, slot, head, eye, at, written, orientation, input, owed } = rig
+  const { slot, head, eye, at, written, orientation, input, owed } = rig
   if (rig.taken) takeBack(rig)
   rig.pose.readPosition(at)
   if (!sameValues(at, written)) {
-    // The host moved the camera: the body's eye goes there, at rest, an arm's lag with it.
-    slot.body.place(at[0], at[1] - api.eyeHeight, at[2])
+    // The host moved the camera: the body's eye goes there, at rest, an arm's lag with it — the eye of the body as it stands now,
+    // crouched or not.
+    slot.body.place(at[0], at[1] - standOf(rig), at[2])
     rig.arm.snap()
   }
   owed.yaw = head.turn(orientation)
