@@ -85,6 +85,14 @@ test('off, no lamp wears its function: none evaluated apart from the atlas, no a
   assert.equal(rt.lights.lightFunction, undefined, 'no atlas made')
 })
 
+test('the start asks an image only where a lamp wears a function', () => {
+  const rt = runtime(createLightFunctionsGate())
+  Object.assign(rt.lights.store, { lightFunctionCount: 0 })
+  assert.equal(followLightFunctions(rt), false, 'nothing to wear: the image cannot change')
+  Object.assign(rt.lights.store, { lightFunctionCount: 1 })
+  assert.equal(followLightFunctions(rt), true, 'a lamp wears one again')
+})
+
 test('the stop drops the mark of a lamp apart from the atlas left waiting: a still view is not drawn again while off', () => {
   const gate = createLightFunctionsGate()
   const rt = runtime(gate)
