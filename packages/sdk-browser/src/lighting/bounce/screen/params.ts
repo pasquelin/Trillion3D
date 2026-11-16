@@ -12,14 +12,6 @@ import { type ScreenProbeImage, screenProbeFlags } from './modeFlags.ts'
 /** The most a ray's intensity may be held to: the composite quantises it to a whole number, so a larger bound would only coarsen the step. */
 const MAX_RAY_INTENSITY_CEILING = 100000
 
-/** @internal The images the probes' radiance history holds at most for the history weight `weight` (`screenProbeTemporalFilterProbesHistoryWeight`, the share
- *  of its history a settled filter keeps): the engine's accumulation keeps `(most − 1) / most` of a settled history, so `most` is `1 / (1 − weight)`,
- *  a whole number from one (the new radiance alone) to the most a half float counts exactly (`probeHistoryMostFrames`, a weight of one or more). */
-export const probeHistoryMost = (weight: number) =>
-  weight < 1
-    ? clamp(Math.round(1 / (1 - weight)), 1, C.probeHistoryMostFrames)
-    : C.probeHistoryMostFrames
-
 /** The words of the parameters that are the image's and the probes' shapes: the size, the grid, the mode, the counts. */
 function putWords(
   words: Uint32Array,
@@ -151,7 +143,7 @@ function putMotion(staged: Float32Array, settings: ScreenProbeSettings, image: S
     staged,
     at.screen,
     v.screenProbeScreenTracesHairBias,
-    probeHistoryMost(v.screenProbeTemporalFilterProbesHistoryWeight),
+    0,
     v.screenProbeExtraAmbientOcclusionMaxDistance,
     v.screenProbeExtraAmbientOcclusionExponent,
   )

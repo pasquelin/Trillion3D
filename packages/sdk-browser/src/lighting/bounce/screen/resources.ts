@@ -51,7 +51,7 @@ function probeTextures(a: ResourceAllocator, g: ScreenProbeGeometry, settings: P
     ray: a.texture('rays', traced, F.ray),
     radiance: a.texture('trace radiance', traced, F.trace),
     hit: a.texture('trace ends', traced, F.hit),
-    // Every probe's history where the setting asks it, else the moving probes' own (`spMovingHistory`): kept at every image.
+    // The memory of the probes' light by direction (`probeFilterWgsl.ts`), a turn each: written at every image.
     probeHistory: pair((side) => a.texture(`probe radiance history ${side}`, gathered, F.gather)),
     gather: pair((side) => a.texture(`gather ${side}`, gathered, F.gather)),
     extraAo: pair((side) =>

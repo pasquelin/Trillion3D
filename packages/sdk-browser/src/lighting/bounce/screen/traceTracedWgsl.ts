@@ -235,9 +235,9 @@ ${
   let noise=blueNoiseVec2(spProbeTile(index,own),sp.mode.w).y;
   textureStore(radianceOut,texel,vec4u(packLight(ditherLight(spTracedLit(ray,probe,direction),noise)),0u,0u,0u));
  }
- textureStore(hitIo,texel,vec4u(spHitWord(end,spHitMoving(probe,ray.speed)),0u,0u,0u));`
+ textureStore(hitIo,texel,vec4u(spHitWord(end,spPoseHitMoving(probe,ray.speed)),0u,0u,0u));`
     : ` let lit=spTracedLit(ray,probe,direction);
- let moving=spHitMoving(probe,ray.speed);
+ let moving=spPoseHitMoving(probe,ray.speed);
  let noise=blueNoiseVec2(spProbeTile(index,own),sp.mode.w).y;
  textureStore(radianceOut,texel,vec4u(packLight(ditherLight(lit,noise)),0u,0u,0u));
  textureStore(hitIo,texel,vec4u(spHitWord(end,moving),0u,0u,0u));`

@@ -128,11 +128,10 @@ const MAX_GATHER_MIPS = 12
 export const DIFFUSE_INTEGRAL_METHOD = { preintegrated: 0, sampled: 1, numerical: 2 } as const
 
 /** What the reference mode (`screenProbeReferenceMode`) takes of the other settings, whatever they say: no importance sampling, no spatial filter, no
- *  probe filtering in time, no radiance cache, no short-range occlusion, and every pixel integrated numerically. */
+ *  radiance cache, no short-range occlusion, and every pixel integrated numerically. */
 const REFERENCE_MODE_VALUES = {
   screenProbeImportanceSampling: false,
   screenProbeSpatialFilter: false,
-  screenProbeTemporalFilterProbes: false,
   screenProbeRadianceCache: false,
   screenProbeShortRangeOcclusion: false,
   // The numerical integral, a literal held to its name by the type: a property read of the table is code a bundle that reads no setting cannot drop.
@@ -386,21 +385,6 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
       'screenProbeMaxRayDirections',
       SCREEN_PROBE_CONSTANTS.rayDirections,
       1,
-    ),
-    /** Whether the radiance a probe's rays gathered is blended with the last image's before the
-     *  spatial filter (false by default): the probe's texels read the last image's probes round
-     *  where its surface stood (those on its plane, within two percent of its depth), weighed by
-     *  screenProbeTemporalFilterProbesHistoryWeight. @defaultValue false */
-    screenProbeTemporalFilterProbes: flag('screenProbeTemporalFilterProbes', false),
-    /** The share of its radiance history a settled temporal filter of the probes keeps (0.5 by
-     *  default), where the last image's probes were found round the probe: the history holds 1 / (1
-     *  − weight) images at most, rounded (two by default), and a younger one weighs the images it
-     *  holds; 0 is the new radiance alone, 1 or more the longest history the filter counts; used
-     *  only with screenProbeTemporalFilterProbes. @defaultValue 0.5 */
-    screenProbeTemporalFilterProbesHistoryWeight: number(
-      'screenProbeTemporalFilterProbesHistoryWeight',
-      0.5,
-      ANY_NUMBER,
     ),
     /** Whether the probes keep an ambient occlusion of their own (false by default): each texel of
      *  a probe's octahedron holds how near the nearest hit its rays found there lies (its distance
@@ -1399,8 +1383,6 @@ export type ScreenProbeSettings = LevelKnobs & {
   importanceLighting: boolean
   /** The linear steps along the ray past a hit that look for a thin feature (0 while foliage hits are skipped). */
   thicknessCertaintySteps: number
-  /** Whether a probe's composited radiance is blended with the last image's (`screenProbeTemporalFilterProbes`). */
-  temporalFilterProbes: boolean
   /** Whether the probes keep an ambient occlusion of their own beside their radiance (`screenProbeExtraAmbientOcclusion`). */
   extraAo: boolean
   /** The levels of detail of the probes' filtered radiance (`screenProbeGatherNumMips`): each level halves the side, border included, which is the
@@ -1668,7 +1650,6 @@ function switchesOf(
     thicknessCertaintySteps: values.screenProbeSkipFoliageHits
       ? 0
       : values.screenProbeThicknessCertaintySteps,
-    temporalFilterProbes: casts && values.screenProbeTemporalFilterProbes,
     extraAo: casts && values.screenProbeExtraAmbientOcclusion,
     gatherMips: casts ? values.screenProbeGatherNumMips : 1,
   }

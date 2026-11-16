@@ -84,14 +84,12 @@ export function screenProbeFlags(settings: ScreenProbeSettings, image: ScreenPro
     flagIf(image.cache && settings.cache.skyVisibility, F.cacheSky) |
     flagIf(settings.backfaceDiffuse, F.backfaceDiffuse) |
     flagIf(values.screenProbeShortRangeAOApplyDuringIntegration, F.occlusionInIntegration) |
-    flagIf(settings.temporalFilterProbes && image.history, F.probeTemporal) |
     flagIf(values.screenProbeMaterialAO, F.materialAo) |
     flagIf(image.posesMoving, F.posesMoving) |
     flagIf(image.exactLight, F.exactLight) |
     flagIf(values.screenProbeDebugForceTracesMoving, F.forceMoving) |
     flagIf(!!image.historyView, F.historyView) |
     flagIf(!!image.youngHistory, F.youngHistory) |
-    flagIf(image.history, F.movingHistory) |
     flagIf(!!image.movers, F.movers)
   )
 }

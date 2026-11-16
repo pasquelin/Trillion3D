@@ -61,7 +61,6 @@ test('every kernel reads the blue noise where the probes need a random number â€
           kernelShapeOf(
             screenProbeSettings({
               screenProbes: 'ultra',
-              screenProbeTemporalFilterProbes: true,
               screenProbeGatherNumMips: 2,
             }),
           ),
