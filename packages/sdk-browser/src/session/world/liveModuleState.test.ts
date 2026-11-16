@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { refuseFitOff } from '../../compiler/fitGate.ts'
+import { refuseFitOff } from '../../compiler/engine.ts'
 import { foliageWordsOf } from '../../modules/foliage/world/engine.ts'
 import { liveModuleState, refuseModuleOff } from './liveModuleState.ts'
 import { Scene } from './scene.ts'
