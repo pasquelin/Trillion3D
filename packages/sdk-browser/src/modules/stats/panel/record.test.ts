@@ -51,7 +51,7 @@ test('a record takes every image drawn for its length, each a frame of its video
     type: 'video/webm;codecs=vp8',
     frames: 7,
     stamp: 'top-left',
-    copiedWhenShown: true,
+    copiedInFrame: true,
     error: null,
   })
   assert.equal(index.cut, null)
