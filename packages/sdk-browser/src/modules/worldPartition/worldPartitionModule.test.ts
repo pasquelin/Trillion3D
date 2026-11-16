@@ -134,3 +134,13 @@ test('a range the page moved is given back at the stop though its model left the
   modules.set('worldPartition', false)
   assert.equal(grids[0].range, 192, 'its compiled range back: added again, it streams by it')
 })
+
+test('a world disposed refuses nothing: its partition answers as it did before its module', async (t) => {
+  const { parts, modules, dispose } = partitionWorld(t)
+  const partition = await worldPartition(parts)
+  modules.set('worldPartition', false)
+  assert.throws(() => partition.addSource({ object: node() }), { code: 'MODULE_OFF' })
+  dispose()
+  assert.equal(await worldPartition(parts), partition, 'no refusal naming a switch none can turn')
+  assert.ok(partition.addSource({ object: node() }).isPartitionSource)
+})

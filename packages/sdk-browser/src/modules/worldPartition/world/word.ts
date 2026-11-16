@@ -6,6 +6,7 @@ import {
 } from '../../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import type { PartitionFeed } from '../../../geometry/partition/sourceFeed.ts'
 import type { WorldModules } from '../../../session/world/worldModules.ts'
+import { liveModuleState } from '../../../session/world/liveModuleState.ts'
 
 /**
  * THE WORLD PARTITION MODULE'S WORD. A call of the page's control of the partition —
@@ -22,13 +23,14 @@ import type { WorldModules } from '../../../session/world/worldModules.ts'
  *  naming how the source that holds it off switches it on; nothing while it runs. Whether it runs is
  *  the feed's word its life writes (`PartitionFeed.running`), read allocation-free — a page polls
  *  `isStreamingComplete` at every frame —; the world's modules are asked who holds it off only to
- *  word the refusal. */
+ *  word the refusal — nothing for a world disposed, whose words are gone (`liveModuleState`). */
 export function refusePartitionOff(
   call: string,
   { partition, modules }: { partition: Pick<PartitionFeed, 'running'>; modules: Pick<WorldModules, 'page'> },
 ) {
   if (partition.running !== false) return
-  throw moduleOff(call, 'worldPartition', modules.page.state('worldPartition').by)
+  const state = liveModuleState(modules.page, 'worldPartition')
+  if (state && !state.enabled) throw moduleOff(call, 'worldPartition', state.by)
 }
 
 /** The streaming settings `options` name (`resolveWorldStreaming`, written in `into` when given),

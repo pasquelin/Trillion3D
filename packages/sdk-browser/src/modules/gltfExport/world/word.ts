@@ -1,6 +1,7 @@
 import { moduleOff } from '../../../../../sdk-core/src/contracts/errorCodes.ts'
 import { worldOfScene } from '../../../session/world/session.ts'
 import type { World } from '../../../session/world/world.ts'
+import { liveModuleState } from '../../../session/world/liveModuleState.ts'
 
 /**
  * THE GLTF EXPORT MODULE'S WORD, read where an export asks it: the word of the world whose scene
@@ -9,6 +10,6 @@ import type { World } from '../../../session/world/world.ts'
  * source that holds it off switches it on; nothing where it runs or no world holds the scene.
  */
 export function refuseGltfExportOff(call: string, scene: object) {
-  const state = (worldOfScene(scene) as World | undefined)?.modules.state('gltfExport')
+  const state = liveModuleState((worldOfScene(scene) as World | undefined)?.modules, 'gltfExport')
   if (state && !state.enabled) throw moduleOff(call, 'gltfExport', state.by)
 }

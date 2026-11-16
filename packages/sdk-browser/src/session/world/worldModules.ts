@@ -26,6 +26,7 @@ import type { WorldAnimation } from '../../modules/animation/engine.ts'
 import { createCompilerLife } from '../../compiler/engine.ts'
 import { createPawnLife, type PawnSwitch } from '../../modules/pawn/life/engine.ts'
 import { skyLights } from './skyLights.ts'
+import { wordsGone } from './liveModuleState.ts'
 
 /** The modules a world runs: every module of the engine (`ENGINE_MODULES`). */
 export type ModuleName = EngineModuleName
@@ -897,6 +898,8 @@ export function createWorldModules(host: ModulesHost) {
     /** Stops every running module; the world's animation counted no more. */
     dispose() {
       disposed = true
+      // A call that needs a module reads no word of a world gone (`liveModuleState`).
+      wordsGone(page)
       manager.dispose()
       host.animation?.dispose()
     },

@@ -5,6 +5,7 @@ import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d
 import { worldOfScene } from '../../../session/world/session.ts'
 import type { World } from '../../../session/world/world.ts'
 import type { WorldSettings } from '../../../session/world/settings.ts'
+import { liveModuleState } from '../../../session/world/liveModuleState.ts'
 
 /**
  * THE FOLIAGE MODULE'S WORD ON A WORLD. Its copies that scale with the density find their world by
@@ -37,5 +38,5 @@ export function refuseFoliageOff(call: string, state: ModuleState | undefined) {
  *  its surface was read — reads its world's word all the same, never the destroyed node. */
 export function foliageWordOf(node: Object3D) {
   const scene = topOf(node)
-  return () => (worldOfScene(scene) as World | undefined)?.modules.state('foliage')
+  return () => liveModuleState((worldOfScene(scene) as World | undefined)?.modules, 'foliage')
 }
