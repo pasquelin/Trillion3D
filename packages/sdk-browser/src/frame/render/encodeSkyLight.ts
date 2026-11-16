@@ -1,6 +1,9 @@
-import type { SkyLightCapture, SkyLightInputs } from '../../modules/sky/skyLight/capture.ts'
-import type { SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.ts'
-import { skySceneDue } from '../../modules/sky/skyLight/encodeCapture.ts'
+import {
+  skyCode,
+  type SceneCaptureHost,
+  type SkyLightCapture,
+  type SkyLightInputs,
+} from '../../modules/sky/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { captureSlotFree, drawnBy } from '../io/captureSlot.ts'
 import {
@@ -51,7 +54,8 @@ export function skyLightSubmitted(rt: WebgpuPagesRuntime) {
   if (rt.capture.capturing) return void captureSlotFree(rt)
   const due = dueFor(rt)
   due.reflections = reflectionCapturesLooked(rt)
-  const scene = skySceneDue(rt, due)
+  // The captured scene is the sky's code's: none due while it is absent, which sets no sky light.
+  const scene = skyCode()?.skySceneDue(rt, due) === true
   // After the step that sent the image — the views drawn beside it, the page's own code after its
   // `render()`, a capture it asks there —: no image of that step finds the slot taken. A microtask,
   // as no place of the engine follows the page's own code: the frame's close (`cpuFrameEnd`) runs

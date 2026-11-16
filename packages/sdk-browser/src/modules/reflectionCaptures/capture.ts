@@ -7,14 +7,15 @@ import {
 } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
 import type { ResolvedReflectionCapture } from '../../../../sdk-core/src/scene/reflectionCapture/contracts.ts'
 import type { ViewOverrides } from '../../frame/backend/state/viewOverrides.ts'
-import { faceViewCamera, type SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.ts'
+import type { SceneCaptureHost } from '../../modules/sky/engine.ts'
 import {
   createFilterStage,
+  faceViewCamera,
   filter,
   mipChain,
+  writeBlock,
   type FilterStage,
-} from '../../modules/sky/skyLight/captureFilter.ts'
-import { writeBlock } from '../../modules/sky/skyLight/captureInputs.ts'
+} from '../../modules/sky/cubeCaptureCode.ts'
 import { BLOCK_STRIDE, CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
 import { encodeCaptureDiffuse } from './captureDiffuse.ts'
 import { holdReflectionCaptureRead, reflectionCaptureStandInCube } from '../../lighting/reflectionCapture/captureRead.ts'

@@ -113,4 +113,9 @@ export interface WorldModuleGates {
    *  `shadowQuality: 0` draws — and nothing of the shadows is held; on or absent (a measurement's
    *  session), the session's own `shadowQuality` setting says. */
   shadowsGate?: SlotGate
+  /** The sky module's word on the world's images (`SlotGate`), read live by the frame and by the
+   *  code it asks: off, nothing of the sky's code is fetched, followed nor held — the image of a
+   *  world whose sky module is off —; on or absent (a measurement's session), the sky the session is
+   *  given (`Engine.applySky`) is drawn. */
+  skyGate?: SlotGate
 }

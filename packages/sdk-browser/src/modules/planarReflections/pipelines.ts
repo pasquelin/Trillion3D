@@ -3,7 +3,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { askedPipelines } from '../../modules/sky/skyLight/askedPipelines.ts'
+import { askedPipelines } from '../../modules/sky/cubeCaptureCode.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { inputEntries } from '../../lighting/screenSpaceTracing/pipelines.ts'
 import {

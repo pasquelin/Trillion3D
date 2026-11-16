@@ -7,7 +7,7 @@ import { abandonFrameEncoder, imagePart, submitColorCopy, withRenderEncoder } fr
 import { afterImage, sendImage } from '../loop/slot.ts'
 import { objectShadowTableAwaited } from '../../blend/objectShadow/objectShadowSelf.ts'
 import { encodeSurfaceLighting } from './surfaceLighting.ts'
-import { encodeSkyMeshFace } from '../../modules/sky/frame/encodeSkyMeshFace.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import { followTargets } from '../prepare/followTargets.ts'
 import {
   encodeEmptySurfaces,
@@ -37,7 +37,8 @@ export function encodeVis(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Engine
   const depthTarget = gpu.depthView
   const [width, height] = gpu.targetSize
   // A face of the sky meshes' capture draws its sky surfaces alone, by the blend pass (`ViewOverrides.skyMeshCapture`).
-  if (rt.views.active.overrides.skyMeshCapture) return encodeSkyMeshFace(rt, device, cam)
+  // Only the sky's code makes such a face, so its code is there.
+  if (rt.views.active.overrides.skyMeshCapture) return skyCode()?.encodeSkyMeshFace(rt, device, cam)
   // The view of the custom depth draws the visibility of the objects that ask for it alone (`ViewOverrides.customDepthCapture`).
   if (rt.views.active.overrides.customDepthCapture) return encodeCustomDepthView(rt, device, cam)
   followTargets(rt) // The lobes, the closure slices and the translucency targets follow what they name.

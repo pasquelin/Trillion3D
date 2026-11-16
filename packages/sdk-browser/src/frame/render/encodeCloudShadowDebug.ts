@@ -9,7 +9,7 @@ import { createGpuLines, type GpuLines } from '../../lighting/surfaceCache/scene
 import {
   CLOUD_SHADOW_DEBUG_GROUP,
   CLOUD_SHADOW_DEBUG_WGSL,
-} from '../../modules/sky/clouds/shadowDebugWgsl.ts'
+} from '../../modules/sky/cloudShadowDebugCode.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { cloudShadowOf } from './encodeCloudShadow.ts'
 import { cloudShadowMapAsked, cloudSkyMapAsked } from '../../modules/instruments/engine.ts'
