@@ -1,11 +1,11 @@
-import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
-import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { PI } from '../../../../math/src/wgsl/constants.ts'
-import { fastAcos } from '../../../../math/src/wgsl/geometry.ts'
-import { meshFieldWgsl } from '../distanceField/meshFieldWgsl.ts'
+import { wgslFn } from '../../../../../math/src/wgsl/decl.ts'
+import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
+import { PI } from '../../../../../math/src/wgsl/constants.ts'
+import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
+import { meshFieldWgsl } from '../../distanceField/meshFieldWgsl.ts'
 import type { CapsuleHooks } from './hooks.ts'
-import { FLOAT32_MAX } from '../../../../math/src/constants.ts'
-import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
+import { FLOAT32_MAX } from '../../../../../math/src/constants.ts'
+import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import {
   CAPSULE_BINDINGS,
   CAPSULE_BENT_NORMAL_FORMAT,

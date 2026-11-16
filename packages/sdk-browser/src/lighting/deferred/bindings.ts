@@ -116,7 +116,7 @@ export const DEFERRED_BINDINGS = {
   screenIndirectClosures: 89,
   /** The short-range global illumination of every closure, the same: a sampled array of half floats, no fifth storage texture being bound. */
   screenShortRangeGiClosures: 90,
-  /** The indirect capsule shadows' factors (`../capsuleShadows/host.ts`): a read-only storage buffer of bytes, one a pixel, 255 for light let through, read by load
+  /** The indirect capsule shadows' factors (`../shadows/capsuleShadows/host.ts`): a read-only storage buffer of bytes, one a pixel, 255 for light let through, read by load
    *  (`capsuleIndirectAt`); the indirect pass's of an image that casts them, a stand-in where it drew none. */
   capsuleIndirect: 79,
   /** The light the sampled lighting leaves for the local lights' pass to add (`../../modules/sampledLights/spatialWgsl.ts`, `ContractKey.sampled`): a sampled texture read by load, a stand-in where the image made none. */

@@ -1,7 +1,7 @@
-import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { DEG2RAD } from '../../../../math/src/constants.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { DEG2RAD } from '../../../../../math/src/constants.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import {
   CAPSULE_PARAM_FLOATS,
   CAPSULE_PARAMS,

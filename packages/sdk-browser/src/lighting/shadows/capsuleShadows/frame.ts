@@ -1,17 +1,17 @@
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import {
   capsuleDirectOn,
   capsuleIndirectOn,
   type CapsuleShadowSettings,
-} from '../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
-import { skyLightDiffuseBindEntries } from '../../modules/sky/skyLight/read.ts'
-import type { SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
-import { namedEntries, wholeBuffer } from '../../gpu/core/computeBindings.ts'
-import { hizLevelZeroBindEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
-import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
-import type { MeshFieldScene } from '../distanceField/meshFieldScene.ts'
-import type { VolumetricLightmapGpu } from '../../modules/bakedLight/engine.ts'
+} from '../../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
+import { skyLightDiffuseBindEntries } from '../../../modules/sky/skyLight/read.ts'
+import type { SkyLightReadSet } from '../../../modules/sky/skyLight/read.ts'
+import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
+import { hizLevelZeroBindEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
+import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
+import type { MeshFieldScene } from '../../distanceField/meshFieldScene.ts'
+import type { VolumetricLightmapGpu } from '../../../modules/bakedLight/engine.ts'
 import {
   CAPSULE_BINDINGS as B,
   LIGHT_DIRECTION_BINDINGS as L,
@@ -45,7 +45,7 @@ import {
   type CapsuleShape,
   type CapsuleView,
 } from './view.ts'
-import { frameRecord } from '../../frame/frameRecord.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 const LABEL = 'Trillion3D capsule shadows'
 const SHADOW_PASS: GPUComputePassDescriptor = { label: `${LABEL} shadow` }
