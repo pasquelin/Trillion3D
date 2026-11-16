@@ -13,6 +13,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
 import { loadFogCode } from './kit.fixture.ts'
 import { fogSession } from './fogSession.fixture.ts'
+import { disposeLocalFog, type LocalFogGpu } from '../../frame/render/localFogGpu.ts'
 import { later } from './localFogView.fixture.ts'
 
 /** Draws images of `fog`'s session until its view holds the lists' buffer, or sixteen, the passes
@@ -87,4 +88,13 @@ test("a session's close gives back what its views hold of the fog's code", async
     fog.session.close()
     served.restore()
   }
+})
+
+test("a view let go, which names no device, destroys its local volumes' lists at once, the one release the fog's stop retires through", () => {
+  const destroyed: string[] = []
+  const tiles = { destroy: () => void destroyed.push('tiles') } as unknown as GPUBuffer
+  const gpu = { localFog: { tiles } as LocalFogGpu } as { localFog?: LocalFogGpu }
+  assert.equal(disposeLocalFog(gpu), true, 'it held them')
+  assert.deepEqual([destroyed, gpu.localFog], [['tiles'], undefined], 'destroyed at once, forgotten')
+  assert.equal(disposeLocalFog(gpu), false, 'nothing left')
 })
