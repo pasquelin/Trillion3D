@@ -66,8 +66,11 @@ centimetres. Each setting is the reference console variable of that name, with i
   - Read when the scene's page records are made and each image after; set with the other options
     before the scene opens.
   - One build per distinct mesh, one chunk an image, each within the share of the frame the render
-    scale leaves free (`dynamicResolutionHeadroomPercent` of the refresh, 1.7 ms at 60 Hz); marched
-    rays meet the mesh once its build ends, the screen answering for it until then.
+    scale leaves free (`dynamicResolutionHeadroomPercent` of the refresh, 1.7 ms at 60 Hz) of the
+    GPU and of the page's thread, a chunk at most twice the last: the GPU's part is the chunk's own
+    pass time where the device has GPU timestamps, else the time to its results, which holds the
+    read-back's latency and keeps the chunks at the least. Marched rays meet the mesh once its build
+    ends, the screen answering for it until then.
   - Deforming meshes, meshes without ray-tracing tree, and meshes too deep for the program get none.
   - Reference builds fields at import only.
 
