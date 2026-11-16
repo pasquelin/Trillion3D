@@ -34,7 +34,6 @@ import {
   type VsmResources,
 } from '../../../../lighting/shadows/vsm/resources.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
-import { vsmAtlasBytes } from '../../../../lighting/shadows/vsm/setHeld.ts'
 import { vsmRenderCullSpecs, vsmRenderCullWgsl } from './renderCullWgsl.ts'
 import { vsmRenderBinSpecs, vsmRenderBinWgsl } from './renderBinWgsl.ts'
 import { VSM_RENDER_VIEWS_SPECS, vsmRenderViewsWgsl } from './renderViewsWgsl.ts'
@@ -463,7 +462,7 @@ export function vsmRenderContext(
     const { targetTexture, noBias, atlas } = existing
     retire(device, targetTexture)
     retire(device, noBias)
-    if (atlas) retire(device, { retiredBytes: vsmAtlasBytes(atlas), destroy: () => atlas.destroy() })
+    atlas?.retire()
   }
   const targetTexture = device.createTexture(renderTarget())
   const slots = vsmRenderParamSlots(device.limits)
