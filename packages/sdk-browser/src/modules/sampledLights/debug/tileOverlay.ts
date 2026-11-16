@@ -4,6 +4,7 @@
  * and a table of the count of tiles of each type, in the colour of the type. The view's tiles (odd values 1, 3, 5) or the downsampled view's (even values).
  */
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import {
   SAMPLED_TILE,
@@ -50,16 +51,23 @@ export function tileColor(mode: number): readonly [number, number, number] {
   return [r, g, b]
 }
 
-/** Which tile list a value of the setting asks for (`downsampled`) and for which input (0 the surfaces, 1 the hair strands, 2 the nearest translucent layer). */
-export const tileClassificationOf = (value: number) => ({
-  input: Math.floor((value - 1) / 2),
-  downsampled: value % 2 === 0,
-})
+/** For which input a value of the setting asks the tiles: 0 the surfaces, 1 the hair strands, 2 the nearest translucent layer. */
+export const tileClassificationInput = (value: number) => Math.floor((value - 1) / 2)
+
+/** Whether a value of the setting asks for the downsampled view's tile list. */
+export const tileClassificationDownsampled = (value: number) => value % 2 === 0
 
 const tileColourList = Array.from({ length: SAMPLED_TILE_MODES }, (_, mode) => {
   const [r, g, b] = tileColor(mode)
   return `vec3f(${r},${g},${b})`
 }).join(',')
+
+/** The table's row heads and colours by tile mode, made once. */
+const TILE_ROWS = TILE_NAMES.map((name) => `${name.padEnd(21)}: `)
+const TILE_ROW_COLORS = Array.from({ length: SAMPLED_TILE_MODES }, (_, mode) => {
+  const [r, g, b] = tileColor(mode)
+  return debugColor(r, g, b)
+})
 
 /** @internal Read by engineShaders.manyLights.fixture.ts. */
 export const TILE_OVERLAY_WGSL = `struct Tiles{scale:vec2f,tilePixels:f32,stride:u32,empty:u32,pad0:u32,pad1:u32,pad2:u32}
@@ -129,6 +137,23 @@ export function createTileOverlay(device: GPUDevice) {
     size: 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
+  // The block's words, the display's and the pass, written in place at each draw; the group over the
+  // lists, made again only when the pipeline or the lists it names change.
+  const floats = new Float32Array(BLOCK_WORDS)
+  const uints = new Uint32Array(floats.buffer)
+  const displayWords = new Float32Array(4)
+  const attachment: GPURenderPassColorAttachment = {
+    view: undefined as unknown as GPUTextureView,
+    loadOp: 'load',
+    storeOp: 'store',
+  }
+  const passDescriptor: GPURenderPassDescriptor = {
+    label: 'Trillion3D sampled tile overlay',
+    colorAttachments: [attachment],
+  }
+  let held:
+    | { draw: GPURenderPipeline; counts: GPUBuffer; lists: GPUBuffer; group: GPUBindGroup }
+    | undefined
   return {
     /**
      * Draws the tiles of `lists` (`counts` a count per mode, `stride` the words of one mode's list) over `target`: a tile of `factor` times the classification's tile edge, the view's
@@ -146,54 +171,62 @@ export function createTileOverlay(device: GPUDevice) {
     ) {
       const draw = pipeline.get()
       if (!draw) return
-      const words = new ArrayBuffer(BLOCK_WORDS * 4)
-      new Float32Array(words).set([scale[0], scale[1], SAMPLED_TILE_SIZE * factor])
-      new Uint32Array(words).set([stride, SAMPLED_TILE.empty], 3)
-      device.queue.writeBuffer(block, 0, words)
-      device.queue.writeBuffer(displayBlock, 0, new Float32Array([display[0], display[1], 0, 0]))
-      const pass = encoder.beginRenderPass({
-        label: 'Trillion3D sampled tile overlay',
-        colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
-      })
+      floats[0] = scale[0]
+      floats[1] = scale[1]
+      floats[2] = SAMPLED_TILE_SIZE * factor
+      uints[3] = stride
+      uints[4] = SAMPLED_TILE.empty
+      device.queue.writeBuffer(block, 0, floats)
+      displayWords[0] = display[0]
+      displayWords[1] = display[1]
+      device.queue.writeBuffer(displayBlock, 0, displayWords)
+      if (held?.draw !== draw || held.counts !== counts || held.lists !== lists)
+        held = {
+          draw,
+          counts,
+          lists,
+          group: device.createBindGroup({
+            layout: draw.getBindGroupLayout(0),
+            entries: [
+              { binding: 0, resource: { buffer: block } },
+              { binding: 1, resource: { buffer: counts } },
+              { binding: 2, resource: { buffer: lists } },
+              { binding: 3, resource: { buffer: displayBlock } },
+            ],
+          }),
+        }
+      attachment.view = target
+      const pass = encoder.beginRenderPass(passDescriptor)
       pass.setPipeline(draw)
-      pass.setBindGroup(
-        0,
-        device.createBindGroup({
-          layout: draw.getBindGroupLayout(0),
-          entries: [
-            { binding: 0, resource: { buffer: block } },
-            { binding: 1, resource: { buffer: counts } },
-            { binding: 2, resource: { buffer: lists } },
-            { binding: 3, resource: { buffer: displayBlock } },
-          ],
-        }),
-      )
+      pass.setBindGroup(0, held.group)
       pass.draw(6, SAMPLED_TILE_MODES * stride)
       pass.end()
     },
-    dispose() {
-      block.destroy()
-      displayBlock.destroy()
+    /** Gives the blocks back, retired with the image that may still name them (`retireOrDestroy`),
+     *  and forgets the group. */
+    release(holder: GPUDevice | undefined) {
+      held = undefined
+      retireOrDestroy(holder, block)
+      retireOrDestroy(holder, displayBlock)
     },
   }
 }
 
-/** Writes the table of the tile counts (`counts`, a count per mode) from the pixel (`x`, `y`): the header, then a row a mode in the colour of its tile. */
+/** Writes the table of the tile counts (`counts` from `at`, a count per mode) from the pixel (`x`, `y`): the header, then a row a mode in the colour of its tile. */
 export function writeTileTable(
   lines: DebugLines,
   counts: ArrayLike<number>,
+  at: number,
   x: number,
   y: number,
   line: number,
 ) {
   lines.text('TileType             | Num', x, y, DEBUG_COLORS.silver)
-  for (let mode = 0; mode < SAMPLED_TILE_MODES; mode++) {
-    const [r, g, b] = tileColor(mode)
+  for (let mode = 0; mode < SAMPLED_TILE_MODES; mode++)
     lines.text(
-      `${TILE_NAMES[mode]!.padEnd(21)}: ${counts[mode] ?? 0}`,
+      `${TILE_ROWS[mode]!}${counts[at + mode] ?? 0}`,
       x,
       (y += line),
-      debugColor(r, g, b),
+      TILE_ROW_COLORS[mode]!,
     )
-  }
 }

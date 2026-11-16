@@ -2,7 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VISUALIZE_ENTRY, VISUALIZE_WGSL } from './visualizeWgsl.ts'
 import { VISUALIZE } from './modes.ts'
-import { tileColor, tileClassificationOf, TILE_NAMES } from './tileOverlay.ts'
+import {
+  tileColor,
+  tileClassificationDownsampled,
+  tileClassificationInput,
+  TILE_NAMES,
+} from './tileOverlay.ts'
 import { SAMPLED_TILE, SAMPLED_TILE_MODES } from '../../../lighting/lightSampling/parameters.ts'
 
 test('the visualize program has its fragment and vertex entries and each denoiser view', () => {
@@ -24,8 +29,12 @@ test('the tile colours are the reference’s palette, rectangle and textured til
 })
 
 test('the tile classification setting names an input and whether the downsampled tiles are drawn', () => {
-  assert.deepEqual(tileClassificationOf(1), { input: 0, downsampled: false })
-  assert.deepEqual(tileClassificationOf(2), { input: 0, downsampled: true })
-  assert.deepEqual(tileClassificationOf(5), { input: 2, downsampled: false })
-  assert.deepEqual(tileClassificationOf(6), { input: 2, downsampled: true })
+  const of = (value: number) => ({
+    input: tileClassificationInput(value),
+    downsampled: tileClassificationDownsampled(value),
+  })
+  assert.deepEqual(of(1), { input: 0, downsampled: false })
+  assert.deepEqual(of(2), { input: 0, downsampled: true })
+  assert.deepEqual(of(5), { input: 2, downsampled: false })
+  assert.deepEqual(of(6), { input: 2, downsampled: true })
 })
