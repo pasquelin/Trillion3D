@@ -226,7 +226,7 @@ void writeCharacter();
 /// Whether `id` is the character's inner capsule.
 bool isCharacterBody(const JPH::BodyID &id);
 /// Moves the character by `by` at once, its inner capsule with it: the ground raised under its
-/// feet (`terrainLift.cpp`), its movement following its floor as the reference's does.
+/// feet (`terrainLift.cpp`), its movement following its floor.
 void liftCharacter(JPH::Vec3 by);
 
 /// The joints' commands (`joints.cpp`, layout.ts JOINT_WORDS); JOINT is followed by its kind's own

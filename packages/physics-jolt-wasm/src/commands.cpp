@@ -29,11 +29,10 @@ bool namesBody(uint32_t op) {
 /** Adds in one batch past which the broad phase is rebuilt after it. */
 constexpr uint32_t BULK_ADDS = 256;
 
-/// A dynamic body's mass modifiers, as Unreal's `BodyInstance` gives them (
-/// ApplyMassPropertiesModifiers): its inertia as if its shape were stretched by `scale` along the
-/// body's axes at the same mass (Chaos `ScaleInertia`, mass not scaled); then its centre of mass
+/// A dynamic body's mass modifiers: its inertia as if its shape were stretched by `scale` along the
+/// body's axes at the same mass (mass not scaled); then its centre of mass
 /// moved by `offset`, the body's frame, and its inertia taken about it by the parallel-axis theorem
-/// (`MassProperties::Translate`, what Unreal's nudge means to do). Scales of 1 and no offset leave
+/// (`MassProperties::Translate`). Scales of 1 and no offset leave
 /// the module's own.
 void modifyMass(BodyCreationSettings &settings, Vec3Arg offset, Vec3Arg scale) {
   if (offset == Vec3::sZero() && scale == Vec3::sReplicate(1.0f)) return;
@@ -136,7 +135,7 @@ void runOnBody(const uint32_t *w, Slot &slot, uint32_t index) {
       if (slot.held) redriveHolders(slot.id);
       break;
     // Driven there over the fixed steps of the page's frame — in a run without a step, over the
-    // next one —, as Unreal spreads a kinematic target over its substeps: its speed that move's
+    // next one —: its speed that move's
     // alone, and none once it is there (`stopKinematic`).
     case MOVE_KINEMATIC:
       bodies.MoveKinematic(slot.id, RVec3(vec3(w + 2)), quat(w + 5), world.fixedStep * float(world.frameSteps));

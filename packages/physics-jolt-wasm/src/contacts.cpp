@@ -83,7 +83,7 @@ void passThrough(const Body &a, const Body &b, ContactSettings &settings) {
 /// Whether the body of engine id `part`, a part of a ragdoll whose reflexes run, is struck by
 /// `striking` (engine id `by`): a body that moves — dynamic or kinematic, not the static scene a
 /// fall lands on —, of no part of the same ragdoll, of a channel the ragdoll answers (`struckBy`).
-/// As Unreal's physical animation answers any impact, its reflexes answer that blow as they answer
+/// Its reflexes answer that blow as they answer
 /// a hit (`noteRagdollHit`).
 bool struckPart(uint32_t part, uint32_t by, const Body &striking) {
   const Slot &own = world().slots[part & INDEX_MASK], &other = world().slots[by & INDEX_MASK];

@@ -63,8 +63,7 @@ constexpr uint32_t HOLD_PRIORITY = 1u << 16;
 /// The position steps Jolt solves the island of such a joint in, at least. Jolt holds a distance
 /// limit only once its ends stand past it at a step's start, so a jerk opens it within the step;
 /// each position step takes back Baumgarte's 0.2 of what is left: 2, Jolt's own, leave 64 % of
-/// it, 10 leave 11 % — as Unreal's ragdolls, solved over 6 position iterations, project what is
-/// left. Only an island holding one solves them.
+/// it, 10 leave 11 %. Only an island holding one solves them.
 constexpr uint32_t HOLD_POSITION_STEPS = 10;
 
 /// The settings of joint kind `kind` (`jointSettings.cpp`) between the page's `b` frame `f1` and

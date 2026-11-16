@@ -95,8 +95,7 @@ private:
   uint32_t engine;
 };
 
-/// Every body but those of an ignore set (`jolt_ignore_set`): the bodies a query passes through, as
-/// Unreal's ignores an actor's components — a avatar's own, wherever its arm
+/// Every body but those of an ignore set (`jolt_ignore_set`): the bodies a query passes through — an avatar's own, wherever its arm
 /// sweeps. `engines` is sorted.
 class IgnoredBodies final : public JPH::BodyFilter {
 public:

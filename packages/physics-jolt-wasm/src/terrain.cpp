@@ -1,6 +1,5 @@
 // A terrain's static height field bodies: a Jolt `HeightFieldShape` per component, its quads of
-// the materials its layers give them, a hole quad of a material no contact nor ray meets (the
-// reference's `LandscapeHolePhysicalMaterial`), written again by region in place. Word layouts:
+// the materials its layers give them, a hole quad of a material no contact nor ray meets, written again by region in place. Word layouts:
 // `packages/sdk-core/src/physics/layout.ts` (`SHAPE.heightField`, `HEIGHT_FIELD_WORDS`).
 #include "terrain.h"
 
@@ -52,7 +51,7 @@ uint32_t fieldRemakes = 0;
 
 /// Metres of room a field is made with above its highest height and below its lowest, before its
 /// scale, at least: its own range where wider. A write within it goes in place; past it the field
-/// is made again (`remadeField`), as the reference's `EditGeomData` resamples its whole field.
+/// is made again (`remadeField`).
 constexpr float FIELD_ROOM = 64.0f;
 
 /// Words of an ADD's height field data for `count` samples a side and `materials` materials.
@@ -63,7 +62,7 @@ uint32_t dataWords(uint32_t count, uint32_t materials) {
 /// A height field of `count` samples a side (`samples`, the page's metres before `scale`), each
 /// quad of `materials[ranks[q]]`, quantized over its heights' range with `FIELD_ROOM` about it — a
 /// field of no ground gets one too, its samples kept where Jolt would keep none — at 16 bits a
-/// sample, Jolt's most and the reference's: in place as fine as made again. Null if Jolt refuses.
+/// sample, Jolt's most: in place as fine as made again. Null if Jolt refuses.
 RefConst<Shape> madeField(const float *samples, uint32_t count, Vec3 scale, const uint8_t *ranks,
                           const PhysicsMaterialList &materials) {
   HeightFieldShapeSettings settings(samples, Vec3::sZero(), scale, count, ranks, materials);
@@ -265,7 +264,7 @@ float restitutionAt(const Body &body, const SubShapeID &id) {
 
 bool castRayPastHoles(const NarrowPhaseQuery &query, const RRayCast &ray, RayCastResult &hit,
                       const ObjectLayerFilter &blocks, const BodyFilter &ignored) {
-  // The closest hit that is no hole: a hole's is passed through, as the reference's hole material.
+  // The closest hit that is no hole: a hole's is passed through.
   class PastHoles final : public CastRayCollector {
   public:
     void AddHit(const RayCastResult &result) override {
