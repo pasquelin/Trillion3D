@@ -15,6 +15,8 @@ import {
   createObjectShadowProjector,
   releaseObjectShadowProjector,
   type ObjectShadowProjector,
+  type ProjectionImage,
+  type ProjectorInputs,
 } from './objectShadowProject.ts'
 import { translucentAtlasSide } from './objectShadowSize.ts'
 import type { ObjectShadowSettings } from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
@@ -56,12 +58,79 @@ interface ObjectShadowHold {
   epoch: number
 }
 
-/** What a view keeps of its frame from one image to the next. */
+/** A record whose fields are written in place. */
+type Written<T> = { -readonly [K in keyof T]: T[K] }
+
+/** What a view keeps of its frame from one image to the next: the frame, the suns and their entries, and what the projector is
+ *  handed (`createObjectShadowProjector`), refilled each image. */
 interface Kept {
-  frame: { -readonly [K in keyof ObjectShadowFrame]: ObjectShadowFrame[K] } | undefined
+  frame: Written<ObjectShadowFrame> | undefined
   readonly suns: Map<number, { rank: number; slot: number; direction: [number, number, number] }>
   readonly entries: { rank: number; slot: number; direction: [number, number, number] }[]
+  readonly inputs: Written<Omit<ProjectorInputs, 'image'>> & {
+    readonly image: Written<ProjectionImage>
+  }
 }
+
+/** The view's record, made at its first frame. */
+function keptOf(key: object, device: GPUDevice): Kept {
+  let keep = kept.get(key)
+  if (!keep) {
+    const suns: Kept['suns'] = new Map()
+    const image = {
+      view: [0, 0] as readonly [number, number],
+      projection: [] as ArrayLike<number>,
+      world: [] as ArrayLike<number>,
+      perspective: false,
+      near: 0,
+      far: 0,
+    }
+    const inputs = {
+      key,
+      device,
+      image,
+      depth: undefined as never,
+      array: undefined as never,
+      subjects: [],
+      slots: [],
+      suns,
+      eye: [0, 0, 0],
+      atlasSide: 0,
+    }
+    kept.set(key, (keep = { frame: undefined, suns, entries: [], inputs }))
+  }
+  return keep
+}
+
+/** The suns of `lights` by their light's id into `keep.suns`, their entries held. */
+function keepSuns(rt: WebgpuPagesRuntime, keep: Kept, lights: readonly ProjectedLight[]) {
+  const { suns, entries } = keep
+  suns.clear()
+  let sunCount = 0
+  for (let rank = 0; rank < lights.length; rank++) {
+    const { light, mapId } = lights[rank]!
+    if (light.kind !== 'directional') continue
+    const entry = (entries[sunCount] ??= { rank: 0, slot: 0, direction: [0, 0, 0] })
+    sunCount++
+    entry.rank = rank
+    entry.slot = rt.lights.store.slotOf(light.id)
+    normalizeVector3OrZero(entry.direction, light.direction ?? DOWN, Number.MIN_VALUE)
+    suns.set(mapId, entry)
+  }
+}
+
+/** The image the projection reads, written into `image`: the size drawn and the camera. */
+function keepImage(image: Kept['inputs']['image'], rt: WebgpuPagesRuntime, cam: EngineCamera) {
+  image.view = rt.gpu.targetSize
+  image.projection = cam.projection
+  image.world = cam.world
+  image.perspective = cam.perspective > 0.5
+  image.near = cam.near
+  image.far = cam.far
+}
+
+/** A sun's direction where its light names none. */
+const DOWN = [0, -1, 0] as const
 const kept = new WeakMap<object, Kept>()
 
 /** Lets go of the view's frame, atlases and projection buffers (retired: the image's commands may still name them). */
@@ -109,41 +178,18 @@ export function objectShadowFrameOf(
     releaseObjectShadowAtlases(rt.gpu)
     return undefined
   }
-  let keep = kept.get(key)
-  if (!keep) kept.set(key, (keep = { frame: undefined, suns: new Map(), entries: [] }))
-  // The suns by their light's id, their entries held.
-  const { suns, entries } = keep
-  suns.clear()
-  let sunCount = 0
-  lights.forEach(({ light, mapId }, rank) => {
-    if (light.kind !== 'directional') return
-    const d = light.direction ?? [0, -1, 0]
-    const entry = (entries[sunCount] ??= { rank: 0, slot: 0, direction: [0, 0, 0] })
-    sunCount++
-    entry.rank = rank
-    entry.slot = rt.lights.store.slotOf(light.id)
-    normalizeVector3OrZero(entry.direction, d, Number.MIN_VALUE)
-    suns.set(mapId, entry)
-  })
-  const projector = createObjectShadowProjector({
-    key,
-    device,
-    image: {
-      view: rt.gpu.targetSize,
-      projection: cam.projection,
-      world: cam.world,
-      perspective: cam.perspective > 0.5,
-      near: cam.near,
-      far: cam.far,
-    },
-    depth,
-    array: atlases.array,
-    subjects: found.subjects,
-    slots: atlases.slots,
-    suns,
-    eye: found.view.origin,
-    atlasSide,
-  })
+  const keep = keptOf(key, device)
+  keepSuns(rt, keep, lights)
+  const { inputs, suns } = keep
+  keepImage(inputs.image, rt, cam)
+  inputs.device = device
+  inputs.depth = depth
+  inputs.array = atlases.array
+  inputs.subjects = found.subjects
+  inputs.slots = atlases.slots
+  inputs.eye = found.view.origin
+  inputs.atlasSide = atlasSide
+  const projector = createObjectShadowProjector(inputs)
   const frame = (keep.frame ??= {
     projector,
     atlases,
