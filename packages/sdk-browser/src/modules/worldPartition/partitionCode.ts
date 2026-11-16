@@ -27,7 +27,7 @@ import {
   type StreamingSourceShapeValues,
   type StreamingSourceTarget,
 } from '../../../../sdk-core/src/contracts/streamingSourceOptions.ts'
-import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
+import { createListeners, type Listeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { modelPartitions, type LoadedModel } from '../../session/world/models/loadedModel.ts'
@@ -35,9 +35,11 @@ import type { WorldParts } from '../../session/world/worldParts.ts'
 import type { StreamingCellEvent } from '../../geometry/partition/cellEvents.ts'
 import type { PartitionFeed, SourceRecord } from '../../geometry/partition/sourceFeed.ts'
 import type { PartitionSource, StreamingGrid, WorldPartition } from '../../api/partitionFamily.ts'
+import { refusePartitionOff } from './world/engine.ts'
 
-/** The world a handle writes through: its feed, moved at each write, and its next frame asked. */
-type Owner = Pick<WorldParts, 'partition' | 'invalidate'>
+/** The world a handle writes through: its feed, moved at each write, and its next frame asked; its
+ *  modules, whose word a write that streams reads (`refusePartitionOff`). */
+type Owner = Pick<WorldParts, 'partition' | 'invalidate' | 'modules'>
 
 /** What the sources and grids wish moved: every partition wishes again at the next frame. */
 const moved = (owner: Owner) => {
@@ -232,20 +234,19 @@ class GridHandle implements StreamingGrid {
     const next =
       range === null ? compiled.get(this.#grid)! : resolveSetting(GRID_RULES.loadingRange, range)
     if (next === this.#grid.range) return
+    // A write that moves the range, never one of the range held: a game loop's write at every
+    // frame reads no module's word.
+    refusePartitionOff("A grid's loadingRange", this.#owner.modules)
     this.#grid.range = next
     moved(this.#owner)
   }
 }
 
-/** The world's partition over its `parts`: its sources, its grids' handles and its listeners. */
-function createPartition(parts: WorldParts): WorldPartition {
-  const { partition: feed, runtime } = parts
-  const sources: SourceHandle[] = []
-  const grids = new WeakMap<PartitionGrid, GridHandle>()
-  const heard = createListeners<[event: StreamingCellEvent<LoadedModel>]>()
-  /** The model a placement of a partition belongs to, read from the models the scene holds. */
+/** The model a placement of a partition belongs to, read from the models the scene of `runtime`
+ *  holds, kept once found. */
+function modelFinder(runtime: WorldParts['runtime']) {
   const models = new WeakMap<object, LoadedModel>()
-  const modelOf = (placement: object) => {
+  return (placement: object) => {
     let model = models.get(placement)
     if (model) return model
     for (const one of runtime.models)
@@ -253,14 +254,80 @@ function createPartition(parts: WorldParts): WorldPartition {
     if (model) models.set(placement, model)
     return model
   }
+}
+
+/** What hears a world's cells: the page's listeners (`WorldPartition.onCell`). */
+type Heard = Listeners<[event: StreamingCellEvent<LoadedModel>]>
+
+/** The grids of `model`'s partition (`WorldPartition.grids`), each one's handle made once in
+ *  `grids`, the main grids first. */
+function gridHandles(parts: WorldParts, grids: WeakMap<PartitionGrid, GridHandle>, model: LoadedModel) {
+  if (!(model as Partial<LoadedModel> | null)?.isLoadedModel)
+    refusal('grids')(`must be given a model scene.load gave, got ${String(model)}`)
+  const cells = modelPartitions(model)[0]
+  return (cells?.grids ?? []).map((grid, rank) => {
+    let handle = grids.get(grid)
+    if (!handle) grids.set(grid, (handle = new GridHandle(parts, grid, rank)))
+    return handle
+  })
+}
+
+/** Whether the session that draws streamed what `asked` wish of the page's `sources`
+ *  (`WorldPartition.isStreamingComplete`). */
+function streamingComplete(
+  { partition: feed, runtime }: WorldParts,
+  sources: readonly SourceHandle[],
+  asked: readonly PartitionSource[] | undefined,
+) {
+  // A source not added, or that streams nothing, waits for nothing, as the reference's provider
+  // that gives no source.
+  const streaming = asked?.filter(
+    (source) => source.enabled && sources.includes(source as SourceHandle),
+  )
+  if (streaming && !streaming.length) return true
+  const answer = runtime.explorer
+    ? feed.complete?.(streaming as SourceRecord[] | undefined)
+    : undefined
+  if (answer !== undefined) return answer
+  // No session draws: nothing streams, a partitioned model's cells wait for one.
+  for (const model of runtime.models) if (modelPartitions(model).length) return false
+  return true
+}
+
+/** What the page's partition let go when the world partition module stops: its sources — the
+ *  frames stream around the camera alone —, its cells' listeners and the feed's teller, and every
+ *  grid of the scene's models given back its compiled loading range; the next frame wishes again. */
+function letGo(parts: WorldParts, sources: SourceHandle[], heard: Heard) {
+  const { partition: feed, runtime } = parts
+  sources.length = 0
+  heard.clear()
+  feed.tell = undefined
+  for (const model of runtime.models)
+    for (const grid of modelPartitions(model)[0]?.grids ?? []) {
+      const range = compiled.get(grid)
+      if (range !== undefined) grid.range = range
+    }
+  moved(parts)
+}
+
+/** The world's partition over its `parts` (`handle`): its sources, its grids' handles and its
+ *  listeners, each call that streams refused while the world partition module is off
+ *  (`refusePartitionOff`); and what its module's stop lets go of (`release`, `letGo`). */
+function createPartition(parts: WorldParts): { handle: WorldPartition; release(): void } {
+  const { partition: feed, runtime, modules } = parts
+  const sources: SourceHandle[] = []
+  const grids = new WeakMap<PartitionGrid, GridHandle>()
+  const heard: Heard = createListeners<[event: StreamingCellEvent<LoadedModel>]>()
+  const modelOf = modelFinder(runtime)
   const tell: NonNullable<PartitionFeed['tell']> = (event, placement) => {
     const model = modelOf(placement)
     if (model) heard.emit({ ...event, model })
   }
   // A source reads as the record the frames read (`SourceRecord`): its members, its setters aside.
   feed.sources = sources as readonly SourceRecord[]
-  return {
+  const handle: WorldPartition = {
     addSource(options) {
+      refusePartitionOff('partition.addSource', modules)
       const source = new SourceHandle(parts, options)
       sources.push(source)
       moved(parts)
@@ -277,31 +344,15 @@ function createPartition(parts: WorldParts): WorldPartition {
       return sources
     },
     grids(model) {
-      if (!(model as Partial<LoadedModel> | null)?.isLoadedModel)
-        refusal('grids')(`must be given a model scene.load gave, got ${String(model)}`)
-      const cells = modelPartitions(model)[0]
-      return (cells?.grids ?? []).map((grid, rank) => {
-        let handle = grids.get(grid)
-        if (!handle) grids.set(grid, (handle = new GridHandle(parts, grid, rank)))
-        return handle
-      })
+      refusePartitionOff('partition.grids', modules)
+      return gridHandles(parts, grids, model)
     },
     isStreamingComplete(asked) {
-      // A source not added, or that streams nothing, waits for nothing, as the reference's provider
-      // that gives no source.
-      const streaming = asked?.filter(
-        (source) => source.enabled && sources.includes(source as SourceHandle),
-      )
-      if (streaming && !streaming.length) return true
-      const answer = runtime.explorer
-        ? feed.complete?.(streaming as SourceRecord[] | undefined)
-        : undefined
-      if (answer !== undefined) return answer
-      // No session draws: nothing streams, a partitioned model's cells wait for one.
-      for (const model of runtime.models) if (modelPartitions(model).length) return false
-      return true
+      refusePartitionOff('partition.isStreamingComplete', modules)
+      return streamingComplete(parts, sources, asked)
     },
     onCell(listener) {
+      refusePartitionOff('partition.onCell', modules)
       const remove = heard.subscribe(listener)
       feed.tell = tell
       // The cells told before it, said again to it alone: it hears them as they stand.
@@ -316,14 +367,21 @@ function createPartition(parts: WorldParts): WorldPartition {
       }
     },
   }
+  return { handle, release: () => letGo(parts, sources, heard) }
 }
 
-/** Each world's partition, made at its first ask. */
-const partitions = new WeakMap<WorldParts, WorldPartition>()
+/** Each world's partition, made at its first ask, by the world's feed (`WorldParts.partition`, one
+ *  a world): its handle and its release. */
+const partitions = new WeakMap<PartitionFeed, ReturnType<typeof createPartition>>()
 
 /** The partition of the world of `parts`, the same at every ask (`world.partition()`). */
 export const partitionOf = (parts: WorldParts) => {
-  let partition = partitions.get(parts)
-  if (!partition) partitions.set(parts, (partition = createPartition(parts)))
-  return partition
+  let partition = partitions.get(parts.partition)
+  if (!partition) partitions.set(parts.partition, (partition = createPartition(parts)))
+  return partition.handle
 }
+
+/** The world partition module's stop in the world whose feed is `feed` (`createPartitionLife`): the
+ *  page's sources, ranges and cell listeners its partition holds let go (`letGo`), the same handle
+ *  kept for the page's next asks; nothing for a world whose page never asked its partition. */
+export const releasePartition = (feed: PartitionFeed) => partitions.get(feed)?.release()

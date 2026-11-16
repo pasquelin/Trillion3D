@@ -25,7 +25,7 @@ import {
   WORLD_PHYSICS_RULES,
 } from '../../../packages/sdk-browser/src/physics/generators.ts'
 import { worldPhysicsAlone } from '../../../packages/sdk-browser/src/physics/kit.fixture.ts'
-import { partitionOf } from '../../../packages/sdk-browser/src/modules/worldPartition/partitionCode.ts'
+import { worldOf } from '../../../packages/sdk-browser/src/modules/worldPartition/kit.fixture.ts'
 import { STREAMING_SOURCE_RULES } from '../../../packages/sdk-core/src/contracts/streamingSourceOptions.ts'
 import {
   LISTENER_RULES,
@@ -258,9 +258,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
     plain: null,
     kinds: () => [],
     make: () => {
-      const runtime = { models: [], explorer: null }
-      const owner = { partition: { revision: 0 }, invalidate() {}, runtime }
-      const source = partitionOf(owner as never).addSource({ object: new Object3D() })
+      const source = worldOf().partition.addSource({ object: new Object3D() })
       return { object: source, release() {} }
     },
     ranges: [STREAMING_SOURCE_RULES],
