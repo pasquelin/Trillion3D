@@ -4,8 +4,8 @@ import {
 } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { writeDefaultEntry, writeEntry } from './entries.ts'
-import { ENTRY_STEP, tableRows } from './layout.ts'
+import { writeDefaultEntry, writeEntry } from '../../lighting/lightFunction/entries.ts'
+import { ENTRY_STEP, tableRows } from '../../lighting/lightFunction/layout.ts'
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
 
 /** The atlas's shape: slots a side, a slot's texels a side, and the texture's side. */

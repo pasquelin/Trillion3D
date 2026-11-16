@@ -7,7 +7,7 @@ import {
   updateTilesOf,
 } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { standaloneLightFunctions } from '../../lightFunction/frame.ts'
+import { standaloneLightFunctions } from '../../../modules/lightFunctions/frame.ts'
 import { CONTEXT_ARGS, CONTEXT_AT } from '../lighting/layout.ts'
 
 /**

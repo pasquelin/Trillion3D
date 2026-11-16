@@ -2,13 +2,13 @@ import {
   fullscreenDescriptor,
   preparedPipeline,
   type PreparedPipeline,
-} from '../deferred/fullscreen.ts'
+} from '../../lighting/deferred/fullscreen.ts'
 import { computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { lightFunctionRenderWgsl, type AtlasFormat } from './renderWgsl.ts'
-import { ATLAS_TEXTURE_FORMAT } from './layout.ts'
-import { mapLayoutEntries } from './maps.ts'
-import { graphSlotWgsl, usableGraphSlot } from './graphSlot.ts'
+import { lightFunctionRenderWgsl, type AtlasFormat } from '../../lighting/lightFunction/renderWgsl.ts'
+import { ATLAS_TEXTURE_FORMAT } from '../../lighting/lightFunction/layout.ts'
+import { mapLayoutEntries } from '../../lighting/lightFunction/maps.ts'
+import { graphSlotWgsl, usableGraphSlot } from '../../lighting/lightFunction/graphSlot.ts'
 import type { AtlasShape } from './plan.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { keyedValues } from '../../gpu/core/oncePerDevice.ts'
