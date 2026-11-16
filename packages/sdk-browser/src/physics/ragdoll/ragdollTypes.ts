@@ -118,6 +118,10 @@ export interface RagdollReflexes {
   windmill: number
 }
 
+/**
+ * A ragdoll's damping (`Ragdoll.damping`): the linear and angular damping of each body, and
+ * the damping of a body spinning whole.
+ */
 export interface RagdollDamping {
   /** The share of its speed each part's body loses a second. From 0 to 100. @defaultValue 0.05 */
   linear: number
@@ -425,7 +429,8 @@ export interface RagdollPartControl {
    *  From 0 to 4. @defaultValue 1 */
   strength: number
   /** How much of its simulation is drawn, from 0 (the animation alone, exactly) to 1 (its body
-   *  alone). @defaultValue 1 */
+   *  alone). In `'active'`, a part of blend 0 is moved by the animation, kinematic, and holds its
+   *  children, which alone react to a hit. @defaultValue 1 */
   blend: number
   /** Its own pose: its joint turned so much more than its animation turns it — the animation its
    *  muscles, its hold, its balance and its acts then take, every part hanging from it carried

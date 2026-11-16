@@ -1,5 +1,5 @@
 // Where a frame of the physics streams its tiles: around the view target's eyes the world's controls
-// give, else the camera.
+// give — the avatar in hand —, else the camera.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'

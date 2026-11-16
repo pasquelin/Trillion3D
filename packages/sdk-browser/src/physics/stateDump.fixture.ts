@@ -21,7 +21,8 @@ const softHeads = (words: Uint32Array) =>
   Uint32Array.from([...softBodiesIn(words)].flatMap((b) => [b.engine, b.count]))
 
 /** A step's events as a set: `motion` holds what was sent, not the order it was sent in, so it is
- *  order-independent by design. */
+ *  order-independent by design. Sorted for hashing alone — the accepted route: the event order was decided by the
+ *  module's own callback order, which no public API exposes. */
 export function sortedEvents(words: Uint32Array) {
   const rows = Array.from({ length: words.length / EVENT_WORDS }, (_, r) =>
     words.subarray(r * EVENT_WORDS, (r + 1) * EVENT_WORDS),
@@ -40,7 +41,9 @@ export function sortedEvents(words: Uint32Array) {
  * Two SHA-256 of every step's words, in order: `motion`, of its poses, its events as a set (so
  * order-independent by design) and the bodies its soft words name with their vertex counts; `full`,
  * of its poses, its events in the order the engine sent them and whole soft words.
- * Two modules that simulate the scene
+ * `motion` proves the poses, the soft words and the event set equal, not the event
+ * order: the canonical order of the records the threads merge is the accepted route, the module's
+ * own callback order being unreachable through the public API. Two modules that simulate the scene
  * alike give the same `motion`; `full` also holds the written-back vertices bit for bit, which a
  * change of their rounding alone moves.
  */
