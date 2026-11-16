@@ -1,21 +1,24 @@
 // A world whose shadows module a test turns, the lit quad's session it opens under the sun with the
-// shadows' code served behind the test's gate, and what the session holds of the shadows: read by
-// the module's stop and wake tests (`shadowsStop.test.ts`, `shadowsWake.test.ts`).
+// shadows' code served behind the test's gate, what the session holds of the shadows, and its
+// objects made to cast capsule shadows: read by the module's stop and wake tests
+// (`shadowsStop.test.ts`, `shadowsWake.test.ts`).
 import type { TestContext } from 'node:test'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import { litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { rootSource } from '../../placement/hidden.ts'
 import { createShadowsGate } from './world/engine.ts'
 
 export type Session = ReturnType<typeof litSession>
 
 /** What the shadows' code makes on a session's handle of the device, by the start of its label: the
- *  maps' pool, tables, masks, readbacks and denoise; the casters' words, changes and feed; the
- *  contact shadows' march; the capsule shadows' views, layers and factors. The stand-ins a device
- *  keeps for every session of it (`Trillion3D shadow casters no filter`, `Trillion3D shadow occlusion
- *  blank`) are the device's, no session's. */
+ *  maps' pool, tables, masks, readbacks and denoise — the denoise's also apart —; the casters' words,
+ *  changes and feed; the contact shadows' march; the capsule shadows' view and layers, and their
+ *  indirect factors. The stand-ins a device keeps for every session of it (`Trillion3D shadow
+ *  casters no filter`, `Trillion3D shadow occlusion blank`) are the device's, no session's. */
 const SHADOW_LABELS = {
   maps: ['vsm.'],
+  denoise: ['vsm.denoise'],
   casters: [
     'Trillion3D shadow cast changes',
     'Trillion3D shadow cast state',
@@ -24,7 +27,8 @@ const SHADOW_LABELS = {
     'Trillion3D shadow placement words',
   ],
   contact: ['Trillion3D contact shadow march'],
-  capsule: ['Trillion3D capsule shadows', 'Trillion3D indirect capsule shadows'],
+  capsule: ['Trillion3D capsule shadows'],
+  factors: ['Trillion3D indirect capsule shadows'],
 }
 
 /** The lit quad's session opened with `settings` under a world's gate on its shadows, its modules
@@ -65,9 +69,22 @@ export function shadowsHeld({ gpu }: Session) {
     ).length
   return {
     maps: alive(SHADOW_LABELS.maps),
+    denoise: alive(SHADOW_LABELS.denoise),
     casters: alive(SHADOW_LABELS.casters),
     contact: alive(SHADOW_LABELS.contact),
     capsule: alive(SHADOW_LABELS.capsule),
+    factors: alive(SHADOW_LABELS.factors),
+  }
+}
+
+/** Every object `session` draws made to cast an indirect capsule shadow by one sphere over it — the
+ *  nodes the capsule shadows read through the cut's roots (`capsuleObjectsOf`). */
+export function castCapsules({ rt }: Session) {
+  for (const root of rt.layout.selectionRoots) {
+    const node = rootSource(root)
+    if (!node) continue
+    node.castCapsuleIndirectShadow = true
+    node.shadowCapsules = [{ bone: 'root', kind: 'sphere', center: [0, 0, 0.5], radius: 0.4 }]
   }
 }
 
