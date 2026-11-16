@@ -8,7 +8,7 @@ are longer.
 
 | Setting | Default | Meaning |
 | - | - | - |
-| `densityVolumesPreshadingMipLevel` | `0` | level of the baked textures the march reads; levels are filtered from the first, which the reference never does |
+| `densityVolumesPreshadingMipLevel` | `0` | level of the baked textures the march reads; levels are filtered from the first |
 | `densityVolumesPreshadingPixelFormat` | `2` | `0` keeps the red channel alone, `1` to `3` the colour channels |
 | `densityVolumesPreshadingCLOD` | `1` | baked grid size: `0` the volume's, `1` over the level of detail's factor, `2` the lighting cache's |
 | `densityVolumesCLODBias` | `0` | above `0` coarser, below `0` sharper |

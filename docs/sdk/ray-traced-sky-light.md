@@ -4,7 +4,7 @@ The sky light's diffuse light can be found by rays cast from
 each pixel through the scene's triangles toward the sky, drawn by the sky's importance table, instead of
 the capture's harmonics. The sky light asks with its fields `castRayTracedShadow` (`'useProjectSetting'`,
 `'enabled'`, `'disabled'`), `samplesPerPixel` (4; never fewer than 2 rays are cast) and `transmission`
-(`false`). The view's settings, all with the reference's default:
+(`false`). The view's settings:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -39,25 +39,18 @@ hit, the hits' distance and the rays a pixel. Its reconstruction fills the full-
 the rays' grid (a ray cast from a different pixel of each cell every image, whatever the division); the
 pre-convolutions and the accumulation in time keep the history inside the neighbourhood's colours; the
 optional convolution of the history cleans it further. The sample is two textures: the mean colour (half
-floats) and the sample's weight in a whole float (the reference holds it in half floats; a weight past
-ten bits of mantissa loses nothing here).
+floats) and the sample's weight in a  whole float.
 
-The ray-traced sky light follows the reference in every step and fixes what the reference gets wrong;
-each fix is declared here:
+The ray-traced sky light:
 
-- the cell's pixel the rays are cast from each image is the frame modulo the number of the cell's pixels
-  (the reference masks the frame with the square of the division less one, which never visits some
-  pixels of a cell for a division of 3); the denoiser finds the ray nearest a pixel from that same
-  pixel, by a signed division (the reference divides an unsigned value and, for the first pixels of an
-  edge, reads the grid's far edge);
-- the sky light's harmonics are cut from the pixels only where the rays light them this image (the
-  reference cuts them wherever a ray-traced sky light is on, so the sky vanishes where its composite
-  does not run);
+- the cell's pixel the rays are cast from each image is the frame modulo the number of the cell's pixels; the denoiser finds the ray nearest a pixel from that same
+  pixel, by a signed division;
+- the sky light's harmonics are cut from the pixels only where the rays light them this image;
 - the sky light's read block holds one field more, `replaced`, which the harmonics' diffuse reads to give
   nothing while the rays supply it: every program that reads the sky light changes its text, and the
   image of a scene lit by the harmonics does not change.
 
-The light is the pixel's shading model's, as the reference's per-ray evaluation gives it:
+The light is the pixel's shading model's:
 
 - the Lambert diffuse times the cosine for the plain and the subsurface models, and the Burley diffuse
   (retro-reflection of the view and of the ray) times the cosine for a subsurface profile; both are
@@ -81,7 +74,7 @@ composite multiplies it back after the denoiser, so the denoiser filters a colou
 **The strands' voxels.** With `rayTracedSkyLightHairVoxel` on and strands in the view that are
 voxelized, a ray of a pixel that is not hair is also marched through the voxels of every group of
 strands, up to the scene's hit or ten metres: the march stops where one hair is crossed, and that
-counts as a hit at that distance (the hair count that blocks is `rayTracedSkyLightHairOcclusionThreshold`, 1 by default; at 0 the march never stops early, so the strands never block a ray, as the reference), so the strands shade the surfaces about them. The march uses the
+counts as a hit at that distance (the hair count that blocks is `rayTracedSkyLightHairOcclusionThreshold`, 1 by default; at 0 the march never stops early, so the strands never block a ray), so the strands shade the surfaces about them. The march uses the
 voxel volume's scales for the density and the step of the rays, `hairVoxelDensityScaleRaytracing` and
 `hairVoxelSteppingScaleRaytracing` (both `-1` by default: below 0 the global `hairVoxelDensityScale` and
 `hairVoxelSteppingScale` stand; the step is held to 1 to 10)

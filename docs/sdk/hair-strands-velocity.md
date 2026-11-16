@@ -4,8 +4,7 @@
 from the velocity of the strands' samples in that pixel: `'closest'` the nearest sample's,
 `'average'` their mean, `'max'` the largest. `hairVisibilityWriteVelocityCoverageThreshold` (`0`,
 0 to 1) is the share of the pixel the strands must cover to write one; at `0` every pixel with
-strands does. `hairVelocityThreshold` (`1`, 0 to 512) is the velocity, in the reference's pixel unit
-(the screen's -1 to 1 span over twice the image's larger side), above which any sample of a pixel
+strands does. `hairVelocityThreshold` (`1`, 0 to 512) is the velocity, in pixel units (the screen's -1 to 1 span over twice the image's larger side), above which any sample of a pixel
 marks it to be resolved at once by the temporal pass: its history restarts, the pixel is sharper
 and noisier and does not smear.
 

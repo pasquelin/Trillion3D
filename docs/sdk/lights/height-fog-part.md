@@ -180,7 +180,7 @@ session.fogSpheres() // detached copies, in the order they were added
 session.removeFogSphere('valley')
 ```
 
-A page places one in its scene as a node, as Unreal places a Fog Sphere actor:
+A page places one in its scene as a node:
 `object.fogSphere(settings)` takes the fields below but `id` and `matrix`, its node giving its
 place (five metres times its largest scale in radius, its up the node's). Shown, it is the session's
 volume; moved, or its `settings` written, it is written again from the next image; hidden or removed,

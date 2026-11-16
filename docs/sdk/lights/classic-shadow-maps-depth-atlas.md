@@ -1,6 +1,6 @@
 # Classic shadow maps' depth atlas
 
-With `shadowVirtualEnable: false` the lights' classic shadow maps are drawn into a depth atlas (a tile a map, a layer for the movable casters and one for the static casters) and joined to the page pool the readers sample. Eight options, with the reference defaults:
+With `shadowVirtualEnable: false` the lights' classic shadow maps are drawn into a depth atlas (a tile a map, a layer for the movable casters and one for the static casters) and joined to the page pool the readers sample. Eight options:
 
 - `shadowCsmCaching` (`false`): a still sun's cascades are kept as drawn, and drawn again whole on an image that moves what they show: the view, its size or its target, the sun's light, a light added or removed, a shadow setting, a caster, the texels a caster's cutout reads (a texture tile landed, a picture copied in: a model's image, a page's canvas or video), the casters' level of detail (`pixelError` among it). Another light's change keeps them. `true` keeps the pages a sliding cascade still covers, until it has slid so far that less than `shadowCsmScrollingOverlapAreaThrottle` of its cached area is covered (`0.75`), or the last slide had to draw more than `shadowMaxCsmScrollingStaticSubjects` static casters again (`5`); it then draws its cache again whole. While cascades are cached their casters take no slope bias.
 - `shadowCacheWholeScene` (`true`): the static depths are kept from one image to the next.
@@ -13,7 +13,7 @@ The atlas is drawn into only while the maps are classic.
 Each light filters its classic shadow with three numbers of its own, saved with the world, refused out
 of range — on a light with the `TypeError` of `Fields.set` (`light.shadowBias: ...`), written or
 given to its maker; declared with `INVALID_SCENE_LIGHT` — and read by no paged shadow map, which
-places its own bias (as in the reference):
+places its own bias:
 
 - `shadowBias` (`0.5`, 0 to 4): factor on the constant depth bias; more pushes the shadow off its
   casters, against a surface shadowing itself.

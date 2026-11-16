@@ -10,11 +10,9 @@ An object asks with three properties, each saved with the world when not at its 
 - **`markedDepthStencilWriteMask`** (`'default'`): how it writes it. `'default'` writes the whole
   value; `255`, or one bit (`1`, `2`, `4`, `8`, `16`, `32`, `64`, `128`), writes the value under
   that mask. In both the pixel holds the stencil of the surface in front there among the objects
-  that ask: bits are not merged over a surface behind, and the mask does not ignore the depth (the
-  reference's non-Nanite path does; its Nanite emission has the
-  same limit as ours).
+  that ask: bits are not merged over a surface behind, and the mask does not ignore the depth.
 
-The view's settings (`world.markedDepth`, `world.setMarkedDepth(field, value)`) are the reference's:
+The view's settings (`world.markedDepth`, `world.setMarkedDepth(field, value)`) are:
 
 | Setting | Default | Meaning |
 | - | - | - |

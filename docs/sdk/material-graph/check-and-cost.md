@@ -39,8 +39,7 @@ await material.cost(ok)
   it is added (the rank it would have taken), a saved graph's node out of order, the validation's
   refusals and the compile's — a type error names the node whose operation fails, a cast to an
   output's type the node wired to it.
-- **`material.cost(graph, { blend, lit })`** resolves to the cost of the program it compiles to, as
-  the reference's material stats show it: for the stage that places the vertices (the world position
+- **`material.cost(graph, { blend, lit })`** resolves to the cost of the program it compiles to: for the stage that places the vertices (the world position
   offset, the displacement) and the stage that shades the pixels (every other output read),
   `instructions` — the operations the compiled functions are written with, every branch counted,
   each operator, conversion and call one (a texture read, a noise each one call) —, `textureReads`

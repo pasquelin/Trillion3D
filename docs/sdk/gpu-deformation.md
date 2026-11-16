@@ -45,8 +45,7 @@ ragdoll its compile fitted to its skin ([Ragdoll](../compiler/ragdoll.md#ragdoll
 `model.bone(rank)` or `model.bone(name)` (the first of that name by rank) is the bone as this
 placement poses it — each placement its own pose, joint matrices and morph weights, so two
 placements of one manifest play two clips or two ragdolls —, `null` for one the skeleton lacks:
-the socket, as Unreal attaches to a bone by
-name. The same object at every call, `getObjectByName`'s for a name the file gives once, it carries
+the socket. The same object at every call, `getObjectByName`'s for a name the file gives once, it carries
 what a page adds under it with the animation (`model.bone('hand').add(sword)`); a pose is reset by
 writing the rest into it. `helper.skeleton(model, color?)` draws a line from each node to its
 parent, posed again at each `update()`.

@@ -2,7 +2,7 @@
 
 ```js
 const brick = material.meshStandard({ graph: g }) // g names 'tint' and 'wear'
-const red = material.instance(brick, { tint: [0.6, 0.1, 0.1, 1] }) // Unreal's Material Instance
+const red = material.instance(brick, { tint: [0.6, 0.1, 0.1, 1] }) 
 red.graph.set('wear', 0.8) // its own value; any other is brick's
 red.graph.unset('wear') // brick's again
 
@@ -22,8 +22,7 @@ refused (`INVALID_MATERIAL`) — the parent's to change, or a `clone()`, a mater
 instance of an instance reads both. `instance.parent` is the parent; nothing of the parent holds an
 instance no mesh of a world wears. A saved world stores an instance as a material of its own.
 
-**A parameter collection** (`material.parameterCollection(name, values)`, Unreal's Material
-Parameter Collection) holds numbers and vectors of two to four numbers, by name. A graph reads one
+**A parameter collection** (`material.parameterCollection(name, values)`) holds numbers and vectors of two to four numbers, by name. A graph reads one
 with `g.collectionParameter(collection, name)` — a scalar or a vector as the collection holds it —
 and takes each write (`collection.set`) at the next image, as a parameter value: nothing compiles. A
 graph reads a collection by its name, one made after the graph included; one collection a name at

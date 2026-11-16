@@ -193,7 +193,7 @@ settings:
   `multiScatterHighQuality` (8 directions); `skyTablesFullPrecision` (haze volume in 32-bit floats);
   `atmosphereSampleLightShadowMap`.
 
-Defaults are the reference's fourth level (`max`); presets `smooth`, `balanced`, `fine` set its lower
+Defaults are those of the fourth level (`max`); presets `smooth`, `balanced`, `fine` set its lower
 three, `cinematic` its fifth:
 
 ```js

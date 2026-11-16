@@ -268,9 +268,8 @@ scene.add(hold)
 const only = object.waterExclusion('onlyListed', [lakeMesh]) // excludes the lake alone
 ```
 
-Water writes velocity as the reference: covered texels get camera motion at water depth and their
-visibility identifiers are cleared. Not ported: `ForceVelocity`, `MobileFallback`,
-. `screenSpace` = screen march alone (full resolution, no scene ray,
+Water writes velocity: covered texels get camera motion at water depth and their
+visibility identifiers are cleared.  `screenSpace` = screen march alone (full resolution, no scene ray,
 no far screen trace, no reconstruction or spatial filter), `captures` = captures + sky, `disabled` =
 no reflection.
 

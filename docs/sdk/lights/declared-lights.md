@@ -119,10 +119,10 @@ A `light.point` or `light.spot` node carries the same: `lamp.iesProfile` (`null`
 none: the light keeps its `intensity`); its profile is read toward its `target`, round its node's own
 up. `lamp.iesProfile` takes the id of a profile the compiler wrote (an imported light's is the profile
 file its cache holds) or a profile a page read from an IES file, `await loader.lightProfile(url or
-bytes)`, as an Unreal light takes an IES Texture: read by the compiler's own rules in a family fetched
+bytes)`: read by the compiler's own rules in a family fetched
 by the first file (no parser in the engine's core), it carries its own brightness. Read, `iesProfile`
 is the id of the profile worn; a read profile's id written to any lamp makes that lamp wear the profile
-itself, which it then holds, as Unreal's light holds its texture. An id of no character (`''`), or
+itself, which it then holds. An id of no character (`''`), or
 anything but an id or a profile read, is refused with the `TypeError` of `Fields.set`
 (`light.iesProfile: must be ...`), whether written, written by name or given to the maker. The atlas
 holds a profile while a shown lamp wears it.
@@ -135,8 +135,7 @@ lamp.iesProfile = 'downlight.ies' // a profile the compiler wrote
 lamp.useIesBrightness = true // the profile's brightness, times iesBrightnessScale, in place of intensity
 ```
 
-`world.lightProfile` holds the atlas settings, each also a `createWorld` option, with the
-reference's default: `lightProfileAtlasResolution` (`256`, 16 to 4096: texels a side of a slice; other
+`world.lightProfile` holds the atlas settings, each also a `createWorld` option: `lightProfileAtlasResolution` (`256`, 16 to 4096: texels a side of a slice; other
 profile sides are bilinearly resampled) and `lightProfileAtlasMaxProfiles` (`32`, 1 to 32). The
 atlas has one slice per distinct profile up to that most; it is remade, every profile rewritten, when
 more are asked or a setting moves, and released when no light names a profile. An agent sets them

@@ -38,7 +38,7 @@ scene.add(tree)
 
 ## Object settings
 
-Node properties, saved with the world; defaults are the reference's.
+Node properties, saved with the world.
 
 - **`evaluateWorldPositionOffset`** (boolean, `true`): `false` leaves vertices at the geometry.
 - **`worldPositionOffsetDisableDistance`** (metres, `0`): past this distance from the camera to the
@@ -110,7 +110,7 @@ minimap.owner = null // a camera that names no owner sees the body, not the hand
 
 ## Reflections, rays, indirect light and draw distance
 
-Switches of every object, saved with the world, the reference's primitive flags. Each costs nothing
+Switches of every object, saved with the world. Each costs nothing
 while it holds its default: a bit of a record the pass reads already, never a per-pixel test.
 
 - **`visibleInReflections`** (boolean, `true`): `false` leaves the object out of the captures of the
@@ -123,8 +123,7 @@ while it holds its default: a bit of a record the pass reads already, never a pe
 - **`affectIndirectLighting`** (boolean, `true`): `false` gives it no imprint in the surface atlas
 : it bounces no light and gives none, and a ray that meets it
   in the distance fields reads it dark. It still stops the rays while it is in the fields.
-- **`editorHelper`** (boolean, `false`): an editor's mark — a lamp's or camera's body —, as Unreal's
-  visualization components: `true` writes `castShadow`, `affectIndirectLighting`,
+- **`editorHelper`** (boolean, `false`): an editor's mark — a lamp's or camera's body —: `true` writes `castShadow`, `affectIndirectLighting`,
   `visibleInReflections`, `visibleInRayTracing` and `affectDistanceFieldLighting` `false` on the
   node and its subtree, `false` writes them back to their defaults — a light among them keeps its
   own `castShadow`, the light's shadows and not a body's —; read, whether the node holds them all

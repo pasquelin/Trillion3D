@@ -4,7 +4,7 @@
 too. `visualizeLightShape` (`false`) draws every point, spot and rectangle light the view draws as a
 wireframe of its reach over the lit image once the scene is on it: the sphere of its range for a
 point light, the cone of a spot light up to its range, the box of a rectangle light between its barn
-doors and the sphere of its range (doors that shade nothing are drawn at the reference's 88 degrees
+doors and the sphere of its range (doors that shade nothing are drawn at 88 degrees
 and 20 centimetres). Each light is drawn in a hue of its own, from the
 farthest light to the nearest, with an opacity of `visualizeLightShapeMaxOpacity` (`0.1`, `0` to
 `1`) that falls to nothing where the surface behind the shape comes within a metre of it. Switching

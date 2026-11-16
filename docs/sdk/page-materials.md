@@ -66,8 +66,7 @@ reused.
 
 ## One placement's materials
 
-Each placement of a compiled model dresses its own slots, as an Unreal component overrides its
-mesh's materials. `model.materials` lists the slots — `index` (the rank `world.materials()` uses),
+Each placement of a compiled model dresses its own slots. `model.materials` lists the slots — `index` (the rank `world.materials()` uses),
 `name`, and `material`, what this placement wears there, `null` for the file's.
 `model.setMaterial(slot, material)` takes a rank or a name and any page `Material`, maps included
 as on a mesh; `null` gives the file's back; an unknown slot raises `UNKNOWN_MATERIAL`. Other
@@ -92,9 +91,7 @@ other.materials // [{ index: 0, name: 'Paint', material: null }, …]: still the
 
 `model.setImage(index, image)` shows `image` in place of the model's image `index` — the `image`
 of an entry of `model.metadata.texturePreviews` — in every copy of the model in its world, from the
-next frame: every placement, its instances, the meshes its cells place, and a placement loaded
-later, as an Unreal texture asset updated in place reaches every material that samples it. The
-image is an `ImageBitmap`, `ImageData`, canvas, `OffscreenCanvas`, decoded `HTMLImageElement` or
+next frame: every placement, its instances, the meshes its cells place, and a placement loaded later. The image is an `ImageBitmap`, `ImageData`, canvas, `OffscreenCanvas`, decoded `HTMLImageElement` or
 `VideoFrame` (`ModelImage`); a page texture is given by its picture (`tex.image`). It is read as
 it is, its first row the top, neither turned nor premultiplied: decode it with
 `premultiplyAlpha: 'none'` and `colorSpaceConversion: 'none'`, and keep it until `resetImage`.

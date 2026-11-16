@@ -40,10 +40,8 @@ pixels' first row at v = 0.
 
 `texture.data(pixels, width, height, format)` takes bytes (`'r'`, `'rgb'`, `'rgba'`, a
 `Uint8Array`), half floats (`'rgb16f'`, `'rgba16f'`, their bits in a `Uint16Array`) or floats
-(`'rgb32f'`, `'rgba32f'`, a `Float32Array`): an HDR picture whose light passes white, as Unreal holds a
-`PF_FloatRGBA` texture. A colour map (`map`, `emissiveMap`, a sky material's) samples it filtered, as
-it is, from the colour atlas's half-float pool (16 bits a channel, floats held as half floats as
-Unreal holds an HDR texture); a colour is read opaque. `needsUpdate` and `writeRows` send it again in
+(`'rgb32f'`, `'rgba32f'`, a `Float32Array`): an HDR picture whose light passes white. A colour map (`map`, `emissiveMap`, a sky material's) samples it filtered, as
+it is, from the colour atlas's half-float pool (16 bits a channel, floats held as half floats); a colour is read opaque. `needsUpdate` and `writeRows` send it again in
 place, the rows written alone. Prefer `'rgba16f'`: half floats all finite go up as given, in one write;
 floats bound for half floats are converted on the CPU as they go up, a band of rows at a time (by the
 engine's `Float16Array` where it has one: nearest, a NaN zero, past the largest half that half), and
@@ -52,15 +50,14 @@ picture is kept. A storage that is not the
 format's, and floats given to a data map (normal, roughness, …), are refused by name where the
 texture is filled. A session whose half-float pool holds BC6H blocks (cooked half-float chains, on a
 device of BC formats) keeps them, and encodes the floats a colour map is given into BC6H blocks on the
-GPU as they go up (mode 11, as Unreal adapts a texture into such a pool) — no chain taken to texels,
+GPU as they go up (mode 11) — no chain taken to texels,
 eight times their bytes, nothing refused; the sky module's backdrop (`scene.sky = { backdrop: { map }
 }`) holds its picture apart and takes them as they are in any session.
 
 One rule reads a texture's values wherever it is a colour — a material's colour map, a sky
 material's, the sky module's backdrop —: bytes are a picture's colours, decoded from sRGB, whatever
 the texture's `colorSpace`; half floats and floats are linear light. A data map reads bytes as plain
-numbers. A byte of 128 is 0.22 of light on a dome and behind the surfaces alike, as Unreal's sRGB
-flag, on for a colour texture, decodes it.
+numbers. A byte of 128 is 0.22 of light on a dome and behind the surfaces alike.
 
 `metric.frame(world)` is never `null`: before the first frame it holds every metric key, totals
 (`cpuFrameMs`, `pageLoads`, `pageBytesRead`) at zero and every measure `null`.
@@ -68,8 +65,7 @@ flag, on for a colour texture, decodes it.
 The world is not a family: it carries `scene`, `camera`, `budget`, `diagnostic`, `controls`,
 `listener` (its ears: [Sound](sound.md)), `onFrame`, `render`, `invalidate` and `dispose`. The
 `object` family also places sounds and rooms of sound: `object.sound(await loader.sound(url))`,
-`object.audioVolume(reverb, zone)`; and the objects a session draws of its own, placed as nodes where
-Unreal places their actors: `object.planarReflection(settings)`, `object.cubeCapture(settings)`
+`object.audioVolume(reverb, zone)`; and the objects a session draws of its own, placed as nodes: `object.planarReflection(settings)`, `object.cubeCapture(settings)`
 and `object.fogSphere(settings)` ([reflections](canvas-camera-and-teardown/ambient-cubemap-and-cube-captures.md),
 [fog spheres](lights/height-fog-part.md#fog-spheres)). There is no level-of-detail object and no batched
 mesh type: DAG cut, instancing and draw grouping are native — meshes of one shape and material are

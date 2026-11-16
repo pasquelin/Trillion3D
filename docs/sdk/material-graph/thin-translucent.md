@@ -1,7 +1,7 @@
 # Thin translucent
 
 A lit translucent surface whose graph wires `transmittanceColor` or `surfaceCoverage` is a thin
-translucent surface, the reference's thin translucent shading model (number 11 of
+translucent surface, a shading model (number 11 of
 `GRAPH_SHADING_MODELS`): an infinitely thin sheet that absorbs the background behind it, under a lit
 layer. The `opacity` output is the coverage of the lit layer (base colour and emission) over the
 sheet, `surfaceCoverage` the coverage of the whole, and `transmittanceColor` the colour the
@@ -14,11 +14,11 @@ added over it. Both outputs are read in [0, 1].
 Where the device is granted `dual-source-blending` the layer adds its light and multiplies the
 background by its transmittance in one pass; without it, the layer is blended by the grey coverage
 of that multiplier (its premultiplied colour, one minus the average of the multiplier as alpha).
-Like the reference's, the surface is lit per pixel, has the physical lighting only (a pixel naming
+The surface is lit per pixel, has the physical lighting only (a pixel naming
 model 11 in an opaque surface is lit as `defaultLit`), and marks the temporal pass's responsiveness
 as if its opacity were one.
 
-A glTF material with `KHR_materials_transmission` is such a surface, as the reference imports it:
+A glTF material with `KHR_materials_transmission` is such a surface:
 the transmittance colour is the base colour, the lit layer covers by the largest of one minus the
 transmission, the metalness and the roughness, and the coverage is one. A
 material whose alpha mode is `mask` is clear (covers nothing, transmits all, has no specular) where
