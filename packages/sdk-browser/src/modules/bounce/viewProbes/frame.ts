@@ -14,7 +14,7 @@ import type { ReflectionSettings } from '../../../../../sdk-core/src/contracts/r
 import type { ViewProbeFrameMetrics } from '../../../../../sdk-core/src/contracts/shadowMetrics.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { readHizSetting } from '../../../../../sdk-core/src/contracts/hizOptions.ts'
-import { screenRelativeThickness } from '../../../visibility/hiz/gpu/screenSlab.ts'
+import { screenDepthDigits } from '../../../visibility/hiz/gpu/screenSlab.ts'
 import { blueNoiseNow, blueNoiseRefused } from '../../../gpu/noise/blueNoiseTextures.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { lightAtlasFormat, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
@@ -329,15 +329,11 @@ function writeImageParameters(
   image.cache = !!cacheViews && settings.probeCache
   image.velocity = velocity
   image.previousInverse = state.previousInverse
-  image.relativeThickness = screenRelativeThickness(
-    viewProjection,
-    settings.values.viewProbeRelativeDepthThickness,
-  )
-  image.depthThicknessScale = screenRelativeThickness(viewProjection, 1)
-  image.historyThickness = screenRelativeThickness(
-    viewProjection,
-    settings.values.viewProbeHistoryDepthTestThickness,
-  )
+  // The thicknesses scaled where they are stored (`screenRelativeThickness`): the depth scale's digits are a whole number.
+  const digits = screenDepthDigits(viewProjection)
+  image.relativeThickness = settings.values.viewProbeRelativeDepthThickness * 10 ** -digits
+  image.depthThicknessScale = 10 ** -digits
+  image.historyThickness = settings.values.viewProbeHistoryDepthTestThickness * 10 ** -digits
   image.fullResDepth = readHizSetting(rt, 'hizFullResDepth')
   image.skylightLeak = lobes.skylightLeakColor
   image.roughSpecularFoliage = lobes.maxRoughnessEvaluateFoliage
