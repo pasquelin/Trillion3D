@@ -37,14 +37,18 @@ const reach = (options: {
   const rt = {
     context: { ...fields, ...(traced ? { rayTracingFile: {} } : {}) },
     layout: { selectionRoots: [] },
-    distanceFields: {
-      settings: sized(fields),
-      reflections: () => ({
-        marchesField: marches,
-        traceDistance: rayMetres,
-        hardwareTraces: mirrors,
-      }),
+    distanceFields: { settings: sized(fields) },
+    // The view's reflection's one reader of its settings, which the reach reads.
+    gpu: {
+      reflection: {
+        settings: () => ({
+          marchesField: marches,
+          traceDistance: rayMetres,
+          hardwareTraces: mirrors,
+        }),
+      },
     },
+    blendState: { waterItems: [] },
   } as unknown as WebgpuPagesRuntime
   const state = {
     settings: resolveSettings(SURFACE_CACHE_RULES, {
