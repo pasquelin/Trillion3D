@@ -170,16 +170,12 @@ fn spCacheShare(i:u32)->f32{
  return share.x*share.y*share.z;
 }
 /** What the probe at corner \`i\`, one that holds a map, gives along the ray \`d\` from \`P\`, of a cone \`size\` texels of its grid a side: the radiance its map holds toward the
- *  point where the ray leaves the sphere round it, as it is — a radiance is the same all along a ray, so one ray's read takes no factor of solid angle. */
+ *  point where the ray leaves the sphere round it (\`cacheProbeWay\`), as it is — a radiance is the same all along a ray, so one ray's read takes no factor of solid angle. */
 fn spCacheProbe(i:u32,P:vec3f,d:vec3f,res:u32,size:f32)->CacheSample{
  // The table names a probe by its slot plus one, zero for none (\`traced\`): its maps lie at the slot itself.
  let slot=cacheNow.corner[i]-1u;
  let radius=sp.cache.x*cacheMinTrace(cacheNow.levelHeld-1u);
- let local=P-cacheNow.place[i];
- let b=dot(d,local);
- let reach=b*b-(dot(local,local)-radius*radius);
- let t=select(-1.0,sqrt(max(reach,0.0))-b,reach>=0.0);
- let uv=equalAreaEncode(local+d*t);
+ let uv=equalAreaEncode(cacheProbeWay(P,cacheNow.place[i],d,radius));
  let mip=clamp(log2(f32(res)/size),0.0,sp.cache.z-1.0);
  let word=textureLoad(cacheRaw,vec2i(cacheTileOf(slot,res)+min(vec2u(uv*f32(res)),vec2u(res-1u))),0).${rawWordChannel(light, 'rg')};
  let apart=spFlag(SP_FLAG_CACHE_SKY);
