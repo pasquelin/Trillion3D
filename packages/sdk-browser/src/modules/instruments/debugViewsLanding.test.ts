@@ -1,10 +1,14 @@
-// A debug view whose program lands after the view came to rest is drawn again once, with it, and
-// no more (`screenPassReady`, `followLanding`): the view's screen pass is swapped in, no frame held
-// for it, and its landing tells the frame gate, as every program swapped in does. Over the lit quad
-// under the sun, the shadow casters view shown (`paged-shadow-map-shadow-casters`): its text is
-// drawn, its false colour's program held apart while the view comes to rest, then let land.
-// Mutant: `screenPassReady` a pure read, which tells no gate — the view at rest keeps the image
-// drawn without its false colour.
+// A debug view whose program lands after the view came to rest is drawn again with it, as any
+// change at rest is, and no more (`screenPassReady`, `followLanding`): the view's screen pass is
+// swapped in, no frame held for it, and its landing tells the frame gate once, as every program
+// swapped in does. A change at rest costs the images the hold draws for it — the changed image, the
+// one that confirms it (`confirming`, `frame/revisions.ts`) and the noise's final image
+// (`beginNoiseImage`) —: the landing costs exactly those, measured on the same view at rest by a
+// change of its resources, each drawn with the false colour. Over the lit quad under the sun, the
+// shadow casters view shown (`paged-shadow-map-shadow-casters`): its text is drawn, its false
+// colour's program held apart while the view comes to rest, then let land. Mutant:
+// `screenPassReady` a pure read, which tells no gate — the view at rest keeps the image drawn
+// without its false colour.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
@@ -62,7 +66,16 @@ async function atRest(session: ReturnType<typeof litSession>) {
   return quiet === 3
 }
 
-test('a debug view whose program lands at rest is drawn again once, with it, and no more', async () => {
+/** The images `session`'s view at rest draws for a change of its resources until it rests again:
+ *  what any change at rest costs, a landing's among them. */
+async function changeAtRest(session: ReturnType<typeof litSession>) {
+  const drawn = session.drawnImages()
+  session.rt.run.gate.resourcesChanged(CAUSE.programLanded)
+  assert.ok(await atRest(session), 'at rest again after the change')
+  return session.drawnImages() - drawn
+}
+
+test('a debug view whose program lands at rest is drawn again with it as any change at rest is, and no more', async () => {
   const served = servedFamily('debugViews', loadCode)
   served.open()
   // No temporal pass: a still image adds to no convergence that would draw on after it.
@@ -81,18 +94,17 @@ test('a debug view whose program lands at rest is drawn again once, with it, and
     assert.ok(session.passes(LINES) > 0, "the view's text drawn")
     assert.equal(colours(), 0, 'its false colour compiling: drawn without it, no frame held')
     assert.ok(await atRest(session), 'the view at rest is held')
+    const cost = await changeAtRest(session)
+    assert.ok(cost > 0, 'a change at rest draws the view again')
     assert.equal(colours(), 0, 'held without it')
     const causes = heard(session)
     const drawn = session.drawnImages()
     release()
     for (let waited = 0; waited < 20; waited++) await turn()
     assert.deepEqual(causes, [CAUSE.programLanded], 'its landing told once')
-    for (let image = 0; image < 4; image++) {
-      session.backend.render(STILL)
-      await turn()
-    }
-    assert.equal(session.drawnImages(), drawn + 1, 'the view at rest drawn again once, no more')
-    assert.equal(colours(), 1, 'that image drawn with its false colour')
+    assert.ok(await atRest(session), 'at rest again after the landing')
+    assert.equal(session.drawnImages(), drawn + cost, 'drawn again as any change at rest, no more')
+    assert.equal(colours(), cost, 'each of those images drawn with its false colour')
   } finally {
     release()
     session.close()
