@@ -18,11 +18,11 @@ import { wantsSubsurface } from '../../materials/surface/subsurface.ts'
 export const subsurfaceRuns = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   rt.context.subsurfaceGate?.drawn !== false
 
-/** A runtime's reading of the settings' switch and scale: resolved again only when one moved, so a
- *  frame that reads them allocates nothing. */
+/** A runtime's reading of the settings' switch and scale: resolved again only when one moved — the
+ *  watch's first reading always does —, so a frame that reads them allocates nothing. */
 interface Reading {
   readonly watch: SettingsWatch<typeof SUBSURFACE_SCATTERING_RULES>
-  enabled: boolean | undefined
+  enabled: boolean
 }
 const readings = new WeakMap<WebgpuPagesRuntime, Reading>()
 
@@ -31,12 +31,11 @@ const readings = new WeakMap<WebgpuPagesRuntime, Reading>()
 function enabledNow(rt: WebgpuPagesRuntime) {
   let reading = readings.get(rt)
   if (!reading) {
-    reading = { watch: settingsWatch(SUBSURFACE_SCATTERING_RULES), enabled: undefined }
+    reading = { watch: settingsWatch(SUBSURFACE_SCATTERING_RULES), enabled: false }
     readings.set(rt, reading)
   }
   const values = reading.watch.read(rt.context)
-  if (reading.watch.moved || reading.enabled === undefined)
-    reading.enabled = resolveSubsurfaceScattering(values).enabled
+  if (reading.watch.moved) reading.enabled = resolveSubsurfaceScattering(values).enabled
   return reading.enabled
 }
 
