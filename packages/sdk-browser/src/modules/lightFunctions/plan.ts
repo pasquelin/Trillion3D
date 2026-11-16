@@ -70,10 +70,8 @@ function wearers(
   const found: Wearer[] = []
   for (const wearing of lightsWearing(store, materialOf)) {
     let far = 0
-    if (wearing.light.position) {
-      const [x, y, z] = wearing.light.position
-      far = (x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2
-    }
+    const at = wearing.light.position
+    if (at) far = (at[0] - eye[0]) ** 2 + (at[1] - eye[1]) ** 2 + (at[2] - eye[2]) ** 2
     found.push({ ...wearing, far })
   }
   return found
@@ -101,8 +99,7 @@ export function planLightFunctions(
   const entriesAllowed =
     maxLights < 0 ? LIGHT_FUNCTION_ENTRIES : Math.min(maxLights, LIGHT_FUNCTION_ENTRIES)
   const limited =
-    found.length + 1 > entriesAllowed ||
-    new Set(found.map((w) => w.material)).size > shape.edge * shape.edge
+    found.length + 1 > entriesAllowed || distinctMaterials(found) > shape.edge * shape.edge
   if (limited) found.sort((a, b) => a.far - b.far)
   const slots: AtlasSlot[] = []
   const slotOf = new Map<Material, AtlasSlot>()
@@ -134,14 +131,24 @@ export function planLightFunctions(
   const rows = tableRows(alignUp(entries, ENTRY_STEP), shape.side)
   const table = new Float32Array(rows * shape.side * 4)
   writeDefaultEntry(table, shape.slot, shape.side, fogLocals)
-  granted.forEach(({ wearer, slot }, at) => {
+  const place = { x: 0, y: 0, slot: shape.slot, side: shape.side }
+  for (let at = 0; at < granted.length; at++) {
+    const { wearer, slot } = granted[at]!
     entryOf[wearer.slot] = at + 1
-    writeEntry(table, at + 1, wearer.light, {
-      x: slot.x,
-      y: slot.y,
-      slot: shape.slot,
-      side: shape.side,
-    })
-  })
+    place.x = slot.x
+    place.y = slot.y
+    writeEntry(table, at + 1, wearer.light, place)
+  }
   return { slots, entryOf, table, rows, skipped }
+}
+
+/** The materials a plan counts apart, emptied after each count: no material is held past it. */
+const counted = new Set<Material>()
+
+/** How many materials `found` wear between them. */
+function distinctMaterials(found: readonly Wearer[]) {
+  for (let at = 0; at < found.length; at++) counted.add(found[at]!.material)
+  const distinct = counted.size
+  counted.clear()
+  return distinct
 }
