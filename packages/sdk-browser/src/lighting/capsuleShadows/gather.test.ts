@@ -20,7 +20,7 @@ test('a body with no skeleton is carried by the object’s matrix alone', () => 
     world: world(10),
     direct: true,
     indirect: false,
-    minVisibility: 0.1,
+    minVisibilityHalf: 0,
   }
   const count = writeObjectShapes(out, [rigid, { ...rigid, bodies: [] }], [0, 0, 0], ranges)
   assert.equal(count, 1)
@@ -42,7 +42,7 @@ test('a body on a bone follows the bone from its bind pose', () => {
   const out = new Float32Array(CAPSULE_SHAPE_FLOATS)
   writeObjectShapes(
     out,
-    [{ bodies, skeleton, world: world(0), direct: true, indirect: false, minVisibility: 0.1 }],
+    [{ bodies, skeleton, world: world(0), direct: true, indirect: false, minVisibilityHalf: 0 }],
     [0, 0, 0],
     [],
   )
@@ -62,7 +62,7 @@ test('the shapes stop where the room ends', () => {
           world: world(0),
           direct: true,
           indirect: true,
-          minVisibility: 0.1,
+          minVisibilityHalf: 0,
         },
       ],
       [0, 0, 0],
