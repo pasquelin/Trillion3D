@@ -19,7 +19,7 @@ import {
   type MeterRun,
 } from './meterRun.ts'
 import { EXPOSURE_BYTES, GREY_AT, METER_LABEL, SCALES_AT, SHOWN_AT } from './meterLayout.ts'
-import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
+import { commitOnSubmit, retire } from '../../gpu/core/frameRetire.ts'
 
 /** How near, in stops, the exposure is to what the image asks for to be called settled: far under
  *  what an 8-bit display tells apart (a stop is a doubling, a byte step at mid grey a thirtieth
@@ -123,8 +123,8 @@ type MeterCopies = ReturnType<typeof meterCopies>
  * (`exposureMeasureOf`), none while the code is absent: made with the meter where the view's
  * exposure is measured (`measuring`), else by the first image that measures (`now`), what the
  * meter remembers of the images it saw (`run`) and what the readback said (`read`) handed to it;
- * given back at the module's stop (`release`, retired with the image that may still name it:
- * whether it held one) or with the view (`dispose`). A held exposure needs none.
+ * given back, retired with the image that may still name it, at the module's stop or with the view
+ * (`release`: whether it held one). A held exposure needs none.
  */
 function heldMeasure(
   device: GPUDevice,
@@ -140,13 +140,9 @@ function heldMeasure(
     submitted: () => measured?.submitted(),
     release() {
       const held = !!measured
-      measured?.giveBack(false)
+      measured?.giveBack()
       measured = undefined
       return held
-    },
-    dispose() {
-      measured?.giveBack(true)
-      measured = undefined
     },
   }
 }
@@ -210,7 +206,7 @@ function createMeterUpdate(
       measure.now()?.logLuma(encoder, quarter, size),
     releaseMeasure: measure.release,
     submitted: measure.submitted,
-    dispose: measure.dispose,
+    dispose: measure.release,
   }
 }
 
@@ -288,9 +284,11 @@ export function createExposureMeter(device: GPUDevice, measuring: boolean) {
     releaseMeasure: update.releaseMeasure,
     /** After the image's submit: its copy maps. */
     submitted: update.submitted,
+    /** The view let go: its measure and its exposure buffer, each retired with the image that may
+     *  still name it. */
     dispose() {
       update.dispose()
-      exposure.destroy()
+      retire(device, exposure)
     },
   })
 }
