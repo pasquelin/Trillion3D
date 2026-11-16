@@ -58,6 +58,23 @@ export function runScope(history: object, last: object, word = 0, bias = 0) {
 /** A hit that stands still: known, no shift, nothing of it moving by itself. */
 const STILL = { known: true, shift: [0, 0, 0], moves: false }
 
+/** The hit's stand-ins of a run (`temporalPixelOf`'s `scope`, after `runScope`): whether a history texel reflected a mover read in its
+ *  sixth word (`runScope`'s order), the ray's hit 20 m on, its motion `motion` (still where unsaid), and the box the history is held to
+ *  the resolved light's red, 0.5 ± 0.1. A test that draws another box names its own `temporalWindow` after it. */
+export function hitScope(motion: { known: boolean; shift: number[]; moves: boolean } = STILL) {
+  return {
+    historyMover: (t: unknown[]) => t[5],
+    freshHit: () => 20,
+    temporalHitMotion: () => motion,
+    temporalWindow: () => ({
+      centre: [0.5, 0, 0],
+      extent: [0.1, 0.1, 0.1],
+      low: [0.4, -0.1, -0.1],
+      high: [0.6, 0.1, 0.1],
+    }),
+  }
+}
+
 /** What a still true mirror at `depth` stores one image on (`temporalPixelOf`) from the history texel `texel` (`runScope`'s order):
  *  its own ray meeting the light `fresh` 20 m off, its hit still, the box its 3 × 3 draws from `fresh` up to `high`. */
 export function stillMirrorImage(
@@ -71,9 +88,7 @@ export function stillMirrorImage(
     ...runScope(history, orthoView(false, depth)),
     temporalShare: () => [fresh, 0, 0, 1],
     textureLoad: (texture: object) => (texture === history ? texel : [0, 0, 0, 0]),
-    historyMover: (t: unknown[]) => t[5],
-    freshHit: () => 20,
-    temporalHitMotion: () => STILL,
+    ...hitScope(),
     temporalWindow: () => ({
       centre: [fresh, 0, 0],
       extent: [0, 0, 0],

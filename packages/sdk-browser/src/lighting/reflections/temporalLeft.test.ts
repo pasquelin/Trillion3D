@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from './temporalRun.fixture.ts'
+import { hitScope, orthoView, runScope } from './temporalRun.fixture.ts'
 
 /** The depth of the mirror, a plane z = 0 facing +z, in the last view. */
 const DEPTH = 10
@@ -47,21 +47,13 @@ function stored({
     ...runScope(HISTORY, last, word),
     textureLoad: (texture: object) =>
       texture === HISTORY ? [0.45, 1, 0, 11, DEPTH, mover] : [0, 0, 0, 0],
-    historyMover: (t: unknown[]) => t[5],
-    freshHit: () => 20,
-    temporalHitMotion: () => motion,
+    ...hitScope(motion),
     viewEyeDistance: () => 5,
     moverList: { held: [1, 0, 0, 0] },
     moverLowBefore: () => read(before.low),
     moverHighBefore: () => read(before.high),
     moverLow: () => read(now.low),
     moverHigh: () => read(now.high),
-    temporalWindow: () => ({
-      centre: [0.5, 0, 0],
-      extent: [0.1, 0.1, 0.1],
-      low: [0.4, -0.1, -0.1],
-      high: [0.6, 0.1, 0.1],
-    }),
   })
 }
 
