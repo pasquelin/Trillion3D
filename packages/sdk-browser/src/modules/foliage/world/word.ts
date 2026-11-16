@@ -31,7 +31,11 @@ export function refuseFoliageOff(call: string, state: ModuleState | undefined) {
   if (state && !state.enabled) throw moduleOff(call, 'foliage', state.by)
 }
 
-/** The foliage module's word in the world whose scene holds `node` (`world.modules.state`): none
- *  under no world's scene, or a disposed world's. */
-export const foliageStateOf = (node: Object3D) =>
-  (worldOfScene(topOf(node)) as World | undefined)?.modules.state('foliage')
+/** The reader of the foliage module's word in the world whose scene holds `node` now
+ *  (`world.modules.state`): none under no world's scene, or once that world is disposed. The scene
+ *  is found once, at the call, while `node` stands: a read the node outlives not — destroyed while
+ *  its surface was read — reads its world's word all the same, never the destroyed node. */
+export function foliageWordOf(node: Object3D) {
+  const scene = topOf(node)
+  return () => (worldOfScene(scene) as World | undefined)?.modules.state('foliage')
+}
