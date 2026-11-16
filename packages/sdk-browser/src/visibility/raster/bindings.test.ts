@@ -24,6 +24,7 @@ import { shadowTessellationRig } from './shadowTessellation.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
+  pipelinesSettled,
   swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -182,6 +183,8 @@ test('the shadow maps’ tessellation waits for its pipelines, then takes the ki
 
 test('after the session’s first image the chain’s programs are swapped in: no frame held, the casters flat until they landed, told once', async () => {
   const { device, vsm, ask, landings } = shadowTessellationRig()
+  // What the rig made asked of the device — the raster's, the maps' — landed before the first image.
+  await pipelinesSettled(device, true)
   noteFirstImage(device)
   assert.equal(ask({}), undefined, 'flat while they compile')
   assert.equal(vsm.renderedStamp, 0, 'the pages not kept as cached')
