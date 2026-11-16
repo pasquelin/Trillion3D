@@ -1,11 +1,8 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { litBlendPipelines } from '../../../blend/draw.ts'
 import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
-import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import type { WaterPipelines } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
-import { compiledOrSwapped } from '../../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { readSingleLayerWaterSetting } from '../../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
 import {
   forwardFieldSun,
@@ -218,35 +215,4 @@ function waterFrameOf(
       ? [width, height]
       : [targets.waterDepth.width, targets.waterDepth.height],
   }
-}
-
-/** Every pipeline the passes of `f` bind: the scene's depth copy, the tiles' kernels where listed,
- *  the colour copy, the mask, the water's (`WaterPipelines.chain`). */
-function waterChain(f: WaterFrame): PreparedPipeline<unknown>[] {
-  const { stages } = f
-  return [
-    stages.depthCopy.pipeline,
-    f.tiledCopy ? stages.colorTiled.pipeline : stages.color.pipeline,
-    ...(f.listed ? [stages.marks, stages.lists, stages.dispatch] : []),
-    ...(f.sunLayer >= 0 || f.fieldSunLayer >= 0 ? [stages.sunShadow.pipeline] : []),
-    ...(f.masked && f.prepass ? [stages.mask.pipeline] : []),
-    ...(f.rt.gpu.velocity?.measured && f.rt.vis.visView ? [stages.ids] : []),
-    ...f.pipelines.chain({
-      prepass: f.prepass,
-      composite: f.reflects || f.separated ? f.tiledComposite : undefined,
-    }),
-  ]
-}
-
-/**
- * Whether every program of the image's chain (`waterChain`) is compiled, each one that is not made
- * as the water's code makes its own (`compiledOrSwapped`): asked at the preparation, started after
- * it, no frame held, its landing drawing the view again. None of the passes is encoded meanwhile:
- * the image draws on without the water, as while its code is absent.
- */
-export function waterChainLanded(f: WaterFrame) {
-  let landed = true
-  for (const stage of waterChain(f))
-    if (!compiledOrSwapped(f.device, stage, f.rt.run.gate, CAUSE.programLanded)) landed = false
-  return landed
 }

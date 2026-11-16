@@ -3,8 +3,9 @@
 // a frame that lists the tiles while it compiles lists them with the plain list, the same tiles: no
 // frame waits for it. The water's code asks its own programs for the image that binds them where the
 // scene may draw water — held at the preparation, started after the session's first image, no frame
-// held, the landing drawing the view again — and starts the subgroup list once they landed, a
-// program the device refused for good counted as landed (`passSlot.ask`).
+// held, the landing drawing the view again once for the whole set — and starts the subgroup list
+// once they landed; a program the device refused for good leaves the set never landed, for the
+// passes and the subgroup list alike (`passSlot.ask`, `waterProgramsLanded`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
@@ -13,6 +14,7 @@ import { waterScenePipelines } from './waterSceneStages.ts'
 import { encodeTileList } from './waterPassPhases.ts'
 import { startWaterWaved, type WaterFrame } from './waterFrame.ts'
 import { passSlot } from './waterCode.ts'
+import { waterProgramsLanded } from './waterProgramSet.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 /** What a program's landing tells: the count of the times the view was drawn again. */
@@ -22,7 +24,8 @@ const landings = { told: 0, resourcesChanged: () => void landings.told++ }
 const waterRt = (waveOps: boolean, items = 1) =>
   ({
     run: { gate: landings },
-    vis: { blendPipelines: { water: {} } },
+    // The blend program's water pipelines, none of them: the set is the passes' own.
+    vis: { blendPipelines: { water: { programs: [] } } },
     blendState: { waterItems: Array.from({ length: items }, () => ({})) },
     context: { singleLayerWaterWaveOps: waveOps },
   }) as unknown as WebgpuPagesRuntime
@@ -83,6 +86,10 @@ test('a frame lists the tiles with the plain list while the subgroup one compile
   assert.ok(set.includes(stages.waved()!.get()!), 'landed, the subgroup list takes over')
 })
 
+/** Whether the water's set on `gpu`'s device landed for `rt`'s blend program (`waterProgramsLanded`). */
+const landedFor = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
+  waterProgramsLanded(device, rt.vis.blendPipelines!.water!, landings)
+
 test("the water's code asks its own programs where the scene may draw water, the frames waiting for them, and starts the subgroup list once they landed", async () => {
   const gpu = gatedDevice({ features: ['subgroups'] })
   const stages = waterScenePipelines(gpu.device)
@@ -92,7 +99,7 @@ test("the water's code asks its own programs where the scene may draw water, the
   passSlot.ask?.(rt, gpu.device)
   assert.equal(pipelinesCompiling(gpu.device), true, 'asked, the frames that bind them waiting')
   assert.equal(stages.waved()!.pending, false, 'the subgroup list waits for them')
-  while (!stages.landed(landings)) await gpu.land()
+  while (!landedFor(rt, gpu.device)) await gpu.land()
   passSlot.ask?.(rt, gpu.device)
   assert.equal(stages.waved()!.pending, true, 'started once they landed')
   assert.equal(pipelinesCompiling(gpu.device), false, 'held by none')
@@ -108,11 +115,11 @@ test("after the session's first image the water's code starts its programs, no f
   assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for them')
   assert.equal(stages.depthCopy.pipeline.pending, true, 'started')
   await gpu.land()
-  assert.ok(landings.told > told, 'landed: the view drawn again')
-  assert.equal(stages.landed(landings), true)
+  assert.equal(landings.told, told + 1, 'landed: the view drawn again once for the whole set')
+  assert.equal(landedFor(rt, gpu.device), true)
 })
 
-test('a program the device refused for good counts as landed: the subgroup list is not held back by it', async () => {
+test('a program the device refused for good leaves the set never landed: no water drawn, no subgroup list started', async () => {
   const gpu = gatedDevice({ features: ['subgroups'] })
   const refused = async () => {
     throw new GPUPipelineError('NO', { reason: 'validation' })
@@ -123,5 +130,8 @@ test('a program the device refused for good counts as landed: the subgroup list 
   void stages.prepare().catch(() => undefined)
   for (let turn = 0; turn < 10 && !stages.depthCopy.pipeline.unavailable; turn++) await gpu.land()
   assert.equal(stages.depthCopy.pipeline.unavailable, true, 'refused for good')
-  assert.equal(stages.landed(landings), true, 'counted as landed')
+  const rt = waterRt(true)
+  assert.equal(landedFor(rt, gpu.device), false, 'the set never lands')
+  passSlot.ask?.(rt, gpu.device)
+  assert.equal(stages.waved()!.pending, false, 'the subgroup list not started')
 })

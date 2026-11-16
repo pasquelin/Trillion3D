@@ -4,11 +4,6 @@ import { hasSubgroups } from '../../../gpu/core/subgroups.ts'
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { preparedPipeline, type PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import {
-  compiledOrSwapped,
-  type LandingGate,
-} from '../../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
-import {
   STAGE,
   VERTEX_FRAGMENT,
   WATER_COPY_BINDINGS as C,
@@ -200,8 +195,8 @@ const kernelStage = (
  * (`waterPassWgsl.ts`); the draw of the sun's shadow over the listed tiles (`sunShadow`, `waterSunShadow.ts`); and the tiles' kernels (`marks`, `lists`, the identifiers' `ids`) on theirs
  * (`waterTileWgsl.ts`), one module for the three, and the list's subgroup variant, compiled when it is first
  * asked (`waved`). The groups are made once. The water's code asks them for the image that binds them
- * (`landed`): held at the preparation, as the blend program prepared them before they left it, and
- * started after it, the image drawn without the water until they land (`./waterCode.ts`).
+ * (`waterProgramsLanded`): held at the preparation, as the blend program prepared them before they
+ * left it, and started after it, the image drawn without the water until they land.
  */
 export const waterScenePipelines = oncePerDevice((device) => {
   const { kernelLayout, idsLayout } = kernelLayouts(device)
@@ -237,20 +232,8 @@ export const waterScenePipelines = oncePerDevice((device) => {
         ? (waved ??= kernelStage(device, kernelModule(device, true), 'csWaterList', kernelLayout))
         : undefined,
     prepare: () => Promise.all(compiled.map((pipeline) => pipeline.prepare())),
-    /** Every program but the subgroup list made where it is not, as a program swapped in is
-     *  (`compiledOrSwapped`): asked while the session has shown no image — its preparation waits
-     *  for them —, started after it, no frame held, its landing telling `gate` so a view at rest
-     *  draws again. Whether none still compiles: one the device refused for good counts as landed,
-     *  as what binds it draws without it (`classesLanded`). Allocates nothing. */
-    landed(gate: LandingGate) {
-      let landed = true
-      for (const pipeline of compiled)
-        if (
-          !compiledOrSwapped(device, pipeline, gate, CAUSE.programLanded) &&
-          !pipeline.unavailable
-        )
-          landed = false
-      return landed
-    },
+    /** Every program but the subgroup list, which the water's set swaps in as one with the blend
+     *  program's water pipelines (`waterProgramsLanded`). */
+    programs: compiled as readonly PreparedPipeline<unknown>[],
   }
 })

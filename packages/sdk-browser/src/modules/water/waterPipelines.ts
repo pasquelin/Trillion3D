@@ -124,9 +124,10 @@ export interface WaterPipelines {
   readonly separate: boolean
   /** Whether the programs are the variant for a world with an exclusion volume: the depth pass binds the volumes' table at the water's place too, after an empty group at the reflection's. */
   readonly exclusion: boolean
-  /** The pipelines of the passes an image draws, every cull each (`chainReady`): the shading, the
-   *  depth pass `prepass`, the composite (`composite`: over the tiles or not, none when not drawn). */
-  chain(steps: { prepass: boolean; composite: boolean | undefined }): PreparedPipeline<unknown>[]
+  /** Every pipeline of the passes, every cull each — the depth pass, the shading with and without
+   *  its depth, the composite over the tiles or not —, which the water's set swaps in as one with
+   *  the passes' own (`waterProgramsLanded`). */
+  readonly programs: readonly PreparedPipeline<unknown>[]
   prepare(): Promise<unknown>
 }
 
@@ -209,18 +210,14 @@ export function createWaterPipelines(
     prepared('fsWater', colour, true, shadeBlend, groups),
   ]
   const composite = compositePipelines(device, module, layout)
+  const programs = [...depth, ...shade.flat(), ...composite]
   return {
     separate,
     exclusion,
     depth: (rank) => depth[cullOf(rank)].get(),
     shade: (rank, writesDepth) => shade[+writesDepth][cullOf(rank)].get(),
     composite: (tiled) => composite[+tiled].get(),
-    chain: ({ prepass, composite: tiled }) => [
-      ...(prepass ? depth : []),
-      ...shade[+!prepass],
-      ...(tiled === undefined ? [] : [composite[+tiled]]),
-    ],
-    prepare: () =>
-      Promise.all([...depth, ...shade.flat(), ...composite].map((pipeline) => pipeline.prepare())),
+    programs,
+    prepare: () => Promise.all(programs.map((pipeline) => pipeline.prepare())),
   }
 }
