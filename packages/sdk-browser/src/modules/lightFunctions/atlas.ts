@@ -58,10 +58,20 @@ interface Atlas {
   givenSlots: number
   stride: number
   changes: number
+  /** How many times a slot was drawn with other content than it held (`drawnAnew`). */
+  anew: number
   waiting: boolean
   /** The clocks the graphs of the last plan's slots read (`timeReadOf`), 0 for none. */
   animated: number
 }
+
+/** Whether the slot `kept` holds `material` as it is now, drawn in `format` over the colour atlas's
+ *  slots `places`: its content, whatever the clocks it read or the detail its maps were read at. */
+const holds = (kept: Drawn | undefined, material: Material, format: AtlasFormat, places: string) =>
+  kept?.material === material &&
+  kept.version === material.version &&
+  kept.format === format &&
+  kept.places === places
 
 /** The parameters buffer, one aligned slot a material of the plan, `bytes` the most any takes. */
 function fitGiven(atlas: Atlas, count: number, bytes: number) {
@@ -111,11 +121,8 @@ function dueSlots(
     const animated = usableGraphSlot(material)?.animated ?? 0
     const kept = atlas.drawn.get(index)
     const same =
-      kept?.material === material &&
-      kept.version === material.version &&
-      kept.format === format &&
-      kept.places === key &&
-      (kept.warm || !warm || !streams) &&
+      holds(kept, material, format, key) &&
+      (kept!.warm || !warm || !streams) &&
       !clockMoves(rt, animated)
     atlas.waiting ||= missing || !warm
     atlas.animated |= animated
@@ -168,6 +175,9 @@ function drawSlot(
   pass.setViewport(px, py, at.slot, at.slot, 0, 1)
   pass.setScissorRect(px, py, at.slot, at.slot)
   pass.draw(3)
+  // New content — a slot drawn where none was, another material, one written, another format or other maps' slots —, never a
+  // clock's nor a detail's redraw: what caches the light the slot gives settles again (`drawnAnew`).
+  if (!holds(atlas.drawn.get(index), material, format, key)) atlas.anew++
   atlas.drawn.set(index, { material, version: material.version, format, places: key, warm })
 }
 
@@ -234,6 +244,7 @@ function newAtlas(device: GPUDevice, clocks: GraphClocks): Atlas {
     givenSlots: 0,
     stride: Math.max(GIVEN_BYTES, align),
     changes: 0,
+    anew: 0,
     waiting: false,
     animated: 0,
   }
@@ -288,6 +299,13 @@ export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks)
      *  (the bounce's probes) is traced again when it moved. */
     get changes() {
       return atlas.changes
+    },
+    /** How many times a slot was drawn with other content than it held — new, another material, one
+     *  written, another format or other maps' slots —, never for a clock that moved nor a detail read:
+     *  what caches the light of the slots settles again when it moves (the surface cache), an animated
+     *  function costing it nothing. */
+    get drawnAnew() {
+      return atlas.anew
     },
     /** Gives its texture and its parameters back, retired with the image that may still name them:
      *  the session's close, or the module's stop (`releaseLightFunctions`). */
