@@ -219,9 +219,14 @@ export async function joinWebgpuSource(
   // The material graph's compiler, where its surfaces wear a graph and it is absent, waited for
   // before any of their programs is read — its classes' and the blend programs' its blended copies
   // are drawn by (`prepareBlendGrowth`) —: the frames draw on meanwhile, the object not in them yet
-  // (`graphsArriving`).
+  // (`graphsArriving`). A close, or a later write overtaking it, during the round ends it there:
+  // nothing of its surface is taken.
   const arriving = graphsArriving(drawnGraphs([source]), rt)
-  if (arriving) await arriving
+  if (arriving) {
+    await arriving
+    const gone = ended()
+    if (gone) return gone
+  }
   await appendSurfaceTextures(rt, sourceSurface(source))
   let end = ended()
   if (end) return end

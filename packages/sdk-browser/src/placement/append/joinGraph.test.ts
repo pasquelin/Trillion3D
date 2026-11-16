@@ -2,8 +2,9 @@
 // absent (`joinWebgpuSource`): the join waits for the round under way before it reads any program —
 // the blend programs its copy is drawn by among them —, so they are built with its graph; one that
 // joined within a refused round's pause, drawn without it, has the blend programs built again with
-// it once the compiler arrived and its rows took it (`followBlendGraphs`). No fixture holds the
-// compiler here: the family is the test's own (`servedFamily`).
+// it once the compiler arrived and its rows took it (`followBlendGraphs`). A session closed while a
+// join waits for the round has the join answer it closed, never thrown, nothing of its surface taken.
+// No fixture holds the compiler here: the family is the test's own (`servedFamily`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -13,7 +14,10 @@ import { servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { tinted } from '../../materials/graph/tinted.fixture.ts'
 import { blendWorldLanding, followBlendGraphs } from '../../blend/growth.ts'
-import { session } from './appendSession.fixture.ts'
+import { primitive, session } from './appendSession.fixture.ts'
+import { emptySession, rowSource } from './classMove.fixture.ts'
+import { addWebgpuPlacements } from './webgpuAppend.ts'
+import { SESSION_CLOSED } from '../engineSceneUpdates.ts'
 
 /** The code the test serves for the family: the engine's own. */
 const graphCode = () => import('../../materials/graph/graphCode.ts')
@@ -77,6 +81,24 @@ test('a glass joined within a refused round’s pause has its blend programs bui
   } finally {
     before()
     opened.dispose()
+    served.restore()
+  }
+})
+
+test('a session closed while a join waits for the compiler: the join answers it closed, never thrown, no texture of its surface taken', async () => {
+  const served = servedFamily('materialGraph', graphCode)
+  const { rt } = await emptySession()
+  const map = G.dataTexture(new Uint8Array(4))
+  try {
+    const source = rowSource(G.standardSurface({ graph: tinted(), map }))
+    const joining = addWebgpuPlacements(rt, source, primitive(7, 'held'))
+    for (let waited = 0; waited < 50; waited++) await turn()
+    assert.equal(served.asked(), 1, 'the join waits for the compiler')
+    rt.closer.abort()
+    served.open()
+    assert.equal(await joining, SESSION_CLOSED, 'answered closed')
+    assert.equal(rt.vis.mapLayer.has(map), false, 'no slot of the atlas taken for its map')
+  } finally {
     served.restore()
   }
 })
