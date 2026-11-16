@@ -36,6 +36,13 @@ export interface PathTracingImages {
   readonly varianceTop: GPUTextureView
   /** The depth of the camera's hit, as the frame stores it, the nearest of the samples. */
   readonly depth: GPUTexture
+  /** The views the denoiser binds, made with the images, and the images as a copy names them. */
+  readonly radianceView: GPUTextureView
+  readonly albedoView: GPUTextureView
+  readonly normalView: GPUTextureView
+  readonly radianceCopy: GPUTexelCopyTextureInfo
+  readonly albedoCopy: GPUTexelCopyTextureInfo
+  readonly normalCopy: GPUTexelCopyTextureInfo
 }
 
 /** The usage of the accumulated images, read where the first view is made: no GPU global is read at load. */
@@ -120,13 +127,22 @@ type PathTracingMakers = ReturnType<typeof pathTracingMakers>
 /** The accumulated images of parity `parity`, their error chain of `levels` levels. */
 function imageSet(make: PathTracingMakers, parity: number, levels: number): PathTracingImages {
   const variance = make.texture(`variance ${parity}`, PT_VARIANCE_FORMAT, levels)
+  const radiance = make.texture(`radiance ${parity}`, PT_RADIANCE_FORMAT),
+    albedo = make.texture(`albedo ${parity}`, PT_AOV_FORMAT),
+    normal = make.texture(`normal ${parity}`, PT_AOV_FORMAT)
   return {
-    radiance: make.texture(`radiance ${parity}`, PT_RADIANCE_FORMAT),
-    albedo: make.texture(`albedo ${parity}`, PT_AOV_FORMAT),
-    normal: make.texture(`normal ${parity}`, PT_AOV_FORMAT),
+    radiance,
+    albedo,
+    normal,
     variance,
     varianceTop: variance.createView({ baseMipLevel: 0, mipLevelCount: 1 }),
     depth: make.texture(`depth ${parity}`, PT_DEPTH_FORMAT),
+    radianceView: radiance.createView(),
+    albedoView: albedo.createView(),
+    normalView: normal.createView(),
+    radianceCopy: { texture: radiance },
+    albedoCopy: { texture: albedo },
+    normalCopy: { texture: normal },
   }
 }
 
@@ -225,6 +241,7 @@ export function pathTracingBytes(
 export class PathTracingGpu {
   readonly images: readonly [PathTracingImages, PathTracingImages]
   readonly cameraNormals: GPUTexture
+  readonly cameraNormalsView: GPUTextureView
   readonly states: GPUBuffer
   /** What each path's ray met this bounce (`ptHitBytes` a path: a copy's words past the records where the hits carry them) and the material the shade of the hits gave it (`ptHitMaterialSlotBytes`: the layout with the weight of the slab only where the view's pixels hold several closures). */
   readonly hits: GPUBuffer
@@ -310,6 +327,7 @@ export class PathTracingGpu {
     const make = pathTracingMakers(device, this.made, size)
     this.images = [imageSet(make, 0, levels), imageSet(make, 1, levels)]
     this.cameraNormals = make.texture('camera normals', PT_AOV_FORMAT)
+    this.cameraNormalsView = this.cameraNormals.createView()
     const paths = tile * tile
     this.states = make.storage('states', paths * PT_STATE_BYTES)
     this.hits = make.storage('hits', paths * ptHitBytes(copies))
