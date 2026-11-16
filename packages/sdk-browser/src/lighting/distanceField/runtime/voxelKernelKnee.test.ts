@@ -15,14 +15,8 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import { DISTANCE_FIELD_KERNEL_WORKGROUP as WORKGROUP } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
-import {
-  createImagePace,
-  createVoxelKernel,
-  deviceVoxels,
-  imageShareMs,
-  noChunkTimes,
-  readChunkTime,
-} from './voxelKernel.ts'
+import { createImagePace, createVoxelKernel, imageShareMs } from './voxelKernel.ts'
+import { deviceVoxels, noChunkTimes, readChunkTime } from './voxelChunks.ts'
 import {
   buildOf,
   curveMs,
