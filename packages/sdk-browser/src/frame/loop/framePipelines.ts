@@ -10,7 +10,7 @@ import { askRootPasses, startRootPasses } from '../../placement/roots/rootPasses
 import { askBlendReach } from '../../blend/askReach.ts'
 import { startFrontStages } from '../../blend/frontPass.ts'
 import { startObjectShadowStage } from '../../blend/objectShadow/objectShadowDraw.ts'
-import { askOit, startOitStages } from '../../modules/sortedTranslucency/oitPass.ts'
+import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { askEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import { wantsEmissiveAo } from '../prepare/emissiveAoLayer.ts'
 import { askLobedPrograms, planLitTables, startLobedProgram } from '../prepare/contractLight.ts'
@@ -280,7 +280,6 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   askLobedPrograms(rt, device)
   askBounce(rt, device)
   askBlendReach(rt)
-  askOit(rt, device)
   askAtmosphere(rt, device)
   noticeVolumesUnseen(rt)
   askTranslucencyGi(rt, device)
@@ -325,7 +324,7 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   startLobedProgram(rt)
   startFrontStages(rt)
   startObjectShadowStage(rt)
-  startOitStages(rt, device)
+  sortedTranslucencyCode()?.startOitStages(rt, device)
   startTaaReach(rt, device)
   startOnePassVariants(rt)
 }

@@ -7,7 +7,7 @@ import {
 import { layersSize } from '../reducedView.ts'
 import { unpackLightWord } from '../../gpu/core/smallFloat.ts'
 import { OIT_DEBUG_WORDS, OIT_NO_CURSOR, oitDebugOffset } from './oitLayout.ts'
-import type { OitBuffers } from '../../modules/sortedTranslucency/oitResources.ts'
+import type { OitBuffers } from '../../modules/sortedTranslucency/engine.ts'
 import { instrumentsRuns } from '../../modules/instruments/world/engine.ts'
 
 const READBACKS = 2

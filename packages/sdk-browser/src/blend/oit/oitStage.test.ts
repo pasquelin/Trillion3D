@@ -13,7 +13,7 @@ import {
   OIT_PARAMS,
 } from './oitLayout.ts'
 import { oitCollectWgsl, OIT_PACK_WGSL } from './oitWgsl.ts'
-import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from '../../modules/sortedTranslucency/oitCombineWgsl.ts'
+import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from '../../modules/sortedTranslucency/kit.fixture.ts'
 import { opticsProjection } from '../../../../sdk-core/src/world/camera/referenceProjection.ts'
 import { walkProgram } from './oit.fixture.ts'
 

@@ -6,7 +6,7 @@ import { litProgramPending } from '../prepare/contractLight.ts'
 import { askFramePipelines, askFramePipelinesMoved } from './framePipelines.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { heldTargetGrant } from '../backend/state/gpu.ts'
-import { oitBuffersAwaited } from '../../modules/sortedTranslucency/oitResources.ts'
+import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { objectShadowTableAwaited } from '../../blend/objectShadow/objectShadowSelf.ts'
 import { DEVICE_ANSWER } from '../../diagnostic/why/names.ts'
 
@@ -33,7 +33,9 @@ const answerOf = (at: number, answer: Answer['answer']): Answer => ({
 const ANSWERS: readonly Answer[] = [
   answerOf(DEVICE_ANSWER['targets in flight'], (rt) => grantPending(heldTargetGrant(rt.gpu))),
   answerOf(DEVICE_ANSWER['lit program'], litProgramPending),
-  answerOf(DEVICE_ANSWER['sorted translucency buffers'], (rt) => oitBuffersAwaited(rt.gpu)),
+  answerOf(DEVICE_ANSWER['sorted translucency buffers'], (rt) =>
+    sortedTranslucencyCode()?.oitBuffersAwaited(rt.gpu),
+  ),
   answerOf(DEVICE_ANSWER['translucent object shadow table'], objectShadowTableAwaited),
   {
     at: DEVICE_ANSWER.pipelines,

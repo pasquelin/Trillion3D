@@ -24,7 +24,7 @@ import { LAYER_MOTION_GROUP } from './layerMotionWgsl.ts'
 import { NO_LAYER_MOTION } from './responsive.ts'
 import { holdoutPassOn } from '../frame/prepare/alphaHoldout.ts'
 import { holdoutTargetOf } from './holdout.ts'
-import { encodeOit, prepareOit } from '../modules/sortedTranslucency/oitPass.ts'
+import { sortedTranslucencyCode } from '../modules/sortedTranslucency/engine.ts'
 import { oitProgramsWanted } from './oit/oitDevice.ts'
 import { layersReady, layersTarget, selectReduced, type LayersTarget } from './reducedView.ts'
 import { reducedResponsiveOf, upsampleResponsive } from './translucencyResponsive.ts'
@@ -236,8 +236,9 @@ export function drawBlendPass(
   const holdout = holdoutPassOn(rt)
   const { dual, drawn } = choosePasses(rt, pipelines, filter)
   const overdraw = openTransparents(rt, device, target, filter, dual)
-  // The layers the pixels sort are left to their own pass, once this one has cleared the target (`encodeOit`).
-  const sorted = prepareOit(rt, device, encoder, pipelines.oit, !!filter)
+  // The layers the pixels sort are left to their own pass, once this one has cleared the target (`encodeOit`); none
+  // while the sorting's code is absent, the layers blended as while its combination compiles.
+  const sorted = sortedTranslucencyCode()?.prepareOit(rt, device, encoder, pipelines.oit, !!filter)
   const blended = onTarget(dual ? dual.colour : drawn, 'translucency')
   const pass = encoder.beginRenderPass(TRANSPARENTS)
   pass.setViewport(0, 0, target.size[0], target.size[1], 0, 1)
@@ -254,9 +255,10 @@ export function drawBlendPass(
   overdraw?.end(pass)
   pass.end()
   overdraw?.after(encoder)
-  encoded += encodeOit(rt, device, encoder, sorted, (sortedPass, ranked) =>
-    drawBlendRuns(rt, device, sortedPass, ranked, { view: views.colour, nearFirst: true }),
-  )
+  if (sorted)
+    encoded += sortedTranslucencyCode()!.encodeOit(rt, device, encoder, sorted, (sortedPass, ranked) =>
+      drawBlendRuns(rt, device, sortedPass, ranked, { view: views.colour, nearFirst: true }),
+    )
   encoded += drawModulation(rt, device, encoder, dual, drawn, allRuns, holdout, target)
   encoded += drawResponsive(rt, device, encoder, pipelines, views.responsive, target)
   if (motion) encoded += drawLayerMotion(rt, device, encoder, pipelines, views.colour, target)

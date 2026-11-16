@@ -45,7 +45,7 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 /**
  * THE SORTED TRANSLUCENCY OF A DRAW OF THE LAYERS (`drawBlendPass`): the layers of the modes the pixels sort are not blended into the
  * translucency target with the others but collected, each fragment with its light and transmittance, in the buffer of the image
- * (`oitResources.ts`), by a pass of their own (`oitWgsl.ts`); a pass over the target then composes them front to back over what the
+ * (`oitResources.ts`), by a pass of their own (`../../blend/oit/oitWgsl.ts`); a pass over the target then composes them front to back over what the
  * blends drew (`oitCombine`), the way the sorted layers of the reference are composed once the translucent pass is drawn. A draw whose
  * pipelines are not compiled yet, a device that cannot bind the buffer, a display-filtered image, or the setting off draws the layers blended, as the engine
  * does without the sorting.
@@ -110,7 +110,7 @@ export function startOitStages(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /**
- * At a frame's entry, the sorted translucency's first buffers asked of the device where the image will sort (`prepareOit`'s conditions that are known before the draw: the setting, the
+ * At a frame's entry, as the pass slots ask the programs of a row whose code arrived (`askSlotPrograms`, and once more at the preparation's end), the sorted translucency's first buffers asked of the device where the image will sort (`prepareOit`'s conditions that are known before the draw: the setting, the
  * stage compiled, a layer among the items the pass draws (`drawnBlendItems`), the targets made), so that before the session's first image the frame that discovers the need
  * is held on the answer (`deviceAnswer`) like those after it; after it no frame is held, the layers drawn blended until the combination and the buffers landed
  * (`oitCombineCompiled`, `oitBuffersAwaited`), each landing drawing the view again, a still one too. The display

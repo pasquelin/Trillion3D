@@ -19,7 +19,7 @@ import {
 } from '../../blend/translucency.ts'
 import { upsamplePipelinesOf } from '../../blend/translucencyCompose.ts'
 import { sizeInPlace, translucencyPrograms } from './translucencyPrograms.ts'
-import { disposeOit } from '../../modules/sortedTranslucency/oitResources.ts'
+import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { chainCompiled } from '../../lighting/deferred/fullscreen.ts'
 import { readSeparateTranslucencySetting } from '../../../../sdk-core/src/contracts/separateTranslucencyOptions.ts'
 import { readFilmSetting } from '../../../../sdk-core/src/contracts/filmOptions.ts'
@@ -99,7 +99,7 @@ export function releaseTargets(rt: WebgpuPagesRuntime, keepHistory = false) {
   keepShownDisplay(rt, keepHistory)
   releaseSet(gpu, vis)
   // The targets go, and with them the buffers the sorted layers were collected in, given back whole only here.
-  if (gpu.device) disposeOit(gpu.device, gpu)
+  if (gpu.device) sortedTranslucencyCode()?.disposeOit(gpu.device, gpu)
   forgetCapturedImage(capture)
   if (!keepHistory) gpu.temporal?.release()
 }
