@@ -26,10 +26,14 @@ export type FrameBudget = { admits(): boolean; spend(): void }
 /** A budget with its clock: the frame that owns it opens it. */
 export type FrameClock = ReturnType<typeof createFrameBudget>
 
-/** How a budget reads its clock: `now` the engine's CPU clock unless a test drives it. */
-export type FrameBudgetOptions = { now?: () => number }
+/** How a budget reads its clock: `now` the engine's CPU clock unless a test drives it; `cost` the
+ *  clock a stage's cost is timed on (`FrameClock.cost`), `now` unless the budget's stands. */
+export type FrameBudgetOptions = { now?: () => number; cost?: () => number }
 
-export function createFrameBudget(ms: number, { now = cpuNow }: FrameBudgetOptions = {}) {
+export function createFrameBudget(
+  ms: number,
+  { now = cpuNow, cost = now }: FrameBudgetOptions = {},
+) {
   let started = 0,
     used = 0,
     spent = 0,
@@ -85,6 +89,10 @@ export function createFrameBudget(ms: number, { now = cpuNow }: FrameBudgetOptio
     widen: (wideMs: number) => void (share = Math.max(ms, wideMs)),
     /** Back to the share it was made with (`widen`). */
     narrow: () => void (share = ms),
+    /** Now on the clock a stage's cost is timed on (its CPU step, its own metrics): the one the
+     *  budget reads, or the CPU's where that one stands (`sessionFrameBudget`), which would time
+     *  every stage 0. */
+    cost,
   }
 }
 
@@ -99,7 +107,10 @@ const STANDING = () => 0
  * reference's `-FixedTimeStep` runs do (#1598). Its other bounds, counts and bytes, hold either way.
  */
 export const sessionFrameBudget = (fixedTimeStep: number | undefined) =>
-  createFrameBudget(MAIN_THREAD_FRAME_MS, fixedTimeStep === undefined ? {} : { now: STANDING })
+  createFrameBudget(
+    MAIN_THREAD_FRAME_MS,
+    fixedTimeStep === undefined ? {} : { now: STANDING, cost: cpuNow },
+  )
 
 /** The longest a wait for a frame lasts on a visible page: past it, a page whose frames stopped
  *  (an iframe scrolled out of view, a host drawing no more) goes on as a hidden one does. */

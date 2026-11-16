@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { createTilePump } from './pump.ts'
 import { createTileCounters } from '../../materials/virtual/counters.ts'
-import { createFrameBudget } from '../../geometry/integration/frameBudget.ts'
+import { sessionFrameBudget } from '../../geometry/integration/frameBudget.ts'
 import type { TileRequest } from './requests.ts'
 
 /** A pump over `count` requests that every serve lands, or, under `serving`, serves as it says: the
@@ -69,7 +69,8 @@ export function pumpOf(
   const counters = createTileCounters()
   const pump = createTilePump({
     device: { createCommandEncoder: () => ({}) },
-    clock: createFrameBudget(Infinity, { now: () => 0 }),
+    // A session's clock on a fixed time step: it stands, its passes timed on the CPU's.
+    clock: sessionFrameBudget(1 / 60),
     budgetMs: 1e6,
     budgetBytes: Number.MAX_SAFE_INTEGER,
     color: kind === 'color' ? atlas : {},
