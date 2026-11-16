@@ -2,7 +2,8 @@
 // cut set too where the programs cut its surface, never asked: no frame waits for them, and the image
 // a transparent first comes into view in finds them made. A layer about to join compiles the stages
 // its first image binds (`prepareJoiningStages`), those it names of its own started at the first
-// step of its join (`prepareLayerStages`), which a failure never ends at the call.
+// step of its join (`prepareLayerStages`), which a failure never ends at the call; a water surface
+// among them counts as it joins, the front layer it asks made before it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { prepareJoiningStages, prepareLayerStages, startFrontStages } from './frontPass.ts'
@@ -59,6 +60,31 @@ test('the stages the first image of a layer about to join binds are compiled bef
   const stages = prepareJoiningStages(rt, [{ surface: { blending: 'normal' } }] as never)
   await within(stages, 'the stages the join awaits')
   assert.deepEqual(prepared.sort(), ['front 1', 'object shadow'])
+})
+
+test("a water surface about to join asks the front layer from its join on: the stage its first image binds is made before it", async () => {
+  const prepared: string[] = []
+  const stage = (name: string) => ({ prepare: async () => void prepared.push(name) })
+  const blendPipelines = {
+    front: (outputs: number) => stage(`front ${outputs}`),
+    water: undefined,
+    world: { objectShadow: false },
+  }
+  // Only the water's trace asks the front layer: no water in the plan before the join.
+  const rt = {
+    gpu: {
+      reflection: {
+        front: { wanted: false },
+        settings: (_: unknown, water: unknown) => ({ frontLayer: water !== undefined }),
+      },
+    },
+    vis: { blendPipelines },
+    blendState: { blendGpu: [], frontLit: false, frontOutputs: 0, waterItems: [] },
+    context: {},
+  } as unknown as Parameters<typeof prepareJoiningStages>[0]
+  const water = { surface: { blending: 'normal', water: true } }
+  await within(prepareJoiningStages(rt, [water] as never), 'the stages the join awaits')
+  assert.deepEqual(prepared, ['front 1'], 'its front stage made before the join')
 })
 
 test('the stages a layer names of its own, started at the first step of its join, never throw at the call: what fails rejects them, which the join awaits later', async () => {
