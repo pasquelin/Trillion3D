@@ -321,6 +321,8 @@ export function createToneLut(device: GPUDevice) {
   const keeper = tableKeeper(device, own)
   const bakes = tableBakes(device, own, keeper, state)
   return joined({
+    /** What the frame's metrics publish of the table, refilled at each read (`toneTableMetrics`). */
+    metrics: { side: 0, bytes: 0, why: null as string | null },
     /** The table's texture view, made at the size last baked or the default. */
     view: () => keeper.of(keeper.table?.size ?? DEFAULT_SIZE).view,
     /** The bytes the table's texture holds: 0 before it is made. A view's reserve counts them. */
@@ -366,9 +368,16 @@ export function createToneLut(device: GPUDevice) {
 }
 
 /** What the frame's metrics publish of the tone table: its side, its bytes and, where the budget kept it from the size the
- *  setting asks, why. Nothing before the cube is made. */
-export const toneTableMetrics = (lut: ToneLut | undefined) =>
-  lut?.side ? { side: lut.side, bytes: lut.bytes, why: lut.why ?? null } : undefined
+ *  setting asks, why — written into the record the table keeps (`metrics`), the same at each read, so a read makes none.
+ *  Nothing before the cube is made. */
+export function toneTableMetrics(lut: ToneLut | undefined) {
+  if (!lut?.side) return undefined
+  const { metrics } = lut
+  metrics.side = lut.side
+  metrics.bytes = lut.bytes
+  metrics.why = lut.why ?? null
+  return metrics
+}
 
 /** A view's tone table (`createToneLut`). */
 export type ToneLut = ReturnType<typeof createToneLut>
