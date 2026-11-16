@@ -6,6 +6,7 @@
 // `s/isolates\.isolate\?\.\(true\)/isolates.isolate?.(false)/`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { CHARTS } from '../../../bench/kit/charts/index.ts'
 import { isGhost, type Chart } from '../../../bench/kit/charts/chart.ts'
 import { dressedOf } from './ghostWorld.ts'
@@ -29,7 +30,9 @@ function watched(chart: Chart, turned: boolean[]): Chart {
 }
 
 test('a ghost proof dresses every world of a chart with its isolation on, whatever its page shows; a chart of every pass has none to turn', async () => {
-  const held = CHARTS.filter(({ proof }) => proof.startsWith('tests/gpu/ghost/'))
+  // Held by a ghost proof: its proof stands beside this file by the chart's id, whatever proof the
+  // chart names itself (a colour bounce names the tint proof it owes).
+  const held = CHARTS.filter(({ id }) => existsSync(new URL(`./${id}.gpu.ts`, import.meta.url)))
   assert.ok(held.length > 0, 'ghost proofs hold charts')
   for (const chart of held) {
     const turned: boolean[] = []
