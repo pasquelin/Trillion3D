@@ -2,6 +2,8 @@
 // refused by label, what its readers show of the sky, the module started on it, images drawn until
 // its sky is shown, a backdrop's picture and what the sky pass would draw of it, the view's traced
 // sky light alive.
+import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
+import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { engineCamera } from '../../camera/camera.fixture.ts'
 import { cloudShadowOf } from '../../frame/render/encodeCloudShadow.ts'
@@ -94,13 +96,25 @@ export async function untilShown(session: Session, most = 200) {
 export const servedSky = () => servedFamily('sky', () => import('./skyCode.ts'))
 
 /** The sky's family served and open, a world's gate on the sky, and the lit quad's session opened
- *  under it, not prepared. */
-export function skySession() {
+ *  under it, not prepared — its sun casting the clouds' shade where `shaded`
+ *  (`cloudShadowingSun`). */
+export function skySession(shaded = false) {
   const served = servedSky()
   served.open()
   const gate = createSkyGate()
-  const session = litSession({ skyGate: gate })
+  const session = litSession({
+    skyGate: gate,
+    ...(shaded && { sceneLights: cloudShadowingSun() }),
+  })
   return { served, gate, session }
+}
+
+/** The lit quad's lights, its sun casting the clouds' shade (`castCloudShadows`, off by default):
+ *  the light that asks the clouds' shadow maps a map (`mapsAsked`), without which they build none. */
+function cloudShadowingSun() {
+  const store = createSceneLightStore()
+  store.add({ ...SUN, castCloudShadows: true })
+  return store
 }
 
 /** `session` prepared and two images drawn, then the sky started under `gate` (`start`) and drawn
