@@ -8,13 +8,13 @@ import { cloudShadowOf } from '../../frame/render/encodeCloudShadow.ts'
 import { word } from '../../frame/render/skyFollow.fixture.ts'
 import { heldSkyLight } from '../../frame/render/skyLightHeld.ts'
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
-import { litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { liveOf } from '../../frame/slots/censusFacts.fixture.ts'
 import { texture } from '../../materials/live/index.ts'
 import { skyLightStandIn } from './skyLight/standIn.ts'
 import { skyShown } from './shown.ts'
 import { backdropDrawOf } from './frame/skyBackdrop.ts'
-import type { createSkyGate } from './world/engine.ts'
+import { createSkyGate } from './world/engine.ts'
 
 export type Session = ReturnType<typeof litSession>
 
@@ -84,4 +84,23 @@ export async function untilShown(session: Session, most = 200) {
     session.backend.render(cameraAt(0.2 + image * 0.01, 5))
     await turn()
   }
+}
+
+/** The sky's family served and open, a world's gate on the sky, and the lit quad's session opened
+ *  under it, not prepared. */
+export function skySession() {
+  const served = servedFamily('sky', () => import('./skyCode.ts'))
+  served.open()
+  const gate = createSkyGate()
+  const session = litSession({ skyGate: gate })
+  return { served, gate, session }
+}
+
+/** `session` prepared and two images drawn, then the sky started under `gate` (`start`) and drawn
+ *  until it is shown (`untilShown`). */
+export async function startedShown(session: Session, gate: ReturnType<typeof createSkyGate>) {
+  await session.backend.prepare()
+  await draw(session.backend, 2)
+  start(session, gate)
+  await untilShown(session)
 }

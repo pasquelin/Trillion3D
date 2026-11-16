@@ -9,17 +9,17 @@ import assert from 'node:assert/strict'
 import { draw, settleImages } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { setWebgpuBounce } from '../../frame/prepare/bounce.ts'
-import { bouncedWorld, held, holdCompile, type Session, untilRigged } from './bouncedWorld.fixture.ts'
+import {
+  bouncedWorld,
+  held,
+  type Session,
+  startWaking,
+  untilRigged,
+} from './bouncedWorld.fixture.ts'
 
 test("woken once the screen probes' kernels answered: drawn as off while they compile, the probes standing", async (t) => {
   const world = bouncedWorld(t)
-  world.modules.page.set('bounce', false)
-  const session = world.open()
-  const land = holdCompile(session, 'placeUniform')
-  world.served.open()
-  await session.backend.prepare()
-  await draw(session.backend, 2)
-  world.modules.page.set('bounce', true)
+  const { session, land } = await startWaking(world, 'placeUniform')
   const { bouncedBare } = await untilRigged(session)
   assert.deepEqual(bouncedBare, [], 'drawn as off until the probes stood')
   await settleImages(session, 3)
@@ -69,13 +69,7 @@ test('asked by the host after a preparation that fetched no code: drawn as off, 
 
 test('waking, the probes still rigged keep the image the off one, the kernels landed', async (t) => {
   const world = bouncedWorld(t)
-  world.modules.page.set('bounce', false)
-  const session = world.open()
-  const land = holdCompile(session, 'clearWork')
-  world.served.open()
-  await session.backend.prepare()
-  await draw(session.backend, 2)
-  world.modules.page.set('bounce', true)
+  const { session, land } = await startWaking(world, 'clearWork')
   await settleImages(session, 4)
   const { bounce } = session.rt
   assert.ok(bounce.pending && !bounce.probes, `the rig under way: ${bounce.reason}`)

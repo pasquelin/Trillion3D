@@ -9,28 +9,26 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { cloudShadowStateOf } from '../../frame/render/encodeCloudShadow.ts'
 import { skyLightReady, skyLightStateOf } from '../../frame/render/skyLightState.ts'
-import { draw, litSession, servedFamily, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { heard } from '../shadows/kit.fixture.ts'
 import { skyShown } from './shown.ts'
 import { skyBackdropPending } from './frame/skyBackdrop.ts'
 import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
-import { createSkyGate } from './world/engine.ts'
 import {
   NO_LABEL,
   backdropDrawn,
   picture,
   programsHeld,
   shownParts,
+  skySession,
   start,
+  startedShown,
   traced,
   untilShown,
 } from './skyLanding.fixture.ts'
 
 test('turned on after the first image: no part of the sky while its programs compile, then every part in one image, told once', async () => {
-  const served = servedFamily('sky', () => import('./skyCode.ts'))
-  served.open()
-  const gate = createSkyGate()
-  const session = litSession({ skyGate: gate })
+  const { served, gate, session } = skySession()
   const { hold, land } = programsHeld(session)
   try {
     await session.backend.prepare()
@@ -71,15 +69,9 @@ test('turned on after the first image: no part of the sky while its programs com
 })
 
 test('stopped, the sky is not shown; started again, it lands again', async () => {
-  const served = servedFamily('sky', () => import('./skyCode.ts'))
-  served.open()
-  const gate = createSkyGate()
-  const session = litSession({ skyGate: gate })
+  const { served, gate, session } = skySession()
   try {
-    await session.backend.prepare()
-    await draw(session.backend, 2)
-    start(session, gate)
-    await untilShown(session)
+    await startedShown(session, gate)
     assert.equal(skyShown(session.rt), true, 'landed')
     // The view's ray-traced sky light, as an image that traces it makes it.
     skyLightTracedViewOf(session.rt, session.rt.gpu.device!, 8, 8, 1, 1, true)
@@ -101,10 +93,7 @@ test('stopped, the sky is not shown; started again, it lands again', async () =>
 })
 
 test('a program of the sky refused keeps it hidden no longer: the sky lands without that part, the rest drawn', async () => {
-  const served = servedFamily('sky', () => import('./skyCode.ts'))
-  served.open()
-  const gate = createSkyGate()
-  const session = litSession({ skyGate: gate })
+  const { served, gate, session } = skySession()
   const { hold, land } = programsHeld(session, NO_LABEL, /cloud view tracing/)
   try {
     await session.backend.prepare()
@@ -125,10 +114,7 @@ test('a program of the sky refused keeps it hidden no longer: the sky lands with
 })
 
 test("hidden, the sky's readers show nothing of a part already ready: the sky light's cube, the clouds' shade and the backdrop wait for the clouds", async () => {
-  const served = servedFamily('sky', () => import('./skyCode.ts'))
-  served.open()
-  const gate = createSkyGate()
-  const session = litSession({ skyGate: gate })
+  const { served, gate, session } = skySession()
   // The clouds' tracing alone held: the capture makes its cube, the maps their shade and the
   // backdrop its picture meanwhile.
   const { hold, land } = programsHeld(session, /cloud view tracing/)
@@ -161,10 +147,7 @@ test("hidden, the sky's readers show nothing of a part already ready: the sky li
 })
 
 test("a stage of the clouds' shadow maps refused keeps the sky hidden no longer: it lands without their shade", async () => {
-  const served = servedFamily('sky', () => import('./skyCode.ts'))
-  served.open()
-  const gate = createSkyGate()
-  const session = litSession({ skyGate: gate })
+  const { served, gate, session } = skySession()
   const { hold, land } = programsHeld(session, NO_LABEL, /cloud shadow trace/)
   try {
     await session.backend.prepare()
@@ -185,15 +168,9 @@ test("a stage of the clouds' shadow maps refused keeps the sky hidden no longer:
 })
 
 test("a sky not shown keeps none of the view's clouds a sky shown before drew: they are given back", async () => {
-  const served = servedFamily('sky', () => import('./skyCode.ts'))
-  served.open()
-  const gate = createSkyGate()
-  const session = litSession({ skyGate: gate })
+  const { served, gate, session } = skySession()
   try {
-    await session.backend.prepare()
-    await draw(session.backend, 2)
-    start(session, gate)
-    await untilShown(session)
+    await startedShown(session, gate)
     await draw(session.backend, 1)
     assert.equal(session.rt.gpu.clouds?.last.drawn, true, 'its clouds drawn')
     // The word taken away: the sky not shown, its clouds in the view no more.
