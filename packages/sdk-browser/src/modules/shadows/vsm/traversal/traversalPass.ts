@@ -288,10 +288,21 @@ export function prepareVsmDescent(
   d.viewBase = bytes.viewBase
   d.listedBase = flagSectionStart(1, flagShape)
   writeBlock(d, info, sizes, twoPass)
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
   const next = d.culling.next
-  next.length = 0
-  next.push(d.out, d.work, d.flags.view, d.args, d.uniform)
-  next.push(tables.nodes, tables.frames, tables.worlds, tables.tree, tables.cold, tables.previous)
+  next[0] = d.out
+  next[1] = d.work
+  next[2] = d.flags.view
+  next[3] = d.args
+  next[4] = d.uniform
+  next[5] = tables.nodes
+  next[6] = tables.frames
+  next[7] = tables.worlds
+  next[8] = tables.tree
+  next[9] = tables.cold
+  next[10] = tables.previous
+  if (next.length !== 11) next.length = 11
   if (d.culling.moved() || !d.groups) d.groups = cullingGroups(d, tables)
   // The VSM group over the frame set's tables and the raster's lists, made again when one of them
   // moved (`lists` is the object the raster holds its list groups in).
