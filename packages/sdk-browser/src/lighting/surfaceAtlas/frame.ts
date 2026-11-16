@@ -932,7 +932,7 @@ export function drawAtlasView(
   if (!viewer.ready) return false
   viewer.encode(
     encoder,
-    SURFACE_ATLAS_PASS + ' atlas view',
+    SURFACE_ATLAS_PASS + ' view',
     state.atlases,
     state.cache,
     code,
