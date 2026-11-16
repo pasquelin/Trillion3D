@@ -4,7 +4,8 @@ A module is a whole feature a scene, a quality preset, the page or the editor sw
 the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation, the
 post effects, the hardware benchmark, the guides, the path tracing, the browser compiler, the
 heterogeneous volumes, the decals, the subsurface scattering, the sampled lighting, the
-single-layer water, the GPU deformation, the ambient occlusion, the hair strands, the fog. Each
+single-layer water, the GPU deformation, the ambient occlusion, the hair strands, the fog, the
+light profiles. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -15,7 +16,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, lightProfiles), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -40,15 +41,16 @@ life of the world's hardware benchmark, `BenchmarkLife`, made with its device; t
 world's guides, `GuidesLife`, made with the world's parts over its guide set; the life of the
 world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of its
 subsurface scattering, the life of its sampled lighting, the life of its single-layer water, the
-life of its ambient occlusion, the life of its hair strands and the life of its fog, each a `SlotLife`
-(`createSlotLife`, the one life of a module behind a row of the pass slots), made with the world's
-parts over its gate; the life of the world's deformation, `DeformationLife`
+life of its ambient occlusion, the life of its hair strands, the life of its fog and the life of its
+light profiles, each a `SlotLife` (`createSlotLife`, the one life of a module behind a row of the
+pass slots, and of the light profiles, whose atlas has no row: their turn has the open session
+follow the word, `Engine.followLightProfiles`), made with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
 (`createDeformationLife`), made with the world's parts over its gate; the stop of the world's
 ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules).
 The manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
 volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion,
-the hair, the fog) runs from the world's creation, its start building and fetching nothing then, so a word
+the hair, the fog, the light profiles) runs from the world's creation, its start building and fetching nothing then, so a word
 that switches it off stops it. A stop written while a session opens is honoured as it opens: no
 session was open to give back through, and the session's preparation made what the module held
 then. The
@@ -56,8 +58,8 @@ lives the hooks switch are held together in the context (`Lives`), and a session
 tells each that hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through
 `WorldModules.opened`, which walks them): the particles', the effects', the guides', the volumes',
 the decals', the subsurface scattering's, the sampled lighting's, the water's, the ambient
-occlusion's, the hair strands' and the fog's give back what that session holds of their module while it is
-off — every effect kind off —, through their own release, and do nothing while it runs. The
+occlusion's, the hair strands', the fog's and the light profiles' give back what that session holds of
+their module while it is off — every effect kind off —, through their own release, and do nothing while it runs. The
 deformation's is told only after
 a turn no session heard: a session reads its word as it is prepared, not at each frame, so the one
 the world opens next follows the word as it stands then (`Engine.followDeformation`), a start as a
@@ -89,10 +91,11 @@ drawn at its rest pose, the ambient occlusion no pass, no target, no history and
 lighting applying none, the hair no strand drawn, shadowed nor laid, nothing in their place, their
 file unread, nothing of theirs on the GPU and no code fetched, the fog no volume built, no local
 fog volume drawn — the light buffer holding none —, nothing of theirs on the GPU and no code fetched,
-the height fog's analytic law drawn all the same. What a page declared for it stays
+the height fog's analytic law drawn all the same, the light profiles no atlas, no profile file
+asked and no profile read held, every lamp shining as one with none. What a page declared for it stays
 declared (the physics' bodies, joints and settings, the terrains' nodes and what was written into
 them, the sounds and what was asked of them,
-the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the scene's fog, its local fog volumes and the fog's settings, the skeletons, morph weights, waves and soft bodies the
+the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the scene's fog, its local fog volumes and the fog's settings, the lamps' profiles and the atlas's settings, the skeletons, morph weights, waves and soft bodies the
 deformation moves) and is read again when it starts. The rule, the same for every module:
 
 - A synchronous declaration is accepted while it is off — a field on a node, a scene's data, a
@@ -617,6 +620,32 @@ come. Its folder stays where the native build writes
 its WebAssembly (`sdk-browser/src/compiler/`); its doors: `index.ts` the page's names, `engine.ts`
 the fit's gate, its life and the types a fit takes, `kit.fixture.ts` a world of its own modules for tests.
 
+The light profiles keep it so (`modules/lightProfiles/frame.ts`): what they govern is the atlas the
+renderer's frame fills before the light buffer goes up — the cache's profile files the lamps name
+asked, the atlas made and written, each lamp handed its slice — and the lit programs' ask, which
+counts a profiled lamp only while the module runs (`profiledLights`); they draw no pass of their
+own, so they have no row of the pass slots and their code rides with the renderer (some five
+kilobytes once minified: a family of its own would cost a request and a first image drawn without
+them). Their word is one gate per world (`EngineContext.lightProfilesGate`, `lightProfilesOn` its
+one reading), turned by a `SlotLife` whose turn has the open session follow it
+(`Engine.followLightProfiles`). Off, every lamp shines as one with no profile, the image a scene
+that names none draws — its intensity as its record says, a lamp that takes its profile's
+brightness keeping it —: no file asked, no atlas, the lit programs those of a scene with no
+profiled lamp, the stand-in bound where a rectangle's picture asks the group. No call is refused:
+a lamp's `iesProfile` is a field of its node, held as written, and `loader.lightProfile` names no
+world, its IES reader (the `lightProfile` family) fetched by the page whatever a world says. The
+stop sets every lamp's slice to none, retires the atlas — destroyed at once outside a frame, where
+no encoder names it — and lets go of the profiles read from the cache with the frame's record; a
+read under way ends into the record let go. The start draws the views again, the next image asking
+the files anew and making the atlas as a session's first does; a session opened while the module
+is off is told so and makes nothing. A saved scene's lamps keep their `iesProfile` as a field of their
+nodes, read whatever the module says: nothing of the module to keep. Their doors: `engine.ts` the renderer's, `file/engine.ts` a
+session's reader of the cache's profile files, `atlas/engine.ts` the atlas's format and figures
+the lighting's stand-in and the debug views read — a door of its own, the frame's step binding that
+stand-in —, `world/engine.ts` the world's gate, `kit.fixture.ts` the atlas for tests. The read
+side every lit program binds stays the lighting's (`lighting/lightProfile/`: the bindings, the
+texts, the coordinates, the stand-in), and the atlas's debug view the debug views' row's.
+
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
 the physics module's `start` and `stop` (`PhysicsLife`, `physics/worldPhysics.ts`) are the only
@@ -634,14 +663,15 @@ module over its settings (`ambientOcclusion…`), which a saved scene, a quality
 wrote before the module, the hair module over the strands' `hairStrands`, which a saved scene,
 the page and the editor wrote before it, and the fog module over the fog's settings
 (`volumetricFogQuality`, `localFogVolumes`, `fogEnabled`…) and the scene's fog, which a saved
-scene, a quality level and the page wrote before it.
+scene, a quality level and the page wrote before it. The light profiles had no switch before
+their module: its word is their one switch, over the atlas's settings (`lightProfileAtlas…`).
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
 benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
-water, the deformation, the ambient occlusion, the hair or the fog, is off only where a
-word switches it off: a site that says nothing of it keeps its files).
+water, the deformation, the ambient occlusion, the hair, the fog or the light profiles, is off
+only where a word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
 (`WORKERS`) and resources (`RESOURCES`, `build-bundle.ts`) it alone asks, named as those lists
@@ -686,7 +716,10 @@ an image of a session whose cache carries strands while its module runs and its 
 (`hairWanted`), which alone reads the strands' file; the fog: the `fog` family — the volume, its
 lights, static and traced terms, voxelisation and sun light function, the local volumes' plan,
 lists and sky term, and their programs —, asked only by an image of a session whose scene's fog
-builds a volume or that holds a local fog volume while its module runs (`fogWanted`).
+builds a volume or that holds a local fog volume while its module runs (`fogWanted`); the light
+profiles: none, as the frame fills their atlas inside the renderer and the cache's profile files
+are no build's, the IES reader — the `lightProfile` family — fetched by the page's
+`loader.lightProfile`, which names no world, whatever the module says.
 A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
@@ -700,7 +733,7 @@ subsurface scattering's `subsurfaceArrival.test.ts`, the sampled lighting's
 and `waterArrival.test.ts`, the deformation's `deformationModule.test.ts` and
 `deformationTurn.test.ts`, the ambient occlusion's `ambientOcclusionModule.test.ts` and
 `passSlotArrival.test.ts`, the hair's `hairModule.test.ts` and `hairArrival.test.ts`, the fog's
-`fogModule.test.ts` and `fogArrival.test.ts`);
+`fogModule.test.ts` and `fogArrival.test.ts`, the light profiles' `lightProfilesModule.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -755,6 +788,9 @@ The hair strands' (`hairStrands`, the family whole) are the hair module's: only 
 read them, and the passes of other owners over the strands — the shadow maps', the bounce's, the sky
 light's trace, the sampled lighting's, the temporal pass's, the ambient occlusion's pass over them —
 read the view the strands' code drew, none while the module is off.
+The light profiles' (`lightProfile`, the family whole) are the light profiles module's: the
+atlas's side, its most profiles and its forced writes are read by the sync that fills it, and its
+debug view draws the atlas's figures, none while no atlas is made; while it is off no atlas is made.
 The physical camera's
 exposure (`exposureApplyPhysicalCamera`, reading a depth of field's aperture where the chain holds
 one, drawn or not) is the exposure's, and the light shafts' own glow (`shaftBloom*`) the sky's. The
@@ -814,8 +850,9 @@ browser, named in place, where the native build writes its WebAssembly —, the 
 `world/engine.ts` ([GPU deformation](gpu-deformation.md)) —, the hair strands — `modules/hair/`,
 behind them too, and their file's format and parser `hair/` in the core, named in place (below) —,
 the fog —
-`modules/fog/` in the browser and in the core, behind them too (below) — and the
-animation, whose
+`modules/fog/` in the browser and in the core, behind them too (below) —, the light profiles —
+`modules/lightProfiles/` in the browser and in the core, no row of theirs, their code riding with
+the renderer (above) — and the animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
 
