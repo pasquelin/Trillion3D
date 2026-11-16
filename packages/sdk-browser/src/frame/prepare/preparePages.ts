@@ -42,7 +42,7 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // of the scene wears one (`sceneGraphs`): every graph's program, its rasters' first, its decals',
   // its fog's and volumes', its post-process materials' and its light functions', is compiled for the
   // first image (`graphsArriving`).
-  const arriving = graphsArriving(sceneGraphs(rt))
+  const arriving = graphsArriving(sceneGraphs(rt), rt)
   if (arriving) await arriving
   holdGraphRasters(rt, gpuDevice)
   // The deformation stage's pipelines compile from now on, beside the lighting programs and every

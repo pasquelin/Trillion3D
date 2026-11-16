@@ -3,8 +3,9 @@
 // post-process material is left out —, nothing is kept nor named of the graph: a family's refusal is
 // never a graph's, and the round that lands compiles it. A runtime is told of its arrival from its
 // first frame on, so a view at rest whose pass asked it inside a frame is drawn again; one whose
-// compiler came in through a check alone, no pass asking it, is not. No fixture holds the compiler
-// here: the family is the test's own (`servedFamily`).
+// compiler came in through a check alone, no pass asking it, is not, nor is a session that asked it
+// for none of its graphs, another asking it beside. No fixture holds the compiler here: the family is
+// the test's own (`servedFamily`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -18,19 +19,15 @@ import { material as pageMaterial } from '../../api/materialFamily.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { usablePostProgram } from '../../post/materials/postProgram.ts'
-import { askGraphCompiler, compilerAbsent, graphsArriving } from './graphCompiler.ts'
+import { askGraphCompiler, compilerAbsent, enterGraphFrame, graphsArriving } from './graphCompiler.ts'
 import { isProgram, programOf } from './surfaceProgram.ts'
 import { takeGraphRefusals } from './kept.ts'
+import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { tinted } from './tinted.fixture.ts'
 
 /** The code the test serves for the family: the engine's own. */
 const graphCode = () => import('./graphCode.ts')
-
-/** A surface graph whose base colour is a parameter. */
-function tinted() {
-  const graph = material.graph('surface')
-  graph.output('baseColor', graph.vectorParameter('tint', [1, 0.5, 0.25, 1]) as never)
-  return graph
-}
 
 /** A post-process material whose graph gives a constant colour. */
 function postMaterial() {
@@ -39,7 +36,6 @@ function postMaterial() {
   return material.postProcess({ graph })
 }
 
-// First in its file: no pass has asked the compiler of this process before it, nor does one here.
 test('a compiler that came in through a check, no pass asking it, tells no runtime it arrived', async () => {
   const served = servedFamily('materialGraph', graphCode)
   served.open()
@@ -57,13 +53,13 @@ test('a compiler that came in through a check, no pass asking it, tells no runti
   }
 })
 
-// Second: the test above asked no pass either.
 test('a runtime is told once the compiler arrived, from its first frame, though a pass asked it after that frame’s entry', async () => {
   const served = servedFamily('materialGraph', graphCode)
   const causes: number[] = []
   const rt = heard(causes) as unknown as WebgpuPagesRuntime
   const device = {} as GPUDevice
   try {
+    enterGraphFrame(rt)
     askGraphCompiler(rt, device, false)
     assert.equal(served.asked(), 0, 'no pass asked it: no round')
     assert.equal(compilerAbsent(), true, 'a pass asks it inside the frame')
@@ -74,6 +70,34 @@ test('a runtime is told once the compiler arrived, from its first frame, though 
     askGraphCompiler(rt, device, false)
     assert.equal(compilerAbsent(), false)
     assert.deepEqual(causes, [CAUSE.programLanded], 'once')
+  } finally {
+    served.restore()
+  }
+})
+
+test('two sessions, one wearing a graph: the other neither waits for the compiler, nor asks it, nor draws again once it arrived', async () => {
+  const served = servedFamily('materialGraph', graphCode)
+  const [causesA, causesB] = [[] as number[], [] as number[]]
+  const [rtA, rtB] = [heard(causesA), heard(causesB)] as unknown as WebgpuPagesRuntime[]
+  const [deviceA, deviceB] = [fakeDevice().device, fakeDevice().device] as unknown as GPUDevice[]
+  try {
+    // B's preparation, its scene holding no graph: no round, nothing waited for.
+    enterGraphFrame(rtB)
+    askGraphCompiler(rtB, deviceB, true)
+    // A's preparation, whose scene wears one: its round asked for A and waited for there.
+    assert.ok(graphsArriving([tinted()], rtA), 'A waits for it')
+    enterGraphFrame(rtA)
+    askGraphCompiler(rtA, deviceA, true)
+    assert.equal(served.asked(), 1, 'one round, A’s')
+    // B's frames after: none asks it, follows it nor waits for it.
+    enterGraphFrame(rtB)
+    askGraphCompiler(rtB, deviceB, true)
+    assert.ok(heldCompiles(deviceA).includes('material graph compiler'), 'A’s frames wait for it')
+    assert.equal(heldCompiles(deviceB).includes('material graph compiler'), false, 'B’s do not')
+    served.open()
+    await served.demand.settled()
+    assert.deepEqual(causesA, [CAUSE.programLanded], 'A drawn again')
+    assert.deepEqual(causesB, [], 'B not')
   } finally {
     served.restore()
   }

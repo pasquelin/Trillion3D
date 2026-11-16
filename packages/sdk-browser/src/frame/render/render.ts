@@ -18,6 +18,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { followLiveTextures } from '../io/memory.ts'
 import { followFeedback } from '../prepare/feedbackVariant.ts'
 import { followBlendGraphs, followBlendWorld } from '../../blend/growth.ts'
+import { enterGraphFrame } from '../../materials/graph/graphCompiler.ts'
 import { followModelSwitches } from '../prepare/lobesTarget.ts'
 import { followContactShadows } from '../../lighting/contactShadow/frame.ts'
 import { followSimpleLights } from './encodeLights.ts'
@@ -112,6 +113,8 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
   if (run.lost) throw new Error('WEBGPU_LOST')
   if (!gpuDevice || !gpu.cache) throw new Error('WEBGPU_UNAVAILABLE')
   rt.timing.marks.preStart = cpuNow()
+  // A pass that asks the material graph's compiler in this image asks it for this runtime.
+  enterGraphFrame(rt)
   // Placements grown in place join with the cut made over them, between two images; the growths
   // since the last image take the room of a cut, which they join in this very image, or ask one
   // cut more, made beside this one.
