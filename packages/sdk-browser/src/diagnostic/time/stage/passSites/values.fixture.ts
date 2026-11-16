@@ -41,15 +41,24 @@ function everyElement(
   })
 }
 
+/** The variable that holds the object literal `node`: its own, or that of the one call `node` is
+ *  handed to alone — a record kept by the function that hands it back (`frameRecord(…)`). */
+function holderOf(node: ts.ObjectLiteralExpression) {
+  const owner = node.parent
+  if (ts.isCallExpression(owner) && owner.arguments.length === 1) return owner.parent
+  return owner
+}
+
 /** The values given the property `key` of the object literal `node` after it is made, where a
- *  variable holds it: `held.key = value` (a descriptor kept and relabelled before each pass). */
+ *  variable holds it (`holderOf`): `held.key = value` (a descriptor kept and relabelled before each
+ *  pass). */
 function assignedProperty(
   tree: Tree,
   node: ts.ObjectLiteralExpression,
   key: string,
   depth: number,
 ) {
-  const owner = node.parent
+  const owner = holderOf(node)
   if (!ts.isVariableDeclaration(owner)) return []
   return (tree.holders.get(key) ?? []).flatMap((expr) => {
     const set = expr.parent
