@@ -192,12 +192,12 @@ test('the opaque pass writes the share of the coat’s lobe the rays leave in la
   assert.equal(writes, 1, 'only the opaque resolve entry writes it: a clear tile holds no coat')
   assert.equal(
     [...text.matchAll(/textureStore\(reflectionOut,coord,\d,/g)].length,
-    4,
-    'two layers in the resolve entry, the clear’s two (its layer 1 written, no stale share read), nothing weighed in any',
+    3,
+    'two layers in the resolve entry, the clear’s first alone (no pixel of a clear tile carries a coat, so none reads its layer 1), nothing weighed in any',
   )
   assert.match(
     text,
-    /textureStore\(reflectionOut,coord,0,vec4f\(0\.0,0\.0,0\.0,REFLECTION_PROBES_LEFT\)\);\s*textureStore\(reflectionOut,coord,1,vec4f\(0\.0,0\.0,0\.0,1\.0\)\);/,
-    'a clear opaque tile leaves the coat whole to the rough light',
+    /textureStore\(reflectionOut,coord,0,vec4f\(0\.0,0\.0,0\.0,REFLECTION_PROBES_LEFT\)\);\s*\}/,
+    'a clear opaque tile leaves its lobe whole to the rough light, and writes no coat’s share',
   )
 })

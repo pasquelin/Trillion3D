@@ -60,9 +60,10 @@ fn ${name}(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec
  ${WRITE[layer]}
 }`
 
-/** The opaque clear: the constants alone, no surface read but the flags. A pixel of a clear tile traces nothing, so it carries no coat (a clear coat always traces) and its
- *  lobe is left whole to the rough light (`REFLECTION_PROBES_LEFT`, the answer `bilateralField` gives the opaque surface), and a coat, if the pixel were to hold one, whole too (layer 1's alpha, which the resolve
- *  reads only under `hasCoat`, so no earlier image's share is read): neither its depth, its normal nor its lobes are read. */
+/** The opaque clear: the constants alone, no surface read but the flags. A pixel of a clear tile traces nothing, so it carries no coat (a clear coat always traces,
+ *  `reflectionPixelTraces`, and makes its tile a resolve tile, `tiles.ts`) and its lobe is left whole to the rough light (`REFLECTION_PROBES_LEFT`, the answer
+ *  `bilateralField` gives the opaque surface), layer 0 alone, which the planar reflections draw over: layer 1, the coat's share, is read by the resolve only under
+ *  `hasCoat`, at no pixel of a clear tile, and an earlier image's share left there is read by none. Neither its depth, its normal nor its lobes are read. */
 const CLEAR_OPAQUE = `@compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn clearOpaque(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u){
  let t=reflectionTileOf(tile,groups);
@@ -73,7 +74,6 @@ fn clearOpaque(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups
  ${BEFORE.clear}
  if(!surfaceReflects(surfaceFlagsAt(coord))){return;}
  textureStore(reflectionOut,coord,0,vec4f(0.0,0.0,0.0,REFLECTION_PROBES_LEFT));
- textureStore(reflectionOut,coord,1,vec4f(0.0,0.0,0.0,1.0));
 }`
 
 /** The last pass's four entries (`REFLECTION_BILATERAL_WGSL`): each surface's over the resolve tiles and its clear over the clear ones. */
