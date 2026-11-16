@@ -114,7 +114,6 @@ test('the shadow maps’ programs declare the tessellation’s group as their la
       .filter((entry) => /^(tess|pagedShadowTess)/.test(entry))
       .sort(),
     [
-      'tessPlan',
       'pagedShadowTessDice0',
       'pagedShadowTessDice1',
       'pagedShadowTessResume',
@@ -123,6 +122,7 @@ test('the shadow maps’ programs declare the tessellation’s group as their la
       'pagedShadowTessShadowArgs',
       'pagedShadowTessSplit',
       'pagedShadowTessWindowFill',
+      'tessPlan',
     ],
   )
   // No displaced surface is given the hardware path: no render pipeline draws the patches.
