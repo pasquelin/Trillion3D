@@ -1,3 +1,5 @@
+import { readSetting } from '../../../../../sdk-core/src/contracts/settingRules.ts'
+import { TRANSLUCENCY_VOLUME_RULES } from '../../../../../sdk-core/src/contracts/translucencyVolumeOptions.ts'
 import type { SlotGate } from '../../../session/world/worldModules.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
 
@@ -16,7 +18,16 @@ export const createTranslucencyVolumeGate = (): SlotGate => ({ drawn: true })
 
 /** Whether the translucency volume module runs for the session of `context`: its world's word
  *  (`translucencyVolumeGate`), read live — on where no world opened the session. The one reading of
- *  the module's word, which the volume's row of the pass slots, its code, the fetch for the layers
- *  that join and the sampled lighting's samples for the volume share. Allocation-free. */
+ *  the module's word, which its code reads, and the volume's row of the pass slots, the fetch for
+ *  the layers that join and the sampled lighting's samples for the volume with the setting it
+ *  switches (`translucencyVolumeOn`). Allocation-free. */
 export const translucencyVolumeRuns = (context: Pick<EngineContext, 'translucencyVolumeGate'>) =>
   context.translucencyVolumeGate?.drawn !== false
+
+/** Whether the session of `context` makes the translucency volume: its module runs
+ *  (`translucencyVolumeRuns`) and the settings make it (`translucencyVolume`). The one reading of
+ *  the module's word with the setting it switches, which the volume's row, the fetch for the layers
+ *  that join and the sampled lighting's samples for the volume share. Allocation-free. */
+export const translucencyVolumeOn = (context: EngineContext) =>
+  translucencyVolumeRuns(context) &&
+  readSetting(TRANSLUCENCY_VOLUME_RULES, context, 'translucencyVolume')

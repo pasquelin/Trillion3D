@@ -1392,7 +1392,8 @@ still makes no volume while it runs. The gate is one record for the world's life
 reference to every session it opens (`EngineContext.translucencyVolumeGate`, held beside the other
 slot modules' words, `slotGates`, whose bound it holds, as its life is made beside
 `worldSlotLivesOf`, `worldLeafLivesOf`); its one reader (`translucencyVolumeRuns`,
-`world/gate.ts`) is read by the row's `wanted`, the code's own (`frame.ts`), the fetch for the
+`world/gate.ts`) is read by the code's own (`frame.ts`, `volumePrograms.ts`) and, with the setting
+it switches (`translucencyVolumeOn`, the same file), by the row's `wanted`, the fetch for the
 layers that join and the sampled lighting's samples shared with the volume (`encodeSampledVolume`)
 — off, no volume is made whatever the setting says; on, or in a session no world opened, it
 decides. No call is refused: a material lit from the volume (`translucencyLighting`) is a
