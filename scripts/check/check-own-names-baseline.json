@@ -205,6 +205,7 @@
     "the reference": 1
   },
   "packages/asset-compiler-rust/src/compiler/args/mesh_build/cards.rs": {
+    "foreign symbol": 1,
     "mesh card": 12,
     "the reference": 1
   },
@@ -212,6 +213,7 @@
     "the reference": 1
   },
   "packages/asset-compiler-rust/src/compiler/args/mesh_build/distance_field.rs": {
+    "foreign symbol": 1,
     "mesh distance field": 1,
     "the reference": 1
   },
@@ -225,6 +227,7 @@
     "the reference": 1
   },
   "packages/asset-compiler-rust/src/compiler/args/partition.rs": {
+    "foreign symbol": 2,
     "the reference": 7,
     "world partition": 3
   },
@@ -232,6 +235,7 @@
     "the reference": 6
   },
   "packages/asset-compiler-rust/src/compiler/args/partition/hlod_settings.rs": {
+    "foreign symbol": 1,
     "the reference": 1
   },
   "packages/asset-compiler-rust/src/compiler/args/partition/settings.rs": {
@@ -245,6 +249,7 @@
     "volumetric lightmap": 4
   },
   "packages/asset-compiler-rust/src/compiler/build/fitting.rs": {
+    "foreign symbol": 1,
     "Unreal": 1
   },
   "packages/asset-compiler-rust/src/compiler/build/products.rs": {
@@ -263,6 +268,7 @@
     "volumetric lightmap": 2
   },
   "packages/asset-compiler-rust/src/compiler/cache/reuse_proof.rs": {
+    "foreign symbol": 1,
     "Unreal": 1
   },
   "packages/asset-compiler-rust/src/compiler/hierarchy.rs": {
@@ -305,6 +311,7 @@
     "world partition": 1
   },
   "packages/asset-compiler-rust/src/compiler/tables/motion/events.rs": {
+    "foreign symbol": 2,
     "Unreal": 3
   },
   "packages/asset-compiler-rust/src/compiler/tables/partition.rs": {
@@ -326,12 +333,15 @@
     "the reference": 1
   },
   "packages/asset-compiler-rust/src/compiler/tables/ragdoll.rs": {
+    "foreign symbol": 3,
     "Unreal": 2
   },
   "packages/asset-compiler-rust/src/compiler/tables/ragdoll/capsule.rs": {
+    "foreign symbol": 2,
     "Unreal": 2
   },
   "packages/asset-compiler-rust/src/compiler/tables/ragdoll/frames.rs": {
+    "foreign symbol": 1,
     "Unreal": 1
   },
   "packages/asset-compiler-rust/src/compiler/tables/ragdoll/mass.rs": {
@@ -344,12 +354,14 @@
     "Unreal": 1
   },
   "packages/asset-compiler-rust/src/compiler/tables/ragdoll/select.rs": {
+    "foreign symbol": 5,
     "Unreal": 7
   },
   "packages/asset-compiler-rust/src/compiler/tables/ragdoll/skeleton.rs": {
     "Unreal": 1
   },
   "packages/asset-compiler-rust/src/compiler/tables/ragdoll/write.rs": {
+    "foreign symbol": 1,
     "Unreal": 2
   },
   "packages/asset-compiler-rust/src/compiler/tables/ragdoll/write/tests.rs": {
@@ -397,6 +409,7 @@
     "mesh card": 1
   },
   "packages/asset-compiler-rust/src/hlod/chain/builds/keys.rs": {
+    "foreign symbol": 1,
     "Unreal": 1,
     "world partition": 1
   },
@@ -404,6 +417,7 @@
     "the reference": 1
   },
   "packages/asset-compiler-rust/src/hlod/chain/graphs.rs": {
+    "foreign symbol": 3,
     "Unreal": 2
   },
   "packages/asset-compiler-rust/src/hlod/chain/instances.rs": {
@@ -425,12 +439,14 @@
     "Unreal": 1
   },
   "packages/asset-compiler-rust/src/hlod/flatten/bake/maps.rs": {
+    "foreign symbol": 1,
     "Unreal": 1
   },
   "packages/asset-compiler-rust/src/hlod/flatten/bake/sources/graphs.rs": {
     "Unreal": 1
   },
   "packages/asset-compiler-rust/src/hlod/flatten/merge/flat/ground.rs": {
+    "foreign symbol": 2,
     "the reference": 1,
     "Unreal": 1
   },
@@ -462,6 +478,7 @@
     "the reference": 4
   },
   "packages/asset-compiler-rust/src/hlod/grids.rs": {
+    "foreign symbol": 2,
     "the reference": 9
   },
   "packages/asset-compiler-rust/src/hlod/grids/tests.rs": {
@@ -564,6 +581,7 @@
     "the reference": 1
   },
   "packages/asset-compiler-rust/src/tests/scene/motion_tables.rs": {
+    "foreign symbol": 1,
     "Unreal": 2
   },
   "packages/asset-compiler-rust/src/tests/scene/partition.rs": {
@@ -583,6 +601,7 @@
     "Unreal": 1
   },
   "packages/asset-compiler-rust/src/tests/scene/ragdoll/root.rs": {
+    "foreign symbol": 1,
     "Unreal": 2
   },
   "packages/asset-compiler-rust/src/tests/scene/ragdoll/settings.rs": {
@@ -598,6 +617,7 @@
     "volumetric lightmap": 1
   },
   "packages/asset-compiler-rust/src/volumetric_lightmap.rs": {
+    "foreign symbol": 1,
     "the reference": 1,
     "volumetric lightmap": 5
   },
@@ -829,9 +849,6 @@
   "packages/sdk-browser/src/geometry/partition/followStale.test.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/geometry/partition/sourceSet.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/geometry/selection/math.test.ts": {
     "the reference": 2
   },
@@ -910,12 +927,6 @@
   "packages/sdk-browser/src/lighting/toneTable.test.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/materials/graph/graphCheck.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/materials/graph/instanceWgsl.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/materials/virtual/page/pageTable.ts": {
     "the reference": 2
   },
@@ -939,6 +950,69 @@
   },
   "packages/sdk-browser/src/modules/bounce/viewProbes/youngWgsl.ts": {
     "the reference": 1
+  },
+  "packages/sdk-browser/src/modules/volumes/beerShadowMapGpu.ts": {
+    "foreign symbol": 2
+  },
+  "packages/sdk-browser/src/modules/volumes/liveShadingAmbient.ts": {
+    "foreign symbol": 1
+  },
+  "packages/sdk-browser/src/modules/volumes/liveShadingExistence.ts": {
+    "foreign symbol": 2
+  },
+  "packages/sdk-browser/src/modules/volumes/liveShadingGpu.ts": {
+    "foreign symbol": 3
+  },
+  "packages/sdk-browser/src/modules/volumes/liveShadingShadows.ts": {
+    "foreign symbol": 1
+  },
+  "packages/sdk-browser/src/modules/volumes/liveShadingVolume.ts": {
+    "foreign symbol": 1
+  },
+  "packages/sdk-browser/src/modules/volumes/liveShadingWgsl.ts": {
+    "foreign symbol": 1
+  },
+  "packages/sdk-browser/src/modules/volumes/preshadingBakeWgsl.ts": {
+    "foreign symbol": 1
+  },
+  "packages/sdk-browser/src/modules/volumes/volumeLod.ts": {
+    "foreign symbol": 2
+  },
+  "packages/sdk-browser/src/modules/volumes/voxelGrid/frustumGridBuild.ts": {
+    "foreign symbol": 1
+  },
+  "packages/sdk-browser/src/modules/volumes/voxelGrid/gridPlan.ts": {
+    "foreign symbol": 6
+  },
+  "packages/sdk-browser/src/modules/volumes/voxelGrid/gridRasterize.ts": {
+    "foreign symbol": 4
+  },
+  "packages/sdk-browser/src/modules/volumes/voxelGrid/orthoGridBuild.ts": {
+    "foreign symbol": 1
+  },
+  "packages/sdk-browser/src/modules/volumes/voxelGrid/rasterTilesWgsl.ts": {
+    "foreign symbol": 3
+  },
+  "packages/sdk-browser/src/modules/volumes/voxelGrid/renderTransmittancePass.ts": {
+    "foreign symbol": 1
+  },
+  "packages/sdk-browser/src/modules/volumes/voxelGrid/renderTransmittanceWgsl.ts": {
+    "foreign symbol": 2
+  },
+  "packages/sdk-browser/src/modules/volumes/voxelGridDebug.ts": {
+    "foreign symbol": 1
+  },
+  "packages/sdk-browser/src/modules/volumes/voxelGridFrame.ts": {
+    "foreign symbol": 1
+  },
+  "packages/sdk-browser/src/modules/volumes/voxelGridShadows.ts": {
+    "foreign symbol": 3
+  },
+  "packages/sdk-browser/src/modules/volumes/wanted.ts": {
+    "foreign symbol": 1
+  },
+  "packages/sdk-browser/src/physics/character/driverState.ts": {
+    "pawn": 1
   },
   "packages/sdk-browser/src/physics/nodeFollow.test.ts": {
     "the reference": 1
@@ -989,16 +1063,10 @@
   "packages/sdk-browser/src/session/world/lights.fixture.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/session/world/models/copyData.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/session/world/models/copyDensity.ts": {
     "the reference": 1
   },
   "packages/sdk-browser/src/session/world/models/modelCellRead.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/session/world/models/modelInstances.ts": {
     "the reference": 1
   },
   "packages/sdk-browser/src/session/world/options.ts": {
@@ -1041,7 +1109,7 @@
     "the reference": 2
   },
   "packages/sdk-browser/src/visibility/hiz/gpu/screenSlab.ts": {
-    "the reference": 2
+    "the reference": 1
   },
   "packages/sdk-browser/src/visibility/hiz/gpu/shader.ts": {
     "the reference": 1
@@ -1107,6 +1175,12 @@
   "packages/sdk-core/src/modules/bakedLight/descriptor.ts": {
     "volumetric lightmap": 1
   },
+  "packages/sdk-core/src/physics/commands.ts": {
+    "pawn": 1
+  },
+  "packages/sdk-core/src/physics/layout.ts": {
+    "pawn": 1
+  },
   "packages/sdk-core/src/scene/light/fields.ts": {
     "Lumen": 3
   },
@@ -1145,6 +1219,7 @@
     "volumetric lightmap": 1
   },
   "scripts/build/shared-rules/materialReadReaders.ts": {
+    "foreign symbol": 1,
     "Unreal": 2
   },
   "scripts/build/shared-rules/materialReads.ts": {
