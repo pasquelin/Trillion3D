@@ -73,6 +73,9 @@ export function volumeSession(
       [...gpu.buffers, ...gpu.textures].filter(
         (resource) => heldLabel(resource.label) && !gpu.destroyed.includes(resource),
       ).length,
+    /** The dispatches of the entry point `entry` the device recorded so far. */
+    dispatched: (entry: string) =>
+      gpu.dispatches.filter(({ entryPoint }) => entryPoint === entry).length,
     /** The images composed: one an image drawn (`Trillion3D HDR composition`). */
     drawnImages: () => gpu.commands.filter((command) => command.includes('composition')).length,
     /** The compiles the frames wait for, by label, on the session's own handle of the device. */
