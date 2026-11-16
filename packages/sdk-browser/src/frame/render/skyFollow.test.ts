@@ -5,7 +5,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
-  skyAtQuality,
   DEFAULT_SKY_QUALITY,
   SKY_QUALITY_RULES,
   type SkyQualityOptions,
@@ -13,6 +12,7 @@ import {
   skyLightSource,
   type SkyLightPart,
 } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import {
   capturedClouds,
   applySkyToRuntime,

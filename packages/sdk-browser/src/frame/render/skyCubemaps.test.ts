@@ -13,6 +13,7 @@ import {
   followSkyCubemaps,
   releaseSkyCubemaps,
   type SkyCubemaps,
+  cubePeak,
 } from '../../modules/sky/kit.fixture.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
 import {
@@ -23,15 +24,15 @@ import {
   resolveSky,
   SKY_MODULE,
   DEFAULT_SKY_QUALITY,
-  resolveSkyLight,
   type SkyLightPart,
   renewSkyLightCubemap,
   type SkyLightCubemap,
 } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import { HALF_MAX } from '../../../../math/src/constants.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { cubePeak, takeFloatCube } from '../../modules/sky/read/engine.ts'
+import { takeFloatCube } from '../../modules/sky/read/engine.ts'
 import type { SkyLightInputs, SkyLightTargets } from '../../modules/sky/kit.fixture.ts'
 
 const LIGHT = { realTimeCapture: false, sourceType: 'specifiedCubemap' }
