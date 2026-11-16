@@ -172,12 +172,18 @@ const CARRIES: Record<
 // (`cabin.visibleInReflections = false`), each red.
 test('a chart a ghost proof holds, isolated, isolates one history, its mover carrying its mark into it', async (t) => {
   freshPanels(t)
-  const held = CHARTS.filter(({ proof }) => proof.startsWith('tests/gpu/ghost/'))
-  assert.ok(held.length > 0, 'ghost proofs hold charts')
-  for (const chart of held) {
+  let held = 0
+  for (const chart of CHARTS) {
     const { world, dressed: chartWorld } = await isolated(t, chart)
-    assert.ok(isGhost(chartWorld) && chartWorld.isolates, `${chart.id} isolates a history`)
-    const { history, carrier, isolate } = chartWorld.isolates
+    // Held by a ghost proof: the chart says what it isolates (`GhostDressed.isolates`), whatever
+    // proof it names itself — a colour bounce names the tint proof it owes. One whose own proof is
+    // a ghost proof must say so.
+    const isolates = isGhost(chartWorld) ? chartWorld.isolates : undefined
+    const named = chart.proof.startsWith('tests/gpu/ghost/')
+    assert.ok(isolates || !named, `${chart.id} isolates a history`)
+    if (!isGhost(chartWorld) || !isolates) continue
+    held++
+    const { history, carrier, isolate } = isolates
     const one = history !== 'every'
     assert.equal(ISOLABLE.includes(chart), one, `${chart.id}: an isolated control if one history`)
     assert.equal(isolate !== undefined, one, `${chart.id}: an isolation if one history`)
@@ -195,6 +201,7 @@ test('a chart a ghost proof holds, isolated, isolates one history, its mover car
     assert.equal(contact, carrier === 'contactShadow', `${chart.id}: contact shadows`)
     if (carrier === 'colour') assert.equal(world.bloom.bloomQuality, 'off', `${chart.id}: no bloom`)
   }
+  assert.ok(held > 0, 'ghost proofs hold charts')
 })
 
 // The control switches live, both ways, any number of times: on, the proof's view, the very one a
