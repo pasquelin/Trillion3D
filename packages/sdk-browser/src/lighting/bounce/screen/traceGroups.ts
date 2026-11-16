@@ -16,7 +16,7 @@ import { SPATIAL_BINDINGS } from './spatialWgsl.ts'
 import { STOCHASTIC_BINDINGS } from './stochasticWgsl.ts'
 import { TEMPORAL_BINDINGS } from './temporalWgsl.ts'
 import { YOUNG_BINDINGS, YOUNG_COPY_BINDINGS } from './youngWgsl.ts'
-import { rayFogBindEntries } from '../../reflections/rayFog.ts'
+import { rayFogBindEntries } from '../../rays/view/rayFog.ts'
 import {
   TRACE_SCENE_BINDINGS,
   TRACE_SCENE_FOG,

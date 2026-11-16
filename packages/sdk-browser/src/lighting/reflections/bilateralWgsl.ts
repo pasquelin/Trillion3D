@@ -21,7 +21,7 @@ import { REFLECTION_RESOLVE_WGSL, REFLECTION_REUSE_WGSL } from './resolveWgsl.ts
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { REFLECTION_PROBES_LEFT_WGSL, reflectionEnvironmentLobesWgsl } from './weight.ts'
-import { REFLECTION_GROUP, reflectionBindingsWgsl } from './viewLayout.ts'
+import { REFLECTION_GROUP, reflectionBindingsWgsl } from '../rays/view/viewLayout.ts'
 import { HIT_LIGHT_WGSL } from './hitLighting/constants.ts'
 
 /**

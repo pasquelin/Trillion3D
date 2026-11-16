@@ -1,5 +1,5 @@
 import { wgslBlock, wgslStruct } from '../../../../math/src/wgsl/decl.ts'
-import { REFLECTION_VIEW_WGSL } from './viewLayout.ts'
+import { REFLECTION_VIEW_WGSL } from '../rays/view/viewLayout.ts'
 import { SKY_READ_WGSL } from '../atmosphere/skyReadWgsl.ts'
 
 /**

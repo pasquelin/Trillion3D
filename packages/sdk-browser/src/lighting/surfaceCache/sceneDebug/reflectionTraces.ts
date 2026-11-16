@@ -12,7 +12,7 @@ import { reflectionsPending } from '../../reflections/gpu.ts'
 import {
   REFLECTION_LIGHT_VIEW_BINDING,
   REFLECTION_VIEW_BINDING,
-} from '../../reflections/viewLayout.ts'
+} from '../../rays/view/viewLayout.ts'
 import { gpuLineColor, gpuLineSink, type GpuLines } from './gpuLines.ts'
 
 /**

@@ -21,7 +21,7 @@ import {
   reflectionGroup,
   reflectionLightView,
 } from '../../reflections/group.ts'
-import { rayFogReadOf } from '../../reflections/rayFog.ts'
+import { rayFogReadOf } from '../../rays/view/rayFog.ts'
 import { screenTraceable } from '../../reflections/litImage.ts'
 import { demandSurfaceCache, surfaceHitReads } from '../../surfaceCache/frame.ts'
 import { sceneRaysOf } from '../../surfaceCache/lighting/surfaceLighting.ts'

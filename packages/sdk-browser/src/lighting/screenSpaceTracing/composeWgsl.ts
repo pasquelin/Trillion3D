@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { skyLightReadWgsl } from '../../modules/sky/skyLight/read.ts'
-import { REFLECTION_SKY_LIGHT } from '../reflections/viewLayout.ts'
+import { REFLECTION_SKY_LIGHT } from '../rays/view/viewLayout.ts'
 import { REFLECTION_ENVIRONMENT_WGSL } from '../reflections/field.ts'
 import { SCREEN_SPACE_BINDINGS as B, SCREEN_SPACE_INPUTS_WGSL } from './rayCastWgsl.ts'
 import { SCREEN_SPACE_GROUP_SIDE } from './screenSpaceQuality.ts'

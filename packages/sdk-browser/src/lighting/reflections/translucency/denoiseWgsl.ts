@@ -29,7 +29,7 @@ import {
   reflectionBindingsWgsl,
   reflectionFrontWgsl,
   reflectionLightViewWgsl,
-} from '../viewLayout.ts'
+} from '../../rays/view/viewLayout.ts'
 import { RTT_PARAMS_DECLARATION, RTT_TRACE_BINDINGS } from './traceWgsl.ts'
 
 /** The formats of the resolved radiance (its alpha the path's length, below zero where no transparent surface covers the pixel), of the history (the radiance, the images it averages), of

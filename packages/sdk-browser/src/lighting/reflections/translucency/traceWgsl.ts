@@ -17,7 +17,7 @@ import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { sceneMaskedLayoutEntries } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
 import { rayFogWgsl } from '../../bounce/screen/rayFogWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
-import { rayFogLayoutEntries } from '../rayFog.ts'
+import { rayFogLayoutEntries } from '../../rays/view/rayFog.ts'
 import {
   TRACE_TRACED_FOG,
   TRACE_TRACED_HIT,
@@ -31,7 +31,7 @@ import {
   reflectionBindingsWgsl,
   reflectionFrontWgsl,
   reflectionLightViewWgsl,
-} from '../viewLayout.ts'
+} from '../../rays/view/viewLayout.ts'
 import { TRACED_MATERIAL_WORD_WGSL } from './materialWord.ts'
 import { TRACED_MATERIAL_WGSL } from '../../rays/sceneTrace/materialWords.ts'
 import { REFLECTION_REACH_WGSL } from '../reach.ts'

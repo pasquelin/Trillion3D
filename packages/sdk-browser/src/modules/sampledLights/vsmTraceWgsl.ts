@@ -21,7 +21,7 @@ import {
   REFLECTION_GROUP,
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
-} from '../../lighting/reflections/viewLayout.ts'
+} from '../../lighting/rays/view/viewLayout.ts'
 import { SURFACE_COLOUR_LAYERS } from '../../materials/surface/surfaceOutputs.ts'
 import { VSM_TRACE_KINDS_BOTH } from '../../lighting/shadows/vsm/trace/traceWgsl.ts'
 import { SAMPLED_BINDINGS } from '../../lighting/lightSampling/bindings.ts'

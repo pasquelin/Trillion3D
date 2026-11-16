@@ -3,7 +3,7 @@
 // layout as the engine writes it for a view whose lit image is the depth's own, and the deferred
 // lighting's.
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
-import { REFLECTION_VIEW_AT } from './viewLayout.ts'
+import { REFLECTION_VIEW_AT } from '../rays/view/viewLayout.ts'
 import {
   eyeToPixelSpread,
   screenRelativeThickness,

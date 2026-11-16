@@ -19,7 +19,7 @@ import {
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
   REFLECTION_GROUP,
-} from '../../lighting/reflections/viewLayout.ts'
+} from '../../lighting/rays/view/viewLayout.ts'
 import { SAMPLED_BINDINGS } from '../../lighting/lightSampling/bindings.ts'
 import { COMPACT_THREADS, TRACE_TEXEL_WGSL } from './compactWgsl.ts'
 import { LIGHT_TRACE_WGSL } from '../../lighting/lightSampling/lightTraceWgsl.ts'

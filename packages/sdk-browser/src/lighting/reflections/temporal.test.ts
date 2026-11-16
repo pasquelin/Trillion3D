@@ -15,7 +15,7 @@ import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { heldImage } from './heldImage.fixture.ts'
 import { temporalPixelOf } from './temporalPixel.fixture.ts'
 import { vectorsReach } from './litImage.ts'
-import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from './viewLayout.ts'
+import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from '../rays/view/viewLayout.ts'
 import { createReflectionViewWriter } from './viewWrite.ts'
 
 type Vec2 = [number, number]

@@ -27,7 +27,7 @@ import {
   REFLECTION_GROUP,
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
-} from '../reflections/viewLayout.ts'
+} from '../rays/view/viewLayout.ts'
 
 /** The side of a workgroup of the trace, in threads, and of the pass that draws the rays' directions. */
 export const SKY_TRACE_GROUP = 8

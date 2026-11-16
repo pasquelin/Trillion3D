@@ -23,7 +23,7 @@ import type { MarchLanes } from '../../../visibility/hiz/gpu/screenMarchLanes.ts
 import { screenTraceDepthThresholdScale } from '../../distanceField/representationWgsl.ts'
 import { castFunctionWgsl, SS_FURTHEST_WGSL } from '../../screenSpaceTracing/rayCastWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../../reflections/constantsWgsl.ts'
-import { REFLECTION_DEPTH_BINDING, REFLECTION_GROUP } from '../../reflections/viewLayout.ts'
+import { REFLECTION_DEPTH_BINDING, REFLECTION_GROUP } from '../../rays/view/viewLayout.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { spHistoryDepth } from './historyWgsl.ts'
 import { SP_CACHE_DITHER, spProbes } from './probesWgsl.ts'

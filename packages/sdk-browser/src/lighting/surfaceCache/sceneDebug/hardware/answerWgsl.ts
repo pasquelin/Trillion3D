@@ -17,7 +17,7 @@ import { BOUNCE_CM_WGSL, tracedCardLightWgsl } from '../../../bounce/tracedHitWg
 import { VIEW_RAY_WGSL } from '../../../deferred/worldAtWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../../direct/lightWgsl.ts'
 import { heightFogOverWgsl } from '../../../reflections/rayLightWgsl.ts'
-import { rayFogLayoutEntries, type RayFogBindings } from '../../../reflections/rayFog.ts'
+import { rayFogLayoutEntries, type RayFogBindings } from '../../../rays/view/rayFog.ts'
 import { toneReadEntries } from '../../../toneLutRead.ts'
 import { surfaceHitCardsLayoutEntries, type SurfaceHitBindings } from '../../hitWgsl.ts'
 import { VISUALIZE_MODE, isLayerMode, visualizeOutputOf } from '../../visualizeModes.ts'

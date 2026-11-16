@@ -19,7 +19,7 @@ import {
   REFLECTION_SKY_LIGHT,
   REFLECTION_VIEW_BINDING,
   REFLECTION_VIEW_BYTES,
-} from '../reflections/viewLayout.ts'
+} from '../rays/view/viewLayout.ts'
 import { sceneMaskKey, type SceneMaskPrograms } from '../rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneMaskedLayoutEntries } from '../rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceGroupBinder } from '../rays/sceneTrace/sceneTraceGroup.ts'

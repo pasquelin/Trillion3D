@@ -4,7 +4,7 @@
 // have their own file (`settings.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from './viewLayout.ts'
+import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from '../rays/view/viewLayout.ts'
 import { heldImage } from './heldImage.fixture.ts'
 import { viewDevice, stillView } from './viewWrite.fixture.ts'
 import { screenRelativeThickness } from '../../visibility/hiz/gpu/screenSlab.ts'

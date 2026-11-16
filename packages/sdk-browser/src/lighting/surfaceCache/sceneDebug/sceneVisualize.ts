@@ -33,7 +33,7 @@ import {
   sceneVisualizeHit,
   sceneVisualizeWgsl,
 } from './sceneVisualizeWgsl.ts'
-import { rayFogBindEntries, rayFogLayoutEntries, rayFogReadOf } from '../../reflections/rayFog.ts'
+import { rayFogBindEntries, rayFogLayoutEntries, rayFogReadOf } from '../../rays/view/rayFog.ts'
 import { waterFrontOf } from '../../../modules/water/engine.ts'
 import {
   VISUALIZE_LAST_USED_MODES,

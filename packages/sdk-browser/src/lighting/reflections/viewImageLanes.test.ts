@@ -3,7 +3,7 @@
 // Split from `viewLanes.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { REFLECTION_VIEW_AT } from './viewLayout.ts'
+import { REFLECTION_VIEW_AT } from '../rays/view/viewLayout.ts'
 import { stillView } from './viewWrite.fixture.ts'
 import { stageReflectionImage } from './image.ts'
 import type { ReflectionFrame } from './viewWrite.ts'

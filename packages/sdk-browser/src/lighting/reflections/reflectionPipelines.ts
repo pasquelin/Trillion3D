@@ -39,7 +39,7 @@ import {
   REFLECTION_SKY_LIGHT,
   REFLECTION_VIEW_BINDING,
   REFLECTION_VIEW_BYTES,
-} from './viewLayout.ts'
+} from '../rays/view/viewLayout.ts'
 
 /** The parts of the reflection group a layout holds beside the view, the lighting's view and the sky light, which every layout holds: the depth (the whole
  *  pyramid, its first level alone, or none), the lit image the last image lit and the transparents' front depth. */

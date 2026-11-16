@@ -1,5 +1,5 @@
-import { computeSamplerEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
-import type { FogRead } from '../fog/read.ts'
+import { computeSamplerEntry, computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
+import type { FogRead } from '../../fog/read.ts'
 
 /** Where a stage reads the fog's own cubemap and the sampler it is read through, in its group 0: they tint the height fog laid over the light of a ray
  *  (`reflectionFogWgsl`, `rayLightWgsl.ts`). */

@@ -10,7 +10,7 @@ import { blueNoiseWgsl } from '../../gpu/noise/blueNoiseWgsl.ts'
 import { VSM_PROJECTION_VIEW_STRUCT } from '../shadows/vsm/projection/projectionView.ts'
 import { vsmTraceLightWgsl } from '../shadows/vsm/trace/traceWgsl.ts'
 import { vsmSampleLightWgsl } from '../shadows/vsm/sampleLightWgsl.ts'
-import { REFLECTION_DEPTH_BINDING, REFLECTION_GROUP } from '../reflections/viewLayout.ts'
+import { REFLECTION_DEPTH_BINDING, REFLECTION_GROUP } from '../rays/view/viewLayout.ts'
 import { forwardPool, vsmTraceBindingsLabel, type VsmTraceBindings } from './shadowBindings.ts'
 import { VSM_FORWARD_LAYOUT, vsmBindingsWgsl } from '../shadows/vsm/resources.ts'
 

@@ -6,7 +6,7 @@ import { surfaceHitCardsEntries } from '../../surfaceCache/hitWgsl.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import { reflectionHitWords, type ReflectionGrids } from '../grids.ts'
-import { rayFogBindEntries } from '../rayFog.ts'
+import { rayFogBindEntries } from '../../rays/view/rayFog.ts'
 import {
   hardwareHitLayout,
   hardwareMaskedTraceLayout,

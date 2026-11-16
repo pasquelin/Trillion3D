@@ -1,5 +1,5 @@
 import { gpuAllocator } from '../../../gpu/core/resourceAllocator.ts'
-import type { RayFogRead } from '../../reflections/rayFog.ts'
+import type { RayFogRead } from '../../rays/view/rayFog.ts'
 import type { GlobalFieldRead } from '../../distanceField/view.ts'
 import type { SurfaceHitResources } from '../../surfaceCache/hitWgsl.ts'
 import type { ClosureTiles } from '../../../visibility/closureTiles/closureTiles.ts'

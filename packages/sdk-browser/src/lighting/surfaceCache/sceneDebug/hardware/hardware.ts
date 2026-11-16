@@ -15,7 +15,7 @@ import {
   sceneMaskKey,
 } from '../../../rays/sceneTrace/sceneMaskPrograms.ts'
 import { stagesPending, stagesReady } from '../../../rays/sceneTrace/sceneMaskHold.ts'
-import { rayFogBindEntries, rayFogReadOf } from '../../../reflections/rayFog.ts'
+import { rayFogBindEntries, rayFogReadOf } from '../../../rays/view/rayFog.ts'
 import { sceneRaysOf } from '../../lighting/surfaceLighting.ts'
 import { surfaceHitReads } from '../../frame.ts'
 import { surfaceHitCardsEntries } from '../../hitWgsl.ts'

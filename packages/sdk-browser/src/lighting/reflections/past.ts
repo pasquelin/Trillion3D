@@ -8,7 +8,7 @@ import {
   REFLECTION_DEPTH_BINDING,
   REFLECTION_LINEAR_DEPTH_WGSL,
   reflectionBindingsWgsl,
-} from './viewLayout.ts'
+} from '../rays/view/viewLayout.ts'
 
 /** The surfaces' vectors of this image, two words a texel (`decodeVector`, `depthStepOf`): where each surface stood in the image before, which
  *  the accumulation (`temporalWgsl.ts`) and a screen hit (`reflectionPast`) read. */

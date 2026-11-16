@@ -13,7 +13,7 @@ import {
 import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import type { LightProfileResources } from '../../lightProfile/profileBindings.ts'
 import { createHardwareTraceGroups } from './traceHardwareGroups.ts'
-import { rayFogBindEntries, type RayFogRead } from '../rayFog.ts'
+import { rayFogBindEntries, type RayFogRead } from '../../rays/view/rayFog.ts'
 import {
   REFLECTION_FOG_BINDINGS,
   REFLECTION_HIT_BINDINGS,

@@ -1,9 +1,9 @@
-import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { slabPerspective } from '../../../../math/src/wgsl/projection.ts'
-import { hizDepthWgsl } from '../../visibility/hiz/gpu/pyramidTexture.ts'
-import { VIEW_WGSL, WORLD_AT_WGSL } from '../deferred/worldAtWgsl.ts'
-import { skyLightReadWgsl } from '../../modules/sky/skyLight/read.ts'
+import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { slabPerspective } from '../../../../../math/src/wgsl/projection.ts'
+import { hizDepthWgsl } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
+import { VIEW_WGSL, WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
+import { skyLightReadWgsl } from '../../../modules/sky/skyLight/read.ts'
 
 /**
  * The reflection's view (`ReflectionView`, `writeReflectionView`), its fields in one table, in
@@ -40,7 +40,7 @@ import { skyLightReadWgsl } from '../../modules/sky/skyLight/read.ts'
  *    image's pixels (`layersOwnMotion`, `frontStillAt`));
  *  - `grid`, the grid's extent over the drawn size (`xy`, `gridExtent`, `grids.ts`), the blocks of pixels a texel
  *    traces one ray of, across (`z`) and down (`w`, the level's row: the same unless the checkerboard);
- *  - `scene`, what a ray may spend (`../../../../sdk-core/src/contracts/reflectionOptions.ts`): the iterations of
+ *  - `scene`, what a ray may spend (`../../../../../sdk-core/src/contracts/reflectionOptions.ts`): the iterations of
  *    its march of the screen (`x`) and the steps of the far screen trace (`y`), and the flags of what is traced
  *    and done (`z`, `REFLECTION_SCENE_TRACES` and the bits after it; `w` the front layer's, whose denoising
  *    switches the scene's water may set apart);

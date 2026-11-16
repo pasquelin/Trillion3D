@@ -9,7 +9,7 @@ import {
   hitLightingRuns,
   type HitLightingSettings,
 } from '../../../../../sdk-core/src/contracts/hitLightingOptions.ts'
-import { rayFogBindEntries } from '../rayFog.ts'
+import { rayFogBindEntries } from '../../rays/view/rayFog.ts'
 import { litFits, reflectionHitWords, type ReflectionGrids } from '../grids.ts'
 import {
   hardwareFinishLayout,
@@ -21,7 +21,7 @@ import {
   REFLECTION_TRACE_BINDINGS as B,
 } from '../trace/traceBindings.ts'
 import type { TraceInputs, TraceResources } from '../trace/traceGroups.ts'
-import { REFLECTION_GROUP } from '../viewLayout.ts'
+import { REFLECTION_GROUP } from '../../rays/view/viewLayout.ts'
 import { hitLightingMaker, litCompactLayout, litListGroups } from './kernels.ts'
 import { LIT_COMPACT_BINDINGS as C, LIT_PATH_HOST } from './litWgsl.ts'
 import type { LightGridHolder } from '../../rays/lightGrid/lightGridFrame.ts'

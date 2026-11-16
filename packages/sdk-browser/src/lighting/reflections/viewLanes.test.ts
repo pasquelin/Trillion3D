@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { REFLECTION_COUNTS } from './constants.ts'
-import { REFLECTION_VIEW_AT } from './viewLayout.ts'
+import { REFLECTION_VIEW_AT } from '../rays/view/viewLayout.ts'
 import { stillView } from './viewWrite.fixture.ts'
 import { lanesOf, reflections } from './viewLanes.fixture.ts'
 
