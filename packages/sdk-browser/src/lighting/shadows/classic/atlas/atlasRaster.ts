@@ -28,7 +28,7 @@ import {
   VSM_RENDER_FAMILY,
   vsmRenderTierCorners,
   vsmRenderTierFamily,
-} from '../../vsm/render/renderParamsWgsl.ts'
+} from '../../vsm/bytes/renderBytes.ts'
 import type { VsmLayout } from '../../vsm/layout.ts'
 import {
   vsmBindGroupEntries,

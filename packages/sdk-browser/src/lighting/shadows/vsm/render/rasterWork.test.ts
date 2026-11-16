@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { encodeVsmRender, type VsmRenderScene } from './renderPass.ts'
-import { vsmRenderTiersDrawn } from './renderParamsWgsl.ts'
+import { vsmRenderTiersDrawn } from '../bytes/renderBytes.ts'
 import { sunSet } from '../traversal/traversal.fixture.ts'
 import type { VsmBoundLight } from '../mapViews.ts'
 

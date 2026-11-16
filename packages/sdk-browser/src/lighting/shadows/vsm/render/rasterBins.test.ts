@@ -8,17 +8,17 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { functionsOf, wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { VSM_RENDER_ARGS_WGSL } from './renderParamsWgsl.ts'
 import {
   VSM_RENDER_ARGS_BIN,
   VSM_RENDER_ARGS_DRAW,
   VSM_RENDER_ARGS_SOFTWARE,
   VSM_RENDER_ARGS_SOFTWARE_STATIC,
-  VSM_RENDER_ARGS_WGSL,
   VSM_RENDER_FAMILY,
   vsmRenderTierCorners,
   vsmRenderTierFamily,
   vsmRenderTiersDrawn,
-} from './renderParamsWgsl.ts'
+} from '../bytes/renderBytes.ts'
 import { vsmRenderCullWgsl } from './renderCullWgsl.ts'
 import { vsmRasterPipe } from './renderPipes.ts'
 import { vsmRenderBinWgsl } from './renderBinWgsl.ts'

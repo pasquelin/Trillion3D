@@ -49,11 +49,7 @@ import { vsmDescentPipes } from '../traversal/traversalPass.ts'
 import { vsmThrottleStages } from '../throttle.ts'
 import { vsmCountsClusters, vsmThrottled } from '../throttleRules.ts'
 import type { VsmLayout } from '../layout.ts'
-import {
-  vsmRenderTiersDrawn,
-  vsmViewsLaid,
-  type CompiledTiers,
-} from '../render/renderParamsWgsl.ts'
+import { type CompiledTiers, vsmRenderTiersDrawn, vsmViewsLaid } from '../bytes/renderBytes.ts'
 import { voxelsPresent } from '../../../../visibility/passes/slotWalk.ts'
 import { chainReady, type PreparedPipeline } from '../../../deferred/fullscreen.ts'
 import { marksWater, viewMarkingOf } from './vsmFrontLayer.ts'

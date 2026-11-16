@@ -3,117 +3,49 @@ import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { ceilDivWgsl } from '../../../../../../math/src/wgsl/integer.ts'
 import { wgslF32 } from '../../../../../../math/src/wgsl/number.ts'
-import { fieldLayout } from '../../../../gpu/core/fieldLayout.ts'
 import { LIGHTING_CHANNELS_WGSL } from '../../../lightingChannelsWgsl.ts'
 import { VSM_OVERFLOW_WGSL } from '../overflowWgsl.ts'
 import { VSM_PROJECTION_RECORD_WGSL } from '../projection/projectionDataWgsl.ts'
-import { WINDOW_PAGE_SIDE } from '../../../../visibility/tessellation/contract.ts'
 import { GROUP_GRID_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
+import {
+  VSM_RENDER_ARGS_BIN,
+  VSM_RENDER_ARGS_CULL,
+  VSM_RENDER_ARGS_DRAW,
+  VSM_RENDER_ARGS_POST,
+  VSM_RENDER_ARGS_SOFTWARE,
+  VSM_RENDER_ARGS_SOFTWARE_ALL,
+  VSM_RENDER_ARGS_SOFTWARE_STATIC,
+  VSM_RENDER_BINS,
+  VSM_RENDER_CORNER_TIERS,
+  VSM_RENDER_COUNT_CAST_FIRST,
+  VSM_RENDER_COUNT_HELD,
+  VSM_RENDER_COUNT_LISTED,
+  VSM_RENDER_COUNT_LISTED_FIRST,
+  VSM_RENDER_COUNT_RECORDS,
+  VSM_RENDER_COUNT_RUNS,
+  VSM_RENDER_COUNT_TAKEN,
+  VSM_RENDER_COUNT_VIEWS,
+  VSM_RENDER_COUNT_WORDS,
+  VSM_RENDER_DOUBLE_BIT,
+  VSM_RENDER_FAMILY,
+  VSM_RENDER_PARAMS,
+  VSM_RENDER_SOFTWARE_BIN,
+  VSM_RENDER_SOFTWARE_STATIC_BIN,
+  VSM_RENDER_SOFTWARE_VIEW_RECORDS,
+  VSM_RENDER_TIER_CORNERS,
+  VSM_RENDER_TIER_CURSOR,
+  VSM_RENDER_TIER_RECORDS,
+  VSM_RENDER_TIERS,
+  VSM_RENDER_VOXEL_BIT,
+  VSM_RENDER_WINDOW_PAGES,
+  VSM_RENDER_WINDOW_PAGES_SOFTWARE,
+} from '../bytes/renderBytes.ts'
 
 /** THE SHADOW RASTER'S PARAMETERS AND INDIRECT ARGUMENTS (`renderCullWgsl.ts`): its view pass's
- *  uniform, its counters and the one-thread kernels that arm each next stage. */
+ *  uniform, its counters and the one-thread kernels that arm each next stage. The numbers they are
+ *  laid by, the parameters' table among them, are read where they take no program text
+ *  (`../bytes/renderBytes.ts`). */
 
-/** The raster's corner tiers: tier t of a family draws `VSM_RENDER_TIER_CORNERS << t` corners a
- *  record, a row taking the least tier that holds its corners (`vsmRenderTierOf`) — at most 256
- *  triangles a row, 768 corners, the last tier's. The hardware raster's tiers come in three
- *  families of `VSM_RENDER_CORNER_TIERS` (`VSM_RENDER_FAMILY`): the one-sided rows', whose pipelines
- *  cull the back faces; the two-sided rows' (`FLAG_DOUBLE`), no face culled, a row drawn once, its
- *  corners its index count (`VSM_RENDER_DOUBLE_BIT`); and the voxel rows' (`FLAG_VOXEL`), their
- *  records drawn by the voxel raster (`renderVoxelWgsl.ts`) — a page's bricks' boxes, one-sided, 36
- *  corners a brick, 756 for its 21 at most: no record launches more than twice the corners its page
- *  draws, nor fewer than 96 (`VSM_RENDER_VOXEL_BIT`). The two-sided tiers' pipelines are compiled with the
- *  one-sided ones, the voxel tiers' only where the session holds voxel bricks; the tiers of those
- *  two families are drawn only on a frame whose table holds a row of the family
- *  (`vsmRenderTiersDrawn`). A candidate says its family by the bit of it in its corners, above any
- *  count a row draws; a voxel row's wins. */
-const VSM_RENDER_CORNER_TIERS = 4
-const VSM_RENDER_TIER_CORNERS = 96
-const VSM_RENDER_DOUBLE_BIT = 0x4000
-const VSM_RENDER_VOXEL_BIT = 0x8000
-export const VSM_RENDER_FAMILY = { oneSided: 0, twoSided: 1, voxel: 2 } as const
-const VSM_RENDER_TIERS = Object.keys(VSM_RENDER_FAMILY).length * VSM_RENDER_CORNER_TIERS
-/** The software raster's bins (`renderSoftwareWgsl.ts`), after the hardware tiers: the records of
- *  the clusters small enough in their map's mip view (`vsmRenderSoftware`), each a window of
- *  `VSM_RENDER_WINDOW_PAGES_SOFTWARE` pages a side, rastered in compute, the dynamic layer's in the
- *  first bin and the static layer's in the second (the second dispatch launches a group for the
- *  static layer's alone). Their records lie first in the sorted list, their counts in the list's
- *  word past the capacity (`vsmRenderBin`), the views of the maps they are drawn in, where the stage
- *  does not bind the projection data, after it (`VSM_RENDER_SOFTWARE_VIEWS_WGSL`). */
-export const VSM_RENDER_SOFTWARE_BIN = VSM_RENDER_TIERS
-const VSM_RENDER_SOFTWARE_STATIC_BIN = VSM_RENDER_SOFTWARE_BIN + 1
-/** The bins: the hardware tiers and the software raster's two. */
-const VSM_RENDER_BINS = VSM_RENDER_SOFTWARE_STATIC_BIN + 1
-/** The corners a record of tier `tier` draws. */
-export const vsmRenderTierCorners = (tier: number) =>
-  VSM_RENDER_TIER_CORNERS << (tier % VSM_RENDER_CORNER_TIERS)
-/** The family of a hardware tier (`VSM_RENDER_FAMILY`). */
-export const vsmRenderTierFamily = (tier: number) => Math.floor(tier / VSM_RENDER_CORNER_TIERS)
-/** The raster's families a frame draws: the two-sided rows' where the session holds a two-sided
- *  surface (`FLAG_DOUBLE` on its rows), the voxel rows' where it holds voxel bricks. */
-export interface CompiledTiers {
-  twoSided: boolean
-  voxels: boolean
-}
-/** The bits of a frame's key into `TIERS_DRAWN`: the table holds a two-sided row, a voxel row. */
-const DRAWN_TWO_SIDED = 1
-const DRAWN_VOXEL = 2
-const drawnKey = (twoSided: boolean, voxels: boolean) =>
-  (twoSided ? DRAWN_TWO_SIDED : 0) | (voxels ? DRAWN_VOXEL : 0)
-const TIERS_DRAWN = Array.from({ length: drawnKey(true, true) + 1 }, (_, held) =>
-  [
-    VSM_RENDER_FAMILY.oneSided,
-    ...(held & DRAWN_TWO_SIDED ? [VSM_RENDER_FAMILY.twoSided] : []),
-    ...(held & DRAWN_VOXEL ? [VSM_RENDER_FAMILY.voxel] : []),
-  ].flatMap((family) =>
-    Array.from({ length: VSM_RENDER_CORNER_TIERS }, (_, t) => family * VSM_RENDER_CORNER_TIERS + t),
-  ),
-)
-/** The hardware tiers a frame draws: the one-sided rows', and those of the two-sided and the voxel
- *  rows while the table holds a row of each. */
-export const vsmRenderTiersDrawn = ({ twoSided, voxels }: CompiledTiers) =>
-  TIERS_DRAWN[drawnKey(twoSided, voxels)]!
-/** The pages a side of the window a record draws spans: the reference's raster windows, the cull
- *  emitting a record a window of a caster's page rect and the raster drawing it over a viewport of
- *  that many pages (`renderRasterWgsl.ts`): the hardware raster's (`VSM_RASTER_WINDOW_PAGES`, 4) and
- *  the software raster's (8, the reference's page table cache side: the page table entries its group
- *  keeps in its own memory, `renderSoftwareWgsl.ts`). */
-export const VSM_RENDER_WINDOW_PAGES = 4
-export const VSM_RENDER_WINDOW_PAGES_SOFTWARE = WINDOW_PAGE_SIDE
-/** Words of a view pass's indirect arguments: the cull's 3; the bin's 3, a thread a record
- *  (`vsmRenderBin`); then a draw of 4 a tier; then the software raster's 3 a layer, a group a record
- *  of the layer (the dynamic layer's, then the static layer's), and 3 for both layers at once, a group
- *  a record of either (`vsmSoftwareMerged`). */
-export const VSM_RENDER_ARGS_CULL = 0
-export const VSM_RENDER_ARGS_BIN = 3
-export const VSM_RENDER_ARGS_DRAW = 6
-export const VSM_RENDER_ARGS_SOFTWARE = VSM_RENDER_ARGS_DRAW + 4 * VSM_RENDER_TIERS
-export const VSM_RENDER_ARGS_SOFTWARE_STATIC = VSM_RENDER_ARGS_SOFTWARE + 3
-export const VSM_RENDER_ARGS_SOFTWARE_ALL = VSM_RENDER_ARGS_SOFTWARE_STATIC + 3
-/** And the post cull's: a thread a caster the descent's post pass found, a listed map a z. */
-export const VSM_RENDER_ARGS_POST = VSM_RENDER_ARGS_SOFTWARE_ALL + 3
-export const VSM_RENDER_ARGS_WORDS = VSM_RENDER_ARGS_POST + 3
-/** Counter words: [0] the candidates; [1] the pages the shadow views' descent listed within its
- *  room, which the casters' kernel runs over, [2] the first of them the running pass of the descent
- *  listed (none in the main pass), [3] the casters found before the descent's post pass; then the
- *  view pass's own, cleared before each pass from `VSM_RENDER_COUNT_PASS`: [4] the maps the GPU
- *  listed — those with a page to draw —, a group each, [5] the mip views listed in the groups' runs (`renderViewsWgsl.ts`),
- *  [6] the records the cull stored to be drawn, [7] the places it asked of the list — the records
- *  to draw and those it holds back, past the capacity too —, [8] the records the occlusion's first
- *  cull held back, stored from the list's end (`vsmRenderHold`), and each bin's records and cursor
- *  (`VSM_RENDER_TIER_RECORDS`, `_CURSOR` + bin). */
-const VSM_RENDER_COUNT_LISTED = 1
-const VSM_RENDER_COUNT_LISTED_FIRST = 2
-/** The casters found before the descent's post pass: where the post cull's candidates start. */
-const VSM_RENDER_COUNT_CAST_FIRST = 3
-export const VSM_RENDER_COUNT_PASS = 4
-const VSM_RENDER_COUNT_VIEWS = 4
-const VSM_RENDER_COUNT_RUNS = 5
-const VSM_RENDER_COUNT_RECORDS = 6
-const VSM_RENDER_COUNT_TAKEN = 7
-const VSM_RENDER_COUNT_HELD = 8
-const VSM_RENDER_TIER_RECORDS = 9
-const VSM_RENDER_TIER_CURSOR = VSM_RENDER_TIER_RECORDS + VSM_RENDER_BINS
-export const VSM_RENDER_COUNT_WORDS = VSM_RENDER_TIER_CURSOR + VSM_RENDER_BINS
 /** The compute throttle's cluster counts (`../throttle.ts`), laid as a header of the totals then an entry
  *  for each map slot, each the clusters of the hardware raster (`VSM_FEEDBACK_HW`) and of the software
  *  raster (`VSM_FEEDBACK_SW`). The throttled cull counts them past the counters, in the same buffer
@@ -125,8 +57,6 @@ export const VSM_FEEDBACK_ENTRY_WORDS = 2
 /** The words of the counts of `mapSlots` map slots. */
 export const vsmFeedbackWords = (mapSlots: number) =>
   VSM_FEEDBACK_HEADER_WORDS + VSM_FEEDBACK_ENTRY_WORDS * mapSlots
-/** The counters' words with `feedbackWords` words of feedback past them (none: the counters alone). */
-export const vsmCountWords = (feedbackWords = 0) => VSM_RENDER_COUNT_WORDS + feedbackWords
 /** The feedback's layout, for the shaders that count it or read it. */
 export const VSM_FEEDBACK_WGSL = wgslBlock(
   'VSM_FEEDBACK_WGSL',
@@ -157,57 +87,6 @@ const VSM_RENDER_CULL_POST = 3
 export const VSM_RENDER_TESSELLATE_DIRECTIONAL = 1
 export const VSM_RENDER_TESSELLATE_LOCAL = 2
 
-/**
- * A view pass's parameters (one slot each, the device's `uniformStride` apart, the same frame values
- * in every slot), in one table: the struct the kernels read and the words the host writes
- * (`vsmWriteRenderParams`, `renderParams.ts`). The main view gives the casters what a shadow takes of
- * the view: its eye (split double), for the draw distances and the size of an object on it;
- * `threshold` is the error in a map's pixels a cluster drawn in it may show, the cut's threshold
- * scaled by the shadows' level-of-detail bias (`shadowGeometryLodBias`); `worldLinks`, the cold word
- * its cut's world links start at, zero for a cut that follows no world, whose switch the casters obey
- * (`VsmRenderScene.world`); `drawDistances`, the draw distances the casters take, from the main view's eye and scaled by
- * `viewDistanceScale` (`vsmRenderOutsideDrawDistance`): bit 0 those of the objects of their own,
- * bit 1 those of the instances of an instanced mesh, 0 when none does; `filterBase`, the
- * word of the bits the main view's filter holds (`vsmRenderFilteredOut`) its candidates read in their
- * group 1, zero for a view that filters none. A slot belongs to one view pass
- * (`renderViewPasses.ts`): `viewFirst` and `viewCount` are the ids of its maps (`vsmRenderViews`: the groups, a map each at most,
- * are listed in the first `viewCount` places of its list, and the mip views begin after them); `lightCount`, the
- * lights of the frame (its table);
- * `recordCapacity`, the records its list holds; `tessellated`, the kinds of light whose maps take a
- * displaced surface's tessellated shape (`VSM_RENDER_TESSELLATE_*`), zero for none;
- *
- * `hardwareEdge`, the edge in a map's pixels past which a cluster is the hardware raster's
- * (`hardwareRasterEdgePixels`, the camera's rule), zero where the software raster is off
- * (`softwareRaster`): every cluster is then the hardware raster's; `viewCap`, the views the shadow
- * views' descent lists at most, a view a map and a mip of it (`../traversal/`).
- *
- * The candidates read the rest: `listedBase`, the word of the shadow views' descent's flags its
- * listed pages start at (`../traversal/`), which they run a thread each over; `casterCap`, the
- * candidates the lists hold room for; `pageCount`, the width of the residency bits the cold
- * records follow (`CutTables.pages`); `eye0` and `eye1`, the main view's eye as three doubles'
- * words (`translationAtEye`'s), the eye the cut's worlds are brought to.
- */
-export const VSM_RENDER_PARAMS = fieldLayout('VsmRenderParams', [
-  ['eyeHigh', 'vec3f'],
-  ['threshold', 'f32'],
-  ['eyeLow', 'vec3f'],
-  ['viewCount', 'u32'],
-  ['viewFirst', 'u32'],
-  ['lightCount', 'u32'],
-  ['recordCapacity', 'u32'],
-  ['worldLinks', 'u32'],
-  ['drawDistances', 'u32'],
-  ['viewDistanceScale', 'f32'],
-  ['filterBase', 'u32'],
-  ['tessellated', 'u32'],
-  ['casterCap', 'u32'],
-  ['listedBase', 'u32'],
-  ['pageCount', 'u32'],
-  ['eye0', 'vec4u'],
-  ['eye1', 'vec4u'],
-  ['hardwareEdge', 'f32'],
-  ['viewCap', 'u32'],
-] as const)
 const VSM_RENDER_PARAMS_STRUCT_WGSL = wgslBlock(
   'VSM_RENDER_PARAMS_STRUCT_WGSL',
   [],
@@ -371,33 +250,6 @@ export const VSM_RENDER_SOFTWARE_COUNTS_WGSL = wgslBlock(
 }`,
 )
 
-/** The storage buffers a stage of the software raster binds with one pool slice: the page rows' five, the
- *  sorted records, the page table and the slice. */
-const SOFTWARE_STORAGE = 8
-
-/** Whether the software raster rasters both layers' records in one dispatch, as the reference's does: a
- *  device that grants one storage buffer more than `SOFTWARE_STORAGE` a stage binds both pool slices, and
- *  the dynamic layer's records and the static layer's go to the slice of their layer
- *  (`renderSoftwareWgsl.ts`). A device that grants no more binds one slice a dispatch: the dynamic
- *  layer's records, then the static layer's, the same pixels. */
-export const vsmSoftwareMerged = (device: Pick<GPUDevice, 'limits'>) =>
-  device.limits.maxStorageBuffersPerShaderStage > SOFTWARE_STORAGE
-
-/** Whether the software raster reads the views of the maps a pass draws from the sorted list, laid
- *  there for it (`VSM_RENDER_SOFTWARE_VIEWS_WGSL`): a device with no storage buffer past those the stage's
- *  two pool slices take (`SOFTWARE_STORAGE` + 2) binds the page table in the place of the projection
- *  data. A device that has one binds the projection data and reads the record of the map, the same
- *  words. */
-export const vsmViewsLaid = (device: Pick<GPUDevice, 'limits'>) =>
-  device.limits.maxStorageBuffersPerShaderStage < SOFTWARE_STORAGE + 2
-
-/** Whether the software raster counts the draws of each texel (`layout.overdraw`): the stage binds the overdraw slice beside what it binds on the device (the eight, the second pool slice where it
- *  is merged, the projection data where the views are not laid), so a device that grants a buffer past those. The hardware raster counts on every device. */
-export const vsmSoftwareOverdraw = (device: Pick<GPUDevice, 'limits'>, overdraw: boolean) =>
-  overdraw &&
-  device.limits.maxStorageBuffersPerShaderStage >=
-    SOFTWARE_STORAGE + 1 + (vsmSoftwareMerged(device) ? 1 : 0) + (vsmViewsLaid(device) ? 0 : 1)
-
 /** The storage buffers a stage of the cull binds when it marks the pages it emits drawn: the eight it binds
  *  otherwise, the page table and the raster marks. */
 const CULL_MARKS_STORAGE = 10
@@ -410,13 +262,6 @@ const CULL_MARKS_STORAGE = 10
 export const vsmCullMarks = (device: Pick<GPUDevice, 'limits'>) =>
   device.limits.maxStorageBuffersPerShaderStage >= CULL_MARKS_STORAGE
 
-/** The views of the maps a view pass draws, laid after the sorted list's counts word
- *  (`vsmRenderLayViews`) for the software raster to read in place of the projection data it does not
- *  bind (`vsmViewsLaid`; `renderSoftwareWgsl.ts`): `VSM_RENDER_SOFTWARE_VIEW_RECORDS` records a map,
- *  from the pass's first map: the four columns of its shifted-to-map matrix, then its origin shift's
- *  high part with the offsets' threshold, then its low part. One pair writes and reads them, as the
- *  fields of the projection record that the corners are placed by. */
-export const VSM_RENDER_SOFTWARE_VIEW_RECORDS = 6
 /** The words of a view (`vsmPackView`, `vsmUnpackView`): what the pass's sorted list lays and what a window of the
  *  tessellation's `tess` buffer holds of its map's view (`WINDOW_VIEW_WORDS`). */
 export const VSM_VIEW_WORDS_WGSL = wgslBlock(

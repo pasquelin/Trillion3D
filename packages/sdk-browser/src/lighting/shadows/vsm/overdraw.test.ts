@@ -21,7 +21,7 @@ import {
 } from './render/renderRasterWgsl.ts'
 import { vsmRenderVoxelWgsl } from './render/renderVoxelWgsl.ts'
 import { vsmRenderSoftwareWgsl, vsmSoftwareSpecs } from './render/renderSoftwareWgsl.ts'
-import { vsmSoftwareOverdraw } from './render/renderParamsWgsl.ts'
+import { vsmSoftwareOverdraw } from './bytes/renderBytes.ts'
 import { vsmProjectionRegionWgsl } from './projection/projectionRegionWgsl.ts'
 import {
   VSM_VISUALIZE_OVERDRAW_OUTPUT_WGSL,

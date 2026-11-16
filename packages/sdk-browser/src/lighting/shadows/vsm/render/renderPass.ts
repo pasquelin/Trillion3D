@@ -49,13 +49,15 @@ import {
   type VsmRenderCamera,
   type VsmRenderLayout,
 } from './renderParams.ts'
+import { heldRecords, vsmEnsureLists } from './renderLists.ts'
 import {
-  heldRecords,
-  vsmEnsureLists,
+  type CompiledTiers,
+  VSM_RENDER_COUNT_WORDS,
   vsmListGrowth,
   vsmListSizes,
   type VsmListSizes,
-} from './renderLists.ts'
+  vsmViewsLaid,
+} from '../bytes/renderBytes.ts'
 import { RENDER_LABEL } from '../../../../diagnostic/time/stage/passLabels.ts'
 import {
   vsmRenderContext,
@@ -69,7 +71,6 @@ import {
   vsmWorldGroup,
   type VsmRasterWork,
 } from './renderEncode.ts'
-import { VSM_RENDER_COUNT_WORDS, vsmViewsLaid, type CompiledTiers } from './renderParamsWgsl.ts'
 import { createAtlasRaster, type AtlasFrame } from '../../classic/atlas/atlasRaster.ts'
 import { vsmOcclusionContext, vsmTwoPass } from '../occlusion/occlusionPass.ts'
 import {

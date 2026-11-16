@@ -8,7 +8,7 @@ import {
   VSM_RENDER_FAMILY,
   vsmRenderTierFamily,
   vsmRenderTiersDrawn,
-} from '../../vsm/render/renderParamsWgsl.ts'
+} from '../../vsm/bytes/renderBytes.ts'
 
 test('the atlas’s tiers and the pool raster’s are made once a list of tiers drawn, its tiers split by family', () => {
   const increasing = (tiers: readonly number[]) => [...tiers].sort((a, b) => a - b)

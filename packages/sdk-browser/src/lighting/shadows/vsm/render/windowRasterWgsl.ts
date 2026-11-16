@@ -5,7 +5,8 @@ import { VSM_PAGE_TEXELS } from '../constants.ts'
 import { VSM_PROJECTION_RECORD_WGSL } from '../projection/projectionDataWgsl.ts'
 import { VSM_CASTER_PROJECTION_WGSL } from './renderCasterWgsl.ts'
 import { VSM_RENDER_NO_PAGE_WGSL, VSM_RENDER_WINDOW_WGSL } from './renderRasterWgsl.ts'
-import { VSM_RENDER_RECORD_WGSL, VSM_RENDER_WINDOW_PAGES_SOFTWARE } from './renderParamsWgsl.ts'
+import { VSM_RENDER_RECORD_WGSL } from './renderParamsWgsl.ts'
+import { VSM_RENDER_WINDOW_PAGES_SOFTWARE } from '../bytes/renderBytes.ts'
 
 /**
  * THE WINDOW THE SOFTWARE RASTER DRAWS ON, shared by its two users: the casters' records

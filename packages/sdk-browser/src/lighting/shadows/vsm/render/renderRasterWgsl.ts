@@ -63,11 +63,8 @@ import type { VsmLayout } from '../layout.ts'
 import { NO_MASKS, maskKnowsPixel, type MaskSet } from '../../../../materials/graph/maskProgram.ts'
 import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
 import { wpoGraphWgsl } from '../../../../visibility/shader/wpoGraphWgsl.ts'
-import {
-  VSM_RENDER_RECORD_WGSL,
-  VSM_RENDER_WINDOW_PAGES,
-  VSM_RENDER_WINDOW_PAGES_SOFTWARE,
-} from './renderParamsWgsl.ts'
+import { VSM_RENDER_RECORD_WGSL } from './renderParamsWgsl.ts'
+import { VSM_RENDER_WINDOW_PAGES, VSM_RENDER_WINDOW_PAGES_SOFTWARE } from '../bytes/renderBytes.ts'
 
 /** Group 1 of the raster: projection data (vertex) at 1, the pool (fragment, atomic) from 2, the
  *  page table (fragment) after it, the uniforms (both stages) last. */
@@ -93,9 +90,6 @@ export const vsmRenderFragmentSpecs = (layout: VsmLayout): readonly VsmBindingSp
 export const VSM_RENDER_RASTER_SHARED_SPECS: readonly VsmBindingSpec[] = [
   { resource: 'uniforms', binding: 5 },
 ]
-/** The dummy attachment: one window. */
-export const VSM_RENDER_TARGET_FORMAT: GPUTextureFormat = 'depth16unorm'
-export const VSM_RENDER_TARGET_TEXELS = VSM_RENDER_WINDOW_PAGES * VSM_PAGE_TEXELS
 
 /** A clip position on the map placed on a record's window (`vsmRenderWindowAt`): the hardware
  *  raster's, `VSM_RENDER_WINDOW_PAGES` pages a side, and the software raster's,

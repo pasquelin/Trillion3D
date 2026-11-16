@@ -14,13 +14,13 @@
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
 import { VSM_CONSTANTS_WGSL } from '../../vsm/constants.ts'
+import { VSM_RENDER_RECORD_WGSL } from '../../vsm/render/renderParamsWgsl.ts'
 import {
   VSM_RENDER_ARGS_DRAW,
-  VSM_RENDER_RECORD_WGSL,
+  VSM_RENDER_FAMILY,
   vsmRenderTierCorners,
   vsmRenderTierFamily,
-  VSM_RENDER_FAMILY,
-} from '../../vsm/render/renderParamsWgsl.ts'
+} from '../../vsm/bytes/renderBytes.ts'
 import { TIERS } from '../../vsm/render/renderPipes.ts'
 import { atlasTileWgsl } from './atlasTileWgsl.ts'
 
