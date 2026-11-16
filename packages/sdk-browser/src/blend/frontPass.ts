@@ -10,6 +10,8 @@ import {
   type FrontTiles,
 } from '../lighting/reflections/frontTiles.ts'
 import { colorBytesPerSample } from '../gpu/core/colorBytes.ts'
+import { compiledOrSwapped } from '../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../diagnostic/why/names.ts'
 import type { FrontStagePipelines, RankedPipelines } from './stagePipelines.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { readHizSetting } from '../../../sdk-core/src/contracts/hizOptions.ts'
@@ -179,15 +181,18 @@ export function encodeFrontPass(
   const read = frontOutputsOf(rt)
   if (!read || !reflection || !vis.blendPipelines) return
   const { outputs, traced } = read
-  // Started ahead with the scene's transparents (`startFrontStages`): asked here only where one is
-  // still compiling, the frames held as the last resort.
+  // Started ahead with the scene's transparents (`startFrontStages`); one that still compiles is
+  // swapped in (`compiledOrSwapped`): asked, the frames held, before the session's first image, and
+  // after it started with no frame held — no front pass until it lands, as while none is wanted —,
+  // its landing drawing the view again. A world that comes to want another stage later (the water
+  // turned on) never freezes for its compile.
   const set = vis.blendPipelines.front(outputs)
-  if (!set.ready) return set.ask()
+  if (!compiledOrSwapped(device, set, run.gate, CAUSE.programLanded)) return
   // The water's items are drawn apart where the programs cut its surface inside an exclusion volume: their stage reads the volumes' table.
   const cutSet = vis.blendPipelines.water?.exclusion
     ? vis.blendPipelines.front(outputs, true)
     : undefined
-  if (cutSet && !cutSet.ready) return cutSet.ask()
+  if (cutSet && !compiledOrSwapped(device, cutSet, run.gate, CAUSE.programLanded)) return
   const hizFront = hiz.front(true)
   if (!hizFront) return
   const { front } = reflection

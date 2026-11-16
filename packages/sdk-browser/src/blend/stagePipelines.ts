@@ -121,9 +121,14 @@ export const DISTORTION_BINDINGS = {
 export const dualSource = (device: GPUDevice) => gpuCapsOf(device).dualSource
 
 /** The front stage's pipelines of what a front pass writes (`frontStage.ts`): its three culls, picked by
- *  a plan rank's cull, whether they are compiled, and their compile asked. */
+ *  a plan rank's cull, whether they are compiled, and their compile asked — swapped in as one by a
+ *  pass that draws on without them (`compiledOrSwapped`: `pending`, `label`, `prepare`). */
 export type FrontStagePipelines = RankedPipelines & {
   readonly ready: boolean
+  /** Whether a compile of a cull is in flight: none compiled nor refused of those asked. */
+  readonly pending: boolean
+  /** The name the compile ledger tracks it under where it is swapped in. */
+  readonly label?: string
   ask(): void
   /** Starts the culls' compiles, no frame waiting for them (`PreparedPipeline.start`). */
   start(): void
