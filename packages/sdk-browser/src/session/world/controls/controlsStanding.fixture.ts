@@ -9,12 +9,14 @@ import { worldControlsHandle } from './controlsHandle.ts'
 export const round = (values: ArrayLike<number>) =>
   Array.from(values, (v) => Math.round(v * 1e6) / 1e6 + 0)
 
-/** A character standing at the origin whatever it is asked, crouched as `posture.crouched` says. */
+/** A character standing at the origin whatever it is asked, crouched as `posture.crouched` says; where its body was placed
+ *  (`CharacterBody.place`, its feet) kept in `placed`. */
 export function standing() {
   const camera = new Camera('perspective')
   camera.position.set(0, 1.52, 0)
   const surface = fixtureSurface(400)
   const posture = { crouched: false }
+  const placed: number[][] = []
   const body = (): CharacterBody => ({
     feet: new Float64Array(3),
     velocity: new Float64Array(3),
@@ -22,7 +24,7 @@ export function standing() {
     get crouched() {
       return posture.crouched
     },
-    place() {},
+    place: (x, y, z) => void placed.push([x, y, z]),
     pressJump() {},
     advance: () => new Float64Array(3),
   })
@@ -36,5 +38,5 @@ export function standing() {
   )
   controls.lookSpeed = Math.PI / 200
   controls.update(0)
-  return { camera, surface, controls, posture }
+  return { camera, surface, controls, posture, placed }
 }
