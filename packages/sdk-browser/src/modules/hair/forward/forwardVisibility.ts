@@ -37,14 +37,13 @@ const sourcesOf = (
   s.view = gpu.viewBlock.buffer
   s.sceneDepth = gpu.inputs.depthView!
   s.nodes = nodes
-  s.transmittance = targets.transmittanceView
-  s.hairDepth = targets.hairOnlyDepthView
-  s.coverage = targets.coverageView
+  s.targets = targets
   s.light = light
   return s
 }
 
-/** The sources of an image, written in place (`sourcesOf`): a group that keeps them copies them (`grouped`). */
+/** The sources of an image, written in place (`sourcesOf`): a group is kept by what they name, never by this record
+ *  (`forwardBinds`). */
 const imageSources = frameRecord({} as { -readonly [K in keyof Sources]: Sources[K] })
 
 /** The one compute pass of the forward visibility. */
