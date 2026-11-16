@@ -110,7 +110,8 @@ export function createReflectionTrace(
     trace: createTraceGroups(device),
     /** What the meshes' fields stage keeps between two images: the grid's resources and the groups made over them (`trace/meshes.ts`). */
     meshes: newMeshStageState(),
-    /** What the image binds for the trace (`bindTraceInputs`), which the traced translucency reads too. */
+    /** What the image binds for the trace (`bindTraceInputs`), filled only by an image that traces
+     *  the reflections: the traced translucency reads its own (`encodeTracedTranslucency`). */
     inputs: {} as TraceInputs,
     /** What the image's trace asked of the hit lighting's state (`traceReflections`), folded once at the end of the image (`keepReflectionGrids`): one record the trace keeps and fills in place, `set` false where the image traced nothing. */
     litAsk: { set: false, grid: [0, 0] as [number, number], vertices: 0 },
