@@ -1,7 +1,7 @@
-// A debug view's text is written as segments at every image (`DebugLines.text`, `textSegments`):
-// each character's runs of lit cells made once and kept, its segments written as the list's other
-// lines are, by one function for every text — no segment nor character makes anything, measured
-// as the optimiser compiles it, escape analysis off, on a process of its own
+// A debug view's text is written as segments at every image (`DebugLines.text`): read by code
+// point by index, each character's runs of lit cells made once and kept (`glyphRuns`), each
+// segment written into the list's words — no segment nor character makes anything, measured as
+// the optimiser compiles it, escape analysis off, on a process of its own
 // (`heapGrowth.fixture.ts`, imported first).
 import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
