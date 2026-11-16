@@ -1,6 +1,6 @@
-// Thin water is drawn on the device a page is granted (`singleLayerPage.ts`): over an unlit floor, the water's
+// Thin water is drawn on the device a page is granted (`thinWaterPage.ts`): over an unlit floor, the water's
 // pixels are the floor seen through its depth and dimmed by its absorption as the water's volume works it out
-// (`singleLayerCases.ts`), the floor itself where an exclusion volume cuts the water, a blended pane's blend over the
+// (`thinWaterCases.ts`), the floor itself where an exclusion volume cuts the water, a blended pane's blend over the
 // water where it stands — the front pass drawn with the volume in the world —, and beside a pane whose fog is laid per
 // vertex. No device error, no refused pipeline, no engine warning. Every case is printed first — its pixels, what the
 // devices and the console said, the stages past their device's limits and the counts of the water's, the front's and
@@ -13,8 +13,8 @@ import { resolve } from 'node:path'
 import { runPageProof, type PageProofResult } from '../../kit/device/enginePageProof.ts'
 import { PROOF_PROFILE } from '../../kit/device/proofProfile.ts'
 import { TRANSPARENT_FRONT_PASS } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
-import { CASES, EXPECTED, TOLERANCE } from './singleLayerCases.ts'
-import type { CaseReading } from './singleLayerPage.ts'
+import { CASES, EXPECTED, TOLERANCE } from './thinWaterCases.ts'
+import type { CaseReading } from './thinWaterPage.ts'
 
 interface Result extends PageProofResult {
   cases?: CaseReading[]
@@ -48,8 +48,8 @@ function failuresOf(reading: CaseReading) {
 
 test('thin water draws over its floor, cut by an exclusion volume, under a pane and beside a pane fogged per vertex', async () => {
   const result = (await runPageProof(
-    resolve(import.meta.dirname, 'singleLayerPage.ts'),
-    'singleLayer',
+    resolve(import.meta.dirname, 'thinWaterPage.ts'),
+    'thinWater',
     'run',
   )) as Result
   console.log(
