@@ -22,6 +22,7 @@ import { reflectionBytes } from '../../lighting/reflections/gpu.ts'
 import { closureBytes } from '../../materials/surface/surfaceBuffer.ts'
 import { closuresHeld } from '../../materials/surface/surfaceOutputs.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { servedFamily } from '../slots/passSlot.fixture.ts'
 
 /** A surface of `count` closures (a sum of `count` slabs, the project's limit permitting). */
 function surfaceOf(count: number) {
@@ -109,6 +110,21 @@ test('a graph whose closure tree changes moves the most at once, the census not 
   ;(rt as unknown as { run: { frame: number } }).run.frame++
   assert.equal(viewClosureMax(rt), 2)
   assert.equal(mostClosures(rt), 2)
+})
+
+test('a graph of several closures read while the compiler is absent counts one, and its own once it arrived, the census not having moved', async () => {
+  // The family the test's own, behind its gate: absent as on a page that has not fetched it yet.
+  const served = servedFamily('materialGraph', () => import('../../materials/graph/graphCode.ts'))
+  try {
+    const { rt } = runtime({ closuresPerPixel: 4 }, [surfaceOf(3)])
+    followClosureLimit(rt)
+    assert.equal(viewClosureMax(rt), 1, 'no program while it is on its way: one closure')
+    served.open()
+    await served.demand.settled()
+    assert.equal(viewClosureMax(rt), 3, 'its own once it arrived, in the same image')
+  } finally {
+    served.restore()
+  }
 })
 
 test("the drawn view's record holds the closure slices its most asks, and is remade alone when that changes", () => {
