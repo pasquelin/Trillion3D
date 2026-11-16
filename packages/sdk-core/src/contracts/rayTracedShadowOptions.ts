@@ -159,12 +159,16 @@ export function lightRayTraced(
   kind: RayTracedShadowLightKind,
   cast: CastRayTracedShadow,
 ) {
-  const allowed = {
-    directional: settings.rayTracedShadowsDirectionalLights,
-    point: settings.rayTracedShadowsPointLights,
-    spot: settings.rayTracedShadowsSpotLights,
-    rect: settings.rayTracedShadowsRectLights,
-  }[kind]
+  // The kind's switch read by a branch: a table of the four indexed by the kind was made at each
+  // light of each image.
+  const allowed =
+    kind === 'directional'
+      ? settings.rayTracedShadowsDirectionalLights
+      : kind === 'point'
+        ? settings.rayTracedShadowsPointLights
+        : kind === 'spot'
+          ? settings.rayTracedShadowsSpotLights
+          : settings.rayTracedShadowsRectLights
   return (
     allowed && (cast === 'enabled' || (cast === 'useProjectSetting' && settings.rayTracedShadows))
   )
