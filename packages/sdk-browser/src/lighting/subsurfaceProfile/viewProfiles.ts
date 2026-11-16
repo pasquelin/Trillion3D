@@ -21,9 +21,9 @@ import { registeredSubsurfaceProfiles } from './registry.ts'
 export interface SubsurfaceReading {
   readonly watch: SettingsWatch<typeof SUBSURFACE_SCATTERING_RULES>
   settings: SubsurfaceScatteringSettings
+  /** The profiles the materials name, as the view last took them, and the collection of them
+   *  (`registeredSubsurfaceProfiles`) they are: what the table of the profiles is made for (`profileHalves`). */
   profiles: readonly SubsurfaceProfile[]
-  profilesRevision: number
-  /** The collection of the materials' profiles (`registeredSubsurfaceProfiles`) the profiles were last taken from. */
   registeredRevision: number
 }
 
@@ -35,7 +35,6 @@ function createSubsurfaceReading(context: WebgpuPagesRuntime['context']): Subsur
     watch,
     settings: resolveSubsurfaceScattering(watch.read(context)),
     profiles: [],
-    profilesRevision: 0,
     registeredRevision: -1,
   }
 }
@@ -54,22 +53,15 @@ export function followSubsurfaceSettings(rt: Pick<WebgpuPagesRuntime, 'gpu' | 'c
   if (reading.watch.moved) reading.settings = resolveSubsurfaceScattering(values)
 }
 
-/** Sets the profiles the materials name (row 0 of the table is always the default skin's, a pixel's profile 1 the first of them);
- *  at most 255. The next image makes the table again. */
-function setSubsurfaceProfiles(rt: WebgpuPagesRuntime, profiles: readonly SubsurfaceProfile[]) {
-  const reading = subsurfaceReadingOf(rt)
-  if (profiles.length > 255) throw new RangeError('at most 255 subsurface profiles')
-  reading.profiles = profiles
-  reading.profilesRevision++
-}
-
-/** Hands the view the profiles the materials name, when they are new since it last took them. */
+/** Hands the view the profiles the materials name (row 0 of the table is always the default skin's, a
+ *  pixel's profile 1 the first of them; at most 255, `registry.ts`), when they are new since it last
+ *  took them: the next image makes the table again. */
 export function followRegisteredProfiles(rt: WebgpuPagesRuntime) {
   const reading = subsurfaceReadingOf(rt)
   const held = registeredSubsurfaceProfiles()
   if (reading.registeredRevision === held.revision) return
   reading.registeredRevision = held.revision
-  setSubsurfaceProfiles(rt, held.profiles.slice())
+  reading.profiles = held.profiles.slice()
 }
 
 /** The distance at which the colour of a surface of the subsurface model is read as the light's transmittance (the lighting's view

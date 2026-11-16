@@ -6,8 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
-import { followSubsurfaceProfiles } from './litRows.ts'
-import { holdSubsurfaceProfile } from './registry.ts'
+import { followSubsurfaceProfiles, profileHalves } from './litRows.ts'
+import { holdSubsurfaceProfile, registeredSubsurfaceProfiles } from './registry.ts'
 import { followSubsurfaceSettings } from './viewProfiles.ts'
 
 /** A material's record: what it gives back when it is disposed. */
@@ -49,6 +49,32 @@ test("the lights' rows follow the collection of profiles and the sampling channe
     settings.subsurfaceSamplingChannel = 0
     followSubsurfaceSettings(main)
     assert.equal(writes(main), 1, 'another sampling channel written')
+  } finally {
+    dispose(skin)
+    dispose(wax)
+  }
+})
+
+test("one collection's table is made once, whichever view's copy of its profiles asks", () => {
+  const [skin, wax] = [record(), record()]
+  try {
+    holdSubsurfaceProfile(skin, { meanFreePathDistance: 0.33 })
+    const first = registeredSubsurfaceProfiles()
+    const revision = first.revision
+    // Two views, each with its own copy of the collection (`followRegisteredProfiles`).
+    const main = first.profiles.slice(),
+      capture = first.profiles.slice()
+    const table = profileHalves(main, revision, 0)
+    assert.equal(profileHalves(capture, revision, 0), table, 'the same table for the other view')
+    const other = profileHalves(capture, revision, 1)
+    assert.notEqual(other, table, 'another sampling channel: its own table')
+    assert.equal(profileHalves(main, revision, 0), table, 'both channels kept')
+    holdSubsurfaceProfile(wax, { meanFreePathDistance: 0.64 })
+    const next = registeredSubsurfaceProfiles()
+    assert.notEqual(next.revision, revision)
+    const grown = profileHalves(next.profiles.slice(), next.revision, 0)
+    assert.notEqual(grown, table, 'another collection: made again')
+    assert.ok(grown.length > table.length, 'with the profile it holds more')
   } finally {
     dispose(skin)
     dispose(wax)
