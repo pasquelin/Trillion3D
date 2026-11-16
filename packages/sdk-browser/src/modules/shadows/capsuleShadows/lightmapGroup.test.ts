@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { VolumetricLightmapGpu } from '../../bakedLight/engine.ts'
-import { lightmapGroupOf } from './frame.ts'
+import { letGoUnusedReads, lightmapGroupOf } from './frame.ts'
 import { createCapsuleGroups, type CapsuleView } from './view.ts'
 
 /** A device that makes a group of its descriptor's label, counting them. */
@@ -43,4 +43,21 @@ test('the lightmap a view stops reading is let go by the next image; the same on
     'Trillion3D capsule shadows lightmap',
     'Trillion3D capsule shadows no lightmap',
   ])
+})
+
+test('a lightmap group no pass of the image bound is let go at its end; one bound stays', () => {
+  const view = { groups: createCapsuleGroups() } as unknown as CapsuleView
+  const { device, made } = labelledDevice()
+  const lightmap = { entries: () => [] } as unknown as VolumetricLightmapGpu
+  const first = lightmapGroupOf(view, device, LAYOUT, PROGRAMS, lightmap)
+  letGoUnusedReads(view)
+  assert.equal(view.groups.lightmap.group, first, 'bound this image: kept')
+  // The baked light stopped: the next image derives no direction from it.
+  letGoUnusedReads(view)
+  assert.deepEqual(
+    [names(view, lightmap), view.groups.lightmap.group],
+    [false, undefined],
+    'unbound: let go with the lightmap it named',
+  )
+  assert.equal(made.length, 1)
 })
