@@ -71,18 +71,17 @@ const usable = (slot: GraphSlot | GraphRefusal | undefined) =>
   slot && !isRefusal(slot) ? slot : undefined
 
 /** Whether `material`'s graph waits for the material graph's compiler, absent (`compilerAbsent`):
- *  none of its slots is compiled, nor drawn, until it arrived. */
+ *  none of its slots is compiled (`compileKept`), nor drawn, until it arrived — what tells a slot
+ *  drawn later from one drawn from its parameters. */
 export const graphWaits = (material: Material) => !!material.graph && compilerAbsent()
 
 /** The compiled slot of `material`, none where it has no graph, its graph is refused or waits for
- *  the compiler (`graphWaits`). */
-export const usableGraphSlot = (material: Material) =>
-  graphWaits(material) ? undefined : usable(graphSlotOf(material))
+ *  the compiler (`compileKept`). */
+export const usableGraphSlot = (material: Material) => usable(graphSlotOf(material))
 
 /** The compiled slot of `material` for the pass apart from the atlas, none where it has no graph,
- *  its graph is refused or waits for the compiler (`graphWaits`). */
-export const usableGraphStandalone = (material: Material) =>
-  graphWaits(material) ? undefined : usable(graphStandaloneOf(material))
+ *  its graph is refused or waits for the compiler (`compileKept`). */
+export const usableGraphStandalone = (material: Material) => usable(graphStandaloneOf(material))
 
 /** The textures a material's slot reads: those of its graph, else its emissive map. */
 export function lightFunctionTextures(material: Material): Texture[] {
