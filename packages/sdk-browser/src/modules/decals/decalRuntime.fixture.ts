@@ -1,6 +1,6 @@
 // A frame of the decals on the tests' device, its runtime faked as the decals read it: a 4×4 view
-// looking down -z over [-10, 10]² — the surfaces' colour layers, the depth and the lit image, where
-// `targets` leaves them made —, the scene's decals `store`, the view's `diagnostic`, and the decals
+// looking down -z over [-10, 10]² — its one view, the device, the surfaces' colour layers, the depth
+// and the lit image, where `targets` leaves them made —, the scene's decals `store`, the view's `diagnostic`, and the decals
 // module's word on them (`gate`) where one is given. For the decals' frame tests
 // (`decalFrame.test.ts`) and their row's (`decalsWanted.test.ts`).
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -23,9 +23,12 @@ export function decalRuntime(
   const colours = made.device.createTexture({ size: [4, 4, 4], format: 'rgba16float', usage })
   const depth = made.device.createTexture({ size: [4, 4], format: 'depth32float', usage })
   const lit = made.device.createTexture({ size: [4, 4], format: 'rgba16float', usage })
+  const view = {}
   const rt = {
     context: { sceneDecals: store, decalsGate: gate },
+    views: { active: view, main: view, persistent: [] },
     gpu: {
+      device: made.device,
       surfaces: targets ? { colours } : undefined,
       depthView: targets ? depth.createView() : undefined,
       hdrView: lit.createView(),
