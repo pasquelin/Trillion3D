@@ -23,6 +23,7 @@ import { keptCopies } from '../../session/world/models/copyData.ts'
 import { placedCopies } from '../../session/world/models/modelCopies.fixture.ts'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
 import { createFoliageLife } from './life/engine.ts'
+import { foliageDrawnIn } from './world/engine.ts'
 import { refuseModuleOff } from '../../session/world/liveModuleState.ts'
 import { heldSurface } from './modelSurface.ts'
 import { copiesOf } from './surfaceCopies.fixture.ts'
@@ -134,6 +135,7 @@ test('the world’s queries at once are refused while its foliage is off', (t) =
     () => undefined,
     {} as Guides,
     world.modules.page,
+    () => foliageDrawnIn(world.settings),
   )
   const ray = new Ray(new Vector3(0, 10, 0), new Vector3(0, -1, 0))
   const box = { center: { x: 0, y: 0, z: 0 }, halfExtents: { x: 1, y: 1, z: 1 } }

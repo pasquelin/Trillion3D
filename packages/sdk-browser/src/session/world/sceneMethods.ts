@@ -77,6 +77,9 @@ export function worldSceneMethods(
   /** The world's words on its modules (`world.modules`), which a query at once of the surfaces is
    *  refused by while its foliage module is off (`refuseModuleOff`). */
   words: ModuleWords,
+  /** Whether the world's foliage module runs, its life's word read allocation-free
+   *  (`foliageDrawnIn`): a brush queries at every pointer move, the words asked only to refuse. */
+  foliageRuns: () => boolean,
 ) {
   return {
     /** A promise of the nearest object under a canvas point (CSS pixels) or along a world ray, or
@@ -109,7 +112,7 @@ export function worldSceneMethods(
     setTransform(nodeName: string, matrix: Float32Array) {
       runtime.moveNamed(nodeName, matrix)
     },
-    ...surfaceQueries(runtime, words),
+    ...surfaceQueries(runtime, words, foliageRuns),
   }
 }
 
@@ -120,6 +123,7 @@ export function worldSceneMethods(
 const surfaceQueries = (
   runtime: { readonly models: ReadonlySet<LoadedModel> },
   words: ModuleWords,
+  foliageRuns: () => boolean,
 ) => ({
   /**
    * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once — as
@@ -142,7 +146,7 @@ const surfaceQueries = (
    */
   raycastNow(ray: Ray, options?: SurfaceQueryOptions): SurfaceHit | null {
     const query = rayQuery(ray, options)
-    refuseModuleOff('world.raycastNow', 'foliage', words)
+    refuseModuleOff('world.raycastNow', 'foliage', words, foliageRuns())
     return surfaces.arrived ? surfaces.get()!.raycastNow(runtime.models, query) : null
   },
   /**
@@ -159,7 +163,7 @@ const surfaceQueries = (
    */
   overlapNow(box: OverlapBox, options?: SurfaceQueryOptions): SurfaceOverlap | null {
     const query = boxQuery(box, options)
-    refuseModuleOff('world.overlapNow', 'foliage', words)
+    refuseModuleOff('world.overlapNow', 'foliage', words, foliageRuns())
     return surfaces.arrived ? surfaces.get()!.overlapNow(runtime.models, query) : null
   },
 })
