@@ -58,7 +58,7 @@ export function bendTargetFor(
   if (current) dropBendTarget(rt, device)
   const count = Math.max(layers, current?.layers.length ?? 0)
   const texture = device.createTexture({
-    label: 'Trillion3D contact shadow march',
+    label: 'Trillion3D contact shadow wavefront',
     size: [width, height, count],
     format: BEND_OUTPUT_FORMAT,
     // `COPY_SRC` serves the proof tools, which read a layer back (`contact-wavefront.gpu.ts`).
@@ -66,7 +66,7 @@ export function bendTargetFor(
       GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
   })
   const ranks = device.createBuffer({
-    label: 'Trillion3D contact shadow march ranks',
+    label: 'Trillion3D contact shadow wavefront ranks',
     size: BEND_MAX_LAYERS * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })

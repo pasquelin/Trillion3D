@@ -13,7 +13,7 @@ import { BEND_BINDING, BEND_ENTRY, BEND_PARAMS, BEND_WGSL } from './bendWgsl.ts'
  *  the casting intensity everywhere. */
 export type BendIntensityMode = 0 | 1 | 2
 
-const LABEL = 'Trillion3D contact shadow (screen-space march)'
+const LABEL = 'Trillion3D contact shadow (wavefront)'
 /** One kernel a mode, once a device, compiled off the frame. */
 const KERNELS = [0, 1, 2].map((mode) =>
   autoKernel(`${LABEL} mode ${mode}`, BEND_WGSL, BEND_ENTRY, { INTENSITY_MODE: mode }),

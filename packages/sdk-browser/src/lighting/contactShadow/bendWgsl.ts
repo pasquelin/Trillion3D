@@ -174,6 +174,12 @@ fn bendMeet(lane:u32,chunk:u32,ray:f32,last:u32)->u32{
  }
  return 0u;
 }
+/** The light's own pixel where lane \`wave\` writes it, else none (−1): no wave holds it — a ring's lines end a step short of the light,
+ *  a line along x never on its column, one along y never on its row —, so the lanes a step or less from it write it, lit, as a pixel with
+ *  no ray of its own. */
+fn bendLightPixelOf(wave:BendWave)->vec2i{
+ return select(vec2i(-1),vec2i(floor(bend.light.xy)),wave.along<2.0);
+}
 /** How many steps of its line the ray of the point \`xy\` of device depth \`z\`, \`along\` pixels from the light's, spans: the light's own
  *  ray from the point — its length as the lit passes take it (\`OWN_LENGTH\`, \`contactShadowWgsl.ts\`), toward the light's centre —, its
  *  end projected. The line's points are P' + μ (L' − P'), L' the light's: the end's μ is the share of the way to the light its world
@@ -249,6 +255,8 @@ fn ${BEND_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_in
   lit=1.0-occlusion*contactFade(f32(met)/reach);
  }
  if(shown){textureStore(bendOut,writeXY,vec4f(lit,0.0,0.0,0.0));}
+ let lightPixel=bendLightPixelOf(wave);
+ if(all(lightPixel>=vec2i(0))&&all(lightPixel<bend.wave.zw)){textureStore(bendOut,lightPixel,vec4f(1.0,0.0,0.0,0.0));}
 }
 `,
 )
