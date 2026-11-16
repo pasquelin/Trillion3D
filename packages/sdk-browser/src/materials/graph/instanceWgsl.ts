@@ -6,7 +6,8 @@ import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
 export const COPY_RANDOM_PARTS = 16384
 
 /**
- * The share of a copy of a model's instances its fade takes away at `eye`, from the drawn
+ * The share of a copy of a model's instances its fade takes away at `eye`
+ * (`mgInstance.y`, one less `perInstanceFadeAmount`), from the drawn
  * cluster's record (`PageInfo.fade`), measured to the centre of the copy's bounds `at`:
  * `saturate((d − start) · scale)`,
  * the fade's start and scale the two half floats of `fade` (its group's, `copyFades.ts`), both

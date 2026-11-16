@@ -25,7 +25,14 @@ import { clocksReadBy } from './clocks.ts'
  * made; one a session wears again is in use once more, whoever released it. Once another class
  * takes its key, what was asked for it since it was let go — by a set not pruned yet — goes with
  * it (`releasePipelines`): nothing else would let it go.
- **/
+ *
+ * The keys of the graphs are as many as the features' (`FEATURE_CLASS_KEYS`): the shading bins
+ * are sized by the key space, a record of a fixed place in the bins' head
+ * (`shadeBinsWgsl.ts`), and a class word is the bin's index in the word's low 31 bits, so the key
+ * space is the one bound: a scene that wears more classes at once than there are keys is a scene
+ * of tens of thousands of distinct programs at once, which no pipeline cache holds either: the
+ * surface past them is named (`refuseGraph`) and drawn from its parameters.
+ */
 export interface GraphClass {
   readonly key: number
   /** The features the class's pipeline is compiled with (`materialClassKey`). */

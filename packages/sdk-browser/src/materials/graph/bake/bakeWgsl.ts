@@ -14,7 +14,7 @@ import { GRAPH_INSTANCE_WGSL } from '../instanceWgsl.ts'
  * bake (`hlod/flatten/bake/gpu/graph_context.wgsl`, `scripts/build/shared-rules/bakeGraph.ts`): a
  * graph is compiled for the bake as the runtime compiles it (`compileGraph`), its texture reads and
  * its context given by these declarations, so the bake evaluates the very functions a page draws
- * the graph with — one evaluator, never a second interpretation.
+ * the graph with — one evaluator, never a second interpretation: the material's own shader rendered into a target in the mesh's texture space.
  *
  * The bake gives each point of a surface as a `BakePoint` — its first two texture sets, its place
  * in the world, its vertex normal and its vertex colour — and reads the outputs as a `BakeShade`,

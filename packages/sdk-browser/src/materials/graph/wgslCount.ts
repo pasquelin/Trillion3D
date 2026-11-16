@@ -1,5 +1,6 @@
 /**
- *An
+ * THE OPERATIONS OF A FUNCTION'S BODY OF WGSL, counted as written: what `graphCost.ts` sums for
+ * each stage of a graph, statically — every branch counted, a loop's body once. An
  * operation is an operator (arithmetic, comparison, logic, bits, a compound assignment, a
  * negation), a conversion between scalars (`f32(...)`) or a call: of a built-in function, or of a
  * function of the engine (the colour atlas's read, the noise), whose own body is not counted. A

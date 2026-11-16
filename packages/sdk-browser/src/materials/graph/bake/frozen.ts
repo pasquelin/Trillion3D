@@ -16,7 +16,7 @@ import type { GraphOutput } from '../../../../../sdk-core/src/world/material/gra
 
 /** What a node of each kind reads at the value the bake freezes it at (`bakeWgsl.ts`'s
  *  `bakeContext`), where it reads one: the time — at zero —, the camera's position — the world's
- *  origin — or direction — the vertex normal —, the pixel normal, the object's position — the world's origin, as a merged
+ *  origin — or direction — the vertex normal —, the pixel normal — the vertex normal —, the object's position — the world's origin, as a merged
  *  actor has no object of its own. */
 const FROZEN: Partial<Record<NodeKind, (node: GraphNode) => string | undefined>> = {
   time: () => 'time',
@@ -54,7 +54,7 @@ function closurePins(graph: GraphStore): Pin[] {
  * functions its calls run, and for a graph of closures through every slab and operand its tree
  * reads (`closurePins`) — that reads the time, the camera or the object (`FROZEN`), by the rank
  * of the node of `graph` it stands for (the call, for a node of a function) and what it reads, each
- * node and reading once, in the order of the ranks.
+ * node and reading once, in the order of the ranks: the warning the compiler gives names each.
  */
 export function frozenNodes(graph: MaterialGraph, baked: readonly GraphOutput[]): FrozenNodeWire[] {
   const { graph: flat, origin } = flattenCalls(graph)

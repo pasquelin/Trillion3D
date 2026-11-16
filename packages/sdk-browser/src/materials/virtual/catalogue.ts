@@ -9,7 +9,8 @@ import { liveImages } from '../texture/liveImages.ts'
 import type { TileTexture } from './tileTexture.ts'
 
 /** The lane a host texture takes in an atlas of `kind`: the half-float one for raw texels of half
- *  floats or floats in the colour atlas, the lossless one for any other, whose
+ *  floats or floats in the colour atlas — read as it is where that pool
+ *  holds texels, encoded into its BC6H blocks where it holds them (`scratchBlocks.ts`) —, the lossless one for any other, whose
  *  working texture refuses floats by name (`scratch.ts`). */
 const hostLane = (map: Texture, kind: 'color' | 'data'): PoolLane =>
   kind === 'color' && holdsFloats(map) ? 'hdr' : 'lossless'

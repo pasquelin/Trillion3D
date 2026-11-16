@@ -39,7 +39,10 @@ export const texture = {
   /**
    * A texture from raw pixels in memory. Bytes read from 0 to 1: plain numbers in a data map, a
    * picture's colours, decoded from sRGB, wherever it is a colour (a colour map, the sky module's
-   * backdrop), whatever `colorSpace` says. Storage that is
+   * backdrop), whatever `colorSpace` says. Half floats and floats are linear light that keeps past
+   * white, an HDR picture held in half floats: a colour map
+   * (`map`, `emissiveMap`, a sky material's) samples them filtered, as they are; floats are made
+   * half floats on the CPU, the rows written alone, so `'rgba16f'` is sent as it is. Storage that is
    * not the format's is refused by name where the texture is filled.
    * @param pixels - The pixel values, row after row: bytes (`Uint8Array`) for `'r'`, `'rgb'` and
    *   `'rgba'`, half floats' bits (`Uint16Array`) for `'rgb16f'` and `'rgba16f'`, floats

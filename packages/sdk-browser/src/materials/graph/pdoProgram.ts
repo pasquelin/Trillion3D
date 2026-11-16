@@ -18,7 +18,11 @@ import { wpoOf } from './wpoProgram.ts'
  * colour or more than one texture set, or names another set than the cutout's or the vertex
  * offset's, is refused (named with the other refused graphs, `refuseGraph`) and its surface drawn at
  * the depth of its triangles.
- **/
+ *
+ * Not applied where it applies none: the shadow maps (which cast the surface where its
+ * triangles are) and the tessellated surfaces (whose micro-triangles have no barycentrics to
+ * evaluate it at).
+ */
 const depthOffsets = rasterRegistry('pixelDepthOffset', {
   kinds: ['resolve'],
   suffix: ({ compiled }) => `_${compiled.hash}`,

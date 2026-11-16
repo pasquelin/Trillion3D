@@ -85,7 +85,7 @@ export function worldTimeMoved(rt: {
 
 /** Whether what reads the clocks `read` (`timeReadOf`) changes at this image with nothing else
  *  moving: one that reads the real time always, one that reads the world's while its time moves
- *  (`worldTimeMoved`); neither while a reference stands both clocks (`clockStands`). */
+ *  (`worldTimeMoved`) — a paused world's stands —; neither while a reference stands both clocks (`clockStands`). */
 export const clockMoves = (
   rt: Parameters<typeof clockStands>[0] & Parameters<typeof worldTimeMoved>[0],
   read: number,

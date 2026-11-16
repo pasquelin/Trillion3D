@@ -1,3 +1,5 @@
+// The vector noise node of the material graph (`graphNoise.test.ts`): a cell's
+// random colour and the Voronoi cell's point, run here as the shaders run them (`shaderRun`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -25,6 +27,11 @@ const run = shaderRun<{
   },
 )
 
+/** The cells searched at `quality`, in order — the x offset
+ *  outermost, z innermost —, each as its lattice point (the position's lattice, or the one half a
+ *  cell over: `shift`) and the hash's cell: the 27 about the half-cell lattice at 3, else the 8
+ *  corners — each followed by its half-cell lattice's, its hash 467 over, at 2 —, and 24 along the
+ *  axes at 4. */
 function searched(v: V3, quality: number) {
   const cells: { cell: V3; shift: number; hash: number; o: readonly number[] }[] = []
   const add = (o: readonly number[], shift = 0, hash = 0) =>
@@ -47,6 +54,8 @@ function searched(v: V3, quality: number) {
   return cells
 }
 
+/** The point found for `v` at `quality`, and its distance: the nearest of the
+ *  searched cells' points, found one by one, the later of two at one distance. */
 function nearest(v: V3, quality: number) {
   let best = { point: [] as number[], distance: Infinity, o: [] as readonly number[] }
   for (const { cell, shift, hash, o } of searched(v, quality)) {
@@ -103,6 +112,7 @@ test('the Voronoi point is the one the distance noise finds, and every position 
       )
       const found = nearest(v, quality)
       assert.ok(near([...seed, distance!], [...found.point, found.distance]), `${quality}: ${v}`)
+      // The point and its distance are those of the nearest of the cells searched.
       // A step towards the point keeps the position in its Voronoi cell: the same point, nearer.
       // At quality 3 the point is given in the lattice half a cell over.
       if (quality === 2) continue
@@ -144,6 +154,9 @@ const tiedRun = (tied: Readonly<Record<string, number[]>>) =>
   )
 
 test('of two points at one distance the later searched is kept, at each quality', () => {
+  // The cells x+1 and y+1 mirrored about the position: they tie, and the search, its x offset
+  // outermost, reaches y+1 first and keeps x+1 — at quality 4 among the corners of the position's
+  // cell, at 3 among the 27 cells half a cell over.
   const corners = tiedRun({ '1,0,0': [0, 65535, 0], '0,1,0': [65535, 0, 65535] })
   const [, , z4] = corners.mgVectorVoronoi([0.5, 0.5, 0], 4, false, 512)
   assert.equal(z4, -0.5, 'the point of the cell x+1, its jitter (-0.5, 0.5, -0.5)')
