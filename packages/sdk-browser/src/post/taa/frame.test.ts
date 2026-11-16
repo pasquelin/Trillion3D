@@ -199,6 +199,20 @@ test('an image that may tessellate but draws flat while its displaced programs a
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
 })
 
+test("an image that draws flat while its displaced programs are swapped in swaps the water's velocity patch in too, no frame held", () => {
+  const { rt, device, computePipelines } = runtime()
+  const waters = () =>
+    computePipelines.filter(({ compute }) => compute.entryPoint === 'waterVelocity').length
+  // The displacement's code arrived after the session's first image, a displaced surface joined,
+  // the image's word off while its set compiles: the single-layer water's texels are still patched.
+  noteFirstImage(device)
+  Object.assign(rt.vis.materialTable.displaced, { count: 1 })
+  noteTessellating(rt, false)
+  askVelocity(rt, device)
+  assert.equal(waters(), 1, "the water's patch compiles")
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+})
+
 test('where an offset moves vertices, the velocity places a pixel on them now and before, over the records and the frame it reads', () => {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(1, 0, 0))

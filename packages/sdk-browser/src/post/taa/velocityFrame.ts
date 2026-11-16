@@ -4,8 +4,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
 import { bounceLitImage } from '../../lighting/bounce/screen/cast.ts'
 import { tessellationDrawable, tessellationWanted } from '../../visibility/tessellation/wanted.ts'
-import { compiledOrSwapped } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { programSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { motionWanted } from '../../modules/effects/engine.ts'
 import {
   cameraSeen,
@@ -60,18 +59,23 @@ export const displacedVelocityProgram = (rt: WebgpuPagesRuntime, device: GPUDevi
     ? surfaceVelocityPrograms(device, velocityWpo(rt.vis.rasters.offsets)).displaced
     : undefined
 
-/** Asks the stage's program, off the frame, once the image draws the stage (`drawsVelocity`): the
- *  frame is held on it, never compiling it. An image that draws displaced surfaces
- *  (`tessellationWanted`) asks the program that solves their flat points; any other the flat one,
- *  swapped in, no frame held, where the image may tessellate but draws flat while its displaced
- *  programs are swapped in (`tessellationDrawable`): the image's word holds no frame. */
+/** Asks the stage's programs, off the frame, once the image draws the stage (`drawsVelocity`): the
+ *  frame is held on them, never compiling them. An image that draws displaced surfaces
+ *  (`tessellationWanted`) asks the program that solves their flat points; any other the flat one.
+ *  Where the image may tessellate but draws flat while its displaced programs are swapped in
+ *  (`tessellationDrawable`), the flat one and the single-layer water's patch are swapped in, no
+ *  frame held: the image's word holds no frame, and the water's texels are patched either way. */
 export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!drawsVelocity(rt)) return
-  const wpo = velocityWpo(rt.vis.rasters.offsets)
-  if (tessellationDrawable(rt) && !tessellationWanted(rt)) {
-    const { flat } = surfaceVelocityPrograms(device, wpo)
-    compiledOrSwapped(device, flat, rt.run.gate, CAUSE.programLanded)
-  } else askVelocityProgram(device, tessellationWanted(rt), wpo)
+  const wpo = velocityWpo(rt.vis.rasters.offsets),
+    displaced = tessellationWanted(rt)
+  if (displaced || !tessellationDrawable(rt)) {
+    askVelocityProgram(device, displaced, wpo)
+    return
+  }
+  const { flat, water } = surfaceVelocityPrograms(device, wpo)
+  programSwapped(device, flat, rt.run.gate)
+  programSwapped(device, water, rt.run.gate)
 }
 
 /** Asks the hair strands' patch of the stage's program (`askHairVelocityProgram`) where the
