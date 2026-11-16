@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { plant, stamp } from './fakeBuffers.ts'
 import { fakeDevice } from './fakeDevice.ts'
-import type { FakeBuffer } from './fakeRecords.ts'
+import type { FakeBuffer, FakeTexture } from './fakeRecords.ts'
 import { assertRefused } from '../gpuErrors.ts'
 
 /** The bytes `buffer` holds, as the device's copies and kernels read them. */
@@ -117,4 +117,26 @@ test('a resolve writes the slots a test laid in its query set, those it names al
   again.resolveQuerySet(unlaid, 0, 4, destination, 0)
   device.queue.submit([again.finish()])
   assert.equal(words()[0], 9n, 'what the test planted')
+})
+
+test('a failing assert on a buffer or a texture prints its descriptor, never its bytes, words or views', () => {
+  const { device } = fakeDevice()
+  const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+  const [buffer, other] = [1, 2].map(() => device.createBuffer({ size: 1 << 20, usage }))
+  const texture = device.createTexture({
+    size: [512, 512],
+    format: 'r32uint',
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  })
+  const texels = new Uint32Array(512 * 512)
+  device.queue.writeTexture({ texture }, texels, { bytesPerRow: 2048 }, [512, 512])
+  for (let view = 0; view < 1000; view++) texture.createView()
+  /** A failing assert's message a few lines long: what it printed of either side is short. */
+  const short = (error: Error) => error.message.length < 4096
+  assert.throws(() => assert.equal(buffer, other), short, 'a buffer: its label and size')
+  assert.throws(() => assert.equal(texture, buffer), short, 'a texture: its descriptor')
+  const made = texture as unknown as FakeTexture
+  assert.equal(made.words?.length, 512 * 512, 'its words read as before')
+  assert.equal(made.views.length, 1000, 'its views read as before')
+  assert.equal((buffer as unknown as FakeBuffer).data.length, 1 << 20, 'its bytes read as before')
 })

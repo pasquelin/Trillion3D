@@ -2,7 +2,7 @@
 // makes it, a pipeline's group layouts, and the refusal a test asks of an allocation.
 import { textureExtent } from '../../../packages/sdk-browser/src/gpu/core/textureExtent.ts'
 import { texelBytesOf } from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
-import type { FakeDeviceOptions, FakeTexture } from './fakeRecords.ts'
+import { hideBacking, type FakeDeviceOptions, type FakeTexture } from './fakeRecords.ts'
 import { raiseOutOfMemory, untag, type ErrorScope } from './fakeWebgpuDevice.ts'
 import { bytesOf } from './globals.ts'
 
@@ -110,6 +110,9 @@ export function texture(descriptor: GPUTextureDescriptor, destroyed: Array<{ lab
     },
     destroy: () => void destroyed.push(made),
   })
+  // Its views and words not enumerable: a failing assert on a texture prints its descriptor alone.
+  hideBacking(made, 'views', made.views)
+  hideBacking(made, 'words', undefined)
   return made
 }
 
