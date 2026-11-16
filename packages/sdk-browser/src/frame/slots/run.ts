@@ -9,7 +9,7 @@ import { families, familiesArriving } from '../../session/host/families.ts'
 import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { destroyRetired, runAll } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
@@ -226,9 +226,11 @@ function releasePassSlot(rt: WebgpuPagesRuntime, family: PassSlotFamily) {
 /** The session closing (`disposeWebgpuPages`): what each arrived code holds of the session itself
  *  given back (`PassSlotCode.release`) — the path tracer's own scene trace, the volumes' scene, the
  *  decals' store, the programs —, once its views let theirs go, retired and destroyed with the rest
- *  the close retired. One step of the close for every row: no module adds one of its own. */
+ *  the close retired. One step of the close for every row: no module adds one of its own. Every
+ *  row is asked even after one threw, as every step of the close runs (`runAll`): the first error
+ *  thrown once all were asked. */
 export function releaseSlotsHeld(rt: WebgpuPagesRuntime) {
-  for (const slot of PASS_SLOTS) slotCode(slot)?.release?.(rt)
+  runAll(PASS_SLOTS.map((slot) => () => void slotCode(slot)?.release?.(rt)))
 }
 
 /** The module behind a row of the pass slots started (`Engine.passSlotStarted`): every view drawn
