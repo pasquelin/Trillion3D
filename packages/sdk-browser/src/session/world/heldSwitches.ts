@@ -17,6 +17,7 @@ import { createPathTracingGate } from '../../modules/pathTracing/world/engine.ts
 import { createVolumesGate } from '../../modules/volumes/world/engine.ts'
 import { createDecalsGate } from '../../modules/decals/world/engine.ts'
 import { createSubsurfaceGate } from '../../modules/subsurface/world/engine.ts'
+import { createSampledLightsGate } from '../../modules/sampledLights/world/engine.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/engine.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
@@ -87,6 +88,10 @@ export function heldSwitches(
     // their views scatter the light under the subsurface-profile surfaces, which its life turns; on
     // until the module stops.
     subsurfaceGate: createSubsurfaceGate(),
+    // The sampled lights module's word on the world's images, every session reading it live:
+    // whether their views are lit by the sampled lighting, which its life turns; off until the
+    // module starts.
+    sampledLightsGate: createSampledLightsGate(),
     guides: createGuideSet(invalidate),
     // The ambient cubemap's cube as the page last gave it, at creation or since
     // (`ambientCubemapAccessors`): what every session opens with.

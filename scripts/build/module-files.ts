@@ -96,6 +96,9 @@ export const MODULE_FILES = {
   // A world whose subsurface scattering is off asks it not, nor one whose surfaces carry no
   // subsurface model or whose settings leave the pass off: its row wants no image.
   subsurface: { families: ['subsurface'], workers: [], resources: [] },
+  // A world whose sampled lighting is off asks it not: its row wants no image, its lights walked
+  // by the lit passes.
+  sampledLights: { families: ['sampledLights'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
