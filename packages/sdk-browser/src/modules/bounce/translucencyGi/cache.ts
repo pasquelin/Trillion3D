@@ -13,7 +13,7 @@ import {
 } from '../../../lighting/translucencyGi/settings.ts'
 import { translucencyGiMarkers } from './marker.ts'
 import {
-  dropTranslucencyCache,
+  retireTranslucencyCache,
   type TranslucencyCacheHold,
 } from '../../../lighting/translucencyGi/cacheHold.ts'
 import {
@@ -113,14 +113,14 @@ export function encodeTranslucencyCache(
   const v = translucencyGiSettings(rt)
   const hold = translucencyCacheHold(bounce)
   if (!ownCacheWanted(rt, v)) {
-    if (idleExpired(hold)) dropTranslucencyCache(hold)
+    if (idleExpired(hold)) retireTranslucencyCache(hold, device)
     return
   }
   hold.idle = 0
   followSettings(hold, screenProbeSettingsOf(rt), v, translucencyGiEndDistanceOf(rt, v))
   const key = hold.shapeKey!
   if (hold.key !== key) {
-    dropTranslucencyCache(hold)
+    retireTranslucencyCache(hold, device)
     // The levels follow the eye before anything reads them; the world's moves of the placements restart them
     // (`restartTranslucencyCache`) instead of a read of their own.
     if (lights.buffer)
