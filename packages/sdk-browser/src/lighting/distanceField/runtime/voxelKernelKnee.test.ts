@@ -9,13 +9,30 @@
 // `held >= sizes[0] && held < sizes[0] + WORKGROUP ? sizes[0] / 2 :` dropped (one size for good); `held = Math.max(held, ` as
 // `held = Math.max(0, ` (the largest size alone: a high reading holds the chunks for good); the slope's floor at none; its ceiling at the
 // least a voxel took;
-// `if (sizes.length > KEPT_SIZES) {` as `if (false) {`; a size read again keeping its last reading.
+// `if (sizes.length > KEPT_SIZES) {` as `if (false) {`; a size read again keeping its last reading; `first || sizing.largest ?` as
+// `first ?` (each build sized from nothing again).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import { DISTANCE_FIELD_KERNEL_WORKGROUP as WORKGROUP } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
-import { deviceVoxels, noChunkTimes, readChunkTime } from './voxelKernel.ts'
-import { buildOf, curveMs, curveOf, deviceOf, groups } from './voxelKernel.fixture.ts'
+import {
+  createImagePace,
+  createVoxelKernel,
+  deviceVoxels,
+  imageShareMs,
+  noChunkTimes,
+  readChunkTime,
+} from './voxelKernel.ts'
+import {
+  buildOf,
+  curveMs,
+  curveOf,
+  device,
+  deviceOf,
+  groups,
+  job,
+  settle,
+} from './voxelKernel.fixture.ts'
 
 /** `got` within a rounding of `want`. */
 const near = (got: number, want: number, what: string) =>
@@ -120,4 +137,27 @@ test('readings high by their scatter neither hold the chunks small for good nor 
   assert.ok(maxOf(first) >= 640 * WORKGROUP, `${first}`)
   // Read high at the smallest, the slope to the next size falls: none.
   assert.deepEqual(odd.chunks.slice(0, 3), groups(64, 40, 104), 'a slope falling with the voxels')
+})
+
+test('what a kernel’s chunks took is read from one build to the next: the next mesh starts where the last one’s chunks came to', async (t: TestContext) => {
+  const clock = { now: 0 }
+  t.mock.method(performance, 'now', () => clock.now)
+  // 1.5 ms a chunk and 25 ns a voxel, at 60 Hz: a mesh of 65 536 voxels goes in six chunks, 64 workgroups, then 66 up to 404.
+  const { gpu } = device({ stamps: deviceOf(25, 1_500_000) })
+  const pace = createImagePace(() => imageShareMs(1000 / 60, 10, false))
+  const kernel = createVoxelKernel(gpu, pace)
+  const builds: number[][] = [[], []]
+  for (const chunks of builds) {
+    let ended = false
+    const built = kernel(job(WORKGROUP * 1024), (_, results) => chunks.push(results.length / 2))
+    void built.then(() => (ended = true))
+    await settle()
+    for (let image = 0; !ended && image < 256; image++) {
+      pace.submitted()
+      await settle()
+    }
+    await built
+  }
+  assert.deepEqual(builds[0].slice(0, 4), groups(64, 66, 130, 241))
+  assert.ok(builds[1][0] > 404 * WORKGROUP, `the second mesh's first chunk: ${builds[1]}`)
 })
