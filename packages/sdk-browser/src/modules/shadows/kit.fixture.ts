@@ -20,7 +20,6 @@ export {
   fieldShadowUpsampleProgram,
 } from './classic/fieldShadow/fieldShadowWgsl.ts'
 export { selfShadowMergeProgram } from './firstPerson/selfShadowWgsl.ts'
-export { translucentCastersOf } from './perObject/objectShadowFeed.ts'
 export {
   objectShadowLocalShader,
   objectShadowSunShader,

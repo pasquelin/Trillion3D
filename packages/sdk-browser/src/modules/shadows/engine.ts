@@ -8,8 +8,8 @@
  * nothing while it is absent — and the types of what the lighting, the frame, the blends, the debug
  * views and the other modules hold for it: the shadow maps' state and plan, their pool's parts (the
  * page management, the occlusion, the raster, the throttle, the descent, the invalidation, the
- * projection's stores), the per-light and the strands' masks, the per-object shadows' frame and
- * casters, the first-person shadow's window, the capsule shadows' sources, the contact shadows'
+ * projection's stores), the per-light and the strands' masks, the per-object shadows' frame, the
+ * first-person shadow's window, the capsule shadows' sources, the contact shadows'
  * settings. Their code is the `shadows` family's (`./shadowsCode.ts`). What the lighting reads
  * whatever the shadows do is no part of the module (`lighting/shadows/`, `lighting/capsuleShadows/`,
  * `lighting/contactShadow/`). Tests read the rest through the kit (`./kit.fixture.ts`, and
@@ -23,7 +23,6 @@ import { families, familiesArriving } from '../../session/host/families.ts'
 export type { CapsuleSources } from './capsuleShadows/frame.ts'
 export type { BendSettings } from './contactShadow/bendPass.ts'
 export type { SelfShadowRect } from './firstPerson/selfShadowWindow.ts'
-export type { TranslucentCaster } from './perObject/objectShadowFeed.ts'
 export type { ObjectShadowFrame } from './perObject/objectShadowFrame.ts'
 export type { ObjectShadowProjection } from './perObject/objectShadowSetup.ts'
 export type { VsmCacheManager } from './vsm/cacheManager.ts'

@@ -13,7 +13,7 @@ import { readByRadianceMark, radianceMarkBlendLayout } from '../radianceMarkStag
 import {
   objectShadowCastersOf,
   translucentCastersOf,
-} from '../../modules/shadows/perObject/objectShadowFeed.ts'
+} from '../../lighting/shadows/perObject/translucentCasters.ts'
 import { volumetricShadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { asksTransparentShadow } from '../../materials/surface/transparentShadow.ts'
 import {

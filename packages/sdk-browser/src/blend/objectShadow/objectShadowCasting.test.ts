@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { countCasting } from './objectShadowCasting.ts'
 import type { BlendGpuItem } from '../state.ts'
 import type { TransparentTable } from '../transparent/table.ts'
-import type { TranslucentCaster } from '../../modules/shadows/engine.ts'
+import type { TranslucentCaster } from '../../lighting/shadows/perObject/translucentCasters.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 
 test('a node given another blended material casts by the pane it wears alone: the item a class move retired casts nothing', () => {

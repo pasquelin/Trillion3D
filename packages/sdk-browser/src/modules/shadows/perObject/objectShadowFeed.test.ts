@@ -2,13 +2,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { casterBounds, objectShadowLightRecord, objectShadowViewOf } from './objectShadowFeed.ts'
 import {
-  casterBounds,
-  objectShadowLightRecord,
-  objectShadowViewOf,
   translucentCastersOf,
   type TranslucentCaster,
-} from './objectShadowFeed.ts'
+} from '../../../lighting/shadows/perObject/translucentCasters.ts'
 import { renumberHeld, renumberingOf } from '../../../placement/ranks/rankMap.ts'
 
 const identity = () => {
