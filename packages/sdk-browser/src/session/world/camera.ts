@@ -18,7 +18,7 @@ import { families } from '../host/families.ts'
 /**
  * The ways a page can steer the camera with the mouse and keyboard, or `'none'`. `'firstPerson'`
  * moves a camera; `'character'` moves a body — mass, gravity, jumps, collisions with the
- * world's physics — and looks through its eyes; `'avatar'` is a avatar `world.controls.possess` took,
+ * world's physics — and looks through its eyes; `'avatar'` is an avatar `world.controls.possess` took,
  * its camera on its arm camera. `'fly'` and `'firstPerson'` move at
  * `world.controls.movementSpeed` and turn at `world.controls.lookSpeed`.
  */
@@ -83,7 +83,7 @@ export const followPageCamera =
   }
 
 /** The controller a world drives its camera with, `none` for a page that poses it itself; `null`
- *  too for the character and a avatar while their family is on its way (`avatarUse.ts`). */
+ *  too for the character and an avatar while their family is on its way (`avatarUse.ts`). */
 export function worldControls(kind: WorldControls, camera: ControlCamera, surface: HTMLElement) {
   switch (kind) {
     case 'orbit':

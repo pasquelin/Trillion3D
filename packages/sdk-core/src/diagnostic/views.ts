@@ -288,7 +288,7 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  * @property surface-atlas-depth - The same atlas: the depth of each texel in its imprint's box, white at
  *   the imprint's inner face, black at its outer one, magenta where none was captured.
  * @property surface-atlas-imprints - The same atlas: a colour for each imprint, black where no page is.
- * @property surface-atlas-fill - The same atlas: a texel that holds a page in green where it is of a
+ * @property surface-atlas-fill - The same atlas: a texel that holds a page in green where it is of an
  *   imprint's coarsest level, always kept, blue where it is a finer page, black where it is free.
  * @property surface-atlas-age - The same atlas: the images since each page was captured, white under
  *   one, from red to blue as it ages, black where no page is.
@@ -526,7 +526,7 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     group: 'surfaceAtlas',
     available: true,
     reason:
-      "The whole atlas, green where a texel is of a imprint's coarsest level (always kept), blue of a finer page, black free",
+      "The whole atlas, green where a texel is of an imprint's coarsest level (always kept), blue of a finer page, black free",
   },
   'surface-atlas-age': {
     group: 'surfaceAtlas',

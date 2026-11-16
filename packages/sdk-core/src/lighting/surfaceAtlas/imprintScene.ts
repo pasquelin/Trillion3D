@@ -197,7 +197,7 @@ function sharingKey(shareId: number, direction: number, biasX: number, biasY: nu
   return shareId < 0 ? -1 : shareId * 2048 + direction * 256 + biasY * 16 + biasX
 }
 
-/** A imprint made of `source`, the imprint `indexInMesh` of its mesh and the `indexInMeshImprints`-th the
+/** An imprint made of `source`, the imprint `indexInMesh` of its mesh and the `indexInMeshImprints`-th the
  *  placement kept, not yet placed. */
 function makeImprint(source: MeshImprint, indexInMesh: number, indexInMeshImprints: number): Imprint {
   const axes = [source.axisX, source.axisY, source.axisZ].map(directionIndex) as [
@@ -242,7 +242,7 @@ function makeImprint(source: MeshImprint, indexInMesh: number, indexInMeshImprin
   }
 }
 
-/** The area, in square centimetres, under which a face does not get a imprint. */
+/** The area, in square centimetres, under which a face does not get an imprint. */
 const minFaceArea = (settings: SurfaceAtlasSettings, emissive: boolean) =>
   settings.surfaceAtlasMeshImprintsMinSize ** 2 * (emissive ? 0.2 : 1)
 
@@ -253,7 +253,7 @@ function largestFaceArea(mesh: MeshImprints, scale: ArrayLike<number>) {
 }
 
 /** Whether a placement of `mesh` at `world` (metres, by column) is worth following: its largest face
- *  is over the least area of a imprint — a fifth of it for an emissive mesh. */
+ *  is over the least area of an imprint — a fifth of it for an emissive mesh. */
 export function isTracked(
   world: ArrayLike<number>,
   mesh: MeshImprints,

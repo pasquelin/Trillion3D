@@ -246,7 +246,7 @@ export function createArmCamera(
     plan: plan as Readonly<ArmPlan>,
     /** A setting of the arm was written: the plan is worked out again (`hearArm`). */
     heard: () => hearArm(state, settings, buffers),
-    /** The pivot jumped — a teleport, a avatar taken —: the lags start again there. */
+    /** The pivot jumped — a teleport, an avatar taken —: the lags start again there. */
     snap() {
       state.fresh = true
     },
@@ -263,5 +263,5 @@ export function createArmCamera(
   }
 }
 
-/** A arm camera (`createArmCamera`). */
+/** An arm camera (`createArmCamera`). */
 export type ArmCamera = ReturnType<typeof createArmCamera>

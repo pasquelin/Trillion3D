@@ -1,5 +1,5 @@
 // A world that draws never holds a frame for the avatar family (the boss's rule: a page never freezes
-// on something not ready): its controls switched to the character, then a avatar possessed, while the
+// on something not ready): its controls switched to the character, then an avatar possessed, while the
 // family is on its way, every frame its page asks is lived, the camera where it stands, and the
 // controller is made by the first frame once the family came; a family that fails is told once on
 // the world's error and asked by no frame again. No fixture loads the family first.
@@ -44,7 +44,7 @@ async function framed(world: World, lived: readonly number[]) {
   assert.ok(lived.length > heard, 'the frame was lived, none held')
 }
 
-test('a avatar family that fails holds no frame: told once on the world’s error, asked again by no frame', async (t) => {
+test('an avatar family that fails holds no frame: told once on the world’s error, asked again by no frame', async (t) => {
   const said = t.mock.method(console, 'error', () => {})
   // The family's chunk refused at every round, its loader the engine's own.
   const failing = onDemand(
@@ -65,7 +65,7 @@ test('a avatar family that fails holds no frame: told once on the world’s erro
   assert.equal(controlsLoop(world.controls).waiting, true, 'its controls wait on, no frame asking')
 })
 
-test('switched to the character, then a avatar possessed, while the avatar family comes: no frame held, the controller made the frame after it came', async (t) => {
+test('switched to the character, then an avatar possessed, while the avatar family comes: no frame held, the controller made the frame after it came', async (t) => {
   t.mock.method(console, 'error', () => {})
   // The family's chunk on its way until the test lets it come.
   const { come, arriving } = avatarComing(t)

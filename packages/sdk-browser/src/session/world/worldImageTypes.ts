@@ -168,7 +168,7 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
   /** The surface atlas's settings, each by its field (`WorldOptions`), resolved over the page and the
    *  quality preset: the imprints each mesh carries and the atlas their captured surface is kept in —
    *  `surfaceAtlasAtlasSize` (4096 texels a side), `surfaceAtlasResolution` (1), `surfaceAtlasSceneDetail` (1),
-   *  the resolution a imprint is kept at by its size on the screen (`surfaceAtlasImprintTexelDensityScale`,
+   *  the resolution an imprint is kept at by its size on the screen (`surfaceAtlasImprintTexelDensityScale`,
    *  `surfaceAtlasImprintMinResolution`, `surfaceAtlasImprintMaxResolution`, `surfaceAtlasImprintMaxTexelDensity`), the
    *  captures an image makes (`surfaceAtlasImprintCapturesPerFrame`, 300) and the share that captures pages again
    *  (`surfaceAtlasImprintCaptureRefreshFraction`, 0.125), the sharing of captures between imprints of one mesh

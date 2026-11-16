@@ -27,8 +27,8 @@ import { removeImprintFromAtlas } from './virtualSurface.ts'
  * The first decides which PLACEMENTS have mesh imprints (`cullPlacements`, `placementCull.ts`).
  *
  * The second asks the law about the IMPRINTS of the mesh imprints (`planRequests`): the eye's distance
- * to its box gives the resolution level it should be kept at (`imprintResLevel`), or none. A imprint
- * that left the law is taken out of the atlas. A imprint whose level is not the one its coarsest mip
+ * to its box gives the resolution level it should be kept at (`imprintResLevel`), or none. An imprint
+ * that left the law is taken out of the atlas. An imprint whose level is not the one its coarsest mip
  * was made for makes a REQUEST for that mip. Requests are sorted into 16 bins by the log2 of their
  * distance, the nearest first, and cut at the budget of captures an image has
  * (`surfaceAtlasImprintCapturesPerFrame`): all the requests of the nearer bins, and as many of the
@@ -47,7 +47,7 @@ import { removeImprintFromAtlas } from './virtualSurface.ts'
 /** The mesh imprints of the first slice of the scene, whose requests come before the feedback's: the order of the
  *  requests is that of a walk of the mesh imprints in slices of 128, the feedback's finer pages joined to the first. */
 const MESH_IMPRINTS_PER_SLICE = 128
-/** The distance a imprint that already has a level is pushed back by, to be served after the imprints that
+/** The distance an imprint that already has a level is pushed back by, to be served after the imprints that
  *  have none: the less the level changes, the more. */
 const LEVEL_CHANGE_PUSH = 2500
 
@@ -157,12 +157,12 @@ function eyesInMeshSpace(
   }
 }
 
-/** Each imprint's distance, level and push as `planImprints` asked them, three numbers a imprint: the push is that of its
- *  request (`request`), `NaN` for a imprint that makes none. */
+/** Each imprint's distance, level and push as `planImprints` asked them, three numbers an imprint: the push is that of its
+ *  request (`request`), `NaN` for an imprint that makes none. */
 let asked = new Float64Array(96)
 
 /** The request imprint `index` of `instance` makes for its coarsest mip at `level`, its level changed, held in
- *  `instance.lawRequests` in the order of its imprints; its push, the distance a imprint that has a level already waits
+ *  `instance.lawRequests` in the order of its imprints; its push, the distance an imprint that has a level already waits
  *  behind the new ones by, the more the less its level changes. */
 function request(
   instance: MeshImprintsInstance,

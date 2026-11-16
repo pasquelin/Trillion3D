@@ -169,7 +169,7 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
    *  frame waits for the mixers' rich update (`frameFamilies.ts`). None: they wait, as ever. */
   animation?: import('../modules/animation/engine.ts').AnimationRuns
   /** The world's controls (`world.controls`), read live: while they wait for the avatar family — the
-   *  character or a avatar asked before it came —, a session opening loads it with its scene; once
+   *  character or an avatar asked before it came —, a session opening loads it with its scene; once
    *  open, no frame waits for it (`familyUse.ts`). */
   avatars?: { readonly waiting: boolean }
   /** Bounced light. On by default; `false` turns it off for the whole session. */

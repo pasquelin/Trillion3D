@@ -7,9 +7,9 @@ import type { HeldRequest } from './state.ts'
  * A mesh carries up to 32 imprints, flat boxes along its faces, each looking along one of the six
  * axis directions of the mesh's object space (`MeshImprints`, built by the compiler). A placement of
  * the mesh puts them in the world: a MESH IMPRINTS INSTANCE holds the placement's matrix and the
- * imprints it kept, a IMPRINT its box in the world — where the imprint's surface is captured from — and in
+ * imprints it kept, an IMPRINT its box in the world — where the imprint's surface is captured from — and in
  * the space of the mesh imprints, the object space scaled by the placement, where the eye's distance
- * to it is measured. A imprint also holds what the atlas holds of it: its mips (`SurfaceMip`), one for
+ * to it is measured. An imprint also holds what the atlas holds of it: its mips (`SurfaceMip`), one for
  * each resolution level, as runs of pages of the page table.
  *
  * Lengths are in centimetres, the unit of the world field's scene; a placement's matrix
@@ -21,7 +21,7 @@ export type Vec3 = readonly [number, number, number]
 
 export type { MeshImprint, MeshImprints } from '../meshImprintsFile.ts'
 
-/** What one level of a imprint holds of the page table: a run of its pages. */
+/** What one level of an imprint holds of the page table: a run of its pages. */
 export interface SurfaceMip {
   /** Whether its pages stay in the atlas as long as the imprint is wanted. */
   locked: boolean
@@ -36,7 +36,7 @@ export interface SurfaceMip {
   spanOffset: number
 }
 
-/** A imprint placed in the world, and what the atlas holds of it. */
+/** An imprint placed in the world, and what the atlas holds of it. */
 export interface Imprint {
   /** Its place among the imprints of the mesh, and among those the placement kept. */
   readonly indexInMesh: number
@@ -53,12 +53,12 @@ export interface Imprint {
   resBiasX: number
   resBiasY: number
   /** What imprints that may copy one another have in common: the mesh, its materials, the face and the
-   *  proportion; -1 for a imprint that copies none. */
+   *  proportion; -1 for an imprint that copies none. */
   sharingId: number
   /** The index of its mesh imprints. */
   meshImprints: number
   /** Whether the placement turned the imprint's width round: the world axes keep the right-handed
-   *  frame, so the copy of a imprint that is the mirror of this one is read mirrored. */
+   *  frame, so the copy of an imprint that is the mirror of this one is read mirrored. */
   axisXFlipped: boolean
   /** Its box in the world: the centre, the unit axes and the half sides. */
   readonly origin: Float64Array

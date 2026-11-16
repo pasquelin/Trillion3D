@@ -174,8 +174,8 @@ export interface CompilerEvent {
    *  each node a node of the scene carrying its part's mesh, whose pages are written once (default
    *  `false`: its own triangles alone), the imprints found for each mesh — boxes, each looking at it
    *  along one of the six axis directions, that cover its surface —: the most it keeps (a whole
-   *  number from 0 to 32, default 12, 0 builds none), how much of its box's face a imprint's
-   *  surfaces must fill to be kept (0 to 1, default 0.2) and the cosine at which a surface faces a
+   *  number from 0 to 32, default 12, 0 builds none), how much of its box's face an imprint's
+   *  surfaces must fill to be kept (0 to 1, default 0.2) and the cosine at which a surface faces an
    *  imprint squarely enough to be covered by it (0 to 1, default 0.25), the height maps baked into
    *  the triangles of a mesh of one
    *  triangle primitive that names a `trimmedError` — `[{ texture: { index }, magnitude, center }]`,

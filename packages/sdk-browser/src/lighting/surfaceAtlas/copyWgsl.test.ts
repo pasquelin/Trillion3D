@@ -1,4 +1,4 @@
-// The resolve of a capture (`RESOLVE_WGSL`): the albedo a imprint keeps for a texel. The diffuse colour is not darkened by the specular lobe
+// The resolve of a capture (`RESOLVE_WGSL`): the albedo an imprint keeps for a texel. The diffuse colour is not darkened by the specular lobe
 // (the energy preservation is off in a project whose material buffer is the blendable one) and gains that lobe; the lobe's reflectance at normal
 // incidence is the material's own specular.
 import test from 'node:test'

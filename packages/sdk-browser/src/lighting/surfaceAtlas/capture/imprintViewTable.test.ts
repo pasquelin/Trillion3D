@@ -14,7 +14,7 @@ import type { ImprintView } from '../../../../../sdk-core/src/lighting/surfaceAt
 // frame — the eye's — misses every page by the eye's place, which a root at the origin never shows:
 // the root here is fifty kilometres out.
 
-/** A imprint's orthographic view: ten metres a side about `anchor`, its depth over twenty, onto a page
+/** An imprint's orthographic view: ten metres a side about `anchor`, its depth over twenty, onto a page
  *  of 128 pixels at the atlas's corner. */
 const viewAt = (anchor: [number, number, number]): ImprintView => {
   const m = new Float64Array(16)
@@ -37,7 +37,7 @@ function clipOf(f: Float32Array, p: readonly number[]) {
   })
 }
 
-test('a imprint view takes a point of the decoded rows’ world to its page within an eighth of a texel, fifty kilometres out', () => {
+test('an imprint view takes a point of the decoded rows’ world to its page within an eighth of a texel, fifty kilometres out', () => {
   const anchor: [number, number, number] = [50_000.25, 12.5, -37.75]
   const view = viewAt(anchor)
   const words = new Uint32Array(imprintTableWords(1))
@@ -63,7 +63,7 @@ test('a imprint view takes a point of the decoded rows’ world to its page with
   }
 })
 
-test('a imprint view’s pixels to a metre follow the picture’s height alone', () => {
+test('an imprint view’s pixels to a metre follow the picture’s height alone', () => {
   // The projection's second row is 0.1 over the half side, the picture 128 pixels high: 0.5 · 128 · 0.1.
   // The first row, 0.2 over a picture 256 wide, would give 25.6 and must not count.
   const view: ImprintView = {

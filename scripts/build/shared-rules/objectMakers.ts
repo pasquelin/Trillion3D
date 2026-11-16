@@ -3,7 +3,7 @@
 // is read off it where the object names it its own way. A settings object no class holds — a
 // sound's attenuation, a volume's reverb — is read through the engine's own reading of `{}`
 // (`modules/audio/defaults.ts`), the one its sounds go through; a character's body, head and arm
-// off the tables its controller is made of (`createCharacterCameraControls`); a avatar's arm camera
+// off the tables its controller is made of (`createCharacterCameraControls`); an avatar's arm camera
 // off Unreal's (`ARM_CAMERA_DEFAULTS`), which a possessed avatar's arm starts from; each effect pass
 // the fields by name take (`fieldPasses`) made of no option.
 import { Material, material } from '../../../packages/sdk-core/src/world/material/index.ts'

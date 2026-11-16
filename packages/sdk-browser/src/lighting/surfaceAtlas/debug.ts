@@ -19,7 +19,7 @@ import { TILE } from './layout.ts'
 /**
  * THE VIEWS OF THE ATLAS (the diagnostic modes `surface-atlas-…`): the whole atlas drawn onto the
  * canvas as one picture (`debugWgsl.ts`), its layers as the GPU holds them, and what the CPU knows of
- * each tile of 8 × 8 texels — the imprint that holds it, whether its page is of a imprint's coarsest level,
+ * each tile of 8 × 8 texels — the imprint that holds it, whether its page is of an imprint's coarsest level,
  * the image it was captured at —, written each image the view is shown. Made when the view is chosen,
  * given back when it is left.
  */

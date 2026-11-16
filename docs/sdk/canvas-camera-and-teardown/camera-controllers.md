@@ -143,7 +143,7 @@ The arm turns as the look (`armFollowsLook`: the character's default) or as its 
 (true) hold an axis not inherited level, facing −z, upright; `armPitch` (`null`) holds the pitch at
 a number, a top view. With physics `armCollision` (true) sweeps a sphere of `armProbeRadius`
 (0.12 m) from the origin to the camera in `armProbeChannel` (`'camera'`), through the
-character's capsule or every body under a avatar's node, and
+character's capsule or every body under an avatar's node, and
 stops the camera where it is blocked, as the last sweep answered between two frames; an arm of no
 length sweeps nothing.
 
@@ -204,12 +204,12 @@ world.controls.gravityScale = 0.5 // and feels half of it
 `'vehicle'` maps keys to a `VehicleInput` (`throttle`, `brake`, `steer`, `handbrake`) for
 `world.controls.vehicle.drive(input)`; any object with `drive` works (`vehicle.car`,
 [PHYSICS.md](../../PHYSICS.md#vehicles)). `kind = 'vehicle'` while `vehicle` is `null` throws
-`NO_VEHICLE`. The camera does not follow: possess the vehicle as a avatar for a camera on its arm
+`NO_VEHICLE`. The camera does not follow: possess the vehicle as an avatar for a camera on its arm
 (below), or move it in `world.beforeFrame` ([Loop](../loop.md#loop)), never `onFrame`.
 
 ## Avatars: what the player takes in hand
 
-`world.controls.possess(target)` takes `'character'` or a
+`world.controls.possess(target)` takes `'character'` or an
 avatar (`Avatar`): a `body` the camera's arm follows where the frame draws it, and what hears the
 player — a `vehicle` (`drive(VehicleInput)`: `W` throttle, `S` brake, `A`/`D` steer, `Space`
 handbrake), or the page's `drive(input, delta)` (`AvatarInput`: `forward`, `right`, `up`, `jump`,
@@ -221,7 +221,7 @@ One at a time: taking another lets the first go — its pedals or its move relea
 `onUnpossessed` —, then
 `onPossessed` on the new one; `unpossess()` gives the controls back to the kind in place before the
 first `possess`, a character let go standing where it was (the character in hand is kept as it is).
-A new world camera keeps the character, in hand or let go, where it stood, and a avatar in hand its
+A new world camera keeps the character, in hand or let go, where it stood, and an avatar in hand its
 keys, its look and its arm: each places the new camera.
 A `possess`, an `unpossess` or a `kind` written applies at its call and is refused there
 (`INVALID_AVATAR`, `NO_VEHICLE`, `NO_AVATAR`). Each callback reads the avatar at that point: inside `onUnpossessed` the avatar let go is still `world.controls.avatar`, inside
@@ -230,14 +230,14 @@ applies once the change under way and its callbacks are through — refused at i
 hand it will apply to —, so the last asked wins: `onUnpossessed = () => world.controls.possess(spawn())` puts the new
 avatar in hand, once per death. Each avatar told `onPossessed` is told `onUnpossessed` once; once
 `world.controls` is disposed — from a callback too — nothing is taken nor told taken. What a page's
-callback the controls call throws — `onPossessed`, `onUnpossessed`, a avatar's or a vehicle's
+callback the controls call throws — `onPossessed`, `onUnpossessed`, an avatar's or a vehicle's
 `drive`, `onLand`, `onJump` — is reported on `world.diagnostic.error`, never the end of the change,
-the step, the release or the dispose that called it. A avatar whose body leaves the world while in hand is let go as
+the step, the release or the dispose that called it. An avatar whose body leaves the world while in hand is let go as
 `unpossess()` lets it go, to `'none'` when the kind
 before cannot be made again (`NO_VEHICLE`).
- The character taken again looks level at its body's turn. A `possess` inside a frame — from a avatar's `drive`, from `onLand`, from a mixer's event
+ The character taken again looks level at its body's turn. A `possess` inside a frame — from an avatar's `drive`, from `onLand`, from a mixer's event
 — takes effect at the next: the camera stands where it stood, place and turn, until the new avatar's
-first step has set it up, the character taken back included. The physics streams its tiles around the avatar in hand (the character's eye, a avatar's body), else around the camera; one taken inside
+first step has set it up, the character taken back included. The physics streams its tiles around the avatar in hand (the character's eye, an avatar's body), else around the camera; one taken inside
 a frame from its first step, the eyes before held until then — never a character not yet set up. `kind` reads `'avatar'`, `avatar` the one in
 hand; `kind = 'avatar'` with none throws `NO_AVATAR`, a target with no node `body` `INVALID_AVATAR`. The
 character's and the avatars' controllers are a family of its own, fetched by the first world that
@@ -247,7 +247,7 @@ first frame once the family has come, a frame asked as it comes. No frame waits 
 it: the world draws on meanwhile, the camera where it stands; a session opening while the controls
 wait for it loads it with its scene. A try that fails is told on `world.diagnostic.error`
 (`FAMILY_LOAD_FAILED`), once a try, and the controls wait on. The family is tried again, ten
-seconds after the failure at the soonest, as the page asks for the character or a avatar again —
+seconds after the failure at the soonest, as the page asks for the character or an avatar again —
 `kind`, `possess`, `unpossess` —, as it sets `world.camera` while the controls wait, or as a
 session opens while they do; possessing the one in hand again changes nothing. A world that never
 plays one fetches and steps none of it.
@@ -255,10 +255,10 @@ plays one fetches and steps none of it.
 They are the avatar module's ([Engine modules](../modules.md), `avatar`, on by default). A world that
 switches it off (`world.modules.set('avatar', false)`) still takes a `kind` and a `possess` at the
 call — the avatar told `onPossessed`, `world.controls.avatar` reading it, its arm's settings kept — but
-makes no controller of the character nor of a avatar, and neither fetches nor waits for their family:
+makes no controller of the character nor of an avatar, and neither fetches nor waits for their family:
 the camera stands where it stood and a session opens without it. Switched off while one plays, the
-controller is given back — its keys and pointer off the canvas, a avatar's input released and its
-arm's sweep given back, the character let go while a avatar was in hand disposed —, the avatar staying
+controller is given back — its keys and pointer off the canvas, an avatar's input released and its
+arm's sweep given back, the character let go while an avatar was in hand disposed —, the avatar staying
 in hand, told nothing; switched on again, the controller is made again as if taken then, its first
 frame asked. Any other controller is left as it is.
 

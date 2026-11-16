@@ -1,7 +1,7 @@
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 
 /**
- * What a controller on a arm camera offers the world's controls besides `update`, which does both
+ * What a controller on an arm camera offers the world's controls besides `update`, which does both
  * halves at once for a page that steps it: the world's loop advances it ahead of the frame — the
  * keys, the body — and places the camera once the frame's animation and physics have drawn what
  * the arm hangs from (`session/world/frames/frames.ts`), never a frame late.
@@ -19,10 +19,10 @@ export interface ArmControls {
   /** A setting of its arm camera was written (`world.controls.arm…`): what a frame of the arm
    *  branches on is worked out again then, never in a frame (`ArmCamera.heard`). */
   armChanged(): void
-  /** Let go: what the avatar held of the player's input is released (a avatar's alone). */
+  /** Let go: what the avatar held of the player's input is released (an avatar's alone). */
   release?(): void
   eyes(out: Float64Array): boolean
-  /** The world's camera changed: the character keeps its body, a avatar its keys, its look and its
+  /** The world's camera changed: the character keeps its body, an avatar its keys, its look and its
    *  arm, and each places `camera` — now while in hand (`placed`), where it placed the last; once
    *  taken again while let go. */
   follow?(camera: Camera, placed: boolean): void

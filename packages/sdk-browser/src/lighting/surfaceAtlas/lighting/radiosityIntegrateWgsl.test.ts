@@ -90,7 +90,7 @@ test('the probes’ occlusion is: the uniform mapping of the line to the texel, 
 })
 
 test('a neighbour past the imprint’s far edge is no probe of it: the filter skips it, where the page index would run into the next row of pages', () => {
-  // A imprint one page wide (128 texels, a probe every 4: 32 probes across). Its probe 31's right neighbour, 32, lies past the edge: without the
+  // An imprint one page wide (128 texels, a probe every 4: 32 probes across). Its probe 31's right neighbour, 32, lies past the edge: without the
   // bound its page index (32·4/128 = 1, one page across) would be 1 + y·1, the first page of the next row, another part of the imprint.
   const looked: number[][] = []
   const { gatherNeighbour } = shaderRun<{

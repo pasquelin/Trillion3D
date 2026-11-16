@@ -68,7 +68,7 @@ class TileCountsHeld {
     heldCoarse[slot]++
     this.pendingCoarse++
   }
-  /** Whether the texture at `slot` of the atlas of `kind` has its coarsest tile level pending: what a imprint captured from a surface that wears it would read short. */
+  /** Whether the texture at `slot` of the atlas of `kind` has its coarsest tile level pending: what an imprint captured from a surface that wears it would read short. */
   coarseMissing(kind: 'color' | 'data', slot: number) {
     return this.missingCoarse[kind][slot] > 0
   }

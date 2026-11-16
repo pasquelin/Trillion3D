@@ -130,7 +130,7 @@ fn reflectionUncardedLight(N:vec3f)->vec3f{
  return skyLightDiffuse(N)*reflectionView.leak.w;
 }
 /** What a surface no imprint lights shows, at at, its face N, for the pixel coord: the lit image where it holds the point and wins the noise, the screen traced,
- *  whatever the setting of a hit's lit image; else its light taken (reflectionUncardedLight), seen as a imprint's is (reflectionSeenFrom). Never black where a sky shines. */
+ *  whatever the setting of a hit's lit image; else its light taken (reflectionUncardedLight), seen as an imprint's is (reflectionSeenFrom). Never black where a sky shines. */
 fn reflectionUncarded(at:vec3f,N:vec3f,coord:vec2u)->vec3f{
  let noise=reflectionEdgeNoise(coord);
  var held=vec4f(0.0);
@@ -161,7 +161,7 @@ fn reflectionHitSpread(cone:f32)->f32{
  * of the pixel the ray is cast from (the weight is the chance it replaces the cache's light), which the screen already fogged and is
  * not fogged again; the leaking is added to either, and the sum held to the ceiling of a ray. `reflectionUncarded`: what a surface no imprint lights
  * shows, never black where a sky shines — the lit image where it holds the point, whatever the setting of a hit's lit image, else the sky light's
- * diffuse light at its face reflected by the average albedo (`reflectionUncardedLight`, the leaking's albedo), seen as a imprint's light is: the
+ * diffuse light at its face reflected by the average albedo (`reflectionUncardedLight`, the leaking's albedo), seen as an imprint's light is: the
  * cheapest light the trace already binds that follows the surface's face, where the imprint-less hit was black, a hole in the reflection of every
  * mesh no imprint covers there. The lit image is read where the surface the hit lands
  * on stood in the last image (`reflectionPast`, `past.ts`), and only where the depth the last image kept there is the depth that surface is

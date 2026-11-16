@@ -162,7 +162,7 @@ test('the word format writes, in the surface atlas and the passes that read it, 
   // traced radiance): the surface atlas's own programs unchanged. Re-pinned after c9's deduplication sweeps of 29/10: the shared helpers
   // (table words, depth, segment-box span, vignette, held layers) declared once, the same operations; the direct mesh pass's layout lost the
   // view cascade's subsurface colour, which only its transmission read, never on for the imprints.
-  // Re-pinned for the panes in the imprints and the screen's hits left to the scene trace (5/11): the resolve multiplies a imprint's diffuse colour by the
+  // Re-pinned for the panes in the imprints and the screen's hits left to the scene trace (5/11): the resolve multiplies an imprint's diffuse colour by the
   // cover its capture wrote (`SURFACE_ATLAS_RESOLVE_WGSL`), the trace leaves a march hit on what the fields hold to the scene (`REFLECTION_TRACE_*`).
   // Re-pinned for the shadows through the distance fields (30/10): the direct light reads the masks alone (no light pattern, cloud, profile or field
   // binding, no ray of its own), the shadow trace's text is shared with the passes of `fieldShadowWgsl.ts` (the byte answered by `traceAnswer`), and the

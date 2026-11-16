@@ -115,7 +115,7 @@ test('a write of the arm that is not one is refused, nothing changed; its points
   controls.dispose()
 })
 
-test('the lag markers of the character’s arm and of a avatar’s are drawn through the world’s guides', () => {
+test('the lag markers of the character’s arm and of an avatar’s are drawn through the world’s guides', () => {
   let drawn = 0
   const shape = () => {
     drawn++
@@ -139,6 +139,6 @@ test('the lag markers of the character’s arm and of a avatar’s are drawn thr
   assert.equal(drawn, 2, 'the character’s: its points and its line')
   controls.possess({ body: new Object3D(), arm })
   for (let i = 0; i < 3; i++) controls.update(1 / 60)
-  assert.equal(drawn, 4, 'a avatar’s too')
+  assert.equal(drawn, 4, 'an avatar’s too')
   controls.dispose()
 })

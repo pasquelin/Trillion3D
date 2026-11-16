@@ -106,7 +106,7 @@ test('the speed is the distance’s and the frustum’s where the feedback is of
 })
 
 test("a page's view is the nearest eye's distance and near either frustum", () => {
-  // A imprint facing +z at the origin, a page of the whole imprint; two eyes, the first far and in front, the second near and behind.
+  // An imprint facing +z at the origin, a page of the whole imprint; two eyes, the first far and in front, the second near and behind.
   const imprint = {
     origin: [0, 0, 0],
     axisX: [1, 0, 0],

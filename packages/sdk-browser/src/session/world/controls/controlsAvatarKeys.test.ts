@@ -1,4 +1,4 @@
-// The keys a avatar hears are read as they change — never at every step —, and again at the first step
+// The keys an avatar hears are read as they change — never at every step —, and again at the first step
 // the game's input no longer stands in their place: a vehicle's pedals, a page's move.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -42,7 +42,7 @@ test('a driven avatar’s move: the keys as they change, heard at each step', ()
   controls.dispose()
 })
 
-test('a avatar reads no key at a step no key changed: a vehicle’s pedals, a page’s move', (t) => {
+test('an avatar reads no key at a step no key changed: a vehicle’s pedals, a page’s move', (t) => {
   const avatars: Avatar[] = [
     { body: new Object3D(), vehicle: { drive() {} } },
     { body: new Object3D(), drive() {} },

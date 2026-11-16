@@ -71,7 +71,7 @@ export type ShadeOptions = {
   graph?: ShadeGraph
   /** The expression of the side of the surface a pixel is seen from (`screenFace`): the triangle's winding on the screen, unless the caller knows it (a hit of a ray). */
   screenFace?: string
-  /** What the emission's fourth channel holds in place of the occlusion: the resolve's capture twin (`IMPRINT_VIEWS`) writes a surface's cover there, which a imprint reads for it (`resolvePages`). */
+  /** What the emission's fourth channel holds in place of the occlusion: the resolve's capture twin (`IMPRINT_VIEWS`) writes a surface's cover there, which an imprint reads for it (`resolvePages`). */
   fourth?: string
 }
 

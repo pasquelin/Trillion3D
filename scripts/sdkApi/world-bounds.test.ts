@@ -1,6 +1,6 @@
 // Every bound the LLM kit publishes of a world's numbers (`OBJECT_DEFAULTS_SCHEMA.fields`) is one
 // its members hold: the physics world's options and running fields (`WORLD_PHYSICS_RULES`, the
-// physics budget's `PHYSICS_BUDGET_RULES`), the world's clock and listener, and the arm camera a avatar
+// physics budget's `PHYSICS_BUDGET_RULES`), the world's clock and listener, and the arm camera an avatar
 // is possessed with or `world.controls` is written (`ARM_CAMERA_RULES`, `ARM_CHECKS`), each taking a
 // value at each bound, or just inside an open one, and refusing one just past it
 // (`object-bounds.fixture.ts`). An object's bounds are `object-bounds.test.ts`'.

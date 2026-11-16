@@ -68,7 +68,7 @@ test('the streaming keeps the eyes it had through the frame a mixer’s event ch
   assert.equal(controls.avatar, 'character')
   assert.equal(taken, 'camera', 'no eyes before: the camera, never its feet at the origin')
   for (const eyes of walking) assert.ok(near(eyes, [50, 2, 80], [1e-9, 0.05, 1e-9]), `${eyes}`)
-  // A avatar taken while the character falls: the eyes last streamed are held through that frame.
+  // An avatar taken while the character falls: the eyes last streamed are held through that frame.
   const avatar = { body: new Object3D() }
   avatar.body.position.set(-30, 0, 0)
   const last = streamed.at(-1)

@@ -4008,7 +4008,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "Where the arm hangs, a point in its parent's frame, metres: `null` (the default) is the character's eye — lowered with a crouched body — or a avatar's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
+          "Where the arm hangs, a point in its parent's frame, metres: `null` (the default) is the character's eye — lowered with a crouched body — or an avatar's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
         unit: 'metres',
         nullable: true,
       },
@@ -4125,7 +4125,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "Where the arm hangs, a point in its parent's frame, metres: `null` (the default) is the character's eye — lowered with a crouched body — or a avatar's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
+          "Where the arm hangs, a point in its parent's frame, metres: `null` (the default) is the character's eye — lowered with a crouched body — or an avatar's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
         unit: 'metres',
         nullable: true,
       },
@@ -4139,7 +4139,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armFollowsLook: {
         type: 'boolean',
         description:
-          "Whether the arm turns as the player's look rather than as its parent; true for the character, false for a avatar by default.",
+          "Whether the arm turns as the player's look rather than as its parent; true for the character, false for an avatar by default.",
       },
       armInheritPitch: {
         type: 'boolean',

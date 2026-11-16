@@ -402,7 +402,7 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  *   written for each ray, an 8-byte pending entry for each ray missed, one append a workgroup;
  * - scene: a thread a ray missed, R · p_miss of them, an 8-byte entry read each;
  *   R · p_miss · S̄ steps of the march (a coarse mip read of eight loads each, a page table read and, near a
- *   surface, a page read of eight loads), a hit one read of its object grid cell and, of up to four objects, their imprints (a
+ *   surface, a page read of eight loads), a hit one read of its object grid cell and, of up to four objects, their imprints (an
  *   imprint: a few words of its records, four texels of three layers);
  * - resolve: P · (4 + the reconstruction's samples) rays and texels, a ray's data a tap; temporal:
  *   P · (8 history texels) and 144 resolved pixels a tile, staged once (`temporalStage`); bilateral: a

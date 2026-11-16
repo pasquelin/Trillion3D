@@ -108,7 +108,7 @@ uint32_t *jolt_cast_buffer(uint32_t count) {
 }
 
 /// Makes ignore set `set` (1 and above) `count` engine ids long and returns where the page writes
-/// them, sorted, before the queries that name it: a avatar's bodies, written when it is taken or its
+/// them, sorted, before the queries that name it: an avatar's bodies, written when it is taken or its
 /// bodies change, never per query (layout.ts CAST).
 uint32_t *jolt_ignore_set(uint32_t set, uint32_t count) {
   if (set == 0) return nullptr;

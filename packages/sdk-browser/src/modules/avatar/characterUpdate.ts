@@ -215,7 +215,7 @@ export function updateCharacter(rig: CharacterRig, delta: number) {
 /** A body standing still: no wish, no jump, no crouch. */
 const STILL = { wishX: 0, wishY: 0, wishZ: 0, jump: false, crouch: false }
 
-/** Lives `delta` seconds while a avatar is in hand: the body stands or falls, no input, no camera. */
+/** Lives `delta` seconds while an avatar is in hand: the body stands or falls, no input, no camera. */
 export function restCharacter(rig: CharacterRig, delta: number) {
   const feet = rig.slot.body.advance(delta, STILL, rig.events)
   for (let k = 0; k < 3; k++) rig.feet[k] = feet[k]

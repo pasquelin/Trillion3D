@@ -2,7 +2,7 @@
 // controller of the character or the avatar in hand and what the avatar family made of the controls —
 // the avatar's arm's sweep, the character let go —, the avatar left in hand and told nothing, its arm's
 // settings kept; while off, a kind or a possession makes no controller; the start makes them again
-// and asks a frame, a avatar whose body left the world meanwhile let go of instead; controls of
+// and asks a frame, an avatar whose body left the world meanwhile let go of instead; controls of
 // another kind are neither made nor disposed by a turn. A world's word reaches its own controls
 // alone; the module is on by default, has no part and no settings family.
 import test from 'node:test'
@@ -47,7 +47,7 @@ test('the stop gives back the avatar’s controller and its sweep, the avatar ke
   controls.dispose()
 })
 
-test('the character let go while a avatar is in hand is given back at the stop, made anew once taken again', () => {
+test('the character let go while an avatar is in hand is given back at the stop, made anew once taken again', () => {
   const { controls, frame, made, surface } = handWorld('character')
   const turn = controlsAvatarSwitch(controls)
   frame()
@@ -63,7 +63,7 @@ test('the character let go while a avatar is in hand is given back at the stop, 
   controls.dispose()
 })
 
-test('a avatar whose body left the world while off is let go of at the start, no controller nor sweep made for it', () => {
+test('an avatar whose body left the world while off is let go of at the start, no controller nor sweep made for it', () => {
   const probed: Object3D[] = []
   const { controls, frame, surface } = handWorld('orbit', {
     probe: (node) => (probed.push(node), null),

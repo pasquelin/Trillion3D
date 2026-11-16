@@ -131,7 +131,7 @@ interface Picked {
   readonly reads: ReturnType<typeof surfaceHitReads>
 }
 
-/** What the preview of a imprint's layer draws with this image: the pipeline made for it and the
+/** What the preview of an imprint's layer draws with this image: the pipeline made for it and the
  *  composition's table. */
 interface Previewed {
   made: ReturnType<typeof previewOf>

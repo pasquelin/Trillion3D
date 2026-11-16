@@ -98,7 +98,7 @@ test('a possessed avatar’s probe passes through the body it names, not through
   assert.ok(sweep(NO_INDEX) < 0.05, 'its body stops a sweep that does not pass it')
 })
 
-test('a avatar of two bodies passes through both by its ignore set, and stops at the wall', async () => {
+test('an avatar of two bodies passes through both by its ignore set, and stops at the wall', async () => {
   const jolt = await startModule()
   const writer = new CommandWriter()
   const filter = writer.filter(bodyCollision({ type: 'static' }), true)

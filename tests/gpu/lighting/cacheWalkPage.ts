@@ -3,7 +3,7 @@
 // box moved, the sun changed, then a still eye —, once as the cache runs, holding its answers while the eyes travel
 // within them (`eyeTravel.ts`), once again as a witness, and once walking every placement and every imprint at each
 // image: there each image is drawn under other limits of the law than the one before, two that decide alike (the
-// greatest distance a imprint is kept to, a centimetre more or less, far past the field), which the cache meets as it
+// greatest distance an imprint is kept to, a centimetre more or less, far past the field), which the cache meets as it
 // meets a jump of the eye — its answers all given again (`followEyes`). The world settles before the script, each frame waits for the device's work
 // and the answers it sends back, and the rays' feedback is off. Each frame keeps what the cache decided, every fifth its
 // image; the script over, the eye still, two views of the atlas are drawn — a colour for each imprint's pages, and their
@@ -28,7 +28,7 @@ const CROSS = 150,
   END = 240,
   EVERY = 5
 
-/** The margin of the greatest distance a imprint is kept to, centimetres, of each image of the full walk: 0 or 1, far
+/** The margin of the greatest distance an imprint is kept to, centimetres, of each image of the full walk: 0 or 1, far
  *  past the field (`imprintLimits`), so that both decide alike. */
 const marginOf = (frame: number) => frame % 2
 
@@ -37,7 +37,7 @@ const ATLAS = ['surface-atlas-imprints', 'surface-atlas-albedo'] as const
 
 /** What the cache decided in an image, as its metrics tell it: what it walked to decide it (`placementsCulled`,
  *  `imprintsAsked`, `answersRead`) left out, the full walk walking everything; the pages it made counted whole, drawn or
- *  copied from a imprint that shares them — which of the two follows when the device's work for the first was ready. */
+ *  copied from an imprint that shares them — which of the two follows when the device's work for the first was ready. */
 const decisionOf = (m: SurfaceAtlasFrameMetrics | null | undefined) =>
   m &&
   JSON.stringify([

@@ -1,4 +1,4 @@
-// The record of a imprint holds its object's light groups in its flags word, stored, and nothing else of the word moves.
+// The record of an imprint holds its object's light groups in its flags word, stored, and nothing else of the word moves.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -9,7 +9,7 @@ import {
 import { IMPRINT_CHANNELS_SHIFT, IMPRINT_WORDS, writeImprintWords } from './imprintRecords.ts'
 import type { Imprint } from './imprintTypes.ts'
 
-/** A imprint in the world's axes, looking along +x, in no atlas: the fields the record reads. */
+/** An imprint in the world's axes, looking along +x, in no atlas: the fields the record reads. */
 const IMPRINT = {
   direction: 5,
   axes: [0, 2, 4],
@@ -38,7 +38,7 @@ const record = (imprint: Imprint | undefined, channels: number) => {
 const channelsOf = (flags: number) =>
   storedLightGroups((flags >>> IMPRINT_CHANNELS_SHIFT) & ALL_LIGHT_GROUPS_MASK)
 
-test('the light groups of a imprint round-trip through the record, every mask', () => {
+test('the light groups of an imprint round-trip through the record, every mask', () => {
   for (let mask = 0; mask <= ALL_LIGHT_GROUPS_MASK; mask++)
     assert.equal(channelsOf(record(IMPRINT, mask)[3]), mask)
 })
@@ -60,6 +60,6 @@ test('the channels take bits 20 to 22 of the flags word and move none of its oth
   assert.equal((after >>> 16) & 0xf, 5)
 })
 
-test('a imprint that is not there is a zero record whatever the channels', () => {
+test('an imprint that is not there is a zero record whatever the channels', () => {
   assert.ok(record(undefined, 0b110).every((word) => word === 0))
 })

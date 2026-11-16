@@ -61,7 +61,7 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  *  - `eyeSpread`, the angle one pixel spans at the eye (`eyeToPixelSpread`, `screenSlab.ts`), none under an orthographic projection;
  *  - `hardware`, for a ray cast through the scene's triangles (`sceneTraceHardware.ts`): the metres it goes along itself at least (`x`), how far its
  *    start is moved off the surface along the normal as far as the ray leans on it (`y`), the metres its start is pulled back from where the screen
- *    stopped knowing it (`z`), and the centimetres a texel of a imprint may lie from the point it hit (`w`, the surface atlas's sampling depth bias);
+ *    stopped knowing it (`z`), and the centimetres a texel of an imprint may lie from the point it hit (`w`, the surface atlas's sampling depth bias);
  *  - `firstPerson`, the sphere that holds the stand-ins of the first-person objects (`firstPersonBounds.ts`): its centre in the world (`xyz`) and its
  *    radius (`w`), none when it is 0; `firstPersonMinimum`, the metres at least a ray the screen missed is handed to the scene trace at when it meets that
  *    sphere (`reflectionClipFirstPerson`, `firstPerson.ts`); `fieldReach`, the metres from the eye along an axis within which the scene trace answers for a surface the fields hold (`reflectionSceneAnswers`, `seen.ts`), none when it is 0;

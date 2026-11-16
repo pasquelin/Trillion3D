@@ -27,7 +27,7 @@ test('analyseCut counts instances and sorts by triangles', () => {
   ])
 })
 
-test('analyseCut names pages without a imprint and missing levels', () => {
+test('analyseCut names pages without an imprint and missing levels', () => {
   const index = new Map([[sha('a'), { mesh: 3, material: 0, level: -1, triangles: 12 }]])
   const r = analyseCut([sha('a'), 'pas-un-sha'], index)
   assert.equal(r.total, 12)
