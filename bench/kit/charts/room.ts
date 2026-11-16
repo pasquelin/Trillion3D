@@ -4,9 +4,11 @@
  * trail. A grey floor whose top is at 0, a grey wall at its back, a white sun casting shadows from
  * the upper left, a white sky light, a neutral background, no sky drawn, a fixed exposure: an
  * automatic one would keep a history of its own. Its floor and wall cast nothing on what the charts
- * read. A chart keeps out of its world the passes that are not under test (`keepOut`, `keepFrom`).
- * The car's street is this room made wide, its sun behind the car and a sky's blue behind all; the
- * colour bounce's street is too, its wall white.
+ * read. A ghost chart's world holds every pass at its quality preset's value, every node in each, as
+ * a page's does; its isolation, a control off on its page and on in its proof, keeps out the passes
+ * not under test and its nodes from them (`isolation`, `keepOut`, `keepFrom`). The car's street is
+ * this room made wide, its sun behind the car and a sky's blue behind all; the colour bounce's
+ * street is too, its wall white.
  */
 import type { ChartBox, ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
 
@@ -36,12 +38,13 @@ const FLOOR = '#8c8c8c',
 /** The sky's blue a street stands under, the background of the room made a street. */
 export const SKY = '#9fb4c8'
 
-/** The passes a chart keeps out of its world, so that only the pass under test can leave the trail
- *  it looks for — each chart's header says which and why that hides no interaction it judges: the
+/** The passes a chart keeps out of its world — by a ghost chart's isolation, so that only the pass
+ *  under test can leave the trail it looks for, each chart's header saying which and why that hides
+ *  no interaction it judges; by a pass's own switch on a chart of every pass (`car.ts`) —: the
  *  indirect light (its screen probes off), the reflections (their level off), the short-range
  *  occlusion (off), the temporal antialiasing (off); and the bloom (off), which keeps no history but
  *  spreads a bright mover's hue round where it is now, past any box its proof reads that place by. */
-interface KeptOut {
+export interface KeptOut {
   indirect?: boolean
   reflections?: boolean
   occlusion?: boolean
@@ -81,12 +84,41 @@ const SWITCHES = {
 export const LIGHTING_SWITCHES = Object.values(SWITCHES).flat()
 
 /** What a node is kept from (`SWITCHES`). */
-type KeptFrom = { [What in keyof typeof SWITCHES]?: boolean }
+export type KeptFrom = { [What in keyof typeof SWITCHES]?: boolean }
 
-/** Keeps `node` from what `kept` names. */
+/** Keeps `node` from what `kept` names; hands back its inverse, which gives each switch it turned
+ *  off what it held before. */
 export function keepFrom(node: ChartNode, kept: KeptFrom) {
+  const names: (typeof LIGHTING_SWITCHES)[number][] = []
   for (const what of Object.keys(kept) as (keyof KeptFrom)[])
-    if (kept[what]) for (const name of SWITCHES[what]) node[name] = false
+    if (kept[what]) names.push(...SWITCHES[what])
+  const held = names.map((name) => node[name])
+  for (const name of names) node[name] = false
+  return () => {
+    for (const [k, name] of names.entries()) node[name] = held[k]!
+  }
+}
+
+/** What a ghost chart's isolation keeps out (`isolation`): the passes of its world (`keepOut`), and
+ *  each of its nodes from what it names (`keepFrom`). */
+export interface Kept {
+  readonly passes: readonly (keyof KeptOut)[]
+  readonly nodes: readonly (readonly [ChartNode, KeptFrom])[]
+}
+
+/** The switch of a ghost chart's isolation (`Isolation.isolate`), told whether it is on: on, the
+ *  passes `kept` names kept out of `world` and each of its nodes kept from what it names; off, those
+ *  passes given back to the world's quality preset and each node's switches as they were made.
+ *  Either way from any state, any number of times: what it kept is given back first. */
+export function isolation(world: ChartWorld, { passes, nodes }: Kept) {
+  let giveBack: (() => void)[] = []
+  return (on: boolean) => {
+    const set: KeptOut = {}
+    for (const pass of passes) set[pass] = on
+    keepOut(world, set)
+    for (const back of giveBack) back()
+    giveBack = on ? nodes.map(([node, from]) => keepFrom(node, from)) : []
+  }
 }
 
 /** The nodes `make` makes, the first `count` of which stand in `world`'s scene (`show`): each made
@@ -113,14 +145,13 @@ export const boxOfHalf = (geometry: ChartEngine['geometry'], half: Vec3) =>
 const PILLAR: Vec3 = [0.2, 1.5, 0.2]
 
 /** The grey pillar of a chart's foreground, which the strafing camera slides across what the chart
- *  reads, standing at `at`, of half sizes `half`, casting no shadow: its node, which the chart adds
- *  to its scene, and its box (`GhostDressed.boxes`). */
+ *  reads, standing at `at`, of half sizes `half`: its node, which the chart adds to its scene and its
+ *  isolation keeps from casting its shadow (`isolation`), and its box (`GhostDressed.boxes`). */
 export function pillar({ geometry, material, object }: ChartEngine, at: Vec3, half = PILLAR) {
   const node = object.mesh(
     boxOfHalf(geometry, half),
     material.meshStandard({ color: '#b4b4b4', roughness: 0.8 }),
   )
-  keepFrom(node, { shadow: true })
   node.position.set(...at)
   const box: ChartBox = { centre: at, half }
   return { node, box }

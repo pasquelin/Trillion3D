@@ -74,12 +74,14 @@ export async function openOnCanvas<T>(
 }
 
 /** `chart` dressed in `world`, a ghost chart's that isolates the history a ghost proof judges
- *  (`isGhost`, `Isolation`): refused by name for another. */
+ *  (`isGhost`, `Isolation`), its isolation on whatever its page shows (`Isolation.isolate`): every
+ *  world a proof opens of it is dressed here. Refused by name for another chart. */
 function ghostDress(chart: Chart, world: Parameters<Chart['dress']>[0]) {
   const dressed = chart.dress(world, ENGINE)
   if (!isGhost(dressed)) throw new Error(`${chart.id} walks no motion: no ghost proof holds it`)
   const { isolates } = dressed
   if (!isolates) throw new Error(`${chart.id} isolates no history: no ghost proof holds it`)
+  isolates.isolate?.(true)
   return { ...dressed, isolates }
 }
 
@@ -94,8 +96,7 @@ export async function dressedOf(chart: Chart) {
   }
 }
 
-/** What a chart's world draws, its image's sequences (`world.diagnostic.sequences`) and where they
- *  part. */
+/** The sequences a chart's world draws its next image from (`world.diagnostic.sequences`). */
 type Sequences = NonNullable<ReturnType<World['diagnostic']['sequences']>>
 
 /** The first index `a` and `b` draw their next image from differently, both read: none where they
