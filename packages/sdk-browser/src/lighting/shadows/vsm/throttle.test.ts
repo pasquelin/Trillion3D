@@ -65,7 +65,10 @@ function writtenBiases(shadows: ReturnType<typeof settings>, pool: number) {
   } as unknown as GPUComputePassEncoder
   const vsm = { res, state: { maps: { shadows }, cache: { pressureBias: pool } } }
   const plan = { nextMapCount: 1, projectionCount: 1 }
-  encodeVsmThrottle(pass, { device: fake.device, vsm, plan, throttle: held, strength: -1 } as never)
+  // A session no world opened: its instruments run (`instrumentsRuns`), the clusters counted only
+  // where its shadows ask their table.
+  const rt = { context: {} }
+  encodeVsmThrottle(pass, { rt, device: fake.device, vsm, plan, throttle: held, strength: -1 } as never)
   const image = new ArrayBuffer(bytes)
   replayWrites(
     image,
