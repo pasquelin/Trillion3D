@@ -18,7 +18,7 @@ import { spVectors } from './vectorsWgsl.ts'
 
 /** The temporal filter of the probes' bindings: the probes' records and pixels, the last image's records and
  *  radiance history, this image's composited radiance, the filtered radiance written, the surfaces' vectors, the
- *  radiance history written. */
+ *  radiance history written, and the last image's lists of the adaptive probes of each tile (`spAdaptiveHistory`). */
 export const PROBE_FILTER_BINDINGS = bindingTable({
   ...PROBE_PIXEL_BINDINGS,
   historyInfo: [5, 'float'],
@@ -27,6 +27,8 @@ export const PROBE_FILTER_BINDINGS = bindingTable({
   filtered: [8, { store: F.gather }],
   vectors: [9, 'uint'],
   historyOut: [10, { store: F.gather }],
+  lastHeader: [11, 'buffer-read'],
+  lastIndices: [12, 'buffer-read'],
 })
 
 const B = PROBE_FILTER_BINDINGS.at
@@ -69,7 +71,10 @@ fn spWordMover(word:f32)->bool{return word<0.0;}`,
  * direction's history is that of the last image's uniform probes round where the probe's point stood
  * (`spHistoryTile`: its own motion, or the camera's alone, the change of sub-pixel jitter taken out), bilinear by
  * where it fell among them, each only where it stood on the probe's plane (`exp2(-10000 · (distance / depth)²)`
- * over a tenth), at the same texel (`spDirectionHistory`). It is kept as long as no mover touched it:
+ * over a tenth), at the same texel (`spDirectionHistory`). Where none of the four stood on its plane — a face narrower than a tile, which
+ * adaptive probes alone stand on — it is that of the last image's adaptive probe nearest it on its plane, of the tile where it stood
+ * (`spAdaptiveHistory`, that image's lists of the tiles): such a probe read none, and showed one image of rays at every image, at rest
+ * too (#1598: the pillar's narrow face flickered). It is kept as long as no mover touched it:
  * - a direction this image's ray of which met what moves (the composite's mark, the code's sign) takes this
  *   image's light alone and is marked a mover's: a mover's light is never accumulated;
  * - a neighbour's history marked a mover's is not read: the image a mover leaves a direction, the direction takes
@@ -127,6 +132,8 @@ const SP_PROBE_FILTER = wgslBlock(
 @group(0) @binding(${B.composite}) var composite:texture_2d<f32>;
 @group(0) @binding(${B.filtered}) var filtered:texture_storage_2d<${F.gather},write>;
 @group(0) @binding(${B.historyOut}) var historyOut:texture_storage_2d<${F.gather},write>;
+@group(0) @binding(${B.lastHeader}) var<storage,read> lastHeader:array<u32>;
+@group(0) @binding(${B.lastIndices}) var<storage,read> lastIndices:array<u32>;
 /** A direction's history read round a point: the light, the weight found, the images held, the farthest halved hit. */
 struct SpProbeHistory{radiance:vec3f,found:f32,held:f32,hit:f32,}
 /** The images a direction of a probe on a mover keeps at most: those over which the probe, moving \`speed\` metres an image, moves across
@@ -136,7 +143,8 @@ fn spMovingImages(speed:f32,hit:f32,longest:f32)->f32{
 }
 /** What every texel of a probe reads alike (\`spFilterProbeOf\`): its signed depth and its surface's speed, and the last image's four
  *  uniform probes round where it stood (\`spHistoryNeighbour\`, each packed \`x | y << 16\`) with the bilinear share of each that stood on
- *  its plane (\`spCornerShare\`), -1 for one that did not, and for all four where the history is not read or it stood off the last image. */
+ *  its plane (\`spCornerShare\`), -1 for one that did not, and for all four where the history is not read or it stood off the last image;
+ *  where none stood on its plane, the adaptive probe \`spAdaptiveHistory\` finds, first and whole. */
 struct SpFilterProbe{depth:f32,speed:f32,neighbours:vec4u,shares:vec4f,}
 /** The probes of the workgroup's texels, row by row from the first (\`spGroupProbes\`), made once before its texels read them. */
 var<workgroup> spFilterProbes:array<SpFilterProbe,SP_FILTER_PROBES>;
@@ -144,6 +152,30 @@ var<workgroup> spFilterProbes:array<SpFilterProbe,SP_FILTER_PROBES>;
 fn spHistoryOnPlane(probe:SpProbe,neighbour:vec2u)->bool{
  let kept=textureLoad(historyInfo,vec2i(neighbour),0);
  return kept.w>0.0&&spOnPlane(kept.xyz,probe.P,probe.N,probe.depth);
+}
+/** The last image's adaptive probe nearest the point of \`probe\` on its plane (\`spHistoryOnPlane\`), among those that image kept for the
+ *  tile where the point stood (\`at\`, in the tiles of that image's jitter, \`spHistoryTile\`; its lists \`lastHeader\` and \`lastIndices\`, a
+ *  probe numbered past the atlas's rows left out): its atlas place packed \`x | y << 16\`, all ones for none. */
+fn spAdaptiveHistory(probe:SpProbe,at:vec2f)->u32{
+ let tile=vec2u(clamp(floor(at+vec2f(0.5/f32(sp.size.z))),vec2f(0.0),vec2f(sp.grid.xy-vec2u(1u))));
+ let tileIndex=tile.y*sp.grid.x+tile.x;
+ var kept=lastHeader[tileIndex];
+ var best=0xffffffffu;
+ var nearest=0.0;
+ while(kept!=0u){
+  let rank=firstTrailingBit(kept);
+  kept^=1u<<rank;
+  let number=lastIndices[tileIndex*SP_SAMPLES+rank];
+  if(number>=sp.grid.w){continue;}
+  let place=spAtlasOf(sp.counts.y+number);
+  if(!spHistoryOnPlane(probe,place)){continue;}
+  let apart=distance(textureLoad(historyInfo,vec2i(place),0).xyz,probe.P);
+  if(best==0xffffffffu||apart<nearest){
+   best=place.x|(place.y<<16u);
+   nearest=apart;
+  }
+ }
+ return best;
 }
 /** The bilinear share of the last image's uniform probe \`i\` of the four round the place \`at\`, in tiles. */
 fn spCornerShare(at:vec2f,i:u32)->f32{
@@ -167,6 +199,14 @@ fn spFilterProbeOf(atlas:vec2u)->SpFilterProbe{
   let neighbour=spHistoryNeighbour(tile.xy,i);
   out.neighbours[i]=neighbour.x|(neighbour.y<<16u);
   if(spHistoryOnPlane(probe,neighbour)){out.shares[i]=spCornerShare(tile.xy,i);}
+ }
+ // No uniform probe stood on its plane: the last image's adaptive probe nearest it there, whole.
+ if(all(out.shares<vec4f(0.0))){
+  let adaptive=spAdaptiveHistory(probe,tile.xy);
+  if(adaptive!=0xffffffffu){
+   out.neighbours[0]=adaptive;
+   out.shares[0]=1.0;
+  }
  }
  return out;
 }
