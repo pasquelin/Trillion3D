@@ -4,6 +4,7 @@ import {
   type ModuleManager,
 } from '../../../../sdk-core/src/modules/manager.ts'
 import type {
+  ModuleDecision,
   ModuleDescriptor,
   ModuleOption,
   ModuleState,
@@ -15,12 +16,18 @@ import {
   DEFAULT_SKY_QUALITY,
 } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { statsParts } from '../../../../sdk-core/src/modules/stats/engine.ts'
+import type { StatsParts } from '../../../../sdk-core/src/modules/stats/report.ts'
 import { ENGINE_MODULES, type EngineModuleName } from '../../../../sdk-core/src/modules/table.ts'
 import type { RenderSettingSource } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { textureJournals } from '../../../../sdk-core/src/texture/writes.ts'
-import { startStats, type StatsHandle, type StatsSource } from '../../modules/stats/engine.ts'
+import {
+  runStats,
+  type StatsHandle,
+  type StatsOptions,
+  type StatsSource,
+} from '../../modules/stats/engine.ts'
 import { createWorldTerrains, type WorldTerrains } from '../../modules/terrain/engine.ts'
 import type { WorldAnimation } from '../../modules/animation/engine.ts'
 import { createCompilerLife } from '../../compiler/engine.ts'
@@ -235,7 +242,7 @@ export const NO_SKY: WorldSky = { resolved: undefined, lights: [] }
 type SkyRun = { resolved: ResolvedSky; lights: readonly Light[] }
 type Run =
   | SkyRun
-  | StatsHandle
+  | StatsRun
   | PhysicsLife
   | PawnLife
   | WorldTerrains
@@ -353,14 +360,52 @@ const skyRun = (parts: ModuleState['parts']): SkyRun => {
   return { resolved, lights: skyLights(resolved) }
 }
 
-/** The stats module's start and stop: a collector that watches the context's world, its panel shown
- *  in the context's panel, made for the parts switched on — parts that change start it again, as
- *  the manager does of a module that has no update hook. */
-const STATS_HOOKS: ModuleHooks<Context, Run> = {
-  start: ({ world, panel }, parts) =>
-    startStats(world, { parts: statsParts(parts), parent: panel }),
-  stop: (run) => (run as StatsHandle).stop(),
+/** A stats panel a page opened on the world (`startStats`, `openStats`): how it shows, the page's
+ *  word on the stats module it wrote, and the page's word that stood before it, given back at its
+ *  close. */
+interface StatsAsk {
+  shown: Omit<StatsOptions, 'parts'>
+  word: StatsParts
+  before: ModuleDecision | undefined
 }
+
+/** The stats module as it runs: its merged parts, and the run of them mounted now (`runStats`) for
+ *  the page's panel `for`, none for the module's own. */
+interface StatsRun {
+  parts: ModuleState['parts']
+  for: StatsAsk | undefined
+  handle: StatsHandle
+}
+
+/** What the stats module holds between its words: the page's panel open now, and its run. */
+type StatsHeld = { asked: StatsAsk | undefined; run: StatsRun | undefined }
+
+/** The stats module's run of `parts` mounted for `asked`: a collector that watches the context's
+ *  world, its panel shown in the page's panel's parent as it asks, else the module's own, in the
+ *  context's panel. */
+const mountedStats = (
+  { world, panel }: Context,
+  asked: StatsAsk | undefined,
+  parts: StatsRun['parts'],
+) => ({
+  for: asked,
+  handle: runStats(world, {
+    ...asked?.shown,
+    parts: statsParts(parts),
+    parent: asked ? asked.shown.parent : panel,
+  }),
+})
+
+/** The stats module's start and stop: its run mounted for the page's panel open now (`held`), made
+ *  for the parts switched on — parts that change start it again, as the manager does of a module
+ *  that has no update hook. */
+const statsHooks = (held: StatsHeld): ModuleHooks<Context, Run> => ({
+  start: (context, parts) => (held.run = { parts, ...mountedStats(context, held.asked, parts) }),
+  stop(run) {
+    ;(run as StatsRun).handle.stop()
+    if (held.run === run) held.run = undefined
+  },
+})
 
 /** A life a module starts and stops, held in the context (`Lives`). */
 type StartedLife =
@@ -868,15 +913,16 @@ const contextOf = (host: ModulesHost, compiler: CompilerLife): Context => ({
 })
 
 /** Each module's hooks, by its name: the sky's made over `hearing`, `held` told of the sky running
- *  now, and the world's `lives`. A module added to the table is given its hooks here, or the types
- *  refuse it. */
+ *  now, and the world's `lives`; the stats' over what they hold between their words (`stats`). A
+ *  module added to the table is given its hooks here, or the types refuse it. */
 const moduleHooks = (
   hearing: ReturnType<typeof pictureHearing>,
   held: (sky: SkyRun | undefined) => void,
   lives: Lives,
+  stats: StatsHeld,
 ): Readonly<Record<ModuleName, ModuleHooks<Context, Run>>> => ({
   sky: skyHooks(hearing, held, lives),
-  stats: STATS_HOOKS,
+  stats: statsHooks(stats),
   physics: lifeHooks('physics'),
   terrain: TERRAIN_HOOKS,
   particles: lifeHooks('particles'),
@@ -949,15 +995,22 @@ export function createWorldModules(host: ModulesHost) {
   )
   const context = contextOf(host, compiler)
   const hearing = pictureHearing(host.pictured)
+  const stats: StatsHeld = { asked: undefined, run: undefined }
   const manager = createModuleManager<ModuleName, Context, Run>(
     ENGINE_MODULES,
-    moduleHooks(hearing, (run) => void (sky = run), context.lives),
+    moduleHooks(hearing, (run) => void (sky = run), context.lives, stats),
   )
   manager.apply(context)
+  // The words written applied, and the stats panels following them.
+  const settle = () => {
+    context.panel = host.canvas.parentElement ?? undefined
+    const drawn = manager.apply(context).some((ran) => DRAWN[ran])
+    if (panels.follow() || drawn) host.changed()
+  }
+  const panels = statsPanels(stats, manager, context, settle)
   const write: Write = (source, name, value) => {
     manager.set(source, name, value)
-    context.panel = host.canvas.parentElement ?? undefined
-    if (manager.apply(context).some((ran) => DRAWN[ran])) host.changed()
+    settle()
   }
   const page = pageWords(manager, write, context)
   return {
@@ -982,6 +1035,8 @@ export function createWorldModules(host: ModulesHost) {
     animation: host.animation?.runs,
     /** A session the world opened, told every life its modules switch (`ModuleLife.opened`). */
     opened: () => sessionOpened(context.lives),
+    /** A stats panel the page opens, through the stats module's switch (`startStats`). */
+    openStats: panels.open,
     /** The stop of the world's ragdoll fits under way (`CompilerLife`), which a fit runs under. */
     compiler,
     /** Stops every running module; the world's animation counted no more. */
@@ -990,7 +1045,77 @@ export function createWorldModules(host: ModulesHost) {
       // A call that needs a module of a world gone is refused (`refuseModuleOff`).
       wordsGone(page)
       manager.dispose()
+      // A panel open lets go of its parent: the world shows nothing from now on.
+      stats.asked = undefined
       host.animation?.dispose()
+    },
+  }
+}
+
+/**
+ * The stats panels a page opens on the world (`startStats`), each through the stats module's
+ * switch: the page's word on the module becomes the panel's parts, as `world.modules.set` writes
+ * it, the word before kept, and `settle` applies it — the module's run, started or running already,
+ * mounted for the panel (`follow`). The panel's close gives the page's word back to the one before,
+ * unless the page wrote its own meanwhile, which holds; the module stopped while the panel shows
+ * closes it, so what shows is what the switch says. A panel opened over another takes its place and
+ * the word before the first.
+ */
+function statsPanels(
+  held: StatsHeld,
+  manager: ModuleManager<ModuleName, Context>,
+  context: Context,
+  settle: () => void,
+) {
+  // Whether the page's word on the module is still the one `ask` wrote.
+  const ours = (ask: StatsAsk) => {
+    const said = manager.word('page', 'stats')
+    return !!said && said.parts === ask.word
+  }
+  const close = (ask: StatsAsk) => {
+    if (held.asked !== ask) return
+    held.asked = undefined
+    if (ours(ask)) manager.set('page', 'stats', ask.before && ask.before.parts)
+    settle()
+  }
+  return {
+    /** The words applied, the stats panel follows them: closed where the module runs no more,
+     *  else the module's run mounted again where it was mounted for another panel than the one open
+     *  now, or none; whether it was, which the frame draws. */
+    follow(): boolean {
+      const { asked, run } = held
+      if (asked && !manager.runs('stats')) close(asked)
+      else if (run && run.for !== asked) {
+        run.handle.stop()
+        Object.assign(run, mountedStats(context, asked, run.parts))
+        return true
+      }
+      return false
+    },
+    /** Opens the panel `options` asks through the module's switch; its handle's `stop` closes it. */
+    open({ parts, ...shown }: StatsOptions): StatsHandle {
+      const { asked } = held
+      const ask: StatsAsk = {
+        shown,
+        word: { ...parts },
+        before: asked && ours(asked) ? asked.before : manager.word('page', 'stats'),
+      }
+      held.asked = ask
+      manager.set('page', 'stats', ask.word)
+      settle()
+      // The module's run while it is mounted for this panel, none once it is not.
+      const mounted = () => (held.run?.for === ask ? held.run.handle : undefined)
+      return {
+        stop: () => close(ask),
+        ready: mounted()?.ready ?? Promise.resolve(),
+        get instruments() {
+          return mounted()?.instruments ?? null
+        },
+        show(tab) {
+          ask.shown.tab = tab
+          mounted()?.show(tab)
+        },
+      }
     },
   }
 }
