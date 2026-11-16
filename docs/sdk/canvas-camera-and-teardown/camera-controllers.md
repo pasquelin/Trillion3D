@@ -233,7 +233,7 @@ avatar in hand, once per death. Each avatar told `onPossessed` is told `onUnposs
 callback the controls call throws — `onPossessed`, `onUnpossessed`, a avatar's or a vehicle's
 `drive`, `onLand`, `onJump` — is reported on `world.diagnostic.error`, never the end of the change,
 the step, the release or the dispose that called it. A avatar whose body leaves the world while in hand is let go as
-`unpossess()` lets it go to `'none'` when the kind
+`unpossess()` lets it go, to `'none'` when the kind
 before cannot be made again (`NO_VEHICLE`).
  The character taken again looks level at its body's turn. A `possess` inside a frame — from a avatar's `drive`, from `onLand`, from a mixer's event
 — takes effect at the next: the camera stands where it stood, place and turn, until the new avatar's
