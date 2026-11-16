@@ -319,7 +319,7 @@ function throttleOn(
   layout: VsmLayout,
   maps: VsmMapSettings,
 ) {
-  if (!vsmThrottled(maps.shadows) && !vsmCountsClusters(maps.shadows)) return false
+  if (!vsmThrottled(maps.shadows) && !vsmCountsClusters(rt, maps.shadows)) return false
   const now = {
     translucent: tracesTranslucent(rt),
     froxels: viewMarkingOf(rt) === 'froxels',

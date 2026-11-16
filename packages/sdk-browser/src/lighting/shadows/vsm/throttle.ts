@@ -19,6 +19,7 @@ import { markWrittenOnGpu, writeChanged } from '../../../gpu/core/writeChanged.t
 import { grownByCopy } from '../../../gpu/core/tableGrowth.ts'
 import { VSM_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { instrumentsRuns } from '../../../modules/instruments/world/engine.ts'
 import { VSM_PROJECTION_RECORD_BYTES } from './constants.ts'
 import type { VsmFrame } from './frame/vsmProject.ts'
 import { STORAGE } from './render/renderLists.ts'
@@ -53,9 +54,13 @@ const CLUSTERS_SECTION = /(?:^|,)\s*clusters\s*(?:,|$)/i
 export const showsClusterStats = (sections: string) =>
   EVERY_SECTION.test(sections) || CLUSTERS_SECTION.test(sections)
 
-/** Whether the settings show the clusters each map draws (`shadowShowStats`): the throttle's buffers then count them, its kernels running only when it is asked. */
-export const vsmCountsClusters = (shadows: ShadowValues) =>
-  showsClusterStats(shadows.shadowShowStats)
+/** Whether the settings show the clusters each map draws (`shadowShowStats`) where the instruments
+ *  module runs (`instrumentsRuns`), whose table they fill: the throttle's buffers then count them,
+ *  its kernels running only when it is asked. The module off, nothing counts them for no table. */
+export const vsmCountsClusters = (
+  rt: Pick<WebgpuPagesRuntime, 'context'>,
+  shadows: Pick<ShadowValues, 'shadowShowStats'>,
+) => instrumentsRuns(rt.context) && showsClusterStats(shadows.shadowShowStats)
 
 const LABEL = `${VSM_PASS_PREFIX}throttle`
 
@@ -346,7 +351,7 @@ export function encodeVsmThrottle(pass: GPUComputePassEncoder, frame: VsmFrame) 
   clearWords(pass, frame, held, held.groups.clearThrottle, clearThrottleGroup, throttleWords)
   // Counting the clusters alone (`vsmCountsClusters`) leaves the biases as they are.
   const { shadows } = vsm.state.maps
-  const countsOnly = vsmCountsClusters(shadows) && !vsmThrottled(shadows)
+  const countsOnly = vsmCountsClusters(frame.rt, shadows) && !vsmThrottled(shadows)
   if (held.prevKept && !countsOnly) {
     writeParameters(frame, held)
     // Every previous id is a thread; thread 0 also writes the totals, so one workgroup at least.
