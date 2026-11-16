@@ -26,8 +26,10 @@ export const DISPLAY_STEP_ERROR_WGSL = wgslBlock(
  * `../../visibility/shader/shadeMode.ts`), from the first: the rejection's words of a texel hold, in
  * place of its own, three of the factors that can take its history away or what a pixel asks of
  * it, which the resolve shows raw (`resolveWgsl.ts`); the analysis and the shading history stay
- * those of the beauty image.
- * - 4, the flicker measure: its error (eight times) and its count (of its most);
+ * those of the beauty image, on its grid — the thin geometry's view alone runs the detection, on
+ * the render texels (`workOf`, `imageWork.ts`).
+ * - 4, the flicker measure: its error (eight times), its count (of its most), and whether the quad
+ *   stands still (`standsStill`: a half) and is settled too (whole);
  * - 5, the shading rejection: without the flicker error's widening, with it before the spread,
  *   then spread — the factor the history update applies;
  * - 6, the reprojection: disoccluded, hole-filled with the occluder's velocity, off screen;

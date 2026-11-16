@@ -26,9 +26,6 @@ const refreshShare = (intervalMs: number | null, settings: FlickerSettings) =>
     ? (intervalMs / 1000) * settings.temporalFlickeringFrameRateCap
     : 1
 
-/** The flicker count's fade-in rate over a period of `period` images: `1 − 0.95^P`. */
-const rateOverPeriod = (period: number) => 1 - (1 - FLICKER_GHOSTING) ** period
-
 /**
  * The flicker count's fade-in rate for a frame `intervalMs` long (`null`, unknown): `1 − 0.95^P`,
  * `P` the flicker period — two images by default, shortened in proportion where the frame rate falls
@@ -40,17 +37,10 @@ export function flickerCountRate(
   periods = 1,
   settings: FlickerSettings = TEMPORAL_DEFAULTS,
 ) {
-  return rateOverPeriod(
-    (periods * settings.temporalFlickeringPeriod) / Math.max(refreshShare(intervalMs, settings), 1),
-  )
+  const period =
+    (periods * settings.temporalFlickeringPeriod) / Math.max(refreshShare(intervalMs, settings), 1)
+  return 1 - (1 - FLICKER_GHOSTING) ** period
 }
-
-/** The fade-in rate (`flickerCountRate`, one period) from which the flicker period, rounded to whole
- *  images, holds two: a period of one image and a half. From it the flicker measure meets a swing
- *  with the last one two images apart, an image without a swing between them; below it, one image
- *  apart only (`flickerMeasureWgsl.ts`). Rounded, so the period of an image whose length wavers
- *  about the cap's stays two images. */
-export const FLICKER_TWO_IMAGES_RATE = rateOverPeriod(1.5)
 
 /** The parallax speed, in render pixels an image, past which a texel is moving to the flicker
  *  measure: the setting's pixels of a 1920-wide image — ten by default — at the frame rate cap, in

@@ -115,17 +115,19 @@ const VIEW_STORE =
 
 /** A diagnostic view's output (`view.params.w`): the image received at the render texel `at` the
  *  display pixel falls in, held below the largest small float as the kernel holds its samples (1);
- *  the rejections the blend applies, apart (2, `rejectionShown`); the validity written (3); from
- *  `FIRST_ANALYSIS_VIEW`, the analysis view the rejection's words hold, raw (`rejectionWgsl.ts`).
- *  The `viewed` program stores it to the view's own target (`viewOut`), the colour left as the
- *  beauty blends it (`shownColor`, which the half-size image is made of); the others put it in
- *  place of the colour. */
-const viewText = ({ V3, V4 }: Precision, viewed: boolean) => {
+ *  the rejections the blend applies, apart (2, `rejectionShown`); the validity written, and what
+ *  bounds it (3, `validityShown`); from `FIRST_ANALYSIS_VIEW`, the analysis view the rejection's
+ *  words hold, raw (`rejectionWgsl.ts`). The `viewed` program stores it to the view's own target
+ *  (`viewOut`), the colour left as the beauty blends it (`shownColor`, which the half-size image is
+ *  made of); the others put it in place of the colour. */
+const viewText = ({ F, V3, V4, S }: Precision, viewed: boolean) => {
   const shown = viewed ? 'shownColor' : 'color'
+  const dropBound = `1.0-${F}(rejectedValidityDrop())*validityDrop`
+  const imageBound = `min(max(1.0-${F}(movingValidityDrop())*saturate(speed*${F}(movingSpeedInverse())),stable),select(coarseCurrent,currentWeight,currentWeight>0.0)*prevMultiplier${S}(minRejection))`
   return ` let shown=u32(view.params.w);
 ${viewed ? ' var shownColor=color;\n' : ''} if(shown==1u){${shown}=${V4}(min(sceneColorAt(at),vec4f(inputMost)));}
  else if(shown==2u){${shown}=${V4}(rejectionShown(lowFrequency,upscale,offScreen),1.0);}
- else if(shown==3u){${shown}=${V4}(${V3}(validity),1.0);}
+ else if(shown==3u){${shown}=${V4}(validityShown(validity,${dropBound},${imageBound}),1.0);}
  else if(shown>=${FIRST_ANALYSIS_VIEW}u){${shown}=${V4}(${V3}(rejected.rgb),1.0);}
 ${viewed ? VIEW_STORE : ''}`
 }
@@ -152,6 +154,15 @@ const rejectionShownText = ({ F, V3 }: Precision) =>
   `fn rejectionShown(kept:${F},magnified:${F},offScreen:bool)->${V3}{
  let shading=select(kept,${F}(0.0),offScreen);let magnification=select(magnified,${F}(0.0),offScreen);
  return ${V3}(shading,magnification,min(shading,magnification));
+}
+/** What the validity view (3, taa-validity) shows, raw: red the validity written; green the most of
+ *  its validity the history keeps after the shading rejection's validity drop (the clamp's measure);
+ *  blue the most the history may weigh against this image: the image's weight times what the shading
+ *  rejection and the magnification leave the history (prevMultiplier), and what the pixel's speed
+ *  leaves it, held at one whole history. Where the validity stays low while green and blue stay
+ *  whole, what bounds it is the history read itself (a resurrected frame's). */
+fn validityShown(validity:${F},dropBound:${F},imageBound:${F})->${V3}{
+ return ${V3}(validity,saturate(dropBound),saturate(imageBound));
 }
 `
 
@@ -531,7 +542,7 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * `../../visibility/shader/shadeMode.ts`) outputs the image it receives at the render texel the
  * history pixel falls in (1), the rejections the blend applies apart — the shading's in red, the
  * magnification's in green, the share applied, `1 − minRejection`, their least, in blue (2,
- * `rejectionShown`) —, the validity written (3), or an analysis view, the factors that can take a
+ * `rejectionShown`) —, the validity written and what bounds it (3, `validityShown`), or an analysis view, the factors that can take a
  * texel's history away, and the responsiveness each pixel carries (4 to 9, `FIRST_ANALYSIS_VIEW`);
  * the analysis is the beauty image's. The `viewed` program stores it to the view's own target
  * (`viewOut`, at the history's size) and the frame as the beauty writes it, its weights the
