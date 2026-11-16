@@ -6,6 +6,7 @@ import { createCloudShadowPasses } from './shadow.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { createCloudShadowEncoders, createCloudShadowSlots } from './shadowRunPasses.ts'
 import {
+  createCloudShadowHeld,
   encodeCloudShadows,
   type CloudShadowParts,
   type CloudShadowRunInput,
@@ -71,6 +72,7 @@ export function createCloudShadowRun(
     none,
     trace: new Float32Array(CLOUD_SHADOW_LAYOUT.words),
     blend: new Float32Array(CLOUD_SHADOW_TEMPORAL_LAYOUT.words),
+    held: createCloudShadowHeld(none),
   }
 
   return {
