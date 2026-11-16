@@ -87,6 +87,22 @@ test('an object that brings the first surface that emits or occludes joins with 
   )
 })
 
+test('an object whose displaced surfaces draw under a class joins once its displaced pipeline compiled: no class of it turns the tessellation off', () => {
+  const layered = { name: 'layered' }
+  const session = { name: 'plain', withEmissiveAo: () => layered }
+  const vis = { shadeClasses: session, shadeCensus: { keys: [1, 2] }, writesEmissiveAo: false }
+  assert.deepEqual(
+    joiningClasses(vis as never, { keys: [7], emits: false }, [4], [7]),
+    { classes: session, keys: [7], displaced: [7] },
+    'its own displaced class, in the session’s set',
+  )
+  assert.deepEqual(
+    joiningClasses(vis as never, { keys: [4, 7], emits: true }, [4], [4, 7]),
+    { classes: layered, keys: [1, 2, 4, 7], displaced: [4, 7] },
+    'with the set writing the layer: the image’s displaced classes and its own, each once',
+  )
+})
+
 test('an object that joins with the set writing the layer waits for the displaced classes the image tessellates too', async () => {
   const image = new Map<number, ReturnType<typeof pending>>(),
     displaced = new Map<number, ReturnType<typeof pending>>()
