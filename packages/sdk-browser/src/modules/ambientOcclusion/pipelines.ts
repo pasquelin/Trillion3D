@@ -1,6 +1,6 @@
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
-import { standInTexture } from '../../gpu/core/standIns.ts'
+import { zeroImage } from '../../gpu/core/standIns.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { hizDepthEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
@@ -61,12 +61,9 @@ export const aoPrograms = oncePerDevice((device: GPUDevice) => {
       ),
     aoShapeKey,
   )
-  // What a pass that reads no setup texture is bound to: the same texel of zero every such pass shares.
-  const emptySetup = standInTexture(
-    device,
-    `${AMBIENT_OCCLUSION_PASS} empty setup`,
-    AO_SETUP_FORMAT,
-  )
+  // What a pass that reads no setup texture is bound to: the engine's zero image of the setup's
+  // format (`zeroImage`, the device's tenure's), so the occlusion holds no texture of its own for it.
+  const emptySetup = zeroImage(device, AO_SETUP_FORMAT)
   return {
     device,
     layout,
