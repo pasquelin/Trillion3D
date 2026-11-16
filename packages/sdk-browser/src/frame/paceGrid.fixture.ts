@@ -40,8 +40,14 @@ import {
 /** The side of the images the loop draws, texels. */
 const SIDE = 4
 
-/** What frame `i`, begun at `t` ms, costs: its GPU time and its CPU lead, ms. */
-export type Load = { gpu: (i: number, t: number) => number; lead: (i: number, t: number) => number }
+/** What frame `i`, begun at `t` ms, costs: its GPU time and its CPU lead, ms; and what the device
+ *  runs each image past the GPU time its timer reads (`untimed`, ms, none by default): work no
+ *  timestamp covers, which the pace reads nothing of. */
+export type Load = {
+  gpu: (i: number, t: number) => number
+  lead: (i: number, t: number) => number
+  untimed?: number
+}
 
 /** The kit's device, its presenter and the display colour; the run the queue's submits and the
  *  canvas's takes are heard for. */
@@ -146,7 +152,11 @@ function heardSubmit(s: Sim, buffers: readonly GPUCommandBuffer[]) {
   s.takes.length = 0
   let frame: Shot | undefined
   for (const buffer of buffers) frame = s.tags.get(buffer) ?? frame
-  const end = run(s.queue, clock.at, frame ? frame.gpu : took ? PRESENT_MS : 0)
+  const end = run(
+    s.queue,
+    clock.at,
+    frame ? frame.gpu + (s.load.untimed ?? 0) : took ? PRESENT_MS : 0,
+  )
   if (frame) {
     frame.workAt = clock.at
     frame.workEnd = end

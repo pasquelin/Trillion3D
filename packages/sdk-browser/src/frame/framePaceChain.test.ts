@@ -25,26 +25,25 @@ function played(hz: number, gpu: (k: number) => number, cpu: (k: number) => numb
   }
 }
 
-test('a run of one-refresh intervals owes every image’s present: 8.4 ms behind 6 ms of script at 120 Hz, each image two on', () => {
-  // Spaced by the cycle's mean, 1.13 refreshes, seven one-refresh intervals in a row put 8.65 ms of
-  // work and present in each 8.33-ms refresh, and the eighth image ends 0.2 ms past its slot, a
-  // refresh late. Its runs held to six, 8/7 refreshes: 105 a second, where its cost allows 106.4.
+test('a cost a hair past a refresh is begun every second refresh, never a run of one-refresh intervals: 8.4 ms behind 6 ms of script at 120 Hz, each image two on', () => {
+  // One-refresh intervals in a row would put 8.65 ms of work and present in each 8.33-ms refresh,
+  // an image late at every eighth.
   const shown = played(
     120,
     () => 8.4,
     () => 6,
   )
   assert.deepEqual(shown.delays, [2], shown.delays.join(' '))
-  assert.ok(Math.abs(shown.rate - 105) < 1, `${shown.rate} a second`)
+  assert.ok(Math.abs(shown.rate - 60) < 1, `${shown.rate} a second`)
   assert.ok(shown.even, 'shown as begun')
 })
 
 test('a cost of 60 ms swaying 5 % from image to image at 60 Hz shows every image at one delay', () => {
-  // 57 to 63 ms, the images' turns of the golden ratio: a frame after a short interval holding its
-  // submit, 3.67 refreshes apart.
+  // 57 to 63 ms, the images' turns of the golden ratio: 61 ms with the margin passes three
+  // refreshes, every fourth.
   let images = 0
   const gpu = () => 60 * (1 + 0.05 * (2 * ((images++ * 0.618034) % 1) - 1))
   const shown = played(60, gpu, () => 0)
   assert.equal(shown.delays.length, 1, shown.delays.join(' '))
-  assert.ok(shown.rate >= 0.95 * (1000 / 61), `${shown.rate} a second`)
+  assert.ok(Math.abs(shown.rate - 15) < 0.5, `${shown.rate} a second`)
 })

@@ -1,7 +1,7 @@
 // The pacers the pace grid plays beside the engine's (`paceGridRows.fixture.ts`), through the same
 // loop, slot, queue and display (`paceGrid.fixture.ts`): the loop with no pace (rule (a): the
 // unpaced loop's images, rule (g): its delay) and fixed schedules, of which rule (a)'s even ones
-// that hold a cost, the least spacing at each delay (`holdingSchedules`). Each is the engine's own
+// that hold a cost, the least whole cadence at each delay (`holdingSchedules`). Each is the engine's own
 // scale control with its pace's three answers to the loop replaced (`answer`): every other member
 // the loop calls stays the engine's, and a change of those three is a type error here.
 import { play, type Load, type Stage } from './paceGrid.fixture.ts'
@@ -23,14 +23,12 @@ function answer(control: ScaleControl, answers: Answers) {
   return control
 }
 
-/** The oracle's run and the window it judges, ms; how far past the cost's own spacing it seeks and
- *  its step, refreshes; the halvings that narrow it. */
+/** The oracle's run and the window it judges, ms; how far past the cost's own cadence it seeks,
+ *  refreshes. */
 const ORACLE_S = 2.25,
   ORACLE_FROM = 500,
   ORACLE_TO = 1750,
-  REACH = 4,
-  STEP_UP = 0.25,
-  HALVINGS = 7
+  REACH = 4
 
 /** The loop with no pace: every refresh the device admits drawn, each image on the canvas with its
  *  own submit. */
@@ -77,8 +75,8 @@ async function delayAt(stage: Stage, shown: Display, hz: number, schedule: Sched
 
 /** Rule (a)'s schedules that hold `load` — a steady GPU time of `cost` ms behind a CPU lead whose
  *  mean is `lead` ms — at `hz`, on the loop's own slot: for each of three slots from the least the
- *  cost and the lead's mean allow, the least spacing that holds, sought up from the cost's own
- *  spacing by quarter refreshes and narrowed by halvings, with the delay it holds at. */
+ *  cost and the lead's mean allow, the least whole cadence that holds, sought up from the cost's
+ *  own, with the delay it holds at. */
 export async function holdingSchedules(
   stage: Stage,
   hz: number,
@@ -87,23 +85,15 @@ export async function holdingSchedules(
 ) {
   const period = 1000 / hz,
     shown = display(hz, ORACLE_S),
-    least = Math.max(1, (cost + MARGIN_MS) / period),
+    least = Math.max(1, Math.ceil((cost + MARGIN_MS) / period - 1e-9)),
     first = Math.max(0, Math.ceil((lead + cost + MARGIN_MS) / period) - 1),
     found: Holding[] = []
-  for (let after = first; after <= first + 2; after++) {
-    const delayOf = (spacing: number) => delayAt(stage, shown, hz, { spacing, after }, load)
-    let high = least,
-      delay = await delayOf(high)
-    while (Number.isNaN(delay) && high <= least + REACH) delay = await delayOf((high += STEP_UP))
-    if (Number.isNaN(delay)) continue
-    let low = Math.max(least, high - STEP_UP)
-    for (let n = 0; high > least && n < HALVINGS; n++) {
-      const mid = (low + high) / 2,
-        at = await delayOf(mid)
-      if (Number.isNaN(at)) low = mid
-      else [high, delay] = [mid, at]
+  for (let after = first; after <= first + 2; after++)
+    for (let spacing = least; spacing <= least + REACH; spacing++) {
+      const delay = await delayAt(stage, shown, hz, { spacing, after }, load)
+      if (Number.isNaN(delay)) continue
+      found.push({ spacing, delay, rate: hz / spacing })
+      break
     }
-    found.push({ spacing: high, delay, rate: hz / high })
-  }
   return found
 }
