@@ -171,7 +171,7 @@ export function traceReflections(
     rt,
     reflection.device,
     encoder,
-    traced.meshes,
+    traced,
     stages,
     settings,
     reflection.frame.viewProjection,
