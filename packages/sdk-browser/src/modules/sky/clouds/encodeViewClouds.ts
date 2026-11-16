@@ -53,7 +53,7 @@ import { fogReadOf } from '../../../frame/render/localFogGpu.ts'
 import { waterWanted } from '../../water/engine.ts'
 import { WORLD_TIME, clockMoves } from '../../../materials/graph/clocks.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
-import { compiledOrSwapped } from '../../../lighting/deferred/compileLedger.ts'
+import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import { followSkyLanding, skyAwaitsLanding } from '../landing.ts'
 import { skyShown } from '../shown.ts'
 
@@ -82,11 +82,11 @@ const NO_AIR: SkyAirWanted = { separate: false, capture360: false }
 
 /** Whether the air's variant `name` is compiled, read while the sky is not shown: its compile
  *  started where it was not, none asked (`AtmosphereGpu.variant`), its landing drawing the view
- *  again (`compiledOrSwapped`); never without the atmosphere's work. */
+ *  again (`programSwapped`); never without the atmosphere's work. */
 function variantCompiled(rt: WebgpuPagesRuntime, name: 'hazeSeparate' | 'capture360') {
   const { atmosphere, device } = rt.gpu
   if (!atmosphere || !device) return false
-  return compiledOrSwapped(device, atmosphere.variant(name), rt.run.gate, CAUSE.programLanded)
+  return programSwapped(device, atmosphere.variant(name), rt.run.gate)
 }
 
 /** The sky module followed (`followSkyModule`), then what the sky light and the clouds ask of the
