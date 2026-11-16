@@ -99,6 +99,8 @@ function createKernelCaches() {
   const caches = {
     kernels: new Map<string, KernelEntry>(),
     sets: new Map<string, ScreenProbeKernels>(),
+    /** The kernels each set is made of, by the set's key: asked with it, so a kernel another shape shares stays while the set is in use. */
+    setParts: new Map<string, readonly SetPart[]>(),
     /** The kernels that cast the scene stage through the scene's triangles, made for the device when a scene asks for them, by the rays a side of a probe, the samples of a tile and the fog on the rays
      *  they are made for: an option that does not change them leaves them be. */
     traced: new Map<string, WeakMap<SceneMaskPrograms, TracedSceneKernel>>(),
@@ -118,6 +120,12 @@ function createKernelCaches() {
     used(key: string) {
       last.set(key, caches.asks)
     },
+    /** The set of key `key` asked now, with the kernels it is made of. */
+    usedSet(key: string) {
+      last.set(key, caches.asks)
+      const parts = caches.setParts.get(key)
+      if (parts) for (let at = 0; at < parts.length; at++) last.set(parts[at]!.key, caches.asks)
+    },
     /** Lets go of the kernels not asked within the last `KEEP_ASKS` asks: run as a kernel is made. */
     sweep() {
       for (const [key, asked] of last) {
@@ -125,6 +133,7 @@ function createKernelCaches() {
         last.delete(key)
         caches.kernels.delete(key)
         caches.sets.delete(key)
+        caches.setParts.delete(key)
         caches.traced.delete(key)
         caches.tracedMakers.delete(key)
         caches.stages.delete(key)
@@ -135,6 +144,7 @@ function createKernelCaches() {
       last.clear()
       caches.kernels.clear()
       caches.sets.clear()
+      caches.setParts.clear()
       caches.traced.clear()
       caches.tracedMakers.clear()
       caches.stages.clear()
@@ -308,7 +318,7 @@ function createKernelStore(store: ScreenProbeStore): ScreenProbeKernelStore {
       own(device)
       caches.ask()
       const asked = lightShapeOf(shapeOf(wanted), light, overflow)
-      caches.used(asked.key)
+      caches.usedSet(asked.key)
       const set = caches.sets.get(asked.key)
       if (set) return set
       return assemble(device, caches, asked, askedBy)
@@ -427,6 +437,7 @@ function madeSet(caches: KernelCaches, asked: ShapeOf, parts: readonly SetPart[]
     cast,
   } as unknown as ScreenProbeKernels
   caches.sets.set(asked.key, set)
+  caches.setParts.set(asked.key, parts)
   asked.parts = undefined
   return set
 }
