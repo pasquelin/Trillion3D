@@ -1,5 +1,6 @@
 import { wgslBlock, type WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
+import { letGoAll } from '../../../../math/src/sequence/lists.ts'
 import { VOLUME_OUTPUT_LIMIT } from '../../../../sdk-core/src/contracts/volumeMaterial.ts'
 import type { ResolvedFogVolume } from '../../../../sdk-core/src/scene/volume/contracts.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
@@ -76,16 +77,6 @@ function volumeProgramOf(graph: MaterialGraph): VolumeProgram | undefined {
 /** Whether two programs are one: the same whole text, no hash standing for it. */
 const sameProgram = (a: VolumeProgram, b: VolumeProgram) => a.compiled.key === b.compiled.key
 
-/** No program and no texture: what a list kept from image to image holds where it let one go. */
-const NO_PROGRAM = undefined as unknown as VolumeProgram
-const NO_TEXTURE = undefined as unknown as Texture
-
-/** Lets go of the first `count` items of `list`, its length and store kept: emptied by
- *  `length = 0`, a list gives its store back, made again by the next image's first write. */
-function letGo<T>(list: T[], count: number, none: T) {
-  for (let i = 0; i < count; i++) list[i] = none
-}
-
 /** The distinct programs `voxelGraphSet` finds, by their text, the first `foundCount`: let go once
  *  it answered, a list written in place by index, so an image whose objects wear the graphs they
  *  wore makes nothing. */
@@ -110,9 +101,9 @@ function holdsFound(set: VoxelGraphSet) {
   return true
 }
 
-/** The programs `found` let go, none held past the answer. */
+/** The programs `found` let go, none held past the answer (`letGoAll`). */
 function forgetFound() {
-  letGo(found, foundCount, NO_PROGRAM)
+  letGoAll(found)
   foundCount = 0
 }
 
@@ -259,9 +250,9 @@ export function createGraphValues() {
       words = resized(words, used + size)
       const texel = used / 4
       // The textures the graph reads now, warmed in the atlas; not held past the add, so a graph
-      // let go keeps none of them reached, the list's store kept (`letGo`).
+      // let go keeps none of them reached, the list's store kept (`letGoAll`).
       if (maps) maps.warm(slots.current(program.graph, textures))
-      letGo(textures, textures.length, NO_TEXTURE)
+      letGoAll(textures)
       slotOf = maps ? maps.slotOf : NO_SLOT
       slots.fill(program.graph, words.buffer, used * 4, slotOrZero)
       used += size
