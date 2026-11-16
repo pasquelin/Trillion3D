@@ -9,7 +9,7 @@
 // the frame reads of the water while this is absent — its row, its predicates, the blend program's
 // water stage — is its door's (`../engine.ts`).
 import type { PassSlotCode } from '../../../frame/slots/passSlot.ts'
-import { heldDirectLightResources } from '../../../frame/prepare/contractLight.ts'
+import { heldDirectLightResources, pickKeyOf } from '../../../frame/prepare/contractLight.ts'
 import { countBlendDraws, litBlendPipelines } from '../../../blend/draw.ts'
 import { encodeWater, encodeWaterDepth } from './waterPass.ts'
 import { startWaterWaved } from './waterFrame.ts'
@@ -36,12 +36,13 @@ export const passSlot: PassSlotCode = {
   // image has them made —, started after it, no frame held, the image drawn without the water until
   // they land and the landing drawing the view again once (`waterProgramsLanded`); its subgroup tile
   // list started once they landed, never sharing the compiler with them. The water pipelines of the
-  // lit variant the passes bind (`litBlendPipelines`), under the session's own lights' key resolved
-  // here (`directLightResources`): the shared key the last image left may be another session's, or
-  // none yet at the preparation, and would compile a variant this session never draws.
+  // lit variant the passes bind (`litBlendPipelines`), under the session's own lights' key read pure
+  // (`pickKeyOf`, as the layers' asks read it): the shared key the last image left may be another
+  // session's, or none yet at the preparation, and would compile a variant this session never draws;
+  // a resolve of the passes' resources here would move the state the image's own resolve reads.
   ask(rt, device) {
     if (!rt.vis.blendPipelines?.water || !waterWanted(rt)) return
-    const water = litBlendPipelines(rt, device).water
+    const water = litBlendPipelines(rt, device, pickKeyOf(rt)).water
     if (water && waterProgramsLanded(device, water, rt.run.gate)) startWaterWaved(rt, device)
   },
   // The module stopped, or the session closing: all the passes hold of the session given back
