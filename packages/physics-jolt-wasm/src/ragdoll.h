@@ -46,10 +46,6 @@ struct RagdollPartState {
   JPH::Quat local = JPH::Quat::sIdentity();
   float driveMuscle = 0, driveHold = 0;
   bool driveKinematic = true;
-  /// The target its motor was last turned toward (`local`) and the world's time then
-  /// (`World::time`): what the step after it reads the target's own turn from (`driveJoint`).
-  JPH::Quat driven = JPH::Quat::sIdentity();
-  double drivenAt = -1;
   /// The torque, N·m, its muscle gives its joint ahead of its motor at this step — the moment of
   /// what it carries (`bearOnTrunk`) —: what its motor's limit leaves the spring (`driveJoint`).
   float borne = 0;
