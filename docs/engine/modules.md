@@ -5,7 +5,8 @@ the sky, the stats overlay, the physics, the terrain, the particles, the audio, 
 post effects, the hardware benchmark, the guides, the path tracing, the browser compiler, the
 heterogeneous volumes, the decals, the subsurface scattering, the sampled lighting, the
 single-layer water, the GPU deformation, the ambient occlusion, the hair strands, the fog, the
-light profiles, the light functions, the automatic exposure, the rect light pictures. Each
+light profiles, the light functions, the automatic exposure, the rect light pictures, the
+displaced relief. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -16,7 +17,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, lightProfiles, lightFunctions, autoExposure, rectLightPictures), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -42,7 +43,7 @@ world's guides, `GuidesLife`, made with the world's parts over its guide set; th
 world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of its
 subsurface scattering, the life of its sampled lighting, the life of its single-layer water, the
 life of its ambient occlusion, the life of its hair strands, the life of its fog, the life of its
-light profiles, the life of its light functions, the life of its automatic exposure and the life of its rect light pictures, each a `SlotLife` (`createSlotLife`, the one
+light profiles, the life of its light functions, the life of its automatic exposure, the life of its rect light pictures and the life of its displaced relief, each a `SlotLife` (`createSlotLife`, the one
 life of a module behind a row of the pass slots, and of the light profiles, the light
 functions and the rect light pictures, whose atlases have no row: their turn has the open session follow the word,
 `Engine.followLightProfiles`, `Engine.followLightFunctions`, `Engine.followRectLightPictures`, through `followTurned`), made with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
@@ -51,7 +52,7 @@ ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules).
 The manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
 volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion,
-the hair, the fog, the light profiles, the light functions, the automatic exposure, the rect light pictures) runs from the world's creation, its start building and fetching nothing then, so a word
+the hair, the fog, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement) runs from the world's creation, its start building and fetching nothing then, so a word
 that switches it off stops it. A stop written while a session opens is honoured as it opens: no
 session was open to give back through, and the session's preparation made what the module held
 then. The
@@ -59,7 +60,7 @@ lives the hooks switch are held together in the context (`Lives`), and a session
 tells each that hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through
 `WorldModules.opened`, which walks them): the particles', the effects', the guides', the volumes',
 the decals', the subsurface scattering's, the sampled lighting's, the water's, the ambient
-occlusion's, the hair strands', the fog's, the light profiles', the light functions', the automatic exposure's and the rect light pictures' give back what that session holds of
+occlusion's, the hair strands', the fog's, the light profiles', the light functions', the automatic exposure's, the rect light pictures' and the displaced relief's give back what that session holds of
 their module while it is off — every effect kind off —, through their own release, and do nothing while it runs. The
 deformation's is told only after
 a turn no session heard: a session reads its word as it is prepared, not at each frame, so the one
@@ -94,10 +95,10 @@ file unread, nothing of theirs on the GPU and no code fetched, the fog no volume
 fog volume drawn — the light buffer holding none —, nothing of theirs on the GPU and no code fetched,
 the height fog's analytic law drawn all the same, the light profiles no atlas, no profile file
 asked and no profile read held, every lamp shining as one with none, the light functions no atlas
-drawn, no program asked and no function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, no measure, buffer nor readback held and no code fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn and none of its programs asked, every rectangle shining as one that names no picture. What a page declared for it stays
+drawn, no program asked and no function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, no measure, buffer nor readback held and no code fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn and none of its programs asked, every rectangle shining as one that names no picture, the displacement nothing tessellated, no raster holding an instance and no code fetched, the displaced surfaces drawn flat and cast flat. What a page declared for it stays
 declared (the physics' bodies, joints and settings, the terrains' nodes and what was written into
 them, the sounds and what was asked of them,
-the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the scene's fog, its local fog volumes and the fog's settings, the lamps' profiles and the atlas's settings, the scene's exposure and the exposure's settings, the rectangles' pictures, the pictures the host registered and the atlas's settings, the skeletons, morph weights, waves and soft bodies the
+the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the scene's fog, its local fog volumes and the fog's settings, the lamps' profiles and the atlas's settings, the scene's exposure and the exposure's settings, the rectangles' pictures, the pictures the host registered and the atlas's settings, the displaced materials and the tessellation's settings, the skeletons, morph weights, waves and soft bodies the
 deformation moves) and is read again when it starts. The rule, the same for every module:
 
 - A synchronous declaration is accepted while it is off — a field on a node, a scene's data, a
@@ -744,6 +745,53 @@ doors: `world/engine.ts` is the core's (the gate), `engine.ts` the renderer's (i
 the shader texts' (its programs and texts, the meter's test helpers, its code as its family loads
 it).
 
+The displaced relief keeps it so (`modules/displacement/`, the world's `SlotGate` and its
+`createSlotLife`): the tessellation of the displaced surfaces — a material's displacement map
+cutting its triangles into patches and micro-triangles each frame, in the image and in the shadow
+maps ([Tessellation of displaced rows](tessellation-of-displaced-rows.md)) —, drawn behind a row of
+the renderer's pass slots (`DISPLACEMENT_SLOT`) that stands at no point: the raster's binning and
+dicing run the instance a raster holds, which the code's follow keeps (`followTessellation`), and
+the shadow maps' render runs the chain over it (`vsmShadowTessellation`, through
+`shadows/engine.ts`), both lent by the code as it loads (`lent.ts`), on by default. The module is a
+switch over the `tessellation` setting and the scene's displaced materials, not in their place: a
+world that says nothing tessellates as before the module, and the setting a saved scene, a quality
+level, the page or the editor writes still turns the tessellation off while it runs. The gate is
+one record for the world's life, handed by reference to every session it opens
+(`EngineContext.displacementGate`); one reader reads it (`displacementRuns`, folded into
+`displacementOn`: the module runs and the setting is on), which the row's rule
+(`displacementWanted`: and the scene holds a displaced surface), the material table's wait for the
+displaced shading variants (`tableClasses.ts`) and every reader of the image's tessellation share —
+the visibility uniform's word, the cut's judgement, the image's input and the raster's follow, the
+displaced shading variants, the displaced velocity program, the shadow maps' chain and their
+cache's key all read `tessellationWanted`, which asks the code too (`tessellationArrived`). No call
+is refused: the materials and the settings are declarations, kept as written while it is off and
+read again at its start. Off (`drawn` false), or while the code is on its way, the image tessellates
+nothing: the uniform's word is zero, the displaced clusters are drawn flat by the ordinary raster
+and cast flat into the shadow maps, no displaced shading variant nor displaced velocity program is
+asked — the image a `tessellation` of `false` draws —, and, off, the row wants no image, so its
+code is never fetched. A preparation whose scene holds a displaced surface waits for the code as
+for the programs its first image binds; the code's ask makes the raster's instance at the capacity
+the settings ask and asks its pipelines, the displaced shading variants and the velocity's
+displaced program for a first image whose code arrived after the preparation's last entry. The
+instance's pipelines are asked as before the module, the frames held on them, as on the displaced
+shading variants (`askDisplacedClasses`). The stop gives back at once, through the open session
+(`Engine.releasePassSlot`, the code's `release`), every view's instance — the drawn one's, the main
+one's and those drawn beside it, by their share of the visibility group —, retired with the image
+that may still name it (`GpuRaster.releaseTessellation`), the shadow maps' chain forgetting the
+instance it was bound to, its programs kept; a session opened after the stop is told so as it opens
+(`SlotLife.opened`); a session's close gives the instance back with its rasters. The start turns the
+gate on and has the open session draw its views again once (`Engine.passSlotStarted`): the next
+image tessellates again. What stays outside, the visibility's whatever the module says
+(`visibility/tessellation/`): whether an image tessellates and its input (`wanted.ts`, `input.ts`,
+`warm.ts`), the capacity's growth the next instance is asked at (`growth.ts`), the uniform's layout
+and the records' room (`uniform.ts`), the bindings and the contract the shadow render's parameters
+and the graph offsets read, the displaced shading variants and their texts (`prismFrame.ts`,
+`prismWgsl.ts`), the rows' flags, the height read and the compiler records' numbers. Its doors:
+`world/engine.ts` is the core's (the gate), `engine.ts` the renderer's (its row and rule, whether the
+code arrived, the follow it lends), `shadows/engine.ts` the shadow maps' (the chain it lends),
+`kit.fixture.ts` the tests' and the shader texts' (the kernels' texts, the patterns' table, the
+shadow chain's programs, its code as its family loads it).
+
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
 the physics module's `start` and `stop` (`PhysicsLife`, `physics/worldPhysics.ts`) are the only
@@ -766,7 +814,8 @@ their module: its word is their one switch, over the atlas's settings (`lightPro
 light functions module is a switch over their settings (`lightFunction…`, `lightFunctionAtlas` among
 them) and beside a view's own word (`ViewOverrides.lightFunctions`), never in their place. The
 automatic exposure module is a switch over the scene's exposure (`'auto'`) and `exposureMethod`,
-which a saved scene, the page and the editor wrote before it. The rect light pictures had no
+which a saved scene, the page and the editor wrote before it, and the displacement module over
+the `tessellation` setting and the scene's displaced materials. The rect light pictures had no
 switch before their module: its word is their one switch, over the atlas's settings
 (`rectLightAtlas…`).
 
@@ -774,8 +823,8 @@ switch before their module: its word is their one switch, over the atlas's setti
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
 benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
-water, the deformation, the ambient occlusion, the hair, the fog, the light profiles, the light functions, the automatic exposure or the rect light pictures, is
-off only where a word switches it off: a site that says nothing of it keeps its files).
+water, the deformation, the ambient occlusion, the hair, the fog, the light profiles, the light functions, the automatic exposure, the rect light pictures or the
+displacement, is off only where a word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
 (`WORKERS`) and resources (`RESOURCES`, `build-bundle.ts`) it alone asks, named as those lists
@@ -828,7 +877,11 @@ as the frame draws their atlas inside the renderer, whose chunk holds their code
 exposure: the `autoExposure` family — the measure's programs, setup, texts, pass, buffers and
 readback —, asked only by an image whose exposure is measured while its module runs
 (`exposureMeasured`); the rect light pictures: none, as the frame draws their atlas inside the
-lights' step of the renderer, whose chunk holds their code, the pictures being the page's own images.
+lights' step of the renderer, whose chunk holds their code, the pictures being the page's own images;
+the displacement: the `displacement` family — the tessellation's instance, programs, kernels and
+patterns' table and the shadow maps' chain over it —, asked only by an image of a session whose
+scene holds a displaced surface while its module runs and its `tessellation` setting is on
+(`displacementWanted`).
 A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
@@ -842,7 +895,8 @@ subsurface scattering's `subsurfaceArrival.test.ts`, the sampled lighting's
 and `waterArrival.test.ts`, the deformation's `deformationModule.test.ts` and
 `deformationTurn.test.ts`, the ambient occlusion's `ambientOcclusionModule.test.ts` and
 `passSlotArrival.test.ts`, the hair's `hairModule.test.ts` and `hairArrival.test.ts`, the fog's
-`fogModule.test.ts` and `fogArrival.test.ts`, the light profiles' `lightProfilesModule.test.ts`, the light functions' `lightFunctionsModule.test.ts`, the automatic exposure's `autoExposureModule.test.ts`, the rect light pictures' `rectLightPicturesModule.test.ts`);
+`fogModule.test.ts` and `fogArrival.test.ts`, the light profiles' `lightProfilesModule.test.ts`, the light functions' `lightFunctionsModule.test.ts`, the automatic exposure's `autoExposureModule.test.ts`, the rect light pictures' `rectLightPicturesModule.test.ts`, the displacement's
+`displacementModule.test.ts` and `displacementArrival.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -909,6 +963,11 @@ The rectangle lights' pictures' (`rectLightAtlas`) is no module's: `sampledLight
 chooses the sampled lighting's sampling program — the one that reads the pictures or the one of
 plain rectangles — whatever the rect light pictures module says; the atlas's other settings act
 through its atlas alone, none made while it is off.
+The tessellation's (`tessellation`, the family whole) is the displacement module's: its switch is
+read through the module's word alone (`displacementOn`), its dicing rate, patches per group and
+capacities by the instance the code holds and the image's input to it, its shadows' two switches by
+the shadow maps' chain, each only while the image tessellates; while it is off no row of it changes
+an image.
 The physical camera's
 exposure (`exposureApplyPhysicalCamera`, reading a depth of field's aperture where the chain holds
 one, drawn or not) is the exposure's, and the light shafts' own glow (`shaftBloom*`) the sky's. The
@@ -973,7 +1032,9 @@ the fog —
 the renderer (above) —, the light functions — `modules/lightFunctions/` in the browser and in
 the core, no row of theirs either (above) —, the automatic exposure — `modules/autoExposure/` in
 the browser and in the core, behind the pass slots too (above) —, the rect light pictures —
-`modules/rectLightPictures/` in the browser and in the core, no row of theirs (above) — and the animation, whose
+`modules/rectLightPictures/` in the browser and in the core, no row of theirs (above) —, the
+displacement — `modules/displacement/` in the browser and in the core, behind the pass slots too,
+its shadow maps' part `shadows/` with a door of its own (above) — and the animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
 
