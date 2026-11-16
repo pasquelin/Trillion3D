@@ -208,13 +208,17 @@ The memory of the light, in ten lines (#1598):
 
 - The memory by direction, no setting but `screenProbeTemporal` (`spDirectionHistory`,
   `SP_DIRECTION_WORD` in `probeFilterWgsl.ts`). A texel's history word, in the alpha of the probes'
-  history radiance, holds its hit's code times 16 plus its images in four bits (a step of the
-  longest over 15, one at least where it holds an image), negative where a mover's ray made it. The
+  history radiance, holds its hit's code times 16 plus its images in four bits (each image up to
+  14, the code 15 the longest once it holds that many or 15: a history climbs an image at a time
+  whatever the longest), negative where a mover's ray made it. The history keeps the light
+  unrounded; the filtered radiance alone is rounded as an 11-11-10 target. The
   composite writes a texel's hit code negative where some ray of it met what moves (`gatherWgsl.ts`;
   a marched hit by `spMarchMoving`, a traced one by its velocity, `spPoseHitMoving`). A texel reads
   the last image's four probes round where its probe stood, bilinear, each on its plane, and passes
-  one with no images, a mover's word, or a hit a step of the code and a quarter of the farther
-  distance from its own (`spHitsAgree`). A probe on a mover itself (its own speed) marks nothing and
+  one with no images or a mover's word. No hit is weighed against the history's: a texel's nearest
+  hit is one image's least of the one to four rays its noise lands in it, and on a wall seen aslant
+  it ranged past a quarter of its distance from image to image, which dropped a still direction's
+  history every few images. A probe on a mover itself (its own speed) marks nothing and
   keeps 7 images at most (`SP_MOVING_IMAGES`): the mover's own light follows it. A texel no ray fell
   in keeps its history's light and hit; one with neither knows nothing. The importance sampling
   reads the same word (`spHistoryLighting`): a direction whose history is a mover's takes the
@@ -330,8 +334,9 @@ The memory of the light, in ten lines (#1598):
   plane and a walk off it, per workgroup and pass; each texel reads its neighbour's gathered texel
   alone, where it read the neighbour's record too.
 
-- Rough specular: four samples of pixel's GGX lobe (visible normals, Hammersley points turned by
-  pixel noise) of radiance of probes pixel reads, each weighed by share of its direction pixel's
+- Rough specular: four samples of pixel's GGX lobe (visible normals, Hammersley points, the same
+  at every pixel and image: no pixel history averages a draw) of radiance of probes pixel reads,
+  each weighed by share of its direction pixel's
   open sky leaves, tone-mapped, bilinear in probe octahedron, mixed toward diffuse light over pi by
   roughness (`integrateWgsl.ts`, `SP_ROUGH_SPECULAR`), for pixel at or under
   `screenProbeMaxRoughnessToEvaluateRoughSpecular` (0.8; `…ForFoliage` for transmitting sheets,
