@@ -2,6 +2,7 @@ import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { bounceLitImage } from '../../../lighting/bounce/screen/cast.ts'
 import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
@@ -255,12 +256,14 @@ const lightEntries = (
  * the first rays — one for each texel of the reservoir view, a uniform direction of the hemisphere, traced through the scene's triangles and lit by the cards the hit meets —, the temporal resampling (or,
  * without history, a cleared history), the spatial passes, the upsampling and integration to the pixels, the temporal accumulation, the bilateral filter, then the one write of the lighting's words
  * (`writeIndirectWords`). Nothing while a kernel compiles or the frame lacks the scene trace of the image, the cards, the surfaces or the vectors' reach: the lighting then takes the sky light's irradiance.
+ * Nothing either, the gather idle, where the bounce does not light the image (`bounceLitImage`): the image of `bounce: false` is the sky light's.
  */
 export function encodeReservoirGather(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
 ) {
+  if (!bounceLitImage(rt)) return idleReservoirGather(rt)
   const state = heldOf(rt)
   state.idle = 0
   const values = screenProbeSettingsOf(rt).values
