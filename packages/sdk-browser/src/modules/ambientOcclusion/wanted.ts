@@ -42,12 +42,25 @@ function settingsOf(rt: WebgpuPagesRuntime) {
 }
 
 /**
+ * Whether the session's views may draw the occlusion as far as the module's word goes: the one
+ * reading of the ambient occlusion module's word (`EngineContext.ambientOcclusionGate`, read live),
+ * which the row (`occlusionWanted`), the code (`./frame.ts`) and the lighting's keep of the scene
+ * trace for its ray-traced method (`rayTracedAoTraced`) share. The module is a switch over the
+ * settings, never in their place: off, no view draws it whatever they say; on — or no world's word,
+ * a measurement's session —, the settings decide, as a saved scene, a quality level, the page or
+ * the editor wrote them.
+ */
+export const occlusionRuns = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  rt.context.ambientOcclusionGate?.drawn !== false
+
+/**
  * The mode an image of `settings` draws the occlusion in (`ambientOcclusionMode`), the ray-traced
  * method counted where `traced` says, and the image's indirect light read into `indirect`: whether
  * the bounce is on — the world's probes, and the screen probes over them, light the pixels, so that
  * the probes' own occlusion is the one there — and the short-range occlusion's switch as written,
  * which decides whether the probes' light is occluded here. The reference decides on the settings:
- * a bounce that has not yet rigged its probes counts. The one reading of the row and the code
+ * a bounce that has not yet rigged its probes counts. `none` while the module is off
+ * (`occlusionRuns`), whatever the settings say. The one reading of the row and the code
  * (`./frame.ts`), so what the row wants follows what the code draws.
  */
 export function occlusionMode(
@@ -61,7 +74,7 @@ export function occlusionMode(
   modeInput.rayTraced.wanted = traced
   indirect.bounce = rt.bounce.wanted
   indirect.shortRange = readShortRangeOcclusion(rt)
-  return ambientOcclusionMode(modeInput, indirect)
+  return occlusionRuns(rt) ? ambientOcclusionMode(modeInput, indirect) : 'none'
 }
 
 /**
@@ -72,7 +85,7 @@ export function occlusionMode(
  * there for it. A SUPERSET of what the code draws: the frame calls the code only in a view whose
  * switch draws light (`render/preLight.ts`, `overrides.lighting`), and the code draws nothing in a
  * view not shown lit, nor in mode `none`; a view that draws none — the sky light's capture of the
- * emission alone — fetches nothing.
+ * emission alone — fetches nothing, nor one whose module is off (`occlusionRuns`: mode `none`).
  */
 export function occlusionWanted(rt: WebgpuPagesRuntime) {
   if (!litView(rt) || !drawsLit(rt.run.diagnostic)) return false

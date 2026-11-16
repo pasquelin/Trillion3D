@@ -22,7 +22,7 @@ import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { encodeHairSkyAo } from '../../hair/skyAo/engine.ts'
-import { occlusionMode } from './wanted.ts'
+import { occlusionMode, occlusionRuns } from './wanted.ts'
 import { discMethod } from './discFrame.ts'
 import {
   createHorizonHistory,
@@ -205,6 +205,12 @@ function applyOf(
       : readScreenProbeSetting(rt, 'screenProbeOcclusionIntensity')
 }
 
+/** The ray-traced method's stage this image (`rayTracedAoStage`), where its setting wants it and the
+ *  module runs (`occlusionRuns`): none else, nothing of it asked — the search is not drawn either
+ *  while the module is off, its mode `none`. */
+const tracedStage = (rt: WebgpuPagesRuntime, settings: AmbientOcclusionSettings) =>
+  settings.rayTraced.wanted && occlusionRuns(rt) ? rayTracedAoStage(rt) : undefined
+
 /** The image drew no occlusion: the lighting is told none, whatever the texture it read last. */
 function drawNone(
   state: AmbientOcclusion,
@@ -243,7 +249,7 @@ export function encodeAmbientOcclusion(
     state.rayTraced = rayTracedMethod(state.settings.rayTraced)
   }
   // The ray-traced method takes the image where it is wanted and the lighting made the scene trace for it; else the search is drawn, as its own switch says.
-  const traced = state.settings.rayTraced.wanted ? rayTracedAoStage(rt) : undefined
+  const traced = tracedStage(rt, state.settings)
   const { settings } = state
   const mode = occlusionMode(rt, settings, !!traced, state.indirect)
   if (!traced) {
