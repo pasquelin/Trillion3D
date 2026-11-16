@@ -134,9 +134,10 @@ export function createRenderCurve(device: GPUDevice) {
       return drawn ? outputView : undefined
     },
     release,
+    /** Gives everything back, retired with the image that may still name it. */
     dispose() {
       release()
-      params?.buffer.destroy()
+      if (params) retire(device, params.buffer)
       params = undefined
     },
     /**
