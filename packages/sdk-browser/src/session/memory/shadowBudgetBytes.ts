@@ -10,6 +10,18 @@ import { MIB } from '../../../../math/src/constants.ts'
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
 
 /**
+ * The paged shadow maps of one sun at the default pool — `pagedShadowLayout({ coverMode: 'suns',
+ * fullMapCapacity: 63, sunMapCapacity: 18 })`, one page-table row (`fullMapsFor`) and 4096 pool
+ * pages in two
+ * slices; a device whose binding holds fewer draws a smaller pool, a higher level asks the budget's
+ * room for its pool (`ActiveGpuMemory.shadowReserve`) —, its receiver cover the one the default settings make,
+ * the suns' alone (`shadowUseReceiverMaskDirectional` on, `shadowUseReceiverMaskLocal` off; a higher level
+ * that asks every map's asks the room, as it asks its pool): every buffer of the set
+ * (`pagedShadowResourceBytes`, `../../lighting/shadows/pagedShadow/layoutBytes.ts`), the raster's two record lists
+ * — the cull's and the same sorted by tier — at the records its rule gives them
+ * (`pagedShadowRecordCapacity`, `../../lighting/shadows/pagedShadow/constants.ts`): the cut's cap of visible clusters
+ * times the raster's indirection multiplier, both at their defaults.
+ *
  * The projection's mask, sized by the canvas, is a frame target. Only the shadows' size modules,
  * never a pass: the core holds this budget, and no shadow pass (`scripts/build/not-in-core.ts`).
  */
