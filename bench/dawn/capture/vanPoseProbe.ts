@@ -20,7 +20,7 @@ import type * as Slot from '../../../packages/sdk-browser/src/frame/loop/slot.ts
 import type * as ScreenLayout from '../../../packages/sdk-browser/src/lighting/bounce/screen/screenProbeLayout.ts'
 import type * as IntegratePass from '../../../packages/sdk-browser/src/modules/bounce/screen/integratePassWgsl.ts'
 import type * as Reflections from '../../../packages/sdk-browser/src/lighting/rays/view/layouts.ts'
-import type * as ReflectImage from '../../../packages/sdk-browser/src/lighting/translucencyGi/image.ts'
+import type * as ReflectImage from '../../../packages/sdk-browser/src/modules/bounce/translucencyGi/image.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 
 /** A module of the engine's tree `root` by its repository path: the one its page loaded. */
@@ -49,7 +49,7 @@ export async function loadEngine(root: string) {
   const [integrate, reflections, reflectImage] = await Promise.all([
     at<typeof IntegratePass>(`${sdk}modules/bounce/screen/integratePassWgsl.ts`),
     at<typeof Reflections>(`${sdk}lighting/rays/view/layouts.ts`),
-    at<typeof ReflectImage>(`${sdk}lighting/translucencyGi/image.ts`),
+    at<typeof ReflectImage>(`${sdk}modules/bounce/translucencyGi/image.ts`),
   ])
   return {
     assemble,

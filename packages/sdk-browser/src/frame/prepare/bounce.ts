@@ -4,7 +4,6 @@ import { bounceCode } from '../../modules/bounce/engine.ts'
 import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import { restartIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
-import { restartTranslucencyCache } from '../../lighting/translucencyGi/cache.ts'
 import { grantCapability } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -159,7 +158,7 @@ export function syncBouncePlacements(rt: WebgpuPagesRuntime) {
   rt.bounce.sceneEpoch = epoch
   // The volume's own cache reads no placements of its own: it follows the moves the world's probes saw.
   if (probes.sync()) {
-    restartTranslucencyCache(rt.bounce)
+    bounceCode()?.restartTranslucencyCache(rt.bounce)
     restartIrradianceField(rt.bounce)
   }
 }

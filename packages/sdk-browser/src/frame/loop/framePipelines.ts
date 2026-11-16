@@ -18,7 +18,7 @@ import { askPerLightLights } from '../../lighting/shadows/vsm/frame/vsmAskProjec
 import { wantsContractLighting } from '../prepare/lit.ts'
 import { askAtmosphere } from '../render/encodeAtmosphere.ts'
 import { noticeVolumesUnseen } from '../render/volumeFogNotice.ts'
-import { askTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
+import { bounceCode } from '../../modules/bounce/engine.ts'
 import { log } from '../../diagnostic/events/log.ts'
 import { compiledOrSwapped, takeRefusals } from '../../lighting/deferred/compileLedger.ts'
 import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
@@ -279,7 +279,8 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   askBlendReach(rt)
   askAtmosphere(rt, device)
   noticeVolumesUnseen(rt)
-  askTranslucencyGi(rt, device)
+  // The translucency volume's kernels, the bounce's code's: none asked while it is absent.
+  bounceCode()?.askTranslucencyGi(rt, device)
   askBlueNoise(rt, device)
   askFinish(rt, device, preparing)
   askEffectPrograms(rt, device, preparing)

@@ -9,7 +9,7 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { FLAGS_VIEW, viewOf } from '../../../materials/surface/surfaceOutputs.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
-import { reflectionGroupOf } from '../../../lighting/translucencyGi/image.ts'
+import { reflectionGroupOf } from '../translucencyGi/image.ts'
 import type { GpuBounceProbes } from '../probes/probes.ts'
 import {
   FIELD_GATHER_BINDINGS,

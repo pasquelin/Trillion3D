@@ -2,18 +2,18 @@
 // surfaces read and the kernels within WebGPU's default limits.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { TRANSLUCENCY_GI_RULES } from '../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { withinDefaults } from '../../gpu/core/stageLimits.fixture.ts'
-import { pipelinesSettled } from '../deferred/compileLedger.ts'
+import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
+import { TRANSLUCENCY_GI_RULES } from '../../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { withinDefaults } from '../../../gpu/core/stageLimits.fixture.ts'
+import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import { translucencyGiKernels } from './kernels.ts'
-import { translucencyGiView } from './frame.ts'
-import { createGiResources } from './resources.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { translucencyGiView } from '../../../lighting/translucencyGi/frame.ts'
+import { createGiResources } from '../../../lighting/translucencyGi/resources.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { writeGiFrame, type GiCacheRead, type TranslucencyGiState } from './gpu.ts'
-import { TRANSLUCENCY_GI_FRAME, translucencyGiAmbientFormat, translucencyGiGrid } from './layout.ts'
-import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
+import { TRANSLUCENCY_GI_FRAME, translucencyGiAmbientFormat, translucencyGiGrid } from '../../../lighting/translucencyGi/layout.ts'
+import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 
 const values = resolveSettings(TRANSLUCENCY_GI_RULES, {})
 

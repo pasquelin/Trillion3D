@@ -96,7 +96,7 @@ export interface FogVolumeImage {
   staticLight: FogStaticLight
   staticBuilt: boolean
   /** The translucency volume this image made, whose light the cells take in the place of the sky light's: its cells and the
-   *  slices' law as the surfaces read them (`published` of `translucencyGi/gpu.ts`); none where no volume is made. */
+   *  slices' law as the surfaces read them (`published` of `modules/bounce/translucencyGi/gpu.ts`); none where no volume is made. */
   translucencyGi?: { readonly grid: ArrayLike<number>; readonly z: ArrayLike<number> }
   /** The rank of the directional light that lights the volume — the one the forward readers take
    *  (`SceneLightStore.forwardDirectionalSlot`): of the highest priority, then the brightest —, −1

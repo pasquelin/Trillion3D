@@ -1,12 +1,12 @@
-import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { luminance } from '../../../../math/src/wgsl/color.ts'
-import { PI } from '../../../../math/src/wgsl/constants.ts'
-import { equalAreaDecode } from '../../../../math/src/wgsl/octahedral.ts'
-import { SP_REFLECTION } from '../bounce/screen/commonWgsl.ts'
-import { TV_SH_WGSL } from '../translucency/frameWgsl.ts'
-import { giQuantizeWgsl, GI_SAMPLE_WGSL, GI_VISIBLE_WGSL } from './frameWgsl.ts'
-import { TRANSLUCENCY_GI_GROUP, TRANSLUCENCY_GI_VOLUME_FORMAT } from './layout.ts'
+import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { luminance } from '../../../../../math/src/wgsl/color.ts'
+import { PI } from '../../../../../math/src/wgsl/constants.ts'
+import { equalAreaDecode } from '../../../../../math/src/wgsl/octahedral.ts'
+import { SP_REFLECTION } from '../../../lighting/bounce/screen/commonWgsl.ts'
+import { TV_SH_WGSL } from '../../../lighting/translucency/frameWgsl.ts'
+import { giQuantizeWgsl, GI_SAMPLE_WGSL, GI_VISIBLE_WGSL } from '../../../lighting/translucencyGi/frameWgsl.ts'
+import { TRANSLUCENCY_GI_GROUP, TRANSLUCENCY_GI_VOLUME_FORMAT } from '../../../lighting/translucencyGi/layout.ts'
 
 /** Where the integration binds what it reads and writes, in group 0 (the view and the depth pyramid are group 1, `SP_REFLECTION`): the
  *  frame, the filtered cones' light, the volume of the image before (the ambient and the directional light stacked), the sampler it is read

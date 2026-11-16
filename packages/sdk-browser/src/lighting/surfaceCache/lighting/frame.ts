@@ -8,7 +8,7 @@ import type { SkyLightReadSet } from '../../../modules/sky/skyLight/read.ts'
 import { radianceCacheTraced } from '../../bounce/wanted.ts'
 import { occlusionTraced, reservoirsTraced, screenProbesTraced } from '../../bounce/screen/cast.ts'
 import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
-import { translucencyGiTraced } from '../../translucencyGi/frame.ts'
+import { bounceCode } from '../../../modules/bounce/engine.ts'
 import { reflectionsTraced, tracedTranslucencyTraced } from '../../reflections/wanted.ts'
 import { sceneVisualizeTraced } from '../sceneDebug/hardware/wants.ts'
 import { hardwareRayTracing } from '../../rays/hardwareRayTracing.ts'
@@ -57,7 +57,7 @@ const tracesTriangles = (rt: WebgpuPagesRuntime, device: GPUDevice, frame: Surfa
     (radianceCacheTraced(rt) ||
       screenProbesTraced(rt) ||
       occlusionTraced(rt) ||
-      translucencyGiTraced(rt, device, frame.cam)))
+      !!bounceCode()?.translucencyGiTraced(rt, device, frame.cam)))
 
 /** Lights the surface cache for this image on `encoder`. */
 export function lightSurfaceCache(

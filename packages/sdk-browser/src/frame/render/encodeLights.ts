@@ -33,16 +33,11 @@ import {
 } from '../../lighting/bounce/irradianceFieldHold.ts'
 import { screenProbesCast } from '../../lighting/bounce/screen/cast.ts'
 import { bounceCode } from '../../modules/bounce/engine.ts'
-import {
-  encodeTranslucencyCache,
-  restartTranslucencyCache,
-} from '../../lighting/translucencyGi/cache.ts'
 import { releaseTranslucencyCache } from '../../lighting/translucencyGi/cacheHold.ts'
 import { holdVolumeMarks, markDrawable, radianceMarker } from '../../blend/radianceMark.ts'
 import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { translucencyVolumeMarks } from '../../modules/translucencyVolume/engine.ts'
-import { translucencyGiMarkers } from '../../lighting/translucencyGi/marker.ts'
 import { eyeMarker } from '../../lighting/surfaceCache/sceneDebug/eyeMarker.ts'
 import { planVsmFrame } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
 import { encodeVsmFrame } from '../../lighting/shadows/vsm/frame/vsmEncode.ts'
@@ -123,7 +118,7 @@ function markersOf(rt: WebgpuPagesRuntime): readonly PoolMarker[] {
     markings.set(rt, (held = { hair: probesCode().hairMarker(rt), eye: eyeMarker(rt), list: [] }))
   const { list } = held
   list.length = 0
-  appendAll(list, translucencyGiMarkers(rt, 'shared'))
+  appendAll(list, probesCode().translucencyGiMarkers(rt, 'shared'))
   list.push(held.hair, held.eye)
   return list
 }
@@ -433,7 +428,7 @@ function restartOnLightChange(
     bounce.lightEpoch = epoch
     bounce.lightFunctions = functions
     probes.restart()
-    restartTranslucencyCache(bounce)
+    probesCode().restartTranslucencyCache(bounce)
     restartIrradianceField(bounce)
   }
 }
@@ -530,7 +525,7 @@ function encodeBouncePass(
   )
   bounce.probesUpdated = probes.lastProbes
   // The volume's own cache is worked beside the world's, its cells marked against this image's depth as theirs are.
-  encodeTranslucencyCache(rt, encoder, {
+  probesCode().encodeTranslucencyCache(rt, encoder, {
     reads,
     rays,
     viewpoint,

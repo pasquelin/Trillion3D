@@ -39,7 +39,7 @@ import { screenStageShader } from '../../modules/bounce/screen/stageShader.ts'
 import { traceMeshEntries } from '../../lighting/rays/meshTrace/stageLayout.ts'
 import { traceMeshShader } from '../../modules/bounce/screen/traceMeshWgsl.ts'
 import { traceSceneEntries, traceSceneShader } from '../../modules/bounce/screen/traceSceneWgsl.ts'
-import { traceGiEntries, traceGiProgram } from '../../lighting/translucencyGi/traceWgsl.ts'
+import { traceGiEntries, traceGiProgram } from '../../modules/bounce/translucencyGi/traceWgsl.ts'
 import { lightWordsOf } from './lightWords.ts'
 import {
   WORD_LIGHT_FORMAT,

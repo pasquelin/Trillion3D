@@ -1,11 +1,11 @@
-import type { TranslucencyGiValues } from '../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
-import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { PoolMarker } from '../bounce/pool/marks.ts'
+import type { TranslucencyGiValues } from '../../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
+import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import type { PoolMarker } from '../../../lighting/bounce/pool/marks.ts'
 import type { CacheRead } from './cache.ts'
-import { wordViews } from '../../gpu/core/wordViews.ts'
-import { TAU } from '../../../../math/src/constants.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { wordViews } from '../../../gpu/core/wordViews.ts'
+import { TAU } from '../../../../../math/src/constants.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { FILTER_GI_BINDING } from './filterWgsl.ts'
 import { INTEGRATE_GI_BINDING } from './integrateWgsl.ts'
 import {
@@ -14,13 +14,13 @@ import {
   translucencyGiFootprintLevel,
   translucencyGiJitter,
   type TranslucencyGiGrid,
-} from './layout.ts'
+} from '../../../lighting/translucencyGi/layout.ts'
 import type { TranslucencyGiKernels } from './kernels.ts'
 import { markerOf } from './marker.ts'
-import { giSampler, type GiResources } from './resources.ts'
+import { giSampler, type GiResources } from '../../../lighting/translucencyGi/resources.ts'
 import { traceGroupOf, type GiTraceInputs } from './traceGroup.ts'
 import type { trianglesBinder, TrianglesStage } from './trianglesStage.ts'
-import type { SceneRays } from '../surfaceCache/lighting/surfaceLighting.ts'
+import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 
 /** What a view keeps of the volume between two images: its resources at the size of the grid, the turn the two volumes take, whether the
  *  volume of the image before is a history to read and what it was made at, and what the surfaces read of this image's. */

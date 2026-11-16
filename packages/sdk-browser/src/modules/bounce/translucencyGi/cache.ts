@@ -1,19 +1,19 @@
-import type { BounceShape } from '../../../../sdk-core/src/bounce/contracts.ts'
-import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
-import type { TranslucencyGiValues } from '../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { WebgpuBounceState } from '../../frame/backend/state/bounce.ts'
-import { createMarkSurface } from '../bounce/pool/marks.ts'
+import type { BounceShape } from '../../../../../sdk-core/src/bounce/contracts.ts'
+import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import type { TranslucencyGiValues } from '../../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import type { WebgpuBounceState } from '../../../frame/backend/state/bounce.ts'
+import { createMarkSurface } from '../../../lighting/bounce/pool/marks.ts'
 import {
   encodeHeldProbes,
   idleExpired,
   startHeldProbes,
   type ProbeFrame,
-} from '../../modules/bounce/probes/hold.ts'
-import { screenProbeSettingsOf } from '../bounce/screen/settingsOf.ts'
-import { translucencyGiEndDistanceOf, translucencyGiSettings, wanted } from './settings.ts'
+} from '../probes/hold.ts'
+import { screenProbeSettingsOf } from '../../../lighting/bounce/screen/settingsOf.ts'
+import { translucencyGiEndDistanceOf, translucencyGiSettings, wanted } from '../../../lighting/translucencyGi/settings.ts'
 import { translucencyGiMarkers } from './marker.ts'
-import { dropTranslucencyCache, type TranslucencyCacheHold } from './cacheHold.ts'
+import { dropTranslucencyCache, type TranslucencyCacheHold } from '../../../lighting/translucencyGi/cacheHold.ts'
 import {
   clipmapsCovering,
   translucencyCacheSettings,

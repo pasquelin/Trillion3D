@@ -1,11 +1,11 @@
 // The cones' trace through the scene's triangles (`traceTrianglesWgsl.ts`): the program assembles, its bindings clear those of the cut's tables.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { TRANSLUCENCY_GI_RULES } from '../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
-import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
-import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
-import { TRANSLUCENCY_GI_FRAME } from './layout.ts'
+import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
+import { TRANSLUCENCY_GI_RULES } from '../../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
+import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
+import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
+import { TRANSLUCENCY_GI_FRAME } from '../../../lighting/translucencyGi/layout.ts'
 import {
   traceGiTrianglesEntries,
   traceGiTrianglesProgram,

@@ -10,7 +10,6 @@ import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.t
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import { encodePoint } from '../slots/run.ts'
 import { encodeFogVolume, resolveImageFogMedium } from './encodeFogVolume.ts'
-import { encodeTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
 import { writeSkyLightParams } from './encodeSkyLight.ts'
 import { encodeQueuedBounce } from './encodeLights.ts'
 import { encodeSkyOcclusion } from './encodeSkyOcclusion.ts'
@@ -155,7 +154,7 @@ function encodeIndirectLight(
   // The light of the sources other than the probes (the irradiance field's gather, the screen's own indirect light), written as the one set of words the lighting reads.
   encodeIndirectWords(rt, device, encoder, cam)
   // The see-through surfaces' indirect light, traced from the radiance cache just brought up to date: before the blends, which read it.
-  encodeTranslucencyGi(rt, device, encoder, cam)
+  code?.encodeTranslucencyGi(rt, device, encoder, cam)
   // The reflections, traced after the probes: they read the vectors the probes made of this image, and the probes' light, which they take the place of past the rays.
   // Where the view's method is the screen's, the rays march the depth and read the last lit image, in the place of the scene's trace.
   const screen = screenReflectionsAsked(rt, reflects(overrides), !!reflections)

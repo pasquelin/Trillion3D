@@ -2,15 +2,15 @@
 // integration's writes and the radiance cache's level.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { TRANSLUCENCY_GI_RULES } from '../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
+import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
+import { TRANSLUCENCY_GI_RULES } from '../../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
 import { filterGiProgram } from './filterWgsl.ts'
 import { integrateGiProgram } from './integrateWgsl.ts'
 import { traceGiProgram, TRACE_GI_BINDINGS } from './traceWgsl.ts'
 import { MARK_GI_PROGRAM } from './markWgsl.ts'
-import { quantizationErrorsOf } from '../../post/taa/colorSpaceWgsl.ts'
-import { lightingDataFormatOf } from '../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
-import { translucencyGiConeFormat } from './layout.ts'
+import { quantizationErrorsOf } from '../../../post/taa/colorSpaceWgsl.ts'
+import { lightingDataFormatOf } from '../../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
+import { translucencyGiConeFormat } from '../../../lighting/translucencyGi/layout.ts'
 
 const values = resolveSettings(TRANSLUCENCY_GI_RULES, {})
 

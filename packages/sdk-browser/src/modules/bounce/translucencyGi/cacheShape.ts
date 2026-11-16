@@ -1,11 +1,11 @@
-import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import {
   BOUNCE_MAX_LEVELS,
   probePoolOf,
   type BounceShape,
-} from '../../../../sdk-core/src/bounce/contracts.ts'
-import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
-import type { TranslucencyGiValues } from '../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
+} from '../../../../../sdk-core/src/bounce/contracts.ts'
+import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import type { TranslucencyGiValues } from '../../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
 
 /** The frames a probe of the volume's cache that nothing reads is kept before it is given back. */
 const FRAMES_TO_KEEP_PROBES = 8
