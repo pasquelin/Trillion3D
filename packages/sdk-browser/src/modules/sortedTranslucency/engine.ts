@@ -2,7 +2,8 @@
  * The sorted translucency's door to the renderer: what a frame reads of its own passes while their
  * code may be absent — their row of the pass slots (`SORTED_TRANSLUCENCY_SLOT`) and the code once
  * its family arrived (`sortedTranslucencyCode`), which the draw, the frame's entry, the targets, the
- * submit and the barriers call where they called it before it moved, nothing while it is absent —
+ * object shadow's fold and the barriers call where they called it before it moved, nothing while it
+ * is absent —
  * and the type of an image's buffers the debug figures copy from. Their code — the buffers, their
  * grants, the combination and its programs, the frame's asks — is the `sortedTranslucency`
  * family's (`./sortedTranslucencyCode.ts`), fetched by the first image of a session whose blend
