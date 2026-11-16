@@ -20,6 +20,15 @@ const runtimeOf = (shadowQuality: number, diagnostic = 'beauty', pageLayout = tr
     lights: { pageLayout: pageLayout ? {} : undefined },
   }) as unknown as WebgpuPagesRuntime
 
+/** The shadow slices of `session`'s lights after an image drawn over slices that named a map: what
+ *  the image left them. */
+function slicesAfterImage(session: ReturnType<typeof litSession>) {
+  const { store } = session.rt.lights
+  for (let slot = 0; slot < store.count; slot++) store.assignSlice(slot, 0)
+  session.backend.render(cameraAt(0.1, 5))
+  return Array.from({ length: store.count }, (_, slot) => store.sliceOf(slot))
+}
+
 test('the row wants every image of a lit view where a light takes a shadow, and no other', () => {
   assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3)), true)
   assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3, 'virtual-shadow-map-virtual-page')), true)
@@ -85,8 +94,21 @@ test('a session whose lights take no shadow fetches nothing and draws its lights
     }
     await session.backend.flush()
     assert.equal(served.asked(), 0, 'no code fetched')
-    const { store } = session.rt.lights
-    for (let slot = 0; slot < store.count; slot++) assert.equal(store.sliceOf(slot), -1)
+    assert.deepEqual(slicesAfterImage(session), [-1], 'the sun unshadowed')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test("a session whose shadows' code is refused draws its lights unshadowed", async () => {
+  const served = servedFamily('shadows', () => import('./shadowsCode.ts'), 1000)
+  const session = litSession()
+  try {
+    served.open()
+    await session.backend.prepare()
+    assert.ok(served.refusals() > 0, 'the code refused')
+    assert.deepEqual(slicesAfterImage(session), [-1], 'the sun unshadowed')
   } finally {
     session.close()
     served.restore()
