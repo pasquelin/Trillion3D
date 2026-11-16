@@ -29,6 +29,11 @@ export const sampledSettingsOf = (
 export const sampledSoftShadows = (settings: SampledLightsSettings, input: SampledInput) =>
   input !== 'frontTranslucency' || settings.sampledLightsFrontLayerSoftShadows
 
+/** The pairs the factors below answer, made once each. */
+const ONE_BY_ONE: readonly [number, number] = [1, 1]
+const TWO_BY_ONE: readonly [number, number] = [2, 1]
+const TWO_BY_TWO: readonly [number, number] = [2, 2]
+
 /** The pixels of the view that one sampled pixel covers, along x and y. */
 export function sampledDownsampleFactor(
   settings: SampledLightsSettings,
@@ -36,12 +41,12 @@ export function sampledDownsampleFactor(
 ): readonly [number, number] {
   const mode =
     input === 'hair' ? settings.sampledLightsHairDownsample : settings.sampledLightsDownsample
-  return mode === 0 ? [1, 1] : mode === 1 ? [2, 1] : [2, 2]
+  return mode === 0 ? ONE_BY_ONE : mode === 1 ? TWO_BY_ONE : TWO_BY_TWO
 }
 
 /** The samples of one sampled pixel along x and y: 4 or more take 2 by 2, 2 or 3 take 2 by 1, less 1 by 1. */
 function sampledSamplesPerPixel2d(count: number): readonly [number, number] {
-  return count >= 4 ? [2, 2] : count >= 2 ? [2, 1] : [1, 1]
+  return count >= 4 ? TWO_BY_TWO : count >= 2 ? TWO_BY_ONE : ONE_BY_ONE
 }
 
 /** The samples of one sampled pixel of `input`, along x and y. */
