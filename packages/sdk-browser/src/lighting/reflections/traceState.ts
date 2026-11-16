@@ -7,7 +7,7 @@ import type { ReflectionCensus } from './census.ts'
 import type { ClosureSides } from './closureSides.ts'
 import type { FrontLayer } from './frontLayer.ts'
 import { REFLECTION_GRID_FORMAT, createKernelTexture, heldGrids } from './grids.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import type {
   HardwareGroups,
   SurfaceGroups,
@@ -155,7 +155,7 @@ function heldMeshes(device: GPUDevice) {
       const { view } = own
       if (!view) return
       own.view = undefined
-      retire(device, { destroy: () => view.dispose() })
+      retireDisposable(device, view)
     },
     /** The grid the stage made of its own given back through `give`: whether there was one. */
     release(give: (made: NonNullable<MeshGridHeld['view']>) => void) {

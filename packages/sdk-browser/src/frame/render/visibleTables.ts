@@ -4,7 +4,7 @@ import { drawBatches } from '../../visibility/bins/contract.ts'
 import { createGpuDecode } from '../../visibility/decode/decode.ts'
 import { createClusterMeasure } from '../../geometry/dag/info/measure.ts'
 import { constructGpuResources } from '../../gpu/core/deviceLedger.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { DAG_CLUSTER_TRIANGLES } from '../../../../sdk-core/src/page/format.ts'
 import { pageTableBuffer } from './pageTable.ts'
 import { uploadPlacementTables } from './placementTables.ts'
@@ -84,7 +84,7 @@ export function followVisibleTables(rt: WebgpuPagesRuntime, device: GPUDevice) {
     old = vis.gpuBins,
     maxCorners = drawCorners(setup.census)
   if (!old || old.cap !== cap || old.slots !== stages.slots || !batchesHold(old, maxCorners)) {
-    if (old) retire(device, { destroy: () => old.dispose() })
+    retireDisposable(device, old)
     vis.gpuBins = constructGpuResources(device, () =>
       createGpuBins(device, stages, cap, maxCorners),
     )
