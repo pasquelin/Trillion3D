@@ -13,6 +13,7 @@
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { families } from '../../session/host/families.ts'
+import { sortedTranslucencyRuns } from './world/gate.ts'
 
 export type { OitBuffers } from './oitResources.ts'
 
@@ -20,12 +21,15 @@ export type { OitBuffers } from './oitResources.ts'
  *  holds, never by an ask — a read starts no fetch. Allocation-free. */
 export const sortedTranslucencyCode = () => families.sortedTranslucency.held()
 
-/** Whether the session of `rt` may sort its layers: its blend programs hold the stage that collects
- *  them (`vis.blendPipelines.oit`: the project switch `oitSortedPixels` on a device that grants it).
- *  Read from the scene's programs alone, allocation-free: a SUPERSET of what the code draws, writes
+/** Whether the session of `rt` may sort its layers: the sorted translucency module runs
+ *  (`sortedTranslucencyRuns`, the world's word read live — on where no world opened the session) and
+ *  its blend programs hold the stage that collects them (`vis.blendPipelines.oit`: the project switch
+ *  `oitSortedPixels` on a device that grants it). Read from the module's word and the scene's
+ *  programs alone, allocation-free: a SUPERSET of what the code draws, writes
  *  or asks — the combination is started, the buffers asked and the layers collected only by programs
  *  that hold that stage. */
-const sortedTranslucencyWanted = (rt: WebgpuPagesRuntime) => !!rt.vis.blendPipelines?.oit
+const sortedTranslucencyWanted = (rt: WebgpuPagesRuntime) =>
+  sortedTranslucencyRuns(rt.context) && !!rt.vis.blendPipelines?.oit
 
 /** The sorted translucency's row of the pass slots: at no point of the frame — its code is called
  *  inside the transparents' draw and the frame's steps where the renderer called it

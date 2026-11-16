@@ -9,7 +9,7 @@ import {
 import { clamp } from '../../../math/src/scalar/reals.ts'
 
 /**
- * The run-time settings of the per-pixel sorted translucency (`packages/sdk-browser/src/blend/oit/`): the translucent layers that blend
+ * The run-time settings of the per-pixel sorted translucency (`packages/sdk-browser/src/blend/oit/`, its passes `packages/sdk-browser/src/modules/sortedTranslucency/`): the translucent layers that blend
  * `normal` or `additive` do not blend in the order they are drawn but are collected, each fragment with its light, its transmittance and its
  * depth, in a short list a pixel holds, and composed front to back once the pass has drawn them all, so that two layers that cross are
  * ordered right at every pixel, not by object. Run-time settings, as `./settingRules.ts` says: no compiler job names them, so no manifest
@@ -34,6 +34,11 @@ import { clamp } from '../../../math/src/scalar/reals.ts'
  * - `oitDebugCursorX`, `oitDebugCursorY` (-1): the pixel of the figures, from the image's top left; a value under 1 or on the last row or
  *   column writes the figures of no pixel, as the reference's cursor does when it is out of the view.
  * The settings that take a number are held to their ranges where they are read.
+ *
+ * The sorted translucency module (`world.modules`, `sortedTranslucency`, on by default) is a switch over `oitSortedPixels`, never in its
+ * place: off, no layer is sorted whatever the settings say — the image is the one `oitSortedPixels: false` draws, the programs built without
+ * the stage that collects —, and every setting stays as written; on, they decide. Its passes' code is fetched by the first image whose
+ * programs collect, never by a page that leaves `oitSortedPixels` off.
  */
 export const ORDER_INDEPENDENT_TRANSLUCENCY_RULES = /* @__PURE__ */ (() =>
   rulesOf({

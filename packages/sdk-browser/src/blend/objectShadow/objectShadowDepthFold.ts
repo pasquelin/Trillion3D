@@ -13,6 +13,7 @@ import {
   readOrderIndependentTranslucencySetting as readOit,
 } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
 import { opensDisplayFilter } from '../../frame/render/encodeDisplayFilter.ts'
+import { sortedTranslucencyRuns } from '../../modules/sortedTranslucency/world/engine.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -115,6 +116,7 @@ export const followDepthFold = (device: GPUDevice, gate: LandingGate) =>
 export const sortsFoldedDepth = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
   !!rt.vis.blendPipelines?.oit &&
   !opensDisplayFilter(rt) &&
+  sortedTranslucencyRuns(rt.context) &&
   readOit(rt, 'oitSortedPixels') &&
   readOit(rt, 'oitSortedPixelsEnable') &&
   (readOit(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0 &&
