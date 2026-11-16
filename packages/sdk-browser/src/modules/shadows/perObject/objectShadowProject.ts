@@ -107,7 +107,7 @@ const programs = oncePerDevice((device) => {
 })
 
 /** The image the projection reads: the camera and the size drawn. */
-interface ProjectionImage {
+export interface ProjectionImage {
   readonly view: readonly [number, number]
   readonly projection: ArrayLike<number>
   readonly world: ArrayLike<number>
@@ -142,7 +142,7 @@ export interface ObjectShadowProjector {
 }
 
 /** The state the projector writes before its draws. */
-interface ProjectorInputs {
+export interface ProjectorInputs {
   /** What the view's buffers and groups are held under (`viewKey`). */
   readonly key: object
   readonly device: GPUDevice
