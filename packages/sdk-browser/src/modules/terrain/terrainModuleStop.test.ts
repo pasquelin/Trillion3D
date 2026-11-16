@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { reportsIn } from '../../diagnostic/events/thrown.fixture.ts'
+import { reportsIn } from '../../session/thrown.fixture.ts'
 import { stateOf } from './terrain.ts'
 import { createTerrain } from './terrainCode.ts'
 import { moduleWorld, OPTIONS, written, built } from './terrainModule.fixture.ts'
