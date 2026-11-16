@@ -266,9 +266,11 @@ export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks)
     get changes() {
       return atlas.changes
     },
-    dispose() {
-      atlas.texture.texture?.destroy()
-      atlas.given?.destroy()
+    /** Gives its texture and its parameters back, retired with the image that may still name them:
+     *  the session's close, or the module's stop (`releaseLightFunctions`). */
+    release() {
+      if (atlas.texture.texture) retire(atlas.device, atlas.texture.texture)
+      if (atlas.given) retire(atlas.device, atlas.given)
     },
   }
 }

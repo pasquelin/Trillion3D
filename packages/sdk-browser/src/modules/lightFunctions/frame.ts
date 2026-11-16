@@ -230,3 +230,10 @@ export function lightFunctionResources(rt: Rt, consumer: LightFunctionConsumer) 
   const frame = rt.lights.lightFunction
   return frame?.active && read(rt, consumer) ? frame.atlas.view : undefined
 }
+
+/** Gives the atlas back — its texture and its parameters, retired with the image that may still name them — and forgets the
+ *  frame's record of it, its plan and its programs with it: the session's close. */
+export function releaseLightFunctions(rt: Rt) {
+  rt.lights.lightFunction?.atlas.release()
+  rt.lights.lightFunction = undefined
+}
