@@ -159,7 +159,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
     reflections: createReflectionSettingsReader(),
     time: imageTimeMs(rt),
     skyLight: undefined,
-    occlusion: createSkyOcclusionState(),
+    occlusion: createSkyOcclusionState(rt.run.gate),
     moving: (rank) => rt.lights.mobility.moves(rank),
     pace: createImagePace(() =>
       imageShareMs(
