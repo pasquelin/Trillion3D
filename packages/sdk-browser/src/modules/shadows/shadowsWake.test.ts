@@ -7,8 +7,11 @@ import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { shadowsLanded, shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
-import { compilesHeld, heard, shadowed, shadowedWorld } from './shadowedWorld.fixture.ts'
+import { landShadows, shadowsLanded, shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { compilesHeld, heard, shadowed, shadowedWorld, type Session } from './shadowedWorld.fixture.ts'
+
+/** Whether the shadows' code's ask of the maps' programs of `session` is under way. */
+const asksPrograms = (session: Session) => session.waitedFor().includes('shadows maps programs')
 
 test("started after the first image: drawn as off, never held, while the maps' programs compile; swapped in once, told once", async (t) => {
   const world = shadowedWorld(t)
@@ -55,9 +58,8 @@ test("turned on while the session loads, its code arrived before the first image
   await world.served.demand.load()
   hold()
   session.backend.render(cameraAt(0.1, 5))
-  const waits = () => session.waitedFor().includes('shadows maps programs')
-  for (let waited = 0; waited < 200 && !waits(); waited++) await turn()
-  assert.equal(waits(), true, 'the first image waits for them')
+  for (let waited = 0; waited < 200 && !asksPrograms(session); waited++) await turn()
+  assert.equal(asksPrograms(session), true, 'the first image waits for them')
   land()
   for (let waited = 0; waited < 200 && !shadowsLanded(session.rt.lights); waited++) await turn()
   assert.equal(shadowsLanded(session.rt.lights), true, 'landed by the first image')
@@ -68,4 +70,26 @@ test("turned on while the session loads, its code arrived before the first image
     assert.equal(shadowsOn(session.rt), true)
     assert.equal(shadowed(session), true, 'every image shadowed')
   }
+})
+
+test("an ask under way when the preparation lands the maps' programs lands nothing more: told once", async (t) => {
+  const world = shadowedWorld(t)
+  world.modules.page.set('shadows', false)
+  const session = world.open()
+  const { hold, land } = compilesHeld(session)
+  world.served.open()
+  await session.backend.prepare()
+  world.modules.page.set('shadows', true)
+  await world.served.demand.load()
+  hold()
+  session.backend.render(cameraAt(0.1, 5))
+  for (let waited = 0; waited < 200 && !asksPrograms(session); waited++) await turn()
+  assert.equal(asksPrograms(session), true, "the code's ask under way")
+  // As a preparation that made them lands them (`prepareShadowPipelines`).
+  landShadows(session.rt.lights)
+  const causes = heard(session)
+  land()
+  for (let waited = 0; waited < 20; waited++) await turn()
+  assert.equal(causes.includes(CAUSE.programLanded), false, 'no second landing told')
+  assert.equal(shadowsLanded(session.rt.lights), true)
 })
