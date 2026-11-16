@@ -1,4 +1,4 @@
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { gpuAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import {
@@ -61,9 +61,10 @@ export function createGiResources(
   return resources
 }
 
-/** The resources given back, destroyed once the image that names them is submitted. */
-export const giveBack = (device: GPUDevice, resources: GiResources) =>
-  retire(device, { destroy: () => resources.destroy() })
+/** The resources given back, destroyed once the image that names them is submitted; at once where
+ *  there is no `device` (`retireOrDestroy`). */
+export const giveBack = (device: GPUDevice | undefined, resources: GiResources) =>
+  retireOrDestroy(device, { destroy: () => resources.destroy() })
 
 /** The sampler the volume is read through, by the surfaces and by the integration's history: trilinear, the edge held. */
 export const giSampler = oncePerDevice((device: GPUDevice) =>

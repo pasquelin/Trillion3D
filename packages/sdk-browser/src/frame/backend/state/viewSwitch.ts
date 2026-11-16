@@ -78,8 +78,9 @@ export function onView<T, A = undefined>(
  *  indirect words, the light grid, the reservoir gather, the volumes' holdout, the first-person
  *  self shadow and the traced translucency, what the pass slots' code holds for it (the
  *  heterogeneous volumes', the hair strands', the sky's clouds), the translucent object shadows'
- *  table its blends read, and the view's fog, translucency and light shafts. */
-export function disposeViewPasses(gpu: WebgpuView['gpu']) {
+ *  table its blends read, and the view's fog, translucency and light shafts. `device` is the
+ *  session's, on which what an image may still name is retired. */
+export function disposeViewPasses(gpu: WebgpuView['gpu'], device: GPUDevice | undefined) {
   gpu.temporal?.dispose()
   gpu.velocity?.dispose()
   gpu.exposure?.dispose()
@@ -106,7 +107,7 @@ export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   disposeFogVolume(gpu)
   disposeFogSeparate(gpu)
   disposeTranslucencyVolume(gpu)
-  disposeTranslucencyGi(gpu)
+  disposeTranslucencyGi(gpu, device)
   disposeLocalFog(gpu)
   disposeLightShafts(gpu)
 }
@@ -122,7 +123,7 @@ export function releaseWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView) {
   useWebgpuView(rt, back)
   view.hiz?.destroy()
   view.hiz = undefined
-  disposeViewPasses(view.gpu)
+  disposeViewPasses(view.gpu, rt.gpu.device)
   rt.blendState.expand?.releaseVerdict(viewKey(view.gpu))
   // The depth its guides of the foreground were ordered in (`../../../modules/guides/guidePass.ts`).
   rt.gpu.guides?.releaseView(viewKey(view.gpu))
