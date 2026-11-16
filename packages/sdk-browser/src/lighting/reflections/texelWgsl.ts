@@ -37,7 +37,7 @@ import { weightedTonemap } from '../../../../math/src/wgsl/youngHistory.ts'
  *   rounded to a whole image, as a half in its low half (`historyCount`, the history's images at most, a settled mirror's up to the
  *   setting's for each turn of the noise, `temporalRestImages`: within a sixteenth of an image at 96) — the half's sign bit, a count
  *   never negative, whether what it reflected moved by itself (`historyMover`: its hit followed on the screen, `temporalHitMotion`, or a
- *   texel its resolve weighed, `freshMoves`) —, and in its high half how many images in a row it stood settled (`historySettled`,
+ *   texel its resolve weighed, `freshMoves`, or the history it kept was told so: the mark lasts while the history does) —, and in its high half how many images in a row it stood settled (`historySettled`,
  *   `temporalPixel`), held at 65535.
  *
  * THE DENOISER'S SPACE: every mean of radiance — the resolve's, the accumulation's, the last pass's — is

@@ -71,11 +71,12 @@ const SHARED = REFLECTION_SIDE + 2 * BORDER
  *   is known — still, or moving on the screen, its motion mirrored across the mirror's plane (`temporalHitMotion`) — has its history
  *   read where its image stood, whatever the lobe; any other hit's, where a still hit's image would stand. A history whose texels
  *   reflected what moves by itself (`historyMover`: the hit followed, or, whatever the lobe, the resolved light a mover's, when it was
- *   written) holds it where it stood: the surface's, which
- *   follows the surface, is never kept; the hit's only where this image's hit was followed too — where the mover's reflection left the
- *   pixel neither is, so no trail of it is left (a wheel's on a road). A mover's light written while it stood carries no mark: on an image
- *   a pose moved, where the pixel's lobe crossed the box a placement that moved stood in the image before and crosses none it stands in now
- *   (`temporalMoverLeft`, over the movers' list, `moverListRead`), neither is kept but the hit's followed. On an image where nothing moves by itself
+ *   written, and carried by the history while it is kept, a restart clearing it) holds it where it stood, on an image that mover may have
+ *   moved (`temporalMoverMoved`: a box of the movers' list of the image before crosses the pixel's lobe, `moverListRead`; anything moving by
+ *   its vectors where the list holds none): the surface's, which follows the surface, is never kept; the hit's only where this image's light
+ *   still holds a mover — where the mover's reflection left the pixel neither is, so no trail of it is left (a wheel's on a road). A mover that
+ *   stops and stands keeps its light marked however long it stands, and its light is dropped where it leaves; a history no mark tells is held
+ *   to the box like any other, never restarted for a mover's tail. On an image where nothing moves by itself
  *   (`reflectionNoMovers`) no hit's motion is read: every one moved by the camera alone. The transparents' front surface, which has no
  *   vector, stands where no see-through surface moves by itself (`reflectionFrontStill`), whatever else does, or where the layer that
  *   covers the pixel drew no motion of its own (`frontStillAt`): its hit's motion is then read as the opaque surface's. A still image
@@ -488,15 +489,17 @@ fn temporalCrosses(low:vec3f,high:vec3f,P:vec3f,R:vec3f,span:vec2f)->bool{
  let at=moverBoxEntry(low-grown,high+grown,P,R);
  return at.x<=at.y;
 }
-/** Whether the pixel at \`P\`, its lobe's axis \`R\` and its span \`span\`, reflected the image before a mover it no longer reflects: of a cluster of
- *  the list, its lobe crosses the box the placements that moved stood in then (\`moverLowBefore\`, \`moverHighBefore\`) and not the one they
- *  stand in now (\`moverLow\`, \`moverHigh\`). A lobe that crosses the box now still reflects the mover: its history is told so by the marks
- *  (\`historyMover\`, \`freshMoves\`). */
-fn temporalMoverLeft(P:vec3f,R:vec3f,span:vec2f)->bool{
+/** Whether what a marked history of the pixel at \`P\` — its lobe's axis \`R\`, of roughness \`rough\` — reflected may have moved this image: where
+ *  the movers' list holds this image's movers, a cluster's box of the image before (\`moverLowBefore\`, \`moverHighBefore\`) crosses its lobe
+ *  (\`temporalCrosses\`), the light the history took of it no longer where it was; elsewhere, whether anything in the image moves by itself
+ *  (\`reflectionNoMovers\`), a mover the list does not hold — a skinned body's limbs — told by its vectors alone. None on an image where
+ *  nothing moves, nor where only movers whose box never crossed the lobe do: a mover that stopped, or stands, keeps its light marked. */
+fn temporalMoverMoved(P:vec3f,R:vec3f,rough:f32)->bool{
+ if(!reflectionMoversListed()){return !reflectionNoMovers();}
+ let span=temporalSpan(P,rough);
  let held=moverList.held.x;
  for(var c=0u;c<MOVER_CLUSTERS;c++){
-  if((held&(1u<<c))==0u){continue;}
-  if(temporalCrosses(moverLowBefore(c),moverHighBefore(c),P,R,span)&&!temporalCrosses(moverLow(c),moverHigh(c),P,R,span)){return true;}
+  if((held&(1u<<c))!=0u&&temporalCrosses(moverLowBefore(c),moverHighBefore(c),P,R,span)){return true;}
  }
  return false;
 }
@@ -564,11 +567,18 @@ fn temporalHeld(coord:vec2i,layer:u32)->vec4u{
  let reflects=surfaceReflects(surfaceFlagsAt(coord));
  if(layer==0u){if(!reflects||hasOwnMotion(temporalVectorsAt(coord).r)){return none;}}
  else if(!frontStillAt(coord)){return none;}
- let camera=reflectionView.radianceViewProj*vec4f(surfacePointAt(select(0u,layer,reflects),coord),1.0);
+ let P=surfacePointAt(select(0u,layer,reflects),coord);
+ let camera=reflectionView.radianceViewProj*vec4f(P,1.0);
  if(!(camera.w>0.0)){return none;}
  let at=ndcToPixel(stillPast(camera),reflectionView.radiance.xy)-vec2f(0.5);
  if(any(abs(at-vec2f(coord))>=vec2f(REFLECTION_STILL_READ))){return none;}
- return textureLoad(historyIn,coord,0);
+ let held=textureLoad(historyIn,coord,0);
+ // A marked history whose mover may have moved (\`temporalMoverMoved\`) is handed on by no light of this image that would keep it: none.
+ if(historyMover(held)){
+  let top=surfaceTopAt(coord,surfaceFlagsAt(coord));
+  if(temporalMoverMoved(P,reflect(-viewToEye(P),top.xyz),top.w)){return none;}
+ }
+ return held;
 }
 /** The light \`light\` the history of the pixel \`coord\` stores, rounded into its halves (\`historyPack\`) up or down with the odds that
  *  make it right on average (\`ditherIntoFloat\`), by a draw of the pixel at the image's index, which runs on: no cycle of draws biases a
@@ -597,6 +607,9 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
  // its history is told it reflected (\`historyPack\`). Judged by its own ray alone, a pixel that borrowed the mover's light from its
  // neighbours' rays was told it reflected none, and kept that light once the mover had left it.
  var moverHit=false;
+ // Whether the history kept carries a mover's mark into the light it blends (\`historyMover\`, by the share of it each history keeps): the
+ // mark lasts while the history does, a restart clearing it, so a mover that stops and stands keeps its light marked.
+ var carried=false;
  if(reflectionView.traced.x!=0u&&reflectionDone(REFLECTION_TEMPORAL)){
   // The interleaved gradient noise at the pixel, the image's turn modulo eight.
   let noise=interleavedGradientNoise(vec2f(coord),f32(reflectionView.temporal.y));
@@ -661,17 +674,17 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let past=stillPast(camera)-own.xy;
    fromSurface=temporalHistory(ndcToPixel(past,size),ndcToPixel(past-jitterMoved,size),expect);
   }
-  // A history that reflected what moves by itself holds it where it stood: the surface's, which follows the surface, never stands for it;
-  // the hit's only where this image's hit was followed, its history read where its image stood. Where the mover's reflection left the
-  // pixel, neither is kept: no trail of it.
-  if(fromSurface.mover){fromSurface.valid=false;}
-  if(fromHit.mover&&!moverHit){fromHit.valid=false;}
-  // A mover's light written while it stood carries no mark — its vectors told none —: on an image a pose moved (the movers' list holds it),
-  // a pixel whose lobe crossed the box a mover stood in the image before and crosses none it stands in now reflected it and no longer
-  // does. Neither history is its past, but the hit's read where its own motion carried it (\`followed\`).
-  if(reflectionMoversListed()&&(fromSurface.valid||fromHit.valid)&&temporalMoverLeft(P,reflect(-V,top.xyz),temporalSpan(P,top.w))){
-   fromSurface.valid=false;
-   fromHit.valid=fromHit.valid&&followed;
+  // A history that reflected what moves by itself holds it where it stood: on an image what it reflected may have moved
+  // (\`temporalMoverMoved\`), the surface's, which follows the surface, never stands for it; the hit's only where this image's light still
+  // holds a mover. Where the mover's reflection left the pixel, neither is kept: no trail of it. On an image where it did not move — it
+  // stopped, it stands, another mover elsewhere moved —, both are kept, their mark with them: the light it left while it stood is told so
+  // when it leaves, however long it stood. A history no mark tells is kept, held to the neighbourhood's box like any other: a lobe whose
+  // tail grazed a mover's place took a small share of its light, which the box and the law take out, where a restart showed a young
+  // history's grain over a band of the plate at every place a mover left.
+  if(fromSurface.mover||fromHit.mover){
+   let moved=temporalMoverMoved(P,reflect(-V,top.xyz),top.w);
+   if(fromSurface.mover&&moved){fromSurface.valid=false;}
+   if(fromHit.mover&&!moverHit&&moved){fromHit.valid=false;}
   }
   if(fromSurface.valid||fromHit.valid){
    let reconstructed=any(vec2u(coord)%reflectionBlock()!=reflectionJitter(vec2u(coord)/reflectionBlock()));
@@ -688,6 +701,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    var alpha=0.0;
    if(fromSurface.valid&&length(window.centre-hitY)>length(window.centre-surfaceY)+0.01/max(view.preExposure.x,REFLECTION_EPSILON)){alpha=0.8*(1.0-mirrorShare);}
    alpha=select(1.0,alpha,fromHit.valid);
+   carried=(fromHit.valid&&fromHit.mover&&alpha<1.0)||(fromSurface.valid&&fromSurface.mover&&alpha>0.0);
    let history=mix(hitY,surfaceY,alpha);
    // The history's second moment, by the share of the history chosen, and its spread round the history's own luminance: what of the
    // moment is the history's noise, not its light.
@@ -745,7 +759,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
   }
  }
  // Neither an infinity nor a NaN reaches the history: the radiance and its moment are made finite, then held above zero.
- return historyPack(temporalStored(reflectionLinear(max(makeFinite3(lighting),vec3f(0.0))),coord),surfaceLinearDepth(P),max(makeFinite(moment),0.0),count,moverHit,settledRun);
+ return historyPack(temporalStored(reflectionLinear(max(makeFinite3(lighting),vec3f(0.0))),coord),surfaceLinearDepth(P),max(makeFinite(moment),0.0),count,moverHit||carried,settledRun);
 }
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn temporalSurface(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
