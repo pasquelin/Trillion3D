@@ -51,6 +51,13 @@ function frontStageLanded(rt: TraceHolder) {
   return compiledOrSwapped(gpu.device, pipelines.front(outputs), rt.run.gate, CAUSE.programLanded)
 }
 
+/** The front stage the trace's front layer is drawn with (`frontStageLanded`), asked by each frame's
+ *  entry (`askFramePipelines`): the preparation's asks, which the preparation waits for, ask it
+ *  among the programs the first image binds — the views' reflections read the trace ready only once
+ *  it landed, and the front pass draws with it —, so no first image is held on it; after the first
+ *  image it is swapped in. Nothing asked where the trace draws no front layer. */
+export const askTraceFrontStage = (rt: TraceHolder) => void frontStageLanded(rt)
+
 /** Whether the session `rt` holds what its trace runs on: the transparents' front stage its front
  *  layer is drawn with (`frontStageLanded`, asked first, so it compiles beside the kernels), the
  *  traced reflections' code arrived and the session's kernels landed (`vis.reflectionPipelines`).
