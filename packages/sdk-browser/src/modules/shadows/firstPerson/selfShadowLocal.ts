@@ -71,14 +71,18 @@ export function encodeLocalSelfShadows(
 ) {
   const { device } = rt.gpu
   if (!device || firstPersonBoundsOf(rt, bounds)[3]! <= 0) return
+  // Written in place, cut to its count, and let go at the end with its store kept: emptied by
+  // `length = 0`, it gave its store back and the next write made one, at each image.
+  let n = 0
   for (let k = 0; k < jobs.length; k++)
-    if (lightAffectsSphere(jobs[k]!.light, bounds, bounds[3]!)) reached.push(jobs[k]!)
+    if (lightAffectsSphere(jobs[k]!.light, bounds, bounds[3]!)) reached[n++] = jobs[k]!
+  if (reached.length !== n) reached.length = n
   rect[0] = scissor ? scissor[0] : 0
   rect[1] = scissor ? scissor[1] : 0
   rect[2] = scissor ? scissor[2] : rt.gpu.targetSize[0]
   rect[3] = scissor ? scissor[3] : rt.gpu.targetSize[1]
-  for (let first = 0; first < reached.length; first += SELF_SHADOW_MAX_LIGHTS) {
-    const count = Math.min(reached.length - first, SELF_SHADOW_MAX_LIGHTS)
+  for (let first = 0; first < n; first += SELF_SHADOW_MAX_LIGHTS) {
+    const count = Math.min(n - first, SELF_SHADOW_MAX_LIGHTS)
     for (let k = 0; k < count; k++) {
       records[4 * k] = reached[first + k]!.rank
       records[4 * k + 1] = 0
@@ -92,8 +96,8 @@ export function encodeLocalSelfShadows(
       merger.merge(device, encoder, job.format, job.target, out.layers[k]!, rect, views[FLAGS_VIEW])
     }
   }
-  // Emptied at once: the list never holds a job past its image.
-  reached.length = 0
+  // Let go at once: the list never holds a job past its image.
+  for (let k = 0; k < n; k++) reached[k] = undefined as never
 }
 
 /** The jobs whose light reaches the first-person objects, and the rectangle of their runs, written in place (`encodeLocalSelfShadows`). */
