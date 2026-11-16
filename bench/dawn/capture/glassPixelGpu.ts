@@ -14,7 +14,7 @@ import type * as Bindings from '../../../packages/sdk-browser/src/gpu/core/compu
 import type * as Filterable from '../../../packages/sdk-browser/src/gpu/core/float32Filterable.ts'
 import type * as Slot from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
 import type * as Reproject from '../../../packages/sdk-browser/src/post/taa/reprojectHelpersWgsl.ts'
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import { engineModule } from './vanPoseProbe.ts'
 import { AT, noteGates, SURFACE_WORDS } from './glassPixelReport.ts'
 import { readStaging } from './stagingRead.ts'
@@ -213,7 +213,7 @@ function encodeGlass(
 /** Reads the render pixel `coord` (its tile at `origin`) of each surface the image traced, from what the image left, in one submit after
  *  its work, uncounted: encoded and submitted before it returns, ahead of the next frame, its words landing after. */
 export async function readGlass(
-  io: { gpu: BenchGpu; device: GPUDevice },
+  io: { gpu: CaptureGpu; device: GPUDevice },
   engine: GlassEngine,
   rt: WebgpuPagesRuntime,
   coord: readonly number[],

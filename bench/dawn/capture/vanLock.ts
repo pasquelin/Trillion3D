@@ -3,7 +3,7 @@
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import type { TrackedObject } from '../../../packages/sdk-browser/src/lighting/distanceField/objectTable.ts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import { CM, pixelOf, pixelRay, rayBoxEntry } from './vanPoseReport.ts'
 
 /** The root a run reads, from the read that found it on: its point on the face the pixel's ray
@@ -20,7 +20,7 @@ export interface Lock {
 /** What a run's reads go through: the world, the device, the canvas's image now. */
 export interface InstrumentRig {
   world: World
-  gpu: BenchGpu
+  gpu: CaptureGpu
   device: GPUDevice
   canvas: () => GPUTexture | null
 }

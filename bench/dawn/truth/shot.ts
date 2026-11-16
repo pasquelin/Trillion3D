@@ -10,7 +10,8 @@ import { posesDigest } from '../capture/poses.ts'
 import { benchCapture } from '../page/page.ts'
 import type { BenchOptions } from '../runs/options.ts'
 import { truthSubject, writeTruthRecord, truthStem, type TruthRecord } from './record.ts'
-import { depthMetres, writeDepth, type CameraRecord } from './depthView.ts'
+import type { CameraRecord } from '../capture/cameraRecord.ts'
+import { depthMetres, writeDepth } from './depthView.ts'
 
 /** What the main view's images were drawn or held for while the capture ran
  *  (`world.diagnostic.why`): each verdict, reason and cause counted — a tile served (`tilesServed`)
