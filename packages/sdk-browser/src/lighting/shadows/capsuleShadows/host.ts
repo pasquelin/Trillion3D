@@ -1,28 +1,28 @@
-import { hypot3 } from '../../../../math/src/float/hypot.ts'
-import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { RAD2DEG } from '../../../../math/src/constants.ts'
+import { hypot3 } from '../../../../../math/src/float/hypot.ts'
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { RAD2DEG } from '../../../../../math/src/constants.ts'
 import {
   CAPSULE_SHADOW_RULES,
   capsuleIndirectOn,
   type CapsuleShadowSettings,
-} from '../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
-import { resolveSettingsInto } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import type { Skeleton } from '../../../../sdk-core/src/world/animation/engine.ts'
-import { offsetSwitchEdits } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
-import { objectHoldsSwitches, switchesOfObject } from '../../geometry/rows/page/offsetRow.ts'
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { rootSource } from '../../placement/hidden.ts'
-import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { describeImage } from '../../frame/backend/helpers.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { FLAGS_VIEW } from '../../materials/surface/surfaceOutputs.ts'
-import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
-import { volumetricLightmapOf } from '../../modules/bakedLight/engine.ts'
-import type { VsmProjectionLight } from '../shadows/vsm/projection/projectionPass.ts'
-import { PER_LIGHT_MASK_FORMAT } from '../shadows/vsm/projection/maskFormat.ts'
-import { alignUp } from '../../../../math/src/scalar/integers.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
-import { shadowsOn } from '../shadows/vsm/frame/vsmGates.ts'
+} from '../../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
+import { resolveSettingsInto } from '../../../../../sdk-core/src/contracts/settingRules.ts'
+import type { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { objectHoldsSwitches, switchesOfObject } from '../../../geometry/rows/page/offsetRow.ts'
+import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { rootSource } from '../../../placement/hidden.ts'
+import type { EngineCamera } from '../../../camera/engineCamera.ts'
+import { describeImage } from '../../../frame/backend/helpers.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { FLAGS_VIEW } from '../../../materials/surface/surfaceOutputs.ts'
+import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
+import { volumetricLightmapOf } from '../../../modules/bakedLight/engine.ts'
+import type { VsmProjectionLight } from '../vsm/projection/projectionPass.ts'
+import { PER_LIGHT_MASK_FORMAT } from '../vsm/projection/maskFormat.ts'
+import { alignUp } from '../../../../../math/src/scalar/integers.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
+import { shadowsOn } from '../vsm/frame/vsmGates.ts'
 import {
   CAPSULE_BLENDS,
   beginCapsuleImage,
@@ -37,15 +37,15 @@ import {
 } from './frame.ts'
 import type { CapsuleLight } from './plan.ts'
 import { restBodiesOf, writeObjectShapes, type CapsuleObject } from './gather.ts'
-import { capsuleDirectOn } from '../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
+import { capsuleDirectOn } from '../../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
 import {
   CAPSULE_SHAPE_FLOATS,
   LIGHT_DIRECTION_WORDS,
   minVisibilityOf,
   writeLightDirection,
 } from './shapes.ts'
-import { arrayView, eachLayerView } from '../../gpu/core/textureViews.ts'
-import { frameRecord } from '../../frame/frameRecord.ts'
+import { arrayView, eachLayerView } from '../../../gpu/core/textureViews.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /**
  * THE CAPSULE SHADOWS OF A SESSION'S FRAME: the objects whose nodes cast them (`capsuleObjectsOf`, read from the cut's roots once for as long as

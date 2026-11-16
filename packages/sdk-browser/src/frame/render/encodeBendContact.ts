@@ -17,7 +17,7 @@ import {
   bendSettingsOf,
   bendStages,
   encodeBendContactShadow,
-} from '../../lighting/contactShadow/bendPass.ts'
+} from '../../lighting/shadows/contactShadow/bendPass.ts'
 import { BEND_MAX_LAYERS } from '../../lighting/contactShadow/bendDispatches.ts'
 import {
   bendTargetFor,

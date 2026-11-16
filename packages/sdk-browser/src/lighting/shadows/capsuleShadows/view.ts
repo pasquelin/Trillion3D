@@ -1,7 +1,7 @@
-import { alignUp, nextPow2 } from '../../../../math/src/scalar/integers.ts'
-import { shapeView, type ShapeHolder, type ShapeMaker } from '../../gpu/core/shapeView.ts'
-import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
-import { viewResources, type ViewTexture } from '../distanceField/viewResources.ts'
+import { alignUp, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
+import { shapeView, type ShapeHolder, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
+import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
+import { viewResources, type ViewTexture } from '../../distanceField/viewResources.ts'
 import {
   CAPSULE_BENT_NORMAL_FORMAT,
   CAPSULE_FACTORS_FORMAT,

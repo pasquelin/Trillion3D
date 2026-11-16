@@ -469,7 +469,7 @@ function litPassResources(rt: WebgpuPagesRuntime, lit: boolean) {
   // The tables the lit program is picked from, as planned (`plannedInto`), and the sky light's distance-field occlusion this image drew (`../render/encodeSkyOcclusion.ts`): the buffers the program that applies it reads.
   plannedInto(rt, contractResources, lit)
   contractResources.skyShadowing = lit ? skyOcclusionRead(rt) : undefined
-  // The indirect capsule shadows this image drew (`../../lighting/capsuleShadows/host.ts`).
+  // The indirect capsule shadows this image drew (`../../lighting/shadows/capsuleShadows/host.ts`).
   contractResources.capsuleIndirect = lit ? capsuleIndirectRead(rt) : undefined
   // The toon diffuse applied once to the sum of the lights: the program that writes the toon data.
   contractResources.toonUnified = toonUnifiedOf(rt, lit, contractResources)

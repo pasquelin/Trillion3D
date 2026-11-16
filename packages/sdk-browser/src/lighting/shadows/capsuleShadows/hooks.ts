@@ -1,7 +1,7 @@
-import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
-import { viewDepthOfDevice } from '../../../../math/src/wgsl/projection.ts'
-import { hizDepthWgsl } from '../../visibility/hiz/gpu/pyramidTexture.ts'
-import { CAPSULE_CASTER_SURFACE_FLAG } from '../../materials/surface/surfaceModel.ts'
+import type { WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
+import { viewDepthOfDevice } from '../../../../../math/src/wgsl/projection.ts'
+import { hizDepthWgsl } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
+import { CAPSULE_CASTER_SURFACE_FLAG } from '../../../materials/surface/surfaceModel.ts'
 import { CAPSULE_BINDINGS } from './layout.ts'
 
 /**

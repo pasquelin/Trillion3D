@@ -1,12 +1,12 @@
-import { hypot3 } from '../../../../math/src/float/hypot.ts'
-import { saturate } from '../../../../math/src/scalar/reals.ts'
-import { toHalf } from '../../../../math/src/float/half.ts'
+import { hypot3 } from '../../../../../math/src/float/hypot.ts'
+import { saturate } from '../../../../../math/src/scalar/reals.ts'
+import { toHalf } from '../../../../../math/src/float/half.ts'
 import {
   largestAxisScale,
   transformDirectionRow,
   transformPointRow,
-} from '../../../../math/src/vector/vector.ts'
-import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
+} from '../../../../../math/src/vector/vector.ts'
+import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /**
  * THE SHAPES THAT CAST CAPSULE SHADOWS, and what the indirect shadow reads beside each: the CPU side of the

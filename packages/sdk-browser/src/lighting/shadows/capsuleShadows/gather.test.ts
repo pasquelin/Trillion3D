@@ -1,8 +1,8 @@
 // The shapes of an object from its shadow body: a rigid object is carried by its own matrix, a skinned one by its bone's skinning matrix.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Skeleton } from '../../../../sdk-core/src/world/animation/engine.ts'
-import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { CAPSULE_SHAPE_FLOATS } from './shapes.ts'
 import { restBodiesOf, writeObjectShapes, type CapsuleObject } from './gather.ts'
 

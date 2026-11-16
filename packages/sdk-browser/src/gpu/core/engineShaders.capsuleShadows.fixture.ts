@@ -3,9 +3,9 @@
 import {
   capsuleShadowShader,
   type CapsuleMode,
-} from '../../lighting/capsuleShadows/capsuleShadowWgsl.ts'
-import { capsuleHooks } from '../../lighting/capsuleShadows/hooks.ts'
-import { lightDirectionShader } from '../../lighting/capsuleShadows/lightDirectionWgsl.ts'
+} from '../../lighting/shadows/capsuleShadows/capsuleShadowWgsl.ts'
+import { capsuleHooks } from '../../lighting/shadows/capsuleShadows/hooks.ts'
+import { lightDirectionShader } from '../../lighting/shadows/capsuleShadows/lightDirectionWgsl.ts'
 import {
   fieldShadowTraceProgram,
   fieldShadowUpsampleProgram,
@@ -42,7 +42,7 @@ import {
 import {
   capsuleComposeShader,
   capsuleUpsampleShader,
-} from '../../lighting/capsuleShadows/upsampleWgsl.ts'
+} from '../../lighting/shadows/capsuleShadows/upsampleWgsl.ts'
 
 const MODES: readonly CapsuleMode[] = ['directional', 'point', 'indirect', 'skylight']
 const shadow = capsuleHooks('capsuleParams.depth')

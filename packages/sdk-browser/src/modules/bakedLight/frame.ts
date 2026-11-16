@@ -18,7 +18,7 @@ import type { VolumetricLightmapReader } from './fileLoad.ts'
 import { disposeVolumetricLightmapVisualize } from './visualizeState.ts'
 import { ProgramSet } from '../../lighting/deferred/programSet.ts'
 import { compiledOrSwapped } from '../../lighting/deferred/compileLedger.ts'
-import { capsulePrograms } from '../../lighting/capsuleShadows/pipelines.ts'
+import { capsulePrograms } from '../../lighting/shadows/capsuleShadows/pipelines.ts'
 import { bakedLightRuns } from './world/gate.ts'
 
 /**
