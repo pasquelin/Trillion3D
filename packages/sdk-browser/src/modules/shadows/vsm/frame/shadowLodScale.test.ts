@@ -6,17 +6,19 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shadowLodScale } from './shadowLodScale.ts'
 
+/** The settings the maps are planned with: no bias. */
+const NO_BIAS = { shadowGeometryLodBias: 0 }
+
 /** The scale each image of a runtime of no bias takes, its images drawn at `qualities`, one each. */
 function scales(qualities: readonly number[]) {
   const rt = {
-    context: { shadowGeometryLodBias: 0 },
     services: { residency: { qualityScale: 1 } },
     run: { frame: 0 },
   }
   return qualities.map((quality) => {
     rt.run.frame++
     rt.services.residency.qualityScale = quality
-    return shadowLodScale(rt)
+    return shadowLodScale(rt, NO_BIAS)
   })
 }
 
@@ -49,13 +51,12 @@ test('a coarser step only past a tenth beyond its edge, a finer one at once', ()
 
 test('the scale is worked out once an image, whatever the quality does before the next', () => {
   const rt = {
-    context: { shadowGeometryLodBias: 0 },
     services: { residency: { qualityScale: 1 } },
     run: { frame: 1 },
   }
-  assert.equal(shadowLodScale(rt), 1)
+  assert.equal(shadowLodScale(rt, NO_BIAS), 1)
   rt.services.residency.qualityScale = 0.5
-  assert.equal(shadowLodScale(rt), 1, 'the same image: the scale it took')
+  assert.equal(shadowLodScale(rt, NO_BIAS), 1, 'the same image: the scale it took')
   rt.run.frame++
-  assert.equal(shadowLodScale(rt), 0.5, 'the next image reads the quality again')
+  assert.equal(shadowLodScale(rt, NO_BIAS), 0.5, 'the next image reads the quality again')
 })
