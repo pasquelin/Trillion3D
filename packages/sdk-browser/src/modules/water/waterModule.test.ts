@@ -90,11 +90,14 @@ test('on: the water drawn; off: all its passes held given back, nothing drawn; o
   await session.draw(3)
   assert.ok(session.waterCommands() > 0, 'the water drawn')
   assert.ok(alive(session) > 0, 'its targets held')
+  // The session's exclusion table as the images left it: none in this scene, which holds no
+  // exclusion volume, so no pass cut a water surface by it. The stop gives it back in no case.
+  const table = session.rt.blendState.waterTable
   world.modules.page.set('water', false)
   assert.deepEqual(world.released, [true], 'given back once, through the open session')
   // Retired, and destroyed at once by the runner outside any frame (`releasePassSlot`).
   assert.equal(alive(session), 0, 'all given back')
-  assert.ok(session.rt.blendState.waterTable, "the session's exclusion table stays")
+  assert.equal(session.rt.blendState.waterTable, table, "the session's exclusion table untouched")
   const drawn = session.waterCommands()
   await session.draw(2)
   assert.equal(session.waterCommands(), drawn, 'off: nothing drawn')
