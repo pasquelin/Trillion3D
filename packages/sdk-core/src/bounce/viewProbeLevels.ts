@@ -176,6 +176,11 @@ export const SURFACE_ATLAS_LEVEL_ROWS: Readonly<Record<ViewProbeLevel, SurfaceAt
 /** Whether `level` casts view probes. */
 export const castsProbes = (level: ViewProbeLevel): level is CastingLevel => level !== 'off'
 
+/**
+ * What no level sets and no setting reads: the numbers that are literals of the passes
+ * (a weight under which a probe or a texel is not read, the scale of a plane test in an exponent, the period of a
+ * tile's jitter), the defaults the rules take, and the one refinement the importance sampling has.
+ */
 export const VIEW_PROBE_CONSTANTS = {
   /** The share of the uniform probes an adaptive placement may add. */
   adaptiveFractionDefault: 0.5,
@@ -202,7 +207,10 @@ export const VIEW_PROBE_CONSTANTS = {
   radianceProbeMinTraceScale: 1,
   /** The inverse of the cells a level fades over at its edge. */
   radianceInvLevelFadeSize: 1,
+  /** The furthest a probe's ray distance is held to, metres: the half float's largest. */
   radianceMaxHitDistance: 655.04,
+  /** The furthest a probe-cache probe's ray distance is held to, and the distance a ray that met no surface reads back as, metres: one
+   *  hundredth of a metre under the half float's largest. */
   probeCacheMaxHitDistance: 655.03,
   /** Frames the temporal pass takes before a pixel's history is as heavy as it gets, at an update speed of 1. */
   maxFramesAccumulated: 10,
