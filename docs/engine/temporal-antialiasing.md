@@ -378,9 +378,18 @@ the texel's still witness (`stillWitness`): the jitter's phases at a sighting, o
 after, read back from the texel's own last word, none where the texel's history restarts or the
 vector it follows slides it; the rejection pools it by a quad's most (`quadWord`) and measures the
 lift of a still quad it witnesses on the history held onto the image, as at a settled view
-(`stillWitnessed`). A still line seen at some phase of each cycle keeps its lift on every image; a
-band that leaves a still floor is cut the image it leaves, as before. It costs a 4-byte load a render
-texel (the texel's last word), a few operations in the three passes, nothing stored more. Left: a line
+(`stillWitnessed`). A settled texel, witnessed or of a settled view, also holds the input in its
+history's box over the 5 × 5 texels around, not the 3 × 3 (`holdText`): the history update carries a
+render texel's sample into the history pixels up to a texel and a half from it, so a line under a
+render texel darkens the history where both its neighbours sample at some phases, and on an image
+whose jitter misses it the history's 3 × 3 was darker than the input everywhere — a band that left,
+by the 3 × 3 —, its rejection and lift lost though witnessed: a line half a texel wide lost its
+validity within the first cycle, a quarter of a texel wide in the third. The 5 × 5 reaches the wall's
+history past the line's reach; a change of the light leaves the wall's history too and is held as
+before. A still line seen at some phase of each cycle keeps its lift on every image; a band that
+leaves a still floor is cut the image it leaves, as before. It costs a 4-byte load a render texel
+(the texel's last word), a few operations in the three passes, nothing stored more, and in a tile of
+the rejection that holds a settled texel one exchange of the history's boxes. Left: a line
 of texture under a render texel while something moves elsewhere (no depth tells it from a band), a
 band of shading over a still line's own texels, and a still line that leaves on an image whose
 jitter misses it, unseen by the parallax test, kept where it stood for the images its witness had

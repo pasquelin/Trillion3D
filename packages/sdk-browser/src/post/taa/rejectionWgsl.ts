@@ -544,7 +544,16 @@ const historiesText = (
  }
  // @cut histories keep: if(f32(exposedInput[0].x)+f32(exposedInput[1].y)+f32(exposedHistory[${Math.min(2, rows - 1)}].z)+f32(exposedHistory[${Math.min(3, rows - 1)}].x)+f32(blurIn[0].w)+select(0.0,1.0,closer[0])+select(0.0,1.0,closer[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(3.0));}`
 
-/** The rejection of the last image's history. */
+/** The rejection of the last image's history. A settled texel holds the input in its history's box
+ *  over the 5 × 5 texels around, the box of the 3 × 3 boxes: the history update carries a render
+ *  texel's sample into the history pixels up to a texel and a half from it (its kernel's taps one
+ *  texel either side, weighed to the pixel's place), so a line under a render texel darkens the
+ *  history where its two neighbours sample at some phases, and on an image whose jitter misses it
+ *  the history's 3 × 3 is darker than the input everywhere — a band that left, by the 3 × 3 alone,
+ *  its rejection and lift lost though the line is witnessed (#1598). The 5 × 5 reaches the wall's
+ *  history past the line's reach; a change of the light, which leaves the wall's history too, is
+ *  held as before. Every other texel as it was; the exchange only in a tile that holds a settled
+ *  texel. */
 const holdText = (
   rows: LaneRows,
 ) => ` // The input held to the history held in its box, the history held to the input.
@@ -552,7 +561,15 @@ const holdText = (
  let inputBox=boxes.first;
  // @cut box1 keep: if(f32(inputBox.hi[0].x)+f32(inputBox.lo[1].y)+f32(inputBox.hi[${Math.min(2, rows - 1)}].z)+f32(inputBox.lo[${Math.min(3, rows - 1)}].x)<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(4.0));}
  let heldHistory=heldInW3(exposedHistory,inputBox);
- let heldBoxes=minMaxPairW3(heldHistory,heldInW3(exposedInput,boxes.second));
+ // A settled texel's history box over the 5 × 5 around (\`holdText\`).
+ var historyBox=boxes.second;
+ var someSettled=false;
+ for(var r=0;r<${rows};r++){someSettled=someSettled||settled[r];}
+ if(anyThread(someSettled)){
+  let wide=minMaxPairW3(historyBox.lo,historyBox.hi);
+  for(var r=0;r<${rows};r++){if(settled[r]){historyBox.lo[r]=wide.first.lo[r];historyBox.hi[r]=wide.second.hi[r];}}
+ }
+ let heldBoxes=minMaxPairW3(heldHistory,heldInW3(exposedInput,historyBox));
  let heldInput=heldInW3(exposedInput,heldBoxes.first);
  let historyHeld=heldInW3(exposedHistory,heldBoxes.second);
  // @cut box2 keep: if(f32(heldInput[0].x)+f32(historyHeld[1].y)+f32(heldInput[${Math.min(2, rows - 1)}].z)+f32(historyHeld[${Math.min(3, rows - 1)}].x)<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(5.0));}
@@ -703,7 +720,8 @@ const entryText = (rows: LaneRows, t: RejectionTypes, wave: Wave | undefined, re
  *   stochastic, unbiased) is averaged by the pooling, the blur and the median, under the display's
  *   step the clamp is widened by.
  * - The input held to the history and the history to the input (each within the other's 3×3 box
- *   held within its own); the rejection of the last image's history (`measureRejection`), widened by the
+ *   held within its own; a settled texel's input within its history's 5×5 box, `holdText`, one
+ *   exchange more in a tile that holds one); the rejection of the last image's history (`measureRejection`), widened by the
  *   flicker error where the level rejects by it and by how far the stored history may stand from what
  *   it follows (`guideError`), relaxed by the thin geometry where it runs; the clamp's lift measured
  *   alike on the history as it stands, never held to the input, which keeps it only where the input
