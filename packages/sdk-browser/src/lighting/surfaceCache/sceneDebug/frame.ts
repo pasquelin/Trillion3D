@@ -100,7 +100,7 @@ export function disposeSceneDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
   if (!state) return false
   const { device } = rt.gpu
-  state.text.dispose()
+  state.text.dispose(device)
   state.reader.dispose()
   state.probes?.reader.dispose()
   state.gpuLines?.dispose()

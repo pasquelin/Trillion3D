@@ -128,7 +128,8 @@ function idleHitsOf(device: GPUDevice) {
 /** What a runtime's debug views made on the GPU, let go: their text, the views' block and stand-in,
  *  the tiles' overlay and the counts' readback. */
 function destroyState(state: DebugState) {
-  state.text.dispose()
+  // Run once the image that may name them is submitted (`disposeSampledDebug`): given back at once.
+  state.text.dispose(undefined)
   state.visualize?.block.destroy()
   state.visualize?.idleHits.destroy()
   state.tiles?.dispose()

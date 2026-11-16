@@ -78,9 +78,9 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** Gives the text and the readback of a runtime back; whether it held them. */
-export function disposeClipmapStats(rt: object) {
+export function disposeClipmapStats(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
   const state = states.get(rt as WebgpuPagesRuntime)
-  state?.overlay.dispose()
+  state?.overlay.dispose(rt.gpu.device)
   state?.ring.destroy()
   return states.delete(rt as WebgpuPagesRuntime)
 }

@@ -78,9 +78,9 @@ const makeRing = (device: GPUDevice, state: () => ClusterStatsState, mapSlots: n
   )
 
 /** Gives the text and the readback of a runtime back; whether it held them. */
-export function disposeClusterStats(rt: object) {
+export function disposeClusterStats(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
   const state = states.get(rt as WebgpuPagesRuntime)
-  state?.overlay.dispose()
+  state?.overlay.dispose(rt.gpu.device)
   state?.ring.destroy()
   return states.delete(rt as WebgpuPagesRuntime)
 }

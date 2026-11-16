@@ -39,7 +39,7 @@ test("the debug views' panels and the custom depth's rule are retired with the i
   )
   // An image being encoded, which may name all of them.
   openEncoder(device, () => device.createCommandEncoder())
-  panels.dispose()
+  panels.dispose(device)
   depth.dispose()
   assert.equal(gpu.destroyed.length, 0, 'none destroyed while an image may name it')
   destroyAllRetired(device)
@@ -95,8 +95,21 @@ test('the debug lines pass every instrument draws its text with is retired with 
   const made = gpu.buffers.length
   assert.ok(made > 0, 'its buffers made with it')
   openEncoder(device, () => device.createCommandEncoder())
-  lines.dispose()
+  lines.dispose(device)
   assert.equal(gpu.destroyed.length, 0, 'none destroyed while an image may name it')
   destroyAllRetired(device)
   assert.equal(gpu.destroyed.length, made, 'all destroyed once no image may')
+})
+
+test('the debug lines and panels given back where the owner holds no device go at once', () => {
+  installGpuGlobals()
+  const gpu = fakeDevice()
+  const device = gpu.device as unknown as GPUDevice
+  const lines = createDebugLinesGpu(device)
+  const panels = createDebugPanelsGpu(device)
+  const made = gpu.buffers.length
+  openEncoder(device, () => device.createCommandEncoder())
+  lines.dispose(undefined)
+  panels.dispose(undefined)
+  assert.equal(gpu.destroyed.length, made, 'no device to retire on: all destroyed now')
 })

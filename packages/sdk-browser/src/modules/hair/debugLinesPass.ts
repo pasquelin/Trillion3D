@@ -1,5 +1,5 @@
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { composeGroup, heldGroup } from '../../gpu/bind/bindIdentity.ts'
@@ -102,7 +102,8 @@ function encodeGpuBoxes(
 /**
  * THE LINES OF THE DEBUG VIEWS OVER THE DISPLAY: the host's lines (`DebugLines`) and the boxes the GPU writes (`DebugGpuBoxes`) in one buffer,
  * drawn as quads of `LINE_WIDTH` pixels with no depth test, over the image. Made when a view is first shown; its pipeline compiles off the frame.
- * Its buffers are retired with the image that may still name them (`dispose`): an instrument may close its view while an image is encoded.
+ * Its buffers are retired with the image that may still name them (`dispose`, on the device its owner holds then; destroyed at once where it
+ * holds none): an instrument may close its view while an image is encoded.
  */
 export function createDebugLinesGpu(device: GPUDevice) {
   const { pipeline, depthPipeline } = linePipelines(device)
@@ -150,12 +151,13 @@ export function createDebugLinesGpu(device: GPUDevice) {
       if (appended) drawAgainstDepth(pass, depthPipeline, groupOf, buffers, appended)
       pass.end()
     },
-    dispose() {
-      retire(device, buffers.lines)
-      retire(device, buffers.view)
-      retire(device, buffers.viewTranslucent)
-      retire(device, buffers.viewDepthTested)
-      for (const count of buffers.counts) retire(device, count)
+    /** The buffers retired on `holder`, the device the owner holds now (`retireOrDestroy`). */
+    dispose(holder: GPUDevice | undefined) {
+      retireOrDestroy(holder, buffers.lines)
+      retireOrDestroy(holder, buffers.view)
+      retireOrDestroy(holder, buffers.viewTranslucent)
+      retireOrDestroy(holder, buffers.viewDepthTested)
+      for (const count of buffers.counts) retireOrDestroy(holder, count)
     },
   }
 }

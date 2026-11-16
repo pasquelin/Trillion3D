@@ -5,7 +5,7 @@ import {
   screenPassPipeline,
 } from '../../diagnostic/see/screenPass.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import {
   DEBUG_ATLAS_WGSL,
@@ -119,10 +119,11 @@ export function createDebugPanelsGpu(device: GPUDevice) {
         inputs.depth,
       ])
     },
-    /** Gives the blocks back, retired with the image that may still name them. */
-    dispose() {
-      retire(device, atlasBlock)
-      retire(device, voxelBlock)
+    /** Gives the blocks back, retired on `holder`, the device the owner holds now, with the image
+     *  that may still name them; destroyed at once where it holds none (`retireOrDestroy`). */
+    dispose(holder: GPUDevice | undefined) {
+      retireOrDestroy(holder, atlasBlock)
+      retireOrDestroy(holder, voxelBlock)
     },
   }
 }

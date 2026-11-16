@@ -95,7 +95,7 @@ function disposeOverlay(states: WeakMap<object, OverlayState>, owner: WebgpuPage
   const state = states.get(owner)
   if (!state) return false
   const { device } = owner.gpu
-  state.text.dispose()
+  state.text.dispose(device)
   retireOrDestroy(device, state.texture)
   for (const held of state.buffers.values()) retireOrDestroy(device, held.buffer)
   return states.delete(owner)

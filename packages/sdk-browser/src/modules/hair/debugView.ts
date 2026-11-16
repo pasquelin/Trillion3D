@@ -42,11 +42,11 @@ export const hairDebugShown = (rt: WebgpuPagesRuntime) =>
 
 /** Gives the passes of a runtime's debug views back, retired with the image that may still name
  *  them (`DebugLinesGpu.dispose`, `DebugPanelsGpu.dispose`). Whether it held them. */
-export function disposeHairDebug(owner: object) {
+export function disposeHairDebug(owner: Pick<WebgpuPagesRuntime, 'gpu'>) {
   const state = states.get(owner)
   if (!state) return false
-  state.linesGpu?.dispose()
-  state.panels?.dispose()
+  state.linesGpu?.dispose(owner.gpu.device)
+  state.panels?.dispose(owner.gpu.device)
   states.delete(owner)
   return true
 }

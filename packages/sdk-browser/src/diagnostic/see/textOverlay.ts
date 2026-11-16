@@ -31,8 +31,10 @@ export function createTextOverlay(device: GPUDevice) {
       gpu ??= createDebugLinesGpu(device)
       gpu.encode(encoder, target, size, cam.viewProjectionRelative, lines, {}, appended)
     },
-    dispose() {
-      gpu?.dispose()
+    /** Gives the lines pass back, retired on `holder`, the device the owner holds now — destroyed at
+     *  once where it holds none (`DebugLinesGpu.dispose`). */
+    dispose(holder: GPUDevice | undefined) {
+      gpu?.dispose(holder)
       gpu = undefined
     },
   }
