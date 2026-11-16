@@ -17,6 +17,8 @@ import {
 import { hizDepthWgsl } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { reflectionPastWgsl } from './past.ts'
 import { SKY_DIFFUSE_READ_WGSL } from '../atmosphere/skyReadWgsl.ts'
+import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
+import { irradianceShader } from '../../../../sdk-core/src/scene/core/irradianceBasis.ts'
 
 /** The height fog laid over a radiance seen along a vector from a ray's origin (`heightFogOver`), none where the scene's fog is not a height fog. */
 const HEIGHT_FOG_OVER_WGSL = `fn heightFogOver(rgb:vec3f,start:vec3f,along:vec3f)->vec3f{
@@ -131,14 +133,24 @@ fn reflectionSeenFrom(radiance:vec3f,held:vec4f,at:vec3f,N:vec3f)->vec3f{
 fn reflectionSeenAt(radiance:vec3f,at:vec3f,N:vec3f,coord:vec2u)->vec3f{
  return reflectionSeenFrom(radiance,reflectionHeld(at,N,reflectionEdgeNoise(coord)),at,N);
 }
-/** The light a surface no card lights is taken to give, its face N: the sky light's diffuse light there, reflected by a surface of the average albedo
- *  (ReflectionView.leak.w, the one the leaking sky light is reflected by); none without a sky light. */
+/** The environment's irradiance at the normal N (\`directLights.environment\`, \`sdk-core/src/scene/core/environment.ts\`): what an ambient or a
+ *  sky over a ground gives every surface, never shadowed, the term the deferred lighting adds to every pixel's (\`environmentIrradiance\`). */
+fn reflectionEnvironmentIrradiance(N:vec3f)->vec3f{
+ let e=directLights.environment;
+ return max(${irradianceShader((k) => `e[${k}].rgb`, 'N')},vec3f(0.0));
+}
+/** The light a surface no card lights is taken to give, its face N: what a surface of the average albedo (ReflectionView.leak.w, the one the
+ *  leaking sky light is reflected by) reflects of the light every surface takes whatever hides it, the deferred lighting's own two terms — the
+ *  environment's irradiance over π and the sky light's diffuse light where one shines. In a room no sky lights, an ambient or a sky over a
+ *  ground lights it: a hit whose card is not there yet, or that the field holds and no card covers, shows that, never black. None only where
+ *  neither lights the world. */
 fn reflectionUncardedLight(N:vec3f)->vec3f{
- if(!skyLit()){return vec3f(0.0);}
- return skyLightDiffuse(N)*reflectionView.leak.w;
+ var light=reflectionEnvironmentIrradiance(N)*INVERSE_PI;
+ if(skyLit()){light+=skyLightDiffuse(N);}
+ return light*reflectionView.leak.w;
 }
 /** What a surface no card lights shows, at at, its face N, for the pixel coord: the lit image where it holds the point, by its weight, the screen traced,
- *  whatever the setting of a hit's lit image; beside it its light taken (reflectionUncardedLight), seen as a card's is (reflectionSeenFrom). Never black where a sky shines. */
+ *  whatever the setting of a hit's lit image; beside it its light taken (reflectionUncardedLight), seen as a card's is (reflectionSeenFrom). Never black where a sky or an environment lights the world. */
 fn reflectionUncarded(at:vec3f,N:vec3f,coord:vec2u)->vec3f{
  var held=vec4f(0.0);
  if(reflectionDone(REFLECTION_SCREEN_TRACES)){held=reflectionLitHolds(at,N,reflectionEdgeNoise(coord));}
@@ -166,10 +178,11 @@ fn reflectionHitSpread(cone:f32)->f32{
  * the march met shows — the light the surface cache's final lighting gives it at `at`, its face `N`, and the leaking, fogged along the
  * ray from the surface it left (`reflectionOrigin`) — blended with the lit image where it agrees (`reflectionHeld`) by its weight,
  * which the screen already fogged and is not fogged again; the leaking is added to either, and the sum held to the ceiling of a ray. `reflectionUncarded`: what a surface no card lights
- * shows, never black where a sky shines — the lit image where it holds the point, whatever the setting of a hit's lit image, else the sky light's
- * diffuse light at its face reflected by the average albedo (`reflectionUncardedLight`, the leaking's albedo), seen as a card's light is: the
- * cheapest light the trace already binds that follows the surface's face, where the card-less hit was black, a hole in the reflection of every
- * mesh no card covers there. The lit image is read where the surface the hit lands
+ * shows, never black where a sky or an environment lights the world — the lit image where it holds the point, whatever the setting of a hit's
+ * lit image, else the light every surface takes whatever hides it at its face, the environment's irradiance over π (an ambient, a sky over a
+ * ground: `directLights.environment`) and the sky light's diffuse light, reflected by the average albedo (`reflectionUncardedLight`, the
+ * leaking's albedo), seen as a card's light is: the cheapest light the trace already binds that follows the surface's face, where the card-less
+ * hit was black, a hole in the reflection of every mesh no card covers there — in a room no sky lights, every one. The lit image is read where the surface the hit lands
  * on stood in the last image (`reflectionPast`, `past.ts`), and only where the depth the last image kept there is the depth that surface is
  * expected at, within `light.y` of it — there, or at the nearest pixel beside it that does (`reflectionPastShown`). `reflectionHitSpread`: the tangent of the half angle of the cone a hit is read with, the
  * pixel's angle at the eye (none under an orthographic projection) and the ray's cone angle `cone`, in radians. `stored`: how the depth the last image kept is
@@ -188,6 +201,7 @@ export const reflectionRayLightWgsl = (group: number, stored = false) =>
       makeFinite3,
       reflectionPastWgsl(group, stored),
       REFLECTION_SKYLIGHT_LEAK_WGSL,
+      INVERSE_PI,
       clipToFramebuffer,
       interleavedGradientNoise,
       // The sky light that lights the fog is read on the cube the reflection group already binds (`skyLightReadWgsl`); the fog's own cubemap, which tints it while the sky

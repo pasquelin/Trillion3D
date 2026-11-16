@@ -700,7 +700,7 @@ near a mirror (whole from a π/256 cone).
   (`reflectionHiResSurface`, on; off: coarsest), ray cone radius at hit (lobe's and pixel's). Grid
   object named by instance, which `hitInstances.ts` table turns into its cache placement.
 - Where lit image agrees with depth at hit it is taken instead when asked (`reflectionSampleSceneColor`, off by default, a declared deviation), light
-  fogged along ray. Hit no card gave weight to takes lit image where it holds the point, else sky light's diffuse light at its face by the average albedo (`reflectionUncarded`), never black. Screen hit on what field may hold, within field's box, where field's voxel is no wider than ray's footprint there (a mirror's hit stays screen's), goes to scene stage first (`reflectionScreenFieldlessOnly`), told where: lit image answers where march did not vouch for it (`reflectionMetAnswers`).
+  fogged along ray. Hit no card gave weight to takes lit image where it holds the point, else the light every surface takes at its face — environment's irradiance over π (an ambient, a sky over a ground) and sky light's diffuse light — by the average albedo (`reflectionUncarded`), never black, in a room no sky lights too. Screen hit on what field may hold, within field's box, where field's voxel is no wider than ray's footprint there (a mirror's hit stays screen's), goes to scene stage first (`reflectionScreenFieldlessOnly`), told where: lit image answers where march did not vouch for it (`reflectionMetAnswers`).
 - March meeting nothing leaves scene: screen looked at once more from where ray leaves field's
   outermost clipmap (`gdfClipRayOutside`), then environment answers.
 - One switch, `screenProbeSceneTraces`, shared with screen probes. On and level traces: field takes
