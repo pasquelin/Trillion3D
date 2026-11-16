@@ -69,7 +69,10 @@ export function cloudTraceDispatch(traced: ImageSize) {
   }
 }
 
+/** The label of each tracing's program: the view's clouds', and the sky light's capture's faces'
+ *  (`CloudTraceKey.faces`) — two programs, so a compile's trace, hold or refusal names which. */
 const TRACE_LABEL = 'Trillion3D cloud view tracing'
+const FACES_TRACE_LABEL = 'Trillion3D cloud capture tracing'
 
 /** The pass's layouts and its pipeline for the key `key`, the air's programs written for `shape`, compiled now off the frame as
  *  `compiled` says: asked before the session's first image, started after it, where its caller swaps it in (a view's clouds, a sky
@@ -89,7 +92,8 @@ export function createCloudTracePass(
     ? device.createBindGroupLayout({ entries: cloudTraceExtraLayoutEntries(key) })
     : undefined
   const layouts = extra ? [air, cloud, extra] : [air, cloud],
-    code = cloudTraceProgram(key, shape)
-  const pipeline = compiled(stageOver(device, layouts, code, CLOUD_TRACE_ENTRY, TRACE_LABEL))
+    code = cloudTraceProgram(key, shape),
+    label = key.faces ? FACES_TRACE_LABEL : TRACE_LABEL
+  const pipeline = compiled(stageOver(device, layouts, code, CLOUD_TRACE_ENTRY, label))
   return { air, cloud, extra, pipeline }
 }
