@@ -78,7 +78,7 @@ async function oracle() {
     followSubsurfaceSettings(rt)
     const switched = passSlot.switches!(rt) !== 0
     const before = made()
-    passSlot.encode(rt, 'beforeSky', { device: gpu.device } as PassFrame)
+    passSlot.encode!(rt, 'beforeSky', { device: gpu.device } as PassFrame)
     table.push({ name: nameOf(has), writes: switched || made() > before, has })
   }
   return table

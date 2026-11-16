@@ -55,7 +55,7 @@ async function countedCode(points: string[]) {
     ...passSlot,
     encode(rt, point, frame) {
       points.push(point)
-      passSlot.encode(rt, point, frame)
+      passSlot.encode!(rt, point, frame)
     },
   }
   return { passSlot: code }
