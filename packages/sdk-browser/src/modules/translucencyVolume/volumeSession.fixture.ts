@@ -86,8 +86,8 @@ export function volumeSession(
     waitedFor: () => heldCompiles(rt.gpu.device),
     /** The page's word on the volume's setting (`translucencyVolume`), as `world.image` writes it. */
     switchVolume: (on: boolean) => rules.setTranslucencyVolume('translucencyVolume', on),
-    /** The page's word on whether the volume shares the fog's samples (`sampledLightsVolumeUnified`). */
-    shareSamples: (on: boolean) => rules.setSampledLights('sampledLightsVolumeUnified', on),
+    /** The page's writer of the sampled lighting's settings, as `world.image` writes them. */
+    writeSampledLights: rules.setSampledLights,
     /** `count` images drawn and flushed under the main camera. */
     async draw(count: number) {
       for (let image = 0; image < count; image++) {
