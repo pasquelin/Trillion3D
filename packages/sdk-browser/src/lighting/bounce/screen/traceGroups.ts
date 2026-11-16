@@ -10,6 +10,7 @@ import { buffers, groupOf, type GroupParts } from './groupParts.ts'
 import { hitLitBinder } from './hitLitStage.ts'
 import type { CastKernels, ScreenProbeKernels } from './kernels.ts'
 import { INTEGRATE_BINDINGS, TILE_OVERFLOW_BINDINGS } from './integratePassWgsl.ts'
+import { LIGHT_CHANGES_BINDINGS } from './lightChangesWgsl.ts'
 import { OCCLUSION_BINDINGS, OCCLUSION_OVERFLOW_BINDING } from './occlusionWgsl.ts'
 import { PROBE_FILTER_BINDINGS } from './probeFilterWgsl.ts'
 import { SPATIAL_BINDINGS } from './spatialWgsl.ts'
@@ -69,6 +70,7 @@ function tracedSceneBinder(g: GroupParts) {
               pixels: r.pixels,
               sceneRays: r.sceneRays,
               movers: inputs.movers,
+              changes: r.lightChanges,
             }),
           }),
           ...dagReadGroupEntries(views),
@@ -107,7 +109,12 @@ const sharedSceneEntries = ({
     cacheFinal: inputs.cacheFinal,
     cacheRaw: inputs.cacheRaw,
     cacheSky: inputs.cacheSky,
-    ...buffers({ bounceGrid: inputs.bounceGrid, pixels: r.pixels, lights: inputs.lights }),
+    ...buffers({
+      bounceGrid: inputs.bounceGrid,
+      pixels: r.pixels,
+      lights: inputs.lights,
+      changes: r.lightChanges,
+    }),
   }),
   { binding: TRACE_SCENE_PROBES, resource: inputs.probes },
   ...rayFogBindEntries(TRACE_SCENE_FOG, features.heightFog, inputs.fog),
@@ -125,6 +132,20 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
   return {
     tracedScene: tracedSceneBinder(g),
     hitLit: hitLitBinder(g),
+    // The build of the image's light changes the stages read (`lightChangesWgsl.ts`).
+    lightChanges: groupOf(
+      device,
+      kernels.lightChanges,
+      namedEntries(LIGHT_CHANGES_BINDINGS.at, {
+        ...common,
+        ...buffers({
+          movers: inputs.movers,
+          lights: inputs.lights,
+          changed: r.changedLights,
+          changes: r.lightChanges,
+        }),
+      }),
+    ),
     traceScreen: groupOf(
       device,
       kernels.traceScreen,
@@ -132,7 +153,7 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
         ...common,
         ...records,
         ...trace,
-        ...buffers({ sceneRays: r.sceneRays }),
+        ...buffers({ sceneRays: r.sceneRays, changes: r.lightChanges }),
         keptDepth: r.keptDepth[last],
         vectors: inputs.vectors,
         flags: inputs.flags,

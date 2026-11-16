@@ -56,8 +56,8 @@ export interface ScreenProbeRun {
   meshes?: MeshStageRun
   /** A stage a pass of the frame adds once the rays are traced and filtered (`ScreenProbeStage`), where its kernel is compiled: dispatched over the scene stage's group 0. */
   stage?: { pipeline: GPUComputePipeline; encode(pass: GPUComputePassEncoder): void }
-  /** The movers' listing of the image (`../../movers/moverList.ts`), where a pose moved and the rays are cast through the triangles: encoded
-   *  before the scene stage that reads it, unless a reader before the probes encoded it this image. */
+  /** The movers' listing of the image (`../../movers/moverList.ts`), where a pose moved: encoded before the build of the image's light
+   *  changes and the traced stage that read it, unless a reader before the probes encoded it this image. */
   movers?: MoverListRun
 }
 
@@ -156,15 +156,13 @@ function dispatchMeshStage(
 }
 
 /** The scene's stage over the list of the rays the screen left: the march through the global distance field, the radiance cache answering the
- *  rays it leaves; or, where the image casts them through the scene's triangles (`run.traced`), the movers' listing where a pose moved
- *  (`../../movers/moverList.ts`), that trace — group 2 the scene trace, the rays traced through the movers' clusters past their reach — and then
+ *  rays it leaves; or, where the image casts them through the scene's triangles (`run.traced`), that trace — group 2 the scene trace, the rays
+ *  traced through the movers' clusters past their reach (listed before the screen stage, `traceAndFilter`) — and then
  *  the radiance cache's answer to the rays it left (`traceFar`, over the march's group). The scene stages read the part of the reflection group
  *  that is theirs (`run.sceneReflection`), set before them and the whole group set back after, for the kernels that follow. */
 function traceScene(pass: GPUComputePassEncoder, run: CastRun) {
   const { groups, kernels, resources, traced, meshes } = run
   const { sceneRays } = resources
-  // The movers' list the traced stage reads (`spMoversReach`).
-  if (run.movers) encodeMoverList(pass, run.movers)
   pass.setBindGroup(REFLECTION_GROUP, run.sceneReflection)
   if (traced) {
     pass.setPipeline(traced.pipeline)
@@ -203,12 +201,16 @@ function gatherLevels(pass: GPUComputePassEncoder, run: CastRun) {
   )
 }
 
-/** The trace of the rays — the screen's stage, which lists the rays it left, the scene's over that list: the near trace, then the radiance
+/** The trace of the rays — the build of the image's light changes, the screen's stage, which lists the rays it left, the scene's over that list: the near trace, then the radiance
  *  cache for the share of a ray it leaves —, then the filter: the composite into the octahedron, the temporal filter of the probes, the
  *  spatial passes, the conversion to what the pixels read and the levels of the filtered radiance. */
 function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
   const { groups, kernels, settings, resources } = run
   const { args } = resources
+  // The image's light changes every stage marks its hits by (`lightChangesWgsl.ts`), after the movers' listing it reads with the traced
+  // stage (`spMoversReach`).
+  if (run.movers) encodeMoverList(pass, run.movers)
+  dispatch(pass, kernels.lightChanges.pipelines.listLightChanges, groups.lightChanges, 1, 1)
   dispatchOver(pass, kernels.traceScreen.pipelines.traceScreen, groups.traceScreen, args, PROBES_AT)
   traceScene(pass, run)
   dispatchOver(pass, kernels.composite.pipelines.composite, groups.composite, args, PROBES_AT)
