@@ -4,14 +4,20 @@
 // nearest kept), as the nearest velocity scatters them; the scene's codecs (depths, the hole-filling
 // velocity, the dilated vector, the colour's packing) are stood in for, the kernel's own text run.
 // The word it writes stands beside the texel's colour in the scene colour's buffer, where the history
-// update reads both (`SCENE_TEXEL_WORDS`).
+// update reads both (`SCENE_TEXEL_WORDS`). Its top byte, the still witness (`stillWitness`), read back
+// from the texel's own word of the last image: the phases where a still texel is a ridge or beside
+// one, one less else, none where it slides or the view was cut. Mutants, each red here, in
+// `reprojectWgsl.ts`: `carried` without `!isRestarted(bits)` (the cut keeps it) or without
+// `witnessHolds(v)` (the walk keeps it); the last word's read as `0u` (no image carries it); the
+// word's `|(witness<<…)` taken out (none stored); the sighting beside a ridge refused (none there).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 import { DISTORTION_SCALE } from '../../blend/distortionFudge.ts'
-import { reprojectShader, REPROJECT_BITS } from './reprojectWgsl.ts'
+import { reprojectShader, REPROJECT_BITS, WITNESS_SHIFT } from './reprojectWgsl.ts'
+import { RIDGE_MARK } from './velocityWgsl.ts'
 import { FIELD_LAYERS } from './reprojectionFieldWgsl.ts'
 import { SCENE_TEXEL_WORDS } from './colorSpaceWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
@@ -72,13 +78,25 @@ interface Layer {
   offset?: number[]
 }
 
+/** What the still witness's run changes (`stillWitness`): the camera standing (every vector none),
+ *  the view cut (`params.x`), the jitter's phases (`draws.w`), the texel's last witness, and the
+ *  marks of the row's texels where given. */
+interface Witnessing {
+  still?: boolean
+  cut?: boolean
+  phases?: number
+  last?: number
+  marks?: (u: number) => number[]
+}
+
 /** The kernel run at texel (`x`, `ROW`) with the uniform's layers' words `layers` and `layer` over its
  *  texel: the word and the field it writes. */
-function reprojected(x: number, layers: number[], layer: Layer) {
+function reprojected(x: number, layers: number[], layer: Layer, witnessing: Witnessing = {}) {
   /** The layer's value at texel (`u`, `y`), `none` off its texel or where it gives none. */
   const over = (none: number[], value?: number[]) => (u: number, y: number) =>
     u === layer.at && y === ROW && value ? value : none
-  const word = textureOf(),
+  const { still, cut, phases = 0, last = 0, marks } = witnessing
+  const word = textureOf(() => [last * 2 ** WITNESS_SHIFT, 0, 0, 0]),
     field = textureOf(),
     scene: number[] = []
   const composed = over([0.5, 0.5, 0.5], layer.composed)
@@ -94,12 +112,17 @@ function reprojected(x: number, layers: number[], layer: Layer) {
           // The field is kept (`fraction.w`): the jacobian is stored where the kernel says.
           fraction: [0, 0, 0, 1],
           layers,
+          params: [cut ? 1 : 0, 0, 0, 0],
+          draws: [0, 0, 0, phases],
+          viewport: [W, W, 1 / W, 1 / W],
         },
         { get: (fields, name: string) => fields[name] ?? [0, 0, 0, 0] },
       ),
       // The texel whose 3×3 holds the pillar's edge took a neighbour's velocity: its marks say so,
       // its edge then the neighbourhood's (`neighbourEdge`).
-      marks: textureOf((u, y) => (u === 8 && y === ROW ? [0x80, 0, 0, 0] : [0, 0, 0, 0])),
+      marks: textureOf((u, y) =>
+        y === ROW && marks ? marks(u) : u === 8 && y === ROW ? [0x80, 0, 0, 0] : [0, 0, 0, 0],
+      ),
       closest: textureOf((u) => [bitsOf(depthAt(u)), 0, 0, 0]),
       vectors: textureOf(),
       depth: textureOf(),
@@ -123,7 +146,7 @@ function reprojected(x: number, layers: number[], layer: Layer) {
       textureDimensions: () => [W, W],
       // The scene's codecs: the dilated vector the texel's own, depths linear and exact, an occluder's
       // word its depth, no hole-filling velocity coded, the colour's packing none.
-      dilatedVector: ([u]: number[]) => device(motionAt(u)),
+      dilatedVector: ([u]: number[]) => (still ? [0, 0] : device(motionAt(u))),
       decodeDepthError: () => 0,
       sceneDepthOf: (z: number) => z,
       pixelRadiusAt: () => 0.01,
@@ -192,4 +215,36 @@ test('a pixel that follows the layer over it is not disoccluded by the scene beh
   assert.equal(followed.word, 255 << 8, 'no bit, the edge 1: no neighbour taken')
   assert.equal(followed.vector, followed.encoded(device(8)), "the cabin's motion")
   assert.equal(followed.jacobian, JACOBIAN, 'its jacobian none')
+})
+
+/** A row's marks: texel `ridge` a ridge of its own surface (offset code 5, no neighbour taken), texel
+ *  `beside`, where given, one that took the surface of the texel right of it (the offset bit, code 6). */
+const ridgeMarks = (ridge: number, beside?: number) => (u: number) =>
+  u === ridge ? [0, 0, 0, 5 | RIDGE_MARK] : u === beside ? [0x80, 0, 0, 6] : [0, 0, 0, 5]
+
+/** The word the kernel writes at texel `x` of the row, no layer over it, as `witnessing` runs it. */
+const wordAt = (x: number, witnessing: Witnessing) =>
+  reprojected(x, [0, 0, 0, 0], { at: -1 }, witnessing).word
+
+test("a still texel's witness is the jitter's phases where it is a ridge or beside one, one less than its last word's else, none below zero, a byte at most", () => {
+  const still = { still: true, phases: 37 }
+  const witness = (w: Witnessing) => wordAt(12, w) >>> WITNESS_SHIFT
+  assert.equal(witness({ ...still, marks: ridgeMarks(12) }), 37, 'a ridge')
+  assert.equal(witness({ ...still, marks: ridgeMarks(13, 12) }), 37, 'beside the ridge it took')
+  assert.equal(witness({ ...still, marks: ridgeMarks(3), last: 10 }), 9, 'an image after')
+  assert.equal(witness({ ...still, marks: ridgeMarks(3), last: 1 }), 0, 'its last image')
+  assert.equal(witness({ ...still, marks: ridgeMarks(3) }), 0, 'none seen')
+  assert.equal(witness({ still: true, phases: 300, marks: ridgeMarks(12) }), 255, 'a byte at most')
+  // The rest of the word is the one it was.
+  const seen = wordAt(12, { ...still, marks: ridgeMarks(12) })
+  const none = wordAt(12, { ...still, marks: ridgeMarks(3) })
+  assert.equal(seen, none + 37 * 2 ** WITNESS_SHIFT, 'the top byte alone')
+})
+
+test('a texel that slides, or under a view cut, carries no witness, a ridge or not', () => {
+  // The camera walks: the wall at 12 slides a render pixel an image.
+  const walking = { phases: 37, marks: ridgeMarks(12), last: 10 }
+  assert.equal(wordAt(12, walking) >>> WITNESS_SHIFT, 0, 'sliding')
+  const cut = { ...walking, still: true, cut: true }
+  assert.equal(wordAt(12, cut) >>> WITNESS_SHIFT, 0, 'its history restarted')
 })

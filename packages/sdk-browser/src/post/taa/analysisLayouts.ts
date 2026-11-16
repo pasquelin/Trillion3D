@@ -70,7 +70,8 @@ export const fusedVelocityFits = (limits: GPUSupportedLimits, variant: BlurVaria
  *  and the reprojection field's words, and the reprojection, which reads the velocity stage's
  *  vectors, the depth, the marks, the occluders, the thin geometry's coverage history, the image,
  *  and the translucency, the layers' motion and the distortion's offsets the history may follow
- *  (`followedVector`), and writes the reprojection's word, the field's vector, the scene colour and
+ *  (`followedVector`), and writes the reprojection's word — read and written, its last image's
+ *  still witness read back at the texel (`stillWitness`) —, the field's vector, the scene colour and
  *  the LDR luma in its form `luma`. */
 function texelLayouts(layoutOf: LayoutOf, luma: StorageForm) {
   return {
@@ -81,7 +82,7 @@ function texelLayouts(layoutOf: LayoutOf, luma: StorageForm) {
       computeTextureEntry(REPROJECT_BINDINGS.closest, 'uint'),
       computeTextureEntry(REPROJECT_BINDINGS.vectors, 'uint'),
       readOnly(REPROJECT_BINDINGS.occluders),
-      computeStorageTextureEntry(REPROJECT_BINDINGS.word, REPROJECTED_FORMAT),
+      computeStorageTextureEntry(REPROJECT_BINDINGS.word, REPROJECTED_FORMAT, 'read-write'),
       computeStorageTextureEntry(REPROJECT_BINDINGS.field, FIELD_FORMAT, 'write-only', '2d-array'),
       computeTextureEntry(REPROJECT_BINDINGS.prevThin, 'float'),
       computeTextureEntry(REPROJECT_BINDINGS.depth, 'depth'),

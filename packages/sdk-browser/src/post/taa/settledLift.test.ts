@@ -15,7 +15,7 @@
 // half the display's side); the history update image after image (`stillView.fixture.ts`).
 // Mutants, each red here: the lift as it stands whatever settled
 // (`select(unheld[r],heldHistory[r],settled[r])` → `unheld[r]`); held whatever (→ `heldHistory[r]`:
-// `staleLift.test.ts` red too); the load not reading the view's word (`&&view.draws.z!=0u` taken
+// `staleLift.test.ts` red too); the load not reading the view's word (`view.draws.z!=0u||` taken
 // out); the pass not telling it (`layerTerms.settled` false), telling it on an image where
 // something moves (`s/layerTerms\.settled = layerTerms\.still && viewSettled/layerTerms.settled = viewSettled/`
 // in `frame.ts`), or before the view forgot (`frame.accumulated >=` → `frame.accumulated + 1000 >=`).
@@ -26,23 +26,13 @@ import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { TAA_VIEW } from './bindingsWgsl.ts'
 import { DISPLAY_STEP_ERROR } from './colorSpaceWgsl.ts'
 import { runtime } from './frame.fixture.ts'
-import { historySampleLaws } from './historyWgsl.ts'
 import { taaJitter, upscalePhases } from './jitter.ts'
 import { taaForgettingImages } from './landing.ts'
-import { LANE_ROWS_GUARANTEED as ROWS } from './rejectionNetworkWgsl.ts'
-import { inLockstep, TILE } from './rejectionNetwork.fixture.ts'
-import {
-  alikeDown,
-  BAND_LANES,
-  bandReads,
-  HOLD_REGION,
-  INNER,
-  regionOf,
-  SIXTEEN,
-} from './rejectionBand.fixture.ts'
+import { TILE } from './rejectionNetwork.fixture.ts'
+import { INNER, settledColumns, settledMeasureProgram, SIXTEEN } from './rejectionBand.fixture.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
-import { type HistoryFrame, runImages } from './stillView.fixture.ts'
+import { type HistoryFrame, runImages, wholeHistoryStep } from './stillView.fixture.ts'
 
 test('a still image tells its view settled once still as many images in a row as a history takes to forget the view before; an image where something moves, none, and the count starts again', () => {
   const { rt, temporal, frame } = runtime()
@@ -67,28 +57,17 @@ test('a still image tells its view settled once still as many images in a row as
   assert.equal(settledOf(frame(true)), 0, 'an image where something moves')
   selection.posesMoving = false
   assert.equal(settledOf(frame(true)), 0, 'the count started again')
-  // The load reads it for a still quad alone.
+  // The load reads it for a still quad alone, beside the quad's still witness (`stillWitness.test.ts`).
   const shipped = wgslSource(rejectShadingShader('rgba8unorm'))
-  assert.match(shipped, /settled\[r\]=phased\[r\]&&view\.draws\.z!=0u;/)
+  assert.match(
+    shipped,
+    /settled\[r\]=phased\[r\]&&\(view\.draws\.z!=0u\|\|stillWitnessed\(word\[r\]\)\);/,
+  )
 })
 
-/** The shipped program, with its entry's text from the held histories to the measure a function of
- *  its own (`settledMeasured`), whether each texel is settled given: no flicker error, nothing
- *  relaxed. */
-function programOf(half: boolean) {
-  const program = wgslSource(rejectShadingShader('rgb10a2unorm', half))
-  const F = half ? 'f16' : 'f32'
-  const of = (T: string) => `array<${T},${ROWS}>`
-  return `${program}
-fn settledMeasured(exposedInput:PxW3,exposedHistory:PxW3,settled:${of('bool')})->Measured{
- var cellError:${of(F)};var relax:${of(F)};let relaxing=false;
-${regionOf(program, HOLD_REGION)}
- return measured;
-}`
-}
 const PROGRAMS = [
-  { name: '32 bits', program: programOf(false), scope: {} },
-  { name: '16 bits', program: programOf(true), scope: SIXTEEN },
+  { name: '32 bits', program: settledMeasureProgram(false), scope: {} },
+  { name: '16 bits', program: settledMeasureProgram(true), scope: SIXTEEN },
 ]
 
 /** The wall lit and the line dark in the measurement space, a grey each; the contrast. */
@@ -135,28 +114,10 @@ function patternsOf(width: number) {
   return [...seen.values()]
 }
 
-type Run = {
-  settledMeasured: (
-    input: number[][],
-    history: number[][],
-    settled: boolean[],
-  ) => { blend: number[]; clampBlend: number[] }
-}
-type Column = { blend: number; lift: number }
-/** The rejection's blend and the clamp's lift at each column of the band, alike down it. */
-function columnsOf(program: string, scope: object, pattern: Pattern, settled: boolean) {
-  const view = { params: [0, 0, 0, 0], quality: [0, 0, 0, 0] }
-  const each = <T>(v: T) => Array<T>(ROWS).fill(v)
-  const measure = (run: Run, x: number): Column => {
-    const input = each([pattern.input[x], pattern.input[x], pattern.input[x]])
-    const history = each([pattern.history[x], pattern.history[x], pattern.history[x]])
-    const found = run.settledMeasured(input, history, each(settled))
-    alikeDown(x, [found.blend, found.clampBlend])
-    return { blend: found.blend[0], lift: found.clampBlend[0] }
-  }
-  const reads = bandReads(scope, view)
-  return inLockstep<Run, Column>(program, ['settledMeasured'], reads, measure, BAND_LANES)
-}
+/** The rejection's blend and the clamp's lift at each column of the band, alike down it, every
+ *  column `settled` or none. */
+const columnsOf = (program: string, scope: object, pattern: Pattern, settled: boolean) =>
+  settledColumns(program, scope, pattern.input, pattern.history, Array(TILE).fill(settled))
 
 const near = (actual: number, expected: number, what: string) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual}, derived ${expected}`)
@@ -258,12 +219,7 @@ function largestStep(width: number, settled: boolean) {
 }
 
 test('the history update then holds the line: after the first cycle an image moves its pixels by its share of a whole history at most, where the lift lost made them blink past it', () => {
-  // A whole history kept takes an image of full alignment at its share (`hysteresis`), the line's
-  // tone weight over the wall's at most more, as far as the contrast; the store's rounding beside.
-  const { hysteresis } = historySampleLaws(1)
-  const tone = (4 * WALL + 4) / (4 * WIRE + 4)
-  const share = (hysteresis * tone) / (1 - hysteresis + hysteresis * tone)
-  const most = share * (WALL - WIRE) + 2 ** -10
+  const most = wholeHistoryStep(WALL, WIRE)
   for (const width of WIDTHS.filter((w) => w < 1)) {
     const settled = largestStep(width, true)
     const unsettled = largestStep(width, false)

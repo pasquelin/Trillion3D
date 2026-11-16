@@ -195,7 +195,8 @@ export const TAA_VIEW_BYTES = TAA_VIEW.words * 4
  *   camera alone (`cameraMotion`) and the parallax is none (`isMoving`); whether a still image's
  *   view settled (`z`, 1 or 0, `viewSettled`): still as many images in a row as its history takes to
  *   forget the view before, so the shading rejection measures a still quad's lift on its history
- *   held onto the image (`measureRejection`); none in `w`.
+ *   held onto the image (`measureRejection`); the jitter's phases (`w`), the images a sighting of
+ *   still thin geometry witnesses its place for (`stillWitness`, `reprojectWgsl.ts`).
  * - `layers`: what the history may follow beside the opaque surface (`followedVector`,
  *   `reprojectHelpersWgsl.ts`): whether the layers drew their own motion this image (`x`, 1 or 0,
  *   `TaaInputs.layerMotion`), whether the opaque scene seen at a pixel was moved by the distortion of

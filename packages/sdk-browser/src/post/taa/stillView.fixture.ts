@@ -30,6 +30,16 @@ export function texture(width: number, height: number, fill: (x: number, y: numb
 }
 type Texture = ReturnType<typeof texture>
 
+/** The most an image moves a still pixel between a line `dark` and a wall `lit` (linear greys), its
+ *  whole history kept: an image of full alignment taken at its share (`hysteresis`), the line's tone
+ *  weight over the wall's at most more, as far as the contrast; the store's rounding beside. */
+export function wholeHistoryStep(lit: number, dark: number) {
+  const { hysteresis } = historySampleLaws(1)
+  const tone = (4 * lit + 4) / (4 * dark + 4)
+  const share = (hysteresis * tone) / (1 - hysteresis + hysteresis * tone)
+  return share * (lit - dark) + 2 ** -10
+}
+
 /** What the reprojection field reads, never called: the field is off (`view.fraction.w`). */
 const FIELD_OFF = Object.fromEntries(
   [
@@ -54,7 +64,8 @@ export const reprojectionWord = (edge: number, bits = 0) => (Math.round(edge * 2
 /** A run of images (`runImages`): the history's size and the render grid's, the colour the sample
  *  of a render texel sees at the point it samples (`scene`, in render pixels, unjittered), the
  *  analysis's words every texel reads (`analysisAt`: low frequency rejection, lift, validity drop,
- *  bits), the vector every texel follows (device units, none by default), its reprojection word
+ *  bits), or those of each render texel `c` (`words(c)`), the vector every texel follows (device
+ *  units, none by default), its reprojection word
  *  (`reprojectionWord(1)` by default), the layers' word (`TaaView.layers`, none by default), the
  *  history's first colour and validity — or the frame another run wrote last (`from`, copied) —,
  *  whether the first image starts it (`params.x`), the history pixels updated, the images, the
@@ -64,7 +75,7 @@ export interface StillRun {
   readonly history: readonly [number, number]
   readonly render: readonly [number, number]
   readonly scene: (x: number, y: number) => Texel
-  readonly words: Texel
+  readonly words: Texel | ((c: readonly number[]) => Texel)
   readonly vector?: readonly number[]
   readonly word?: number
   readonly layers?: readonly number[]
@@ -124,6 +135,8 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
   const phases = upscalePhases(across, width)
   const jitter = new Float64Array(2)
   const word = run.word ?? reprojectionWord(1)
+  const { words } = run
+  const wordsAt = typeof words === 'function' ? words : () => words
   const colours: Texel[][] = [],
     validities: number[][] = []
   for (let n = 0; n < run.images; n++) {
@@ -165,7 +178,7 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
       vectors: { load: () => [vectorWord, 0, 0, 0] },
       // Texel `c` of the jittered image samples the scene where the jitter brings its centre from.
       sceneColorAt: (c: number[]) => [...run.scene(c[0] + 0.5 - jx, c[1] + 0.5 + jy)],
-      analysisAt: () => [...run.words],
+      analysisAt: (c: number[]) => [...wordsAt(c)],
       textureSampleLevel: (t: Texture, _sampler: unknown, uv: number[]) => t.sample(uv),
       textureStore: (t: Texture, p: number[], value: Texel) => t.store(p, value),
     })

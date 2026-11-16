@@ -125,13 +125,13 @@ between them, and the box lets the history keep of the other surface the most of
 a history pixel wide, such an edge can give it. With `a` and `b` how far the pixel's centre lies past
 the centre sample toward the near sample on each axis, in history pixels, the share is:
 
-| What the other samples show                                                 | Share of the pixel                 |
-| --------------------------------------------------------------------------- | ---------------------------------- |
-| a near sample alone                                                         | `1/2 + a`                          |
-| both near samples                                                           | `1 − 2(1/2 − a)(1/2 − b)`          |
+| What the other samples show                                                                                      | Share of the pixel                                                   |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| a near sample alone                                                                                              | `1/2 + a`                                                            |
+| both near samples                                                                                                | `1 − 2(1/2 − a)(1/2 − b)`                                            |
 | a near sample, the corner and the other near one the pixel's, the pixel wholly past the centre sample on an axis | no more than past the diagonal through the centre and corner samples |
-| a far sample                                                                | `1/2 − a`                          |
-| the corner alone                                                            | `(a + b + 1 − ratio)²/2`           |
+| a far sample                                                                                                     | `1/2 − a`                                                            |
+| the corner alone                                                                                                 | `(a + b + 1 − ratio)²/2`                                             |
 
 A history holding the edge's coverage, brought along the exact motion, is never clipped, so a moving
 edge accumulates as a still one does; one holding more of the other surface than any such edge allows
@@ -351,6 +351,23 @@ update held the line to the wall and dropped its validity, and the next image th
 it again: the line blinked at rest (`staleLift.test.ts`, `settledLift.test.ts`). It costs, a texel,
 the second offset's blur — the same exchange in 16 bits, one more in 32 —, its box test and a
 select.
+
+A view settled so is the hold's last images alone: a view still that long is held. What keeps a still
+line while anything moves elsewhere is the depth: a band of shading over a floor leaves no trace in
+it, a line of geometry under two texels wide is a ridge — nearer than both its neighbours across an
+axis by three pixel depth errors, the parallax test's six pixel radii (`thinRidge`, the nearest
+velocity's `RIDGE_MARK`) — at each phase that meets it. The reprojection keeps in its word's top byte
+the texel's still witness (`stillWitness`): the jitter's phases at a sighting, one less each image
+after, read back from the texel's own last word, none where the texel's history restarts or the
+vector it follows slides it; the rejection pools it by a quad's most (`quadWord`) and measures the
+lift of a still quad it witnesses on the history held onto the image, as at a settled view
+(`stillWitnessed`). A still line seen at some phase of each cycle keeps its lift on every image; a
+band that leaves a still floor is cut the image it leaves, as before. It costs a 4-byte load a render
+texel (the texel's last word), a few operations in the three passes, nothing stored more. Left: a line
+of texture under a render texel while something moves elsewhere (no depth tells it from a band), a
+band of shading over a still line's own texels, and a still line that leaves on an image whose
+jitter misses it, unseen by the parallax test, kept where it stood for the images its witness had
+left (`stillWitness.test.ts`, `witnessedLine.test.ts`).
 
 The validity's drop is the clamp's measure too, the 3 × 3 least of the lift's medians; but where the
 update holds a history whole to its box — its lift none —, a texel around it that restarts gives it

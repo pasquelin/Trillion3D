@@ -138,6 +138,11 @@ export const MARKS_FORMAT: GPUTextureFormat = 'rgba8uint'
  *  pixel restarts its history (`PIXEL_RESTARTS`): the reprojection reads it into its word
  *  (`REPROJECT_BITS.restarts`). */
 export const RESTART_MARK = 16
+/** The bit of the marks' fourth channel above the restart bit, set where the texel's depth stands
+ *  out of both its neighbours across an axis (`NearestSurface.ridge`): still geometry under a render
+ *  texel that the jitter meets at some phases and misses at others. The reprojection carries it as
+ *  the texel's still witness (`stillWitness`, `reprojectWgsl.ts`). */
+export const RIDGE_MARK = 32
 /** The velocity stage's target: two words a render texel (`surfaceVelocityShader`) — the texel's
  *  reprojection vector (`encodeOwnVector`) and the flags of its pixel (`PIXEL_ANIMATED`,
  *  `PIXEL_RESTARTS`) — and, hole-filled, the temporal pass's one word (`FIELD_FORMAT`, `reprojectionFieldWgsl.ts`). */
