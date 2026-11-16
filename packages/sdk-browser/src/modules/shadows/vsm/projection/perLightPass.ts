@@ -103,7 +103,7 @@ export interface PerLightInputs {
     layer: GPUTextureView,
     rect: readonly [number, number, number, number],
   ) => void
-  /** Told of each light once its layer is complete (after `afterMask`'s shadows), with the rectangle of pixels it reaches: the shadow mask denoise filters the layer there (`../../../../lighting/shadows/vsm/denoise/`),
+  /** Told of each light once its layer is complete (after `afterMask`'s shadows), with the rectangle of pixels it reaches: the shadow mask denoise filters the layer there (`../denoise/`),
    *  and the shadows that need none are laid after it (`MaskContributor`); absent, none. */
   afterLayer?: (
     encoder: GPUCommandEncoder,

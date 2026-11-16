@@ -26,7 +26,7 @@
  */
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
-import { ONE_PASS_MASK_WGSL } from '../projection/maskFormat.ts'
+import { ONE_PASS_MASK_WGSL } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 
 /** The side of a group of the filter's kernels, and of a tile of the penumbra tile list in pixels (the filter's groups are one tile each). */
 export const DENOISE_GROUP = 8
@@ -205,7 +205,7 @@ fn dnListPixel(wid:vec3u,lid:vec3u)->vec2i{
 )
 
 /** A scalar mask's bindings, and its texel read and written as a share: as it is, or with `rooted` the root the mask
- *  holds in every channel (the per-light layer's encoding, `../projection/maskFormat.ts`), its channel `valueOf`
+ *  holds in every channel (the per-light layer's encoding, `../../../../lighting/shadows/vsm/projection/maskFormat.ts`), its channel `valueOf`
  *  squared on the read and the share's root written — a mean of roots, squared, would darken every penumbra. */
 const scalarTexels = (
   array: boolean,

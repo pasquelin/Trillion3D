@@ -23,7 +23,7 @@ import { viewGpu, type WebgpuView } from '../../../../frame/backend/state/view.t
 export interface VsmMaskNeeds {
   suns: number
   /** The suns trace no ray (`vsmSunOccluders`): their array holds past their layers the occluder's distance of each, which the
-   *  penumbra their disk spreads reads (`../denoise/penumbraWgsl.ts`); absent, it holds their shares alone. */
+   *  penumbra their disk spreads reads (`../../../../modules/shadows/vsm/denoise/penumbraWgsl.ts`); absent, it holds their shares alone. */
   occluders?: boolean
   onePass: boolean
   localLights: number

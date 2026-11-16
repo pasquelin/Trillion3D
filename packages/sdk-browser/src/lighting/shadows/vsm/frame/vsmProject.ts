@@ -13,7 +13,7 @@ import {
 import { encodeVsmHairProjection, vsmHairMasks } from '../../../../modules/shadows/vsm/projection/hairProjectionPass.ts'
 import { releaseVsmHairProjection } from '../setHeld.ts'
 import { PER_LIGHT_MASK_LAYERS, onePassMaskFormat } from '../projection/maskFormat.ts'
-import { beginDenoiseFrame, denoiseProjected } from '../denoise/denoisePass.ts'
+import { beginDenoiseFrame, denoiseProjected } from '../../../../modules/shadows/vsm/denoise/denoisePass.ts'
 import { releaseDenoise } from '../denoise/denoiseHeld.ts'
 import { encodeVsmVisualize, vsmVisualizeRequest } from '../projection/visualizePass.ts'
 import {
