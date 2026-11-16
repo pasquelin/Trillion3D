@@ -111,7 +111,12 @@ test('a budget that leaves no room refuses the view once, says why in the metric
   assert.equal(
     ambientOcclusionMetrics(state()),
     ambientOcclusionMetrics(state()),
-    'one record refilled at each read, none made',
+    'nothing moved: the same record, none made',
+  )
+  assert.deepEqual(
+    [metrics?.drawn, metrics?.why === null],
+    [false, false],
+    'a result a caller holds is its own: the next read does not rewrite it',
   )
   assert.equal(ambientOcclusionMetrics(undefined), undefined)
 })
