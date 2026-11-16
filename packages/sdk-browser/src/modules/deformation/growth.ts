@@ -48,7 +48,10 @@ export async function prepareDeformationGrowth(
   pages: readonly PageRec[],
 ) {
   const { vis } = rt
-  const wanted = !vis.deformationCompute && deformationOn(rt) && deformsAny(roots)
+  // A session at rest — its start's restart under way — makes none: that restart's remake takes
+  // every root joined meanwhile.
+  const wanted =
+    !vis.deformationCompute && !vis.deformation?.still && deformationOn(rt) && deformsAny(roots)
   const code = wanted ? (vis.deformationCode ?? (await families.deformation.load())) : undefined
   if (stopped(rt)) return false
   const deforms = () => !stopped(rt) && deformationOn(rt) && !vis.deformation?.still
