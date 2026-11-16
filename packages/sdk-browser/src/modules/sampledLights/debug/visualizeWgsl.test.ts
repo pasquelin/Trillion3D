@@ -18,7 +18,7 @@ test('the visualize program has its fragment and vertex entries and each denoise
   assert.ok(!VISUALIZE_WGSL.includes('`'))
 })
 
-test('the tile colours are the reference’s palette, rectangle and textured tiles a fifth toward red', () => {
+test('the tile colours are a palette, rectangle and textured tiles a fifth toward red', () => {
   assert.deepEqual(tileColor(SAMPLED_TILE.simple), [0.5, 0.75, 0.5])
   assert.deepEqual(tileColor(SAMPLED_TILE.single), [1, 1, 0])
   const rect = tileColor(SAMPLED_TILE.complexRect)

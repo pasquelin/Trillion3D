@@ -27,7 +27,7 @@ export const TILE_NAMES = [
   'Single Textured Rect',
 ] as const
 
-/** @internal The colour of a tile mode (r, g, b), the reference's palette: rectangle and textured lights' tiles a fifth toward red. */
+/** @internal The colour of a tile mode (r, g, b): rectangle and textured lights' tiles a fifth toward red. */
 export function tileColor(mode: number): readonly [number, number, number] {
   const T = SAMPLED_TILE
   const kind =

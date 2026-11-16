@@ -454,7 +454,7 @@ const readsRanks = (values: SampledLightsSettings) =>
 
 /**
  * Measures the change of each light's power since the image before, once an image, before anything that samples the lights reads it (the surfaces' draw, the volume's): the ratios are
- * then this image's, as the reference computes them at the head of its frame. Nothing while the sampled lighting is off or the pass compiles.
+ * then this image's. Nothing while the sampled lighting is off or the pass compiles.
  */
 export function encodeLightPower(
   rt: WebgpuPagesRuntime,

@@ -1,9 +1,7 @@
 /**
- * THE SHADOW THE HAIR CASTS ON THE SURFACES' SAMPLES (`sampledLightsHairVoxelTraces`, the reference's `HAIR_VOXEL_RAY_COUNT`): for each sample the distance field's ray left alone to trace, the ray is also marched
- * through the voxels of every macro group of the strands (`traceVoxels`, the reference's `TraverseHair`/`InternalTraverseHair`): the start moved by a bias of voxels along the ray and by a random
- * vector of the voxel's size, the march stopping at a hair count past the occlusion threshold; a hit hides the sample. The reference marches to the distance field's hit or 1000 metres whatever the light's
- * distance; the march here ends at the light, so that the hair behind a local light does not shade the surface. The strands' voxels are in the camera's translated world, the eye at the origin.
- * Reads the kit's own uniform as `ht` (its first words) and the strands' settings as `hts` (the density, the stepping and the occlusion threshold, in `x`, `z` and `w`).
+ * THE SHADOW THE HAIR CASTS ON THE SURFACES' SAMPLES: for each sample the distance field's ray left alone to trace, the ray is also marched through the voxels of every macro group of the strands: the start moved
+ * by a bias of voxels along the ray and by a random vector of the voxel's size, the march stopping at a hair count past the occlusion threshold; a hit hides the sample. The strands' voxels are in the camera's
+ * translated world, the eye at the origin. Reads the kit's own uniform as `ht` (its first words) and the strands' settings as `hts` (the density, the stepping and the occlusion threshold, in `x`, `z` and `w`).
  */
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'

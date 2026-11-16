@@ -1,10 +1,8 @@
 /**
- * THE SOFTWARE TRACE OF THE SAMPLES' RAYS: the rays the screen left (the second compacted list), marched through the world field
- * (`gdfTrace`, the engine's one, over the reads of `globalReadWgsl.ts`) from where the screen left them (the ray word's distance) to the light less a centimetre,
- * the field's surface expanded by half a voxel at each end and the march dithered by the sample's own place. A ray that meets the field shadows its sample
- * (`visible` false); the others are left as the screen found them. One thread a ray of the list. Lengths in the field's unit, the centimetre.
- * The reference traces this stage with the same bias and expansion (a half voxel each end) and no distant screen trace after it: that follows only its
- * hardware trace, past the range of the scene's acceleration structure.
+ * THE SOFTWARE TRACE OF THE SAMPLES' RAYS: the rays the screen left (the second compacted list), marched through the world field (`gdfTrace`, the engine's one,
+ * over the reads of `globalReadWgsl.ts`) from where the screen left them (the ray word's distance) to the light less a centimetre, the field's surface expanded
+ * by half a voxel at each end and the march dithered by the sample's own place. A ray that meets the field shadows its sample (`visible` false); the others are
+ * left as the screen found them. One thread a ray of the list. Lengths in the field's unit, the centimetre.
  */
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'

@@ -8,7 +8,7 @@
  *   once the history can be trusted to be long (the shading confidence allows 8 images) or noisy;
  * - the neighbours: `sampledLightsSpatialSamples` points of a scrambled Hammersley set on the disk of `sampledLightsSpatialRadius` pixels (twice as many on a disocclusion),
  *   weighed by the depth against the pixel's plane, the angle of their normals (the specular within its lobe's half angle) and the difference of their luminances over the
- *   deviation. Every pixel of the reference allows the filter: only a glint closure of the reference turns it off, a material the engine has not;
+ *   deviation.
  * - the composition: the pixel is read as the lit passes read it (`litPixelStatements`, every class's cut), so its base colour, its model and its checkerboard are the
  *   shading's; the filtered light times the demodulation factors, the diffuse's the colour itself where the pixel scatters (the scattering takes the colour out
  *   by itself), diffuse and specular summed. A pixel with no history adds nothing (zero).
