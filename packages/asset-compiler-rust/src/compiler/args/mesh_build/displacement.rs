@@ -2,7 +2,7 @@
 //! `MeshDisplacementBakeSettingsWire`): its height maps, the set of texture coordinates they are
 //! read at and how the tessellation shares the vertices it adds (`displace::DisplacementSettings`).
 //! Each source names them as it names the others (`mesh_build.rs`): a rule's, the scene's, the
-//! mesh's own `extras`; the reference's default — no map, nothing baked — where none does.
+//! mesh's own `extras`; none naming a map, nothing is baked.
 use crate::compiler::args::name_match::present;
 use crate::compiler::args::reader::Reader;
 use crate::compiler::validate::OPTIONS;

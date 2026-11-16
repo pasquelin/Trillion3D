@@ -46,7 +46,7 @@ fn lod_selection_of(map: &Map<String, Value>, what: &str) -> Result<HlodLodSelec
     }
 }
 
-/// Whether the layer's meshes get a cluster DAG. Two settings, as the reference has them: an
+/// Whether the layer's meshes get a cluster DAG. Two settings: an
 /// instanced layer's objects keep their own cluster DAG unless the layer disallows it
 /// (`disallowClusterDag`, false by default); the mesh a layer builds — merged, approximated or
 /// simplified — gets one only where the layer asks for it (`clusterDag`, false by default).

@@ -5,7 +5,7 @@
 //! FBX path a file puts before a colon or a bar (`mixamorig:LeftArm`, `Armature|Hips`); the words
 //! naming a side (`l`, `left`, `r`, `right`) are taken out, as are those of a rig's prefix
 //! (`DEF`, `Bip01`, `CC_Base`, `J_Bip`) and the numbers, and the rest, joined, is matched. It
-//! reads `LeftForeArm`, `LeftUpLeg` and `LeftLeg`, Unreal's mannequin (`upperarm_l`,
+//! reads `LeftForeArm`, `LeftUpLeg` and `LeftLeg`, a mannequin's (`upperarm_l`,
 //! `calf_twist_01_l`, `ball_l`), `forearm.L` and `DEF-shin.R`, `CC_Base_L_Upperarm`,
 //! `J_Bip_L_LowerLeg`, `Bip01 L Forearm`, `lShldrBend` and `lThighTwist`.
 

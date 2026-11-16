@@ -7,7 +7,7 @@
 //! earlier. Where the voxels are separable (`voxelSeparable`) a ray runs along an axis alone,
 //! through one of the six faces, one side before the face and as far past the voxel's other: a hit
 //! counts only within the voxel's depth. Its point across the face is drawn from a side before the
-//! centre's to the centre's, on each axis — the reference draws it so, half of them lying outside
+//! centre's to the centre's, on each axis, half of them lying outside
 //! the voxel's column. Ray `k` of set `s` is the point of index `s · rays + k`, its bits reversed,
 //! from seed 0. A voxel casting one ray alone (`VoxelSettings::single`) draws it from the Morton
 //! code of its cell on a grid of 1 024 cells a side (`lone_ray`); a separable one tests three axis

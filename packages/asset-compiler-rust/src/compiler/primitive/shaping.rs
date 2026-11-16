@@ -22,7 +22,7 @@ use serde_json::{Map, Value};
 /// not by default; and, as the job's `meshBuild` resolves them (`MeshBuildOptions::meshes`), what
 /// its finest level keeps (`Trim`), all by default, whether its near-collapsed triangles are
 /// dropped (`DagSettings::drop_near_collapsed`), not by default, and how its source is read
-/// (`InputRules`). Every default is the reference's.
+/// (`InputRules`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct MeshShaping {
     pub shape: crate::voxel::ShapePreservation,

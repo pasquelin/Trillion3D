@@ -18,7 +18,7 @@ use trillion3d_math::vector::vec3::point;
 use trillion3d_math::vector::vecn::{length, squared_length, sub};
 
 /// An atlas side: `given` when its sizing is fixed, else the power of two, 16 to 1024 texels
-/// (`MAX_AUTO_HLOD_TEXTURE_SIZE`, as Unreal's merged HLOD material: an actor stands far away, over
+/// (`MAX_AUTO_HLOD_TEXTURE_SIZE`: an actor stands far away, over
 /// a small share of the view), whose texel density over the mesh lies nearest the density the
 /// sizing asks for: a fixed count
 /// of texels a metre, or the texels a metre the mesh's bounding sphere of `radius` metres spans

@@ -51,10 +51,9 @@ pub(crate) fn main_cells(placed: Vec<Placed>) -> Vec<MainCell> {
 }
 
 /// Sets the main grid each of `candidates` streams on, its batch's: the one its root's
-/// `runtimeGrid` names (`named`, by batch root; `PartitionGrid::rank_of`), as the reference's
-/// attached actors take their topmost actor's grid; the first grid, 0, for a root naming none or a
-/// name no grid of the job has, as the reference falls back. Returns each such root with the name
-/// it asked, which the reference reports for every actor.
+/// `runtimeGrid` names (`named`, by batch root; `PartitionGrid::rank_of`); the first
+/// grid, 0, for a root naming none or a name no grid of the job has. Returns each such root with
+/// the name it asked.
 pub(super) fn assign_grids(
     candidates: &mut [Candidate],
     named: &BTreeMap<usize, String>,

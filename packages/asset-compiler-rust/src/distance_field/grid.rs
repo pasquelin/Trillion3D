@@ -1,6 +1,6 @@
 //! Where a mesh's field sits in space: its box, how many bricks it holds along each axis at each
-//! mip, the band it stores and how a point of the mesh's volume finds its voxel. Lengths are the
-//! reference's units (centimetres).
+//! mip, the band it stores and how a point of the mesh's volume finds its voxel. Lengths are in
+//! centimetres.
 use super::abi::{
     DISTANCE_FIELD_BAND_VOXELS, DISTANCE_FIELD_MAX_INDIRECTION, DISTANCE_FIELD_MIPS,
     DISTANCE_FIELD_OBJECT_BORDER, DISTANCE_FIELD_TILE_VOXEL, DISTANCE_FIELD_UNIQUE_BRICK,
@@ -12,14 +12,14 @@ type Vec3 = [f64; 3];
 
 /// The most a box's half-extent may fall to: a plane still has a box.
 const LEAST_HALF_EXTENT: f64 = 1.0;
-/// How far, in voxels, a mostly two-sided mesh's box grows, as the reference writes it: the
+/// How far, in voxels, a mostly two-sided mesh's box grows: the
 /// quarter of a voxel it names is a whole number of voxels in the divisor it is subtracted from,
 /// which is 0.
 const CENTRAL_DIFFERENCING_VOXELS: i64 = 0;
 
 /// The most tiles a mesh's field is cut into. A wide mesh (a street, a square) would need tiles in
 /// the hundreds at the tile voxel, its memory and the objects traced growing with its area: past
-/// this count it keeps its one field, as the reference does.
+/// this count it keeps its one field.
 const MOST_TILES: usize = 32;
 
 /// The box of the mesh and the bricks of its mip 0.
@@ -70,9 +70,7 @@ fn mip0_bricks(size: Vec3, settings: &DistanceFieldSettings) -> [usize; 3] {
 /// is built at, ordered `x` fastest, then `y`, then `z`; one tile, the mesh's box and settings
 /// unchanged, when no axis of the field it would have is coarser than `DISTANCE_FIELD_TILE_VOXEL`.
 ///
-/// This departs from the reference, which keeps one field per mesh, at most `most_bricks` bricks
-/// along an axis, whatever its size: a long mesh's voxels then grow with its length and its thin
-/// parts vanish. Here a mesh whose voxel would pass the tile voxel is cut into equal sub-boxes,
+/// A mesh whose voxel would pass the tile voxel is cut into equal sub-boxes,
 /// each built at the tile voxel (the density lowered to it, never raised past the mesh's own), so
 /// the voxel stays the tile voxel along the mesh's whole length; a mesh that would need more than
 /// `MOST_TILES` keeps its one field. The tiles of a mesh overlap by

@@ -1,4 +1,4 @@
-//! A skinned model's collision is its ragdoll, as an Unreal skeletal mesh's is its physics asset
+//! A skinned model's collision is its ragdoll
 //! (`physics_cook/skinned.rs`): its compile publishes the ragdoll fitted to its skin, and its
 //! `physics.json` holds no collider of the skinned primitive nor any static placement by the
 //! skinned node, while a floor drawn as it stands beside it keeps both.

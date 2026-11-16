@@ -1,5 +1,4 @@
-//! The packing's 4×4 transforms, row-vector convention, in single precision with the reference
-//! math library's roundings.
+//! The packing's 4×4 transforms, row-vector convention, in single precision.
 //!
 //! - Sine and cosine: the angle reduced to `[−π, π]` by the nearest whole turn (rounded half away
 //!   from zero), then folded into `[−π/2, π/2]`; the sine by an 11-degree and the cosine by a

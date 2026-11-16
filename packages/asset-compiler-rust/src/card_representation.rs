@@ -1,7 +1,7 @@
 //! A mesh's cards: the few boxes, each looking at the mesh along one of the six axis directions,
 //! that cover its surface — what a surface cache captures a mesh into.
 //!
-//! The cards are found from the mesh's level-0 triangles, in the reference's unit, the centimetre,
+//! The cards are found from the mesh's level-0 triangles, in centimetres,
 //! as its mesh build finds them (`build.rs`):
 //! - a voxel volume over the mesh's bounds — its distance field's box where it has one —, grown by
 //!   a centimetre each side: voxels of 10 cm, or larger so that no side holds more than 64

@@ -4,11 +4,10 @@
 //! `partitionGrids`, `compiler/tables/partition/grid.rs`). A grid has its cell side and loading
 //! range, metres, its load priority among the grids, the lower the sooner, its origin, glTF's `x`
 //! and `z` or `x`, `y`, `z`, whether a load waits for its cells near the view
-//! (`blockOnSlowStreaming`), and its scheme's own settings (`settings.rs`): each the reference's
+//! (`blockOnSlowStreaming`), and its scheme's own settings (`settings.rs`): each its default
 //! when the job leaves it out (`DEFAULT_PARTITION_SCHEME`, `DEFAULT_PARTITION_CELL_SIZE`,
 //! `DEFAULT_PARTITION_LOADING_RANGE`, `DEFAULT_PARTITION_PRIORITY`, the origin,
-//! `DEFAULT_PARTITION_BLOCK_ON_SLOW_STREAMING`, and the defaults of a world the reference
-//! creates). For the scheme `true` names the default; for the grid `true` names every default and
+//! `DEFAULT_PARTITION_BLOCK_ON_SLOW_STREAMING`). For the scheme `true` names the default; for the grid `true` names every default and
 //! `false` turns the streaming off: every object is loaded with the scene, no cell is cut and no
 //! HLOD is built.
 //!
@@ -34,7 +33,7 @@ pub(crate) use grids::grid_name_of;
 /// How the spatially loaded objects are cut into cells and streamed (`PARTITION_SCHEMES`): a loose
 /// hierarchical grid with no top, each cell streaming by its content, each HLOD layer on the grid
 /// it names where the main grid names none for it, the HLOD grids else doubling the main one's cell
-/// and range level by level — the reference's default (`HashSet`) —; or the older
+/// and range level by level (`HashSet`); or the older
 /// square hierarchical grid over the world, each cell streaming by its square, an object no cell
 /// below its top holds always loaded, each HLOD layer naming its own grid (`SpatialHash`). In the
 /// order `PARTITION_SCHEMES` names them.
@@ -53,9 +52,8 @@ impl PartitionScheme {
         PARTITION_SCHEMES[self as usize]
     }
 
-    /// The name of its first grid when the job names none, as the reference names its default
-    /// one: its first runtime partition's under `hashSet` (`UWorldPartitionRuntimeHashSet`), its
-    /// first grid's under `spatialHash` (`UWorldPartitionRuntimeSpatialHash::SetDefaultValues`).
+    /// The name of its first grid when the job names none: its first
+    /// runtime partition's under `hashSet`, its first grid's under `spatialHash`.
     pub(crate) fn main_grid_name(self) -> &'static str {
         match self {
             Self::HashSet => DEFAULT_PARTITION_GRID_NAME,
@@ -80,7 +78,6 @@ pub(crate) struct GridSettings {
 }
 
 impl Default for GridSettings {
-    /// The reference's main grid.
     fn default() -> Self {
         Self {
             name: DEFAULT_PARTITION_GRID_NAME.to_string(),
@@ -109,7 +106,7 @@ pub struct PartitionGrid {
 }
 
 impl Default for PartitionGrid {
-    /// The reference's default scheme and main grid, streaming.
+    /// The default scheme and main grid, streaming.
     fn default() -> Self {
         Self {
             scheme: PartitionScheme::HashSet,
@@ -191,8 +188,8 @@ impl PartitionGrid {
     }
 
     /// The partition of `scheme`, `scheme_identity` what named it, streaming on its one grid
-    /// `grid`, named as the reference names the default grid of that scheme
-    /// (`PartitionScheme::main_grid_name`): no job names it.
+    /// `grid`, named by
+    /// `PartitionScheme::main_grid_name`: no job names it.
     fn one(scheme: PartitionScheme, scheme_identity: Option<Value>, grid: GridSettings) -> Self {
         let name = scheme.main_grid_name().to_string();
         Self {

@@ -24,7 +24,7 @@ use std::collections::BTreeSet;
 pub(super) const ASSEMBLY: Fields = Fields("INVALID_ASSEMBLY");
 /// The key of a mesh's `extras` that names an assembly.
 pub(crate) const ASSEMBLY_EXTRA: &str = "assembly";
-/// The most nodes an assembly holds: the reference's hierarchy numbers a transform in 16 bits.
+/// The most nodes an assembly holds: the hierarchy numbers a transform in 16 bits.
 const MAX_NODES: usize = 65_535;
 
 /// A mesh the assembly draws, and the material it draws each of its primitives with.
@@ -119,7 +119,7 @@ fn read_node(at: usize, node: &Value, (parts, assembly): (usize, usize)) -> Resu
 }
 
 /// The assembly mesh `mesh` names, read whole before any assembly is laid out: `None` when it
-/// names no part or no node, as the reference builds no assembly then; a refusal naming the field
+/// names no part or no node; a refusal naming the field
 /// when the data does not read.
 pub(super) fn read(g: &Value, mesh: usize) -> Result<Option<Spec>> {
     let what = format!("meshes[{mesh}].extras.{ASSEMBLY_EXTRA}");
@@ -153,8 +153,7 @@ pub(super) fn read(g: &Value, mesh: usize) -> Result<Option<Spec>> {
 
 /// Refuses an assembly one of whose parts, that a node places, is itself an assembly: `specs` are
 /// the assemblies that read non-empty, each with its mesh — a part is built whole, never as an
-/// assembly of its own. A part no node places is not laid out, so the reference never meets its
-/// nesting; an assembly that names no part or no node is built as a plain mesh, a part like any.
+/// assembly of its own. A part no node places is not laid out; an assembly that names no part or no node is built as a plain mesh, a part like any.
 pub(super) fn refuse_nested(specs: &[(usize, Spec)]) -> Result<()> {
     let built: BTreeSet<usize> = specs.iter().map(|(mesh, _)| *mesh).collect();
     for (assembly, spec) in specs {

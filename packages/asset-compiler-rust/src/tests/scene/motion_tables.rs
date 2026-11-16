@@ -123,10 +123,10 @@ fn clip_events_table() -> Value {
     .expect("the clip events' table")
 }
 
-// Behaviour: a clip's events, as its animation's `extras.events` lays them (Unreal's notifies: a
+// Behaviour: a clip's events, as its animation's `extras.events` lays them (a
 // name, a time, a duration for a notify state), reach the scene tables by time, a window's
-// duration kept and a zero or `null` one dropped, one past the clip's last key moved onto it
-// (Unreal's `ClampNotifiesAtEndOfSequence`), an event at −0 one at 0 in the file's order; one laid
+// duration kept and a zero or `null` one dropped, one past the clip's last key moved onto it,
+// an event at −0 one at 0 in the file's order; one laid
 // out otherwise — a name that is no text or none, a time that is no number of 0 s or more, a
 // duration that is none, an entry that is no object — is left out and told on the tables' event,
 // the clip, its other events and the job going on: each entry of the table the export reads too.

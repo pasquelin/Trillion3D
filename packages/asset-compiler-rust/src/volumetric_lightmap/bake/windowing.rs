@@ -22,7 +22,7 @@ fn weight(l: usize) -> f32 {
     (l * l * (l + 1) * (l + 1)) as f32
 }
 
-/// The coefficients of band `l` the squared Laplacian sums: the reference sums the orders −1 to `l`
+/// The coefficients of band `l` the squared Laplacian sums: it sums the orders −1 to `l`
 /// of each band, so the first order of the second band is left out of its sum.
 fn laplacian_orders(l: usize) -> std::ops::RangeInclusive<usize> {
     l * (l + 1) - 1..=l * (l + 1) + l

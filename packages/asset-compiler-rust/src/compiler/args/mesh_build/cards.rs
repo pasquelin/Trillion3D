@@ -1,7 +1,7 @@
 //! The mesh cards settings of a mesh's build (`meshBuild`, `MeshCardsSettingsWire`): the most cards
 //! it keeps, how much of a card's box its surfaces must fill and how squarely they must face it
 //! (`card_representation::CardSettings`). Each source names them as it names the others
-//! (`mesh_build.rs`); the reference's default where none does.
+//! (`mesh_build.rs`).
 use crate::card_representation::CardSettings;
 use crate::compiler::args::reader::Reader;
 use crate::shared_math::abi::{

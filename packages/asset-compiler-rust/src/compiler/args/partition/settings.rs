@@ -1,6 +1,5 @@
 //! Each scheme's own settings of the main grid (`HASH_SET_GRID_SETTINGS`,
-//! `SPATIAL_HASH_GRID_SETTINGS`), as the job names them and the reference defaults them for a world
-//! it creates: under `hashSet`, the bounds a cell of the finest level streams by, whether the grids
+//! `SPATIAL_HASH_GRID_SETTINGS`), as the job names them: under `hashSet`, the bounds a cell of the finest level streams by, whether the grids
 //! lie flat on the ground, each HLOD level's grid, the HLOD layers that have grids on it and the
 //! grids of their own some of them stream on (`hlod_settings.rs`); under
 //! `spatialHash`, whether each level's
@@ -68,7 +67,6 @@ pub(crate) struct SquareSettings {
 }
 
 impl Default for LooseSettings {
-    /// A loose grid as the reference creates one.
     fn default() -> Self {
         Self {
             stream_bounds: bounds_named(DEFAULT_PARTITION_STREAM_BOUNDS).expect("a default bound"),
@@ -81,7 +79,6 @@ impl Default for LooseSettings {
 }
 
 impl Default for SquareSettings {
-    /// A square grid as the reference creates one.
     fn default() -> Self {
         Self {
             nested_levels: DEFAULT_PARTITION_NESTED_LEVELS,

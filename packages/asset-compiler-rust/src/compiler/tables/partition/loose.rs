@@ -1,15 +1,15 @@
-//! The loose hierarchical grid of the `hashSet` scheme, the reference's default. An object goes to
+//! The loose hierarchical grid of the `hashSet` scheme. An object goes to
 //! the level whose cell is as wide as its widest side — on the ground for a flat grid —, its side
 //! over the finest cell's rounded up to a power of two; one level finer while it overruns that
 //! finer cell, the one under its centre, by less than a quarter of the finest cell on every side —
-//! that quarter in whole centimetres, as the reference divides its integer side —; and to the cell
+//! that quarter in whole centimetres —; and to the cell
 //! under its centre there (`place`). A cell's objects may thus pass its edges — a loose cell —, and
 //! no level tops the grid: every spatially loaded object streams, however wide.
 //!
 //! A cell of the finest level streams by the bounds its grid says (`StreamBounds`): the box around
 //! its content, its cell's box — of unbounded height on a flat grid —, or the first clipped to the
 //! second; a coarser one by its content (`streamed`). The main grid's say what the job sets, an
-//! HLOD grid's the clipped content, as the reference bounds the cells of its HLOD partitions.
+//! HLOD grid's the clipped content.
 use super::grid::{level_side, Coord, PLANE, SPACE, UNBOUNDED};
 use super::Box6;
 use crate::compiler::args::StreamBounds;
@@ -56,8 +56,7 @@ impl LooseGrid {
         [0, 1, 2].map(|a| self.origin[a] + at[a] as f64 * side)
     }
 
-    /// A quarter of the finest cell, metres: in whole centimetres, as the reference divides its
-    /// integer side.
+    /// A quarter of the finest cell, metres: in whole centimetres.
     fn margin(&self) -> f64 {
         ((self.cell * 100.0).round() as i64 / 4) as f64 / 100.0
     }

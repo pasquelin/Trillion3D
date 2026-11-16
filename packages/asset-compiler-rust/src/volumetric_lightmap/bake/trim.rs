@@ -1,4 +1,4 @@
-//! The finest bricks a bake drops before it stitches, in the reference's order: first those the
+//! The finest bricks a bake drops before it stitches: first those the
 //! brick over them interpolates well enough (`minBrickError`), then, where the volume is one piece,
 //! as many as the memory limit asks (`maximumBrickMemory`), the ones furthest from the geometry
 //! first. A dropped brick leaves its place to the coarser brick over it; the atlas is laid out
@@ -12,7 +12,7 @@ use super::settings::{BakeSettings, BRICK_SIZE};
 use super::store::{unpack_ambient, Store};
 use rayon::prelude::*;
 
-/// The fraction past which a coordinate reads its next texel too: the reference's point filter.
+/// The fraction past which a coordinate reads its next texel too.
 const POINT_FILTER: f64 = 0.001;
 /// The bytes of a texel of every layer but the sky's bent normal: the ambient, six coefficient
 /// layers of four bytes, the sun's shadowing.

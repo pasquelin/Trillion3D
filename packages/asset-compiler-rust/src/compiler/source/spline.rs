@@ -4,11 +4,10 @@
 //! node takes the bent copy; the cluster DAG, the pages and the collider are then built
 //! of the bent mesh, so every error they hold is measured on the shape that is drawn. Each node
 //! that names a spline gets a mesh of its own: a rail of five hundred segments is five hundred
-//! meshes, their pages and their builds, where the reference keeps one and bends it as it draws;
+//! meshes, their pages and their builds;
 //! the source mesh they share is decoded once (`arrays.rs`), kept until the last of them bent it.
 //!
-//! `extras.splineMesh` holds, each left out at the default of the reference's spline mesh
-//! component (lengths in metres, its centimetres over a hundred):
+//! `extras.splineMesh` holds, each left out at its default (lengths in metres):
 //! - `startPos` [0, 0, 0], `startTangent` [1, 0, 0], `endPos` [1, 0, 0], `endTangent` [1, 0, 0]: the
 //!   curve, in the node's own space;
 //! - `startScale` and `endScale` [1, 1]: the scale across the curve at each end, on the mesh's two

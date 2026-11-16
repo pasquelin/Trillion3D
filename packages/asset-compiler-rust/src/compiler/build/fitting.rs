@@ -2,8 +2,8 @@
 //! opened and picked as the compile opens and picks it (`scene.rs`) — its source converted by its
 //! driver, its grooms taken out, its identical meshes shared, the nodes it publishes chosen —, then
 //! the compile's own fit (`tables/ragdoll.rs`) with the job's `ragdoll` settings, the bones of the
-//! nodes `forced` made parts too, as Unreal's editor adds a body to a bone (`MakeNewBody`). One fit,
-//! the compile's: what a host asks of it at run time — the Physics Asset editor's re-generation of
+//! nodes `forced` made parts too. One fit,
+//! the compile's: what a host asks of it at run time — the re-generation of
 //! its bodies and its new body on a bone — is the part the compile gives, never a second rule.
 //! Proven against the compile's tables in `tests/scene/ragdoll/fit.rs`.
 use super::progress::with_ratio;
