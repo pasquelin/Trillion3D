@@ -74,10 +74,22 @@ export function clearRing(ring: Ring) {
   ring.sums.fill(0)
 }
 
-/** When the first late frame of `frames` was drawn, ms: read where one is. */
-export function firstLate(frames: Ring) {
+/** The late frames of `frames` drawn after `since` ms: the window's sum where it holds none
+ *  older. */
+export function lateSince(frames: Ring, since: number) {
+  if (!frames.count || since < frames.at[frames.first]) return frames.sums[WORK]
+  let late = 0
+  for (let k = frames.count - 1; k >= 0 && frames.at[slot(frames, k)] > since; k--)
+    late += frames.values[slot(frames, k) * COLUMNS + WORK]
+  return late
+}
+
+/** When the first late frame of `frames` drawn after `since` ms was drawn, ms: read where one is
+ *  (`lateSince`). */
+export function firstLate(frames: Ring, since: number) {
   let k = 0
-  while (!frames.values[slot(frames, k) * COLUMNS + WORK]) k++
+  while (frames.at[slot(frames, k)] <= since || !frames.values[slot(frames, k) * COLUMNS + WORK])
+    k++
   return frames.at[slot(frames, k)]
 }
 

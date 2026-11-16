@@ -58,7 +58,7 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
  * the step that fits them best, jumping to it there, leave less than that line by `SURE`² times
  * their variance, whether the line reads a fall or not — from the new level's first costs to the
  * last of the old leaving the window: the cost holds at its new level, no drift, but the reading
- * mixes both levels, no turn of the delay taken on it (`framePaceJudge.ts` `turned`, `upward`) —; and
+ * mixes both levels, no turn of the delay taken on it (`framePaceTurn.ts` `turned`, `upward`) —; and
  * the standard error of their level about the fit the slope is read on, its residuals over their
  * count (`noise`). Fewer costs keep `trend`: a ring a rise has just cut reads the rise before.
  */

@@ -10,10 +10,12 @@
 // to the next image's due (`comingOf`), the costs to come. Once the window spans the sample time,
 // at spacing `s`:
 //
-// - slower: more than `LATE_SHARE` of its frames late, to the schedule the frames since the first
-//   late one hold where it is slower, else the next whole number of refreshes — what made them late
-//   is not read, and the cadence that failed is refused on that reading (`refused`) —; the frames
-//   are judged anew;
+// - slower: more than `LATE_SHARE` of its frames late since the schedule in force was taken, to the
+//   schedule the costs since the first late one hold where it gives each image more time, else the
+//   schedule is refused (`refuse`) — what made them late is not read —; the frames late at the
+//   schedule taken are those drawn since (`lateSince`), and the window judges on at each frame — a
+//   rise its costs read after its frames came late followed at once, where a window emptied at the
+//   slowing held every judgement back for two seconds;
 // - else, but a loop on time at every refresh, which the pace never slows on its costs alone: the
 //   costs as filed no longer holding the schedule in force, they are read from the rise on — those
 //   before the oldest at their high left out (`sinceRise`), which would read a cost that rose low
@@ -22,11 +24,14 @@
 //   costlier leave the window;
 // - never past a pause apart (`slowest`): a few heavy images may ask any spacing, and frames drawn a
 //   pause apart (`PAUSE_MS`) would never be judged again, the pace never coming back.
+//
+// Before the window spans the sample time, a loop at every refresh whose work fits none takes the
+// schedule its first costs hold (`opening`).
 import { PAUSE_MS } from './refreshClock.ts'
 import {
-  clearRing,
   firstLate,
   firstSince,
+  lateSince,
   measure,
   raise,
   SAMPLE_MS,
@@ -34,38 +39,42 @@ import {
   sinceRise,
   spansSample,
   SURE,
-  WORK,
   type Reading,
 } from './framePaceWindow.ts'
 import { carry, drifts, noiseOf, trendOf } from './framePaceTrend.ts'
 import {
+  asTight,
   better,
   choose,
   delayOf,
-  EARLIER_GAIN,
   FRAME_MARGIN_MS,
   holds,
   stay,
   type Schedule,
 } from './framePaceLaw.ts'
+import { turned, vsyncOf } from './framePaceTurn.ts'
 import type { FramePace } from './framePace.ts'
 
 /** The share of the window's frames shown late past which the pace slows (`FRAME_DROP_THRESHOLD`). */
 const LATE_SHARE = 0.1
+/** The costs the opening reads at least (`opening`): three, so that one cost cannot move the
+ *  schedule (`framePaceWindow.ts` `robust`, the costliest left out from three on). */
+const OPENING_COSTS = 3
+/** The longest wait of a refusal (`refuse`), ms: sixteen windows. A schedule that fails for good is
+ *  tried again twice a minute at most, a fraction of a second of late frames each time. */
+const LONGEST_WAIT = 16 * SAMPLE_MS
 /** The longest spacing the pace takes, refreshes of `period` ms: whole, every interval it spaces
  *  under a pause (`PAUSE_MS`), so that every frame it spaces is judged and the pace comes back. */
 export const slowest = (period: number) => Math.max(1, Math.floor((PAUSE_MS - 1e-6) / period))
-
-/** The display's own refresh as the law reads it on a refresh of `period` ms (`framePaceLaw.ts`
- *  `shownBy`): the pace's `vsync` where shorter, else the refresh itself. */
-export const vsyncOf = (p: FramePace, period: number) => (p.vsync < period ? p.vsync : period)
 
 /** The pace judged on a window that spans the sample time and holds a cost (`createFramePace`), at a
  *  frame begun at `now`, `gap` ms after the last. */
 export function repace(p: FramePace, now: number, period: number, gap: number) {
   const { frames, costs, reading, fit } = p
-  if (!costs.count || !spansSample(frames)) return
-  const late = frames.sums[WORK],
+  if (!costs.count) return
+  if (!spansSample(frames)) return opening(p, now, period)
+  // The frames late at the schedule in force: those of a schedule left were judged with it.
+  const late = lateSince(frames, p.changedAt),
     most = Math.max(p.spacing, slowest(period)),
     vsync = vsyncOf(p, period)
   trendOf(costs, p.trend)
@@ -73,17 +82,11 @@ export function repace(p: FramePace, now: number, period: number, gap: number) {
   if (drifts(p.trend)) p.stirred = now
   if (late > LATE_SHARE * frames.count) {
     if (most === p.spacing) return
-    measure(costs, firstSince(costs, firstLate(frames)), reading)
-    // Slower, the frames are judged anew: those late at the faster pace would slow it again.
-    clearRing(frames)
+    measure(costs, firstSince(costs, firstLate(frames, p.changedAt)), reading)
     choose(comingOf(p, now, period), period, FRAME_MARGIN_MS, p.slotted, most, fit, vsync)
-    if (fit.spacing > p.spacing) return take(p, fit, most, period)
-    // The costs still read that the cadence held: it is refused on that reading (`refused`), and
-    // the next whole one taken — the cadence that held before it, never one slower.
-    p.refused = p.spacing
-    p.refusedAt = reading.gpuMean
-    wholeAt(p, Math.min(p.spacing + 1, most), period)
-    return
+    // The costs ask more time for each image: theirs. Else they still read that it held: refused.
+    if (!asTight(fit, p)) return take(p, fit, most, period, now)
+    return refuse(p, now, period, most)
   }
   measure(costs, 0, reading)
   // A loop on time at every refresh is never slowed on its costs alone, nor turned at every
@@ -96,13 +99,12 @@ export function repace(p: FramePace, now: number, period: number, gap: number) {
   if (!holds(p, reading, period, p.slotted, vsync) && sinceRise(costs, reading.gpu))
     measure(costs, 0, reading)
   const noise = SURE * noiseOf(costs, p.trend)
-  // The costs read lower than as the refused cadence failed, past their noise: new evidence.
-  if (reading.gpuMean + noise < p.refusedAt) p.refused = 0
+  spent(p, now, noise)
   const coming = comingOf(p, now, period),
     to = turned(p, noise, period, most, late, now - p.stirred >= SAMPLE_MS),
     by = delayOf(p) - to,
     waits = by > 0 && p.spacing < 2 && gap < (by + 0.5) * period
-  within(p, waits ? delayOf(p) : to, coming, noise, period, most, late)
+  within(p, waits ? delayOf(p) : to, coming, noise, period, most, late, now)
   // Under two refreshes the frames are begun a refresh apart: one begun within the refreshes an
   // earlier delay saves of the last would put its image on the canvas at the last one's tick or
   // before it, that one never seen, so the turn waits for the next frame, begun that many refreshes
@@ -127,72 +129,6 @@ function comingOf(p: FramePace, now: number, period: number) {
 }
 
 /**
- * THE DELAY: the refreshes each image is shown after its frame began, a state on the costs as filed
- * — never on the rise they carry (`comingOf`), which comes and goes with a few costs. Each delay
- * holds a band of costs: while it shows a cadence under its own number of refreshes, the schedule
- * in force kept with no margin (`upward`). The band's two edges are a margin apart and moved apart
- * again by the reading's noise, `noise` ms (`noiseOf`), so that a reading that crosses one of them
- * and back within its noise turns nothing: one turn a crossing. (Out of its reach, the schedule
- * leaves it at once: `within`.)
- *
- * - Past its upper edge (`upward`), never while a fall is read: to the later delay.
- * - Under an earlier delay's edge, with no frame of the window late, no rise read — a delay
- *   turned down on a rise would turn back as it goes on — and no step down (`stepped`), whose
- *   reading mixes both levels, the costlier still read high while they are in the window: the
- *   reading raised by its noise as the schedule at a delay is sized on it (`raise`: its high as
- *   filed), the margin kept, at the delay the law takes for it (`choose`) where it is earlier — and
- *   past no upper edge of its own. Where it shows no more images (`EARLIER_GAIN`), a refresh of
- *   latency its only gain, once the costs read neither a rise nor a fall for the sample time
- *   (`still`): a cost that drifts through such an edge and back would turn twice for no image. A
- *   cost that steps down turns once the costlier leave the window: 30 ms stepping to 5 at 120 Hz
- *   turns after the step, on a reading still 30 ms high.
- */
-function turned(
-  p: FramePace,
-  noise: number,
-  period: number,
-  most: number,
-  late: number,
-  still: boolean,
-) {
-  const { reading, moved, fit, slotted } = p,
-    delay = delayOf(p)
-  if (upward(p, delay, noise, period, most)) return delayOf(fit)
-  if (late > 0 || p.trend.slope > 0 || p.trend.stepped) return delay
-  raise(reading, noise, false, moved)
-  const vsync = vsyncOf(p, period),
-    to = delayOf(choose(moved, period, FRAME_MARGIN_MS, slotted, most, fit, vsync))
-  if (!(to < delay) || (!still && !(fit.spacing * EARLIER_GAIN <= p.spacing))) return delay
-  return upward(p, to, noise, period, most) ? delay : to
-}
-
-/**
- * Whether `delay` is past its upper edge, for the reading lowered by its noise but where a rise is
- * read: no fall is read, the delay shows its whole refreshes or none — a refresh later, put on the
- * canvas at the next frame's tick, its images would be shown a refresh fewer apart —, and a later
- * delay shows `LATER_GAIN` more images (`better`), into `fit`. What the delay shows: the schedule in
- * force where it is the delay's and holds that reading with no margin — the band `within` keeps it
- * in —, else the least at the delay with the margin, as `within` sizes it. Never on a fall: where
- * the delay shows its whole refreshes, a later delay's least shrinks as the cost falls and passes
- * it. Nor on a step down (`stepped`), whose reading mixes both levels while it is in the window:
- * stepping from 24 to 16 at 120 Hz, its last costs read 16.2 with 24 high. A delay that no longer
- * holds the costs at all is left by its schedule (`within`).
- */
-function upward(p: FramePace, delay: number, noise: number, period: number, most: number) {
-  const { reading, moved, fit, same, slotted } = p,
-    vsync = vsyncOf(p, period)
-  if (p.trend.falls || p.trend.stepped) return false
-  shift(reading, p.trend.slope > 0 ? 0 : -noise, moved)
-  const shown =
-    delay === delayOf(p) && holds(p, moved, period, slotted, vsync)
-      ? p
-      : stay(delay, moved, period, FRAME_MARGIN_MS, slotted, same, vsync)
-  if (shown.spacing < delay) return false
-  choose(moved, period, FRAME_MARGIN_MS, slotted, most, fit, vsync)
-  return fit.spacing <= most && delayOf(fit) > delay && better(fit, shown)
-}
-
-/**
  * THE SCHEDULE AT `delay`, sized on the costs to come raised by the reading's noise, `noise` ms
  * (`raise`), so that a cost a little over its reading shows no image late at a delay that stays —
  * their high raised only where they rise: a cost that reads none is spaced by its spread as filed.
@@ -211,6 +147,7 @@ function within(
   period: number,
   most: number,
   late: number,
+  now: number,
 ) {
   const { same, slotted, reading } = p,
     vsync = vsyncOf(p, period),
@@ -218,7 +155,7 @@ function within(
     kept = delay === delayOf(p) && holds(p, raised, period, slotted, vsync)
   stay(delay, raised, period, FRAME_MARGIN_MS, slotted, same, vsync)
   if (kept) {
-    if (late === 0 && better(same, p)) take(p, same, most, period)
+    if (late === 0 && better(same, p)) take(p, same, most, period, now)
     return
   }
   if (
@@ -226,23 +163,103 @@ function within(
     !(stay(delay, reading, period, FRAME_MARGIN_MS, slotted, same, vsync).spacing <= most)
   )
     choose(reading, period, FRAME_MARGIN_MS, slotted, most, same, vsync)
-  take(p, same, most, period)
+  take(p, same, most, period, now)
 }
 
-/** The schedule `fit` taken, the whole spacing `most` where none holds within it — but a faster
- *  cadence of no more refreshes than the one refused (`refused`), the schedule in force kept. */
-export function take(p: FramePace, fit: Schedule, most: number, period: number) {
-  if (!(fit.spacing <= most)) return wholeAt(p, most, period)
-  if (fit.spacing < p.spacing && fit.spacing <= p.refused) return
-  p.spacing = fit.spacing
-  p.late = fit.late
+/** The schedule `fit` taken at `now`, the whole spacing `most` where none holds within it — but
+ *  one as tight as the schedule refused while its wait runs (`refuse`): the looser one in force
+ *  kept. */
+function take(p: FramePace, fit: Schedule, most: number, period: number, now: number) {
+  if (!(fit.spacing <= most)) return wholeAt(p, most, period, now)
+  if (now < p.retryAt && asTight(fit, p.refused) && !asTight(p, fit)) return
+  set(p, fit.spacing, fit.late, now)
 }
 
-/** The whole spacing `w`, its images a refresh later — at the next frame's tick — where a frame
- *  begun on an idle device ends past the margin and the display's refresh its image is shown at,
- *  put on the canvas `w − 1` refreshes on (`framePaceLaw.ts` `shownBy`). */
-function wholeAt(p: FramePace, w: number, period: number) {
+/** The whole spacing `w` at `now`, its images a refresh later — at the next frame's tick — where a
+ *  frame begun on an idle device ends past the margin and the display's refresh its image is shown
+ *  at, put on the canvas `w − 1` refreshes on (`framePaceLaw.ts` `shownBy`). */
+function wholeAt(p: FramePace, w: number, period: number, now: number) {
   const { cpu, gpu } = p.reading
-  p.spacing = w
-  p.late = p.slotted && cpu + gpu + FRAME_MARGIN_MS > (w - 1) * period + vsyncOf(p, period)
+  set(p, w, p.slotted && cpu + gpu + FRAME_MARGIN_MS > (w - 1) * period + vsyncOf(p, period), now)
+}
+
+/** The schedule `spacing`, `late` in force from `now` (`changedAt` where it is another). */
+function set(p: FramePace, spacing: number, late: boolean, now: number) {
+  if (spacing !== p.spacing || late !== p.late) p.changedAt = now
+  p.spacing = spacing
+  p.late = late
+}
+
+/**
+ * THE OPENING: a loop at every refresh, its frames' window short of the sample time — a page's
+ * first seconds after its load, a pace back from a reset —, whose `OPENING_COSTS` costs read that
+ * its work fits no refresh, takes at once the schedule they hold (`takeHeld`), where it ran on the
+ * device's admission alone till the window filled: 20 ms at 120 Hz begun two, three and four
+ * refreshes apart for two seconds, then every third. Never a faster schedule: from every refresh
+ * alone. The window judges it once it spans the sample time, its frames late at every refresh
+ * not its own (`lateSince`).
+ */
+function opening(p: FramePace, now: number, period: number) {
+  if (p.spacing > 1 || p.late || p.costs.count < OPENING_COSTS) return
+  takeHeld(p, period, now)
+}
+
+/** The schedule the pace's costs hold, taken at `now` where their work fits no refresh of `period`
+ *  ms (`opening`, `framePace.ts` `refreshPace`). */
+export function takeHeld(p: FramePace, period: number, now: number) {
+  measure(p.costs, 0, p.reading)
+  if (p.reading.work <= period) return
+  const most = slowest(period)
+  choose(p.reading, period, FRAME_MARGIN_MS, p.slotted, most, p.fit, vsyncOf(p, period))
+  take(p, p.fit, most, period, now)
+}
+
+/**
+ * THE REFUSAL: the schedule in force, its frames late past `LATE_SHARE` though the costs read that
+ * it held — the reading misses some of the device's work, or something else held its frames: a
+ * page's load, a busy main thread —, is refused at `now`, it and every schedule as tight
+ * (`asTight`), for a wait: a window (`SAMPLE_MS`), so that it is tried again on a window of costs
+ * read after it failed, never on those that failed it — at once where they fit it, its margin kept
+ * (`within`) —; twice the last wait where a refusal still stands, the try failing again
+ * (`LONGEST_WAIT` at most): 2, 4, 8 s… A schedule a passing load failed comes back a window on —
+ * where it was refused for good, a cadence of three refreshes held 22 ms at four, a third of each
+ * interval idle —; one that fails for good is tried ever more rarely, each try a fraction of a
+ * second of late frames. Meanwhile the next looser schedule: the same cadence, its images a refresh
+ * later, where the costs hold it with the margin — each image a whole refresh more, as many
+ * images —, else the next whole cadence.
+ */
+function refuse(p: FramePace, now: number, period: number, most: number) {
+  const { refused, reading } = p
+  p.wait = refused.spacing > 0 ? Math.min(2 * p.wait, LONGEST_WAIT) : SAMPLE_MS
+  refused.spacing = p.spacing
+  refused.late = p.late
+  p.refusedAt = reading.gpuMean
+  p.retryAt = now + p.wait
+  const vsync = vsyncOf(p, period),
+    later = stay(p.spacing + 1, reading, period, FRAME_MARGIN_MS, p.slotted, p.same, vsync)
+  if (!p.late && later.spacing === p.spacing) return set(p, p.spacing, true, now)
+  wholeAt(p, Math.min(p.spacing + 1, most), period, now)
+}
+
+/** The refusal forgotten (`refused`) at a judgement at `now`, the costs' noise `noise` ms: they
+ *  read lower than as it failed, past their noise — new evidence —; or a schedule as tight held a
+ *  whole window since it was taken, its wait over — the try came good. A failure after it waits a
+ *  window again. */
+function spent(p: FramePace, now: number, noise: number) {
+  const { refused } = p
+  if (!refused.spacing) return
+  if (
+    p.reading.gpuMean + noise < p.refusedAt ||
+    (now >= p.retryAt && now - p.changedAt >= SAMPLE_MS && asTight(p, refused))
+  )
+    forgetRefusal(p)
+}
+
+/** No schedule refused (`refused`). */
+export function forgetRefusal(p: FramePace) {
+  p.refused.spacing = 0
+  p.refused.late = false
+  p.refusedAt = Infinity
+  p.retryAt = -Infinity
+  p.wait = 0
 }
