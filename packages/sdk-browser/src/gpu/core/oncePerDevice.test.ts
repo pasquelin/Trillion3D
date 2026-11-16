@@ -16,6 +16,25 @@ import { BLUE_NOISE_BYTES, BLUE_NOISE_PIXELS } from '../noise/blueNoiseSource.ts
 import { BLUE_NOISE_FORMAT, blueNoiseNow, blueNoiseTextures } from '../noise/blueNoiseTextures.ts'
 import { blueNoiseWgsl } from '../noise/blueNoiseWgsl.ts'
 
+test('a build forgotten while it ran and refused after another was made leaves that other', async () => {
+  const device = {} as GPUDevice
+  let refuse = (_: Error) => {}
+  const builds = [
+    () => new Promise((_, reject) => (refuse = reject)),
+    () => Promise.resolve('made'),
+  ]
+  let calls = 0
+  const make = oncePerDevice(() => builds[calls++]())
+  const first = make(device)
+  first.catch(() => undefined)
+  make.forget(device)
+  const second = make(device)
+  refuse(new Error('lost'))
+  await first.catch(() => undefined)
+  await second
+  assert.equal(make.known(device), second, 'the build made after it stays')
+})
+
 test('a device keeps what was made, never a failed build', async () => {
   const device = {} as GPUDevice
   const builds = [
