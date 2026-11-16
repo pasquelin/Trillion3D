@@ -61,7 +61,7 @@ test('the offset depth pushes a pixel away along the camera vector and never bri
   assert.ok(Math.abs(ortho - 0.5) < 1e-6, `${ortho}`)
 })
 
-test('the dicing reads the height where a graph gives it: one `diceHeight`, the map’s unless the surface’s record names a graph', async () => {
+test('the dicing reads the height where a graph gives it: one `diceHeight`, the map’s unless the surface’s record names a graph', () => {
   const count = (text: string) => text.match(/fn diceHeight\(/g)?.length ?? 0
   const plain = diceSource()
   assert.equal(count(plain), 1)
