@@ -1,4 +1,7 @@
-import { resolveSettingsInto } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  contextReader,
+  resolveSettingsInto,
+} from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   VOLUMETRIC_LIGHTMAP_RULES,
   type VolumetricLightmapValues,
@@ -41,6 +44,9 @@ type Rt = WebgpuPagesRuntime
 
 /** The settings of each runtime, resolved once for a frame (`run.frame`). */
 const resolved = new WeakMap<object, { frame: number; settings: VolumetricLightmapValues }>()
+
+/** One setting read as written now, outside any frame: never the frame's reading (`settingsOf`). */
+const readNow = contextReader(VOLUMETRIC_LIGHTMAP_RULES)
 
 /** The lightmap's settings as `rt`'s frame reads them, resolved once for it. */
 function settingsOf(rt: Rt) {
@@ -173,7 +179,8 @@ export const followBakedLight = (rt: Rt) =>
   followAtlasModule(
     rt,
     bakedLightRuns(rt.context),
-    // The start changes the image only where the scene baked a lightmap the setting lets it read.
-    () => !!rt.context.volumetricLightmapFile && settingsOf(rt).volumetricLightmap,
+    // The start changes the image only where the scene baked a lightmap the setting lets it read:
+    // the setting as written now, which the last image's reading may not hold yet.
+    () => !!rt.context.volumetricLightmapFile && readNow(rt, 'volumetricLightmap'),
     () => stopBakedLight(rt),
   )
