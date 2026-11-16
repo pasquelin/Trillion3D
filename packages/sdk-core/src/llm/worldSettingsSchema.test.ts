@@ -56,6 +56,7 @@ test('a setting whose family acts through one module alone names it; every other
       'lightProfiles: lightProfile',
       'bakedLight: volumetricLightmap',
       'pathTracing: pathTracing',
+      'bounce: translucencyGi',
       'hair: hairStrands',
       'volumes: heterogeneousVolumeRendering',
       'displacement: tessellation',
@@ -63,6 +64,7 @@ test('a setting whose family acts through one module alone names it; every other
       'effects: depthOfField',
       'effects: bloom',
       'ambientOcclusion: ambientOcclusion',
+      'reflectionCaptures: reflectionCapture',
       'sky: skyQuality',
     ],
   )
