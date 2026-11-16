@@ -51,8 +51,8 @@ resolve paints a diagnostic draws none.
 
 The decals are a module, `decals`, on by default ([Modules](../modules.md)):
 `world.modules.set('decals', false)` keeps every decal as declared — the meshes, their materials, a
-session's `addDecal` — and lays none, adds no emission, holds nothing on the GPU and fetches
-nothing; back on, they are drawn as they stand. Their code is fetched by the first image of a world
+session's `addDecal` — and lays none, adds no emission, holds no buffer, program nor pipeline and
+fetches nothing; back on, they are drawn as they stand. Their code is fetched by the first image of a world
 that holds a decal: a page that holds none never downloads it, a world that holds one from its
 opening draws it from its first image, and a decal added later is drawn from the image after its
 code arrived, the images going on without it meanwhile.
