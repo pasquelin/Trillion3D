@@ -5,8 +5,8 @@
 // never does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { leastHeapGrowth } from '../../../sdk-core/src/runtime/collect.fixture.ts'
-import { families } from '../session/host/families.ts'
+import { leastHeapGrowth } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { families } from '../../session/host/families.ts'
 import { raycastNow } from './surfaceQueries.ts'
 import { overlapNow } from './surfaceOverlap.ts'
 import { boxAt, copiesOf, down } from './surfaceCopies.fixture.ts'

@@ -1,12 +1,12 @@
-import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
-import { determinantIsNegative, multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
-import { crossVector3 } from '../../../math/src/vector/vector.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { determinantIsNegative, multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
+import { crossVector3 } from '../../../../math/src/vector/vector.ts'
 import {
   transformAffinePointFrom,
   transformDirectionFrom,
-} from '../../../math/src/vector/transformFrom.ts'
-import type { Model } from '../physics/tiles/engine.ts'
+} from '../../../../math/src/vector/transformFrom.ts'
+import type { Model } from '../../physics/tiles/engine.ts'
 import type { HeldSurface } from './modelSurface.ts'
 import { nearest, rayEnters, rayHit } from './surfaceTree.ts'
 import type { Meets } from './copyIndex.ts'

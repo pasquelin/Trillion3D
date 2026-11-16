@@ -6,18 +6,18 @@
 // model, one `skip` names and one whose surface was not read pass by.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
-import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
-import { JOLT_COMMIT } from '../../../sdk-core/src/contracts/writtenFormats.ts'
-import type { Model } from '../physics/tiles/engine.ts'
+import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { JOLT_COMMIT } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
+import type { Model } from '../../physics/tiles/engine.ts'
 import { modelSurface } from './modelSurface.ts'
 import { raycastNow, type OverlapBox, type SurfaceQueryOptions } from './surfaceQueries.ts'
 import { overlapNow } from './surfaceOverlap.ts'
 import { boxQuery, rayQuery } from './surfaceInputs.ts'
 import { FLOOR, FLOOR_TRIANGLES, served, surfaceBytes } from './surface.fixture.ts'
 import { one } from './surfaceWalk.ts'
-import { markHelper } from '../session/world/helperMark.ts'
+import { markHelper } from '../../session/world/helperMark.ts'
 
 /** The queries as a world asks them, each input through its door (`surfaceInputs.ts`). */
 const cast = (models: Model[], ray: Ray, options?: SurfaceQueryOptions) =>

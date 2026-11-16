@@ -5,8 +5,8 @@
 // box's (`INVALID_OVERLAP`); a direction and a turn made unit.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
-import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
+import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { boxQuery, rayQuery } from './surfaceInputs.ts'
 
 const ray = ([x, y, z]: number[], [u, v, w]: number[]) =>

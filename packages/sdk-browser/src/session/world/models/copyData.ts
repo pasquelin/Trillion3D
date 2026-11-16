@@ -117,7 +117,7 @@ const keptOf = new WeakMap<ModelInstances, KeptCopies>()
 
 /** Whether each copy of `model` is drawn at its world's foliage density, by the rule its rows are
  *  (`CopyData.kept`): what a query of the copies' surface reads apart from a write
- *  (`../../../foliage/copyIndex.ts`). It reads the density and follows nothing — a query writes no
+ *  (`../../../modules/foliage/copyIndex.ts`). It reads the density and follows nothing — a query writes no
  *  row, so a new density has none of it to write again, and a model destroyed unplaced is held by
  *  none —; one record a model, written over at each query. */
 export function keptCopies(model: ModelInstances): Pick<CopyData, 'kept'> {

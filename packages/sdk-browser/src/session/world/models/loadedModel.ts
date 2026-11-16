@@ -31,7 +31,7 @@ import type { RagdollAsset } from '../../../../../sdk-core/src/physics/ragdoll/e
 import type { Ragdoll, RagdollOptions } from '../../../physics/ragdoll/engine.ts'
 import { families } from '../../host/families.ts'
 import type { ModelCell } from './modelCellRead.ts'
-import type { ModelSurface } from '../../../foliage/modelSurface.ts'
+import type { ModelSurface } from '../../../modules/foliage/modelSurface.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions, nor the ragdoll its tables

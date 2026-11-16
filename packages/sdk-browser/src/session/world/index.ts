@@ -52,10 +52,10 @@ export type { ControlSettings } from './controls/controlsAccessors.ts'
 export type { CharacterSettings } from './characterAccessors.ts'
 export type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 export type { HlodCellInfo } from '../../diagnostic/world/hlodCellInfo.ts'
-export type { ModelSurface } from '../../foliage/modelSurface.ts'
+export type { ModelSurface } from '../../modules/foliage/modelSurface.ts'
 export type {
   OverlapBox,
   SurfaceHit,
   SurfaceOverlap,
   SurfaceQueryOptions,
-} from '../../foliage/surfaceQueries.ts'
+} from '../../modules/foliage/surfaceQueries.ts'

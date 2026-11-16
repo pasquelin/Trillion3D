@@ -1,6 +1,6 @@
-import { binaryTreeOf } from '../../../sdk-core/src/lighting/rayTracingTree.ts'
-import { rayTriangleWithin } from '../../../math/src/geometry/rayTriangle.ts'
-import { crossVector3 } from '../../../math/src/vector/vector.ts'
+import { binaryTreeOf } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import { rayTriangleWithin } from '../../../../math/src/geometry/rayTriangle.ts'
+import { crossVector3 } from '../../../../math/src/vector/vector.ts'
 
 /**
  * THE TREE A SURFACE IS QUERIED BY, on the page and at once: the binary tree of the ray tracing

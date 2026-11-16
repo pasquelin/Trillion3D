@@ -3,10 +3,10 @@
 // destroyed meanwhile stops — no tree more built — and rejects by name, holding nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import type { Model } from '../physics/tiles/engine.ts'
-import { loadedModel, meshLinks } from '../session/world/models/models.fixture.ts'
-import { families } from '../session/host/families.ts'
+import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { Model } from '../../physics/tiles/engine.ts'
+import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
+import { families } from '../../session/host/families.ts'
 import { heldSurface, modelSurface } from './modelSurface.ts'
 import { served } from './surface.fixture.ts'
 
