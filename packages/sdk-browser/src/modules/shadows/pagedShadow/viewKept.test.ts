@@ -29,12 +29,7 @@ function sunViews() {
   const { state, camera } = sunSet()
   /** The plan of an image of `viewId`, set up and not committed. */
   const plan = (viewId: string) =>
-    planPagedShadowMaps(
-      state,
-      [{ light: SUN }],
-      { ...camera, viewId },
-      { width: 800, height: 600 },
-    )
+    planPagedShadowMaps(state, [{ light: SUN }], { ...camera, viewId }, { width: 800, height: 600 })
   /** One image of `viewId`, planned and committed, ended as `ending` says: whether its maps fill,
    *  read where the image cut reads it (`encodeDirectLights`). The lights are marked rendered as
    *  the raster is about to draw them (`encodeRasterWork`), before the raster is skipped or the
@@ -87,7 +82,11 @@ function backAfter(away: number) {
   const sun = state.cache.entries.get(pagedShadowCacheKey('sun', ''))
   for (let face = 0; face < away; face++) image('capture')
   const back = image('')
-  return { back, next: image(''), anew: state.cache.entries.get(pagedShadowCacheKey('sun', '')) !== sun }
+  return {
+    back,
+    next: image(''),
+    anew: state.cache.entries.get(pagedShadowCacheKey('sun', '')) !== sun,
+  }
 }
 
 test("a view's sun maps aged out while another view drew are made anew, every page from nothing: its next image fills, cut — the main view after a capture's faces, a mirror back from out of sight", () => {

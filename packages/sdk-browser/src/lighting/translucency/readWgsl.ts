@@ -2,7 +2,11 @@ import { wgslBlock, type WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { blueNoiseWgsl } from '../../gpu/noise/blueNoiseWgsl.ts'
 import { BLEND_TRACE_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import { TRANSLUCENCY_SLABS } from './layout.ts'
-import { STACKED_SAMPLE_WGSL, TRANSLUCENT_LIGHT_VOLUME_SH_WGSL, TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL } from './frameWgsl.ts'
+import {
+  STACKED_SAMPLE_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_SH_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL,
+} from './frameWgsl.ts'
 import { LIT_FROM_CODES_WGSL, litFromCodeOf } from './modeWgsl.ts'
 import { pixelModelOf } from '../../materials/surface/pixelModel.ts'
 
@@ -119,7 +123,11 @@ ${VOLUME_SAMPLES_TEXT} let diffuse=rgb*(1.0-metal)/uni.preExposure;
  * programs light without a shadow) and `translucentLightVolumeLightSelf` beside it, with `self` the declaration of the records and the filter
  * (`blend/objectShadow/objectShadowSelfWgsl.ts`). A program made without it holds none of this text.
  */
-export const translucentLightVolumeSelfReadWgsl = (binding: number, sampler: string, self: WgslDecl) =>
+export const translucentLightVolumeSelfReadWgsl = (
+  binding: number,
+  sampler: string,
+  self: WgslDecl,
+) =>
   wgslBlock(
     `translucentLightVolumeSelfReadWgsl(${binding}, ${sampler})`,
     [translucentLightVolumeReadWgsl(binding, sampler), pixelModelOf, self],

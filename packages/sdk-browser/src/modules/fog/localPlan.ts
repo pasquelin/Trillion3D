@@ -52,8 +52,7 @@ interface Planned {
 }
 
 /** The volumes that can show at all: one with neither radial nor height extinction never does. */
-const shows = (volume: ResolvedFogSphere) =>
-  volume.radialDensity > 0 || volume.heightDensity > 0
+const shows = (volume: ResolvedFogSphere) => volume.radialDensity > 0 || volume.heightDensity > 0
 
 /** The records the plan fills, kept from one call to the next, and the order it draws them in. */
 const pool: Planned[] = frameRecord([])

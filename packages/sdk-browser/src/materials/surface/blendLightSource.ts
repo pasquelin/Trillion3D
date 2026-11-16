@@ -5,11 +5,7 @@ import { GRAPH_SHADING_MODELS } from '../../../../sdk-core/src/world/material/gr
 import { SURFACE_MODEL } from './surfaceModelWord.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { ranksOf } from '../../../../math/src/sequence/ranks.ts'
-import {
-  LIT_FROM_CODE,
-  litFromCode,
-  volumeLightsShading,
-} from './litFrom.ts'
+import { LIT_FROM_CODE, litFromCode, volumeLightsShading } from './litFrom.ts'
 
 /** Where a blended layer gets its light: `forward`, the declared lights read for the pixel; `volume`, the translucent light volume
  *  at its point; `none`, nothing; `own`, a stage of its own (the thin water, a transmissive layer). */
@@ -36,11 +32,7 @@ export function blendLightSource(
 ): BlendLightSource {
   if (own) return 'own'
   if (!lit || shadingModel === GRAPH_SHADING_MODELS.unlit) return 'none'
-  if (
-    model === SURFACE_MODEL.shadow ||
-    litFromCode(mode) === LIT_FROM_CODE.lights
-  )
-    return 'forward'
+  if (model === SURFACE_MODEL.shadow || litFromCode(mode) === LIT_FROM_CODE.lights) return 'forward'
   return (blending === 'normal' || blending === 'additive') && volumeLightsShading(shadingModel)
     ? 'volume'
     : 'none'
@@ -83,7 +75,8 @@ export const contactShadowsOf = (items: readonly BlendedSurface[]) => items.some
 
 /** Whether a surface of `items` is lit from the translucent light volume: the programs then read it, and the frame builds it
  *  for as long as some item does. */
-export const translucentLightVolumeOf = (items: readonly BlendedSurface[]) => items.some(readsVolume)
+export const translucentLightVolumeOf = (items: readonly BlendedSurface[]) =>
+  items.some(readsVolume)
 
 /** THE LIGHTING PROGRAMS of the blend fragment, one per way a layer is lit (`blendLightingOf`), each a pipeline of its own:
  *  `forward` reads the declared lights, `volume` the translucent light volume (no declared light, no shadow trace), `lightless` is lit

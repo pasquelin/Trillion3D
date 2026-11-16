@@ -18,14 +18,10 @@ test('a switch off, or an occlusion of no strength, leaves its pass out; a value
     2,
   )
   assert.equal(
-    viewProbeSettings({ viewProbeDisocclusionMaxFrames: 0 }).values
-      .viewProbeDisocclusionMaxFrames,
+    viewProbeSettings({ viewProbeDisocclusionMaxFrames: 0 }).values.viewProbeDisocclusionMaxFrames,
     0,
   )
-  assert.equal(
-    viewProbeSettings({ viewProbeMaxIterations: 0 }).values.viewProbeMaxIterations,
-    0,
-  )
+  assert.equal(viewProbeSettings({ viewProbeMaxIterations: 0 }).values.viewProbeMaxIterations, 0)
   for (const refused of [
     { viewProbes: 'extreme' },
     { viewProbeQuality: 0 },
@@ -162,10 +158,7 @@ test('the temporal filter of the probes and the extra ambient occlusion need a l
   )
   assert.throws(() => viewProbeSettings({ viewProbeGatherNumMips: 0 }), TypeError)
   // A level that casts no probe holds one level of gather, whatever is asked: no mip texture is made, no atlas refused for them.
-  assert.equal(
-    viewProbeSettings({ viewProbes: 'off', viewProbeGatherNumMips: 5 }).gatherMips,
-    1,
-  )
+  assert.equal(viewProbeSettings({ viewProbes: 'off', viewProbeGatherNumMips: 5 }).gatherMips, 1)
   // A probe's square of the finest level (the gather plus a border of 2 ** levels) must fit the 8192 texels of a texture on any device.
   assert.equal(viewProbeSettings({ viewProbeGatherNumMips: 12 }).gatherMips, 12)
   assert.throws(() => viewProbeSettings({ viewProbeGatherNumMips: 13 }), TypeError)
@@ -223,8 +216,7 @@ test("a setting of the level's row replaces it where it is given, and a negative
   )
   assert.equal(level.irradianceFormat, 'sh3')
   assert.equal(
-    viewProbeSettings({ viewProbes: 'high', viewProbeIrradianceFormat: 'sh3' })
-      .irradianceFormat,
+    viewProbeSettings({ viewProbes: 'high', viewProbeIrradianceFormat: 'sh3' }).irradianceFormat,
     'sh3',
   )
 })

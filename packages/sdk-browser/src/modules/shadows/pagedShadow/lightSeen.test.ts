@@ -18,9 +18,18 @@ import {
   markPagedShadowMapsRendered,
   planPagedShadowMaps,
 } from './frameSetup.ts'
-import { pagedShadowLightSeen, pagedShadowSeenPlanes } from '../../../lighting/shadows/pagedShadow/seenLights.ts'
-import { pagedShadowLocalShadowGate, type PagedShadowGateView } from '../../../lighting/shadows/pagedShadow/localGate.ts'
-import { PAGED_SHADOW_DEFAULT_MAPS, PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
+import {
+  pagedShadowLightSeen,
+  pagedShadowSeenPlanes,
+} from '../../../lighting/shadows/pagedShadow/seenLights.ts'
+import {
+  pagedShadowLocalShadowGate,
+  type PagedShadowGateView,
+} from '../../../lighting/shadows/pagedShadow/localGate.ts'
+import {
+  PAGED_SHADOW_DEFAULT_MAPS,
+  PAGED_SHADOW_DEFAULT_SHADOWS,
+} from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 
 const WIDTH = 1000,
   HEIGHT = 1000
@@ -41,7 +50,11 @@ const lamp = (position: [number, number, number], range: number): SceneLight => 
 
 test('a lamp behind the eye is not seen; a sun always is', () => {
   assert.equal(pagedShadowLightSeen(lamp([0, 0, 20], 5), 0, planes), false)
-  assert.equal(pagedShadowLightSeen(lamp([0, 0, 2], 5), 0, planes), true, 'its sphere holds the eye')
+  assert.equal(
+    pagedShadowLightSeen(lamp([0, 0, 2], 5), 0, planes),
+    true,
+    'its sphere holds the eye',
+  )
   const sun: SceneLight = { ...lamp([0, 0, 20], 1), kind: 'directional', direction: [0, -1, 0] }
   assert.equal(pagedShadowLightSeen(sun, 0, planes), true)
 })
@@ -51,14 +64,22 @@ test('a sphere that touches the view one pixel wider is seen, one past it is not
   // moves it by 10·(2/1000)/√2.
   const gap = 10 / Math.SQRT2,
     pixel = (10 * 0.002) / Math.SQRT2
-  assert.equal(pagedShadowLightSeen(lamp([-20, 0, -10], gap + pixel / 2), 0, planes), true, 'in the pixel')
+  assert.equal(
+    pagedShadowLightSeen(lamp([-20, 0, -10], gap + pixel / 2), 0, planes),
+    true,
+    'in the pixel',
+  )
   assert.equal(pagedShadowLightSeen(lamp([-20, 0, -10], gap + 2 * pixel), 0, planes), true)
   assert.equal(pagedShadowLightSeen(lamp([-20, 0, -10], gap - 2 * pixel), 0, planes), false)
 })
 
 test('a lamp not visible takes no map and marks no page: its entry waits unreferenced', () => {
   const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 63,
+    poolPages: 256,
+  })
   const state = createPagedShadowFrameState(device, res)
   const camera = { view, projection, eye: [0, 0, 0], perspective: true }
   const viewport = { width: WIDTH, height: HEIGHT }
@@ -102,7 +123,11 @@ test('a lamp not visible takes no map and marks no page: its entry waits unrefer
 
 test('a rectangle that casts takes the six faces of a point light’s cube, its rotation keying its cache', () => {
   const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 63,
+    poolPages: 256,
+  })
   const state = createPagedShadowFrameState(device, res)
   const camera = { view, projection, eye: [0, 0, 0], perspective: true }
   const viewport = { width: WIDTH, height: HEIGHT }
@@ -149,7 +174,12 @@ test('a rectangle that casts takes the six faces of a point light’s cube, its 
 
 // The gates a local light's shadow passes (`pagedShadowLocalShadowGate`): a 1000-pixel square view whose
 // projection scales are 1, so a light's radius spans 500 pixels at a distance of its own length.
-const GATE_VIEW: PagedShadowGateView = { projection: projection, eye: [0, 0, 0], width: 1000, height: 1000 }
+const GATE_VIEW: PagedShadowGateView = {
+  projection: projection,
+  eye: [0, 0, 0],
+  width: 1000,
+  height: 1000,
+}
 const gate = (light: SceneLight, changes: Partial<typeof PAGED_SHADOW_DEFAULT_SHADOWS> = {}) =>
   pagedShadowLocalShadowGate(light, GATE_VIEW, { ...PAGED_SHADOW_DEFAULT_SHADOWS, ...changes })
 const lampAt = (kind: 'point' | 'rect' | 'spot', distance: number, range = 1): SceneLight => ({
@@ -249,7 +279,11 @@ test('a cap under the border of a spot’s map holds its shadow to nothing, it d
 
 test('a spot’s map is as wide as the outer cone the lighting lights it by, whatever its inner cone', () => {
   const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 63,
+    poolPages: 256,
+  })
   const state = createPagedShadowFrameState(device, res)
   const camera = { view, projection, eye: [0, 0, 0], perspective: true }
   const viewport = { width: WIDTH, height: HEIGHT }

@@ -274,8 +274,7 @@ function encodeRadiosityProbes(
   const deferred = rt.gpu.deferred
   const tone = visualizeTonemapBindings(rt)
   // Nothing is drawn before the final lighting has been written once.
-  if (!atlas?.settings.surfaceAtlasRadiosity || !resources || !atlases || !sceneDepth)
-    return false
+  if (!atlas?.settings.surfaceAtlasRadiosity || !resources || !atlases || !sceneDepth) return false
   if (!atlas.lighting?.begun) return false
   if (!deferred || !tone || !atlas.tables.buffer || !atlas.cache.pages.length) return false
   const listing = listingOf(device)

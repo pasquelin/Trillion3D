@@ -81,7 +81,10 @@ function runtime(said: Readonly<Record<string, unknown>>): WebgpuPagesRuntime {
     views: { active: { overrides: { lighting: true } } },
     setup: { fogSphere: true },
     gpu: { device, reflection: {}, surfaces: { hasSubsurface: true } },
-    vis: { materialTable: { displaced: { count: 1 } }, blendPipelines: { translucentLightVolume: {} } },
+    vis: {
+      materialTable: { displaced: { count: 1 } },
+      blendPipelines: { translucentLightVolume: {} },
+    },
     blendState: { planPass: 1, blendGpu: [], waterItems: [{}], waterRanks: [0] },
   } as unknown as WebgpuPagesRuntime
 }
@@ -107,7 +110,12 @@ function foliageSettings(context: object) {
   const settings = {
     get: () => said.foliageDensityScale ?? 1,
   } as unknown as WorldSettings
-  const life = createFoliageLife(settings, () => new Set(), () => false, () => 'default')
+  const life = createFoliageLife(
+    settings,
+    () => new Set(),
+    () => false,
+    () => 'default',
+  )
   if (said.foliageGate?.drawn === false) life.stop()
   return settings
 }

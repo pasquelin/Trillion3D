@@ -117,9 +117,7 @@ function fillProbeDebug<T extends Omit<ProbeDebug, 'cursor'>>(
   into.reflectionTraces = values.reflectionVisualizeTraces || mode === 'reflection-traces'
   into.materialProperties = mode === 'material-properties'
   into.radianceProbes =
-    mode === 'probe-cache-probes'
-      ? 1
-      : (values.probeCacheVisualize as ProbeDebug['radianceProbes'])
+    mode === 'probe-cache-probes' ? 1 : (values.probeCacheVisualize as ProbeDebug['radianceProbes'])
   into.radianceProbeRadius = values.probeCacheVisualizeRadiusScale * RADIANCE_PROBE_RADIUS
   into.radianceProbeLevel = values.probeCacheVisualizeClipmapIndex
   into.sceneVisualization =

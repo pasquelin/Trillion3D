@@ -43,7 +43,10 @@ test('the spheres keep the raster depth of their cubes and read no scene depth',
 
 test('the cells are counted marked only where the marks are made', () => {
   assert.equal(DEBUG_CULL_WORDS, 24)
-  assert.match(TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL, /if\(cull\.marked!=0u\)\{\s*if\(textureLoad\(lvMarks/)
+  assert.match(
+    TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL,
+    /if\(cull\.marked!=0u\)\{\s*if\(textureLoad\(lvMarks/,
+  )
 })
 
 test('the spheres do not multiply the pre-exposure again: the volume is written with it', () => {

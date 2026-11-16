@@ -2,10 +2,7 @@ import type { ResponsiveLevel } from '../../../sdk-core/src/contracts/materialAb
 import type { Side } from '../../../sdk-core/src/contracts/material.ts'
 import type { Texture } from '../../../sdk-core/src/texture/contract.ts'
 import type { MaterialGraph } from '../../../sdk-core/src/world/material/graph/api.ts'
-import type {
-  LitFrom,
-  TranslucencyPass,
-} from '../../../sdk-core/src/world/constants/index.ts'
+import type { LitFrom, TranslucencyPass } from '../../../sdk-core/src/world/constants/index.ts'
 
 /** The anisotropy, clear-coat, cloth and specular maps, in the order their lobe extension names them
  *  (`../materials/table/lobeRecord.ts`). */

@@ -7,11 +7,7 @@ import { createGpuPeriodicReadback } from '../../gpu/core/periodicReadback.ts'
 import { DEBUG_COLORS, debugColor } from '../../diagnostic/see/debugLines.ts'
 import { FONT_CELLS } from '../../diagnostic/see/debugFont.ts'
 import type { PublishedVolume } from '../../modules/translucentLightVolume/engine.ts'
-import {
-  bindBuffer,
-  createGpuLines,
-  type GpuLines,
-} from '../surfaceAtlas/sceneDebug/gpuLines.ts'
+import { bindBuffer, createGpuLines, type GpuLines } from '../surfaceAtlas/sceneDebug/gpuLines.ts'
 import {
   DEBUG_BOXES_BINDING,
   DEBUG_COUNT_WORDS,
@@ -42,8 +38,16 @@ const BOX_LINE_CAPACITY = 1 << 19
 /** The table's backdrop: black, a quarter opaque. */
 const BACKDROP = debugColor(0, 0, 0, 0.25)
 
-const cullKernel = autoKernel(`${LABEL} debug cells`, TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL, 'lvDebugCull')
-const boxesKernel = autoKernel(`${LABEL} debug boxes`, TRANSLUCENT_LIGHT_VOLUME_DEBUG_BOXES_WGSL, 'lvDebugBoxes')
+const cullKernel = autoKernel(
+  `${LABEL} debug cells`,
+  TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL,
+  'lvDebugCull',
+)
+const boxesKernel = autoKernel(
+  `${LABEL} debug boxes`,
+  TRANSLUCENT_LIGHT_VOLUME_DEBUG_BOXES_WGSL,
+  'lvDebugBoxes',
+)
 
 interface DebugState {
   readonly text: ReturnType<typeof createTextOverlay>

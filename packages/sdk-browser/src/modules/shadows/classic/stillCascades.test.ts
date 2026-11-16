@@ -8,7 +8,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PagedShadowCacheManager } from '../pagedShadow/cacheManager.ts'
-import { PAGED_SHADOW_MAP_UNCACHED, PAGED_SHADOW_NEXT_KEEPS_PAGES } from '../../../lighting/shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_MAP_UNCACHED,
+  PAGED_SHADOW_NEXT_KEEPS_PAGES,
+} from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { createPagedShadowClipmap } from '../pagedShadow/clipmap.ts'
 import { mapsOf, PROJECTION, SUN, VIEW } from '../pagedShadow/clipmap.fixture.ts'
 import type { PagedShadowMapMoves } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
@@ -91,7 +94,9 @@ function sun(cache = new PagedShadowCacheManager()) {
     )
     const entry = clipmap.cacheEntry
     const plan = { frameStamp: n++, uncachedDrawn: false, overflow: false, projectionCount: 1 }
-    markPagedShadowMapsRendered(plan as PagedShadowFramePlan, [{ entry } as PagedShadowLightAllocation])
+    markPagedShadowMapsRendered(plan as PagedShadowFramePlan, [
+      { entry } as PagedShadowLightAllocation,
+    ])
     const level = entry.mapCaches[0]
     const { flags, lightViewToClip } = level.projectionData
     return {
@@ -158,7 +163,10 @@ for (const [name, move, from = (i: Inputs) => i] of MOVES)
     const moved = from(still())
     move(moved)
     const changed = frame(moved)
-    assert.ok(changed.whole && changed.flags & PAGED_SHADOW_MAP_UNCACHED, 'drawn whole and uncached at once')
+    assert.ok(
+      changed.whole && changed.flags & PAGED_SHADOW_MAP_UNCACHED,
+      'drawn whole and uncached at once',
+    )
     const after = () => ({ ...moved, moves: { ...moved.moves!, casters: false } })
     assert.deepEqual([frame(after()).whole, frame(after()).whole], [true, false])
   })
@@ -256,7 +264,11 @@ test('a still classic sun lets its shadows settle once a count read back late sa
     const staging = {} as GPUBuffer
     stampPagedShadowStats(settle, staging, n)
     // A map drawn uncached counts its pages apart, the version's alone (`PAGED_SHADOW_COUNT_CLEARED_UNCACHED`).
-    inFlight.push({ staging, pages: whole ? 64 : 0, uncached: (flags & PAGED_SHADOW_MAP_UNCACHED) !== 0 })
+    inFlight.push({
+      staging,
+      pages: whole ? 64 : 0,
+      uncached: (flags & PAGED_SHADOW_MAP_UNCACHED) !== 0,
+    })
     if (inFlight.length > LATE) {
       const { staging: landing, pages, uncached } = inFlight.shift()!
       settles.land(landing, uncached ? 0 : pages, uncached ? pages : 0)

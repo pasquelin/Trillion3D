@@ -2,7 +2,11 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { gpuLineColor, gpuLineSink } from '../surfaceAtlas/sceneDebug/gpuLines.ts'
-import { TRANSLUCENT_LIGHT_VOLUME_FRAME_WGSL, TRANSLUCENT_LIGHT_VOLUME_SH_WGSL, TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL } from './frameWgsl.ts'
+import {
+  TRANSLUCENT_LIGHT_VOLUME_FRAME_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_SH_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL,
+} from './frameWgsl.ts'
 import { TRANSLUCENCY_CASCADES, TRANSLUCENCY_WORKGROUP } from './layout.ts'
 
 /** The planes of the camera's frustum the cells are counted against: the four sides and the near plane. */
@@ -165,5 +169,10 @@ struct Sphere{
  let directional=textureLoad(volume,vec3u(in.cell.xy,in.cell.z+lvSlab(viewer.cascade,1u)*viewer.dim),0).xyz;
  return vec4f(lvIrradiance(ambient.rgb,directional,normal,false),1.0);
 }`,
-  [TRANSLUCENT_LIGHT_VOLUME_FRAME_WGSL, TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL, TRANSLUCENT_LIGHT_VOLUME_SH_WGSL, TRANSLUCENT_LIGHT_VOLUME_DEBUG_CORNER_WGSL],
+  [
+    TRANSLUCENT_LIGHT_VOLUME_FRAME_WGSL,
+    TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL,
+    TRANSLUCENT_LIGHT_VOLUME_SH_WGSL,
+    TRANSLUCENT_LIGHT_VOLUME_DEBUG_CORNER_WGSL,
+  ],
 )

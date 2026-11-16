@@ -5,7 +5,10 @@ import { blendWpo } from '../visibility/shader/wpoSets.ts'
 import { TRANSLUCENT_RECT_LIGHTS_DEFAULT, blendShader, type TranslucentScene } from './shader.ts'
 import type { VertexReads } from './cloudVertexText.ts'
 import type { BlendGpuItem } from './state.ts'
-import { contactShadowsOf, translucentLightVolumeOf } from '../materials/surface/blendLightSource.ts'
+import {
+  contactShadowsOf,
+  translucentLightVolumeOf,
+} from '../materials/surface/blendLightSource.ts'
 import {
   declaredBlendVariants,
   dualSource,

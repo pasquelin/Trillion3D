@@ -61,7 +61,11 @@ const ATLAS_RULES = /* @__PURE__ */ (() =>
     /** From 1 on, every imprint is given this many texels along its longer side, before the greatest
      *  resolution holds it, whatever its size and its distance, for debugging (-1 by default: the
      *  resolution follows the distance). @defaultValue -1 */
-    surfaceAtlasImprintFixedDebugResolution: number('surfaceAtlasImprintFixedDebugResolution', -1, ANY),
+    surfaceAtlasImprintFixedDebugResolution: number(
+      'surfaceAtlasImprintFixedDebugResolution',
+      -1,
+      ANY,
+    ),
     /** Centimetres: the area a mesh's largest face must exceed to get imprints is this squared, a
      *  fifth of that for an emissive mesh (10 by default); an imprint whose face is under it is left
      *  out too. Takes a finite number of at least 0. @defaultValue 10 */
@@ -142,7 +146,10 @@ const CAPTURE_RULES = /* @__PURE__ */ (() =>
     surfaceAtlasAllowImprintSharing: flag('surfaceAtlasAllowImprintSharing', true),
     /** Whether an imprint that lowers its resolution takes its texels from its own finer ones rather
      *  than capturing again (on by default). @defaultValue true */
-    surfaceAtlasAllowImprintDownsampleFromSelf: flag('surfaceAtlasAllowImprintDownsampleFromSelf', true),
+    surfaceAtlasAllowImprintDownsampleFromSelf: flag(
+      'surfaceAtlasAllowImprintDownsampleFromSelf',
+      true,
+    ),
     /** Whether the light an imprint held is carried into its pages when they are captured again or made
      *  anew, which the radiosity's accumulation over images needs (on by default). @defaultValue
      *  true */

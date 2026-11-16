@@ -2,7 +2,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
-import { DENSITY_VOLUME_BOX_WALK_WGSL, SV_BOX_HIERARCHY_WGSL, SV_MIN_LEVEL_WGSL } from './boxHierarchyWgsl.ts'
+import {
+  DENSITY_VOLUME_BOX_WALK_WGSL,
+  SV_BOX_HIERARCHY_WGSL,
+  SV_MIN_LEVEL_WGSL,
+} from './boxHierarchyWgsl.ts'
 import {
   BOX_HEADER_WORDS,
   BOX_MAX_LEVELS,
@@ -73,7 +77,11 @@ test('the kernels declare their entry points over the bindings they list, and no
   assert.deepEqual(bindings(SV_MIN_LEVEL_WGSL), [0, 1, 2])
   assert.deepEqual(entry(SV_BOX_HIERARCHY_WGSL), ['buildBoxHierarchy'])
   assert.deepEqual(bindings(SV_BOX_HIERARCHY_WGSL), [0, 1, 2, 3])
-  for (const text of [SV_MIN_LEVEL_WGSL, SV_BOX_HIERARCHY_WGSL, wgslModule(DENSITY_VOLUME_BOX_WALK_WGSL)])
+  for (const text of [
+    SV_MIN_LEVEL_WGSL,
+    SV_BOX_HIERARCHY_WGSL,
+    wgslModule(DENSITY_VOLUME_BOX_WALK_WGSL),
+  ])
     assert.equal(text.includes('`'), false)
 })
 

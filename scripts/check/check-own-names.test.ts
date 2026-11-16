@@ -46,7 +46,8 @@ test('a part of a coined name is caught in an identifier, an English word in pro
     [3, 'short range'],
     [3, 'short range'],
   ])
-  const prose = '// a short-range ray, a short range, heterogeneous media; Heterogeneous at the start'
+  const prose =
+    '// a short-range ray, a short range, heterogeneous media; Heterogeneous at the start'
   assert.deepEqual(found(prose), [])
 })
 
@@ -178,7 +179,10 @@ test('an allowed line passes, the rest of its file is counted, and an idle entry
   const guarded = { file: guard, line: /unreal\|epic/i }
   const idle = { file: 'packages/x/gone.test.ts', line: /unreal\|epic/i }
   const { kept, unused } = allow(ownNameHits(guard, text), [guarded, idle])
-  assert.deepEqual(kept.map((hit) => [hit.line, hit.term]), [[2, 'Unreal']])
+  assert.deepEqual(
+    kept.map((hit) => [hit.line, hit.term]),
+    [[2, 'Unreal']],
+  )
   assert.deepEqual(unused, [idle])
 })
 

@@ -147,8 +147,11 @@ function draw(
     'translucentLightVolumeVisualizeCascadeIndex',
   )
   const radiusScale =
-    readSetting(TRANSLUCENT_LIGHT_VOLUME_RULES, rt.context, 'translucentLightVolumeVisualizeRadiusScale') /
-    CENTIMETRES_PER_METRE
+    readSetting(
+      TRANSLUCENT_LIGHT_VOLUME_RULES,
+      rt.context,
+      'translucentLightVolumeVisualizeRadiusScale',
+    ) / CENTIMETRES_PER_METRE
   const { dim } = published
   // The matrix the opaque surfaces were drawn with (jittered while the image accumulates), at the eye: the depth written here lands on theirs.
   matrixAtRenderOrigin(RENDER_MATRIX, taaRenderMatrix(rt, cam), cam.eye)
@@ -175,12 +178,7 @@ function draw(
   deps[2] = published.view
   for (let cascade = 0; cascade < TRANSLUCENCY_CASCADES; cascade++) {
     if (only !== -1 && only !== cascade) continue
-    const group = state.groups[cascade]!(
-      device,
-      state.layout,
-      deps,
-      state.entries[cascade]!,
-    )
+    const group = state.groups[cascade]!(device, state.layout, deps, state.entries[cascade]!)
     pass.setBindGroup(0, group)
     pass.draw(DEBUG_CUBE_VERTICES, dim ** 3)
   }

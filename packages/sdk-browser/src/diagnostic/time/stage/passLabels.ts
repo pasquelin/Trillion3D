@@ -16,7 +16,9 @@ export const PAGED_SHADOW_PROJECTION_PASS = `${PAGED_SHADOW_PASS_PREFIX}projecti
 /** What the shadow maps' raster's passes, pipes and lists are labelled under (`../../../modules/shadows/pagedShadow/render/`). */
 export const RENDER_LABEL = `${PAGED_SHADOW_PASS_PREFIX}render`
 /** The shadow maps' occlusion build's compute pass (`../../../modules/shadows/pagedShadow/occlusion/occlusionPass.ts`; its label is the shadow raster's budget's: `pagedShadowRenderMs`). */
-export const BUILD_PASS: GPUComputePassDescriptor = { label: `${PAGED_SHADOW_PASS_PREFIX}occlusion.build` }
+export const BUILD_PASS: GPUComputePassDescriptor = {
+  label: `${PAGED_SHADOW_PASS_PREFIX}occlusion.build`,
+}
 /** The placement's compute passes: the roots' world matrices (`../../../placement/compose/gpuCompose.ts`); their
  *  world boxes and stretches (`../../../placement/roots/rootBoxes.ts`), then the rows'; the leaf boxes of the
  *  placement tree (`../../../placement/tree/treeLeaves.ts`) and its refit (`../../../geometry/dag/tree/treeRefit.ts`). */

@@ -12,7 +12,10 @@ import {
 } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { gpuTotalsBy } from '../../../../diagnostic/time/stage/mapping.ts'
 import { passWindowMs } from '../../../../diagnostic/time/gpu/spans.ts'
-import type { EnginePagedShadow, PagedShadowRenderStats } from '../../../../modules/shadows/engine.ts'
+import type {
+  EnginePagedShadow,
+  PagedShadowRenderStats,
+} from '../../../../modules/shadows/engine.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { heldMaskBytes } from './pagedShadowMask.ts'
 import {
@@ -67,7 +70,8 @@ const NO_STATS: Readonly<PagedShadowEngineStats> = Object.freeze({
 export const createPagedShadowEngineStats = (): PagedShadowEngineStats => ({ ...NO_STATS })
 
 /** `stats` zeroed in place: the object the panel and the inspection hold stays the same. */
-export const resetPagedShadowEngineStats = (stats: PagedShadowEngineStats) => void Object.assign(stats, NO_STATS)
+export const resetPagedShadowEngineStats = (stats: PagedShadowEngineStats) =>
+  void Object.assign(stats, NO_STATS)
 
 /** Bytes freeing `pagedShadow` gives back (`destroyEnginePagedShadow`): its set, mask, projection views and blue
  *  noise and raster lists, each as the device ledger counted it. */
@@ -150,7 +154,10 @@ type PagedShadowFrameMetrics = Pick<
 
 /** The page counters of the last frame (`counted`, the set's stats where its counters are on), null
  *  where they are off. */
-function writePageCounters(counted: PagedShadowEngineStats | undefined, out: PagedShadowFrameMetrics) {
+function writePageCounters(
+  counted: PagedShadowEngineStats | undefined,
+  out: PagedShadowFrameMetrics,
+) {
   out.shadowPagedMapPagesRequested = counted?.requestedPages ?? null
   out.shadowPagedMapPagesAllocated = counted?.allocatedPages ?? null
   out.shadowPagedMapPagesCached = counted?.cachedPages ?? null

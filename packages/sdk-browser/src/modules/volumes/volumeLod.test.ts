@@ -87,5 +87,8 @@ test('the mips of a baked texture are dispatched over each level halved, held to
   assert.deepEqual(mipDispatchOf([64, 32, 5], 3), { resolution: [8, 4, 1], groups: [2, 1, 1] })
   assert.deepEqual(mipDispatchOf([3, 3, 3], 4).resolution, [1, 1, 1])
   assert.equal(DENSITY_VOLUME_PRESHADING_MIPS_WGSL.includes('`'), false)
-  assert.match(DENSITY_VOLUME_PRESHADING_MIPS_WGSL, /textureSampleLevel\(upper,mipSampler,uvw,0\.0\)/)
+  assert.match(
+    DENSITY_VOLUME_PRESHADING_MIPS_WGSL,
+    /textureSampleLevel\(upper,mipSampler,uvw,0\.0\)/,
+  )
 })

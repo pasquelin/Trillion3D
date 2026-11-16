@@ -106,8 +106,7 @@ const modelWord = (mat: MaterialSurface) =>
 const laneModelOf = (mat: MaterialSurface) => {
   const model = mat.model ?? 0
   return model === 0 &&
-    blendLightSource(mat.litFrom, 'normal', mat.shadingModel, model, true, false) ===
-      'none'
+    blendLightSource(mat.litFrom, 'normal', mat.shadingModel, model, true, false) === 'none'
     ? LIGHTLESS_MODEL
     : model
 }

@@ -89,7 +89,10 @@ test('nothing moves until the claims are committed, and the ids more than a reco
   assert.deepEqual([lamp.mapId, lamp.prevMapId], [PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS, 4])
   ids.reset()
   assert.equal(ids.exhausted, false)
-  ids.claim(entryOf('whole', PAGED_SHADOW_RECORD_MAP_COUNT - PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS), 'light')
+  ids.claim(
+    entryOf('whole', PAGED_SHADOW_RECORD_MAP_COUNT - PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS),
+    'light',
+  )
   ids.seal()
   assert.equal(ids.exhausted, false)
   ids.claim(entryOf('one more', 1), 'light')
@@ -108,7 +111,11 @@ test('nothing moves until the claims are committed, and the ids more than a reco
 // distant one.
 test('a plan lays the ids by range: the distant lights, the sun, then the lights in view', () => {
   const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 63,
+    poolPages: 256,
+  })
   const state = createPagedShadowFrameState(device, res)
   const view = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
   const camera = {

@@ -18,7 +18,10 @@ import { DEG2RAD } from '../../../../../math/src/constants.ts'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import type { SunCascades } from '../../../../../sdk-core/src/contracts/sunCascades.ts'
 import { PAGED_SHADOW_UNIFORMS_BYTES } from '../../../lighting/shadows/pagedShadow/constants.ts'
-import { writePagedShadowUniforms, type PagedShadowFrameUniforms } from '../../../lighting/shadows/pagedShadow/uniforms.ts'
+import {
+  writePagedShadowUniforms,
+  type PagedShadowFrameUniforms,
+} from '../../../lighting/shadows/pagedShadow/uniforms.ts'
 import { focalScale } from '../../../../../math/src/projection/camera.ts'
 import type { PagedShadowCacheManager } from './cacheManager.ts'
 import type { PagedShadowLightCache } from './lightCache.ts'
@@ -165,7 +168,11 @@ const planScratch: PagedShadowFramePlan = frameRecord({
  *  lights' in their order, then the entries no light referenced —,
  *  each by its finest mip (a clipmap level's is 0), into its record's `tableOrigin`; returns the
  *  blocks taken. */
-function packTables(state: PagedShadowFrameState, ids: PagedShadowMapIds, lights: readonly PagedShadowLightAllocation[]) {
+function packTables(
+  state: PagedShadowFrameState,
+  ids: PagedShadowMapIds,
+  lights: readonly PagedShadowLightAllocation[],
+) {
   const blocks = state.tableBlocks.reset()
   for (let i = 0; i < lights.length; i++) packEntry(blocks, lights[i].entry)
   for (let i = 0; i < ids.claimCount; i++)

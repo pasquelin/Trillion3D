@@ -26,7 +26,10 @@ import {
 } from '../../lighting/translucency/layout.ts'
 
 test('the cells are not marked unless the setting asks it', () => {
-  assert.equal(resolveSettings(TRANSLUCENT_LIGHT_VOLUME_RULES, {}).translucentLightVolumeMarkVoxels, false)
+  assert.equal(
+    resolveSettings(TRANSLUCENT_LIGHT_VOLUME_RULES, {}).translucentLightVolumeMarkVoxels,
+    false,
+  )
   assert.equal(
     resolveSettings(TRANSLUCENT_LIGHT_VOLUME_RULES, { translucentLightVolumeMarkVoxels: true })
       .translucentLightVolumeMarkVoxels,

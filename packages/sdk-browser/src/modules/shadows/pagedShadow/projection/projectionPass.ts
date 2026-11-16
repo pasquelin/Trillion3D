@@ -25,7 +25,10 @@ import {
 } from '../../../../lighting/shadows/pagedShadow/projection/projectionView.ts'
 import type { HairShadowSource } from '../../../hair/view/engine.ts'
 import { PAGED_SHADOW_PROJECTION_BINDING, pagedShadowProjectionGroups } from './projectionWgsl.ts'
-import { pagedShadowPerFrameSet, type PagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  pagedShadowPerFrameSet,
+  type PagedShadowResources,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { ClassicViewInputs } from '../../../../lighting/shadows/classic/classicView.ts'
 import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import {
@@ -345,17 +348,28 @@ const strandsEntries = (
  * (`encodeOpaqueShadowProjection`), which all read it; the blended surfaces' trace reads it too
  * (`pagedShadowConsumerResources`).
  */
-export function writePagedShadowProjectionFrame(res: PagedShadowResources, frame: PagedShadowProjectionFrame) {
+export function writePagedShadowProjectionFrame(
+  res: PagedShadowResources,
+  frame: PagedShadowProjectionFrame,
+) {
   const { device, lights } = frame
   if (lights.length > PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS)
-    throw new Error(`PAGED_SHADOW projection: at most ${PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS} lights per pass`)
+    throw new Error(
+      `PAGED_SHADOW projection: at most ${PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS} lights per pass`,
+    )
   const state = pagedShadowProjectionReserve(device, res)
   const bytes = writePagedShadowProjectionView(state.words, frame, lights)
   device.queue.writeBuffer(state.uniform!, 0, state.staging, 0, bytes)
   // The classic shadows' words lie after the last light the view could hold: a second upload, none while the shadows are virtual.
   if (frame.classic) {
     const at = 4 * PAGED_SHADOW_PROJECTION_VIEW_WORD.classic
-    device.queue.writeBuffer(state.uniform!, at, state.staging, at, PAGED_SHADOW_PROJECTION_CLASSIC_BYTES)
+    device.queue.writeBuffer(
+      state.uniform!,
+      at,
+      state.staging,
+      at,
+      PAGED_SHADOW_PROJECTION_CLASSIC_BYTES,
+    )
   }
   // The toon profiles' extinctions lie after them: uploaded when the collection changed, while a material is toon.
   const extinctions = toonShadowExtinctions()
@@ -363,7 +377,13 @@ export function writePagedShadowProjectionFrame(res: PagedShadowResources, frame
   if (extinctions && state.toonRevision !== revision) {
     const at = 4 * PAGED_SHADOW_PROJECTION_VIEW_WORD.toonExtinction
     state.words.f.set(extinctions, PAGED_SHADOW_PROJECTION_VIEW_WORD.toonExtinction)
-    device.queue.writeBuffer(state.uniform!, at, state.staging, at, PAGED_SHADOW_PROJECTION_TOON_BYTES)
+    device.queue.writeBuffer(
+      state.uniform!,
+      at,
+      state.staging,
+      at,
+      PAGED_SHADOW_PROJECTION_TOON_BYTES,
+    )
     state.toonRevision = revision
   }
 }
@@ -416,7 +436,11 @@ function encodeSunsProjection(
       sunExtras(res, target),
     ),
   )
-  pass.dispatchWorkgroups(pagedShadowProjectionGroups(frame.width), pagedShadowProjectionGroups(frame.height), 1)
+  pass.dispatchWorkgroups(
+    pagedShadowProjectionGroups(frame.width),
+    pagedShadowProjectionGroups(frame.height),
+    1,
+  )
 }
 
 /** The extras of the suns' group: the prefiltered distant shadow and the strands' shadow. */
@@ -454,7 +478,13 @@ export function encodeOpaqueShadowProjection(
   const { device, width, height, lights } = frame
   const state = pagedShadowProjectionReserve(device, res)
   const p = pipelinesFor(device, res.layout)
-  const pagedShadowGroup = pagedShadowPerFrameSet(state.tables, res, tablesGroup, p, p.pagedShadowLayout)
+  const pagedShadowGroup = pagedShadowPerFrameSet(
+    state.tables,
+    res,
+    tablesGroup,
+    p,
+    p.pagedShadowLayout,
+  )
   const suns = sunCount(lights) > 0
   const locals = projectsLocals(lights, source, target)
   // Both pipelines or neither: the caller keeps the projection as drawn once it ran.
@@ -495,7 +525,11 @@ export function encodeOpaqueShadowProjection(
       ),
     )
     pass.setPipeline(compiled)
-    pass.dispatchWorkgroups(pagedShadowProjectionGroups(width), pagedShadowProjectionGroups(height), 1)
+    pass.dispatchWorkgroups(
+      pagedShadowProjectionGroups(width),
+      pagedShadowProjectionGroups(height),
+      1,
+    )
   }
   return true
 }

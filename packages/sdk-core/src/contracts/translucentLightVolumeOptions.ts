@@ -94,7 +94,10 @@ export const TRANSLUCENT_LIGHT_VOLUME_RULES = /* @__PURE__ */ (() =>
     /** Whether the cascades are sized by the camera's own field of view and aspect, not a field of
      *  45 degrees and a square view; false by default, so that zooming does not change the light.
      *  @defaultValue false */
-    translucentLightVolumeAdaptToPerspective: flag('translucentLightVolumeAdaptToPerspective', false),
+    translucentLightVolumeAdaptToPerspective: flag(
+      'translucentLightVolumeAdaptToPerspective',
+      false,
+    ),
     /** Degrees, from 0; 45 by default. Takes a number of at least 0. @defaultValue 45 */
     translucentLightVolumeMinFov: number('translucentLightVolumeMinFov', 45, atLeast(0)),
     /** Degrees, above 0; 10 by default. Takes a number of at least 0.001. @defaultValue 10 */
@@ -126,7 +129,10 @@ export const TRANSLUCENT_LIGHT_VOLUME_RULES = /* @__PURE__ */ (() =>
     translucentLightVolumeDebug: flag('translucentLightVolumeDebug', false),
     /** Whether the two cascades stay where the image before left them, whatever the camera does, so
      *  the volume can be looked at from outside; false by default. @defaultValue false */
-    translucentLightVolumeDebugFreezePosition: flag('translucentLightVolumeDebugFreezePosition', false),
+    translucentLightVolumeDebugFreezePosition: flag(
+      'translucentLightVolumeDebugFreezePosition',
+      false,
+    ),
   }))()
 /** The field of one setting of the volume. */
 export type TranslucentLightVolumeField = keyof typeof TRANSLUCENT_LIGHT_VOLUME_RULES

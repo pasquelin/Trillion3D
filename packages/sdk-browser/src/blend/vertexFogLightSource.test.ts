@@ -6,10 +6,7 @@ import { blendLightSource, blendLightingOf } from '../materials/surface/blendLig
 import { BLEND_MODES } from '../materials/surface/materialBlending.ts'
 import { PIXEL_MODEL } from '../materials/surface/pixelModel.ts'
 import { SURFACE_MODEL, SURFACE_MODEL_MASK } from '../materials/surface/surfaceModelWord.ts'
-import {
-  LIGHTLESS_MODEL,
-  LIT_FROM_CODE,
-} from '../materials/surface/litFrom.ts'
+import { LIGHTLESS_MODEL, LIT_FROM_CODE } from '../materials/surface/litFrom.ts'
 import { shadingModelCode } from '../materials/surface/shadingModelCode.ts'
 import { writeMaterialRecord, type MaterialSurface } from '../materials/table/materialRecord.ts'
 import { MATERIAL_RECORD, MATERIAL_RECORD_WORDS } from '../materials/table/materialLayout.ts'

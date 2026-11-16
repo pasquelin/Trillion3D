@@ -149,11 +149,7 @@ test('the reflections have their levels: off, then the rows medium, high, ultra 
     const s = reflections(options)
     return [s.level, s.enabled, s.block, s.reconstructionSamples, s.reconstructionMinWeight]
   }
-  assert.deepEqual(
-    rows({}),
-    ['ultra', true, 1, 5, 0],
-    'a ray every pixel: the default row',
-  )
+  assert.deepEqual(rows({}), ['ultra', true, 1, 5, 0], 'a ray every pixel: the default row')
   assert.deepEqual(rows({ reflectionQuality: 'medium' }), ['medium', true, 2, 3, 1])
   // The medium level is the screen's reflections alone: no scene march, no far trace, no probe cache.
   const medium = reflections({ reflectionQuality: 'medium' })

@@ -35,10 +35,7 @@ export function createExplorerPlacedObjectApi({
       { check, engine, store: context.sceneCubeCapture },
       'cube capture',
     ),
-    FogSphere: createNamedStoreApi(
-      { check, engine, store: context.sceneFogSphere },
-      'fog sphere',
-    ),
+    FogSphere: createNamedStoreApi({ check, engine, store: context.sceneFogSphere }, 'fog sphere'),
   } as Record<string, Put | undefined>
   const held = new Map<PlacedObject<object>, { id: string; kind: Put }>()
   const said = new WeakSet<PlacedObject<object>>()

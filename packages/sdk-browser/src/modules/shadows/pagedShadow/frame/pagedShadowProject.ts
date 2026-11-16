@@ -10,7 +10,10 @@ import {
   projectsLocals,
   writePagedShadowProjectionFrame,
 } from '../projection/projectionPass.ts'
-import { encodePagedShadowHairProjection, pagedShadowHairMasks } from '../projection/hairProjectionPass.ts'
+import {
+  encodePagedShadowHairProjection,
+  pagedShadowHairMasks,
+} from '../projection/hairProjectionPass.ts'
 import { releasePagedShadowHairProjection } from '../../../../lighting/shadows/pagedShadow/setHeld.ts'
 import {
   PER_LIGHT_MASK_LAYERS,
@@ -22,7 +25,10 @@ import {
   maskDenoiseIterations,
 } from '../denoise/denoisePass.ts'
 import { releaseDenoise } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
-import { encodePagedShadowVisualize, pagedShadowVisualizeRequest } from '../projection/visualizePass.ts'
+import {
+  encodePagedShadowVisualize,
+  pagedShadowVisualizeRequest,
+} from '../projection/visualizePass.ts'
 import {
   encodeFirstPersonSelfShadow,
   keepFirstPersonSelfShadow,
@@ -81,17 +87,26 @@ import { taaRuns } from '../../../../frame/backend/state/renderScale.ts'
 import { shadowEpoch } from '../../../../frame/backend/state/shadowEpoch.ts'
 import { shadowsUnsettled } from '../../../../frame/backend/state/lights.ts'
 import { lightGridCulled } from '../../../../lighting/tiles/cullView.ts'
-import { ensureMask, type PagedShadowPerLightMask } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMask.ts'
+import {
+  ensureMask,
+  type PagedShadowPerLightMask,
+} from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMask.ts'
 import { pagedShadowSunOccluders } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
 import { sunPenumbraOf } from './sunPenumbra.ts'
 import { pagedShadowProjectionReserve } from '../projection/projectionStore.ts'
-import { shadowsBatched, shadowsOnePass } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
+import {
+  shadowsBatched,
+  shadowsOnePass,
+} from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { projectsOnePass, type OnePassVariant } from './pagedShadowAskProjection.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { LIGHT_SETTINGS } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import type { PagedShadowBoundLight } from '../../../../lighting/shadows/pagedShadow/mapViews.ts'
 import type { EnginePagedShadow } from './enginePagedShadow.ts'
-import type { PagedShadowProjectionSource, PagedShadowProjectionTarget } from '../projection/projectionPass.ts'
+import type {
+  PagedShadowProjectionSource,
+  PagedShadowProjectionTarget,
+} from '../projection/projectionPass.ts'
 import type { PagedShadowFrameScratch } from './pagedShadowEncode.ts'
 import type { PagedShadowThrottleState } from '../throttle.ts'
 import { createProjectionLight, writeProjectionLight } from './pagedShadowPlan.ts'
@@ -105,9 +120,7 @@ import {
   type ClassicSettings,
   type ClassicSun,
 } from '../../../../lighting/shadows/classic/classicView.ts'
-import type {
-  SunCascadeSettings,
-} from '../../../../lighting/shadows/classic/cascadeSplits.ts'
+import type { SunCascadeSettings } from '../../../../lighting/shadows/classic/cascadeSplits.ts'
 import { encodeFieldShadowSuns } from '../../classic/fieldShadow/fieldShadow.ts'
 import { idleFieldShadow, releaseFieldShadow } from '../../classic/fieldShadow/fieldShadowKit.ts'
 import { pagedShadowRasterHeld, pagedShadowRasterScene } from './pagedShadowRasterScene.ts'
@@ -251,13 +264,22 @@ function heldCasters({ rt, device, pagedShadow, plan }: PagedShadowFrame) {
  *  cluster that may cast, listed and decoded as the casters of this frame, each map view selecting its own level of
  *  detail of them. Its casters, scene and frame are the ones the set holds, written again
  *  (`pagedShadowRasterHeld`). */
-export function encodePagedShadowRaster(f: PagedShadowFrame, lights: readonly PagedShadowBoundLight[], count: number) {
+export function encodePagedShadowRaster(
+  f: PagedShadowFrame,
+  lights: readonly PagedShadowBoundLight[],
+  count: number,
+) {
   const { rt, device, encoder, cam, pagedShadow, plan, atlas } = f
   const casters = heldCasters(f)
   if (!casters) return
   const held = pagedShadowRasterHeld(pagedShadow, rt)
   const tessellation = pagedShadowMapTessellation(rt, device, pagedShadow, casters.pageLayout)
-  casters.records = recordLimit(rt, device, pagedShadow.state.maps.shadows, pagedShadow.res.layout.mapSlots)
+  casters.records = recordLimit(
+    rt,
+    device,
+    pagedShadow.state.maps.shadows,
+    pagedShadow.res.layout.mapSlots,
+  )
   // The software half's page rows: the same entries, seen by the compute stage.
   const computeGroup = shadowPageComputeGroup(rt, device)
   if (computeGroup) {
@@ -265,7 +287,14 @@ export function encodePagedShadowRaster(f: PagedShadowFrame, lights: readonly Pa
     held.compute.group = computeGroup
   }
   casters.pageCompute = computeGroup ? held.compute : undefined
-  const scene = pagedShadowRasterScene(rt, held, cam, plan, tessellation, pagedShadow.state.maps.shadows)
+  const scene = pagedShadowRasterScene(
+    rt,
+    held,
+    cam,
+    plan,
+    tessellation,
+    pagedShadow.state.maps.shadows,
+  )
   if (atlas?.plan.leftCount) sayAtlasTooSmall(rt, pagedShadow, atlas.plan.leftCount)
   const { frame } = held
   frame.device = device
@@ -632,7 +661,11 @@ function readLaidShadows(
  *  capsule caster, the first-person local self shadow, a light traced by rays, a translucent object's shadow), with the strands'
  *  shadow where it has one — and whether it projects in one pass: on the setting, or forced while its lights cannot be drawn from
  *  masks of their own and a one pass can (`projectsOnePass`, which turns `variant` to the plain one while its own compiles). */
-function chooseProjectionPass(frame: PagedShadowFrame, variant: OnePassVariant, image: ProjectionImage) {
+function chooseProjectionPass(
+  frame: PagedShadowFrame,
+  variant: OnePassVariant,
+  image: ProjectionImage,
+) {
   const { rt, device, pagedShadow } = frame
   const { context, suns } = image
   variant.format = onePassMaskFormat(image.maxLights)
@@ -648,7 +681,10 @@ function chooseProjectionPass(frame: PagedShadowFrame, variant: OnePassVariant, 
  *  image made it —, its frame begun, its resources let go where neither kind has passes and the suns' disk spreads no penumbra
  *  (`image.penumbra`, `sunPenumbraOf`). */
 export function denoiseIterationsOf(
-  { device, pagedShadow }: { device: GPUDevice; pagedShadow: { state: { maps: { shadows: ShadowValues } } } },
+  {
+    device,
+    pagedShadow,
+  }: { device: GPUDevice; pagedShadow: { state: { maps: { shadows: ShadowValues } } } },
   image: Pick<ProjectionImage, 'iterations' | 'penumbra'>,
 ) {
   const { shadows } = pagedShadow.state.maps
@@ -691,7 +727,9 @@ function fillProjectionInputs(
   // The shadowed lights' grid the marking pruned, over the light grid's view part, read before the hold
   // is asked: a grid made again runs the pass.
   image.gridWords = rt.lights.tiles?.worldStart ?? 0
-  image.grid = image.gridWords ? pagedShadowProjectionReserve(device, pagedShadow.res).lightGrid : undefined
+  image.grid = image.gridWords
+    ? pagedShadowProjectionReserve(device, pagedShadow.res).lightGrid
+    : undefined
   image.denoise = projectionDenoise(image)
 }
 
@@ -743,12 +781,24 @@ function projectionStanding(frame: PagedShadowFrame, image: ProjectionImage) {
 
 /** A standing projection's image: the classic suns' cascade traced again into its held mask for the water's kernels, the strands'
  *  projection let go where no strand casts. Whether nothing more is drawn: no strand casts, or its masks are held too. */
-function heldWhole(frame: PagedShadowFrame, steps: ComputeRun, image: ProjectionImage, hair: unknown) {
+function heldWhole(
+  frame: PagedShadowFrame,
+  steps: ComputeRun,
+  image: ProjectionImage,
+  hair: unknown,
+) {
   const { pagedShadow } = frame
   const { suns, context, mask } = image
   // The mask the cascade was laid into is held, but the water's kernels trace its lists again for this image.
   if (suns && context.classic)
-    encodeFieldShadowSuns(frame, steps.apart(), pagedShadow.state.maps.shadows, suns, mask.sunsView, true)
+    encodeFieldShadowSuns(
+      frame,
+      steps.apart(),
+      pagedShadow.state.maps.shadows,
+      suns,
+      mask.sunsView,
+      true,
+    )
   if (!hair) releasePagedShadowHairProjection(pagedShadow.res)
   return !hair || pagedShadowHairMasks(pagedShadow.res)
 }
@@ -767,7 +817,15 @@ function encodeLaidShadows(
   const { shadows } = pagedShadow.state.maps
   // The paged shadow map view the diagnostic mode asks for, drawn from the lights just projected.
   if (context.visualize)
-    encodePagedShadowVisualize(steps, pagedShadow.res, context, source, target, context.visualize, rt.run.gate)
+    encodePagedShadowVisualize(
+      steps,
+      pagedShadow.res,
+      context,
+      source,
+      target,
+      context.visualize,
+      rt.run.gate,
+    )
   if (suns) encodeCapsuleSunMasks(rt, cam, steps.apart(), context.lights, suns, mask.sunsView)
   if (selfShadow.suns)
     encodeFirstPersonSelfShadow(
@@ -857,7 +915,14 @@ function encodePagedShadowProjection(
   const hair = rt.gpu.hair?.visible?.shadow
   if (standing && heldWhole(frame, steps, image, hair)) return 0
   const target = fillTarget(frame, steps, scratch, image, scratch.variant, views)
-  const hairMasks = encodePagedShadowHairProjection(steps, pagedShadow.res, context, image.source, target, hair)
+  const hairMasks = encodePagedShadowHairProjection(
+    steps,
+    pagedShadow.res,
+    context,
+    image.source,
+    target,
+    hair,
+  )
   if (standing) return hairMasks ? 1 : 0
   if (!encodeOpaqueShadowProjection(steps, pagedShadow.res, context, image.source, target)) return 0
   encodeLaidShadows(frame, steps, image, target, views)
@@ -887,5 +952,10 @@ function holdPagedShadowProjection(rt: WebgpuPagesRuntime, steps: ComputeRun) {
   if (pagedShadow.res.projection?.perLight) pagedShadow.res.projection.perLight.frame = undefined
   if (!held) return
   scratch.held = undefined
-  pagedShadow.stats.projectionPasses = encodePagedShadowProjection(held.frame, steps, scratch, held.views)
+  pagedShadow.stats.projectionPasses = encodePagedShadowProjection(
+    held.frame,
+    steps,
+    scratch,
+    held.views,
+  )
 }

@@ -56,7 +56,9 @@ export interface PagedShadowLevelAsk {
 }
 
 /** A level's ask to write (`PagedShadowLevelAsk`). */
-export const createLevelAsk = (): { -readonly [K in keyof PagedShadowLevelAsk]: PagedShadowLevelAsk[K] } => ({
+export const createLevelAsk = (): {
+  -readonly [K in keyof PagedShadowLevelAsk]: PagedShadowLevelAsk[K]
+} => ({
   pageOrigin: [0, 0],
   radius: 0,
   depthCentre: 0,
@@ -198,7 +200,11 @@ const SHORT_KEY_NAMES = 15
  *  type, so that no id or view name can read as another's key. As one JSON array, or, short, the
  *  shadow type's one digit, the length of the view's name where it has one, then its name and the
  *  id: a digit first, never the array's bracket. */
-export function pagedShadowCacheKey(lightId: string, view?: string, typeTag: PagedShadowMapType = 0) {
+export function pagedShadowCacheKey(
+  lightId: string,
+  view?: string,
+  typeTag: PagedShadowMapType = 0,
+) {
   const named = view ?? null
   if (lightId.length + (named === null ? 0 : named.length) > SHORT_KEY_NAMES)
     return JSON.stringify([lightId, named, typeTag])
@@ -328,7 +334,12 @@ export class PagedShadowLightCache {
 
   /** Updates a clipmap's cache entry: a changed key invalidates it, as a frame that `moved` what its
    *  kept maps show does; `keepsNothing` whether its setup draws it uncached on every frame. */
-  updateClipmap(key: PagedShadowSunCacheKey, moved: boolean, keepsNothing: boolean, useCover: boolean) {
+  updateClipmap(
+    key: PagedShadowSunCacheKey,
+    moved: boolean,
+    keepsNothing: boolean,
+    useCover: boolean,
+  ) {
     const k = this.clipmapCacheKey
     // The settings first: their numbers are taken whether or not the rest of the key moved.
     const changed =

@@ -48,7 +48,10 @@ export interface DensityVolumeUniformData {
   readonly boxes?: boolean
 }
 /** Writes `data` as the bytes `DvVolume` reads. */
-export function packVolume(data: DensityVolumeUniformData, out = new ArrayBuffer(DENSITY_VOLUME_UNIFORM_BYTES)) {
+export function packVolume(
+  data: DensityVolumeUniformData,
+  out = new ArrayBuffer(DENSITY_VOLUME_UNIFORM_BYTES),
+) {
   const floats = new Float32Array(out)
   const words = new Uint32Array(out)
   floats.set(data.localToWorld, 0)

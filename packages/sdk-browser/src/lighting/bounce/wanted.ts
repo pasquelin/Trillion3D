@@ -11,8 +11,6 @@ import { viewProbeSettingsOf } from './screen/settingsOf.ts'
 export function probeCacheTraced(rt: WebgpuPagesRuntime) {
   const now = viewProbeSettingsOf(rt)
   return (
-    litProbes(rt) !== undefined &&
-    now.probeCache &&
-    now.values.viewProbeCacheHardwareRayTracing
+    litProbes(rt) !== undefined && now.probeCache && now.values.viewProbeCacheHardwareRayTracing
   )
 }

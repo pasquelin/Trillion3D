@@ -268,7 +268,7 @@ test('the maps are made where the shape is chosen, and refused with the measurem
 
 // Caught: the maps wrapped in a resource of no bytes, which the ledger counts 0 given back until
 // the image's submit (the room grows by nothing at the release).
-test("the maps given back are retired whole, their bytes given back to the budget at once, destroyed once the image settled", () => {
+test('the maps given back are retired whole, their bytes given back to the budget at once, destroyed once the image settled', () => {
   const { device, destroyed } = fakeDevice({
     limits: { maxTextureDimension2D: 8192, maxTextureArrayLayers: 256 },
   })

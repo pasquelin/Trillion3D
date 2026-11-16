@@ -3,7 +3,10 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { PAGED_SHADOW_COUNTERS } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { finishPagedShadowMaps } from '../frameSetup.ts'
 import { keepFilterableHistory, keepPagedShadowFrame } from '../pageManagementEncode.ts'
-import { notePagedShadowFrame, stampPagedShadowStats } from '../../../../frame/backend/state/pagedShadowSettle.ts'
+import {
+  notePagedShadowFrame,
+  stampPagedShadowStats,
+} from '../../../../frame/backend/state/pagedShadowSettle.ts'
 import type { EnginePagedShadow } from './enginePagedShadow.ts'
 import { pagedShadowDescentRequestsSubmitted } from '../../../../lighting/shadows/pagedShadow/traversal/requests.ts'
 import { commitOnSubmit, onSettled } from '../../../../gpu/core/frameRetire.ts'
@@ -80,7 +83,9 @@ function holdFrameEnd(pagedShadow: EnginePagedShadow, encoder: GPUCommandEncoder
  *  the set's own stays: the projection's records a rank, kept once made, the atlas's plan and buffer,
  *  the throttle, the marking's tables and settings, the frame's runtime and device. Nothing made: the
  *  raster's list of lights keeps its length and its store, its entries written over. */
-function endFrameScratch(pagedShadow: Pick<EnginePagedShadow, 'frameScratch' | 'rasterScene'> | undefined) {
+function endFrameScratch(
+  pagedShadow: Pick<EnginePagedShadow, 'frameScratch' | 'rasterScene'> | undefined,
+) {
   // The view passes' lists and the projection's image are the modules', whichever set drew.
   letGoViewPassLights()
   letGoProjectionImage()
@@ -145,7 +150,13 @@ export function finishPagedShadowFrame(rt: WebgpuPagesRuntime, encoder: GPUComma
   holdFrameEnd(pagedShadow, encoder)
   const hasData = plan.projectionCount > 0
   // The feedback measures this view's plan's asks: tagged with the name its plan began under.
-  if (hasData) pagedShadow.feedback.encode(encoder, pagedShadow.res.feedback, pagedShadow.res.stats, rt.views.active.id)
+  if (hasData)
+    pagedShadow.feedback.encode(
+      encoder,
+      pagedShadow.res.feedback,
+      pagedShadow.res.stats,
+      rt.views.active.id,
+    )
   if (hasData && pagedShadow.countersOn) {
     const staging = pagedShadow.statsReadback.take()
     if (staging) {

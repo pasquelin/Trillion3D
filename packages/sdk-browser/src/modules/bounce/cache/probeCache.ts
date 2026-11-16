@@ -393,7 +393,8 @@ function encode(state: CacheState, pass: GPUComputePassEncoder) {
       ? {
           kernels: litKernels,
           hit: queued.hit,
-          admit: () => (state.hitShaded = cacheLitResourcesFor(state.device, state.hitShaded, listTiles)),
+          admit: () =>
+            (state.hitShaded = cacheLitResourcesFor(state.device, state.hitShaded, listTiles)),
         }
       : undefined
   const traceTiles = cacheTraceSliceOf(wanted, listTiles, asked)
@@ -427,13 +428,7 @@ function encode(state: CacheState, pass: GPUComputePassEncoder) {
     },
     queued.rays,
   )
-  writeChanged(
-    state.device,
-    storage.params,
-    wordViews(state.image).u,
-    0,
-    PROBE_CACHE_PARAMS.words,
-  )
+  writeChanged(state.device, storage.params, wordViews(state.image).u, 0, PROBE_CACHE_PARAMS.words)
   const parts = { wiring: state.wiring, storage, args: queued.args, reads: queued.reads }
   const after = {
     filter: state.filterGroup(kernels, storage, temp, noiseViewOn(state.device)),

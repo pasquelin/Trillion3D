@@ -219,13 +219,19 @@ test('sixteen sampled textures with the sorted translucency fold its depth into 
       ),
       'foldedDepth',
     )
-  const code = blendShader({}, { translucentLightVolume: true, objectShadow: 'foldedDepth', oit: true })
+  const code = blendShader(
+    {},
+    { translucentLightVolume: true, objectShadow: 'foldedDepth', oit: true },
+  )
   assertProgramAssembles(code, 'vs', 'the blend module folding the sorted depth')
   assert.match(code, /fn oitSceneDepth\(pixel:vec2u\)->f32\{\n let head=selfPackedAt\(1u,0u\)/)
   assert.ok(!/var oitDepth/.test(code))
   assert.ok(/fn lightProfileFolded/.test(code) && !/var lightProfileAtlas/.test(code))
   // Without the fold the program tests against the texture.
-  const textured = blendShader({}, { translucentLightVolume: true, objectShadow: 'folded', oit: true })
+  const textured = blendShader(
+    {},
+    { translucentLightVolume: true, objectShadow: 'folded', oit: true },
+  )
   assert.match(textured, /var oitDepth:texture_depth_2d/)
   assert.ok(!/fn oitSceneDepth\(pixel:vec2u\)->f32\{\n let head/.test(textured))
   // The pass that writes the depth into the table.

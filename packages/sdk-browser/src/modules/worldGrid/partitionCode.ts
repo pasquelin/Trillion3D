@@ -313,8 +313,7 @@ function gridHandles(parts: WorldParts, grids: Grids, model: LoadedModel) {
   const cells = modelPartitions(model)[0]
   return (cells?.grids ?? []).map((grid, rank) => {
     let handle = grids.handles.get(grid)
-    if (!handle)
-      grids.handles.set(grid, (handle = new GridHandle(parts, grid, rank, grids, model)))
+    if (!handle) grids.handles.set(grid, (handle = new GridHandle(parts, grid, rank, grids, model)))
     return handle
   })
 }

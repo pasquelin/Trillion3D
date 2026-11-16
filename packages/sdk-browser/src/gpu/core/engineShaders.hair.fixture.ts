@@ -110,10 +110,26 @@ const perCount = () =>
 const shadowMaps = () => {
   const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
   return {
-    HAIR_PAGED_SHADOW_MARKING: pagedShadowPixelPageMarkingWgsl(layout, false, false, false, 'strands'),
-    HAIR_PAGED_SHADOW_MARKING_THROTTLED: pagedShadowPixelPageMarkingWgsl(layout, false, false, true, 'strands'),
+    HAIR_PAGED_SHADOW_MARKING: pagedShadowPixelPageMarkingWgsl(
+      layout,
+      false,
+      false,
+      false,
+      'strands',
+    ),
+    HAIR_PAGED_SHADOW_MARKING_THROTTLED: pagedShadowPixelPageMarkingWgsl(
+      layout,
+      false,
+      false,
+      true,
+      'strands',
+    ),
     HAIR_PAGED_SHADOW_PROJECTION_SUNS: pagedShadowSunsProjectionWgsl(layout, 'strands'),
-    HAIR_PAGED_SHADOW_PROJECTION_LOCALS: pagedShadowLocalsProjectionWgsl(layout, 'rg32uint', 'strands'),
+    HAIR_PAGED_SHADOW_PROJECTION_LOCALS: pagedShadowLocalsProjectionWgsl(
+      layout,
+      'rg32uint',
+      'strands',
+    ),
   }
 }
 

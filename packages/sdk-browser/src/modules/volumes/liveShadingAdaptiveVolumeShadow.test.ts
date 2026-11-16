@@ -20,7 +20,10 @@ test('the options keep their defaults', () => {
 test('the build keeps its steps: first sample, error test, stitch, last sample at the last extinction', () => {
   const text = wgslModule(ADAPTIVE_VOLUME_SHADOW_BUILD_WGSL)
   assert.match(text, /fn dvAdaptiveVolumeShadowMain\(/)
-  assert.match(text, /adaptiveVolumeShadowAddSample\(adaptiveVolumeShadowSample\(worldT,grey\),pixel,&prevElement,&element\)/)
+  assert.match(
+    text,
+    /adaptiveVolumeShadowAddSample\(adaptiveVolumeShadowSample\(worldT,grey\),pixel,&prevElement,&element\)/,
+  )
   assert.match(
     text,
     /absoluteError>adaptiveVolumeShadowParams\.absoluteError&&relativeError>adaptiveVolumeShadowParams\.relativeError/,
@@ -57,10 +60,7 @@ test('the resolution is halved while the lists or the pack would not fit', () =>
 test('a program of each variant declares its extra buffer, and the plain one a march that visits no voxel', async () => {
   const { DENSITY_VOLUME_SHADERS: shaders } =
     await import('../../gpu/core/engineShaders.densityVolumes.fixture.ts')
-  assert.match(
-    shaders.DENSITY_VOLUME_BOXES,
-    /@binding\(57\) var<storage,read> dvBoxes:array<u32>/,
-  )
+  assert.match(shaders.DENSITY_VOLUME_BOXES, /@binding\(57\) var<storage,read> dvBoxes:array<u32>/)
   assert.match(
     shaders.DENSITY_VOLUME_BOXES,
     /fn dvNextVoxelSpan\(origin:vec3f,direction:vec3f,tMin:f32,tMax:f32\)->vec2f\{\n/,
@@ -69,7 +69,10 @@ test('a program of each variant declares its extra buffer, and the plain one a m
     shaders.DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_BUILD,
     /@binding\(58\) var<storage,read_write> adaptiveVolumeShadowList/,
   )
-  assert.match(shaders.DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_BUILD, /fn dvAdaptiveVolumeShadowMain\(/)
+  assert.match(
+    shaders.DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_BUILD,
+    /fn dvAdaptiveVolumeShadowMain\(/,
+  )
   assert.match(shaders.DENSITY_VOLUME, /return vec2f\(0\.0,-1\.0\);/)
   assert.equal(shaders.DENSITY_VOLUME.includes('dvBoxes'), false)
   assert.equal(shaders.DENSITY_VOLUME.includes('dvAdaptiveVolumeShadowMain'), false)

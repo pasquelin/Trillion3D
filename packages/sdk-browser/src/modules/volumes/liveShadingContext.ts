@@ -509,8 +509,7 @@ function frameVolumes(c: HeldFrame, store: SceneDensityVolumeStore) {
   if (shadowed) forgetShadows(rt, held)
   // The maps of the volumes' shadows are made where the setting asks them.
   // (The voxel grids are built whatever the volumes cast: a diagnostic view of their transmittance reads them.)
-  if (shadowed && !settings('densityVolumesShadows') && !usesVoxelGrids(settings))
-    return false
+  if (shadowed && !settings('densityVolumesShadows') && !usesVoxelGrids(settings)) return false
   releaseSwitchedOff(held, settings, rt)
   // What the view holds of volumes the store holds no more, let go once it changed.
   if (c.swept !== store.revision) {

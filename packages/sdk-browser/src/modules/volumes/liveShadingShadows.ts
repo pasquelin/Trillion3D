@@ -9,7 +9,11 @@ import {
   writeShadowUniforms,
   type ShadowLight,
 } from './beerShadowMapGpu.ts'
-import { ADAPTIVE_VOLUME_SHADOW_BLOCK_MARK, adaptiveVolumeShadowSettingsOf, packAdaptiveVolumeShadowMaps } from './liveShadingAdaptiveVolumeShadow.ts'
+import {
+  ADAPTIVE_VOLUME_SHADOW_BLOCK_MARK,
+  adaptiveVolumeShadowSettingsOf,
+  packAdaptiveVolumeShadowMaps,
+} from './liveShadingAdaptiveVolumeShadow.ts'
 import { bufferOf, stepImage, type State } from './liveShadingState.ts'
 import { fitAdaptiveVolumeShadowResolution } from './volumetricShadow/adaptiveVolumeShadowBlockPlan.ts'
 

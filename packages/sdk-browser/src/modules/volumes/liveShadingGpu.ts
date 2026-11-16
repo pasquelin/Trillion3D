@@ -165,9 +165,7 @@ export function volumeWords(c: VolumeWordsInputs, light: number, last: boolean, 
     step: [
       settings('densityVolumesStepSize'),
       volume.stepFactor * (c.lodFactor ?? 1),
-      build
-        ? settings('densityVolumesShadowsStepSize')
-        : settings('densityVolumesShadowStepSize'),
+      build ? settings('densityVolumesShadowsStepSize') : settings('densityVolumesShadowStepSize'),
       build ? 1 : volume.shadowStepFactor * (c.lodFactor ?? 1),
     ],
     limits: [

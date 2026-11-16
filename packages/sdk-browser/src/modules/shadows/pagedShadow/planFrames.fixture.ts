@@ -18,7 +18,11 @@ import {
   markPagedShadowMapsRendered,
   planPagedShadowMaps,
 } from './frameSetup.ts'
-import { createPagedShadowMarking, pagedShadowCachePerPageBins, pagedShadowPerPageFrame } from './markingPass.ts'
+import {
+  createPagedShadowMarking,
+  pagedShadowCachePerPageBins,
+  pagedShadowPerPageFrame,
+} from './markingPass.ts'
 import {
   encodeCastInvalidation,
   endCastInvalidation,
@@ -126,7 +130,10 @@ export function planFrames() {
       1,
     ])
     const boxes = world.boxes
-    const changed = pagedShadowCastBoxes(state.cache, { count: () => boxes.length, read: (b) => boxes[b] })
+    const changed = pagedShadowCastBoxes(state.cache, {
+      count: () => boxes.length,
+      read: (b) => boxes[b],
+    })
     const maps = pagedShadowCastMaps(state.cache, changed, casts)
     const prevSlots = state.cache.prevFrame?.mapCount ?? 0
     const camera = { view, projection, eye, perspective: true }

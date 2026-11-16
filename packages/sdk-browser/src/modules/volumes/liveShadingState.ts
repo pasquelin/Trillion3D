@@ -47,7 +47,8 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { WORLD_TIME, clockMoves } from '../../materials/graph/clocks.ts'
 
 /** The pipelines of a program, by the slot they fill. */
-type PipelineSlot = 'cache' | 'march' | 'beer' | 'ao' | 'existence' | 'dilate' | 'bake' | 'adaptiveVolumeShadow'
+type PipelineSlot =
+  'cache' | 'march' | 'beer' | 'ao' | 'existence' | 'dilate' | 'bake' | 'adaptiveVolumeShadow'
 
 export interface Program {
   readonly compiled: CompiledGraph
@@ -336,7 +337,10 @@ export function releaseSessionVolumes(rt: WebgpuPagesRuntime) {
 
 /** Lets go of the held resources whose role (their key) `drops` names: the buffers, the images and the cache textures a switched-off option left. */
 export function dropHeld(held: State, drops: (key: string) => boolean) {
-  for (const group of [held.buffers, held.steps, held.caches] as Map<string, GPUBuffer | GPUTexture>[])
+  for (const group of [held.buffers, held.steps, held.caches] as Map<
+    string,
+    GPUBuffer | GPUTexture
+  >[])
     for (const [key, resource] of group)
       if (drops(key)) {
         // The image being encoded may still name it.
@@ -363,10 +367,11 @@ function compileVolumeGraph(graph: MaterialGraph) {
     derivatives: 'neighbours',
     named: true,
   })
-  if (!compiled.uses.sparseVolumes)
-    throw new Error('a density volume graph reads a sparse volume')
+  if (!compiled.uses.sparseVolumes) throw new Error('a density volume graph reads a sparse volume')
   if (sparseSlotsOf(compiled).length > DENSITY_VOLUME_MAX_SPARSE)
-    throw new Error(`a density volume graph reads at most ${DENSITY_VOLUME_MAX_SPARSE} sparse volumes`)
+    throw new Error(
+      `a density volume graph reads at most ${DENSITY_VOLUME_MAX_SPARSE} sparse volumes`,
+    )
   return compiled
 }
 
@@ -395,7 +400,8 @@ export function programOf(
   const programs = entryOf(held.scene.programs, compiled, newPrograms)
   for (let at = 0; at < programs.length; at++) {
     const made = programs[at]
-    if (made.beerFormat === beer && made.holdout === holdout && made.variant === variant) return made
+    if (made.beerFormat === beer && made.holdout === holdout && made.variant === variant)
+      return made
   }
   const sparse = sparseSlotsOf(compiled).length
   // A graph that reads more sparse volumes than the stage may sample textures for gets a program with no pipeline: nothing is drawn.

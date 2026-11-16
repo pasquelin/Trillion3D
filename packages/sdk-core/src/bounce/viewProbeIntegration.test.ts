@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { viewProbeSettings } from './viewProbeOptions.fixture.ts'
 import { DIFFUSE_INTEGRAL_METHOD } from './viewProbeOptions.ts'
 
-test("the reference mode takes its switches over the settings", () => {
+test('the reference mode takes its switches over the settings', () => {
   const reference = viewProbeSettings({
     viewProbeExactMode: true,
     viewProbeCache: true,
@@ -38,7 +38,7 @@ test("the reference mode takes its switches over the settings", () => {
   )
 })
 
-test("the fast update fraction is read as 0.001 at least", () => {
+test('the fast update fraction is read as 0.001 at least', () => {
   const inverse = (viewProbeFastUpdateFraction: number) =>
     viewProbeSettings({ viewProbeFastUpdateFraction }).fastUpdateInverseFraction
   assert.equal(inverse(0.1), 10)
@@ -177,10 +177,7 @@ test('the diffuse grid gather is a setting with its names and defaults, the view
     probeOffsetMode: 'gbuffer',
     maxRoughnessToEvaluateRoughSpecular: 0.8,
   })
-  assert.equal(
-    viewProbeSettings({ finalGatherMethod: 'diffuseGrid' }).finalGather,
-    'diffuseGrid',
-  )
+  assert.equal(viewProbeSettings({ finalGatherMethod: 'diffuseGrid' }).finalGather, 'diffuseGrid')
   for (const refused of [
     { finalGatherMethod: 'restir' },
     { diffuseGridNumClipmaps: 0 },

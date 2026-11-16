@@ -228,11 +228,7 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  probe's, 2 the adaptive probes' alone, 3 a cross and a line along the normal, ten
      *  centimetres long, at the point of every probe (yellow uniform, magenta adaptive). Takes a
      *  whole number from 0 to 3. @defaultValue 0 */
-    viewProbeGatherDebugProbePlacement: integer(
-      'viewProbeGatherDebugProbePlacement',
-      0,
-      [0, 3],
-    ),
+    viewProbeGatherDebugProbePlacement: integer('viewProbeGatherDebugProbePlacement', 0, [0, 3]),
     /** Draws over the image the rays of the view probe nearest to the cursor (to the middle of
      *  the image where none is set), for debugging (off by default): a line from the probe along
      *  each ray, as long as the distance it reached, in the colour of the radiance it brought back;
@@ -325,17 +321,11 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     /** Pixels along a side of the tile one probe is placed on, used from 4 to 64 (a value below 4
      *  is raised to 4, and the rule takes up to 64); -1 takes the level's row. Takes a whole number
      *  from -1 to 64. @defaultValue -1 */
-    viewProbeDownsampleFactor: integer('viewProbeDownsampleFactor', -1, [
-      -1,
-      DOWNSAMPLE_RANGE[1],
-    ]),
+    viewProbeDownsampleFactor: integer('viewProbeDownsampleFactor', -1, [-1, DOWNSAMPLE_RANGE[1]]),
     /** Rays along a side of a probe's octahedron before the quality scales them, used from 4 to 16
      *  (rounded up to a power of two; a value below 4 is raised to 4, and the rule takes up to 16);
      *  -1 takes the level's row. Takes a whole number from -1 to 16. @defaultValue -1 */
-    viewProbeTracingResolution: integer('viewProbeTracingResolution', -1, [
-      -1,
-      TRACING_RANGE[1],
-    ]),
+    viewProbeTracingResolution: integer('viewProbeTracingResolution', -1, [-1, TRACING_RANGE[1]]),
     /** Adaptive probes a tile may add (4 takes a 2 by 2 sample grid, 8 a 4 by 2, 16 or more a 4 by
      *  4); a negative value takes the level's row. Takes a whole number from -1 to 64.
      *  @defaultValue -1 */
@@ -352,11 +342,7 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     viewProbeOcclusionSlices: integer('viewProbeOcclusionSlices', -1, [-1, 16]),
     /** How strongly occluders in front of the horizon weigh, held to 0.1 to 10; a negative value
      *  takes the level's row. Takes a number from -1 to 10. @defaultValue -1 */
-    viewProbeOcclusionForegroundPower: number(
-      'viewProbeOcclusionForegroundPower',
-      -1,
-      [-1, 10],
-    ),
+    viewProbeOcclusionForegroundPower: number('viewProbeOcclusionForegroundPower', -1, [-1, 10]),
     /** Whether the near occlusion reads the depth pyramid (1, quicker, less detail on thin
      *  occluders) or the depth itself (0); a negative value takes the level's row. Takes a whole
      *  number from -1 to 1. @defaultValue -1 */
@@ -506,10 +492,7 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     /** How much nearer to the eye than the pixel, as a share of the pixel's depth, a sample must be
      *  to count as foreground and have its occlusion rejected. Takes a finite number of at least 0.
      *  @defaultValue 0.3 */
-    viewProbeOcclusionForegroundFraction: nonNegative(
-      'viewProbeOcclusionForegroundFraction',
-      0.3,
-    ),
+    viewProbeOcclusionForegroundFraction: nonNegative('viewProbeOcclusionForegroundFraction', 0.3),
     /** The albedo above which the multiple bounces of the occlusion see none more (the material
      *  occlusion too): near-white surfaces keep some. Takes a finite number of at least 0.
      *  @defaultValue 0.5 */
@@ -549,11 +532,7 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  fine indirect light of a normal map; the temporal pass then rebuilds each pixel from the
      *  four texels round it, picked stochastically by their depth and normal. Takes a whole number
      *  from 1 to 2. @defaultValue 1 */
-    viewProbeIntegrateDownsampleFactor: integer(
-      'viewProbeIntegrateDownsampleFactor',
-      1,
-      [1, 2],
-    ),
+    viewProbeIntegrateDownsampleFactor: integer('viewProbeIntegrateDownsampleFactor', 1, [1, 2]),
     /** Whether the integration of the probes is dispatched over lists of tiles of eight by eight
      *  pixels, one list for each of its three modes (true, the default): the simple mode takes the
      *  diffuse light over pi for the rough specular and samples nothing, the sampled mode samples
@@ -561,10 +540,7 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  viewProbeDiffuseIntegralMethod asks it and samples the lobe of the rough specular, and the
      *  complete mode (any tile with a hair pixel) samples the whole sphere for hair; a tile with no
      *  lit pixel is cleared and integrated by none. @defaultValue true */
-    viewProbeIntegrationTileClassification: flag(
-      'viewProbeIntegrationTileClassification',
-      true,
-    ),
+    viewProbeIntegrationTileClassification: flag('viewProbeIntegrationTileClassification', true),
     /** The number of lanes of a subgroup (32 threads) that must still be marching the depth pyramid
      *  for the screen trace of a probe's ray to go on (0 by default: never given up): when fewer
      *  are left, the rays still marching give the screen up where they stopped and go on to the
@@ -615,11 +591,7 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     /** The weight the plane distance of a probe, over its depth, gives in the interpolation a pixel
      *  makes between the probes round it: larger, the probes on other planes weigh nothing sooner
      *  (the exponent is this times minus ten thousand). @defaultValue 1 */
-    viewProbeInterpolationDepthWeight: number(
-      'viewProbeInterpolationDepthWeight',
-      1,
-      ANY_NUMBER,
-    ),
+    viewProbeInterpolationDepthWeight: number('viewProbeInterpolationDepthWeight', 1, ANY_NUMBER),
     /** viewProbeInterpolationDepthWeight for the pixels with backface diffuse light (thin
      *  double-sided sheets that transmit light and subsurface materials) alone: foliage has many
      *  edges, so a gentler distance test spawns fewer adaptive probes, and light leaking is less
@@ -684,11 +656,7 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     ),
     /** Degrees: the angle past which a neighbouring probe's ray, seen from this probe, no longer
      *  weighs in the spatial filter. Takes a number from 0.01 to 180. @defaultValue 10 */
-    viewProbeSpatialFilterMaxHitAngle: number(
-      'viewProbeSpatialFilterMaxHitAngle',
-      10,
-      [0.01, 180],
-    ),
+    viewProbeSpatialFilterMaxHitAngle: number('viewProbeSpatialFilterMaxHitAngle', 10, [0.01, 180]),
     /** The frames the history of a probe's pixels holds under which a pixel counts as disoccluded;
      *  0 turns the disocclusion filtering off. Takes a whole number of at least 0. @defaultValue
      *  4 */
@@ -740,11 +708,7 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
      *  is given back (8 by default): larger, more probes are reused from one image to the next, but
      *  a pixel may filter from probes whose light is stale; 0, a probe is kept only while it is
      *  read. Takes a whole number of at least 0. @defaultValue 8 */
-    viewProbeCacheFramesToKeepProbes: count(
-      'viewProbeCacheFramesToKeepProbes',
-      8,
-      0,
-    ),
+    viewProbeCacheFramesToKeepProbes: count('viewProbeCacheFramesToKeepProbes', 8, 0),
     /** The factor, from 1 to 1024 (6 by default), the probe cache's atlas is divided by for the
      *  temporary atlas the world probes one image updates are traced into: the pool over it is the
      *  most probes an image queues at a small budget (four times the budget past it). Takes a whole
@@ -832,11 +796,7 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
      *  half the side where no view probe's pixels reach the probe; full, the whole side for every
      *  probe; half, half the side; supersampled, twice the side, averaged down. Takes one of
      *  'automatic', 'half', 'full', 'supersampled'. @defaultValue "automatic" */
-    viewProbeCacheTraceTiles: choice(
-      'viewProbeCacheTraceTiles',
-      'automatic',
-      RADIANCE_TRACE_TILES,
-    ),
+    viewProbeCacheTraceTiles: choice('viewProbeCacheTraceTiles', 'automatic', RADIANCE_TRACE_TILES),
     /** From 0 (the default is 0.1): the value of the view probes' cosine lobes in a direction (0
      *  to 1) above which a tile of a world probe's radiance map is traced at twice the resolution,
      *  so that the directions the pixels read most are the best sampled; read only with
@@ -848,17 +808,10 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     ),
     /** Metres: the probes further than this from the eye are always traced at half a side. Takes a
      *  finite number of at least 0. @defaultValue 40 */
-    viewProbeCacheDownsampleDistance: nonNegative(
-      'viewProbeCacheDownsampleDistance',
-      40,
-    ),
+    viewProbeCacheDownsampleDistance: nonNegative('viewProbeCacheDownsampleDistance', 40),
     /** Metres: only the probes nearer the eye than this may be supersampled; zero or less, none.
      *  @defaultValue -1 */
-    viewProbeCacheSupersampleDistance: number(
-      'viewProbeCacheSupersampleDistance',
-      -1,
-      ANY_NUMBER,
-    ),
+    viewProbeCacheSupersampleDistance: number('viewProbeCacheSupersampleDistance', -1, ANY_NUMBER),
     /** The levels of detail of the probe cache's maps, from 1 to 3: a ray's cone wider than a
      *  texel of the map reads a coarser level (each half the side of the one before), so that the
      *  maps' texels are not aliased; 1 keeps the whole side alone. Takes a whole number from 1 to
@@ -902,11 +855,7 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
      *  one-sided primitive, dithered into the ray's word; a ray that stopped after
      *  surfaceAtlasHardwareRayTracingMaxIterations triangles without a hit is a black hit; the rays
      *  that hit nothing are answered by the probe cache. @defaultValue true */
-    viewProbeHardwareRayTracing: gatedFlag(
-      'viewProbeHardwareRayTracing',
-      true,
-      'rayTracingEnable',
-    ),
+    viewProbeHardwareRayTracing: gatedFlag('viewProbeHardwareRayTracing', true, 'rayTracingEnable'),
     /** Metres: the nearest along its direction a view probe's ray through the scene's triangles
      *  starts (0.001 by default, a tenth of a centimetre); used only with
      *  viewProbeHardwareRayTracing. Takes a finite number of at least 0. @defaultValue 0.001 */
@@ -941,10 +890,7 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
      *  hair pixel (0.02 by default), where the triangles heavily mismatch the surface drawn; used
      *  only with viewProbeHardwareRayTracing. Takes a finite number of at least 0. @defaultValue
      *  0.02 */
-    viewProbeHardwareRayTracingHairBias: nonNegative(
-      'viewProbeHardwareRayTracingHairBias',
-      0.02,
-    ),
+    viewProbeHardwareRayTracingHairBias: nonNegative('viewProbeHardwareRayTracingHairBias', 0.02),
     /** Whether a screen trace's hit on a thin double-sided sheet that transmits light (a leaf, a
      *  curtain: a material with a subsurface colour) is dropped, so the ray goes on to the next
      *  stage; true by default, which avoids the aliasing of high-frequency foliage. @defaultValue
@@ -978,18 +924,11 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
      *  accumulated like the front's and lit on the subsurface colour, over a level that allows it
      *  (ultra and cinematic do; high does not); false, or at a level that does not, the back of the
      *  sheet reads the sky light's irradiance. @defaultValue true */
-    viewProbeTwoSidedFoliageBackfaceDiffuse: flag(
-      'viewProbeTwoSidedFoliageBackfaceDiffuse',
-      true,
-    ),
+    viewProbeTwoSidedFoliageBackfaceDiffuse: flag('viewProbeTwoSidedFoliageBackfaceDiffuse', true),
     /** The roughness the sky light is read at for the light that leaks onto the surfaces a probe's
      *  ray finds (0.3 by default): 0 gives the sky unfiltered, larger values hide its features in
      *  the leaking. @defaultValue 0.3 */
-    viewProbeSkylightLeakingRoughness: number(
-      'viewProbeSkylightLeakingRoughness',
-      0.3,
-      ANY_NUMBER,
-    ),
+    viewProbeSkylightLeakingRoughness: number('viewProbeSkylightLeakingRoughness', 0.3, ANY_NUMBER),
     /** Metres: the distance of a probe's ray hit at which the sky light leaks onto it whole (10 by
      *  default; the share grows linearly from the probe's surface), held to the furthest a ray
      *  looks (viewProbeMaxTraceDistance); used only where reflectionSkylightLeaking is above 0.
@@ -1064,11 +1003,7 @@ const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
     diffuseGridClipmapWorldExtent: number('diffuseGridClipmapWorldExtent', 50, [0.01, 1e6]),
     /** The base of the power that sizes each next level of the diffuse grid against the first
      *  (2 by default). Takes a number from 1 to 16. @defaultValue 2 */
-    diffuseGridClipmapDistributionBase: number(
-      'diffuseGridClipmapDistributionBase',
-      2,
-      [1, 16],
-    ),
+    diffuseGridClipmapDistributionBase: number('diffuseGridClipmapDistributionBase', 2, [1, 16]),
     /** The probes of the diffuse grid traced each image, in the cost of a whole map each (100
      *  by default). Takes a whole number of at least 0. @defaultValue 100 */
     diffuseGridNumProbesToTraceBudget: count('diffuseGridNumProbesToTraceBudget', 100, 0),
@@ -1521,8 +1456,7 @@ function resolveProbeCache(
     calculatesIrradiance: false,
     skylightLeakingRoughness: values.viewProbeSkylightLeakingRoughness,
     skylightLeakingInverseDistance:
-      1 /
-      Math.min(values.viewProbeFullSkylightLeakingDistance, values.viewProbeMaxTraceDistance),
+      1 / Math.min(values.viewProbeFullSkylightLeakingDistance, values.viewProbeMaxTraceDistance),
     skylightLeak: [0, 0, 0],
   }
 }
@@ -1582,9 +1516,7 @@ function namedKnobs(values: ViewProbeValues, row: LevelKnobs): LevelKnobs {
     adaptiveProbes: namedOr(values.viewProbeNumAdaptiveProbes, row.adaptiveProbes),
     jitterWidth: namedOr(values.viewProbeFullResolutionJitterWidth, row.jitterWidth),
     occlusionSlices:
-      values.viewProbeOcclusionSlices < 1
-        ? row.occlusionSlices
-        : values.viewProbeOcclusionSlices,
+      values.viewProbeOcclusionSlices < 1 ? row.occlusionSlices : values.viewProbeOcclusionSlices,
     occlusionForegroundPower:
       values.viewProbeOcclusionForegroundPower < 0
         ? row.occlusionForegroundPower

@@ -29,6 +29,10 @@ test('the fog spheres: added, changed, removed and listed through the store, the
   api.removeFogSphere('valley')
   assert.deepEqual([api.fogSpheres().length, refreshed], [0, 3])
   // A session with no store refuses.
-  const none = createExplorerFogSphereApi({ check: () => {}, store: undefined, engine: {} as never })
+  const none = createExplorerFogSphereApi({
+    check: () => {},
+    store: undefined,
+    engine: {} as never,
+  })
   assert.throws(() => none.addFogSphere({ id: 'a' }), { code: 'SCENE_LIGHTS_UNAVAILABLE' })
 })

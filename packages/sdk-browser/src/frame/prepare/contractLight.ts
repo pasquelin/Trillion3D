@@ -34,7 +34,10 @@ import {
   pagedMapShadowedLightGrid,
   pagedShadowSunShadowMask,
 } from '../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
-import { shadowsOn, volumetricShadowsOn } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
+import {
+  shadowsOn,
+  volumetricShadowsOn,
+} from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
 import { taaWanted } from '../backend/state/gpu.ts'
 import { skyOcclusionRead } from '../../lighting/distanceField/ao/state.ts'

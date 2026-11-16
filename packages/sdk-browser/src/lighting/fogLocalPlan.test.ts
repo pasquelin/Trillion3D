@@ -200,7 +200,9 @@ test('volumes that left the view leave no fog on the sky: the header says none a
   assert.ok(seen[3] < 1, 'the first image lays the volume on the sky')
   // The second image: the header holds no volume, but the instance words and the lists are the first
   // image's, as the GPU buffers are (the plan writes only what it draws).
-  const stale = second.slots.map((row, k) => (k >= FOG_SPHERE_SLOT.instances ? first.slots[k] : row))
+  const stale = second.slots.map((row, k) =>
+    k >= FOG_SPHERE_SLOT.instances ? first.slots[k] : row,
+  )
   assert.deepEqual(stale[FOG_SPHERE_SLOT.header].slice(0, 1), [0])
   assert.deepEqual(overOf(stale, 0, tiles)(ray, [80, 45]), [0, 0, 0, 1], 'nothing on the sky')
   // The same with a header that still says tiled, as the image before wrote it.

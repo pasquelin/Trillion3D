@@ -13,7 +13,11 @@
 // that draws none of their pixels past the 64th).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pagedShadowRasterHeld, pagedShadowRasterScene, type PagedShadowRasterCasters } from './pagedShadowRasterScene.ts'
+import {
+  pagedShadowRasterHeld,
+  pagedShadowRasterScene,
+  type PagedShadowRasterCasters,
+} from './pagedShadowRasterScene.ts'
 import { resolveSettingsStamped } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   SHADOW_RULES,
@@ -82,7 +86,14 @@ const edgeOf = (context: Record<string, unknown>) =>
   sceneOf(runtimeOf(context), {} as EnginePagedShadow, castersOf(tablesOf())).hardwareEdge
 
 /** The objects a scene holds. */
-const partsOf = (s: PagedShadowRenderScene) => [s, s.descent, s.descent.tables, s.camera, s.world, s.decode]
+const partsOf = (s: PagedShadowRenderScene) => [
+  s,
+  s.descent,
+  s.descent.tables,
+  s.camera,
+  s.world,
+  s.decode,
+]
 
 test('the shadow views hand a cluster to the hardware raster at the camera’s edge, held to 64 pixels', () => {
   const widest = MAX_SPAN + 1
@@ -117,9 +128,21 @@ test('a set’s raster writes its one scene and the objects in it again at each 
   assert.equal(second.hardwareEdge, 16)
   const distance = second.drawDistance
   assert.deepEqual(distance, { scale: 1, instances: true })
-  assert.equal(sceneOf(rt, pagedShadow, castersOf(next, true)).drawDistance, distance, 'written again')
-  assert.equal(sceneOf(rt, pagedShadow, castersOf(next)).drawDistance, undefined, 'none named, none')
-  assert.notEqual(sceneOf(rt, {} as EnginePagedShadow, castersOf(next)), first, 'another set, its own')
+  assert.equal(
+    sceneOf(rt, pagedShadow, castersOf(next, true)).drawDistance,
+    distance,
+    'written again',
+  )
+  assert.equal(
+    sceneOf(rt, pagedShadow, castersOf(next)).drawDistance,
+    undefined,
+    'none named, none',
+  )
+  assert.notEqual(
+    sceneOf(rt, {} as EnginePagedShadow, castersOf(next)),
+    first,
+    'another set, its own',
+  )
   // The diagnostic variant draws the descent without its tree, from a copy of its own.
   context.diagnosticGpuVariant = 'descent-cells-untested'
   const untested = sceneOf(rt, pagedShadow, castersOf(next)).descent.info
@@ -127,14 +150,20 @@ test('a set’s raster writes its one scene and the objects in it again at each 
   assert.equal(untested.tree, undefined, 'no tree under the variant')
   assert.equal(untested.listCap, next.descent.listCap)
   assert.ok(next.descent.tree, 'the cut’s reading keeps its tree')
-  assert.equal(sceneOf(rt, pagedShadow, castersOf(next)).descent.info, untested, 'the copy written again')
+  assert.equal(
+    sceneOf(rt, pagedShadow, castersOf(next)).descent.info,
+    untested,
+    'the copy written again',
+  )
 })
 
 test('a set’s raster holds its descent’s peak actions, made once, each reading the set when called', () => {
   let invalidated = 0
   const changed: unknown[] = [],
     said: unknown[] = []
-  const pagedShadow = { state: { cache: { invalidate: () => void invalidated++ } } } as unknown as EnginePagedShadow
+  const pagedShadow = {
+    state: { cache: { invalidate: () => void invalidated++ } },
+  } as unknown as EnginePagedShadow
   const rt = {
     run: { gate: { resourcesChanged: (cause: unknown) => void changed.push(cause) } },
     diag: {
@@ -143,7 +172,11 @@ test('a set’s raster holds its descent’s peak actions, made once, each readi
     },
   } as unknown as WebgpuPagesRuntime
   const { peak } = pagedShadowRasterHeld(pagedShadow, rt)
-  assert.equal(pagedShadowRasterHeld(pagedShadow, rt).peak, peak, 'the next frame hands the same actions')
+  assert.equal(
+    pagedShadowRasterHeld(pagedShadow, rt).peak,
+    peak,
+    'the next frame hands the same actions',
+  )
   peak.redraw()
   assert.deepEqual([invalidated, changed], [1, [CAUSE.shadowNodes]], 'its pages drawn again')
   const overflow: ListOverflow = {

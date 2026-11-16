@@ -9,14 +9,11 @@ import { createNamedStoreApi, requiredStore, type NamedStoreApiInputs } from './
  * Public API of the cube captures (`SceneCubeCapture`), the shape of the fog spheres' API
  * (`fogSphereApi.ts`): the engine reads the store at the next frame and captures again the ones that changed.
  */
-export function createExplorerCubeCaptureApi(
-  inputs: NamedStoreApiInputs<SceneCubeCaptureStore>,
-) {
-  const api = createNamedStoreApi<
-    SceneCubeCapture,
-    ResolvedCubeCapture,
-    SceneCubeCaptureStore
-  >(inputs, 'cube capture')
+export function createExplorerCubeCaptureApi(inputs: NamedStoreApiInputs<SceneCubeCaptureStore>) {
+  const api = createNamedStoreApi<SceneCubeCapture, ResolvedCubeCapture, SceneCubeCaptureStore>(
+    inputs,
+    'cube capture',
+  )
   return {
     /** The cube captures, in the order they were added; each a detached copy. */
     cubeCaptures: api.list,

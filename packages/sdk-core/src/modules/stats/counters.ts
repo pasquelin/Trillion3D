@@ -13,9 +13,19 @@ export type StatsUnitKind = 'ms' | 'MiB' | 'count' | '%'
  * pool's bytes are the memory's.
  */
 export const STATS_COUNTERS = [
-  { field: 'shadowPagedMapInvalidationMs', key: 'shadows.invalidation', tab: 'shadows', unit: 'ms' },
+  {
+    field: 'shadowPagedMapInvalidationMs',
+    key: 'shadows.invalidation',
+    tab: 'shadows',
+    unit: 'ms',
+  },
   { field: 'shadowPagedMapMarkingMs', key: 'shadows.marking', tab: 'shadows', unit: 'ms' },
-  { field: 'shadowPagedMapPageManagementMs', key: 'shadows.pageManagement', tab: 'shadows', unit: 'ms' },
+  {
+    field: 'shadowPagedMapPageManagementMs',
+    key: 'shadows.pageManagement',
+    tab: 'shadows',
+    unit: 'ms',
+  },
   { field: 'shadowPagedMapRenderMs', key: 'shadows.render', tab: 'shadows', unit: 'ms' },
   { field: 'shadowPagedMapProjectionMs', key: 'shadows.projection', tab: 'shadows', unit: 'ms' },
   { field: 'shadowPagedMapLights', key: 'shadows.lights', tab: 'shadows', unit: 'count' },
@@ -33,7 +43,12 @@ export const STATS_COUNTERS = [
     unit: 'count',
   },
   { field: 'shadowPagedMapPagesCached', key: 'shadows.pagesCached', tab: 'shadows', unit: 'count' },
-  { field: 'shadowPagedMapPagesRendered', key: 'shadows.pagesRendered', tab: 'shadows', unit: 'count' },
+  {
+    field: 'shadowPagedMapPagesRendered',
+    key: 'shadows.pagesRendered',
+    tab: 'shadows',
+    unit: 'count',
+  },
   { field: 'shadowPagedMapPagesEmpty', key: 'shadows.pagesEmpty', tab: 'shadows', unit: 'count' },
   {
     field: 'shadowPagedMapPagesWpoConsidered',

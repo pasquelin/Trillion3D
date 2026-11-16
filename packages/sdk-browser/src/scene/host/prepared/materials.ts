@@ -112,9 +112,7 @@ async function build(materials: readonly TableMaterial[], rank: number, slot: Sl
   // Which frame the normal factors were written for: an engine pass that reads no tangent turns
   // the second one of a surface written for vertex tangents (`../../../geometry/pages/surfaceRecord.ts`).
   params.forVertexTangents = !entry.derivativeTangents
-  params.litFrom = importedLitFrom(
-    entry.kind === 'physical' && entry.transmission > 0,
-  )
+  params.litFrom = importedLitFrom(entry.kind === 'physical' && entry.transmission > 0)
   if (entry.doubleSided) params.side = 'double'
   if (entry.responsive !== undefined) params.responsive = entry.responsive
   // A displaced material: its height map, a data texture, and the numbers it was resolved to.

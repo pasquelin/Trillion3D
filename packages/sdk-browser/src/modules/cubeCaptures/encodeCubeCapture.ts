@@ -11,10 +11,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { captureSlotFree, drawnBy } from '../../frame/io/captureSlot.ts'
-import {
-  heldCubeCaptures,
-  cubeCaptureHosts,
-} from '../../frame/render/cubeCaptureState.ts'
+import { heldCubeCaptures, cubeCaptureHosts } from '../../frame/render/cubeCaptureState.ts'
 import { skyLightStateOf } from '../../frame/render/skyLightState.ts'
 import { skyShown } from '../sky/read/engine.ts'
 import { cubeCapturesRun } from './world/gate.ts'
@@ -95,8 +92,7 @@ export function cubeCapturesSubmitted(rt: WebgpuPagesRuntime) {
   if (!store || !device) return false
   let captures = heldCubeCaptures.get(rt)
   // No capture, or the module off (`cubeCapturesRun`): nothing is read, made or kept.
-  const run =
-    store.count === 0 || !cubeCapturesRun(rt.context) ? undefined : runOf(rt, store)
+  const run = store.count === 0 || !cubeCapturesRun(rt.context) ? undefined : runOf(rt, store)
   // No capture, the module or the setting off: the cubes are freed (nothing is made while it is off), and made again when a capture is added.
   if (!run?.settings.cubeCaptures) {
     if (captures) {

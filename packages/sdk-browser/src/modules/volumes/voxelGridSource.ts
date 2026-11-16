@@ -68,7 +68,9 @@ function sampleSource(
   if (!samplesGroup) {
     samplesGroup = device.createBindGroup({
       layout: gridSampleLayoutOf(device),
-      entries: [{ binding: DENSITY_VOLUME_GRID_SAMPLE_BINDING.binding, resource: { buffer: samples } }],
+      entries: [
+        { binding: DENSITY_VOLUME_GRID_SAMPLE_BINDING.binding, resource: { buffer: samples } },
+      ],
     })
     sampleGroups.set(samples, samplesGroup)
   }
@@ -114,4 +116,3 @@ export function writeSource(
   into.group = group
   return into
 }
-

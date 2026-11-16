@@ -86,10 +86,7 @@ test('the front pass writes a reflecting surface exactly where the blend fragmen
     litFrom: 'volumeMedium' as const,
   }
   assert.equal(blendReflects(medium), false)
-  assert.equal(
-    blendReflects({ ...medium, litFrom: 'volumeAmbient' }),
-    false,
-  )
+  assert.equal(blendReflects({ ...medium, litFrom: 'volumeAmbient' }), false)
   assert.equal(blendReflects({ ...medium, litFrom: 'volumeSurface' }), true)
   assert.match(blendFrontShader(1), /&&\(own\|\|!translucencyMedium\(flags\)\)/)
   // The WGSL twin reads the same three facts: the lit flag (unlit clears it), the model lane and the hair's pixel model.
@@ -120,9 +117,7 @@ test('a layer its own stage lights — a transmissive one, the thin water — is
     assert.equal(blendFrontLit({ ...medium, ...own }), true, JSON.stringify(own))
   }
   // The WGSL twins, run on the flags of a lit item of the physical model in that mode: written where its own stage lights it alone.
-  const flags =
-    (FLAG_LIT | (1 << LIT_FROM_FLAG_LOW) | (1 << LIT_FROM_FLAG_HIGH)) >>>
-    0
+  const flags = (FLAG_LIT | (1 << LIT_FROM_FLAG_LOW) | (1 << LIT_FROM_FLAG_HIGH)) >>> 0
   const run = shaderRun<{
     frontReflects: (flags: number, own: boolean) => boolean
     frontLit: (flags: number, own: boolean) => boolean

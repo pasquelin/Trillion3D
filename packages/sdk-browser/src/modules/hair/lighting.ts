@@ -83,7 +83,7 @@ const velocityRun = new ComputeRun()
 const velocityInputs = frameRecord({ type: 'closest', coverageThreshold: 0, threshold: 0 } as {
   -readonly [K in keyof HairVelocityInputs]: HairVelocityInputs[K]
 })
-const PASS =`${HAIR_STRANDS_PASS_PREFIX}light transmittance`
+const PASS = `${HAIR_STRANDS_PASS_PREFIX}light transmittance`
 const PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: PASS }
 
 /** The masks of one batch of lights, one after the other (`stride` words a light), the slot of each light by its rank, the
@@ -531,7 +531,8 @@ function batchFrameOf(
 ): BatchFrame | undefined {
   const { view, program } = ready
   const { inputs } = view
-  const pagedShadowMasks = rt.lights.pagedShadow && shadowsCode()?.pagedShadowHairMasks(rt.lights.pagedShadow.res)
+  const pagedShadowMasks =
+    rt.lights.pagedShadow && shadowsCode()?.pagedShadowHairMasks(rt.lights.pagedShadow.res)
   const lightGroup = program.hairGroup(pagedShadowMasks ?? NO_MASKS)
   if (!lightGroup) return undefined
   const frame = batchRecord

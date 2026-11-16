@@ -57,7 +57,11 @@ test('a change box declared at one view’s image stales the maps of every view 
   assert.ok(boxes && maps, 'a box, over the maps that may keep cached pages')
   assert.equal(new Uint32Array(boxes.words.buffer)[7], 0xffffffff, 'its record stales every view')
   const staled = new Set(maps)
-  for (const key of [pagedShadowCacheKey('sun', ''), pagedShadowCacheKey('sun', 'pane'), pagedShadowCacheKey('spot')]) {
+  for (const key of [
+    pagedShadowCacheKey('sun', ''),
+    pagedShadowCacheKey('sun', 'pane'),
+    pagedShadowCacheKey('spot'),
+  ]) {
     const entry = state.cache.entries.get(key)!
     assert.ok(entry.mapId >= 0, `${key} holds an id`)
     for (let i = 0; i < entry.mapCaches.length; i++)

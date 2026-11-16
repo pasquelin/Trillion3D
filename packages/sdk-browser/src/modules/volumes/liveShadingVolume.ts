@@ -384,8 +384,7 @@ const variantOf = (c: FrameContext): DensityVolumeVariant =>
     ? c.shadow.adaptive
       ? 'adaptiveVolumeShadow'
       : 'plain'
-    : c.settings('densityVolumesPreshading') &&
-        c.settings('densityVolumesHardwareRayTracing')
+    : c.settings('densityVolumesPreshading') && c.settings('densityVolumesHardwareRayTracing')
       ? 'boxes'
       : 'plain'
 

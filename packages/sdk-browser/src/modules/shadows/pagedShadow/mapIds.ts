@@ -118,7 +118,8 @@ export class PagedShadowMapIds {
     const full = this.claimedCount - this.singleCount
     this.mapCount = full > 0 ? PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS + full : this.singleCount
     this.exhausted =
-      this.singleCount > PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS || this.mapCount > PAGED_SHADOW_RECORD_MAP_COUNT
+      this.singleCount > PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS ||
+      this.mapCount > PAGED_SHADOW_RECORD_MAP_COUNT
     this.sunBase = starts[SUN]
     for (let i = 0; i < this.claimCount; i++) {
       const claim = this.claims[i]

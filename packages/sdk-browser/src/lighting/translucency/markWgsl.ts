@@ -1,6 +1,9 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { TRANSLUCENT_LIGHT_VOLUME_FRAME_WGSL, TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL } from './frameWgsl.ts'
+import {
+  TRANSLUCENT_LIGHT_VOLUME_FRAME_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL,
+} from './frameWgsl.ts'
 import {
   MARKED_WORKGROUP,
   MARK_FORMAT,

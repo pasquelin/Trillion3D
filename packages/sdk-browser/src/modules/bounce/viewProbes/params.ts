@@ -181,11 +181,7 @@ function putGi(staged: Float32Array, geometry: ViewProbeGeometry, settings: View
  */
 export function createViewProbeParams(device: GPUDevice, buffer: GPUBuffer) {
   const { f: staged, u: words } = wordViews(new ArrayBuffer(P.words * 4))
-  return (
-    geometry: ViewProbeGeometry,
-    settings: ViewProbeSettings,
-    image: ViewProbeImage,
-  ) => {
+  return (geometry: ViewProbeGeometry, settings: ViewProbeSettings, image: ViewProbeImage) => {
     putWords(words, geometry, settings, image)
     putWeights(staged, settings)
     putMotion(staged, settings, image)
