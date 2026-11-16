@@ -1,6 +1,9 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { ndcToPixel, pixelToNdc, slabPerspective } from '../../../../math/src/wgsl/projection.ts'
-import { REFLECTION_LAYER_WGSL, REFLECTION_TRACE_BINDINGS as B } from '../../lighting/reflections/trace/traceBindings.ts'
+import {
+  REFLECTION_LAYER_WGSL,
+  REFLECTION_TRACE_BINDINGS as B,
+} from '../../lighting/reflections/trace/traceBindings.ts'
 import { REFLECTION_SURFACES_WGSL } from '../../lighting/reflections/surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../../lighting/reflections/texelWgsl.ts'
 import { STILL_PAST_WGSL } from '../../lighting/bounce/screen/vectorsWgsl.ts'

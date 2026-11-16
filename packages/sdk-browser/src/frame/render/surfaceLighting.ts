@@ -543,7 +543,16 @@ export function encodeSurfaceLighting(
   // A row may draw its own lit image (the path tracer's): the lighting is set up all the same, and
   // drawn only where none stands in for it.
   encodePoint(rt, 'litImage', device, encoder, cam)
-  const held = lightSurfaces(rt, device, encoder, cam, clear, raw, direct, !slotsReplaceLighting(rt))
+  const held = lightSurfaces(
+    rt,
+    device,
+    encoder,
+    cam,
+    clear,
+    raw,
+    direct,
+    !slotsReplaceLighting(rt),
+  )
   // The rows' images over the lit surfaces: the decals' emissions added, then the path tracer's,
   // where it stands in for them.
   encodePoint(rt, 'overLitImage', device, encoder, cam)

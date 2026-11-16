@@ -8,7 +8,10 @@ import {
   sunCascades,
   type SunCascades,
 } from '../../../../../../sdk-core/src/contracts/sunCascades.ts'
-import { LIGHT_SETTINGS, type SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
+import {
+  LIGHT_SETTINGS,
+  type SceneLight,
+} from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightShadow.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
