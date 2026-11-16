@@ -105,41 +105,10 @@ function encodeGpuBoxes(
  * Its buffers are retired with the image that may still name them (`dispose`): an instrument may close its view while an image is encoded.
  */
 export function createDebugLinesGpu(device: GPUDevice) {
-  const module = device.createShaderModule({ label: LABEL, code: DEBUG_LINES_DRAW_WGSL })
-  // One pipeline for the lines over everything, one for those drawn against the opaque depth.
-  const pipelineOf = (fragment: string) =>
-    preparedPipeline(device, {
-      label: `${LABEL} ${fragment}`,
-      layout: 'auto',
-      vertex: { module, entryPoint: 'debugLineVs' },
-      fragment: {
-        module,
-        entryPoint: fragment,
-        // A colour of less than full alpha is laid over the image (the tiles' fill).
-        targets: [
-          {
-            format: DISPLAY_FORMAT,
-            blend: {
-              color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
-              alpha: { srcFactor: 'zero', dstFactor: 'one' },
-            },
-          },
-        ],
-      },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
-    }).ask()
-  const pipeline = pipelineOf('debugLineFs')
-  const depthPipeline = pipelineOf('debugLineDepthFs')
+  const { pipeline, depthPipeline } = linePipelines(device)
   const buffers = createLineBuffers(device)
   const viewWords = new Float32Array(DEBUG_VIEW_FLOATS)
-  // A group for each range drawn: the host's and the kernel's, each under the translucent and the opaque uniform, then the depth tested ones. Made again only where what they name moved.
-  const held = Array.from({ length: 5 }, heldGroup)
-  const groupOf = (at: number, pipeline: GPURenderPipeline, ...resources: GPUBindingResource[]) => {
-    const group = held[at]!
-    group.identity.entries[0] = sequentialEntries(resources)
-    composeGroup(device, group, pipeline)
-    return group.group!
-  }
+  const groupOf = lineGroups(device)
   return {
     /**
      * Draws over `target` (`size` display pixels) the lines of `drawn` and the boxes of `boxes`, seen through `viewProjection`
@@ -156,14 +125,7 @@ export function createDebugLinesGpu(device: GPUDevice) {
     ) {
       const draw = pipeline.get()
       if (!draw) return
-      viewWords.set(viewProjection)
-      viewWords.set([size[0], size[1], LINE_WIDTH], 16)
-      viewWords[19] = DEBUG_LINE_KIND.opaque
-      device.queue.writeBuffer(buffers.view, 0, viewWords)
-      viewWords[19] = DEBUG_LINE_KIND.translucent
-      device.queue.writeBuffer(buffers.viewTranslucent, 0, viewWords)
-      viewWords[19] = DEBUG_LINE_KIND.depthTested
-      device.queue.writeBuffer(buffers.viewDepthTested, 0, viewWords)
+      writeViews(device, buffers, viewWords, viewProjection, size)
       device.queue.writeBuffer(buffers.lines, 0, drawn.data, 0, drawn.count * DEBUG_LINE_FLOATS)
       encodeGpuBoxes(device, encoder, buffers, boxes)
       const pass = encoder.beginRenderPass({
@@ -185,24 +147,7 @@ export function createDebugLinesGpu(device: GPUDevice) {
           pass.drawIndirect(appended.args, 0)
         }
       }
-      if (appended) {
-        // Then those against the depth: the lines the opaque depth hides are dropped by the pixel.
-        const againstDepth = depthPipeline.get()
-        if (againstDepth && appended.depth) {
-          pass.setPipeline(againstDepth)
-          pass.setBindGroup(
-            0,
-            groupOf(
-              4,
-              againstDepth,
-              { buffer: buffers.viewDepthTested },
-              { buffer: appended.lines },
-              appended.depth,
-            ),
-          )
-          pass.drawIndirect(appended.args, 0)
-        }
-      }
+      if (appended) drawAgainstDepth(pass, depthPipeline, groupOf, buffers, appended)
       pass.end()
     },
     dispose() {
@@ -213,6 +158,91 @@ export function createDebugLinesGpu(device: GPUDevice) {
       for (const count of buffers.counts) retire(device, count)
     },
   }
+}
+
+/** The two pipelines of the lines (`createDebugLinesGpu`), compiling off the frame: one for the
+ *  lines over everything, one for those drawn against the opaque depth. */
+function linePipelines(device: GPUDevice) {
+  const module = device.createShaderModule({ label: LABEL, code: DEBUG_LINES_DRAW_WGSL })
+  const pipelineOf = (fragment: string) =>
+    preparedPipeline(device, {
+      label: `${LABEL} ${fragment}`,
+      layout: 'auto',
+      vertex: { module, entryPoint: 'debugLineVs' },
+      fragment: {
+        module,
+        entryPoint: fragment,
+        // A colour of less than full alpha is laid over the image (the tiles' fill).
+        targets: [
+          {
+            format: DISPLAY_FORMAT,
+            blend: {
+              color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+              alpha: { srcFactor: 'zero', dstFactor: 'one' },
+            },
+          },
+        ],
+      },
+      primitive: { topology: 'triangle-list', cullMode: 'none' },
+    }).ask()
+  return { pipeline: pipelineOf('debugLineFs'), depthPipeline: pipelineOf('debugLineDepthFs') }
+}
+
+/** A group for each range drawn (`createDebugLinesGpu`): the host's and the kernel's, each under
+ *  the translucent and the opaque uniform, then the depth tested ones. Made again only where what
+ *  they name moved. */
+function lineGroups(device: GPUDevice) {
+  const held = Array.from({ length: 5 }, heldGroup)
+  return (at: number, pipeline: GPURenderPipeline, ...resources: GPUBindingResource[]) => {
+    const group = held[at]!
+    group.identity.entries[0] = sequentialEntries(resources)
+    composeGroup(device, group, pipeline)
+    return group.group!
+  }
+}
+
+/** The view's uniform of each kind of line — opaque, translucent, depth tested —, seen through
+ *  `viewProjection` on `size` display pixels, written through `viewWords`. */
+function writeViews(
+  device: GPUDevice,
+  buffers: LineBuffers,
+  viewWords: Float32Array,
+  viewProjection: ArrayLike<number>,
+  size: readonly [number, number],
+) {
+  viewWords.set(viewProjection)
+  viewWords.set([size[0], size[1], LINE_WIDTH], 16)
+  viewWords[19] = DEBUG_LINE_KIND.opaque
+  device.queue.writeBuffer(buffers.view, 0, viewWords)
+  viewWords[19] = DEBUG_LINE_KIND.translucent
+  device.queue.writeBuffer(buffers.viewTranslucent, 0, viewWords)
+  viewWords[19] = DEBUG_LINE_KIND.depthTested
+  device.queue.writeBuffer(buffers.viewDepthTested, 0, viewWords)
+}
+
+/** Then the lines a kernel `appended` against the depth: those the opaque depth hides are dropped
+ *  by the pixel. None while that pipeline compiles or where the kernel gave no depth. */
+function drawAgainstDepth(
+  pass: GPURenderPassEncoder,
+  depthPipeline: ReturnType<typeof linePipelines>['depthPipeline'],
+  groupOf: ReturnType<typeof lineGroups>,
+  buffers: LineBuffers,
+  appended: DebugAppendedLines,
+) {
+  const againstDepth = depthPipeline.get()
+  if (!againstDepth || !appended.depth) return
+  pass.setPipeline(againstDepth)
+  pass.setBindGroup(
+    0,
+    groupOf(
+      4,
+      againstDepth,
+      { buffer: buffers.viewDepthTested },
+      { buffer: appended.lines },
+      appended.depth,
+    ),
+  )
+  pass.drawIndirect(appended.args, 0)
 }
 
 /** The lines pass of the debug views (`createDebugLinesGpu`). */
