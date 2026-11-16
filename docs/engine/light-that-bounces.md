@@ -17,7 +17,11 @@ light's image whatever the final gather says); its ask rigs the probes and asks 
 kernels at each frame entry. While it is absent no probe is rigged, the pre-light step tells the
 lighting the probes left it nothing and the metrics count none (`castNoProbes`): the image of
 `bounce: false`. A session whose preparation ended without the code wakes for it
-(`followBounceCode`), and a round refused is told once (`bounce-unavailable`, the bounce's reason). What the rest reads
+(`followBounceCode`), and a round refused is told once (`bounce-unavailable`, the bounce's reason, none
+while the module is off), forgotten by the first ask of the code a later round brings, which rigs the
+probes (`askBounce`). So does one whose rig comes to be owed after its first image with none in place —
+the host's word on with the code loaded, a view that draws light after one that drew none, a lamp, a
+sky light or a surface that gives light come later (`wakeForRig`). What the rest reads
 whatever the bounce does stays in `lighting/bounce/` — settings, the rules of what casts, the marks'
 shapes, the writer of the lighting's words, the holds' releases, the screen probes' store
 (`screen/store.ts`: the settings' watch, the metrics, the meshes' grid the reflections share, the
@@ -35,8 +39,9 @@ screen probes, translucency volume and reservoirs, the screen probes' kernels, t
 occlusion, the meshes' grid and the stand-ins, retired, the last image's counts and a refused rig's
 reason forgotten; the session's close gives them back through the same release. Started again after
 the first image, the images are the module off's, no frame held, until the code rigged the probes
-again and the screen probes' kernels the image reads answered (`wakeBounce`, `askScreenProbes`),
-then bounce, converging as after a first rig ([Modules](modules.md)).
+again and what the image's gather reads answered — the screen probes' kernels, or the short-range
+occlusion's and the irradiance field's probes or the reservoirs' kernels where they gather
+(`wakeBounce`, `askScreenProbes`, `askGatherAhead`) —, then bounce, converging as after a first rig ([Modules](modules.md)).
 
 ## Where probes are
 
