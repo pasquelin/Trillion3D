@@ -102,6 +102,26 @@ export function sampledMarkingFrontSamples(
   return marking
 }
 
+/** What a layer's early samples phase left let go: its samples, their texture and parameters and the
+ *  layer's depth the marking was handed, the record kept to be written again; no image is answered
+ *  from it any more. */
+function letGoEarly(held: Early | undefined) {
+  if (!held) return
+  held.frame = -1
+  held.samples = undefined as never
+  const { marking } = held
+  marking.texture = marking.depth = undefined as never
+  marking.params = undefined as never
+}
+
+/** What the samples phases encoded before the shadow maps left let go, once the image's lighting
+ *  read it (the lit pass, after both layers are lit): no record names the image's samples past it,
+ *  so once the samples are no longer marked from, the last image's are held by none. */
+export function letGoEarlySamples(rt: WebgpuPagesRuntime) {
+  letGoEarly(early.surface.get(rt))
+  letGoEarly(early.front.get(rt))
+}
+
 /** The fog's volume each runtime's last image drew its samples into. */
 const fogVolumes = new WeakMap<WebgpuPagesRuntime, SampledVolumeBinding>()
 

@@ -26,7 +26,7 @@ import {
 } from './frame.ts'
 import { encodeSampledHair, sampledHairReady } from './hairFrame.ts'
 import { findRecord, releaseSampledLightsView } from './release.ts'
-import { lendSampledLights } from './sampledOutputs.ts'
+import { lendSampledLights, letGoEarlySamples } from './sampledOutputs.ts'
 import { releaseSampledLights } from './stop.ts'
 import {
   encodeSampledVolume,
@@ -68,6 +68,8 @@ export const passSlot: PassSlotCode = {
       const direct = heldDirectLightResources()
       encodeSampledLights(rt, encoder, direct)
       encodeSampledFront(rt, encoder, direct)
+      // Both layers read what their samples phase left before the shadow maps: let go now.
+      letGoEarlySamples(rt)
     } else encodeSampledDebug(rt, device, encoder, cam)
   },
   // The light its surfaces' kit last left the view (`SampledView.light`): none where the view is not
