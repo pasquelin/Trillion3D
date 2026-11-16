@@ -167,14 +167,6 @@ function carryVsmThrottle(from: VsmThrottleState, to: VsmThrottleState, previous
   to.prevKept = fits && from.prevKept
 }
 
-/** Frees the throttle's buffers of `res`, with the set. */
-export function releaseVsmThrottle(res: VsmResources) {
-  const held = res.throttle
-  if (!held) return
-  for (const buffer of buffersOf(held)) buffer.destroy()
-  res.throttle = undefined
-}
-
 /** The frame is done (`keepVsmFrame`): where it ran the throttle and kept its maps, the next frame
  *  reads its pair; else it has no previous buffers and skips the kernels. */
 export function keepVsmThrottle(

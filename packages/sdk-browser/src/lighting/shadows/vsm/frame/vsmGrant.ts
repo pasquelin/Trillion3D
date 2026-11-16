@@ -15,7 +15,8 @@ import {
   type Refusal,
 } from '../../../../gpu/core/refusal.ts'
 import { noteShadowPressure } from '../../casters/memoryGrant.ts'
-import { createEngineVsm, destroyEngineVsm, releaseEngineVsm, type EngineVsm } from './engineVsm.ts'
+import { createEngineVsm, type EngineVsm } from './engineVsm.ts'
+import { destroyEngineVsm, releaseEngineVsm } from './vsmRelease.ts'
 import {
   engineVsmOptions,
   fullMapsFor,
