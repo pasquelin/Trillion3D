@@ -8,14 +8,19 @@ probes read it for rays the screen and near scene did not answer, and light pixe
 light = cache's final lighting: declared lights' direct light, shadows traced through the field,
 sky, cache's own radiosity.
 
-Its code — probes and pool, radiance cache, screen probes, irradiance field, reservoir gather — is
-the `bounce` family (`modules/bounce/bounceCode.ts`), behind a row of the pass slots
+Its code — probes and pool, radiance cache, screen probes' kernels and passes, irradiance field,
+reservoir gather, the translucency volume's making and its own cache — is the `bounce` family (`modules/bounce/bounceCode.ts`), behind a row of the pass slots
 (`modules/bounce/engine.ts`, `BOUNCE_SLOT`): fetched as the preparation starts where an image would
 run it (the bounce asked, or the reservoirs gathering the pixels); its ask rigs the probes and asks
 the screen probes' kernels at each frame entry. While it is absent no probe is rigged and the pre-light
 step tells the lighting the probes left it nothing: the image of `bounce: false`. What the rest reads
 whatever the bounce does stays in `lighting/bounce/` — settings, the rules of what casts, the marks'
-shapes, the writer of the lighting's words, the holds' releases.
+shapes, the writer of the lighting's words, the holds' releases, the screen probes' store
+(`screen/store.ts`: the settings' watch, the metrics, the meshes' grid the reflections share, the
+stand-ins), the meshes' stage the reflections run too (`screen/meshStage.ts`) — and in
+`lighting/translucencyGi/` — the volume's texture or its stand-in the blends and the fog bind, its
+layout, settings and read texts. Tests, proofs and the bench read the module's interior through its
+kit (`modules/bounce/kit.fixture.ts`).
 
 ## Where probes are
 
