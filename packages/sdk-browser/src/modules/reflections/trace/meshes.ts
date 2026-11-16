@@ -17,8 +17,8 @@ import {
   traceMeshParamsEntries,
 } from '../../../lighting/rays/meshTrace/stageLayout.ts'
 import { startMeshGridPrograms } from '../../../lighting/rays/meshTrace/gridPasses.ts'
-import type { MeshDistanceFieldTraceSettings } from '../../../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
 import type { ReflectionSettings } from '../../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { meshesTraceReflections } from '../../../lighting/reflections/wanted.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace.ts'
 import type { TraceLayouts } from './traceGroups.ts'
@@ -119,13 +119,6 @@ export function startReflectionMeshes(
 }
 
 /**
- * Whether this image traces the meshes' fields for the reflections: the project's switch and the quality's allowance, the view's detail flag (`meshDistanceFieldTrace`), the reflections' own
- * (`reflectionMeshDistanceFieldTrace`) and the scene traces. The mirror rays then go on through the triangles from the same list.
- */
-const wantsReflectionMeshes = (trace: MeshDistanceFieldTraceSettings, sceneTraces: boolean) =>
-  sceneTraces && trace.enabled && trace.reflections
-
-/**
  * THE MESHES' FIELDS STAGE OF THIS IMAGE's OPAQUE REFLECTIONS: the scene's meshes culled to the view's grid (`meshStageOf`) and the stage's pipelines and groups, or none while the trace is off or a
  * resource is not ready (the kernels, started with the reflection's own, `startReflectionMeshes`, are not waited for).
  */
@@ -140,7 +133,7 @@ export function reflectionMeshesOf(
   rays: GPUBuffer | undefined,
 ): MeshStageRun | undefined {
   const trace = meshTraceSettingsOf(rt, device)
-  if (!rays || !wantsReflectionMeshes(trace, settings.sceneTraces)) return undefined
+  if (!rays || !meshesTraceReflections(trace, settings.sceneTraces)) return undefined
   const kernel = kernels.get(stages.layouts)
   if (!kernel) return undefined
   // The view's one grid: the screen probes' (where they keep one), so the meshes are culled once for both.

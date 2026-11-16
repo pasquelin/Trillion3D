@@ -12,6 +12,7 @@ import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from '../rays/view/viewLayo
 import { usedAxis } from './grids.ts'
 import { HIT_LIGHT, hitLightWord } from '../rays/hit/constants.ts'
 import {
+  castsSceneRays,
   defaultReflections,
   type ReflectionSettings,
 } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
@@ -113,7 +114,8 @@ function flagsOf(
     flagIf(bilateral, REFLECTION_COUNTS.REFLECTION_BILATERAL) |
     flagIf(trace.sampleSceneColor, REFLECTION_COUNTS.REFLECTION_SCENE_COLOR) |
     flagIf(trace.heightFog, REFLECTION_COUNTS.REFLECTION_HEIGHT_FOG) |
-    flagIf(trace.hiResSurface, REFLECTION_COUNTS.REFLECTION_HI_RES_SURFACE)
+    flagIf(trace.hiResSurface, REFLECTION_COUNTS.REFLECTION_HI_RES_SURFACE) |
+    flagIf(castsSceneRays(trace), REFLECTION_COUNTS.REFLECTION_FIELD_TRIANGLES)
   )
 }
 

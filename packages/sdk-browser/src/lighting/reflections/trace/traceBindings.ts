@@ -421,6 +421,8 @@ const hardwareSceneLayoutOf = oncePerDeviceKey((device: GPUDevice, light: LightA
   hardwareAnswerLayout(device, light, REFLECTION_HIT_BINDINGS, [
     computeBufferEntry(B.pendingIn, 'read-only-storage'),
     computeBufferEntry(B.hits, 'storage'),
+    // The movers' list, by which a triangle met on a placement that moved is told a mover's light (`reflectionMoverHolds`).
+    computeUniformEntry(B.movers),
   ]),
 )
 

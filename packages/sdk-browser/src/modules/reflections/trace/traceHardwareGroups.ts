@@ -59,7 +59,7 @@ export function hardwareTraceGroups(
   next.push(layout, grids)
   next.push(inputs.flags, inputs.normals, inputs.lobes, inputs.lights)
   next.push(inputs.fog.cubemap, inputs.fog.sampler)
-  next.push(inputs.vectors, reflection.depthView)
+  next.push(inputs.vectors, reflection.depthView, inputs.movers)
   next.push(hit.tables, hit.depth, hit.final, hit.feedback, hit.instances)
   next.push(grids.hits(words, hits.grid))
   const sides = reflection.closureSides?.sides ?? []
@@ -101,6 +101,7 @@ export function hardwareTraceGroups(
           depthHistory: reflection.depthView,
           traceOut: own.fresh,
           pendingIn: { buffer: own.refined },
+          movers: { buffer: inputs.movers },
         }),
         ...surfaceHitCardsEntries(REFLECTION_HIT_BINDINGS, hit),
         ...rayFogBindEntries(REFLECTION_FOG_BINDINGS, true, inputs.fog),

@@ -29,7 +29,10 @@ import { waterFrontOf } from '../../modules/water/engine.ts'
 import { layersOwnMotion } from '../../blend/layerMotionHeld.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { readHizSetting } from '../../../../sdk-core/src/contracts/hizOptions.ts'
-import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import {
+  castsSceneRays,
+  type ReflectionSettings,
+} from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import { moverListRun } from '../movers/moverList.ts'
 import { reflectionViewAsked } from '../../modules/instruments/engine.ts'
@@ -62,8 +65,14 @@ function jitterOf(rt: WebgpuPagesRuntime): readonly [number, number] {
 }
 
 /** The scene trace the lighting made for this image's reflections where they cast their rays through the scene's triangles: none where the settings or the view say otherwise, or the scene has no acceleration structures. */
-export function reflectionSceneRays(rt: WebgpuPagesRuntime, settings: ReflectionSettings) {
-  return wants(rt, settings) ? mirrorRaysOf(rt.surfaceCache?.lighting, rt.run.frame) : undefined
+export function reflectionSceneRays(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  settings: ReflectionSettings,
+) {
+  return wants(rt, device, settings)
+    ? mirrorRaysOf(rt.surfaceCache?.lighting, rt.run.frame)
+    : undefined
 }
 
 /**
@@ -142,8 +151,11 @@ function writeFrame(
   frame.fieldReach = rt.surfaceCache ? litFieldReach(rt, rt.surfaceCache) / CM : 0
   frame.background = backgroundOf(rt)
   // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field, not
-  // where its rays go through the scene's triangles.
-  const marched = settings.marchesField && !reflectionSceneRays(rt, settings)
+  // where every ray the march came near a surface with goes on through the scene's triangles (`castsSceneRays`). The sharp rays the meshes'
+  // fields stage answers going through them alone (`reflectionSceneRays`), a ray it leaves is still the field's march's.
+  const marched =
+    settings.marchesField &&
+    !(castsSceneRays(settings) && reflectionSceneRays(rt, reflection.device, settings))
   frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, marched, fieldBand)
   frame.settings = settings
   frame.hitUnlit = false
