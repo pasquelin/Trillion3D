@@ -117,25 +117,28 @@ function createGroups(
     surface: { normals: inputs.normals, flags: inputs.flags },
   }
   const { cast } = kernels
+  /** The groups of the pixels of each closure past the first: the same kernels over the closure's own textures and its normals (`closureTextures`). */
+  const closures = (r.closures?.sets ?? []).map((set, at) => {
+    const own: GroupParts = {
+      ...parts,
+      r: { ...r, ...set },
+      surface: { normals: inputs.closureNormals[at]!, flags: inputs.flags },
+      closure: at + 1,
+      overflow: regionBinding(inputs.closureTiles, at + 1),
+    }
+    return {
+      ...pixelGroups(own, kernels),
+      // The pass through the scene's triangles over the closure's overflow tiles, once its region of the closure tiles is there.
+      occlusionTriangles: own.overflow ? occlusionTrianglesBinder(own) : undefined,
+    }
+  })
   return {
     ...pixelGroups(parts, kernels),
     /** The binder of the groups of the short-range occlusion cast through the scene's triangles (`occlusionTrianglesStageOf`). */
     occlusionTriangles: occlusionTrianglesBinder(parts),
-    /** The groups of the pixels of each closure past the first: the same kernels over the closure's own textures and its normals (`closureTextures`). */
-    closures: (r.closures?.sets ?? []).map((set, at) => {
-      const own: GroupParts = {
-        ...parts,
-        r: { ...r, ...set },
-        surface: { normals: inputs.closureNormals[at]!, flags: inputs.flags },
-        closure: at + 1,
-        overflow: regionBinding(inputs.closureTiles, at + 1),
-      }
-      return {
-        ...pixelGroups(own, kernels),
-        // The pass through the scene's triangles over the closure's overflow tiles, once its region of the closure tiles is there.
-        occlusionTriangles: own.overflow ? occlusionTrianglesBinder(own) : undefined,
-      }
-    }),
+    closures,
+    /** The binders of the closures' passes through the scene's triangles over their overflow tiles, listed once (`occlusionTrianglesStageOf`). */
+    closureOcclusionTriangles: closures.map((closure) => closure.occlusionTriangles),
     /** The groups of the kernels over the probes. */
     cast: {
       ...placeGroups(parts, cast),
