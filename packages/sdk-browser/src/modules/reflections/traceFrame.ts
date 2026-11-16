@@ -30,11 +30,15 @@ import { lightProfileResources } from '../lightProfiles/engine.ts'
 import { lightProfileStandIn } from '../../lighting/lightProfile/profileStandIn.ts'
 import { usedAxis } from '../../lighting/reflections/grids.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { FLAGS_VIEW, viewOf } from '../../materials/surface/surfaceOutputs.ts'
 
 /** The blocks of pixels the surfaces trace, the grid they use and the surfaces that reconstruct: the scratch tuples every image fills for the trace (`traceReflections`), which keeps none of them. */
 const blocks: [number, number] = [0, 0]
 const usedBlocks: [number, number] = [0, 0]
 const reconstructs: [boolean, boolean] = [false, false]
+
+/** The place of the normal and roughness in the surfaces' views (`SurfaceBuffer.views`). */
+const NORMALS_VIEW = viewOf('normalRough')
 
 /** What the traced reflections of the closures past the first read of the frame, filled in place for the trace (`traceReflections`). */
 const closureInputs = frameRecord({
@@ -54,8 +58,8 @@ function bindTraceInputs(
   const { gpu, lights } = rt
   const views = surfaces.views()
   const { inputs } = reflection.traced
-  inputs.flags = views[3]
-  inputs.normals = views[1]
+  inputs.flags = views[FLAGS_VIEW]
+  inputs.normals = views[NORMALS_VIEW]
   inputs.lobes = surfaces.lobesView
   inputs.closureNormals = surfaces.closureNormals
   inputs.lights = lights.buffer!
