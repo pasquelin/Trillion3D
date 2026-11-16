@@ -136,6 +136,10 @@ const TAIL =
   ' value=mix(value,1.0,saturate(depth*view.fade.x+view.fade.y));\n value=1.0-(1.0-pow(abs(value),view.shape.x))*view.shape.z;'
 
 /**
+ * The search of a pixel (`aoSearched`): the point lifted off its surface along the normal by the bias, in the
+ * clip-like space the search works in (a screen position times the depth, over the projection's scale); the noise's
+ * direction scaled by the radius, turning the samples; the sums of every sample of the set (`aoSample`), their mean,
+ * blended with the coarser result and, in the last pass, faded, raised to the power and weighed by the intensity.
  * A pixel is read from the setup texture or the surfaces (`READS`); the last pass leaves one beyond the fade's end at 1,
  * unread.
  */

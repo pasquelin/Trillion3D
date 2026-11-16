@@ -39,6 +39,7 @@ export interface AoImage {
  *  one for each method's scratch (`writeAoParams`, `writeHorizonParams`). */
 export const createDepthTerms = () => new Float32Array(TAA_VIEW.words)
 
+/** The share of the depth a view-space radius is, per the 400 units of the view. */
 const VIEW_SPACE_UNITS = 400
 /** Divides the radius, to leave room for the coarser levels' wider radii. */
 const RADIUS_SHARE = 4
