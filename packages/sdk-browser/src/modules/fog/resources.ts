@@ -10,6 +10,7 @@ import {
 } from '../../gpu/core/heldTextures.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
+import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
 import {
   FOG_STATIC_FORMAT,
   FOG_TRACED_FORMAT,
@@ -248,6 +249,10 @@ export function createFogVolumeResources(
   let standIn: ReturnType<typeof createVolumeStandIn> | undefined
   let tracedStandIn: ReturnType<typeof createVolumeStandIn> | undefined
   const buffers = heldBuffers()
+  /** The buffer of the lights whose traced shadow the volume holds, as `tracedHeld` last grew it. */
+  let traced: GPUBuffer | undefined
+  const standInBytes = (made: ReturnType<typeof createVolumeStandIn> | undefined) =>
+    made ? (madeTextureBytes(made.texture) ?? 0) : 0
   const release = () => {
     textures.held.release()
     textures.tracedHeld.release()
@@ -270,8 +275,17 @@ export function createFogVolumeResources(
     get generation() {
       return textures.held.generation
     },
+    /** Bytes of all it holds on the device: the grid's textures, the frame's buffer, the
+     *  stand-ins made and the traced lights' buffer — what its dispose frees. */
     get bytes() {
-      return textures.held.bytes + textures.tracedHeld.bytes
+      return (
+        textures.held.bytes +
+        textures.tracedHeld.bytes +
+        frame.buffer.size +
+        standInBytes(standIn) +
+        standInBytes(tracedStandIn) +
+        (traced?.size ?? 0)
+      )
     },
     /** The static term's volume of an image that has no such pass, made at the first call. */
     get bakedStandIn() {
@@ -291,12 +305,12 @@ export function createFogVolumeResources(
     },
     /** The buffer of the lights whose ray traced shadow the volume holds, a bit a rank (`FOG_TRACED_WORD_BITS` a word): with `words`, the first `count` of them written into it, grown as the light buffer is. */
     tracedHeld(words?: Uint32Array<ArrayBuffer>, count = 0) {
-      const buffer = buffers.grow(
+      const buffer = (traced = buffers.grow(
         device,
         TRACED_HELD_LABEL,
         Math.max(count, 1) * 4,
         GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      )
+      ))
       if (words) writeChanged(device, buffer, words, 0, count)
       return buffer
     },
@@ -309,6 +323,7 @@ export function createFogVolumeResources(
       standIn?.texture.destroy()
       tracedStandIn?.texture.destroy()
       buffers.drop(device, TRACED_HELD_LABEL)
+      standIn = tracedStandIn = traced = undefined
     },
   }
 }
