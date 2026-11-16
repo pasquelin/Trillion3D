@@ -501,7 +501,10 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
 - A ray the screen missed marches the global distance field, which melts what is thin. One of the
   opaque layer whose pixel roughness is at most 0.1 (none past 0.15, drawn by the noise between), and whose march came within a voxel of a
   surface after leaving its own, or met one, is then traced through the scene's triangles from
-  there, its answer over the field's: a mirror shows shapes, and a ray that meets nothing, a lake's
+  there where the project asks (`reflectionHardwareRayTracing`, off; the view's `REFLECTION_FIELD_TRIANGLES`), and by default
+  the one the meshes' fields stage answered, from its start, where the scene holds its acceleration structures without a read
+  (`rayTracingHeld`: the meshes cut at run time always, a compiled scene's file only once the page or the level read it; nothing
+  is fetched for it): its answer over the field's: a mirror shows shapes, and a ray that meets nothing, a lake's
   toward the sky, spares the walk of the scene. The share of such rays falls with the noise from 50 m to 150 m from the eye,
   where a mirror is a few pixels. Every other ray stays the field's: on WebGPU a ray through the
   triangles is a tree walked by a compute program. A pass lasts as long as its slowest ray, and a
@@ -528,6 +531,13 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
 
 Screen's answer to a ray = last lit image at the texel hit lands in, one level-0 point
 (`reflectionSeenAnswer`), denoiser averaging rays (`litImage.ts`: `holdLitImage`, `adoptLitImage`).
+A hit the screen cannot vouch for — the ray comes out in front of the nearest depth within four texels of the pyramid's first
+level past it (`reflectionHitCertain`, the reference's certainty steps, which its reflections leave out) — on a surface the fields
+hold, the scene traced, is handed on told at the point it met (`reflectionHitHanded`, as `reflectionSceneAnswers`'s): the
+thickness is taken along the eye's line, a millimetre across a face seen edge-on, and a mirror's ray skimming such a face's plane
+past its edge took the face's light, a horn of a block's colour off its reflected corner. The meshes' fields stage traces such a
+ray from twice the screen's thickness short of that point, so a plate thinner than it is met; where no stage vouches for what the
+screen met its light stands (`reflectionMetAnswers`); a surface no field holds stays the screen's. +4 nearest-depth loads a hit.
 Traced pixel accumulates the history read from its surface or, for a narrow lobe (dominant-direction
 factor past ½), from its hit, whichever lies nearer this image's neighbourhood: the hit's image across
 a flat mirror's plane, a hit distance on along the pixel's view ray (`temporalHitPoint`). Each texel a
@@ -710,6 +720,20 @@ distance, 40 m, casts none there), and on for a hit while it stands within four 
 the global field over its surface's plane (`reflectionFieldBand`, at most twice that distance): there the field, its voxels (36 cm in
 the finest clipmap) coarser than the gap under a car's floor, holds road and floor as one, and its march slid through the gap and left
 the ray open — a mirror under a car showed the sky. A ray that meets nothing there is handed to the field at 1.8 m as before.
+A mesh's march is clipped to its box and expands the surface by the largest distance it read (`rays/meshTrace/traceWgsl.ts`); that
+distance starts at how far the ray stood from the box where its range begins, the least the field reads there. Counted from the
+box's face alone, where a one-sided mesh's field reads about none (its byte's half step, an edge or a corner rounded inward by the
+trilinear filter over voxels of 10 cm for a block of 50 cm), a ray that came from afar expanded nothing: one that crossed only
+that rounding left the box unanswered, and a mirror under a floating block showed its far edge and corners cut by a few
+centimetres, the scene stage filling the gap with the wall behind. Seeded, a box mesh is met on its own box (its faces lie on its
+voxels' planes); a ray leaving a mesh's own surface begins within its box and starts at none. About ten operations a mesh a ray
+crosses, no read. A sharp ray the stage leaves unanswered though it went through the box of a mesh its cell lists is marked
+(`REFLECTION_MESH_NEAR`, the distance's second lowest bit) and settled on the scene's triangles from its start where they are held:
+a ray that began within centimetres of a face had no room to expand it, and the outline a mirror shows is the triangles' everywhere.
+A ray the screen met a surface with (`reflectionScreenMet`) that the box of no listed mesh holds — a landscape, a stand-in, what the
+meshes' fields do not hold — goes on as the screen told it, so the scene stage meets that surface or keeps the screen's light; one
+whose met point a mesh's box holds skimmed past what that mesh's field holds, and the miss stands. A box test a listed mesh, for
+the rays the stage leaves unanswered.
 
 Scene stage of a ray the screen left (`sceneTrace.ts`, `reflectionSceneTrace`) marches the global
 distance field (`gdfTrace`, [Distance fields](distance-fields.md#distance-fields)) from where

@@ -13,15 +13,43 @@ import {
   tracedTranslucencyOn,
   type TracedTranslucencyValues,
 } from '../../../../sdk-core/src/contracts/tracedTranslucencyOptions.ts'
+import type { MeshDistanceFieldTraceSettings } from '../../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
+import { meshTraceSettingsOf } from '../bounce/screen/meshStage.ts'
+import { rayTracingHeld } from '../rays/sceneTrace/runtimeRays.ts'
+
+/**
+ * Whether this image traces the meshes' fields for the reflections: the project's switch and the quality's allowance, the view's detail flag (`meshDistanceFieldTrace`), the reflections' own
+ * (`reflectionMeshDistanceFieldTrace`) and the scene traces. The sharp rays the stage answers then go on through the triangles from the same list.
+ */
+export const meshesTraceReflections = (
+  trace: MeshDistanceFieldTraceSettings,
+  sceneTraces: boolean,
+) => sceneTraces && trace.enabled && trace.reflections
+
+/** Whether this image's opaque reflections trace the meshes' fields on `device` (`meshesTraceReflections`), the settings and the device's grant
+ *  read (`meshTraceSettingsOf`), whatever the stage's kernels' compiling (`../../modules/reflections/trace/meshes.ts`). */
+const reflectionMeshesTraced = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  settings: Pick<ReflectionSettings, 'sceneTraces'>,
+) => meshesTraceReflections(meshTraceSettingsOf(rt, device), settings.sceneTraces)
 
 /**
  * THE SCENE STAGE'S RAYS THROUGH THE SCENE'S TRIANGLES (`sceneTraceHardware.ts`), whether this image casts them: the view is the main one — the
- * scene trace the lighting makes is written for its eye, `SceneRays` — and traces its reflections of a lit image, the settings say so
- * (`reflectionHardwareRayTracing`, the scene traced). A session that counts (`reflectionStatistics`) takes this path as well: the
- * field stage before it counts every ray, and this stage, which binds no counters, only refines a mirror's.
+ * scene trace the lighting makes is written for its eye, `SceneRays` — and traces its reflections of a lit image through the scene, and either the
+ * settings ask every mirror ray the field's march came near a surface with to go on through the triangles (`reflectionHardwareRayTracing`,
+ * `castsSceneRays`), or the sharp rays the meshes' fields stage answers do, by default: where the stage traces this image's reflections
+ * (`reflectionMeshesTraced`) and the scene's acceleration structures are held at no read (`rayTracingHeld`: the run-time meshes' trees, a
+ * compiled file only where the page or the level read it already). A mirror then shows a mesh near it by its triangles, exactly, on the screen
+ * or off it; nothing is fetched for it. A session that counts (`reflectionStatistics`) takes this path as well: the field stage before it
+ * counts every ray, and this stage, which binds no counters, only refines a mirror's.
  */
-export function wants(rt: WebgpuPagesRuntime, settings: ReflectionSettings) {
-  return castsSceneRays(settings) && rt.views.active === rt.views.main
+export function wants(rt: WebgpuPagesRuntime, device: GPUDevice, settings: ReflectionSettings) {
+  if (!settings.marchesField || rt.views.active !== rt.views.main) return false
+  return (
+    castsSceneRays(settings) ||
+    (rayTracingHeld(rt) && reflectionMeshesTraced(rt, device, settings))
+  )
 }
 
 /** Whether this image's reflections want the scene trace made for their rays (`LightingInputs.probes`): the lighting then keeps it for the image
@@ -32,7 +60,7 @@ export function reflectionsTraced(rt: WebgpuPagesRuntime) {
     !!reflection &&
     wantsContractLighting(rt) &&
     drawsLit(rt.run.diagnostic) &&
-    wants(rt, reflection.settings(rt.context, waterFrontOf(rt)))
+    wants(rt, reflection.device, reflection.settings(rt.context, waterFrontOf(rt)))
   )
 }
 

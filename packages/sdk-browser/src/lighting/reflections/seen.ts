@@ -51,6 +51,35 @@ fn reflectionSeenAnswer(P:vec3f,H:vec2f,along:f32,cell:vec2f,plane:vec3f,coord:v
  seen.distance=distance(worldAt(H,along),P);
  return seen;
 }
+/** The steps past a screen hit, a texel of the pyramid's first level each (the nearest of 2 × 2 pixels), over which the ray must stay
+ *  behind the depth for the screen to vouch for its hit (\`reflectionHitCertain\`). */
+const REFLECTION_CERTAINTY_STEPS:u32=4u;
+/** The nearest depth of the pyramid's first level under the screen point \`p\`, the image's own where the pyramid holds no other. */
+fn reflectionNearestAt(p:vec2f)->f32{
+ if(hizLevelCount()<2){return hizFrontDepth(vec2i(floor(p)));}
+ return hizCellNearest(vec2i(floor(p*0.5)),1);
+}
+/** Whether the screen vouches for the hit at \`t\` of the ray \`ray\`: over \`REFLECTION_CERTAINTY_STEPS\` texels of the pyramid's first level
+ *  past it, on the image and within the ray, the ray stays behind the nearest depth. One that comes out in front within them passed
+ *  behind a surface thinner on the screen than those texels, which it may have met or skimmed: the thickness is taken along the eye's
+ *  line, and across a face seen edge-on it spans a millimetre, so a ray skimming that face's plane centimetres past its edge lies within it. */
+fn reflectionHitCertain(ray:ReflectionRay,t:f32)->bool{
+ let texel=2.0/max(length(ray.d.xy),REFLECTION_FLOOR);
+ for(var k=1u;k<=REFLECTION_CERTAINTY_STEPS;k++){
+  let at=t+texel*f32(k);
+  if(at>ray.end){break;}
+  let p=ray.o+ray.d*at;
+  if(any(p.xy<vec2f(0.0))||any(p.xy>=view.viewport.xy)){break;}
+  if(p.z>reflectionNearestAt(p.xy)){return false;}
+ }
+ return true;
+}
+/** Whether the screen hands its hit at \`t\` on the surface of flags \`flags\` to the next stages to meet (\`reflectionHitCertain\`): one it
+ *  cannot vouch for on a surface the fields hold, the scene traced — they meet that surface, or what lies past it, and where they vouch for
+ *  nothing there the screen's light stands (\`reflectionMetAnswers\`). One no field holds stays the screen's: nothing else could show it. */
+fn reflectionHitHanded(ray:ReflectionRay,t:f32,flags:u32)->bool{
+ return reflectionDone(REFLECTION_SCENE_TRACES)&&hasDistanceFieldRepresentation(flags)&&!reflectionHitCertain(ray,t);
+}
 struct ReflectionSeen{answer:RadianceAnswer,left:f32,}
 /** The march of the screen along a ray (\`reflectionRaySpan\`), \`live\` false for a thread with no ray to march, which still takes part in it (\`screenMarchLanes.ts\`). */
 fn reflectionSeenMarch(ray:ReflectionRay,live:bool)->ScreenHit{
@@ -63,8 +92,9 @@ fn reflectionSeen(P:vec3f,N:vec3f,lobe:ReflectionLobe,cone:f32,ray:ReflectionRay
  var out=ReflectionSeen(RadianceAnswer(vec3f(0.0),false,0.0),distance(P,clear));
  if(marched.t<0.0){return out;}
  let H=ray.o+ray.d*marched.t;
- // A hit the scene is asked for first: it is told where, to say whether its field and its cards hold what the screen met.
- if(marched.plane.x>0.0&&reflectionSceneAnswers(P,worldAt(H.xy,reflectionPlaneDepth(H.xy,marched.pixel,marched.plane)),H.xy,cone)){
+ // A hit the scene is asked for first: it is told where, to say whether its field and its cards hold what the screen met; so is one the
+ // screen cannot vouch for (reflectionHitHanded).
+ if(marched.plane.x>0.0&&(reflectionSceneAnswers(P,worldAt(H.xy,reflectionPlaneDepth(H.xy,marched.pixel,marched.plane)),H.xy,cone)||reflectionHitHanded(ray,marched.t,surfaceFlagsAt(vec2i(H.xy))))){
   reflectionScreenMet=true;
   out.left=reflectionRayDistance(ray,marched.t);
   return out;
@@ -133,7 +163,12 @@ fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,walked:f32,coord:vec2u)
  * (`reflectionScreenEnd`, `wgsl.ts`). A hit on a surface the fields hold is the scene stage's where the field draws what the ray's lobe
  * shows there (`reflectionSceneAnswers`: its voxel no wider than the footprint of the ray's cone `cone` at the hit), so that a rough
  * reflection does not follow what the camera sees; a mirror's hit, which the field's voxels would draw as blocks, is the screen's: the
- * surface itself, flipped, in place, lit.
+ * surface itself, flipped, in place, lit. So is a hit the screen cannot vouch for on a surface the fields hold (`reflectionHitHanded`,
+ * `reflectionHitCertain`, the reference's certainty steps, which its own reflections leave out): the ray comes out in front of the
+ * depth within four texels of the pyramid's first level past it. A mirror's ray skimming past the edge of a block's face seen edge-on
+ * took that face's light — a horn of the block's colour standing off its reflected corner —; handed on, the meshes' fields meet the
+ * block, or the surface past it; a thin plate the screen shows is met by them too, and where no stage vouches for what the screen met
+ * its light stands, so no reflection of a thin thing is lost. +4 nearest-depth loads a screen hit, none a miss.
  * `reflectionSeenAnswer`: the hit at the screen point `H` on the plane `plane` of the depth cell `cell` — the hit on its
  * plane, the lit image's texel it lands in (`reflectionPast`, `past.ts`: where the point stood in the last image, a surface that moves by
  * itself by its own vector), read as one point of its level 0 (the denoiser averages the rays). It is a hit, or a miss that

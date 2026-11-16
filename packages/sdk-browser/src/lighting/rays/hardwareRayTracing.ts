@@ -4,7 +4,8 @@
  * they are marched through the global distance field, as the reference's lighting chooses by the same test. WebGPU exposes no ray
  * tracing hardware: a ray through the triangles there is a tree walked by a compute program, many times the cost of the field's march.
  * The reflections' mirror rays follow it by their setting's default (`reflectionHardwareRayTracing`, off): a project may still turn them on
- * (`../../modules/reflections/trace/trace.ts`), the field melting what is thin, which a mirror near it shows, at the price of their walk. So
+ * (`../../modules/reflections/trace/trace.ts`), the field melting what is thin, which a mirror near it shows, at the price of their walk; the sharp rays
+ * the meshes' fields answer go through the triangles whatever it says, where the scene holds them without a read (`../reflections/wanted.ts`). So
  * do the surface cache's shadows and radiosity (`surfaceCacheDirectLightingHardwareRayTracing`,
  * `surfaceCacheRadiosityHardwareRayTracing`, off by default).
  */

@@ -105,7 +105,8 @@ function hitLightingOf(
   const { reflection, stages, depth, lightView, settings } = staged
   const { traced } = reflection
   const lit =
-    !!reflectionSceneRays(rt, settings) && hitLightingFits(reflection.device, settings.hit, grid)
+    !!reflectionSceneRays(rt, reflection.device, settings) &&
+    hitLightingFits(reflection.device, settings.hit, grid)
   const hardware = hardwareReflections(rt, traced, settings, stages.light, lit)
   traced.inputs.rays = hardware?.rays
   const hitRun = hitLightingRun(

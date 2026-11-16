@@ -1,5 +1,7 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { viewDepthCmOfDevice } from '../../../../../math/src/wgsl/projection.ts'
+import { slabPerspective, viewDepthCmOfDevice } from '../../../../../math/src/wgsl/projection.ts'
+import { segmentBoxSpan } from '../../../../../math/src/wgsl/geometry.ts'
+import { CELL_WORDS, MESH_GRID_LISTS_AT } from '../../../lighting/rays/meshTrace/layout.ts'
 import { interleavedGradientNoise } from '../../../../../math/src/wgsl/sampling.ts'
 import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
@@ -16,6 +18,12 @@ import { REFLECTION_STAGE_VIEW_WGSL } from '../../../lighting/reflections/stageV
 /** The word a ray's entry in the list of the rays the screen missed takes once the meshes' fields stage answered it whole: the scene stage leaves it. It is a
  *  pattern no distance has (a NaN). */
 export const REFLECTION_MESH_ANSWERED = '0xffffffffu'
+
+/** The mark an entry's distance takes in its second lowest bit where the meshes' fields stage left the ray unanswered though it went through
+ *  the box of a mesh: the scene stage lists it for the scene's triangles from its start (`trace.ts`). The lowest is the screen's
+ *  (`reflectionScreenMet`); both are marks, not the distance (`REFLECTION_ENTRY_MARKS`), which loses two units of its last place. */
+export const REFLECTION_MESH_NEAR = '2u'
+export const REFLECTION_ENTRY_MARKS = '3u'
 
 /** The threads of a workgroup of the meshes' fields stage. */
 const THREADS = REFLECTION_SIDE * REFLECTION_SIDE
@@ -104,6 +112,24 @@ fn reflectionFieldBand(N:vec3f,R:vec3f,eye:f32)->f32{
 fn reflectionMeshReach(handover:f32,band:f32,most:f32)->f32{
  return max(handover,min(band,min(REFLECTION_MESH_BAND_MOST*msdf.distances.y*0.01,most)));
 }
+/** Whether the box of a mesh the cell \`cell\` lists, grown by \`grow\` centimetres, holds a point of the segment from \`from\` to \`to\`
+ *  (centimetres of the world; a point where they are one): the box a mesh's march clips a ray to (\`msdfTraceMesh\`). */
+fn reflectionMeshBoxMet(cell:u32,from:vec3f,to:vec3f,grow:f32)->bool{
+ if(cell>=msdf.limits.y){return false;}
+ let count=msdfGrid[cell*${CELL_WORDS}u];
+ let first=msdfGrid[cell*${CELL_WORDS}u+1u];
+ for(var k=0u;k<count&&first+k<msdf.limits.x;k++){
+  let data=loadDfObjectData(msdfGrid[${MESH_GRID_LISTS_AT}+first+k]);
+  let a=dfWorldToVolume(data,DfVec3(from,vec3f(0.0)));
+  let b=dfWorldToVolume(data,DfVec3(to,vec3f(0.0)));
+  let box=data.extent+vec3f(grow/data.volumeScale);
+  if(any(max(a,b)<-box)||any(min(a,b)>box)){continue;}
+  if(all(a==b)){return true;}
+  let span=segmentBoxSpan(a,b,-box,box);
+  if(span.x<span.y){return true;}
+ }
+ return false;
+}
 `
 
 /** The meshes' trace kernel (`traceReflectionMeshes`): each ray listed traced from where the
@@ -121,7 +147,13 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  let stored=reflectionStoredRay(vec2i(g));
  let R=stored.ray.R;
  let bias=reflectionView.reach.x;
- let begin=max(bitcast<f32>(entry.y)-bias,0.0);
+ // A ray the screen handed over having met a surface (the distance's lowest bit, reflectionScreenMet) is told at the point it met, up to the
+ // screen's thickness behind that surface's depth along the eye's line: traced from twice that short of it, so that a surface thinner than the
+ // thickness is met. The thickness is a share of the distance from the eye under a perspective; an orthographic view's is not, and keeps none.
+ let told=bitcast<f32>(entry.y);
+ let met=(entry.y&1u)!=0u;
+ let back=select(0.0,2.0*reflectionView.thickness*viewEyeDistance(own.P+R*told),met&&slabPerspective(reflectionView.slab));
+ let begin=max(told-bias-back,0.0);
  // Where the field takes the ray up: the trace distance, not past the longest ray. A hit is looked for farther while the ray stands in the
  // field's band over its surface, where the field would not tell what stands on it from it.
  let handover=min(msdf.distances.y*0.01,reflectionFar()-bias);
@@ -132,7 +164,8 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  let traced=MsdfRay(start,R,begin*100.0,farthest*100.0,false,0.0,false,vec2f(g));
  // The cell of the pixel at its depth along the view, centimetres, turned back from its device depth by the grid's terms, as the grid's
  // scatter cut its slices (\`msdfSliceSpan\`).
- let hit=msdfTraceCell(traced,msdfCellIndex(vec2u(coord),viewDepthCmOfDevice(msdf.depth,own.z)));
+ let cell=msdfCellIndex(vec2u(coord),viewDepthCmOfDevice(msdf.depth,own.z));
+ let hit=msdfTraceCell(traced,cell);
  var left=max(handover,begin);
  if(hit.distance<traced.maxTrace){
   left=hit.distance*0.01;
@@ -154,8 +187,20 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
    return;
   }
  }
+ // A ray left unanswered though it went through the box of a mesh the cell lists — the field rounds that mesh's edges and melts what is
+ // thinner than its voxels — is marked for the scene's triangles (REFLECTION_MESH_NEAR), which settle it from its start where they are held.
+ let near=reflectionMeshBoxMet(cell,start+R*(begin*100.0),start+R*(farthest*100.0),0.0);
+ let mark=select(0u,${REFLECTION_MESH_NEAR},near);
+ // A ray the screen met a surface with that the box of no mesh of the cell holds, grown by the screen's thickness there — a landscape, a
+ // stand-in: what the meshes' fields do not hold — goes on as the screen told it: the scene stage meets that surface or keeps the screen's
+ // light (\`reflectionMetAnswers\`). One that met a mesh's box and that mesh's field left skimmed past it: the miss stands.
+ let at=(own.P+R*told)*100.0;
+ if(met&&!reflectionMeshBoxMet(cell,at,at,back*100.0)){
+  pendingMesh.entries[slot]=vec2u(entry.x,entry.y|mark);
+  return;
+ }
  // The distance's lowest bit stays what the screen stage said of it (\`reflectionScreenMet\`), while the distance is the one it said it of.
- pendingMesh.entries[slot]=vec2u(entry.x,select(bitcast<u32>(left)&~1u,entry.y,left==bitcast<f32>(entry.y)));
+ pendingMesh.entries[slot]=vec2u(entry.x,select(bitcast<u32>(left)&~${REFLECTION_ENTRY_MARKS},entry.y,left==told)|mark);
 }`
 
 /**
@@ -168,7 +213,7 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  * surface (`reflectionFieldBand`, `reflectionMeshReach`): there the field, its voxels coarser than the gap under what stands on the surface, holds the two as one, and its march slides through
  * the gap and leaves the ray open — a mirror under a car showed the sky. A hit takes the light of its mesh's cards at the point (`scMeshHit`, over the radius of the card
  * interpolation and the footprint of the ray's cone), fogged along the ray, with the sky light that leaks onto it, held to the ceiling of a ray; that light is a mover's where the hit
- * lies in the box a placement that moved stands in, grown by how far off its mesh the hit may stand (`reflectionMoverHolds`, `../moversWgsl.ts`; `msdfTraceDerived`'s `reach`): no lit image tells this stage the surface's motion. The hit fades out with the pixel's distance from the
+ * lies in the box a placement that moved stands in, grown by how far off its mesh the hit may stand (`reflectionMoverHolds`, `../../../lighting/reflections/moversWgsl.ts`; `msdfTraceDerived`'s `reach`): no lit image tells this stage the surface's motion. The hit fades out with the pixel's distance from the
  * camera (`viewEyeDistance`; a quarter of the farthest a mesh is traced at, to the whole of it) and with its own distance (the last third of the reach it was looked for in); it answers where the fade is under the pixel's noise: the fresh
  * grid is written whole and the ray's entry in the list of the rays missed is marked answered (`REFLECTION_MESH_ANSWERED`), which the scene stage leaves. A ray it does not answer goes on to the
  * scene stage from where this one left it: its entry holds the distance of the hit it faded out of, or the farthest a ray traces the meshes — never past it for a ray that met none in the band,
@@ -190,6 +235,8 @@ const traceBlock = () =>
       FLAT_INDEX_WGSL,
       interleavedGradientNoise,
       viewDepthCmOfDevice,
+      slabPerspective,
+      segmentBoxSpan,
       REFLECTION_CONSTANTS_WGSL,
       REFLECTION_MOVERS_WGSL,
       REFLECTION_STAGE_VIEW_WGSL,

@@ -18,7 +18,10 @@ export const MESHES_PROGRAM = reflectionTraceShader(
 export const NEAR = 0.1
 /** The grid's uniform: the farthest a mesh is traced at from the camera and a ray through the meshes (centimetres), and how a device depth turns
  *  back into a depth (a perspective's, `MESH_GRID_PARAMS.depth`). */
-export const MSDF = { distances: [4000, 180, 0, 0], depth: [NEAR, 0, 1, 0] }
+export const MSDF = { distances: [4000, 180, 0, 0], depth: [NEAR, 0, 1, 0], limits: [0, 0, 0, 0] }
+
+/** A mesh the ray's cell lists: the centre of its box and its half side, centimetres of the world (its volume's unit). */
+export type MeshBox = { centre: readonly number[]; half: number }
 
 export const bitsOf = (x: number) => new Uint32Array(new Float32Array([x]).buffer)[0]!
 export const floatOf = (bits: number) => new Float32Array(new Uint32Array([bits]).buffer)[0]!
@@ -28,7 +31,9 @@ export const floatOf = (bits: number) => new Float32Array(new Uint32Array([bits]
  *  lights that hit (`carded`: none does, and the hit takes (0.7, 0.8, 0.9), `reflectionUncardedLight`). Its texel is its pixel (`texel`, (3, 4)),
  *  the screen missed it 2 cm on, the pixel's device depth is `z` (10 m along a perspective view by default) and the eye 10 m off; the grid's
  *  uniform is `msdf` (`MSDF`), the view's `view`, and `cellIndex` stands in for the cell's index, the shipped `msdfCellIndex` where left out;
- *  `stages`: the view of the stages is drawn (`REFLECTION_STAGE_VIEW`). */
+ *  `stages`: the view of the stages is drawn (`REFLECTION_STAGE_VIEW`); `told`: the metres the screen told the ray at where not 2 cm, and `met`
+ *  whether it met a surface there (`reflectionScreenMet`, the distance's lowest bit), under a perspective whose screen thickness is `THICKNESS`;
+ *  `boxes`: the meshes its cell lists, by their boxes (`reflectionMeshBoxMet`; by default the grid's lists hold none). */
 export interface MeshRay {
   R: readonly number[]
   field: { fieldVoxel: number; fieldSlope: number }
@@ -40,19 +45,39 @@ export interface MeshRay {
   view?: object
   cellIndex?: (pixel: number[], depth: number) => number
   stages?: boolean
+  told?: number
+  met?: boolean
+  boxes?: readonly MeshBox[]
 }
 
-/** The metres along the ray its trace starts at (`ReflectionView.reach.x`). */
-export const BIAS = 0.01
+/** What the grid's lists and the meshes' records hold for the boxes `boxes`, listed by the cell 0 (`MeshRay.boxes` puts every pixel in it). */
+function listed(boxes: readonly MeshBox[]) {
+  return {
+    msdfGrid: [boxes.length, 0, ...boxes.map((_, k) => k)],
+    loadDfObjectData: (k: number) => ({
+      extent: [1, 1, 1],
+      volumeScale: boxes[k]!.half,
+      box: boxes[k],
+    }),
+    dfWorldToVolume: (data: { box: MeshBox }, world: { hi: number[]; lo: number[] }) =>
+      world.hi.map((x, k) => (x + world.lo[k]! - data.box.centre[k]!) / data.box.half),
+  }
+}
 
-/** What the stage does with the ray `ray`: the reach it is traced to (centimetres), the cell its meshes are read from, what it writes in the
- *  fresh grid, and its entry in the list of the rays missed after it. */
+/** The metres along the ray its trace starts at (`ReflectionView.reach.x`), and the screen's thickness, a share of the distance from the
+ *  eye (`ReflectionView.thickness`, the setting's default). */
+export const BIAS = 0.01
+export const THICKNESS = 0.005
+
+/** What the stage does with the ray `ray`: the reach it is traced to and where its trace begins (centimetres from its start), the cell its
+ *  meshes are read from, what it writes in the fresh grid, and its entry in the list of the rays missed after it. */
 export function meshRayRun(ray: MeshRay) {
   const reaches: number[] = []
+  const begins: number[] = []
   const cells: number[] = []
   const stores: { radiance: number[]; distance: number }[] = []
   const [x, y] = ray.texel ?? [3, 4]
-  const entries = [[x | (y << 16), bitsOf(0.02)]]
+  const entries = [[x | (y << 16), ((bitsOf(ray.told ?? 0.02) & ~1) | (ray.met ? 1 : 0)) >>> 0]]
   shaderRun<{ traceReflectionMeshes: (thread: number[], groups: number[]) => void }>(
     MESHES_PROGRAM,
     ['traceReflectionMeshes'],
@@ -65,12 +90,21 @@ export function meshRayRun(ray: MeshRay) {
       surfaceFlagsAt: () => 0,
       reflectingPixelAt: () => ({ P: [0, 0, 0], N: [0, 0, 1], z: ray.z ?? NEAR / 10 }),
       reflectionStoredRay: () => ({ ray: { R: ray.R }, cone: 0.001 }),
-      reflectionView: { reach: [BIAS, 0, 0, 0], temporal: [0, 0, 0, 0], ...ray.field },
+      reflectionView: {
+        reach: [BIAS, 0, 0, 0],
+        temporal: [0, 0, 0, 0],
+        slab: [0, 0, 0, 1],
+        thickness: THICKNESS,
+        ...ray.field,
+      },
       reflectionFar: () => 100,
-      msdf: ray.msdf ?? MSDF,
+      msdf: { ...(ray.msdf ?? MSDF), ...(ray.boxes && { limits: [8, 1, 0, 0] }) },
       ...(ray.cellIndex && { msdfCellIndex: ray.cellIndex }),
-      msdfTraceCell: (traced: { maxTrace: number }, cell: number) => (
+      ...listed(ray.boxes ?? []),
+      ...(ray.boxes && !ray.cellIndex && { msdfCellIndex: () => 0 }),
+      msdfTraceCell: (traced: { minTrace: number; maxTrace: number }, cell: number) => (
         reaches.push(traced.maxTrace),
+        begins.push(traced.minTrace),
         cells.push(cell),
         { distance: Math.min(traced.maxTrace, ray.meets), object: 0 }
       ),
@@ -91,5 +125,5 @@ export function meshRayRun(ray: MeshRay) {
         stores.push(value),
     },
   ).traceReflectionMeshes([0, 0, 0], [1, 1, 1])
-  return { reach: reaches[0]!, cell: cells[0]!, stores, entry: entries[0]! }
+  return { reach: reaches[0]!, begin: begins[0]!, cell: cells[0]!, stores, entry: entries[0]! }
 }

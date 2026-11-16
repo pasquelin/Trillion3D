@@ -128,7 +128,11 @@ import {
  * hit lit as the field's is where no card gives any light, and a trace that stopped after `surfaceCacheHardwareRayTracingMaxIterations`
  * triangles having met nothing keeping the field's answer (one that met a triangle keeps its hit's light). A ray that meets nothing goes on as a march's would: to the screen's far trace, which
  * begins where the ray leaves the scene trace's culling radius, then to the environment. Off, or where the scene has
- * no acceleration structures, the rays are marched through the global distance field.
+ * no acceleration structures, the rays are marched through the global distance field. Whatever this says, the sharp rays the meshes' fields
+ * stage answers (opaque, under the roughness and nearer than the distance at which the triangles give way, the dither above) go on through the
+ * triangles where the scene's acceleration structures are held at no read — the meshes cut at run time always, a compiled scene's only where
+ * the page or the level read its file already, none fetched for it —: a mirror shows a mesh near it by its triangles, on the screen or off it,
+ * where the field rounds its edges and melts what is thinner than its voxels. Their walk starts near what they meet; the rough rays keep the fields.
  *
  * THE FIRST-PERSON STAND-INS (`reflectionHardwareRayTracingFirstPersonMinimumHitDistance`, 4 cm): the objects that stand, in the world,
  * for a first-person one are invisible to the camera, so the screen can miss them. A ray the screen missed, where one lies in its way, is
@@ -356,7 +360,8 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  whatever this says), where the scene has acceleration structures, once the program is
      *  compiled: those of an opaque surface of roughness 0.15 at most, near the eye, that came near
      *  a surface after leaving their own or met one, the field's answer standing for every other
-     *  ray; off, or otherwise, every ray stays the field's. @defaultValue false */
+     *  ray; off, every ray stays the field's but the sharp ones the meshes' fields answer, which
+     *  go through the triangles where the scene holds them without a read. @defaultValue false */
     reflectionHardwareRayTracing: gatedFlag(
       'reflectionHardwareRayTracing',
       false,
