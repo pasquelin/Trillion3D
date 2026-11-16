@@ -142,7 +142,8 @@ test("the air is encoded before the surface cache's update, from the shadow page
   const lists = lit.indexOf('encodeLightLists('),
     air = lit.indexOf('encodeAir('),
     cache = lit.indexOf('encodeSurfaceCache('),
-    shadows = lit.indexOf('encodeVsmFrame('),
+    // The shadow maps' GPU work, in the image's own step (`encodeShadowPages`).
+    shadows = lit.indexOf('encoder = encodeShadowPages('),
     cards = lit.indexOf('lightSurfaceCards(')
   assert.ok(
     lists >= 0 && lists < air,
