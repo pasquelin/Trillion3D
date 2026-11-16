@@ -79,7 +79,7 @@ test('the build keeps the box each cluster left at its rank, taken to the lighti
   const kernel = lightChangesShader([4, 2])
   assert.match(
     kernel,
-    /spListMoverShadows\(directLights\.items\[i\],view\.display\.yzw-eye,grow\);\}\n  spListLeft\(lane,view\.display\.yzw-eye,grow\);\n \}/,
+    /spListMoverShadows\(directLights\.items\[i\],view\.display\.yzw-eye,grow\);\}\n {2}spListLeft\(lane,view\.display\.yzw-eye,grow\);\n \}/,
   )
   assert.match(kernel, /spChangesOut\.head=vec4u\([^\n]*,spLeftHeld\(\),0u\);/)
 })
