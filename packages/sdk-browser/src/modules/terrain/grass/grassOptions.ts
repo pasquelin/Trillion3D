@@ -27,6 +27,9 @@ export type GrassVariety = {
   /** The layer weights a copy grows at: above the first, up to the second
    *  @defaultValue [0, 1] */
   allowedDensityRange?: readonly [number, number]
+  /** How a copy's scale is drawn (`Scaling`): `'uniform'` every axis from `scaleX`; `'free'` each
+   *  axis from its own range; `'lockXZ'` x and z alike from `scaleX`, y — up — from `scaleY`.
+   *  @defaultValue "uniform" */
   scaling?: 'uniform' | 'free' | 'lockXZ'
   /** The range each axis's scale is drawn within, y up: a range of
    *  no width above 0 is that scale, none drawn. @defaultValue [1, 1] */
@@ -93,7 +96,11 @@ function checkedWithin(name: string, value: number, top?: number) {
   return value
 }
 
-/** One record of every field, whatever the page wrote. */
+/**
+ * `variety` checked, its defaults, every field refused by name before it is read:
+ * a model that cannot be copied — none, or one streamed by cells — refused as `object.instances`
+ * refuses it (`INVALID_INSTANCES`). One record of every field, whatever the page wrote.
+ */
 function checkedVariety(variety: GrassVariety): CheckedVariety {
   if (!variety?.model || !isLoadedModel(variety.model))
     throw refusal('a variety draws a compiled model', { model: variety?.model })

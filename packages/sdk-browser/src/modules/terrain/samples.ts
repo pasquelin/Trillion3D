@@ -2,7 +2,7 @@ import type { TerrainGrid } from './grid.ts'
 import type { TerrainLayer, TerrainPhysicalMaterial } from './layers.ts'
 
 /**
- * WHAT A TERRAIN HOLDS PER SAMPLE AND PER QUAD: its heights, its optional horizontal offsets, one
+ * WHAT A TERRAIN HOLDS PER SAMPLE AND PER QUAD: its heights, its optional horizontal offsets (two a sample, x then z), one
  * hole flag a quad (a quad with it is neither drawn nor hit) and one presence flag a component (an
  * absent one costs nothing), its painted layers' weights (a byte a layer a sample, `layers.ts`) and
  * what its quads are made of. Every list is row by row along x.
