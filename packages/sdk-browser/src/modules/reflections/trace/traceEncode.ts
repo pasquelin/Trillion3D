@@ -234,15 +234,22 @@ const litSides = new WeakMap<ClosureSide, { normals: GPUTextureView; side: LitSi
 /** The closure sides traced this image as the hit lighting lights them, written in place each image. */
 const litScratch: LitSide[] = frameRecord([])
 
-/** `side` as the hit lighting lights its traces: its grids and the pixels it traces for. */
-function litSideOf(side: ClosureSide, inputs: TraceInputs): LitSide {
+/** `side` as the hit lighting lights its traces: its grids and the pixels it traces for, made
+ *  again when the side's grids are (the module's stop gave them back, `ClosureSide.releaseGrids`). */
+export function litSideOf(side: ClosureSide, inputs: Pick<TraceInputs, 'closureNormals'>): LitSide {
   const normals = inputs.closureNormals![side.closure - 1]!
+  const grids = side.grids
   let held = litSides.get(side)
-  if (!held || held.normals !== normals || held.side.pixels.lobes !== side.lobesView) {
+  if (
+    !held ||
+    held.normals !== normals ||
+    held.side.pixels.lobes !== side.lobesView ||
+    held.side.grids !== grids
+  ) {
     held = {
       normals,
       side: {
-        grids: side.grids,
+        grids,
         pixels: { flags: side.flagsView, normals, lobes: side.lobesView },
       },
     }
