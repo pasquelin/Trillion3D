@@ -20,10 +20,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
-import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { DISPLAY_STEP_ERROR } from './colorSpaceWgsl.ts'
-import { LANE_ROWS_GUARANTEED as ROWS, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
-import { inLockstep, TILE } from './rejectionNetwork.fixture.ts'
+import { LANE_ROWS_GUARANTEED as ROWS } from './rejectionNetworkWgsl.ts'
+import { inLockstep } from './rejectionNetwork.fixture.ts'
+import { alikeDown, BAND_LANES, bandReads, INNER, SIXTEEN } from './rejectionBand.fixture.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
 import { REPROJECT_BITS } from './reprojectWgsl.ts'
 
@@ -59,13 +59,6 @@ ${regionOf(program, WORDS)}
 }`
 }
 
-/** The 16-bit program's types, run in double precision. */
-const SIXTEEN = {
-  f16: builtins.f32,
-  vec2h: builtins.vec2f,
-  vec3h: builtins.vec3f,
-  vec4h: builtins.vec4f,
-}
 const PROGRAMS = [
   { name: '32 bits', program: programOf(false), scope: {} },
   { name: '16 bits', program: programOf(true), scope: SIXTEEN },
@@ -103,13 +96,6 @@ type Run = {
 /** A column's words: the lift, the raise and the 3×3 least of the lift's medians. */
 type Column = { lift: number; raise: number; clampBlend: number }
 
-/** A place of the tile held within the band's rows and the tile's columns: its cell. */
-function cellOf(x: number, y: number, s: number) {
-  const row = Math.min(Math.max(y, 0), ROWS - 1)
-  const column = Math.min(Math.max(x, 0), TILE - 1)
-  return s * TILE * TILE + row * TILE + column
-}
-
 /** Whether the uncovered texels restart, and which texel took the motion of the mover beside it. */
 interface Case {
   readonly restarts: boolean
@@ -120,9 +106,7 @@ interface Case {
  *  network's rows read within the band's. Every texel's reprojection edge is whole. */
 function columnsOf(program: string, scope: object, at: Case) {
   const view = { params: [0, 0, 0, 0], quality: [0, 0, 0, 0], layers: [0, 0, 0, 0] }
-  const noError = (m: number[]) => m.map(() => 0)
-  const reads = { ...scope, view, guideError: noError, networkAt: cellOf }
-  const lanes = Array.from({ length: TILE }, (_, x) => ({ x, row: 0 }))
+  const reads = bandReads(scope, view)
   const each = <T>(v: T) => Array<T>(ROWS).fill(v)
   const measure = (run: Run, x: number): Column => {
     const restarts = at.restarts && UNCOVERED.includes(x)
@@ -133,20 +117,12 @@ function columnsOf(program: string, scope: object, at: Case) {
       each(word),
       each(x === at.nearer),
     )
-    for (const rows of [found.lift, found.raise, found.clampBlend]) {
-      assert.ok(
-        rows.every((v) => v === rows[0]),
-        `column ${x}: rows alike`,
-      )
-    }
+    alikeDown(x, [found.lift, found.raise, found.clampBlend])
     return { lift: found.lift[0], raise: found.raise[0], clampBlend: found.clampBlend[0] }
   }
-  return inLockstep<Run, Column>(program, ['worded'], reads, measure, lanes)
+  return inLockstep<Run, Column>(program, ['worded'], reads, measure, BAND_LANES)
 }
 
-/** The columns a workgroup writes. */
-const FIRST = REJECT_SHADING_OVERSCAN
-const INNER = Array.from({ length: TILE - 2 * FIRST }, (_, k) => k + FIRST)
 const near = (actual: number, expected: number, what: string) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual}, derived ${expected}`)
 
