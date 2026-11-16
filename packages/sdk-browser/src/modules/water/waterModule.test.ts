@@ -109,6 +109,25 @@ test('on: the water drawn; off: all its passes held given back, nothing drawn; o
   assert.ok(session.waterCommands() > drawn, 'back on: drawn again')
 })
 
+// The separated sun's stand-in is made only where the programs keep no sun apart (`waterSeparates`:
+// neither project switch on), the composite binding it in the sun's place (`waterGroups.ts`).
+test("where the programs keep no sun apart, the stop gives back the separated sun's stand-in", async (t) => {
+  const world = waterWorld(t, { singleLayerWaterShadersSupportDistanceFieldShadow: false })
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  await session.draw(3)
+  const { gpu } = session
+  const standIns = () =>
+    gpu.textures.filter(
+      (made) => made.label === 'Trillion3D water stand-in' && !gpu.destroyed.includes(made),
+    ).length
+  assert.ok(session.waterCommands() > 0, 'the water drawn')
+  assert.equal(standIns(), 1, 'the composite read the stand-in')
+  world.modules.page.set('water', false)
+  assert.equal(standIns(), 0, 'given back by the stop')
+})
+
 test('a session opened after the stop, its setting on, is told so, asks no code and draws no water', async (t) => {
   const world = waterWorld(t)
   world.modules.page.set('water', false)
