@@ -1,7 +1,7 @@
 //! The fit a host asks at run time (`--fit-ragdoll`, `compiler/build/fitting.rs`): the compile's
 //! ragdoll exactly, read from the same source with the same settings; a bone it is asked to make a
 //! part (`forced`) made one, whatever its name or its size, the other parts as the compile makes
-//! them — Unreal's Physics Asset editor regenerating its bodies, or adding one to a bone.
+//! them.
 use super::compiled::{compiled, same};
 use super::fitted::TALL;
 use super::*;

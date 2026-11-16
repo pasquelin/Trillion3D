@@ -1,6 +1,6 @@
 //! How a voxelized mesh's voxels are sampled, as its build names it (`meshBuild`: `voxelRays`,
 //! `voxelLevel`, `voxelBackUp`, `voxelSeparable`, `voxelNdf`, `voxelOpacity`, read by
-//! `compiler::args::mesh_build`): each setting's default the reference's, and the readings of
+//! `compiler::args::mesh_build`): each setting's default, and the readings of
 //! them the steps of the voxel stage ask — how many rays a voxel casts, whether its coverage is
 //! handed over to its neighbours, whether a voxel no ray hit is sampled again a level up, whether
 //! a group is voxels whatever its triangles' error. A job naming none samples as the defaults do.

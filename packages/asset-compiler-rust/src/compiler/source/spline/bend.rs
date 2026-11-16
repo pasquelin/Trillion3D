@@ -15,8 +15,7 @@ use trillion3d_math::vector::vecn::{add, lerp, scale, sub};
 pub(super) type V3 = [f32; 3];
 pub(super) type V2 = [f32; 2];
 
-/// What a spline mesh is bent by, every field the reference's (its spline parameters and its
-/// component's own): the curve's two ends, the scale, roll and offset across it at each end, the
+/// What a spline mesh is bent by: the curve's two ends, the scale, roll and offset across it at each end, the
 /// direction the curve's frame leans on, whether scale, roll and offset ease in and out, and the
 /// mesh's forward axis — 0, 1 or 2 for x, y or z — with the range along it that maps to the curve.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -72,8 +71,7 @@ fn smooth_step(x: f32) -> f32 {
     x * x * (3.0 - 2.0 * x)
 }
 
-/// How far two bounds of a custom range may lie apart and be one — the reference's small number,
-/// 1e-8 —, in which case the mesh's own extent is the range.
+/// How far two bounds of a custom range may lie apart and be one (1e-8), in which case the mesh's own extent is the range.
 const SAME_BOUND: f32 = 1e-8;
 
 impl Bend {
@@ -184,7 +182,7 @@ impl Bend {
 mod tests {
     use super::*;
 
-    /// The reference's default curve — one unit along x, tangents along x — with up along z.
+    /// The default curve — one unit along x, tangents along x — with up along z.
     fn straight() -> Bend {
         Bend {
             start_pos: [0.0; 3],

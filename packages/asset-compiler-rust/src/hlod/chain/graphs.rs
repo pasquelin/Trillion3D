@@ -4,8 +4,7 @@
 //! and the nodes, for the objects whose layers bake their materials alone:
 //! - `graph-node-frozen`: the compile of the graph its surface is drawn by reads nodes at a fixed
 //!   value — the time at zero, the camera at the world's origin looking along the surface's
-//!   normal, the pixel normal the vertex normal, the object at the world's origin —, as Unreal
-//!   bakes a material (`ExportMaterialProxy.h`, `MaterialRenderItem.cpp`): the HLOD shows them
+//!   normal, the pixel normal the vertex normal, the object at the world's origin —: the HLOD shows them
 //!   still;
 //! - `graph-material-refused`: the job's host refused the graph (a node that does not compile, a
 //!   texture naming no image), or its code does not compile on the job's device — as the bakes
@@ -16,9 +15,7 @@
 //! What it tells is read from the job's translation and from those bakes: it asks nothing of the
 //! device. The materials whose code the device refused are named in the stage's report
 //! (`GRAPHS_LEFT_OUT`): the product is this device's, not the job's, and the compile cache never
-//! reuses it (`compiler/cache/reuse_proof.rs`), so a run on a device compiling them bakes them, as
-//! Unreal saves a material's shader map to its derived data cache only once it compiled
-//! (`ShaderCompiler.cpp`).
+//! reuses it (`compiler/cache/reuse_proof.rs`), so a run on a device compiling them bakes them.
 use super::Instance;
 use crate::compiler::args::graphs::GraphBake;
 use crate::compiler::args::name_match::name_of;

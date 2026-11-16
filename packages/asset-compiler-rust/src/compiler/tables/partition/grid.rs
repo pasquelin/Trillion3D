@@ -1,5 +1,5 @@
 //! The partition's grids, one kind per scheme (`PartitionScheme`): the loose hierarchical grid of
-//! `hashSet`, the reference's default (`loose.rs`), and the square hierarchical grid over the
+//! `hashSet` (`loose.rs`), and the square hierarchical grid over the
 //! world of `spatialHash` (`square.rs`). A grid is flat by default: a world spreads over the
 //! ground, not up, so the bounds lose their up axis before they are placed, glTF's `+Y` (glTF 2.0,
 //! "Coordinate System and Units"); a loose grid the job does not lay flat cuts height into cells
@@ -18,11 +18,11 @@ pub(super) const PLANE: [usize; 2] = [0, 2];
 /// The axes a grid that does not lie flat keeps: every one.
 pub(super) const SPACE: [usize; 3] = [0, 1, 2];
 
-/// Half the height of a flat grid's cell box, metres: the reference's half world, so a cell's box
+/// Half the height of a flat grid's cell box, metres: a half world, so a cell's box
 /// holds whatever lies above or below it.
 const UNBOUNDED_HALF_HEIGHT: f64 = 43_980_465_111.04;
 
-/// The box a grid's cell takes along an axis it does not cut: the reference's half world each way.
+/// The box a grid's cell takes along an axis it does not cut: a half world each way.
 pub(super) const UNBOUNDED: Box6 = [
     -UNBOUNDED_HALF_HEIGHT,
     -UNBOUNDED_HALF_HEIGHT,

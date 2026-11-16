@@ -2,7 +2,7 @@
 //! inside, sampled in bricks of 8³ voxels and stored in three mips, for the distance-field
 //! occlusion of the sky light and the software ray tracing.
 //!
-//! The field is built from the mesh's level-0 triangles, in the reference's unit, the centimetre
+//! The field is built from the mesh's level-0 triangles, in centimetres
 //! (`DISTANCE_FIELD_UNITS_PER_METRE`), exactly as its mesh build does:
 //! - the box of the mesh, at least one unit of half-extent, is the field's `bounds`; a mesh mostly
 //!   two-sided — a quarter of its triangles or more, or built as if (`distanceFieldTwoSided`) — has

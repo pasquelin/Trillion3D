@@ -226,8 +226,8 @@ fn a_part_that_is_an_assembly_is_refused_whatever_the_order_of_the_meshes() {
     lay_out(&mut g).expect("an unplaced nested part is not met");
 }
 
-// Behaviour: an assembly that names no part or no node is no assembly — the reference builds it as
-// a plain mesh — so it is a part like any mesh: listed as a part of another, built, never refused.
+// Behaviour: an assembly that names no part or no node is no assembly, built as
+// a plain mesh, so it is a part like any mesh: listed as a part of another, built, never refused.
 #[test]
 fn an_assembly_that_names_nothing_is_a_part_like_any_mesh() {
     for empty in [

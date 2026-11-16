@@ -1,5 +1,5 @@
-//! The bake of a volumetric lightmap: the indirect light of a scene, traced on the CPU by the
-//! algorithm the reference's GPU bake runs, and laid out as the file `format.rs` describes.
+//! The bake of a volumetric lightmap: the indirect light of a scene, traced on the CPU,
+//! and laid out as the file `format.rs` describes.
 //!
 //! The steps, in order:
 //! 1. the importance boxes — the ones the job names, else the scene's box grown, cut to a cube

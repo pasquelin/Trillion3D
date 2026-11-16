@@ -109,7 +109,7 @@ fn compile_archive(bytes: &[u8], tag: &str) -> Value {
     answer
 }
 
-// Behaviour: an archive of curves and no mesh is a groom, as the reference imports one: it is
+// Behaviour: an archive of curves and no mesh is a groom: it is
 // compiled with no mesh, its curves are cut into groups by the group numbers they carry, in the order
 // the groups are met, and each curve is given the control point at its end. Two curves of three and
 // two points make seven points; the file is the head, two records, the curves, the points, two seeds

@@ -1,5 +1,4 @@
-//! The bones that make a part, and the vertices each part holds — Unreal's
-//! `CreateFromSkeletalMeshInternal`: a bone too small joins its parent, from the leaves up; a bone
+//! The bones that make a part, and the vertices each part holds: a bone too small joins its parent, from the leaves up; a bone
 //! too small to join is passed over; a body of several roots is held by the bone above them all,
 //! which keeps its own vertices; when no bone is large enough, the merge is tried again at
 //! `retryBoneSize`, and when none is then either, the bones asked stay parts. Before it, a bone
@@ -12,7 +11,7 @@
 //! or of feet of one side hanging side by side from one part (a foot and an ankle helper under a
 //! calf), the one holding the most vertices stays and the others give theirs to that parent
 //! part; an upper arm hangs from the nearest part above that is no neck. A bone the fit is asked
-//! to make a part (`forced`, Unreal's editor adding a body to a bone, `MakeNewBody`) is one whatever
+//! to make a part (`forced`) is one whatever
 //! its name or its size, as long as it holds a vertex, its own or one of the bones that join it.
 use super::names::{read, role_in, Kind, Named, Role};
 use super::skinned::Bone;
@@ -36,7 +35,7 @@ pub(super) struct Part {
     pub side: i8,
 }
 
-/// The size Unreal gives a bone's vertices (`CalcBoneInfoLength`): the half diagonal of the box
+/// The size of a bone's vertices: the half diagonal of the box
 /// around them in the bone's frame; 0 for none.
 fn size(bone: &Bone, points: &[[f64; 3]]) -> f64 {
     if points.is_empty() {
@@ -98,7 +97,7 @@ fn fold(
     alive
 }
 
-/// Unreal's merge, from the leaves up, at bone size `least`: the bones that keep a part, and the
+/// The merge, from the leaves up, at bone size `least`: the bones that keep a part, and the
 /// bone each bone too small joins — its size, its joined children's added, under `least`, or
 /// fewer than `minVertices` vertices, its own and theirs —, its nearest live bone above. Every
 /// live bone with a vertex is kept under `bodyForAll`, none joined; a `forced` one with a vertex
@@ -130,7 +129,7 @@ fn merge(
 }
 
 /// The bone held as the one root when several kept bones have none kept above them: the lowest
-/// bone above them all, as Unreal forces the root body (`ForcedRootBoneIndex`); none for a single
+/// bone above them all; none for a single
 /// root. The bones are one skeleton (`skeleton.rs`): the bone is found, in two passes over them.
 fn forced_root(bones: &[Bone], kept: &[bool]) -> Option<usize> {
     let n = bones.len();
@@ -178,12 +177,10 @@ pub(super) fn select(bones: &mut [Bone], s: &RagdollSettings, forced: &[usize]) 
     let first = merged(s.min_bone_size);
     let (mut kept, mut joins) = match found(&first.0) {
         true => first,
-        // No bone large enough: tried again at `retryBoneSize`, Unreal's retry at 1 cm
-        // (`CreateFromSkeletalMesh`).
+        // No bone large enough: tried again at `retryBoneSize`.
         false => merged(s.laws.retry_bone_size),
     };
-    // The forced root keeps its own vertices and those that joined it, as Unreal builds each body
-    // from its bone's vertices: it joins no bone above.
+    // The forced root keeps its own vertices and those that joined it: it joins no bone above.
     if let Some(root) = forced_root(bones, &kept) {
         kept[root] = true;
         joins[root] = None;

@@ -21,7 +21,7 @@ fn radius(parts: &[(String, Value)], key: &str) -> f64 {
 #[test]
 fn settings_tune_which_bones_make_a_part() {
     let body = humanoid(Rig::Mannequin);
-    // No bone as large as the settings ask: the merge is tried again at 1 cm, as Unreal does.
+    // No bone as large as the settings ask: the merge is tried again at 1 cm.
     let at = |min_bone_size| RagdollSettings {
         min_bone_size,
         ..RagdollSettings::default()

@@ -34,8 +34,8 @@ fn uniform(sizing: HlodTextureSizing, given: usize, distance: f64) -> AtlasSides
     )
 }
 
-// Behaviour: a density, a screen size or a draw distance asking more than 1024 texels gets 1024,
-// Unreal's merged HLOD material; one asking less keeps its power of two; a named side passes it.
+// Behaviour: a density, a screen size or a draw distance asking more than 1024 texels gets 1024;
+// one asking less keeps its power of two; a named side passes it.
 #[test]
 fn an_automatic_side_stops_at_1024_and_a_named_side_passes_it() {
     assert_eq!(crate::MAX_AUTO_HLOD_TEXTURE_SIZE, 1024);

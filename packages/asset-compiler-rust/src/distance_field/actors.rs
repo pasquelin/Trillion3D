@@ -1,6 +1,5 @@
 //! The distance field of an HLOD cell's actors: the level-0 triangles of the meshes the cell's
-//! layer built, in the world's space, read as one mesh — the reference builds the field of an HLOD
-//! mesh from the merged mesh as it builds a source mesh's, its sections together — and stored for
+//! layer built, in the world's space, read as one mesh, its sections together, and stored for
 //! the cell (`Owner::HlodCell`), which the runtime places where the world DAG is.
 use super::brick::{Brick, BRICK_VOXELS};
 use super::build::build;

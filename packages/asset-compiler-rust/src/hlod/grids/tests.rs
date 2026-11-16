@@ -78,7 +78,7 @@ fn a_grid_of_layers_own_streams_its_layers_at_their_level_its_sizes_else_the_lev
 }
 
 // Behaviour: under `hashSet` a layer naming its cell side and loading range streams on a grid of
-// those sizes at its level, as the reference's HLOD layer does; each size an entry of
+// those sizes at its level; each size an entry of
 // `hlodLayerGrids`, then the level's `hlodGrids`, names first; a layer naming none keeps the main
 // grid's doubled; layers of one level naming the same sizes share their grid.
 #[test]
@@ -250,8 +250,7 @@ fn a_layer_no_job_layer_bears_or_a_square_scheme_refuses_the_list() {
     assert!(read(json!({"partitionGrid": {"hlodLayers": [3]}})).is_err());
 }
 
-// Behaviour: each grid has the name a streaming source targets it by, as the reference names its
-// runtime grids: a main grid the job's; under `hashSet` an HLOD grid its main grid's and its first
+// Behaviour: each grid has the name a streaming source targets it by: a main grid the job's; under `hashSet` an HLOD grid its main grid's and its first
 // layer's (`main:layer`); under `spatialHash` `HLOD<level>_<cell side>m_<loading range>m`.
 #[test]
 fn each_grid_is_named_as_the_reference_names_its_runtime_grid() {

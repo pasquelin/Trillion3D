@@ -1,6 +1,5 @@
-//! Charts cut by spectral analysis of the surface and packed into one atlas, step for step and
-//! value for value as the bundled atlas library of the reference proxy builder computes them, in
-//! single precision where it rounds in single precision.
+//! Charts cut by spectral analysis of the surface and packed into one atlas, in single
+//! precision.
 //!
 //! `chart` cuts a mesh into charts and gives each its plane coordinates:
 //!
@@ -29,10 +28,6 @@
 //! charts sorted by area, each tried in its rotations against the borders of what is placed, put
 //! where it wastes least space with the gutter kept around it, the whole layout restarted smaller
 //! when a chart does not fit.
-//!
-//! Where the library returns a failure, these return an error; an allocation failure, which the
-//! library reports, ends the process here as everywhere in the compiler. The library's progress
-//! callback reports and never decides: it is not ported.
 mod boundary;
 mod build;
 mod criteria;

@@ -15,7 +15,7 @@
 //!    mesh —, as `voxelize` names its objects;
 //! 2. `meshBuild`'s own setting, the scene's;
 //! 3. its own `extras` under the setting's name;
-//! 4. the default, the reference's.
+//! 4. the default.
 //!
 //! A mesh drawn as a part of an assembly (`source/assembly/parts.rs`) takes, above all of them, the
 //! tangents and the voxel settings its assembly mesh resolved.

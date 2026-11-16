@@ -1,7 +1,7 @@
 //! The one skeleton the ragdoll is fitted to, chosen before any vertex is read. The joints of the
 //! published skins make trees, each joint under the nearest joint above it; the tree whose skinned
-//! meshes hold the most vertices is fitted — of trees holding as many, the first by depth, then by
-//! node —, as Unreal fits the one reference skeleton of a skeletal mesh. Each published skinned
+//! meshes hold the most vertices is fitted (of trees holding as many, the first by depth, then by
+//! node). Each published skinned
 //! mesh is read once by each skin bending it, however many nodes place it: a crowd of one model,
 //! by one skin or each copy by a skeleton of its own, costs one model's vertices.
 use super::*;

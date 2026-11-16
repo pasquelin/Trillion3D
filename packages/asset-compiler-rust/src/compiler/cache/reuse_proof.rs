@@ -92,8 +92,7 @@ fn check_head(manifest: &Value, key: &str, scope: &str) -> Check<u32> {
 
 /// Refuses a folder whose HLOD left out a material graph its device did not compile
 /// (`hlod::chain::graphs::GRAPHS_LEFT_OUT`): the product is that device's, not the job's — a run
-/// on a device compiling the graph bakes it —, so it is built again, as Unreal saves a material's
-/// shader map to its derived data cache only once it compiled (`ShaderCompiler.cpp`).
+/// on a device compiling the graph bakes it —, so it is built again.
 fn check_graphs(manifest: &Value) -> Check<()> {
     let left_out = &manifest["worldRoots"][crate::hlod::chain::graphs::GRAPHS_LEFT_OUT];
     match left_out.as_array().is_some_and(|names| !names.is_empty()) {

@@ -1,5 +1,4 @@
-//! THE RAGDOLL OF A SKINNED MODEL, fitted at compile time to its skin: Unreal's "Create Physics
-//! Asset" (`FPhysicsAssetUtils::CreateFromSkeletalMesh`, `PhysicsAssetUtils.cpp`) run by the
+//! THE RAGDOLL OF A SKINNED MODEL, fitted at compile time to its skin by the
 //! compiler, written into the scene tables as `ragdoll` and read by the runtime as
 //! `model.skeleton.ragdoll` (`RagdollAsset`, `sdk-core/src/physics/ragdoll/ragdollAsset.ts`).
 //!
@@ -55,7 +54,7 @@ pub(crate) fn ragdoll_table(
 }
 
 /// `ragdoll_table`'s ragdoll, the bones of the nodes `forced` made parts whatever their name or
-/// their size, each holding a vertex — Unreal's editor adding a body to a bone (`MakeNewBody`) —:
+/// their size, each holding a vertex:
 /// the one fit a compile and a host's fit (`--fit-ragdoll`, `build/fitting.rs`) run.
 pub(crate) fn fitted_table(
     source: (&Value, &[u8]),

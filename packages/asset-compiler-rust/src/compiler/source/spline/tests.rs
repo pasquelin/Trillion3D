@@ -47,7 +47,7 @@ fn near(a: &[f32], b: &[f32]) -> bool {
 }
 
 // Behaviour: a node naming a spline takes a bent copy of its mesh and the spline leaves its
-// extras; the reference's default curve, a straight line along x, leaves the mesh as it is.
+// extras; the default curve, a straight line along x, leaves the mesh as it is.
 #[test]
 fn the_default_spline_leaves_the_mesh_as_it_is_in_a_copy_of_its_own() {
     let (mut g, bin) = document(json!({}));

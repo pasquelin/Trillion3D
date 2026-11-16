@@ -108,7 +108,7 @@ fn widths_are_the_points_then_the_strands_then_the_grooms() {
     );
 }
 
-// Behaviour: the curves of a group are shuffled by the stream the reference seeds with 0xdeedbeed: each
+// Behaviour: the curves of a group are shuffled by the stream seeded with 0xdeedbeed: each
 // curve in turn is swapped with the one the stream draws, its first number times the count. The orders
 // below are computed apart, from the generator's definition (a congruence over 32 bits whose top 23
 // bits make a float from 1 to 2), for six and for ten curves; the seeds follow the shuffled order.

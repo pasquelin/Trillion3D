@@ -1,7 +1,7 @@
 //! The cap closing the scene's base, an option off by default: one more mesh under the scene, read
 //! by the field like any other, so that an open scan without a bottom still closes — a flat convex
-//! polygon, or a convex slab under it (`slab`). It is built in the reference's frame, centimetres
-//! and `z` up — our point `(x, y, z)` is its `100 · (x, z, y)`, a mirror under which every
+//! polygon, or a convex slab under it (`slab`). It is built in a frame of centimetres
+//! and `z` up — our point `(x, y, z)` is `100 · (x, z, y)`, a mirror under which every
 //! triangle keeps its corners' order (`to_reference`) —, and returned in ours:
 //!
 //! 1. the range of heights `[low, low + height]`, `low` the scene's least height, both ends held;
@@ -17,10 +17,9 @@
 //!    freed;
 //! 5. with no thickness, each triangle's first two corners exchanged, `[a, b, c]` to `[b, a, c]`.
 //!    The hull winds counterclockwise seen from above, and so does each ear: down by the
-//!    reference's normal `(c − a) × (b − a)`. The exchange turns the cap up, though the reference
-//!    means it to face down — its quirk, kept. With a thickness, the slab (`slab`).
+//!    normal `(c − a) × (b − a)`. The exchange turns the cap up. With a thickness, the slab (`slab`).
 //!
-//! The reference gathers the meshes' corners (step 2) in whatever order its threads finish; the
+//! The meshes' corners (step 2) are gathered in whatever order the threads finish; the
 //! cap is the same in any order: the hull (step 3) first sorts its points by value, so the sorted
 //! values are the same whatever order they came in, keeps one point of each run of equal ones —
 //! the same value —, and from there reads values only. The polygon — its corners, the first of
@@ -47,8 +46,8 @@ fn hull_corners(placed: &[[f64; 3]], (low, high): (f64, f64)) -> Vec<[f64; 2]> {
 /// frame, metres, each mesh's in its vertex order, the meshes in the scene's order —, under the
 /// least height `bottom` across the range `height` above it, metres (module doc): the flat polygon
 /// when `thickness` is zero, else the slab `thickness` deep below it (not negative). Its vertices,
-/// in our frame, and its triangles, both in the order the reference's mesh holds them; none when
-/// the reference appends no cap — no hull in the range.
+/// in our frame, and its triangles, both in the order the mesh holds them; none when
+/// no cap is appended — no hull in the range.
 pub(super) fn base_mesh(
     instances: &[Vec<[f64; 3]>],
     bottom: f64,
@@ -68,7 +67,7 @@ pub(super) fn base_mesh(
         .map(|&[x, y]| add([x, y, 0.0], lift))
         .collect();
     let (points, triangles) = if thickness == 0.0 {
-        // The reference's quirk, kept: its cap meant to face down is turned up (step 5).
+        // The cap is turned up (step 5).
         let turned = ears.into_iter().map(|[a, b, c]| [b, a, c]).collect();
         (points, turned)
     } else {

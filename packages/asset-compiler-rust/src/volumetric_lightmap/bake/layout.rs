@@ -1,6 +1,6 @@
 //! Where a volumetric lightmap puts its bricks: the volume that covers the importance boxes, cut
 //! in a grid of top-level cells, and below each cell a brick at every level the scene's geometry
-//! asks for. Three steps, as the reference takes them:
+//! asks for. Three steps:
 //! - the volume's size and the indirection volume's, one texel a brick of the finest level;
 //! - the levels' voxel volumes: the finest holds the cells the geometry touches, each coarser
 //!   level every cell with a touched cell below it, the coarsest every cell, so that no part of

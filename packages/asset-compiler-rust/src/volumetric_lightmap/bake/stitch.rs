@@ -1,4 +1,4 @@
-//! The steps after the last pass, in the reference's order, each over every brick in rank order
+//! The steps after the last pass, each over every brick in rank order
 //! (coarse bricks first):
 //! 1. each level's padding: the row of texels past a brick's unique ones is copied from the
 //!    neighbouring brick of the same level, where there is one;

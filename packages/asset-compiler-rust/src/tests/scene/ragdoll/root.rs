@@ -1,4 +1,4 @@
-//! The root Unreal forces (`ForcedRootBoneIndex`): when several kept bones have none kept above
+//! The root: when several kept bones have none kept above
 //! them, the bone above them all is held as the root, its body built from its own vertices.
 use super::*;
 use trillion3d_math::vector::vecn::{length, sub};
@@ -25,7 +25,7 @@ fn drawn_in(body: &mut Humanoid, to: [f64; 3], factor: f64) -> Vec<[f64; 3]> {
 fn a_root_held_for_its_children_keeps_its_own_vertices() {
     // The pelvis drawn in to a tenth, its size 2 cm, under `minBoneSize`: it joins the root bone
     // above it, and its spine and thighs, kept, have no part above them. The pelvis is held as the
-    // root, as Unreal forces it, its capsule fitted to its own vertices: no sphere sized by its
+    // root, its capsule fitted to its own vertices: no sphere sized by its
     // children, wider than they lie.
     let mut body = humanoid(Rig::Mannequin);
     let origin = [0.0, 1.0, 0.0];

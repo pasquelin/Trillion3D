@@ -1,6 +1,4 @@
-//! The key of each cell's job: the fingerprint of everything its actors are made of, as Unreal's
-//! World Partition HLOD builder hashes an HLOD actor's inputs (`UHLODRebuildPolicyHashCompare`:
-//! a base key, its source actors and layer, its first drawn distance, each component's own hash).
+//! The key of each cell's job: the fingerprint of everything its actors are made of.
 //! Two jobs of one key make the same bytes; a job whose key a cache holds is read, never built.
 //!
 //! A cell's content (`content`) is what lies under it, built from its children's contents up:

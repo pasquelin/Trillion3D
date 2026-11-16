@@ -104,7 +104,7 @@ fn basis_curves_are_the_strands_of_a_groom() {
     assert_eq!(section["bytes"], 16 + 80 + 8 + 7 * 8 + 4 + 4);
 }
 
-// Behavior 34c: a layer of curves alone is a groom, as the reference imports one: it is compiled,
+// Behavior 34c: a layer of curves alone is a groom: it is compiled,
 // with no mesh, and the curves of every object of the layer are merged into one groom — here two
 // objects of two curves each, which share the one group, shuffled together.
 #[test]

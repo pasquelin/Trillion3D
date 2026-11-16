@@ -12,7 +12,7 @@
 //!    its objects;
 //! 2. `objectSettings`' own setting, the scene's;
 //! 3. the node's own `extras` under the setting's name;
-//! 4. the default, the reference's.
+//! 4. the default.
 //!
 //! `skinnedInstance` is one value, the source naming it gives it whole: `true` every default,
 //! `false` no instance, an object its settings (`SKINNED_INSTANCE_SETTINGS`) over the defaults;

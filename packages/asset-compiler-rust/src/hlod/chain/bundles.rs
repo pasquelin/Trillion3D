@@ -13,7 +13,7 @@ use crate::compiler::tables::partition::HlodNode;
 /// How `world`'s pages are assigned and laid (`Laying`), handed to `with`: every slot of an actor
 /// its HLOD cell's — the cell holds the actor's root pages —, each actor keeping the root pages its
 /// layer's always-resident size asks, one at least (`HlodLayer::mesh_build`, `alwaysResidentKib`:
-/// the reference's default, `DEFAULT_ALWAYS_RESIDENT_KIB`, where it names none), `tree` the
+/// `DEFAULT_ALWAYS_RESIDENT_KIB` where it names none), `tree` the
 /// partition's chain of HLOD cells, built by the layers of `options`. World pages are in world
 /// space: their bands are in metres already. The one laying the assignment
 /// (`WorldDag::in_culling_order`) and the layout (`pack_world`) read.

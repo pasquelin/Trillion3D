@@ -1,7 +1,7 @@
 //! A graph whose code does not compile on the job's device is left out of the bakes, told with the
 //! device's reason, its actor baked as its glTF material holds it and its job finished: alone in
 //! the bake's program (`sources::graphs::compiles`), or in the program of every graph of the job,
-//! all of them then left out (`gpu::graph_passes`), as Unreal falls back to the default material.
+//! all of them then left out (`gpu::graph_passes`).
 //! The product names them (`worldRoots.graphsLeftOut`) and is never reused, nor is a cell baking
 //! one kept: a rerun builds them again.
 use super::*;

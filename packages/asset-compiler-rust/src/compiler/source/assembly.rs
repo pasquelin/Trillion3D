@@ -2,9 +2,7 @@
 //! and a transform each (`spec.rs`) — is one mesh made of its own triangles and of every node's
 //! part, each placed by its node's transform.
 //!
-//! The reference builds each part once, shares its clusters between every node that names it, and
-//! reduces the instances' roots together with the mesh's own clusters into the levels above, each
-//! instance keeping the error and the ball of the group that replaces its root. Here each node of
+//! Each node of
 //! the assembly becomes a node of the scene, under each node that places the assembly's mesh,
 //! carrying the part's mesh (`expand.rs`, as `instancing.rs` expands a GPU-instanced mesh): a part's
 //! pages are written once however many nodes name it and however many times the assembly is
@@ -14,14 +12,14 @@
 //! tables, the error and the ball of its group (`rootParents`), which the cut tests before it
 //! opens the instance: far away the group's clusters draw, near the instance does.
 //!
-//! The reference builds an assembly only where the project allows it (a read-only project switch,
-//! off by default): here a mesh's `allowAssemblies` setting (`meshBuild`, false by default). A mesh
+//! An assembly is built only where a mesh's `allowAssemblies` setting (`meshBuild`, false by
+//! default) allows it. A mesh
 //! that does not allow it is its own triangles alone, its `extras.assembly` left unread, and the
-//! import report tells how many such meshes there are (`assembly-not-built`), as the reference
-//! logs a warning for an assembly it does not build. It tells too how many groups of instances
+//! import report tells how many such meshes there are (`assembly-not-built`).
+//! It tells too how many groups of instances
 //! climb nowhere (`assembly-group-not-merged`): their instances draw down to their own roots.
 //!
-//! A part is built with the settings its assembly's mesh resolves, the ten the reference hands
+//! A part is built with the settings its assembly's mesh resolves, the ten handed
 //! on (`parts.rs`): they come from the build settings the job resolved for the assembly — a rule,
 //! the scene, its `extras` — never from what the part names.
 use crate::*;

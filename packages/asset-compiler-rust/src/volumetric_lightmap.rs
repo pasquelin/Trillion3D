@@ -11,7 +11,7 @@
 //! optional) and the stationary sun's shadowing.
 //!
 //! `format.rs` is the file and its numbers, `writer.rs` lays the layers out in it, `bake.rs` fills
-//! the layers: the indirect light of the scene, traced as the reference's GPU bake traces it.
+//! the layers: the indirect light of the scene.
 //! The runtime reads the file in `sdk-core/src/lighting/volumetricLightmapFile.ts`.
 pub mod bake;
 pub mod format;

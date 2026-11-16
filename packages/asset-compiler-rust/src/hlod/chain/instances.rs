@@ -4,7 +4,7 @@
 //! An instanced skinned object's HLOD 0 actor is its own cell rows, playing its track; a merge, a
 //! shell or voxels take no skinned object, so no actor above it is built of one — unless the
 //! object is marked to stand as itself (`hlodInstance`): it is then a row of every actor above, at
-//! its skin frame's world, playing its track, as the reference batches such a component whatever
+//! its skin frame's world, playing its track, whatever
 //! the builder of its layer. An object that moves (`CellMembers::follows`) is built into no actor
 //! either: it stands as itself in every one, its row hanging where its cell row does, so it is drawn
 //! where it stands now wherever its cell is not shown.

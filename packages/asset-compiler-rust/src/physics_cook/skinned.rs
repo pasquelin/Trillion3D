@@ -1,5 +1,5 @@
-//! A skinned model's collision is its ragdoll (`compiler/tables/ragdoll.rs`), as an Unreal skeletal
-//! mesh collides by its physics asset alone and cooks no static collision: its skin, a shape at
+//! A skinned model's collision is its ragdoll (`compiler/tables/ragdoll.rs`) and cooks no static
+//! collision: its skin, a shape at
 //! rest that its joints bend away from at once, is never static ground. A node drawing its mesh
 //! through a skin is placed by no static instance (`stage.rs`), and a mesh only such nodes draw
 //! cooks no collider at all (`skinned_meshes`, read by the compile of its primitives).

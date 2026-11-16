@@ -2,8 +2,7 @@
 //! voxel casts, the level from which every group is voxels, how far back a ray starts, whether the
 //! rays run along the axes alone, whether a voxel keeps its normals' spread and its coverage as
 //! opacity (`voxel::VoxelSettings`). Each source names them as it names the others
-//! (`mesh_build.rs`): a rule's, the scene's, the mesh's own `extras`; the reference's default
-//! where none does.
+//! (`mesh_build.rs`): a rule's, the scene's, the mesh's own `extras`.
 use crate::compiler::args::reader::Reader;
 use crate::shared_math::abi::{
     VOXEL_BACK_UP_SETTING, VOXEL_LEVEL_SETTING, VOXEL_NDF_SETTING, VOXEL_OPACITY_SETTING,

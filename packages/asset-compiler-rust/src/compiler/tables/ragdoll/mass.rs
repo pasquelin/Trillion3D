@@ -16,8 +16,7 @@
 //! (`own_volume`): so a helmet or a backpack never makes a head or a chest heavy, and a staff held
 //! never makes them lighter. Any other body — none of its parts a human segment's: a dog, a bird,
 //! a snake — weighs its capsules' volume at a human's density, `mass / humanVolume` (75 kg over
-//! 0.075 m³, 1000 kg/m³, by default, as Unreal weighs a body by its volume at its material's
-//! density): never a mass from its height alone.
+//! 0.075 m³, 1000 kg/m³, by default): never a mass from its height alone.
 use super::capsule::Capsule;
 use super::names::{read, role_in, Role};
 use super::select::Part;

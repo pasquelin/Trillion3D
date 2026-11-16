@@ -4,8 +4,7 @@
 //! its cell keeps resident while the actor is loaded (`root_page_count`), and how it keeps its
 //! shape (`compiler::primitive::MeshShaping`). A voxel layer's: how its cells' voxels are sampled, the six
 //! `voxel…` settings of a mesh's build (`voxel::VoxelSettings`), and no other. Each setting its
-//! default, the reference's, when left out. The reference reads the build settings from the
-//! merging and proxy settings of those layers alone (an approximated layer's actors are built at
+//! default when left out. The build settings are read from those layers alone (an approximated layer's actors are built at
 //! every default), the voxel ones among them. A layer naming none builds as one naming every
 //! default. The layer's JSON is the cache's identity (`Hlod::named`): a value named changes the
 //! key, one left out keeps it.
@@ -29,7 +28,7 @@ pub struct HlodMeshBuild {
 }
 
 impl Default for HlodMeshBuild {
-    /// Every setting the reference's default.
+    /// Every setting at its default.
     fn default() -> Self {
         Self {
             shaping: MeshShaping::default(),

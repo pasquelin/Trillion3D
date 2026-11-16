@@ -1,4 +1,4 @@
-//! A grid of HLOD layers' own (`hlodLayerGrids`, the reference's HLOD setups) in a real compile:
+//! A grid of HLOD layers' own (`hlodLayerGrids`) in a real compile:
 //! the layer it names streams its actors on a grid of its own at its level, published with the
 //! sizes the job names beside its level's grid, which the other layers keep; a job naming none
 //! publishes the grids it did before.

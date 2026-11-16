@@ -1,5 +1,5 @@
 //! A mesh's triangles as the field's build queries them: the nearest triangle to a point, and the
-//! rays that tell inside from outside. The reference's scene is the mesh's opaque and masked
+//! rays that tell inside from outside. The scene is the mesh's opaque and masked
 //! triangles — a blended material's are left out — in centimetres, each marked two-sided when its
 //! material is double-sided or the build asks for it. The mesh cards' build casts its rays on the
 //! same scene with the blended triangles kept (`Scene::read`, `Scene::hit`).
@@ -45,7 +45,7 @@ pub(crate) struct Scene {
     every_two_sided: bool,
     /// Whether a quarter of the mesh's triangles or more are two-sided, or the build asks for all.
     pub mostly_two_sided: bool,
-    /// The box of every vertex of the mesh, in the reference's unit.
+    /// The box of every vertex of the mesh, in centimetres.
     pub low: Vec3,
     pub high: Vec3,
     /// The rays the voxels have cast so far (`Scene::ray_tree`).

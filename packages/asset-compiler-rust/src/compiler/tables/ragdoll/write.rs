@@ -135,8 +135,7 @@ fn continues(parts: &[Part], body: &Body, at: usize) -> bool {
 /// of several parts (a twist part kept apart) its first part's share, its bend and side turn the
 /// first part's alone, its twist split evenly between its first part and those the segment goes
 /// on through (the body's next segment hangs from them, or from a part of the segment that does),
-/// any other held fast — Unreal's mannequin hangs its twist bones beside the segment's next, its
-/// correctives and pads under them.
+/// any other held fast.
 fn shares(parts: &[Part], body: &Body, laws: &RagdollLaws) -> (Vec<[f64; 3]>, Vec<usize>) {
     let (roles, neck) = (&body.roles, laws.neck_share);
     let trunk = roles
@@ -265,7 +264,7 @@ pub(super) fn table(bones: &[Bone], parts: &[Part], body: &Body, s: &RagdollSett
             }
         }
         // Its bone's name, which binds it on any skeleton whatever rank its node takes in a file
-        // saved again (Unreal's `BoneName`); a bone its source leaves unnamed binds by its rank.
+        // saved again; a bone its source leaves unnamed binds by its rank.
         if !bone.name.is_empty() {
             row["boneName"] = json!(bone.name);
         }

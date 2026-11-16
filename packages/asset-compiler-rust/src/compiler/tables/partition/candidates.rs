@@ -21,8 +21,7 @@
 //! Every row names the source node it draws (`"sourceNode"`, eight hexadecimal digits, as the core
 //! does): what `physics.json` names a body or a collider by.
 //!
-//! Objects attached under one another stream together, as the reference keeps an actor with the
-//! actors attached under it: the topmost object above a node and every object under it make one
+//! Objects attached under one another stream together: the topmost object above a node and every object under it make one
 //! batch, placed in one cell by the box around their world boxes (`Gathered::batches`); a batch
 //! one object of which is not spatially loaded is always loaded whole, in the core. A node drawing
 //! no mesh is a frame objects hang from, not an object: it joins no batch.

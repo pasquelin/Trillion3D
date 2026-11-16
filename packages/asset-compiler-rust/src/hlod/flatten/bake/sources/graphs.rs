@@ -115,8 +115,7 @@ fn compiles(variant: &GraphVariant) -> crate::Result<Checked> {
 
 /// The cut of a surface drawn by a graph wiring a mask or not (`masked`), its material naming the
 /// clip value `clip` or none (`opacityMaskClipValue`), its glTF material's `surface`, as the
-/// runtime cuts it (`surfaceProgram.ts`'s `blendOf`, `maskProgram.ts`'s `maskClipValue`) and as
-/// Unreal bakes a masked material at its own clip value: one the opaque passes draw — neither
+/// runtime cuts it (`surfaceProgram.ts`'s `blendOf`, `maskProgram.ts`'s `maskClipValue`): one the opaque passes draw — neither
 /// blended nor transmitting — is masked where its graph wires a mask, at `clip` where the material
 /// names one, else at its glTF cutoff where it names one above zero, else at
 /// `DEFAULT_OPACITY_MASK_CLIP`, its mask alone read; any other is not cut, whatever its glTF says.

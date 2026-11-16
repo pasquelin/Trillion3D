@@ -1,5 +1,5 @@
-//! The spline a node's `extras.splineMesh` names (`spline.rs`): each field read at the default of
-//! the reference's spline mesh component, a refusal naming the field.
+//! The spline a node's `extras.splineMesh` names (`spline.rs`): each field read at its default,
+//! a refusal naming the field.
 use super::bend::Bend;
 use crate::*;
 
@@ -26,7 +26,7 @@ const FIELDS: [&str; 15] = [
 ];
 /// The axes `forwardAxis` names, by their rank.
 const AXES: [&str; 3] = ["x", "y", "z"];
-/// A hundred centimetres, the reference's default length, in metres.
+/// A hundred centimetres, in metres.
 const LENGTH: f32 = 1.0;
 
 type Spec = serde_json::Map<String, Value>;
@@ -79,7 +79,7 @@ pub(super) fn read_bend(spec: &Value, what: &str) -> Result<Bend> {
         end_roll: number(spec, "endRoll", 0.0, what)?,
         start_offset: vector(spec, "startOffset", [0.0; 2], what)?,
         end_offset: vector(spec, "endOffset", [0.0; 2], what)?,
-        // Held within [-1, 1] on each axis, as the reference packs it for the shader.
+        // Held within [-1, 1] on each axis.
         up: vector(spec, "splineUpDir", [0.0, 0.0, 1.0], what)?.map(|c| c.clamp(-1.0, 1.0)),
         smooth: smooth.unwrap_or(false),
         axis: forward_axis(spec, what)?,

@@ -1,4 +1,4 @@
-//! The directions a voxel's rays take: the reference's 49 stratified samples of a hemisphere and
+//! The directions a voxel's rays take: 49 stratified samples of a hemisphere and
 //! 49 of the other, drawn from its linear congruential stream seeded with 0 so a rebuild casts the
 //! same rays.
 use std::f64::consts::PI;

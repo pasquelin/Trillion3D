@@ -32,7 +32,7 @@ impl HlodLayer {
 }
 
 impl Hlod {
-    /// Whether the layers form chains (`parse`), as the reference keeps them: a layer whose parent
+    /// Whether the layers form chains (`parse`): a layer whose parent
     /// closes a cycle, or wears its sources' own materials above a layer whose actors wear
     /// materials of their own (`reuses_materials`), loses that parent — its chain ends there — and
     /// the job is told (`dropped`), never refused; a chain longer than `MAX_HLOD_LEVELS` — the world

@@ -78,7 +78,7 @@ pub struct Options {
     /// The voxelized objects (`voxelize`, `VoxelizeOptions::read`): none when the job names none;
     /// `Err` with the job's refusal when they do not read.
     pub voxelize: std::result::Result<VoxelizeOptions, String>,
-    /// The partition's main grid (`partitionGrid`, `PartitionGrid::read`): the reference's when
+    /// The partition's main grid (`partitionGrid`, `PartitionGrid::read`): the default when
     /// the job names none; `Err` with the job's refusal when it does not read.
     pub partition_grid: std::result::Result<PartitionGrid, String>,
     /// The mesh build settings — the scene's and the rules by object (`meshBuild`,
@@ -92,7 +92,7 @@ pub struct Options {
     /// The volumetric lightmap's bake (`lightmapBake`, `LightmapBakeOptions::read`): none when the
     /// job names none; `Err` with the job's refusal when it does not read.
     pub lightmap_bake: std::result::Result<LightmapBakeOptions, String>,
-    /// The hair strands' settings (`hairEndingPoint`, `HairOptions::read`): the reference's when the
+    /// The hair strands' settings (`hairEndingPoint`, `HairOptions::read`): the default when the
     /// job names none; `Err` with the job's refusal when they do not read.
     pub hair_strands: std::result::Result<HairOptions, String>,
     /// The ragdoll fitted to a skinned model (`ragdoll`, `RagdollOptions::read`): the defaults when

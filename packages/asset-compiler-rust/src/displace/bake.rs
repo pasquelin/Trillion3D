@@ -7,7 +7,7 @@
 //! The error the tessellation holds the displacement to is `trimmedError`, in percent of the
 //! mesh's size (`dag::relative_size`), a half again as much: the build tessellates a half finer
 //! than the error it then simplifies back to. The tessellation works in centimetres, where its
-//! thresholds are the reference's, so the mesh is brought to them and back.
+//! thresholds are set, so the mesh is brought to them and back.
 use super::load::Bake;
 use super::mesh::Soup;
 use super::policy::Displacer;

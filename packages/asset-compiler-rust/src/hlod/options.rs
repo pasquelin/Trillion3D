@@ -93,8 +93,8 @@ impl HlodBuilder {
     /// (`layer::layer`) — and, baking an atlas, how a translucent source shows in it
     /// (`translucency`, `options/translucency.rs`); an approximated or simplified layer, what its
     /// atlas holds where it holds no chart's value (`emptyTexels`); a merged or simplified layer,
-    /// how its actors' meshes are built (`meshBuild`, `options/meshes.rs`), as the reference reads
-    /// it from those layers alone; an approximated, merged or simplified layer whether the mesh of
+    /// how its actors' meshes are built (`meshBuild`, `options/meshes.rs`), read
+    /// from those layers alone; an approximated, merged or simplified layer whether the mesh of
     /// each actor gets a distance field (`allowDistanceField`, `allows_distance_field`). A voxel
     /// layer names `meshBuild` alone, how its voxels are sampled:
     /// they are as fine as the cut's pixel error asks where each level is drawn, its levels its
@@ -110,7 +110,7 @@ impl HlodBuilder {
     }
 
     /// Whether the actors a layer of it builds get a distance field unless the layer says
-    /// (`allowDistanceField`), as the reference's builders' settings default it: an approximated
+    /// (`allowDistanceField`) by default: an approximated
     /// layer's mesh gets one, a merged or simplified layer's none.
     pub(crate) fn allows_distance_field(self) -> bool {
         matches!(self, Self::Approximate)

@@ -49,7 +49,7 @@ pub(crate) struct Placed {
 }
 
 impl Placed {
-    /// The box the field is built around, in the reference's unit: low and high corner.
+    /// The box the field is built around, in centimetres: low and high corner.
     pub(crate) fn bounds(&self) -> ([f64; 3], [f64; 3]) {
         (self.field.low, self.field.high)
     }

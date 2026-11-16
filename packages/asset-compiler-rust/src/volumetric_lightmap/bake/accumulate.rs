@@ -77,7 +77,7 @@ impl Accumulator {
     }
 }
 
-/// The reference's normalisation of the coefficient vectors: each divided by its basis function's
+/// The normalisation of the coefficient vectors: each divided by its basis function's
 /// scale relative to the ambient's.
 const NORMALISATION: [[f32; 4]; 2] = [
     [

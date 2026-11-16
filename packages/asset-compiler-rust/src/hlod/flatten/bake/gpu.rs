@@ -138,7 +138,7 @@ pub(super) fn bake(
 /// with it by its text (`Device::keyed_passes`): none where it reads no graph, or where that
 /// program does not compile though each graph compiled alone — its graphs then left out, the
 /// device's reason kept for the stage to tell (`Library::graphs_told`), every surface baked as its
-/// glTF material holds it, as Unreal falls back to the default material.
+/// glTF material holds it.
 fn graph_passes(library: &Library, device: &Device) -> Option<Arc<Passes>> {
     let program = library.graph_program()?;
     let made = || device.keyed_passes(&program.key, || source(Some(&program.text)));

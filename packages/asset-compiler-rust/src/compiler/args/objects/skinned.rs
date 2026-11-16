@@ -65,7 +65,7 @@ pub(crate) struct SkinnedInstance {
 }
 
 impl Default for SkinnedInstance {
-    /// Every setting at its default, the reference's.
+    /// Every setting at its default.
     fn default() -> Self {
         Self {
             clip: None,

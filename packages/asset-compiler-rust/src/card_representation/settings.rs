@@ -1,6 +1,5 @@
 //! How one mesh's cards are built, every setting resolved (`meshBuild`: `maxMeshCards`,
-//! `meshCardMinDensity`, `meshCardNormalThreshold`, read by `compiler::args::mesh_build`), each
-//! default the reference's.
+//! `meshCardMinDensity`, `meshCardNormalThreshold`, read by `compiler::args::mesh_build`).
 use crate::shared_math::abi::{
     DEFAULT_MAX_MESH_CARDS, DEFAULT_MESH_CARD_MIN_DENSITY, DEFAULT_MESH_CARD_NORMAL_THRESHOLD,
 };
