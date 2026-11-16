@@ -6,7 +6,7 @@ import { viewDepthOfDevice } from '../../../../../math/src/wgsl/projection.ts'
 import { bilinear1, clampToExtent } from '../../../../../math/src/wgsl/sampling.ts'
 import { workgroupSumLoop } from '../../../gpu/core/workgroupSumWgsl.ts'
 import { hizDepthWgsl } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
-import { VSM_SUN_MASK_FORMAT } from '../vsm/projection/maskFormat.ts'
+import { VSM_SUN_MASK_FORMAT } from '../../../lighting/shadows/vsm/projection/maskFormat.ts'
 
 /**
  * THE PROJECTION OF THE TRANSLUCENT OBJECT SHADOWS: where a light's shadow is projected onto the opaque surfaces, each subject of the light is
