@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
-import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
+import { destroyRetired, retireBacklog } from '../../../gpu/core/frameRetire.ts'
 import type { MeshFieldScene } from '../../distanceField/meshFieldScene.ts'
 import { dfshLightGroups } from '../../distanceField/shadow/groups.ts'
 import type { DfshPrograms } from '../../distanceField/shadow/pipelines.ts'
@@ -110,6 +110,18 @@ test('released, the lists reach neither their view, nor their store, nor the mes
   assert.ok(await collectUntil(() => goneAll(refs.view)), 'the view is let go')
   assert.ok(await collectUntil(() => goneAll(refs.store)), 'the store and its buffers are let go')
   assert.ok(await collectUntil(() => !refs.scene.deref()), 'the mesh scene is let go')
+})
+
+// Fails where a release after the device was replaced retires the lists' buffers on the old device:
+// its retire list is never walked again, so they are never destroyed and its ledger keeps them.
+test('released once the device was replaced, the lists go at once: nothing waits on the old device', () => {
+  const device = bareDevice(unbounded())
+  const state = createMeshShadowState()
+  listed(state, device)
+  releaseMeshShadow(state, true)
+  assert.equal(retireBacklog(device).retired, 0, 'nothing retired on the old device')
+  assert.equal(state.dfsh.view, undefined)
+  assert.equal(state.store, undefined)
 })
 
 test('released, the lists reach neither their store nor the mesh scene through the shadow pass’s program, which lives on', async () => {

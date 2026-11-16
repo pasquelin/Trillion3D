@@ -34,6 +34,8 @@ export interface ListStore extends HeldAllocation {
   readonly lists: GPUBuffer
   readonly tiles: number
   readonly entries: number
+  /** Retires its buffers, at once where the device was `replaced`. */
+  dispose(replaced?: boolean): void
 }
 
 /** The store of `side` × `side` tiles and `entries` list entries a sun, the `held` one if it is that, else made (the old one given back), or none where the budget refuses it. */

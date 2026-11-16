@@ -34,7 +34,8 @@ export interface DfshView {
   readonly nextOffset: GPUBuffer
   readonly standIn: ViewTexture
   readonly bytes: number
-  dispose(): void
+  /** Retires its buffers and texture, at once where the device was `replaced`. */
+  dispose(replaced?: boolean): void
 }
 
 /** Whether `held` and `shape` agree. */
