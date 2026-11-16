@@ -55,6 +55,9 @@ function sceneEnd(
     reflectionFar: () => 2000,
     skyLightApplied: () => skyLight,
     skyLightReflection: () => SKY,
+    // How the scene's march ended (`censusWgsl.ts`), a private variable the run declares only with an initial value: the stage moves an
+    // open end it settles past the field to the distant fate.
+    reflectionFate: 0,
   })
   const end = run.reflectionSceneStage(origin, [0, 1, 0], { R: ahead }, 1, [0, 0], 0, false)
   return { ...end, answered: STAGES[run.testAnswered()] }
