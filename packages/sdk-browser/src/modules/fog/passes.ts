@@ -19,7 +19,7 @@ import {
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { dispatchCubes } from '../../gpu/dispatch/grid.ts'
 import type { VoxelBuffers } from './voxelGpu.ts'
-import { encodeStatic } from './staticPass.ts'
+import { encodeStatic, forgetStatic } from './staticPass.ts'
 import { encodeVoxels, type VoxelGraphPass } from './voxelPasses.ts'
 import type { SampledVolumeBinding } from '../../modules/sampledLights/engine.ts'
 import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
@@ -376,6 +376,7 @@ export function encodeFogPasses(
   if (context.voxelObjects && textures.voxel) encodeVoxels(pass, context, textures.voxel)
   if (context.staticBuilt && input.lightmap && textures.baked)
     encodeStatic(pass, context, input, input.lightmap, textures.baked, textures)
+  else forgetStatic(context.groups)
   encodeFogTraced(pass, context, input, textures)
   encodeScatter(pass, context, input, textures)
   encodeIntegrate(pass, context, textures)

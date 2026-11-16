@@ -1,7 +1,11 @@
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
 import type { VolumetricLightmapGpu } from '../../modules/bakedLight/engine.ts'
 import { FOG_BINDING } from '../../lighting/fog/bindings.ts'
-import { heldProgramGroup, keptProgramGroup } from '../../gpu/bind/programGroups.ts'
+import {
+  heldProgramGroup,
+  keptProgramGroup,
+  type ProgramGroups,
+} from '../../gpu/bind/programGroups.ts'
 import { dispatchCubes } from '../../gpu/dispatch/grid.ts'
 import type { FogPassContext, FogPassInputs } from './passes.ts'
 import type { VolumeTextures } from './resources.ts'
@@ -52,4 +56,15 @@ export function encodeStatic(
   )
   const { cells } = context
   dispatchCubes(pass, cells.x, cells.y, cells.z)
+}
+
+/** The static term's groups let go in an image that encodes none — the lightmap gone, the baked light
+ *  module stopped —: what they named, the lightmap's record among it with the file's bytes it holds,
+ *  is held no more, and the next image that encodes the term makes its group again. Nothing where
+ *  they name nothing, as in a scene baked with none. */
+export function forgetStatic(groups: { readonly static: ProgramGroups }) {
+  const { identity } = groups.static
+  if (!identity.next.length) return
+  identity.clear()
+  groups.static.groups.length = 0
 }
