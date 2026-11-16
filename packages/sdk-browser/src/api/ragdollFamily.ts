@@ -70,7 +70,9 @@ export interface RagdollCalls {
    */
   check(asset: RagdollAsset, root?: Object3D): Promise<RagdollProblem[]>
   /**
-   * `null` for none: no skin, no body worth one, or `ragdoll: false`.
+   * The whole asset the compile fits to `root` with `options.ragdoll`, by the compiler itself run in
+   * the page on its sources (`listNodesInBrowser`'s run): the very rules, numbers and order of a
+   * compile's `skeleton.ragdoll`. `null` for none: no skin, no body worth one, or `ragdoll: false`.
    * @param root - The skeleton's root it is fitted to.
    * @param options - Its sources, the job's `ragdoll` settings, how the compiler runs.
    * @returns The asset, or `null`.
@@ -80,7 +82,10 @@ export interface RagdollCalls {
    */
   refit(root: Object3D, options: RagdollFitOptions): Promise<RagdollAsset | null>
   /**
-   * Its `parent` is the rank in `options.asset` of the part on the nearest bone above it, -1 for
+   * The part the compile fits to `bone` once it is made a part whatever its size or its name: its
+   * capsule and turn, its joint and its share of the body's mass, its role and side, from the
+   * vertices it holds and those of the bones below it that hold no part, by the compiler itself
+   * (`refit`'s run). Its `parent` is the rank in `options.asset` of the part on the nearest bone above it, -1 for
    * none.
    * @param root - The skeleton's root it is fitted to.
    * @param bone - Its bone: a rank (`ModelBone.index`, `Skeleton.ranks`), or the name one bone
