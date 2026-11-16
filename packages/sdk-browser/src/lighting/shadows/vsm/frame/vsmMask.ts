@@ -184,7 +184,7 @@ const fitsPerLight = (
 }
 
 /** The masks at the targets' size at least for `needs` at least — `exact` when the plan reserves them
- *  for every casting light (`reserveProjection`, `vsmPlanSteps.ts`), the frame then drawing into as many as
+ *  for every casting light (`reserveProjection`, `../../../../modules/shadows/vsm/frame/vsmPlanSteps.ts`), the frame then drawing into as many as
  *  its own lights take —, made whole or not at all (`constructGpuResources`). Each of its textures that
  *  still serves is kept. Their texels are read at the pixel's own coordinates, so views of other shapes
  *  drawn in turn (`world.addView`) share the largest. */
