@@ -31,7 +31,8 @@ export interface AtlasConfig {
   readonly format: number
 }
 
-/** What one update asks of the device, in the order it is done. */
+/** What one update asks of the device, in the order it is done: one record a manager, written in
+ *  place by each update and read before the next. */
 export interface AtlasUpdate {
   /** A texture of this size is made: the atlas as it is to be. */
   made: Point | undefined
@@ -45,6 +46,9 @@ export interface AtlasUpdate {
   drawn: AtlasSlot[]
   /** How many mip levels smaller than their own the pictures are drawn. */
   sourceMipBias: number
+  /** Whether the slots' places moved — packed, copied or laid again —: the lights' lanes are
+   *  written again; a picture drawn again in place moves none. */
+  placed: boolean
 }
 
 /** A slot's place as the lights read it: the rectangle in texels, or none (`placed` false). */
@@ -75,6 +79,19 @@ export function createRectLightAtlasManager() {
   let madeUnder: { maxResolution: number; format: number; filterQuality: number } | undefined
   /** The size each slot's picture wants at the layout's mip bias, written over for each slot of each update. */
   const wanted: Point = { x: 0, y: 0 }
+  /** What each update answers (`AtlasUpdate`), its lists of an update that copies none and of the
+   *  pictures drawn again in place written in place too. */
+  const noCopies: CopySlot[] = []
+  const redrawn: AtlasSlot[] = []
+  const update: AtlasUpdate = {
+    made: undefined,
+    copies: false,
+    clear: false,
+    copySlots: noCopies,
+    drawn: redrawn,
+    sourceMipBias: 0,
+    placed: false,
+  }
 
   const place = (slot: AtlasSlot): SlotPlace =>
     slot.source && hasPlace(slot.rect)
@@ -208,14 +225,12 @@ export function createRectLightAtlasManager() {
       }
       // Nothing to pack nor draw again: the image's update asks nothing of the device.
       if (!pendingAdds && refreshes === 0) return undefined
-      const update: AtlasUpdate = {
-        made: undefined,
-        copies: false,
-        clear: false,
-        copySlots: [],
-        drawn: [],
-        sourceMipBias: 0,
-      }
+      update.made = undefined
+      update.copies = update.clear = update.placed = false
+      update.copySlots = noCopies
+      redrawn.length = 0
+      update.drawn = redrawn
+      update.sourceMipBias = 0
       if (pendingAdds) {
         const packing = packAtlas(state, slots, config.maxResolution, config.maxRatio)
         const changed = packing.newSlots.length > 0 || packing.copySlots.length > 0
@@ -249,13 +264,15 @@ export function createRectLightAtlasManager() {
           }
           update.drawn = packing.newSlots.map((added) => slots[added.id])
           update.sourceMipBias = state.layout.sourceMipBias
+          update.placed = true
         }
         pendingAdds = false
       } else if (refreshes > 0) {
-        for (const slot of slots) {
+        for (let at = 0; at < slots.length; at++) {
+          const slot = slots[at]!
           if (!slot.forceRefresh) continue
           slot.forceRefresh = false
-          update.drawn.push(slot)
+          redrawn.push(slot)
         }
         update.sourceMipBias = state.layout.sourceMipBias
       }

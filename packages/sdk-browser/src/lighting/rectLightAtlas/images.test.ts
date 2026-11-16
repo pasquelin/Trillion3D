@@ -24,3 +24,12 @@ test('a refresh is handed over once, as the picture stands then; one replaced or
   images.refresh('door')
   assert.deepEqual(images.takeRefreshed(), [], 'a picture never registered refreshes nothing')
 })
+
+test('a refresh moves no version — the slots stay where they are — and says whether the picture is registered', () => {
+  const images = createRectLightImages()
+  images.set('window', { width: 4, height: 4 })
+  const version = images.version
+  assert.equal(images.refresh('window'), true)
+  assert.equal(images.version, version, 'drawn again in place: no slot followed again')
+  assert.equal(images.refresh('door'), false, 'none registered: nothing to draw again')
+})

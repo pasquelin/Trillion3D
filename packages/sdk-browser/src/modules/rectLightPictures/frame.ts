@@ -16,6 +16,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createRectLightAtlasManager, type AtlasConfig, type AtlasUpdate } from './manager.ts'
 import {
   atlasFormatFor,
+  atlasPasses,
   rectAtlasProgramsReady,
   encodeAdd,
   encodeClear,
@@ -23,9 +24,11 @@ import {
   encodeFilter,
   makeAtlasTexture,
   noAtlasTexture,
+  releaseAtlasPasses,
+  type AtlasPasses,
   type AtlasTexture,
 } from './gpu.ts'
-import { pictureView } from './pictures.ts'
+import { forgetPictures, heldPictures, releasePictures, type Pictures } from './pictures.ts'
 
 /** What the frame keeps of the rectangle lights' atlas: the slots, the texture, and the slot each textured light holds. */
 export interface RectLightAtlasFrame {
@@ -35,6 +38,10 @@ export interface RectLightAtlasFrame {
   view: GPUTextureView | undefined
   /** What a program that reads the pictures binds (`rectAtlasResources`), made with the view. */
   resources: { view: GPUTextureView; sampler: GPUSampler } | undefined
+  /** The buffers and groups the atlas's passes draw with, and the pictures they draw, held from
+   *  image to image: a live picture refreshed each image makes nothing. */
+  readonly passes: AtlasPasses
+  readonly pictures: Pictures
   /** The slot each light that names a picture holds, by light id, with what it holds it for. */
   readonly held: Map<string, { image: HostImage; share: string; slot: number }>
   /** The store's atlas epoch and the pictures' version the slots were last synced at. */
@@ -63,6 +70,8 @@ const frameOf = (rt: Rt): RectLightAtlasFrame =>
     gpu: noAtlasTexture(),
     view: undefined,
     resources: undefined,
+    passes: atlasPasses(),
+    pictures: heldPictures(),
     held: new Map(),
     epoch: -1,
     imagesVersion: -1,
@@ -147,27 +156,18 @@ function encodeUpdate(
   config: AtlasConfig,
 ) {
   if (update.made) {
-    const format = atlasFormatFor(device, config.format)
-    const next: AtlasTexture = {
-      texture: makeAtlasTexture(device, update.made, format),
-      size: update.made,
-      format,
-    }
+    const next = makeAtlasTexture(device, update.made, atlasFormatFor(device, config.format))
     if (config.debugClear) encodeClear(device, encoder, next, true)
     if (update.copies && frame.gpu.texture)
-      encodeCopy(device, encoder, frame.gpu, next, update.copySlots)
+      encodeCopy(device, encoder, frame.gpu, next, update.copySlots, frame.passes)
     setTexture(frame, device, next)
   } else if (update.clear) encodeClear(device, encoder, frame.gpu, config.debugClear)
   if (!update.drawn.length) return
-  // Slots that show shares of one picture read one texture, made once.
-  const views = new Map<unknown, GPUTextureView>()
-  encodeAdd(device, encoder, frame.gpu, update.drawn, update.sourceMipBias, (slot) => {
-    let view = views.get(slot.source)
-    if (!view)
-      views.set(slot.source, (view = pictureView(device, encoder, slot.source as HostImage)))
-    return view
-  })
-  encodeFilter(device, encoder, frame.gpu, update.drawn, config)
+  // Slots that show shares of one picture read it drawn once this update (`pictureGroup`).
+  frame.pictures.update++
+  const { drawn, sourceMipBias } = update
+  encodeAdd(device, encoder, frame.gpu, frame.passes, frame.pictures, drawn, sourceMipBias)
+  encodeFilter(device, encoder, frame.gpu, frame.passes, drawn, config)
 }
 
 /** The slot of each textured light written into its lanes (`LIGHT_FIELD.rectAtlasOriginX`): where
@@ -208,11 +208,18 @@ export function encodeRectLightAtlas(rt: Rt, device: GPUDevice, encoder: GPUComm
     syncSlots(frame, store, images, config.maxRatio)
     frame.epoch = store.rectAtlasEpoch
     frame.imagesVersion = version
+    // The pictures no slot shows any more go: a light that went, or named another.
+    const { slots } = frame.manager
+    forgetPictures(device, frame.pictures, (image) => slots.some((slot) => slot.source === image))
   }
-  if (images) for (const image of images.takeRefreshed()) frame.manager.refresh(image)
+  if (images) {
+    const refreshed = images.takeRefreshed()
+    for (let at = 0; at < refreshed.length; at++) frame.manager.refresh(refreshed[at]!)
+  }
   const update = frame.manager.update(config)
   if (update) encodeUpdate(device, encoder, frame, update, config)
-  if (synced || update) assignLanes(frame, store)
+  // A picture drawn again in place moves no lane.
+  if (synced || update?.placed) assignLanes(frame, store)
   // No light names a picture any more: the texture goes, and is made again with the next one.
   if (store.sourceTextured === 0) releaseRectLightAtlas(rt)
 }
@@ -222,11 +229,17 @@ export function rectAtlasResources(rt: Rt) {
   return picturedRectLights(rt) === 0 ? undefined : rt.lights.rectAtlas?.resources
 }
 
-/** Hands the atlas to the retire list: the session's end, or no light names a picture. */
+/** Hands the atlas, the buffers its passes hold and the pictures they draw to the retire list: the
+ *  session's end, or no light names a picture. */
 export function releaseRectLightAtlas(rt: Rt) {
   const frame = rt.lights.rectAtlas
   if (!frame) return
-  if (frame.gpu.texture && rt.gpu.device) retire(rt.gpu.device, frame.gpu.texture)
+  const { device } = rt.gpu
+  if (device) {
+    if (frame.gpu.texture) retire(device, frame.gpu.texture)
+    releaseAtlasPasses(device, frame.passes)
+    releasePictures(device, frame.pictures)
+  }
   rt.lights.rectAtlas = undefined
 }
 

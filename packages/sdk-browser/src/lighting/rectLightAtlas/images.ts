@@ -2,13 +2,11 @@ import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
 import { resolveHostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
 import { refusal } from '../../../../sdk-core/src/contracts/nameMatch.ts'
 
-/** The list `takeRefreshed` hands over while no picture was refreshed: one, never written. */
-const NONE_REFRESHED: readonly HostImage[] = []
-
 /**
  * The pictures a host registered for the rectangle lights, by the id a light names them with (`SceneLight.sourceTexture`): an image
  * the engine can copy to a texture (an `ImageBitmap`, a canvas). Registering an id again with another image replaces it: the lights
- * that name it are drawn again into the atlas; the same image object registered again changes nothing. `version` rises with each change.
+ * that name it are drawn again into the atlas; the same image object registered again changes nothing. `version` rises with each
+ * picture registered, replaced or forgotten — the lights' slots follow it —, not with a refresh, which moves no slot.
  * A refresh is held by the picture's id, resolved as it is handed over: one an image no atlas drew meanwhile — the rect light pictures
  * module off — holds no image the host replaced or forgot.
  */
@@ -16,6 +14,9 @@ export function createRectLightImages() {
   const held = new Map<string, HostImage>()
   let version = 0
   const refreshed = new Set<string>()
+  /** The list `takeRefreshed` hands over, written in place by each call, and its writer. */
+  const taken: HostImage[] = []
+  const take = (id: string) => void taken.push(held.get(id)!)
   return {
     get: (id: string) => held.get(id),
     /** Registers `image` as picture `id`, or forgets the picture with `null`.
@@ -31,21 +32,22 @@ export function createRectLightImages() {
       refreshed.delete(id)
       version++
     },
-    /** The picture `id` changed in place (a canvas drawn into, a video frame): the atlas draws it again at the next image. */
+    /** The picture `id` changed in place (a canvas drawn into, a video frame): the atlas draws it
+     *  again at the next image, into the place it holds. Whether a picture is registered as `id`. */
     refresh(id: string) {
-      if (!held.has(id)) return
+      if (!held.has(id)) return false
       refreshed.add(id)
-      version++
+      return true
     },
-    /** The pictures refreshed since the last call, as registered now, handed over once. */
+    /** The pictures refreshed since the last call, as registered now, handed over once: one list
+     *  written in place by each call, read before the next. */
     takeRefreshed(): readonly HostImage[] {
-      if (!refreshed.size) return NONE_REFRESHED
-      const taken: HostImage[] = []
-      for (const id of refreshed) taken.push(held.get(id)!)
+      taken.length = 0
+      refreshed.forEach(take)
       refreshed.clear()
       return taken
     },
-    /** Rises with each picture registered, replaced, forgotten or refreshed. */
+    /** Rises with each picture registered, replaced or forgotten.
     get version() {
       return version
     },
