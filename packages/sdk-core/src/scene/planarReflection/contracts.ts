@@ -22,6 +22,7 @@ import {
  * columns the factors of the 20 metres. Shear is left out.
  */
 
+/** The defaults of a planar reflection's fields, in metres (5, 100, 0.6 and 1 m). */
 const PLANAR_REFLECTION_DEFAULTS = {
   normalDistortionStrength: 5,
   prefilterRoughness: 0.01,
@@ -34,6 +35,7 @@ const PLANAR_REFLECTION_DEFAULTS = {
   angleFromPlaneFadeEnd: 30,
 } as const
 
+/** How far a planar reflection reaches along its local x and z before the lengths of those columns, metres. */
 export const PLANAR_REFLECTION_EXTENT = 20
 
 /** A planar reflection, as a host declares it. */

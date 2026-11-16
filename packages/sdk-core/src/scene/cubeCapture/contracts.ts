@@ -25,6 +25,7 @@ import {
  * takes its radius from `influenceRadius`, whatever the scale; shear and reflection are left out.
  */
 
+/** The defaults of a cube capture's fields, in metres (30 and 1 m). */
 const CUBE_CAPTURE_DEFAULTS = {
   shape: 'sphere',
   influenceRadius: 30,
@@ -35,8 +36,11 @@ const CUBE_CAPTURE_DEFAULTS = {
 
 /** The shapes a capture reaches over. */
 const CUBE_CAPTURE_SHAPES = ['sphere', 'box'] as const
+/** The shape one cube capture reaches over: `'sphere'`
+ *  its influence radius around it, `'box'` its box, faded over `boxTransitionDistance`. */
 export type CubeCaptureShape = (typeof CUBE_CAPTURE_SHAPES)[number]
 
+/** The least radius of a sphere, metres: 8 centimetres. */
 const LEAST_INFLUENCE_RADIUS = 0.08
 
 /** A cube capture, as a host declares it. */

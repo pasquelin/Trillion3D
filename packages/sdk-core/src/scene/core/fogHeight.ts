@@ -150,8 +150,9 @@ export interface SceneHeightFog {
  *  the run's `fogReadsSkyLight` is on, the sky lighting is on in the view and the sky light has a
  *  cube. */
 export interface SceneSkyLightScattering {
-  /**
-   *  Takes a finite
+  /** How far the fog's in-scattering colour is the sky light's rather than its own, from 0, none: 1
+   *  is the sky light's alone and the sun's lobe fades by it to nothing; above 1 the mix carries on
+   *  past the sky light's colour and the lobe turns dark. Takes a finite
    *  number of at least 0. @defaultValue 0 */
   strength?: number
   /** Roughness the cube is read at, 0 to 1: the blur of the read, which stands for the dispersion a
@@ -256,7 +257,9 @@ export const FOG_DIRECTIONAL_RULES = /* @__PURE__ */ (() =>
 /** The fog's sky light scattering by rule (`SceneSkyLightScattering`). */
 export const FOG_SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /**
+    /** How far the fog's in-scattering colour is the sky light's rather than its own, from 0, none:
+     *  1 is the sky light's alone and the sun's lobe fades by it to nothing; above 1 the mix
+     *  carries on past the sky light's colour and the lobe turns dark.
      *  Takes a finite number of at least 0. @defaultValue 0 */
     strength: nonNegativeSetting('strength', 0),
     /** Roughness the cube is read at, 0 to 1: the blur of the read, which stands for the dispersion
