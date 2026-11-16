@@ -69,7 +69,8 @@ it. The decals' family is asked only by an image whose session's scene holds a d
 module runs: a page whose worlds hold none, or switch the decals off, never asks it. The subsurface
 scattering's family is asked only by an image whose surfaces may carry a subsurface model while its
 module runs and its settings leave the pass on: a page whose worlds hold none, or switch it off,
-never asks it. A chunk two
+never asks it. The sampled lighting's family is asked only by an image its module lights: a page
+whose worlds leave it off — every page that writes no `sampledLights` — never asks it. A chunk two
 modules
 share alone lists both, and stays while either may run.
 
@@ -85,6 +86,7 @@ share alone lists both, and stays while either may run.
   "trillion3d-pageCompile-X.js": ["compiler"],
   "trillion3d-panel-X.js": ["stats"], "trillion3d-particleCode-X.js": ["particles"],
   "trillion3d-pathTracingCode-X.js": ["pathTracing"],
+  "trillion3d-sampledLightsCode-X.js": ["sampledLights"],
   "trillion3d-session-X.js": ["physics"], "trillion3d-subsurfaceCode-X.js": ["subsurface"],
   "trillion3d-terrainCode-X.js": ["terrain"],
   "trillion3d-transformCode-X.js": ["guides"], "trillion3d-volumesCode-X.js": ["volumes"] }
@@ -98,8 +100,8 @@ does not come gives: a call that awaits it (`terrain.create`, `terrain.grass`,
 `ragdoll.fitPart`) rejects with that refusal; `'auto'` with nothing kept for the
 adapter draws every group at `max`; a sound plays nothing; the frames that wait for it (an
 emitter added to a world, a pass of the effect chain that can draw, a guide every view shows) stay
-held; a world's volumes, its decals and its subsurface scattering are drawn without it — a surface
-of a subsurface model lit as a plain one —, the preparation that waited for it
+held; a world's volumes, its decals, its subsurface scattering and its sampled lighting are drawn
+without it — a surface of a subsurface model lit as a plain one, the lights walked —, the preparation that waited for it
 ended by the refusal; a
 transform control builds no handles; a module that
 cannot start without it fails — the physics' session ends in a fatal failure and `world.physics.enabled`
@@ -129,3 +131,4 @@ through a module that is off: `WORLD_SETTINGS_SCHEMA[name].module` (`trillion3d/
 | `volumes` | The heterogeneous volumes a world's session declares — smoke, fire, a medium a sparse volume texture holds —, the shadows they cast and their composition over the image ([Heterogeneous volumes](lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)). Their code is fetched only by an image whose session holds a volume. The word governs a world's own sessions; a measured world opened alone has none and draws them. Off, the volumes stay declared and none is drawn — no pass, no program, no per-view state, no file read, no code fetched —, the lit passes read none of their shadows, and what the GPU held of them is given back; back on, they are drawn as they stand, their file read again. No call is refused: a volume's add, set and remove are synchronous declarations. Their settings family (`heterogeneousVolumeRendering`) is its own (`WORLD_SETTINGS_SCHEMA[name].module`). | none | on |
 | `decals` | The decals projected on the opaque surfaces: the meshes that wear `material.deferredDecal` and the decals a world's session declares ([Decals](material-graph/decals.md)). Their code is fetched only by an image whose session's scene holds a decal. Off, every decal stays declared — the meshes, their materials and the session's store as written — and none is laid nor adds its emission: nothing is fetched, no program is made, and what the GPU held of them is given back; back on, they are drawn as they stand then. No call is refused. A decal added after the world's first image is drawn without waiting: the images go on without it while its code is on its way, and draw it from the image after the code arrived. | none | on |
 | `subsurface` | The screen-space scattering of the light under skin and the other subsurface-profile surfaces ([Subsurface profile](lights/the-scattering-of-the-light-under-a-surface-subsurface-profi.md)). Its code is fetched only by an image whose surfaces may carry the model while its settings leave the pass on. Off, a material of a subsurface model and its profile are taken as declared and lit as a plain surface — the image `subsurfaceScattering: false` draws —: no pass, no texture, no code fetched, and what the GPU held of it is given back; back on, the next image scatters again, a view at rest included. No call is refused: a material is a synchronous declaration. Its settings (`world.subsurfaceScattering`) are no switch of it: they say how the passes draw, and `subsurfaceColorTransmittanceDistance` sets the thin subsurface model's hue shift whatever it says. | none | on |
+| `sampledLights` | The sampled lighting: for every pixel, a few lights among the many that reach it, a shadow ray for each and the result denoised, at a fixed cost however many lights cast shadows — over the surfaces, the nearest translucent layer, the fog, the translucency volume and the hair strands ([Debug views](sampled-lighting-debug-views.md), [Guide filter](sampled-lighting-guide-filter.md)). The `sampledLights` setting the page writes (`createWorld`'s options, `world.sampledLights`) is the page's word on it, as `world.modules.set('sampledLights', on)` is; no quality preset writes it. Off, the lights are walked by the lit passes and nothing is fetched or made; the other `sampledLights…` settings stay as written. Switched off, every view lets go of its histories, targets and samples; back on, the first image lights from nothing. `world.sampledLights.sampledLights` reads the setting as written, `world.modules.state('sampledLights').enabled` whether the views are lit by it. | none | off |

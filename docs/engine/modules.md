@@ -3,7 +3,7 @@
 A module is a whole feature a scene, a quality preset, the page or the editor switches on or off:
 the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation, the
 post effects, the hardware benchmark, the guides, the path tracing, the browser compiler, the
-heterogeneous volumes, the decals, the subsurface scattering. Each
+heterogeneous volumes, the decals, the subsurface scattering, the sampled lighting. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -14,7 +14,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -37,8 +37,8 @@ listener ahead of them; the world's animation, `WorldAnimation`, made with the w
 life of the world's effect chain, `EffectsLife`, made with the world's parts over its chain; the
 life of the world's hardware benchmark, `BenchmarkLife`, made with its device; the life of the
 world's guides, `GuidesLife`, made with the world's parts over its guide set; the life of the
-world's path tracer, the life of its heterogeneous volumes, the life of its decals and the life of
-its subsurface scattering, each a `SlotLife` (`createSlotLife`, the one life of a module behind a
+world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of
+its subsurface scattering and the life of its sampled lighting, each a `SlotLife` (`createSlotLife`, the one life of a module behind a
 row of the pass slots), made
 with the world's parts over its gate; the compiler's
 hold nothing, a world holding none of it). The
@@ -50,8 +50,8 @@ A stop written while a session opens is honoured as it opens: no session was ope
 through, and the session's preparation made what the module held then. The lives the hooks
 switch are held together in the context (`Lives`), and a session the world opened tells each that
 hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through `WorldModules.opened`,
-which walks them): the particles', the effects', the guides', the volumes', the decals' and the
-subsurface scattering's give back what that session holds
+which walks them): the particles', the effects', the guides', the volumes', the decals', the
+subsurface scattering's and the sampled lighting's give back what that session holds
 of their module while it is off — every effect kind off —, through their own release, and do
 nothing while it runs.
 
@@ -73,9 +73,10 @@ no code fetched, the guides nothing drawn nor picked, no guide pass and no code 
 tracing no view traced, no accumulation, target, table or pipeline of it and no code fetched, the compiler nothing, a world holding none of it, the volumes no pass, program
 nor per-view state, no file read and no code fetched, the decals none laid nor added, no program,
 no uniform and no code fetched, the subsurface scattering no pass, nothing of it on the GPU and no
-code fetched. What a page declared for it stays declared (the physics' bodies,
+code fetched, the sampled lighting no pass, no history, no program and no code fetched, the lights
+walked by the lit passes. What a page declared for it stays declared (the physics' bodies,
 joints and settings, the terrains' nodes and what was written into them, the sounds and what was
-asked of them, the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles) and is read again when it starts. The rule, the same for every module:
+asked of them, the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings) and is read again when it starts. The rule, the same for every module:
 
 - A synchronous declaration is accepted while it is off — a field on a node, a scene's data, a
   synchronous add that returns a handle —: checked as when it runs, held declared, and built at its
@@ -277,7 +278,7 @@ alone is off.
 The path tracing keeps it so (`modules/pathTracing/world/`, the world's `SlotGate` and its
 `createSlotLife`): a render mode of the world's views, off by default. Its one switch is the
 module's word: the `pathTracing` setting the page writes (`createWorld`'s `pathTracing`,
-`world.pathTracing`, the settings by name) is the page's word on it (`followPathTracingWord`, at
+`world.pathTracing`, the settings by name) is the page's word on it (`followSettingWord`, at
 each change of the setting's value), as `world.modules.set('pathTracing', on)` is, and the editor's
 word holds over it. The gate is one record for the world's life, held with its switches and handed
 by reference to every session it opens (`EngineContext.pathTracingGate`); the frame reads it alone
@@ -294,8 +295,8 @@ again); every view is drawn again where it held any, and the life asks an image 
 writes the gate and asks an image: a view's frame entry asks the code where it is absent, and the
 first image after it arrived traces from nothing. A session's preparation asks the code of a view
 that wants it and makes nothing of the tracer — the first image that traces makes a view's state —,
-so its life hears no opening. Its doors: `world/engine.ts` is the core's (the gate, the life, the
-setting followed), `engine.ts` the renderer's (its row, `PATH_TRACING_SLOT`).
+so its life hears no opening. Its doors: `world/engine.ts` is the core's (the gate; the setting
+is followed by the world's one binding, `followSettingWord`), `engine.ts` the renderer's (its row, `PATH_TRACING_SLOT`).
 
 The volumes keep it so (`modules/volumes/`, the world's `SlotGate` and its `createSlotLife`): the
 heterogeneous volumes are declarations of a session's store (`addHeterogeneousVolume`, the measured
@@ -376,6 +377,41 @@ the row and the code decide by one rule (`subsurfaceRuns`). Its doors: `world/en
 core's (the gate), `engine.ts` the renderer's (its row), `kit.fixture.ts` the tests' and the shader
 texts' (the passes' and debug views' programs, its frame's source).
 
+The sampled lighting keeps it so (`modules/sampledLights/`, the world's `SlotGate` and its
+`createSlotLife`): the lighting that draws, for every pixel, a few lights among the many that reach
+it, traces a shadow ray for each and denoises the result, over the surfaces, the nearest translucent
+layer, the fog's and the translucency volume's cells and the hair strands, drawn behind a row of the
+renderer's pass slots (`SAMPLED_LIGHTS_SLOT`: the lights' power at `lightingHead`, the samples at
+`beforeMarking`, the fog's volume at `beforeFog`, the surfaces and the nearest translucent layer at
+`litPass`, the debug views at `overImage`), off by default. Its one switch is the module's word: the
+`sampledLights` setting the page writes (`createWorld`'s options, `world.sampledLights`, the
+settings by name) is the page's word on it (`followSettingWord`), as
+`world.modules.set('sampledLights', on)` is, and the editor's word holds over it; no quality level
+writes it. The gate is one record for the world's life, handed by reference to every session it
+opens (`EngineContext.sampledLightsGate`); the frame reads it alone, through one reader its row and
+its code share (`followSampledLights`) — a session no world opened reads its own setting. Off
+(`drawn` false), the row wants no image (`sampledLightsWanted`), so its code is never fetched, and
+the lit passes walk the lights: the lit contract's sampled cuts are on only once its code lit a
+pass (`sampledLightsKey`), so an image never binds a sampled light its code did not leave. No call
+is refused: the lights and the `sampledLights…` settings are declarations, kept as written while it
+is off and read again at its start. The stop gives back at once, through the open session
+(`Engine.releasePassSlot`, the code's `releaseSampledLights`), what it holds of every view — the
+lights' power and ranks, both layers' kits, histories and targets, the light it left the nearest
+translucent layer (`FrontLayer.releaseLit`), the volumes —, the debug views, the device's kits, the
+volumes' programs and the hair strands' draws, retired with the image that may still name them, and
+forgets what it left the other owners (`forgetSampled`), so the first image after a start reads
+nothing of before the stop; a view let go gives back its own share (`PassSlotCode.releaseView`); a
+session opened after the stop is told so as it opens (`SlotLife.opened`); a world being disposed
+leaves it to its session's close (`releaseSlotsHeld`). The start turns the gate on and has the open
+session draw its views again once (`Engine.passSlotStarted`). What other owners compile of it whatever
+the module says — the samples' bindings, layout and words, the texts the shadow maps' marking, the
+fog's, the translucency volume's and the blend's programs read — is the lighting's
+(`lighting/lightSampling/`). Its doors: `world/engine.ts` is the core's (the gate), `engine.ts` the
+renderer's (its row and its read side: the settings as the frame decides from them, the samples the
+shadow maps' marking reads, the fog's volume, and the translucency volume's cells and the hair
+strands' draws its code lends as it loads), `kit.fixture.ts` the tests' and the shader texts' (its
+passes' programs, its code as its family loads it).
+
 The compiler keeps it so (`compiler/fitGate.ts`, `refuseFitOff` and `compilerForFit`): the model
 compiler run in the page — the `browserCompiler` family, its host and thread workers,
 `trillion3d-compiler.wasm` —, fetched by the first `prepareInBrowser`, `listNodesInBrowser` or
@@ -402,7 +438,8 @@ writes the page's word at creation. `enabled` reads the simulation itself: false
 stays on; switched on again, it starts again. `dispose()` ends the session directly; the module's
 stop that follows with the world's modules is harmless. A headless world's physics starts no
 session, its module on or off. The path tracer's `pathTracing` setting is the page's word on its
-module the same way (`followPathTracingWord`), and the frame reads the module's word alone.
+module the same way (`followSettingWord`, `session/world/settingWord.ts`), and so is the sampled
+lighting's `sampledLights`; the frame reads the module's word alone.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
@@ -437,7 +474,10 @@ an image whose session's store holds a volume its module draws (`volumesWanted`)
 module runs (`decalsWanted`), which no frame after the session's preparation waits for; the
 subsurface scattering: the `subsurface` family — its passes, their programs and debug views —,
 asked only by an image whose module runs, whose surfaces may carry a subsurface model and whose
-settings leave the pass on (`subsurfaceWanted`). A file is declared only when a world whose module is off never asks
+settings leave the pass on (`subsurfaceWanted`); the sampled lighting: the `sampledLights` family —
+its passes, their programs, the views' histories and debug views —, asked only by an image whose
+module, or whose session's own setting where no world opened it, lights it (`sampledLightsWanted`).
+A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
 terrain's `terrainModule.test.ts`, the particles' `particlesModule.test.ts`, the audio's
@@ -445,7 +485,8 @@ terrain's `terrainModule.test.ts`, the particles' `particlesModule.test.ts`, the
 `effectsModule.test.ts`, the benchmark's `benchmarkModule.test.ts` and `benchmarkWorld.test.ts`,
 the guides' `guidesModule.test.ts`, the path tracing's `pathTracingModule.test.ts`, the compiler's `compilerModule.test.ts`, the volumes' `volumesModule.test.ts` and
 `volumesArrival.test.ts`, the decals' `decalsModule.test.ts` and `decalsArrival.test.ts`, the
-subsurface scattering's `subsurfaceArrival.test.ts`);
+subsurface scattering's `subsurfaceArrival.test.ts`, the sampled lighting's
+`sampledLightsModule.test.ts` and `sampledLightsArrival.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -476,7 +517,10 @@ their passes, and the lit passes' read of the shadows they cast, read them.
 The Gaussian blur's are no module's: the local exposure blurs by them too. The subsurface
 scattering's (`subsurfaceScattering`) are no module's: the lighting reads its transmittance
 distance — the thin subsurface model's hue shift — and its sampling channel — the profiles' rows
-the lights read — whatever the module says. The physical camera's
+the lights read — whatever the module says. The sampled lighting's (`sampledLights`) are no
+module's either: the subsurface scattering's debug views read its cursor (`sampledLightsDebugCursorX`,
+`sampledLightsDebugCursorY`, `lighting/lightSampling/cursor.ts`) whatever the module says; its
+switch is the module's word, and the rest only say how its passes draw. The physical camera's
 exposure (`exposureApplyPhysicalCamera`, reading a depth of field's aperture where the chain holds
 one, drawn or not) is the exposure's, and the light shafts' own glow (`shaftBloom*`) the sky's. The
 LLM kit publishes it as each setting's `module`
@@ -525,7 +569,8 @@ these doors (the stats, the physics, the terrain, the particles, the audio, the 
 benchmark, the guides, the ambient occlusion — `lighting/ao/`, behind the renderer's pass slots —,
 the path tracing — `modules/pathTracing/`, behind them too —, the volumes — `modules/volumes/`,
 behind them too —, the decals — `modules/decals/`, behind them too —, the subsurface scattering —
-`modules/subsurface/`, behind them too —, the compiler — `compiler/` in the
+`modules/subsurface/`, behind them too —, the sampled lighting — `modules/sampledLights/`, behind
+them too —, the compiler — `compiler/` in the
 browser, named in place, where the native build writes its WebAssembly —, the deformation —
 `deformation/` in the browser, named in place ahead of its descriptor, its doors the renderer's
 `engine.ts`, the core's pass labels `labels/engine.ts` and the soft bodies' source

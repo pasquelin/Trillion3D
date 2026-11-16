@@ -29,7 +29,7 @@ import { WorldListener } from '../../modules/audio/engine.ts'
 import { createWorldAnimation } from '../../modules/animation/engine.ts'
 import { createEffectsLife } from '../../modules/effects/world/engine.ts'
 import { createGuidesLife } from '../../modules/guides/engine.ts'
-import { followPathTracingWord } from '../../modules/pathTracing/world/engine.ts'
+import { followSettingWord } from './settingWord.ts'
 import { createSlotLife } from './slotLife.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
@@ -259,9 +259,9 @@ const slotTurned =
     if (on || session?.engine.releasePassSlot(family)) session?.invalidate()
   }
 
-/** The lives of the world's path tracer, of its heterogeneous volumes, of its decals and of its
- *  subsurface scattering (`createSlotLife`), each over its gate (`pathTracingGate`, `volumesGate`,
- *  `decalsGate`, `subsurfaceGate`), each turn told as a slot module's (`slotTurned`) — off also as a
+/** The lives of the world's path tracer, of its heterogeneous volumes, of its decals, of its
+ *  subsurface scattering and of its sampled lighting (`createSlotLife`), each over its gate
+ *  (`pathTracingGate`, `volumesGate`, `decalsGate`, `subsurfaceGate`, `sampledLightsGate`), each turn told as a slot module's (`slotTurned`) — off also as a
  *  session opens after the stop (`SlotLife.opened`). */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
@@ -276,6 +276,10 @@ const worldSlotLivesOf = (
   subsurface: createSlotLife(
     switches.held.subsurfaceGate,
     slotTurned(state, runtime, 'subsurface'),
+  ),
+  sampledLights: createSlotLife(
+    switches.held.sampledLightsGate,
+    slotTurned(state, runtime, 'sampledLights'),
   ),
 })
 
@@ -304,8 +308,8 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
 
 /** The world's particles (`worldParticlesOf`), its listener (`worldListenerOf`) and its modules,
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
- *  (`worldGuidesOf`), its path tracer's, its volumes', its decals' and its subsurface
- *  scattering's (`worldSlotLivesOf`) among them —: a
+ *  (`worldGuidesOf`), its path tracer's, its volumes', its decals', its subsurface scattering's
+ *  and its sampled lighting's (`worldSlotLivesOf`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
 function modulesWithLives(
@@ -333,6 +337,7 @@ function modulesWithLives(
     volumes: slots.volumes,
     decals: slots.decals,
     subsurface: slots.subsurface,
+    sampledLights: slots.sampledLights,
   })
   return { particles, listener, modules }
 }
@@ -406,7 +411,10 @@ function builtParts(
   })
   taken.push(runtime)
   const physics = worldPhysicsOf({ runtime, scene, state, modules, headless }, options)
-  followPathTracingWord(switches.settings, modules.page) // its life asks the runtime an image
+  // The path tracer's and the sampled lighting's settings, the page's words on their modules: each
+  // life asks the runtime an image.
+  followSettingWord(switches.settings, modules.page, 'pathTracing')
+  followSettingWord(switches.settings, modules.page, 'sampledLights')
   const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
   adopt(state.camera)
   worldMixerView(scene, canvas, () => state.camera)
