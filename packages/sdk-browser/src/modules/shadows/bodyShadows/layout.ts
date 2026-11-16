@@ -59,7 +59,7 @@ export const CAPSULE_BINDINGS = {
 /** The distance-field casters a tile keeps for each of its two depth groups; more are dropped. */
 export const CAPSULE_TILE_CASTERS = 64
 
-/** The format of the shadow factors: the shadow in red, the depth it was worked out at in green. */
+/** The format of the shadow factors: the shadow in red, the depth it was worked out at in green (WebGPU has no storage texture of two halves; two floats keep the depth the upsample weighs by exactly). */
 export const CAPSULE_FACTORS_FORMAT = 'rg32float' as const
 /** The format of the bent normal the movable sky light's pass reads and writes. */
 export const CAPSULE_BENT_NORMAL_FORMAT = 'rgba16float' as const

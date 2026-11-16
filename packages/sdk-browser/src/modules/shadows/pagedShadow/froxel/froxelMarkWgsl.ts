@@ -2,6 +2,7 @@
  * THE PAGE MARKS FROM THE FROXELS (`pagedShadowMarkPagesFromFroxels`), in place of the marks from the pixels
  * (`../../../../lighting/shadows/pagedShadow/markingWgsl.ts`) where the view asks them (`shadowMarkPagesUseFroxels`): a thread a froxel of the
  * list the build made (`froxelBuildWgsl.ts`), 64 a group, over the indirect arguments the count sized.
+ * It marks:
  * - in each sun's clipmap, the level its centre's distance asks (the level of the pixel marks, the depth of
  *   field's bias added), every page the froxel's box overlaps there: the box carried to the map's
  *   clip space (`pagedShadowBoxInView`, as an instance is invalidated) and its rect of pixels (`pagedShadowRectPixels`)
@@ -10,7 +11,9 @@
  *   centre's depth), the lights it reaches (the light's radius, its cone, a rectangle's front), at the mip
  *   its centre asks (the depth of field's bias added) — the face of a point or rectangle light its centre
  *   lies in —, the pages the box overlaps there. A distant light (a map of one page) is left to the coarse
- *   marking. The froxels of the thin water's surface (the pixels the water drew over,
+ *   marking.
+ * It culls no pixel that faces away from a light, takes no page dilation, and marks no page for the
+ * translucent front layer: it replaces the pixel marks of the deferred buffers whole. The froxels of the thin water's surface (the pixels the water drew over,
  *   `froxelBuildWgsl.ts`) are marked by the same kernel over a grid of their own, after the scene's, in
  *   the suns' clipmaps alone (`PagedShadowFroxelGrid.markLocalLights` off): the water takes no shadow from
  *   a local light.

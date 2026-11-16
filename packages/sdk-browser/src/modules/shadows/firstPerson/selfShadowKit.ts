@@ -44,6 +44,8 @@ const DOWNSAMPLE = 0,
   BLUR = 2,
   UPSAMPLE = 3
 
+/** The shader's mode of the downsample for each setting (0 the closest, 1 the farthest, 2 the checkerboard):
+ *  (the shader's 0 keeps the lowest device depth, the farthest under the reversed depth). */
 const DOWNSAMPLE_MODE = [1, 0, 2] as const
 
 /** The words of the uniform: the sizes, the counts, the trace's numbers and a record a light. */

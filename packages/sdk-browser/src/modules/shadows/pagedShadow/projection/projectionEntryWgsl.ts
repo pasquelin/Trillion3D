@@ -54,8 +54,8 @@ export const PAGED_SHADOW_PROJECTION_PIXEL_OF_WGSL = pagedShadowPixelOfWgsl(
 
 /** The pixel `groupIndex` (Z-order) of the tile of rank `rank` of the list of all the tiles with strands,
  *  inside the view's rect: the kernels' first step for the input `strands`. The pixel is a strand's at
- *  the depth of the nearest strand, valid where one is; it reads no surface: no thin transmission, no
- *  subsurface, no coat, not a first-person one, its receiver plane facing the light. Its tail is the
+ *  the depth of the nearest strand, valid where one is (a pixel with no strand shades nothing); it reads no surface: no thin transmission (`opacity` −1), no
+ *  subsurface, no coat, not a first-person one, its receiver plane facing the light (`hair`, which the slope of the trace reads). Its tail is the
  *  surfaces' pixel's (`PIXEL_TAIL`). */
 export const PAGED_SHADOW_STRANDS_PIXEL_OF_WGSL = wgslBlock(
   'PAGED_SHADOW_STRANDS_PIXEL_OF_WGSL',

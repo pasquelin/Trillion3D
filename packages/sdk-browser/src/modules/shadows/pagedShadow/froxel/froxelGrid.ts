@@ -58,6 +58,9 @@ export interface FroxelGridInputs {
   markLocalLights: boolean
 }
 
+/** Writes the grid into `out` (`PAGED_SHADOW_FROXEL_GRID_BYTES`): a froxel a tile
+ *  of the view's depth, as wide as it is deep (`radius`, the narrower of the tile's two spans in
+ *  the view's space at unit depth), the near plane read off the projection. */
 export function writeFroxelGrid(out: ArrayBuffer, input: FroxelGridInputs) {
   const { f, u } = wordViews(out),
     m = input.viewToClip,
