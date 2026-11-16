@@ -30,7 +30,7 @@ import {
   lightProfileLayoutEntries,
   type LightProfileResources,
 } from '../../lighting/lightProfile/profileBindings.ts'
-import { reflectionLayout } from '../../lighting/reflections/reflectionPipelines.ts'
+import { reflectionLayout } from '../../lighting/rays/view/layouts.ts'
 import { FRONT_TRACED_FORMAT } from '../../lighting/reflections/frontLayer.ts'
 import { SAMPLED_BINDINGS } from '../../lighting/lightSampling/bindings.ts'
 import {

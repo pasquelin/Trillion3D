@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { layoutProblems } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
-import { reflectionLayout } from '../../../lighting/reflections/reflectionPipelines.ts'
+import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { rayTracedAoKit } from './rayTracedAoMethod.ts'
 import { RAY_TRACED_AO_ENTRY, RAY_TRACED_AO_FORMAT, rayTracedAoProgram } from './rayTracedAoWgsl.ts'
 

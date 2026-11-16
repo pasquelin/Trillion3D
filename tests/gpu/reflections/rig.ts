@@ -11,7 +11,7 @@ import {
   createScreenReflection,
   reflectionsPending,
 } from '../../../packages/sdk-browser/src/lighting/reflections/gpu.ts'
-import { reflectionGroup } from '../../../packages/sdk-browser/src/lighting/reflections/group.ts'
+import { reflectionGroup } from '../../../packages/sdk-browser/src/lighting/rays/view/group.ts'
 import { createHitCards } from '../../../packages/sdk-browser/src/lighting/reflections/hitCards.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { createReflectionPipelines } from '../../../packages/sdk-browser/src/lighting/reflections/reflectionStages.ts'

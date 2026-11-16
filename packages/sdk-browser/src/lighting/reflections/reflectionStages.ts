@@ -1,5 +1,5 @@
 /** THE REFLECTIONS' KERNELS, compiled once a device and followed as the surface cache's light format moves: the
- *  trace stages (`createTraceStages`) built over the layouts of `reflectionPipelines.ts`. */
+ *  trace stages (`createTraceStages`) built over the layouts of `../rays/view/layouts.ts`. */
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
@@ -7,7 +7,7 @@ import { validatedOrWhy } from '../../gpu/core/errorScope.ts'
 import { shaderErrors } from '../../gpu/core/shaderModule.ts'
 import { hasSubgroupsOf } from '../../gpu/core/subgroups.ts'
 import { MARCH_VIRTUAL_LANES } from '../../visibility/hiz/gpu/screenMarchLanes.ts'
-import { reflectionLayout } from './reflectionPipelines.ts'
+import { reflectionLayout } from '../rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace/trace.ts'
 import { traceLayouts } from './trace/traceBindings.ts'
 import { createTraceStages } from './trace/traceEncode.ts'
