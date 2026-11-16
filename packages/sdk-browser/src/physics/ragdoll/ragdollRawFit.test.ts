@@ -1,6 +1,6 @@
 // A raw skinned figure's ragdoll asset checked and fitted (`ragdoll.check`, `refit`, `fitPart`) as
 // its compiled model's is: the same answers for the same figure; its bones bound by their names
-// whatever ranks a file saved again gives them, as Unreal binds a physics asset; a name two bones
+// whatever ranks a file saved again gives them; a name two bones
 // or none bear refused by that name. The compiler stands in by its answer (`ragdollFit.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'

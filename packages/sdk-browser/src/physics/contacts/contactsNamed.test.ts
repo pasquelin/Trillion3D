@@ -1,5 +1,5 @@
 // A contact names its other side as a scene query does (`emitContacts`): a ragdoll's part by its
-// model, as Unreal's hit names the skeletal mesh component its physics asset's body is of, and the
+// model, and the
 // part it met (`ContactEvent.part`), the very part a hit then strikes. Run whole, page and worker,
 // on the committed module (`liveWorld.fixture.ts`).
 import test from 'node:test'

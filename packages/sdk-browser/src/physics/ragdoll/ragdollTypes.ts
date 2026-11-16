@@ -118,10 +118,6 @@ export interface RagdollReflexes {
   windmill: number
 }
 
-/**
- * A ragdoll's damping (`Ragdoll.damping`): Unreal's linear and angular damping of each body, and
- * the damping of a body spinning whole.
- */
 export interface RagdollDamping {
   /** The share of its speed each part's body loses a second. From 0 to 100. @defaultValue 0.05 */
   linear: number
@@ -354,8 +350,7 @@ export interface RagdollHelperColours {
   capsule?: ColorInput
   /** The joints' cones, sky blue by default. @defaultValue "#00ccff" */
   joint?: ColorInput
-  /** The capsule or cone shown selected (`RagdollGuides.select`): Unreal's editor selection
-   *  colour by default. @defaultValue "#18a0fb" */
+  /** The capsule or cone shown selected (`RagdollGuides.select`). @defaultValue "#18a0fb" */
   selected?: ColorInput
   /** The capsule or cone under the pointer (`RagdollGuides.hover`), not selected: the yellow of a
    *  hovered handle by default. @defaultValue "#ffff00" */
@@ -384,8 +379,7 @@ export type RagdollGuides = Group & {
    *  when its asset changed (`setAsset`), its selection and hover kept where their parts are. */
   update(): void
   /** The capsule or cone `ray` (world) meets first — each capsule met exactly, a cone by its drawn
-   *  surface, open at its base, a hidden one passed by —, as Unreal picks a body or a constraint by its hit
-   *  proxy; `null` for none, and until the ragdoll family has arrived. */
+   *  surface, open at its base, a hidden one passed by —; `null` for none, and until the ragdoll family has arrived. */
   pick(ray: Ray): RagdollPick | null
   /** Shows `pick`'s capsule or cone selected (`colours.selected`), the one before given its colour
    *  back; `null` selects none. */
@@ -398,8 +392,7 @@ export type RagdollGuides = Group & {
 /** How a ragdoll is made (`ragdoll.make(root, asset, options)`, `model.ragdoll(asset, options)`). */
 export interface RagdollOptions {
   /** What its parts are to the other bodies and the scene queries; the `Ragdoll` profile by
-   *  default: the physics body channel, the avatar and the visibility channel ignored, as Unreal's
-   *  Ragdoll profile. @defaultValue {"profile": "Ragdoll"} */
+   *  default: the physics body channel, the avatar and the visibility channel ignored. @defaultValue {"profile": "Ragdoll"} */
   collision?: CollisionOptions
 }
 
@@ -432,9 +425,7 @@ export interface RagdollPartControl {
    *  From 0 to 4. @defaultValue 1 */
   strength: number
   /** How much of its simulation is drawn, from 0 (the animation alone, exactly) to 1 (its body
-   *  alone): Unreal's physics blend weight. In `'active'`, a part of blend 0 is moved by the
-   *  animation, kinematic, and holds its children, which alone react to a hit — Unreal's bodies
-   *  simulated below a bone. @defaultValue 1 */
+   *  alone). @defaultValue 1 */
   blend: number
   /** Its own pose: its joint turned so much more than its animation turns it — the animation its
    *  muscles, its hold, its balance and its acts then take, every part hanging from it carried
@@ -505,11 +496,10 @@ export interface Ragdoll {
    *  simulation stops (`recover` eases it back instead). Set during a `recover` or a get-up, any
    *  mode ends it at once. @defaultValue "animated" */
   mode: RagdollMode
-  /** Every part's muscle at once, a multiple of each one's `strength` (Unreal's physical
-   *  animation strength multiplier). From 0 to 4. @defaultValue 1 */
+  /** Every part's muscle at once, a multiple of each one's `strength`. From 0 to 4. @defaultValue 1 */
   strength: number
   /** In `'active'`, how firmly its parts are held at the animation's place in the world: 1 stands
-   *  as animated (Unreal's world-space physical animation); 0 leaves the muscles alone, which keep
+   *  as animated; 0 leaves the muscles alone, which keep
    *  its shape but not its balance. Its `balance` reflex on, they are held about its own centre of
    *  mass instead, its feet carrying it. From 0 to 1. @defaultValue 1 */
   hold: number
@@ -540,8 +530,7 @@ export interface Ragdoll {
   resetDamping(): void
   /** What its parts are to the other bodies and the scene queries, while it lives — made with
    *  `RagdollOptions.collision` —: set, every part not given its own (`RagdollPartControl.collision`)
-   *  collides so from the next step, what it now passes through or lay on it woken (Unreal's
-   *  `SetCollisionResponseToChannel` on a physics asset's bodies); set as it stands, nothing is
+   *  collides so from the next step, what it now passes through or lay on it woken; set as it stands, nothing is
    *  sent. An `EngineError` for a profile, a channel or a response that does not exist, nothing
    *  changed. Read, what was set. @defaultValue {"profile": "Ragdoll"} */
   collision: CollisionOptions
@@ -580,7 +569,7 @@ export interface Ragdoll {
    *  `RangeError` for none. */
   part(index: number): RagdollPartControl
   part(role: RagdollRole, side?: -1 | 0 | 1): RagdollPartControl
-  /** `part` and every part that hangs from it (Unreal's `SetAllBodiesBelow…`), it first. */
+  /** `part` and every part that hangs from it, it first. */
   below(part: number | RagdollPartControl, includeSelf?: boolean): RagdollPartControl[]
   /** Pushes the part nearest `point` (world) — or `part`, named — by `impulse` (N·s, world) at
    *  that point; returns that part. A part moved by the animation takes none: an `'animated'` ragdoll is set `'active'` or
@@ -740,7 +729,7 @@ export interface Ragdoll {
    *  scaled from the asset the page last gave (`setAsset`), however often, and set with its soft
    *  limits on its joints in place — its bodies and their motion, its grips and the hits asked
    *  kept, on a live character; a body at rest stays at rest, the
-   *  limits holding once it wakes, as Unreal's; asked again as they stand, nothing is sent.
+   *  limits holding once it wakes; asked again as they stand, nothing is sent.
    *  A row that strikes the body (a hit, a shot) given a point (`params.at`) strikes the part
    *  nearest it there, as `hit` does. A row of a group of its tuning sets the values given and
    *  those the row sets of its own (a person's), the others left as the asset and the page hold

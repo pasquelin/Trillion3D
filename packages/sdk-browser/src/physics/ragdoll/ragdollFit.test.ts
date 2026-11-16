@@ -49,7 +49,7 @@ test('fitPart asks the bone made a part, and ranks its parent in the asset it jo
     assert.equal(upper.parent, lowerArm - 1)
     const lone = await ragdoll.fitPart(model, hand, { source, asset: null })
     assert.equal(lone.parent, -1, 'no asset: no part above it')
-    // A bone that holds a part already is fitted again (Unreal's RecreateBody): under the part
+    // A bone that holds a part already is fitted again: under the part
     // above it, never under itself.
     const again = await ragdoll.fitPart(model, hand - 1, { source })
     assert.equal(again.parent, asset.parts[lowerArm].parent)
@@ -57,7 +57,7 @@ test('fitPart asks the bone made a part, and ranks its parent in the asset it jo
     await assert.rejects(ragdoll.fitPart(model, 99, { source }), /has no bone 99/)
     assert.equal(asked.length, 4, 'a bone the model lacks never reaches the compiler')
   })
-  // A bone no vertex weighs on: the fit makes none, as Unreal makes no body for it.
+  // A bone no vertex weighs on: the fit makes none.
   await withCompiler(
     () => asset,
     async () => await assert.rejects(ragdoll.fitPart(model, hand, { source }), /no part fits it/),

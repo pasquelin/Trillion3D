@@ -1,6 +1,5 @@
 // A skinned model collides by its ragdoll alone, whatever cooked its file: the tile a cook made
-// before placed by its skinned node — its skin at rest — is no body, as the compiler now cooks none
-// and Unreal's skeletal mesh collides by its physics asset; a tile a node drawn as it stands placed
+// before placed by its skinned node — its skin at rest — is no body; a tile a node drawn as it stands placed
 // is ground to all.
 import test from 'node:test'
 import assert from 'node:assert/strict'

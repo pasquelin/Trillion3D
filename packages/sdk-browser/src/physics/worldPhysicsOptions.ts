@@ -47,8 +47,7 @@ export interface WorldPhysicsOptions {
   penetrationSlop?: number
 }
 
-/** The rules of the physics world's numbers whose bounds are fixed, as Unreal declares a
- *  setting's `ClampMin` beside it: a step above 0 seconds, a restitution threshold of at least 0
+/** The rules of the physics world's numbers whose bounds are fixed: a step above 0 seconds, a restitution threshold of at least 0
  *  m/s², a time scale of at least 0, a simulated range above 0 metres — its default, `null`, follows
  *  the camera's far plane, the rule's number (the camera's own far) never read. Read by their checks
  *  below and published with the options and the running physics' fields

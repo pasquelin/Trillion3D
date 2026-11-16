@@ -1,8 +1,4 @@
-// The envelopes written on a live world open the session again at once (`reopen`), the world
-// carried over as Unreal's never-recreated scene keeps it: the steps asked of a paused world, the
-// water's time, the bodies taken out, every contact pair left before the new session finds it
-// again; a query asked meanwhile answered by the new session; a session that cannot open fails
-// the physics by name. A value past its bounds is refused at the write, nothing opened.
+// A value past its bounds is refused at the write, nothing opened.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MIB } from '../../../../math/src/constants.ts'

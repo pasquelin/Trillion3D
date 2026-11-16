@@ -1,7 +1,4 @@
-// Bodies a joint keeps apart (`collide: false`; `joints.cpp` jointedApart, keptOff): the two pass
-// through each other and nothing else, and a body jointed so to a ragdoll's part passes through
-// every part of that ragdoll — Unreal's attached object, which ignores the whole body it hangs
-// from. Realism: what a person holds against the chest is not pushed out of it, nor pushes the
+// Realism: what a person holds against the chest is not pushed out of it, nor pushes the
 // chest back.
 import test from 'node:test'
 import assert from 'node:assert/strict'

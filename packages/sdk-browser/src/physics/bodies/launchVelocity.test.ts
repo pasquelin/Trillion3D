@@ -1,6 +1,5 @@
 // A body is made with the velocities its physics holds (`bodies.ts` `launches`): written before the
-// frame that makes it — a ball launched as it is added, as Unreal's actor takes a velocity set the
-// moment it spawns —, or its last step's when it is made again for a new mass. Run whole, page and
+// frame that makes it, or its last step's when it is made again for a new mass. Run whole, page and
 // worker, on the committed module (`liveWorld.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -42,7 +41,7 @@ test('a velocity written before the body is made launches it, linear and angular
     assert.deepEqual(rounded(top.physics!.velocity), [0, 0, 0], 'in place')
     assert.equal(sleeper.physics!.asleep, false, 'and it stays so')
     assert.deepEqual(rounded(sleeper.physics!.velocity), [0, 2, 0])
-    // A new mass makes the body again, where and as it moves, as Unreal's body keeps its velocity.
+    // A new mass makes the body again, where and as it moves.
     ball.physics!.mass = 8
     world.frames(10)
     assert.deepEqual(rounded(ball.physics!.velocity), [10, 0, 0], 'made again, it moves on')

@@ -68,9 +68,7 @@ const simulationControls = (s: PhysicsState, switchTo: (on: boolean) => void) =>
     clock(s)
   },
   /**
-   * Advances the simulation by `steps` fixed steps, then stands it still: a running one is paused
-   * first — Unreal's editor advancing a paused world one frame, the
-   * Physics Asset editor's simulation stepped by hand. The next frames take them, as many as a
+   * The next frames take them, as many as a
    * frame catches up at most each; a world at rest takes none, nothing in it moving.
    * @param steps - Whole fixed steps (`fixedStep` seconds each), 1 or more.
    * @throws RangeError for a count that is not a whole number from 1.
@@ -95,8 +93,7 @@ const simulationControls = (s: PhysicsState, switchTo: (on: boolean) => void) =>
 
 /**
  * The handle's options read when a session starts (`WorldPhysicsOptions`), written live: the
- * restitution threshold and the fixed step from the next step, in place, as Unreal's solver takes
- * them (`SetRestitutionThreshold`, `SetAsyncDeltaTime`); the envelopes, which size the module, by
+ * restitution threshold and the fixed step from the next step, in place; the envelopes, which size the module, by
  * the session opened again on them (`reopen`), the world carried over.
  */
 const sessionOptions = (s: PhysicsState) => ({
@@ -297,9 +294,7 @@ const physicsHandle = (
  * is an ordinary node with `physics` set: a mesh (`mesh.physics`) or a group of a declared shape
  * (`group.physics`). A `headless` world's physics starts no
  * session: on or off, it holds its fields and simulates nothing, and a query asked of it is refused
- * for its reason (`headless.refusal`). Unreal's test world makes a physics scene that does not
- * simulate (`ShouldSimulatePhysics(false)`); here the session is the simulation, Jolt in a worker,
- * so a world that simulates nothing starts none, its fields its own.
+ * for its reason (`headless.refusal`).
  * Its life (`PhysicsLife`) is the physics module's: `bind` hands it to the world's modules, whose
  * hooks alone start and stop it, and gives back the switch `enabled` writes, the page's word on
  * the module (`WorldModules.bindPhysics`); `options` given, that word is written at once.
@@ -334,7 +329,7 @@ export function createWorldPhysics(
     time: (seconds: number) => void s.session?.time(seconds),
     /** The world's clock paused or resumed (`world.clock.paused`): the simulation stands as a pause
      *  of its own stands it — only the steps a page asks (`step`) taken, what was written run in
-     *  place —, Unreal's paused world ticking no physics scene. */
+     *  place. */
     hold(held: boolean) {
       s.held = held
       clock(s)

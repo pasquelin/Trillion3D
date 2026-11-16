@@ -1,5 +1,4 @@
-// The world's clock paused stands the physics as its own pause does (`world.clock.paused`, Unreal's
-// paused world ticking no physics scene): the session's clock is handed a pause whichever stands
+// The world's clock paused stands the physics as its own pause does: the session's clock is handed a pause whichever stands
 // it, each pause kept apart — the page's own `physics.paused` untouched by the world's —, and the
 // steps a page asks by hand are still taken; a frame asked each time; waves held stand too.
 import test from 'node:test'

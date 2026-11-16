@@ -217,8 +217,7 @@ test("up, a bone its get-up turns that the model's animation does not is the ani
   assert.ok(fell > 0.1, `it lay with its arm turned from its rest (${fell.toFixed(3)} rad)`)
   for (let f = 0; f < 90 && !told.includes('gotUp'); f++) world.run(1, clips)
   assert.ok(told.includes('gotUp'), `it got up (${told})`)
-  // Given back to the animation, its bones are the animation's: the arm at its rest, as Unreal's
-  // animation graph tops up from the reference pose — never from the pose the physics drew it in.
+  // Given back to the animation, its bones are the animation's: the arm at its rest — never from the pose the physics drew it in.
   ragdoll.mode = 'animated'
   world.run(1, clips)
   const off = turnBetween(arm.quaternion.elements, rest)

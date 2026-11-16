@@ -29,7 +29,7 @@ async function dropBox(jolt: Module, seen: boolean) {
   for (let step = 0; step < 600; step++) {
     const count = jolt.step(null, 1 / 60)
     const words = jolt.poses(count)
-    // Seen or not, as Unreal writes every awake body's transform to its component (`report.cpp`).
+    // Seen or not.
     assert.equal(count, 1, `step ${step}: the falling box sends its pose`)
     if (words[0] & ASLEEP_BIT) {
       const y = new Float32Array(words.buffer, words.byteOffset, POSE_WORDS)[2]

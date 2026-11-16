@@ -1,5 +1,4 @@
-// What a body is made with beyond its shape and matter, as Unreal's `BodyInstance` sets it
-// (`maxAngularVelocity`, `centerOfMassOffset`, `inertiaScale`, `startAwake`), stepped on the
+// What a body is made with beyond its shape and matter, stepped on the
 // committed module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -35,7 +34,7 @@ async function spinShare(axis: 'x' | 'y', options: PhysicsBodyOptions) {
 const near = (share: number, expected: number, what: string) =>
   assert.ok(Math.abs(share - expected) < 1e-3, `${what}: ${share}, not ${expected}`)
 
-test('inertiaScale gives the inertia of the shape stretched by it at the same mass (Chaos ScaleInertia)', async () => {
+test('inertiaScale gives the inertia of the shape stretched by it at the same mass', async () => {
   // A unit cube stretched twice along x: about y and z its inertia is (4 + 1) / 2 of a cube's, about
   // x a cube's. A plain multiplication of each axis would turn it about y as easily as before.
   const stretched = { inertiaScale: [2, 1, 1] } as const

@@ -1,5 +1,5 @@
 // Where a frame of the physics streams its tiles: around the view target's eyes the world's controls
-// give — the avatar in hand, as Unreal's streaming source is its view target's —, else the camera.
+// give, else the camera.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'

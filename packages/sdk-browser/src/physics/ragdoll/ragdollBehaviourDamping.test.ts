@@ -1,5 +1,5 @@
 // A ragdoll's damping (`RAGDOLL_DAMPING`, `ragdollPassive.cpp`): each body's linear and angular
-// damping as Jolt's (Unreal's body instance damping), and the whole body's tumble damped past a
+// damping as Jolt's, and the whole body's tumble damped past a
 // spin. Realism: a thrown body slows as air drag slows it, a
 // cartwheel is braked without the body being slowed along its flight, and the defaults change
 // nothing of a ragdoll as it was.

@@ -1,6 +1,5 @@
 /**
- * AN ASSET BOUND TO A SKELETON, as Unreal binds a physics asset's bodies to a skeletal mesh by their
- * bones' names: a part naming its
+ * AN ASSET BOUND TO A SKELETON: a part naming its
  * bone (`boneName`) moves the one bone of that name, whatever its rank there — a file saved again
  * ranks its nodes anew —, its `bone` that bone's rank; of several bones of that name, the one of
  * its rank, which tells them apart; a part naming none moves the bone of its rank, as before

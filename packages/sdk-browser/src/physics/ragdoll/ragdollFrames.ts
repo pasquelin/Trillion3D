@@ -1,8 +1,5 @@
 /**
- * Frames of a ragdoll's bones, in flat arrays read through views made once: a position, a
- * quaternion and a scale each, composed down a chain as Unreal's composes them — the
- * parent's scale on the child's position and scale, no shear —, and taken back into a parent's
- * frame. No call allocates.
+ * No call allocates.
  */
 import {
   conjugateQuaternion,

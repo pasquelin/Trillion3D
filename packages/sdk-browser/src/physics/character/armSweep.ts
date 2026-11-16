@@ -12,8 +12,7 @@ import {
 import { CAST_AT, CAST_STOP, CAST_WORDS, HIT_AT } from '../../../../sdk-core/src/physics/layout.ts'
 import { castFloats, hitFloat, writeCast } from '../raycast.ts'
 
-/** The words of each channel an arm sweeps in: that channel, every channel blocked (Unreal's
- *  `ProbeChannel` probe, `ECC_Camera` by default). */
+/** The words of each channel an arm sweeps in: that channel, every channel blocked. */
 const channels = new Map<CollisionChannel, readonly number[]>()
 function wordsOf(channel: CollisionChannel) {
   let words = channels.get(channel)

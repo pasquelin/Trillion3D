@@ -16,13 +16,11 @@ import { MAX_CATCH_UP_STEPS } from '../../../../sdk-core/src/physics/options.ts'
  * the controller (`frames/frames.ts`): everything the frame draws, the character the controller
  * moves first included, reads that one time.
  *
- * A paused clock owes nothing but the whole steps a page asks of it (`step`), as Unreal's editor
- * advances a paused world one frame: its next frames take
+ * A paused clock owes nothing but the whole steps a page asks of it (`step`): its next frames take
  * them, `MAX_CATCH_UP_STEPS` a frame at most and never past `limit`, then it stands still again.
  *
  * Its step is the world's fixed step, written live (`restep`): the steps owed from then on are of
- * the new one, the time owed short of a step kept, as Unreal's solver takes a new step
- *.
+ * the new one, the time owed short of a step kept.
  */
 export function createStepClock(step: number) {
   let steps = 0,

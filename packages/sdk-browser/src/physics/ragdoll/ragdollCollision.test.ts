@@ -1,5 +1,4 @@
-// A skinned model's collision is its ragdoll, apart from its cook (`physics.json`), as an Unreal
-// skeletal mesh's is its physics asset: `model.collision` false lets go of the cook alone, the
+// A skinned model's collision is its ragdoll, apart from its cook (`physics.json`): `model.collision` false lets go of the cook alone, the
 // ragdoll still running by its mode; and the static colliders a cook made before placed by the
 // model's skinned node — its skin at rest — are no collision, for its ragdoll as for any body or
 // query, while a collider its model places by a node drawn as it stands stays ground. Its parts
