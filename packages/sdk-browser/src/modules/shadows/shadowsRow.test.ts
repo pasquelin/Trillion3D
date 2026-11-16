@@ -1,0 +1,79 @@
+// The shadows' row of the pass slots (`SHADOWS_SLOT`, `./engine.ts`): it wants every image where a
+// light takes a shadow and no other; the preparation fetches the code as it starts where it is
+// wanted (`shadowsAhead`) and makes the maps' pipelines with it in the step that made them before the
+// shadows were a module; a session whose lights take no shadow fetches nothing and draws its lights
+// unshadowed, as the code's plan leaves them (`shadowlessLights`).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
+import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { SHADOWS_SLOT, shadowsAhead } from './engine.ts'
+
+/** A runtime as the row reads it: the session's shadow quality. */
+const runtimeOf = (shadowQuality: number) =>
+  ({ context: { shadowQuality } }) as unknown as WebgpuPagesRuntime
+
+test('the row wants every image where a light takes a shadow, and no other', () => {
+  assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3)), true)
+  assert.equal(SHADOWS_SLOT.wanted(runtimeOf(0)), false)
+})
+
+test('the preparation fetches the code as it starts where a light takes a shadow, and nowhere else', () => {
+  const served = servedFamily('shadows', async () => ({ passSlot: {} }))
+  try {
+    shadowsAhead(runtimeOf(0))
+    assert.equal(served.asked(), 0)
+    shadowsAhead(runtimeOf(3))
+    assert.equal(served.asked(), 1)
+  } finally {
+    served.restore()
+  }
+})
+
+test("the code is fetched as the preparation starts, and the maps' pipelines are asked in the shadows' step, as before the shadows were a module", async () => {
+  const steps: string[] = []
+  let askedAtStart = -1
+  let madeIn: string | undefined
+  const served = servedFamily('shadows', async () => {
+    const code = await import('./shadowsCode.ts')
+    return {
+      ...code,
+      prepareVsmPipelines: (rt: WebgpuPagesRuntime, device: GPUDevice) => {
+        madeIn ??= steps.at(-1)
+        return code.prepareVsmPipelines(rt, device)
+      },
+    }
+  })
+  const session = litSession({
+    preparationStep: (step: string) => {
+      if (!steps.length) askedAtStart = served.asked()
+      steps.push(step)
+    },
+  } as Partial<EngineContext>)
+  try {
+    served.open()
+    await session.backend.prepare()
+    assert.equal(askedAtStart, 1, 'the code asked before the first step of the preparation')
+    assert.equal(madeIn, 'shadow pipelines', "the maps' pipelines asked in the shadows' step")
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a session whose lights take no shadow fetches nothing and draws its lights unshadowed', async () => {
+  const served = servedFamily('shadows', () => import('./shadowsCode.ts'))
+  const session = litSession({ shadowQuality: 0 } as Partial<EngineContext>)
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    assert.equal(served.asked(), 0, 'no code fetched')
+    assert.equal(session.drawnImages(), 2, 'every image drawn')
+    const { store } = session.rt.lights
+    for (let slot = 0; slot < store.count; slot++) assert.equal(store.sliceOf(slot), -1)
+  } finally {
+    session.close()
+    served.restore()
+  }
+})

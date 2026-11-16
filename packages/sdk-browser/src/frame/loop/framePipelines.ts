@@ -14,7 +14,7 @@ import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.
 import { askEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import { wantsEmissiveAo } from '../prepare/emissiveAoLayer.ts'
 import { askLobedPrograms, planLitTables, startLobedProgram } from '../prepare/contractLight.ts'
-import { askPerLightLights } from '../../modules/shadows/vsm/frame/vsmAskProjection.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { wantsContractLighting } from '../prepare/lit.ts'
 import { askAtmosphere } from '../render/encodeAtmosphere.ts'
 import { noticeVolumesUnseen } from '../render/volumeFogNotice.ts'
@@ -33,7 +33,6 @@ import { takeGraphRefusals } from '../../materials/graph/kept.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
-import { startOnePassVariants } from '../../modules/shadows/vsm/frame/onePassAhead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { askPassSlots, pruneSlots } from '../slots/run.ts'
@@ -273,7 +272,7 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
     askEntryCorners(rt, device)
     askRootPasses(rt, device)
     // The per-light path's pipelines (`askPerLightLights`), beside the cut's: asked once the cut is adopted too.
-    askPerLightLights(rt, device)
+    shadowsCode()?.askPerLightLights(rt, device)
   }
   askLobedPrograms(rt, device)
   askBlendReach(rt)
@@ -323,5 +322,5 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   startObjectShadowStage(rt)
   sortedTranslucencyCode()?.startOitStages(rt, device)
   startTaaReach(rt, device)
-  startOnePassVariants(rt)
+  shadowsCode()?.startOnePassVariants(rt)
 }

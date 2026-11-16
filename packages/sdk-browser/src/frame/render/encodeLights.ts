@@ -39,8 +39,8 @@ import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { translucencyVolumeMarks } from '../../modules/translucencyVolume/engine.ts'
 import { eyeMarker } from '../../lighting/surfaceCache/sceneDebug/eyeMarker.ts'
-import { planVsmFrame } from '../../modules/shadows/vsm/frame/vsmPlan.ts'
-import { encodeVsmFrame } from '../../modules/shadows/vsm/frame/vsmEncode.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
+import { shadowlessLights } from '../../lighting/shadows/vsm/frame/vsmUnshadowed.ts'
 import { lightGridCull } from '../../lighting/tiles/cullView.ts'
 import { drawLights, lightDrawViewOf } from '../../lighting/lightDrawRange.ts'
 import { vsmMapSettings } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
@@ -257,7 +257,10 @@ function encodeLightLists(
   encodeLightFunctions(rt, device, encoder, cam)
   encodeLightProfiles(rt, device)
   encodeRectLightAtlas(rt, device, encoder)
-  planVsmFrame(rt, device, cam)
+  // The shadows' plan, none while their code is absent: no light then reads a shadow.
+  const shadows = shadowsCode()
+  if (shadows) shadows.planVsmFrame(rt, device, cam)
+  else shadowlessLights(lights)
   uploadSceneLights(device, lights)
   drawLights(
     device,
@@ -290,7 +293,7 @@ function encodeShadowPages(
   if (lit) {
     directLightResources(rt)
     encodePoint(rt, 'beforeMarking', device, encoder, cam)
-    encodeVsmFrame(rt, device, encoder, cam)
+    shadowsCode()?.encodeVsmFrame(rt, device, encoder, cam)
   }
   return cutAtFill(rt, device, encoder, filling)
 }

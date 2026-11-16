@@ -1682,6 +1682,31 @@ stand-in, the screen probes' store, stand-ins and meshes' grid, the holds' relea
 `lighting/translucencyGi/`: the volume's texture or its stand-in, its layout, settings and read
 texts). Its settings families (above): `indirectLight` is no module's, `translucencyGi` is its own.
 
+**The shadows.** The shadow maps — their plan, pool, marking, raster, projection, denoise, views and
+frame end —, the classic atlas and the field shadows, and the capsule, contact, first-person,
+per-object and ray-traced shadows stand behind a row of the pass slots, ahead of their module
+(`SHADOWS_SLOT`, `modules/shadows/engine.ts`), wanted where a light takes a shadow
+(`shadowQuality` above 0, `shadowsOn`): there their code does nothing but leave the lights
+unshadowed, which a frame does without it (`shadowlessLights`). Their code is the `shadows` family
+(`modules/shadows/shadowsCode.ts`), fetched as the preparation of a session starts where it is
+wanted (`shadowsAhead`); the step that makes the maps' pipelines waits for it
+(`shadowsArriving`) and makes them where it made them before they moved, the reserve's among the
+global passes at once once it is held. The lit programs' key is chosen at the preparation's first
+step from the settings alone (`shadowsOn`, and the indirect capsule shadows planned from the cut's
+objects, the settings and the frame's sources, `lighting/capsuleShadows/planned.ts`), never from
+the code's presence, so the first image keeps its shadow code. The lights' encode, the pre-light
+step, the sky light's occlusion, the contact shadows, the transparents' layers drawn before the
+marking, the frame's end, an image submitted or dropped, the frame's asks and the maps' debug views
+call the code where they called it before it moved, through the door's reading of the family
+(`shadowsCode`), nothing while it is absent; a view parked or disposed gives back its share
+through the row (`PassSlotCode.releaseView`). What the lighting, the blends and the debug views
+read of the shadows whatever they draw stays outside (`lighting/shadows/`: the gates, the maps'
+settings, layouts and bytes, the masks' formats, the traces' and samples' texts, the casters' feed,
+the held state's releases, the per-object shadows' rules, atlas packing, hold and density series;
+`lighting/capsuleShadows/`; `lighting/contactShadow/`). The types the frame holds for them cross
+through the door; tests read the rest through the kit (`kit.fixture.ts`, `vsm/kit.fixture.ts` for
+the fixtures that hold a device).
+
 **The instruments.** The views drawn over the composed image that belong to no module behind a row
 of its own stand behind one row of the pass slots (`DEBUG_VIEWS_SLOT`,
 `modules/instruments/engine.ts`), the instruments module's: the shadow casters' boxes and
@@ -1700,8 +1725,9 @@ cursor (`blend/oit/oitDebug.ts`; its text, `oitDebugView.ts`, is the row's). The
 the `overImageLate` point, over the composed image once the `overImage` rows — the hair strands',
 the sampled lighting's, the subsurface scattering's, whose debug views stay their modules' — and
 the shadow maps' views of what the projection drew lie on it, in the order they lay before they
-moved. Those shadow maps' views (`modules/shadows/vsm/debug/visualizeView.ts`, 8.8 k) stay in the
-renderer: a census shape draws one, and the frame's census stays the same. What the views copy for
+moved. Those shadow maps' views (`modules/shadows/vsm/debug/visualizeView.ts`, 8.8 k) are the
+shadows' code, drawn where they were (a census shape draws one, and the frame's census stays the
+same). What the views copy for
 the CPU is mapped through the row (`PassSlotCode.submitted`), and a session's close gives back what
 they hold (`PassSlotCode.release`): their texts, lines and readbacks, their own buffers and textures
 retired with the image that may still name them, and the shadow casters' false colour its uniform

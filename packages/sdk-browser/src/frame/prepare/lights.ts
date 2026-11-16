@@ -4,7 +4,7 @@ import { shadowPageLayout } from '../../lighting/shadows/casters/pageGroup.ts'
 import { grantCapability } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { isCancelled } from '../../session/engine/common.ts'
-import { prepareVsmPipelines } from '../../modules/shadows/vsm/frame/vsmPlan.ts'
+import { shadowsArriving, shadowsCode } from '../../modules/shadows/engine.ts'
 
 /** What the capability declares when the direct-lighting contract is not fitted on this device. */
 const DIRECT_LIGHT_CAPABILITY = 'contract scene lights with shadow atlas'
@@ -54,9 +54,11 @@ export async function prepareDirectLights(rt: WebgpuPagesRuntime, device: GPUDev
  */
 export async function prepareShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!rt.lights.pageLayout) return
+  // The shadows' code, on its way since the preparation started (`shadowsAhead`): none, no map made.
+  if (!shadowsCode()) await shadowsArriving(rt)
   let shadowMaps: Promise<void>[] = []
   try {
-    shadowMaps = prepareVsmPipelines(rt, device)
+    shadowMaps = shadowsCode()?.prepareVsmPipelines(rt, device) ?? []
   } catch {
     // A device without compute pipelines makes none; the frame says it where it needs one.
   }

@@ -3,7 +3,7 @@ import { askLocalExposure } from '../../post/finish/frame.ts'
 import { askChainPrograms } from '../../modules/effects/engine.ts'
 import { askToneBake } from '../../lighting/toneLut.ts'
 import { askDeviceNoise } from './blueNoiseAsk.ts'
-import { prepareReserveVsmPipelines } from '../../modules/shadows/vsm/frame/vsmPlan.ts'
+import { prepareReserveShadowPipelines } from '../../modules/shadows/engine.ts'
 import { beautyImage } from './lit.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
@@ -25,7 +25,7 @@ const GLOBAL_PASSES: readonly GlobalPass[] = [
   (rt, device) => beautyImage(rt) && askChainPrograms(rt, device),
   (rt) => rt.gpu.deferred?.askFog(),
   askDeviceNoise,
-  prepareReserveVsmPipelines,
+  prepareReserveShadowPipelines,
 ]
 
 /** Asks every global pass, unless the host asked the unlit view itself; resolves once the compiles the passes returned have settled. */

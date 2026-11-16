@@ -17,10 +17,7 @@ import { takeWaterShown, waterViewOf } from '../../modules/water/engine.ts'
 import { encodePoint } from '../slots/run.ts'
 import { encodeAfterWater, encodeCloudDebugView } from './encodeClouds.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
-import {
-  drawsFrontBeforeMarking,
-  drawsWaterBeforeMarking,
-} from '../../modules/shadows/vsm/frame/vsmFrontLayer.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { drawParticles, encodeParticles } from '../../modules/particles/gpu/engine.ts'
 import { forget } from '../../blend/translucency.ts'
 import { composeLateOnto, composeTranslucency } from '../../blend/translucencyCompose.ts'
@@ -167,8 +164,10 @@ export function encodeMarkedLayers(
   prepared: boolean,
 ) {
   if (!prepared) return
-  const water = drawsWaterBeforeMarking(rt),
-    front = drawsFrontBeforeMarking(rt) || drawsFrontBeforeSampledMarking(rt)
+  // The shadows' code draws them for its marking: none while it is absent, where no page is marked.
+  const shadows = shadowsCode()
+  const water = !!shadows?.drawsWaterBeforeMarking(rt),
+    front = !!shadows?.drawsFrontBeforeMarking(rt) || drawsFrontBeforeSampledMarking(rt)
   if (!water && !front) return
   const cpuStart = cpuNow()
   // Resolved here, ahead of the lights: what is held is the image before's.

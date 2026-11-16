@@ -17,10 +17,6 @@ import { viewRenderer } from '../../frame/backend/state/viewRenderer.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { screenSpaceFrameInputs } from '../../lighting/screenSpaceTracing/stage.ts'
 import { releaseShadowDenoise } from '../../lighting/denoise/shadowDenoiseFrame.ts'
-import { releaseFirstPersonSelfShadow } from '../shadows/firstPerson/selfShadow.ts'
-import { releaseRayTracedLocal } from '../shadows/rayTraced/rayTracedLocal.ts'
-import { releaseObjectShadows } from '../shadows/perObject/objectShadowFrame.ts'
-import { releaseFieldShadow } from '../shadows/classic/fieldShadow/fieldShadowKit.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
 import {
   createPlanarGpu,
@@ -225,10 +221,11 @@ function heldFor(
 /** Parks the mirrored view `view` or brings it back. The cut it adopted before, and the readback
  *  still pending beside it, are of the residency before the park: it draws from a readback asked
  *  after the park, never from those. A view that stops drawing runs no image to trim its shadow
- *  state: it lets go of the traced lights', the denoiser's, the self shadow's, the field cascade's
- *  and every pass slot row's share of it (`releaseSlotViews`) — the heterogeneous volumes' memory
- *  and its place among the scene's holders, the path tracer's accumulation, the hair strands'
- *  view, the sampled lighting's and the subsurface scattering's histories — when it parks: a mirror
+ *  state: it lets go of the denoiser's and every pass slot row's share of it (`releaseSlotViews`) —
+ *  the heterogeneous volumes' memory and its place among the scene's holders, the path tracer's
+ *  accumulation, the hair strands' view, the sampled lighting's and the subsurface scattering's
+ *  histories, the shadows' traced lights, self shadow, field cascade and per-object shadows — when
+ *  it parks: a mirror
  *  coming back makes them again and reconverges, as its denoiser already does. */
 function park(view: WebgpuView, parked: boolean) {
   if (view.parked && !parked) {
@@ -237,11 +234,7 @@ function park(view: WebgpuView, parked: boolean) {
     view.run.asideCut = undefined
   }
   if (parked && !view.parked) {
-    releaseRayTracedLocal(view.gpu)
-    releaseFieldShadow(view.gpu)
-    releaseObjectShadows(view.gpu)
     releaseSlotViews(view.gpu)
-    releaseFirstPersonSelfShadow(view.gpu)
     releaseShadowDenoise(view.gpu)
   }
   view.parked = parked
