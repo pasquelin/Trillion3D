@@ -5,7 +5,7 @@
 // session whose hair module is off, none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { VELOCITY_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { loadHairCode } from './kit.fixture.ts'
 import { groomSession } from './hairSession.fixture.ts'
@@ -18,6 +18,18 @@ function strandsVelocity(gpu: ReturnType<typeof litSession>['gpu']) {
     ).length,
     layouts: gpu.bindGroupLayouts.filter(({ label }) => label === `${VELOCITY_PASS} hair`).length,
   }
+}
+
+/** Images drawn a turn apart until the velocity stage runs — the temporal pass rigged off the
+ *  frame, its program compiled —, or fifty, then one more: the frame's entry of that image asks
+ *  the programs the stage reads (`askStrandsVelocity` under the stage's own condition). */
+async function drawWithVelocity(session: ReturnType<typeof litSession>) {
+  for (let image = 0; image < 50 && !session.rt.gpu.velocity; image++) {
+    await draw(session.backend, 1)
+    await turn()
+  }
+  assert.ok(session.rt.gpu.velocity, 'the velocity stage runs')
+  await draw(session.backend, 1)
 }
 
 test("a session whose cache carries no strands compiles nothing of their velocity's patch, their code arrived or not", async () => {
@@ -47,7 +59,7 @@ test("a session whose strands are on has their velocity's patch asked by their c
     const groom = groomSession()
     try {
       await groom.session.backend.prepare()
-      await draw(groom.session.backend, 2)
+      await drawWithVelocity(groom.session)
       assert.deepEqual(strandsVelocity(groom.session.gpu), { pipelines: 3, layouts: 1 })
     } finally {
       groom.session.close()
@@ -66,8 +78,7 @@ test("a session whose hair module is off asks nothing of their velocity's patch,
     const groom = groomSession(true, { hairGate: { drawn: false } })
     try {
       await groom.session.backend.prepare()
-      await draw(groom.session.backend, 3)
-      assert.ok(groom.session.rt.gpu.velocity, 'the velocity stage runs')
+      await drawWithVelocity(groom.session)
       assert.deepEqual(strandsVelocity(groom.session.gpu), { pipelines: 0, layouts: 0 })
       assert.equal(groom.reads(), 0, "the strands' file never read")
     } finally {
