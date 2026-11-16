@@ -8,7 +8,7 @@
 // (`WebgpuBounceState.waking`): the module started, its images draw the module off's until the
 // probes are rigged again, converging as after a first rig. What the lighting holds whatever the
 // bounce does — the screen probes' store and its settings, the views' words — stays.
-import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
 import { releaseIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
@@ -45,7 +45,8 @@ function releaseState(
   bounce.sceneEpoch = -1
   bounce.probesUpdated = 0
   forgetBounceRefusal(bounce)
-  if (probes) retireOrDestroy(device, { destroy: probes.dispose })
+  // Retired whole, the cell table's bytes declared (`retireDisposable`).
+  if (probes) retireDisposable(device, { bytes: probes.tableBytes, dispose: probes.dispose })
   releaseIrradianceField(bounce, device)
   releaseTranslucencyCache(bounce, device)
   return releaseStore(device, bounce.screen, gridCulled) || held
@@ -64,7 +65,7 @@ function releaseStore(
   // What the last image counted is of probes given back: none until an image casts them again.
   screen.metrics = undefined
   const given = screen.release(gridCulled)
-  if (given) retireOrDestroy(device, { destroy: given })
+  retireDisposable(device, given)
   const held = !!(given || screen.kernels || screen.fieldOcclusion)
   screen.fieldOcclusion?.dispose()
   screen.kernels?.dispose()

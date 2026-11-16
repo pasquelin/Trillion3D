@@ -8,6 +8,8 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWebgpuBounceState } from '../../frame/backend/state/bounce.ts'
 import { createScreenProbeStore } from '../../lighting/bounce/screen/store.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
+import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { releaseBounce } from './release.ts'
 
 /** A session of one view and no device, its bounce state asked and holding the screen probes' store. */
@@ -39,6 +41,24 @@ test("the stop gives back the meshes' grid the probes culled the meshes to; the 
   screen.meshes.grid.view = grid as never
   screen.dispose()
   assert.equal(destroyed, 2, "the store's close destroys it")
+})
+
+// Caught: the probes or the store's grid wrapped in a resource of no bytes, which the ledger counts
+// 0 given back until the image's submit (`room` 136 or 176, not 256).
+test("the stop retires the probes and the store's grid whole, their bytes given back to the budget at once", () => {
+  const { rt, bounce, screen } = stoppedSession()
+  const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 256 })
+  const made = device.createBuffer({ size: 200, usage: GPUBufferUsage.STORAGE })
+  Object.assign(rt.gpu, { device })
+  let destroyed = 0
+  bounce.probes = { tableBytes: 120, dispose: () => void destroyed++ } as never
+  screen.meshes.grid.view = { bytes: 80, dispose: () => (destroyed++, made.destroy()) } as never
+  const image = openEncoder(device, () => device.createCommandEncoder())
+  assert.equal(releaseBounce(rt), true)
+  assert.deepEqual([ledger.bytes, ledger.room, destroyed], [200, 256, 0], 'live, given back')
+  destroyRetired(device, image)
+  assert.deepEqual([ledger.bytes, ledger.room, destroyed], [0, 256, 2], 'destroyed once')
 })
 
 test('the stop leaves no count of the probes it gave back: the metrics say none until an image casts them again', () => {
