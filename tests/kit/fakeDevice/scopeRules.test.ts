@@ -141,8 +141,8 @@ test('a dispatch may not write a texture level it binds again, another level of 
     scope.dispatch('k')
   }
   const TEXTURE_REFUSED = /\[Texture "tiles"\] usage \(TextureBinding\|Storage\(write-only\)\)/
-  assert.throws(() => dispatched(views.top, views.top), TEXTURE_REFUSED)
-  assert.throws(() => dispatched(views.whole, views.top), TEXTURE_REFUSED, 'the whole names it')
+  assertRefused(() => dispatched(views.top, views.top), TEXTURE_REFUSED)
+  assertRefused(() => dispatched(views.whole, views.top), TEXTURE_REFUSED, 'the whole names it')
   dispatched(views.next, views.top)
   const readOnly = {
     entries: [
