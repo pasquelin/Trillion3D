@@ -9,8 +9,10 @@ import { directLightResources, litPrograms, readsAsIs } from './contractLight.ts
 import { wantsContractLighting } from './lit.ts'
 import { castingLights } from '../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
 import { setSkyLightSource, skyLightPending } from '../render/skyLightState.ts'
-import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import {
+  resolveSkyLight,
+  DEFAULT_SKY_QUALITY,
+} from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { createRootOffsets } from '../render/rootOffsets.ts'

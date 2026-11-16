@@ -1,6 +1,6 @@
 import { settingsWatch } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { SettingValues } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { IMAGE_EFFECTS_RULES } from '../../../../sdk-core/src/modules/sky/qualityLight.ts'
+import { IMAGE_EFFECTS_RULES } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { lightShaftOf } from '../../../../sdk-core/src/scene/light/lightShafts.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'

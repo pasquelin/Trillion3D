@@ -18,7 +18,7 @@ import { readSurfaceCacheSetting } from '../../../../sdk-core/src/contracts/surf
 import {
   SKY_QUALITY_RULES,
   type SkyQualityOptions,
-} from '../../../../sdk-core/src/modules/sky/quality.ts'
+} from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { oitDebugAsked } from '../../blend/oit/oitDebug.ts'
 import { instrumentsRuns } from './world/gate.ts'
 import { showsClusterStats } from '../../lighting/shadows/vsm/throttleRules.ts'

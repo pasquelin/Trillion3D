@@ -1,4 +1,4 @@
-import type { SkyQualityValues } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import type { SkyQualityValues } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { LightShaftLight } from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
 import type { Size } from '../../modules/sky/read/engine.ts'
 import type { LightShaftPass, LightShaftTechnique } from './describe.ts'

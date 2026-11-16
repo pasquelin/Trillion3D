@@ -12,8 +12,8 @@ import {
   checkSkyOption,
   resolveSky,
   type ResolvedSky,
-} from '../../../../sdk-core/src/modules/sky/descriptor.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+  DEFAULT_SKY_QUALITY,
+} from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { statsParts } from '../../../../sdk-core/src/modules/stats/engine.ts'
 import { ENGINE_MODULES, type EngineModuleName } from '../../../../sdk-core/src/modules/table.ts'
 import type { RenderSettingSource } from '../../../../sdk-core/src/runtime/renderSettings.ts'
