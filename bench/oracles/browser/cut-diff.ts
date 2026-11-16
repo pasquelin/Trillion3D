@@ -16,7 +16,7 @@ export function referencePendingUrls(
   stamps: RequestStamps,
   into: string[],
 ) {
-  into.length = 0
   stamps.begin()
-  return stamps.mark(desired, into, true)
+  into.length = stamps.mark(desired, into, 0, true)
+  return into
 }
