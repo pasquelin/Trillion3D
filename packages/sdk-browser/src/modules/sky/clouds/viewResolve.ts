@@ -10,7 +10,7 @@ import {
 import { composeAirGroup, type CloudViewFrame } from './viewGroups.ts'
 import { drawFullscreenTriangle } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
-import { standInTexture } from '../../../gpu/core/standIns.ts'
+import { zeroImage } from '../../../gpu/core/standIns.ts'
 import { cloudPass, cloudSteps, encodeDepthRange, encodeHaze, encodeTrace } from './viewFrame.ts'
 import type { CloudDepthRange, CloudImages } from './viewTargets.ts'
 import { cloudShownOf } from './cloudShown.ts'
@@ -23,10 +23,10 @@ import { WATER_SPECULAR_FORMAT } from '../../water/engine.ts'
  * (`viewFrame.ts`).
  */
 
-/** The water's surface a composition binds where no water was shaded over the image: one texel of its format, no water. */
-const noWater = oncePerDevice((device) =>
-  standInTexture(device, 'Trillion3D cloud no water', WATER_SPECULAR_FORMAT).createView(),
-)
+/** The water's surface a composition binds where no water was shaded over the image: the engine's
+ *  zero image of its format (`zeroImage`, the device's tenure's, which every session binds alike),
+ *  so the clouds hold no texture of their own for it; its view made once a session's device. */
+const noWater = oncePerDevice((device) => zeroImage(device, WATER_SPECULAR_FORMAT).createView())
 
 const reconstructWords = new Float32Array(new ArrayBuffer(RECONSTRUCT_VIEW.words * 4))
 const composeWords = new Float32Array(new ArrayBuffer(COMPOSE_VIEW.words * 4))
