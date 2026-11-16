@@ -9,6 +9,16 @@ const vec = (...parts: Array<number | Record<string, number>>) => {
   return Object.fromEntries(words.map((word, i) => ['xyzw'[i], word]))
 }
 
+/** The text of the function whose header starts at `at` in `source`: from it to its closing brace,
+ *  the braces counted from its opening one; to the end of `source` where none closes it. */
+export function functionAt(source: string, at: number) {
+  let depth = 0,
+    end = source.indexOf('{', at)
+  do depth += source[end] === '{' ? 1 : source[end] === '}' ? -1 : 0
+  while (depth && ++end < source.length)
+  return source.slice(at, end + 1)
+}
+
 /** The text of the functions `names` in a shipped shader: each from its header to its closing brace. */
 export function functionsOf(input: WgslSource, names: string[]) {
   const source = wgslSource(input)
@@ -16,11 +26,7 @@ export function functionsOf(input: WgslSource, names: string[]) {
     .map((name) => {
       const header = new RegExp(`fn ${name}\\(`).exec(source)
       if (!header) throw new Error(`no function ${name}`)
-      let depth = 0,
-        end = source.indexOf('{', header.index)
-      do depth += source[end] === '{' ? 1 : source[end] === '}' ? -1 : 0
-      while (depth && ++end < source.length)
-      return source.slice(header.index, end + 1)
+      return functionAt(source, header.index)
     })
     .join('\n')
 }
