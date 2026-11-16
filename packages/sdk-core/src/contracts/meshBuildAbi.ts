@@ -50,7 +50,7 @@ export const VOXEL_RAY_PACKET = 16
  *  more, none hitting means the volume is empty. */
 export const VOXEL_REMEMBER_BELOW_RAYS = 32
 
-/** The settings of a mesh's build that have a default by field, in the order
+/** The settings of a mesh's build that have a default, by field, in the order
  *  `MESH_BUILD_SETTINGS` lists them:
  *  - `storedTangents`: whether a mesh's pages store its build's tangents, which the shading then
  *    takes in place of the frame it rebuilds from the triangle. They are the source's own
@@ -134,7 +134,7 @@ export const VOXEL_REMEMBER_BELOW_RAYS = 32
  *    built: each node of the assembly is then a node of the scene under every node that places the
  *    mesh, carrying its part's mesh, whose pages are written once however many nodes name it
  *    (`true`); or the mesh is its own triangles alone and the import report counts the assemblies
- *    left unbuilt.
+ *    left unbuilt (`false`, the default).
  */
 export const MESH_BUILD_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -383,7 +383,8 @@ export type MeshBuildWire = MeshBuildSettingsWire & {
 export const HLOD_SHAPE_PRESERVATIONS = ['none', 'area'] as const
 /** One of `HLOD_SHAPE_PRESERVATIONS`. */
 export type HlodShapePreservation = (typeof HLOD_SHAPE_PRESERVATIONS)[number]
-/**
+/** How a mesh keeps its shape as its DAG is built, each setting also the key of a glTF mesh's
+ *  `extras` naming it, with its default:
  *  - `shapePreservation` (`VOXELIZE_EXTRA`): a mesh keeps no shape apart unless a setting names one.
  *  - `edgeLengthBound`: the bound on the edges a mesh's simplification makes, a number of at least
  *    0: a collapse costs at least the square of each edge it makes over it, in units where the
@@ -409,8 +410,11 @@ export const HLOD_SHAPE_RULES = /* @__PURE__ */ (() =>
      *  false). @defaultValue false */
     holdTextureCoordinates: flagSetting('holdTextureCoordinates', false),
   }))()
-/**
- *  An actor's mesh stores the tangents its builder bakes, none other. */
+/** The settings a `merge` or `simplify` layer's `meshBuild` names for the mesh of each actor it
+ *  builds: what its finest level keeps, whether its
+ *  near-collapsed triangles are dropped and its always-resident size — a mesh's own settings,
+ *  `meshBuild`'s —, and how it keeps its shape (`HLOD_SHAPE_RULES`); each its default
+ *  when left out. An actor's mesh stores the tangents its builder bakes, none other. */
 export const HLOD_MESH_BUILD_SETTINGS = [
   'keptTriangles',
   'trimmedError',

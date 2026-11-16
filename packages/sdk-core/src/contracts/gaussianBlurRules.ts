@@ -14,7 +14,7 @@ import {
  */
 
 /**
- * The settings of how the blur is drawn, by field:
+ * The settings of how the blur is drawn, by field, each with its default:
  * - `gaussianFastBlurThreshold` (100): the radius, in texels, from which a blur writes its first
  *   pass at half the width, the second pass reading it bilinearly — a cheaper pass of a blur a
  *   little softer along x, which shows more the narrower the blur; 0 halves every blur, a radius
@@ -24,7 +24,8 @@ import {
  *   under 1 cuts the kernel short — fewer reads, cheaper, with artefacts on bright light — and over
  *   1 reads further out;
  * - `gaussianLoopMode` (0): the most reads of a pass — 0 limits it to 32 (a kernel of 63 texels at
- *   most), 1 and 2 raise it to 128.
+ *   most), 1 and 2 raise it to 128. Every pass is one loop
+ *   over the reads its uniform holds, so 1 and 2 are the same.
  */
 export const GAUSSIAN_BLUR_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -51,6 +52,11 @@ export type GaussianBlurSettings = SettingOptions<typeof GAUSSIAN_BLUR_RULES>
 /** The settings of how the blur is drawn as the engine reads them: every field set. */
 export type GaussianBlurValues = SettingValues<typeof GAUSSIAN_BLUR_RULES>
 
+/** What each quality level below the top writes of the blur:
+ *  every blur halved from a radius of 0 and the reach at 0.6 of the radius at `smooth`, 2 and 0.7 at
+ *  `balanced`, 3 and 0.8 at `fine`; `max` writes nothing: the defaults are its row
+ *  (`runtime/qualityLevels.ts`); `cinematic` a radius of 100 and the
+ *  whole reach. */
 export const GAUSSIAN_BLUR_PRESET_LEVELS = {
   smooth: { gaussianFastBlurThreshold: 0, gaussianSampleScale: 0.6 },
   balanced: { gaussianFastBlurThreshold: 2, gaussianSampleScale: 0.7 },

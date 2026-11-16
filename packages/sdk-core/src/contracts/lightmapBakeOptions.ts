@@ -1,5 +1,8 @@
 /**
- * A job naming none compiles as before, its cache key
+ * A compile job's baked light volume bake as a host names it, and the function that turns it into
+ * the form the compiler reads (`args/lightmap_bake.rs`): `true` the defaults, `false`
+ * or none no bake, or an object of the settings (`lightmapBakeAbi.ts`), each left out for its
+ * default, the boxes the volume covers and the sky light it shines. A job naming none compiles as before, its cache key
  * unchanged.
  */
 import {

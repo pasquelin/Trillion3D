@@ -11,7 +11,8 @@ import { clamp } from '../../../math/src/scalar/reals.ts'
 /**
  * The run-time settings of the light shapes' visualization (`packages/sdk-browser/src/lighting/lightShape/`): each local light (point, spot,
  * rectangle) drawn as a wireframe of its reach over the lit image, in a colour of its own, faint where it is far from a surface and fading
- * in and out when the view is switched.
+ * in and out when the view is switched. Run-time settings, as `./settingRules.ts` says: no compiler job names them, so no manifest carries
+ * them; each is read again at each image.
  *
  * - `visualizeLightShape` (off): draws the shapes;
  * - `visualizeLightShapeFadeDuration` (0.5, seconds, at least 0): the time the shapes take to fade in or out when the view is switched;

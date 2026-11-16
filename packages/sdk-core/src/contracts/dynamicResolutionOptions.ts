@@ -27,7 +27,8 @@ const BLEND: SettingRange = [0, 1]
  *  the most. */
 const HISTORY_SIZES: SettingRange = [1, 4096]
 
-/**
+/** The dynamic resolution's settings by field, each with its default but the budget, in
+ *  the order the heuristic reads them:
  *  - `dynamicResolutionFrameTimeBudgetMs`, 0, the frame's GPU time budget the render scale is
  *    fitted to, in milliseconds; 0 is the page's frame cap interval, the display's refresh unless
  *    the page caps the frame rate (`packages/sdk-browser/src/frame/cadence.ts`), or the render

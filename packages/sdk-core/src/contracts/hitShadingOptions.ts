@@ -6,6 +6,9 @@ import {
 } from './settingRules.ts'
 
 /**
+ * The reflections' hit shading (`packages/sdk-browser/src/modules/reflections/hitShading/`), settings of the reflections family
+ * (`./reflectionOptions.ts`, which lists `HIT_SHADING_RULES`): run-time settings as `./settingRules.ts` says.
+ *
  * WHAT IT IS. A reflection ray that meets the scene's triangles reads the light the surface atlas holds at the hit. With the hit shading the
  * hits that need it are traced again, sorted by material, and lit where they stand: the hit's own material (diffuse colour, emission) lit by the
  * scene's lights with a shadow ray each, plus the surface atlas's indirect light (or, with `hardwareRayTracingHitShadingSkylight`, the sky light's).
@@ -48,6 +51,7 @@ const LIGHT_GRID_MAX_RESOLUTION = 2048
 /** The most lights a cell of the light grid can keep. */
 const LIGHT_GRID_MAX_COUNT = 65536
 
+/** The hit shading's settings by field, each with its default. */
 export const HIT_SHADING_RULES = /* @__PURE__ */ rulesOf({
   /** Whether the reflection hits the surface atlas cannot light (no imprint gave any light) are traced
    *  again and lit where they stand, with the hit's own material and the scene's lights (off by
@@ -213,6 +217,7 @@ export interface HitShadingSettings {
   lightGrid: LightGridSettings
 }
 
+/** The hit shading of the reflections' values: its gates and the numbers its kernels read. */
 export function hitShadingOf(values: HitShadingValues): HitShadingSettings {
   const allowed = values.hardwareRayTracingHitShadingAllowed
   const forced = allowed && values.hardwareRayTracingLightingMode !== 'surfaceAtlas'
@@ -246,7 +251,7 @@ export function hitShadingOf(values: HitShadingValues): HitShadingSettings {
   }
 }
 
-/** Whether the hit shading's passes run: it is on, and lights the hit by something that is not the surface atlas's own final light. */
+/** Whether the hit shading's passes run: it is on, and lights the hit by something that is not the surface atlas's own final light (the direct lighting or the sky light — with neither, that light is read as it stands). */
 export const hitShadingRuns = (hit: HitShadingSettings) => hit.on && (hit.direct || hit.skylight)
 
 /** Whether the passes that light the hits of the view probes' and the probe cache's rays run: the mode lights them, and it lights by something that is not the surface atlas's own final light (as `hitShadingRuns`). */

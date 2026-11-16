@@ -106,6 +106,8 @@ function between(k1: ExposureCurveKey, k2: ExposureCurveKey, ev: number) {
   return weightedBetween(k1, k2, ev)
 }
 
+/** `ev` brought into the keys' span by an extrapolation that repeats the curve, and the value the
+ *  repeat adds: the cycle of time, with its offset or its flip. */
 function remapEv(curve: NonNullable<ExposureCurve>, ev: number) {
   const { keys } = curve
   const first = keys[0]
@@ -146,7 +148,10 @@ function lineFrom(from: ExposureCurveKey, toward: ExposureCurveKey, at: number) 
 }
 
 /**
- * 0 for none.
+ * The compensation in stops `curve` gives at `ev`: the EV100
+ * repeated into the keys' span by a cycling extrapolation; before the first key and after the last,
+ * the end value, or the line of the first or last segment; between two keys, by the first one's
+ * interpolation. 0 for none.
  */
 export function exposureCurveAt(curve: ExposureCurve, ev: number) {
   if (curve === null || curve.keys.length === 0) return 0
