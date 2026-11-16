@@ -1,3 +1,6 @@
+// A page places a planar reflection, a cube capture and a fog sphere in a world's scene (`object.planarReflection`, `object.cubeCapture`, `object.fogSphere`): each shown node is its session's
+// object, placed by the node's world matrix, its settings over the defaults, written again as they change; hidden or gone, it is
+// removed; one its store refuses is said once and holds none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'

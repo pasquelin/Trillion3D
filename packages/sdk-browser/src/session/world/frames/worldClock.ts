@@ -10,6 +10,7 @@ import {
 const MIN_TIME_DILATION = 0.0001
 const MAX_TIME_DILATION = 20
 
+/** What the world's clock's fields take: a pause, a dilation within global bounds. */
 export const WORLD_CLOCK_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the world's time stands still: no material graph's

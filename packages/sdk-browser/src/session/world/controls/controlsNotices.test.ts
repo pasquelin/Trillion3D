@@ -1,4 +1,6 @@
-// A change asked from a callback
+// What a avatar's callback reads is the avatar at that point: inside `onUnpossessed` the avatar let
+// go is still the one in hand, inside `onPossessed` the one taken is, an arm written there that
+// avatar's. A change asked from a callback
 // applies once the change under way and its callbacks are through, so no later callback reads a hand
 // that is not yet, or no longer, its own.
 import test from 'node:test'

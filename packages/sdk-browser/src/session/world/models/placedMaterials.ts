@@ -1,4 +1,8 @@
 /**
+ * THE MATERIALS A PLACEMENT OF A COMPILED MODEL WEARS IN ITS STEAD, drawn by a world
+ * (`LoadedModel.setMaterial`): override materials, where the
+ * mesh's own sections stay shared by every other placement.
+ *
  * A placement wearing material M in slot S draws each mesh of its record that wears S from a
  * VARIANT of that mesh's source (`ModelMeshSource.variant`): the same mesh, primitive and pages, a
  * row per placement like the source, its surface the one the world's material table makes of M

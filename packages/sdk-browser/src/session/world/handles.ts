@@ -221,7 +221,7 @@ const diagnosticViewHandle = (state: DiagnosticState) => ({
     const session = state.explorer()
     if (!session || put(state, session, next)) state.mode = next
   },
-  /** The edges of every triangle the image shows, laid over whatever view the mode draws: `true` in each
+  /** The edges of every triangle the image shows, laid over whatever view the mode draws — the lit image with its wireframe —: `true` in each
    *  surface's colour, `{ color, opacity }`, or `false` / `null` for none (the default), from
    *  the next frame; read back as the engine draws them (`MeshEdges`). Kept for every session
    *  the world opens; an opacity out of 0 to 1 is refused with a `TypeError`, nothing changed.
