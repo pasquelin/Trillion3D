@@ -3,7 +3,7 @@
 // whose view carries the subsurface target the passes draw over —, the scattering's passes its
 // device recorded, and a still view's images. For the scattering's tests.
 import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { litSession } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import type { SlotGate } from '../../session/world/worldModules.ts'
 
@@ -39,4 +39,16 @@ export async function heldStill(session: Pick<Session, 'backend' | 'drawnImages'
     if (session.drawnImages() === drawn) return true
   }
   return false
+}
+
+/** Images of `session` drawn and flushed, a millisecond apart so what they asked lands — the code,
+ *  the targets made again with the subsurface target, the programs —, until the scattering is drawn
+ *  or fifty of them; whether it was. */
+export async function scatteredUntilDrawn(session: Pick<Session, 'backend' | 'passes'>) {
+  const before = scatterings(session)
+  for (let image = 0; image < 50 && scatterings(session) === before; image++) {
+    await draw(session.backend, 1)
+    await new Promise((land) => setTimeout(land, 1))
+  }
+  return scatterings(session) > before
 }

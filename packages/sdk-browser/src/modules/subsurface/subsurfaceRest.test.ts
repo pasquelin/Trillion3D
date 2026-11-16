@@ -5,9 +5,15 @@
 // still view is drawn without it. Over the lit quad wearing a thin sheet that transmits.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { draw, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { createSubsurfaceGate } from './world/engine.ts'
-import { drawStill, heldStill, scatterings, sheetSession } from './subsurfaceSession.fixture.ts'
+import {
+  drawStill,
+  heldStill,
+  scatteredUntilDrawn,
+  scatterings,
+  sheetSession,
+} from './subsurfaceSession.fixture.ts'
 import { loadSubsurfaceCode } from './kit.fixture.ts'
 
 test('a view at rest draws the scattering again once its module starts, and draws on without it once it stops', async () => {
@@ -17,8 +23,7 @@ test('a view at rest draws the scattering again once its module starts, and draw
   const session = sheetSession(gate)
   try {
     await session.backend.prepare()
-    await draw(session.backend, 3)
-    assert.ok(scatterings(session) > 0, 'scattered')
+    assert.ok(await scatteredUntilDrawn(session), 'scattered')
     assert.ok(await heldStill(session), 'the view at rest is held')
     gate.drawn = false
     assert.equal(session.backend.releasePassSlot('subsurface'), true, 'what it held given back')
