@@ -17,7 +17,7 @@ import type { PathTracingGpu } from './gpuState.ts'
 import { hitPlacementsOf } from './hitPlacements.ts'
 import { buildPathTracingLights } from './lightRecords.ts'
 import type { PathTracingPipelines } from './pipelines.ts'
-import { restartReason, restarted, runOf, type PathTracingInputs } from './restart.ts'
+import { restartCounters, restartReason, runOf } from './restart.ts'
 import type { hitShadePipelinesOf } from './shadeHitPipelines.ts'
 import { writeLights } from './tables.ts'
 
@@ -51,24 +51,27 @@ export function followRun(
   cutBy: SceneMaskPrograms,
 ) {
   const { store } = rt.lights
-  const inputs: PathTracingInputs = {
-    settings,
-    size,
-    scene: rt.run.gate.revisions.scene,
-    lights: store.epoch,
-    camera: [...cam.world, ...cam.projection],
-    sky: `${sky ? skyLightStateOf(rt).uniform.join(',') : 'none'}|${air ? store.atmosphereVersion : 0}|${cloudsKey(clouds)}`,
-    cutBy,
-    cutoutRevision: rays.sceneTrace.cutoutRevision(),
-    exposure: preExposureOf(rt).now,
-  }
+  // The image's inputs written in place over the state's own.
+  const { inputs } = state
+  inputs.settings = settings
+  inputs.size = size
+  inputs.scene = rt.run.gate.revisions.scene
+  inputs.lights = store.epoch
+  inputs.camera.set(cam.world, 0)
+  inputs.camera.set(cam.projection, 16)
+  inputs.sky = sky ? skyOf(state, skyLightStateOf(rt).uniform) : NO_SKY
+  inputs.air = air ? store.atmosphereVersion : 0
+  inputs.clouds = cloudsKey(clouds)
+  inputs.cutBy = cutBy
+  inputs.cutoutRevision = rays.sceneTrace.cutoutRevision()
+  inputs.exposure = preExposureOf(rt).now
   const reason = restartReason(state.run, inputs)
   if (reason) {
     state.run = runOf(inputs)
     // The denoised history outlives a restart only where the temporal denoiser is set to run at every image, and not a change of the view's size.
     const keepHistory = settings.pathTracingTemporalDenoiserMode === 2 && reason !== 'size'
     if (!keepHistory) forgetDenoiseHistory(state.denoise)
-    state.counters = restarted(state.counters)
+    restartCounters(state.counters)
     state.latest = undefined
     // Raised as soon as the restart is accepted: an early return after it must not lose what this restart owes.
     state.lightsPending = true
@@ -77,6 +80,17 @@ export function followRun(
   if (!clouds) state.cloudTime = undefined
   else if (reason || state.cloudTime === undefined) state.cloudTime = clouds.time
 }
+
+/** The uniform of the sky light (`SkyLightState.uniform`) copied into the state's kept list, made again only where its length moved. */
+function skyOf(state: PathTracingState, uniform: ArrayLike<number>) {
+  let kept = state.inputs.skyValues
+  if (kept.length !== uniform.length) kept = state.inputs.skyValues = new Float64Array(uniform.length)
+  for (let at = 0; at < uniform.length; at++) kept[at] = uniform[at]!
+  return kept
+}
+
+/** The sky of an image whose paths the sky light does not light. */
+const NO_SKY = new Float64Array(0)
 
 /**
  * The records the image reads, written: its bind groups' cache made for the device, the lights' records where a restart owes them and
