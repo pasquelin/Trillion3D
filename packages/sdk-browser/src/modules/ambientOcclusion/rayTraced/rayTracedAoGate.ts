@@ -21,7 +21,7 @@ function rayTracedAoSettings(rt: Pick<WebgpuPagesRuntime, 'context'>) {
 
 /**
  * Whether the image will cast the ray-traced occlusion's rays: the ambient occlusion module runs (`occlusionRuns`), the settings want it, the lit view is drawn, and no diffuse
- * global illumination is on (the probes carry their own occlusion then). The lighting keeps the scene trace for this image when it holds (`surfaceCache/lighting/frame.ts`), as it
+ * global illumination is on (the probes carry their own occlusion then). The lighting keeps the scene trace for this image when it holds (`../../../lighting/surfaceCache/lighting/frame.ts`), as it
  * does for the other passes that cast rays.
  */
 export const rayTracedAoTraced = (rt: WebgpuPagesRuntime) =>
