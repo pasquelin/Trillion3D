@@ -1,7 +1,10 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { SCREEN_PROBE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
-import { adaptiveWorkgroups, gatherMipSide } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  adaptiveWorkgroups,
+  gatherMipSide,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 import type { MeshStageRun } from '../../../lighting/bounce/screen/meshStage.ts'
 import type { ScreenProbeResources } from './resources.ts'
 import { TRACE_MESH_GROUP, TRACE_MESH_LIST } from '../../../lighting/rays/meshTrace/stageLayout.ts'
