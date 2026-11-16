@@ -35,6 +35,7 @@ test('a reused GPU slot receives only the bytes of its page, padded to what the 
   )
   assert.deepEqual([pages[0].bytes, pages[1].bytes, pages[2].bytes], [8, 4, 5])
   assert.equal(cache.stats().uploadedBytes, 8 + 4 + 8)
+  assert.equal(cache.stats(), cache.stats(), 'one record refilled at each read, none made')
 })
 test('a cache hit does not fence the whole GPU device', async () => {
   const { device, writes, fences } = fakeDevice({ limits: LIMITS })

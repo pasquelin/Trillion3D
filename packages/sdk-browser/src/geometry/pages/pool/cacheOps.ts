@@ -47,22 +47,48 @@ export function unloadPage(context: GpuPageContext, key: string) {
   return true
 }
 
-/** The pool's sizes and counters. */
-export function pageCacheStats(context: GpuPageContext) {
-  const { state, slots, roots } = context
-  return {
-    allocatedBytes: context.buffer.size,
-    slots,
-    /** The root grains among them (`placement.ts`). */
-    rootSlots: roots.slots,
-    residentPages: context.resident.size,
-    /** Loads in flight: each takes a slot when it lands. */
-    loading: state.loading,
-    bytesRead: state.bytesRead,
-    uploadedBytes: state.uploadedBytes,
-    evictions: state.evictions,
-    pinned: context.eviction.pinnedCount,
-  }
+/** The pool's sizes and counters, each read of `pageCacheStats` written into one record. */
+export interface PageCacheStats {
+  allocatedBytes: number
+  slots: number
+  /** The root grains among them (`placement.ts`). */
+  rootSlots: number
+  residentPages: number
+  /** Loads in flight: each takes a slot when it lands. */
+  loading: number
+  bytesRead: number
+  uploadedBytes: number
+  evictions: number
+  pinned: number
+}
+
+/** A record of the pool's sizes and counters with nothing read yet, every field laid at once. */
+export const noPageCacheStats = (): PageCacheStats => ({
+  allocatedBytes: 0,
+  slots: 0,
+  rootSlots: 0,
+  residentPages: 0,
+  loading: 0,
+  bytesRead: 0,
+  uploadedBytes: 0,
+  evictions: 0,
+  pinned: 0,
+})
+
+/** The pool's sizes and counters, written into `into` — the record the cache keeps, the same at
+ *  each read, so a read makes none — and returned. */
+export function pageCacheStats(context: GpuPageContext, into: PageCacheStats) {
+  const { state, roots } = context
+  into.allocatedBytes = context.buffer.size
+  into.slots = context.slots
+  into.rootSlots = roots.slots
+  into.residentPages = context.resident.size
+  into.loading = state.loading
+  into.bytesRead = state.bytesRead
+  into.uploadedBytes = state.uploadedBytes
+  into.evictions = state.evictions
+  into.pinned = context.eviction.pinnedCount
+  return into
 }
 
 /** Releases the pool: its pages forgotten at once, its buffer destroyed once the loads in flight
