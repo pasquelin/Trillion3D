@@ -102,9 +102,10 @@ interface SunFog {
   animated: number
 }
 
-/** What each view keeps, made at the first image of a view whose sun wears a light function; let go of with the view. */
+/** What each view keeps, made at the first image of a view whose sun wears a light function; let go of with the view, or at the
+ *  first image whose sun wears none. */
 const states = viewState<SunFog>((state) => {
-  release(state)
+  if (state.texture) retire(state.device, state.texture)
   retire(state.device, state.viewBuffer)
   if (state.given) retire(state.device, state.given)
 })
@@ -237,13 +238,6 @@ function fitTexture(state: SunFog, side: number) {
   return (state.view = state.texture.createView())
 }
 
-/** Gives the texture back once nothing draws it. */
-function release(state: SunFog) {
-  if (state.texture) retire(state.device, state.texture)
-  state.texture = state.view = state.group = state.held = undefined
-  state.side = 0
-}
-
 /** The buffer for a sun's block and its material's of `bytes`, made again when it grows. */
 function fitGiven(state: SunFog, bytes: number) {
   if (state.given && state.givenBytes >= bytes) return state.given
@@ -296,14 +290,15 @@ export function encodeSunFogFunction(
   medium: ResolvedVolumetricFog | undefined,
 ) {
   const sun = medium && sunWithoutAtlas(rt)
-  // A view whose sun wears none has no state: the volume reads the shared stand-in and its block of zeros (`sunFogResources`).
-  const state = sun ? stateOf(rt, device) : states.get(rt.gpu)
-  if (!state) return
+  // A view whose sun wears none has no state: the volume reads the shared stand-in and its block of zeros (`sunFogResources`). One
+  // whose sun wears none any more — it lost its function, the light functions module stopped, the atlas holds it now, no volume is
+  // built — gives its whole state back: the texture, the view block, the material's block and its programs.
+  if (!sun) return void states.release(rt.gpu)
+  const state = stateOf(rt, device)
   const wasWaiting = state.waiting
   state.drawn = -1
   state.waiting = false
   state.animated = 0
-  if (!sun) return release(state)
   const { material, light } = sun
   const camera = cameraOf(cam)
   const axes = lightAxesOf(light)
