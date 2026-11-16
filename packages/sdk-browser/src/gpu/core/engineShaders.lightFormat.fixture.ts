@@ -7,7 +7,7 @@ import { fieldGatherProgram } from '../../lighting/bounce/irradianceField/gather
 import {
   irradianceProgram,
   occlusionProgram,
-} from '../../lighting/bounce/irradianceField/mapsWgsl.ts'
+} from '../../modules/bounce/irradianceField/mapsWgsl.ts'
 import { raysShader } from '../../lighting/bounce/screen/importanceWgsl.ts'
 import { traceMeshShader } from '../../lighting/bounce/screen/traceMeshWgsl.ts'
 import { traceSceneShader } from '../../lighting/bounce/screen/traceSceneWgsl.ts'

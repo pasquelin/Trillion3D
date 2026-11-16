@@ -4,9 +4,9 @@ import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { buildComputeStages } from '../../../gpu/core/computeStages.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
-import { POOL_ARGS } from '../pool/poolLayout.ts'
-import { POOL_ROW_PROBES } from '../atlas.ts'
-import type { AfterUpdate } from '../cache/radianceCache.ts'
+import { POOL_ARGS } from '../../../lighting/bounce/pool/poolLayout.ts'
+import { POOL_ROW_PROBES } from '../../../lighting/bounce/atlas.ts'
+import type { AfterUpdate } from '../../../lighting/bounce/cache/radianceCache.ts'
 import {
   IRRADIANCE_BINDINGS,
   FIELD_OCCLUSION_FORMAT,
@@ -17,7 +17,7 @@ import {
   occlusionEntries,
   occlusionProgram,
 } from './mapsWgsl.ts'
-import { FIELD_MAP_BORDER } from './gatherWgsl.ts'
+import { FIELD_MAP_BORDER } from '../../../lighting/bounce/irradianceField/gatherWgsl.ts'
 import { irradianceFieldAtlases } from './shape.ts'
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
 

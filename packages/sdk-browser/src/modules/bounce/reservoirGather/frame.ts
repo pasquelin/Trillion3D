@@ -18,7 +18,7 @@ import { surfaceHitCardsEntries } from '../../../lighting/surfaceCache/hitWgsl.t
 import { surfaceHitReads } from '../../../lighting/surfaceCache/frame.ts'
 import { sceneRaysOf } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import { reflectionGroupOf } from '../../../lighting/translucencyGi/image.ts'
-import { NORMALS_VIEW } from '../../../lighting/bounce/irradianceField/pixels.ts'
+import { NORMALS_VIEW } from '../irradianceField/pixels.ts'
 import { encodeReservoirOcclusion } from '../../../lighting/bounce/screen/frame.ts'
 import { screenProbeVectors } from '../../../lighting/bounce/screen/vectorSource.ts'
 import { writeIndirectWords } from '../../../lighting/bounce/screen/indirectWords.ts'

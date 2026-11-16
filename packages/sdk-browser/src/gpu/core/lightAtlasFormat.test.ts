@@ -33,7 +33,7 @@ import {
   irradianceProgram,
   occlusionEntries,
   occlusionProgram,
-} from '../../lighting/bounce/irradianceField/mapsWgsl.ts'
+} from '../../modules/bounce/irradianceField/mapsWgsl.ts'
 import { raysEntries, raysShader } from '../../lighting/bounce/screen/importanceWgsl.ts'
 import { screenStageShader } from '../../lighting/bounce/screen/stageShader.ts'
 import { traceMeshEntries } from '../../lighting/rays/meshTrace/stageLayout.ts'
@@ -117,7 +117,7 @@ test('the word format writes the text the passes held before the setting existed
       cacheTraceBytes(512, WORD_LIGHT_FORMAT),
     ]),
   }
-  // gather, rays, scene, sceneFog, mesh, stage and gi are re-pinned: they include shared libraries other agents changed since, none in the cache or the screen probes' light format: the sky cube's face tables (`FACE_PERM`/`FACE_SIGN`, modules/sky/skyLight/cubeWgsl.ts), the depth pyramid's `hizFoldOf`/`hizCellFurthest` (visibility/hiz) and the screen probe's tile word and moving flag (bounce/screen, irradianceField/pixelsTile.ts).
+  // gather, rays, scene, sceneFog, mesh, stage and gi are re-pinned: they include shared libraries other agents changed since, none in the cache or the screen probes' light format: the sky cube's face tables (`FACE_PERM`/`FACE_SIGN`, modules/sky/skyLight/cubeWgsl.ts), the depth pyramid's `hizFoldOf`/`hizCellFurthest` (visibility/hiz) and the screen probe's tile word and moving flag (bounce/screen, modules/bounce/irradianceField/pixelsTile.ts).
   // Re-pinned again, with trace and traced, after the cleanup of 28/10: the shared mesh distance-field read the surface cache's mesh sun pre-pass
   // moved into (`meshShadowWgsl.ts`, `directWgsl.ts`), c9's deduplication (`sinFromCosUnclamped`, `workgroupSumLoop`, `PROBE_PIXEL_BINDINGS`) and
   // the screen probes' pieces moved to leaf modules (`stageShader.ts`, `traceFeatureWgsl.ts`): the word format's own reads are unchanged.

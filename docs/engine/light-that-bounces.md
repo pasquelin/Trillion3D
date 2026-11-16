@@ -94,7 +94,7 @@ const world = createWorld(canvas, {
 Irradiance field probes need not stay on cell centre (`radianceCacheIrradianceProbeOffsetMode`):
 
 - `'gbuffer'`: before a queued probe is traced, one workgroup looks at its projected pixel and 63
-  more within 16 pixels (`irradianceField/offsets.ts`); each pixel showing a surface at least as
+  more within 16 pixels (`modules/bounce/irradianceField/offsets.ts`); each pixel showing a surface at least as
   near as the probe votes for a place 1/5 along its normal and 4/5 toward the eye, 3/4 of 1/4 cell
   off the surface, if within 1/4 cell of cell centre; probe stands at mean of votes (keeps place if
   none voted).

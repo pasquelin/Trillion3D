@@ -15,16 +15,16 @@ import {
   lightReadDeps,
   type LightAtlasFormat,
 } from '../../../gpu/core/lightAtlasFormat.ts'
-import { cacheKernelEntries } from '../cache/cacheBindings.ts'
-import { CACHE_TILE_SIDE, RADIANCE_CACHE_PARAMS } from '../cache/cacheLayout.ts'
-import { CACHE_WORDS_WGSL } from '../cache/cacheWordsWgsl.ts'
-import { rawWordChannel } from '../cache/cacheRawWgsl.ts'
-import { bounceBindingsWgsl } from '../gridWgsl.ts'
-import { QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
-import { BOUNCE_CM_WGSL } from '../tracedHitWgsl.ts'
-import { FIELD_MAP_BORDER } from './gatherWgsl.ts'
-import { globalDistanceFieldReadWgsl } from '../../distanceField/globalReadWgsl.ts'
-import { globalReadLayoutEntries } from '../../distanceField/view.ts'
+import { cacheKernelEntries } from '../../../lighting/bounce/cache/cacheBindings.ts'
+import { CACHE_TILE_SIDE, RADIANCE_CACHE_PARAMS } from '../../../lighting/bounce/cache/cacheLayout.ts'
+import { CACHE_WORDS_WGSL } from '../../../lighting/bounce/cache/cacheWordsWgsl.ts'
+import { rawWordChannel } from '../../../lighting/bounce/cache/cacheRawWgsl.ts'
+import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
+import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
+import { BOUNCE_CM_WGSL } from '../../../lighting/bounce/tracedHitWgsl.ts'
+import { FIELD_MAP_BORDER } from '../../../lighting/bounce/irradianceField/gatherWgsl.ts'
+import { globalDistanceFieldReadWgsl } from '../../../lighting/distanceField/globalReadWgsl.ts'
+import { globalReadLayoutEntries } from '../../../lighting/distanceField/view.ts'
 
 /** The format of the occlusion maps the field keeps for each probe beside the cache's own: the mean distance a ray of the probe goes and the mean of its square. */
 export const FIELD_OCCLUSION_FORMAT = 'rg32float' as const

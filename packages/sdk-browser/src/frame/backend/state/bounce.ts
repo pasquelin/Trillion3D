@@ -26,7 +26,7 @@ export interface WebgpuBounceState {
   /** The radiance cache of the translucency volume's own (`lighting/translucencyGi/cacheHold.ts`, its pass `cache.ts`), made where the volume reads one that is
    *  not the world's. */
   translucency?: TranslucencyCacheHold
-  /** The radiance cache of the irradiance field (`lighting/bounce/irradianceFieldHold.ts`, its pass `irradianceField/cache.ts`), made where the indirect light is gathered by the field. */
+  /** The radiance cache of the irradiance field (`lighting/bounce/irradianceFieldHold.ts`, its pass `modules/bounce/irradianceField/cache.ts`), made where the indirect light is gathered by the field. */
   irradianceField?: IrradianceFieldHold
   /** The screen probes of the views, made at the first image that casts them
    *  (`lighting/bounce/screen/frame.ts`). */

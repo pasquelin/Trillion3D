@@ -7,14 +7,14 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { globalDistanceFieldReadWgsl } from '../../distanceField/globalReadWgsl.ts'
-import { globalReadLayoutEntries } from '../../distanceField/view.ts'
-import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
-import { atlasEntry } from '../atlas.ts'
-import { bounceBindingsWgsl } from '../gridWgsl.ts'
-import { POOL_ADAPTIVE, POOL_SLOT } from '../pool/poolLayout.ts'
-import { PROBE_QUEUE_WORDS, QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
-import { BOUNCE_CM_WGSL } from '../tracedHitWgsl.ts'
+import { globalDistanceFieldReadWgsl } from '../../../lighting/distanceField/globalReadWgsl.ts'
+import { globalReadLayoutEntries } from '../../../lighting/distanceField/view.ts'
+import { WORLD_AT_WGSL } from '../../../lighting/deferred/worldAtWgsl.ts'
+import { atlasEntry } from '../../../lighting/bounce/atlas.ts'
+import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
+import { POOL_ADAPTIVE, POOL_SLOT } from '../../../lighting/bounce/pool/poolLayout.ts'
+import { PROBE_QUEUE_WORDS, QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
+import { BOUNCE_CM_WGSL } from '../../../lighting/bounce/tracedHitWgsl.ts'
 
 /** The bindings both offset kernels start with: the levels' uniform, the cell table, the probe queue and the pool's slots (both written). */
 const OFFSET_BINDINGS = { grid: 0, table: 1, queue: 2, slots: 3 } as const

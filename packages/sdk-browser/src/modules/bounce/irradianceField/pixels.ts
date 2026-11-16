@@ -8,16 +8,16 @@ import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { FLAGS_VIEW, viewOf } from '../../../materials/surface/surfaceOutputs.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { reflectionLayout } from '../../rays/view/layouts.ts'
-import { reflectionGroupOf } from '../../translucencyGi/image.ts'
-import type { GpuBounceProbes } from '../../../modules/bounce/probes/probes.ts'
+import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
+import { reflectionGroupOf } from '../../../lighting/translucencyGi/image.ts'
+import type { GpuBounceProbes } from '../probes/probes.ts'
 import {
   FIELD_GATHER_BINDINGS,
   FIELD_GATHER_FORMAT,
   FIELD_GATHER_PARAM_WORDS,
   fieldGatherEntries,
   fieldGatherProgram,
-} from './gatherWgsl.ts'
+} from '../../../lighting/bounce/irradianceField/gatherWgsl.ts'
 import type { FieldMaps } from './maps.ts'
 import { feedbackTileSize, feedbackTileJitter } from './pixelsTile.ts'
 
