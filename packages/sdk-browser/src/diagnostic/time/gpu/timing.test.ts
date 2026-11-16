@@ -127,7 +127,7 @@ test('an unsubmitted part, a busy readback and a failed mapping each leave the t
   const stats = timer.stats()
   assert.equal(stats.droppedSamples, 1)
   assert.equal(stats.skippedFrames.busy, 1)
-  assert.equal(timer.stats(), stats, 'one record refilled at each read, none made')
+  assert.equal(timer.stats(), stats, 'nothing moved: the same record, none made')
   timer.dispose()
 })
 test('the sampling cadence bounds how many images are measured, each with its neighbour, and an observer failure never stops it', async () => {
@@ -140,6 +140,7 @@ test('the sampling cadence bounds how many images are measured, each with its ne
       throw new Error('OBSERVER_FAILURE')
     },
   })
+  const before = timer.stats()
   for (let frame = 0; frame < 9; frame++) {
     const encoder = timer.createEncoder(frame)
     encoder.beginComputePass({ label: 'opaque' }).end()
@@ -157,6 +158,11 @@ test('the sampling cadence bounds how many images are measured, each with its ne
   assert.equal(stats.completedSamples, 6)
   assert.equal(stats.skippedFrames.interval, 3)
   assert.equal(stats.pending, 0)
+  assert.deepEqual(
+    [before.sampledFrames, before.skippedFrames.interval],
+    [0, 0],
+    "a result held is the caller's own: the reads after do not rewrite it",
+  )
   timer.dispose()
 })
 // The name a pass without label falls back to: no declaration names it (`passLabels.test.ts`).
