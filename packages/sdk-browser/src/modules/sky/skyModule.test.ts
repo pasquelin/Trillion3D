@@ -18,6 +18,9 @@ import { word } from '../../frame/render/skyFollow.fixture.ts'
 import { SKY_SLOT } from './engine.ts'
 import { skyGiven } from './given.ts'
 import { createSkyGate } from './world/engine.ts'
+import { releaseSlotViews } from '../../frame/slots/run.ts'
+import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
+import { start, traced, untilShown } from './skyLanding.fixture.ts'
 
 /** The resources of the sky alive on the session's device, by their census line: the sky light's,
  *  the clouds', the sky meshes' and the backdrop's. */
@@ -90,6 +93,30 @@ test('turned on after the first image: the image of the module off until the cod
       [],
       'every resource of the sky given back',
     )
+  } finally {
+    await session.close()
+    served.restore()
+  }
+})
+
+// A view parked (a mirror that stops drawing) or let go gives back its share of every module through
+// the pass slots (`releaseSlotViews`): the sky's is its clouds and its ray-traced sky light.
+test("a view's release gives back the sky's share of it: its clouds and its traced sky light", async () => {
+  const served = servedSky()
+  served.open()
+  const gate = createSkyGate()
+  const session = litSession({ skyGate: gate })
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    start(session, gate)
+    await untilShown(session)
+    await draw(session.backend, 1)
+    skyLightTracedViewOf(session.rt, session.rt.gpu.device!, 8, 8, 1, 1, true)
+    assert.ok(session.rt.gpu.clouds && traced(session) > 0, 'the view holds both')
+    releaseSlotViews(session.rt.gpu)
+    assert.equal(session.rt.gpu.clouds, undefined, "the view's clouds given back")
+    assert.equal(traced(session), 0, "the view's traced sky light given back")
   } finally {
     await session.close()
     served.restore()

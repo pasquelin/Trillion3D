@@ -36,8 +36,10 @@ export function followGivenSky(rt: WebgpuPagesRuntime) {
 
 /** Whether the view whose share of the GPU group is `gpu` held clouds or a ray-traced sky light,
  *  given back (`disposeCloudView`; `releaseSkyLightTraced`: its textures, directions, table,
- *  denoiser history and uniforms retired). */
-function releaseViewSky(gpu: { viewKey?: object }) {
+ *  denoiser history and uniforms retired): the module's stop for every view, and the code's
+ *  `PassSlotCode.releaseView` — a view parked or let go, as every module's share of it, and the
+ *  view's targets released, which the clouds' images and the traced light are sized to. */
+export function releaseViewSky(gpu: { viewKey?: object }) {
   // The share a release of every view hands is the view's whole GPU group (`releaseEveryView`).
   const share = gpu as Pick<WebgpuPagesRuntime['gpu'], 'clouds'>
   const held = !!share.clouds || !!skyLightViewOf(gpu)

@@ -51,7 +51,9 @@ export function releaseSet(gpu: TargetSet['gpu'], vis: TargetSet['vis']) {
   gpu.displayTexture = gpu.displayView = gpu.canvasOnly = gpu.composedDisplay = undefined
   gpu.composingDisplay = gpu.composingCanvas = undefined
   gpu.targetBytes = 0
-  skyCode()?.disposeCloudView(gpu)
+  // The view's clouds and ray-traced sky light, sized to the targets: the sky's code's share of the
+  // view (`PassSlotCode.releaseView`), none while it is absent.
+  skyCode()?.passSlot.releaseView?.(gpu)
   vis.visTexture = undefined
   vis.visView = undefined
   disposeBackdrop(gpu as WebgpuGpuState)
