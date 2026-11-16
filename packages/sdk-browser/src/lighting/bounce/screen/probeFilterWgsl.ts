@@ -225,7 +225,7 @@ fn spFilterTexel(id:vec2u,wg:vec2u){
  let mover=marks&&fresh.w<0.0;
  // A still probe's texel a mover's ray met keeps its light over the images above its code, one beside it over those less one.
  let longest=f32(sp.counts.x);
- var most=select(longest,min(above-select(1.0,0.0,mover),longest),marks&&above>0.0);
+ var most=select(longest,min(above-select(1.0,0.0,mover),longest),mover||(marks&&above>0.0));
  var out=vec4f(fresh.rgb,code);
  var light=fresh.rgb;
  var images=select(0.0,1.0,code>0.0&&!(mover&&most<1.0));
