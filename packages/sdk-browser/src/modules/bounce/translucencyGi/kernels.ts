@@ -175,10 +175,13 @@ interface KernelEntry {
   /** Whether the refusal was told (`takeTranslucencyGiRefusal`). */
   told?: boolean
 }
-const entries = new WeakMap<GPUDevice, Map<string, KernelEntry>>()
+/** The entries of each device, by the cones' format then the cache's: found at each image with no key built. */
+const entries = new WeakMap<GPUDevice, Map<GPUTextureFormat, Map<LightAtlasFormat, KernelEntry>>>()
 
-/** The key of the kernels over cones' light of the format `format` and a radiance cache stored in `light`. */
-const kernelsKey = (format: GPUTextureFormat, light: LightAtlasFormat) => `${format}|${light}`
+/** The entry of the kernels on `device` over cones' light of the format `format` and a radiance cache stored in `light`, none before
+ *  they were asked. */
+const entryOf = (device: GPUDevice, format: GPUTextureFormat, light: LightAtlasFormat) =>
+  entries.get(device)?.get(format)?.get(light)
 
 /** The kernels on `device` over cones' light of the format `format` and a radiance cache stored in `light`, asked of it off the frame the first time (the frames are drawn without
  *  the volume while they compile): none while they compile or if the device refused them (`takeTranslucencyGiRefusal`). */
@@ -187,14 +190,14 @@ export function translucencyGiKernels(
   format: GPUTextureFormat,
   light: LightAtlasFormat,
 ) {
+  const found = entryOf(device, format, light)
+  if (found) return found.kernels
   let ofDevice = entries.get(device)
   if (!ofDevice) entries.set(device, (ofDevice = new Map()))
-  const key = kernelsKey(format, light)
-  let entry = ofDevice.get(key)
-  if (entry) return entry.kernels
-  entry = {}
-  ofDevice.set(key, entry)
-  const held = entry
+  let ofFormat = ofDevice.get(format)
+  if (!ofFormat) ofDevice.set(format, (ofFormat = new Map()))
+  const held: KernelEntry = {}
+  ofFormat.set(light, held)
   const compile = validatedOrWhy(device, () =>
     createTranslucencyGiKernels(device, format, light),
   ).then(
@@ -214,7 +217,7 @@ export function takeTranslucencyGiRefusal(
   format: GPUTextureFormat,
   light: LightAtlasFormat,
 ) {
-  const entry = entries.get(device)?.get(kernelsKey(format, light))
+  const entry = entryOf(device, format, light)
   if (!entry?.reason || entry.told) return undefined
   entry.told = true
   return entry.reason

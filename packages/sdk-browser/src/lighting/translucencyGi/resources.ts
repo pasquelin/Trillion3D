@@ -13,8 +13,11 @@ import {
  *  filter's passes take turns between the two), the two volumes the surfaces read, each the ambient and the directional light stacked, that take turns (the one written is the next image's history) and the
  *  fog's volume, this image's light before its history and its intensity. */
 export interface GiResources {
-  /** What the textures were made for, a key: the grid's cells, the cones a cell side and the cones' format. */
-  readonly key: string
+  /** What the textures were made for: the grid's cells, the cones a cell side and the cones' format (`coneFormat`). */
+  readonly x: number
+  readonly y: number
+  readonly z: number
+  readonly tracing: number
   /** The format of the cones' light (`translucencyGiConeFormat`). */
   readonly coneFormat: GPUTextureFormat
   readonly frame: GPUBuffer
@@ -27,12 +30,19 @@ export interface GiResources {
   dispose(): void
 }
 
-/** The key of the resources a grid and `tracing` cones a cell side of light in the format `coneFormat` ask for. */
-export const resourcesKey = (
+/** Whether `resources` are those a grid and `tracing` cones a cell side of light in the format `coneFormat` ask for: compared as
+ *  numbers, nothing built. */
+export const resourcesFit = (
+  resources: GiResources,
   grid: TranslucencyGiGrid,
   tracing: number,
   coneFormat: GPUTextureFormat,
-) => `${grid.x}x${grid.y}x${grid.z}|${tracing}|${coneFormat}`
+) =>
+  resources.x === grid.x &&
+  resources.y === grid.y &&
+  resources.z === grid.z &&
+  resources.tracing === tracing &&
+  resources.coneFormat === coneFormat
 
 /** The resources for a grid and `tracing` cones a cell side, their light in the format `coneFormat`. */
 export function createGiResources(
@@ -48,7 +58,10 @@ export function createGiResources(
   const volume = (name: string) =>
     a.texture(name, volumeExtent(grid), volumeFormat, { dimension: '3d' })
   const resources = {
-    key: resourcesKey(grid, tracing, coneFormat),
+    x: grid.x,
+    y: grid.y,
+    z: grid.z,
+    tracing,
     coneFormat,
     frame: a.buffer('frame', TRANSLUCENCY_GI_FRAME.words, 'uniform'),
     cones: [cone('cones 0'), cone('cones 1')] as const,
