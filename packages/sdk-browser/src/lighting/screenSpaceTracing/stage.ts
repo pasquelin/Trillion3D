@@ -71,7 +71,12 @@ interface Held {
   /** The device the resources are made on: the release retires them there. */
   device: GPUDevice
   targets: ScreenSpaceTargets
-  key: string
+  /** What the targets were made for — the image's size, the indirect light's ratio and the
+   *  stencil —, compared by number at each image (`heldFor`). */
+  width: number
+  height: number
+  ratio: 1 | 2
+  withStencil: boolean
   view: GPUBuffer
   sampler: GPUSampler
   /** The bilinear sampler the half-resolution image is read with. */
@@ -150,17 +155,25 @@ export function screenReflectionsAsked(
   )
 }
 
-/** What a runtime keeps for this image's size and plan: made where there is none or the size, the indirect light's ratio or the stencil changed. */
-function heldFor(
+/** What a runtime keeps for this image's size and plan: made where there is none or the size, the indirect light's ratio or the stencil changed.
+ *  @internal Read by heldForAlloc.test.ts. */
+export function heldFor(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   width: number,
   height: number,
   plan: ReturnType<typeof screenReflectionPlan>,
 ) {
-  const key = `${width}x${height}:${values.diffuseIndirectHalfRes}:${plan.stencil}`
+  const ratio = values.diffuseIndirectHalfRes ? 2 : 1
   let state = held.get(viewKey(rt.gpu))
-  if (!state || state.key !== key || state.device !== device) {
+  if (
+    !state ||
+    state.width !== width ||
+    state.height !== height ||
+    state.ratio !== ratio ||
+    state.withStencil !== plan.stencil ||
+    state.device !== device
+  ) {
     // Retired, not destroyed: earlier commands of this image may name what it held (a replaced device runs nothing more: it goes at once).
     if (state) {
       const old = state
@@ -168,14 +181,11 @@ function heldFor(
     }
     state = {
       device,
-      targets: createScreenSpaceTargets(
-        device,
-        width,
-        height,
-        values.diffuseIndirectHalfRes ? 2 : 1,
-        plan.stencil,
-      ),
-      key,
+      targets: createScreenSpaceTargets(device, width, height, ratio, plan.stencil),
+      width,
+      height,
+      ratio,
+      withStencil: plan.stencil,
       view: createScreenSpaceViewBuffer(device),
       sampler: device.createSampler({ magFilter: 'nearest', minFilter: 'nearest' }),
       bilinear: device.createSampler({ magFilter: 'linear', minFilter: 'linear' }),
