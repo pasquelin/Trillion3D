@@ -122,7 +122,7 @@ fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,walked:f32,coord:vec2u)
  * THE SCREEN'S ANSWER to a ray (`reflectionSeen`, the far trace's `reflectionDistant`), from the view's depth and its last
  * lit image.
  *
- * `reflectionSeen`: the march of the ray along the lobe's
+ * `reflectionSeen`: the march (`screenMarch`, `visibility/hiz/gpu/screenMarch.ts`: by default the walk, which gives a ray up behind a surface) of the ray along the lobe's
  * centre from the surface to the longest ray, in `ReflectionView.scene.x` iterations, over surfaces as thick as
  * `ReflectionView.march.x` of their depth (`reflectionThickness`, in pixels of footprint: under a perspective the share of
  * the depth over the pixel's own, under an orthographic projection the constant `REFLECTION_THICKNESS`). It answers what the lit

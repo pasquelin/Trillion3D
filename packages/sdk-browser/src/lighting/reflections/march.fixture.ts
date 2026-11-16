@@ -12,6 +12,9 @@ function flatView(width: number, height: number) {
   return viewOf(identity, identity, [0, 0, 1, 0], [width, height])
 }
 
+/** The shipped march over the depth image `depth`, `width × height`, over the pyramid of the planes
+ *  (`hizTrace` `'planes'`, which the march tests pin) or, `planes` false, over the closest depth of
+ *  each centre, down to the full-resolution depth. */
 export function marcher(
   width: number,
   height: number,

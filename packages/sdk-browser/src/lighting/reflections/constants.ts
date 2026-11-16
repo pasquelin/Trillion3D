@@ -78,6 +78,8 @@ export const REFLECTION_COUNTED_STORAGE = 9
 
 /**
  * The integer constants of the reflection's shaders, one table, printed as `u32` (`REFLECTION_COUNTS_WGSL`).
+ * What a ray may spend — the screen march's iterations, the steps of its march through the world field (`WORLD_FIELD_TRACE_MAX_STEPS`) — is not here: the first is a setting,
+ * read from the view (`ReflectionView.scene`), the second the field's block's.
  */
 export const REFLECTION_COUNTS = {
   /** The bits of the view's flags (`ReflectionView.scene.z`, `reflectionOptions.ts`): the scene is traced, the screen

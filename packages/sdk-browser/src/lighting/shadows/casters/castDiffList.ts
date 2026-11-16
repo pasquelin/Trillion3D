@@ -1,5 +1,7 @@
 /**
- * THE PLACEMENTS A FRAME'S DIFF WALKS (`castDiff.ts`, `castDiffWgsl.ts`).
+ * THE PLACEMENTS A FRAME'S DIFF WALKS (`castDiff.ts`, `castDiffWgsl.ts`). The diff of the
+ * boxes and the placements' state per view walk here the placements whose box, world, word or arrival
+ * may have changed since each last ran, as the writers of those list them:
  * - the roots pass, the roots whose boxes it derived (`RootBoxesGpu.derived`,
  *   `../../../placement/roots/rootBoxes.ts`): the boxes the diff compares and the worlds whose digest it
  *   takes; every root once it derives them all, or once a world moved that it could not follow;

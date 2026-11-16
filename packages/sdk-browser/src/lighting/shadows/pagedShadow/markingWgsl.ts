@@ -894,8 +894,12 @@ ${
  * them the program has neither the binding nor the code. `throttled`, the compute throttle is on this
  * frame: a sun's clipmap level takes the bias of its own map (`markedLevelText`).
  *
- * Neither the front layer
- * nor the water is marked from them.
+ * `input` `strands` (`inputType.ts`): the same marks over the strands' pixels
+ * — a group a tile of the list of all the tiles with strands (an indirect dispatch over it), a lane a
+ * pixel of it on the stride, valid where the depth of the nearest strand is (binding 0,
+ * `PAGED_SHADOW_STRANDS_MARKING_BINDING`, the tiles' counts at 9, a uniform, and their list at 10) —, a strand
+ * spared the back-face cull and the first-person rules, and reading no surface. Neither the front layer
+ * nor the water is marked from them. The pixels are the tile's own.
  *
  * `locals` false leaves the local lights' marks out: the pages of their maps are then marked from the sampled lighting's samples alone
  * (`lightSampling/pagedShadowSampleMarkingWgsl.ts`).

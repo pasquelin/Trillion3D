@@ -1,5 +1,6 @@
 /**
- * The
+ * THE FILTERED READ OF A LIGHT WITH NO RAY (`PagedShadowProjectionView.traceRays` 0, the trace's
+ * `pagedShadowTraceLight`): a soft percentage-closer filter. The
  * 4 by 4 texels around the receiver's point in its map, weighted by a 3 by 3 box drawn bilinearly
  * ((1 − f, 1, 1, f) on each axis, f the point's place between texel centres, over 9): the share
  * moves smoothly with the point, so a map's texel steps, stretched along a grazing light, never

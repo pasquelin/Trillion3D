@@ -2,14 +2,17 @@
  * THE ONE-SAMPLE READ OF A LOCAL MAP BY ITS ID: the shadow of a local light the frame's mask holds no
  * lane for (`pagedShadowSampleMapLocal`). The map is told by its id alone: a spot's map, or the cube face
  * of a point or rectangle light that the receiver, in the map's own frame (the light at its origin),
- * lies in — the light's record is not needed.
+ * lies in — the light's record is not needed. The tap is one (`pagedShadowLocalTap`, `trace/traceTapWgsl.ts`): the compare lifts the
+ * receiver along the ray towards the light by `rayStart`, in the map's depth, at the finest mip of the
+ * map and with no plane bias.
  */
 import { type WgslDecl, wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { PAGED_SHADOW_UNIT_PER_CM } from './constants.ts'
 import { pagedShadowLocalTapWgsl } from './trace/traceTapWgsl.ts'
 import { pagedShadowTraceLightWgsl, PAGED_SHADOW_TRACE_KINDS_BOTH } from './trace/traceWgsl.ts'
 
-/** The distance a lookup of a local light that has no lane in the mask is lifted by, in centimetres. */
+/** The distance a lookup of a local light that has no lane in the mask is lifted by, in centimetres:
+ *  the fixed start of that lookup. */
 const PAGED_SHADOW_MASK_FALLBACK_START_CM = 200
 
 /** `pagedShadowSampleMapLocal`, sampling the pages of `pool`. The host declares the view `pagedShadowView`. */

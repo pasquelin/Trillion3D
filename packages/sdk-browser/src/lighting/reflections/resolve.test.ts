@@ -47,6 +47,9 @@ const near = (a: number, b: number, what: string, relative = 2e-4) =>
   assert.ok(Math.abs(a - b) <= relative * Math.abs(b), `${what}: ${a} against ${b}`)
 
 const N: Vec3 = [0, 0, 1]
+/** The distribution of the visible normals' half vector `h`, in the frame (x along the axis, y across, z the normal), for the
+ *  widths `(ax, ay)`: the density `D`, the pdf `half` of the half vector, the pdf `pdf` of the ray along `d` it gives, the same,
+ *  and the cone `cone` of that ray, the inverse of its pdf before the floors. */
 function expected(V: Vec3, d: Vec3, ax: number, ay: number) {
   const h = unit([V[0] + d[0], V[1] + d[1], V[2] + d[2]])
   const a2 = ax * ay
@@ -201,6 +204,7 @@ test('a pixel no texel centred has a centre of weight 10⁻³, not the weight of
   )
   const ours = resolve.resolveCentreWeight(false, [4, 2], N, N, f, [alpha, alpha])
   assert.equal(ours, 1e-3)
+  // The weight of the unrelated texel for the same pixel: the ray at (4, 2), pdf 0.5, so D / 0.5 = 10.19, at least 10⁻³.
   const reference = Math.max(density / 0.5, 1e-3)
   near(reference, 10.186, 'the unrelated texel')
   // The neighbours weigh 0.5 together and the centre's lighting is zero: the share of their light the pixel keeps is they / (centre + they).
