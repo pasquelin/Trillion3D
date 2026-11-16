@@ -152,7 +152,8 @@ export function followTexturePressure(rt: WebgpuPagesRuntime) {
     pools = setup.texturePools,
     streamer = vis.textures
   if (!pools || !streamer || run.lost) return
-  // A growth begun before the stream stopped is still the barrier's to wait for: it resizes the pool.
+  // A growth begun before the stream stopped is still the barrier's to wait for: it resizes the
+  // pool.
   if (!texturesStream(rt)) return pools.growing
   const color = streamer.color.takePressure(),
     data = streamer.data.takePressure()

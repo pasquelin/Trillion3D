@@ -259,10 +259,10 @@ test('a lane that ran out of places grows a layer at a time within the budget, a
   assert.equal(pools.pool.layers.color.lossless, 2, 'asked again once its wait is over')
 })
 
-// The virtual textures switched off while a growth is in flight (`texturesStream`): the session grows
-// no more, but the growth begun is still answered, which a pose barrier waits for
-// (`../../modules/virtualTextures/barrier/converge.ts`) — answered none, the barrier concluded while
-// the pool was being resized.
+// The virtual textures switched off while a growth is in flight (`texturesStream`): the session
+// grows no more, but the growth begun is still answered, which a pose barrier waits for
+// (`../../modules/virtualTextures/barrier/converge.ts`) — answered none, the barrier concluded
+// while the pool was being resized.
 test('a session whose textures stopped streaming grows no pool, yet answers the growth in flight', () => {
   const pressed: PoolLane[] = ['lossless']
   const pools: { growing: Promise<void> | undefined } = { growing: Promise.resolve() }
