@@ -1,5 +1,5 @@
 // A possessed avatar's arm sweeps through every body under its node — a group whose child has
-// physics, a body with a child body. Run whole, page and worker,
+// physics, a body with a child body —, and still stops at a wall. Run whole, page and worker,
 // on the module built with ignore sets (`liveWorld.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'

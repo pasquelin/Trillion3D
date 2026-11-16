@@ -68,7 +68,8 @@ const simulationControls = (s: PhysicsState, switchTo: (on: boolean) => void) =>
     clock(s)
   },
   /**
-   * The next frames take them, as many as a
+   * Advances the simulation by `steps` fixed steps, then stands it still: a running one is paused
+   * first. The next frames take them, as many as a
    * frame catches up at most each; a world at rest takes none, nothing in it moving.
    * @param steps - Whole fixed steps (`fixedStep` seconds each), 1 or more.
    * @throws RangeError for a count that is not a whole number from 1.
@@ -294,7 +295,8 @@ const physicsHandle = (
  * is an ordinary node with `physics` set: a mesh (`mesh.physics`) or a group of a declared shape
  * (`group.physics`). A `headless` world's physics starts no
  * session: on or off, it holds its fields and simulates nothing, and a query asked of it is refused
- * for its reason (`headless.refusal`).
+ * for its reason (`headless.refusal`): the session is the simulation, Jolt in a worker,
+ * so a world that simulates nothing starts none, its fields its own.
  * Its life (`PhysicsLife`) is the physics module's: `bind` hands it to the world's modules, whose
  * hooks alone start and stop it, and gives back the switch `enabled` writes, the page's word on
  * the module (`WorldModules.bindPhysics`); `options` given, that word is written at once.

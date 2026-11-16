@@ -11,7 +11,10 @@ const KIND = { centre: 0, point: 1, torque: 2 } as const
 /**
  * The forces and torques the page applied since a frame last sent its commands, each kept with its
  * body until the next frame sends them (`write`): a body made again meanwhile is pushed in its new
- * slot, one out of the simulation not at all.
+ * slot, one out of the simulation not at all. A push becomes the impulse it gives over the
+ * simulated seconds that frame moved the clock by (`StepClock.advanced`), before the steps they
+ * owe: a force applied each frame gives `force × t` over any time `t`, whatever the frame rate
+ * (a frame owing no step sends it with the next one's), and nothing over a still or paused clock.
  */
 export function createPendingPushes() {
   // The bodies pushed, written in place and counted, let go once written, their store kept:
