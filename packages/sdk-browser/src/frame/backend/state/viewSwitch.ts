@@ -94,7 +94,9 @@ export function disposeViewPasses(gpu: WebgpuView['gpu'], device: GPUDevice | un
   retireDisposable(device, gpu.finish)
   retireDisposable(device, gpu.effects)
   retireDisposable(device, gpu.postMaterials)
-  retireDisposable(device, gpu.screenProbes)
+  // The screen probes retire their own parts with their bytes on the device they were made on
+  // (`ScreenProbeView.dispose`): retired whole here too, they would go a second image late.
+  gpu.screenProbes?.dispose()
   gpu.temporal = gpu.velocity = gpu.exposure = undefined
   // The view's reading of the subsurface scattering goes with it: CPU values alone.
   gpu.finish = gpu.effects = gpu.postMaterials = gpu.screenProbes = gpu.subsurface = undefined

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
-import { destroyRetired, openEncoder } from '../../../gpu/core/frameRetire.ts'
+import { destroyRetired, openEncoder, retire } from '../../../gpu/core/frameRetire.ts'
 import { disposeViewPasses } from './viewSwitch.ts'
 import { createExposureMeter } from '../../../post/exposure/meter.ts'
 import { EXPOSURE_BYTES } from '../../../post/exposure/meterLayout.ts'
@@ -79,13 +79,19 @@ test("a view let go retires its anti-aliaser, velocity, finishing, effects, post
     return { bytes: size, dispose: () => (disposed.push(name), buffer.destroy()) }
   }
   const history = part('temporal', 100)
+  // The screen probes retire their own parts (`ScreenProbeView.dispose`). Caught: the view retiring
+  // them whole too, which runs their dispose only once the image settled: retired a second time
+  // then, they would still stand.
+  const probes = device.createBuffer({ size: 100, usage: GPUBufferUsage.STORAGE })
+  const destroyProbes = probes.destroy.bind(probes)
+  probes.destroy = () => (disposed.push('screen probes'), destroyProbes())
   const gpu = {
     temporal: { historyBytes: history.bytes, dispose: history.dispose },
     velocity: part('velocity', 100),
     finish: part('finish', 100),
     effects: part('effects', 100),
     postMaterials: part('post materials', 100),
-    screenProbes: part('screen probes', 100),
+    screenProbes: { bytes: 100, dispose: () => retire(device, probes) },
   }
   const image = openEncoder(device, () => device.createCommandEncoder())
   disposeViewPasses(gpu as never, device)
