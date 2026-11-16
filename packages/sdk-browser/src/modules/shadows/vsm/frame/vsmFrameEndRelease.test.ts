@@ -8,8 +8,13 @@ import assert from 'node:assert/strict'
 import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { finishVsmFrame } from './vsmFrameEnd.ts'
 import { vsmViewPasses } from '../../../../lighting/shadows/vsm/render/renderViewPasses.ts'
-import { projectionDenoise, projectionImage } from './projectionImage.ts'
+import { afterMasksOf, projectionDenoise, projectionImage } from './projectionImage.ts'
 import type { VsmViewLight } from '../../../../lighting/shadows/vsm/mapViews.ts'
+import type { VsmProjectionLight } from '../projection/projectionPass.ts'
+import { perLightRayTraced, type RayTracedPlan } from './vsmRayTraced.ts'
+import { perLightSelfShadow } from './vsmSelfShadow.ts'
+import type { VsmFrame } from './vsmProject.ts'
+import { drawnScratch } from './vsmFrameEnd.fixture.ts'
 
 /** A frame whose view passes took twenty lights, past the run the sort merges through its scratch
  *  (`sortStable`), out of the order of their ids, then a frame of another light alone: the twenty,
@@ -67,5 +72,31 @@ test('a frame end lets go of what the projection’s image named, written again 
     [undefined, 2],
     'no denoise named, its passes kept',
   )
+  assert.ok(await collectUntil(() => named.every((held) => !held.deref())), 'every one collected')
+})
+
+/** A frame whose per-light layers were handed their callbacks (`takePerLightPath`): the rays' and the
+ *  self shadow's records naming its lights, the rays' plan and the surfaces' views, and the added
+ *  shadows' record the capsules', the self shadow's and the rays' callbacks; every one held weakly. */
+function handedCallbacks(frame: VsmFrame) {
+  const lights = [{} as VsmProjectionLight]
+  const views = [{} as GPUTextureView]
+  const traced = { samples: [0], denoised: [false] } as unknown as RayTracedPlan
+  const capsule = () => {},
+    self = () => {},
+    rays = () => {}
+  perLightRayTraced(frame, lights, traced, views)
+  perLightSelfShadow(frame, lights, views)
+  afterMasksOf(frame, capsule, self, rays)
+  return [lights, views, traced, capsule, self, rays].map((held) => new WeakRef(held))
+}
+
+// Fails where the records the per-light callbacks are handed, kept by frame as long as the set, keep
+// the image's lights, the rays' plan (the scene's rays in it), the surfaces' views or the added
+// shadows' callbacks past the frame's end.
+test('a frame end lets go what its per-light layers’ callbacks were handed: the lights, the rays’ plan, the views and the added shadows', async () => {
+  const scratch = drawnScratch({} as GPUCommandEncoder)
+  const named = handedCallbacks(scratch.frame as unknown as VsmFrame)
+  finishVsmFrame({ lights: { vsm: { frameScratch: scratch } } } as never, {} as GPUCommandEncoder)
   assert.ok(await collectUntil(() => named.every((held) => !held.deref())), 'every one collected')
 })
