@@ -172,6 +172,24 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     ],
   },
   {
+    // The automatic exposure's measure, fetched with its family
+    // (`modules/autoExposure/autoExposureCode.ts`) by the first image whose exposure is measured:
+    // the histogram's and the basic method's programs, setup, texts and pass, the measure's buffers,
+    // its uniform's writer and the metering mask's texture. What the composition, the finishing and
+    // the lit passes read of the exposure whatever the measure does is no part of it
+    // (`post/exposure/`: the meter's exposure buffer, the held exposure, the pre-exposure).
+    name: 'the automatic exposure',
+    under: ['sdk-browser/src/modules/autoExposure/'],
+    // Its row of the pass slots (`engine.ts`), whose rule is the renderer's exposure's
+    // (`post/exposure/frame.ts`, `exposureMeasured`), and the measure its code lends the view's
+    // meter as it loads (`meter/engine.ts`, `meter/lent.ts`).
+    held: [
+      'sdk-browser/src/modules/autoExposure/engine.js',
+      'sdk-browser/src/modules/autoExposure/meter/engine.js',
+      'sdk-browser/src/modules/autoExposure/meter/lent.js',
+    ],
+  },
+  {
     // The debug views drawn over the composed image that belong to no module behind a row of its
     // own, fetched with their family (`diagnostic/views/debugViewsCode.ts`) by the first image that
     // asks one: the shadow casters' boxes and colours, the clipmap in virtual space and its

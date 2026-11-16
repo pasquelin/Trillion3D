@@ -8,6 +8,8 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
+import { compiledOrSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { filterPrograms, type FilterPairs } from '../../post/filters/filterPrograms.ts'
 import { BASIC_SETUP_WGSL } from './basicWgsl.ts'
 import { ADAPT_WGSL, MEASURE_WGSL } from './meterWgsl.ts'
@@ -51,9 +53,10 @@ function meterLayouts(device: GPUDevice) {
  * The meter's programs once a device, compiled off the thread: the histogram of the image or the
  * basic method's setup and measure — the measure two entries of one module with the histogram's,
  * over one layout —, then the exposure they ask (`meterWgsl.ts`, `basicWgsl.ts`). They are asked
- * as an image that needs them enters the scene (`askExposure`), those of its method alone, and the
- * frames are held on them, so no image is drawn at an exposure it never measured; a compile the
- * device refuses leaves the image at the exposure it had.
+ * at each frame's entry of a view whose exposure is measured (`askExposurePrograms`, the code's
+ * `ask`), those of its method alone: before the session's first image the frames are held on them,
+ * after it they are swapped in, the image shown at the exposure the CPU knows until they landed; a
+ * compile the device refuses leaves the image at the exposure it had.
  */
 export const meterPrograms = oncePerDevice((device: GPUDevice) => {
   const layouts = meterLayouts(device)
@@ -107,11 +110,17 @@ const SCENE_FILTERS: FilterPairs = [
   ['halveWide', HDR_FORMAT],
 ]
 
-/** Asks the meter's programs of `device` for the method `basic` or not off the frame, the frames
- *  held until they landed (`../../frame/loop/framePipelines.ts`). */
-export function askExposurePrograms(device: GPUDevice, basic: boolean) {
-  for (const program of programsOf(meterPrograms(device), basic)) program.ask()
-  filterPrograms(device).ask(SCENE_FILTERS)
+/** Asks the meter's programs of `device` for the method `basic` or not off the frame, and the
+ *  filters the scene's chain is drawn with, each swapped in (`compiledOrSwapped`): asked before the
+ *  session's first image, which waits for them, started after it with no frame held — the image
+ *  shown at the exposure the CPU knows until they landed (`encodeExposure`) —, a landing telling
+ *  `gate`, so a view at rest is drawn again with the measure. */
+export function askExposurePrograms(device: GPUDevice, basic: boolean, gate: LandingGate) {
+  for (const program of programsOf(meterPrograms(device), basic))
+    compiledOrSwapped(device, program, gate, CAUSE.programLanded)
+  const filters = filterPrograms(device)
+  for (const [entry, format] of SCENE_FILTERS)
+    compiledOrSwapped(device, filters.pipeline(entry, format), gate, CAUSE.programLanded)
 }
 
 /** Whether the programs the meter runs for the method `basic` or not are compiled. */

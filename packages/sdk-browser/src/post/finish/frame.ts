@@ -191,7 +191,7 @@ export function beginFinishScene(
   // The basic exposure method's setup goes into the chain as the reference's does, so that one chain serves every reader.
   const settings = exposureSettings(rt)
   const basic = exposureMeasured(rt) && settings.exposureMethod === 'basic'
-  const meter = basic ? (gpu.exposure ??= createExposureMeter(device)) : undefined
+  const meter = basic ? (gpu.exposure ??= createExposureMeter(device, true)) : undefined
   finish.scene.begin(encoder, image, size[0], size[1], half, wide, meter?.logLuma)
   // The local exposure's grid and blurred luminance are drawn here, before the exposure is metered: they read the chain, never the exposure.
   finish.localDrawn =

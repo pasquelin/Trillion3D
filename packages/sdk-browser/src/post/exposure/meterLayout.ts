@@ -16,6 +16,8 @@ import { EXPOSURE_HISTOGRAM_BUCKETS } from '../../../../sdk-core/src/contracts/e
  * contrast curves give at the mean, the highlights' in `x` and the shadows' in `y` (1 without a curve).
  */
 
+/** The label of the meter's buffers: the view's exposure buffer and the measure's own. */
+export const METER_LABEL = 'Trillion3D exposure meter v1'
 /** The weight of one pixel in a bucket, in fixed point: 2^19, so a row of up to 8192 pixels fits a
  *  32-bit word, and the words of a bucket past it carry into the next. */
 export const WEIGHT_ONE = 1 << 19

@@ -213,4 +213,13 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The automatic exposure — the measure of the image the exposure adapts to —, behind the
+  // renderer's pass slots too, ahead of its descriptor: its code the `autoExposure` family. Its
+  // doors the renderer's (`engine.ts`: its row) and the view's meter's (`meter/`: the measure its
+  // code lends); tests read the rest through the kit.
+  {
+    name: 'autoExposure',
+    folders: ['packages/sdk-browser/src/modules/autoExposure/'],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]

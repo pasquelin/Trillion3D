@@ -83,7 +83,9 @@ export type SlotMetricKey = (typeof SLOT_METRIC_KEYS)[number]
 /** A drawing module's code, as its family exports it (`passSlot`): what the renderer calls once it
  *  arrived, every frame, exactly where it called the module before it moved. */
 export interface PassSlotCode {
-  encode(rt: WebgpuPagesRuntime, point: PassPoint, frame: PassFrame): void
+  /** Encodes its passes at `point`, one of its row's (`PassSlot.points`): none for a row that
+   *  stands at no point, whose code the renderer reads by a call it lends as it loads. */
+  encode?(rt: WebgpuPagesRuntime, point: PassPoint, frame: PassFrame): void
   /** Fills the lit program's resources its row names (`PassSlot.fills`), `lit` whether the view is
    *  lit. */
   resources?(rt: WebgpuPagesRuntime, into: DirectLightResources, lit: boolean): void

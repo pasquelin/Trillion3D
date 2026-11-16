@@ -9,7 +9,11 @@ import { encodeExposure } from './frame.ts'
 import { EXPOSURE_BYTES, METER_PARAMS } from './meterLayout.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { filterPrograms } from '../filters/filterPrograms.ts'
-import { askExposurePrograms, meterPrograms } from '../../modules/autoExposure/meterPrograms.ts'
+import {
+  askExposurePrograms,
+  loadAutoExposureCode,
+  meterPrograms,
+} from '../../modules/autoExposure/kit.fixture.ts'
 import { beginPreExposure } from './pre.ts'
 import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
 
@@ -86,11 +90,13 @@ export function metersOf(buffers: { size: number; data: Uint8Array }[]) {
   }
 }
 
-/** A fake device with the meter's programs and the filters it reads compiled; `deferred`, it runs
- *  the commands of an encoder when it is submitted, none of one dropped. */
+/** A fake device with the meter's programs and the filters it reads compiled, the automatic
+ *  exposure's code loaded, which lends the meter its measure; `deferred`, it runs the commands of
+ *  an encoder when it is submitted, none of one dropped. */
 export async function readyDevice({ deferred = false } = {}) {
+  await loadAutoExposureCode()
   const made = fakeDevice({ deferred })
-  askExposurePrograms(made.device, true)
+  askExposurePrograms(made.device, true, { resourcesChanged: () => undefined })
   const programs = meterPrograms(made.device)
   await Promise.all(
     [programs.measure, programs.basic, programs.setup, programs.adapt].map((p) => p.prepare()),
