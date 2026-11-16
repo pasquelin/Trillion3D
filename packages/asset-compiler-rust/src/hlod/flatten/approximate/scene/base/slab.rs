@@ -32,7 +32,9 @@
 //!
 //! Every append of steps 5 and 8 is taken — the copy is a second disk, and the band holds each
 //! ring side once more and each of its own sides twice — so no id is freed: the vertices are the
-//! moved corners then the copies, the triangles the ears, the turned copies, then the band.
+//! moved corners then the copies, the triangles the ears, the turned copies, then the band. The
+//! groups, normals and texture coordinates the mesh also carries move no vertex and change no
+//! triangle; they are left out.
 use super::super::topology::components;
 use crate::hlod::flatten::first_seen::first_seen;
 use crate::hlod::flatten::mesh::Mesh;
