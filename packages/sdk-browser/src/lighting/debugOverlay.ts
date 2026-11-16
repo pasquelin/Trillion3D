@@ -76,6 +76,8 @@ interface OverlayState {
   texture?: GPUTexture
   view?: GPUTextureView
   group?: GPUBindGroup
+  /** The rectangle this image's picture was asked for, none before the view asks one. */
+  rect?: OverlayRect
   readonly compute: ReturnType<typeof heldGroup>
 }
 
@@ -100,13 +102,12 @@ function disposeOverlay(states: WeakMap<object, OverlayState>, owner: WebgpuPage
 }
 
 /** What a view's callback is given for `state` (`OverlayContext`); the rectangle its picture was
- *  asked for left in `drawn`. */
+ *  asked for left in `state.rect`. */
 function overlayContext(
   device: GPUDevice,
   options: OverlayOptions,
   state: OverlayState,
   displaySize: readonly [number, number],
-  drawn: { rect?: OverlayRect },
 ): OverlayContext {
   const [width, height] = displaySize
   return {
@@ -114,7 +115,7 @@ function overlayContext(
     height,
     shown: (at) => !!clipOverlay(at, displaySize),
     picture(at) {
-      const rect = (drawn.rect = clipOverlay(at, displaySize))
+      const rect = (state.rect = clipOverlay(at, displaySize))
       // A rectangle the display holds nothing of keeps a texel, bound by the view that does not use it.
       const w = rect?.width ?? 1
       const h = rect?.height ?? 1
@@ -146,19 +147,18 @@ function overlayContext(
   }
 }
 
-/** The atlas, drawn by the view's pass over the pixels `rect` of its picture alone and laid there
- *  over `target`. */
+/** The atlas, drawn by the view's pass over the pixels of its picture alone (`state.rect`) and laid
+ *  there over `target`; nothing where the display holds none of them. */
 function drawOverlayAtlas(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   options: OverlayOptions,
-  { compute: held }: OverlayState,
-  group: GPUBindGroup,
+  { compute: held, group, rect }: OverlayState,
   entries: readonly GPUBindGroupEntry[],
-  rect: OverlayRect,
   target: GPUTextureView,
   displaySize: readonly [number, number],
 ) {
+  if (!rect || !group) return
   const compute = options.program(device).get()!
   // The group is made again only where the pipeline or a resource the view binds moved.
   held.identity.entries[0] = entries as GPUBindGroupEntry[]
@@ -192,13 +192,9 @@ function encodeOverlay(
     compute: heldGroup(),
   }
   states.set(rt, state)
-  const drawn: { rect?: OverlayRect } = {}
-  const { rows, entries } = content(overlayContext(device, options, state, gpu.displaySize, drawn))
-  // The atlas, drawn over the pixels of its picture alone and laid there; nothing where the display holds none of them.
-  const { rect } = drawn
-  const { group } = state
-  if (rect && entries && group)
-    drawOverlayAtlas(device, encoder, options, state, group, entries, rect, target, gpu.displaySize)
+  state.rect = undefined
+  const { rows, entries } = content(overlayContext(device, options, state, gpu.displaySize))
+  if (entries) drawOverlayAtlas(device, encoder, options, state, entries, target, gpu.displaySize)
   // The figures, as text over the picture.
   state.text.begin(cam)
   rows.forEach(([name, value, colour], at) => {
