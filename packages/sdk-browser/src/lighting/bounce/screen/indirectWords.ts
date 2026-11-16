@@ -35,7 +35,7 @@ export function tellLighting(
 
 /** The lighting told the probes left it nothing this image: it reads their occlusion alone, which is none, over the sky light's irradiance (mode bit 0),
  *  never the black a pixel the probes could not read has where they gather — except where the host switched the probes off under a bounce it asked (`viewProbesCut`):
- *  their light is then told, none of it left, so the pixels are black, as the reference's are with its view probe gather off. The probes' pass
+ *  their light is then told, none of it left, so the pixels are black. The probes' pass
  *  tells it where it skips an image it casts in (`modules/bounce/viewProbes/frame.ts`); an image that casts none tells it through `castNoProbes`. */
 export function leaveToSkyLight(rt: WebgpuPagesRuntime, settings: ViewProbeSettings) {
   if (rt.gpu.deferred) tellLighting(rt.gpu.deferred, settings, viewProbesCut(rt) ? 0 : 1)

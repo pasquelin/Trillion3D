@@ -88,7 +88,6 @@ test('the accumulation bounds the history to 6 deviations of the neighbourhoodâ€
   assert.ok(code.includes('max(weight,mean.x*0.1)'))
   assert.ok(code.includes('if((base.flags&7u)==1u){weight=0.0;}'))
   assert.ok(code.includes('min(weight,256.0-currentN)'))
-  // The reference surface is the pixel's own placed where it stood in the last image.
   assert.ok(code.includes('SdSurface(clip.xyz/clip.w,ssSceneDepth(place.z),base.N,base.flags)'))
 })
 

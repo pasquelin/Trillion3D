@@ -7,8 +7,7 @@ import { cubeCapturesWgsl, type CubeCaptureBindings } from './compositeWgsl.ts'
 /**
  * THE LOCAL LIGHT OF A PASS THAT READS THE CUBE CAPTURES, over the bindings `b`: the two hooks the indirect pass's reflection and ambient light
  * take (`reflectionResolveWgsl`, `capturedAmbient`), with the pixel's point (`capturePoint`, which the pass sets from its pixel before it lights it).
- * - `resolvedLocalLight(sky, N, V, rough)`: the rough light of a lobe. The captures are composited over the sky, as the reference's
- *   deferred reflections do — the direction read is the reflection drawn toward the normal as the roughness widens the lobe
+ * - `resolvedLocalLight(sky, N, V, rough)`: the rough light of a lobe. The captures are composited over the sky — the direction read is the reflection drawn toward the normal as the roughness widens the lobe
  *   (`offSpecularPeakDirection`) — and what they let through is the sky: the captures' light plus what they leave times `sky`;
  * - `capturedAmbient(sky, rgb, metal, N, ao)`: with the captures' diffuse light on (the block's flag), the sky light's diffuse light given
  *   way to by the share the captures cover, and theirs added — the captures' light along the normal, as the irradiance of the environment's sum

@@ -36,9 +36,7 @@ const slot = (h: number) => Math.trunc(wrapHue(h))
 
 /** The grading gamut's reach at the hue `h`, between its two whole degrees. The table's step is one
  *  degree, so the weight of the upper entry is the distance past the lower one — the wrap from the
- *  last degree to the first included: the value is continuous all round the circle. (The reference
- *  divides by `high − low`, which is −359 at the wrap: its weight there stays near 0 and the value
- *  jumps from the last entry to the first when the hue reaches 360.) */
+ *  last degree to the first included: the value is continuous all round the circle. */
 export function reachAt(h: number, reach: readonly number[]) {
   const hue = wrapHue(h),
     low = Math.trunc(hue)

@@ -24,8 +24,7 @@ export const SURFACE_PAST_WGSL = wgslBlock(
  * was found at to — its point's in the last image's view-projection (`clip`, `ReflectionView.radianceViewProj`), the change of
  * sub-pixel jitter between the two images taken out (`ReflectionView.jitter`: the last image's `zw` off, this image's `xy` back on),
  * as the vectors, drawn without it, carry a point that moves by itself (`surfacePast`): a still view reads its history texel for
- * texel. The reference's `GetHistoryScreenPosition`, whose `ClipToPrevClip` holds no jitter, for its reflections' screen hits, its
- * probes' and its reservoirs' alike, and `ReprojectHit` for the translucent surfaces'. A march puts a hit where its ray enters the
+ * texel. A march puts a hit where its ray enters the
  * pixel whose depth it met, on that pixel's edge: moved by the change of jitter, it would fall back, about one image in two, into the
  * pixel the ray came from, the surface the ray passed in front of, and take that light. The one reading every pass shares: the
  * screen hits of the bounce (`spHitHistory`), of the reflections (`reflectionPast`) and of the translucent surfaces
@@ -72,7 +71,7 @@ fn screenPast(vectors:texture_2d<u32>,P:vec3f,S:vec2f,z:f32)->ScreenPast{
  * device position in this image (`P` through `viewProj`, a hit's where it lies in its pixel, not the pixel's centre) less its
  * vector: that is `ndc`, in the last image's raster with this image's jitter, as `stillPast` reads a still point; the last image
  * drew it with its own jitter (`ReflectionView.jitter`: this image's `xy` off, the last one's `zw` on), at the device depth its
- * depth step gives (`depthStepOf`, the reference's velocity depth), and is taken back from there through that image's
+ * depth step gives, and is taken back from there through that image's
  * view-projection inverse (`sp.previous`, jitter included): a dynamic surface that stands reads no speed whatever the jitter of
  * either image. A still one stood where it is. A program that
  * reads no vector (`SP_FLAG_VELOCITY` down) has none: its surfaces are still. `spStoodClip` is the clip position of the point, in the

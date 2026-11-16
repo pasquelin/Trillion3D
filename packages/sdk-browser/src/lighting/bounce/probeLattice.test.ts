@@ -1,7 +1,7 @@
-// The lattice of the probe cache's probes, as the reference lays it: a level's corner is its snapped origin less half a cell and half its
+// The lattice of the probe cache's probes: a level's corner is its snapped origin less half a cell and half its
 // cube, a probe stands at the corner plus its coordinate and a half cells — a multiple of the cell's side —, a point's coordinate is its
 // distance from the corner over the side, the first of the eight probes round it the floor of that coordinate less a half, the weights of
-// their interpolation its fraction. The shipped text is run beside a twin of those formulas written here from the reference alone.
+// their interpolation its fraction. The shipped text is run beside a twin of those formulas written here.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -38,8 +38,6 @@ const uniform = () => ({
   forward: [0, 0, 0, 0],
 })
 
-/** A level of the reference's clipmap round `origin`: the origin snapped down to whole cells, the corner half a cell and half the cube before
- *  it; a probe of coordinate `k` at the corner plus `(k + 0.5)` cells; a point's coordinate its distance from the corner in cells. */
 function referenceLevel(origin: Vec, spacing: number) {
   const snapped = origin.map((v) => Math.floor(v / spacing) * spacing)
   const corner = snapped.map((v) => v - 0.5 * spacing - (size * spacing) / 2)
@@ -55,7 +53,6 @@ function referenceLevel(origin: Vec, spacing: number) {
         const corner = v - 0.5
         return corner - Math.floor(corner)
       }),
-    /** The level the reference picks for `P`: the first whose edge fade, from the first probe to a fade size inside, is above `random`. */
     pick: (P: Vec, random: number, inverseFade: number) => {
       const coord = coordFloat(P)
       const bottom = coord.map((v) => Math.min(Math.max((v - 0.5) * inverseFade, 0), 1))
@@ -92,7 +89,7 @@ const follow = (origin: Vec) => {
   return kit()
 }
 
-test('the probe of a cell stands where the reference puts the probe of its coordinate, a multiple of the cell’s side', () => {
+test('the probe of a cell stands where the probe of its coordinate lies, a multiple of the cell’s side', () => {
   for (const origin of ORIGINS) {
     const shader = follow(origin)
     cascades.levels.forEach(({ base, spacing }, level) => {
@@ -134,7 +131,7 @@ test('the probe of a cell stands where the reference puts the probe of its coord
   }
 })
 
-test('the coordinate of a point, the first of the probes round it and the weights between them are the reference’s', () => {
+test('the coordinate of a point, the first of the probes round it and the weights between them are fixed', () => {
   for (const origin of ORIGINS) {
     const shader = follow(origin)
     cascades.levels.forEach(({ base, spacing }, level) => {
@@ -203,7 +200,7 @@ test('a cell’s probe read back from its place is the same cell: cell to positi
   }
 })
 
-test('the level that covers a point is the reference’s pick: the first whose edge fade, from the first probe, is above the number drawn', () => {
+test('the level that covers a point is the first whose edge fade, from the first probe, is above the number drawn', () => {
   const fade = VIEW_PROBE_CONSTANTS.radianceInvLevelFadeSize
   for (const origin of ORIGINS) {
     const shader = follow(origin)
@@ -228,7 +225,7 @@ test('the level that covers a point is the reference’s pick: the first whose e
   }
 })
 
-test('the eight probes a ray reads are the reference’s, at its weights: the corners of the cell round the point, which the weights bring back to the point', () => {
+test('the eight probes a ray reads are the corners of the cell round the point, which the weights bring back to the point', () => {
   const origin = ORIGINS[2]
   cascades.follow(origin)
   const { base, spacing } = cascades.levels[0]
@@ -259,7 +256,6 @@ test('the eight probes a ray reads are the reference’s, at its weights: the co
   )
   run.spCacheGatherOwn(P)
   assert.equal(gathered.levelHeld, 1, 'the finest level covers the point')
-  // Each lane found the probe of the reference's coordinate: its slot is its lane's, its place the reference's.
   assert.deepEqual(
     gathered.corner,
     lanes.map((_, lane) => lane + 1),
@@ -274,7 +270,7 @@ test('the eight probes a ray reads are the reference’s, at its weights: the co
   )
   const alpha = reference.fraction(P)
   near(gathered.alpha, alpha, 'the weights of the interpolation', 1e-6)
-  // The trilinear mean of the probes' places is the point: each probe weighs by its share of the cell, as the reference's.
+  // The trilinear mean of the probes' places is the point: each probe weighs by its share of the cell.
   const mean = [0, 0, 0]
   lanes.forEach((_, lane) => {
     const share = alpha.reduce((product, a, axis) => product * ((lane >> axis) & 1 ? a : 1 - a), 1)

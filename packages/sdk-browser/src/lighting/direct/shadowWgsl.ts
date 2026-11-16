@@ -33,8 +33,7 @@ import {
  * shadow (`pagedShadowEncode.ts`). The opaque lit passes read the trace the projection passes stored in the
  * frame's masks (`encodeVirtualShadowProjection`) at their own pixel (`pagedShadowMaskPixel`, set by
  * `pagedShadowMaskAt`): a sun its layer of the suns' mask, a local light its lane of the pixel's mask, or,
- * past the lanes the mask keeps, one sample of its own map (`pagedShadowSampleMapLocal`), as the reference reads a
- * light its pixel's mask has no lane for. A translucent surface, which no mask holds, reads its own fragment on
+ * past the lanes the mask keeps, one sample of its own map (`pagedShadowSampleMapLocal`). A translucent surface, which no mask holds, reads its own fragment on
  * the same view and maps, lit forward: by default one sample of the light's map
  * (`pagedShadowSampleFactor`), its local lights unshadowed (the project switches
  * `shadowTranslucentQuality` and `shadowTranslucentLocalLights`, `TranslucentShadow`); at quality 1

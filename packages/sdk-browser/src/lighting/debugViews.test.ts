@@ -99,10 +99,6 @@ test('A normal or depth surface resolves to the as-is flag, passed through unlit
     )
 })
 
-// A debug view's pixel is drawn over the chain's output, after the temporal pass, from the
-// surfaces at the view's place, unfiltered — the reference's visualisation reads its scene textures
-// at the view's UV with a point sampler after the tonemapper; a lit surface keeps the chain's
-// exposure and curve, bit for bit.
 test('A debug view reaches sRGB untouched from the surfaces, a lit surface keeps exposure and curve', () => {
   for (const shader of AS_IS_COMPOSITIONS) {
     for (const base of [1, 0.5, 0.25])
@@ -138,9 +134,6 @@ test('The temporal pass reads no flag and keeps no as-is share', () => {
   assert.doesNotMatch(TAA_SHADER, /flags|asIs|shareOut|keptShare/)
 })
 
-// A transparent over a debug surface is not shown there: the reference's visualisation reads the
-// scene textures, which no translucency writes, and draws them over the scene colour that holds
-// it — so the base colour is drawn over the blended image.
 test('a lit transparent over a debug surface leaves it as it is', () => {
   // The blend writes no share: its outputs are its colour, the request, the display layers and the
   // responsiveness.

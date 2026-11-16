@@ -1,9 +1,8 @@
-// The hair BSDF: the rules of the reference it follows, read in its text.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HAIR_BSDF_WGSL, HAIR_COMPONENT, hairScatteringWgsl } from './hairBsdfWgsl.ts'
 
-test('the three lobes are the fits of the reference: R by the separable Gaussian, TT and TRT by the exponentials of the azimuth', () => {
+test('the three lobes are fits: R by the separable Gaussian, TT and TRT by the exponentials of the azimuth', () => {
   const code = HAIR_BSDF_WGSL.text
   assert.match(code, /np=exp\(-3\.65\*cosPhi-3\.98\)/)
   assert.match(code, /np=exp\(17\.0\*cosPhi-16\.78\)/)

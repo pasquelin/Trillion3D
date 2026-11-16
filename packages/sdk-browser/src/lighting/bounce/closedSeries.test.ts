@@ -1,6 +1,6 @@
 // `hold.ts` lets a frame hold once the bounce series has closed (`working` false): the pass that kept the frame of the last change is
 // counted and no probe is short of a trace since, so a held frame reads the light the probes hold. Every image that is drawn marks the cells it
-// reads and runs the pass (`probeEncode.ts`), as the reference marks and updates its cache every frame. Driven here on the engine's own
+// reads and runs the pass (`probeEncode.ts`). Driven here on the engine's own
 // probes, over a recording device; the pool's own choices (which cells hold a probe, which probes are traced first) on its kernels run as
 // JavaScript.
 
@@ -65,7 +65,7 @@ test('the series closes once the pass of the last change is counted and no probe
   assert.equal(probes.working, false)
   assert.equal(probes.stats.unfilled, 0, 'a closed series holds light in every probe it keeps')
   assert.equal(probes.stats.live, 12, 'and keeps probes')
-  // An image drawn at rest marks and traces as every image does, and opens nothing: the reference updates its cache every frame.
+  // An image drawn at rest marks and traces as every image does, and opens nothing.
   const dispatched = gpu.dispatches.length
   encodeImage(probes, encoder, FLOOR_EYE, FLOOR_SKY, FLOOR_READS)
   assert.ok(gpu.dispatches.length > dispatched, 'the pass runs')
@@ -210,7 +210,7 @@ test('every image marks the cells it reads in a pass of its own, their probes co
   await landed()
   assert.equal(probes.stats.live, 1, 'the cell the image read holds a probe')
   assert.equal(probes.stats.unfilled, 0)
-  // The same view, nothing changed, marks again: the reference marks every frame.
+  // The same view, nothing changed, marks again.
   encodeImage(probes, encoder, FLOOR_EYE, FLOOR_SKY, FLOOR_READS, surface)
   assert.equal(marks().length, 2)
   assert.deepEqual(
