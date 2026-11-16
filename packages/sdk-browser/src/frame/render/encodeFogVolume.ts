@@ -8,6 +8,7 @@ import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { litImageShown } from '../prepare/contractLight.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { frameRecord } from '../frameRecord.ts'
 import { clearFogInputs, fogInputsOf } from './fogInputs.ts'
 import { fogSettingsOf, sceneMedium, sceneShownFog } from './fogSettings.ts'
 import { fogHiddenIn, publishFogView } from './fogView.ts'
@@ -55,6 +56,22 @@ export function fogVolumeMedium(rt: WebgpuPagesRuntime) {
   const fog = shownFog(rt)
   return fog && volumeMedium(rt, fog)
 }
+
+/** The medium of the image's fog volume as its pre-light step resolved it
+ *  (`resolveImageFogMedium`). */
+const imageMedium = frameRecord({ medium: undefined as ReturnType<typeof fogVolumeMedium> })
+
+/** The medium of the volume this image builds (`fogVolumeMedium`), resolved once by the pre-light
+ *  step ahead of the passes that stand before the fog's volume (the `beforeFog` point), which read
+ *  it as resolved (`imageFogMedium`). */
+export function resolveImageFogMedium(rt: WebgpuPagesRuntime) {
+  imageMedium.medium = fogVolumeMedium(rt)
+  return imageMedium.medium
+}
+
+/** The medium the image's pre-light step resolved (`resolveImageFogMedium`): what the passes of the
+ *  `beforeFog` point read of it. */
+export const imageFogMedium = () => imageMedium.medium
 
 /** Whether this image shows an atmosphere: the scene's, in a lit view of the lit image. */
 const airShown = (rt: WebgpuPagesRuntime) =>
