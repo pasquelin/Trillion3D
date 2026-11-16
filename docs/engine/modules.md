@@ -1588,11 +1588,15 @@ renderer's chunk holds none of it (`scripts/build/not-in-renderer-lighting.ts`) 
 reading of its code, which the pre-light step (the trace and the grids' keeping windows), the
 transparents (the see-through surfaces drawn by rays) and the view's staging (the kernels following
 the light format) call where they called it before it moved. The row stands at no point of an
-image. The trace's kernels are the code's ask (`askReflectionKernels`, `PassSlotCode.ask`), at each
-entry and once more at the preparation's end: the first image of a session waits for them as when
-the preparation made them; after it no frame waits, the image drawn untraced until they landed. A
-device that cannot make them (`WEBGPU_REFLECTIONS_UNAVAILABLE`) no longer refuses the scene: the view
-is staged and traced by none. What the lighting, the screen probes, the forward programs and the
+image. The trace's kernels are made by the preparation where it made them before the module, beside
+the depth pyramid they march and the visibility programs (`prepareReflectionKernels`,
+`frame/prepare/visibility.ts`), by the code: a device that cannot make them
+(`WEBGPU_REFLECTIONS_UNAVAILABLE`) refuses the scene as it always did — the device's verdict, read by
+the preparation; a session prepared while the module is off reads none. Where the preparation did not
+make them — the module turned on, or its code arrived, after the pyramid — they are the code's ask
+(`askReflectionKernels`, `PassSlotCode.ask`), at each entry and once more at the preparation's end:
+before the first image the frames wait for them; after it no frame waits, the image drawn untraced
+until they landed. What the lighting, the screen probes, the forward programs and the
 debug views read of a view's reflection whatever the trace does stays outside
 (`lighting/reflections/`: the view, its target, lit image, front layer, closures' sides, the trace's
 records and grids, the march's, sample's, reach's and resolve's texts, the hit lighting's list and
