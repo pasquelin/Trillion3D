@@ -262,8 +262,7 @@ rejects by it (or an analysis view is shown); writes the flicker history (two te
 passes error and count on. A flicker is a swing back within the flicker period: the gradient the
 history keeps is carried over one image without a swing where the period, rounded to whole images,
 holds two, and dropped else (its eight bits mark it, the gradient held to ±63/127), so a step held
-past the period — a shadow leaving a still road, a lamp switched — counts none and widens no clamp,
-where the reference carries the gradient of the change before it until it fades.
+past the period — a shadow leaving a still road, a lamp switched — counts none and widens no clamp.
 
 ## The shading rejection
 
@@ -373,8 +372,7 @@ rejects may take its history from a kept frame. Resurrected when:
   texel's 3×3, for more than four of the nine texels around it;
 - the texel does not fall off that frame's screen;
 - its rejection is better by more than 0.1, the frame's history measured as it stands against the
-  image's own 3 × 3. The reference brings the two onto each other first (each within the other's
-  3 × 3 box), as for the last image's history; the frame's 3 × 3 is of another time, and a frame whose
+  image's own 3 × 3.  The frame's 3 × 3 is of another time, and a frame whose
   neighbours span the image's value — a kerb's lines, the edge of a shadow since gone — measured as
   the image there whatever its texel held, so that disoccluded under the car that cast it, a kerb took
   back the shadow of an older image, image after image.
@@ -505,8 +503,7 @@ A history all over the budget is forgotten and moves the render scale at once; e
 `dynamicResolutionChangePeriod` GPU times, is none under `dynamicResolutionChangePercentThreshold`
 percent unless it reaches a bound, and a rise goes `dynamicResolutionIncreaseAmortization` of the way.
 Bounds: the page's `renderScale`. Absent, the scale is the display's default fraction
-(`displayResolutionFraction`), as the reference's screen percentage, whose dynamic resolution is off
-by default; under 30 images a second a guard steps it down by whole sixteenths of it
+(`displayResolutionFraction`); under 30 images a second a guard steps it down by whole sixteenths of it
 (`frame/scale/scaleGuard.ts`: the fewest that bring the middle of the newest GPU times since its
 last step, five at least, every image timed while it holds the scale down, brought to each rung by
 the power its nine newest times go as, under 30 a second's target, as soon as that middle passes
@@ -524,7 +521,7 @@ bounds and fixed scales are kept within 33 % and 100 % (`MIN_RENDER_SCALE`, the 
 mode's, the upscalers' Ultra Performance): every mode draws at its own share. The jitter cycle
 grows with the ratio (`upscalePhases`: 73 phases at a third), so the resolve rebuilds it.
 
-With no budget named (0, the default; the reference fixes 33.3 ms), the budget is the page's frame
+With no budget named (0, the default), the budget is the page's frame
 cap interval — the display's refresh unless the page caps its frames — or the aim's, the slower
 (`frame/scale/scaleAim.ts`): where the history's cost at the floor (each frame's time brought there
 by its area) passes the refresh's target, the fewest whole refreshes whose target holds it, never
@@ -543,7 +540,7 @@ stops.
 
 | Field                                        | Meaning                                                                                                 | Default                   |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `dynamicResolutionFrameTimeBudgetMs`         | GPU time budget, ms; 0 is the page's frame cap interval, or the aim's where slower                      | `0` (the reference: 33.3) |
+| `dynamicResolutionFrameTimeBudgetMs`         | GPU time budget, ms; 0 is the page's frame cap interval, or the aim's where slower                      | `0` |
 | `dynamicResolutionThrottlingMaxPercent`      | Greatest render scale, percent of display, 0 to 100; 0, none                                            | `0`                       |
 | `dynamicResolutionHeadroomPercent`           | Budget share left free, 0 to 99                                                                         | `10`                      |
 | `dynamicResolutionOverBudgetHeadroomPercent` | Budget share a frame must take to be over, 0 to 99                                                      | `0`                       |
@@ -561,9 +558,7 @@ from the next GPU time; `null` restores a default. Examples:
 [Render scale](../sdk/canvas-camera-and-teardown/render-scale-and-frame-rate.md#render-scale-dynamic-resolution-and-frame-rate).
 
 A number out of range, or not a number, is refused with the field named; no quality level writes
-them. With a numeric render scale none does anything. Differences from the reference: no shadow
-raster budget nor translucency budget (no separate pass to size); no quantization of the render
-targets' upper bound (targets made once at the bounds' maximum); no game-thread critical path.
+them. With a numeric render scale none does anything. 
 
 ## What the layers give the history to follow
 

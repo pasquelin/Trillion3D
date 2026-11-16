@@ -22,7 +22,7 @@ optional `preview` wire) and an ordered list of outputs (`results`). A graph hol
 `call` nodes run by name and hears them (a function's write bumps the caller's `shape`); its
 signature adds theirs. Compiling a graph that holds functions compiles `flattenCalls(graph)`: each
 call replaced by the function's nodes, at any depth, a `functionInput` keeping its place with the
-call's wire in `preview` (Unreal's `FunctionInput::Compile`), or marked `called` where the call wires
+call's wire in `preview`, or marked `called` where the call wires
 nothing and the input takes no default, refused only once reached. The `functionInput` handler
 (`nodesFunction.ts`) casts as `ValidCast`: a scalar repeated, a wider vector cut, a narrower one
 refused. The flat graph's `origin` names, for each of its nodes, the caller's node — the call, for a
@@ -53,9 +53,7 @@ its meshes (`SceneLink.values`): the world writes them into the material's entry
 (`writeValues`) — no key built, no mesh read again —, the entry let go of the key of the values it
 held, and the next frame hands the entry to the session, which rewrites its record. An entry two
 materials share, a mesh of several materials, a volume's or a decal's, or a material written
-otherwise since its last read is read again as any write. A copy (`clone`) follows nothing. The
-reference keeps the collections in one uniform buffer a scene binds:
-here each reading graph's record holds the value.
+otherwise since its last read is read again as any write. A copy (`clone`) follows nothing. Each reading graph's record holds the value.
 
 **Previews** (`materials/graph/preview/`): `previewProgram` flattens the graph into an unlit surface
 whose `emissive` is the node — a texture object read through a `textureSample` —, compiles it with

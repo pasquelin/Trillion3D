@@ -48,16 +48,14 @@ Five raster settings are run-time ones (`packages/sdk-core/src/contracts/rasterO
 `depthBucketsMaxZ`; world options and render settings (`session/world/settings.ts`; no preset level
 writes them), session options. Depth bucketing (on by default): software cutout clusters are rastered
 nearest first, each under the bucket of its box's view depth, 256 buckets spread by log depth between
-`depthBucketsMinZ` (10 m) and `depthBucketsMaxZ` (1000 m; reference in centimetres), after the
+`depthBucketsMinZ` (10 m) and `depthBucketsMaxZ` (1000 m), after the
 clusters that read no texture, by a counting sort in the bins' reservation (`visPasses`, before
-`maskKeep`). The cull writes the bucket into the record's tag, on every scene: the reference orders
-wherever its visible-cluster record holds the bucket (only a project without assemblies or voxels
-keeps the short record that lacks it), and the engine's tag always holds it. Hardware cutout and voxel
+`maskKeep`). The cull writes the bucket into the record's tag, on every scene: the engine's tag always holds it. Hardware cutout and voxel
 groups use the same buckets. The order changes no software pixel (both maxima are order-free); two
 hardware fragments at exactly one depth in one slot go to the later draw, an order the bins' atomic
 scatter already left unspecified within a bucket.
 
-Differences from the reference (four raster switches with no option): the visibility buffer's clear is
+The visibility buffer's clear is
 one native `clearBuffer`; lists are sized by the visible-cluster list (`cutMaxVisibleClusters` its
 cap); hardware slots are walked opaque, cutout, voxel; node and cluster culling run one level per
 indirect dispatch.
@@ -81,7 +79,7 @@ visible-cluster list): the nearest wins, a tie goes to the greater identifier.
   that unit on about 2 % of the pixels). Two different surfaces laid exactly in one plane with no
   layer between them fight, as they did before the stage, their winner per pixel unspecified; a
   coplanar layer or a line's layer keeps the winner. Software writes two 32-bit planes, a depth key by `atomicMax`
-  (an opaque row's without reading the pixel first, as the reference's fixed-function write; a cutout row's
+  (an opaque row's without reading the pixel first; a cutout row's
   after a read that lets a hidden fragment leave before its mask),
   then, once both passes' depths are down, the identifier of each fragment whose key is the pixel's, by
   `atomicMax`; the export merges the rasters, nearer winning, a tie to the greater identifier. The

@@ -18,7 +18,7 @@ An instance whose screen size (sampled bounds' diameter over view height) is und
 negative: always animates; drawn as its cell's HLOD 0 actor: takes the run-time setting. Its bounds,
 for every cut and its cell, are its item's sampled bounds.
 
-Every setting defaults to the reference's, is a world option by its field, held over the quality
+Every setting is a world option by its field, held over the quality
 preset, changed later from the next frame (`packages/sdk-core/src/contracts/animationOptions.ts`);
 unaccepted values are refused:
 

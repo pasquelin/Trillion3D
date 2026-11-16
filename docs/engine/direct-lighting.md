@@ -117,7 +117,7 @@ the shadow itself.
 
 Translucent forward light loops (blend, transmissive layers, water) take occlusion 1.
 
-A light's **shadow bits** (UE: `GetShadowedBits`), built per light on CPU into its kind word
+A light's **shadow bits** , built per light on CPU into its kind word
 (`LIGHT_FIELD.kind`, `LIGHT_SHADOWED_SHIFT`, `scene/light/fields.ts:kindWordOf`): 3 where it casts and the view's dynamic
 shadows are on (shadow quality above 0), else 1 where it casts (static shadow) or wears a light
 pattern with no atlas slot, else 0.
@@ -184,8 +184,7 @@ carries the camera's forward axis and field.
 A program holds the code (`ContractKey.contactless`) when a light casts a ray of its own under the
 view's folded settings, or a surface may be eye or hair model. Translucent programs hold it only for
 a scene with a `contactShadows` surface lit by the forward light loop or transmissive
-(`materials/surface/blendLightSource.ts:contactShadowsOf`; cut = `TranslucentScene`; UE
-`MATERIAL_CONTACT_SHADOWS`); no water. There the ray is a fifth of
+(`materials/surface/blendLightSource.ts:contactShadowsOf`; cut = `TranslucentScene`); no water. There the ray is a fifth of
 half screen height at the pixel depth toward every light, from a fragment whose material asks
 (`MATERIAL_FLAG.contactShadows`, read by `contactShadowsAsked`).
 
@@ -194,7 +193,7 @@ Reads: lit passes bind depth and flags (`contactSceneDepth`, `contactSceneFlags`
 opaque depth (pyramid level 0) and surface flags (`BLEND_BINDINGS.surfaceFlags`; sampled textures
 15 of 16, storage buffers 8 of 8; `blend/contactSceneWgsl.ts`). Lit view (`View`, group 1) gives the
 matrices. Transmissive stages set the ask before they light (`thinAdd`). Thin water never
-asks (not a translucent blend mode in UE; must be opaque or masked). Settings:
+asks (it must be opaque or masked). Settings:
 [SDK.md](../sdk/lights/contact-shadows.md#contact-shadows).
 
 <!-- wave-1: W1-1/W1-3/W1-9 docs pending -->
