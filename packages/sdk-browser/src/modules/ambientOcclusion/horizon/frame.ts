@@ -25,6 +25,8 @@ import {
   type HorizonPass,
 } from './plan.ts'
 import { horizonPrograms } from './pipelines.ts'
+import { compiledOrSwapped } from '../../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { horizonShapeOf, type HorizonShape } from './searchWgsl.ts'
 import { HORIZON_GROUP } from './tables.ts'
 
@@ -263,12 +265,14 @@ export function horizonMethod(
     get extent() {
       return cache.extent
     },
-    ready(device) {
+    ready(device, gate) {
       const programs = horizonPrograms(device)
-      let ready = programs.search(shape).ask().ready
-      if (horizon.spatial) ready = programs.spatial.ask().ready && ready
-      if (horizon.temporal) ready = programs.temporal.ask().ready && ready
-      return programs.upsample.ask().ready && ready
+      const swapped = (program: Parameters<typeof compiledOrSwapped>[1]) =>
+        compiledOrSwapped(device, program, gate, CAUSE.programLanded)
+      let ready = swapped(programs.search(shape))
+      if (horizon.spatial) ready = swapped(programs.spatial) && ready
+      if (horizon.temporal) ready = swapped(programs.temporal) && ready
+      return swapped(programs.upsample) && ready
     },
     draw(encoder, view, needed, image) {
       if (history.view !== view || image.historyCut || !horizon.temporal) {

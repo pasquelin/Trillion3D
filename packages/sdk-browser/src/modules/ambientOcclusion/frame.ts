@@ -270,7 +270,7 @@ export function encodeAmbientOcclusion(
   }
   const method = traced ? state.rayTraced : state.method
   const inputs = neededOf(rt, state)
-  if (!inputs || !method.ready(inputs.device)) return drawNone(state, deferred)
+  if (!inputs || !method.ready(inputs.device, rt.run.gate)) return drawNone(state, deferred)
   inputs.traced = traced
   const spec = method.spec(gpu.allocatedSize, !!gpu.temporal?.frame.active)
   const { refusal } = state

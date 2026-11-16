@@ -1,4 +1,5 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { fullscreenDraw } from '../../post/filters/fullscreenDraw.ts'
 import { hizDepthBindEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
@@ -26,13 +27,15 @@ export interface AoNeeded {
 /**
  * A METHOD OF THE OCCLUSION, made for a set of settings (`discMethod`, `horizonMethod`): what it asks of a view at a size
  * (`spec`, kept while the size and `accumulates` — whether the image accumulates in time — hold, so that a frame builds
- * none), whether its programs are compiled (`ready`, asked off the frame), and its passes drawn into a view made to its
- * spec (`draw`), which returns the texture the lighting reads. `extent` is the size of the textures the last `spec` was made at.
+ * none), whether its programs are compiled (`ready`: each not compiled swapped in, `compiledOrSwapped` — asked before the
+ * session's first image, which waits for it, started after it, no frame held, the image lit without the occlusion until
+ * they landed, their landing told to `gate`), and its passes drawn into a view made to its spec (`draw`), which returns the
+ * texture the lighting reads. `extent` is the size of the textures the last `spec` was made at.
  */
 export interface AoMethod {
   spec(allocated: readonly [number, number], accumulates: boolean): AoViewSpec
   readonly extent: readonly [number, number]
-  ready(device: GPUDevice): boolean
+  ready(device: GPUDevice, gate: LandingGate): boolean
   draw(encoder: GPUCommandEncoder, view: AoView, needed: AoNeeded, image: AoImage): GPUTextureView
 }
 
