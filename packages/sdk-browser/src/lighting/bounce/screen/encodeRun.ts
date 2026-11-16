@@ -38,8 +38,8 @@ export interface ScreenProbeRun {
   meshes?: MeshStageRun
   /** A stage a pass of the frame adds once the rays are traced and filtered (`ScreenProbeStage`), where its kernel is compiled: dispatched over the scene stage's group 0. */
   stage?: { pipeline: GPUComputePipeline; encode(pass: GPUComputePassEncoder): void }
-  /** The movers' listing of the image (`../../movers/moverList.ts`), where a pose moved: encoded before the build of the image's light
-   *  changes and the traced stage that read it, unless a reader before the probes encoded it this image. */
+  /** The movers' listing of the image (`../../movers/moverList.ts`), where a pose moved and the rays are cast through the triangles: encoded
+   *  before the scene stage that reads it, unless a reader before the probes encoded it this image. */
   movers?: MoverListRun
 }
 

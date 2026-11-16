@@ -77,37 +77,24 @@ test('a hit writes its light dithered by the tile’s blue noise and its distanc
     entry,
     /let lit=spTracedLit\(ray,probe,direction\);[^]*packLight\(ditherLight\(lit,noise\)\)/,
   )
-  assert.match(entry, /spHitWord\(end,mark\),0u,0u,0u/)
-  // A hit moves when the probe's speed and the speed of the placement met differ, over the probe's depth, by more than the setting's share;
-  // for a probe whose surface does not move, wherever the placement met moved at all (a pose's speed, none bit for bit where it did not):
-  // its light kept over the images it slides by half a texel at most, the two speeds' sum the most it moves by; or where the direct light
-  // of the surface it met changed (`spLightChanged`, `lightChangesWgsl.test.ts`): kept over none.
-  assert.match(entry, /let mark=spTracedMark\(probe,ray,direction\);/)
-  assert.match(
-    PROGRAM,
-    /let start=spTracedStart\(probe,d\);\n let hit=start\+d\*ray\.distance;\n return spRayMark\(start,hit,hit,true,SpHitMotion\(spPoseHitMoving\(probe,ray\.speed\),probe\.speed\+ray\.speed\),ray\.distance\);/,
-  )
+  assert.match(entry, /spHitWord\(end,moving\),0u,0u,0u/)
+  // A hit moves when the probe's speed and the speed of the placement met differ, over the probe's depth, by more than the setting's share:
+  // the speed test alone, as every stage tells its hits.
+  assert.match(entry, /let moving=spHitMoving\(probe,ray\.speed\);/)
   assert.match(
     PROGRAM,
     /fn spHitMoving\(probe:SpProbe,speed:f32\)->bool\{return abs\(probe\.speed-speed\)\/max\(probe\.depth,1\.0\)>sp\.motion\.x;\}/,
   )
-  assert.match(
-    PROGRAM,
-    /fn spPoseHitMoving\(probe:SpProbe,speed:f32\)->bool\{return spHitMoving\(probe,speed\)\|\|\(probe\.speed==0\.0&&speed>0\.0\);\}/,
-  )
+  assert.doesNotMatch(PROGRAM, /spPoseHitMoving/)
   assert.match(
     PROGRAM,
     /out\.speed=length\(stHitVelocity\(hit\.placement,origin-view\.display\.yzw\+d\*hit\.distance,stParams\.eyeXY,stEyeZ\(\)\)\);/,
   )
-  // The march’s stage answers the marked rays alone, and clears the mark: the cache's end, a mover's where the ray crossed the place a
-  // mover left on its way there (`spCrossesLeft`, from the probe to the cache's distance along it; `lightChangesLeft.test.ts`).
+  // The march’s stage answers the marked rays alone, and clears the mark.
   const march = traceSceneShader(8, [4, 4], false, [], undefined, false)
   const far = march.slice(march.indexOf('fn traceFar('))
   assert.match(far, /if\(textureLoad\(hitIo,texel\)\.r!=SP_FAR_PENDING\)\{return;\}/)
-  assert.match(
-    far,
-    /spHitWord\(far\.stored,spRayMark\(ray\.probe\.P,reached,reached,false,SpHitMotion\(false,0\.0\),far\.distance\)\)/,
-  )
+  assert.match(far, /spHitWord\(far\.stored,false\)/)
   assert.match(march, /const SP_FAR_PENDING:u32=0xffffffffu;/)
 })
 

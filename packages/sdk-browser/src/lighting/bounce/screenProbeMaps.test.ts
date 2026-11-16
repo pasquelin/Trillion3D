@@ -1,5 +1,5 @@
-// The screen probes' maps and words as the shaders run them: the equal-area map of the sphere, a ray's end word,
-// a hit’s gap in device depth.
+// The screen probes' maps and words as the shaders run them: the equal-area map of the sphere, a ray's end word and
+// whether it moves, a hit’s gap in device depth.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spHistoryDepth } from './screen/historyWgsl.ts'
@@ -62,54 +62,42 @@ test('the equal-area map of the sphere and its inverse agree, and the octahedron
     assert.deepEqual(map.octWrapBorder([...texel], 10, 1), [...inside], `${texel}`)
 })
 
-test("a ray's end word keeps its distance to two millionths and its mark whole: whether its light moves, the images it may be kept over", () => {
+test("a ray's end word keeps its distance to a few millionths, and whether what it met moves", () => {
   const word = shaderRun<{
-    spHitWord: (distance: number, mark: number) => number
+    spHitWord: (distance: number, moving: boolean) => number
     spHitDistance: (word: number) => number
     spHitMoves: (word: number) => boolean
-    spHitImages: (word: number) => number
-  }>(wgslModule(spCommon([4, 2])), ['spHitWord', 'spHitDistance', 'spHitMoves', 'spHitImages'], {})
-  for (const [distance, mark] of [
-    [0, 0],
-    [12.5, 0],
-    [199.99, 1],
-    [3.3, 1 | (5 << 1)],
-    [0.7, 1 | (7 << 1)],
+  }>(wgslModule(spCommon([4, 2])), ['spHitWord', 'spHitDistance', 'spHitMoves'], {})
+  for (const [distance, moving] of [
+    [0, false],
+    [12.5, false],
+    [199.99, true],
+    [3.3, true],
   ] as const) {
-    const packed = word.spHitWord(distance, mark)
-    assert.ok(Math.abs(word.spHitDistance(packed) - distance) <= distance * 2e-6, `${distance}`)
-    assert.equal(word.spHitMoves(packed), (mark & 1) === 1, `${distance}`)
-    assert.equal(word.spHitImages(packed), mark >> 1, `${distance}`)
+    const packed = word.spHitWord(distance, moving)
+    assert.ok(Math.abs(word.spHitDistance(packed) - distance) <= distance * 4e-7, `${distance}`)
+    assert.equal(word.spHitMoves(packed), moving, `${distance}`)
   }
-  assert.equal(word.spHitDistance(word.spHitWord(-5, 1)), 0, 'a distance is never negative')
+  assert.equal(word.spHitDistance(word.spHitWord(-5, true)), 0, 'a distance is never negative')
 })
 
-test("a ray's mark: none for a still end; moving and kept over none where its light changed; on a mover, kept over the images it slides across its direction by half a texel at most, seven at most", () => {
-  type Motion = { moving: boolean; speed: number }
-  const { spEndMark } = shaderRun<{
-    spEndMark: (changed: boolean, motion: Motion, distance: number) => number
-  }>(wgslModule(spCommon([4, 2])), ['spEndMark'], { sp: { counts: [0, 0, 0, 8] } })
-  const still = { moving: false, speed: 0 }
-  assert.equal(spEndMark(false, still, 2), 0)
-  assert.equal(spEndMark(true, still, 2), 1)
-  assert.equal(
-    spEndMark(true, { moving: true, speed: 0.01 }, 2),
-    1,
-    'a light that changed: none, on a mover too',
+test('a ray moves by the speed test alone: what it met and its probe differ in speed by more than the share of the probe’s depth, a metre at least', () => {
+  type Probe = { depth: number; speed: number }
+  const { spHitMoving } = shaderRun<{ spHitMoving: (probe: Probe, speed: number) => boolean }>(
+    wgslModule(spCommon([4, 2]), spProbeRecords(1, 2)),
+    ['spHitMoving'],
+    { sp: { motion: [0.005, 0, 0, 0] } },
   )
-  // Half a texel of an octahedron of eight a side spans ½ · √(4π) / 8 = 0.2216 of an angle: at 2 m, 0.443 m; at 0.1 m an image, four images.
-  assert.equal(spEndMark(false, { moving: true, speed: 0.1 }, 2), 1 | (4 << 1))
-  assert.equal(
-    spEndMark(false, { moving: true, speed: 0.04 }, 1),
-    1 | (5 << 1),
-    'at 1 m, 4 cm an image: five',
-  )
-  assert.equal(
-    spEndMark(false, { moving: true, speed: 1 }, 2),
-    1,
-    'past half a texel an image: none',
-  )
-  assert.equal(spEndMark(false, { moving: true, speed: 0.001 }, 2), 1 | (7 << 1), 'slow: seven')
+  const still = { depth: 10, speed: 0 }
+  assert.equal(spHitMoving(still, 0), false, 'nothing moves')
+  assert.equal(spHitMoving(still, 0.04), false, '4 cm an image at 10 m: under the share, still')
+  assert.equal(spHitMoving(still, 0.06), true, '6 cm an image at 10 m: past it')
+  const carried = { depth: 10, speed: 0.5 }
+  assert.equal(spHitMoving(carried, 0.5), false, 'a probe on the mover goes as it goes')
+  assert.equal(spHitMoving(carried, 0), true, 'a probe on a mover meets the still world moving')
+  // Nearer than a metre, the share is a metre's.
+  assert.equal(spHitMoving({ depth: 0.2, speed: 0 }, 0.004), false)
+  assert.equal(spHitMoving({ depth: 0.2, speed: 0 }, 0.006), true)
 })
 
 test('a hit of the screen trace is kept by its gap in device depth, as the depth buffer holds it: a distance does not loosen the test a relative one would', () => {

@@ -50,7 +50,6 @@ import { encodeProbePlacement, encodeProbeTrace } from './encode.ts'
 import type { CastRun, ScreenProbeRun } from './encodeRun.ts'
 import { createScreenProbeGroups, type ScreenProbeGroups } from './groups.ts'
 import { moverListBuffer, moverListRun } from '../../movers/moverList.ts'
-import { changedLights } from './lightChanges.ts'
 import { passRanks, type ScreenProbeInputs } from './groupParts.ts'
 import type { ScreenProbeStore } from './store.ts'
 import { screenProbeStoreOf } from './settingsOf.ts'
@@ -288,13 +287,6 @@ interface PlacedProbes {
     traced: boolean
     movers: boolean
   }
-}
-
-/** The lights that changed since the view's last image (`changedLights`), written to the uniform the build of the image's light changes reads. */
-function writeChangedLights(rt: WebgpuPagesRuntime, state: ScreenProbeView, device: GPUDevice) {
-  const { store } = rt.lights
-  const words = changedLights(state.lights, store.packed, store.count, store.epoch)
-  device.queue.writeBuffer(state.resources.changedLights, 0, state.lights.words, 0, words)
 }
 
 /** Writes the parameters of an image: the stochastic phase, what the image reads of the last one (`read`),
@@ -544,13 +536,11 @@ function placeProbes(
     reflection.frame.viewProjection,
     state.resources.meshRays,
   )
-  // The movers' list of the image (`moverList.ts`, every reader's): the shadows of its clusters are among the image's light changes every
-  // stage marks its hits by (`lightChangesWgsl.ts`), and where the rays are cast through the triangles their reach past the cache is traced
-  // through its clusters (`spMoversReach`).
-  const movers = moverListRun(rt, device)
+  // The movers' list of the image (`moverList.ts`, every reader's), where the rays are cast through the triangles: their reach past the cache
+  // is traced through its clusters (`spMoversReach`). The march reads none: its hits are told moving by their placement's pose.
+  const movers = traced ? moverListRun(rt, device) : undefined
   const read = { history, screen, velocity, traced: !!traced, movers: !!movers }
   writeImageParameters(rt, state, geometry, settings, reflection, read, lobes, traced)
-  writeChangedLights(rt, state, device)
   const run = runOf(rt, store, state, kernels, settings, needed, bound, traced, meshes)
   run.movers = movers
   // The turn the records are marked from is this image's: the hand-over, after the trace, moves it on.

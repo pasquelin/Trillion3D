@@ -112,10 +112,8 @@ ${wgslConsts({ SP_TRACE: side })}`,
  * THE MESHES' FIELDS STAGE (`traceMeshes`), a thread a ray of the list the first compaction made (`compactMeshRays`), before the scene stage (the trace of the meshes' signed distance fields): a ray is marched from where the screen left it (the bias back) through the meshes the cell of its probe in the view grid lists (`msdfTraceCell`, the cell of the probe's pixel and
  * depth), to the reach of the probe's cell or the farthest a ray marches the meshes (`msdf.distances.y`). A hit takes the light of its mesh's cards at the point (`scMeshHit`, over the radius of the card interpolation) faded to none past a sixth of the
  * camera distance it is traced at and answered by noise (a hit where the fade is under it); that light, with the sky light that leaks onto it and the height fog, is the ray's, its hit word
- * the distance with `SP_MESH_HIT`, and its mark (`spRayMark`): moving where the mesh's placement moves against the probe (`spHitPlacementMotion`, as the field's march tells its hits), or where the direct light
- * of the surface it met may have changed since the last image (`spLightChanged`): the mark the memory by direction keeps a mover's light by (`probeFilterWgsl.ts`). Unmarked, the rays of the wall and the floor near a mover — what the screen cannot see of it, within the trace's 1.8 m — kept the
- * light it hid for ten images: its soft shadow trailed it and took 8 to 16 images to settle where it stopped. A ray that hit nothing keeps the distance it was marched to as its start for
- * the scene stage, which marches the global distance field from there.
+ * the distance with `SP_MESH_HIT`, moving where the mesh's placement moves against the probe (`spHitPlacementMoving`, as the field's march tells its hits). A ray that hit nothing keeps the
+ * distance it was marched to as its start for the scene stage, which marches the global distance field from there.
  */
 const traceMeshesBlock = () =>
   wgslBlock(
@@ -146,7 +144,7 @@ fn traceMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) 
  // The scene stage starts where this march left the ray, as it starts where the screen left it: a distance from the ray's start; the light and the fog measure from the probe's point (the bias is the difference).
  let leftOff=length(start-probe.P);
  if(!(hit.distance<traced.maxTrace)){
-  textureStore(hitIo,texel,vec4u(spHitWord(reach,0u),0u,0u,0u));
+  textureStore(hitIo,texel,vec4u(spHitWord(reach,false),0u,0u,0u));
   return;
  }
  let derived=msdfTraceDerived(traced,hit);
@@ -156,17 +154,15 @@ fn traceMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) 
  let fade=saturate(6.0*sqrt(cameraDistanceSq(bounce.eye.xyz-probe.P))*100.0/msdf.distances.x-5.0);
  // The hit answers where the fade is under the pixel's noise; a ray it fades out of goes on from where it hit.
  if(!(fade<interleavedGradientNoise(vec2f(ray.at)+vec2f(0.5),0.0))){
-  textureStore(hitIo,texel,vec4u(spHitWord(hit.distance*0.01,0u),0u,0u,0u));
+  textureStore(hitIo,texel,vec4u(spHitWord(hit.distance*0.01,false),0u,0u,0u));
   return;
  }
  let surface=scMeshHit(start*100.0+d*hit.distance,face,derived.instance,scConeTangent(spRayCone(ray.atlas,t))*hit.distance,MESH_CARD_RADIUS,false,spRayNoiseTexel(index,t));
  let light=spRayLit(select(vec3f(0.0),surface.radiance*(1.0-fade),surface.valid),probe,d,end,true);
- // A mesh that moves is a mover's hit, as a hit of the field's march is (#1598): its placement's speed at the point; a surface whose direct
- // light changed since the last image, or a ray that crossed the place a mover left, keeps its light over none (\`spRayMark\`).
- let point=start+d*(hit.distance*0.01);
- let mark=spRayMark(start,point,point,true,spHitPlacementMotion(probe,derived.instance,point),end);
+ // A mesh that moves is a mover's hit, as a hit of the field's march is (#1598): its placement's speed at the point.
+ let moving=spHitPlacementMoving(probe,derived.instance,start+d*(hit.distance*0.01));
  textureStore(radianceOut,texel,vec4u(spTraceLight(light,texel),0u,0u,0u));
- textureStore(hitIo,texel,vec4u(spHitWord(end,mark)|SP_MESH_HIT,0u,0u,0u));
+ textureStore(hitIo,texel,vec4u(spHitWord(end,moving)|SP_MESH_HIT,0u,0u,0u));
 }`,
   )
 

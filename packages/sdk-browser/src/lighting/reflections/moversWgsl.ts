@@ -17,7 +17,7 @@ import { REFLECTION_GROUP, reflectionBindingsWgsl } from './viewLayout.ts'
  * `reflectionThroughLeft(Q, d, hit)`: whether the ray from `Q` along `d` to what answered it `hit` metres on went through a place a mover
  * left this image — it enters, past its start, a box a held cluster stood in at the last image (`moverLowBefore`, `moverHighBefore`) and
  * leaves it before its answer: what it met beyond is what the mover hid there, and the history of every pixel that weighs the ray holds the
- * mover's light instead (the screen probes' law for their rays, `spCrossesLeft`, `../bounce/screen/lightChangesWgsl.ts`). A ray that ends
+ * mover's light instead. A ray that ends
  * in that box — on the mover, where it overlaps its box now, or on anything else the box holds — went through no place left; nor one that
  * leaves from inside it, a mover's own surface. None where the list is not this image's. Cost a ray, where poses moved: a slab test a
  * cluster held.

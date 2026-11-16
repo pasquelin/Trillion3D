@@ -35,9 +35,8 @@ export interface ScreenProbeImage {
   roughSpecularFoliage: number
   /** A placement's pose moved since the poses the last drawn frame drew were kept (`GpuSelection.posesMoving`): the placement a ray's hit met has a speed to measure; else it has none. */
   posesMoving: boolean
-  /** The movers' list was listed this image (`../../movers/moverList.ts`: a pose moved, the cut has its tables, the listing's kernels made): the
-   *  shadows of its clusters are among the image's light changes (`lightChangesWgsl.ts`), and where the rays are cast through the triangles
-   *  what the rays past their reach are traced through (`SP_FLAG_MOVERS`). */
+  /** The movers' list was listed this image (`../../movers/moverList.ts`: a pose moved, the cut has its tables, the listing's kernels made — where the
+   *  rays are cast through the triangles): what the rays past their reach are traced through (`SP_FLAG_MOVERS`). */
   movers?: boolean
   /** The eye the poses of a hit's placement are taken at, three doubles (`stHitVelocity`): the camera's. */
   eye: ArrayLike<number>
