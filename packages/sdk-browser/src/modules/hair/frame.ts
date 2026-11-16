@@ -453,9 +453,9 @@ export function encodeHairStrands(
 const visibilityFailOf = (rt: WebgpuPagesRuntime) => (error: unknown) =>
   rt.diag.diagnosticFailure('hair-strands-visibility-failed', error)
 
-/** The table of the fibre's scattering the strands are lit with, made once for the settings that decide it and
+/** @internal The table of the fibre's scattering the strands are lit with, made once for the settings that decide it and
  *  made again when they change: the view's, given back with it. None until the strands are lit. */
-function ensureHairLut(device: GPUDevice, encoder: GPUCommandEncoder, view: HairViewGpu) {
+export function ensureHairLut(device: GPUDevice, encoder: GPUCommandEncoder, view: HairViewGpu) {
   const { inputs } = view
   if (!inputs.surfaces || !inputs.lut) return
   if (!hairLutFor(view.lut, inputs.lut)) {
