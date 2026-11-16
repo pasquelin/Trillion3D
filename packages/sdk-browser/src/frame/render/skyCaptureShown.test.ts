@@ -11,7 +11,7 @@ import { airShapeKey } from '../../lighting/atmosphere/shape.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { SkyLightBackdrop } from '../../modules/sky/skyLight/captureInputs.ts'
 import { airShapeOfRuntime } from './airState.ts'
-import { encodeSkyCapture } from './encodeSkyLight.ts'
+import { encodeSkyCapture } from '../../modules/sky/skyLight/encodeCapture.ts'
 import { readyLight } from './skyFollow.fixture.ts'
 
 /** The light of `readyLight`, captured in real time or taken from a specified cubemap, the frame's
