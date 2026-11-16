@@ -71,8 +71,7 @@ test('the fast arctangent follows the arctangent of a tangent from zero up, eith
     )
 })
 
-/** The arithmetic of the reference's `atan2Fast` in single precision, step for step, with no guard at the origin. */
-function referenceAtan2Fast(y: number, x: number) {
+function singlePrecisionAtan2Fast(y: number, x: number) {
   const f = Math.fround
   const t0 = f(Math.max(Math.abs(x), Math.abs(y)))
   const t1 = f(Math.min(Math.abs(x), Math.abs(y)))
@@ -87,13 +86,13 @@ function referenceAtan2Fast(y: number, x: number) {
   return y < 0 ? -t3 : t3
 }
 
-test('the fast two-argument arctangent follows the angle of the vector in every quadrant, within 0.0014 radian of the arctangent and a millionth of the reference arithmetic', () => {
+test('the fast two-argument arctangent follows the angle of the vector in every quadrant, within 0.0014 radian of the arctangent and a millionth of the single-precision arithmetic', () => {
   const g = lcgRandom(5)
   for (let i = 0; i < 400; i++) {
     const [x, y] = take(g, 2)
     const fast = run.fastAtan2(y, x) as number
     assert.ok(Math.abs(fast - Math.atan2(y, x)) <= 0.0014, `${y}, ${x}: ${fast}`)
-    assert.ok(Math.abs(fast - referenceAtan2Fast(y, x)) <= 1e-6, `${y}, ${x}: ${fast}`)
+    assert.ok(Math.abs(fast - singlePrecisionAtan2Fast(y, x)) <= 1e-6, `${y}, ${x}: ${fast}`)
   }
   // The four axes, where the ratio is 0 or 1 over a larger: exact, the cut at x < 0 taking π and y < 0 the sign.
   assert.equal(run.fastAtan2(0, 1), 0)
@@ -102,7 +101,7 @@ test('the fast two-argument arctangent follows the angle of the vector in every 
   assert.ok(Math.abs((run.fastAtan2(-1, 0) as number) + Math.PI / 2) < 1e-6)
 })
 
-test('the reference’s two-argument arctangent is not a number at the origin, where ours is 0, the angle of two zeros by convention', () => {
+test('the single-precision two-argument arctangent is not a number at the origin, where ours is 0, the angle of two zeros by convention', () => {
   // 0 / 0 is NaN in IEEE single precision, for a zero of either sign, and the NaN runs through every step after it.
   for (const [y, x] of [
     [0, 0],
@@ -110,12 +109,11 @@ test('the reference’s two-argument arctangent is not a number at the origin, w
     [0, -0],
     [-0, 0],
   ]) {
-    assert.ok(Number.isNaN(referenceAtan2Fast(y, x)), `${y}, ${x}: the reference`)
+    assert.ok(Number.isNaN(singlePrecisionAtan2Fast(y, x)), `${y}, ${x}: single-precision`)
     const fast = run.fastAtan2(y, x) as number
     assert.ok(Number.isFinite(fast), `${y}, ${x}: ours`)
     assert.equal(fast, 0)
   }
-  // A single zero is a right ratio, 0 or 1 over the other, for both: the reference is defined there and ours is its value.
   for (const [y, x] of [
     [0, -2],
     [-0, 3],
@@ -123,7 +121,7 @@ test('the reference’s two-argument arctangent is not a number at the origin, w
     [-5, -0],
   ])
     assert.ok(
-      Math.abs((run.fastAtan2(y, x) as number) - referenceAtan2Fast(y, x)) <= 1e-6,
+      Math.abs((run.fastAtan2(y, x) as number) - singlePrecisionAtan2Fast(y, x)) <= 1e-6,
       `${y}, ${x}`,
     )
 })

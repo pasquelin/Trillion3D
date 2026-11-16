@@ -205,9 +205,7 @@ test('a program is known by the whole text it compiles to, named by a hash of si
 })
 
 test('a cosine and a sine of a period that is zero or less read the raw angle, a period above 0 turns', () => {
-  // The reference multiplies the angle of its cosine, for a period that is not above 0, by an
-  // integer 0 its compiler takes for the index of the material's first value: a product with
-  // whatever that is, never the angle. Ours reads the angle, as its sine does.
+  // Ours reads the angle, as its sine does.
   const body = (kind: 'sine' | 'cosine', period: number) => {
     const g = material.graph('surface')
     g.output('roughness', g[kind](g.scalarParameter('x', 1), period))
