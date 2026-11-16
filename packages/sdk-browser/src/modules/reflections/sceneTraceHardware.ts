@@ -46,7 +46,7 @@ const REFLECTION_HIT_STEPS_SHIFT:u32=${REFLECTION_HIT_STEPS_SHIFT}u;
 /** `reflectionDistantStart`: where the screen's far trace of a ray the scene's triangles missed begins: where the ray leaves the sphere of the
  *  scene trace's culling radius (`stParams.cullRadius`) about the eye, `32/31` of the exit less `1/31` of the trace's length, from the
  *  surface itself where it is outside the sphere. */
-const DISTANT_START_WGSL = `fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)->f32{
+const DISTANT_START = `fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)->f32{
  let local=P-view.display.yzw;
  let radius=stParams.cullRadius;
  let along=dot(R,local);
@@ -110,7 +110,7 @@ export const reflectionSceneTraceHardwareWgsl = (
       sceneMaskWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, programs),
     ],
     `${HITS_DECLARATION}
-${DISTANT_START_WGSL}
+${DISTANT_START}
 /** The answer of a trace that met the triangle hit from origin along R: the light of the cards of its placement, the lit image where none
  *  gives any, the screen is traced and it holds the point, else the light a surface no card lights is taken to give (reflectionUncardedLight), seen as a
  *  surface the march met is (reflectionSeenAt), a hit. */
