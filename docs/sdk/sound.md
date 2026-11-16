@@ -75,7 +75,7 @@ go.
 | Field | Default | What it does |
 | - | - | - |
 | `buffer` | the one given | the samples; set while playing, it starts again from the new ones' start |
-| `autoplay` | `true` | starts as soon as it enters a world, as an `AudioComponent`'s auto activation |
+| `autoplay` | `true` | starts as soon as it enters a world |
 | `loop` | `false` | plays again from its start once at its end |
 | `volume` | 1 | the level's multiplier |
 | `pitch` | 1 | the speed's and pitch's multiplier, 0 or more, heard between 0.125 and 4 |
@@ -115,7 +115,7 @@ hertz, every field optional:
   `cone` toward its `-z`, with `coneAngle`, `coneFalloffAngle`, `coneOffset`, `coneSphereRadius`,
   `coneSphereFalloff`), `radius`, `halfHeight`, `extent`, `falloffDistance` and `curve` (`linear`,
   `logarithmic`, `inverse`, `logReverse`, `naturalSound` with `dbAtMax` and `falloffMode`, `custom`
-  with `customCurve`), each evaluated as `AttenuationEval` does; a box is silent past its falloff
+  with `customCurve`); a box is silent past its falloff
   whatever its curve.
 - **Spatialization**: `spatialize`; a Web Audio panner places the sound in the listener's frame, its
   own distance model off (the level is worked out above). A sound not spatialized stands in the
@@ -129,7 +129,7 @@ hertz, every field optional:
 - **Listener focus**: `focus`, in focus within `focusAzimuth` of the listener's forward, out of it
   past `nonFocusAzimuth`: `focusVolume`/`nonFocusVolume`, `focusDistanceScale`/`nonFocusDistanceScale`,
   `focusPriorityScale`/`nonFocusPriorityScale`, each pair mixed by how far out of focus the sound
-  stands (`GetFocusDistanceScale`), a sound in focus included.
+  stands, a sound in focus included.
 
 A sound with a Doppler intensity (`doppler`) takes a Doppler shift: its pitch times
 `1 / (1 - v / 330)`, `v` its speed toward the listener less the listener's away, both read from where
@@ -171,7 +171,7 @@ the Doppler shift all counted —, so the track measures the drift on the clock 
 ## Occlusion
 
 A sound whose attenuation asks `occlusion` is traced every `occlusionInterval` seconds from its place
-to the listener's, as `CheckOcclusion` does, ignoring the node it hangs on (its owner) — on the
+to the listener's, ignoring the node it hangs on (its owner) — on the
 physics, the nearest body at that node or above it, a sound on a part of a car passing through the
 car's body —: at most
 `listener.occlusionTraces` traces a frame, the sounds due taken in turn from where the last frame
@@ -207,7 +207,7 @@ where they would be once they rank again.
 `object.audioVolume(reverb, zone)` makes an `AudioVolume`: a unit cube centred on its node, stretched
 by its scale. Where volumes overlap, the enabled one of highest `priority` holds a point.
 
-- **Its walls** (`SoundAmbientZone`, `HandleInteriorVolumes`): the listener inside hears the sounds
+- **Its walls** (`SoundAmbientZone`): the listener inside hears the sounds
   outside at `exteriorVolume` through `exteriorLPF`; outside, it hears the sounds inside at
   `interiorVolume` (times its own volume's exterior) through `interiorLPF`; each eased over its time.
 - **Its reverb** (`SoundReverb`), heard while the listener stands in it, brought in and out over its

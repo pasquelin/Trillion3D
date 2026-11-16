@@ -82,8 +82,8 @@ await prepareInBrowser(
   graph's entry by the images the graph reads (`binByTextureSize`). A simplified layer bakes every
   material a graph draws on its objects' meshes, as it bakes a textured one: its look may change
   across them.
-- **Frozen.** What depends on the view or the time is read at a fixed value: the time at zero, the camera at the world's origin and the view direction the vertex normal (a fresnel, a reflection read along the normal), the pixel normal the vertex normal (the export
-  proxy's `PixelNormalWS`), the object's position the world's origin. Each frozen node of the
+- **Frozen.** What depends on the view or the time is read at a fixed value: the time at zero, the camera at the world's origin and the view direction the vertex normal (a fresnel, a reflection read along the normal), the pixel normal the vertex normal,
+  the object's position the world's origin. Each frozen node of the
   compile a surface is read through — through every slab and every mix of a graph of closures —
   is told once per world actor wearing the material on an object whose layers bake
   (`graph-node-frozen`, in `worldRoots.graphWarnings`), for instance:

@@ -72,15 +72,15 @@ every copy. A copy written at another rank keeps its motion as an instanced mesh
 
 What each copy carries to its surfaces' graphs:
 
-- `instancingRandomSeed` (a whole 32-bit number; `InstancingRandomSeed`): copy `i` draws the
-  `i`-th number in `[0, 1)` of the sequence it starts (`FRandomStream.GetFraction`), which a graph
+- `instancingRandomSeed` (a whole 32-bit number): copy `i` draws the
+  `i`-th number in `[0, 1)` of the sequence it starts, which a graph
   reads as `perInstanceRandom()`. 0, the default, seeds the copies anew: the
   model's address and the object's rank among its placements mixed, the same in every world built
   alike. Written, every copy is written again.
 - `enableDensityScaling` (`false`): copy `i` is drawn only where its random
   number is not above the world's foliage density (`world.foliage.foliageDensityScale`, the
   `foliage` quality group's: 0, 0.4, 0.8, then 1); a new density writes those copies again.
-- `instanceStartCullDistance` (0) and `setCullDistances(start, end)` (`SetCullDistances`, `end`
+- `instanceStartCullDistance` (0) and `setCullDistances(start, end)` (`end`
   written to `maxDrawDistance`): a graph reads `perInstanceFadeAmount()`, 1 nearer than the start, 0
   at the end, the eye's distance taken to the centre of the whole copy's bounds — every mesh of a
   copy of several (a tree's trunk and crown) measured to that one point —, both at the view distance's scale — an offset shrinking a copy by it, its colour or its mask fades it out before

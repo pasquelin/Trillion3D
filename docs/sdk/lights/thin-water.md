@@ -240,7 +240,7 @@ count; bodies with waves first, then higher `mesh.waterBody.overlapPriority` (0 
 camera under the surface at its point (waves included), or within 10 cm across and a crest (10 cm at
 least) of the nearest surface, is under water; one within the crest and the near plane's corner
 distance of the surface at rest may intersect it. A camera that may intersect has clouds also
-composed into the scene copy seen through the water (`VolumetricComposeOverScene`); a camera under
+composed into the scene copy seen through the water; a camera under
 water has sky, fog, clouds and translucent layers composed before the water, and no fog on the copy
 behind it. No body: nothing changes.
 
