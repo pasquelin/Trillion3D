@@ -87,6 +87,7 @@ test("the stop lets the page's sources, ranges and listeners go; the handle kept
   for (const call of streams) assert.throws(call, { code: 'MODULE_OFF' })
   assert.equal(grids[0].range, 192, 'a write refused moves nothing')
   modules.set('worldPartition', true)
+  assert.notEqual(feed.running, false, 'its own word runs again: a call asks no manager')
   assert.equal(await worldPartition(parts), partition, 'the same handle')
   assert.equal(partition.sources.length, 0, 'nothing comes back by itself')
   assert.equal(grid.loadingRange, 192)
