@@ -20,7 +20,7 @@ import {
   holdSetMove,
   plannedShadowSettings,
   setMoveOf,
-  vsmMapSettings,
+  sessionMapSettings,
   type HeldMapSettings,
   type SetMove,
 } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
@@ -53,7 +53,7 @@ const sameAsk = (was: VsmAsked, asked: VsmAsked) =>
 function lastPlanMaps(rt: WebgpuPagesRuntime, vsm: EngineVsm, move: SetMove | undefined) {
   if (move?.from === vsm) return move.maps
   const planned = vsm.state.maps
-  const session = vsmMapSettings(rt)
+  const session = sessionMapSettings(rt)
   if (planned !== session && planned !== VSM_DEFAULT_MAPS) return planned as HeldMapSettings
   const shadows = plannedShadowSettings(rt)
   if (!shadows) return undefined
