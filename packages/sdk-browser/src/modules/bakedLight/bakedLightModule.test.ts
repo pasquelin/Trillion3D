@@ -183,6 +183,8 @@ test('the setting off with the module on makes none, and asks no read after a st
   assert.equal(world.counts.reads, 1, 'the opening read alone, as before the module')
   assert.equal(lightmapHeld(session), 0, 'nothing made')
   world.modules.page.set('bakedLight', false)
+  assert.deepEqual(world.followed, [false], 'the read let go, nothing made: no image asked')
+  assert.equal(session.rt.context.volumetricLightmapData, undefined, 'the read let go all the same')
   world.modules.page.set('bakedLight', true)
   await settle(session)
   assert.deepEqual([world.counts.reads, lightmapHeld(session)], [1, 0], 'nothing read nor made')
