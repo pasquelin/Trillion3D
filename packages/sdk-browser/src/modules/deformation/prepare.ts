@@ -11,6 +11,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { holdDeformationRanks } from './deformationRanks.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { stopped } from '../../frame/io/lost.ts'
 
 /**
  * A growth of the float pool (`prepareWebgpuGeometry`'s `grown`): its wider buffers and the
@@ -84,7 +85,8 @@ export function deformationAhead(
   if (!deforms || !deformationOn(rt)) return
   families.deformation
     .load()
-    .then((code) => code.deformationStagesAhead(device))
+    // The word read again as the code arrives: a stop written meanwhile builds nothing.
+    .then((code) => deformationOn(rt) && code.deformationStagesAhead(device))
     .catch(() => undefined)
 }
 
@@ -94,7 +96,9 @@ export function deformationAhead(
  * compute together as it lands, where `stands()` still says it wants them and none stands on it
  * yet: a compute that lands for a session that no longer wants it — the module stopped, the
  * session closed while it was made — or beside one made meanwhile is retired at once (`retire`),
- * so the session never holds a compute without its code, and its next start makes both again.
+ * so the session never holds a compute without its code, and its next start makes both again;
+ * the module off or the session closed, the device lets go of the stage too
+ * (`forgetDeformationStages`).
  */
 export async function prepareDeformationCompute(
   rt: WebgpuPagesRuntime,
@@ -105,8 +109,15 @@ export async function prepareDeformationCompute(
   const { vis } = rt
   if (!code || vis.deformationCompute) return
   const compute = await code.createDeformationCompute(device)
-  if (vis.deformationCompute || !stands())
-    return retire(device, { destroy: () => compute.dispose() })
+  if (vis.deformationCompute || !stands()) {
+    retire(device, { destroy: () => compute.dispose() })
+    // The module off or the session closed: the stage the compute was made of goes with it. A
+    // compute refused beside one that stands, or for a deformation another turn made anew with the
+    // module on, leaves the stage to the session that still deforms.
+    if (!vis.deformationCompute && (stopped(rt) || !deformationOn(rt)))
+      code.forgetDeformationStages(device)
+    return
+  }
   vis.deformationCode = code
   vis.deformationCompute = compute
 }

@@ -8,7 +8,7 @@
 // (`prepare.ts`), and asks the stage's pipelines as soon as its need is known (`stages.ts`). The
 // records and tracks a session keeps (`session.ts`, `bankTracks.ts`) stay in the core.
 export { createDeformationCompute } from './compute.ts'
-export { deformationStagesAhead } from './stages.ts'
+export { deformationStagesAhead, forgetDeformationStages } from './stages.ts'
 export { updateWebgpuDeformation } from './webgpuFrame.ts'
 export {
   encodeDeformation,
