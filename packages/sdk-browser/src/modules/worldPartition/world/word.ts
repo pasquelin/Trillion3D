@@ -22,7 +22,8 @@ import { refuseModuleOff } from '../../../session/world/liveModuleState.ts'
  *  naming how the source that holds it off switches it on; nothing while it runs. Whether it runs is
  *  the feed's word its life writes (`PartitionFeed.running`), read allocation-free — a page polls
  *  `isStreamingComplete` at every frame —; the world's modules are asked who holds it off only to
- *  word the refusal — nothing for a world disposed, whose words are gone (`liveModuleState`). */
+ *  word the refusal, a world disposed's included, which its stop reads off (`createPartitionLife`)
+ *  and the refusal names (`refuseModuleOff`). */
 export function refusePartitionOff(
   call: string,
   {

@@ -15,15 +15,20 @@ export function partitionWorld(t: TestContext, models: LoadedModel[] = []) {
   const feed: PartitionFeed = { revision: 0 }
   const asked = { frames: 0 }
   const invalidate = () => void asked.frames++
+  let disposed = false
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    worldPartition: createPartitionLife(feed, invalidate, () => false),
+    worldPartition: createPartitionLife(feed, invalidate, () => disposed),
   })
   t.after(() => modules.dispose())
   // The scene's models as the world holds them: a set (`members.ts`).
   const runtime = { explorer: null, models: new Set(models) }
   const parts = { partition: feed, invalidate, runtime, modules } as unknown as WorldParts
-  const dispose = () => modules.dispose()
+  // Disposed as the world is: its state says so before its modules stop (`worldDisposal`).
+  const dispose = () => {
+    disposed = true
+    modules.dispose()
+  }
   return { parts, feed, asked, models: runtime.models, modules: modules.page, dispose }
 }

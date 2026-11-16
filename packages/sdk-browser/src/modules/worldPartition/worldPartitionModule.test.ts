@@ -138,12 +138,24 @@ test('a range the page moved is given back at the stop though its model left the
   assert.equal(grids[0].range, 192, 'its compiled range back: added again, it streams by it')
 })
 
-test('a world disposed refuses nothing: its partition answers as it did before its module', async (t) => {
-  const { parts, modules, dispose } = partitionWorld(t)
+test('a world disposed refuses its partition, its module on: nothing bound to a world gone', async (t) => {
+  const { parts, dispose } = partitionWorld(t)
   const partition = await worldPartition(parts)
-  modules.set('worldPartition', false)
-  assert.throws(() => partition.addSource({ object: node() }), { code: 'MODULE_OFF' })
   dispose()
-  assert.equal(await worldPartition(parts), partition, 'no refusal naming a switch none can turn')
-  assert.ok(partition.addSource({ object: node() }).isPartitionSource)
+  const gone = { code: 'MODULE_OFF', message: /worldPartition module of a world disposed/ }
+  await assert.rejects(worldPartition(parts), gone)
+  assert.throws(() => partition.addSource({ object: node() }), gone)
+  assert.throws(() => partition.isStreamingComplete(), gone)
+})
+
+test('a world disposed while the partition family arrives: refused as it arrives', async (t) => {
+  const { parts, dispose } = partitionWorld(t)
+  let arrive = () => {}
+  const code = families.partition.load()
+  const late = () => new Promise((wake) => (arrive = () => wake(code)))
+  t.mock.method(families.partition, 'load', late as never)
+  const asked = worldPartition(parts)
+  dispose()
+  arrive()
+  await assert.rejects(asked, { code: 'MODULE_OFF', message: /of a world disposed/ })
 })

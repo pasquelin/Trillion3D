@@ -33,7 +33,7 @@ import { families } from '../../host/families.ts'
 import type { ModelCell } from './modelCellRead.ts'
 import type { ModelSurface } from '../../../modules/foliage/engine.ts'
 import { foliageWordsOf } from '../../../modules/foliage/world/engine.ts'
-import { refuseModuleOff } from '../liveModuleState.ts'
+import { loadModuleFamily, refuseModuleOff } from '../liveModuleState.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions, nor the ragdoll its tables
@@ -241,9 +241,10 @@ export class LoadedModel extends Object3D {
     // Its world found now, while it stands: destroyed during the read, its own refusal stands.
     const words = foliageWordsOf(this)
     const refuseOff = () => refuseModuleOff(SURFACE_READ, 'foliage', words())
-    refuseOff()
-    const { modelSurface, releaseSurface } = await families.modelSurface.load()
-    refuseOff()
+    const { modelSurface, releaseSurface } = await loadModuleFamily(
+      families.modelSurface,
+      refuseOff,
+    )
     let surface: ModelSurface
     try {
       surface = await modelSurface(this)

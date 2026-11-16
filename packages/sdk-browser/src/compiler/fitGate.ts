@@ -18,7 +18,7 @@ import { followSignal } from '../../../sdk-core/src/runtime/followSignal.ts'
 import { topOf } from '../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../session/host/families.ts'
-import { refuseModuleOff } from '../session/world/liveModuleState.ts'
+import { loadModuleFamily, refuseModuleOff } from '../session/world/liveModuleState.ts'
 import { worldOfScene, worldPartsOf } from '../session/world/session.ts'
 import type { World } from '../session/world/world.ts'
 import type { CompilerLife } from '../session/world/worldModules.ts'
@@ -37,8 +37,8 @@ interface FitsStopped {
 const worldOf = (root: Object3D) => worldOfScene(topOf(root)) as World | undefined
 
 /** Refuses a ragdoll's fit on `root` while the compiler module of the world whose scene holds it
- *  is off (`MODULE_OFF`), naming how the source that holds it off switches it on; nothing for a
- *  root under no world's scene. */
+ *  is off, or that world is disposed (`MODULE_OFF`), naming how the source that holds it off
+ *  switches it on; nothing for a root under no world's scene. */
 export const refuseFitOff = (root: Object3D) =>
   refuseModuleOff(FIT, 'compiler', worldOf(root)?.modules)
 
@@ -72,9 +72,8 @@ export function createCompilerLife(
  *  and the page's own signal, both let go as it ends; the module switched off meanwhile refuses it
  *  at once with its own error — never told as a cancelled fit. */
 export async function compilerForFit(root: Object3D) {
-  refuseFitOff(root)
-  const { fitRagdollInPage } = await families.browserCompiler.load()
-  refuseFitOff(root)
+  const refuse = () => refuseFitOff(root)
+  const { fitRagdollInPage } = await loadModuleFamily(families.browserCompiler, refuse)
   const world = worldOf(root)
   const stop = world && worldPartsOf(world)?.modules.compiler.signal()
   return {
