@@ -97,7 +97,10 @@ test('the stop lets the stand-ins go, destroyed, each made anew at its next ask,
 test("the stop gives back each view's translucency volume, the drawn one's and one drawn beside it", () => {
   const { rt } = stoppedSession()
   const destroyed: string[] = []
-  const volume = (name: string) => ({ resources: { destroy: () => void destroyed.push(name) } })
+  // Its textures a part given back whole (`GiResources.dispose`), retired with their bytes.
+  const volume = (name: string) => ({
+    resources: { bytes: 0, dispose: () => void destroyed.push(name) },
+  })
   const beside = { gpu: { translucencyGi: volume('beside') } }
   Object.assign(rt.gpu, { translucencyGi: volume('drawn') })
   rt.views.persistent.push(beside as never)
