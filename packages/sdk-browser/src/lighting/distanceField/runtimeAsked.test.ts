@@ -7,7 +7,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { buildsRuntimeFields, hasDistanceFields } from './frame.ts'
+import { hasDistanceFields } from './frame.ts'
+import { buildsRuntimeFields } from './runtime/sessionFields.ts'
 
 /** A session with no compiled field whose cut holds a mesh made by code, its tree known where `tree`, under the options `context`. */
 const session = (context: object, tree = true) =>

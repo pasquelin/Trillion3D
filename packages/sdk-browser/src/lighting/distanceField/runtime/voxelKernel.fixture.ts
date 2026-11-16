@@ -135,7 +135,7 @@ export interface Machine {
 export async function buildOf(clock: { now: number }, voxels: number, machine: Machine) {
   const { readMs = 1, stamps, landNs = 0, standing = false, refreshMs = 1000 / 60 } = machine
   const { gpu } = device({ read: () => void (clock.now += readMs), stamps })
-  const pace = createImagePace(() => imageShareMs(refreshMs, 10, standing))
+  const pace = createImagePace(() => imageShareMs(refreshMs, 10, standing, false))
   const chunks: number[] = []
   let built = false
   const building = createVoxelKernel(gpu, pace)(job(voxels), (_, results) => {

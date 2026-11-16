@@ -23,6 +23,7 @@ import {
   ready,
   type Build,
   type Fields,
+  type LineOrder,
   type RuntimeFieldTasks,
 } from './fieldLine.ts'
 import type { KernelProgram } from './voxelKernel.ts'
@@ -42,17 +43,22 @@ import type { KernelLine } from './voxelLine.ts'
  * While the kernel's program is not ready the device waits for nothing: the workers measure builds whole meanwhile, as many as they have
  * room for, and the device races them once it is (`cpuMeasure.ts`). Each build's parts are timed and told once it ends (`FieldBuildRecord`).
  * A placement asks (`fieldOf`) and gets none until its field is built, when `version` moves and the scene reads its roots again. A build that
- * fails is said (`failed`) and not tried again.
+ * fails is said (`failed`) and not tried again. While the session's first image is not shown (`LineOrder`), the builds whose meshes its
+ * view's traces reach go first, and the workers plan as many ahead as they have room for: that image waits for those fields
+ * (`sessionFields.ts`), so their plans run side by side, the device never idle behind one.
  */
 export interface RuntimeFields {
   /** The field built for the primitive `root` places, none while it is being built or when it gets none; starts the build the first time. */
   fieldOf(root: TrackedRoot): MeshDistanceField | undefined
+  /** Whether the primitive `root` places has its field under way: its build asked and not ended — built, failed or let go. */
+  awaits(root: TrackedRoot): boolean
   /** A number that moves each time a build ends. */
   readonly version: number
   /** Whether a build is queued or under way: a view is drawn till none is (`fieldsBuilding`, `../../../frame/loop/unsettled.ts`). */
   readonly building: boolean
   /** Held once no half of a build is in a worker and the build the device measures waits for an image's turn — `waiting`, held at once
-   *  while it does, else told by its next ask (`VoxelPace.turn`) —, or every build queued so far ended: built, failed or let go. */
+   *  while it does, else told by its next ask (`VoxelPace.turn`) —, or every build queued so far ended: built, failed or let go. At the
+   *  load's pace no build waits for an image (`VoxelPace.loading`): every one ends first. */
   settled(waiting: () => Promise<void>): Promise<void>
   /** Stops the build in flight and the ones queued. */
   dispose(): void
@@ -125,19 +131,35 @@ async function measureOnDevice(fields: Fields, build: Build, prepared: PreparedF
   if (!ready(fields)) await fields.kernel.program
   clock.record.programMs = lap(clock)
   // The kernel is asked as the measure starts: what it then has to send is this build's.
-  const measured = measureField(countedKernel(fields.kernel, clock), prepared)
+  const measured = measureField(countedKernel(fields.kernel, clock, fields.order), prepared)
   void landed(fields, build, measured)
   return fields.kernel.sent?.() ?? measured.then(ENDED, ENDED)
 }
 
-/** `build` taken by the device: planned — the one behind it then planning, one plan ahead, never more —, handed to the workers whole
+/** The builds of the line the device takes next, `count` at most, in that order: while the first image is not shown, those whose meshes
+ *  its view's traces reach first (`LineOrder`), then the others, each in the order asked. */
+function upNext({ line, order }: Fields, count: number) {
+  if (!order?.loading()) return line.slice(0, count)
+  const next = line.filter((build) => order.reaches(build.root, build.tree)).slice(0, count)
+  for (let at = 0; at < line.length && next.length < count; at++)
+    if (!next.includes(line[at])) next.push(line[at])
+  return next
+}
+
+/** The builds planned ahead of the device: one once the first image is shown — a world of a thousand meshes holds two plans, not a
+ *  thousand —; while it is not, as many as the workers have room for (`RuntimeFieldTasks.cpuRoom`), one at least: the first image waits
+ *  for the fields of its view, whose plans then run side by side, the device never idle behind one. */
+const plansAhead = ({ order, tasks }: Fields) =>
+  order?.loading() ? Math.max(1, tasks.cpuRoom?.() ?? 1) : 1
+
+/** `build` taken by the device: planned — the ones behind it then planning (`plansAhead`), never more —, handed to the workers whole
  *  where they take it (`cpuTakes`), else measured, then assembled beside the builds behind it. */
 async function measureOne(fields: Fields, build: Build) {
-  const { abort, line } = fields
+  const { abort } = fields
   try {
     const prepared = await planOf(fields, build)
     if (prepared && !abort.signal.aborted && !build.closed) {
-      if (line[0]) void planOf(fields, line[0])
+      for (const behind of upNext(fields, plansAhead(fields))) void planOf(fields, behind)
       if (await cpuTakes(fields, build)) return measureOnCpu(fields, build, prepared)
       return await measureOnDevice(fields, build, prepared)
     }
@@ -147,12 +169,19 @@ async function measureOne(fields: Fields, build: Build) {
   if (!fields.cpu.has(build)) close(fields, build)
 }
 
+/** The line's build the device takes next (`upNext`), taken out of the line. */
+function takeNext(fields: Fields) {
+  const [next] = upNext(fields, 1)
+  if (next) fields.line.splice(fields.line.indexOf(next), 1)
+  return next
+}
+
 /** The next build the device takes: once its program is ready, one the workers measure whole and that has not ended — the device races
- *  it —, else the line's head. */
+ *  it —, else the line's next (`takeNext`). */
 function nextOf(fields: Fields) {
   for (;;) {
     const raced = ready(fields) ? fields.raced.shift() : undefined
-    if (!raced?.closed) return raced ?? fields.line.shift()
+    if (!raced?.closed) return raced ?? takeNext(fields)
   }
 }
 
@@ -182,13 +211,15 @@ async function measureLine(fields: Fields) {
   fields.measuring = false
 }
 
-/** A build of `tree` asked, its field going `into`: in line for the device, which goes through the line if it is not already. */
-function ask(fields: Fields, tree: RayTracingTree, doubleSided: boolean, into: Build['into']) {
+/** A build of `tree`, which `root` places, asked, its field going `into`: in line for the device, which goes through the line if it is
+ *  not already. */
+function ask(fields: Fields, tree: RayTracingTree, root: TrackedRoot, into: Build['into']) {
   fields.queued++
   let end!: () => void
   const over = new Promise<void>((done) => (end = done))
   fields.ended = fields.ended.then(() => over)
-  fields.line.push({ tree, doubleSided, into, clock: newBuildClock(), end })
+  const doubleSided = !!root.doubleSided
+  fields.line.push({ tree, root, doubleSided, into, clock: newBuildClock(), end })
   fields.wake?.()
   fields.resume()
 }
@@ -206,17 +237,18 @@ async function settledOf(fields: Fields, waiting: () => Promise<void>) {
 
 /** The fields of the trees of the page, measured by the kernel `kernelOf` makes for the signal that stops it (`createVoxelKernel`); `failed`
  *  hears a build that did not end, `built` one that built a field: what the traces meet changed, a resource landed; `timed` each build's
- *  record once it ended. */
+ *  record once it ended; `order`, the line's order while the session's first image is not shown — none keeps the order asked. */
 export function createRuntimeFields(
   kernelOf: (signal: AbortSignal) => VoxelKernel & Partial<KernelProgram & KernelLine>,
   tasks: RuntimeFieldTasks,
   failed: (error: unknown) => void,
   built: () => void,
   timed?: (record: FieldBuildRecord) => void,
+  order?: LineOrder,
 ): RuntimeFields {
   const abort = new AbortController()
   const fields: Fields = {
-    ...{ abort, kernel: kernelOf(abort.signal), tasks, failed, built, timed, line: [] },
+    ...{ abort, kernel: kernelOf(abort.signal), tasks, failed, built, timed, order, line: [] },
     measuring: false,
     resume() {
       if (!fields.measuring) void measureLine(fields)
@@ -224,16 +256,21 @@ export function createRuntimeFields(
     ...{ cpu: new Map(), raced: [], ended: Promise.resolve(), working: new Set() },
     ...{ version: 0, queued: 0, mesh: -1 },
   }
-  const held = new WeakMap<RayTracingTree, { field?: MeshDistanceField }>()
+  const held = new WeakMap<RayTracingTree, Build['into']>()
   return {
-    fieldOf({ rayTracing, doubleSided }) {
+    fieldOf(root) {
+      const { rayTracing } = root
       if (!rayTracing) return undefined
       let state = held.get(rayTracing)
       if (!state) {
         held.set(rayTracing, (state = {}))
-        ask(fields, rayTracing, !!doubleSided, state)
+        ask(fields, rayTracing, root, state)
       }
       return state.field
+    },
+    awaits({ rayTracing }) {
+      const state = rayTracing && held.get(rayTracing)
+      return !!state && !state.ended
     },
     get version() {
       return fields.version

@@ -1,12 +1,8 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { GLOBAL_DISTANCE_FIELD_RULES } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
-import {
-  resolveSetting,
-  resolveSettingsInto,
-} from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { resolveSettingsInto } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
-import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import {
   readCutSetting,
   viewDistanceFactor,
@@ -27,18 +23,11 @@ import {
   DEFAULT_OCCLUSION_DISTANCE,
   type DistanceFieldScene,
 } from './scene.ts'
-import { createRuntimeFields, type RuntimeFields } from './runtime/runtimeFields.ts'
-import {
-  createImagePace,
-  createVoxelKernel,
-  imageShareMs,
-  startVoxelKernel,
-} from './runtime/voxelKernel.ts'
+import { asksRuntimeFields, buildsRuntimeFields, runtimeFieldsOf } from './runtime/sessionFields.ts'
+import { startVoxelKernel } from './runtime/voxelKernel.ts'
 import { globalPipelinesOf } from './globalPipelines.ts'
 import { streamingStagesOf } from './streaming.ts'
-import { fieldTasks } from '../../geometry/work/host.ts'
 import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE DISTANCE FIELDS IN THE FRAME. A session whose cache carries the meshes' distance fields
@@ -50,7 +39,8 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
  * to the field's unit, the centimetre. The global field is given the occlusion distance the fog's sky visibility and the
  * sky light's occlusion trace to: the sky light's where it is not static, else the scene's default.
  * The sky light's occlusion (`ao/runtime.ts`) keeps its state here too. With `runtimeMeshDistanceFields`, the meshes the world cut at
- * run time get a field built for them (`runtime/runtimeFields.ts`), and a session whose cache carries none is given the scene for them.
+ * run time get a field built for them — the session's run-time fields (`runtime/sessionFields.ts`), made before the scene where it
+ * opens on such meshes —, and a session whose cache carries none is given the scene for them.
  */
 
 /** What the frame keeps of the distance fields. */
@@ -69,10 +59,6 @@ export interface DistanceFieldFrameState {
   readonly occlusion: SkyOcclusionState
   /** Whether the placement of a root moves: one function, not one an image. */
   readonly moving: (rank: number) => boolean
-  /** The fields built for the meshes cut at run time, made the first time the setting asks for one. */
-  runtime?: RuntimeFields
-  /** Their builds' pace: a chunk an image, let go once the image is submitted (`distanceFieldsSubmitted`), of what the frame leaves free. */
-  readonly pace: ReturnType<typeof createImagePace>
 }
 
 const origin: [number, number, number] = [0, 0, 0]
@@ -84,22 +70,6 @@ const LONGEST_STEP = 0.1
 /** @internal Seconds from `before` to `now` (ms), at most `LONGEST_STEP`. */
 export const imageStep = (now: number, before: number) =>
   clamp((now - before) / 1000, 0, LONGEST_STEP)
-
-/** @internal Whether a mesh cut at run time gets a field built: `runtimeMeshDistanceFields` is on and a pass traces the scene — the
- *  switch the reflections' scene stage and the screen probes' scene traces share (`screenProbeSceneTraces`) —: where nothing marches
- *  the fields, none is built for a mesh made by code. Read by name by `runtimeAsked.test.ts`. */
-export const buildsRuntimeFields = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  !!resolveSetting(
-    GLOBAL_DISTANCE_FIELD_RULES.runtimeMeshDistanceFields,
-    rt.context.runtimeMeshDistanceFields,
-  ) && !!readScreenProbeSetting(rt, 'screenProbeSceneTraces')
-
-/** Whether meshes cut at run time get fields built (`buildsRuntimeFields`) and the cut holds one whose triangles are known (`Primitive.rayTracing`). */
-function asksRuntimeFields(rt: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) {
-  if (!buildsRuntimeFields(rt)) return false
-  // Read until the state exists, then no more: only while the fields are built and nothing runtime is in the cut yet.
-  return rt.layout.selectionRoots.some((root) => root.runtime && root.rayTracing)
-}
 
 /** Whether the scene has distance fields: its cache carries the meshes' (`EngineContext.distanceFields`), or it holds a mesh cut at run time
  *  that gets one (`runtimeMeshDistanceFields`). The one question every reader of the fields asks before the scene is made, and the scene
@@ -138,21 +108,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const fields = rt.context.distanceFields
   const state: DistanceFieldFrameState = {
     scene: createDistanceFieldScene(device, fields ?? [], rt.run.gate, (root) =>
-      state.buildsRuntime
-        ? (state.runtime ??= createRuntimeFields(
-            (signal) => createVoxelKernel(device, state.pace, signal),
-            fieldTasks,
-            (error) => rt.diag.diagnosticFailure('runtime-distance-field', error),
-            // A field built is a resource landed: a held view is drawn again to place it, and
-            // the histories that trace it follow it from that image (`imagesSinceChange`).
-            () => rt.run.gate.resourcesChanged(CAUSE.distanceFieldBuilt),
-            // Where a build's time went, told once it ended: a diagnostic record, nothing an image.
-            (record) =>
-              rt.diag.engineDiagnostic('runtime-distance-field-build', 'A run-time field built', {
-                ...record,
-              }),
-          )).fieldOf(root)
-        : undefined,
+      state.buildsRuntime ? runtimeFieldsOf(rt, device).fields.fieldOf(root) : undefined,
     ),
     settings: {} as GlobalDistanceFieldSettings,
     buildsRuntime: false,
@@ -163,13 +119,6 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
     skyLight: undefined,
     occlusion: createSkyOcclusionState(rt.run.gate),
     moving: (rank) => rt.lights.mobility.moves(rank),
-    pace: createImagePace(() =>
-      imageShareMs(
-        rt.views.main.scale.refreshMs,
-        rt.views.main.scale.rules.dynamicResolutionHeadroomPercent,
-        rt.context.worldImageClock === true,
-      ),
-    ),
   }
   return (rt.distanceFields = state)
 }
@@ -215,7 +164,7 @@ export function encodeDistanceFields(
       world: rt.run.gpuSelection?.world,
       moving: state.moving,
       // A placement cut at run time is read again when a field was built for one, or the setting changed.
-      epoch: (state.runtime?.version ?? 0) * 2 + Number(state.buildsRuntime),
+      epoch: (rt.runtimeFields?.fields.version ?? 0) * 2 + Number(state.buildsRuntime),
       revision: rootsRevision(),
       writtenRank,
       origin,
@@ -235,25 +184,31 @@ export function encodeDistanceFields(
 /** After the image's encoder was submitted: the readbacks the update started map, and a runtime
  *  field's build takes its chunk. The page statistics drawn over the image map theirs with the
  *  debug views' code (`../../modules/instruments/debugViewsCode.ts`). */
-export function distanceFieldsSubmitted(rt: Pick<WebgpuPagesRuntime, 'distanceFields'>) {
+export function distanceFieldsSubmitted(
+  rt: Pick<WebgpuPagesRuntime, 'distanceFields' | 'runtimeFields'>,
+) {
   rt.distanceFields?.scene.submitted()
-  rt.distanceFields?.pace.submitted()
+  rt.runtimeFields?.pace.submitted()
 }
 
 /** Held once the runtime fields' builds take no step the last image let go — no half of one in the workers, and the one the device
  *  measures waits for an image's turn (`VoxelPace.turn`), or none is queued —, their plans, chunk and assemblies landed whatever the
  *  workers and the device took: a barrier's wait (`../../frame/render/flush.ts`), so a world flushed after each image builds a field in
- *  the same images, run after run (#1598). None while no build is queued. */
-export function distanceFieldsSettled(rt: Pick<WebgpuPagesRuntime, 'distanceFields'>) {
-  const state = rt.distanceFields
-  if (!state?.runtime?.building) return undefined
-  return state.runtime.settled(state.pace.asked)
+ *  the same images, run after run (#1598). Before the first image no build waits for an image (`VoxelPace.loading`): every build asked
+ *  so far ends first, so the fields of the first image are the same run after run too. None while no build is queued. */
+export function distanceFieldsSettled(rt: Pick<WebgpuPagesRuntime, 'runtimeFields'>) {
+  const held = rt.runtimeFields
+  if (!held?.fields.building) return undefined
+  return held.fields.settled(held.pace.asked)
 }
 
-/** Frees the distance fields of `rt`. */
-export function disposeDistanceFields(rt: Pick<WebgpuPagesRuntime, 'distanceFields'>) {
+/** Frees the distance fields of `rt`: the scene, and the run-time fields, their builds stopped. */
+export function disposeDistanceFields(
+  rt: Pick<WebgpuPagesRuntime, 'distanceFields' | 'runtimeFields'>,
+) {
   if (rt.distanceFields) releaseSkyOcclusion(rt.distanceFields.occlusion)
-  rt.distanceFields?.runtime?.dispose()
+  rt.runtimeFields?.fields.dispose()
+  rt.runtimeFields = undefined
   rt.distanceFields?.scene.dispose()
   rt.distanceFields = undefined
 }

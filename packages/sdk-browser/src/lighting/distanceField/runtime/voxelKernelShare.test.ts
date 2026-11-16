@@ -13,7 +13,7 @@ import { device, job, settle } from './voxelKernel.fixture.ts'
 test('no chunk goes while the image’s share is unknown, the first the image it is known, and one in flight lands meanwhile', async () => {
   const { gpu, seen } = device()
   let refreshMs: number | null = null
-  const pace = createImagePace(() => imageShareMs(refreshMs, 10, false))
+  const pace = createImagePace(() => imageShareMs(refreshMs, 10, false, false))
   const landed: number[] = []
   const built = createVoxelKernel(gpu, pace)(job(WORKGROUP * (64 + 16)), (first) =>
     landed.push(first),
