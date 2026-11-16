@@ -1282,12 +1282,12 @@ as before the code moved.
 
 **The debug views' row, not a module yet.** The views drawn over the composed image that belong to
 no module behind a row of its own stand behind one row of the pass slots (`DEBUG_VIEWS_SLOT`,
-`diagnostic/views/engine.ts`) ahead of the instruments' module: the shadow casters' boxes and
+`modules/instruments/engine.ts`) ahead of the instruments' module: the shadow casters' boxes and
 colours, the clipmap in virtual space, the clipmap's statistics and the clusters' table, the sorted
 translucency's figures, the clouds' maps, the light grid, the translucency volume's table, the
 global distance field's page statistics, the rectangle lights' and the light profiles' atlases, the
 surface cache's and the probes' views. Their code is the `debugViews` family
-(`diagnostic/views/debugViewsCode.ts`), fetched by the first image that asks one of them
+(`modules/instruments/debugViewsCode.ts`), fetched by the first image that asks one of them
 (`debugViewsWanted`, `wanted.ts`: the diagnostic mode and the settings as the context holds them, read at the frame's entry and the preparation ahead of any encode,
 each view's own encode reading the same predicate where its gate is that predicate alone), so the
 renderer's chunk holds none of it (`scripts/build/not-in-renderer.ts`) but the row, its rule and

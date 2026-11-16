@@ -1,6 +1,6 @@
 import { readRectLightAtlasSetting } from '../../../../sdk-core/src/contracts/rectLightAtlasOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { rectLightAtlasAsked } from '../../diagnostic/views/wanted.ts'
+import { rectLightAtlasAsked } from '../../modules/instruments/wanted.ts'
 import {
   RECT_ATLAS_BLIT_PASS,
   RECT_ATLAS_DEBUG_PASS,

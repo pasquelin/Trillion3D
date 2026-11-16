@@ -223,9 +223,9 @@ export const families = {
     () => import('../../modules/displacement/displacementCode.ts'),
   ),
   /** The debug views drawn over the composed image that belong to no module behind a row of its
-   *  own (`../../diagnostic/views/debugViewsCode.ts`), behind their row of the renderer's pass
+   *  own (`../../modules/instruments/debugViewsCode.ts`), behind their row of the renderer's pass
    *  slots (`../../frame/slots/table.ts`), fetched by the first image that asks one. */
-  debugViews: family('debug views', () => import('../../diagnostic/views/debugViewsCode.ts')),
+  debugViews: family('debug views', () => import('../../modules/instruments/debugViewsCode.ts')),
   /** The spline meshes (`../../api/splineMeshCode.ts`): the curve, its bake and its node, behind
    *  `object.splineMesh`, fetched by the first of them. */
   splineMesh: family('spline meshes', () => import('../../api/splineMeshCode.ts')),

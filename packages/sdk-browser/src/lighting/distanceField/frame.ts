@@ -170,7 +170,7 @@ export function encodeDistanceFields(
 
 /** After the image's encoder was submitted: the readbacks the update started map. The page
  *  statistics drawn over the image map theirs with the debug views' code
- *  (`../../diagnostic/views/debugViewsCode.ts`). */
+ *  (`../../modules/instruments/debugViewsCode.ts`). */
 export function distanceFieldsSubmitted(rt: Pick<WebgpuPagesRuntime, 'distanceFields'>) {
   rt.distanceFields?.scene.submitted()
 }

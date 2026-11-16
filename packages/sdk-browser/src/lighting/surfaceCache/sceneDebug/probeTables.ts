@@ -14,7 +14,7 @@ import {
  */
 
 /** The settings a probe debug view reads, by name: what the debug views' row reads of the
- *  context where the session holds no store of them (`../../../diagnostic/views/wanted.ts`). */
+ *  context where the session holds no store of them (`../../../modules/instruments/wanted.ts`). */
 export const PROBE_DEBUG_FIELDS = [
   'screenProbeRadianceCacheStats',
   'screenProbeGatherDebug',
@@ -158,7 +158,7 @@ const asked = {} as Omit<ProbeDebug, 'cursor'>
 
 /** Whether any probe view is shown by `values` or the mode `mode`, read without making a record
  *  (the scene view's modes are looked up only where its setting names one): what the debug views'
- *  row wants (`../../../diagnostic/views/wanted.ts`), each image. */
+ *  row wants (`../../../modules/instruments/wanted.ts`), each image. */
 export const probeDebugAsked = (values: ProbeDebugValues, mode: DiagnosticMode) =>
   probeDebugShown(fillProbeDebug(asked, values, mode))
 

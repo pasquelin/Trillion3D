@@ -1,6 +1,6 @@
 // THE SORTED TRANSLUCENCY'S FIGURES over the display image (`oitDebug`): the global figures, and
 // those of the pixel under the cursor the sorted pass copied (`./oitDebug.ts`, `copyOitPixel`),
-// written by the debug views' code (`../../diagnostic/views/debugViewsCode.ts`), which a page that
+// written by the debug views' code (`../../modules/instruments/debugViewsCode.ts`), which a page that
 // asks none never fetches.
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'

@@ -69,7 +69,7 @@ export function oitDebugCursor(rt: WebgpuPagesRuntime): [number, number] | undef
 
 /** Whether the debug figures are asked for the separate translucency, which every layer of the engine is drawn in: read by the sorted pass, which
  *  copies them, by their view over the image (`oitDebugView.ts`) and by the debug views' row, which fetches that view's code
- *  (`../../diagnostic/views/wanted.ts`). */
+ *  (`../../modules/instruments/wanted.ts`). */
 export const oitDebugAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   read(rt, 'oitDebug') === OIT_PASS_SEPARATE
 

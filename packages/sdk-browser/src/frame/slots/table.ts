@@ -12,7 +12,7 @@ import { WATER_SLOT } from '../../modules/water/engine.ts'
 import { HAIR_SLOT } from '../../modules/hair/engine.ts'
 import { AUTO_EXPOSURE_SLOT } from '../../modules/autoExposure/engine.ts'
 import { DISPLACEMENT_SLOT } from '../../modules/displacement/engine.ts'
-import { DEBUG_VIEWS_SLOT } from '../../diagnostic/views/engine.ts'
+import { DEBUG_VIEWS_SLOT } from '../../modules/instruments/engine.ts'
 import type { PassSlot } from './passSlot.ts'
 
 /** The rows: the decals' before the path tracing's, so at the lit surfaces (`overLitImage`) the

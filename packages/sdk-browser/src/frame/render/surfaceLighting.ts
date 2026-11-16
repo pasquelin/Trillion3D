@@ -320,7 +320,7 @@ function encodeOverImage(
   // renderer's own, as a census shape draws one.
   encodeVsmVisualizeView(rt, device, encoder, cam)
   // The passes of the `overImageLate` point (`../slots/table.ts`): the debug views over the image
-  // whose code is the `debugViews` family's (`../../diagnostic/views/debugViewsCode.ts`) — the
+  // whose code is the `debugViews` family's (`../../modules/instruments/debugViewsCode.ts`) — the
   // shadow casters' boxes, the clipmap in virtual space and its statistics, the sorted
   // translucency's figures, the clusters' table, the clouds' maps, the light grid, the
   // translucency volume's table, the global field's page statistics, the two atlases and the
