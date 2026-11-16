@@ -28,7 +28,7 @@ const makeStore = (rt: StoreHolder) =>
 export const screenProbeStoreOf = (rt: StoreHolder) =>
   rt.bounce.screen ?? (rt.bounce.screen = makeStore(rt))
 
-/** The view's screen probe store once it stands, for a reader that takes it where it is and makes none of its own: it stands from the
- *  first read of the view's settings on (`screenProbeSettingsReaderOf`), and is made then at its first ask, else none. */
+/** The view's screen probe store once the view's settings were read (`screenProbeSettingsReaderOf`): from then on, made at its first
+ *  ask (`screenProbeStoreOf`) where none stands yet; before, none, and none made. */
 export const screenProbeStoreHeld = (rt: StoreHolder) =>
   rt.bounce.screenSettings ? screenProbeStoreOf(rt) : undefined
