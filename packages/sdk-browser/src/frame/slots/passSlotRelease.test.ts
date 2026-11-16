@@ -2,15 +2,16 @@
 // `Engine.releasePassSlot`): what the row's code gave back and retired is destroyed at once, held
 // back only where an encoder still open may name it, so a page that draws no more, or starts the
 // module again before its next image, keeps none of it alive nor counted; a session closing gives
-// back what every arrived code holds of it, in one step of the close. Any row's code: a stand-in
-// served under the occlusion's family.
+// back what every arrived code holds of it, in one step of the close, every row asked whatever
+// another threw. Any row's code: a stand-in served under the occlusion's family (and the decals',
+// a row after it).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { openEncoder, retire } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { PassSlotCode } from './passSlot.ts'
 import { passSlotEngine, releaseSlotsHeld } from './run.ts'
-import { servedOcclusion } from './passSlot.fixture.ts'
+import { servedFamily, servedOcclusion } from './passSlot.fixture.ts'
 
 /** A row's stand-in code whose release runs `released` and says whether it held something. */
 const standIn = (released: () => boolean): PassSlotCode => ({
@@ -60,5 +61,28 @@ test("a session's close asks every arrived row's code to give back what it holds
     assert.deepEqual(released, [rt])
   } finally {
     served.restore()
+  }
+})
+
+test("a row's release that throws at the close leaves no later row's holdings", async () => {
+  const rt = { gpu: { device: {} }, context: {} } as unknown as WebgpuPagesRuntime
+  const released: unknown[] = []
+  const first = servedOcclusion(async () => ({
+    passSlot: standIn(() => {
+      throw new Error('the first row failed to give back')
+    }),
+  }))
+  const later = servedFamily('decals', async () => ({
+    passSlot: standIn(() => (released.push(rt), false)),
+  }))
+  first.open()
+  later.open()
+  try {
+    await Promise.all([first.demand.load(), later.demand.load()])
+    assert.throws(() => releaseSlotsHeld(rt), /the first row failed/, 'the error is still said')
+    assert.deepEqual(released, [rt], 'the row after it gave back what it holds')
+  } finally {
+    first.restore()
+    later.restore()
   }
 })
