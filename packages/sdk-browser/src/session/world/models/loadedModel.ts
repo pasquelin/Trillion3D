@@ -228,11 +228,13 @@ export class LoadedModel extends Object3D {
    * collider at each node that places it, in its own frame — a mesh's collision cut, within its
    * tolerance of what is drawn —, read once for every placement of its model and held from then on
    * for `world.raycastNow` and `world.overlapNow`, which test it at once. Its code is a family of its
-   * own, fetched on the first call. Refused (`MODEL_SURFACE`) for a model compiled with no cook,
-   * cooked before its tiles held their surfaces, or whose every placement was destroyed before the
-   * read was through; refused (`MODULE_OFF`) while the foliage module of the world whose scene
-   * holds it is off — before its code is fetched, as its code arrives, and where the module's stop
-   * cut the read short (a model under no world's scene is read whatever any world says).
+   * own, fetched on the first call. A model under no world's scene is read whatever any world says.
+   * @throws `MODEL_SURFACE` for a model compiled with no cook, cooked before its tiles held their
+   *   surfaces, or whose every placement was destroyed while the read was on its way;
+   *   `MODULE_OFF` while the foliage module of the world whose scene holds it is off — before its
+   *   code is fetched, as its code arrives, where the module's stop cut the read short, and where
+   *   the read landed after the stop; `STALE_SCENE_NODE` for a model already destroyed when it is
+   *   called.
    * @example const { positions, indices } = await rock.surface() // the triangles a fill covers
    */
   async surface(): Promise<ModelSurface> {
