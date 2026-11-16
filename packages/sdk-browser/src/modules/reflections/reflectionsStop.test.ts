@@ -10,6 +10,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { draw, litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { destroyAllRetired, destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { createScreenReflection } from '../../lighting/reflections/gpu.ts'
+import { surfaceHitReads } from '../../lighting/surfaceCache/frame.ts'
 import { releaseReflections } from './release.ts'
 import { GRID, held, type Session, tracedWorld, until } from './tracedWorld.fixture.ts'
 
@@ -28,6 +29,10 @@ test('the stop gives back every resource the trace made, whatever its label: non
   t.after(() => quiet.close())
   await quiet.backend.prepare()
   await draw(quiet.backend, 3)
+  // What the device keeps for every session on it, which no module's stop gives back: the stand-ins
+  // a ray's hits bind where the session holds no surface cache (`surfaceHitReads`), made once in
+  // the device's tenure (`deviceTenure.ts`) by the first pass that casts rays — the trace here.
+  surfaceHitReads(quiet.rt, quiet.rt.gpu.device!)
   const untraced = new Set(alive(quiet).map(({ label }) => label))
   const world = tracedWorld(t)
   const session = world.open()
