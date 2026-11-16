@@ -38,7 +38,8 @@ function wordKits() {
  *  their table made, and the cache's maps simulated: every texel of the final map of probe `k` the light `(k + 1, 0, 0)`,
  *  the raw ones a ray that went `20` metres, `sky` of it left the scene. `valid` names the probes the table publishes (a probe is published at
  *  its first trace; the others' cells name none). The maps keep their light
- *  multiplied by `preExposure` (`bounce.reach.z`, and its inverse `reach.w`, the uniform's). */
+ *  multiplied by `preExposure` (`bounce.reach.z`, and its inverse `reach.w`, the uniform's). `shift` whole metres along x move the point and
+ *  its probes alike; a run tells the table's loads its gather made (`tables`). */
 export function cacheScene(
   valid: boolean[],
   mips: number,
@@ -46,15 +47,17 @@ export function cacheScene(
   scope: CacheGatherScope = 'workgroup',
   preExposure = 1,
   lightOf = (slot: number) => slot + 1,
+  shift = 0,
 ) {
   const cache = { res: 16, side: 48 }
   // A probe not published is a hole in the list, which `cellProbes` skips: the slots of the others keep their rank.
-  const published = [...CORNER_CELLS]
+  const published = CORNER_CELLS.map(([x, y, z]) => [x! + shift, y!, z!])
   valid.forEach((made, k) => made || delete published[k])
   const atlas = cellProbes(published)
   const { words, light } = wordKits()
   const loads: number[] = []
   const slots: number[] = []
+  let tables = 0
   // A probe's final map is the map and its border all round, `1 << (mips - 1)` texels at the first level, halved at each level of detail.
   const finalSide = (level: number) => (cache.res + 2 * (1 << (mips - 1))) >> level
   const slotOf = (at: number[], side: number) =>
@@ -100,7 +103,7 @@ export function cacheScene(
       },
       textureLoad: (t: unknown, at: number[], a: number, b?: number) =>
         t === atlas
-          ? ATLAS_CALLS.textureLoad(atlas, at, a)
+          ? (tables++, ATLAS_CALLS.textureLoad(atlas, at, a))
           : (t as typeof finalMap).load(at, a ?? b ?? 0),
     }
     const kit = shaderRun<{
@@ -135,7 +138,8 @@ export function cacheScene(
       ],
       globals,
     )
-    const P = [0.3, 0.4, 0.2]
+    const P = [0.3 + shift, 0.4, 0.2]
+    tables = 0
     if (scope === 'workgroup') for (let lane = 0; lane < 8; lane++) kit.spCacheGather(P, lane, 0)
     else if (facing) kit.spCacheGatherFacing(P, facing, 0)
     else if (bias) kit.spCacheGatherOwnBiased(P, bias, 0)
@@ -143,7 +147,13 @@ export function cacheScene(
     if (copy) kit.spCacheCopy()
     loads.length = 0
     slots.length = 0
-    return { sample: kit.spCacheSample(P, direction, size), loads: [...loads], slots: [...slots] }
+    const gathered = tables
+    return {
+      sample: kit.spCacheSample(P, direction, size),
+      loads: [...loads],
+      slots: [...slots],
+      tables: gathered,
+    }
   }
   return { run }
 }
