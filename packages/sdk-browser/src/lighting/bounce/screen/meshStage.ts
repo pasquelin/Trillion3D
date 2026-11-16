@@ -20,9 +20,9 @@ import {
 } from '../../rays/meshTrace/gridPasses.ts'
 import { MESH_TRACE_BINDING } from '../../rays/meshTrace/traceWgsl.ts'
 
-/** The storage buffers the widest stage of the screen probes that traces the meshes binds in all (`meshStageKernel`). */
+/** @internal The storage buffers the widest stage of the screen probes that traces the meshes binds in all (`meshStageKernel`). */
 export const SCREEN_MESH_TRACE_STORAGE_BUFFERS = 9
-/** The same of the reflections (`reflectionMeshKernel`). */
+/** @internal The same of the reflections (`reflectionMeshKernel`). */
 export const REFLECTION_MESH_TRACE_STORAGE_BUFFERS = 10
 
 /** The meshes' fields trace's settings, read by the stamped reader into this one object. */

@@ -40,7 +40,7 @@ export const rootWordsLength = (room: number) => ROOT_SECTIONS * room + 1
  *  then maximum, of every place it was cached as dynamic in since it last was cached as static). */
 export const CAST_STATE_WORDS = 23
 
-/** Bytes the shadows' per-placement data takes, made for `roots` placements: the words and their
+/** @internal Bytes the shadows' per-placement data takes, made for `roots` placements: the words and their
  *  count (`rootWordsLength`), and what the diff remembers of each (`CAST_STATE_WORDS`). */
 export const shadowRootBytes = (roots: number) =>
   (rootWordsLength(Math.max(1, roots)) + Math.max(1, roots) * CAST_STATE_WORDS) * 4
@@ -50,7 +50,7 @@ export const shadowRootBytes = (roots: number) =>
 export const PAGE_BYTES = PAGE_INFO.words * 4
 export const workBytes = (cap: number) => 4 * (DEFORM.at + DEFORM.list + cap)
 
-/** Bytes the casters hold for `cap` candidates: their list, their decoded clusters, the decode's
+/** @internal Bytes the casters hold for `cap` candidates: their list, their decoded clusters, the decode's
  *  work buffer and arguments. */
 export const casterFeedBytes = (cap: number) =>
   visibleBytes(cap) + cap * PAGE_BYTES + workBytes(cap) + DECODE_ARGS_BYTES

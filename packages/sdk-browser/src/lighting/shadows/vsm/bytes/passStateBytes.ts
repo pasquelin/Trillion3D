@@ -21,7 +21,7 @@ export const VSM_PER_PAGE_BIN_COUNT = 4
 const DISPATCHERS = 2
 /** The per-page dispatch slots: all then directional-only bins (`resetPageTables`). */
 export const PER_PAGE_SLOTS = DISPATCHERS * VSM_PER_PAGE_BIN_COUNT
-/** Bytes a marking holds on a device of `limits`: its parameters and its per-page dispatch slots,
+/** @internal Bytes a marking holds on a device of `limits`: its parameters and its per-page dispatch slots,
  *  the device's `uniformStride` apart (`createVsmMarking`). */
 export const vsmMarkingBytes = (limits: { minUniformBufferOffsetAlignment?: number }) =>
   VSM_MARKING_PARAMS_BYTES + uniformSlotBytes(limits, PER_PAGE_SLOTS)
