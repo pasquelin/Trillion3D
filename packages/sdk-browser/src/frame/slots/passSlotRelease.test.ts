@@ -19,7 +19,6 @@ import { servedFamily, servedOcclusion } from './passSlot.fixture.ts'
 
 /** A row's stand-in code whose release runs `released` and says whether it held something. */
 const standIn = (released: () => boolean): PassSlotCode => ({
-  encode() {},
   release: released,
 })
 
