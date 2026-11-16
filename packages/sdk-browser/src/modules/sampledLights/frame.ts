@@ -89,13 +89,7 @@ function sampledInputs(
   const power = powerOf(rt)
   if (!noise || !power) return undefined
   const key = keyOf(direct)
-  const hizDepth = rt.vis.gpuHiz?.depth()
-  const lightView = reflectionLightView(rt)
-  const reflection =
-    rt.gpu.reflection && hizDepth && lightView
-      ? reflectionGroup(rt.gpu.reflection, hizDepth, lightView, skyLightReadOf(rt))
-      : undefined
-  const { placeholders } = deferred
+  const reflection = reflectionOf(rt)
   const [width, height] = rt.gpu.targetSize
   return {
     device,
@@ -105,11 +99,7 @@ function sampledInputs(
       frontTiles: target?.tiles,
       view: deferred.uniform,
       lights: direct.lights,
-      tiles: direct.tiles ?? placeholders.tiles,
-      sunRanks: direct.sunRanks ?? placeholders.sunRanks,
-      toonTables: direct.toonTables ?? placeholders.toonTables,
-      lightFunction: direct.lightFunction ?? placeholders.lightFunction,
-      lightProfile: direct.lightProfile ?? placeholders.lightProfile,
+      ...litBinds(direct, deferred.placeholders),
       texturedRects: readRectLightAtlasSetting(rt, 'sampledLightsTexturedRectLights'),
       noise: noise.view,
       reflection,
@@ -134,16 +124,47 @@ function sampledInputs(
       liveLights: rt.lights.store.count + rt.lights.store.simple.count,
       power,
       hairVoxels: hairVoxelsOf(rt, values),
-      // The spatial filter writes what the denoiser's debug views read, while one is shown.
-      debugPixels:
-        !target && readsSpatialDebug(visualizeViewOf(values, rt.run.diagnostic))
-          ? debugPixelsTexture(rt, device, width, height)
-          : undefined,
+      debugPixels: target ? undefined : debugPixelsOf(rt, device, values, width, height),
       // The light complexity view replays the weighing of the pixel under the cursor and costs every pixel, while it shows this input.
       complexity: complexityRequest(rt, device, values, target ? 'front' : 'surface'),
     },
   }
 }
+
+/** What the lit image binds (`direct`) that the sampling reads too, each the lighting's stand-in
+ *  where the image binds none. */
+const litBinds = (
+  direct: DirectLightResources,
+  placeholders: NonNullable<WebgpuPagesRuntime['gpu']['deferred']>['placeholders'],
+) => ({
+  tiles: direct.tiles ?? placeholders.tiles,
+  sunRanks: direct.sunRanks ?? placeholders.sunRanks,
+  toonTables: direct.toonTables ?? placeholders.toonTables,
+  lightFunction: direct.lightFunction ?? placeholders.lightFunction,
+  lightProfile: direct.lightProfile ?? placeholders.lightProfile,
+})
+
+/** The traced reflections' group the sampling's rays read, where the image traces them. */
+function reflectionOf(rt: WebgpuPagesRuntime) {
+  const hizDepth = rt.vis.gpuHiz?.depth()
+  const lightView = reflectionLightView(rt)
+  return rt.gpu.reflection && hizDepth && lightView
+    ? reflectionGroup(rt.gpu.reflection, hizDepth, lightView, skyLightReadOf(rt))
+    : undefined
+}
+
+/** The texture the spatial filter writes what the denoiser's debug views read into, while one is
+ *  shown; the surfaces' input alone. */
+const debugPixelsOf = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  values: SampledLightsSettings,
+  width: number,
+  height: number,
+) =>
+  readsSpatialDebug(visualizeViewOf(values, rt.run.diagnostic))
+    ? debugPixelsTexture(rt, device, width, height)
+    : undefined
 
 /** The ranks of the lights the per-light arrays of the sampling are sized for: the scene's, then the room of the simple lights (their capacity, so that a list that changes at every image does not rebuild them). */
 const sampledLightSlots = (rt: WebgpuPagesRuntime) =>
