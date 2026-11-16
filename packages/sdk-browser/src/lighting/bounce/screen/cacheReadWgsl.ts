@@ -60,8 +60,9 @@ const cacheFacingWgsl = `/** A point of a surface of normal \`N\`, just under it
 fn spCacheUnder(P:vec3f,N:vec3f)->vec3f{return P-N*0.02;}
 /** Of the probes gathered round \`P\`, under a surface of normal \`N\`, those on its side. One behind it stands in the wall the surface belongs to, and its rays, which
  *  start a cell's diagonal away, are still inside for every direction along the wall: it would answer black for the light that comes along the street. A point no probe faces keeps them all.
- *  Each is read as if it stood in the surface's plane: from a probe the surface lies under, a ray of its side crosses more than half of the sphere of \`spCacheProbe\`, and the correction, which adds
- *  to one over the whole sphere and balances only between the probes on both sides of the point, would brighten what lights the surface by up to half, or darken it by as much from those behind alone. */
+ *  Each is read as if it stood in the surface's plane: the read direction a probe's sphere gives (\`spCacheProbe\`) is off the ray's by the probe's offset from the point over the sphere's
+ *  radius, and the trilinear shares of the eight balance those offsets to nothing (their mean place is the point), as the four of one side's layer do across it but not along the normal,
+ *  where all stand on one side: moved into the plane, the kept probes' mean place is the point again, and no light is read tilted toward or away from the surface. */
 fn spCacheKeepFacing(P:vec3f,N:vec3f){
  var facing=0u;
  for(var lane=0u;lane<8u;lane++){
@@ -149,7 +150,8 @@ fn spCacheShare(i:u32)->f32{
  let share=mix(vec3f(1.0)-a,a,vec3f(f32(i&1u),f32((i>>1u)&1u),f32((i>>2u)&1u)));
  return share.x*share.y*share.z;
 }
-/** What the probe at corner \`i\`, one that holds a map, gives along the ray \`d\` from \`P\`, of a cone \`size\` texels of its grid a side. */
+/** What the probe at corner \`i\`, one that holds a map, gives along the ray \`d\` from \`P\`, of a cone \`size\` texels of its grid a side: the radiance its map holds toward the
+ *  point where the ray leaves the sphere round it, as it is — a radiance is the same all along a ray, so one ray's read takes no factor of solid angle. */
 fn spCacheProbe(i:u32,P:vec3f,d:vec3f,res:u32,size:f32)->CacheSample{
  // The table names a probe by its slot plus one, zero for none (\`traced\`): its maps lie at the slot itself.
  let slot=cacheNow.corner[i]-1u;
@@ -158,14 +160,12 @@ fn spCacheProbe(i:u32,P:vec3f,d:vec3f,res:u32,size:f32)->CacheSample{
  let b=dot(d,local);
  let reach=b*b-(dot(local,local)-radius*radius);
  let t=select(-1.0,sqrt(max(reach,0.0))-b,reach>=0.0);
- let towards=local+d*t;
- let correction=t*t/(radius*dot(towards,d));
- let uv=equalAreaEncode(towards);
+ let uv=equalAreaEncode(local+d*t);
  let mip=clamp(log2(f32(res)/size),0.0,sp.cache.z-1.0);
  let word=textureLoad(cacheRaw,vec2i(cacheTileOf(slot,res)+min(vec2u(uv*f32(res)),vec2u(res-1u))),0).${rawWordChannel(light, 'rg')};
  let apart=spFlag(SP_FLAG_CACHE_SKY);
  return CacheSample(
-  spCacheRadiance(slot,uv,res,mip)*correction,
+  spCacheRadiance(slot,uv,res,mip),
   cacheDepthOf(word),
   select(0.0,spCacheSky(slot,uv,res),apart));
 }
@@ -220,8 +220,10 @@ fn spFarOf(P:vec3f,d:vec3f,size:f32)->SpFar{
  * of the point between them): by the workgroup of a probe, a lane each (`spCacheGather`, the caller's barrier after), or by a thread
  * for the point of its own ray (`spCacheGatherOwn`), as `scope` says. A ray then reads each probe by
  * a direction moved onto the sphere round it of radius `sp.cache.x` times the nearest a ray of its probe starts
- * (`spCacheProbe`: the far root of the ray against the sphere, the direction from the probe to that point, the light scaled by
- * `t² / (radius · direction·ray)` so that moving toward a texel does not brighten it), its map's four texels round the direction
+ * (`spCacheProbe`: the far root of the ray against the sphere, the direction from the probe to that point, the light as the map holds
+ * it — the reference scales it by `t² / (radius · direction·ray)`, a probe's solid angle over the point's, which is one only in the mean
+ * over the whole sphere: a ray's radiance read so is off by up to `(1 ± offset / radius)²`, and a point between probes in an even light
+ * did not read it), its map's four texels round the direction
  * (bilinear, over the border the final atlas keeps; between the two levels of detail the width of the ray's cone, `size` texels
  * of its own grid a side, asks) and the distance of its nearest texel's ray. The share of the probes' rays that left the scene,
  * interpolated the same way, fills the light with the sky itself along the ray (`spCacheSky`). `spFarOf` is a ray's answer
