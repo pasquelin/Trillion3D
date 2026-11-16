@@ -164,6 +164,15 @@ export const MODULES = [
     folders: ['packages/sdk-browser/src/modules/fog/', 'packages/sdk-core/src/modules/fog/'],
     held: true,
   },
+  // The translucency lighting volume's own passes, behind the renderer's pass slots too: their
+  // code the `translucencyVolume` family; their door the slots' row with the marks the code lends
+  // the renderer's light step and the fetch of their code for the layers that join; tests read the
+  // rest through the kit.
+  {
+    name: 'translucencyVolume',
+    folders: ['packages/sdk-browser/src/modules/translucencyVolume/'],
+    held: true,
+  },
   // The browser compiler, its folder named in place: the native build writes its WebAssembly there
   // (`build-compiler-wasm.ts`) and other repositories' scripts read it there. Its code is the
   // `browserCompiler` family and its two workers' entries; its doors hold the page's names, the

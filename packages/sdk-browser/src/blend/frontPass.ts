@@ -30,7 +30,7 @@ import { blendFrontLit } from './frontStageWgsl.ts'
 import type { BlendedSurface } from './pipelines.ts'
 import { translucencyPassBit } from './translucencyPasses.ts'
 import { prepareGrantedTranslucency } from '../frame/prepare/translucencyPrograms.ts'
-import { prepareTranslucencyVolume } from '../modules/translucencyVolume/volumePrograms.ts'
+import { translucencyVolumeAhead } from '../modules/translucencyVolume/engine.ts'
 
 /** The front pass's runs (`BlendRuns`), rewritten by each pass — a frame allocates none — and put
  *  back at a session's close (`frameRecord`), so the group a pass drew on names no closed
@@ -98,7 +98,8 @@ const drawnLayers = (layers: readonly BlendedSurface[]) =>
  * What the blended `layers` about to join compile that their own surfaces and the settings name,
  * whatever blend programs will draw them: the programs of the translucency targets that hold them
  * (`prepareGrantedTranslucency`), with the temporal steps that read smaller ones, and the
- * translucency lighting volume's stages where one is lit from it (`prepareTranslucencyVolume`).
+ * translucency lighting volume's stages where one is lit from it (`translucencyVolumeAhead`, its
+ * code fetched first where it has not come).
  * Started at the join's first step, beside the blend programs built again for them
  * (`prepareBlendGrowth`), and awaited with the stages their first image binds
  * (`prepareJoiningStages`), which find them in flight or made: a slow device compiles them while it
@@ -114,7 +115,7 @@ export async function prepareLayerStages(
       (set, { surface }) => set | translucencyPassBit(surface.translucencyPass),
       0,
     )
-  return Promise.all([prepareGrantedTranslucency(rt, passes), prepareTranslucencyVolume(rt, drawn)])
+  return Promise.all([prepareGrantedTranslucency(rt, passes), translucencyVolumeAhead(rt, drawn)])
 }
 
 /**

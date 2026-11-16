@@ -9,6 +9,7 @@ import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { COLOUR_ONLY } from '../../materials/surface/materialBlending.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { chainReady } from '../../lighting/deferred/fullscreen.ts'
@@ -52,6 +53,17 @@ const RENDER_MATRIX = new Float64Array(16)
 export function disposeTranslucencyVolumeSpheres(rt: WebgpuPagesRuntime) {
   states.get(rt)?.viewers.buffer.destroy()
   states.delete(rt)
+}
+
+/** The spheres' buffer of `rt` given back through the retire list, an image still being encoded
+ *  naming it destroyed with that image: the module's stop, the session's close
+ *  (`./release.ts`). Whether it held one. */
+export function releaseTranslucencyVolumeSpheres(rt: WebgpuPagesRuntime) {
+  const state = states.get(rt)
+  if (!state) return false
+  states.delete(rt)
+  retireOrDestroy(rt.gpu.device, state.viewers.buffer)
+  return true
 }
 
 function newState(device: GPUDevice): SpheresState {

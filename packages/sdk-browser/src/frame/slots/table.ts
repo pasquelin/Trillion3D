@@ -8,6 +8,7 @@ import { VOLUMES_SLOT } from '../../modules/volumes/engine.ts'
 import { SUBSURFACE_SLOT } from '../../modules/subsurface/engine.ts'
 import { SAMPLED_LIGHTS_SLOT } from '../../modules/sampledLights/engine.ts'
 import { FOG_PASS_SLOT } from '../../modules/fog/engine.ts'
+import { TRANSLUCENCY_VOLUME_SLOT } from '../../modules/translucencyVolume/engine.ts'
 import { WATER_SLOT } from '../../modules/water/engine.ts'
 import { HAIR_SLOT } from '../../modules/hair/engine.ts'
 import { AUTO_EXPOSURE_SLOT } from '../../modules/autoExposure/engine.ts'
@@ -22,7 +23,10 @@ import type { PassSlot } from './passSlot.ts'
  *  strands' before both, so their debug views lie under them, as they did before the strands
  *  moved; the fog's after the sampled lighting's, so before the fog's volume (`beforeFog`) the
  *  sampled lighting of the volumes is encoded before the sun's light function for the fog, as it
- *  was before the fog moved. */
+ *  was before the fog moved; the translucency volume's after the heterogeneous volumes' and before
+ *  the subsurface scattering's, so over the transparents (`overTransparents`) its spheres lie over
+ *  the volumes and once the surfaces are lit (`beforeSky`) the volume is built before the scattering,
+ *  as they were before it moved. */
 export const PASS_SLOTS: readonly PassSlot[] = [
   AMBIENT_OCCLUSION_SLOT,
   DECALS_SLOT,
@@ -31,6 +35,7 @@ export const PASS_SLOTS: readonly PassSlot[] = [
   HAIR_SLOT,
   SAMPLED_LIGHTS_SLOT,
   FOG_PASS_SLOT,
+  TRANSLUCENCY_VOLUME_SLOT,
   SUBSURFACE_SLOT,
   WATER_SLOT,
   DEBUG_VIEWS_SLOT,

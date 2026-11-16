@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { PASS_SLOTS } from '../../frame/slots/table.ts'
 
 test('the frame stages the reflections, runs the screen probes, the radiance cache the screen probes did not update after them, the translucency lighting, the reflections’ trace, the occlusion after that, and the lighting binds their results after all', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -37,7 +38,8 @@ test('the frame stages the reflections, runs the screen probes, the radiance cac
 })
 
 // Retaken when the volume and the scattering became one step (`encodeVolumeAndScattering`,
-// `surfaceLighting.ts`, 49172391ca): the frame calls the step, and the step builds the volume first.
+// `surfaceLighting.ts`, 49172391ca): the frame calls the step, and the step builds the volume first;
+// and when the volume moved behind a row of the pass slots: the step's point encodes its row first.
 test('the frame builds the translucency lighting volume once the surfaces are lit, before the subsurface scattering and the blends that read it, and not in the pre-light step', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
   assert.ok(!read('../../frame/render/preLight.ts').includes('encodeTranslucencyVolume'))
@@ -69,14 +71,13 @@ test('the frame builds the translucency lighting volume once the surfaces are li
     [...order].sort((a, b) => a - b),
     'in this order',
   )
-  // The step builds the volume, then scatters the subsurface light over the lit image.
-  const step = frame.slice(frame.indexOf('function encodeVolumeAndScattering'))
-  const built = [
-    'encodeTranslucencyVolume(rt, device, volumeRun.begin(encoder), cam)',
-    "encodePoint(rt, 'beforeSky', device, encoder, cam)",
-  ].map((call) => step.indexOf(call))
-  assert.ok(
-    built.every((at) => at >= 0) && built[0] < built[1],
-    `the volume before the scattering: ${built}`,
+  // The step builds the volume, then scatters the subsurface light over the lit image: both rows
+  // stand at its `beforeSky` point (`../../frame/slots/table.ts`), the volume's first.
+  assert.ok(body('encodeVolumeAndScattering').includes("encodePoint(rt, 'beforeSky', device"))
+  const rows = PASS_SLOTS.filter(({ points }) => points.includes('beforeSky'))
+  assert.deepEqual(
+    rows.map(({ family }) => family),
+    ['translucencyVolume', 'subsurface'],
+    'the volume before the scattering',
   )
 })

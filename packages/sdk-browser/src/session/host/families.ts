@@ -200,6 +200,15 @@ export const families = {
    *  (`../../frame/slots/table.ts`), fetched by the first image of a session whose scene's fog
    *  builds a volume or that holds a local fog volume. */
   fog: family('fog', () => import('../../modules/fog/fogCode.ts')),
+  /** The translucency lighting volume's own passes — its GPU work, injection, filters, marks and
+   *  the spheres of its debug view — (`../../modules/translucencyVolume/translucencyVolumeCode.ts`),
+   *  behind their row of the renderer's pass slots (`../../frame/slots/table.ts`), fetched by the
+   *  first image of a session whose blended surfaces are lit from it, or by blended layers lit from
+   *  it as they join (`../../modules/translucencyVolume/ahead.ts`). */
+  translucencyVolume: family(
+    'translucency lighting volume',
+    () => import('../../modules/translucencyVolume/translucencyVolumeCode.ts'),
+  ),
   /** The hair strands' passes — their visibility, lighting, composition, shadow over the surfaces
    *  and debug views — (`../../modules/hair/hairCode.ts`), behind their row of the renderer's pass
    *  slots (`../../frame/slots/table.ts`), fetched by the first image of a session whose cache

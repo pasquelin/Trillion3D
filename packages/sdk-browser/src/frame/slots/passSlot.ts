@@ -20,8 +20,8 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  front pass (`prepareLighting`); `underTransparents`: over the lit image, the sky, the fog and a
  *  see-through view's background on it, before the transparents (`drawOverLit`);
  *  `overTransparents`: over the lit image once the transparents are on it; `beforeSky`: over the
- *  lit image once the hair and the translucency volume are lit, before the sky, the fog and the
- *  transparents (`encodeVolumeAndScattering`); `overImage`: over the composed image, among the
+ *  lit image once the hair is lit, the translucency volume built first by the table's order,
+ *  before the sky, the fog and the transparents (`encodeVolumeAndScattering`); `overImage`: over the composed image, among the
  *  debug views (`encodeOverImage`); `lightingHead`: at the head of the lighting, before the
  *  shadow maps' layers are marked and the direct lights drawn (`prepareLighting`);
  *  `beforeMarking`: the light lists made, before the shadow maps' pages are marked

@@ -120,6 +120,26 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     held: ['sdk-browser/src/modules/fog/engine.js', 'sdk-browser/src/modules/fog/volumeLent.js'],
   },
   {
+    // The translucency lighting volume's own passes, fetched with their family
+    // (`modules/translucencyVolume/translucencyVolumeCode.ts`) by the first image of a session whose
+    // blended surfaces are lit from it, or by such layers as they join: the volume's GPU work, its
+    // injection, filters and marks' passes, the cascades' placement, the spheres of its debug view,
+    // and their programs. What the blends, the debug views and the other passes bind whatever the
+    // volume does is no part of it (`lighting/translucency/`: the read side, the read, mode and mark
+    // programs' text, the layout, the frame's harmonics, the debug table).
+    name: 'the translucency lighting volume',
+    under: ['sdk-browser/src/modules/translucencyVolume/'],
+    // Their row of the pass slots and what decides it, which the renderer reads while the code is
+    // absent (`engine.ts`: the scene's blend programs and the settings read, no pass), the call
+    // their code lends the renderer's light step as it loads (`marksLent.ts`), and the fetch of
+    // their code for the blended layers about to join (`ahead.ts`).
+    held: [
+      'sdk-browser/src/modules/translucencyVolume/engine.js',
+      'sdk-browser/src/modules/translucencyVolume/marksLent.js',
+      'sdk-browser/src/modules/translucencyVolume/ahead.js',
+    ],
+  },
+  {
     // The single-layer water's passes and their own programs, fetched with its family
     // (`modules/water/passes/waterCode.ts`) by the first image that may draw water, and the shadows'
     // runs over the water's tiles, which its passes alone call: the sun projected onto the water and
