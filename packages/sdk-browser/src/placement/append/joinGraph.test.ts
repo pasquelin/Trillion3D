@@ -32,13 +32,20 @@ const graphCode = () => import('../../materials/graph/graphCode.ts')
 /** A glass wearing a graph: drawn in the transparent pass. */
 const glass = () => G.standardSurface({ transparent: true, opacity: 0.5, graph: tinted() })
 
+/** A session drawing a plain glass already, its view's front layer full size: a glass joins it in
+ *  the step that adopts its roots, where one joining a session opened without a blend waits for the
+ *  image whose targets make that layer full size (`waitsForFrontDepth`), which `session`'s `join`
+ *  draws none of. */
+const glassSession = () =>
+  session(1, undefined, G.standardSurface({ transparent: true, opacity: 0.5 }))
+
 /** How many graphs the blend programs of `rt` hold. */
 const blendGraphs = (rt: Awaited<ReturnType<typeof session>>['rt']) =>
   rt.vis.blendPipelines?.graphs?.length ?? 0
 
 test('a glass wearing a graph joins once the compiler arrived: its blend programs hold the graph', async () => {
   const served = servedFamily('materialGraph', graphCode)
-  const opened = await session(1)
+  const opened = await glassSession()
   try {
     let joined = false
     const joining = opened.join(1, undefined, false, glass()).then((made) => {
@@ -62,7 +69,7 @@ test('a glass wearing a graph joins once the compiler arrived: its blend program
 test('a glass whose copy joined after its programs were granted without its graph: the next image’s entry builds them again with it', async () => {
   const served = servedFamily('materialGraph', graphCode)
   served.open()
-  const opened = await session(1)
+  const opened = await glassSession()
   try {
     assert.equal((await opened.join(1, undefined, false, glass())).refused, undefined)
     // The programs as a grant made before the compiler arrived leaves them: its graph taken by the
