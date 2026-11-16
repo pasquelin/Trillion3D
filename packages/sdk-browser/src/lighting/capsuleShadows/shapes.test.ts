@@ -1,7 +1,7 @@
 // The shapes that cast capsule shadows: carried from the rest pose to the world, faded, and the light each reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fromHalf } from '../../../../math/src/float/half.ts'
+import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
 import {
   CAPSULE_SHAPE_FLOATS,
   capsuleAxis,
@@ -87,7 +87,7 @@ test('the scale is the largest of the matrix axes, and a degenerate axis is no n
 test('the light record packs the angle and the least visibility as two halves of its last word', () => {
   const floats = new Float32Array(8)
   const words = new Uint32Array(floats.buffer)
-  writeLightDirection(floats, words, 4, [0, 1, 0], 0.5, 0.25)
+  writeLightDirection(floats, words, 4, [0, 1, 0], toHalf(0.5), toHalf(0.25))
   assert.deepEqual([...floats.slice(4, 7)], [0, 1, 0])
   assert.equal(fromHalf(words[7] & 0xffff), 0.5)
   assert.equal(fromHalf(words[7] >>> 16), 0.25)

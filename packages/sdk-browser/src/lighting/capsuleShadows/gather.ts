@@ -65,7 +65,10 @@ export interface CapsuleObject {
   readonly node?: object
   readonly direct: boolean
   readonly indirect: boolean
-  readonly minVisibility: number
+  /** The least visibility its indirect shadow leaves, held to 0 to 1 (`minVisibilityOf`), as the
+   *  bits of its half float the light record packs (`writeLightDirection`): turned once when the
+   *  object is read, no fraction handed to a call at each image. */
+  readonly minVisibilityHalf: number
 }
 
 /** Writes the world shapes of `objects` (the caller picks them) into `out` (grown by the caller to `shapes * CAPSULE_SHAPE_FLOATS`), and
