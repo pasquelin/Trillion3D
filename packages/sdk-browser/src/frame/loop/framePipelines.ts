@@ -19,6 +19,7 @@ import { wantsContractLighting } from '../prepare/lit.ts'
 import { askAtmosphere } from '../render/encodeAtmosphere.ts'
 import { noticeVolumesUnseen } from '../render/volumeFogNotice.ts'
 import { bounceCode } from '../../modules/bounce/engine.ts'
+import { askTraceFrontStage } from '../../modules/reflections/engine.ts'
 import { log } from '../../diagnostic/events/log.ts'
 import { compiledOrSwapped, takeRefusals } from '../../lighting/deferred/compileLedger.ts'
 import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
@@ -292,6 +293,9 @@ function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) 
   }
   askLobedPrograms(rt, device)
   askBlendReach(rt)
+  // The front stage the trace's front layer is drawn with: the preparation waits for it, as the
+  // trace's readiness and the front pass read it (`askTraceFrontStage`).
+  askTraceFrontStage(rt)
   askAtmosphere(rt, device)
   noticeVolumesUnseen(rt)
   // The translucency volume's kernels, the bounce's code's: none asked while it is absent.
