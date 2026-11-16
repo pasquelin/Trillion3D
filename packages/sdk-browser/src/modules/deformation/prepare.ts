@@ -62,17 +62,11 @@ export function remakeDeformation(rt: WebgpuPagesRuntime, still: boolean) {
   if (vis.deformedEntries) vis.deformedEntries.stale = true
 }
 
-/** The stage's code, awaited by a session that deforms (`deformationCode.ts`), kept once loaded. */
-export async function loadDeformationCode(vis: WebgpuPagesRuntime['vis'], deforms: boolean) {
-  if (deforms) vis.deformationCode ??= await families.deformation.load()
-  return vis.deformationCode
-}
-
 /**
  * The stage's pipelines asked of `device` as soon as a need of them is known, `deforms` saying it:
  * its code fetched (`families.deformation`), then its pipelines built on the device
  * (`deformationStagesAhead`), nothing awaiting either — the prepare's steps and a joining source's
- * await the code and the compute where they need them (`loadDeformationCode`,
+ * await the code and the compute where they need them (`families.deformation`,
  * `prepareDeformationCompute`), and find the pipelines built or building on the device. A refusal
  * is theirs to say. Nothing is asked while the module is off for the session `rt`
  * (`deformationOn`).
@@ -147,7 +141,11 @@ export async function prepareDeformationGeometry(rt: WebgpuPagesRuntime, device:
   // records, which take each root's own results as it joins; none while the module is off.
   const on = deformationOn(rt)
   remakeDeformation(rt, !on)
-  const code = await loadDeformationCode(vis, on && deformsAny(layout.selectionRoots))
+  // The code its pool's tail is laid out by, held ahead of its compute: the preparation alone
+  // holds one without the other, until its material step makes the compute.
+  if (on && deformsAny(layout.selectionRoots))
+    vis.deformationCode = await families.deformation.load()
+  const code = vis.deformationCode
   Object.assign(
     vis,
     prepareWebgpuGeometry(
