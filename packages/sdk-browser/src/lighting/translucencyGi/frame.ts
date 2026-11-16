@@ -7,7 +7,8 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
 import { clearVolumeView } from '../../gpu/core/standIns.ts'
-import { giSampler, giveBack } from './resources.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
+import { giSampler } from './resources.ts'
 
 /** The texture the blends bind as the volume, the ambient and the directional light stacked: this image's, the one-cell stand-in (black, half floats, whichever format the volume would hold its light in) where none is made. */
 export const translucencyGiView = (rt: WebgpuPagesRuntime, device: GPUDevice): GPUTextureView =>
@@ -36,14 +37,14 @@ export const translucencyGiSettling = (gpu: Pick<WebgpuGpuState, 'translucencyGi
   return !!held?.published.volume && held.frames < held.horizon
 }
 
-/** The volume released: its textures, retired on `device` with the image that may still name them
- *  — the bounce's stop, a view let go (`disposeViewPasses`) —, destroyed at once where there is no
- *  device (`giveBack`). */
+/** The volume released: its textures, retired whole on `device` with the image that may still name
+ *  them, their bytes given back to the budget at once — the bounce's stop, a view let go
+ *  (`disposeViewPasses`) —, destroyed at once where there is no device (`retireDisposable`). */
 export function disposeTranslucencyGi(
   gpu: Pick<WebgpuGpuState, 'translucencyGi'>,
   device: GPUDevice | undefined,
 ) {
   const resources = gpu.translucencyGi?.resources
   gpu.translucencyGi = undefined
-  if (resources) giveBack(device, resources)
+  retireDisposable(device, resources)
 }

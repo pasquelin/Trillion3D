@@ -6,6 +6,7 @@ import type { TranslucencyGiValues } from '../../../../../sdk-core/src/contracts
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { TRANSLUCENCY_GI_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { retireDisposable } from '../../../gpu/core/frameRetire.ts'
 import { blueNoiseNow } from '../../../gpu/noise/blueNoiseTextures.ts'
 import { surfaceHitReads } from '../../../lighting/surfaceCache/frame.ts'
 import { historyImages } from '../../../lighting/translucency/history.ts'
@@ -29,11 +30,7 @@ import {
   type TranslucencyGiGridInto,
 } from '../../../lighting/translucencyGi/layout.ts'
 import { trianglesStageOf } from './trianglesStage.ts'
-import {
-  createGiResources,
-  giveBack,
-  resourcesKey,
-} from '../../../lighting/translucencyGi/resources.ts'
+import { createGiResources, resourcesKey } from '../../../lighting/translucencyGi/resources.ts'
 import { idleExpired } from '../probes/hold.ts'
 import {
   translucencyGiEndDistanceOf,
@@ -91,7 +88,7 @@ export function translucencyGiTraced(rt: WebgpuPagesRuntime, device: GPUDevice, 
 /** The textures given back, their groups forgotten: the next image makes them again. */
 function release(device: GPUDevice, held: TranslucencyGiState) {
   if (!held.resources) return
-  giveBack(device, held.resources)
+  retireDisposable(device, held.resources)
   held.resources = held.groups = held.traceGroup = undefined
   held.known = false
 }
@@ -115,7 +112,7 @@ function resourcesFor(
 ) {
   const key = resourcesKey(grid, tracing, coneFormat)
   if (held.resources?.key === key) return held.resources
-  if (held.resources) giveBack(device, held.resources)
+  retireDisposable(device, held.resources)
   held.resources = createGiResources(device, grid, tracing, coneFormat)
   held.groups = held.traceGroup = undefined
   held.known = false
