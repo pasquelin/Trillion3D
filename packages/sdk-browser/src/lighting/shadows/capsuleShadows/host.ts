@@ -46,6 +46,7 @@ import {
 } from './shapes.ts'
 import { arrayView, eachLayerView } from '../../../gpu/core/textureViews.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { drawn } from '../../capsuleShadows/indirectRead.ts'
 
 /**
  * THE CAPSULE SHADOWS OF A SESSION'S FRAME: the objects whose nodes cast them (`capsuleObjectsOf`, read from the cut's roots once for as long as
@@ -522,8 +523,6 @@ interface IndirectFactors {
   size: string
 }
 const factors = new WeakMap<object, IndirectFactors>()
-/** The factors drawn this image, by the runtime: none until the encoding sets them, none again each image. */
-const drawn = new WeakMap<object, { frame: number; buffer: GPUBuffer }>()
 
 /** The factors' texture and buffer for an image of `extent` pixels, made again when it changes (the old ones retired after the frames in flight). */
 function factorsFor(rt: WebgpuPagesRuntime, device: GPUDevice, extent: readonly [number, number]) {
@@ -616,10 +615,4 @@ export function encodeCapsuleIndirectFactors(
     [frame.extent[0], frame.extent[1]],
   )
   drawn.set(rt, { frame: rt.run.frame, buffer: made.buffer })
-}
-
-/** The factors buffer this image drew, none where it drew none. */
-export const capsuleIndirectRead = (rt: WebgpuPagesRuntime) => {
-  const d = drawn.get(rt)
-  return d && d.frame === rt.run.frame ? d.buffer : undefined
 }

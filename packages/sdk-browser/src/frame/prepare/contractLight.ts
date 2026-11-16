@@ -44,7 +44,8 @@ import { skyOcclusionRead } from '../../lighting/distanceField/ao/state.ts'
 import { skyOcclusionPlanned } from '../render/encodeSkyOcclusion.ts'
 import { toonDataOn, toonTexelsOf } from '../../lighting/toon/buffer.ts'
 import { followToonProfiles } from '../../lighting/toon/follow.ts'
-import { capsuleIndirectPlanned, capsuleIndirectRead } from '../../lighting/shadows/capsuleShadows/host.ts'
+import { capsuleIndirectPlanned } from '../../lighting/shadows/capsuleShadows/host.ts'
+import { capsuleIndirectRead } from '../../lighting/capsuleShadows/indirectRead.ts'
 import { lobesHeld, rowsWearLobes } from './lobesTarget.ts'
 import { castsContactShadows } from '../../lighting/contactShadow/frame.ts'
 import { bounceRigOwed, litProbes, litView, wantsContractLighting } from './lit.ts'
@@ -469,7 +470,7 @@ function litPassResources(rt: WebgpuPagesRuntime, lit: boolean) {
   // The tables the lit program is picked from, as planned (`plannedInto`), and the sky light's distance-field occlusion this image drew (`../render/encodeSkyOcclusion.ts`): the buffers the program that applies it reads.
   plannedInto(rt, contractResources, lit)
   contractResources.skyShadowing = lit ? skyOcclusionRead(rt) : undefined
-  // The indirect capsule shadows this image drew (`../../lighting/shadows/capsuleShadows/host.ts`).
+  // The indirect capsule shadows this image drew (`../../lighting/capsuleShadows/indirectRead.ts`).
   contractResources.capsuleIndirect = lit ? capsuleIndirectRead(rt) : undefined
   // The toon diffuse applied once to the sum of the lights: the program that writes the toon data.
   contractResources.toonUnified = toonUnifiedOf(rt, lit, contractResources)
