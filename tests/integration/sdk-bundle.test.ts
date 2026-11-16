@@ -43,8 +43,10 @@ test('a maths-only bundle keeps baseline bytes and excludes platform modules', a
   // reason: its lazily initialized modules now call the 2D vector's and the modules it imports,
   // four empty initializers more, still none of their code. The browser's 3_207 since the turn of a
   // vector by a quaternion is a module of its own (`rotateVector.ts`) the quaternion module imports:
-  // one lazily initialized module more, its initializer empty, none of its code kept.
-  assert.equal(baseline.outputFiles[0].contents.length, 1_371)
+  // one lazily initialized module more, its initializer empty, none of its code kept. The core's
+  // 1_372 since the modules' doors (each module's `engine.ts`) add top-level names the bundle drops:
+  // the same maths kept, one minified name a letter longer.
+  assert.equal(baseline.outputFiles[0].contents.length, 1_372)
   assert.equal(proposed.outputFiles[0].contents.length, 1_362)
   assert.equal(browserProposed.outputFiles[0].contents.length, 3_207)
   assert.ok(
