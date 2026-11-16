@@ -4,8 +4,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { controls, pressControl } from '../controls.ts'
-import { toAndFro } from './drive.ts'
-import { COLOUR_BOUNCES, dressed, freshPanels, STEP_MS } from './charts.fixture.ts'
+import { toAndFro, wayRun } from './drive.ts'
+import { COLOUR_BOUNCES, dressed, freshPanels, headlessWorld, STEP_MS } from './charts.fixture.ts'
 
 test('a way to and fro starts at one end and turns at each', () => {
   assert.deepEqual(
@@ -47,4 +47,26 @@ test('each colour bounce chart drives its mover from the frame’s seconds, at t
     pressControl('pause', true)
     assert.deepEqual(frame(), [], `${chart.id}: paused, it stands`)
   }
+})
+
+// Mutant: the `toldRun` guard removed (`if (run === toldRun) return`), red on the count after the
+// paused frames: the pose is written again each of them, which a position that has not moved never
+// shows.
+test('a paused world tells its mover nothing again, the next frame that lives time does', async (t) => {
+  const world = await headlessWorld(t)
+  const told: number[] = []
+  const way = wayRun(world, (run) => told.push(run))
+  way.speed = 2
+  way.start()
+  // The first frame lives no time: it places the mover all the same, once.
+  world.render()
+  assert.equal(told.length, 1, 'the first frame tells the run')
+  world.render()
+  assert.equal(told.length, 2, 'a frame with seconds tells it again')
+  world.clock.paused = true
+  for (let frame = 0; frame < 3; frame++) world.render()
+  assert.equal(told.length, 2, 'paused, the delta is 0 and nothing is told')
+  world.clock.paused = false
+  world.render()
+  assert.equal(told.length, 3, 'the clock let go, the mover is told again')
 })

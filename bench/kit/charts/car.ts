@@ -124,7 +124,6 @@ export const car: Chart<GhostDressed> = {
           }),
       },
     })
-    drive(-REACH)
     const way = wayRun(world, (run) => drive(toAndFro(run, REACH)))
     return {
       ...walked,
