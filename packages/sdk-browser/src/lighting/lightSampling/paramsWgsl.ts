@@ -1,7 +1,13 @@
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { SAMPLED_BINDINGS } from './bindings.ts'
-import { guideAt, ranksAt, samplesOfPixel, type SampledGeometry } from './layout.ts'
+import {
+  guideHiddenAt,
+  guideRatiosAt,
+  ranksAt,
+  samplesOfPixel,
+  type SampledGeometry,
+} from './layout.ts'
 import type { SampledLightsSettings } from './parameters.ts'
 import { sampledMinSampleWeightEstimate, sampledTransmissionSampleWeight } from './parameters.ts'
 
@@ -64,39 +70,38 @@ export interface SampledImage {
   lightCount: number
 }
 
+/** The uniform's words of an image, written in place at each image (`writeSampledParams`): its
+ *  bytes, read as words and as floats. */
+export interface SampledParamsWords {
+  readonly buffer: ArrayBuffer
+  readonly words: Uint32Array
+  readonly floats: Float32Array
+}
+
+/** The words of one uniform, made once by whoever writes it image after image. */
+export function sampledParamsWords(): SampledParamsWords {
+  const buffer = new ArrayBuffer(SAMPLED_PARAMS_WORDS * 4)
+  return { buffer, words: new Uint32Array(buffer), floats: new Float32Array(buffer) }
+}
+
 /** The screen traces' and the shading's words of the uniform. */
 function writeTraceWords(
   words: Uint32Array,
   floats: Float32Array,
   settings: SampledLightsSettings,
 ) {
-  floats.set(
-    [
-      settings.sampledLightsScreenTraceDistance,
-      settings.sampledLightsScreenTraceThickness,
-      settings.sampledLightsScreenTraceNormalBias,
-      settings.sampledLightsScreenTraceHairBias,
-    ],
-    48,
-  )
-  words.set(
-    [
-      settings.sampledLightsScreenTraces ? 1 : 0,
-      settings.sampledLightsScreenTraceIterations,
-      settings.sampledLightsScreenTraceHair ? 1 : 0,
-      settings.sampledLightsShadingConfidence ? 1 : 0,
-    ],
-    52,
-  )
-  floats.set(
-    [
-      settings.sampledLightsHairUnshadowedDistance,
-      settings.sampledLightsFirstPersonMinimumHit,
-      settings.sampledLightsMaxShadingWeight,
-      settings.sampledLightsMaxShadingWeightHidden,
-    ],
-    56,
-  )
+  floats[48] = settings.sampledLightsScreenTraceDistance
+  floats[49] = settings.sampledLightsScreenTraceThickness
+  floats[50] = settings.sampledLightsScreenTraceNormalBias
+  floats[51] = settings.sampledLightsScreenTraceHairBias
+  words[52] = settings.sampledLightsScreenTraces ? 1 : 0
+  words[53] = settings.sampledLightsScreenTraceIterations
+  words[54] = settings.sampledLightsScreenTraceHair ? 1 : 0
+  words[55] = settings.sampledLightsShadingConfidence ? 1 : 0
+  floats[56] = settings.sampledLightsHairUnshadowedDistance
+  floats[57] = settings.sampledLightsFirstPersonMinimumHit
+  floats[58] = settings.sampledLightsMaxShadingWeight
+  floats[59] = settings.sampledLightsMaxShadingWeightHidden
 }
 
 /** The temporal and spatial denoisers' words of the uniform. */
@@ -106,101 +111,78 @@ function writeDenoiserWords(
   settings: SampledLightsSettings,
   image: SampledImage,
 ) {
-  floats.set(
-    [
-      settings.sampledLightsTemporalHistoryDistance,
-      Math.min(settings.sampledLightsTemporalMinFrames, settings.sampledLightsTemporalMaxFrames),
-      settings.sampledLightsTemporalMaxFrames,
-      settings.sampledLightsTemporalClampScale,
-    ],
-    60,
+  floats[60] = settings.sampledLightsTemporalHistoryDistance
+  floats[61] = Math.min(
+    settings.sampledLightsTemporalMinFrames,
+    settings.sampledLightsTemporalMaxFrames,
   )
-  words.set(
-    [
-      settings.sampledLightsTemporal && image.history ? 1 : 0,
-      image.stochasticClosures ? 1 : 0,
-      0,
-      0,
-    ],
-    64,
+  floats[62] = settings.sampledLightsTemporalMaxFrames
+  floats[63] = settings.sampledLightsTemporalClampScale
+  words[64] = settings.sampledLightsTemporal && image.history ? 1 : 0
+  words[65] = image.stochasticClosures ? 1 : 0
+  words[66] = 0
+  words[67] = 0
+  floats[68] = settings.sampledLightsSpatialDepthWeight
+  floats[69] = settings.sampledLightsSpatialRadius
+  floats[70] = clampLowWins(
+    settings.sampledLightsSpatialDisocclusionFrames,
+    0,
+    settings.sampledLightsTemporalMaxFrames - 1,
   )
-  floats.set(
-    [
-      settings.sampledLightsSpatialDepthWeight,
-      settings.sampledLightsSpatialRadius,
-      clampLowWins(
-        settings.sampledLightsSpatialDisocclusionFrames,
-        0,
-        settings.sampledLightsTemporalMaxFrames - 1,
-      ),
-      settings.sampledLightsSpatialHistoryDeviation,
-      settings.sampledLightsSpatialDisocclusionDiffuseVariance,
-      settings.sampledLightsSpatialDisocclusionSpecularVariance,
-      0,
-      0,
-    ],
-    68,
-  )
-  words.set(
-    [
-      settings.sampledLightsSpatial ? 1 : 0,
-      settings.sampledLightsSpatialSamples,
-      settings.sampledLightsSpatialHistoryVariance ? 1 : 0,
-      image.specularOnly ? 1 : 0,
-    ],
-    76,
-  )
+  floats[71] = settings.sampledLightsSpatialHistoryDeviation
+  floats[72] = settings.sampledLightsSpatialDisocclusionDiffuseVariance
+  floats[73] = settings.sampledLightsSpatialDisocclusionSpecularVariance
+  floats[74] = 0
+  floats[75] = 0
+  words[76] = settings.sampledLightsSpatial ? 1 : 0
+  words[77] = settings.sampledLightsSpatialSamples
+  words[78] = settings.sampledLightsSpatialHistoryVariance ? 1 : 0
+  words[79] = image.specularOnly ? 1 : 0
 }
 
-/** Writes the uniform of an image into `out` (`SAMPLED_PARAMS_WORDS` words) and returns it. */
+/** Writes the uniform of an image into `out` (`SAMPLED_PARAMS_WORDS` words) and returns it: word by
+ *  word, nothing made. */
 export function writeSampledParams(
-  out: ArrayBuffer,
+  out: SampledParamsWords,
   g: SampledGeometry,
   settings: SampledLightsSettings,
   image: SampledImage,
 ) {
-  const words = new Uint32Array(out)
-  const floats = new Float32Array(out)
-  const at = guideAt(g)
-  words.set(
-    [
-      ...g.tiles,
-      ...g.downsampledTiles,
-      ...g.downsample,
-      ...g.samplesPerPixel,
-      ...g.downsampledView,
-      ...g.sampleView,
-      g.tileListStride,
-      image.fastClear ? 1 : 0,
-      image.textured ? 1 : 0,
-      settings.sampledLightsGuideByHistory && image.history ? 1 : 0,
-      image.frame >>> 0,
-      settings.sampledLightsMergeRays ? 1 : 0,
-      image.soft ? 1 : 0,
-      samplesOfPixel(g),
-      ...image.historyTiles,
-      at.hidden,
-      at.ratios,
-    ],
-    0,
-  )
-  floats.set(
-    [
-      sampledMinSampleWeightEstimate(settings),
-      settings.sampledLightsMinSampleWeight,
-      settings.sampledLightsHiddenWeight,
-      settings.sampledLightsHiddenWeightOnHistoryMiss,
-      sampledTransmissionSampleWeight(settings),
-      directionalRatio(settings.sampledLightsDirectionalFraction),
-      settings.sampledLightsDirectionalMinClampWeight,
-    ],
-    24,
-  )
+  const { words, floats } = out
+  words[0] = g.tiles[0]
+  words[1] = g.tiles[1]
+  words[2] = g.downsampledTiles[0]
+  words[3] = g.downsampledTiles[1]
+  words[4] = g.downsample[0]
+  words[5] = g.downsample[1]
+  words[6] = g.samplesPerPixel[0]
+  words[7] = g.samplesPerPixel[1]
+  words[8] = g.downsampledView[0]
+  words[9] = g.downsampledView[1]
+  words[10] = g.sampleView[0]
+  words[11] = g.sampleView[1]
+  words[12] = g.tileListStride
+  words[13] = image.fastClear ? 1 : 0
+  words[14] = image.textured ? 1 : 0
+  words[15] = settings.sampledLightsGuideByHistory && image.history ? 1 : 0
+  words[16] = image.frame >>> 0
+  words[17] = settings.sampledLightsMergeRays ? 1 : 0
+  words[18] = image.soft ? 1 : 0
+  words[19] = samplesOfPixel(g)
+  words[20] = image.historyTiles[0]
+  words[21] = image.historyTiles[1]
+  words[22] = guideHiddenAt(g)
+  words[23] = guideRatiosAt(g)
+  floats[24] = sampledMinSampleWeightEstimate(settings)
+  floats[25] = settings.sampledLightsMinSampleWeight
+  floats[26] = settings.sampledLightsHiddenWeight
+  floats[27] = settings.sampledLightsHiddenWeightOnHistoryMiss
+  floats[28] = sampledTransmissionSampleWeight(settings)
+  floats[29] = directionalRatio(settings.sampledLightsDirectionalFraction)
+  floats[30] = settings.sampledLightsDirectionalMinClampWeight
   words[31] = settings.sampledLightsDirectional ? 1 : 0
-  floats.set(
-    Array.from(image.previousViewProjection, (v) => Math.fround(v)),
-    32,
-  )
+  const previous = image.previousViewProjection
+  for (let k = 0; k < previous.length; k++) floats[32 + k] = previous[k]
   writeTraceWords(words, floats, settings)
   writeDenoiserWords(words, floats, settings, image)
   words[80] = ranksAt(g, image.lightCount)

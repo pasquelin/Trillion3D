@@ -66,7 +66,7 @@ import {
 } from './hashWgsl.ts'
 import {
   SAMPLED_GROUP,
-  guideAt,
+  guideRatiosAt,
   ranksAt,
   guideWords,
   sampledGeometry,
@@ -79,7 +79,9 @@ import { FRONT_LIGHT_BINDINGS, FRONT_LIGHT_ENTRY, frontLightWgsl } from './front
 import { FRONT_MARK } from '../../lighting/lightSampling/frontMark.ts'
 import {
   SAMPLED_PARAMS_WORDS,
+  sampledParamsWords,
   writeSampledParams,
+  type SampledParamsWords,
 } from '../../lighting/lightSampling/paramsWgsl.ts'
 import {
   HAIR_SURFACE_OCCLUSION,
@@ -1126,6 +1128,8 @@ export interface SampledKitState {
   turn: number
   lastImage: number
   lastGeometryKey: string
+  /** The uniform's words, written in place at each image (`prepareImage`). */
+  readonly paramWords: SampledParamsWords
 }
 
 /** The state of a view, made at its first image. */
@@ -1134,6 +1138,7 @@ const newState = (k: Kit): SampledKitState => ({
   turn: 0,
   lastImage: -2,
   lastGeometryKey: '',
+  paramWords: sampledParamsWords(),
 })
 
 /** The view's groups over the family, made again (the old ones let go) when the family changed. */
@@ -1841,7 +1846,7 @@ function prepareImage(
   device.queue.writeBuffer(
     held.r.params,
     0,
-    writeSampledParams(new ArrayBuffer(SAMPLED_PARAMS_WORDS * 4), g, settings, {
+    writeSampledParams(state.paramWords, g, settings, {
       frame: inputs.frame,
       history: historyValid,
       historyTiles: g.tiles,
@@ -1853,7 +1858,7 @@ function prepareImage(
         input === 'frontTranslucency' && inputs.settings.sampledLightsFrontLayerSpecularOnly,
       lightCount: inputs.lightCount,
       stochasticClosures: inputs.stochasticClosures,
-    }),
+    }).buffer,
   )
   encoder.clearBuffer(held.r.allocator)
   encoder.clearBuffer(held.r.downAllocator)
@@ -1996,7 +2001,7 @@ function encodeImage(
   // The change of each light's power (`lightPower.ts`), into the ratios the draw reads in the guide of the image before, and the ranks the lights had in the image before, the second half of the same buffer: the live lights' words only.
   if (phase !== 'traces') {
     const live = Math.min(inputs.liveLights, inputs.lightCount) * 4
-    encoder.copyBufferToBuffer(inputs.power, 0, history, guideAt(g).ratios * 4, live)
+    encoder.copyBufferToBuffer(inputs.power, 0, history, guideRatiosAt(g) * 4, live)
     encoder.copyBufferToBuffer(
       inputs.power,
       inputs.power.size / 2,
