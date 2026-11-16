@@ -80,7 +80,7 @@ function segmentValue(c: CurveChannel, i: number, mirror: boolean) {
     v1 = c.values[i],
     v2 = c.values[j]
   let mode = c.interp[i]
-  // `SequenceEditor.LinearCubicInterpolation` 1: a linear key before a cubic one is a cubic segment.
+  // A linear key before a cubic one is a cubic segment.
   if (mode === LINEAR && c.interp[j] === CUBIC) mode = CUBIC
   const t1 = c.leave[i],
     t2 = c.arrive[j]
