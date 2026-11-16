@@ -37,9 +37,9 @@ export const deformationOn = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
  * the records of its roots behind the tracks of the banks they name, and the result blocks of their
  * pages (`assignDeformationOutputs`), which lie after the records in the float pool's tail;
  * `still`, its module off, a deformation at rest — no record, no track, no result —, each root's
- * pages read as they lie, at their rest pose. The rows of the transparent clusters are written
- * again at their next draw. The tail is laid out by the caller, once the code that reads it stands
- * (`placeDeformation`).
+ * pages read as they lie, at their rest pose. The roots a class move parked stay parked. The rows
+ * of the transparent clusters are written again at their next draw. The tail is laid out by the
+ * caller, once the code that reads it stands (`placeDeformation`).
  */
 export function remakeDeformation(rt: WebgpuPagesRuntime, still: boolean) {
   const { vis, layout, setup } = rt,
@@ -54,6 +54,10 @@ export function remakeDeformation(rt: WebgpuPagesRuntime, still: boolean) {
   else
     appendAll(setup.deformationBlocks, assignDeformationOutputs(roots, deformation.tracks.shared))
   deformation.append(roots)
+  // A root a class move parked stays parked: no frame writes its record nor votes for it, and it
+  // is drawn cold the frame it is drawn again (`SessionDeformation.retire`).
+  for (let rank = 0; rank < roots.length; rank++)
+    if (roots[rank].retired) deformation.retire(rank, true)
   if (vis.deformedEntries) vis.deformedEntries.stale = true
 }
 
