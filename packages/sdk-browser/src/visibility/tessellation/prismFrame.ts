@@ -69,7 +69,7 @@ const displacedAt = new WeakMap<object, { classes: object; revision: number }>()
  *  (`startProgramsAhead`): the displaced pipelines of every class a displaced surface of the scene
  *  draws under (`ShadeCensus.displaced`), started where the view may tessellate
  *  (`tessellationDrawable`), whichever rows are resident — the row a move streams in finds its own
- *  made, and the image's word waits on none (`followTessellationReady`). Started once a revision of the census and a class set
+ *  made, as the session's first image waits for them (`followTessellationReady`). Started once a revision of the census and a class set
  *  (`displacedAt`): a start again of one started starts nothing, so an entry walks no class until
  *  the census is taken again or the set replaced. */
 export function startDisplacedClasses(rt: WebgpuPagesRuntime) {
