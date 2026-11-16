@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_CM_PER_UNIT, VSM_MAP_UNCACHED } from './constants.ts'
 import { createVsmClipmap } from './clipmap.ts'
-import { sunCascadesOf } from './frame/vsmFarShadow.ts'
+import { sunCascadesOf } from './frame/vsmCastingLights.ts'
 import { cascadeMapCount, sunCascadesOf as classicCascadesOf } from './frame/classicSunCascades.ts'
 import { DEFAULT_SUN_CASCADES } from '../classic/cascadeSplits.ts'
 import {

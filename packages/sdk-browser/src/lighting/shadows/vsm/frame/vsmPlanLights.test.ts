@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { perspectiveProjection } from '../../../../../../math/src/projection/camera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { frameLights } from './vsmPlan.ts'
+import { frameLights } from './vsmCastingLights.ts'
 
 const view = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 const projection = perspectiveProjection(new Float64Array(16), 90, 1, 0.1, 1)
