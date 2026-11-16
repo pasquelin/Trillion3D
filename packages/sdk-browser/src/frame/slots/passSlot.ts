@@ -30,7 +30,13 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  before it draws (`lightSurfaces`); `markedLayers`: among the transparents' layers the sun's page
  *  marking reads, their groups bound over the lights resolved ahead of it, before their front pass
  *  (`../render/encodeBlend.ts`, `encodeMarkedLayers`); `inTransparents`: within the transparents,
- *  after the layers drawn under the water and before those drawn over it (`encodeBlend`). */
+ *  after the layers drawn under the water and before those drawn over it (`encodeBlend`);
+ *  `afterToneTable`: the tone table baked, before the transparents are selected
+ *  (`../render/surfaceLighting.ts`, `encodeToneAndHair`); `afterSkyTraced`: the sky lit by rays added
+ *  to the lit image, before the translucency volume is built (`encodeSurfaceLighting`);
+ *  `beforeLayers`: what the image held back for the water laid, before the distortion and the
+ *  translucent layers (`drawLayers`); `afterLayers`: the translucent layers composed, before the
+ *  cloud tracing's debug view (`encodeBlend`). */
 export type PassPoint =
   | 'occlusion'
   | 'litImage'
@@ -47,6 +53,10 @@ export type PassPoint =
   | 'litPass'
   | 'markedLayers'
   | 'inTransparents'
+  | 'afterToneTable'
+  | 'afterSkyTraced'
+  | 'beforeLayers'
+  | 'afterLayers'
 
 /** What a point hands the passes encoded at it: one record, refilled at each call. */
 export interface PassFrame {

@@ -60,7 +60,7 @@ import {
   type MaskContributor,
   type MaskDenoise,
 } from './maskContributors.ts'
-import { encodeHairSurfaceShadow } from '../../../../hair/engine.ts'
+import { hairSurfaceShadow } from '../../../../hair/engine.ts'
 import { beginPerLightFrame } from '../projection/perLightPass.ts'
 import { followVsmDescentPeak, noteVsmRequestSet } from '../traversal/requests.ts'
 import {
@@ -355,7 +355,7 @@ function projectionContext(
   return context
 }
 
-/** The names of the context's lights, in its order (`encodeHairSurfaceShadow`). */
+/** The names of the context's lights, in its order (`hairSurfaceShadow`). */
 const hairLightIds: string[] = []
 
 /** The lights of the context as the translucent object shadows read them, refilled by each image that has any. */
@@ -474,7 +474,7 @@ function classicHairShadow(
   if (!context.classic) return undefined
   hairLightIds.length = context.lights.length
   for (let k = 0; k < context.lights.length; k++) hairLightIds[k] = plan.projected[k].id
-  return encodeHairSurfaceShadow(rt, device, steps, cam, hairLightIds, normals)
+  return hairSurfaceShadow(rt, device, steps, cam, hairLightIds, normals)
 }
 
 /** The projection's target: the masks it writes, the light grid, and what the one pass `variant` binds — the strands' shadow where

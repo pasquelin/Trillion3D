@@ -60,7 +60,6 @@ import { viewTargetBytes } from '../backend/state/gpu.ts'
 import { releaseIrradianceField } from '../../lighting/bounce/irradianceField/cache.ts'
 import { releaseTranslucencyCache } from '../../lighting/translucencyGi/cache.ts'
 import { disposeDistanceFields } from '../../lighting/distanceField/frame.ts'
-import { disposeHairStrands } from '../../hair/engine.ts'
 import { disposeSurfaceCache, surfaceCacheMetrics } from '../../lighting/surfaceCache/frame.ts'
 import { disposeVolumetricLightmap } from '../../lighting/volumetricLightmap/frame.ts'
 import { disposeVolumetricLightmapVisualize } from '../../lighting/volumetricLightmap/visualize.ts'
@@ -305,7 +304,6 @@ function disposeCut(rt: WebgpuPagesRuntime) {
   runAllOn(rt, [
     (rt) => (rt.rays?.dispose(), (rt.rays = undefined)),
     disposeDistanceFields,
-    disposeHairStrands,
     disposeSurfaceCache,
     disposeVolumetricLightmapVisualize,
     disposeVolumetricLightmap,
