@@ -56,11 +56,15 @@ export interface ScreenProbeStore {
   /** What the bounce's stop gives back of the store, which the lighting keeps (`releaseBounce`): the
    *  meshes' grid the probes culled the meshes to — but where a reflections' meshes' stage culls
    *  through it too (`keepGrid`, `reflectionMeshesOf`): the grid then stays the store's, the one
-   *  owner, for the reflections, given back by a later stop that finds none culling or by the store's
-   *  disposal — and the stand-ins, let go and made anew by the next image that asks them, and what
+   *  owner, for the reflections, given back by a later stop that finds none culling, by the
+   *  reflections' stop (`releaseGrid`) or by the store's disposal — and the stand-ins, let go and made anew by the next image that asks them, and what
    *  the groups named of the last image cast (`inputs`). Answers what destroys what was let go, for
    *  the stop to retire with the image that may still name it; none where nothing was made. */
   release(keepGrid: boolean): (() => void) | undefined
+  /** The meshes' grid alone given back, the stage's state made anew: what the reflections' stop
+   *  gives back of a grid they culled through once the bounce is off (`releaseReflections`), the
+   *  lender gone. Answers what destroys it, none where none was culled. */
+  releaseGrid(): (() => void) | undefined
   dispose(): void
 }
 
@@ -90,16 +94,23 @@ export function createScreenProbeStore(
     noPoses: stands.poses,
     release(keepGrid) {
       const kept = store.meshes.grid
-      const grid = keepGrid ? undefined : kept.view
-      store.meshes = newMeshStageState()
-      if (keepGrid) store.meshes.grid = kept
+      const grid = keepGrid ? undefined : store.releaseGrid()
+      if (keepGrid) {
+        store.meshes = newMeshStageState()
+        store.meshes.grid = kept
+      }
       store.inputs = undefined
       const stood = stands.detach()
-      if (!grid || !stood) return grid?.dispose ?? stood
+      if (!grid || !stood) return grid ?? stood
       return () => {
-        grid.dispose()
+        grid()
         stood()
       }
+    },
+    releaseGrid() {
+      const grid = store.meshes.grid.view
+      store.meshes = newMeshStageState()
+      return grid?.dispose
     },
     dispose() {
       store.fieldOcclusion?.dispose()

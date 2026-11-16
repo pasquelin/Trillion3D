@@ -7,6 +7,7 @@ import type { ReflectionCensus } from './census.ts'
 import type { ClosureSides } from './closureSides.ts'
 import type { FrontLayer } from './frontLayer.ts'
 import { REFLECTION_GRID_FORMAT, createKernelTexture, heldGrids } from './grids.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import type {
   HardwareGroups,
   SurfaceGroups,
@@ -96,7 +97,7 @@ export function createReflectionTrace(
     REFLECTION_GRID_FORMAT,
   )
   const grids = heldGrids(device, 'Trillion3D reflection grid', width, height),
-    meshes = heldMeshes()
+    meshes = heldMeshes(device)
   return joined(viewReads(view), {
     device,
     /** The opaque surface's resolved pixels (`resolveWgsl.ts`); the front surface's are its own (`frontLayer.ts`). */
@@ -117,6 +118,8 @@ export function createReflectionTrace(
     get meshes() {
       return meshes.get()
     },
+    /** The screen probes' store's grid culled through, the stage's own given back (`heldMeshes`). */
+    borrowMeshes: meshes.borrow,
     /** The meshes' grid the stage made of its own given back through `give` — the traced
      *  reflections module's stop —, its state made anew: whether it held one. */
     releaseMeshes: meshes.release,
@@ -139,11 +142,21 @@ export type ReflectionTrace = ReturnType<typeof createReflectionTrace>
 /** What the meshes' fields stage keeps of a view between two images (`trace/meshes.ts`), and the
  *  grid it made of its own — a view whose screen probes keep a grid reads theirs, the store's to
  *  give back (`reflectionMeshesOf`) —, given back on asking: the stage's state made anew. */
-function heldMeshes() {
+function heldMeshes(device: GPUDevice) {
   let state = newMeshStageState()
   let own = state.grid
   return {
     get: () => state,
+    /** The screen probes' store's `grid` culled through in place of the stage's own, the own one
+     *  retired the first time: it is never culled nor read again. Allocation-free while it borrows. */
+    borrow(grid: MeshGridHeld) {
+      if (state.grid === grid) return
+      state.grid = grid
+      const { view } = own
+      if (!view) return
+      own.view = undefined
+      retire(device, { destroy: () => view.dispose() })
+    },
     /** The grid the stage made of its own given back through `give`: whether there was one. */
     release(give: (made: NonNullable<MeshGridHeld['view']>) => void) {
       const { view } = own
