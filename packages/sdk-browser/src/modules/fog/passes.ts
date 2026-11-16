@@ -15,7 +15,9 @@ import {
   createProgramGroups,
   heldProgramGroup,
   keptProgramGroup,
+  type ProgramGroups,
 } from '../../gpu/bind/programGroups.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { dispatchCubes } from '../../gpu/dispatch/grid.ts'
 import type { VoxelBuffers } from './voxelGpu.ts'
@@ -224,40 +226,48 @@ function encodeFurthest(
   pass.dispatchWorkgroups(ceilDiv(context.cells.x, 8), ceilDiv(context.cells.y, 8))
 }
 
-/** The scatter this image runs and the groups it keeps: the one that finds the sky's visibility of each sample in the
- *  global distance field, where the field is given and the program is compiled (its compile is asked now), else the
- *  plain one. */
-function scatterOf(context: FogPassContext, input: FogPassInputs) {
+/** The scatter an image runs (`scatterOf`): its program, the groups it keeps, the distance field it
+ *  reads and the sampled lighting's volume; one record, rewritten in place by each image. */
+const scatter = frameRecord({
+  program: undefined as unknown as FogVolumeResources['programs']['scatter'],
+  groups: undefined as unknown as ProgramGroups,
+  field: undefined as GlobalFieldRead | undefined,
+  volume: undefined as SampledVolumeBinding | undefined,
+})
+
+/** `scatter` written: the image runs `program`, keeps `groups`, reads `field` and `volume`. */
+function chosen(
+  program: typeof scatter.program,
+  groups: ProgramGroups,
+  field: GlobalFieldRead | undefined,
+  volume: SampledVolumeBinding | undefined,
+) {
+  scatter.program = program
+  scatter.groups = groups
+  scatter.field = field
+  scatter.volume = volume
+  return scatter
+}
+
+/** @internal The scatter this image runs and the groups it keeps (`scatter`, rewritten in place): the one that finds
+ *  the sky's visibility of each sample in the global distance field, where the field is given and the program is
+ *  compiled (its compile is asked now), else the plain one. */
+export function scatterOf(context: FogPassContext, input: FogPassInputs) {
   const { resources, groups } = context
+  const { mlVolume, field } = input
   if (
-    input.mlVolume &&
-    input.mlVolume.drawn === input.mlVolume.image &&
-    resources.sampledScatter(!!input.field).pipeline.ready
-  ) {
+    mlVolume &&
+    mlVolume.drawn === mlVolume.image &&
+    resources.sampledScatter(!!field).pipeline.ready
+  )
     // The lights lit by the sampled lighting's volume (`sampledLightsVolume`): the variant of the scatter that reads it, with the sky's visibility where the field is given.
-    return input.field
-      ? {
-          program: resources.sampledScatter(true),
-          groups: groups.scatterSkySampled,
-          field: input.field,
-          volume: input.mlVolume,
-        }
-      : {
-          program: resources.sampledScatter(false),
-          groups: groups.scatterSampled,
-          field: undefined,
-          volume: input.mlVolume,
-        }
-  }
-  const sky = input.field && resources.skyScatter()
+    return field
+      ? chosen(resources.sampledScatter(true), groups.scatterSkySampled, field, mlVolume)
+      : chosen(resources.sampledScatter(false), groups.scatterSampled, undefined, mlVolume)
+  const sky = field && resources.skyScatter()
   return sky?.pipeline.ready
-    ? { program: sky, groups: groups.scatterSky, field: input.field, volume: undefined }
-    : {
-        program: resources.programs.scatter,
-        groups: groups.scatter,
-        field: undefined,
-        volume: undefined,
-      }
+    ? chosen(sky, groups.scatterSky, field, undefined)
+    : chosen(resources.programs.scatter, groups.scatter, undefined, undefined)
 }
 
 const FOG_PASS: GPUComputePassDescriptor = { label: FOG_VOLUME_PASS }
