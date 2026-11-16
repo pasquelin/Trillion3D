@@ -59,7 +59,9 @@ export function followSkyLanding(rt: WebgpuPagesRuntime, clouds: boolean) {
 
 /** The landing marked due by an image before (`followSkyLanding`), taken at this frame's entry
  *  (`followGivenSky`, the code's ask), before any pass of its image reads the sky: the image shows
- *  every part from its first pass to its last. Told once, as a word of the sky module is
+ *  every part from its first pass to its last. The sky light the probes held none of is a change of
+ *  the light they hold: the sky's epoch rises, and the bounce begins its light again
+ *  (`restartOnLightChange`), as a cube landed does. Told once, as a word of the sky module is
  *  (`skyModule`): the image is drawn, still or not. Nothing while none is due; a word taken away
  *  meanwhile took the mark with it (`dropSky`). */
 export function landDueSky(rt: WebgpuPagesRuntime) {
@@ -67,5 +69,6 @@ export function landDueSky(rt: WebgpuPagesRuntime) {
   if (!state?.landingDue) return
   state.landingDue = false
   landSky(rt)
+  rt.bounce.skyEpoch++
   rt.run.gate.resourcesChanged(CAUSE.skyModule)
 }
