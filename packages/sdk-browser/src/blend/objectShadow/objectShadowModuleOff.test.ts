@@ -22,7 +22,7 @@ test('the shadows module off: a scene that holds a caster makes no table of the 
       }
       assert.equal(tables().length, 0, 'no table made')
     } finally {
-      releaseObjectShadowRead({})
+      releaseObjectShadowRead((s.rt as unknown as { gpu: object }).gpu)
     }
   }
 })
