@@ -10,7 +10,11 @@ import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { cloudShadowOf, cloudShadowStateOf } from '../../frame/render/encodeCloudShadow.ts'
 import { word } from '../../frame/render/skyFollow.fixture.ts'
 import { heldSkyLight } from '../../frame/render/skyLightHeld.ts'
-import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
+import {
+  skyLightReadOf,
+  skyLightReady,
+  skyLightStateOf,
+} from '../../frame/render/skyLightState.ts'
 import {
   draw,
   litSession,
@@ -161,6 +165,38 @@ test('a program of the sky refused keeps it hidden no longer: the sky lands with
     const parts = shownParts(session)
     assert.equal(parts.clouds, false, 'no cloud drawn without its tracing')
     assert.equal(parts.light && parts.held, true, 'the rest of the sky drawn')
+  } finally {
+    land()
+    await session.close()
+    served.restore()
+  }
+})
+
+test("hidden, the sky's readers show nothing of a part already ready: the sky light's cube and the clouds' shade wait for the clouds", async () => {
+  const served = servedFamily('sky', () => import('./skyCode.ts'))
+  served.open()
+  const gate = createSkyGate()
+  const session = litSession({ skyGate: gate })
+  // The clouds' tracing alone held: the capture makes its cube and the maps their shade meanwhile.
+  const { hold, land } = programsHeld(session, /cloud view tracing/)
+  const { rt } = session
+  const ready = () => !!skyLightReady(skyLightStateOf(rt)) && !!cloudShadowStateOf(rt).set
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    hold()
+    start(session, gate)
+    for (let image = 0; image < 200 && !ready(); image++) {
+      session.backend.render(cameraAt(0.2 + image * 0.01, 5))
+      await turn()
+    }
+    assert.equal(ready(), true, "the sky light's cube whole and the clouds' shade built")
+    assert.equal(skyShown(rt), false, 'hidden while the clouds compile')
+    assert.deepEqual(shownParts(session), { clouds: false, light: false, held: false, shade: false })
+    land()
+    await untilShown(session)
+    await draw(session.backend, 1)
+    assert.deepEqual(shownParts(session), { clouds: true, light: true, held: true, shade: true })
   } finally {
     land()
     await session.close()
