@@ -343,7 +343,7 @@ const strandsEntries = (
  * Writes the frame's projection context `frame` into the view uniform of `res` — the camera, the
  * phase, the size and the lights' records —, once a frame, before its passes
  * (`encodeVirtualShadowProjection`), which all read it; the blended surfaces' trace reads it too
- * (`pagedShadowProjectionShared`).
+ * (`pagedShadowConsumerResources`).
  */
 export function writePagedShadowProjectionFrame(res: PagedShadowResources, frame: PagedShadowProjectionFrame) {
   const { device, lights } = frame

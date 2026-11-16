@@ -1,7 +1,6 @@
 // What the lighting and the other shadow reads take from this frame's shadow maps, or nothing.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { DeferredPlaceholders } from '../../../deferred/setup.ts'
-import type { PagedShadowResources } from '../resources.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** What every non-mask read of the maps binds — the translucent layers, the fog, the volumes, the
@@ -23,16 +22,6 @@ const consumer = frameRecord(
   },
 )
 
-/** The view uniform and the blue noise the projection of `res` reads: what a blended surface's
- *  trace reads too (`pagedShadowTraceFactor`), the same view and noise. None before the set's
- *  first reservation. */
-function pagedShadowProjectionShared(res: PagedShadowResources) {
-  const state = res.projection
-  return state?.uniform && state.blueNoiseView
-    ? { view: state.uniform, noise: state.blueNoiseView }
-    : undefined
-}
-
 /** The engine's maps when this frame projects some, else none. */
 function projectedPagedShadow(rt: WebgpuPagesRuntime) {
   const pagedShadow = rt.lights.pagedShadow
@@ -44,14 +33,17 @@ function projectedPagedShadow(rt: WebgpuPagesRuntime) {
  *  trace with (`pagedShadowTraceFactor`), with the pool's edge bounds the blends alone bind, or none. */
 export function pagedShadowConsumerResources(rt: WebgpuPagesRuntime) {
   const pagedShadow = projectedPagedShadow(rt)
-  const shared = pagedShadow && pagedShadowProjectionShared(pagedShadow.res)
-  if (!pagedShadow || !shared) return undefined
+  // The view uniform and the blue noise the projection reads: what a blended surface's trace reads
+  // too (`pagedShadowTraceFactor`), the same view and noise; none before the set's first
+  // reservation. Read where they are written, where a record of the two was made at each call.
+  const projection = pagedShadow?.res.projection
+  if (!pagedShadow || !projection?.uniform || !projection.blueNoiseView) return undefined
   consumer.pageTable = pagedShadow.res.current.pageTable
   consumer.projectionData = pagedShadow.res.current.projectionData
   consumer.uniforms = pagedShadow.res.current.uniforms
   consumer.pool = pagedShadow.res.pagePool[0]
-  consumer.view = shared.view
-  consumer.noise = shared.noise
+  consumer.view = projection.uniform
+  consumer.noise = projection.blueNoiseView
   consumer.edges = pagedShadow.res.edgeBounds
   return consumer
 }
