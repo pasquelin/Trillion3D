@@ -110,10 +110,8 @@ export function writeCloudShadowBlock(
 ) {
   const { at } = CLOUD_SHADOW_BLOCK
   out.fill(0)
-  maps.forEach((map, k) => {
-    if (map) out.set(map.clipFromCamera, k === 0 ? at.clip0 : at.clip1)
-    else out.set(IDENTITY_MATRIX4, k === 0 ? at.clip0 : at.clip1)
-  })
+  for (let k = 0; k < maps.length; k++)
+    out.set(maps[k]?.clipFromCamera ?? IDENTITY_MATRIX4, k === 0 ? at.clip0 : at.clip1)
   out.set(sky ? sky.clipFromCamera : IDENTITY_MATRIX4, at.clipSky)
   putVec4(out, at.camera, camera[0], camera[1], camera[2])
   putVec4(out, at.far, maps[0]?.farDepthKm ?? 1, maps[1]?.farDepthKm ?? 1, sky?.farDepthKm ?? 0)

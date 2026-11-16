@@ -3,13 +3,17 @@ import { cloudShadowWanted } from '../../../../../sdk-core/src/modules/sky/cloud
 import { cloudSkyOcclusionWanted } from '../../../../../sdk-core/src/modules/sky/cloudSkyOcclusion.ts'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import { cloudShadowOfLight } from '../../../../../sdk-core/src/scene/light/lightCloudShadow.ts'
-import { createCloudShadowRun, type CloudShadowLightInput } from './shadowRun.ts'
+import {
+  createCloudShadowRun,
+  type CloudShadowLightInput,
+  type CloudShadowRunInput,
+} from './shadowRun.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { writeAirlessFrame } from '../frame/airlessFrame.ts'
 import { atmosphereDeclared } from '../../../frame/render/airState.ts'
-import { frameRecord } from '../../../frame/frameRecord.ts'
+import { frameRecord, type Written } from '../../../frame/frameRecord.ts'
 import {
   cloudShadowStateOf,
   type CloudShadowSource,
@@ -64,26 +68,55 @@ export function setCloudShadowSource(
   }
 }
 
-/** What the maps are traced over: the atmosphere's planet and frame; with no atmosphere, the planet
- *  of the clouds part and the frame of the stand-in air (`writeAirlessFrame`). None while an
- *  atmosphere is on and its programs are not compiled yet. */
+/** What the maps are traced over (`overWhat`): the planet's radius, the ground's height and place
+ *  (scene metres, its x and z), the air's frame. Written in place at each image. */
+const over = frameRecord({
+  radiusKm: 0,
+  groundHeight: 0,
+  groundX: 0,
+  groundZ: 0,
+  frame: undefined as unknown as GPUBuffer,
+})
+
+/** The camera from the planet's centre, kilometres, written at each image. */
+const eyeFromPlanetKm = [0, 0, 0]
+
+/** What an image tells the run (`CloudShadowRun.encode`), read during the call alone: written in
+ *  place at each image, its air and its eye from the planet's centre with it. */
+const runInput: Written<CloudShadowRunInput> = frameRecord({
+  part: undefined as unknown as CloudPart,
+  lights: pair,
+  eye: undefined as unknown as ArrayLike<number>,
+  eyeFromPlanetKm,
+  planetRadiusKm: 0,
+  time: 0,
+  frameIndex: 0,
+  material: undefined as unknown as readonly GPUBindGroupEntry[],
+  air: { buffer: undefined as unknown as GPUBuffer, frame: undefined as unknown as GPUBuffer },
+  keepsState: false,
+  skyLight: undefined,
+})
+const runAir = runInput.air as Written<CloudShadowRunInput['air']>
+
+/** What the maps are traced over, written in place (`over`): the atmosphere's planet and frame;
+ *  with no atmosphere, the planet of the clouds part and the frame of the stand-in air
+ *  (`writeAirlessFrame`). None while an atmosphere is on and its programs are not compiled yet. */
 function overWhat(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera, part: CloudPart) {
   const { gpu, lights } = rt
-  if (!atmosphereDeclared(rt))
-    return {
-      radiusKm: part.settings.planetRadiusKm,
-      groundHeight: 0,
-      groundPosition: [0, 0],
-      frame: writeAirlessFrame(rt, device, cam, part.settings.planetRadiusKm).frame,
-    }
+  if (!atmosphereDeclared(rt)) {
+    over.radiusKm = part.settings.planetRadiusKm
+    over.groundHeight = over.groundX = over.groundZ = 0
+    over.frame = writeAirlessFrame(rt, device, cam, part.settings.planetRadiusKm).frame
+    return over
+  }
   const air = lights.store.environment?.atmosphere
   if (!air || !gpu.atmosphere?.ready) return undefined
-  return {
-    radiusKm: air.planetRadius,
-    groundHeight: air.groundHeight,
-    groundPosition: air.groundPosition,
-    frame: gpu.atmosphere.frameBuffer,
-  }
+  over.radiusKm = air.planetRadius
+  over.groundHeight = air.groundHeight
+  over.groundX = air.groundPosition[0]
+  over.groundZ = air.groundPosition[1]
+  over.frame = gpu.atmosphere.frameBuffer
+  return over
 }
 
 /** Whether `source` asks a map: the sky light its sky occlusion map, or one of the air's lights
@@ -126,8 +159,8 @@ export function encodeCloudShadow(
     state.run = undefined
     return
   }
-  const over = overWhat(rt, device, cam, source.part)
-  if (!over) return
+  const traced = overWhat(rt, device, cam, source.part)
+  if (!traced) return
   state.run ??= createCloudShadowRun(
     device,
     (error) => rt.diag.diagnosticFailure('cloud-shadow-program-failed', error),
@@ -135,21 +168,19 @@ export function encodeCloudShadow(
   )
   if (!state.run.ready) return
   const { eye } = cam
-  state.set = state.run.encode(encoder, {
-    part: source.part,
-    lights: asked,
-    eye,
-    eyeFromPlanetKm: [
-      (eye[0] - over.groundPosition[0]) / 1000,
-      (eye[1] - over.groundHeight) / 1000 + over.radiusKm,
-      (eye[2] - over.groundPosition[1]) / 1000,
-    ],
-    planetRadiusKm: over.radiusKm,
-    time: source.time(),
-    frameIndex: noiseFrame(rt),
-    material: source.material,
-    air: { buffer: lights.buffer, frame: over.frame },
-    keepsState: rt.views.active === rt.views.main,
-    skyLight: source.skyLight,
-  })
+  eyeFromPlanetKm[0] = (eye[0] - traced.groundX) / 1000
+  eyeFromPlanetKm[1] = (eye[1] - traced.groundHeight) / 1000 + traced.radiusKm
+  eyeFromPlanetKm[2] = (eye[2] - traced.groundZ) / 1000
+  runInput.part = source.part
+  runInput.lights = asked
+  runInput.eye = eye
+  runInput.planetRadiusKm = traced.radiusKm
+  runInput.time = source.time()
+  runInput.frameIndex = noiseFrame(rt)
+  runInput.material = source.material
+  runAir.buffer = lights.buffer
+  runAir.frame = traced.frame
+  runInput.keepsState = rt.views.active === rt.views.main
+  runInput.skyLight = source.skyLight
+  state.set = state.run.encode(encoder, runInput)
 }
