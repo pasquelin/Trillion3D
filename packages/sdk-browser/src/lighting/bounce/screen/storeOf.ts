@@ -13,16 +13,20 @@ const kernelsLanded = (rt: StoreHolder) => rt.run.gate.resourcesChanged(CAUSE.sc
 const kernelsRefused = (rt: StoreHolder, why: string) =>
   rt.diag.engineDiagnostic('screen-probes-refused', why, { kind: 'error' })
 
-/** The view's screen probe store, made once with its hearers (`kernelsLanded`, `kernelsRefused`): a view never rests on the sky light's
+/** The view's screen probe store, made with its hearers (`kernelsLanded`, `kernelsRefused`): a view never rests on the sky light's
  *  stand-in for probes whose kernels have landed, nor on it silently for probes the device refused. It reads the settings through the
  *  view's one reader (`screenProbeSettingsReaderOf`). */
-export function screenProbeStoreOf(rt: StoreHolder) {
-  return (rt.bounce.screen ??= createScreenProbeStore(
+const makeStore = (rt: StoreHolder) =>
+  createScreenProbeStore(
     () => kernelsLanded(rt),
     (why) => kernelsRefused(rt, why),
     screenProbeSettingsReaderOf(rt),
-  ))
-}
+  )
+
+/** The view's screen probe store, made once (`makeStore`): an ask of a store that stands creates nothing, the hearers' closures made
+ *  with the store alone. */
+export const screenProbeStoreOf = (rt: StoreHolder) =>
+  rt.bounce.screen ?? (rt.bounce.screen = makeStore(rt))
 
 /** The view's screen probe store once it stands, for a reader that takes it where it is and makes none of its own: it stands from the
  *  first read of the view's settings on (`screenProbeSettingsReaderOf`), and is made then at its first ask, else none. */
