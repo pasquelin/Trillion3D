@@ -114,6 +114,28 @@ async function sessionLights(
   }
 }
 
+/** The words of the world's modules on its images its session reads live — the effects', each
+ *  module's behind a row of the pass slots, the deformation's and the atlases' —, handed by the
+ *  world by reference (`heldSwitches`' `slotGates`): none where no world opened the session. */
+const moduleGates = (options: ExplorerSession['options']) => ({
+  effectsGate: options.effectsGate,
+  pathTracingGate: options.pathTracingGate,
+  volumesGate: options.volumesGate,
+  decalsGate: options.decalsGate,
+  subsurfaceGate: options.subsurfaceGate,
+  deformationGate: options.deformationGate,
+  sampledLightsGate: options.sampledLightsGate,
+  waterGate: options.waterGate,
+  ambientOcclusionGate: options.ambientOcclusionGate,
+  hairGate: options.hairGate,
+  fogGate: options.fogGate,
+  lightProfilesGate: options.lightProfilesGate,
+  lightFunctionsGate: options.lightFunctionsGate,
+  rectLightPicturesGate: options.rectLightPicturesGate,
+  autoExposureGate: options.autoExposureGate,
+  displacementGate: options.displacementGate,
+})
+
 /** What the session's options hand the engine as they are. */
 function optionContext(session: ExplorerSession) {
   const { options, diagnosticChannel } = session
@@ -136,22 +158,8 @@ function optionContext(session: ExplorerSession) {
     renderScale: options.renderScale,
     maxFrameRate: options.maxFrameRate,
     effects: options.effects,
-    effectsGate: options.effectsGate,
-    pathTracingGate: options.pathTracingGate,
-    volumesGate: options.volumesGate,
-    decalsGate: options.decalsGate,
-    subsurfaceGate: options.subsurfaceGate,
-    deformationGate: options.deformationGate,
-    sampledLightsGate: options.sampledLightsGate,
-    waterGate: options.waterGate,
-    ambientOcclusionGate: options.ambientOcclusionGate,
-    hairGate: options.hairGate,
-    fogGate: options.fogGate,
-    lightProfilesGate: options.lightProfilesGate,
-    lightFunctionsGate: options.lightFunctionsGate,
-    rectLightPicturesGate: options.rectLightPicturesGate,
-    autoExposureGate: options.autoExposureGate,
-    displacementGate: options.displacementGate,
+    // The modules' words on the world's images, each read live by the frame (`moduleGates`).
+    ...moduleGates(session.options),
     geometryPoolBytes: options.geometryPoolBytes,
     // The settings declared by rule (`SETTING_FAMILIES`), each refused at the opening when of
     // another kind or out of range, as the world refuses them.
