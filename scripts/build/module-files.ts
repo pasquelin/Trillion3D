@@ -129,6 +129,10 @@ export const MODULE_FILES = {
   // A world whose displacement is off asks it not, nor one whose scene displaces nothing or whose
   // `tessellation` setting is off: its row wants no image, the displaced surfaces drawn flat.
   displacement: { families: ['displacement'], workers: [], resources: [] },
+  // None: every textured scene's first image streams through the renderer, whose chunk holds the
+  // streaming's code; the cooked levels and tails are the scene's own files, asked by the pages
+  // whatever the module says of a later tile.
+  virtualTextures: { families: [], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the

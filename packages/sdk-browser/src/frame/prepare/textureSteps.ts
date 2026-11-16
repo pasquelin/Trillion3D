@@ -30,6 +30,7 @@ import {
 import { stackTextures } from './textureStack.ts'
 import { type Census } from './textureStack.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { texturesStream } from '../../modules/virtualTextures/session/engine.ts'
 
 /** The textures the render needs, said once. */
 export function reportTextureNeeds(rt: WebgpuPagesRuntime, { maps, dataMaps }: Census) {
@@ -117,6 +118,8 @@ export function seatOptionsFor(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice): Se
     onDisposed: (kind, texture) => forgetDisposedTexture(rt, kind, texture),
     // How the streamed textures are read, each image: a change writes the headers again.
     filtering: streamedFiltering(rt),
+    // Whether this world streams them, its virtual textures module's word, read at each pass.
+    streams: () => texturesStream(rt),
   }
 }
 

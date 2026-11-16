@@ -25,6 +25,7 @@ import { displaySubmitted, keepCanvasImage } from '../io/displayRead.ts'
 import { queueSubmits, rawEncoder } from '../../gpu/core/sessionHandle.ts'
 import { distanceFieldsSubmitted } from '../../lighting/distanceField/frame.ts'
 import { hzbOcclusionSubmitted } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
+import { texturesStream } from '../../modules/virtualTextures/session/engine.ts'
 
 /** A command buffer of the image, timed with its other parts when the image is sampled
  *  (`../../diagnostic/time/gpu/encoder.ts`), never a capture's; `timed` false makes a plain one (a cut no image follows). It is open until its maker submits (`submitPart`, `submitColorCopy`) or drops it (`abandonPart`):
@@ -139,9 +140,11 @@ function takeImage(rt: WebgpuPagesCore, device: GPUDevice, encoder: GPUCommandEn
 }
 
 /** Whether this image's texture feedback is read back: not a capture's, nor an image without the
- *  target — a scene that wears no texture, the feedback A/B's arm without it. The reduction, its
- *  copy and the readback's mapping all ask it. */
-const feedbackPublished = (rt: WebgpuPagesCore) => !rt.capture.capturing && !!rt.gpu.feedbackView
+ *  target — a scene that wears no texture, the feedback A/B's arm without it —, nor one of a
+ *  session that streams nothing (`texturesStream`), whose programs may still write the target until
+ *  those that write none land. The reduction, its copy and the readback's mapping all ask it. */
+const feedbackPublished = (rt: WebgpuPagesCore) =>
+  !rt.capture.capturing && !!rt.gpu.feedbackView && texturesStream(rt)
 
 /** The image's own command buffer when one is open, a fresh one otherwise. */
 const createRenderEncoder = (rt: WebgpuPagesCore, device: GPUDevice) =>

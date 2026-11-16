@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure, the rect light pictures, the displacement —, each with its
+ *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -371,6 +371,21 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/displacement/world/gate.js',
       'sdk-core/src/modules/displacement/descriptor.js',
+    ],
+  },
+  {
+    // The virtual textures' streaming: the feedback's reduction and readback, the requests and the
+    // pump that serves them, the barrier's convergence and the image's hearing, fetched with the
+    // renderer, which every textured scene's first image streams through.
+    name: 'the virtual textures',
+    under: ['sdk-browser/src/modules/virtualTextures/', 'sdk-core/src/modules/virtualTextures/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/virtualTextures/world/engine.ts`, `sdk-core/src/modules/virtualTextures/engine.ts`):
+    // the world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
+    // descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/virtualTextures/world/gate.js',
+      'sdk-core/src/modules/virtualTextures/descriptor.js',
     ],
   },
 ]

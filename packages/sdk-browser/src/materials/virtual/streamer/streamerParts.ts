@@ -46,6 +46,11 @@ export type TileStreamerOptions = {
   /** How the streamed textures are read (`StreamedFiltering`), read each image: every header is
    *  written again when it moves. */
   filtering: () => StreamedFiltering
+  /** Whether the session streams its textures (the virtual textures module's word,
+   *  `../../../modules/virtualTextures/session/streams.ts`, `texturesStream`), read at each pass and
+   *  warm-up ask: while it does not, a pass serves no tile and a warm-up asks none. Absent, it
+   *  streams. */
+  streams?: () => boolean
 }
 
 /** The colour and data atlases of a streamer; `clock` is read when the feedback reduction stamps. */

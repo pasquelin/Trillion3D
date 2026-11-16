@@ -12,12 +12,97 @@ import type { AtlasLanes } from '../../texture/blockFormats.ts'
 import { createWarmth, type TileStreamerOptions } from './streamerParts.ts'
 import { createTileResidency, type Seat, type SeatHooks, type TileResidency } from './residency.ts'
 
-/** What a seat is opened with: the session's handle, its budgets and clock, and its hooks. */
+/** What a seat is opened with: the session's handle, its budgets and clock, its world's word on
+ *  its streaming, and its hooks. */
 export type SeatOptions = Pick<
   TileStreamerOptions,
-  'device' | 'budgetBytes' | 'budgetMs' | 'clock'
+  'device' | 'budgetBytes' | 'budgetMs' | 'clock' | 'streams'
 > &
   SeatHooks
+
+/** What a pass of a seat whose world streams nothing serves: nothing, nothing left pending. */
+const RESTING: { readonly served: number; readonly pending: number } = Object.freeze({
+  served: 0,
+  pending: 0,
+})
+
+/** The seat's own parts its streaming reads (`seatParts`). */
+type StreamedParts = {
+  feedback: ReturnType<typeof createWebgpuTileFeedback>
+  counters: ReturnType<typeof createTileCounters>
+  requests: ReturnType<typeof createTileRequests>
+  seat: Seat
+}
+
+/**
+ * The seat's streaming under its world's word (`SeatOptions.streams`, the virtual textures module's):
+ * its passes (`createTilePump`), which serve nothing while it streams nothing, and its warm-up asks,
+ * which ask nothing then and answer warm — what the pages hold is all the image will show —; and its
+ * rest, the module's stop: the list its passes serve, the tiles asked beside it, the copies of the
+ * feedback heard and what its last pass left pending let go, its passes made anew as a seat's first,
+ * the pages and what they hold kept. The rest answers whether it held some.
+ */
+function seatStreaming(residency: TileResidency, options: SeatOptions, parts: StreamedParts) {
+  const { color, data, sources } = residency
+  const { feedback, counters, requests, seat } = parts
+  const streams = options.streams ?? (() => true)
+  const passOf = () =>
+    createTilePump({
+      ...options,
+      color,
+      sources,
+      requests,
+      counters,
+      tally: residency.tally,
+      residency: { follow: () => residency.bias.follow(residency.coverageOf) },
+      flushAll: residency.flushAll,
+      // A tile landed in the pages every seat reads: each is told.
+      onColorChanged: residency.colorChanged,
+      seat,
+    })
+  let pass = passOf()
+  const warmth = createWarmth(color, data, requests)
+  return {
+    pump: (frame: number, unbounded = false) => (streams() ? pass(frame, unbounded) : RESTING),
+    warm: (kind: 'color' | 'data', slot: number, pixels: number, frame: number) =>
+      !streams() || warmth(kind, slot, pixels, frame),
+    rest() {
+      const held = counters.pending > 0 || requests.deferred > 0 || requests.askedCount > 0
+      requests.reset()
+      requests.clearAsked()
+      feedback.take()
+      counters.clearMissing()
+      counters.deferred = 0
+      pass = passOf()
+      return held
+    },
+  }
+}
+
+/** The seat's own parts on its handle, the seat joined to `residency`: its feedback counting every
+ *  rank of the tables, its counters, the requests read from the feedback, its publish, the seat the
+ *  residency keeps, and its streaming (`seatStreaming`). */
+function seatParts(residency: TileResidency, options: SeatOptions, opened: boolean) {
+  const { device } = options
+  const { color, data, atlases } = residency
+  const feedback = createWebgpuTileFeedback(device, color.pages.entries + data.pages.entries)
+  // The seat's own counters — what its views asked, left pending, deferred —, plain data fields:
+  // the counts every seat shares (the working textures built and their bytes, the tiles served) are
+  // the residency's tally, written and read there (`TileResidency.tally`).
+  const counters = createTileCounters()
+  const requests = createTileRequests({ feedback, color, data, counters })
+  const published = createTilePublish(device, feedback, atlases, residency.stamp)
+  const seat: Seat = {
+    hooks: options,
+    grow: (ranks) => feedback.grow(ranks),
+    reset: requests.reset,
+    coverageOf: requests.coverageOf,
+    switched: false,
+  }
+  residency.join(seat, opened)
+  const streaming = seatStreaming(residency, options, { feedback, counters, requests, seat })
+  return { feedback, counters, published, seat, streaming }
+}
 
 /**
  * A session's seat on the texture pages of its device (`residency.ts`): its own image feedback —
@@ -43,37 +128,9 @@ export type SeatOptions = Pick<
  * replays until no requested tile is missing.
  */
 export function seatOn(residency: TileResidency, options: SeatOptions, opened = false) {
-  const { device } = options
   const { color, data, sources, atlases } = residency
-  const feedback = createWebgpuTileFeedback(device, color.pages.entries + data.pages.entries)
-  // The seat's own counters — what its views asked, left pending, deferred —, plain data fields:
-  // the counts every seat shares (the working textures built and their bytes, the tiles served) are
-  // the residency's tally, written and read there (`TileResidency.tally`).
-  const counters = createTileCounters()
-  const requests = createTileRequests({ feedback, color, data, counters })
-  const published = createTilePublish(device, feedback, atlases, residency.stamp)
-  const seat: Seat = {
-    hooks: options,
-    grow: (ranks) => feedback.grow(ranks),
-    reset: requests.reset,
-    coverageOf: requests.coverageOf,
-    switched: false,
-  }
-  residency.join(seat, opened)
+  const { feedback, counters, published, seat, streaming } = seatParts(residency, options, opened)
   let left = false
-  const pump = createTilePump({
-    ...options,
-    color,
-    sources,
-    requests,
-    counters,
-    tally: residency.tally,
-    residency: { follow: () => residency.bias.follow(residency.coverageOf) },
-    flushAll: residency.flushAll,
-    // A tile landed in the pages every seat reads: each is told.
-    onColorChanged: residency.colorChanged,
-    seat,
-  })
   return joined({
     color,
     data,
@@ -85,11 +142,14 @@ export function seatOn(residency: TileResidency, options: SeatOptions, opened = 
     seat,
     /** Pins every queue: what the image shows before any tile is requested. */
     prepare: residency.prepare,
-    pump,
+    pump: streaming.pump,
+    /** The world's virtual textures module stopped: what the seat asked and heard let go
+     *  (`seatStreaming`); whether it held some. */
+    rest: streaming.rest,
     /** Follows the texture records' writes (`TileResidency.followSampling`): true when a filter
      *  rule switched since this seat last asked. */
     followSampling: () => residency.followSampling(seat),
-    warm: createWarmth(color, data, requests),
+    warm: streaming.warm,
     /** An image's feedback leaves with it (`../../../modules/virtualTextures/publish.ts`). */
     publishRequests: published.publish,
     /** The slot of `kind` that already gives the tiles `entry` asks, taken: none when none does. */

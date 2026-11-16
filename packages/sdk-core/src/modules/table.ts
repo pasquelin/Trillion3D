@@ -22,6 +22,7 @@ import { SKY_MODULE } from './sky/descriptor.ts'
 import { STATS_MODULE } from './stats/engine.ts'
 import { SUBSURFACE_MODULE } from './subsurface/engine.ts'
 import { TERRAIN_MODULE } from './terrain/engine.ts'
+import { VIRTUAL_TEXTURES_MODULE } from './virtualTextures/engine.ts'
 import { VOLUMES_MODULE } from './volumes/engine.ts'
 import { WATER_MODULE } from './water/engine.ts'
 
@@ -59,6 +60,7 @@ export const ENGINE_MODULES = Object.freeze([
   AUTO_EXPOSURE_MODULE,
   RECT_LIGHT_PICTURES_MODULE,
   DISPLACEMENT_MODULE,
+  VIRTUAL_TEXTURES_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */

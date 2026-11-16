@@ -20,6 +20,7 @@ import {
   drainsAgain,
   type ConvergedPose,
 } from './convergeRules.ts'
+import { texturesStream } from '../session/streams.ts'
 /** Images a barrier grants at most to the shadow pages' round trips: a report read, casters
  *  loaded, pages drawn again. A still camera takes a few; a moving camera voids pages
  *  every image and never converges: the bound is there for it. */
@@ -115,9 +116,10 @@ async function convergeTextures(
 ) {
   const { vis, run } = rt
   const textures = vis.textures!
-  // Nothing streamed — no texture, or all in their queue —: no feedback can name anything, and the
-  // image need not be redone.
-  if (textures.feedback.entries === 0) return 0
+  // Nothing streamed — no texture, or all in their queue, or a session that streams nothing
+  // (`texturesStream`, the module off) —: no feedback can name anything, and the image need not be
+  // redone.
+  if (textures.feedback.entries === 0 || !texturesStream(rt)) return 0
   const phasesOf = () => (pictured ? taaPhaseCount(rt) : 1)
   if (convergedStill(rt, textures, phasesOf(), draw)) return 0
   let total = 0,

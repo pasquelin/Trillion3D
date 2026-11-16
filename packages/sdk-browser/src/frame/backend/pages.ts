@@ -20,6 +20,7 @@ import { followDeformationGate } from '../../modules/deformation/engine.ts'
 import { followLightProfiles } from '../../modules/lightProfiles/engine.ts'
 import { followLightFunctions } from '../../modules/lightFunctions/engine.ts'
 import { followRectLightPictures } from '../../modules/rectLightPictures/engine.ts'
+import { followVirtualTextures } from '../../modules/virtualTextures/session/engine.ts'
 import { reflectionCaptureHosts } from '../render/reflectionCaptureState.ts'
 import { recaptureReflections } from '../render/encodeReflectionCapture.ts'
 import { renderPlanarReflections } from '../render/encodePlanarReflection.ts'
@@ -114,6 +115,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     followLightProfiles: () => followLightProfiles(rt),
     followLightFunctions: () => followLightFunctions(rt),
     followRectLightPictures: () => followRectLightPictures(rt),
+    followVirtualTextures: () => followVirtualTextures(rt),
     captureDrawing: () => captureDrawing(rt.capture),
     /** The only engine that carries the contract's shadow atlas: everything else is read in its methods. */
     lighting: { shadows: true },

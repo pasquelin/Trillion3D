@@ -151,6 +151,12 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  the atlas retired and destroyed; on, its views drawn again, the next image making the atlas
    *  anew. Whether its image may change: the module's life asks one then. */
   followRectLightPictures(): boolean
+  /** The virtual textures module turned, or the session opened under its word: the session follows
+   *  it (`followVirtualTextures`) — off, its seat lets go of what it asked and heard, its programs
+   *  swapped for those that write no feedback, no tile served nor pool grown, every texture drawn
+   *  from what its pages hold; on, its views drawn again, the next image streaming as a session's
+   *  first. Whether its image may change: the module's life asks one then. */
+  followVirtualTextures(): boolean
   /** Extra lighting facts: shadow support and a reason when absent. */
   lighting: { shadows: boolean; reason?: string }
   /** Sets memory pools during the session; returns what the engine holds afterwards. */
@@ -492,6 +498,10 @@ export interface EngineContext extends SettingOptions {
    *  are tessellated, read live: off, they are drawn flat, nothing of the tessellation held nor
    *  fetched; on or absent, the session's own `tessellation` setting and its scene say. */
   displacementGate?: SlotGate
+  /** The virtual textures module's word on the images (`SlotGate`): whether they stream the tiles
+   *  their textures are read at, read live: off, no feedback, tile, warm-up ask nor pool growth,
+   *  every texture drawn from what its pages hold; on or absent, they stream. */
+  virtualTexturesGate?: SlotGate
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
