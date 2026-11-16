@@ -25,7 +25,7 @@ const NO_BRICK = 0xffffffff
 /** Whether a brick holds a surface's band: not all its voxels are the farthest inside or the farthest outside. */
 const stored = (voxels: Uint8Array) => minOf(voxels) < 255 && maxOf(voxels) > 0
 
-/** What a build is given besides the triangles. `doubleSided` says the material is, `settings` the build's (the reference's by default). */
+/** What a build is given besides the triangles. `doubleSided` says the material is, `settings` the build's. */
 export type BuildOptions = { doubleSided?: boolean; settings?: Partial<DistanceFieldBuildSettings> }
 
 /** What a build starts from: the scene, its grid and the rays. */

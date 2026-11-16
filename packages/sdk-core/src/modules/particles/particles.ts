@@ -22,7 +22,7 @@ import { stillFrame, switchFrame, type ParticleSpace, type PoolShape } from './p
  *  width, half height, rotation and spin at birth, colour and opacity at birth. */
 export const PARTICLE_FLOATS = 16
 /** The longest step the GPU takes, seconds — an image's, a stalled tab's included, and each of the
- *  steps time asked ahead is cut into (Niagara's warm-up tick, a fifteenth): a particle is never
+ *  steps time asked ahead is cut into: a particle is never
  *  flung away. */
 export const MAX_STEP = 1 / 15
 
@@ -114,7 +114,7 @@ export class ParticlePool {
 
   /** Takes another shape, checked already (`poolShape`): the renderer brings its buffers to the
    *  capacity and the births an image at its next image, the newest live particles kept where they
-   *  fit (Niagara's reallocation in place), a pool it refused looked at again for another capacity;
+   *  fit, a pool it refused looked at again for another capacity;
    *  births staged past the new count an image are dropped; a space switched leaves the live
    *  particles where they stand, re-expressed by the renderer in the new one (`reframe`) — a
    *  world-space pool anchored where the emitter stands. */
@@ -178,9 +178,6 @@ export class ParticlePool {
     )
   }
 
-  /** Whether the view culls it to clear (`'asleepAndClear'`, the default reaction): emptied, its
-   *  state on the device given back as Niagara frees a culled instance's data, nothing born nor
-   *  stepped until the view wakes it, its warm-up asked again then. */
   get cleared() {
     return this.culled && (this.spawn.cull?.reaction ?? 'asleepAndClear') === 'asleepAndClear'
   }
@@ -193,7 +190,7 @@ export class ParticlePool {
   }
 
   /** A frame of the world `seconds` long begins: where the emitter stands is kept (`stood`), and
-   *  the seconds times `timeScale` (Niagara's time dilation) are added to the time the next step
+   *  the seconds times `timeScale` are added to the time the next step
    *  takes; a pool that does not move, or whose clock stands, lets them pass untaken, so a held
    *  image's time never flings the next newborn particles. */
   advance(seconds: number) {
@@ -202,7 +199,7 @@ export class ParticlePool {
     if (this.moving && !this.stands) this.pending += this.span
   }
 
-  /** Empties the pool (Niagara's reset): its particles gone, its births numbered from 0 again and
+  /** Empties the pool: its particles gone, its births numbered from 0 again and
    *  its clock at 0 at its next step, its `warmup` asked ahead again. */
   restart() {
     this.restarts++

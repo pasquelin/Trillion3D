@@ -4,8 +4,7 @@ import { fileWithPlayer, type SoundPlayer } from './sound.ts'
 import type { SoundAmbientZone, SoundReverb } from './soundSettings.ts'
 
 /**
- * A room of sound, as the reference editor's audio volume: a unit cube centred on the node, stretched by
- * its world scale and turned with it. The listener standing in it hears its reverb (`reverb`), early
+ * The listener standing in it hears its reverb (`reverb`), early
  * reflections the engine computes from the box's own size first; its walls muffle what crosses them
  * (`zone`): the sounds outside for a listener inside, the sounds inside for one outside. Where
  * volumes overlap, the one of highest `priority` holds a point.

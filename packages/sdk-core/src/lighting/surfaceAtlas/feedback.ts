@@ -110,7 +110,7 @@ export function feedbackRequests(
     const mip = mipOf(imprint, resLevel)
     const pageIndex = mip.spanSize > 0 ? mip.spanOffset + localPage : -1
     // A report says a ray read the page, however few it had: a page kept only while it passes the hits a request must would leave and be asked again for ever, a capture
-    // an image on Emerald with few hits to pass. DEVIATION, declared: the reference ties both to its 16.
+    // an image on Emerald with few hits to pass.
     if (pageIndex >= 0 && isMapped(cache.pages.at(pageIndex))) {
       if (!mip.locked) cache.unlocked.update(cache.feedbackFrame, pageIndex)
       continue

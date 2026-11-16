@@ -6,8 +6,6 @@
 
 const f = Math.fround
 
-/** The reference's random stream from `seed`: a linear congruence, each draw a fraction in [0, 1)
- *  from the top 23 bits. */
 function randomStream(seed: number) {
   return () => {
     seed = (Math.imul(seed, 196314165) + 907633515) >>> 0

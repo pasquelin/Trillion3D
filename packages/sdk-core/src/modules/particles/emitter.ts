@@ -83,14 +83,14 @@ export interface ParticleSpawn extends ParticleBirth, ParticleOverLife, Particle
   /** How its particles collide with the scene's depth (`ParticleCollision`); none, they pass
    *  through it. */
   collision?: ParticleCollision
-  /** Whether its clock stands still (Niagara's `SetPaused`): nothing is born nor moves, its
+  /** Whether its clock stands still: nothing is born nor moves, its
    *  particles are drawn as they stand; an `advance` still steps it. @defaultValue false */
   paused?: boolean
-  /** Seconds of the effect a second of the world (Niagara's time dilation): 0.5 plays it at half
+  /** Seconds of the effect a second of the world: 0.5 plays it at half
    *  speed, its births with it; 0 or more. @defaultValue 1 */
   timeScale?: number
-  /** Seconds stepped at once when the emitter is made and at each `restart` (Niagara's warm-up
-   *  time), in steps of a fifteenth: clouds and smoke formed from the first image. @defaultValue 0 */
+  /** Seconds stepped at once when the emitter is made and at each `restart`,
+   *  in steps of a fifteenth: clouds and smoke formed from the first image. @defaultValue 0 */
   warmup?: number
 }
 
@@ -173,9 +173,6 @@ export class ParticleEmitter {
     this.pool.place(origin, orientation)
   }
 
-  /** Spawns `count` particles at the next image, whatever the rate and `active` say — their share
-   *  at the world's effects quality (`qualityShare`), its floor and one at least, as Niagara's
-   *  burst; refused by name unless a whole number, 0 or more. */
   burst(count: number) {
     if (!(Number.isInteger(count) && count >= 0))
       throw new EngineError(
@@ -187,8 +184,8 @@ export class ParticleEmitter {
     this.pool.birth(share >= 0 && count > 0 ? Math.max(Math.floor(count * share), 1) : count)
   }
 
-  /** Steps the effect `seconds` ahead at the next image, whatever `paused` says (Niagara's
-   *  `AdvanceSimulation`): a warm-up, a seek forward; refused by name unless finite, 0 or more. */
+  /** Steps the effect `seconds` ahead at the next image, whatever `paused` says:
+   *  a warm-up, a seek forward; refused by name unless finite, 0 or more. */
   advance(seconds: number) {
     checkTime(seconds)
     this.pool.ahead += seconds

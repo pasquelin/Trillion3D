@@ -9,9 +9,6 @@ export function assertFinite(field: string, x: number, y: number, z: number) {
 }
 export const assertFiniteXyz = (field: string, { x, y, z }: XYZLike) => assertFinite(field, x, y, z)
 
-/** The impulses pushed on bodies no world simulates yet, N·s summed by body: a world makes a body
- *  at the frame after it is added, and takes them then (`takeHeldPush`), as Unreal's body takes an
- *  impulse given the moment its actor spawns. */
 const held = new WeakMap<ObjectPhysics, [number, number, number]>()
 
 /** Holds the impulse `x, y, z` pushed on `body` before a world makes it; a zero one is none. */

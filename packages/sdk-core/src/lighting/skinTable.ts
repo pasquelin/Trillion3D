@@ -1,9 +1,7 @@
 /**
  * THE PREINTEGRATED SKIN TABLE, as the file it ships in: the 256 × 256 image a preintegrated-skin
  * surface reads its transmitted light from (`packages/sdk-browser/src/lighting/direct/skinTableWgsl.ts`).
- * The image is the reference engine's own, imported as it is:
- * across, the cosine of the light against the normal mapped to [0, 1] (`N·L / 2 + 1 / 2`); down, one
- * minus the surface's opacity. Its three colour channels are stored in sRGB, as the image was made.
+ * Its three colour channels are stored in sRGB, as the image was made.
  *
  * The file is `SKIN_TABLE_SIZE²` texels of three bytes (red, green, blue), row after row, the top row first.
  */

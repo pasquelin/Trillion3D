@@ -26,8 +26,8 @@ type Bounded = Bounds & { readonly default: number }
 
 /** The controls of a ragdoll, each with its default and bounds: what `Ragdoll` starts with. */
 export const RAGDOLL_CONTROLS = {
-  /** The muscles of every part at once, a multiple of each part's own (Unreal's physical
-   *  animation `StrengthMultiplyer`). */
+  /** The muscles of every part at once, a multiple of each part's own.
+   */
   strength: { default: 1, minimum: 0, maximum: 4 },
   /** In `'active'`, how firmly the parts are held at the animation's place in the world, from 0
    *  (the joints' muscles alone: it keeps its shape but falls) to 1 (it stands as animated). */
@@ -35,8 +35,8 @@ export const RAGDOLL_CONTROLS = {
   /** A part's muscle: its joint's motor toward the animated pose, 1 holding its limb out against
    *  three times its weight. */
   partStrength: { default: 1, minimum: 0, maximum: 4 },
-  /** How much of a part's simulation is drawn, 0 the animation alone, 1 the simulation alone
-   *  (Unreal's physics blend weight). */
+  /** How much of a part's simulation is drawn, 0 the animation alone, 1 the simulation alone.
+   */
   blend: { default: 1, minimum: 0, maximum: 1 },
   /** Seconds `recover()` blends the drawn pose back to the animation over. */
   recover: { default: 0.5, minimum: 0, maximum: 60 },
@@ -84,16 +84,10 @@ export const RAGDOLL_REFLEXES = {
 /** A reflex's name (`RAGDOLL_REFLEXES`). */
 export type RagdollReflexName = keyof typeof RAGDOLL_REFLEXES
 
-/**
- * A ragdoll's damping (`Ragdoll.damping`), Unreal's body instance damping and a whole body's
- * tumble damping: each part's body loses `linear` of its speed and `angular` of its spin a second; the
- * whole body's spin about its centre of mass — a somersault, a cartwheel — loses `tumble` of what
- * it has past `tumbleAbove` rad/s a second.
- */
 export const RAGDOLL_DAMPING = {
-  /** The share of its speed each part's body loses a second (Unreal's linear damping). */
+  /** The share of its speed each part's body loses a second. */
   linear: { default: 0.05, minimum: 0, maximum: 100 },
-  /** The share of its spin each part's body loses a second (Unreal's angular damping). */
+  /** The share of its spin each part's body loses a second. */
   angular: { default: 0.05, minimum: 0, maximum: 100 },
   /** The share a second the whole body loses of its spin about its centre of mass past
    *  `tumbleAbove`; 0 lets it tumble freely. */
@@ -192,9 +186,6 @@ export const RAGDOLL_EVENT_MEANINGS: Readonly<Record<(typeof RAGDOLL_EVENTS)[num
     'a moving body of a type it is struck by (struckBy) struck a part hard enough for its reflexes to answer (tuning.bump, tuning.stagger.struck), told with that part and what struck it; a touch too light is none',
 }
 
-/** The colours a ragdoll's guides are drawn in by default (`helper.ragdoll`,
- *  `RagdollHelperColours`): the capsules orange, the joints' cones sky blue, the one selected in
- *  Unreal's editor selection blue, the one hovered in the yellow of a hovered handle. */
 export const RAGDOLL_GUIDE_COLOURS = {
   capsule: '#ff8800',
   joint: '#00ccff',

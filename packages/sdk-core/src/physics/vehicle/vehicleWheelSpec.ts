@@ -1,8 +1,7 @@
 /*
  * WHAT EACH WHEEL OF A VEHICLE IS MADE OF: its spring and damper, its travel and its axes, its
- * size, its lock, its brakes, its spin and its tyre. The vehicle gives every wheel the same
- * (`VehicleSpec`); `wheelSpecs[i]` overrides any of them for its wheel `i`, in the order of
- * `wheels`, as the reference's wheel setups do. The defaults are the physics module's own, but
+ * size, its lock, its brakes, its spin and its tyre.
+ * The defaults are the physics module's own, but
  * where a machine of `VEHICLE_SPECS` says otherwise (`vehicleSpec.ts`).
  */
 
@@ -52,9 +51,8 @@ export interface VehicleWheelsSpec {
   /** Every wheel's width, m; `null` reads each wheel's from its bounds (its size along x).
    *  Changed, the vehicle is made again. @unit metres */
   wheelWidth: number | null
-  /** The steered wheels' greatest angle, radians, in (0, π/2): the lock as the reference gives
-   *  it, in place of `turnRadius`, which may not be given beside it; `null` reads the lock from
-   *  `turnRadius` and the wheelbase. A wheel's own (`wheelSpecs`) steers that wheel whatever its
+  /**
+   *  A wheel's own (`wheelSpecs`) steers that wheel whatever its
    *  place, in [−π/2, π/2]: negative turns it against the wheel (a rear wheel's counter-steer).
    *  Refused on a tracked vehicle. @defaultValue null @unit radians */
   maxSteerAngle: number | null

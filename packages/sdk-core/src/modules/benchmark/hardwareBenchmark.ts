@@ -1,7 +1,5 @@
 /**
- * The hardware benchmark's arithmetic, pure: the reference's tests, their times on the machine
- * whose index is 100, their weights, the robust value of a series of timings, and the processor and
- * graphics indices. The level each quality group takes from them and the result as it is kept are
+ * The level each quality group takes from them and the result as it is kept are
  * `benchmarkResult.ts`, which a world reads without a run; the processor tests are
  * `benchmarkProcessor.ts`; the browser runs the graphics tests
  * (`sdk-browser/src/modules/benchmark/hardwareBenchmark.ts`); everything that turns times into levels
@@ -113,8 +111,7 @@ const iterationUnits = (method: GpuBenchmarkMethod, scale: number) =>
     ? (scale * GPU_BENCHMARK_VERTICES) / 1e9
     : (scale * GPU_BENCHMARK_RESOLUTION * GPU_BENCHMARK_RESOLUTION) / 1e9
 
-/** Each test's measure from a run's timestamps (nanoseconds, read in whole microseconds: the
- *  reference's precision) and the work scale of each iteration: the first stamp closes the warm-up
+/** Each test's measure from a run's timestamps (nanoseconds, read in whole microseconds) and the work scale of each iteration: the first stamp closes the warm-up
  *  pass, and each test then holds two, its pass's start and end, so the passes' times never
  *  overlap (a tile-based device runs one pass's stages beside the next's). A test's time is the
  *  gap between its two, at least a microsecond, summed for its total and normalized per billion
@@ -154,9 +151,6 @@ export function timerStep(stamps: BigUint64Array) {
   return Math.max(1, ceilDiv(Number(step), 1000))
 }
 
-/** The work a run asks of the graphics tests on a clock of step `step` microseconds: `workScale`
- *  times the step, so that a step is as small a share of each pass as the reference's microsecond
- *  is at `workScale`, held to `MAX_WORK_SCALE`. */
 export const steppedWorkScale = (workScale: number, step: number) =>
   Math.min(workScale * step, MAX_WORK_SCALE)
 

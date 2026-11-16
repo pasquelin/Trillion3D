@@ -1,4 +1,4 @@
-// The ambient cubemap's mip chain (`ambientCubemapMips.ts`, filtered by the reference `ambientCubemapMips.fixture.ts`): the sizes of the chain, a uniform cube staying uniform at every mip, the
+// The ambient cubemap's mip chain: the sizes of the chain, a uniform cube staying uniform at every mip, the
 // last mips holding the cube convolved by the hemisphere (a lit upper half-space gives its pole and its opposite pole
 // shares that sum to the whole), and the first mip staying close to the cube.
 import test from 'node:test'

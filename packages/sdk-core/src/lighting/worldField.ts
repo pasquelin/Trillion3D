@@ -11,8 +11,7 @@ import type { WorldFieldSettings } from '../contracts/worldFieldOptions.ts'
  * a cube of `resolution` voxels held in pages of 7 voxels (8 in the page atlas, the eighth the
  * trilinear filter's), snapped to whole pages as the viewer moves. A page holds the distance of
  * its voxels to the nearest surface within the clipmap's influence range, 4 voxels either side,
- * one byte each; a page no surface reaches is not allocated. Every length is in the reference's
- * unit, the centimetre.
+ * one byte each; a page no surface reaches is not allocated.
  */
 
 /** The most clipmaps a view holds. */
