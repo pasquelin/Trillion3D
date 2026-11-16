@@ -16,7 +16,7 @@ import type { CloudShadowSet } from '../../lighting/atmosphere/cloudShadowRead.t
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import { lightFunctionResources } from '../lightFunctions/engine.ts'
 import { opaquePyramidOf } from '../../lighting/reflections/frame.ts'
-import { surfaceHitReads } from '../../lighting/surfaceCache/frame.ts'
+import { surfaceFieldOf } from '../../lighting/surfaceCache/frame.ts'
 import type { Cascade } from '../translucencyVolume/engine.ts'
 import { translucencyVolumeOn } from '../translucencyVolume/world/engine.ts'
 import { powerOf } from './frame.ts'
@@ -183,7 +183,7 @@ function passInputs(
     lightFunctionResources(rt, 'lightFunctionDeferred') ?? deferred.placeholders.lightFunction
   passIn.cloudShadow = inputs.cloudShadow
   passIn.hiz = undefined
-  passIn.field = withField ? surfaceHitReads(rt, device).field : undefined
+  passIn.field = withField ? surfaceFieldOf(rt, device) : undefined
   return passIn
 }
 

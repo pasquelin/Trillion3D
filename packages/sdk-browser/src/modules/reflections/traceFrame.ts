@@ -13,7 +13,7 @@ import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { rayFogReadOf } from '../../lighting/rays/view/rayFog.ts'
 import { vectorsReach } from '../../lighting/reflections/litImage.ts'
 import { NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
-import { demandSurfaceCache, surfaceHitReads } from '../../lighting/surfaceCache/frame.ts'
+import { demandSurfaceCache, surfaceHitOf } from '../../lighting/surfaceCache/frame.ts'
 import { mostClosures } from '../../frame/prepare/closures.ts'
 import { encodeReflectionTrace, type ClosureInputs } from './trace/traceEncode.ts'
 import { closureTilesOf } from '../../visibility/closureTiles/closureTiles.ts'
@@ -67,7 +67,7 @@ function bindTraceInputs(
   if (settings.marchesField) demandSurfaceCache(rt)
   const writes = rt.views.active === rt.views.main ? cache : undefined
   writes?.feedback.begin(writes.cache, gpu.targetSize, rt.surfaceCache?.lighting?.begunFeedback)
-  inputs.hit = surfaceHitReads(rt, reflection.device, undefined, light).hit
+  inputs.hit = surfaceHitOf(rt, reflection.device, light)
   // The hit lighting reads the light functions and profiles as the bounce's lights do (`lightFunctionBounce`).
   inputs.lightFunction =
     lightFunctionResources(rt, 'lightFunctionBounce') ?? gpu.deferred!.placeholders.lightFunction

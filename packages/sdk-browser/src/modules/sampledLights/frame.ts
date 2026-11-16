@@ -7,7 +7,7 @@ import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
 import { planMapSettings } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { readClosureSetting } from '../../../../sdk-core/src/contracts/closureOptions.ts'
 import { readRectLightAtlasSetting } from '../../../../sdk-core/src/contracts/rectLightAtlasOptions.ts'
-import { surfaceHitReads } from '../../lighting/surfaceCache/frame.ts'
+import { surfaceFieldOf } from '../../lighting/surfaceCache/frame.ts'
 import { blueNoiseNow } from '../../gpu/noise/blueNoiseTextures.ts'
 import { CUTS, FULL_CONTRACT, type ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
@@ -127,7 +127,7 @@ function sampledInputs(
   inputs.image = rt.run.frame
   // The kind of the maps the frame draws (`planMapSettings`: a set held for a move keeps its own).
   inputs.classicShadows = !planMapSettings(rt).shadows.shadowVirtualEnable
-  inputs.field = surfaceHitReads(rt, device).field
+  inputs.field = surfaceFieldOf(rt, device)
   // The nearest translucent layer has no motion vectors: it is reprojected by the camera's motion alone.
   inputs.vectors = target ? undefined : screenProbeVectors(rt)
   inputs.previousViewProjection = (previous.image > 0 ? previous : NO_CAMERA).viewProjection
