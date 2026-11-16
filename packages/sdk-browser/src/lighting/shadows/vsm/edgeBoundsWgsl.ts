@@ -16,14 +16,8 @@
  */
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { VSM_CONSTANTS_WGSL, VSM_PAGE_TEXELS } from './constants.ts'
+import { VSM_CONSTANTS_WGSL, VSM_EDGE_TILE_TEXELS, VSM_EDGE_TILES_ACROSS } from './constants.ts'
 
-/** The texels of a tile's side. */
-const VSM_EDGE_TILE_TEXELS = 4
-/** The tiles across a page. */
-const VSM_EDGE_TILES_ACROSS = VSM_PAGE_TEXELS / VSM_EDGE_TILE_TEXELS
-/** The bytes of a page's bounds: two words a tile, an eighth of the page's own. */
-export const VSM_EDGE_PAGE_BYTES = VSM_EDGE_TILES_ACROSS * VSM_EDGE_TILES_ACROSS * 2 * 4
 /** Where the build's indirect arguments lie in `clearArgs`, after the merge's set, in words. */
 export const VSM_EDGE_ARGS_WORD = 4
 
