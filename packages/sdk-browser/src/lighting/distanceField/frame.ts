@@ -18,8 +18,7 @@ import {
   sizeForTraces,
 } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
-import { createReflectionSettingsReader } from '../reflections/settings.ts'
-import { reflectionsTraceReady } from '../../modules/reflections/engine.ts'
+import { waterFrontOf } from '../../modules/water/engine.ts'
 import { createSkyOcclusionState, releaseSkyOcclusion, type SkyOcclusionState } from './ao/state.ts'
 import {
   createDistanceFieldScene,
@@ -48,8 +47,6 @@ import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevisi
 export interface DistanceFieldFrameState {
   readonly scene: DistanceFieldScene
   readonly settings: GlobalDistanceFieldSettings
-  /** The reflections' settings of the context, which say whether rays are marched through the field. */
-  readonly reflections: ReturnType<typeof createReflectionSettingsReader>
   /** The clock of the last image, milliseconds. */
   time: number
   /** The sky light the frame held at this image's update, none where it has none. */
@@ -103,9 +100,6 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
         : undefined,
     ),
     settings: {} as GlobalDistanceFieldSettings,
-    // Read as the views' reflections read them: the march through the field asked once the session
-    // holds the trace's code and kernels.
-    reflections: createReflectionSettingsReader(() => reflectionsTraceReady(rt)),
     time: imageTimeMs(rt),
     skyLight: undefined,
     occlusion: createSkyOcclusionState(),
@@ -136,7 +130,10 @@ export function encodeDistanceFields(
   // the surface cache asks for the object grid beside it (`demandSurfaceCache`, set by the last image, reset by the
   // cache's own encode that follows this one).
   const demanded = !!rt.surfaceCache?.demanded
-  const traced = state.reflections(rt.context).marchesField || demanded
+  // The march read from the view's reflection's one reader of its settings, as the view's trace reads it: asked once the
+  // session holds the trace's code and kernels.
+  const traced =
+    !!rt.gpu.reflection?.settings(rt.context, waterFrontOf(rt)).marchesField || demanded
   if (traced) sizeForTraces(state.settings)
   state.skyLight = part
   state.scene.occlusionDistance = occlusionDistances(
