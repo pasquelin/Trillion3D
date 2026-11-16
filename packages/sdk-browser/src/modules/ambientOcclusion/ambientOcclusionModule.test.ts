@@ -14,13 +14,15 @@ import {
 } from '../../../../sdk-core/src/modules/ambientOcclusion/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
-import { occlusions } from './frame.ts'
+import { encodeAmbientOcclusion, occlusions } from './frame.ts'
+import { occlusionRuntime } from './occlusion.fixture.ts'
 import { AMBIENT_OCCLUSION_SLOT, rayTracedAoTraced } from './engine.ts'
 import { createAmbientOcclusionGate } from './world/engine.ts'
 
@@ -49,7 +51,7 @@ const occlusionPasses = (session: Session) => session.passes('ambient occlusion'
 
 /** What the lighting was last told of the occlusion (`setAmbientOcclusion`): its mode and share, 0
  *  and 0 for none; recorded from the call on, the session prepared. */
-function toldOf({ rt }: Session) {
+function toldOf({ rt }: { rt: WebgpuPagesRuntime }) {
   const deferred = rt.gpu.deferred!
   const tell = deferred.setAmbientOcclusion
   const told = { mode: -1, amount: -1 }
@@ -141,6 +143,33 @@ test('off, the row wants no image and the lighting keeps no scene trace for the 
   assert.deepEqual([AMBIENT_OCCLUSION_SLOT.wanted(rt), rayTracedAoTraced(rt)], [false, false])
   // The search alone, the ray-traced method not asked: the same word.
   assert.equal(AMBIENT_OCCLUSION_SLOT.wanted(rowRuntime(gate)), false)
+})
+
+test("off, the code asks nothing of the ray-traced method's stage and tells the lighting none", async () => {
+  const gate = createAmbientOcclusionGate()
+  gate.drawn = false
+  installGpuGlobals()
+  const run = await occlusionRuntime({
+    rayTracedAmbientOcclusion: 'on',
+    ambientOcclusionGate: gate,
+  })
+  const told = toldOf(run)
+  // The scene trace the stage would cast through, read where the stage is asked (`sceneRaysOf`).
+  let asked = 0
+  const surfaceCache = {
+    get lighting() {
+      asked++
+      return undefined
+    },
+  }
+  Object.assign(run.rt, { surfaceCache })
+  const draws = run.h.draws.length
+  encodeAmbientOcclusion(run.rt, run.h.encoder, run.camera)
+  assert.deepEqual([asked, run.h.draws.length - draws], [0, 0], 'no stage asked, nothing drawn')
+  assert.deepEqual([told.mode, told.amount], [0, 0], 'the lighting told none')
+  gate.drawn = true
+  encodeAmbientOcclusion(run.rt, run.h.encoder, run.camera)
+  assert.ok(asked > 0, 'on: the stage asked of the scene trace')
 })
 
 test('on: the occlusion drawn; off: all its views held given back, none drawn nor applied; on again: drawn', async (t) => {
