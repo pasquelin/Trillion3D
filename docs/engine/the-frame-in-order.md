@@ -142,7 +142,7 @@ The renderer's chunk never holds a row's code: `check:bundle-size` refuses one o
 ([Path tracer](../sdk/path-tracer-and-its-denoiser.md)), the heterogeneous volumes
 ([Heterogeneous volumes](../sdk/lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)),
 the decals ([Decals](../sdk/material-graph/decals.md)), the debug views over the image that belong
-to no module (`modules/instruments/`, [Modules](modules.md): the shadow maps' views of what the
+to no other module, the instruments' (`modules/instruments/`, [Modules](modules.md): the shadow maps' views of what the
 projection drew stay in the renderer, which a census shape draws), the sampled lighting
 (`modules/sampledLights/`: the lights' power, its samples, the fog's volume, the lit surfaces and
 the nearest translucent layer, its debug views), the subsurface scattering
