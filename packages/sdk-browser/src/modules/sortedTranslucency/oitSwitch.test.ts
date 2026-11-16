@@ -23,8 +23,12 @@ import {
 import { askOit, prepareOit } from './oitPass.ts'
 import { sortsFoldedDepth, startDepthFold } from '../../blend/objectShadow/objectShadowDepthFold.ts'
 import { PIXELS, session, settle, started } from './oitResources.fixture.ts'
+import { sortedTranslucencyArrived } from './kit.fixture.ts'
 
 installGpuGlobals()
+// The sorting's family fetched: an image that sorts has its code, which the packed table's rows for the
+// depth are reserved by (`sortsFoldedDepth` over `sortedTranslucencyCode`).
+await sortedTranslucencyArrived()
 
 /** The extent of the views' translucency targets, and the fragments a pixel keeps by default. */
 const EXTENT = [10, 10] as const,
