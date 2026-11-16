@@ -132,20 +132,25 @@ export function planHairView(
 ): MacroGroup<HairInstance>[] {
   const { camera, size, shadow } = inputs
   const { visible, shadowOnly, plan } = lists
-  visible.length = shadowOnly.length = 0
   const bounds = update.bounds.f
   const reach = shadow && hairShadowPlan(plan, shadow, camera.planes)
+  // Both written in place, cut to their count: emptied by `length = 0`, each gave its store back
+  // and the next write made one, at each image.
+  let seen = 0,
+    shadowed = 0
   for (const instance of instances) {
     const { box } = instance.bounds
     if (!frustumExcludesBox(camera.planes, box[0]!, box[1]!, box[2]!, box[3]!, box[4]!, box[5]!))
-      visible.push(instance)
-    else if (reach && hairReachedByLight(instance.bounds, reach)) shadowOnly.push(instance)
+      visible[seen++] = instance
+    else if (reach && hairReachedByLight(instance.bounds, reach)) shadowOnly[shadowed++] = instance
     const at = instance.registeredIndex * HAIR_BOUNDS_FLOATS
     for (let axis = 0; axis < 3; axis++) {
       bounds[at + axis] = instance.box[axis]! - camera.eye[axis]!
       bounds[at + 4 + axis] = instance.box[3 + axis]! - camera.eye[axis]!
     }
   }
+  if (visible.length !== seen) visible.length = seen
+  if (shadowOnly.length !== shadowed) shadowOnly.length = shadowed
   const macroGroups = createMacroGroups(visible, shadowOnly, camera, size[0], size[1])
   const { registered, entries } = update
   let listed = 0,
