@@ -1,5 +1,5 @@
 // The water's exclusion volumes: the table packing, its WGSL test against `excludes` on sample points, the variant's texts and layout,
-// the texture that holds it.
+// the texture that holds it, the session's own: a pass that cuts a water surface by it makes none of the water's targets.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -23,6 +23,8 @@ import {
   type HeldTable,
 } from './waterExclusionTable.ts'
 import { WATER_GROUP } from './waterLayout.ts'
+import { waterExclusionRevision, waterTableGroup } from './waterExclusions.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { waterWgsl } from './waterStageWgsl.ts'
 
 /** The shipped WGSL `waterExcluded`, run in JavaScript on the texels `held`'s texture holds, as the kit's device keeps them
@@ -217,4 +219,18 @@ test('the body lane finds room in every program, after the lanes the others take
   )
   assert.deepEqual(fog.extras, ['extras0', 'extras1'])
   assert.ok(full.declared.some((d) => String(d.name ?? d).includes('WATER_BODY_RANK_WGSL')))
+})
+
+test("a pass that cuts a water surface by the table makes the session's table alone, none of the water's targets", () => {
+  const { device } = fakeDevice()
+  // A session whose plan holds no water body yet: the table is packed empty, and no target of the water is asked.
+  const rt = {
+    blendState: { waterItems: [], waterRanks: [], planPass: 0, waterTargets: undefined, waterTable: undefined },
+    run: { frame: 1 },
+  } as unknown as WebgpuPagesRuntime
+  const group = waterTableGroup(rt, device)
+  assert.equal(rt.blendState.waterTargets, undefined, 'no target of the water made')
+  assert.ok(rt.blendState.waterTable, "the session's table")
+  assert.equal(waterTableGroup(rt, device), group, 'one group while its texture stands')
+  assert.equal(waterExclusionRevision(rt, device), 1, 'packed once')
 })
