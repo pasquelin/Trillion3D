@@ -15,6 +15,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairViewGpu } from './viewGpu.ts'
+import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import {
   blankStrandLight,
   deepShadowLayerDepths,
@@ -161,28 +162,28 @@ function makeSurfaceShadowSet(
 /** For each slot of the light store, the image's entry of its light, -1 where it has none, and the light's place among those
  *  that draw a deep shadow, -1 where it draws none (`placeLights`): one walk of the image's lights, where a walk per projected
  *  light found its light and a second counted its place. Made again only where the store grows. */
-let entryOfSlot = new Int32Array(0)
-let deepOfSlot = new Int32Array(0)
+export const placedLights = { entry: new Int32Array(0), deep: new Int32Array(0) }
 
-/** Fills `entryOfSlot` and `deepOfSlot` for the image's lights `entries`, the deep shadows' places counted in their order
+/** Fills `placedLights` for the image's lights `entries`, the deep shadows' places counted in their order
  *  (`deepShadowLights`). */
-function placeLights(
-  store: WebgpuPagesRuntime['lights']['store'],
-  entries: ReturnType<typeof frameLights>,
+export function placeLights(
+  store: Pick<WebgpuPagesRuntime['lights']['store'], 'count' | 'slotOf'>,
+  entries: readonly { readonly light: SceneLight }[],
 ) {
-  if (entryOfSlot.length < store.count) {
-    entryOfSlot = new Int32Array(store.count)
-    deepOfSlot = new Int32Array(store.count)
+  const placed = placedLights
+  if (placed.entry.length < store.count) {
+    placed.entry = new Int32Array(store.count)
+    placed.deep = new Int32Array(store.count)
   }
-  entryOfSlot.fill(-1)
+  placed.entry.fill(-1)
   let deep = 0
   for (let at = 0; at < entries.length; at++) {
     const light = entries[at]!.light
     const place = drawsDeepShadow(light) ? deep++ : -1
     const slot = store.slotOf(light.id)
-    if (slot < 0 || slot >= entryOfSlot.length) continue
-    entryOfSlot[slot] = at
-    deepOfSlot[slot] = place
+    if (slot < 0 || slot >= placed.entry.length) continue
+    placed.entry[slot] = at
+    placed.deep[slot] = place
   }
 }
 
@@ -206,17 +207,18 @@ function writeLightRecords(
   const entries = frameLights(rt, 'plan', cam)
   const { store } = rt.lights
   placeLights(store, entries)
+  const placed = placedLights
   const { u, f } = set.lightWords
   u.fill(0)
   for (let k = 0; k < count; k++) {
     const slot = store.slotOf(lightIds[k]!)
-    const entry = slot < 0 || slot >= entryOfSlot.length ? -1 : entryOfSlot[slot]!
+    const entry = slot < 0 || slot >= placed.entry.length ? -1 : placed.entry[slot]!
     const source = entry < 0 ? undefined : entries[entry]!.light
     const strand =
       source && source.castsShadow ? strandLightOf(source, cam.eye, strandLight) : undefined
     if (!strand) continue
     const at = k * HAIR_SURFACE_LIGHT_WORDS
-    const index = deepOfSlot[slot]!
+    const index = placed.deep[slot]!
     const deepOffset = index < 0 ? undefined : deepShadowOffset(shadows, index)
     f[at] = strand.vector[0]
     f[at + 1] = strand.vector[1]
