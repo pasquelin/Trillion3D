@@ -2,8 +2,10 @@
 
 Cast shadows of the WebGPU engine: virtual shadow maps, whose pages exist in memory only where the
 image reads them. A map: each rule is stated where it lives; this page names the files and the
-rules spanning files. Paths are under `packages/sdk-browser/src/`: `vsm/` holds the passes and
-shaders, `lighting/shadows/vsm/frame/` the frame's plan, grant and encoding. Lights, tiles and the
+rules spanning files. Paths are under `packages/sdk-browser/src/`: `lighting/shadows/vsm/` holds
+the pool, its marking and page management and the texts the lighting reads the maps by,
+`modules/shadows/vsm/` the shadows' own passes and shaders (raster, projection, occlusion, descent,
+invalidation, froxels, denoise), `modules/shadows/vsm/frame/` the frame's plan, grant and encoding. Lights, tiles and the
 lit image's passes: [ENGINE.md](engine/direct-lighting.md#direct-lighting). Page options
 (`castShadow`, a primitive's `castsShadowMaps`, a material's `translucentLocalLightShadow`,
 `translucentLocalLightShadowQuality`, `translucentDirectionalLightShadowQuality`):

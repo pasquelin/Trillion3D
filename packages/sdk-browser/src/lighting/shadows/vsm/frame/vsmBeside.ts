@@ -19,7 +19,7 @@ import {
   reserveSetOptions,
   vsmAsked,
 } from './vsmLightMaps.ts'
-import type { EngineVsm } from './engineVsm.ts'
+import type { EngineVsm } from '../../../../modules/shadows/vsm/frame/engineVsm.ts'
 import { masksGrowth, sharedMaskSize } from './vsmMask.ts'
 import { vsmRenderContextBytes } from '../setHeld.ts'
 import { vsmRenderFloorBytes, vsmRenderParamSlots, vsmViewsLaid } from '../bytes/renderBytes.ts'

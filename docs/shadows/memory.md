@@ -1,7 +1,7 @@
 # Memory
 
 The set, the mask and the raster's lists are granted within the room
-the GPU budget leaves the shadows (`lighting/shadows/vsm/frame/vsmGrant.ts:grantEngineVsm`); their
+the GPU budget leaves the shadows (`modules/shadows/vsm/frame/vsmGrant.ts:grantEngineVsm`); their
 total is `shadowPoolBytes` (`lighting/shadows/vsm/frame/vsmStats.ts`). Rules a contributor keeps:
 
 - **Made only for what casts.** No set exists while no light casts or nothing casts into the maps:

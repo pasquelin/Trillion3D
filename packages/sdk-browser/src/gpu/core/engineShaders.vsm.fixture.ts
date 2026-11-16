@@ -71,7 +71,7 @@ import {
 } from '../../lighting/shadows/vsm/throttleWgsl.ts'
 
 /** Every virtual shadow map module, for the layout the engine makes for one sun
- *  (`../../lighting/shadows/vsm/frame/vsmEncode.ts`) at WebGPU's default binding size: the projection
+ *  (`../../modules/shadows/vsm/frame/vsmEncode.ts`) at WebGPU's default binding size: the projection
  *  (one module, its kinds specialised by `VSM_TRACE_KINDS`), the page management with and without
  *  its counters. */
 export function vsmVariants() {

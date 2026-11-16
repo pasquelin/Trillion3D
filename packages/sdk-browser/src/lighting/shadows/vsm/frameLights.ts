@@ -30,7 +30,7 @@ import { giveDistantTurns } from './distantLights.ts'
 import type { VsmMapIds } from './mapIds.ts'
 import type { VsmFrameState } from './frameState.ts'
 import type { VsmFrameLight, VsmLightAllocation } from './frameSetup.ts'
-import { cascadeMapCount } from './frame/classicSunCascades.ts'
+import { cascadeMapCount } from '../../../modules/shadows/vsm/frame/classicSunCascades.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
 // The frame's suns and their clipmaps, its local lights and their setups, side by side, written by

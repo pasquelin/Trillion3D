@@ -1,5 +1,5 @@
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
-import { encodeHeldVsmProjection } from '../../lighting/shadows/vsm/frame/vsmProject.ts'
+import { encodeHeldVsmProjection } from '../../modules/shadows/vsm/frame/vsmProject.ts'
 import { encodeDepthPyramid, stageReflections } from '../../lighting/reflections/frame.ts'
 import { reflectionsCode } from '../../modules/reflections/engine.ts'
 import { drawHeldVolumeMarks } from '../../blend/radianceMark.ts'

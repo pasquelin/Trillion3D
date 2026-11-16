@@ -77,7 +77,7 @@ export async function captureAside<T>(
   // once: one image in this task (`presentFirstWaiting`).
   presentFirstWaiting(rt)
   // The capture asks no shadow memory of its own: the frames make the virtual shadow maps they
-  // draw (`../../lighting/shadows/vsm/frame/vsmEncode.ts`), and the capture waits for them to settle
+  // draw (`../../modules/shadows/vsm/frame/vsmEncode.ts`), and the capture waits for them to settle
   // (`shadowsUnsettled`).
   capture.capturing = true
   // What the engine is asked meanwhile waits for it (`captureDrawing`), never refused.

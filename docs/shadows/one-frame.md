@@ -1,7 +1,7 @@
 # One frame
 
 Encoded in the direct-lighting step, after the visibility and material passes and before the
-lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in this order:
+lighting pass (`modules/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in this order:
 
 1. Invalidation: one stale over the previous frame's maps, dispatch sized on the GPU. A moved,
    added or removed instance stales the pages of its previous and new bounds. A diff over the
@@ -39,7 +39,7 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
 4. Page marking (`vsm/markingPass.ts`, `vsm/markingWgsl.ts`). With `shadowTranslucentQuality` 1
    and a front layer of translucent surfaces in the image before, it also marks, in every sun's
    clipmap, the page of the nearest translucent surface of that layer in front of each pixel
-   (`lighting/shadows/vsm/frame/vsmFrontLayer.ts`; page dilated as the pixel's own, no bias).
+   (`modules/shadows/vsm/frame/vsmFrontLayer.ts`; page dilated as the pixel's own, no bias).
 5. Page allocation (`vsm/pageManagementPass.ts:encodeVsmPageMapping`, `vsm/physicalPagesWgsl.ts`).
 6. The shadow raster: one cull over every caster and map view, each view selecting its own level
    of detail, then one raster (`render/renderPass.ts`).
@@ -152,7 +152,7 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
    local light of no ray reads its taps at every pixel
    ([Reading the shadow](reading-the-shadow.md#reading-the-shadow)).
 8. The lighting pass reads the masks; the frame end copies counters back a few frames late
-   (`lighting/shadows/vsm/frame/vsmFrameEnd.ts`). The frame it keeps for the next stands once the
+   (`modules/shadows/vsm/frame/vsmFrameEnd.ts`). The frame it keeps for the next stands once the
    queue takes the part of the image that carries it (`EngineVsm.frameEnd`, `commitOnSubmit`): an
    image dropped after its plan (the object shadows' table awaited, an encode thrown, a submit
    refused) ran none of it, so its pages are forgotten as a dropped cache's are (`forgetVsmPages`) and

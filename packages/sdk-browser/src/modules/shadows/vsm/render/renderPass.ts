@@ -34,7 +34,7 @@
  *              decode → vsmRenderArgsSecond → vsmRenderCullPost (a thread a caster it found) →
  *              vsmRenderCullSecond (indirect, a thread a record held back) →
  *              vsmRenderArgsBin → vsmRenderBin → raster pass.
- *   The pyramid's last build of the frame follows the raster (`../../../../lighting/shadows/vsm/frame/vsmEncode.ts`).
+ *   The pyramid's last build of the frame follows the raster (`../frame/vsmEncode.ts`).
  */
 import { clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
 import type { GraphRasters } from '../../../../materials/graph/graphRasters.ts'

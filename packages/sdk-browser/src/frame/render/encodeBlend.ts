@@ -20,7 +20,7 @@ import { encodeFrontPass } from '../../blend/frontPass.ts'
 import {
   drawsFrontBeforeMarking,
   drawsWaterBeforeMarking,
-} from '../../lighting/shadows/vsm/frame/vsmFrontLayer.ts'
+} from '../../modules/shadows/vsm/frame/vsmFrontLayer.ts'
 import { drawParticles, encodeParticles } from '../../modules/particles/gpu/engine.ts'
 import { forget } from '../../blend/translucency.ts'
 import { composeLateOnto, composeTranslucency } from '../../blend/translucencyCompose.ts'

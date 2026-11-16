@@ -7,7 +7,7 @@ import { reflectionGroup, reflectionLightView } from '../../../../lighting/rays/
 import { reflectionLayout } from '../../../../lighting/rays/view/layouts.ts'
 import { encodeMeshShadow } from '../../../../lighting/surfaceCache/lighting/meshShadow.ts'
 import { waterWantsField } from './fieldShadowWaterNeed.ts'
-import type { VsmFrame } from '../../../../lighting/shadows/vsm/frame/vsmProject.ts'
+import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
 import type { FieldWaterSource } from './fieldShadowWater.ts'
 import { writeParams, type CascadeSun } from './fieldCascadeSuns.ts'
 import { cascadeRun, listRun, preparedAsRun, prepareRun } from './fieldRun.ts'

@@ -7,7 +7,7 @@ import {
   vsmPixelPageMarkingWgsl,
 } from './markingWgsl.ts'
 import { frontStamp } from '../../reflections/frontLayer.ts'
-import { markingFrontLayer, newFrontSeen, newMarkingFront } from './frame/vsmFrontLayer.ts'
+import { markingFrontLayer, newFrontSeen, newMarkingFront } from '../../../modules/shadows/vsm/frame/vsmFrontLayer.ts'
 import { beginCamera } from '../../../frame/backend/state/previousCamera.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'

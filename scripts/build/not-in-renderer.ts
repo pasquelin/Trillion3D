@@ -120,7 +120,7 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     name: 'the single-layer water',
     under: [
       'sdk-browser/src/modules/water/passes/',
-      'sdk-browser/src/lighting/shadows/vsm/frame/vsmWaterSun.js',
+      'sdk-browser/src/modules/shadows/vsm/frame/vsmWaterSun.js',
       'sdk-browser/src/modules/shadows/vsm/projection/waterSunProjection.js',
       'sdk-browser/src/modules/shadows/classic/fieldShadow/fieldShadowWater.js',
     ],

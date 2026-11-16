@@ -17,7 +17,7 @@ import {
   type VsmFramePlan,
   type VsmLightAllocation,
 } from '../../../lighting/shadows/vsm/frameSetup.ts'
-import { followCacheContent } from '../../../lighting/shadows/vsm/frame/cacheContent.ts'
+import { followCacheContent } from '../vsm/frame/cacheContent.ts'
 import {
   createVsmViewSettles,
   noteVsmFrame,

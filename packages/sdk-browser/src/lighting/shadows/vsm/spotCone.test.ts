@@ -15,7 +15,7 @@ import { VSM_TESS_VIEW_WGSL, CORNER_FACTORS_WGSL } from '../../../modules/displa
 import { VsmCacheManager } from './cacheManager.ts'
 import { PROJECTION, VIEW } from './clipmap.fixture.ts'
 import { addVsmLocalLightShadow, vsmLocalViewData } from './localLight.ts'
-import { createProjectionLight, writeProjectionLight } from './frame/vsmPlan.ts'
+import { createProjectionLight, writeProjectionLight } from '../../../modules/shadows/vsm/frame/vsmPlan.ts'
 import { spotConesOf } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import { spotAnglesOf } from '../../../../../sdk-core/src/scene/light/spotAngles.ts'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'

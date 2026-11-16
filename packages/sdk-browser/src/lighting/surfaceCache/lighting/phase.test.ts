@@ -62,7 +62,7 @@ test('the screen probes, the occlusion, the shadows and the subsurface read the 
     at('../../../modules/bounce/screen/frame.ts'),
     // The occlusion's, through its kit.
     AO_FRAME_SOURCE,
-    at('../../shadows/vsm/frame/vsmProject.ts'),
+    at('../../../modules/shadows/vsm/frame/vsmProject.ts'),
     // The subsurface scattering's, through its kit.
     SUBSURFACE_FRAME_SOURCE,
     at('../../../frame/render/render.ts'),

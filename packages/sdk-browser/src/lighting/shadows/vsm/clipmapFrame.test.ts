@@ -11,7 +11,7 @@ import {
   VSM_MAP_COVERAGE,
 } from './constants.ts'
 import type { VsmClipmap } from './clipmap.ts'
-import { casterDrawDistance } from './frame/vsmFarShadow.ts'
+import { casterDrawDistance } from '../../../modules/shadows/vsm/frame/vsmFarShadow.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { transformAffinePoint } from '../../../../../math/src/vector/vector.ts'
 import { VsmCacheManager } from './cacheManager.ts'
