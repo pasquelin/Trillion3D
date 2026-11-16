@@ -1,5 +1,5 @@
 // A body is made with the velocities its physics holds (`bodies.ts` `launches`): written before the
-// frame that makes it, or its last step's when it is made again for a new mass. Run whole, page and
+// frame that makes it — a ball launched as it is added —, or its last step's when it is made again for a new mass. Run whole, page and
 // worker, on the committed module (`liveWorld.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'

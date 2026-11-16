@@ -1,4 +1,6 @@
-// Realism: what a person holds against the chest is not pushed out of it, nor pushes the
+// Bodies a joint keeps apart (`collide: false`; `joints.cpp` jointedApart, keptOff): the two pass
+// through each other and nothing else, and a body jointed so to a ragdoll's part passes through
+// every part of that ragdoll. Realism: what a person holds against the chest is not pushed out of it, nor pushes the
 // chest back.
 import test from 'node:test'
 import assert from 'node:assert/strict'
