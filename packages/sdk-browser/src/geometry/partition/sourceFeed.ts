@@ -74,4 +74,8 @@ export type PartitionFeed = {
    *  HLOD cell is held, read or drawn whatever `hlodEnabled` says; absent or `true`, the setting
    *  decides. */
   hlod?: boolean
+  /** Whether the world partition module runs, written by its life alone (`createPartitionLife`)
+   *  and read by the refusal of the page's calls on it (`refusePartitionOff`), allocation-free:
+   *  `false`, the module is off; absent or `true`, it runs. */
+  running?: boolean
 }

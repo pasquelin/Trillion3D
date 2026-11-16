@@ -38,7 +38,7 @@ import type { PartitionSource, StreamingGrid, WorldPartition } from '../../api/p
 import { refusePartitionOff } from './world/engine.ts'
 
 /** The world a handle writes through: its feed, moved at each write, and its next frame asked; its
- *  modules, whose word a write that streams reads (`refusePartitionOff`). */
+ *  modules, which the refusal of a write that streams names who holds the module off by (`refusePartitionOff`). */
 type Owner = Pick<WorldParts, 'partition' | 'invalidate' | 'modules'>
 
 /** What the sources and grids wish moved: every partition wishes again at the next frame. */
@@ -236,7 +236,7 @@ class GridHandle implements StreamingGrid {
     if (next === this.#grid.range) return
     // A write that moves the range, never one of the range held: a game loop's write at every
     // frame reads no module's word.
-    refusePartitionOff("A grid's loadingRange", this.#owner.modules)
+    refusePartitionOff("A grid's loadingRange", this.#owner)
     this.#grid.range = next
     moved(this.#owner)
   }
@@ -314,7 +314,7 @@ function letGo(parts: WorldParts, sources: SourceHandle[], heard: Heard) {
  *  listeners, each call that streams refused while the world partition module is off
  *  (`refusePartitionOff`); and what its module's stop lets go of (`release`, `letGo`). */
 function createPartition(parts: WorldParts): { handle: WorldPartition; release(): void } {
-  const { partition: feed, runtime, modules } = parts
+  const { partition: feed, runtime } = parts
   const sources: SourceHandle[] = []
   const grids = new WeakMap<PartitionGrid, GridHandle>()
   const heard: Heard = createListeners<[event: StreamingCellEvent<LoadedModel>]>()
@@ -327,7 +327,7 @@ function createPartition(parts: WorldParts): { handle: WorldPartition; release()
   feed.sources = sources as readonly SourceRecord[]
   const handle: WorldPartition = {
     addSource(options) {
-      refusePartitionOff('partition.addSource', modules)
+      refusePartitionOff('partition.addSource', parts)
       const source = new SourceHandle(parts, options)
       sources.push(source)
       moved(parts)
@@ -344,15 +344,15 @@ function createPartition(parts: WorldParts): { handle: WorldPartition; release()
       return sources
     },
     grids(model) {
-      refusePartitionOff('partition.grids', modules)
+      refusePartitionOff('partition.grids', parts)
       return gridHandles(parts, grids, model)
     },
     isStreamingComplete(asked) {
-      refusePartitionOff('partition.isStreamingComplete', modules)
+      refusePartitionOff('partition.isStreamingComplete', parts)
       return streamingComplete(parts, sources, asked)
     },
     onCell(listener) {
-      refusePartitionOff('partition.onCell', modules)
+      refusePartitionOff('partition.onCell', parts)
       const remove = heard.subscribe(listener)
       feed.tell = tell
       // The cells told before it, said again to it alone: it hears them as they stand.
