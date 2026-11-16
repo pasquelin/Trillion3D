@@ -28,7 +28,7 @@ import { shadowsOn } from './vsmGates.ts'
 const NO_CASCADES: SunCascades = Object.freeze({ edge: 0 })
 
 /**
- * The cascades of the sun `light` seen from a view whose near plane is `near`, under the view's
+ * @internal The cascades of the sun `light` seen from a view whose near plane is `near`, under the view's
  * settings `shadows` (`sunCascades`): the edge of its near cascade — 0, none, when the culling is
  * off, the light has no near level or it is not a sun. The shadow maps take every cluster caster, whatever its distance: the
  * far-shadow test reaches the subjects gathered on the CPU alone, none of which is a cluster.

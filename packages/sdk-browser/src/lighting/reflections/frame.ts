@@ -48,7 +48,7 @@ export function reflectionSceneRays(rt: WebgpuPagesRuntime, settings: Reflection
 }
 
 /**
- * The band over a surface in which the global field `field` holds the surface and what stands on it as one, into `band`
+ * @internal The band over a surface in which the global field `field` holds the surface and what stands on it as one, into `band`
  * (`ReflectionView.fieldVoxel`, `fieldSlope`; `reflectionFieldBand`, `../../modules/reflections/trace/meshesWgsl.ts`): the half voxel of the finest clipmap, metres, and the
  * half voxel of the clipmap that holds a point at most per metre of its distance from the eye — a point past a clipmap's half side lies in the
  * next, whose half side reaches `exponent` times as far, its half voxel `1 / resolution` of it. None where the field has no clipmap, or where

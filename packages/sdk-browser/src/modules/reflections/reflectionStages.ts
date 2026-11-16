@@ -64,6 +64,9 @@ const kernelsOf = (statistics: boolean) =>
   })
 const counting = kernelsOf(true),
   silent = kernelsOf(false)
+/** @internal The trace's kernels on `device`, with the counting of the rays where `statistics`
+ *  asks it, for the format `light`: what a session asks (`sessionKernels`), and the tests and the
+ *  GPU rig alone besides. */
 export const createReflectionPipelines = (
   device: GPUDevice,
   statistics = false,

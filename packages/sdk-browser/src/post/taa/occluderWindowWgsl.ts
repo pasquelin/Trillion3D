@@ -6,7 +6,7 @@ import { ndcToPixel } from '../../../../math/src/wgsl/projection.ts'
  *  surfaces. */
 const WINDOW_MARGIN = 2
 
-/** The side of the occluders' window of a workgroup of `tile × tile` texels. */
+/** @internal The side of the occluders' window of a workgroup of `tile × tile` texels. */
 export const occluderWindowSide = (tile: number) => tile + 2 * WINDOW_MARGIN
 
 /**
