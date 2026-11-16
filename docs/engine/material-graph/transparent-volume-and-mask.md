@@ -13,7 +13,7 @@ the record's `graph` word names the values, their header the program
 - Copies bringing a program its modules lack rebuild the blend programs (`grantGraphs`,
   `buildGranted`).
 
-**The volume** (`lighting/fog/voxelGraph.ts`). An image's object graphs are the programs of one
+**The volume** (`modules/fog/voxelGraph.ts`). An image's object graphs are the programs of one
 voxelisation program, made when the set changes (`FogGraphResources.graphVoxelize`). An object's
 record names its program by its place in the set and its values by their texel in one buffer
 (`voxelGraphValues`; textures `fogGraphMaps`); plain voxelisation serves until the program is

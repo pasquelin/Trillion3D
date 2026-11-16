@@ -24,7 +24,7 @@ override is off.
     light's once all six are written (`SkyCubemaps.pending`).
   - `cubemapBlend` (`SkyLightInputs.blend`) mixes in a second cubemap.
 - Harmonics = seven vectors per cube (no mean-brightness eighth); the volumetric lightmap lights the
-  volumetric fog alone, no surface (`lighting/fog/staticPass.ts`). `cloudAmbientOcclusion…` fields only dim the air's multiple
+  volumetric fog alone, no surface (`modules/fog/staticPass.ts`). `cloudAmbientOcclusion…` fields only dim the air's multiple
   scattering.
 
 **Real-time capture.** Read from the first frame the cube is drawn whole in; until then no sky light,
