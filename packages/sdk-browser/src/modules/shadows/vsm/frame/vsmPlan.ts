@@ -25,12 +25,11 @@ import { followCacheContent } from './cacheContent.ts'
 import { applyCascades } from './vsmCascadeCache.ts'
 import { shadowsOn, tracesTranslucent } from '../../../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { vsmSunLevels, type VsmMapSettings } from '../../../../lighting/shadows/vsm/mapSettings.ts'
+import { dropEngineVsmCache, vsmCountersOn, type EngineVsm } from './engineVsm.ts'
 import {
-  dropEngineVsmCache,
+  shadowlessLights,
   unshadowLights,
-  vsmCountersOn,
-  type EngineVsm,
-} from './engineVsm.ts'
+} from '../../../../lighting/shadows/vsm/frame/vsmUnshadowed.ts'
 import { releaseEngineVsm } from '../../../../lighting/shadows/vsm/frame/vsmRelease.ts'
 import { mapSlotsFor, vsmSunOccluders, wholeTableRows } from '../../../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
 import { VSM_OVERFLOW_MAP_SLOTS } from '../../../../lighting/shadows/vsm/constants.ts'
@@ -437,8 +436,7 @@ function planNoShadows(rt: WebgpuPagesRuntime) {
     if (readShadowSetting(rt, 'shadowDynamicDeallocationMode') === 1) releaseEngineVsm(lights)
     else dropEngineVsmCache(vsm, rt.run.frame)
   }
-  lights.changes.settled()
-  unshadowLights(lights.store)
+  shadowlessLights(lights)
   return false
 }
 
