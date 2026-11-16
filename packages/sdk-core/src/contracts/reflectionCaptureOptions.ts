@@ -1,8 +1,8 @@
 import {
+  contextReader,
   flagSetting as flag,
   integerSetting as integer,
   positiveSetting as positive,
-  readSetting,
   rulesOf,
   type SettingOptions,
   type SettingValues,
@@ -68,6 +68,11 @@ export const reflectionCaptureSide = (
   settings: Pick<ReflectionCaptureSettings, 'reflectionCaptureResolution'>,
 ) => floorPow2(settings.reflectionCaptureResolution)
 
+/** One reflection capture setting of a runtime's context, its default where the context holds
+ *  none: read through the context's one reading of the family (`contextReader`), never by name
+ *  among every family's settings. */
+export const readReflectionCaptureSetting = /* @__PURE__ */ contextReader(REFLECTION_CAPTURE_RULES)
+
 /** The reflection capture settings of a runtime's context: every field, its default where the context holds none. */
 export const readReflectionCaptureSettings = (runtime: {
   readonly context: ReflectionCaptureOptions
@@ -75,6 +80,6 @@ export const readReflectionCaptureSettings = (runtime: {
   Object.fromEntries(
     Object.keys(REFLECTION_CAPTURE_RULES).map((field) => [
       field,
-      readSetting(REFLECTION_CAPTURE_RULES, runtime.context, field as ReflectionCaptureField),
+      readReflectionCaptureSetting(runtime, field as ReflectionCaptureField),
     ]),
   ) as ReflectionCaptureSettings
