@@ -1,7 +1,6 @@
 // The guides' own pick: what a pointer takes of the guides as its view draws them — under it first,
-// the nearest along the ray; else the nearest within a few pixels, as Unreal reads its hit proxies
-// around the pointer —, on the CPU. What `world.raycast` meets with `guides`, and the transform
-// control with its handles.
+// the nearest along the ray; else the nearest within a few pixels —, on the CPU. What
+// `world.raycast` meets with `guides`, and the transform control with its handles.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'

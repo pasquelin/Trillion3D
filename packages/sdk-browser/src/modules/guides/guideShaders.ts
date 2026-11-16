@@ -4,16 +4,16 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { sceneDepthLimit } from '../../../../math/src/wgsl/sampling.ts'
 
 /**
- * The guide program: every instance is a segment `a → b` (a point is a segment of zero length)
- * drawn as a quad `width` CSS pixels wide on the screen — `width × pixelRatio` of the image's
- * pixels, as every line of the engine counts it — capped half a width past each end, so a dot is a
- * square of that side. Its corners are the engine's line
- * corners (`lineClip`, `../../visibility/shader/lineWgsl.ts`): a corner behind the near plane slides
- * onto it along the segment, in the engine's reversed depth. Depth is the ends', interpolated:
- * the scene in front hides a guide, and the guide writes no depth of its own. A face is a triangle
- * of three corners (`faceMain`), flat in its colour. In the foreground (`foregroundMain`) nothing
- * of the scene hides a guide: the guides of the foreground draw over the whole image, hiding one
- * another by a depth of their own, as Unreal's editor draws its gizmos (`SDPG_Foreground`).
+ * The guide program: every instance is a segment `a → b` (a point is a segment of zero length) drawn
+ * as a quad `width` CSS pixels wide on the screen — `width × pixelRatio` of the image's pixels, as
+ * every line of the engine counts it — capped half a width past each end, so a dot is a square of
+ * that side. Its corners are the engine's line corners (`lineClip`,
+ * `../../visibility/shader/lineWgsl.ts`): a corner behind the near plane slides onto it along the
+ * segment, in the engine's reversed depth. Depth is the ends', interpolated: the scene in front
+ * hides a guide, and the guide writes no depth of its own. A face is a triangle of three corners
+ * (`faceMain`), flat in its colour. In the foreground (`foregroundMain`) nothing of the scene hides
+ * a guide: the guides of the foreground draw over the whole image, hiding one another by a depth of
+ * their own.
  */
 
 /** Floats of the view uniform: the matrix, the viewport and the image's jitter in pixels, the

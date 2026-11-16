@@ -83,16 +83,15 @@ const KERNEL_TEXT = `@compute @workgroup_size(${HAIR_NODE_GROUP_SIZE}) fn hairVo
 
 /**
  * THE TRANSMITTANCE OF EACH COMPACTED SAMPLE TOWARD A LIGHT, through the voxels: for a sample (a thread a
- * stored sample) whose light groups the light shares (the reference first leaves out a pixel the opaque
- * surfaces' shadow of the light wholly took; that light is then nil at the sample whatever the mask, so the
- * test is not made), the ray from the sample toward the light is marched through its macro group's volume
- * (`traceVoxels`): the start is moved toward the light by `depthBias` voxels and off the ray by a blue-noise
- * jitter (`jitterMode`: none, per frame, or constant), and the hair count and the visibility the march
- * finds, averaged over the supersamples where there are some, are packed in the sample's word: the count
- * times 1000 on 24 bits and the visibility on the 8 above. A light with a position casts from its place; a
- * directional one from a thousand metres away along its direction. The sample's place is the visibility's
- * pixel centre at its depth. `mipmap` marches through the levels of the pages; `supersampled` takes 8 rays.
- * The screen-space trace that adds the fine occlusion of the nearby strands is not part of this program.
+ * stored sample) whose light groups the light shares, the ray from the sample toward the light is marched
+ * through its macro group's volume (`traceVoxels`): the start is moved toward the light by `depthBias`
+ * voxels and off the ray by a blue-noise jitter (`jitterMode`: none, per frame, or constant), and the hair
+ * count and the visibility the march finds, averaged over the supersamples where there are some, are packed
+ * in the sample's word: the count times 1000 on 24 bits and the visibility on the 8 above. A light with a
+ * position casts from its place; a directional one from a thousand metres away along its direction. The
+ * sample's place is the visibility's pixel centre at its depth. `mipmap` marches through the levels of the
+ * pages; `supersampled` takes 8 rays. The screen-space trace that adds the fine occlusion of the nearby
+ * strands is not part of this program.
  */
 export const voxelTransmittanceWgsl = (mipmap: boolean, supersampled: boolean) =>
   wgslProgram(`${bindingsText(supersampled)}\n${JITTER_TEXT}\n${KERNEL_TEXT}`, [

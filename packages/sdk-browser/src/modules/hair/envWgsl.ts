@@ -50,7 +50,6 @@ export const HAIR_ENV_GROUP = {
   voxels: 11,
   blueNoise: 12,
 } as const
-/** The steps of the march of a strand's ray against the screen: the reference's. */
 const HAIR_SCREEN_TRACE_STEPS = 4
 /** The entry point of the kernel. */
 export const HAIR_ENV_ENTRY = 'hairRadiance'
@@ -60,7 +59,7 @@ export const HAIR_ENV_PARAM_WORDS = 12
 const G = HAIR_ENV_GROUP
 const C = HAIR_COMPONENT
 
-/** The sphere, evenly, of a point of the unit square, as the reference draws its directions. */
+/** The sphere, evenly, of a point of the unit square. */
 const SAMPLING = `
 fn hairRandomFour(pixel:vec2u,it:u32,count:u32)->vec4f{
  let first=rand3dPcg16(vec3i(vec2i(pixel),i32(hairEnv.frame%8u))).xy;
@@ -98,7 +97,7 @@ fn hairTransmittanceOnly(count:f32,visibility:f32,colour:vec3f,roughness:f32,sin
 }
 `
 
-/** The ray against the screen: whether the depth the image drew lets a ray of the strands out, a short march through the depth pyramid (the reference's `GetRayVisibility`). */
+/** The ray against the screen: whether the depth the image drew lets a ray of the strands out, a short march through the depth pyramid. */
 const SCREEN_TEXT = `
 fn hairRayVisibility(P:vec3f,pixel:vec2u,z:f32,direction:vec3f)->f32{
  if(hairEnv.screenTrace==0u){return 1.0;}
@@ -142,10 +141,10 @@ const SH_TEXT = `
 `
 
 /**
- * The ad hoc integration: the hair on the way of `sampleCount` directions of the sphere is counted in the voxels, each direction giving the fibre's
- * dual scattering (the average of the product of its local and global scattering, and the direction the light is least occluded from); the multiple-scattering
- * term gathers the light along that direction, bent toward the fibre's own reflection, at a widened roughness; the reflection term gathers it along the same
- * direction, its transmittance and the fibre's BSDF counted along it. The transmission term (TT) is off in the reference.
+ * The ad hoc integration: the hair on the way of `sampleCount` directions of the sphere is counted in the voxels, each direction giving the fibre's dual
+ * scattering (the average of the product of its local and global scattering, and the direction the light is least occluded from); the multiple-scattering term
+ * gathers the light along that direction, bent toward the fibre's own reflection, at a widened roughness; the reflection term gathers it along the same
+ * direction, its transmittance and the fibre's BSDF counted along it.
  */
 const ADHOC_TEXT = `
  let node=nodeOf(strand.owner);
@@ -194,7 +193,6 @@ const ADHOC_TEXT = `
 
 /** The blue noise the uniform integration's jitter reads. */
 const UNIFORM_NOISE = `
-// The blue noise of the pixel for the sample \`it\` of \`count\`, two vectors of the unit square: the reference's jitter of its uniform integration.
 fn hairBlueNoiseFour(pixel:vec2u,it:u32,count:u32)->vec4f{
  let size=vec2f(BLUE_NOISE_TILE.xy);
  let time=hairEnv.frame%8u;

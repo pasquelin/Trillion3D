@@ -24,7 +24,7 @@ const settings = (over: Partial<typeof HAIR_RASTER_DEFAULTS>) => ({
   ...over,
 })
 
-test("the defaults are the reference's and bin the segments into tiles", () => {
+test("the defaults bin the segments into tiles", () => {
   assert.deepEqual(HAIR_RASTER_DEFAULTS, {
     naive: false,
     tileCompaction: false,
@@ -74,7 +74,7 @@ test("a plan written in place over an image's record follows the settings, keepi
   assert.equal(into.naive, list, 'one list, rewritten')
 })
 
-test("the geometry holds the settings to the reference's bounds and the device's binding", () => {
+test("the geometry holds the settings to its bounds and the device's binding", () => {
   const plan = hairRasterPlan(HAIR_RASTER_DEFAULTS)
   const wide = 1 << 27
   const g = hairRasterGeometry(HAIR_RASTER_DEFAULTS, plan, [1920, 1080], 1000, wide)
@@ -82,7 +82,6 @@ test("the geometry holds the settings to the reference's bounds and the device's
   assert.equal(g.maxTiles, 65536)
   assert.equal(g.primWords * 4, 65536 * HAIR_TILE_CHUNK * 4)
   assert.equal(g.gridWords, 60 * 34 * (1 + 5 * 32))
-  // A tile size is a power of two within 8 to 32; the counts are held to the reference's bounds.
   const odd = hairRasterGeometry(
     settings({ tileSize: 20, maxTiles: 10, numBinners: 999, numRasterizers: 0 }),
     plan,
@@ -132,8 +131,8 @@ test("the parameters block holds what the shader's TileParams names, in its orde
   assert.deepEqual([words[2], words[3]], [0, 0])
 })
 
-test('a group shares its threads among the segments of a tile as the reference does, scaled to the chunk', () => {
-  // The reference's 1024 threads: 2 up to 512 segments, 3 to 341, ... 8 to 128, 16 to 64, 32 to 32; ours are 256.
+test('a group shares its threads among the segments of a tile scaled to the chunk', () => {
+  // 8 to 128, 16 to 64, 32 to 32; ours are 256.
   assert.deepEqual(
     [256, 129, 128, 85, 64, 51, 42, 36, 32, 16, 9, 8, 1].map(hairThreadsPerSegment),
     [1, 1, 2, 3, 4, 5, 6, 7, 8, 16, 16, 32, 32],

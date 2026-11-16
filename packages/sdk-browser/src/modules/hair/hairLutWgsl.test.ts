@@ -1,4 +1,3 @@
-// The hair BSDF's table: the rule of the reference it follows, read in its text.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HAIR_LUT_WGSL } from './hairLutWgsl.ts'
