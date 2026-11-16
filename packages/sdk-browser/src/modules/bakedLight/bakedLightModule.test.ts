@@ -56,6 +56,10 @@ const lightmapHeld = ({ gpu }: Session) =>
       made.label?.startsWith('Trillion3D volumetric lightmap') && !gpu.destroyed.includes(made),
   ).length
 
+/** The lightmap `session`'s lit image reads, read again at each call: an assertion on it narrows no
+ *  later read. */
+const lightmapRead = ({ rt }: Session) => rt.volumetricLightmap
+
 /** The cache's reader of the lightmap: each read counted (`reads`), each `forget` too. */
 function lightmapFile() {
   const counts = { reads: 0, forgets: 0 }
@@ -152,11 +156,11 @@ test('on: the lightmap made; off: the read and every resource given back, none r
   await settle(session)
   assert.equal(world.counts.reads, 1, 'read beside the manifest')
   assert.ok(lightmapHeld(session) >= 10, 'its nine textures and view block made')
-  assert.ok(session.rt.volumetricLightmap?.gpu, 'the lit image reads it')
+  assert.ok(lightmapRead(session)?.gpu, 'the lit image reads it')
   world.modules.page.set('bakedLight', false)
   assert.deepEqual(world.followed, [true], 'followed once, holding it')
   assert.equal(lightmapHeld(session), 0, 'every resource given back')
-  assert.equal(session.rt.volumetricLightmap, undefined)
+  assert.equal(lightmapRead(session), undefined)
   assert.equal(session.rt.context.volumetricLightmapData, undefined, 'the lightmap read let go')
   assert.equal(world.counts.forgets, 1, 'its reader forgotten')
   await settle(session)
@@ -166,7 +170,7 @@ test('on: the lightmap made; off: the read and every resource given back, none r
   assert.deepEqual(world.followed, [true, true], 'the start followed, its views drawn again')
   assert.equal(world.counts.reads, 2, 'back on: read again')
   assert.ok(lightmapHeld(session) >= 10, 'back on: made again')
-  assert.ok(session.rt.volumetricLightmap?.gpu, 'back on: read by the lit image')
+  assert.ok(lightmapRead(session)?.gpu, 'back on: read by the lit image')
 })
 
 test('a session opened after the stop honours it from its first image: nothing read, nothing made', async (t) => {

@@ -25,7 +25,7 @@ const familyMaps = Object.fromEntries(
     JSON.stringify({ sources: [familyModules[at]] }),
   ]),
 )
-const files = {
+const files: Record<string, string> = {
   'trillion3d.module.js':
     'import{a as b}from"./trillion3d-chunk-A.js";import"./side.js";' +
     'new URL("./physicsWorker.js",import.meta.url);' +
