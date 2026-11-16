@@ -14,7 +14,7 @@ import { reflectedGroups } from './stagePipelines.ts'
 import { waterTableLayout } from '../modules/water/engine.ts'
 import { waterGroupLayout } from '../modules/water/kit.fixture.ts'
 import { emptyLayout } from './transmission/distortionGroups.ts'
-import { oitLayouts } from './oit/oitResources.ts'
+import { oitLayouts } from './oit/oitDevice.ts'
 
 /** A device granting `storage` storage buffers a shader stage. */
 const deviceOf = (storage: number) =>
