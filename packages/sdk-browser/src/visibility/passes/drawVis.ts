@@ -78,12 +78,12 @@ export function drawVis(
   const raster = vis.gpuRaster!
   const bundles = vis.visBundles[rest ? 1 : 0],
     key = bundles.keyed(raster.wide ? SLOT_BUNDLE_WIDE : SLOT_BUNDLE_SPLIT)
-  key.push(prepared(vis, 'gpuBins').indirectBuffer, vis.drawLayerSlots)
-  key.push(vis.visBindGroupLayout, vis.visGroupsRevision, raster.hardwareGroup)
-  key.push(vis.visPipelineBack, vis.visPipelineNone, vis.visPipelineFront)
+  key.word(prepared(vis, 'gpuBins').indirectBuffer).word(vis.drawLayerSlots)
+  key.word(vis.visBindGroupLayout).word(vis.visGroupsRevision).word(raster.hardwareGroup)
+  key.word(vis.visPipelineBack).word(vis.visPipelineNone).word(vis.visPipelineFront)
   // The voxel twins are the session's preparation's own: a scene without voxels walks no new one.
   const voxels = voxelsPresent(rt)
-  key.push(voxels, voxels ? vis.raster : undefined)
+  key.word(voxels).word(voxels ? vis.raster : undefined)
   walking.rt = rt
   walking.device = device
   walking.rest = rest
