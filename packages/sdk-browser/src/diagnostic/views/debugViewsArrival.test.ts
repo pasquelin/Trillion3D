@@ -178,3 +178,32 @@ test("the release retires the surface cache views' parts whole with the image th
     served.restore()
   }
 })
+
+test('a part whose view turns off while another stays shown is retired whole with the image that may name it', async () => {
+  const served = servedFamily('debugViews', loadCode)
+  served.open()
+  // The probes' counters stay shown by their setting while the material's view goes.
+  const session = litSession({ screenProbeGatherDebug: true })
+  const { buffers, destroyed } = session.gpu
+  const parts = () =>
+    buffers.filter((buffer) => /material properties (query|result)$/.test(buffer.label ?? ''))
+  const given = (made: readonly object[]) => made.filter((one) => destroyed.includes(one)).length
+  try {
+    await session.backend.prepare()
+    session.backend.setDiagnostic('material-properties')
+    for (let image = 0; image < 8 && parts().length < 2; image++) await draw(session.backend, 1)
+    const made = parts()
+    assert.equal(made.length, 2, "the material's part made")
+    const device = session.rt.gpu.device!
+    // An image held open for its slot, which may still name the part.
+    openEncoder(device, () => device.createCommandEncoder())
+    session.backend.setDiagnostic('beauty')
+    await draw(session.backend, 1)
+    assert.equal(given(made), 0, 'none destroyed while an image may name them')
+    destroyAllRetired(device)
+    assert.equal(given(made), 2, 'all destroyed once none may')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
