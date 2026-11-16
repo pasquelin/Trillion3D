@@ -67,7 +67,7 @@ test('a session closed while its preparation waits for the compiler: the prepara
     assert.equal(served.asked(), 1, 'its round started with the preparation')
     session.close()
     for (let waited = 0; waited < 50; waited++) await turn()
-    assert.equal((stopped as Error | undefined)?.name, 'AbortError', 'stopped, its round on its way')
+    assert.equal((stopped as Error | undefined)?.name, 'AbortError', 'stopped, its round under way')
     served.open()
     await served.demand.settled()
     await preparing
