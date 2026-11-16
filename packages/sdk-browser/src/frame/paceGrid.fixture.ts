@@ -21,6 +21,7 @@ import { NO_TIMING } from './scale/dynamicResolution.ts'
 import {
   createQueue,
   inFlight,
+  RECENT,
   sampled,
   shotOf,
   showAll,
@@ -110,12 +111,31 @@ function tick(s: Sim, k: number, ts: number, now: number) {
   rt.run.gpuFramesInFlight = inFlight(s.shots, now)
   s.owed = owedDue(rt)
   s.inFrame = false
-  if (!skipsWebgpuFrame(rt) && !holdsWebgpuFrame(rt)) {
+  const waiting = rt.run.presentDue,
+    missed = s.pacer.flight.missed,
+    skips = skipsWebgpuFrame(rt)
+  follow(s, waiting, missed)
+  if (!skips && !holdsWebgpuFrame(rt)) {
     // The tick put a paced image on the canvas: its frame drawn in a task of its own, after it.
     if (drawsApartWebgpuFrame(rt)) handOver(s)
     frame(s, k, ts, now)
   }
   handOver(s)
+}
+
+/** The image waiting for its slot at `waiting` ms, its slot moved by the refreshes the main images
+ *  missed since `missed` were counted (`loop/interactiveFrame.ts` `waitsForDevice`): its shot's due
+ *  follows, so that its present is named for it (`paceGridStage.fixture.ts` `dueOf`) — named by the
+ *  due its frame recorded, it was taken for none, the last image put on again in its place and it
+ *  never shown. A tick that moves a slot puts none: the slot moves past it. */
+function follow(s: Sim, waiting: number, missed: number) {
+  const { flight, refreshMs } = s.pacer,
+    by = (flight.missed - missed) * (refreshMs ?? Number.NaN)
+  if (!(by > 0) || !Number.isFinite(waiting)) return
+  for (let i = Math.max(0, s.shots.length - RECENT); i < s.shots.length; i++) {
+    const shot = s.shots[i]
+    if (shot.presents === 0 && Math.abs(shot.due - waiting) <= 1e-6) shot.due += by
+  }
 }
 
 /** What the task put on the canvas handed over as it ends (`clock.busy`), shown from then. */
