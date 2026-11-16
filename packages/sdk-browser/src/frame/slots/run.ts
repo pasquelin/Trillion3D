@@ -198,7 +198,7 @@ export function pruneSlots(device: GPUDevice) {
  * `wanted` reads (`settingsWritten`), so a view at rest shows its image without the row. None where
  * the code never arrived: no view holds anything of it. Whether it held any.
  */
-export function releasePassSlot(rt: WebgpuPagesRuntime, family: PassSlotFamily) {
+function releasePassSlot(rt: WebgpuPagesRuntime, family: PassSlotFamily) {
   const slot = PASS_SLOTS.find((row) => row.family === family)
   const held = !!(slot && slotCode(slot)?.release?.(rt))
   if (!held) return false
