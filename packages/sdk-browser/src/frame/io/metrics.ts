@@ -5,17 +5,9 @@ import { disposeCustomDepth } from '../render/encodeCustomDepth.ts'
 import { DEFORMATION_PASS } from '../../modules/deformation/labels/engine.ts'
 import { releaseLightProfiles } from '../../lighting/lightProfile/frame.ts'
 import { releaseRectLightAtlas } from '../../lighting/rectLightAtlas/frame.ts'
-import { disposeRectLightAtlasDebug } from '../../lighting/rectLightAtlas/debug.ts'
-import { disposeLightProfileDebug } from '../../lighting/lightProfile/debug.ts'
-import { disposeShadowCasterBounds } from '../../lighting/shadows/vsm/debug/casterBounds.ts'
 import { disposeOitDebug } from '../../blend/oit/oitDebug.ts'
-import { disposeClipmapStats } from '../../lighting/shadows/vsm/debug/clipmapStats.ts'
-import { disposeLightGridDebug } from '../../lighting/tiles/debug/gridDebug.ts'
-import { disposeTranslucencyVolumeDebug } from '../../lighting/translucency/debug.ts'
-import { disposeCloudShadowDebug } from '../render/encodeCloudShadowDebug.ts'
-import { disposeClusterStats } from '../../lighting/shadows/vsm/debug/clusterStats.ts'
+import { disposeTranslucencyVolumeSpheres } from '../../lighting/translucency/debugSpheres.ts'
 import { disposeMeshEdges } from '../../visibility/passes/meshEdges.ts'
-import { disposeClipmapVirtualSpace } from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
 import { disposeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
 import { releaseAmbientCubemap } from '../../lighting/deferred/ambientCubemapFrame.ts'
 import { releaseLightShapes } from '../../lighting/lightShape/frame.ts'
@@ -65,7 +57,6 @@ import { disposeVolumetricLightmap } from '../../lighting/volumetricLightmap/fra
 import { disposeVolumetricLightmapVisualize } from '../../lighting/volumetricLightmap/visualize.ts'
 import { disposeSkyModule } from '../render/encodeCloudsSky.ts'
 import { releaseUnlitLights } from '../render/captureLights.ts'
-import { disposeSceneDebug } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
 import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
 import { restFrameRecords } from '../frameRecord.ts'
 import { dropCaptureRing } from '../../gpu/core/heldReadback.ts'
@@ -350,7 +341,6 @@ function disposeBlend(rt: WebgpuPagesRuntime) {
 function disposeLighting(rt: WebgpuPagesRuntime) {
   runAllOn(rt, [
     ({ gpu }) => disposeImagePasses(gpu),
-    disposeSceneDebug,
     disposeSkyModule,
     ({ lights }) => lights.tiles?.dispose(),
     ({ lights }) => releaseEngineVsm(lights),
@@ -367,18 +357,10 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
     releaseUnlitLights,
     releaseLightProfiles,
     releaseRectLightAtlas,
-    disposeRectLightAtlasDebug,
-    disposeLightProfileDebug,
-    disposeShadowCasterBounds,
-    disposeClipmapVirtualSpace,
     disposeVsmVisualizeView,
-    disposeClipmapStats,
     disposeOitDebug,
-    disposeClusterStats,
     disposeMeshEdges,
-    disposeCloudShadowDebug,
-    disposeLightGridDebug,
-    disposeTranslucencyVolumeDebug,
+    disposeTranslucencyVolumeSpheres,
     releaseAmbientCubemap,
     releaseLightShapes,
     ({ run }) => releaseToonTables(run),

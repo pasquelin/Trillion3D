@@ -9,6 +9,7 @@ import { SUBSURFACE_SLOT } from '../../modules/subsurface/engine.ts'
 import { SAMPLED_LIGHTS_SLOT } from '../../modules/sampledLights/engine.ts'
 import { WATER_SLOT } from '../../modules/water/engine.ts'
 import { HAIR_SLOT } from '../../hair/engine.ts'
+import { DEBUG_VIEWS_SLOT } from '../../diagnostic/views/engine.ts'
 import type { PassSlot } from './passSlot.ts'
 
 /** The rows: the decals' before the path tracing's, so at the lit surfaces (`overLitImage`) the
@@ -26,4 +27,5 @@ export const PASS_SLOTS: readonly PassSlot[] = [
   SAMPLED_LIGHTS_SLOT,
   SUBSURFACE_SLOT,
   WATER_SLOT,
+  DEBUG_VIEWS_SLOT,
 ]

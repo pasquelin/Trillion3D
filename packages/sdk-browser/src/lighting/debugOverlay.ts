@@ -91,7 +91,8 @@ export function createDebugOverlay(options: {
 }) {
   const states = new WeakMap<object, OverlayState>()
 
-  /** Gives the view's resources back. */
+  /** Gives the view's resources back, retired with the image that may still name them; whether it
+   *  held them. */
   function dispose(owner: WebgpuPagesRuntime) {
     const state = states.get(owner)
     const { device } = owner.gpu
@@ -100,7 +101,7 @@ export function createDebugOverlay(options: {
       if (state.texture) retire(device, state.texture)
       for (const held of state.buffers.values()) retire(device, held.buffer)
     }
-    states.delete(owner)
+    return states.delete(owner)
   }
 
   return {

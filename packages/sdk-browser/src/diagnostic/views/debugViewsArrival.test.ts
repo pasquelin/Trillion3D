@@ -1,0 +1,139 @@
+// The debug views' code arriving in a session (`frame/slots/run.ts`, `askPassSlots`), its family
+// served by the test behind a gate, over the lit quad under the sun, the shadow casters view the one
+// asked (`virtual-shadow-map-shadow-casters`): its legend is written over the image at every image
+// that shows it, through the debug views' lines. A session that never asks a view never loads the
+// code; one opened asking it ends its preparation once the code arrived; a view that comes to ask it
+// draws on without it, no frame held, and a page's read waits for it and reads it drawn; a code
+// refused keeps the view drawing, told once for its round; and the code's release gives back what
+// the views hold of the session. What waits is read on the compile ledger of the session's own
+// handle of the device, the one its frame gate reads.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  draw,
+  litSession,
+  preparationWaiting,
+  readWaitsForCode,
+  refusedRound,
+  servedFamily,
+} from '../../frame/slots/passSlot.fixture.ts'
+import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
+import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+
+/** The round of their code on the compile ledger (`askPassSlots`). */
+const CODE = 'debugViews code'
+/** The view the tests ask: its legend is drawn whatever the scene. */
+const VIEW = 'virtual-shadow-map-shadow-casters'
+/** What the debug views' lines draw with: the render pass, and the buffers it makes. */
+const LINES = 'debug lines'
+
+/** The debug views' code, loaded as its family loads it (`session/host/families.ts`). */
+const loadCode = () => import('./debugViewsCode.ts')
+
+/** A lit session, the passes of the debug views' lines it drew counted. */
+function viewSession() {
+  const session = litSession()
+  return { ...session, lines: () => session.passes(`render Trillion3D hair strands ${LINES}`) }
+}
+
+/** Draws `count` images, flushed, until the lines are drawn: their pipeline compiles off the
+ *  frame. Whether they were. */
+async function drawnUntilLines(session: ReturnType<typeof viewSession>, count = 8) {
+  for (let image = 0; image < count && session.lines() === 0; image++)
+    await draw(session.backend, 1)
+  return session.lines() > 0
+}
+
+test('a session that asks no debug view runs its frames and never loads their code', async () => {
+  const served = servedFamily('debugViews', loadCode)
+  served.open()
+  const session = viewSession()
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 3)
+    assert.equal(served.tries(), 0, 'its family never loaded')
+    assert.equal(served.demand.arrived, false)
+    assert.equal(session.lines(), 0)
+    assert.ok(session.drawnImages() > 0, 'the view is drawn')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a session opened asking a debug view ends its preparation once their code arrived, and draws it', async () => {
+  const served = servedFamily('debugViews', loadCode)
+  const session = viewSession()
+  session.backend.setDiagnostic(VIEW)
+  try {
+    const { preparing } = await preparationWaiting(session, CODE)
+    served.open()
+    await preparing
+    assert.ok(await drawnUntilLines(session), 'the view drawn')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a view that comes to ask one draws on without the code, never held, and a read waits for it and reads it drawn', async () => {
+  const served = servedFamily('debugViews', loadCode)
+  const session = viewSession()
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    assert.equal(served.tries(), 0, 'none asked: nothing fetched')
+    session.backend.setDiagnostic(VIEW)
+    await readWaitsForCode(session, served, CODE, () =>
+      assert.equal(session.lines(), 0, 'drawn without it while its code is on its way'),
+    )
+    assert.ok(served.asked() > 0, 'its code asked')
+    assert.ok(await drawnUntilLines(session), 'the view drawn once its code arrived')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+test('a code refused keeps the view drawing without it, the refusal told once for its round, no round asked in its pause', async () => {
+  const served = servedFamily('debugViews', () => new Promise(() => {}), HTTP_ATTEMPTS)
+  served.open()
+  const session = viewSession()
+  const before = stillClock(1000)
+  try {
+    const drawn = await refusedRound(session, served, () => session.backend.setDiagnostic(VIEW))
+    await draw(session.backend, 3)
+    assert.equal(served.demand.arrived, false)
+    assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
+    assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
+    assert.equal(session.waitedFor().includes(CODE), false, 'no frame waits')
+    assert.equal(session.lines(), 0)
+    assert.ok(session.drawnImages() > drawn, 'the view draws on after the refusal')
+  } finally {
+    before()
+    session.close()
+    served.restore()
+  }
+})
+
+test('the release gives back what the views hold of the session, and holds nothing after', async () => {
+  const served = servedFamily('debugViews', loadCode)
+  served.open()
+  const session = viewSession()
+  const { passSlot } = await loadCode()
+  /** The lines' buffers the device destroyed. */
+  const destroyedLines = () =>
+    session.gpu.destroyed.filter((resource) => resource.label?.includes(LINES)).length
+  try {
+    await session.backend.prepare()
+    session.backend.setDiagnostic(VIEW)
+    assert.ok(await drawnUntilLines(session), 'the view drawn')
+    const before = destroyedLines()
+    assert.equal(passSlot.release!(session.rt), true, 'it held the view')
+    assert.ok(destroyedLines() > before, "the lines' buffers given back")
+    assert.equal(passSlot.release!(session.rt), false, 'nothing held after')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})

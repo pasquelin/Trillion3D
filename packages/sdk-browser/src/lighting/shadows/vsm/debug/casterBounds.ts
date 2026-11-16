@@ -13,9 +13,7 @@ import {
   MOBILITY_OFTEN_MOVING,
   MOBILITY_SHADOWLESS,
 } from '../../mobilityBits.ts'
-
-/** The view's name in `DiagnosticMode`. */
-const SHADOW_CASTERS_VIEW = 'virtual-shadow-map-shadow-casters'
+import { shadowCastersAsked } from '../../../../diagnostic/views/wanted.ts'
 
 /** How the shadows keep a placement, and the colour its box is drawn with. */
 export interface CasterClass {
@@ -60,10 +58,10 @@ export const CASTER_LEGEND: readonly (readonly [string, number])[] = [
 
 const overlays = new WeakMap<object, ReturnType<typeof createTextOverlay>>()
 
-/** Gives the lines of a runtime's shadow caster view back. */
+/** Gives the lines of a runtime's shadow caster view back; whether it held them. */
 export function disposeShadowCasterBounds(rt: object) {
   overlays.get(rt)?.dispose()
-  overlays.delete(rt)
+  return overlays.delete(rt)
 }
 
 /**
@@ -77,8 +75,7 @@ export function encodeShadowCasterBounds(
   cam: EngineCamera,
 ) {
   const { gpu } = rt
-  if (rt.run.diagnostic !== SHADOW_CASTERS_VIEW || !gpu.displayView)
-    return disposeShadowCasterBounds(rt)
+  if (!shadowCastersAsked(rt) || !gpu.displayView) return void disposeShadowCasterBounds(rt)
   // The false colour of the placements' classes first, the boxes over it.
   encodeShadowCasterColor(rt, device, encoder)
   let overlay = overlays.get(rt)
