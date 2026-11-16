@@ -238,8 +238,20 @@ export function createDeferredView(device: GPUDevice) {
   packed[AT.reflection] = 1
   packed[AT.reflection + 1] = 1
   const parts = { device, buffer, packed }
+  const codes = lightViewCodes(device)
   return {
     buffer,
+    /** The lighting term `code` a view of the lit image shows (`writeLightView`), from this point of
+     *  `encoder` on: its word copied into the uniform there, so that what the encoder drew before it
+     *  read the word written for the image (the lit surface, 0) and what it draws after reads `code`.
+     *  The word kept is `code`, what the uniform holds once the encoder is submitted: the next image's
+     *  `writeLightView` writes its own again. */
+    showLightView(encoder: GPUCommandEncoder, code: number) {
+      if (!Number.isInteger(code) || code < 0 || code >= LIGHT_VIEW_CODES)
+        throw new RangeError(`no lighting term ${code}`)
+      encoder.copyBufferToBuffer(codes, code * 4, buffer, AT.views * 4, 4)
+      packed[AT.views] = code
+    },
     /** Copies the uniform whole, on `encoder`, into `into`: a view's own copy (`viewUniformCopy`),
      *  taken where its encoder is submitted, after every word written before it. */
     copyInto: (encoder: GPUCommandEncoder, into: GPUBuffer) =>
@@ -250,6 +262,27 @@ export function createDeferredView(device: GPUDevice) {
     ...termWrites(parts),
     dispose() {
       buffer.destroy()
+      codes.destroy()
     },
   }
+}
+
+/** The lighting terms of the views of the lit image, 0 the lit surface to 5 the indirect light
+ *  alone (`LIT_VIEWS`, `../../visibility/shader/shadeMode.ts`). */
+const LIGHT_VIEW_CODES = 6
+
+/** A buffer of the words of every lighting term, `k` at word `k`, which `showLightView` copies one
+ *  of into the uniform: written once, at its creation. */
+function lightViewCodes(device: GPUDevice) {
+  const codes = device.createBuffer({
+    label: 'Trillion3D deferred view light terms',
+    size: LIGHT_VIEW_CODES * 4,
+    usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+  })
+  device.queue.writeBuffer(
+    codes,
+    0,
+    Float32Array.from({ length: LIGHT_VIEW_CODES }, (_, k) => k),
+  )
+  return codes
 }

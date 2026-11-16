@@ -505,9 +505,7 @@ function imageReads(
   const { held } = reflection.lit
   const geometry = imageGeometry(state, rt.gpu.targetSize, settings)
   const history = historyKept(rt, state, settings, geometry, reflection)
-  const screen =
-    screenTraceable(reflection.frame, held) &&
-    lightViewCode(rt.run.diagnostic) !== INDIRECT_DIFFUSE_LIGHT_VIEW
+  const screen = screenTraceable(reflection.frame, held)
   const velocity = history && !!vectors
   return { geometry, history, screen, velocity }
 }
