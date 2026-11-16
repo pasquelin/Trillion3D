@@ -22,6 +22,7 @@ import { grantWebgpuPagesCache } from './cache.ts'
 import { type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { askFramePipelines, startProgramsAhead } from '../loop/framePipelines.ts'
+import { askSlotPrograms } from '../slots/run.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { sessionClasses, tableRows } from '../../materials/table/tableClasses.ts'
 import { releaseSlot } from '../io/appendTexture.ts'
@@ -160,6 +161,9 @@ export async function finishPreparation(
   // A candidate only started (`started`) holds neither prepare nor a frame: it compiles on behind
   // the first images, and the pass that binds it draws once it landed.
   await pipelinesSettled(gpuDevice, true)
+  // A row's code that arrived during that wait, after the last ask, asks the programs the first
+  // image binds of it now, waited for as those were (`askSlotPrograms`): its round was among them.
+  if (askSlotPrograms(rt, gpuDevice)) await pipelinesSettled(gpuDevice, true)
   // Then what no frame waits for (`startProgramsAhead`), issued once every program the first image
   // binds landed: it never shares the compiler with them.
   startProgramsAhead(rt)
