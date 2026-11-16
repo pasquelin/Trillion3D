@@ -5,14 +5,14 @@
 // states whose clocks the hold's tests set (`holdPaused.test.ts`). Light: it re-exports no fixture.
 export {
   compositeProgram,
-  HV_BINDING,
-  HV_FORMAT,
+  DENSITY_VOLUME_BINDING,
+  DENSITY_VOLUME_FORMAT,
   liveShadingLayoutEntries,
   liveShadingProgram,
 } from './liveShadingProgram.ts'
 export { volumeGroup } from './liveShadingGroup.ts'
 export { ensureStandIns, states, type Program, type State } from './liveShadingState.ts'
-export { HV_PRESHADING_MIPS_WGSL } from './preshadingMips.ts'
+export { DENSITY_VOLUME_PRESHADING_MIPS_WGSL } from './preshadingMips.ts'
 export { PACK_WGSL } from './beerShadowMapPackWgsl.ts'
 export { SV_ALLOCATE_SPARSE_VOXELS_WGSL } from './sparseVoxels/allocateSparseCellsWgsl.ts'
 export { SV_ALLOCATE_TO_REFINE_WGSL } from './sparseVoxels/allocateToRefineWgsl.ts'

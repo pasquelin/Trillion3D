@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { HV_INTERSECT_AABB } from '../intersectAabbWgsl.ts'
+import { DENSITY_VOLUME_INTERSECT_AABB } from '../intersectAabbWgsl.ts'
 import { SV_VOXEL_DATA_WGSL } from './voxelDataWgsl.ts'
 
 /**
@@ -66,34 +66,34 @@ fn buildBoxHierarchy(@builtin(global_invocation_id) id:vec3u){
 )
 
 /**
- * THE WALK OF THE HIERARCHY by a ray: hvNextVoxelSpan(origin, direction, tMin, tMax) -> vec2f, the span of the first voxel box the ray of the
+ * THE WALK OF THE HIERARCHY by a ray: dvNextVoxelSpan(origin, direction, tMin, tMax) -> vec2f, the span of the first voxel box the ray of the
  * volume's local space meets in [tMin, tMax], front to back (x above y where it meets none). The nodes under the ray are taken nearest first from a
- * stack, a node past the nearest leaf found being dropped. The program declares hvBoxes (the read-only storage buffer of the boxes,
- * `boxHierarchyPlan.ts`) and hv (the volume's uniform).
+ * stack, a node past the nearest leaf found being dropped. The program declares dvBoxes (the read-only storage buffer of the boxes,
+ * `boxHierarchyPlan.ts`) and dv (the volume's uniform).
  */
-export const HV_BOX_WALK_WGSL = wgslBlock(
-  'HV_BOX_WALK_WGSL',
-  [SV_VOXEL_DATA_WGSL, HV_INTERSECT_AABB],
+export const DENSITY_VOLUME_BOX_WALK_WGSL = wgslBlock(
+  'DENSITY_VOLUME_BOX_WALK_WGSL',
+  [SV_VOXEL_DATA_WGSL, DENSITY_VOLUME_INTERSECT_AABB],
   `
-fn hvBoxVolume()->vec3u{return vec3u(hvBoxes[2],hvBoxes[3],hvBoxes[4]);}
-fn hvBoxLevelSize(level:u32)->vec3u{
- return max((hvBoxVolume()+vec3u((1u<<level)-1u))>>vec3u(level),vec3u(1u));
+fn dvBoxVolume()->vec3u{return vec3u(dvBoxes[2],dvBoxes[3],dvBoxes[4]);}
+fn dvBoxLevelSize(level:u32)->vec3u{
+ return max((dvBoxVolume()+vec3u((1u<<level)-1u))>>vec3u(level),vec3u(1u));
 }
-fn hvBoxNode(level:u32,cell:vec3u)->u32{
- let res=hvBoxLevelSize(level);
- return hvBoxes[hvBoxes[5u+level]+(cell.z*res.y+cell.y)*res.x+cell.x];
+fn dvBoxNode(level:u32,cell:vec3u)->u32{
+ let res=dvBoxLevelSize(level);
+ return dvBoxes[dvBoxes[5u+level]+(cell.z*res.y+cell.y)*res.x+cell.x];
 }
-fn hvBoxPack(cell:vec3u)->u32{return cell.x|(cell.y<<10u)|(cell.z<<20u);}
-fn hvBoxUnpack(packed:u32)->vec3u{return vec3u(packed&1023u,(packed>>10u)&1023u,(packed>>20u)&1023u);}
-fn hvNextVoxelSpan(origin:vec3f,direction:vec3f,tMin:f32,tMax:f32)->vec2f{
+fn dvBoxPack(cell:vec3u)->u32{return cell.x|(cell.y<<10u)|(cell.z<<20u);}
+fn dvBoxUnpack(packed:u32)->vec3u{return vec3u(packed&1023u,(packed>>10u)&1023u,(packed>>20u)&1023u);}
+fn dvNextVoxelSpan(origin:vec3f,direction:vec3f,tMin:f32,tMax:f32)->vec2f{
  var best=vec2f(0.0,-1.0);
  var bestT=tMax;
- let levels=hvBoxes[0];
- let volume=hvBoxVolume();
- let lo=hv.boundsOrigin.xyz-hv.boundsExtent.xyz;
- let size=hv.boundsExtent.xyz*2.0;
+ let levels=dvBoxes[0];
+ let volume=dvBoxVolume();
+ let lo=dv.boundsOrigin.xyz-dv.boundsExtent.xyz;
+ let size=dv.boundsExtent.xyz*2.0;
  let root=svCellBounds(vec3u(0u),levels-1u,volume,lo,size);
- let entry=hvIntersectAabb(origin,direction,tMin,tMax,root[0],root[1]);
+ let entry=dvIntersectAabb(origin,direction,tMin,tMax,root[0],root[1]);
  if(entry.y<=entry.x){return best;}
  var stackLevel:array<u32,96>;
  var stackCell:array<u32,96>;
@@ -106,13 +106,13 @@ fn hvNextVoxelSpan(origin:vec3f,direction:vec3f,tMin:f32,tMax:f32)->vec2f{
   top--;
   if(stackT[top]>=bestT){continue;}
   let level=stackLevel[top];
-  let cell=hvBoxUnpack(stackCell[top]);
-  let value=hvBoxNode(level,cell);
+  let cell=dvBoxUnpack(stackCell[top]);
+  let value=dvBoxNode(level,cell);
   if(value==0u){continue;}
   if((value&0x80000000u)==0u){
    // A leaf: its box is the one the list of boxes holds.
-   let o=hvBoxes[1]+(value-1u)*6u;
-   let box=hvIntersectAabb(origin,direction,tMin,tMax,vec3f(bitcast<f32>(hvBoxes[o]),bitcast<f32>(hvBoxes[o+1u]),bitcast<f32>(hvBoxes[o+2u])),vec3f(bitcast<f32>(hvBoxes[o+3u]),bitcast<f32>(hvBoxes[o+4u]),bitcast<f32>(hvBoxes[o+5u])));
+   let o=dvBoxes[1]+(value-1u)*6u;
+   let box=dvIntersectAabb(origin,direction,tMin,tMax,vec3f(bitcast<f32>(dvBoxes[o]),bitcast<f32>(dvBoxes[o+1u]),bitcast<f32>(dvBoxes[o+2u])),vec3f(bitcast<f32>(dvBoxes[o+3u]),bitcast<f32>(dvBoxes[o+4u]),bitcast<f32>(dvBoxes[o+5u])));
    if(box.y>box.x&&box.x<bestT){bestT=box.x;best=box;}
    continue;
   }
@@ -121,17 +121,17 @@ fn hvNextVoxelSpan(origin:vec3f,direction:vec3f,tMin:f32,tMax:f32)->vec2f{
   var childCell:array<u32,8>;
   var childT:array<f32,8>;
   var count=0u;
-  let childSize=hvBoxLevelSize(level-1u);
+  let childSize=dvBoxLevelSize(level-1u);
   for(var i=0u;i<8u;i++){
    let child=cell*vec3u(2u)+vec3u(i&1u,(i>>1u)&1u,i>>2u);
-   if(any(child>=childSize)||hvBoxNode(level-1u,child)==0u){continue;}
+   if(any(child>=childSize)||dvBoxNode(level-1u,child)==0u){continue;}
    let box=svCellBounds(child,level-1u,volume,lo,size);
-   let span=hvIntersectAabb(origin,direction,tMin,tMax,box[0],box[1]);
+   let span=dvIntersectAabb(origin,direction,tMin,tMax,box[0],box[1]);
    if(span.y>span.x&&span.x<bestT){
     var k=count;
     for(;k>0u&&childT[k-1u]<span.x;k--){childT[k]=childT[k-1u];childCell[k]=childCell[k-1u];}
     childT[k]=span.x;
-    childCell[k]=hvBoxPack(child);
+    childCell[k]=dvBoxPack(child);
     count++;
    }
   }

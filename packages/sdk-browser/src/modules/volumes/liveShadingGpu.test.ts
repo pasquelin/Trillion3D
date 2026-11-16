@@ -2,9 +2,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { downsampledSize, lightingCacheResolution } from './liveShadingGpu.ts'
-import { HV_VOLUME_BYTES } from './liveShadingPack.ts'
+import { DENSITY_VOLUME_UNIFORM_BYTES } from './liveShadingPack.ts'
 import { packVolume } from './liveShadingPack.ts'
-import { HV_COMPOSITE_WGSL, HV_KERNELS_WGSL } from './liveShadingKernelsWgsl.ts'
+import { DENSITY_VOLUME_COMPOSITE_WGSL, DENSITY_VOLUME_KERNELS_WGSL } from './liveShadingKernelsWgsl.ts'
 
 test('the cache is the volume over the factor, held to the limits of its sides', () => {
   assert.deepEqual(lightingCacheResolution([128, 64, 32], 0, 2), [64, 32, 16])
@@ -37,7 +37,7 @@ test('the volume buffer holds the matrices, the vectors and the words in the ord
     indirectMode: 2,
     indirectFactor: 0.5,
   })
-  assert.equal(bytes.byteLength, HV_VOLUME_BYTES)
+  assert.equal(bytes.byteLength, DENSITY_VOLUME_UNIFORM_BYTES)
   const floats = new Float32Array(bytes)
   assert.deepEqual([...floats.slice(32, 36)], [1, 2, 3, 1])
   assert.deepEqual([...floats.slice(36, 40)], [4, 5, 6, 0])
@@ -49,11 +49,11 @@ test('the volume buffer holds the matrices, the vectors and the words in the ord
 })
 
 test('the kernels and the composition keep no backtick and name their entry points', () => {
-  for (const block of [HV_KERNELS_WGSL, HV_COMPOSITE_WGSL])
+  for (const block of [DENSITY_VOLUME_KERNELS_WGSL, DENSITY_VOLUME_COMPOSITE_WGSL])
     assert.equal(block.text.includes('`'), false)
-  assert.match(HV_KERNELS_WGSL.text, /fn hvLightingCacheMain/)
-  assert.match(HV_KERNELS_WGSL.text, /fn hvLiveShadingMain/)
-  assert.match(HV_COMPOSITE_WGSL.text, /fn hvFiltered/)
+  assert.match(DENSITY_VOLUME_KERNELS_WGSL.text, /fn dvLightingCacheMain/)
+  assert.match(DENSITY_VOLUME_KERNELS_WGSL.text, /fn dvLiveShadingMain/)
+  assert.match(DENSITY_VOLUME_COMPOSITE_WGSL.text, /fn dvFiltered/)
 })
 
 test('the view uniform holds the unprojection, the eye, the rectangle, the exposure and the switches where the shader reads them', async () => {
@@ -91,8 +91,8 @@ test('a graph that reads two sparse volumes gets a binding set for each, and the
   assert.match(text, /var svtPageTable1:texture_3d<u32>/)
   assert.doesNotMatch(text, /svtPageTable2/)
   assert.match(text, /if\(volume==svtSlots\.nodes\[1\]\)/)
-  assert.match(text, /fn hvTransmittanceToLight/)
-  assert.match(text, /hv\.flags\.z==1u/)
+  assert.match(text, /fn dvTransmittanceToLight/)
+  assert.match(text, /dv\.flags\.z==1u/)
 })
 
 test('no two bindings of a program share a number, with the holdout and the sparse volumes bound', async () => {

@@ -1,5 +1,5 @@
 import { wgslBlock, wgslStruct } from '../../../../math/src/wgsl/decl.ts'
-import { HV_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
+import { DENSITY_VOLUME_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
 
 /**
  * THE BEER SHADOW MAP ( with the shadow type 1, the default): for a light that
@@ -20,15 +20,15 @@ import { HV_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
  */
 
 /** The faces of a map: six for a local light, one for a directional light. */
-export const HV_SHADOW_FACES = 6
+export const BEER_MAP_FACES = 6
 
 /** The map of one light: how many faces, whether it is directional, the faces' size in texels, the light's rank in the light
  *  buffer; and the bounding sphere of the volumes (centre and radius) a directional light's face is the box of, and the
  *  distance from which a local light's rays start (`packShadow`, `beerShadowMapGpu.ts`). */
-const HV_SHADOW = wgslStruct(
-  'HvShadow',
+const BEER_MAP_UNIFORM = wgslStruct(
+  'DvShadow',
   [],
-  `struct HvShadow{
+  `struct DvShadow{
  info:vec4u,
  sphere:vec4f,
  near:vec4f,
@@ -39,10 +39,10 @@ const HV_SHADOW = wgslStruct(
  *  direction from the back of the sphere; a local light looks from its position along the face's axis (-x, +x, -y, +y, -z, +z). */
 const BEER_BASIS_WGSL = wgslBlock(
   'BEER_BASIS_WGSL',
-  [HV_SHADOW],
+  [BEER_MAP_UNIFORM],
   `
 struct BeerBasis{origin:vec3f,forward:vec3f,right:vec3f,up:vec3f,}
-fn beerBasis(s:HvShadow,light:DirectLight,face:u32)->BeerBasis{
+fn beerBasis(s:DvShadow,light:DirectLight,face:u32)->BeerBasis{
  var b:BeerBasis;
  var reference=vec3f(0.0,1.0,0.0);
  if(s.info.y!=0u){
@@ -92,48 +92,48 @@ fn beerInterpolate(d:vec4f,z:f32)->f32{
  * The building of a map by one volume (RenderVolumetricShadowMapForLightWithLiveShadingCS, the Beer type,
  * DensityVolumesLiveShadingShadows.usf:534-647): a thread a texel of a face, the ray of the light through it
  * marched through the volume with the volume's shadow step, and the texel combined with what the volumes before
- * this one left in hvBeerPrevious. The program declares hvShadow (a uniform of HvShadow), hvBeerPrevious
- * (a texture of the strip), hvBeerOut (a storage texture of the strip) and the volume's reads (liveShadingWgsl.ts).
+ * this one left in dvBeerPrevious. The program declares dvShadow (a uniform of DvShadow), dvBeerPrevious
+ * (a texture of the strip), dvBeerOut (a storage texture of the strip) and the volume's reads (liveShadingWgsl.ts).
  */
 export const BEER_BUILD_WGSL = wgslBlock(
   'BEER_BUILD_WGSL',
-  [HV_SHADOW, BEER_BASIS_WGSL, BEER_DATA_WGSL, HV_RAY_MARCH_WGSL],
+  [BEER_MAP_UNIFORM, BEER_BASIS_WGSL, BEER_DATA_WGSL, DENSITY_VOLUME_RAY_MARCH_WGSL],
   `
 fn beerRayOf(face:u32,uv:vec2f)->array<vec3f,2>{
- let b=beerBasis(hvShadow,directLights.items[hvShadow.info.w],face);
+ let b=beerBasis(dvShadow,directLights.items[dvShadow.info.w],face);
  let x=uv.x*2.0-1.0;
  let y=1.0-uv.y*2.0;
- if(hvShadow.info.y!=0u){
+ if(dvShadow.info.y!=0u){
   // Orthographic: the same direction from a point of the face's plane.
-  return array<vec3f,2>(b.origin+(b.right*x+b.up*y)*hvShadow.sphere.w,b.forward);
+  return array<vec3f,2>(b.origin+(b.right*x+b.up*y)*dvShadow.sphere.w,b.forward);
  }
  let d=normalize(b.forward+b.right*x+b.up*y);
- return array<vec3f,2>(b.origin+d*hvShadow.near.x,d);
+ return array<vec3f,2>(b.origin+d*dvShadow.near.x,d);
 }
 @compute @workgroup_size(8,8,1)
-fn hvBeerShadowMain(@builtin(global_invocation_id) id:vec3u){
- hvInit();
- if(id.x>=hvShadow.info.z||id.y>=hvShadow.info.z||id.z>=hvShadow.info.x){return;}
+fn dvBeerShadowMain(@builtin(global_invocation_id) id:vec3u){
+ dvInit();
+ if(id.x>=dvShadow.info.z||id.y>=dvShadow.info.z||id.z>=dvShadow.info.x){return;}
  // A light that casts no shadow into the fog has no map.
- let casting=directLights.items[hvShadow.info.w];
+ let casting=directLights.items[dvShadow.info.w];
  if(!castsShadow(casting)||!shadowsFog(casting)){return;}
  let face=id.z;
- let uv=(vec2f(id.xy)+vec2f(0.5))/vec2f(f32(hvShadow.info.z));
+ let uv=(vec2f(id.xy)+vec2f(0.5))/vec2f(f32(dvShadow.info.z));
  let ray=beerRayOf(face,uv);
  let worldOrigin=ray[0];
  let worldDirection=ray[1];
- let worldEnd=worldOrigin+worldDirection*hv.limits.x;
- let localOrigin=(hv.worldToLocal*vec4f(worldOrigin,1.0)).xyz;
- let localEnd=(hv.worldToLocal*vec4f(worldEnd,1.0)).xyz;
+ let worldEnd=worldOrigin+worldDirection*dv.limits.x;
+ let localOrigin=(dv.worldToLocal*vec4f(worldOrigin,1.0)).xyz;
+ let localEnd=(dv.worldToLocal*vec4f(worldEnd,1.0)).xyz;
  var localDirection=localEnd-localOrigin;
  let localLength=length(localDirection);
  localDirection/=localLength;
- var data=vec4f(hv.limits.x,0.0,1.0,1.0);
- let span=hvIntersectAabb(localOrigin,localDirection,0.0,localLength,hv.boundsOrigin.xyz-hv.boundsExtent.xyz,hv.boundsOrigin.xyz+hv.boundsExtent.xyz);
+ var data=vec4f(dv.limits.x,0.0,1.0,1.0);
+ let span=dvIntersectAabb(localOrigin,localDirection,0.0,localLength,dv.boundsOrigin.xyz-dv.boundsExtent.xyz,dv.boundsOrigin.xyz+dv.boundsExtent.xyz);
  if(span.y-span.x>0.0){
-  let jitter=select(0.0,hvBlueNoise(id.xy),hv.limits.w>0.5);
-  var ray2=hvMakeRay(localOrigin,localDirection,span.x,span.y,worldOrigin,worldDirection,jitter,hvShadowStepSize(localDirection),u32(hv.limits.z),false,false);
-  let count=hvStepCount(&ray2);
+  let jitter=select(0.0,dvBlueNoise(id.xy),dv.limits.w>0.5);
+  var ray2=dvMakeRay(localOrigin,localDirection,span.x,span.y,worldOrigin,worldDirection,jitter,dvShadowStepSize(localDirection),u32(dv.limits.z),false,false);
+  let count=dvStepCount(&ray2);
   var step=ray2.stepSize;
   let jitterSize=step*jitter;
   var transmittance=vec3f(1.0);
@@ -145,7 +145,7 @@ fn hvBeerShadowMain(@builtin(global_invocation_id) id:vec3u){
    let worldT=localT*ray2.toWorldScale;
    let local=localOrigin+localDirection*localT;
    let world=worldOrigin+worldDirection*worldT;
-   let extinction=hvSampleExtinction(local,world);
+   let extinction=dvSampleExtinction(local,world);
    transmittance*=exp(-extinction*step);
    if(any(extinction>vec3f(0.0))){
     lastT=worldT;
@@ -156,8 +156,8 @@ fn hvBeerShadowMain(@builtin(global_invocation_id) id:vec3u){
   data.g=lastT;
   data.a=saturate(dot(transmittance,vec3f(0.2126,0.7152,0.0722)));
  }
- let at=vec2i(i32(face*hvShadow.info.z+id.x),i32(id.y));
- textureStore(hvBeerOut,at,beerCombine(textureLoad(hvBeerPrevious,at,0),data));
+ let at=vec2i(i32(face*dvShadow.info.z+id.x),i32(id.y));
+ textureStore(dvBeerOut,at,beerCombine(textureLoad(dvBeerPrevious,at,0),data));
 }
 `,
 )
@@ -166,15 +166,15 @@ fn hvBeerShadowMain(@builtin(global_invocation_id) id:vec3u){
  * THE READ OF A MAP (BeerShadowMap_SampleTransmittance, DensityVolumesAdaptiveVolumetricShadowMapSampling.ush:767-888):
  * the transmittance of the volumes between a point and its light. The face is the cube face of the largest axis of the point
  * from the light (a local light) or the one orthographic face (a directional light); the four texels around the point are
- * read and interpolated bilinearly, each at the point's distance. The program declares hvTexelTransmittance(s, face, coord, z) -> f32, the
+ * read and interpolated bilinearly, each at the point's distance. The program declares dvTexelTransmittance(s, face, coord, z) -> f32, the
  * transmittance of a texel of the map s at the distance z: the exponential fit of the beer map's texel or the adaptive map's samples
  * (`beerShadowReadWgsl.ts`).
  */
 export const BEER_READ_WGSL = wgslBlock(
   'BEER_READ_WGSL',
-  [HV_SHADOW, BEER_BASIS_WGSL, BEER_DATA_WGSL],
+  [BEER_MAP_UNIFORM, BEER_BASIS_WGSL, BEER_DATA_WGSL],
   `
-fn hvBeerTransmittance(s:HvShadow,light:DirectLight,P:vec3f)->f32{
+fn dvBeerTransmittance(s:DvShadow,light:DirectLight,P:vec3f)->f32{
  if(s.info.z==0u){return 1.0;}
  var face=0u;
  if(s.info.y==0u&&s.info.x>1u){
@@ -202,10 +202,10 @@ fn hvBeerTransmittance(s:HvShadow,light:DirectLight,P:vec3f)->f32{
  let coord=uv*f32(s.info.z);
  let base=vec2i(coord);
  let w=fract(coord);
- let t00=hvTexelTransmittance(s,face,base,z);
- let t10=hvTexelTransmittance(s,face,base+vec2i(1,0),z);
- let t01=hvTexelTransmittance(s,face,base+vec2i(0,1),z);
- let t11=hvTexelTransmittance(s,face,base+vec2i(1,1),z);
+ let t00=dvTexelTransmittance(s,face,base,z);
+ let t10=dvTexelTransmittance(s,face,base+vec2i(1,0),z);
+ let t01=dvTexelTransmittance(s,face,base+vec2i(0,1),z);
+ let t11=dvTexelTransmittance(s,face,base+vec2i(1,1),z);
  return mix(mix(t00,t10,w.x),mix(t01,t11,w.x),w.y);
 }
 `,

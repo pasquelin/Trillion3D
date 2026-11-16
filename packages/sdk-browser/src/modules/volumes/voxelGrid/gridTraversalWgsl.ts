@@ -1,5 +1,5 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { HV_INTERSECT_AABB } from '../intersectAabbWgsl.ts'
+import { DENSITY_VOLUME_INTERSECT_AABB } from '../intersectAabbWgsl.ts'
 import { VG_EVAL_WGSL } from './gridEvalWgsl.ts'
 
 /**
@@ -13,7 +13,7 @@ import { VG_EVAL_WGSL } from './gridEvalWgsl.ts'
  */
 export const VG_TRAVERSAL_WGSL = wgslBlock(
   'VG_TRAVERSAL_WGSL',
-  [VG_EVAL_WGSL, HV_INTERSECT_AABB],
+  [VG_EVAL_WGSL, DENSITY_VOLUME_INTERSECT_AABB],
   `const VG_OPACITY_FLOOR=1.0e-4;
 
 /** The distance along a ray to the first face of each axis ahead of the position, a face too near to be told from the start moved to the
@@ -145,7 +145,7 @@ fn vgMarchTopLevel(frustum:bool,indirection:bool,origin:vec3f,direction:vec3f,tM
 /** The transmittance of the ortho grid along the world ray from 'tMin' to 'tMax'; one where the ray misses the grid. */
 fn vgTraceOrtho(origin:vec3f,direction:vec3f,tMin:f32,tMax:f32)->vec3f{
  var transmittance=vec3f(1.0);
- let clip=hvIntersectAabb(origin,direction,tMin,tMax,gridParams.orthoMin,gridParams.orthoMax);
+ let clip=dvIntersectAabb(origin,direction,tMin,tMax,gridParams.orthoMin,gridParams.orthoMax);
  if(clip.x>clip.y){return transmittance;}
  let extent=gridParams.orthoMax-gridParams.orthoMin;
  let resolution=vec3f(gridParams.orthoResolution);
@@ -168,7 +168,7 @@ fn vgTraceFrustum(origin:vec3f,direction:vec3f,tMin:ptr<function,f32>,tMax:ptr<f
  var voxelDirection=vgViewToVoxel(viewAhead)-voxelOrigin;
  let toVoxel=length(voxelDirection);
  voxelDirection/=toVoxel;
- let clip=hvIntersectAabb(voxelOrigin,voxelDirection,*tMin*toVoxel,*tMax*toVoxel,vec3f(0.0),vec3f(gridParams.frustumResolution));
+ let clip=dvIntersectAabb(voxelOrigin,voxelDirection,*tMin*toVoxel,*tMax*toVoxel,vec3f(0.0),vec3f(gridParams.frustumResolution));
  if(clip.x>clip.y){
   *tMin=0.0;
   *tMax=0.0;
