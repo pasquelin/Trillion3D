@@ -20,7 +20,7 @@ import {
   type SkyQualityOptions,
 } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { oitDebugAsked } from '../../blend/oit/oitDebug.ts'
-import { instrumentsRuns } from './world/gate.ts'
+import { debugViewsDrawn } from './world/gate.ts'
 import { showsClusterStats } from '../../lighting/shadows/vsm/throttleRules.ts'
 import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { SurfaceCacheSettings } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
@@ -36,18 +36,10 @@ import {
   type SceneDebugSettings,
 } from '../../lighting/surfaceCache/sceneDebug/views.ts'
 
-/** Whether the session's views may draw a debug view over the image: the instruments module runs
- *  (`instrumentsRuns`, its world's word). The one gate of every reader that works for the views
- *  alone — the row (`debugViewsWanted`), its code's encode and submit (`./debugViewsCode.ts`), the
- *  surface cache's redraw and keep for its views (`surfaceCacheViewsAsked`), the scene view's keep
- *  of the scene trace (`sceneVisualizeTraced`) and the eye's mark (`eyeMarkAsked`): off, none of
- *  them wants anything, whatever the mode and the settings say. Allocation-free. */
-export const debugViewsDrawn = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  instrumentsRuns(rt.context)
-
 /** Whether the debug views draw the surface cache's tables and boxes over the image, by the
- *  cache's own `settings` (`sceneDebugAsked`): what keeps the cache drawn again and its atlases
- *  kept for them (`lighting/surfaceCache/frame.ts`). */
+ *  cache's own `settings` (`sceneDebugAsked`) behind the one gate (`debugViewsDrawn`,
+ *  `./world/gate.ts`): what keeps the cache drawn again and its atlases kept for them
+ *  (`lighting/surfaceCache/frame.ts`). */
 export const surfaceCacheViewsAsked = (
   rt: Pick<WebgpuPagesRuntime, 'context' | 'run'>,
   settings: SurfaceCacheSettings,
