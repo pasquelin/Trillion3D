@@ -664,7 +664,10 @@ const newPlacement = (): Placement => ({
 /** The volume's matrix and its frame's, as the product reads them, and the bounds of its voxels: written at each placement. */
 const volumeMatrix = new Float64Array(16),
   frameMatrix = new Float64Array(16),
-  voxelBounds = heterogeneousVolumeBounds([1, 1, 1], false)
+  voxelBounds: { min: [number, number, number]; max: [number, number, number] } = {
+    min: [0, 0, 0],
+    max: [0, 0, 0],
+  }
 
 /** Where a volume is this image, written into `into`, which its view holds (`Placement`): the frame it shows (a playing volume carries on from the one
  *  it showed), its voxels' way to the world and back, its bounds, and whether it plays on (`moving`, `playsOn`): playing at a pace, looping or short of
