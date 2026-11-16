@@ -7,7 +7,7 @@ import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { foldsProfiles } from '../../gpu/core/objectShadowRead.ts'
-import { trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { firstImageShown, track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { releaseTranslucentCasters } from '../../lighting/shadows/perObject/translucentCasters.ts'
 import { disposeDenoise } from '../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
@@ -47,7 +47,10 @@ const asking = new WeakMap<object, object>()
  * (`wantedVsmPipelines`), the session drawing the image of `shadowQuality: 0` meanwhile
  * (`shadowsOn`), no frame held, their round tracked as a program swapped in; their landing — each
  * made or refused, a refused one asked again where it is first used, as at the preparation — swaps
- * the shadows in and draws the view again, told once. Nothing asked while one is under way.
+ * the shadows in and draws the view again, told once. Before the session's first image — the module
+ * turned on while it loads — the round is one more program that image waits for, as the
+ * preparation's are: the first image is drawn with the shadows, and every one after it. Nothing
+ * asked while one is under way.
  */
 export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { lights } = rt
@@ -67,7 +70,8 @@ export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
     landShadows(lights)
     rt.run.gate.resourcesChanged(CAUSE.programLanded)
   })
-  trackSwapped(device, made, PROGRAMS_LABEL)
+  if (firstImageShown(device)) trackSwapped(device, made, PROGRAMS_LABEL)
+  else track(device, made, true, PROGRAMS_LABEL)
 }
 
 /** What a view of the session — its share of the GPU group `gpu` — holds of the shadows given back,
