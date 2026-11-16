@@ -76,7 +76,7 @@ const RELEASES: readonly ((rt: WebgpuPagesRuntime) => boolean)[] = [
   disposeSceneDebug,
 ]
 
-/** @internal Gives back what each of `releases` holds of `rt`, each though another threw, as a
+/** Gives back what each of `releases` holds of `rt`, each though another threw, as a
  *  session's close runs its steps (`runAll`), the first error thrown once all ran. Whether any held
  *  some. */
 export function releaseEach(
