@@ -26,6 +26,7 @@ import {
   type SkyLightState,
 } from '../../../frame/render/skyLightState.ts'
 import { skyBackdropWanted } from '../frame/skyBackdrop.ts'
+import type { SkyAirWanted } from '../frame/encodeCloudsSky.ts'
 import { writeSkyLightParams } from '../../../frame/render/skyLightParams.ts'
 
 /**
@@ -43,10 +44,7 @@ import { writeSkyLightParams } from '../../../frame/render/skyLightParams.ts'
  *  it and the haze all around that place when the capture draws the clouds — asked of the air by the
  *  view's clouds once the sky is shown (`requestSkyAir`). Rewritten each image, so a source taken
  *  away asks nothing. */
-export function skyLightAirWanted(
-  rt: WebgpuPagesRuntime,
-  wanted: { separate: boolean; capture360: boolean },
-) {
+export function skyLightAirWanted(rt: WebgpuPagesRuntime, wanted: SkyAirWanted) {
   const source = skyLightStateOf(rt).source
   const clouds = source?.clouds
   airRequests(rt).capturePosition = source?.position
