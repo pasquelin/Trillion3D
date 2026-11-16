@@ -9,18 +9,20 @@ import { litSession } from '../../frame/slots/passSlot.fixture.ts'
 
 /** The session, the reads of its strands' file so far, and the page's word on the strands
  *  (`hairStrands`) written on its context by name; `context` over its own (a world's word on a
- *  module), `strands` what each read gives. */
+ *  module), `strands` what each read gives, `limits` what its device grants beyond the lit quad's
+ *  (`litSession`). */
 export function groomSession(
   on = true,
   context: Partial<EngineContext> = {},
   strands: HairStrands = { groups: [] },
+  limits: Record<string, number> = {},
 ) {
   let reads = 0
   const hairStrandsFile = () => {
     reads++
     return Promise.resolve(strands)
   }
-  const session = litSession({ ...context, hairStrandsFile, hairStrands: on })
+  const session = litSession({ ...context, hairStrandsFile, hairStrands: on }, undefined, limits)
   const written = session.rt.context as unknown as Record<string, unknown>
   return {
     session,
