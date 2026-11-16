@@ -7,7 +7,7 @@ import { createCloudShadowRun, type CloudShadowLightInput } from './shadowRun.ts
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { writeAirlessFrame } from '../../../frame/render/airlessFrame.ts'
+import { writeAirlessFrame } from '../frame/airlessFrame.ts'
 import { atmosphereDeclared } from '../../../frame/render/airState.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import {

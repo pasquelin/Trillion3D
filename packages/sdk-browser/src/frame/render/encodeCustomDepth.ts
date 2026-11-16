@@ -13,7 +13,7 @@ import { breakHeldFrame, createWebgpuView, type WebgpuView } from '../backend/st
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createCustomDepthTargets } from '../../visibility/customDepth/customDepthTargets.ts'
 import { encodeCustomDepthEmit } from '../../visibility/customDepth/customDepthEmit.ts'
-import type { PersistentViews } from './encodeSkyMeshes.ts'
+import type { PersistentViews } from '../../modules/sky/frame/encodeSkyMeshes.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**

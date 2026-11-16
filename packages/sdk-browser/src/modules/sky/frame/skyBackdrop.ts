@@ -2,9 +2,9 @@ import {
   backdropRotation,
   backdropShown,
   type BackdropPart,
-} from '../../../../sdk-core/src/modules/sky/backdrop.ts'
-import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
-import { textureDisposals } from '../../../../sdk-core/src/texture/writes.ts'
+} from '../../../../../sdk-core/src/modules/sky/backdrop.ts'
+import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
+import { textureDisposals } from '../../../../../sdk-core/src/texture/writes.ts'
 import {
   backdropHolds,
   backdropPass,
@@ -13,20 +13,20 @@ import {
   releaseBackdropPass,
   type BackdropDraw,
   type BackdropHolds,
-} from '../../modules/sky/backdrop/pass.ts'
+} from '../backdrop/pass.ts'
 import {
   buildBackdropPicture,
   makeBackdropPicture,
   picturesFit,
   releaseBackdropPicture,
   type BackdropPicture,
-} from '../../modules/sky/backdrop/picture.ts'
-import type { SkyLightBackdrop } from '../../modules/sky/skyLight/captureInputs.ts'
-import { preExposureOf } from '../../post/exposure/pre.ts'
-import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { litImageShown } from '../prepare/contractLight.ts'
-import { hearPictureLoad, pictureState } from '../../materials/texture/imageExtent.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+} from '../backdrop/picture.ts'
+import type { SkyLightBackdrop } from '../skyLight/captureInputs.ts'
+import { preExposureOf } from '../../../post/exposure/pre.ts'
+import type { EngineCamera } from '../../../camera/engineCamera.ts'
+import { litImageShown } from '../../../frame/prepare/contractLight.ts'
+import { hearPictureLoad, pictureState } from '../../../materials/texture/imageExtent.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 /**
  * THE BACKDROP IN THE FRAME (`../../../../sdk-core/src/modules/sky/backdrop.ts`): the part followed

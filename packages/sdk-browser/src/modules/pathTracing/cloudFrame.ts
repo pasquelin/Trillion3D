@@ -5,7 +5,7 @@ import { cloudShadowOfLight } from '../../../../sdk-core/src/scene/light/lightCl
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { ATMOSPHERE_SLOT } from '../../../../sdk-core/src/scene/core/atmospherePack.ts'
 import { entriesIdentity } from '../../gpu/bind/entriesIdentity.ts'
-import { skyStateOf } from '../../frame/render/encodeCloudsSky.ts'
+import { skyStateOf } from '../sky/frame/encodeCloudsSky.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { PT_CLOUD_FLAG, PT_CLOUD_BYTES } from './cloudMediumWgsl.ts'
 import { PT_CLOUD_MAP_BINDINGS } from './cloudMapWgsl.ts'

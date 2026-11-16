@@ -15,7 +15,7 @@ import {
 } from '../backend/state/persistentView.ts'
 import { camera, quadScene } from '../backend/testScenes.fixture.ts'
 import { flushWebgpuPages } from './flush.ts'
-import { renderSkyMeshes, skyMeshesOf } from './encodeSkyMeshes.ts'
+import { renderSkyMeshes, skyMeshesOf } from '../../modules/sky/frame/encodeSkyMeshes.ts'
 import { setSkyLightSource, skyLightStateOf } from './skyLightState.ts'
 
 const VIEWS = { render: renderWebgpuView, resize: resizeWebgpuView, remove: removeWebgpuView }
