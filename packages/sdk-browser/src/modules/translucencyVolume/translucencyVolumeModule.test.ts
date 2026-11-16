@@ -17,6 +17,7 @@ import { createSlotLife } from '../../session/world/slotLife.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { camera } from '../../frame/backend/testScenes.fixture.ts'
 import { loadTranslucencyVolumeCode } from './kit.fixture.ts'
 import { volumeSession } from './volumeSession.fixture.ts'
 import { createTranslucencyVolumeGate } from './world/engine.ts'
@@ -248,7 +249,9 @@ test("a fog's sampled volume drawn, which the volume's injection reads in place 
 
 test("turned on after the first image, its code here: no frame held, its programs' landing told once, the volume drawn by the image it asks", async (t) => {
   // The device's compiles land a task after they are asked, as a browser's do: the image that
-  // starts the volume's programs cannot build it, and only their landing draws a view at rest.
+  // starts the volume's programs cannot build it, and only their landing draws a view at rest. That
+  // image is rendered without a flush: a flush waits for the programs swapped in and draws the view
+  // again itself (`flushWebgpuPages`, `barrierAnswer`), as a page's read does.
   const world = volumeWorld(t, {}, true)
   world.served.open()
   // The code here before: its arrival tells nothing, so what draws the view again is the landing.
@@ -263,7 +266,7 @@ test("turned on after the first image, its code here: no frame held, its program
   const landings = () =>
     landed.mock.calls.filter(({ arguments: [cause] }) => cause === CAUSE.programLanded).length
   world.modules.page.set('translucencyVolume', true)
-  await session.draw(1)
+  session.backend.render(camera())
   assert.equal(session.volumeCommands(), 0, 'none built while its programs compile')
   assert.equal(pipelinesCompiling(device), false, 'no frame held on them')
   await swapsSettled(device)
