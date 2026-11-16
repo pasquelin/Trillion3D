@@ -270,9 +270,20 @@ function writeLightBits(
   }
 }
 
+/** The blocks' buffer given back, retired with the image that may still name it: no light is ready. The next light ready makes one
+ *  anew, written whatever it holds. */
+function releaseBlocks(state: StandaloneState, device: GPUDevice) {
+  if (!state.given) return
+  retire(device, state.given)
+  state.given = undefined
+  state.givenStride = state.givenSize = 0
+  state.blocksHeld = new Uint8Array(0)
+  state.blocksNext = new Uint8Array(0)
+}
+
 /**
  * Writes the blocks of `ready` lights, a stride apart, and the bits that mark their lights, and gives the dispatches. With no
- * light, no bit is marked and no dispatch is made.
+ * light, no bit is marked, no dispatch is made and the blocks' buffer is given back (`releaseBlocks`).
  */
 export function uploadStandalone(
   state: StandaloneState,
@@ -281,7 +292,10 @@ export function uploadStandalone(
   ready: readonly ReadyLight[],
 ): StandalonePrepared {
   writeLightBits(state, rt, device, ready)
-  if (!ready.length) return { passes: [], flags: state.flags, given: undefined }
+  if (!ready.length) {
+    releaseBlocks(state, device)
+    return { passes: [], flags: state.flags, given: undefined }
+  }
   const align = device.limits.minUniformBufferOffsetAlignment
   const stride = alignUp(maxOf(ready.map((r) => r.bytes)), align)
   const size = ready.length * stride
