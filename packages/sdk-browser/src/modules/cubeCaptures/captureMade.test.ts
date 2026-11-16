@@ -1,7 +1,7 @@
 // A cube capture is drawn aside between two images (`CubeCaptures.run`), its faces by a
 // view of its own: the cube it makes is read by the next image, and nothing else asks one of a still
 // view, which would keep the light of the cube before it until the camera moves. A capture made
-// draws the views again once, lit with it (the cause `reflectionCaptured`); a run that made none
+// draws the views again once, lit with it (the cause `cubeCaptured`); a run that made none
 // while another is due asks the look that starts it, once (`captureDue`); one refused for good with
 // none due after it, or one that waits for the capture slot, asks nothing: the still view rests.
 import test from 'node:test'

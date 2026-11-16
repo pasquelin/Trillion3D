@@ -60,7 +60,7 @@ A capture is drawn between two images, one at a time, and again when its place m
 setting changes; `explorer.recaptureCubeCaptures()` redraws all, a still view's too: the ask
 draws the main view once to start them (the cause `reflectionRecapture`), nothing where no capture
 is held. Each capture made draws the
-views again, lit with it, a still one too (the cause `reflectionCaptured` of `world.diagnostic.why`):
+views again, lit with it, a still one too (the cause `cubeCaptured` of `world.diagnostic.why`):
 the image shows it without the camera moving. A capture refused for good while another is due draws
 the views once (the cause `captureDue`), whose next image starts that one; one refused with none
 after it asks nothing, and the view rests. A capture due while another holds the engine — a
