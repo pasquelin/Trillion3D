@@ -161,17 +161,13 @@
   },
   "packages/asset-compiler-rust/src/card_representation.rs": {
     "mesh card": 7,
-    "surface cache": 1,
-    "the reference": 1
+    "surface cache": 1
   },
   "packages/asset-compiler-rust/src/card_representation/abi.rs": {
     "mesh card": 12
   },
   "packages/asset-compiler-rust/src/card_representation/build.rs": {
     "mesh card": 7
-  },
-  "packages/asset-compiler-rust/src/card_representation/clusters.rs": {
-    "the reference": 1
   },
   "packages/asset-compiler-rust/src/card_representation/encode.rs": {
     "mesh card": 32
@@ -180,66 +176,33 @@
     "mesh card": 5
   },
   "packages/asset-compiler-rust/src/card_representation/settings.rs": {
-    "mesh card": 12,
-    "the reference": 1
+    "mesh card": 12
   },
   "packages/asset-compiler-rust/src/card_representation/stage.rs": {
     "mesh card": 18
   },
-  "packages/asset-compiler-rust/src/card_representation/surfels.rs": {
-    "the reference": 3
-  },
   "packages/asset-compiler-rust/src/card_representation/volume.rs": {
-    "mesh card": 2,
-    "the reference": 2
+    "mesh card": 2
   },
   "packages/asset-compiler-rust/src/compiler/args.rs": {
     "volumetric lightmap": 2
   },
   "packages/asset-compiler-rust/src/compiler/args/lightmap_bake.rs": {
-    "the reference": 2,
     "volumetric lightmap": 4
   },
   "packages/asset-compiler-rust/src/compiler/args/mesh_build.rs": {
-    "mesh card": 3,
-    "the reference": 1
+    "mesh card": 3
   },
   "packages/asset-compiler-rust/src/compiler/args/mesh_build/cards.rs": {
     "foreign symbol": 1,
-    "mesh card": 12,
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/args/mesh_build/displacement.rs": {
-    "the reference": 1
+    "mesh card": 12
   },
   "packages/asset-compiler-rust/src/compiler/args/mesh_build/distance_field.rs": {
     "foreign symbol": 1,
-    "mesh distance field": 1,
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/args/mesh_build/voxels.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/args/objects.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/args/objects/skinned.rs": {
-    "the reference": 1
+    "mesh distance field": 1
   },
   "packages/asset-compiler-rust/src/compiler/args/partition.rs": {
-    "foreign symbol": 2,
-    "the reference": 7,
-    "world partition": 3
-  },
-  "packages/asset-compiler-rust/src/compiler/args/partition/grids.rs": {
-    "the reference": 6
-  },
-  "packages/asset-compiler-rust/src/compiler/args/partition/hlod_settings.rs": {
-    "foreign symbol": 1,
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/args/partition/settings.rs": {
-    "the reference": 3
+    "world partition": 1
   },
   "packages/asset-compiler-rust/src/compiler/args/usage.rs": {
     "volumetric lightmap": 1
@@ -247,10 +210,6 @@
   "packages/asset-compiler-rust/src/compiler/build/finish.rs": {
     "mesh card": 3,
     "volumetric lightmap": 4
-  },
-  "packages/asset-compiler-rust/src/compiler/build/fitting.rs": {
-    "foreign symbol": 1,
-    "Unreal": 1
   },
   "packages/asset-compiler-rust/src/compiler/build/products.rs": {
     "mesh card": 7,
@@ -267,140 +226,26 @@
   "packages/asset-compiler-rust/src/compiler/cache/identity.rs": {
     "volumetric lightmap": 2
   },
-  "packages/asset-compiler-rust/src/compiler/cache/reuse_proof.rs": {
-    "foreign symbol": 1,
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/hierarchy.rs": {
-    "the reference": 1
-  },
   "packages/asset-compiler-rust/src/compiler/lights.rs": {
     "volumetric lightmap": 1
   },
   "packages/asset-compiler-rust/src/compiler/materials.rs": {
     "volumetric lightmap": 2
   },
-  "packages/asset-compiler-rust/src/compiler/primitive/shaping.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/source/assembly.rs": {
-    "the reference": 4
-  },
-  "packages/asset-compiler-rust/src/compiler/source/assembly/spec.rs": {
-    "the reference": 3
-  },
-  "packages/asset-compiler-rust/src/compiler/source/assembly/tests.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/source/spline.rs": {
-    "the reference": 2
-  },
-  "packages/asset-compiler-rust/src/compiler/source/spline/bend.rs": {
-    "the reference": 3
-  },
-  "packages/asset-compiler-rust/src/compiler/source/spline/read.rs": {
-    "the reference": 3
-  },
-  "packages/asset-compiler-rust/src/compiler/source/spline/tests.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/displacement.rs": {
-    "the reference": 3
-  },
   "packages/asset-compiler-rust/src/compiler/tables/motion/bank/poses.rs": {
     "world partition": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/motion/events.rs": {
-    "foreign symbol": 2,
-    "Unreal": 3
   },
   "packages/asset-compiler-rust/src/compiler/tables/partition.rs": {
     "world partition": 3
   },
-  "packages/asset-compiler-rust/src/compiler/tables/partition/candidates.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/partition/grid.rs": {
-    "the reference": 3
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/partition/loose.rs": {
-    "the reference": 4
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/partition/split.rs": {
-    "the reference": 3
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/partition/square.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/ragdoll.rs": {
-    "foreign symbol": 3,
-    "Unreal": 2
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/ragdoll/capsule.rs": {
-    "foreign symbol": 2,
-    "Unreal": 2
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/ragdoll/frames.rs": {
-    "foreign symbol": 1,
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/ragdoll/mass.rs": {
-    "Unreal": 1
-  },
   "packages/asset-compiler-rust/src/compiler/tables/ragdoll/mass/tests.rs": {
     "the reference": 1
   },
-  "packages/asset-compiler-rust/src/compiler/tables/ragdoll/names.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/ragdoll/select.rs": {
-    "foreign symbol": 5,
-    "Unreal": 7
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/ragdoll/skeleton.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/ragdoll/write.rs": {
-    "foreign symbol": 1,
-    "Unreal": 2
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/ragdoll/write/tests.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/displace/abi.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/displace/bake.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/distance_field.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/distance_field/abi.rs": {
-    "the reference": 2
-  },
   "packages/asset-compiler-rust/src/distance_field/actors.rs": {
-    "mesh card": 1,
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/distance_field/encode.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/distance_field/grid.rs": {
-    "the reference": 4
-  },
-  "packages/asset-compiler-rust/src/distance_field/samples.rs": {
-    "the reference": 1
+    "mesh card": 1
   },
   "packages/asset-compiler-rust/src/distance_field/scene.rs": {
-    "mesh card": 1,
-    "the reference": 2
-  },
-  "packages/asset-compiler-rust/src/distance_field/settings.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/hair_strands/tests/builder.rs": {
-    "the reference": 1
+    "mesh card": 1
   },
   "packages/asset-compiler-rust/src/hlod/chain.rs": {
     "mesh card": 1
@@ -408,109 +253,29 @@
   "packages/asset-compiler-rust/src/hlod/chain/builds/fields.rs": {
     "mesh card": 1
   },
-  "packages/asset-compiler-rust/src/hlod/chain/builds/keys.rs": {
-    "foreign symbol": 1,
-    "Unreal": 1,
-    "world partition": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/chain/bundles.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/chain/graphs.rs": {
-    "foreign symbol": 3,
-    "Unreal": 2
-  },
-  "packages/asset-compiler-rust/src/hlod/chain/instances.rs": {
-    "the reference": 1
-  },
   "packages/asset-compiler-rust/src/hlod/chain/tests/coarser.rs": {
     "the reference": 1
   },
   "packages/asset-compiler-rust/src/hlod/flatten.rs": {
     "the reference": 3
   },
-  "packages/asset-compiler-rust/src/hlod/flatten/approximate/scene/base.rs": {
-    "the reference": 7
-  },
-  "packages/asset-compiler-rust/src/hlod/flatten/approximate/scene/base/slab.rs": {
-    "the reference": 7
-  },
-  "packages/asset-compiler-rust/src/hlod/flatten/bake/gpu.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/flatten/bake/maps.rs": {
-    "foreign symbol": 1,
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/flatten/bake/sources/graphs.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/flatten/merge/flat/ground.rs": {
-    "foreign symbol": 2,
-    "the reference": 1,
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/flatten/merge/flat/sizing.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/flatten/merge/flat/sizing/tests.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/flatten/simplify/reduce.rs": {
-    "the reference": 1
-  },
   "packages/asset-compiler-rust/src/hlod/flatten/simplify/resolution.rs": {
     "the reference": 2
-  },
-  "packages/asset-compiler-rust/src/hlod/flatten/uv/legacy/finder.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/flatten/uv/spectral.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/flatten/uv/spectral/pack/matrix.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/flatten/uv/spectral/pack/order.rs": {
-    "the reference": 1
   },
   "packages/asset-compiler-rust/src/hlod/flatten/uv/spectral/shape/plane.rs": {
     "the reference": 4
   },
-  "packages/asset-compiler-rust/src/hlod/grids.rs": {
-    "foreign symbol": 2,
-    "the reference": 9
-  },
   "packages/asset-compiler-rust/src/hlod/grids/tests.rs": {
-    "the reference": 3
-  },
-  "packages/asset-compiler-rust/src/hlod/options.rs": {
-    "the reference": 2
-  },
-  "packages/asset-compiler-rust/src/hlod/options/chains.rs": {
     "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/options/layer.rs": {
-    "the reference": 2
-  },
-  "packages/asset-compiler-rust/src/hlod/options/meshes.rs": {
-    "the reference": 3
   },
   "packages/asset-compiler-rust/src/hlod/options/parse.rs": {
     "the reference": 1
   },
-  "packages/asset-compiler-rust/src/hlod/options/simple.rs": {
-    "the reference": 1
-  },
   "packages/asset-compiler-rust/src/lib.rs": {
-    "the reference": 2,
     "volumetric lightmap": 2
   },
   "packages/asset-compiler-rust/src/oracle/scene.rs": {
     "the reference": 2
-  },
-  "packages/asset-compiler-rust/src/physics_cook/skinned.rs": {
-    "Unreal": 1
   },
   "packages/asset-compiler-rust/src/physics_cook/tests/small.rs": {
     "pawn": 7
@@ -546,7 +311,6 @@
     "the reference": 1
   },
   "packages/asset-compiler-rust/src/shared_math/abi.rs": {
-    "the reference": 4,
     "world partition": 1
   },
   "packages/asset-compiler-rust/src/sparse_volume.rs": {
@@ -559,56 +323,14 @@
   "packages/asset-compiler-rust/src/tests/cache/reuse.rs": {
     "mesh card": 1
   },
-  "packages/asset-compiler-rust/src/tests/compile/job_args.rs": {
-    "the reference": 1
-  },
   "packages/asset-compiler-rust/src/tests/compile/tiled_terrain.rs": {
     "the reference": 1
   },
   "packages/asset-compiler-rust/src/tests/corpus/gltf.rs": {
     "mesh card": 2
   },
-  "packages/asset-compiler-rust/src/tests/formats/alembic_curves.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/tests/formats/usd/report.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/tests/formats/world/graphs/refused.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/tests/scene/layer_grids.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/tests/scene/motion_tables.rs": {
-    "foreign symbol": 1,
-    "Unreal": 2
-  },
   "packages/asset-compiler-rust/src/tests/scene/partition.rs": {
-    "the reference": 1,
     "world partition": 1
-  },
-  "packages/asset-compiler-rust/src/tests/scene/ragdoll.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/tests/scene/ragdoll/body.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/tests/scene/ragdoll/collision.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/tests/scene/ragdoll/fit.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/tests/scene/ragdoll/root.rs": {
-    "foreign symbol": 1,
-    "Unreal": 2
-  },
-  "packages/asset-compiler-rust/src/tests/scene/ragdoll/settings.rs": {
-    "Unreal": 1
-  },
-  "packages/asset-compiler-rust/src/tests/scene/world_roots.rs": {
-    "the reference": 3
   },
   "packages/asset-compiler-rust/src/trace/tracer.rs": {
     "volumetric lightmap": 2
@@ -618,42 +340,25 @@
   },
   "packages/asset-compiler-rust/src/volumetric_lightmap.rs": {
     "foreign symbol": 1,
-    "the reference": 1,
     "volumetric lightmap": 5
   },
   "packages/asset-compiler-rust/src/volumetric_lightmap/bake.rs": {
-    "the reference": 1,
     "volumetric lightmap": 5
   },
   "packages/asset-compiler-rust/src/volumetric_lightmap/bake/abi.rs": {
-    "the reference": 2,
     "volumetric lightmap": 1
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/bake/accumulate.rs": {
-    "the reference": 1
   },
   "packages/asset-compiler-rust/src/volumetric_lightmap/bake/assemble.rs": {
     "volumetric lightmap": 5
   },
   "packages/asset-compiler-rust/src/volumetric_lightmap/bake/layout.rs": {
-    "the reference": 1,
     "volumetric lightmap": 10
   },
   "packages/asset-compiler-rust/src/volumetric_lightmap/bake/settings.rs": {
-    "the reference": 2,
     "volumetric lightmap": 1
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/bake/stitch.rs": {
-    "the reference": 1
   },
   "packages/asset-compiler-rust/src/volumetric_lightmap/bake/store.rs": {
     "volumetric lightmap": 1
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/bake/trim.rs": {
-    "the reference": 2
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/bake/windowing.rs": {
-    "the reference": 1
   },
   "packages/asset-compiler-rust/src/volumetric_lightmap/format.rs": {
     "volumetric lightmap": 18
@@ -664,33 +369,8 @@
   "packages/asset-compiler-rust/src/volumetric_lightmap/writer.rs": {
     "volumetric lightmap": 15
   },
-  "packages/asset-compiler-rust/src/voxel/rays.rs": {
-    "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/voxel/settings.rs": {
-    "the reference": 1
-  },
   "packages/geometry-rust/src/abi_meshes.rs": {
-    "mesh card": 13,
-    "the reference": 5
-  },
-  "packages/geometry-rust/src/dag/assembly.rs": {
-    "the reference": 2
-  },
-  "packages/geometry-rust/src/dag/assembly/cover.rs": {
-    "the reference": 1
-  },
-  "packages/geometry-rust/src/dag/border/cut.rs": {
-    "the reference": 1
-  },
-  "packages/geometry-rust/src/dag/input.rs": {
-    "the reference": 2
-  },
-  "packages/geometry-rust/src/dag/input/skinned.rs": {
-    "the reference": 1
-  },
-  "packages/geometry-rust/src/support/neighbours.rs": {
-    "the reference": 1
+    "mesh card": 13
   },
   "packages/math/rust/src/geometry/ray_box/tests.rs": {
     "the reference": 1
@@ -704,31 +384,13 @@
   "packages/math/src/sequence/lists.test.ts": {
     "the reference": 1
   },
-  "packages/page-codec-wasm/src/balls.rs": {
-    "the reference": 1
-  },
   "packages/page-codec-wasm/src/bits/tests.rs": {
-    "the reference": 1
-  },
-  "packages/page-codec-wasm/src/clusters/strip/unpacking.rs": {
-    "the reference": 1
-  },
-  "packages/page-codec-wasm/src/culling.rs": {
-    "the reference": 1
-  },
-  "packages/page-codec-wasm/src/culling/tree.rs": {
-    "the reference": 1
-  },
-  "packages/page-codec-wasm/src/min_ball.rs": {
     "the reference": 1
   },
   "packages/page-codec-wasm/src/ranks/tests.rs": {
     "the reference": 2
   },
   "packages/page-codec-wasm/src/ranks/tests/oracle.rs": {
-    "the reference": 1
-  },
-  "packages/page-codec-wasm/src/split.rs": {
     "the reference": 1
   },
   "packages/page-codec-wasm/src/unpack.rs": {
@@ -813,9 +475,6 @@
   "packages/sdk-browser/src/geometry/dag/runtime/runtime.test.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/geometry/dag/shader/copyCullWgsl.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/geometry/dag/shader/descentShape.ts": {
     "the reference": 1
   },
@@ -862,9 +521,6 @@
     "the reference": 1
   },
   "packages/sdk-browser/src/lighting/aces/acesDisplay.test.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/aces/acesModel.fixture.ts": {
     "the reference": 1
   },
   "packages/sdk-browser/src/lighting/bakedLightVolume/sampleWgsl.ts": {
@@ -1135,6 +791,9 @@
   "packages/sdk-core/src/contracts/compilerAbi.ts": {
     "mesh card": 1
   },
+  "packages/sdk-core/src/contracts/compilerJob.ts": {
+    "volumetric lightmap": 2
+  },
   "packages/sdk-core/src/contracts/lightmapBakeAbi.ts": {
     "volumetric lightmap": 1
   },
@@ -1181,32 +840,16 @@
   "packages/sdk-core/src/physics/layout.ts": {
     "pawn": 1
   },
-  "packages/sdk-core/src/scene/light/fields.ts": {
-    "Lumen": 3
-  },
   "packages/sdk-node/src/messages/messages.json": {
     "Unreal": 1,
     "volumetric lightmap": 1
-  },
-  "scripts/build/generate-material-reads.ts": {
-    "Unreal": 2
   },
   "scripts/build/generate-shared-rules.ts": {
     "mesh card": 3,
     "volumetric lightmap": 1
   },
   "scripts/build/shared-rules/abi.ts": {
-    "the reference": 4,
     "world partition": 1
-  },
-  "scripts/build/shared-rules/displacementBake.ts": {
-    "the reference": 1
-  },
-  "scripts/build/shared-rules/distanceField.ts": {
-    "the reference": 2
-  },
-  "scripts/build/shared-rules/fieldTables.ts": {
-    "Unreal": 1
   },
   "scripts/build/shared-rules/formats.ts": {
     "volumetric lightmap": 12
@@ -1215,31 +858,13 @@
     "the reference": 2
   },
   "scripts/build/shared-rules/lightmapBake.ts": {
-    "the reference": 2,
     "volumetric lightmap": 1
   },
-  "scripts/build/shared-rules/materialReadReaders.ts": {
-    "foreign symbol": 1,
-    "Unreal": 2
-  },
-  "scripts/build/shared-rules/materialReads.ts": {
-    "Unreal": 1
-  },
   "scripts/build/shared-rules/meshAbi.ts": {
-    "mesh card": 14,
-    "the reference": 5
+    "mesh card": 14
   },
   "scripts/build/shared-rules/meshCards.ts": {
     "mesh card": 25
-  },
-  "scripts/build/shared-rules/objectDefaults.ts": {
-    "Unreal": 4
-  },
-  "scripts/build/shared-rules/objectFieldSchemas.ts": {
-    "Unreal": 1
-  },
-  "scripts/build/shared-rules/objectMakers.ts": {
-    "Unreal": 3
   },
   "scripts/check/import-facts.ts": {
     "the reference": 1
