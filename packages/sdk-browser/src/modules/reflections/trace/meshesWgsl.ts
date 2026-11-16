@@ -112,16 +112,16 @@ fn reflectionFieldBand(N:vec3f,R:vec3f,eye:f32)->f32{
 fn reflectionMeshReach(handover:f32,band:f32,most:f32)->f32{
  return max(handover,min(band,min(REFLECTION_MESH_BAND_MOST*msdf.distances.y*0.01,most)));
 }
-/** Whether the box of a mesh the cell \`cell\` lists, grown by \`grow\` centimetres, holds a point of the segment from \`from\` to \`to\`
+/** Whether the box of a mesh the cell \`cell\` lists, grown by \`grow\` centimetres, holds a point of the segment from \`head\` to \`tail\`
  *  (centimetres of the world; a point where they are one): the box a mesh's march clips a ray to (\`msdfTraceMesh\`). */
-fn reflectionMeshBoxMet(cell:u32,from:vec3f,to:vec3f,grow:f32)->bool{
+fn reflectionMeshBoxMet(cell:u32,head:vec3f,tail:vec3f,grow:f32)->bool{
  if(cell>=msdf.limits.y){return false;}
  let count=msdfGrid[cell*${CELL_WORDS}u];
  let first=msdfGrid[cell*${CELL_WORDS}u+1u];
  for(var k=0u;k<count&&first+k<msdf.limits.x;k++){
   let data=loadDfObjectData(msdfGrid[${MESH_GRID_LISTS_AT}+first+k]);
-  let a=dfWorldToVolume(data,DfVec3(from,vec3f(0.0)));
-  let b=dfWorldToVolume(data,DfVec3(to,vec3f(0.0)));
+  let a=dfWorldToVolume(data,DfVec3(head,vec3f(0.0)));
+  let b=dfWorldToVolume(data,DfVec3(tail,vec3f(0.0)));
   let box=data.extent+vec3f(grow/data.volumeScale);
   if(any(max(a,b)<-box)||any(min(a,b)>box)){continue;}
   if(all(a==b)){return true;}
