@@ -40,7 +40,8 @@ export function texturesHearEvery(rt: WebgpuPagesRuntime) {
   const { run } = rt,
     textures = rt.vis.textures
   if (run.textureConverging) return true
-  if (!textures) return false
+  // A session that streams nothing hears nothing (`texturesStream`): no pixel of it speaks.
+  if (!textures || !texturesStream(rt)) return false
   let heard = hearings.get(textures.counters)
   if (!heard) hearings.set(textures.counters, (heard = { ...UNHEARD }))
   if (heard.frame === run.frame) return heard.every
