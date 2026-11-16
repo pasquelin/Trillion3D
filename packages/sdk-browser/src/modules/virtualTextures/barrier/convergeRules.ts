@@ -83,7 +83,8 @@ export const verifyImages = (phases: number) => Math.max(phases, ROWS_HEARD) + 1
  * waiting or deferred (`pending`), hear every pixel, every other row naming its first missing pick, as a barrier's images do. What landed is what a
  * pixel missed first; what it misses next is named by those images, not a round of the rows later. Tiles still on their way hear nothing more:
  * those images would name them again. A pool that refuses lands nothing, and nothing is heard again for it until it grows (`sinceGrown`, the images
- * since the pool last changed): the budget changed, and what it refused is asked again.
+ * since the pool last changed): the budget changed, and what it refused is asked again — the pool moves its budget only when the room
+ * changes and keeps the mips it budgeted until then.
  */
 export const hearsEveryPixel = (
   still: boolean,
