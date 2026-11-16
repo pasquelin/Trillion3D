@@ -19,6 +19,7 @@ import { markWrittenOnGpu, writeChanged } from '../../../gpu/core/writeChanged.t
 import { grownByCopy } from '../../../gpu/core/tableGrowth.ts'
 import { VSM_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { buffersOf } from './setHeld.ts'
 import { vsmCountsClusters, vsmThrottled } from './throttleRules.ts'
 import { VSM_PROJECTION_RECORD_BYTES } from './constants.ts'
 import type { VsmFrame } from './frame/vsmProject.ts'
@@ -91,9 +92,6 @@ export interface VsmThrottleState {
     clearFeedback: VsmPerFrameSet<GPUBindGroup>
   }
 }
-
-/** Every buffer the state holds. */
-const buffersOf = (held: VsmThrottleState) => [...held.feedback, ...held.throttle, held.params]
 
 /** The throttle's buffers of `res`: the ones it holds, or made now, sized by the set's map slots. A
  *  change of the slots makes them again, the previous frame's pair carried over
@@ -176,10 +174,6 @@ export function releaseVsmThrottle(res: VsmResources) {
   for (const buffer of buffersOf(held)) buffer.destroy()
   res.throttle = undefined
 }
-
-/** Bytes the throttle's buffers of `res` hold. */
-export const vsmThrottleBytes = (res: VsmResources) =>
-  res.throttle ? buffersOf(res.throttle).reduce((sum, buffer) => sum + buffer.size, 0) : 0
 
 /** The frame is done (`keepVsmFrame`): where it ran the throttle and kept its maps, the next frame
  *  reads its pair; else it has no previous buffers and skips the kernels. */

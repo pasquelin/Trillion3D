@@ -24,6 +24,7 @@ import {
 } from './projectionPipelines.ts'
 import { vsmProjectionReserve } from './projectionStore.ts'
 import { sunCount } from './projectionView.ts'
+import { HAIR_STATES } from '../setHeld.ts'
 import {
   passGroupFor,
   projectsLocals,
@@ -73,7 +74,6 @@ export interface HairProjectionHeld {
   suns: HeldGroup
   locals: HeldGroup
 }
-const HAIR_STATES = new WeakMap<VsmResources, HairProjectionHeld>()
 
 const heldOf = (res: VsmResources) => {
   let held = HAIR_STATES.get(res)
@@ -85,9 +85,6 @@ const heldOf = (res: VsmResources) => {
  *  the view: what the lighting of the strands reads. */
 export const vsmHairMasks = (res: VsmResources): VsmHairMasks | undefined =>
   HAIR_STATES.get(res)?.masks
-
-/** The bytes the strands' masks of `res` hold. */
-export const vsmHairProjectionBytes = (res: VsmResources) => HAIR_STATES.get(res)?.masks?.bytes ?? 0
 
 /** Gives back the masks of `res`: the strands are gone from the view, or the set is. */
 export function releaseVsmHairProjection(res: VsmResources) {

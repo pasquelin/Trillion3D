@@ -17,7 +17,7 @@ import {
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
 import { arrayLevelView } from '../../../../gpu/core/textureViews.ts'
-import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
+import { BUILD_PASS, VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { VSM_GROUP_WIDTH } from '../constants.ts'
@@ -44,8 +44,6 @@ import {
 } from './occlusionWgsl.ts'
 
 const LABEL = `${VSM_PASS_PREFIX}occlusion`
-/** The build's compute pass (its label is the shadow raster's budget's: `vsmRenderMs`). */
-export const BUILD_PASS: GPUComputePassDescriptor = { label: `${VSM_PASS_PREFIX}occlusion.build` }
 
 /** The occlusion's group (`VSM_OCCLUSION_GROUP`) of the culls and of the shadow views' descent
  *  (`../traversal/traversalPass.ts`): the pyramid and the kept tables, by load. */

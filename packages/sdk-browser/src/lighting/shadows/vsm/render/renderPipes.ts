@@ -80,10 +80,7 @@ import { ATLAS_RASTER_BINDING } from '../../classic/atlas/atlasTileWgsl.ts'
 import type { RasterTables, RenderListGroups, VsmRasterWork } from './renderEncode.ts'
 import type { VsmRenderStats } from './renderPass.ts'
 import type { VsmListName } from './renderLists.ts'
-import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
-
-/** What the raster's passes, pipes and lists are labelled under. */
-export const RENDER_LABEL = `${VSM_PASS_PREFIX}render`
+import { RENDER_LABEL } from '../../../../diagnostic/time/stage/passLabels.ts'
 
 /** The tiers, lowest first, each one's raster pipeline: those before the software bin. */
 export const TIERS = Array.from({ length: VSM_RENDER_SOFTWARE_BIN }, (_, t) => t)

@@ -67,6 +67,7 @@ import {
   vsmDescentWgsl,
 } from './traversalWgsl.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
+import { descents } from '../setHeld.ts'
 
 const LABEL = 'vsm.descent'
 
@@ -157,17 +158,6 @@ export interface VsmDescent {
    *  lists start at in its flags (`flagSectionStart`, section 1: the candidates read them there). */
   viewBase: number
   listedBase: number
-}
-
-const descents = new WeakMap<VsmResources, VsmDescent>()
-
-/** The bytes the descent of `res` holds on the device. */
-export function vsmDescentBytes(res: VsmResources) {
-  const d = descents.get(res)
-  if (!d) return 0
-  return (
-    d.uniform.size + d.args.size + (d.out?.size ?? 0) + (d.work?.size ?? 0) + (d.flags?.bytes ?? 0)
-  )
 }
 
 /** Releases the descent of `res`. */
