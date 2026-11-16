@@ -234,6 +234,14 @@ function drawPasses(
   }
 }
 
+/** Whether `program` is compiled, swapped in where it is not (`compiledOrSwapped`), its landing
+ *  told to `gate`: one function for the module, no closure made at each image's `ready`. */
+const swappedIn = (
+  device: GPUDevice,
+  program: Parameters<typeof compiledOrSwapped>[1],
+  gate: Parameters<typeof compiledOrSwapped>[2],
+) => compiledOrSwapped(device, program, gate, CAUSE.programLanded)
+
 /**
  * THE HORIZON SEARCH (`ambientOcclusionMethod: 'horizon'`): the passes of the settings (`horizonPasses`) over a view whose
  * textures are the search's, the spatial filter's, the history's pair and the occlusion's. A frame reads the history, which the
@@ -267,12 +275,10 @@ export function horizonMethod(
     },
     ready(device, gate) {
       const programs = horizonPrograms(device)
-      const swapped = (program: Parameters<typeof compiledOrSwapped>[1]) =>
-        compiledOrSwapped(device, program, gate, CAUSE.programLanded)
-      let ready = swapped(programs.search(shape))
-      if (horizon.spatial) ready = swapped(programs.spatial) && ready
-      if (horizon.temporal) ready = swapped(programs.temporal) && ready
-      return swapped(programs.upsample) && ready
+      let ready = swappedIn(device, programs.search(shape), gate)
+      if (horizon.spatial) ready = swappedIn(device, programs.spatial, gate) && ready
+      if (horizon.temporal) ready = swappedIn(device, programs.temporal, gate) && ready
+      return swappedIn(device, programs.upsample, gate) && ready
     },
     draw(encoder, view, needed, image) {
       if (history.view !== view || image.historyCut || !horizon.temporal) {

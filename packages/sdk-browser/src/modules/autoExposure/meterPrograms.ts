@@ -132,8 +132,10 @@ export function askExposurePrograms(device: GPUDevice, basic: boolean, gate: Lan
   for (let at = 0; at < programs.length; at++)
     compiledOrSwapped(device, programs[at], gate, CAUSE.programLanded)
   const filters = filterPrograms(device)
-  for (const [entry, format] of SCENE_FILTERS)
+  for (let at = 0; at < SCENE_FILTERS.length; at++) {
+    const [entry, format] = SCENE_FILTERS[at]
     compiledOrSwapped(device, filters.pipeline(entry, format), gate, CAUSE.programLanded)
+  }
 }
 
 /** Whether the programs the meter runs for the method `basic` or not are compiled: a plain walk,
