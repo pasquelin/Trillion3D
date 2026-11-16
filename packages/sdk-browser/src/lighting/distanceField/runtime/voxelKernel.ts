@@ -389,14 +389,18 @@ function landOldest(
 
 /** The kernel of `device`: measures a job's voxels and hands the results back in order as `pace` lets it — a chunk sent each image the
  *  page submits while voxels remain, fewer than `FLIGHT` fly and the image's share is known, the oldest landed once its results came,
- *  one an image, so a late result delays only the sizes it reads into. A session on the world's clock flies one chunk at a time,
- *  landed in its image. A `VoxelKernelRefused` for a scene past one binding of the device; rejects when the device fails, or with the
- *  reason of `signal` once it is aborted: what it made is freed, its mappings in flight let go. */
+ *  one an image, so a late result delays only the sizes it reads into. What its chunks took is read from one job to the next (`Sizing`):
+ *  the part every chunk pays and the knee are the device's, so the next mesh's first chunk is sized where the last one's came to —
+ *  where each began again at 64 workgroups and doubled at most, so a mesh of some 80 000 voxels, the mirror chart's, was over before
+ *  its chunks were of the share's size. A session on the world's clock flies one chunk at a time, landed in its image. A
+ *  `VoxelKernelRefused` for a scene past one binding of the device; rejects when the device fails, or with the reason of `signal` once
+ *  it is aborted: what it made is freed, its mappings in flight let go. */
 export function createVoxelKernel(
   device: GPUDevice,
   pace: VoxelPace,
   signal?: AbortSignal,
 ): VoxelKernel {
+  const sizing: Sizing = { times: noChunkTimes(), threadVoxelMs: 0, largest: 0 }
   return async (job: VoxelJob, land) => {
     const sceneBytes = job.words.byteLength
     if (sceneBytes > device.limits.maxStorageBufferBindingSize)
@@ -412,7 +416,6 @@ export function createVoxelKernel(
     const chunks = chunkResources(device, program, sceneBytes, most)
     try {
       device.queue.writeBuffer(chunks.scene, 0, job.words)
-      const sizing: Sizing = { times: noChunkTimes(), threadVoxelMs: 0, largest: 0 }
       const flight: Sent[] = []
       const depth = pace.shareMs() === Infinity ? 1 : FLIGHT
       for (let first = 0; first < job.count || flight.length;) {
@@ -420,7 +423,7 @@ export function createVoxelKernel(
         if (flight[0]?.came) landOldest(chunks, flight, sizing, land, signal)
         const share = pace.shareMs()
         if (first === job.count || flight.length === depth || share === undefined) continue
-        const size = first ? nextChunk(sizing, share, most) : WORKGROUP * 64
+        const size = first || sizing.largest ? nextChunk(sizing, share, most) : WORKGROUP * 64
         const count = Math.min(size, job.count - first)
         flight.push(sendChunk(chunks, job, first, count))
         first += count
