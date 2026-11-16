@@ -43,8 +43,10 @@ test('clustered transparency submits only visible pages in one two-sided mesh dr
   }) as Engine
   try {
     await backend.prepare()
-    backend.render(camera())
-    await backend.flush()
+    // The pose settled first: a cut adopted between two images moves the resources, and the image
+    // after it draws the layers' motion pass besides (`layerMotionPass`); the settled pose's next
+    // image is still, its draws the transparent's alone.
+    await settledImage(backend)
     draws.length = 0
     backend.render(camera())
     // One visible cluster of one triangle, rasterised by both faces in ONE draw: the vertex stage
