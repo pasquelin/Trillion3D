@@ -97,6 +97,11 @@ test('the pass counts the surfaces it draws, none a class move retired', () => {
     run: { blendFrustumRejected: 0, blendDrawCalls: 1, blendSubmittedTriangles: 3 },
   } as unknown as WebgpuPagesRuntime)
   assert.deepEqual([counts.candidates, counts.visibleMeshes], [1, 1])
+  assert.equal(
+    transparentCounts({ blendState: { blendGpu: [], retiredItems: 0 }, run: {} } as never),
+    counts,
+    'one record refilled at each read, none made',
+  )
 })
 
 test('every item retired, the stages ahead of the pass are started for the move back and no responsive target is written, the programs compiled for it; one drawn again, the target is', () => {
