@@ -101,3 +101,25 @@ test("a world whose page never asked its partition: the stop has nothing of the 
   modules.set('worldPartition', true)
   assert.equal(feed.sources, undefined, 'its start takes nothing')
 })
+
+test('a source removed, or let go at the stop, keeps its writes and moves nothing', async (t) => {
+  const { parts, feed, asked, modules } = partitionWorld(t)
+  const partition = await worldPartition(parts)
+  const removed = partition.addSource({ object: node() })
+  const kept = partition.addSource({ object: node() })
+  partition.removeSource(removed)
+  const still = () => [feed.revision, asked.frames]
+  let before = still()
+  removed.priority = 10
+  removed.targetGrids = ['MainPartition']
+  removed.shapes = [{ useGridRange: false, radius: 50 }]
+  assert.deepEqual(still(), before, 'a removed source moves nothing')
+  assert.equal(removed.priority, 10, 'its write kept')
+  modules.set('worldPartition', false)
+  before = still()
+  kept.enabled = false
+  kept.targetGrids = ['MainPartition']
+  kept.shapes = [{ useGridRange: false, radius: 50 }]
+  assert.deepEqual(still(), before, 'one let go at the stop neither')
+  assert.equal(kept.enabled, false, 'its write kept')
+})
