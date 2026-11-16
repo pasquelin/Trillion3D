@@ -81,12 +81,60 @@ const run: { -readonly [K in keyof RayTracedJob]: RayTracedJob[K] } = frameRecor
   rect: undefined,
 })
 
-/** Whether each light of a call ran (`encodeLocalRayTraced`), written by index. */
+/** Whether each light of a call ran (`traceInto`), written by index. */
 const traced: boolean[] = frameRecord([])
+
+/** A job of the denoiser held from image to image, with the place in the suns' mask a sun's is
+ *  taken into (`sun`, this record's `into` for a sun, none for a local light). */
+interface HeldDenoiseJob extends ShadowDenoiseJob {
+  readonly into: { mask: GPUTextureView; slot: number }
+}
+
+/** The denoiser's jobs of a call, held and written in place by index (`queueDenoise`): the call
+ *  hands the denoiser its count, so no image makes a list or a record. */
+const queue: HeldDenoiseJob[] = frameRecord([])
+
+/** The drawn image's rect where a call names no scissor, written in place at each call. */
+const whole: [number, number, number, number] = frameRecord([0, 0, 0, 0])
+
+/**
+ * The job at `at` of the denoiser's queue written for one light's layer — its denoise `key`, its
+ * rank, its `rect` (read during the call alone, `ShadowDenoiseJob.rect`), the layer's `visibility`
+ * and `hits` and, for a `sun`, the layer of the suns' mask it is taken into —, its record made
+ * once and written again at each image. The queue.
+ */
+export function queueDenoise(
+  at: number,
+  key: string | number,
+  rank: number,
+  rect: SelfShadowRect | undefined,
+  visibility: GPUTextureView,
+  hits: GPUTextureView,
+  sun?: { readonly mask: GPUTextureView; readonly slot: number },
+) {
+  const job = (queue[at] ??= {
+    key,
+    rank,
+    visibility,
+    hits,
+    into: { mask: visibility, slot: 0 },
+  })
+  job.key = key
+  job.rank = rank
+  job.rect = rect
+  job.visibility = visibility
+  job.hits = hits
+  if (sun) {
+    job.into.mask = sun.mask
+    job.into.slot = sun.slot
+  }
+  job.sun = sun ? job.into : undefined
+  return queue
+}
 
 /**
  * One light's trace into layer `k` of `out`: over `rect` (the drawn image by default) into the layer's visibility, with a denoise `key` with the blockers'
- * distances beside it, the job queued in `queue` for the denoiser over the same `rect` (`sun`: the layer of the suns' mask its result is taken into). Whether the kernel ran.
+ * distances beside it, the job queued at `queued` for the denoiser over the same `rect` (`sun`: the layer of the suns' mask its result is taken into). The jobs queued after it.
  */
 function traceInto(
   rt: WebgpuPagesRuntime,
@@ -98,9 +146,9 @@ function traceInto(
   k: number,
   light: { rank: number; samples: number },
   rect: SelfShadowRect | undefined,
-  queue: ShadowDenoiseJob[],
+  queued: number,
   key: string | number | undefined,
-  sun?: ShadowDenoiseJob['sun'],
+  sun?: SunRayTraced,
 ) {
   run.rank = light.rank
   run.samples = light.samples
@@ -108,17 +156,10 @@ function traceInto(
   run.hits = key !== undefined ? out.hits?.storage : undefined
   run.layerBase = k
   run.rect = rect
-  const ran = runRayTracedShadow(rt, encoder, settings, rays, run, views)
-  if (ran && key !== undefined)
-    queue.push({
-      key,
-      rank: light.rank,
-      rect,
-      visibility: out.layers[k]!,
-      hits: out.hits!.layers[k]!,
-      sun,
-    })
-  return ran
+  const ran = (traced[k] = runRayTracedShadow(rt, encoder, settings, rays, run, views))
+  if (!ran || key === undefined) return queued
+  queueDenoise(queued, key, light.rank, rect, out.layers[k]!, out.hits!.layers[k]!, sun)
+  return queued + 1
 }
 
 /** Whether a light of `jobs` is denoised. */
@@ -146,7 +187,9 @@ export function encodeLocalRayTraced(
   const { device } = rt.gpu
   if (!device) return
   if (!jobs.length) return
-  const [x0, y0, x1, y1] = scissor ?? [0, 0, rt.gpu.targetSize[0], rt.gpu.targetSize[1]]
+  whole[2] = rt.gpu.targetSize[0]
+  whole[3] = rt.gpu.targetSize[1]
+  const drawn = scissor ?? whole
   const out = merger.layersFor(
     rt.gpu,
     device,
@@ -155,19 +198,18 @@ export function encodeLocalRayTraced(
     canDenoise && anyDenoised(jobs),
     rt.run.frame,
   )
-  const whole = [x0, y0, x1, y1] as const
-  const denoised: ShadowDenoiseJob[] = []
+  let queued = 0
   for (let k = 0; k < jobs.length; k++) {
     const job = jobs[k]!
     const key = canDenoise ? job.denoise : undefined
-    const rect = job.rect ?? whole
-    traced[k] = traceInto(rt, encoder, settings, rays, views, out, k, job, rect, denoised, key)
+    const rect = job.rect ?? drawn
+    queued = traceInto(rt, encoder, settings, rays, views, out, k, job, rect, queued, key)
   }
-  encodeShadowDenoise(rt, encoder, cam, settings, denoised)
+  encodeShadowDenoise(rt, encoder, cam, settings, queue, queued)
   for (let k = 0; k < jobs.length; k++) {
     const job = jobs[k]!
     if (traced[k])
-      merger.merge(device, encoder, job.format, job.target, out.layers[k]!, job.rect ?? whole)
+      merger.merge(device, encoder, job.format, job.target, out.layers[k]!, job.rect ?? drawn)
   }
 }
 
@@ -192,12 +234,12 @@ export function encodeSunRayTraced(
     true,
     rt.run.frame,
   )
-  const denoised: ShadowDenoiseJob[] = []
+  let queued = 0
   for (let k = 0; k < suns.length; k++) {
     const sun = suns[k]!
-    const into = { mask: sun.mask, slot: sun.slot }
-    traceInto(rt, encoder, settings, rays, views, out, k, sun, undefined, denoised, sun.key, into)
+    const { key } = sun
+    queued = traceInto(rt, encoder, settings, rays, views, out, k, sun, undefined, queued, key, sun)
   }
   // The suns come here only where the denoiser can run (`canDenoise`), so each traced layer is denoised and taken into the mask: no second trace.
-  encodeShadowDenoise(rt, encoder, cam, settings, denoised)
+  encodeShadowDenoise(rt, encoder, cam, settings, queue, queued)
 }
