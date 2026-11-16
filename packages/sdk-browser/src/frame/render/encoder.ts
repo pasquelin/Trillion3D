@@ -5,7 +5,7 @@ import {
   cardCaptureDropped,
   cardCaptureSubmitted,
 } from '../../lighting/surfaceCache/capture/cardRequests.ts'
-import { vsmImageDropped, vsmSubmitted } from '../../lighting/shadows/vsm/frame/vsmFrameEnd.ts'
+import { vsmImageDropped, vsmSubmitted } from '../../modules/shadows/vsm/frame/vsmFrameEnd.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import {
   commitSubmitted,

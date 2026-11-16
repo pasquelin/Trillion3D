@@ -1,5 +1,5 @@
-import type { EngineVsm } from '../../../lighting/shadows/vsm/frame/engineVsm.ts'
-import type { VsmRefusal } from '../../../lighting/shadows/vsm/frame/vsmGrant.ts'
+import type { EngineVsm } from '../../../modules/shadows/vsm/frame/engineVsm.ts'
+import type { VsmRefusal } from '../../../modules/shadows/vsm/frame/vsmGrant.ts'
 import { vsmArrived, vsmUnsettled } from './vsmSettle.ts'
 import {
   createSceneLightStore,
@@ -35,7 +35,7 @@ import {
 export interface WebgpuLightState {
   store: SceneLightStore
   /** What moved in the world since the last frame, as boxes the virtual shadow maps' invalidation
-   *  reads, then consumes (`../../../lighting/shadows/vsm/frame/vsmPlan.ts`). */
+   *  reads, then consumes (`../../../modules/shadows/vsm/frame/vsmPlan.ts`). */
   changes: ReturnType<typeof createShadowChanges>
   buffer: GPUBuffer | undefined
   /** The ranks of the directional lights in `buffer`, after their count: what the sun's pass walks
@@ -81,13 +81,13 @@ export interface WebgpuLightState {
   /** The shadows' memory pressure events and resolution bias (`../../../lighting/shadows/casters/memoryGrant.ts`). */
   memory: ShadowMemory
   firstFrameLogged: boolean // the first contract-lit image's configuration is logged once
-  /** The virtual shadow maps (`../../../lighting/shadows/vsm/frame/engineVsm.ts`), made at the first lit frame. */
+  /** The virtual shadow maps (`../../../modules/shadows/vsm/frame/engineVsm.ts`), made at the first lit frame. */
   vsm?: EngineVsm
-  /** Why the last set asked was not made, until one is (`../../../lighting/shadows/vsm/frame/vsmGrant.ts`). */
+  /** Why the last set asked was not made, until one is (`../../../modules/shadows/vsm/frame/vsmGrant.ts`). */
   vsmRefusal?: VsmRefusal
   /** The store's lights as the shadow maps read them, rewritten in place: the plan's, and the
    *  reserve's (`vsmReserveBytes`), apart so that neither rewrites the other's while it is read
-   *  (`../../../lighting/shadows/vsm/frame/vsmPlan.ts`). */
+   *  (`../../../modules/shadows/vsm/frame/vsmPlan.ts`). */
   vsmLights?: { plan: VsmFrameLight[]; reserve: VsmFrameLight[] }
   /** What the placements' words are written from (`../../../lighting/shadows/casters/rootWords.ts`),
    *  built once for the session. */

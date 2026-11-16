@@ -39,8 +39,8 @@ import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { translucencyVolumeMarks } from '../../modules/translucencyVolume/engine.ts'
 import { eyeMarker } from '../../lighting/surfaceCache/sceneDebug/eyeMarker.ts'
-import { planVsmFrame } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
-import { encodeVsmFrame } from '../../lighting/shadows/vsm/frame/vsmEncode.ts'
+import { planVsmFrame } from '../../modules/shadows/vsm/frame/vsmPlan.ts'
+import { encodeVsmFrame } from '../../modules/shadows/vsm/frame/vsmEncode.ts'
 import { lightGridCull } from '../../lighting/tiles/cullView.ts'
 import { drawLights, lightDrawViewOf } from '../../lighting/lightDrawRange.ts'
 import { vsmMapSettings } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
@@ -239,7 +239,7 @@ function ensureLightGrid(rt: WebgpuPagesRuntime) {
 
 /**
  * The lights' side of an image up to its per-tile light lists, lit views only: the light functions' indices are in the kind words
- * before the buffer goes up, the light profiles' slices likewise, the places of the rectangle lights' pictures in their atlas likewise, the virtual shadow maps' CPU plan (`../../lighting/shadows/vsm/frame/`)
+ * before the buffer goes up, the light profiles' slices likewise, the places of the rectangle lights' pictures in their atlas likewise, the virtual shadow maps' CPU plan (`../../modules/shadows/vsm/frame/`)
  * gives every shadowed light its projection record before the light buffer goes up, the buffer goes to the GPU before the per-tile lists
  * (the blend pass reads it directly, without tiles, and must stay lit even on a device that could not fit the lists), the lights
  * this view draws are written once into their kind words (the light lists and the walks of every light read the bit), then the
@@ -300,7 +300,7 @@ function encodeShadowPages(
  * light lists (cut by the depth pyramid this image built), the air (the sky's requests, the clouds' shadow maps,
  * the atmosphere's tables, which read the shadow pages of the image before, and the sky light's capture over them),
  * the surface cache's capture of the cards (the light grid and the air before the cache's update, as the reference
- * orders them), the virtual shadow maps' GPU work (`../../lighting/shadows/vsm/frame/vsmEncode.ts`), the surface
+ * orders them), the virtual shadow maps' GPU work (`../../modules/shadows/vsm/frame/vsmEncode.ts`), the surface
  * cache's lighting, which reads the air, bounce, then
  * the parameters deferred resolve will reread. A scene with no declared light launches neither
  * shadows nor lists: it pays nothing but the probes rigged (`bounceHasLight`), and the unlit view outputs its raw albedo. Returns whether the

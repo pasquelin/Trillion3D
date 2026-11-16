@@ -3,7 +3,7 @@ import { askLocalExposure } from '../../post/finish/frame.ts'
 import { askChainPrograms } from '../../modules/effects/engine.ts'
 import { askToneBake } from '../../lighting/toneLut.ts'
 import { askDeviceNoise } from './blueNoiseAsk.ts'
-import { prepareReserveVsmPipelines } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
+import { prepareReserveVsmPipelines } from '../../modules/shadows/vsm/frame/vsmPlan.ts'
 import { beautyImage } from './lit.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 

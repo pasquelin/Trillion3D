@@ -6,7 +6,7 @@
  * again after `wait` milliseconds from `at`, the wait of the engine's one backoff (`backoff.ts`: it
  * doubles at each refusal in a row, spread so that grants refused together do not come back together).
  * The clock is `refusalNow`, time and not frames: a view at rest enters none. The shadow pool
- * (`../../lighting/shadows/vsm/frame/vsmGrant.ts`) and the frame targets (`../../frame/scale/scaleMemory.ts`)
+ * (`../../modules/shadows/vsm/frame/vsmGrant.ts`) and the frame targets (`../../frame/scale/scaleMemory.ts`)
  * keep one each.
  */
 import { backoffMs } from './backoff.ts'

@@ -199,7 +199,7 @@ export interface RasterTables {
 
 /**
  * WHAT A SET'S RASTER WORKS WITH AT A FRAME (`vsmRasterWork`), held on its context as the set's frames
- * hold theirs (`frameScratch`, `../../../../lighting/shadows/vsm/frame/vsmEncode.ts`): one object a context, written again at each
+ * hold theirs (`frameScratch`, `../frame/vsmEncode.ts`): one object a context, written again at each
  * frame and read only while that frame is encoded. `encodeVsmRender` (`renderPass.ts`) writes the
  * frame: the set, its groups (`renderGroups`), the camera cut's group, the scene, the lists'
  * arguments, the view passes and the most maps one holds, the lights and views the descent is encoded

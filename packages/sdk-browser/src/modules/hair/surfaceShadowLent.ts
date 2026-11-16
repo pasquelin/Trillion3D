@@ -1,5 +1,5 @@
 // The shadow the hair strands cast on the surfaces, as the shadow maps' projection calls it inside
-// its own run (`lighting/shadows/vsm/frame/vsmProject.ts`): lent by the `hair` family's code as it
+// its own run (`modules/shadows/vsm/frame/vsmProject.ts`): lent by the `hair` family's code as it
 // loads (`./hairCode.ts`), none before. Read side, always loaded: while the code is absent no view
 // holds strands (`gpu.hair`, which only the code makes), so the projection lays none either way.
 import type { encodeHairSurfaceShadow } from './surfaceShadowPass.ts'

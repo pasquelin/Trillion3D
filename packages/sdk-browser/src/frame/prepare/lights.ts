@@ -4,14 +4,14 @@ import { shadowPageLayout } from '../../lighting/shadows/casters/pageGroup.ts'
 import { grantCapability } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { isCancelled } from '../../session/engine/common.ts'
-import { prepareVsmPipelines } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
+import { prepareVsmPipelines } from '../../modules/shadows/vsm/frame/vsmPlan.ts'
 
 /** What the capability declares when the direct-lighting contract is not fitted on this device. */
 const DIRECT_LIGHT_CAPABILITY = 'contract scene lights with shadow atlas'
 
 /**
  * Fits the direct-lighting contract: per-tile light lists and the shadow raster's page rows group
- * layout (`../../lighting/shadows/casters/pageGroup.ts`); the virtual shadow maps (`../../lighting/shadows/vsm/frame/`) make the rest at
+ * layout (`../../lighting/shadows/casters/pageGroup.ts`); the virtual shadow maps (`../../modules/shadows/vsm/frame/`) make the rest at
  * the first lit frame. Both are optional — a device without compute, or that refuses the layout,
  * keeps a correct image, the contract lights stay off and the missing capability is declared.
  * Nothing is dropped in silence.

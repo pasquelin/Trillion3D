@@ -9,7 +9,7 @@ import {
 } from './fieldCascadeSuns.ts'
 import type { FieldKit, PreparedField } from './fieldShadowKit.ts'
 import { VSM_DEFAULT_SHADOWS } from '../../../../lighting/shadows/vsm/mapSettings.ts'
-import type { VsmFrame } from '../../../../lighting/shadows/vsm/frame/vsmProject.ts'
+import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 
 const sun = (far = 100): CascadeSun => ({

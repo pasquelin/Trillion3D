@@ -5,7 +5,7 @@ export type ShadowPressure = 'pool-shrunk' | 'pool-refused'
  * THE SHADOWS' MEMORY PRESSURE. Memory pressure never passes for performance: nothing lowers a
  * page to meet a frame time, and each pressure is an event by name. A pool the device refuses is
  * drawn smaller (`pool-shrunk`, `bias` its halvings, 0 whenever the device grants what the budget
- * asks) or not at all (`pool-refused`, shadows off by name) (`../vsm/frame/vsmGrant.ts`).
+ * asks) or not at all (`pool-refused`, shadows off by name) (`../../../modules/shadows/vsm/frame/vsmGrant.ts`).
  */
 export type ShadowMemory = {
   bias: number

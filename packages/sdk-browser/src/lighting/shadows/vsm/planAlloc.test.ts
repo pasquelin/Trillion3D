@@ -19,7 +19,7 @@ import {
   planVirtualShadowFrame,
   type VsmFramePlan,
 } from './frameSetup.ts'
-import { keepFramePlan } from './frame/vsmPlan.ts'
+import { keepFramePlan } from '../../../modules/shadows/vsm/frame/vsmPlan.ts'
 
 // The lights as the store keeps them, in one shape (`lightRecordOf`): a frame reads them so.
 const LAMP = lightRecordOf({
