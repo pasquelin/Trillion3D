@@ -14,6 +14,8 @@ import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { drawFinalImage, sessionBounce } from './hold.fixture.ts'
 import { armed, preparedAhead } from './framePipelines.fixture.ts'
+import { servedFamily } from '../slots/passSlot.fixture.ts'
+import { loadBounceCode } from '../../modules/bounce/kit.fixture.ts'
 
 test('a frame entry holds the image while a pipeline its frame binds compiles, and draws once it landed', async () => {
   const { rt, device, compiled, land } = armed()
@@ -65,7 +67,12 @@ test('a stable scene whose pipelines are compiled stays held across the frame en
   assert.equal(drawsEveryImage(rt), -1, 'nothing draws the quiet view again')
 })
 
-test('the bounce is asked only once its inputs exist, and a missing one records no refusal', () => {
+test('the bounce is asked only once its inputs exist, and a missing one records no refusal', async (t) => {
+  // The bounce's code arrived, as a session's preparation has it: its rig is what the asks reach.
+  const served = servedFamily('bounce', loadBounceCode)
+  t.after(served.restore)
+  served.open()
+  await served.demand.load()
   const { rt, device } = armed()
   Object.assign(rt.bounce, { asked: true, wanted: true, reason: null, pending: undefined })
   Object.assign(rt.lights.store, { unlit: false, count: 1 })

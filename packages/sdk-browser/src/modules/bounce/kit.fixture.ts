@@ -2,8 +2,12 @@
 // its door (`./engine.ts`) — the program texts of the probes' pool, the radiance cache, the screen
 // probes, the irradiance field, the reservoir gather and the translucency volume, their kernels,
 // groups and stores, the radiance cache's hit lighting, the pool's fixture, and the family's code
-// the pass slots run (`bounceSlotCode`).
+// the pass slots run (`bounceSlotCode`), and the family's whole code as its loader imports it
+// (`loadBounceCode`), for a test that serves it (`servedFamily`).
 export { passSlot as bounceSlotCode } from './bounceCode.ts'
+
+/** The bounce family's code, imported as `families.bounce` imports it. */
+export const loadBounceCode = () => import('./bounceCode.ts')
 export {
   CACHE_TRACE_HIT,
   CACHE_TRACED_HIT,
