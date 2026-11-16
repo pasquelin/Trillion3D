@@ -48,3 +48,13 @@ test('the stop lets go of what the seat asked and heard; on again it serves what
   assert.equal(textures.pump(4).served, 5, 'a fresh feedback served at once, its levels read')
   assert.equal(copies(), 5)
 })
+
+test('the stop and the seat’s leaving let go of the working textures it asked for host tiles', (t) => {
+  const { textures } = streamer(UNBOUNDED_MS, () => false)
+  // The sources answer that the seat held some (`forget`, proven in `scratchSeats.test.ts`).
+  const forget = t.mock.method(textures.sources, 'forget', () => true)
+  assert.equal(textures.rest(), true, 'held: its working textures let go')
+  textures.destroy()
+  const by = forget.mock.calls.map(({ arguments: [seat] }) => seat === textures.seat)
+  assert.deepEqual(by, [true, true], 'the stop, then the leaving, for this seat')
+})

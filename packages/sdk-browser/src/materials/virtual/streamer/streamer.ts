@@ -39,8 +39,9 @@ type StreamedParts = {
  * its passes (`createTilePump`), which serve nothing while it streams nothing, and its warm-up asks,
  * which ask nothing then and answer warm — what the pages hold is all the image will show —; and its
  * rest, the module's stop: the list its passes serve, the tiles asked beside it, the copies of the
- * feedback heard and what its last pass left pending let go, its passes made anew as a seat's first,
- * the pages and what they hold kept. The rest answers whether it held some.
+ * feedback heard, what its last pass left pending and the working textures it asked let go, its
+ * passes made anew as a seat's first, the pages and what they hold kept. The rest answers whether
+ * it held some.
  */
 function seatStreaming(residency: TileResidency, options: SeatOptions, parts: StreamedParts) {
   const { color, data, sources } = residency
@@ -67,7 +68,10 @@ function seatStreaming(residency: TileResidency, options: SeatOptions, parts: St
     warm: (kind: 'color' | 'data', slot: number, pixels: number, frame: number) =>
       !streams() || warmth(kind, slot, pixels, frame),
     rest() {
-      const held = counters.pending > 0 || requests.deferred > 0 || requests.askedCount > 0
+      // The working textures it asked for host tiles, which only a pass's end let go.
+      const forgot = sources.forget(seat)
+      const held =
+        forgot || counters.pending > 0 || requests.deferred > 0 || requests.askedCount > 0
       requests.reset()
       requests.clearAsked()
       feedback.take()
@@ -168,13 +172,14 @@ export function seatOn(residency: TileResidency, options: SeatOptions, opened = 
     },
     /** Held when feedback, level reads and the working textures asked have all landed. */
     settled: () => Promise.all([feedback.settled(), sources.settled()]).then(() => undefined),
-    /** The seat leaves, once: its own parts destroyed, the slots no other seat holds given back,
-     *  the residency ended with its last seat. */
+    /** The seat leaves, once: its own parts and the working textures it asked destroyed, the slots
+     *  no other seat holds given back, the residency ended with its last seat. */
     destroy() {
       if (left) return
       left = true
       published.destroy()
       feedback.destroy()
+      sources.forget(seat)
       residency.leave(seat)
     },
   })
