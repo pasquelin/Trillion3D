@@ -21,6 +21,8 @@ import type { PartitionScheme } from '../../../../sdk-core/src/contracts/partiti
 import { CENTIMETRES_PER_METRE } from '../../../../sdk-core/src/page/format.ts'
 import { NEARLY_ZERO_SQUARED_LENGTH } from './sourceShape.ts'
 
+/** How far apart two loose cells' distance ratios must lie for one to load first: the
+ *  tolerance on that ratio, which has no unit. */
 const RATIO_TOLERANCE = 1e-8
 
 /** A cell waiting to load, as the order ranks it: its key, the half side of the bounds it streams

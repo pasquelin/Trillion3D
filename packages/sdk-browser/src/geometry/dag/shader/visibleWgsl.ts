@@ -23,7 +23,17 @@ import { DAG_INF } from './infDecl.ts'
  * visibility passes decode it, bin it and raster it once the pass is done
  * (`../../../visibility/decode/`, `../../../visibility/bins/`).
  *
- * A cluster whose vertices move — a dynamic geometry, a
+ * WHICH RASTER takes a cluster is judged here with what the cut holds of it
+ * and of its placement (`rasteredInHardware`): the software raster off, a line, a sprite or a voxel
+ * brick (which the hardware vertex stage widens, turns or traces), a cluster whose longest edge has
+ * not been measured yet (its slot of `edges`, zero), a cluster with no box, a box that crosses
+ * the near or the far plane or reaches behind the view's clip plane (the hardware stages cut it,
+ * the software raster cannot), or an edge that, seen at the nearest point of the cluster's
+ * level-of-detail sphere, spans `hardwareRasterEdgePixels` (held to 64: `softwareEdgePixels`,
+ * `../../../visibility/raster/contract.ts`) or more:
+ * `projected < scale · edge · hardwareEdge`, `projected` the sphere's smallest edge scale
+ * (`sphereEdges`), `scale` the placement's greatest axis scale, `hardwareEdge` the view's pixels per
+ * unit at depth one over that threshold. A cluster whose vertices move — a dynamic geometry, a
  * deformation, an offset — is judged at the sphere around its box grown by its reach, with its rest
  * edge. A cluster whose surface is displaced and which the
  * frame tessellates is written to the software list with `VIS_TAG_TESSELLATED`: neither raster
