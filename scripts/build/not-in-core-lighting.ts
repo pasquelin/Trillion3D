@@ -83,6 +83,21 @@ export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
     ],
   },
   {
+    // The planar reflections: their row, their mirrored views, their programs and the images a
+    // runtime holds, fetched with the renderer and their family by the first image of a session
+    // whose scene holds one, while their module runs.
+    name: 'the planar reflections',
+    under: ['sdk-browser/src/modules/planarReflections/', 'sdk-core/src/modules/planarReflections/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/planarReflections/world/engine.ts`, `sdk-core/src/modules/planarReflections/engine.ts`):
+    // the world's gate on its images and its one reading, which its life
+    // (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/planarReflections/world/gate.js',
+      'sdk-core/src/modules/planarReflections/descriptor.js',
+    ],
+  },
+  {
     // The light profiles: their atlas, its slots, resampling and sync and the frame's step over it,
     // fetched with the renderer, whose frame fills the atlas; the reader of the cache's profile files,
     // the session's; the IES reader, the `lightProfile` family a page's `loader.lightProfile` fetches.

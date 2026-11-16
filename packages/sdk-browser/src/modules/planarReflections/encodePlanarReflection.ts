@@ -44,6 +44,7 @@ import {
 } from './pipelines.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { layerView } from '../../gpu/core/textureViews.ts'
+import { planarReflectionsRun } from './world/gate.ts'
 
 /**
  * THE PLANAR REFLECTIONS IN THE FRAME (`context.scenePlanarReflection`). Before the main view is drawn, each reflection the viewer faces and whose box meets the view's
@@ -249,13 +250,14 @@ function park(view: WebgpuView, parked: boolean) {
 /**
  * The mirrored views drawn before the main view of this image (`camera` is what the main view is drawn from): the reflections added since are made,
  * the ones removed given up, and each that is seen draws its image. Nothing for a camera that is not a perspective one, nor while a capture holds the engine.
+ * While the planar reflections module is off (`planarReflectionsRun`) the scene's reflections are read as none: those held are given up, none drawn.
  */
 export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCamera) {
   const store = rt.context.scenePlanarReflection
   const device = rt.gpu.device
   let state = states.get(rt)
   if (!store || !device) return
-  if (store.count === 0) {
+  if (store.count === 0 || !planarReflectionsRun(rt.context)) {
     if (state) releaseAll(rt, state)
     return
   }

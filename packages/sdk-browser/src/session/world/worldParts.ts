@@ -388,8 +388,9 @@ const worldSlotLivesOf = (
 })
 
 /** The lives of the world's leaves of the lighting — its translucency lighting volume's, its
- *  reflection captures' and its sorted translucency's (`createSlotLife`) — over their gates
- *  (`translucencyVolumeGate`, `reflectionCapturesGate`, `sortedTranslucencyGate`), each turn told as a slot module's (`slotTurned`) — off also as a
+ *  reflection captures', its planar reflections' and its sorted translucency's (`createSlotLife`) —
+ *  over their gates (`translucencyVolumeGate`, `reflectionCapturesGate`, `planarReflectionsGate`,
+ *  `sortedTranslucencyGate`), each turn told as a slot module's (`slotTurned`) — off also as a
  *  session opens after the stop (`SlotLife.opened`) —, as those `worldSlotLivesOf` makes, beside
  *  it, whose bound it holds. */
 const worldLeafLivesOf = (
@@ -403,6 +404,10 @@ const worldLeafLivesOf = (
   reflectionCaptures: createSlotLife(
     switches.held.reflectionCapturesGate,
     slotTurned(state, runtime, 'reflectionCaptures'),
+  ),
+  planarReflections: createSlotLife(
+    switches.held.planarReflectionsGate,
+    slotTurned(state, runtime, 'planarReflections'),
   ),
   sortedTranslucency: createSlotLife(
     switches.held.sortedTranslucencyGate,
@@ -437,7 +442,7 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
  *  (`worldGuidesOf`), its deformation's (`worldDeformationOf`), its path tracer's, its volumes',
  *  its decals', its subsurface scattering's, its sampled lighting's, its water's, its ambient
- *  occlusion's, its hair strands', its fog's, its translucency volume's, its reflection captures' and its sorted translucency's (`worldLeafLivesOf`), its light profiles', its rect light pictures', its virtual textures', its baked light's and its instruments' (`worldSlotLivesOf`), its foliage's
+ *  occlusion's, its hair strands', its fog's, its translucency volume's, its reflection captures', its planar reflections' and its sorted translucency's (`worldLeafLivesOf`), its light profiles', its rect light pictures', its virtual textures', its baked light's and its instruments' (`worldSlotLivesOf`), its foliage's
  *  (`createFoliageLife`) and its partition's over the feed its sessions read (`createPartitionLife`,
  *  `partition`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
