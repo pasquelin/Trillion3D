@@ -83,48 +83,81 @@ const LAYER_FIFTHS = [0.2, 0.4, 0.6, 0.8] as const
 /** Whether `source` draws a deep shadow (`castHairDeepShadow`). */
 const castsDeepShadow = (source: SceneLight) => !!(source as DeepShadowSource).castHairDeepShadow
 
+/** Whether `source` has a way it shines (a directional light) or a place (a local one): what the strands read it by. */
+const hasPlace = (source: SceneLight) =>
+  !!(source.kind === 'directional' ? source.direction : source.position)
+
+/** A light as the strands read it, written in place (`strandLightOf`): a record a frame keeps from one image to the next. */
+export interface StrandLight extends HairDeepShadowLight {
+  directional: boolean
+  readonly vector: [number, number, number]
+  layerDistribution: number
+  range: number
+  lightChannels: number
+}
+
+/** A light of nothing yet, for `strandLightOf` to write. */
+export const blankStrandLight = (): StrandLight => ({
+  directional: false,
+  vector: [0, 0, 0],
+  layerDistribution: 0,
+  range: 0,
+  lightChannels: 0,
+})
+
+/** Whether `light` draws a deep shadow: it casts one and has a way or a place. */
+export const drawsDeepShadow =(light: SceneLight) => castsDeepShadow(light) && hasPlace(light)
+
 /** The light `source` as the passes over the strands read it, in the camera's translated world (`eye` at the origin): a
- *  directional light by the way it shines, a local one by its place; none for a light that has neither. */
+ *  directional light by the way it shines, a local one by its place, written into `into` (an image's record, which makes
+ *  nothing; a record of its own where none is given); none for a light that has neither. */
 export function strandLightOf(
   source: SceneLight,
   eye: ArrayLike<number>,
-): HairDeepShadowLight | undefined {
+  into: StrandLight = blankStrandLight(),
+): StrandLight | undefined {
   const light = source as DeepShadowSource
   const directional = light.kind === 'directional'
   const at = directional ? light.direction : light.position
   if (!at) return undefined
-  return {
-    directional,
-    vector: directional ? at : [at[0] - eye[0]!, at[1] - eye[1]!, at[2] - eye[2]!],
-    layerDistribution: light.hairDeepShadowLayerDistribution ?? HAIR_DEEP_SHADOW_LAYER_DISTRIBUTION,
-    range: directional ? 0 : (light.range ?? 0),
-    lightChannels: lightingChannelMask(light.lightingChannels ?? DEFAULT_LIGHTING_CHANNELS),
-  }
+  into.directional = directional
+  for (let axis = 0; axis < 3; axis++)
+    into.vector[axis] = directional ? at[axis]! : at[axis]! - eye[axis]!
+  into.layerDistribution =
+    light.hairDeepShadowLayerDistribution ?? HAIR_DEEP_SHADOW_LAYER_DISTRIBUTION
+  into.range = directional ? 0 : (light.range ?? 0)
+  into.lightChannels = lightingChannelMask(light.lightingChannels ?? DEFAULT_LIGHTING_CHANNELS)
+  return into
 }
 
-/** The lights of `lights` that draw a deep shadow: those that cast one (`strandLightOf`). Directional lights shine over the
- *  whole scene, a local light over its range. */
+/** The lights of `lights` that draw a deep shadow: those that cast one (`strandLightOf`), written into the records of `found`
+ *  (an image's list, refilled in place: a record is made only where the list grows). Directional lights shine over the whole
+ *  scene, a local light over its range. */
 export function deepShadowLights(
-  lights: Iterable<{ readonly light: SceneLight }>,
+  lights: readonly { readonly light: SceneLight }[],
   eye: ArrayLike<number>,
-): HairDeepShadowLight[] {
-  const found: HairDeepShadowLight[] = []
-  for (const { light } of lights) {
-    const made = castsDeepShadow(light) ? strandLightOf(light, eye) : undefined
-    if (made) found.push(made)
+  found: StrandLight[] = [],
+): StrandLight[] {
+  let count = 0
+  for (let at = 0; at < lights.length; at++) {
+    const light = lights[at]!.light
+    if (drawsDeepShadow(light)) strandLightOf(light, eye, (found[count++] ??= blankStrandLight()))
   }
+  found.length = count
   return found
 }
 
-/** The place, among the deep shadows' lights (`deepShadowLights`), of each light of `lights` that draws one, by the light's name. */
-export function deepShadowIndexOf(
-  lights: Iterable<{ readonly light: SceneLight }>,
-  eye: ArrayLike<number>,
-): Map<string, number> {
-  const found = new Map<string, number>()
-  for (const { light } of lights)
-    if (castsDeepShadow(light) && strandLightOf(light, eye)) found.set(light.id, found.size)
-  return found
+/** The place, among the deep shadows' lights of `lights` (`deepShadowLights`), of the light named `id`; none where it draws
+ *  none. A walk: an image asks it making nothing. */
+export function deepShadowIndex(lights: readonly { readonly light: SceneLight }[], id: string) {
+  let index = 0
+  for (let at = 0; at < lights.length; at++) {
+    const light = lights[at]!.light
+    if (!drawsDeepShadow(light)) continue
+    if (light.id === id) return index
+    index++
+  }
+  return undefined
 }
 
 /** Whether `light` reaches the macro group of `bounds`: a directional light always, a local one when its

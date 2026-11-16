@@ -15,7 +15,12 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairViewGpu } from './viewGpu.ts'
-import { deepShadowIndexOf, deepShadowLayerDepths, strandLightOf } from './deepShadowMath.ts'
+import {
+  blankStrandLight,
+  deepShadowIndex,
+  deepShadowLayerDepths,
+  strandLightOf,
+} from './deepShadowMath.ts'
 import { deepShadowOffset } from './deepShadowPass.ts'
 import {
   HAIR_SURFACE_KIND,
@@ -163,6 +168,9 @@ function lightNamed<L extends { readonly id: string }>(
   return undefined
 }
 
+/** A light as the strands read it, written in place for each light of an image (`writeLightRecords`). */
+const strandLight = blankStrandLight()
+
 /** The record of each light: how the strands shade the surfaces for it, and where it stands. */
 function writeLightRecords(
   rt: WebgpuPagesRuntime,
@@ -178,15 +186,15 @@ function writeLightRecords(
   const shadows = view.deepShadows
   const voxels = view.voxel.set
   const entries = frameLights(rt, 'plan', cam)
-  const deepIndex = deepShadowIndexOf(entries, cam.eye)
   const { u, f } = set.lightWords
   u.fill(0)
   for (let k = 0; k < count; k++) {
     const source = lightNamed(entries, lightIds[k]!)
-    const strand = source && source.castsShadow ? strandLightOf(source, cam.eye) : undefined
+    const strand =
+      source && source.castsShadow ? strandLightOf(source, cam.eye, strandLight) : undefined
     if (!strand) continue
     const at = k * HAIR_SURFACE_LIGHT_WORDS
-    const index = deepIndex.get(lightIds[k]!)
+    const index = deepShadowIndex(entries, lightIds[k]!)
     const deepOffset = index === undefined ? undefined : deepShadowOffset(shadows, index)
     f[at] = strand.vector[0]
     f[at + 1] = strand.vector[1]
