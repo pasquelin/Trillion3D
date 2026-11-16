@@ -1,5 +1,6 @@
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { length3 } from '../../../../math/src/vector/vector.ts'
 
 /**
  * THE CONTINUOUS LEVEL OF DETAIL OF A VOLUME (`CalcLOD`): how many times coarser than its own resolution a
@@ -130,12 +131,14 @@ export function calcLod(
   const maxLod = Math.floor(Math.log2(c.voxelsMin))
   let lod = maxLod
   if (inFrustum(view.viewProjection, bounds)) {
-    // The pixel width at the nearest distance of the volume's bounds, and the pixels its widest side covers.
+    // The pixel width at the nearest distance of the volume's bounds, and the pixels its widest side covers. The distance by the
+    // engine's length rule (`length3`), whose small readers the optimiser inlines: `hypot3`, left a call, boxed its three
+    // differences and its root at each volume of each image.
     const pixelWidth = view.tanHalfFov / ((view.viewWidth * 0.5) / view.downsample)
     const distance = view.orthographic
       ? 1
       : Math.max(
-          hypot3(
+          length3(
             bounds.origin[0] - view.eye[0],
             bounds.origin[1] - view.eye[1],
             bounds.origin[2] - view.eye[2],
