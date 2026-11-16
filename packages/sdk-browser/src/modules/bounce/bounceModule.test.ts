@@ -21,7 +21,7 @@ import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
 import { createWebgpuBounceState } from '../../frame/backend/state/bounce.ts'
 import { createBounceGate } from './world/engine.ts'
 import { BOUNCE_SLOT, bounceCode } from './engine.ts'
-import { bouncedWorld, held, holdPool, untilRigged } from './bouncedWorld.fixture.ts'
+import { bouncedWorld, held, holdCompile, untilRigged } from './bouncedWorld.fixture.ts'
 
 test("the bounce module is on by default, with no part; the translucency volume's settings are its own, the screen probes' no module's", () => {
   const { name, enabledByDefault, requires, parts } = BOUNCE_MODULE
@@ -97,7 +97,7 @@ test('on: the probes rigged; off: all given back, nothing rigged; on again: draw
 test('a stop while the probes are rigged keeps nothing of them once they land', async (t) => {
   const world = bouncedWorld(t)
   const session = world.open()
-  const land = holdPool(session)
+  const land = holdCompile(session, 'clearWork')
   world.served.open()
   await session.backend.prepare()
   await draw(session.backend, 1)
