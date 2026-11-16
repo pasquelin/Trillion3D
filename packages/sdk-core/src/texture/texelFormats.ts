@@ -1,8 +1,8 @@
 /**
  * THE RAW TEXELS A PAGE GIVES (`texture.data`), by the name of their format: the channels a texel
  * has and how one is stored — a byte read as a number from 0 to 1, a half float (IEEE binary16,
- * the bits in a `Uint16Array`) or a float (a `Float32Array`).
- * A grey or a colour is read opaque, widened to four channels where it is stored.
+ * the bits in a `Uint16Array`) or a float (a `Float32Array`): an HDR picture keeps its light past
+ * white. A grey or a colour is read opaque, widened to four channels where it is stored.
  */
 const TEXEL_FORMATS = {
   r: { channels: 1, storage: 'byte' },
