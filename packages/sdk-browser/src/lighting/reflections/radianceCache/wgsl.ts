@@ -118,6 +118,9 @@ const radianceCacheKernels = wgslBlock(
 }
 fn cacheReadsTexel(g:vec2u){
  sp=spBase;
+ // A reflection's ray reads each probe through the sphere of the reflections' own scale round it (\`ReflectionView.cache.w\`, the setting's
+ // \`reflectionRadianceCacheReprojectionRadiusScale\`, the reference's 10), not the screen probes' (\`sp.cache.x\`, theirs).
+ sp.cache.x=reflectionView.cache.w;
  let texel=vec2i(g);
  if(!reflectionRayTraces(bitcast<f32>(textureLoad(surfaceRays,texel,REFLECTION_RAY_DEPTH).r))){return;}
  let kept=textureLoad(surfaceRays,texel,REFLECTION_RAY_DISTANCE).r;
