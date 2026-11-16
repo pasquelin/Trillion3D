@@ -88,16 +88,17 @@ export interface SparseVolumeFrame {
   readonly data: Uint8Array
 }
 
-/** Reads the frame `bytes` holds. */
+/** Reads the frame `bytes` holds, its tables views of `bytes` where the frame starts on a word. */
 export function parseSparseVolumeFrame(bytes: Uint8Array): SparseVolumeFrame {
   const bad = (why: string) => new EngineError('INVALID_CACHE', `sparse volumes: ${why}`, {})
   if (bytes.byteLength < FRAME_HEAD_WORDS * 4) throw bad('a frame is shorter than its head')
-  const words = new Uint32Array(
-    bytes.buffer.slice(
-      bytes.byteOffset,
-      bytes.byteOffset + bytes.byteLength - (bytes.byteLength % 4),
-    ),
-  )
+  // The frame's words read in place where it starts on a word — the file's own bytes, which its
+  // reader holds —, copied alone where it does not, as a word view asks.
+  const length = bytes.byteLength - (bytes.byteLength % 4)
+  const words =
+    bytes.byteOffset % 4 === 0
+      ? new Uint32Array(bytes.buffer, bytes.byteOffset, length / 4)
+      : new Uint32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + length))
   if (words[0] !== FRAME_MAGIC) throw bad('not a frame')
   if (words[1] !== FRAME_VERSION)
     throw new EngineError('UNSUPPORTED_FORMAT', `sparse volumes: frame version ${words[1]}`, {})
@@ -105,7 +106,7 @@ export function parseSparseVolumeFrame(bytes: Uint8Array): SparseVolumeFrame {
   const vec = (at: number): Vec3 => [words[at] | 0, words[at + 1] | 0, words[at + 2] | 0]
   const formats = [words[24], words[25]] as const
   if (formats.some((code) => code >= PIXEL_FORMATS.length)) throw bad('a format is unknown')
-  const floats = new Float32Array(words.buffer, 26 * 4, 8)
+  const floats = new Float32Array(words.buffer, words.byteOffset + 26 * 4, 8)
   const dataBytes = words[34]
   let at = FRAME_HEAD_WORDS
   const take = (count: number) => {
