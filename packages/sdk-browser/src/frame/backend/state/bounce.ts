@@ -3,6 +3,7 @@ import type { MarkSurface } from '../../../lighting/bounce/pool/pool.ts'
 import type { GpuBounceProbes } from '../../../lighting/bounce/probes/probes.ts'
 import type { ScreenProbeStage } from '../../../lighting/bounce/screen/stage.ts'
 import type { ScreenProbeStore } from '../../../lighting/bounce/screen/store.ts'
+import type { ScreenProbeSettingsReader } from '../../../lighting/bounce/screen/settingsReader.ts'
 import type { SurfaceHitReads } from '../../../lighting/surfaceCache/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import type { IrradianceFieldHold } from '../../../lighting/bounce/irradianceField/cache.ts'
@@ -30,6 +31,9 @@ export interface WebgpuBounceState {
   /** The screen probes of the views, made at the first image that casts them
    *  (`lighting/bounce/screen/frame.ts`). */
   screen?: ScreenProbeStore
+  /** The reader of the screen probes' settings, made at their first read (`lighting/bounce/screen/settingsOf.ts`): the store reads
+   *  through it, and a read of the settings alone makes no store. */
+  screenSettings?: ScreenProbeSettingsReader
   /** A stage a pass of the frame adds to the screen probes' pass, set again at each image by the pass that brings it (the hair strands'
    *  environment light, `modules/hair/environment.ts`): none else. */
   stage?: ScreenProbeStage

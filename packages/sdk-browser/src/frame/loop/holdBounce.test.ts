@@ -80,10 +80,10 @@ test('probes still being built keep the frame drawn, a refused bounce does not',
 
 test('screen probes still building their history keep the frame drawn, a whole one or an image that cast none does not', () => {
   const rt = settledRt()
-  type Screen = NonNullable<typeof rt.bounce.screen>
+  type Read = NonNullable<typeof rt.bounce.screenSettings>
   type View = NonNullable<typeof rt.gpu.screenProbes>
   const settings = { values: { screenProbeTemporal: true }, maxFramesAccumulated: 10 }
-  rt.bounce.screen = { read: () => settings } as unknown as Screen
+  rt.bounce.screenSettings = (() => settings) as unknown as Read
   const view = { indirect: {}, frame: 3 }
   rt.gpu.screenProbes = view as unknown as View
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['screenProbes'])
@@ -99,11 +99,12 @@ test('screen probes still building their history keep the frame drawn, a whole o
 
 test('screen probes follow a change by blending: a view changed (a tile landed) is drawn till the frames the history holds have passed since', () => {
   const rt = settledRt()
-  type Screen = NonNullable<typeof rt.bounce.screen>
+  type Read = NonNullable<typeof rt.bounce.screenSettings>
   type View = NonNullable<typeof rt.gpu.screenProbes>
-  rt.bounce.screen = {
-    read: () => ({ values: { screenProbeTemporal: true }, maxFramesAccumulated: 10 }),
-  } as unknown as Screen
+  rt.bounce.screenSettings = (() => ({
+    values: { screenProbeTemporal: true },
+    maxFramesAccumulated: 10,
+  })) as unknown as Read
   rt.gpu.screenProbes = { indirect: {}, frame: 500 } as unknown as View
   assert.equal(unsettledMask(rt), 0, 'a view that never changed, its history whole')
   rt.run.frame = 261

@@ -38,6 +38,7 @@ import {
   wanted,
 } from './settings.ts'
 import { cacheReadOf, type CacheRead } from './cache.ts'
+import { screenProbeStoreHeld } from '../bounce/screen/storeOf.ts'
 
 /** Asks the volume's kernels of the device off the frame once the scene's surfaces could read it: the frames are drawn without it while they compile. */
 export function askTranslucencyGi(rt: WebgpuPagesRuntime, device: GPUDevice) {
@@ -130,7 +131,7 @@ function traceInputs(
   const placeholders = rt.gpu.deferred?.placeholders
   if (!placeholders) return false
   const light = translucencyCacheLight(rt, device, v)
-  const cache = probes?.cache.views ?? rt.bounce.screen?.noCache(device, light)
+  const cache = probes?.cache.views ?? screenProbeStoreHeld(rt)?.noCache(device, light)
   if (!cache) return false
   const inputs = held.inputs
   inputs.params = params

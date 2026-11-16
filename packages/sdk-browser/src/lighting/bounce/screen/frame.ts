@@ -56,7 +56,7 @@ import {
 import { createScreenProbeGroups, type ScreenProbeGroups } from './groups.ts'
 import { passRanks, type ScreenProbeInputs } from './groupParts.ts'
 import type { ScreenProbeStore } from './store.ts'
-import { screenProbeStoreOf } from './settingsOf.ts'
+import { screenProbeStoreOf } from './storeOf.ts'
 import { SCREEN_CLOSURES_GATHERED, type ScreenProbeGeometry } from './screenProbeLayout.ts'
 import {
   admitYoungWords,
@@ -800,9 +800,9 @@ export function askScreenProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
  *  under a display step (`imagesToForget`). */
 export function screenProbesSettling(rt: WebgpuPagesRuntime) {
   const view = rt.gpu.screenProbes,
-    store = rt.bounce.screen
-  if (!view?.indirect || !store) return false
-  const settings = store.read(rt.context)
+    read = rt.bounce.screenSettings
+  if (!view?.indirect || !read) return false
+  const settings = read(rt.context)
   return (
     settings.values.screenProbeTemporal &&
     (view.frame < settings.maxFramesAccumulated ||

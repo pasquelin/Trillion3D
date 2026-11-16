@@ -41,7 +41,7 @@ import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTrac
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeVolumetricLightmapVisualize } from '../../modules/bakedLight/samples/engine.ts'
 import { encodeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
-import { screenProbeStoreOf } from '../../lighting/bounce/screen/settingsOf.ts'
+import { screenProbeStoreOf } from '../../lighting/bounce/screen/storeOf.ts'
 import { beginDisplayFilter, endDisplayFilter } from './encodeDisplayFilter.ts'
 import {
   bindBlend,
