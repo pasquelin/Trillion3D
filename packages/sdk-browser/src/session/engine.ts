@@ -148,6 +148,8 @@ function optionContext(session: ExplorerSession) {
     hairGate: options.hairGate,
     fogGate: options.fogGate,
     lightProfilesGate: options.lightProfilesGate,
+    lightFunctionsGate: options.lightFunctionsGate,
+    autoExposureGate: options.autoExposureGate,
     geometryPoolBytes: options.geometryPoolBytes,
     // The settings declared by rule (`SETTING_FAMILIES`), each refused at the opening when of
     // another kind or out of range, as the world refuses them.

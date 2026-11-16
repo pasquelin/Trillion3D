@@ -21,6 +21,7 @@ const SLOT_MODULES = [
   ['ambientOcclusion', true],
   ['hair', true],
   ['fog', true],
+  ['autoExposure', true],
 ] as const
 
 for (const [name, onByDefault] of SLOT_MODULES)

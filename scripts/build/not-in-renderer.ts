@@ -175,8 +175,8 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // The automatic exposure's measure, fetched with its family
     // (`modules/autoExposure/autoExposureCode.ts`) by the first image whose exposure is measured:
     // the histogram's and the basic method's programs, setup, texts and pass, the measure's buffers,
-    // its uniform's writer and the metering mask's texture. What the composition, the finishing and
-    // the lit passes read of the exposure whatever the measure does is no part of it
+    // its uniform's writer, its readback and the metering mask's texture. What the composition, the
+    // finishing and the lit passes read of the exposure whatever the measure does is no part of it
     // (`post/exposure/`: the meter's exposure buffer, the held exposure, the pre-exposure).
     name: 'the automatic exposure',
     under: ['sdk-browser/src/modules/autoExposure/'],

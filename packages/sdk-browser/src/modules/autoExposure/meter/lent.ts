@@ -3,7 +3,7 @@
 // always loaded: while the code is absent no meter holds a measure and none is ready, so the image
 // is shown at the exposure the CPU knows over its pre-exposure, as while the measure's programs
 // compile (`encodeExposure`).
-import type { MeterRun } from '../../../post/exposure/meterRun.ts'
+import type { MeterRead, MeterRun } from '../../../post/exposure/meterRun.ts'
 import type { createMeasured } from '../measured.ts'
 import type { exposureProgramsReady } from '../meterPrograms.ts'
 
@@ -17,9 +17,14 @@ let lent: MeasureCode | undefined
 export const lendExposureMeasure = (code: MeasureCode) => void (lent = code)
 
 /** A view's measure over its exposure buffer `exposure`, made by the code (`createMeasured`), `run`
- *  what the meter remembers of the images it saw: none while the code is absent. */
-export const exposureMeasureOf = (device: GPUDevice, exposure: GPUBuffer, run: MeterRun) =>
-  lent?.measured(device, exposure, run)
+ *  what the meter remembers of the images it saw and `read` what its readback says: none while
+ *  the code is absent. */
+export const exposureMeasureOf = (
+  device: GPUDevice,
+  exposure: GPUBuffer,
+  run: MeterRun,
+  read: MeterRead,
+) => lent?.measured(device, exposure, run, read)
 
 /** Whether the programs of the method `basic` or not are compiled: never while the code is absent. */
 export const exposureMeasureReady = (device: GPUDevice, basic: boolean) =>

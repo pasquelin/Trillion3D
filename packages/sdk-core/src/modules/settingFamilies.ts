@@ -47,6 +47,13 @@ import type { EngineModuleName } from './table.ts'
  * The light profiles' (`lightProfile`, the family whole) are the light profiles module's: the
  * atlas's side, its most profiles and its forced writes are read by the sync that fills it, and its
  * debug view draws the atlas's figures, none while no atlas is made; while it is off no atlas is made.
+ * The light functions' (`lightFunction`) are no module's: `lightFunctionFormat` is also the format
+ * of the surface cache's shadow masks, which its lighting makes whatever the light functions module
+ * says.
+ * The exposure's (`exposure`) is no module's: the automatic exposure module is a switch over its
+ * `exposureMethod` and the scene's exposure, and while it is off the manual method's camera, the
+ * bias, the compensation curve, the local exposure and the pre-exposure in the family are read all
+ * the same — the exposure is held from them —, so an editor may hide none of it.
  * Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */
