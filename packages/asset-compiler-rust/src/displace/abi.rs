@@ -2,7 +2,7 @@
 //!   packages/sdk-core/src/contracts/displacementBakeAbi.ts
 //! Edit the source, then run `pnpm run generate:shared-rules`.
 
-/// The mesh build settings of a baked displacement (`meshBuild`) and their defaults, the reference's.
+/// The mesh build settings of a baked displacement (`meshBuild`) and their defaults.
 pub const DISPLACEMENT_MAPS_SETTING: &str = "displacementMaps";
 pub const DISPLACEMENT_UV_CHANNEL_SETTING: &str = "displacementUvChannel";
 pub const DISPLACEMENT_EDGE_SPLIT_SETTING: &str = "displacementEdgeSplit";

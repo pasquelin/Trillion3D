@@ -2,7 +2,7 @@
 //!   packages/sdk-core/src/contracts/distanceFieldAbi.ts
 //! Edit the source, then run `pnpm run generate:shared-rules`.
 
-/// The mesh build settings of a distance field (`meshBuild`) and their defaults, the reference's.
+/// The mesh build settings of a distance field (`meshBuild`) and their defaults.
 pub const DISTANCE_FIELD_SETTING: &str = "distanceField";
 pub const DISTANCE_FIELD_SCALE_SETTING: &str = "distanceFieldScale";
 pub const DISTANCE_FIELD_TWO_SIDED_SETTING: &str = "distanceFieldTwoSided";
@@ -15,7 +15,7 @@ pub const DEFAULT_DISTANCE_FIELD_DENSITY: f64 = 0.2;
 pub const DEFAULT_DISTANCE_FIELD_MAX_RESOLUTION: u32 = 256;
 /// The range of the density: any finite number.
 pub const DISTANCE_FIELD_DENSITY_RANGE: (f64, f64) = (f64::MIN, f64::MAX);
-/// The reference's length unit per metre, the brick, the band, the mips and the magic of
+/// The length unit per metre, the brick, the band, the mips and the magic of
 /// `distanceFields.bin`.
 pub const DISTANCE_FIELD_UNITS_PER_METRE: f64 = 100.0;
 pub const DISTANCE_FIELD_UNIQUE_BRICK: usize = 7;
