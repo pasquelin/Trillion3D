@@ -1,7 +1,4 @@
-import {
-  readShadowSetting,
-  type ShadowField,
-} from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import type { ShadowField, ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   tessellationAsked,
@@ -29,12 +26,13 @@ const PAGE_CONTENT: readonly ShadowField[] = [
   'shadowPrefilteredDistant',
 ]
 
-/** The key of what the cached pages hold, rewritten into `into`: the settings of `PAGE_CONTENT`, the tessellation's capacity (a page drawn by a smaller one
+/** The key of what the cached pages hold, rewritten into `into`: the settings of `PAGE_CONTENT` as the
+ *  plan reads them (`planned`: those a set held for a move keeps, `planMapSettings`), the tessellation's capacity (a page drawn by a smaller one
  *  lost patches the larger keeps), the scale of the level of detail (`shadowLodScale`) and the host's pixel error, which the casters' cut divides by it
  *  (`shadowSelectionPixelError`). */
-function contentKey(rt: WebgpuPagesRuntime, into: number[]) {
+function contentKey(rt: WebgpuPagesRuntime, planned: ShadowValues, into: number[]) {
   into.length = 0
-  for (const field of PAGE_CONTENT) into.push(Number(readShadowSetting(rt, field)))
+  for (const field of PAGE_CONTENT) into.push(Number(planned[field]))
   const capacity = tessellationWanted(rt) ? tessellationAsked(rt) : undefined
   into.push(
     capacity?.candidate ?? 0,
@@ -55,10 +53,10 @@ const scratch: number[] = []
  * pages (`contentKey`) is compared to the one the cache was last drawn under, and a change empties it, as the key of a light's cache entry does (`lightCache.ts`). The first
  * reading keeps the key and drops nothing.
  */
-export function followCacheContent(rt: WebgpuPagesRuntime) {
+export function followCacheContent(rt: WebgpuPagesRuntime, planned: ShadowValues) {
   const cache = rt.lights.vsm?.state.cache
   if (!cache) return
-  const key = contentKey(rt, scratch)
+  const key = contentKey(rt, planned, scratch)
   const was = kept.get(cache)
   if (!was) return void kept.set(cache, [...key])
   if (key.every((value, at) => Object.is(value, was[at]))) return

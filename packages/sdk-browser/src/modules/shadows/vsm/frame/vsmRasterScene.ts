@@ -8,7 +8,7 @@ import type { CutTables } from '../../../../geometry/dag/cut/cutReaders.ts'
 import type { RasterPass } from '../../../../visibility/raster/contract.ts'
 import type { VsmRenderFrame, VsmRenderScene } from '../render/renderPass.ts'
 import type { EngineVsm } from './engineVsm.ts'
-import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { readRasterSetting } from '../../../../../../sdk-core/src/contracts/rasterOptions.ts'
 import { softwareEdgePixels } from '../../../../visibility/raster/contract.ts'
 import { casterDrawDistance, vsmCandidatesCopies } from './vsmFarShadow.ts'
@@ -119,13 +119,15 @@ const descentPeak = (vsm: EngineVsm, rt: WebgpuPagesRuntime): VsmDescentPeak => 
 /** The raster's scene of this frame over `held.casters`, written into `held.scene`: the packed pages
  *  and the clusters that may cast among them, the camera, the cut's tables with its world switch,
  *  its filter and draw distances, and the settings the raster reads. The plan's `tiers` are the
- *  families the frame's pipelines were compiled for: the raster draws no tier past them. */
+ *  families the frame's pipelines were compiled for: the raster draws no tier past them. `shadows`
+ *  the settings the maps are planned with (`planMapSettings`). */
 export function vsmRasterScene(
   rt: WebgpuPagesRuntime,
   held: VsmRasterHeld,
   cam: EngineCamera,
   plan: NonNullable<EngineVsm['plan']>,
   tessellation: VsmRenderScene['tessellation'],
+  shadows: ShadowValues,
 ): VsmRenderScene {
   const { casters, scene } = held
   const { cut, tables } = casters
@@ -156,7 +158,7 @@ export function vsmRasterScene(
   scene.drawDistance = casterDrawDistance(rt, cut, held.distance)
   // A copy that fades casts within its draw distance from its whole copy's centre, as it is drawn.
   scene.copies = rt.gpu.device && vsmCandidatesCopies(rt.gpu.device, rt.vis)
-  writeSettings(rt, scene)
+  writeSettings(rt, shadows, scene)
   return scene
 }
 
@@ -198,19 +200,19 @@ function writeWorld(
 }
 
 /** What the raster reads of the settings, into `scene`: the software raster's edge, the lights' view
- *  passes and the pyramid's build. */
-function writeSettings(rt: WebgpuPagesRuntime, scene: VsmRenderScene) {
+ *  passes and the pyramid's build, of the shadows' the planned `shadows`. */
+function writeSettings(rt: WebgpuPagesRuntime, shadows: ShadowValues, scene: VsmRenderScene) {
   // The camera's rule picks each cluster's raster in each map's view: past this edge in the map's
   // pixels the hardware raster's, every
   // cluster the hardware's with the software raster off, and in a classic frame, whose casters are all drawn
   // by the hardware raster into the atlas with their depth bias (`atlas/drawBias.ts`).
   // The setting held to the widest box the triangle setup keeps (`softwareEdgePixels`).
   scene.hardwareEdge =
-    readRasterSetting(rt, 'softwareRaster') && readShadowSetting(rt, 'shadowVirtualEnable')
+    readRasterSetting(rt, 'softwareRaster') && shadows.shadowVirtualEnable
       ? softwareEdgePixels(rt)
       : 0
   // The lights whose views pass a pass's limit are drawn in several passes (`vsmViewPasses`).
-  scene.multipassViews = readShadowSetting(rt, 'shadowMultipassViews')
+  scene.multipassViews = shadows.shadowMultipassViews
   // The occlusion pyramid built over every held page, or over the pages drawn.
-  scene.occlusionFullUpdate = readShadowSetting(rt, 'shadowOcclusionFullUpdate')
+  scene.occlusionFullUpdate = shadows.shadowOcclusionFullUpdate
 }

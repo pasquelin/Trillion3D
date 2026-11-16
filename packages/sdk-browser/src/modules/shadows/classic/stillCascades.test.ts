@@ -185,7 +185,7 @@ test('a still classic sun is drawn whole again, then kept, once the host’s pix
   }
   const drawn = () => {
     rt.run.frame++
-    followCacheContent(rt as never)
+    followCacheContent(rt as never, mapsOf({}).shadows)
     return frame(still()).whole
   }
   assert.deepEqual([drawn(), drawn(), drawn(), drawn()], [true, true, false, false])

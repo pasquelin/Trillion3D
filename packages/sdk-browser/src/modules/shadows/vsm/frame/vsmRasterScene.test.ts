@@ -14,6 +14,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { vsmRasterHeld, vsmRasterScene, type VsmRasterCasters } from './vsmRasterScene.ts'
+import { resolveSettingsStamped } from '../../../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  SHADOW_RULES,
+  type ShadowValues,
+} from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { createEngineCamera, type EngineCamera } from '../../../../camera/engineCamera.ts'
 import { NO_RASTERS } from '../../../../materials/graph/graphRasters.ts'
 import { MAX_SPAN } from '../../../../visibility/raster/contract.ts'
@@ -68,7 +73,8 @@ function sceneOf(
 ) {
   const held = vsmRasterHeld(vsm, rt)
   Object.assign(held.casters, casters)
-  return vsmRasterScene(rt, held, cam, PLAN, undefined)
+  const shadows = resolveSettingsStamped(SHADOW_RULES, rt.context, {} as ShadowValues)
+  return vsmRasterScene(rt, held, cam, PLAN, undefined, shadows)
 }
 
 /** The scene's edge under the settings `context`. */

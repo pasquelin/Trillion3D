@@ -75,7 +75,7 @@ import { sunPenumbraOf } from './sunPenumbra.ts'
 import { vsmProjectionReserve } from '../projection/projectionStore.ts'
 import { shadowsBatched, shadowsOnePass } from '../../../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { projectsOnePass, type OnePassVariant } from './vsmAskProjection.ts'
-import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { LIGHT_SETTINGS } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import type { VsmBoundLight } from '../../../../lighting/shadows/vsm/mapViews.ts'
 import type { EngineVsm } from './engineVsm.ts'
@@ -97,7 +97,6 @@ import type { SunCascadeSettings, Written } from '../../../../lighting/shadows/c
 import { encodeFieldShadowSuns } from '../../classic/fieldShadow/fieldShadow.ts'
 import { idleFieldShadow, releaseFieldShadow } from '../../classic/fieldShadow/fieldShadowKit.ts'
 import { vsmRasterHeld, vsmRasterScene } from './vsmRasterScene.ts'
-import { vsmMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { vsmTraceKey } from './vsmProjectionHold.ts'
 import { encodeVsmRender } from '../render/renderPass.ts'
 import { vsmSortedExtraRecords, vsmViewsLaid } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
@@ -158,16 +157,21 @@ function sayAtlasTooSmall(rt: WebgpuPagesRuntime, vsm: EngineVsm, left: number) 
 
 /** The records a view pass of the raster holds room for, fixed: the cut's cap of visible clusters
  *  (`cutMaxVisibleClusters`, held to the device: `limitedCaps`) times the raster's indirection
- *  multiplier (`vsmRecordCapacity`), within one binding of records, the sorted list's extra records
- *  for `maps` maps (`vsmSortedExtraRecords`) among them. */
-const recordLimit = (rt: WebgpuPagesRuntime, device: GPUDevice, maps: number) =>
+ *  multiplier of the planned settings `shadows` (`vsmRecordCapacity`), within one binding of
+ *  records, the sorted list's extra records for `maps` maps (`vsmSortedExtraRecords`) among them. */
+const recordLimit = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  shadows: ShadowValues,
+  maps: number,
+) =>
   clamp(
     Math.floor(storageBufferCap(device.limits) / VSM_RENDER_RECORD_BYTES) -
       vsmSortedExtraRecords(maps, vsmViewsLaid(device)),
     1,
     vsmRecordCapacity(
       limitedCaps(cutListCaps(rt.context), device.limits).visible,
-      readShadowSetting(rt, 'shadowRasterIndirectionMultiplier'),
+      shadows.shadowRasterIndirectionMultiplier,
     ),
   )
 
@@ -220,7 +224,7 @@ export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[], c
   if (!casters) return
   const held = vsmRasterHeld(vsm, rt)
   const tessellation = vsmShadowTessellation(rt, device, vsm, casters.pageLayout)
-  casters.records = recordLimit(rt, device, vsm.res.layout.mapSlots)
+  casters.records = recordLimit(rt, device, vsm.state.maps.shadows, vsm.res.layout.mapSlots)
   // The software half's page rows: the same entries, seen by the compute stage.
   const computeGroup = shadowPageComputeGroup(rt, device)
   if (computeGroup) {
@@ -228,7 +232,7 @@ export function encodeVsmRaster(f: VsmFrame, lights: readonly VsmBoundLight[], c
     held.compute.group = computeGroup
   }
   casters.pageCompute = computeGroup ? held.compute : undefined
-  const scene = vsmRasterScene(rt, held, cam, plan, tessellation)
+  const scene = vsmRasterScene(rt, held, cam, plan, tessellation, vsm.state.maps.shadows)
   if (atlas?.plan.leftCount) sayAtlasTooSmall(rt, vsm, atlas.plan.leftCount)
   const { frame } = held
   frame.device = device
@@ -339,7 +343,7 @@ function projectionContext(
   context.camera.perspective = cam.perspective === 1
   context.frameIndex = lightingPhase(rt)
   context.integrates = vsmFrameIntegrates(rt)
-  const { shadows } = vsmMapSettings(rt)
+  const { shadows } = vsm.state.maps
   context.trace = shadows
   context.classic = shadows.shadowVirtualEnable
     ? undefined
@@ -418,8 +422,8 @@ function takePerLightPath(
     ranks: perLightRanks,
     // The classic projection clears each light's mask layer before it draws it, as the reference's classic branch does and its virtual one does not.
     forceClear:
-      readShadowSetting(rt, 'shadowForcePerLightMaskClear') ||
-      !readShadowSetting(rt, 'shadowVirtualEnable'),
+      vsm.state.maps.shadows.shadowForcePerLightMaskClear ||
+      !vsm.state.maps.shadows.shadowVirtualEnable,
     landed: rt.run.gate,
     afterMask:
       mask &&
@@ -520,6 +524,7 @@ function writeProjectionHold(
   gridWords: number,
 ) {
   const { lights, gpu } = rt
+  const { shadows } = vsm.state.maps
   const hold = vsm.projectionHold.inputs
   hold.view = cam.view
   hold.projection = projection
@@ -535,7 +540,7 @@ function writeProjectionHold(
   hold.gridCells = source.gridCells ?? 0
   hold.gridWords = gridWords
   hold.gridCulled = lightGridCulled()
-  hold.cullBackfacing = readShadowSetting(rt, 'shadowCullBackfacingPixels')
+  hold.cullBackfacing = shadows.shadowCullBackfacingPixels
   hold.contributors = contributorsHoldKey(contributors)
   const { field } = hold
   // The cascade of the distance fields is the classic suns' alone: the virtual maps' projection reads none of its settings, which then stay at their idle values.
@@ -548,11 +553,11 @@ function writeProjectionHold(
   }
   field.generation = rt.distanceFields?.scene?.meshes.generation ?? 0
   field.revision = rt.distanceFields?.scene?.meshes.revision ?? 0
-  field.shadowing = readShadowSetting(rt, 'distanceFieldShadowing')
-  field.quality = readShadowSetting(rt, 'distanceFieldShadowQuality')
-  field.fullResolution = readShadowSetting(rt, 'distanceFieldShadowFullResolution')
-  field.distanceScale = readShadowSetting(rt, 'distanceFieldDistanceScale')
-  field.farTransitionScale = readShadowSetting(rt, 'distanceFieldFarTransitionScale')
+  field.shadowing = shadows.distanceFieldShadowing
+  field.quality = shadows.distanceFieldShadowQuality
+  field.fullResolution = shadows.distanceFieldShadowFullResolution
+  field.distanceScale = shadows.distanceFieldDistanceScale
+  field.farTransitionScale = shadows.distanceFieldFarTransitionScale
 }
 
 /** Whether a contributor lays its shadow into a local light's capsule layer in the one pass. */
@@ -578,7 +583,7 @@ function readLaidShadows(
   const { rt, vsm } = frame
   const { context } = image
   image.suns = sunCount(context.lights)
-  image.maxLights = readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')
+  image.maxLights = vsm.state.maps.shadows.shadowOnePassProjectionMaxLightsPerPixel
   image.hairShadow = classicHairShadow(frame, context, steps, views[1])
   // The lights that give the first-person pixels a self shadow: their masks are projected again, not held.
   image.selfShadow = selfShadowLights(rt, vsm.state.maps.shadows, context.lights)
@@ -608,28 +613,29 @@ function chooseProjectionPass(frame: VsmFrame, variant: OnePassVariant, image: P
 /** The filter passes of the shadow mask denoise (`shadowDenoise`) for a kind of light whose rays are counted by `rays`, `iterations`'
  *  count; none for off, nor for a kind that takes no ray: its filtered read holds no grain to remove. */
 const denoisePasses = (
-  rt: WebgpuPagesRuntime,
+  shadows: ShadowValues,
   on: boolean,
   rays: 'shadowRayCountDirectional' | 'shadowRayCountLocal',
   iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
-) => (on && readShadowSetting(rt, rays) ? readShadowSetting(rt, iterations) : 0)
+) => (on && shadows[rays] ? shadows[iterations] : 0)
 
 /** @internal The image's denoise passes, the suns' and the local lights' (`shadowDenoise`, a deliberate addition beyond the
  *  reference), written in place into its record of them — where each image made it —, its frame begun, its resources let go where
  *  neither kind has passes and the suns' disk spreads no penumbra (`image.penumbra`, `sunPenumbraOf`). */
 export function denoiseIterationsOf(
-  { rt, device }: Pick<VsmFrame, 'rt' | 'device'>,
+  { device, vsm }: { device: GPUDevice; vsm: { state: { maps: { shadows: ShadowValues } } } },
   image: Pick<ProjectionImage, 'iterations' | 'penumbra'>,
 ) {
-  const on = readShadowSetting(rt, 'shadowDenoise')
+  const { shadows } = vsm.state.maps
+  const on = shadows.shadowDenoise
   const { iterations } = image
   iterations.suns = denoisePasses(
-    rt,
+    shadows,
     on,
     'shadowRayCountDirectional',
     'shadowDenoiseIterationsDirectional',
   )
-  iterations.locals = denoisePasses(rt, on, 'shadowRayCountLocal', 'shadowDenoiseIterations')
+  iterations.locals = denoisePasses(shadows, on, 'shadowRayCountLocal', 'shadowDenoiseIterations')
   beginDenoiseFrame(device)
   if (!iterations.suns && !iterations.locals && !image.penumbra) releaseDenoise(device)
 }

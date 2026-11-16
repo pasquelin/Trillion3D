@@ -73,6 +73,33 @@ export function vsmMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
   return mapSettings
 }
 
+/** Map settings a plan may write its frame's numbers into: a copy a set held keeps (`holdMapSettings`). */
+export type HeldMapSettings = { -readonly [K in keyof VsmMapSettings]: VsmMapSettings[K] }
+
+/** The settings a session's set held for a move is planned with, by the session's lights' state:
+ *  the set (`from`) and a copy of its last plan's settings (`modules/shadows/vsm/frame/vsmSetMove.ts`). */
+const held = new WeakMap<object, { from: object; maps: HeldMapSettings }>()
+
+/** The set `from` of the session of `lights` is planned with `maps` until `dropMapSettings`. */
+export const holdMapSettings = (lights: object, from: object, maps: HeldMapSettings) =>
+  void held.set(lights, { from, maps })
+
+/** The session of `lights` plans with its own settings again. */
+export const dropMapSettings = (lights: object) => void held.delete(lights)
+
+/** The map settings the frame's maps are planned and drawn with — the plan's, the cache's key, the
+ *  frame's lights, the projection's, the raster's, the marking's —: while the set `rt` holds stays
+ *  for a move (`holdMapSettings`), the settings of its last plan at this frame's numbers; else the
+ *  session's (`vsmMapSettings`). Allocation-free. */
+export function planMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
+  const maps = vsmMapSettings(rt)
+  const kept = held.get(rt.lights)
+  if (!kept || kept.from !== rt.lights.vsm) return maps
+  kept.maps.frame = maps.frame
+  kept.maps.sceneFrame = maps.sceneFrame
+  return kept.maps
+}
+
 /** What may have moved this frame what a classic sun's cascades show (`VsmMapSettings.moves`), noted
  *  by the plan once the placements are followed (`ask`, `followRoots`) and before the world's change
  *  boxes are read: the light store, each sun reading its own light's revision in it; the shadow
@@ -91,7 +118,8 @@ export function noteShadowMoves(
   moves.texels = rt.vis.textures?.residency.tally.texelsWritten() ?? 0
 }
 
-/** Whether the suns take a first-person clipmap this frame (`shadowFirstPersonClipmap`, an object in the
- *  scene standing for a first-person one): the plan's, once the placements' words are written. */
-export const vsmFirstPersonActive = (rt: WebgpuPagesRuntime) =>
-  shadows.shadowFirstPersonClipmap && rt.lights.mobility.worldSpace > 0
+/** Whether the suns take a first-person clipmap this frame (`shadowFirstPersonClipmap` of the
+ *  settings the plan reads, `planned`; an object in the scene standing for a first-person one): the
+ *  plan's, once the placements' words are written. */
+export const vsmFirstPersonActive = (rt: WebgpuPagesRuntime, planned: ShadowValues) =>
+  planned.shadowFirstPersonClipmap && rt.lights.mobility.worldSpace > 0

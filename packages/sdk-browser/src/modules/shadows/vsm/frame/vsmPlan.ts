@@ -19,7 +19,7 @@ import type { VsmProjectionLight } from '../projection/projectionPass.ts'
 import { vsmCastBoxes } from '../invalidation/castBoxes.ts'
 import { shadowsFollowCells } from '../../../../lighting/shadows/casters/followChanges.ts'
 import { assignChannels, heldVsm } from './vsmPlanSteps.ts'
-import { noteShadowMoves, vsmFirstPersonActive, vsmMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
+import { noteShadowMoves, planMapSettings, vsmFirstPersonActive } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { followCacheContent } from './cacheContent.ts'
 import { applyCascades } from './vsmCascadeCache.ts'
 import { dropEngineVsmCache, type EngineVsm } from './engineVsm.ts'
@@ -40,7 +40,7 @@ import { castingLights, frameLights } from '../../../../lighting/shadows/vsm/fra
 import { followRoots } from '../../../../lighting/shadows/casters/castDiff.ts'
 import { followDistantWorld } from './distantFollow.ts'
 import { framePipelinesCompiled, throttleOn } from './vsmPipelines.ts'
-import { forgetSetMove, heldMaps } from './vsmSetMove.ts'
+import { forgetSetMove } from './vsmSetMove.ts'
 
 /** A light as the projection pass reads it (`VsmProjectionLight`), kept by its frame and written again at each (`writeProjectionLight`):
  *  every kind's fields in one shape, those its kind has not at rest — a sun's no position, range nor cone, a local light's no first-person
@@ -240,8 +240,13 @@ function readyVsm(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) 
     unshadowLights(store)
     return undefined
   }
+  // The settings the frame plans and draws with (`planMapSettings`: a set held for a move keeps its
+  // own), and the lights read again under them where a move held the set from this frame on: the
+  // same list, rewritten in place.
+  frameLights(rt, 'plan', cam)
+  vsm.state.maps = planMapSettings(rt)
   // What a cached page holds moved (a setting of the pages, the tessellation's capacity, the scale of the level of detail): the cache is emptied here, before any page of this frame is marked or kept.
-  followCacheContent(rt)
+  followCacheContent(rt, vsm.state.maps.shadows)
   // The passes' pipelines compiled, or no plan: the cache advances only for a frame that runs.
   const tiers = framePipelinesCompiled(rt, device, vsm.res.layout)
   if (!tiers) {
@@ -279,7 +284,6 @@ export function planVsmFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Eng
   const { list, vsm } = ready
   let { tiers } = ready
   const { state } = vsm
-  state.maps = heldMaps(rt, vsm, vsmMapSettings(rt))
   followDepthOfField(rt, cam, state.maps.shadows.shadowMaxDofResolutionBias, state.maps.dof)
   // The world's cells that switched between their placements and their HLOD actors are declared
   // here; a cluster entering or leaving residency is the cull's (`lodDeltaInvalidates`).
@@ -289,7 +293,8 @@ export function planVsmFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Eng
   // What the distant lights' maps are drawn from, read before the plan's stamp moves.
   followDistantWorld(rt, state.cache, cam.viewProjection, diff)
   // Read once the placements' words are written (`followRoots`): this frame's world-space stand-ins.
-  if (state.maps.firstPerson) state.maps.firstPerson.active = vsmFirstPersonActive(rt)
+  if (state.maps.firstPerson)
+    state.maps.firstPerson.active = vsmFirstPersonActive(rt, state.maps.shadows)
   // The invalidation: the world's change boxes and the diff's shadow changes against the PREVIOUS
   // frame's maps, read before the plan gives this frame its ids — the maps only when something
   // changed.
