@@ -21,6 +21,7 @@ import { REJECTION_BITS } from './rejectionBits.ts'
 import { REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
 import { REPROJECTED_FLAGS_WGSL } from './reprojectWgsl.ts'
 import { ANALYSIS_READ_WGSL } from './analysisGridWgsl.ts'
+import { OWN_TEXEL_SLIDE } from './historyWgsl.ts'
 
 /** How far the kernel's samples lie from the texel `k` on each axis, in render texels: its
  *  neighbours toward the pixel and the corner (`side`). */
@@ -343,7 +344,8 @@ const updatePastText = ({ p }: UpdateText) => {
   const { F, V4, S } = p
   return ` let prevScreen=screen-vector;
  // The speed the weight clamp reads: the vector's span over the history's size, twice the history pixels slid.
- let speed=${F}(length(vector*view.viewport.xy));
+ let slid=length(vector*view.viewport.xy);
+ let speed=${F}(slid);
  let offScreen=view.params.x!=0.0||max(abs(prevScreen.x),abs(prevScreen.y))>=1.0;
  // The frame to resurrect from, where the analysis found it holds the history better: every texel
  // of a resurrected grid texel, whose words are that frame's — on the grid of 2×2 the analysis
@@ -365,7 +367,11 @@ const updatePastText = ({ p }: UpdateText) => {
  let prevUv=clamp(ndcToUv(prevScreen),0.5*view.viewport.zw,vec2f(1.0)-0.5*view.viewport.zw);
  var past=TaaPast${S}(${V4}(0.0),${V4}(0.0));
  let pastRead=!(lowFrequency<=0.0||offScreen);
- if(pastRead){past=historyRead${S}(prevUv,resurrected);}
+ // A pixel that slides none (\`OWN_TEXEL_SLIDE\`) reads its own texel of the last image's frame: the
+ // Catmull-Rom's read at its centre, two loads for ten taps (\`historyAt\`).
+ let ownTexel=(slid<${wgslF32(2 * OWN_TEXEL_SLIDE)})&&!resurrected;
+ if(pastRead&&ownTexel){past=historyAt${S}(hp);}
+ if(pastRead&&!ownTexel){past=historyRead${S}(prevUv,resurrected);}
  // @cut past keep: if(f32(past.color.x)+f32(past.color.y)+f32(past.color.z)+f32(past.color.w)+f32(past.tag.x)+f32(speed)+f32(noise)+select(0.0,1.0,restarts)+select(0.0,1.0,disoccluded)+f32(lowFrequency)+f32(antiAliased.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
@@ -539,7 +545,9 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * Per pixel: one vector, one rejection and one anti-aliaser load, the field's boundary and jacobian
  * more where it reprojects by it — and the rejection of the texel it sends the pixel to where that is
  * another, at a depth edge alone: elsewhere the pixel's own texel's, read once —, the history's five
- * Catmull-Rom taps of colour and validity; the kernel's five colours and the reprojection's words —
+ * Catmull-Rom taps of colour and validity, or, where the pixel slides under `OWN_TEXEL_SLIDE` and is
+ * not resurrected, one load of each at its own texel (`historyAt`, the Catmull-Rom's read at its
+ * centre); the kernel's five colours and the reprojection's words —
  * the texel's, and on an image where surfaces may move apart its kernel's four other texels' — are
  * words of the scene colour's buffer, beside one another (`sceneColorAt`, `sceneWordAt`), no fetch;
  * the vector of each far texel of the kernel's (`otherSurface`), and, where one shows another

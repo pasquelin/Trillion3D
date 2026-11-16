@@ -57,6 +57,14 @@ one less the image's share of that step; a pixel meeting the same eight draws ev
 stopped short of a still image — at the image's whole weight, 1/16, six pixels in ten a step or more
 — and stayed there (`historyDraws.test.ts`).
 
+A history pixel that slides under `OWN_TEXEL_SLIDE` (2⁻²¹ of a pixel an image; a still vector
+decodes to some 1e-10 of one) and is not resurrected reads its own texel of the last frame, one load
+of colour and one of validity (`historyAt`), where the five-tap Catmull-Rom took ten filtered taps:
+at a texel's centre its other taps weigh none and its centre tap is the texel, the same read bit for
+bit where that centre is exact (`historyAt.test.ts`). The Catmull-Rom took it at the centre the
+screen's coordinate came back to, some ulps off on a side that is no power of two, and leaked up to
+some 2.5e-4 of a neighbour a read, by derivation at 4112 pixels; that leak is gone.
+
 The frames follow a sequence (`frameSequenceOf`):
 
 - without resurrection, two textures taking turns;
