@@ -8,6 +8,8 @@ import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { turn } from '../../frame/slots/passSlot.fixture.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
+import { setMoveOf } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
+import { grantEngineVsm } from './vsm/frame/vsmGrant.ts'
 import { heard, shadowed, type Session } from './shadowedWorld.fixture.ts'
 import { heldImages, landed, landings, levelThree, MOVED } from './shadowsSetMove.fixture.ts'
 
@@ -75,4 +77,20 @@ test("a move whose settings take more of the sun's maps: the set held stays size
   await landed(session, land, causes)
   assert.equal(rt.lights.vsmLights?.plan[0]?.sunLevels, 24, "the next set takes the sun's 24 levels")
   assert.equal(shadowed(session), true)
+})
+
+test('a set granted during a move (its maps past the tables) is asked what the held one was: the move holds it, every image shadowed', async (t) => {
+  const { session, held, hold } = await levelThree(t)
+  const { rt } = session
+  hold()
+  Object.assign(rt.context, MOVED)
+  await heldImages(session, held, 1)
+  // As an overflow of the frame's maps grants it (`handleMapOverflow`).
+  const list = rt.lights.vsmLights!.plan
+  const granted = grantEngineVsm(rt, rt.gpu.device!, list, 2 * held.res.layout.fullMapCapacity)
+  assert.ok(granted && granted !== held, 'granted in its place')
+  assert.equal(granted.res.layout.occlusion, true, "the held set's flags, whose programs are compiled")
+  assert.equal(granted.poolAsked, held.poolAsked, 'at the pool it asked')
+  assert.equal(setMoveOf(rt.lights)?.from, granted, 'the move holds it')
+  await heldImages(session, granted, 2)
 })

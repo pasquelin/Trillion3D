@@ -182,6 +182,12 @@ export const askedOfLayout = (layout: VsmLayout): VsmAsked => ({
   overdraw: layout.overdraw,
 })
 
+/** What the set `vsm` was asked: its layout's flags (`askedOfLayout`) at the pool it asked (`poolAsked`). */
+export const askedOfSet = (vsm: { res: { layout: VsmLayout }; poolAsked: number }): VsmAsked => ({
+  ...askedOfLayout(vsm.res.layout),
+  poolPages: vsm.poolAsked,
+})
+
 /** The set's options for `fullMapCapacity` maps and `sunMaps` clipmap maps (`sunMapsFor`), for what
  *  is `asked` of it (`vsmAsked`): the receiver cover holds the suns' clipmap levels or every map's
  *  (`coverMode`). `mapSlotsPast` the map slots past the blocks the lights asked, none for the

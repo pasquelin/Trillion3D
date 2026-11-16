@@ -18,12 +18,17 @@ import { noteShadowPressure } from '../../../../lighting/shadows/casters/memoryG
 import { createEngineVsm, type EngineVsm } from './engineVsm.ts'
 import { destroyEngineVsm, releaseEngineVsm } from '../../../../lighting/shadows/vsm/frame/vsmRelease.ts'
 import {
+  askedOfSet,
   engineVsmOptions,
   fullMapsFor,
   mapSlotsPastOf,
   sunMapsFor,
   vsmAsked,
 } from '../../../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
+import {
+  setMoveHolding,
+  type SetMove,
+} from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { vsmLayout, type VsmResourceOptions } from '../../../../lighting/shadows/vsm/layout.ts'
 import { vsmResourceBytes } from '../../../../lighting/shadows/vsm/layoutBytes.ts'
 import { vsmPoolDraw, vsmPoolFloor, vsmPoolWithin } from '../poolDraw.ts'
@@ -100,7 +105,11 @@ function grantLargestPool(
  * (`VsmCacheManager.readPoolFeedback`). When none fits, the lights read no shadow, by name
  * (`pool-refused`), until the room holds the smallest pool or the lights change; when the device
  * refuses even the eighth, until its refusal's wait ends or the lights change. `mapSlotsAsked`
- * the map slots the lights' demand needs in all, when it passes the replaced set's.
+ * the map slots the lights' demand needs in all, when it passes the replaced set's. While a move of
+ * the settings holds the set (`setMoveHolding`) — an overflow of its maps, a growth refused —, the
+ * set granted is asked what the held one was (`askedOfSet`: its flags, whose pipelines are compiled,
+ * at its pool asked) and the move holds it in its place (`heldBy`): never a set of the new settings,
+ * whose pipelines compile, drawn unshadowed.
  */
 export function grantEngineVsm(
   rt: WebgpuPagesRuntime,
@@ -112,7 +121,8 @@ export function grantEngineVsm(
   mapSlotsAsked = 0,
 ) {
   const { lights } = rt
-  const settings = vsmAsked(rt),
+  const move = setMoveHolding(rt)
+  const settings = move && lights.vsm ? askedOfSet(lights.vsm) : vsmAsked(rt),
     poolAsked = settings.poolPages
   pagesAsked ??= poolAsked
   const heldLists = heldListBytes(lights.vsm)
@@ -152,13 +162,19 @@ export function grantEngineVsm(
     grownFrom,
     frame,
   })
-  if (granted.vsm) return granted.vsm
+  if (granted.vsm) return heldBy(move, granted.vsm)
   const { error } = granted
   // Not the budget's room, which was measured: the device refused even the floor, asked again
   // after its refusal's wait, or at once for other lights.
   refusal(deviceRefusal(now, same ? refused : undefined))
   lights.shadowReason = `${UNAVAILABLE} unavailable: ${String(error)}`
   return undefined
+}
+
+/** The set `vsm` granted, held in its place by the move that held the set it replaced (`move`), if any. */
+function heldBy(move: SetMove | undefined, vsm: EngineVsm) {
+  if (move) move.from = vsm
+  return vsm
 }
 
 /** A granted pool said: its growth over the smaller one it replaces (`grownFrom`), else its making;

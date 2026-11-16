@@ -81,7 +81,8 @@ export type HeldMapSettings = { -readonly [K in keyof VsmMapSettings]: VsmMapSet
  *  held (`from`), planned and drawn with a copy of its last plan's settings (`maps`) until the pipelines of the set the
  *  settings ask (`asked`) landed (`landed`), the session planning with its own settings from then on. */
 export interface SetMove {
-  /** The set held. */
+  /** The set held; a set granted in its place during the move, of its flags, takes its place
+   *  (`grantEngineVsm`). */
   from: object
   readonly maps: HeldMapSettings
   readonly asked: VsmAsked
@@ -102,7 +103,7 @@ export const holdSetMove = (lights: object, move: SetMove) => void moves.set(lig
 export const forgetSetMove = (lights: object) => void moves.delete(lights)
 
 /** The move of `rt`'s set that still holds it: under way, its pipelines not landed, over the set the session holds. */
-function holdingMove(rt: WebgpuPagesRuntime) {
+export function setMoveHolding(rt: WebgpuPagesRuntime) {
   const move = moves.get(rt.lights)
   return move && !move.landed && move.from === rt.lights.vsm ? move : undefined
 }
@@ -113,7 +114,7 @@ function holdingMove(rt: WebgpuPagesRuntime) {
  *  session's (`vsmMapSettings`). Allocation-free. */
 export function planMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
   const maps = vsmMapSettings(rt)
-  const move = holdingMove(rt)
+  const move = setMoveHolding(rt)
   if (!move) return maps
   move.maps.frame = maps.frame
   move.maps.sceneFrame = maps.sceneFrame
