@@ -5,9 +5,7 @@ import { VOLUMETRIC_LIGHTMAP_RULES } from '../../../../sdk-core/src/contracts/vo
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import {
   FLAGS_VIEW,
@@ -17,16 +15,11 @@ import {
 } from '../../materials/surface/surfaceOutputs.ts'
 import { chainReady } from '../../lighting/deferred/fullscreen.ts'
 import { askSpheresPipeline, beginSpheresPass } from '../../lighting/debugSpheres.ts'
-import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { LIGHTING_ONLY_BRIGHTNESS } from '../../lighting/direct/litViewWgsl.ts'
 import { lightViewCode } from '../../visibility/shader/shadeMode.ts'
 import { volumetricLightmapLayoutEntries } from '../../lighting/volumetricLightmap/textures.ts'
-import {
-  VISUALIZE_VIEWER_WORDS,
-  VLM_VISUALIZE_WGSL,
-  visualizeInstances,
-  visualizeQuadIndices,
-} from './visualizeWgsl.ts'
+import { VLM_VISUALIZE_WGSL, visualizeInstances, visualizeQuadIndices } from './visualizeWgsl.ts'
+import { disposeVolumetricLightmapVisualize, newState, states } from './visualizeState.ts'
 
 const read = contextReader(VOLUMETRIC_LIGHTMAP_RULES)
 /** The grey of the spheres: a surface of the scene's average reflectance, or the brightness the lighting view gives every surface. */
@@ -67,45 +60,7 @@ const spheres = oncePerDevice((device: GPUDevice) => {
   return { viewer, lightmap, pipeline, indexBuffer, indexCount: indices.length }
 })
 
-/** What the spheres hold of a runtime: the viewer block, the two cached bind groups and what they are made from. */
-interface VisualizeState {
-  readonly block: UniformBlock
-  readonly viewerGroup: ReturnType<typeof createCachedGroup>
-  readonly lightmapGroup: ReturnType<typeof createCachedGroup>
-  readonly viewerResources: readonly unknown[]
-  readonly viewerEntries: () => GPUBindGroupEntry[]
-  /** The lightmap the group names (the one resource), and its entries. */
-  readonly lightmapResources: [Lightmap | undefined]
-  readonly lightmapEntries: () => GPUBindGroupEntry[]
-}
-type Lightmap = NonNullable<WebgpuPagesRuntime['volumetricLightmap']>['gpu']
-const states = new WeakMap<WebgpuPagesRuntime, VisualizeState>()
 const RENDER_MATRIX = new Float64Array(16)
-
-/** Gives the spheres' buffer back: retired on `device` where one is given — the baked light module's stop, outside a
- *  frame —, destroyed at once else. */
-export function disposeVolumetricLightmapVisualize(rt: WebgpuPagesRuntime, device?: GPUDevice) {
-  retireOrDestroy(device, states.get(rt)?.block.buffer)
-  states.delete(rt)
-}
-
-function newState(device: GPUDevice): VisualizeState {
-  const block = uniformBlock(
-    device,
-    `${VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS} viewer`,
-    VISUALIZE_VIEWER_WORDS * 4,
-  )
-  const lightmapResources: [Lightmap | undefined] = [undefined]
-  return {
-    block,
-    viewerGroup: createCachedGroup(),
-    lightmapGroup: createCachedGroup(),
-    viewerResources: [block.buffer],
-    viewerEntries: () => [{ binding: 0, resource: { buffer: block.buffer } }],
-    lightmapResources,
-    lightmapEntries: () => lightmapResources[0]!.entries(0),
-  }
-}
 
 /** The samples a side of `brickSize` cells on each of the indirection's sides holds. */
 function cellsOf(indirectionSize: ArrayLike<number>, brickSize: number) {
