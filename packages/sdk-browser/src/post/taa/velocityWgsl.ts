@@ -26,7 +26,10 @@ const ORTHO_DEPTH_STEPS = 8388607
  * bit of the first axis's code is spare — a vector is read to a step of the code at most the less —:
  * the velocity stage keeps in it whether the surface moved by itself (`encodeOwnVector`,
  * `hasOwnMotion`); a surface that did not has only the camera's motion, which a pass that wants the
- * surfaces' own motion computes where it wants it.
+ * surfaces' own motion computes where it wants it. The pixel's flags word (the
+ * stage's second) keeps in its high half the texel's depth step, its device depth less the one its
+ * surface had in the last image, a half float (`withDepthStep`, `depthStepOf`): what a pass that
+ * reprojects a moving surface finds the depth it had by.
  */
 export const VECTOR_CODEC_WGSL = wgslBlock(
   'VECTOR_CODEC_WGSL',

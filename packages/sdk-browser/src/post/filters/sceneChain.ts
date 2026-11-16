@@ -127,7 +127,7 @@ function drawLevels(
   }
   const first = (state.half ?? half.view)!
   if (state.logLuma && state.drawn <= LOG_LUMA_LEVEL && count > LOG_LUMA_LEVEL) {
-    // The chain goes on from the setup's image.
+    // The chain goes on from the setup's image (the log luminance in the alpha of its second level).
     chain.encode(encoder, first, LOG_LUMA_LEVEL + 1, state.drawn)
     const logged = state.logLuma(encoder, chain.view(LOG_LUMA_LEVEL)!, chain.size(LOG_LUMA_LEVEL))
     if (logged) {

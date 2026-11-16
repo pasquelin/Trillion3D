@@ -31,6 +31,8 @@ const WAIT_IMAGES = 16
 /** A view's automatic exposure (`createExposureMeter`). */
 export type ExposureMeter = ReturnType<typeof createExposureMeter>
 
+/** What the exposure buffer starts from: an exposure of 1 asking 1, a
+ *  compensation of 1, shown at 1, a local mean of 1 and the middle grey of that compensation. */
 const START = new Float32Array([1, 1, 1, 1, 1, 1, Math.log2(EXPOSURE_MIDDLE_GREY), 0, 1, 1, 0, 0])
 
 /** The view's exposure buffer (`EXPOSURE_BYTES`), started at `START`: what the measure's update

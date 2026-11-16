@@ -362,7 +362,7 @@ const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
  // The validity counts one whole history at most: a history that reaches further is whole.
  let validity=min(ceil(255.0*(currentWeight+prevWeight))/255.0,1.0);
  // @cut clamp keep: if(f32(blended.x)+f32(blended.y)+f32(blended.z)+f32(validity)+f32(prevWeight)+f32(currentWeight)+f32(stable)+f32(filtered.x)+f32(nowLuma)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
- // The blend's weights in 32 bits.
+ // The blend's weights in 32 bits, against extreme differences.
  let wh=f32(prevWeight*toneWeightOfLuma4${S}(prevLuma));let wc=f32(currentWeight*toneWeightOfLuma4${S}(nowLuma));
  let blendScale=safeRcp(wh+wc);
  let whScaled=${F}(wh*blendScale);let wcScaled=${F}(wc*blendScale);
