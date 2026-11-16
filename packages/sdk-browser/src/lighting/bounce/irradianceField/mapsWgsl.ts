@@ -22,6 +22,7 @@ import { rawWordChannel } from '../cache/cacheRawWgsl.ts'
 import { bounceBindingsWgsl } from '../gridWgsl.ts'
 import { QUEUED_PROBE_WGSL } from '../../../modules/bounce/probes/probeQueueWgsl.ts'
 import { BOUNCE_CM_WGSL } from '../tracedHitWgsl.ts'
+import { FIELD_MAP_BORDER } from './gatherWgsl.ts'
 import { globalDistanceFieldReadWgsl } from '../../distanceField/globalReadWgsl.ts'
 import { globalReadLayoutEntries } from '../../distanceField/view.ts'
 
@@ -80,9 +81,6 @@ export const occlusionEntries = (filterableMip: boolean) => {
 
 /** The texels a side of the radiance a probe's irradiance is summed from (the reference's `DOWNSAMPLED_RADIANCE_SIZE`). */
 const DOWNSAMPLED = 8
-
-/** The border all round a probe's irradiance and occlusion maps, so that a bilinear read at the edge needs nothing beyond them. */
-export const FIELD_MAP_BORDER = 1
 
 /** The declarations of the irradiance maps' kernel: the cache's parameters, the queue, the final radiance map, the irradiance atlas and the constants. */
 const irradianceDeclarations = (

@@ -12,12 +12,12 @@ import {
   FIELD_OCCLUSION_FORMAT,
   irradianceFieldFormat,
   OCCLUSION_BINDINGS,
-  FIELD_MAP_BORDER,
   irradianceEntries,
   irradianceProgram,
   occlusionEntries,
   occlusionProgram,
 } from './mapsWgsl.ts'
+import { FIELD_MAP_BORDER } from './gatherWgsl.ts'
 import { irradianceFieldAtlases } from './shape.ts'
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
 
