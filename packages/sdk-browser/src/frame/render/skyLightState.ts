@@ -178,11 +178,17 @@ export const skyLightReady = (state: SkyLightState) =>
  * light while no cube is ready or the sky is not shown (`skyShown`). The set is the same object while
  * the cube and the buffers are.
  */
-export function skyLightReadOf(rt: WebgpuPagesRuntime): SkyLightReadSet {
+export const skyLightReadOf = (rt: WebgpuPagesRuntime): SkyLightReadSet =>
+  skyShown(rt) ? skyLightCaptureReadOf(rt) : skyLightStandIn(rt.gpu.device!)
+
+/** What the sky's own capture reads of the sky light this image — its clouds lit by the cube before
+ *  —, whether or not the sky is shown: a capture warming while the sky is hidden makes the cube a
+ *  shown sky's capture would, and lands with it (`skyLightReadOf` without `skyShown`). */
+export function skyLightCaptureReadOf(rt: WebgpuPagesRuntime): SkyLightReadSet {
   const device = rt.gpu.device!,
     state = skyLightStateOf(rt),
     ready = state.params ? skyLightReady(state) : undefined
-  if (!ready || !skyShown(rt)) return skyLightStandIn(device)
+  if (!ready) return skyLightStandIn(device)
   const held = state.read
   if (held?.cube === ready.cube && held.harmonics === ready.harmonics) return held
   return (state.read = {

@@ -7,8 +7,8 @@ import type { SkyLightReadSet } from '../skyLight/read.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { cloudShadowStandIn } from '../../../lighting/atmosphere/cloudShadowStandIn.ts'
 import type { CloudShadowSet } from '../../../lighting/atmosphere/cloudShadowRead.ts'
-import { cloudShadowOf } from '../../../frame/render/encodeCloudShadow.ts'
-import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
+import { cloudShadowStateOf } from '../../../frame/render/encodeCloudShadow.ts'
+import { skyLightCaptureReadOf } from '../../../frame/render/skyLightState.ts'
 
 /** What the capture of the sky light is told of the clouds, refilled each frame: the time, the blue
  *  noise, the air, the channel of the sun in the shadow maps and the sky light's read set; the part
@@ -37,7 +37,9 @@ export const noiseOf = (rt: WebgpuPagesRuntime) =>
 
 /** The capture's clouds over the material's `entries`: the inputs an image changes are refilled each
  *  image (`refillCapture`), and the shadow maps are read where the capture's inputs are made, once
- *  they are built (the capture reads the maps of its own frame). */
+ *  they are built (the capture reads the maps of its own frame). What it reads of the sky light and
+ *  of the maps is read whether or not the sky is shown (`skyLightCaptureReadOf`, the maps built):
+ *  a capture warming while the sky is hidden lands with the cube a shown sky's would hold. */
 export function captureCloudsOf(
   rt: WebgpuPagesRuntime,
   clouds: CloudPart,
@@ -49,9 +51,9 @@ export function captureCloudsOf(
     blueNoise: noiseOf(rt),
     time: 0,
     air: { airPresent: false, lightScales: [WHITE, WHITE] },
-    skyLight: skyLightReadOf(rt),
+    skyLight: skyLightCaptureReadOf(rt),
     get cloudShadow() {
-      return cloudShadowOf(rt) ?? cloudShadowStandIn(rt.gpu.device!)
+      return cloudShadowStateOf(rt).set ?? cloudShadowStandIn(rt.gpu.device!)
     },
   }
 }
