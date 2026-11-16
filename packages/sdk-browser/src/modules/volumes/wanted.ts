@@ -21,18 +21,32 @@ const volumesModuleDraws = (context: VolumesContext) => context.volumesGate?.dra
 export const drawsVolumes = (context: VolumesContext) =>
   !!context.sceneHeterogeneousVolumes?.count && volumesModuleDraws(context)
 
+/** Whether the session draws its volumes as the module and the settings say: a volume its module
+ *  lets it draw (`drawsVolumes`), the volumes switched on and allowed by the settings
+ *  (`heterogeneousVolumes`, `heterogeneousVolumesAllowed`). The one test of the row
+ *  (`volumesWanted`), of the code (`liveShadingContext.ts`, `drawnVolumes`) and of the lit passes'
+ *  read of their shadows (`volumeShadowsOn`). */
+export const volumesDrawn = (rt: WebgpuPagesRuntime) =>
+  drawsVolumes(rt.context) &&
+  !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumes') &&
+  !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesAllowed')
+
+/** Whether the volumes are laid under the transparents. Composited with the translucency
+ *  (`Translucency` on), the volumes go before the transparents, which are then drawn over them, and
+ *  the march writes the camera's beer map they read; or after them as `Composition` says; else
+ *  after (`GetHeterogeneousVolumesComposition`, `HeterogeneousVolumes.cpp:403`). */
+export const volumesUnderTransparents = (rt: WebgpuPagesRuntime) =>
+  !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesTranslucency') &&
+  readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesComposition') === 0
+
 /**
- * Whether an image would draw the volumes with their code (`VOLUMES_SLOT.wanted`): a volume its
- * module lets it draw (`drawsVolumes`), a sparse volumes file to read them from
- * (`EngineContext.sparseVolumesFile`), and the volumes switched on and allowed by the settings
- * (`heterogeneousVolumes`, `heterogeneousVolumesAllowed`). A SUPERSET of what the code draws or
+ * Whether an image would draw the volumes with their code (`VOLUMES_SLOT.wanted`): the session
+ * draws them (`volumesDrawn`) and holds a sparse volumes file to read them from
+ * (`EngineContext.sparseVolumesFile`). A SUPERSET of what the code draws or
  * writes: at each of its points, the code makes no state, reads no file, encodes no pass and
  * publishes none of the camera's beer map, the shadows' buffer or the clocks a later pass reads,
  * where one of these is missing (`liveShadingContext.ts`, `heldStateOf`) — the visibility of each
  * volume, its graph and the file's arrival are the code's to read.
  */
 export const volumesWanted = (rt: WebgpuPagesRuntime) =>
-  drawsVolumes(rt.context) &&
-  !!rt.context.sparseVolumesFile &&
-  !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumes') &&
-  !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesAllowed')
+  !!rt.context.sparseVolumesFile && volumesDrawn(rt)
