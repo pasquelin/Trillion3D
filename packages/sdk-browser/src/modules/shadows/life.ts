@@ -5,7 +5,7 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { foldsProfiles } from '../../gpu/core/objectShadowRead.ts'
 import { firstImageShown, track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
@@ -128,11 +128,8 @@ export function releaseShadows(rt: WebgpuPagesRuntime) {
   releaseEngineVsm(rt)
   // A pool the device refused is asked again at the next start, as a session's first would be.
   lights.vsmRefusal = undefined
-  const casters = { rootWords: lights.rootWords, casts: lights.casts, casters: lights.casters }
-  lights.rootWords = undefined
-  lights.casts = undefined
-  lights.casters = undefined
-  retireOrDestroy(device, { destroy: () => releaseShadowCasters(casters) })
+  // Each buffer retired with its bytes where there is a device; destroyed at once where there is none.
+  releaseShadowCasters(lights, device ? (buffer) => retire(device, buffer) : undefined)
   releaseTranslucentCasters(rt)
   if (device) {
     disposeDenoise(device)
