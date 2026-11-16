@@ -251,10 +251,14 @@ type Requests = ReturnType<typeof requestsState>
  *  streaming pages requested follow. */
 function takeRequests(r: Requests, cuts: readonly GpuCut[]) {
   agePrefetches(r.prefetches)
-  r.asking.length = r.lists.length = 0
-  for (const ask of r.prefetches) r.asking.push(ask.pages)
-  for (const { result } of cuts) r.lists.push(result.requests)
-  r.kept.take(r.lists, r.asking)
+  // Both written in place, cut to their count: emptied by `length = 0`, each gave its store back
+  // and the next write made one, at each update.
+  const { asking, lists, prefetches } = r
+  for (let k = 0; k < prefetches.length; k++) asking[k] = prefetches[k].pages
+  if (asking.length !== prefetches.length) asking.length = prefetches.length
+  for (let k = 0; k < cuts.length; k++) lists[k] = cuts[k].result.requests
+  if (lists.length !== cuts.length) lists.length = cuts.length
+  r.kept.take(lists, asking)
   r.counters.walkedRequests = 0
   r.counters.walkedUnits = r.kept.walked
 }
