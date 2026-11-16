@@ -22,7 +22,7 @@ const meshTraceDeclarations = (
 ) => `@group(${group}) @binding(${first + MESH_TRACE_BINDING.grid}) var<storage,read> msdfGrid:array<u32>;
 struct MsdfRay{start:vec3f,dir:vec3f,minTrace:f32,maxTrace:f32,expandByTime:bool,initialMax:f32,dithered:bool,ditherCoord:vec2f}
 struct MsdfHit{distance:f32,object:u32}
-struct MsdfDerived{normal:vec3f,instance:u32}`
+struct MsdfDerived{normal:vec3f,instance:u32,reach:f32}`
 
 /** The march of a ray through the field of one mesh. */
 const MESH_TRACE_MARCH_WGSL = `fn msdfTraceMesh(ray:MsdfRay,object:u32,current:MsdfHit)->MsdfHit{
@@ -98,7 +98,8 @@ fn msdfTraceDerived(ray:MsdfRay,hit:MsdfHit)->MsdfDerived{
  let inVolume=select(vec3f(0.0),gradient/size,size>0.0);
  let inWorld=inVolume.x*data.rows[0].xyz+inVolume.y*data.rows[1].xyz+inVolume.z*data.rows[2].xyz;
  let worldSize=length(inWorld);
- return MsdfDerived(select(vec3f(0.0),inWorld/worldSize,worldSize>0.0),data.instance);
+ let reach=2.0*voxel*data.toWorldScale;
+ return MsdfDerived(select(vec3f(0.0),inWorld/worldSize,worldSize>0.0),data.instance,max(max(reach.x,reach.y),reach.z));
 }`
 
 /**
@@ -115,8 +116,11 @@ fn msdfTraceDerived(ray:MsdfRay,hit:MsdfHit)->MsdfDerived{
  * place it reached. The hit's distance is the world's, through the mesh's scale.
  *
  * `msdfTraceDerived`: from the hit, the normal of the mesh there (the gradient of the field at the finest mip, six reads half a
- * voxel either side, through the transpose of the world-to-volume rows, so that a non-uniform scale is handled) and the
- * mesh's instance, which the caller finds the surface cache's cards and the motion by.
+ * voxel either side, through the transpose of the world-to-volume rows, so that a non-uniform scale is handled), the
+ * mesh's instance, which the caller finds the surface cache's cards and the motion by, and how far off the mesh the hit may
+ * stand (`reach`, centimetres): a voxel of that mip in the world, its longest side — the hit stands on the surface expanded by
+ * its bias, outside the mesh by up to the bias (under half a voxel), and the field read there errs by less than half a voxel
+ * more —, so a caller that tells the hit's mesh by a box round the mesh grows it by that much.
  *
  * A cell's list holds the entries `limits.x` bounds (the lists' room), no more are read. The caller finds the cell (`msdfCellIndex`) of the pixel's position and depth, and the bindings of the fields, the
  * uniform and the lists are `MESH_TRACE_BINDING` from the offset `first` of the group.
