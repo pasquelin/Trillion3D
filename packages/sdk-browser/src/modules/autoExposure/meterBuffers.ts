@@ -14,7 +14,7 @@ import {
  *  contrast curves' — and the group of the update, which reads the first, the second and the last
  *  and writes the third (`adaptGroupOf`, made at the first update). The exposure buffer is the
  *  meter's (`../../post/exposure/meter.ts`), which a held exposure writes too: the measure gives
- *  back its own three (`dispose`, `retire`), never the exposure. */
+ *  back its own three (`giveBack`), never the exposure. */
 export function createMeterBuffers(device: GPUDevice, exposure: GPUBuffer) {
   const label = METER_LABEL
   const uniform = device.createBuffer({
@@ -48,18 +48,13 @@ export function createMeterBuffers(device: GPUDevice, exposure: GPUBuffer) {
           { buffer: curve },
         ]),
       })),
-    /** The measure's own buffers destroyed at once: the view is let go, no image left to name them. */
-    dispose() {
-      uniform.destroy()
-      histogram.destroy()
-      curve.destroy()
-    },
-    /** The measure's own buffers retired with the image that may still name them: the module
-     *  stopped while the view lives on. */
-    retire() {
-      retire(device, uniform)
-      retire(device, histogram)
-      retire(device, curve)
+    /** The measure's own buffers given back: destroyed at once where `now` — the view let go, no
+     *  image left to name them —, else retired with the image that may still name them — the
+     *  module stopped while the view lives on. */
+    giveBack(now: boolean) {
+      for (const buffer of [uniform, histogram, curve])
+        if (now) buffer.destroy()
+        else retire(device, buffer)
     },
   }
 }
