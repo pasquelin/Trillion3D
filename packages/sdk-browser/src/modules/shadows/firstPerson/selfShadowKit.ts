@@ -232,11 +232,12 @@ const bound = {
   params: undefined as unknown as GPUBuffer,
   normals: undefined as unknown as GPUTextureView,
   flags: undefined as unknown as GPUTextureView,
-  grid: [] as GPUTextureView[],
+  grid: [] as readonly GPUTextureView[],
   output: undefined as unknown as GPUTextureView,
   lights: undefined as unknown as GPUBuffer,
 }
 const boundNames: unknown[] = []
+const NO_VIEWS: readonly GPUTextureView[] = []
 const boundEntries = (): GPUBindGroupEntry[] => [
   { binding: B.params, resource: { buffer: bound.params } },
   { binding: B.normals, resource: bound.normals },
@@ -352,6 +353,10 @@ export function runSelfShadow(
     boundNames,
     boundEntries,
   )
+  // Read: the module's records hold no view's resources past the ask, a closed session's none.
+  boundNames.length = 0
+  bound.params = bound.normals = bound.flags = bound.output = bound.lights = undefined as never
+  bound.grid = NO_VIEWS
   const reflection = reflectionGroup(rt.gpu.reflection, hiz, lightView, skyLightReadOf(rt))
   const pass = encoder.beginComputePass(PASS)
   pass.setBindGroup(0, group)
