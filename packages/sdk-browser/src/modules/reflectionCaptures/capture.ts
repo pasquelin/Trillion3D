@@ -370,7 +370,6 @@ function lookAtScene(s: CaptureState, next: CaptureRun) {
   // captures are due.
   if (next !== s.looked || s.version !== s.lookedVersion) {
     s.looked = next
-    s.lookedVersion = s.version
     const t = targetsFor(s, reflectionCaptureSide(next.settings), next.captures.length)
     s.dueCount = lookAtCaptures(
       held,
@@ -379,6 +378,8 @@ function lookAtScene(s: CaptureState, next: CaptureRun) {
       t.capacity,
       next.skyDistance,
     ).length
+    // The version this look leaves, the cube array made again by it (`targetsFor`) included.
+    s.lookedVersion = s.version
     writeRecords(s, next)
   }
   return !s.running && s.dueCount > 0 && s.own.all.every(isCompiled)
