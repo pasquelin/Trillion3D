@@ -9,6 +9,7 @@ import {
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { sceneHitVelocityEntry } from '../rays/sceneTrace/sceneHitVelocityWgsl.ts'
@@ -61,8 +62,8 @@ export interface MoverListRun {
   encoded: number
 }
 
-/** What a runtime keeps of its list: the list and its parameters (destroyed with the runtime), the run of its listing, the parameters'
- *  words and the frame they were written for. */
+/** What a runtime keeps of its list: the list and its parameters (given up with the session, `releaseMoverList`), the run of its
+ *  listing, the parameters' words and the frame they were written for. */
 interface MoverListState {
   readonly device: GPUDevice
   readonly list: GPUBuffer
@@ -75,10 +76,18 @@ interface MoverListState {
 
 const states = new WeakMap<WebgpuPagesRuntime, MoverListState>()
 
-/** The runtime's list on `device`, made once with its parameters and destroyed when the runtime is. */
+/** The list and the parameters of `state` retired; at once where its device was `replaced`. */
+function retireState({ device, list, params }: MoverListState, replaced = false) {
+  retire(device, list, replaced)
+  retire(device, params, replaced)
+}
+
+/** The runtime's list on `device`, made once with its parameters; the one made on another device
+ *  goes at once, no command naming it submitted again. */
 function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice): MoverListState {
   let state = states.get(rt)
   if (state?.device === device) return state
+  if (state) retireState(state, true)
   const list = device.createBuffer({
     label: LABEL,
     size: MOVER_LIST_WORDS * 4,
@@ -98,9 +107,16 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice): MoverListState {
     asked: -1,
   }
   states.set(rt, state)
-  // Destroyed with the runtime; a runtime a test reduces to what it reads may hold no signal.
-  rt.signal?.addEventListener('abort', () => (list.destroy(), params.destroy()), { once: true })
   return state
+}
+
+/** The runtime's list given up with the session (its teardown): the list and its parameters
+ *  retired, destroyed with what the session retired; a later ask makes them again. */
+export function releaseMoverList(rt: WebgpuPagesRuntime) {
+  const state = states.get(rt)
+  if (!state) return
+  states.delete(rt)
+  retireState(state)
 }
 
 /** The movers' list every reader binds as a uniform (`moverListRead`): the runtime's one, whatever reads it. */
