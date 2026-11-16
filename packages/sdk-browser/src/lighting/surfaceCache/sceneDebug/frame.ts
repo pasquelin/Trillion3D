@@ -3,7 +3,7 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
-import { retirePart } from './retirePart.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 import { DEBUG_COLORS } from '../../../diagnostic/see/debugLines.ts'
 import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
 import {
@@ -104,14 +104,14 @@ export function disposeSceneDebug(rt: WebgpuPagesRuntime) {
   state.reader.dispose()
   state.probes?.reader.dispose()
   state.gpuLines?.dispose()
-  retirePart(device, state.traces)
-  retirePart(device, state.reflection)
-  retirePart(device, state.spheres)
-  retirePart(device, state.radiosityProbes)
-  retirePart(device, state.scene)
-  retirePart(device, state.material)
-  retirePart(device, state.history)
-  retirePart(device, state.cursorCard)
+  state.traces?.dispose(device)
+  state.reflection?.dispose(device)
+  state.spheres?.dispose(device)
+  state.radiosityProbes?.dispose(device)
+  state.scene?.dispose(device)
+  state.material?.dispose(device)
+  state.history?.dispose(device)
+  state.cursorCard?.dispose(device)
   return states.delete(rt)
 }
 
@@ -287,6 +287,9 @@ function drawProbeViews(
   return next
 }
 
+/** The labels of an image the scene view does not draw: one list, shared and never written. */
+const NO_LABELS: readonly SceneLabel[] = Object.freeze([])
+
 /** The scene seen from the camera, or the screen probes' history, over the image as the probe view
  *  asks — each made at the first image it is shown and given back once it is not —; the scene's
  *  labels to write over it. The scene replaces the image, so it is drawn first and the other views
@@ -299,24 +302,42 @@ function drawSceneOrHistory(
   probeView: ProbeDebug,
   display: GPUTextureView,
 ) {
-  let sceneLabels: readonly SceneLabel[] = []
+  let sceneLabels = NO_LABELS
   const historyShown =
     probeView.sceneVisualization && VISUALIZE_HISTORY_MODES.includes(probeView.sceneMode)
   if (probeView.sceneVisualization && !historyShown) {
     state.scene ??= createSceneVisualize(device)
     sceneLabels = state.scene.encode(rt, encoder, display, rt.gpu.displaySize, probeView)
   } else if (state.scene) {
-    retirePart(device, state.scene)
+    state.scene.dispose(device)
     state.scene = undefined
   }
   if (historyShown) {
     state.history ??= createHistoryVisualize(device)
     state.history.encode(rt, encoder, probeView.sceneMode)
   } else if (state.history) {
-    retirePart(device, state.history)
+    state.history.dispose(device)
     state.history = undefined
   }
   return sceneLabels
+}
+
+/** The card view's draw of this image (`appendCursorCard`): rewritten at each image that shows it,
+ *  read while its lines are appended, let go of at a session's close (`frameRecord`). */
+const cardDraw = frameRecord({
+  card: undefined as CursorCard | undefined,
+  rt: undefined as WebgpuPagesRuntime | undefined,
+  encoder: undefined as GPUCommandEncoder | undefined,
+  display: undefined as GPUTextureView | undefined,
+  probeView: undefined as ProbeDebug | undefined,
+  cacheView: undefined as SceneDebug | undefined,
+})
+
+/** Appends the card under the cursor to `lines` and draws its preview, as `cardDraw` says. */
+const appendCursorCard = (lines: GpuLines) => {
+  const { card, rt, encoder, display, probeView, cacheView } = cardDraw
+  const size = rt!.gpu.displaySize
+  return card!.encode(rt!, encoder!, lines, display!, size, probeView!.cursor, cacheView!)
 }
 
 /** The draw of the card under the cursor where a view of the cards is shown (`cacheView`, shown),
@@ -331,16 +352,20 @@ function cursorCardDraw(
   display: GPUTextureView,
 ) {
   const cards = cacheView && (cacheView.viewCards || cacheView.viewTiles || cacheView.cursorCard)
-  let cursorCard: ((lines: GpuLines) => boolean) | undefined
   if (cards) {
-    const card = (state.cursorCard ??= createCursorCard(device))
-    cursorCard = (lines) =>
-      card.encode(rt, encoder, lines, display, rt.gpu.displaySize, probeView.cursor, cacheView)
-  } else if (state.cursorCard) {
-    retirePart(device, state.cursorCard)
+    cardDraw.card = state.cursorCard ??= createCursorCard(device)
+    cardDraw.rt = rt
+    cardDraw.encoder = encoder
+    cardDraw.display = display
+    cardDraw.probeView = probeView
+    cardDraw.cacheView = cacheView
+    return appendCursorCard
+  }
+  if (state.cursorCard) {
+    state.cursorCard.dispose(device)
     state.cursorCard = undefined
   }
-  return cursorCard
+  return undefined
 }
 
 /** The views at points of the image, each made at the first image it is shown and given back once
@@ -353,21 +378,18 @@ function drawPointViews(
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
   state: DebugState,
-  views: {
-    probeView: ProbeDebug
-    cacheView: SceneDebug | undefined
-    line: number
-    display: GPUTextureView
-  },
+  probeView: ProbeDebug,
+  cacheView: SceneDebug | undefined,
+  line: number,
+  display: GPUTextureView,
 ) {
   const { gpu } = rt
-  const { probeView, cacheView, display } = views
   if (probeView.materialProperties) {
     state.material ??= createMaterialProperties(device)
     if (state.material.encode(rt, encoder, probeView.cursor, gpu.displaySize))
-      writeTable(state, gpu.displaySize, state.material.text(), views.line)
+      writeTable(state, gpu.displaySize, state.material.text(), line)
   } else if (state.material) {
-    retirePart(device, state.material)
+    state.material.dispose(device)
     state.material = undefined
   }
   const relative = cam.viewProjectionRelative
@@ -375,19 +397,26 @@ function drawPointViews(
     state.spheres ??= createRadianceProbes(device)
     state.spheres.encode(rt, encoder, display, gpu.displaySize, relative, probeView)
   } else if (state.spheres) {
-    retirePart(device, state.spheres)
+    state.spheres.dispose(device)
     state.spheres = undefined
   }
   if (cacheView?.radiosityProbes) {
     state.radiosityProbes ??= createRadiosityProbes(device)
     state.radiosityProbes.encode(rt, encoder, display, gpu.displaySize, relative, cacheView)
   } else if (state.radiosityProbes) {
-    retirePart(device, state.radiosityProbes)
+    state.radiosityProbes.dispose(device)
     state.radiosityProbes = undefined
   }
 }
 
-/** Draws the surface cache's and the probes' debug views over the display image of `rt`. */
+/** The views the image shows, read into one record each at every image (`sceneDebugOf`,
+ *  `probeDebugOf`): numbers and switches alone, read before the next image. */
+const cacheViewHeld = {} as SceneDebug
+const probeViewHeld = { cursor: [0, 0] } as unknown as ProbeDebug
+
+/** Draws the surface cache's and the probes' debug views over the display image of `rt`; where none
+ *  is shown, gives back what they hold (`disposeSceneDebug`). Asked at every image the debug views'
+ *  code runs: an image that shows none makes nothing. */
 export function encodeSceneDebug(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -396,10 +425,12 @@ export function encodeSceneDebug(
 ) {
   const { gpu } = rt
   const surface = rt.surfaceCache
-  const cacheView = surface && sceneDebugOf(surface.settings, rt.run.diagnostic)
-  const probeView = probeDebugOf(screenProbeSettingsOf(rt).values, rt.run.diagnostic)
+  const mode = rt.run.diagnostic
+  const cacheView = surface && sceneDebugOf(surface.settings, mode, cacheViewHeld)
+  const probeView = probeDebugOf(screenProbeSettingsOf(rt).values, mode, probeViewHeld)
   const cacheShown = !!cacheView && sceneDebugShown(cacheView)
-  if (!(cacheShown || probeDebugShown(probeView)) || !gpu.displayView) return disposeSceneDebug(rt)
+  if (!(cacheShown || probeDebugShown(probeView)) || !gpu.displayView)
+    return void disposeSceneDebug(rt)
   const state = stateOf(rt, device)
   state.text.begin(cam)
   const display = gpu.displayView
@@ -412,8 +443,10 @@ export function encodeSceneDebug(
   const line = state.reflection
     ? writeTable(state, gpu.displaySize, state.reflection.text(), after)
     : after
-  const views = { probeView, cacheView: shownCache, line, display }
-  drawPointViews(rt, device, encoder, cam, state, views)
-  for (const { text, x, y } of sceneLabels) state.text.lines.text(text, x, y, DEBUG_COLORS.yellow)
+  drawPointViews(rt, device, encoder, cam, state, probeView, shownCache, line, display)
+  for (let at = 0; at < sceneLabels.length; at++) {
+    const { text, x, y } = sceneLabels[at]!
+    state.text.lines.text(text, x, y, DEBUG_COLORS.yellow)
+  }
   state.text.encode(encoder, display, gpu.displaySize, cam, appended)
 }

@@ -1,4 +1,4 @@
-import { updateTilesOf } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
+import { directUpdateTiles } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
 import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
@@ -7,6 +7,7 @@ import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../deferred/fullscreen.ts'
@@ -21,7 +22,8 @@ import { surfaceCacheLightOf } from '../light.ts'
 import { VISUALIZE_MODE } from '../visualizeModes.ts'
 import type { SceneDebug } from './views.ts'
 import type { GpuLines } from './gpuLines.ts'
-import { visualizeTonemapBindings } from './visualizeTonemap.ts'
+import { visualizeTonemapBindings, type VisualizeTonemapBindings } from './visualizeTonemap.ts'
+import { sceneKernelKey, sceneKernelOf } from './sceneVisualizeWgsl.ts'
 import { toneReadEntries } from '../../toneLutRead.ts'
 import {
   CURSOR_CARD_BINDINGS as B,
@@ -80,10 +82,11 @@ const pickOf = oncePerDeviceKey((device: GPUDevice, light: string) => {
   return { layout, stages }
 })
 
-/** The preview's layout and pipeline for the layer mode `mode`. */
-const previewOf = oncePerDeviceKey((device: GPUDevice, key: string) => {
-  const [light, mode, packed] = key.split('|') as [LightAtlasFormat, string, string]
-  const hit = cursorCardPreviewHit(Number(mode), packed === 'true')
+/** The preview's layout and pipeline for the format the light is stored in, the layer mode and
+ *  whether its layer is compressed, by their key (`sceneKernelKey`). */
+const previewOf = oncePerDeviceKey((device: GPUDevice, key: number) => {
+  const { light, mode, compressed: packed } = sceneKernelOf(key)
+  const hit = cursorCardPreviewHit(mode, packed)
   const FRAGMENT = GPUShaderStage.FRAGMENT
   const layout = device.createBindGroupLayout({
     label: `${LABEL} preview`,
@@ -100,10 +103,11 @@ const previewOf = oncePerDeviceKey((device: GPUDevice, key: string) => {
   })
   const module = device.createShaderModule({
     label: `${LABEL} preview`,
-    code: cursorCardPreviewWgsl(light, Number(mode), hit.compressed === true),
+    code: cursorCardPreviewWgsl(light, mode, hit.compressed === true),
   })
   return {
     layout,
+    hit,
     draw: preparedPipeline(device, {
       label: `${LABEL} preview`,
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
@@ -118,40 +122,66 @@ const previewOf = oncePerDeviceKey((device: GPUDevice, key: string) => {
   }
 })
 
+/** What the pick binds besides the view's own this image: the deferred view's uniform, the
+ *  update's context, the lines and the surface cache's reads. */
+interface Picked {
+  uniform: GPUBuffer
+  context: { readonly params: GPUBuffer; readonly context: GPUBuffer }
+  lines: GpuLines
+  readonly reads: ReturnType<typeof surfaceHitReads>
+}
+
+/** What the preview of a card's layer draws with this image: the pipeline made for it and the
+ *  composition's table. */
+interface Previewed {
+  made: ReturnType<typeof previewOf>
+  tone: VisualizeTonemapBindings
+}
+
 /** What the card view keeps between images (`createCursorCard`): the query's uniform, the found
  *  words, whether they hold no card since the cursor went off (the pick rewrites them while it is
- *  on), and the groups the pick and the preview bind. */
+ *  on), and the groups the pick and the preview bind, with what they read this image and the names
+ *  of their groups, rewritten in place, and the entries their groups are made of where a name moved. */
 interface CardKept {
   readonly query: ReturnType<typeof uniformBlock>
   readonly found: GPUBuffer
   emptied: boolean
   readonly pickGroup: ReturnType<typeof createCachedGroup>
   readonly previewGroup: ReturnType<typeof createCachedGroup>
+  readonly picked: Picked
+  readonly pickNames: unknown[]
+  readonly pickEntries: () => GPUBindGroupEntry[]
+  readonly previewed: Previewed
+  readonly previewNames: unknown[]
+  readonly previewEntries: () => GPUBindGroupEntry[]
 }
 
-/** What the preview of a card's layer draws with: the pipeline made for it, its draw, the hit it
- *  reads, the composition's table and the surface cache's reads. */
-interface CardPreview {
-  readonly made: ReturnType<typeof previewOf>
-  readonly draw: GPURenderPipeline
-  readonly hit: ReturnType<typeof cursorCardPreviewHit>
-  readonly tone: NonNullable<ReturnType<typeof visualizeTonemapBindings>>
-  readonly reads: ReturnType<typeof surfaceHitReads>
+/** The passes of the view: their descriptors, the preview's attachment rewritten at each image. */
+const PICK_PASS: GPUComputePassDescriptor = { label: LABEL }
+const previewAttachment: GPURenderPassColorAttachment = {
+  view: undefined as unknown as GPUTextureView,
+  loadOp: 'load',
+  storeOp: 'store',
+}
+const PREVIEW_PASS: GPURenderPassDescriptor = {
+  label: `${LABEL} preview`,
+  colorAttachments: [previewAttachment],
 }
 
-/** Draws the preview of the card's layer over the bottom left of `target` (`size` pixels). */
+/** Draws the preview of the card's layer `kept.previewed` names, with `draw`, over the bottom left
+ *  of `target` (`size` pixels). */
 function drawCardPreview(
   device: GPUDevice,
-  { query, found, previewGroup }: CardKept,
+  kept: CardKept,
   encoder: GPUCommandEncoder,
   target: GPUTextureView,
   size: readonly [number, number],
-  { made, draw, hit, tone, reads }: CardPreview,
+  draw: GPURenderPipeline,
 ) {
-  const pass = encoder.beginRenderPass({
-    label: `${LABEL} preview`,
-    colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
-  })
+  const { query, found, previewed, previewNames: names } = kept
+  previewAttachment.view = target
+  const pass = encoder.beginRenderPass(PREVIEW_PASS)
+  previewAttachment.view = undefined as unknown as GPUTextureView
   pass.setViewport(
     0,
     Math.max(0, size[1] - CURSOR_CARD_PREVIEW),
@@ -167,64 +197,49 @@ function drawCardPreview(
     Math.min(CURSOR_CARD_PREVIEW, size[1]),
   )
   pass.setPipeline(draw)
-  const preview = previewGroup.over(
+  names[0] = query.buffer
+  names[1] = found
+  for (let k = 0; k < 4; k++) names[2 + k] = previewed.tone.resources[k]
+  names[6] = kept.picked.reads.hit
+  const preview = kept.previewGroup(
     device,
-    made.layout,
-    [
-      { binding: P.query, resource: { buffer: query.buffer } },
-      { binding: P.found, resource: { buffer: found } },
-      ...tone.resources.map((resource, k) => ({ binding: P.tone + k, resource })),
-      ...surfaceHitCardsEntries(hit, reads.hit),
-    ],
-    `${LABEL} preview`,
+    previewed.made.layout,
+    names,
+    kept.previewEntries,
+    PREVIEW_PASS.label,
   )
   pass.setBindGroup(0, preview)
   pass.draw(3)
   pass.end()
 }
 
-/** What the pick binds besides the view's own: the deferred view's uniform, the update's context and
- *  the surface cache's reads. */
-interface CardPickInputs {
-  readonly uniform: GPUBuffer
-  readonly context: { readonly params: GPUBuffer; readonly context: GPUBuffer }
-  readonly reads: ReturnType<typeof surfaceHitReads>
-  readonly tiles: number
-}
-
-/** Finds the card under the cursor (where `cursorOn`) and appends the boxes the view asks to
- *  `lines`, with the pick's kernels `kernels`. */
+/** Finds the card under the cursor (where `cursorOn`) and appends the boxes the view asks to the
+ *  lines `kept.picked` names, with the pick's kernels `kernels`, over `tiles` tiles. */
 function pickCard(
   device: GPUDevice,
   kept: CardKept,
   encoder: GPUCommandEncoder,
-  lines: GpuLines,
   kernels: ReturnType<typeof pickOf>,
   cursorOn: boolean,
-  { uniform, context, reads, tiles }: CardPickInputs,
+  tiles: number,
 ) {
-  const { query, found } = kept
-  const picked = kept.pickGroup.over(
-    device,
-    kernels.layout,
-    [
-      { binding: B.query, resource: { buffer: query.buffer } },
-      { binding: B.found, resource: { buffer: found } },
-      { binding: B.view, resource: { buffer: uniform } },
-      { binding: B.params, resource: { buffer: context.params } },
-      { binding: B.context, resource: { buffer: context.context } },
-      { binding: B.lines, resource: { buffer: lines.lines } },
-      { binding: B.count, resource: { buffer: lines.count } },
-      ...surfaceHitEntries(cursorCardHit(), reads.field, reads.hit),
-    ],
-    LABEL,
-  )
+  const { query, found, picked: inputs, pickNames: names } = kept
+  names[0] = query.buffer
+  names[1] = found
+  names[2] = inputs.uniform
+  names[3] = inputs.context.params
+  names[4] = inputs.context.context
+  names[5] = inputs.lines.lines
+  names[6] = inputs.lines.count
+  names[7] = inputs.reads.field
+  names[8] = inputs.reads.hit
+  const picked = kept.pickGroup(device, kernels.layout, names, kept.pickEntries, LABEL)
   if (cursorOn) kept.emptied = false
   else if (!kept.emptied) {
     device.queue.writeBuffer(found, 0, NO_CARD)
     kept.emptied = true
   }
-  const pass = encoder.beginComputePass({ label: LABEL })
+  const pass = encoder.beginComputePass(PICK_PASS)
   pass.setBindGroup(0, picked)
   if (cursorOn) {
     pass.setPipeline(kernels.stages.pipelineOf('debugCursorCard'))
@@ -235,7 +250,8 @@ function pickCard(
   pass.end()
 }
 
-/** Finds the card under `cursor` and appends the boxes `view` asks to `lines`, then draws the preview of its layer over `target`; false where the cache had nothing to read yet. */
+/** Finds the card under `cursor` and appends the boxes `view` asks to `lines`, then draws the preview of its layer over `target`; false where the cache had nothing to read yet.
+ *  Nothing made at an image whose resources stand. */
 function encodeCursorCard(
   device: GPUDevice,
   kept: CardKept,
@@ -254,14 +270,15 @@ function encodeCursorCard(
   const light = surfaceCacheLightOf(rt, device)
   const kernels = pickOf(device, light)
   if (!kernels.stages.ready) return false
-  const reads = surfaceHitReads(rt, device, undefined, light)
+  const { picked } = kept
+  surfaceHitReads(rt, device, picked.reads, light)
   const cursorOn = view.cursorCard
   // The preview needs the composition's table and its pipeline; the boxes need neither.
   const tone = cursorOn ? visualizeTonemapBindings(rt) : undefined
   const mode = LAYER_MODES[view.cursorCardLayer] ?? VISUALIZE_MODE.directLighting
   // Only the emission's layer reads the compressed store.
   const packed = mode === VISUALIZE_MODE.emissive && !!surface.atlases.compressed
-  const made = tone ? previewOf(device, `${light}|${mode}|${packed}`) : undefined
+  const made = tone ? previewOf(device, sceneKernelKey(light, mode, false, packed)) : undefined
   const draw = made?.draw.get()
   const { f: floats, u: uints } = kept.query.words
   floats[0] = cursorOn ? cursor[0] : -1
@@ -273,16 +290,15 @@ function encodeCursorCard(
   uints[6] = tone?.baked ? 1 : 0
   uints[7] = draw ? 1 : 0
   kept.query.send()
-  const tiles = updateTilesOf(surface.settings, surface.atlases.side).direct
-  pickCard(device, kept, encoder, lines, kernels, cursorOn, {
-    uniform: deferred.uniform,
-    context,
-    reads,
-    tiles,
-  })
+  picked.uniform = deferred.uniform
+  picked.context = context
+  picked.lines = lines
+  const tiles = directUpdateTiles(surface.settings, surface.atlases.side)
+  pickCard(device, kept, encoder, kernels, cursorOn, tiles)
   if (made && draw && tone) {
-    const hit = cursorCardPreviewHit(mode, packed)
-    drawCardPreview(device, kept, encoder, target, size, { made, draw, hit, tone, reads })
+    kept.previewed.made = made
+    kept.previewed.tone = tone
+    drawCardPreview(device, kept, encoder, target, size, draw)
   }
   return true
 }
@@ -295,12 +311,35 @@ export function createCursorCard(device: GPUDevice) {
     size: CURSOR_CARD_FOUND_WORDS * 4,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   })
+  const picked = { reads: {} } as Picked
+  const previewed = {} as Previewed
   const kept: CardKept = {
     query,
     found,
     emptied: false,
     pickGroup: createCachedGroup(),
     previewGroup: createCachedGroup(),
+    picked,
+    pickNames: [],
+    // Listed where a name moved, of what the image names.
+    pickEntries: () => [
+      { binding: B.query, resource: { buffer: query.buffer } },
+      { binding: B.found, resource: { buffer: found } },
+      { binding: B.view, resource: { buffer: picked.uniform } },
+      { binding: B.params, resource: { buffer: picked.context.params } },
+      { binding: B.context, resource: { buffer: picked.context.context } },
+      { binding: B.lines, resource: { buffer: picked.lines.lines } },
+      { binding: B.count, resource: { buffer: picked.lines.count } },
+      ...surfaceHitEntries(cursorCardHit(), picked.reads.field, picked.reads.hit),
+    ],
+    previewed,
+    previewNames: [],
+    previewEntries: () => [
+      { binding: P.query, resource: { buffer: query.buffer } },
+      { binding: P.found, resource: { buffer: found } },
+      ...previewed.tone.resources.map((resource, k) => ({ binding: P.tone + k, resource })),
+      ...surfaceHitCardsEntries(previewed.made.hit, picked.reads.hit),
+    ],
   }
   return {
     /** Finds the card under `cursor`, appends its boxes and draws its preview (`encodeCursorCard`). */
@@ -313,9 +352,11 @@ export function createCursorCard(device: GPUDevice) {
       cursor: readonly [number, number],
       view: SceneDebug,
     ): boolean => encodeCursorCard(device, kept, rt, encoder, lines, target, size, cursor, view),
-    dispose() {
-      query.buffer.destroy()
-      found.destroy()
+    /** Gives the query and the found words back, each retired on `on` — the device the owner holds
+     *  now — with the image that may still name it, destroyed at once where it holds none. */
+    dispose(on: GPUDevice | undefined) {
+      retireOrDestroy(on, query.buffer)
+      retireOrDestroy(on, found)
     },
   }
 }

@@ -176,34 +176,56 @@ export interface TileRect {
   readonly height: number
 }
 
-/** The rectangle of tile `index` of `perRow` to a row, or, for a negative index, of the whole display of `size` pixels. */
+/** A rectangle a caller keeps and has written again (`tileRectOf`). */
+export type HeldRect = { -readonly [K in keyof TileRect]: TileRect[K] }
+
+/** The rectangle of tile `index` of `perRow` to a row, or, for a negative index, of the whole display of `size` pixels: written into `into`
+ *  where it is given — a draw of every image keeps one —, else into a rectangle of its own. */
 export function tileRectOf(
   size: readonly [number, number],
   index: number,
   perRow: number,
+  into: HeldRect = { x: 0, y: 0, width: 0, height: 0 },
 ): TileRect {
-  if (index < 0) return { x: 0, y: 0, width: size[0], height: size[1] }
+  if (index < 0) {
+    into.x = into.y = 0
+    into.width = size[0]
+    into.height = size[1]
+    return into
+  }
   const width = Math.floor((size[0] - OVERVIEW_TILE_MARGIN * (perRow + 1)) / perRow)
   const height = Math.floor((size[1] - OVERVIEW_TILE_MARGIN * (perRow + 1)) / perRow)
   const column = index % perRow
   const row = Math.floor(index / perRow)
-  return {
-    x: width * column + OVERVIEW_TILE_MARGIN * (column + 1),
-    y: height * row + OVERVIEW_TILE_MARGIN * (row + 1),
-    width,
-    height,
-  }
+  into.x = width * column + OVERVIEW_TILE_MARGIN * (column + 1)
+  into.y = height * row + OVERVIEW_TILE_MARGIN * (row + 1)
+  into.width = width
+  into.height = height
+  return into
 }
 
 /** The border of the rounded corners of a tile, pixels; a full-screen view has none. */
 export const TILE_CORNER = 12
 
-/** The modes a draw makes for the setting `visualizeMode`: the tiles of the overview modes, else the one mode on the whole display. */
-export function visualizeDrawsOf(
-  mode: number,
-): readonly { mode: number; tile: number; perRow: number }[] {
+/** A draw of the scene view: its mode, the tile of the overview it fills (-1 the whole view) and the tiles a row holds. */
+export interface VisualizeDraw {
+  readonly mode: number
+  readonly tile: number
+  readonly perRow: number
+}
+
+/** The draws of each setting, made at its first ask (`visualizeDrawsOf`). */
+const drawsOf = new Map<number, readonly VisualizeDraw[]>()
+
+/** The modes a draw makes for the setting `visualizeMode`: the tiles of the overview modes, else the one mode on the whole display. One list a
+ *  setting, made once: read at every image the view shows. */
+export function visualizeDrawsOf(mode: number): readonly VisualizeDraw[] {
+  let draws = drawsOf.get(mode)
+  if (draws) return draws
   const overview = OVERVIEW_TILES[mode]
-  return overview
+  draws = overview
     ? overview.modes.map((each, tile) => ({ mode: each, tile, perRow: overview.perRow }))
     : [{ mode, tile: -1, perRow: 1 }]
+  drawsOf.set(mode, draws)
+  return draws
 }

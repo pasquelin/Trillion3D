@@ -253,8 +253,10 @@ export function createProbeTraces(device: GPUDevice) {
         writeProbeRays(device, kept, encoder, sink, resources, geometry, turn, options)
       appendProbeLines(device, kept, encoder, sink, options)
     },
-    dispose() {
-      kept.data?.destroy()
+    /** Gives the rays back, retired on `on` — the device the owner holds now — with the image that
+     *  may still name them, destroyed at once where it holds none. */
+    dispose(on: GPUDevice | undefined) {
+      retireOrDestroy(on, kept.data)
       kept.data = undefined
     },
   }

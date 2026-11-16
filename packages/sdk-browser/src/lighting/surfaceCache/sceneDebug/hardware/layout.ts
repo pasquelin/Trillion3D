@@ -31,27 +31,20 @@ export const HARDWARE_PARAMS = fieldLayout('HardwareParams', [
   ['fog', 'vec4f'],
 ] as const)
 
-/** The tiles of a draw `size` pixels across and down, across and down. */
-export const hardwareTiles = (size: readonly [number, number]) =>
-  [ceilDiv(size[0], HARDWARE_TILE), ceilDiv(size[1], HARDWARE_TILE)] as const
+/** The tiles of a draw `size` pixels across and down. */
+export const hardwareTileCount = (size: readonly [number, number]) =>
+  ceilDiv(size[0], HARDWARE_TILE) * ceilDiv(size[1], HARDWARE_TILE)
 
 /** @internal The rays a draw `size` pixels across and down may list: a thread for each pixel of each tile. */
-export const hardwareRayCapacity = (size: readonly [number, number]) => {
-  const [across, down] = hardwareTiles(size)
-  return across * down * HARDWARE_RAY_GROUP
-}
+export const hardwareRayCapacity = (size: readonly [number, number]) =>
+  hardwareTileCount(size) * HARDWARE_RAY_GROUP
 
-/** The groups a dispatch over the tiles or the rays of a draw runs, as (across, down): one group for each tile, laid in rows of `HARDWARE_DISPATCH_X`. */
-export const hardwareDispatchOf = (size: readonly [number, number]) => {
-  const [across, down] = hardwareTiles(size)
-  return [HARDWARE_DISPATCH_X, ceilDiv(across * down, HARDWARE_DISPATCH_X)] as const
-}
+/** The rows of a dispatch over the tiles or the rays of a draw: one group for each tile, laid in rows of `HARDWARE_DISPATCH_X`. */
+export const hardwareDispatchRows = (size: readonly [number, number]) =>
+  ceilDiv(hardwareTileCount(size), HARDWARE_DISPATCH_X)
 
 /** The words of the first buffer of the lists: the count of tiles, then a word for each tile that holds a pixel. */
-export const hardwareTileWords = (size: readonly [number, number]) => {
-  const [across, down] = hardwareTiles(size)
-  return 1 + across * down
-}
+export const hardwareTileWords = (size: readonly [number, number]) => 1 + hardwareTileCount(size)
 
 /** Where the rays begin in the buffer of rays: after the count of them. */
 export const HARDWARE_RAYS_AT = 4
@@ -60,26 +53,41 @@ export const HARDWARE_RAYS_AT = 4
 export const hardwareRayWords = (size: readonly [number, number]) =>
   HARDWARE_RAYS_AT + hardwareRayCapacity(size)
 
-/** The words of the parameters of a draw: `size` the draw's pixels and the display's, `rect` its corner and size on the display. */
+/** The fields of a draw's parameters (`hardwareParamsOf`), as its caller keeps them: `draw` the draw's pixels and `display` the display's, `rect` its corner and
+ *  size on the display. */
+export interface HardwareFields {
+  readonly draw: readonly [number, number]
+  readonly display: readonly [number, number]
+  readonly rect: TileRect
+  readonly trace: readonly [number, number, number, number]
+  readonly flags: number
+  readonly tonemap: boolean
+  readonly culling: number
+  readonly fogSky: number
+}
+
+/** The parameters' words of a draw (`HARDWARE_PARAMS`) written from `fields` into `words` and `floats`, two views of one buffer: written word by word, nothing made. */
 export function hardwareParamsOf(
   words: Uint32Array<ArrayBuffer>,
-  fields: {
-    readonly draw: readonly [number, number]
-    readonly display: readonly [number, number]
-    readonly rect: TileRect
-    readonly trace: readonly [number, number, number, number]
-    readonly flags: number
-    readonly tonemap: boolean
-    readonly culling: number
-    readonly fogSky: number
-  },
+  floats: Float32Array<ArrayBuffer>,
+  fields: HardwareFields,
 ) {
-  const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
   const P = HARDWARE_PARAMS.at
-  words.set([...fields.draw, ...fields.display], P.size)
-  floats.set(fields.trace, P.trace)
-  words.set([fields.flags, fields.tonemap ? 1 : 0, fields.culling, 0], P.flags)
-  floats.set([fields.rect.x, fields.rect.y, fields.rect.width, fields.rect.height], P.tile)
-  floats.set([fields.fogSky, 0, 0, 0], P.fog)
+  const { draw, display, rect, trace } = fields
+  words[P.size] = draw[0]
+  words[P.size + 1] = draw[1]
+  words[P.size + 2] = display[0]
+  words[P.size + 3] = display[1]
+  for (let k = 0; k < 4; k++) floats[P.trace + k] = trace[k]!
+  words[P.flags] = fields.flags
+  words[P.flags + 1] = fields.tonemap ? 1 : 0
+  words[P.flags + 2] = fields.culling
+  words[P.flags + 3] = 0
+  floats[P.tile] = rect.x
+  floats[P.tile + 1] = rect.y
+  floats[P.tile + 2] = rect.width
+  floats[P.tile + 3] = rect.height
+  floats[P.fog] = fields.fogSky
+  floats[P.fog + 1] = floats[P.fog + 2] = floats[P.fog + 3] = 0
   return words
 }

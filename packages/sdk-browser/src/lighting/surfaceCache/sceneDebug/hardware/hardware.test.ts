@@ -7,31 +7,31 @@ import { VISUALIZE_MODE } from '../../visualizeModes.ts'
 import { hardwareAnswerWgsl } from './answerWgsl.ts'
 import { dedicatedRaysWgsl } from './dedicatedRays.ts'
 import {
-  HARDWARE_DISPATCH_X,
   HARDWARE_FLAG,
   HARDWARE_PARAMS,
-  hardwareDispatchOf,
+  hardwareDispatchRows,
   hardwareParamsOf,
   hardwareRayCapacity,
   hardwareRayWords,
+  hardwareTileCount,
   hardwareTileWords,
-  hardwareTiles,
 } from './layout.ts'
 import { rayListWgsl } from './rayListWgsl.ts'
 import { hardwareTraceWgsl } from './traceWgsl.ts'
 
 test('a draw lists one group for each tile of 8 by 8 and a ray for each pixel of them', () => {
-  assert.deepEqual(hardwareTiles([17, 9]), [3, 2])
+  assert.equal(hardwareTileCount([17, 9]), 3 * 2)
   assert.equal(hardwareRayCapacity([17, 9]), 6 * 64)
   assert.equal(hardwareTileWords([17, 9]), 7)
   assert.equal(hardwareRayWords([17, 9]), 4 + 6 * 64)
-  assert.deepEqual(hardwareDispatchOf([17, 9]), [HARDWARE_DISPATCH_X, 1])
-  assert.deepEqual(hardwareDispatchOf([3840, 2160]), [HARDWARE_DISPATCH_X, 1013])
+  assert.equal(hardwareDispatchRows([17, 9]), 1)
+  assert.equal(hardwareDispatchRows([3840, 2160]), 1013)
 })
 
 test('the parameters are written where the shader reads them', () => {
   const words = new Uint32Array(HARDWARE_PARAMS.words)
-  hardwareParamsOf(words, {
+  const floats = new Float32Array(words.buffer)
+  hardwareParamsOf(words, floats, {
     draw: [100, 50],
     display: [200, 100],
     rect: { x: 4, y: 6, width: 100, height: 50 },
@@ -41,7 +41,6 @@ test('the parameters are written where the shader reads them', () => {
     culling: 2,
     fogSky: 3,
   })
-  const floats = new Float32Array(words.buffer)
   const P = HARDWARE_PARAMS.at
   assert.deepEqual(Array.from(words.subarray(P.size, P.size + 4)), [100, 50, 200, 100])
   assert.deepEqual(Array.from(floats.subarray(P.trace, P.trace + 4)), [0.5, 1000, 10, 20])

@@ -19,6 +19,6 @@ test("the scene view's stand-ins are given back with it, none left alive", () =>
         !gpu.destroyed.includes(texture),
     ).length
   assert.equal(alive(), 2, "the probes' table and the sky's map made with the view")
-  view.dispose()
+  view.dispose(undefined)
   assert.equal(alive(), 0, 'none left alive')
 })

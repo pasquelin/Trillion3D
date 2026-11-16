@@ -8,7 +8,6 @@ import { encodeTileQuads } from './tileQuads.ts'
 import { visualizeTonemapBindings } from './visualizeTonemap.ts'
 import { createReflectionTraces, type ReflectionTraces } from './reflectionTraces.ts'
 import { createProbeTraces, type ProbeTraces } from './traceLines.ts'
-import { retirePart } from './retirePart.ts'
 
 /**
  * THE LINES THE PROBES' VIEWS APPEND over the display image, from the records of the image the screen probes last cast: where the probes stand (`probePlacement.ts`) and the
@@ -25,6 +24,8 @@ export interface ProbeLineState {
   gpuLines?: GpuLines
   traces?: ProbeTraces
   reflection?: ReflectionTraces
+  /** What the lines pass draws of the last image that appended lines: one record, rewritten at each. */
+  appended?: { lines: GPUBuffer; args: GPUBuffer; depth?: GPUTextureView }
 }
 
 /** Appends the lines of `view` to `lines`; whether the probes had an image cast to draw from. */
@@ -99,21 +100,21 @@ export function drawProbeLines(
   const probed = !!(screen?.history && screen.image && probeLinesShown(view))
   if (!(extra || view.reflectionTraces || probed)) {
     state.gpuLines?.dispose()
-    state.gpuLines = undefined
-    retirePart(device, state.traces)
+    state.gpuLines = state.appended = undefined
+    state.traces?.dispose(device)
     state.traces = undefined
-    retirePart(device, state.reflection)
+    state.reflection?.dispose(device)
     state.reflection = undefined
     return undefined
   }
   const lines = (state.gpuLines ??= createGpuLines(device))
   lines.begin(encoder)
   if (!view.traces) {
-    retirePart(device, state.traces)
+    state.traces?.dispose(device)
     state.traces = undefined
   } else state.traces ??= createProbeTraces(device)
   if (!view.reflectionTraces) {
-    retirePart(device, state.reflection)
+    state.reflection?.dispose(device)
     state.reflection = undefined
   } else state.reflection ??= createReflectionTraces(device)
   const own = extra?.(lines)
@@ -123,5 +124,9 @@ export function drawProbeLines(
   const appended = !!own || appendedProbes
   if (!appended) return undefined
   lines.end(encoder)
-  return { ...lines.appended, depth: rt.gpu.depthView }
+  const shown = (state.appended ??= { ...lines.appended })
+  shown.lines = lines.appended.lines
+  shown.args = lines.appended.args
+  shown.depth = rt.gpu.depthView
+  return shown
 }

@@ -1,5 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../../materials/surface/physicalLobes.ts'
@@ -152,9 +153,12 @@ export function createMaterialProperties(device: GPUDevice) {
     text: (): readonly string[] => (reader.ready ? materialPropertiesLines(words) : NO_TEXT),
     /** After the image's submit: the readback's copy maps. */
     submitted: () => reader.submitted(),
-    dispose() {
-      query.destroy()
-      found.destroy()
+    /** Gives the query and the found words back, each retired on `on` — the device the owner holds
+     *  now — with the image that may still name it, destroyed at once where it holds none —, and the
+     *  readback. */
+    dispose(on: GPUDevice | undefined) {
+      retireOrDestroy(on, query)
+      retireOrDestroy(on, found)
       reader.dispose()
     },
   }
