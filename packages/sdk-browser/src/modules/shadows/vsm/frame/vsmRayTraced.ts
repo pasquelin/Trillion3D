@@ -263,8 +263,13 @@ export function letGoRayTracedLayers(frame: VsmFrame) {
 }
 
 function rayTracedOf(frame: VsmFrame) {
-  let held = rayTracedLayers.get(frame)
-  if (held) return held
+  return rayTracedLayers.get(frame) ?? rayTracedMade(frame)
+}
+
+/** `frame`'s record (`rayTracedLayers`), made and kept. Apart from the lookup: a function whose
+ *  arguments a closure captures makes their context at each call, so the lookup that finds the
+ *  record made would allocate one at every frame. */
+function rayTracedMade(frame: VsmFrame) {
   const made: RayTracedLayers = {
     lights: NO_LIGHTS,
     traced: undefined as never,
@@ -295,8 +300,8 @@ function rayTracedOf(frame: VsmFrame) {
       job.target = undefined as never
     },
   }
-  rayTracedLayers.set(frame, (held = made))
-  return held
+  rayTracedLayers.set(frame, made)
+  return made
 }
 
 /** What the view lets go of while no light casts by rays, run once an image of the view: after the keeping delay (`trimRayTraced`), so that a gap of an image keeps the histories. */
