@@ -82,38 +82,55 @@ export interface WebgpuBounceState {
    *  `encodeBounce`, `encodeQueuedBounce`); none once encoded, or where the image casts no screen probe. */
   queued?: QueuedBounce
   firstFrameLogged: boolean
+  /** What the frame's metrics publish of the bounce, made by the first read and refilled at each
+   *  (`bounceState`). */
+  metrics?: BounceFrameMetrics
 }
 
-/** What the CPU knows of the probes and of the image just drawn: the probes alive and the marks, the
- *  probes queued, whether the series is closed. */
-function rigState(bounce: WebgpuBounceState) {
-  const probes = bounce.probes
-  return {
-    rigged: !!probes,
-    loading: !probes && !!bounce.pending && !bounce.reason,
-    unavailable: bounce.reason,
-    probes: probes?.cascades.probes ?? null,
-    liveProbes: probes ? probes.stats.live : null,
-    // Probes alive that still hold nothing: zero says the light the image reads is filled.
-    unfilledProbes: probes ? probes.stats.unfilled : null,
-    refusedMarks: probes ? probes.stats.refused : null,
-    marksRead: probes ? probes.stats.reads : null,
-    cellsMarked: probes ? probes.stats.marked : null,
-    probesUpdated: bounce.probesUpdated,
-    passMs: probes ? bounce.passMs : null,
-    converged: probes ? !probes.working : null,
-    // What the placements held at the last sync of the probes with them.
-    placements: probes?.placements() ?? null,
-  }
-}
+/** A record of the bounce's metrics with nothing read yet, every field laid at once. */
+const noBounceMetrics = (): BounceFrameMetrics => ({
+  rigged: false,
+  loading: false,
+  unavailable: null,
+  probes: null,
+  liveProbes: null,
+  unfilledProbes: null,
+  refusedMarks: null,
+  marksRead: null,
+  cellsMarked: null,
+  probesUpdated: 0,
+  passMs: null,
+  converged: null,
+  placements: null,
+  screen: undefined,
+})
 
-/** Bounce state, as the image diagnostics, the frame's metrics and the per-stage profile publish it:
- *  the CPU's counts of the image just drawn. */
+/**
+ * Bounce state, as the image diagnostics, the frame's metrics and the per-stage profile publish it:
+ * the CPU's counts of the image just drawn — the probes alive and the marks, the probes queued,
+ * whether the series is closed, the screen probes'. Written into the record the state keeps
+ * (`WebgpuBounceState.metrics`), the same one at each read, so a read makes none.
+ */
 export function bounceState(bounce: WebgpuBounceState): BounceFrameMetrics {
-  return {
-    ...rigState(bounce),
-    screen: bounce.screen?.metrics,
-  }
+  const probes = bounce.probes
+  const out = (bounce.metrics ??= noBounceMetrics())
+  out.rigged = !!probes
+  out.loading = !probes && !!bounce.pending && !bounce.reason
+  out.unavailable = bounce.reason
+  out.probes = probes?.cascades.probes ?? null
+  out.liveProbes = probes ? probes.stats.live : null
+  // Probes alive that still hold nothing: zero says the light the image reads is filled.
+  out.unfilledProbes = probes ? probes.stats.unfilled : null
+  out.refusedMarks = probes ? probes.stats.refused : null
+  out.marksRead = probes ? probes.stats.reads : null
+  out.cellsMarked = probes ? probes.stats.marked : null
+  out.probesUpdated = bounce.probesUpdated
+  out.passMs = probes ? bounce.passMs : null
+  out.converged = probes ? !probes.working : null
+  // What the placements held at the last sync of the probes with them.
+  out.placements = probes?.placements() ?? null
+  out.screen = bounce.screen?.metrics
+  return out
 }
 
 /** The bounce as the host and the bounce module's word ask it of the session of `rt`, its code's
