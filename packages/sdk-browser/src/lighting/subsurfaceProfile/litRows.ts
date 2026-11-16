@@ -47,11 +47,12 @@ export function followSubsurfaceProfiles(
   device: GPUDevice,
   buffer: GPUBuffer,
 ) {
-  if (registeredSubsurfaceProfiles().profiles.length === 0 && !wantsPixelModels(rt)) return
+  const registered = registeredSubsurfaceProfiles()
+  if (registered.profiles.length === 0 && !wantsPixelModels(rt)) return
   followRegisteredProfiles(rt)
   const reading = subsurfaceReadingOf(rt)
   const channel = reading.settings.samplingChannel
-  const key = rowsKey(registeredSubsurfaceProfiles().revision, channel)
+  const key = rowsKey(registered.revision, channel)
   if (written.get(buffer) === key) return
   written.set(buffer, key)
   const halves = profileHalves(reading.profiles, reading.profilesRevision, channel)

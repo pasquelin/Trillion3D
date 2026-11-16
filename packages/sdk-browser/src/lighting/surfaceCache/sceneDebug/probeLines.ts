@@ -100,20 +100,20 @@ export function drawProbeLines(
   if (!(extra || view.reflectionTraces || probed)) {
     state.gpuLines?.dispose()
     state.gpuLines = undefined
-    retirePart(rt.gpu.device, state.traces)
+    retirePart(device, state.traces)
     state.traces = undefined
-    retirePart(rt.gpu.device, state.reflection)
+    retirePart(device, state.reflection)
     state.reflection = undefined
     return undefined
   }
   const lines = (state.gpuLines ??= createGpuLines(device))
   lines.begin(encoder)
   if (!view.traces) {
-    retirePart(rt.gpu.device, state.traces)
+    retirePart(device, state.traces)
     state.traces = undefined
   } else state.traces ??= createProbeTraces(device)
   if (!view.reflectionTraces) {
-    retirePart(rt.gpu.device, state.reflection)
+    retirePart(device, state.reflection)
     state.reflection = undefined
   } else state.reflection ??= createReflectionTraces(device)
   const own = extra?.(lines)
