@@ -182,3 +182,15 @@ test("a wait on the device, and its trace, take in what its sessions compile und
   assert.equal(pipelinesSettled(device), undefined, 'all landed')
   assert.equal(pipelinesSettled(session), undefined)
 })
+
+test('a compile the device and a session behind it both wait for is named once in the trace on the device', async () => {
+  const device = {} as GPUDevice
+  const { device: session } = sessionHandle(device, '@t3d:1')
+  const compile = deferred()
+  track(session, compile.promise, true, 'session program')
+  track(device, compile.promise, true, 'page program')
+  assert.deepEqual(heldCompiles(device), ['page program'], "the device's own name, once")
+  compile.settle()
+  await turns()
+  assert.deepEqual(heldCompiles(device), [])
+})
