@@ -1,6 +1,6 @@
 import { wgslBlock, type WgslDecl } from '../../../math/src/wgsl/decl.ts'
 import { BLEND_BINDINGS, BLEND_CLOUD_FOG_BINDINGS } from '../gpu/bind/bindLayout.ts'
-import { hvCameraReadWgsl } from '../modules/volumes/engine.ts'
+import { densityVolumeCameraReadWgsl } from '../modules/volumes/engine.ts'
 import {
   CLOUD_FOG_MODEL_BIT,
   MODEL_SHIFT,
@@ -97,13 +97,13 @@ fn cloudFogged(rgb:vec3f,v:VSOut)->vec3f{
   )
 
 /** The density volumes composited with the translucency lie between the camera and the layer: where this image made their camera map
- *  (`BlendView.volumeCamera`), the fog is the volumes' radiance and transmittance over it (`hvCameraFog`, `cameraReadWgsl.ts`). */
+ *  (`BlendView.volumeCamera`), the fog is the volumes' radiance and transmittance over it (`dvCameraFog`, `cameraReadWgsl.ts`). */
 const VOLUME_CAMERA_FOG = wgslBlock(
   'VOLUME_CAMERA_FOG',
-  [hvCameraReadWgsl(BLEND_BINDINGS.volumeCamera)],
+  [densityVolumeCameraReadWgsl(BLEND_BINDINGS.volumeCamera)],
   `fn blendVolumeFog(in:VSOut,fog:vec4f)->vec4f{
  if(uni.volumeCamera==0u){return fog;}
- return hvCameraFog(fog,in.view,uni.eye.xyz,in.position.xy,uni.volumeCameraFactor,uni.preExposure);
+ return dvCameraFog(fog,in.view,uni.eye.xyz,in.position.xy,uni.volumeCameraFactor,uni.preExposure);
 }`,
 )
 

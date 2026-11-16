@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { luminance } from '../../../../../math/src/wgsl/color.ts'
-import { HV_FORMAT, HV_PIXEL_RAY_READ, HV_VIEW } from '../liveShadingProgram.ts'
+import { DENSITY_VOLUME_FORMAT, DENSITY_VOLUME_PIXEL_RAY_READ, DENSITY_VOLUME_VIEW } from '../liveShadingProgram.ts'
 import { VG_TRACKING_WGSL } from './gridTrackingWgsl.ts'
 
 /** @internal The ways the transmittance through the grids can be found, the debug mode less one (`RenderTransmittanceWithVoxelGridCS` permutations). */
@@ -52,15 +52,15 @@ export const renderTransmittanceProgram = (mode: number) => {
 @group(0) @binding(6) var<storage,read> gridFrustumExtinction:array<vec2u>;
 @group(0) @binding(7) var<storage,read> gridMaterial:array<vec4u>;
 @group(0) @binding(8) var<storage,read> gridMajorant:array<vec2u>;
-@group(0) @binding(9) var<uniform> hvView:HvView;
-@group(0) @binding(10) var hvDepth:texture_depth_2d;
-@group(0) @binding(11) var transmittanceImage:texture_storage_2d<${HV_FORMAT},write>;
+@group(0) @binding(9) var<uniform> dvView:DvView;
+@group(0) @binding(10) var dvDepth:texture_depth_2d;
+@group(0) @binding(11) var transmittanceImage:texture_storage_2d<${DENSITY_VOLUME_FORMAT},write>;
 
 const TRANSMITTANCE_MODE=${mode};
 
 /** The transmittance of the frustum grid along the pixel's ray, from the near plane's depth to the far plane's or the surface's. The
  *  ray's span in the frustum grid is given back along the camera's ray. */
-fn transmittanceInFrustum(ray:HvPixelRay,sceneDepth:f32,span:ptr<function,vec2f>)->vec3f{
+fn transmittanceInFrustum(ray:DvPixelRay,sceneDepth:f32,span:ptr<function,vec2f>)->vec3f{
  var transmittance=vec3f(1.0);
  let nearDepth=min(sceneDepth,gridParams.nearDepth);
  let farDepth=min(sceneDepth,gridParams.farDepth);
@@ -80,20 +80,20 @@ fn transmittanceInFrustum(ray:HvPixelRay,sceneDepth:f32,span:ptr<function,vec2f>
 
 @compute @workgroup_size(8,8,1)
 fn renderTransmittanceThroughGrid(@builtin(global_invocation_id) id:vec3u){
- let downsample=hvView.flags.y;
- let scaled=(hvView.rect.zw+vec2u(downsample)-vec2u(1u))/vec2u(downsample);
+ let downsample=dvView.flags.y;
+ let scaled=(dvView.rect.zw+vec2u(downsample)-vec2u(1u))/vec2u(downsample);
  if(any(id.xy>=scaled)){return;}
- let pixel=id.xy+hvView.rect.xy/vec2u(downsample);
- let viewPixel=id.xy*downsample+hvView.rect.xy;
- let ray=hvPixelRay(vec2f(viewPixel));
+ let pixel=id.xy+dvView.rect.xy/vec2u(downsample);
+ let viewPixel=id.xy*downsample+dvView.rect.xy;
+ let ray=dvPixelRay(vec2f(viewPixel));
  let sceneDepth=min(ray.depth,transmittanceParams.limits.x);
  let rayLength=sceneDepth*ray.perDepth;
  let linearIndex=id.y*((scaled.x+7u)/8u*8u)+id.x;
- var sequence=randomSequenceCreate(linearIndex,hvView.flags.z);
+ var sequence=randomSequenceCreate(linearIndex,dvView.flags.z);
  let jitter=randomDraw(&sequence);
  var radiance=vec3f(0.0);
  var transmittance=vec3f(1.0);
- let clip=hvIntersectAabb(ray.origin,ray.direction,0.0,rayLength,gridParams.orthoMin,gridParams.orthoMax);
+ let clip=dvIntersectAabb(ray.origin,ray.direction,0.0,rayLength,gridParams.orthoMin,gridParams.orthoMax);
  if(TRANSMITTANCE_MODE==0){
   var span=vec2f(0.0);
   if(gridParams.useFrustum!=0){transmittance=transmittanceInFrustum(ray,sceneDepth,&span);}
@@ -125,7 +125,7 @@ fn renderTransmittanceThroughGrid(@builtin(global_invocation_id) id:vec3u){
  }else{
   if(clip.x<clip.y){
    let sigmaBar=vgMajorantOf(gridMajorant[0]);
-   sequence=randomSequenceCreate(linearIndex,hvView.flags.z);
+   sequence=randomSequenceCreate(linearIndex,dvView.flags.z);
    var result:TrackingResult;
    if(TRANSMITTANCE_MODE==5){
     result=trackSpectralWeightedDelta(ray.origin,ray.direction,clip.x,clip.y,sigmaBar,&sequence);
@@ -142,6 +142,6 @@ fn renderTransmittanceThroughGrid(@builtin(global_invocation_id) id:vec3u){
  }
  textureStore(transmittanceImage,vec2i(pixel),vec4f(radiance,luminance(transmittance)));
 }`,
-    [HV_VIEW, HV_PIXEL_RAY_READ, VG_TRACKING_WGSL, luminance],
+    [DENSITY_VOLUME_VIEW, DENSITY_VOLUME_PIXEL_RAY_READ, VG_TRACKING_WGSL, luminance],
   )
 }

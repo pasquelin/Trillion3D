@@ -7,7 +7,7 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
-import { HV_FORMAT } from '../liveShadingProgram.ts'
+import { DENSITY_VOLUME_FORMAT } from '../liveShadingProgram.ts'
 import type { FrustumGrid } from './frustumGridBuild.ts'
 import type { OrthoGrid } from './orthoGridBuild.ts'
 import {
@@ -38,7 +38,7 @@ const transmittancePassOf = oncePerDeviceKey((device: GPUDevice, mode: number) =
       read(8),
       computeUniformEntry(9),
       computeTextureEntry(10, 'depth'),
-      computeStorageTextureEntry(11, HV_FORMAT),
+      computeStorageTextureEntry(11, DENSITY_VOLUME_FORMAT),
     ],
   })
   return {

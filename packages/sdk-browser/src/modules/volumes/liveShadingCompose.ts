@@ -1,9 +1,9 @@
 import { readDensityVolumeSetting } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { type VolumeHoldout } from '../../post/volumeHoldout.ts'
-import { HV_BINDING } from './liveShadingProgram.ts'
+import { DENSITY_VOLUME_BINDING } from './liveShadingProgram.ts'
 import { type State, type Targets, bufferOf, composeOf, stepImage } from './liveShadingState.ts'
-import { HV_VIEW_BYTES, packView } from './liveShadingView.ts'
+import { DENSITY_VOLUME_VIEW_BYTES, packView } from './liveShadingView.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /** What the composition reads of the frame: the camera's unprojection numbers and the settings. */
@@ -44,7 +44,7 @@ function composeView(
     c.held,
     c.device,
     name,
-    HV_VIEW_BYTES,
+    DENSITY_VOLUME_VIEW_BYTES,
     GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   )
   c.device.queue.writeBuffer(
@@ -107,13 +107,13 @@ function drawCompose(
     device.createBindGroup({
       layout: pass.beer ? compose.beerLayout : compose.layout,
       entries: [
-        { binding: HV_BINDING.view, resource: { buffer } },
-        { binding: HV_BINDING.sampler, resource: held.scene.sampler! },
-        { binding: HV_BINDING.composeIn, resource: pass.from.createView() },
+        { binding: DENSITY_VOLUME_BINDING.view, resource: { buffer } },
+        { binding: DENSITY_VOLUME_BINDING.sampler, resource: held.scene.sampler! },
+        { binding: DENSITY_VOLUME_BINDING.composeIn, resource: pass.from.createView() },
         ...(pass.beer
           ? [
-              { binding: HV_BINDING.depth, resource: rt.gpu.depthView! },
-              { binding: HV_BINDING.beerPrevious, resource: pass.beer.createView() },
+              { binding: DENSITY_VOLUME_BINDING.depth, resource: rt.gpu.depthView! },
+              { binding: DENSITY_VOLUME_BINDING.beerPrevious, resource: pass.beer.createView() },
             ]
           : []),
       ],
@@ -144,8 +144,8 @@ function layHoldout(c: ComposeFrame, compose: Composition, holdout: VolumeHoldou
     device.createBindGroup({
       layout: compose.holdoutLayout,
       entries: [
-        { binding: HV_BINDING.view, resource: { buffer } },
-        { binding: HV_BINDING.holdoutIn, resource: holdout.view },
+        { binding: DENSITY_VOLUME_BINDING.view, resource: { buffer } },
+        { binding: DENSITY_VOLUME_BINDING.holdoutIn, resource: holdout.view },
       ],
     }),
   )

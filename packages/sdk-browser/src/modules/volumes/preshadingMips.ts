@@ -12,13 +12,13 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
  * @internal THE COARSER LEVELS OF A BAKED TEXTURE (`GenerateMips3D`): each voxel of a level is the level above sampled, trilinear and clamped, at the
  * voxel's centre. The levels are made, the setting is read. Bindings: 0 the level above, 1 the sampler, 2 the level written.
  */
-export const HV_PRESHADING_MIPS_WGSL = wgslProgram(
+export const DENSITY_VOLUME_PRESHADING_MIPS_WGSL = wgslProgram(
   `@group(0) @binding(0) var upper:texture_3d<f32>;
 @group(0) @binding(1) var mipSampler:sampler;
 @group(0) @binding(2) var lower:texture_storage_3d<rgba16float,write>;
 
 @compute @workgroup_size(4,4,4)
-fn hvGenerateMips3D(@builtin(global_invocation_id) id:vec3u){
+fn dvGenerateMips3D(@builtin(global_invocation_id) id:vec3u){
  let size=textureDimensions(lower);
  if(any(id>=size)){return;}
  let uvw=(vec3f(id)+vec3f(0.5))/vec3f(size);
@@ -31,8 +31,8 @@ fn hvGenerateMips3D(@builtin(global_invocation_id) id:vec3u){
 const passOf = oncePerDevice((device: GPUDevice) => ({
   stage: layoutStagesOf(device, 'Trillion3D density volume preshading mips')(
     'mips',
-    device.createShaderModule({ code: HV_PRESHADING_MIPS_WGSL }),
-    'hvGenerateMips3D',
+    device.createShaderModule({ code: DENSITY_VOLUME_PRESHADING_MIPS_WGSL }),
+    'dvGenerateMips3D',
     [
       computeTextureEntry(0, 'float', '3d'),
       computeSamplerEntry(1),

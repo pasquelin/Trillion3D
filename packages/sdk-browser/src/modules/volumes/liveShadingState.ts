@@ -21,12 +21,12 @@ import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { createVolumeImage } from './liveShadingGpu.ts'
 import { newBounds, worldBoundsOf, type HeldBounds } from './volumeLod.ts'
 import {
-  HV_FORMAT,
-  HV_MAX_SPARSE,
+  DENSITY_VOLUME_FORMAT,
+  DENSITY_VOLUME_MAX_SPARSE,
   compositeBeerLayoutEntries,
   compositeLayoutEntries,
   compositeProgram,
-  type HvVariant,
+  type DensityVolumeVariant,
   holdoutLayoutEntries,
   liveShadingLayoutEntries,
   liveShadingProgram,
@@ -56,7 +56,7 @@ export interface Program {
    *  holdout, and its variant. */
   readonly beerFormat: GPUTextureFormat
   readonly holdout: boolean
-  readonly variant: HvVariant
+  readonly variant: DensityVolumeVariant
   cache?: GPUComputePipeline
   march?: GPUComputePipeline
   beer?: GPUComputePipeline
@@ -365,8 +365,8 @@ function compileVolumeGraph(graph: MaterialGraph) {
   })
   if (!compiled.uses.sparseVolumes)
     throw new Error('a density volume graph reads a sparse volume')
-  if (sparseSlotsOf(compiled).length > HV_MAX_SPARSE)
-    throw new Error(`a density volume graph reads at most ${HV_MAX_SPARSE} sparse volumes`)
+  if (sparseSlotsOf(compiled).length > DENSITY_VOLUME_MAX_SPARSE)
+    throw new Error(`a density volume graph reads at most ${DENSITY_VOLUME_MAX_SPARSE} sparse volumes`)
   return compiled
 }
 
@@ -390,7 +390,7 @@ export function programOf(
   compiled: CompiledGraph,
   beer: GPUTextureFormat,
   holdout: boolean,
-  variant: HvVariant = 'plain',
+  variant: DensityVolumeVariant = 'plain',
 ): Program {
   const programs = entryOf(held.scene.programs, compiled, newPrograms)
   for (let at = 0; at < programs.length; at++) {
@@ -431,17 +431,17 @@ export function programOf(
 
 /** The kernels of a program and their entry points: the program that builds the adaptive map has
  *  that one kernel to run; the others, all but that one. */
-const kernelsOf = (variant: HvVariant): readonly (readonly [PipelineSlot, string])[] =>
+const kernelsOf = (variant: DensityVolumeVariant): readonly (readonly [PipelineSlot, string])[] =>
   variant === 'adaptiveVolumeShadow'
-    ? [['adaptiveVolumeShadow', 'hvAdaptiveVolumeShadowShadowMain']]
+    ? [['adaptiveVolumeShadow', 'dvAdaptiveVolumeShadowMain']]
     : [
-        ['cache', 'hvLightingCacheMain'],
-        ['march', 'hvLiveShadingMain'],
-        ['ao', 'hvAmbientOcclusionMain'],
-        ['beer', 'hvBeerShadowMain'],
-        ['existence', 'hvExistenceMain'],
-        ['dilate', 'hvDilateMain'],
-        ['bake', 'hvBakeMain'],
+        ['cache', 'dvLightingCacheMain'],
+        ['march', 'dvLiveShadingMain'],
+        ['ao', 'dvAmbientOcclusionMain'],
+        ['beer', 'dvBeerShadowMain'],
+        ['existence', 'dvExistenceMain'],
+        ['dilate', 'dvDilateMain'],
+        ['bake', 'dvBakeMain'],
       ]
 
 /** Asks the compute pipelines of `made`'s kernels, of `module`, off the frame: each that lands
@@ -486,28 +486,28 @@ const composePipelines = (format: GPUTextureFormat) =>
       slot: 'upsample',
       label: 'upsample',
       layout: 'layout',
-      fragment: 'hvComposeFragment',
-      target: { format: HV_FORMAT },
+      fragment: 'dvComposeFragment',
+      target: { format: DENSITY_VOLUME_FORMAT },
     },
     {
       slot: 'pipeline',
       label: 'compose',
       layout: 'layout',
-      fragment: 'hvComposeFragment',
+      fragment: 'dvComposeFragment',
       target: { format, blend: OVER },
     },
     {
       slot: 'beer',
       label: 'compose with the translucency',
       layout: 'beerLayout',
-      fragment: 'hvComposeBeerFragment',
+      fragment: 'dvComposeBeerFragment',
       target: { format, blend: OVER },
     },
     {
       slot: 'holdout',
       label: 'holdout',
       layout: 'holdoutLayout',
-      fragment: 'hvHoldoutFragment',
+      fragment: 'dvHoldoutFragment',
       target: {
         format,
         writeMask: GPUColorWrite.ALPHA,
@@ -547,7 +547,7 @@ export function composeOf(
       .createRenderPipelineAsync({
         label: `Trillion3D density volume ${label}`,
         layout: device.createPipelineLayout({ bindGroupLayouts: [layouts[layout]] }),
-        vertex: { module, entryPoint: 'hvComposeVertex' },
+        vertex: { module, entryPoint: 'dvComposeVertex' },
         fragment: { module, entryPoint: fragment, targets: [target] },
         primitive: { topology: 'triangle-list' },
       })
@@ -599,7 +599,7 @@ export function ensureStandIns(held: State, device: GPUDevice, beerFormat: GPUTe
     label: 'Trillion3D density volume stand-in out',
     dimension: '3d',
     size: [1, 1, 1],
-    format: HV_FORMAT,
+    format: DENSITY_VOLUME_FORMAT,
     usage: GPUTextureUsage.STORAGE_BINDING,
   })
   held.scene.standBeer ??= device.createTexture({

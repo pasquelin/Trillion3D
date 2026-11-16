@@ -3,7 +3,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { DensityVolumeField } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
 import {
   boundingSphere,
-  HV_SHADOW_BYTES,
+  BEER_MAP_UNIFORM_BYTES,
   shadowLightSettingOf,
   shadowLightsOf,
   writeShadowUniforms,
@@ -76,7 +76,7 @@ function newSetup(held: State, device: GPUDevice) {
       made.held,
       made.device,
       `beer map ${rank}`,
-      HV_SHADOW_BYTES,
+      BEER_MAP_UNIFORM_BYTES,
       GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     )
   made.imageOf = (key, size) => stepImage(made.held, made.device, key, size, made.beerFormat)
@@ -121,7 +121,7 @@ function shadowResolution(setup: HeldSetup) {
 function writeStand(setup: HeldSetup) {
   const { held, device, stand, standOf } = setup
   const usage = GPUBufferUsage.UNIFORM
-  stand.uniform = bufferOf(held, device, 'beer map stand-in', HV_SHADOW_BYTES, usage)
+  stand.uniform = bufferOf(held, device, 'beer map stand-in', BEER_MAP_UNIFORM_BYTES, usage)
   const previous = held.scene.standBeer!,
     out = held.scene.standBeerOut.get(setup.beerFormat)!
   if (standOf.previous !== previous) stand.previous = (standOf.previous = previous).createView()

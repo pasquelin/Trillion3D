@@ -2,7 +2,7 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { luminance } from '../../../../../math/src/wgsl/color.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { VG_EVAL_WGSL } from '../voxelGrid/gridEvalWgsl.ts'
-import { HV_INTERSECT_AABB } from '../intersectAabbWgsl.ts'
+import { DENSITY_VOLUME_INTERSECT_AABB } from '../intersectAabbWgsl.ts'
 import { ADAPTIVE_VOLUME_SHADOW_LIST_EDIT_WGSL } from './adaptiveVolumeShadowListEditWgsl.ts'
 import { ADAPTIVE_VOLUME_SHADOW_WGSL } from './adaptiveVolumeShadowWgsl.ts'
 
@@ -84,7 +84,7 @@ fn renderVolumetricShadowMap(@builtin(global_invocation_id) id:vec3u){
   boundsMin=gridParams.orthoMin;
   boundsMax=gridParams.orthoMax;
  }
- let hit=hvIntersectAabb(origin,direction,0.0,rayLength,boundsMin,boundsMax);
+ let hit=dvIntersectAabb(origin,direction,0.0,rayLength,boundsMin,boundsMax);
  var hitT=hit.x;
  var transmittance=vec3f(1.0);
  let measured=select(0.0,length(origin-params.distanceFrom.xyz),params.distanceFrom.w>0.5);
@@ -146,7 +146,7 @@ fn renderVolumetricShadowMap(@builtin(global_invocation_id) id:vec3u){
       ADAPTIVE_VOLUME_SHADOW_WGSL,
       ADAPTIVE_VOLUME_SHADOW_LIST_EDIT_WGSL,
       VG_EVAL_WGSL,
-      HV_INTERSECT_AABB,
+      DENSITY_VOLUME_INTERSECT_AABB,
       luminance,
       blueNoiseWgsl(0, 9),
     ],

@@ -1,6 +1,6 @@
 import type { DensityVolumeField } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
-import { HV_SHADOW_BYTES, type ShadowLight } from './beerShadowMapGpu.ts'
-import { HV_ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES } from './liveShadingAdaptiveVolumeShadowWgsl.ts'
+import { BEER_MAP_UNIFORM_BYTES, type ShadowLight } from './beerShadowMapGpu.ts'
+import { ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS_BYTES } from './liveShadingAdaptiveVolumeShadowWgsl.ts'
 import { bufferOf, type State } from './liveShadingState.ts'
 import {
   ADAPTIVE_VOLUME_SHADOW_BLOCK_ALIGN,
@@ -48,8 +48,8 @@ type Scene = {
 const STORAGE = () => GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
 const UNIFORM = () => GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
 
-/** The words of the parameters (`HvAdaptiveVolumeShadowParams`) the lights' builds bind, filled from the settings at each build. */
-const adaptiveVolumeShadowParams = wordViews(new ArrayBuffer(HV_ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES))
+/** The words of the parameters (`AdaptiveVolumeShadowBuildParams`) the lights' builds bind, filled from the settings at each build. */
+const adaptiveVolumeShadowParams = wordViews(new ArrayBuffer(ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS_BYTES))
 
 /** The keys in `held` of the buffers of the light of rank `rank` — its three lists, its combine's and its compress's uniforms —, made once a rank. */
 const LIGHT_KEYS: { lists: readonly string[]; combine: string; compress: string }[] = []
@@ -88,7 +88,7 @@ export function encodeAdaptiveVolumeShadowBuild(
   adaptiveVolumeShadowParams.i[1] = settings.compress ? 1 : 0
   adaptiveVolumeShadowParams.f[2] = settings.absoluteError
   adaptiveVolumeShadowParams.f[3] = settings.relativeError
-  const params = bufferOf(held, device, 'adaptive volume shadow map parameters', HV_ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES, UNIFORM())
+  const params = bufferOf(held, device, 'adaptive volume shadow map parameters', ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS_BYTES, UNIFORM())
   writeChanged(device, params, adaptiveVolumeShadowParams.u, 0, adaptiveVolumeShadowParams.u.length)
   for (const light of c.lights) {
     const bytes = adaptiveVolumeShadowListBytes(resolution, light.faces, settings.maxSampleCount)
@@ -148,7 +148,7 @@ export function packAdaptiveVolumeShadowMaps(c: Scene & { uniformOf(rank: number
   device.queue.writeBuffer(packed, 0, header)
   const allocator = bufferOf(held, device, 'adaptive volume shadow map compress allocator', 4, STORAGE())
   for (const { light, layout, block } of placed) {
-    encoder.copyBufferToBuffer(c.uniformOf(light.rank), 0, packed, block * 4, HV_SHADOW_BYTES)
+    encoder.copyBufferToBuffer(c.uniformOf(light.rank), 0, packed, block * 4, BEER_MAP_UNIFORM_BYTES)
     encodeCompressVolumetricShadowMap({
       device,
       encoder,

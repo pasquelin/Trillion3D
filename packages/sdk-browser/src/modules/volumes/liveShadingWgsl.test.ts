@@ -2,21 +2,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { HV_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
+import { DENSITY_VOLUME_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
 
 // The march with the declarations it lists (the box test is one of them).
-const text = wgslModule(HV_RAY_MARCH_WGSL)
+const text = wgslModule(DENSITY_VOLUME_RAY_MARCH_WGSL)
 
 test('the march declares its functions, in the order of the steps', () => {
   for (const name of [
-    'hvIntersectAabb',
-    'hvStepSize',
-    'hvRecalculateStepSize',
-    'hvStepCount',
-    'hvComputeTransmittance',
-    'hvShadowBias',
-    'hvShadowedInscattering',
-    'hvRayMarch',
+    'dvIntersectAabb',
+    'dvStepSize',
+    'dvRecalculateStepSize',
+    'dvStepCount',
+    'dvComputeTransmittance',
+    'dvShadowBias',
+    'dvShadowedInscattering',
+    'dvRayMarch',
   ])
     assert.match(text, new RegExp(`fn ${name}\\(`), name)
 })
@@ -27,7 +27,7 @@ test('the step is held at 0.01 or more and the march stops under 1e-7 of transmi
 })
 
 test('the march reads the lighting cache divided by the pre-exposure and the isotropic phase', () => {
-  assert.match(text, /hvSampleLightingCache\(uvw\)\/hvPreExposure\(\)/)
+  assert.match(text, /dvSampleLightingCache\(uvw\)\/dvPreExposure\(\)/)
   assert.match(text, /1\.0\/\(4\.0\*3\.14159265358979\)/)
 })
 

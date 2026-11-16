@@ -1,11 +1,11 @@
 /** The light rank of a pass that takes every light. */
-export const HV_ALL_LIGHTS = 0xffff_ffff
+export const DENSITY_VOLUME_ALL_LIGHTS = 0xffff_ffff
 
 /** The bytes of the buffer of a volume: two matrices, then eight vectors, the last two of words. */
-export const HV_VOLUME_BYTES = (16 * 2 + 4 * 8) * 4
+export const DENSITY_VOLUME_UNIFORM_BYTES = (16 * 2 + 4 * 8) * 4
 
 /** What the buffer of a volume is made of. */
-export interface HvVolumeData {
+export interface DensityVolumeUniformData {
   /** Column-major, the volume's own space to the world's, and the inverse. */
   readonly localToWorld: readonly number[]
   readonly worldToLocal: readonly number[]
@@ -29,12 +29,12 @@ export interface HvVolumeData {
   /** Emission and transmittance applied, direct lighting applied, shadow transmittance applied, the
    *  mode of the fog's in-scattering. */
   readonly flags: readonly [number, number, number, number]
-  /** The one light a pass of the transmittance cache is for (its rank), or `HV_ALL_LIGHTS`. */
+  /** The one light a pass of the transmittance cache is for (its rank), or `DENSITY_VOLUME_ALL_LIGHTS`. */
   readonly lightRank: number
   /** The indirect light: the mode (0 none, 1 in the lighting cache, 2 at each step) and its factor. */
   readonly indirectMode: number
   readonly indirectFactor: number
-  /** Whether the volume has an occlusion texture to read (`HV_AMBIENT_OCCLUSION_WGSL`). */
+  /** Whether the volume has an occlusion texture to read (`DENSITY_VOLUME_AMBIENT_OCCLUSION_WGSL`). */
   readonly ambientOcclusion?: boolean
   /** Whether the volume holds out (it leaves its opacity in the holdout, no light), and whether the pass reads the existence mask. */
   readonly holdout?: boolean
@@ -47,8 +47,8 @@ export interface HvVolumeData {
   /** Whether the march visits only the voxels of the hierarchy of boxes (bit 5). */
   readonly boxes?: boolean
 }
-/** Writes `data` as the bytes `HvVolume` reads. */
-export function packVolume(data: HvVolumeData, out = new ArrayBuffer(HV_VOLUME_BYTES)) {
+/** Writes `data` as the bytes `DvVolume` reads. */
+export function packVolume(data: DensityVolumeUniformData, out = new ArrayBuffer(DENSITY_VOLUME_UNIFORM_BYTES)) {
   const floats = new Float32Array(out)
   const words = new Uint32Array(out)
   floats.set(data.localToWorld, 0)

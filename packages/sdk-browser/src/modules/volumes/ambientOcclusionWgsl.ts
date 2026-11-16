@@ -1,21 +1,21 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { HV_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
+import { DENSITY_VOLUME_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
 
 /**
  * THE VOLUME'S AMBIENT OCCLUSION (RenderAmbientOcclusionWithLiveShadingCS, DensityVolumesAmbientOcclusionPipeline.usf:313-366):
  * a voxel of a coarser grid over the volume's bounds holds the mean transmittance of the rays that leave its centre over the whole
  * sphere (the equal-area mapping of a square of rays), each marched through the volume as a shadow ray. The indirect
- * light is multiplied by it where it is read (`hvAmbientOcclusion`).
+ * light is multiplied by it where it is read (`dvAmbientOcclusion`).
  *
- * One thread walks the rays and sums floats (declared). The voxels away from any extinction, by a dilated mask (`UseExistenceMask`, `hvExistenceMain`, `hvDilateMain`), are given 1 without a
- * ray. The pass declares the volume's reads (`liveShadingWgsl.ts`), writes the occlusion in the red channel of hvCacheOut (a 3D texture
+ * One thread walks the rays and sums floats (declared). The voxels away from any extinction, by a dilated mask (`UseExistenceMask`, `dvExistenceMain`, `dvDilateMain`), are given 1 without a
+ * ray. The pass declares the volume's reads (`liveShadingWgsl.ts`), writes the occlusion in the red channel of dvCacheOut (a 3D texture
  * of the occlusion's resolution) and takes from the view's words: the rays along each side, the farthest ray (a float), the most steps.
  */
-export const HV_AMBIENT_OCCLUSION_WGSL = wgslBlock(
-  'HV_AMBIENT_OCCLUSION_WGSL',
-  [HV_RAY_MARCH_WGSL],
+export const DENSITY_VOLUME_AMBIENT_OCCLUSION_WGSL = wgslBlock(
+  'DENSITY_VOLUME_AMBIENT_OCCLUSION_WGSL',
+  [DENSITY_VOLUME_RAY_MARCH_WGSL],
   `
-fn hvEquiArea(uvIn:vec2f)->vec3f{
+fn dvEquiArea(uvIn:vec2f)->vec3f{
  let uv=2.0*uvIn-vec2f(1.0);
  let d=1.0-(abs(uv.x)+abs(uv.y));
  let r=1.0-abs(d);
@@ -24,26 +24,26 @@ fn hvEquiArea(uvIn:vec2f)->vec3f{
  return vec3f(f*sign(uv.x)*abs(cos(phi)),f*sign(uv.y)*abs(sin(phi)),sign(d)*(1.0-r*r));
 }
 @compute @workgroup_size(4,4,4)
-fn hvAmbientOcclusionMain(@builtin(global_invocation_id) id:vec3u){
- hvInit();
- let size=textureDimensions(hvCacheOut);
+fn dvAmbientOcclusionMain(@builtin(global_invocation_id) id:vec3u){
+ dvInit();
+ let size=textureDimensions(dvCacheOut);
  if(any(id>=size)){return;}
- let rays=vec2u(hvView.svt0.x,hvView.svt0.y);
- let maxDistance=bitcast<f32>(hvView.svt0.z);
+ let rays=vec2u(dvView.svt0.x,dvView.svt0.y);
+ let maxDistance=bitcast<f32>(dvView.svt0.z);
  let uvw=(vec3f(id)+vec3f(0.5))/vec3f(size);
- let local=uvw*hv.boundsExtent.xyz*2.0+hv.boundsOrigin.xyz-hv.boundsExtent.xyz;
- let origin=(hv.localToWorld*vec4f(local,1.0)).xyz;
+ let local=uvw*dv.boundsExtent.xyz*2.0+dv.boundsOrigin.xyz-dv.boundsExtent.xyz;
+ let origin=(dv.localToWorld*vec4f(local,1.0)).xyz;
  var sum=0.0;
  // A voxel away from any extinction (the dilated mask) is open to every ray: one.
- if(hvUsesExistence()&&textureSampleLevel(hvExistence,hvSampler,uvw,0.0).r<=0.0){
-  textureStore(hvCacheOut,vec3i(id),vec4f(1.0,0.0,0.0,1.0));
+ if(dvUsesExistence()&&textureSampleLevel(dvExistence,dvSampler,uvw,0.0).r<=0.0){
+  textureStore(dvCacheOut,vec3i(id),vec4f(1.0,0.0,0.0,1.0));
   return;
  }
  for(var y=0u;y<rays.y;y++){for(var x=0u;x<rays.x;x++){
-  let direction=hvEquiArea((vec2f(f32(x),f32(y))+vec2f(0.5))/vec2f(rays));
-  sum+=dot(hvComputeTransmittance(origin,direction*maxDistance,hvView.svt0.w),vec3f(0.2126,0.7152,0.0722));
+  let direction=dvEquiArea((vec2f(f32(x),f32(y))+vec2f(0.5))/vec2f(rays));
+  sum+=dot(dvComputeTransmittance(origin,direction*maxDistance,dvView.svt0.w),vec3f(0.2126,0.7152,0.0722));
  }}
- textureStore(hvCacheOut,vec3i(id),vec4f(sum/f32(rays.x*rays.y),0.0,0.0,1.0));
+ textureStore(dvCacheOut,vec3i(id),vec4f(sum/f32(rays.x*rays.y),0.0,0.0,1.0));
 }
 `,
 )

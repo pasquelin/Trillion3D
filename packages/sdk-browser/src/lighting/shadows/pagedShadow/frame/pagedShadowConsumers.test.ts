@@ -19,8 +19,8 @@ import { reflectionFront } from '../../../reflections/frontDepth.fixture.ts'
 import { createFogStandIns } from '../../../fog/read.ts'
 import {
   ensureStandIns,
-  HV_BINDING,
-  HV_FORMAT,
+  DENSITY_VOLUME_BINDING,
+  DENSITY_VOLUME_FORMAT,
   liveShadingLayoutEntries,
   volumeGroup,
   type Program,
@@ -102,7 +102,7 @@ function volumeGroupOn(device: GPUDevice, pagedShadow: ReturnType<typeof pagedSh
   const { scene } = held
   const { TEXTURE_BINDING: sampled, STORAGE_BINDING: stored } = GPUTextureUsage
   const buffer = (usage: number) => device.createBuffer({ size: 256, usage })
-  const texture = (usage: number, format = HV_FORMAT, dimension: GPUTextureDimension = '2d') =>
+  const texture = (usage: number, format = DENSITY_VOLUME_FORMAT, dimension: GPUTextureDimension = '2d') =>
     device.createTexture({ size: [1, 1, 1], format, usage, dimension })
   const layout = device.createBindGroupLayout({ entries: liveShadingLayoutEntries(0, false, beer) })
   const rt = {
@@ -119,7 +119,7 @@ function volumeGroupOn(device: GPUDevice, pagedShadow: ReturnType<typeof pagedSh
       program: { layout, variant: 'plain' } as unknown as Program,
       slotsBuffer: uniform(),
       valuesBuffer: buffer(GPUBufferUsage.STORAGE),
-      cache: texture(sampled | stored, HV_FORMAT, '3d'),
+      cache: texture(sampled | stored, DENSITY_VOLUME_FORMAT, '3d'),
       slotsGpu: [],
       taaStand: uniform(),
       fogRead: createFogStandIns(device).read,
@@ -146,7 +146,7 @@ test('a density volume is handed the maps without the bounds and its group binds
     assert.equal('edges' in handed, false, `${storage}: the bounds handed`)
     volumeGroupOn(device, handed)
     const group = bindGroups.at(-1)!
-    assert.equal(boundAt(group, HV_BINDING.shadowPool), maps.pool, `${storage}: the maps bound`)
+    assert.equal(boundAt(group, DENSITY_VOLUME_BINDING.shadowPool), maps.pool, `${storage}: the maps bound`)
     assert.equal(binds(group, maps.edges), false, `${storage}: the bounds bound`)
   }
 })

@@ -5,11 +5,11 @@ import {
 import type { ResolvedDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { packVolume } from './liveShadingPack.ts'
-import { HV_ALL_LIGHTS } from './liveShadingPack.ts'
+import { DENSITY_VOLUME_ALL_LIGHTS } from './liveShadingPack.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 /**
- * THE RESOURCES OF THE LIVE SHADING: the buffer of a volume's data (`HvVolume`, `liveShadingWgsl.ts`),
+ * THE RESOURCES OF THE LIVE SHADING: the buffer of a volume's data (`DvVolume`, `liveShadingWgsl.ts`),
  * the size of its lighting cache, the cache itself, and the downsampled image.
  */
 
@@ -177,7 +177,7 @@ export function volumeWords(c: VolumeWordsInputs, light: number, last: boolean, 
       settings('densityVolumesJitter') ? 1 : 0,
     ],
     flags: [last ? 1 : 0, 1, mode, c.fogMode],
-    lightRank: mode === 1 ? light : HV_ALL_LIGHTS,
+    lightRank: mode === 1 ? light : DENSITY_VOLUME_ALL_LIGHTS,
     indirectMode: c.indirectMode,
     indirectFactor: settings('densityVolumesIndirectLighting'),
     ambientOcclusion: c.ambientOcclusion,

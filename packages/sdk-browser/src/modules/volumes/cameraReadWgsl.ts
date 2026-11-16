@@ -9,16 +9,16 @@ import { BEER_DATA_WGSL } from './beerShadowMapWgsl.ts'
  * fog the layer is seen through becomes the volumes' radiance plus the fog times T, its transmittance times T.
  * The program declares the array at `binding` (layer 0 the map, layer 1 the radiance image, `cameraMap.ts`).
  */
-export const hvCameraReadWgsl = (binding: number) =>
+export const densityVolumeCameraReadWgsl = (binding: number) =>
   wgslBlock(
-    `hvCameraReadWgsl(${binding})`,
+    `densityVolumeCameraReadWgsl(${binding})`,
     [BEER_DATA_WGSL],
-    `@group(0) @binding(${binding}) var hvCamera:texture_2d_array<f32>;
-fn hvCameraTexel(layer:i32,at:vec2i)->vec4f{
- let last=vec2i(textureDimensions(hvCamera))-vec2i(1);
- return textureLoad(hvCamera,clamp(at,vec2i(0),last),layer,0);
+    `@group(0) @binding(${binding}) var dvCamera:texture_2d_array<f32>;
+fn dvCameraTexel(layer:i32,at:vec2i)->vec4f{
+ let last=vec2i(textureDimensions(dvCamera))-vec2i(1);
+ return textureLoad(dvCamera,clamp(at,vec2i(0),last),layer,0);
 }
-fn hvCameraFog(fog:vec4f,P:vec3f,eye:vec3f,pixel:vec2f,factor:f32,preExposure:f32)->vec4f{
+fn dvCameraFog(fog:vec4f,P:vec3f,eye:vec3f,pixel:vec2f,factor:f32,preExposure:f32)->vec4f{
  let coord=pixel/factor-vec2f(0.5);
  let base=vec2i(floor(coord));
  let w=fract(coord);
@@ -28,8 +28,8 @@ fn hvCameraFog(fog:vec4f,P:vec3f,eye:vec3f,pixel:vec2f,factor:f32,preExposure:f3
  for(var k=0;k<4;k++){
   let corner=vec2i(k&1,k>>1u);
   let weight=select(1.0-w.x,w.x,corner.x==1)*select(1.0-w.y,w.y,corner.y==1);
-  transmittance+=weight*beerInterpolate(hvCameraTexel(0,base+corner),z);
-  image+=weight*hvCameraTexel(1,base+corner);
+  transmittance+=weight*beerInterpolate(dvCameraTexel(0,base+corner),z);
+  image+=weight*dvCameraTexel(1,base+corner);
  }
  let open=1.0-image.a;
  let share=saturate((1.0-transmittance)*select(0.0,1.0/open,open>0.0));

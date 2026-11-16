@@ -10,7 +10,7 @@ import { volumesWanted } from './wanted.ts'
 
 export { drawsVolumes } from './wanted.ts'
 export { cameraStandIn, densityVolumeCameraOf } from './cameraMap.ts'
-export { hvCameraReadWgsl } from './cameraReadWgsl.ts'
+export { densityVolumeCameraReadWgsl } from './cameraReadWgsl.ts'
 export { beerShadowReadWgsl } from './beerShadowReadWgsl.ts'
 export { densityVolumeShadowBufferOf, volumeShadowsOn } from './volumeShadowRead.ts'
 

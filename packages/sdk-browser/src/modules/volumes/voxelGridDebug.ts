@@ -6,7 +6,7 @@ import { VG_TRANSMITTANCE_PARAMS_BYTES } from './voxelGrid/renderTransmittanceWg
 import type { FrameContext } from './liveShadingContext.ts'
 import { bufferOf } from './liveShadingState.ts'
 import { writeViewBuffer } from './liveShadingVolume.ts'
-import { HV_VIEW_BYTES } from './liveShadingView.ts'
+import { DENSITY_VOLUME_VIEW_BYTES } from './liveShadingView.ts'
 
 /**
  * The image of the volumes replaced by the transmittance through the voxel grids (`RenderTransmittanceWithVoxelGrid`),
@@ -39,7 +39,7 @@ export function encodeVoxelGridDebug(c: FrameContext, mode: number) {
     grids: gridUniform,
     view: writeViewBuffer(
       c,
-      bufferOf(held, device, 'grid transmittance view', HV_VIEW_BYTES, UNIFORM),
+      bufferOf(held, device, 'grid transmittance view', DENSITY_VOLUME_VIEW_BYTES, UNIFORM),
       false,
       [0, 0, 0, 0, 0, 0, 0, 0],
     ),

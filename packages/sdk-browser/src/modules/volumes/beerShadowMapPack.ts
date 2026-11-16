@@ -4,14 +4,14 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { preparedComputePipeline } from '../../lighting/deferred/fullscreen.ts'
-import { HV_SHADOW_BYTES, type DensityVolumeShadowMap } from './beerShadowMapGpu.ts'
+import { BEER_MAP_UNIFORM_BYTES, type DensityVolumeShadowMap } from './beerShadowMapGpu.ts'
 import { PACK_WGSL } from './beerShadowMapPackWgsl.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The words a block of a map takes, the header of the shadow struct included. */
 const blockWords = (map: DensityVolumeShadowMap, precision: number) =>
-  HV_SHADOW_BYTES / 4 + map.resolution * map.resolution * map.faces * (precision ? 4 : 2)
+  BEER_MAP_UNIFORM_BYTES / 4 + map.resolution * map.resolution * map.faces * (precision ? 4 : 2)
 
 export interface PackResources {
   readonly layout: GPUBindGroupLayout
@@ -67,12 +67,12 @@ export function encodePack(c: {
   })
   device.queue.writeBuffer(packed, 0, header)
   for (const { map, block } of placed) {
-    encoder.copyBufferToBuffer(map.uniform, 0, packed, block * 4, HV_SHADOW_BYTES)
+    encoder.copyBufferToBuffer(map.uniform, 0, packed, block * 4, BEER_MAP_UNIFORM_BYTES)
     const job = c.jobOf(map.rank)
     device.queue.writeBuffer(
       job,
       0,
-      new Uint32Array([block + HV_SHADOW_BYTES / 4, map.resolution, map.faces, precision]),
+      new Uint32Array([block + BEER_MAP_UNIFORM_BYTES / 4, map.resolution, map.faces, precision]),
     )
     const pass = encoder.beginComputePass({
       label: 'Trillion3D density volume shadow map pack',

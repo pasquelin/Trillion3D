@@ -7,14 +7,14 @@ import { existenceMaskOf } from './liveShadingExistence.ts'
 import { type FrameContext, frameView } from './liveShadingContext.ts'
 import { heldLightingCache, volumeWords } from './liveShadingGpu.ts'
 import { lodFactor, lodFactorOfLevel, type LodValue } from './volumeLod.ts'
-import { HV_VOLUME_BYTES } from './liveShadingPack.ts'
+import { DENSITY_VOLUME_UNIFORM_BYTES } from './liveShadingPack.ts'
 import { type Textures, volumeGroup } from './liveShadingGroup.ts'
 import { storageBuffersOf, volumeResourcesOf } from './liveShadingResources.ts'
 import { bufferOf, compiledOf, type placementOf } from './liveShadingState.ts'
 import { encodePreshadingMips } from './preshadingMips.ts'
 import { mipCountOf } from './sparseVoxels/sparseVoxelPlan.ts'
-import { type HvVariant } from './liveShadingProgram.ts'
-import { HV_VIEW_BYTES, packView } from './liveShadingView.ts'
+import { type DensityVolumeVariant } from './liveShadingProgram.ts'
+import { DENSITY_VOLUME_VIEW_BYTES, packView } from './liveShadingView.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
@@ -103,7 +103,7 @@ function volumeUniforms(
       held,
       device,
       `${volume.id} ${name}`,
-      HV_VOLUME_BYTES,
+      DENSITY_VOLUME_UNIFORM_BYTES,
       GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     )
     device.queue.writeBuffer(buffer, 0, words)
@@ -120,7 +120,7 @@ function volumeUniforms(
         held,
         device,
         `${volume.id} ${name}`,
-        HV_VIEW_BYTES,
+        DENSITY_VOLUME_VIEW_BYTES,
         GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       ),
       firstVolume,
@@ -379,7 +379,7 @@ function bakeVolume(
 
 /** The program of the volume's passes: the adaptive map's build while the shadows are made as adaptive maps; the march that walks the voxels' boxes
  *  for a preshaded volume that asks for it; else the plain one. The adaptive map is chosen only where the device can bind its program for every volume (`beginFrame`). */
-const variantOf = (c: FrameContext): HvVariant =>
+const variantOf = (c: FrameContext): DensityVolumeVariant =>
   c.shadowed
     ? c.shadow.adaptive
       ? 'adaptiveVolumeShadow'

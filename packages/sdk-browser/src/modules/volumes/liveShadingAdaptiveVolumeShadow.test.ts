@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { DENSITY_VOLUME_RULES } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
-import { HV_ADAPTIVE_VOLUME_SHADOW_BUILD_WGSL } from './liveShadingAdaptiveVolumeShadowWgsl.ts'
+import { ADAPTIVE_VOLUME_SHADOW_BUILD_WGSL } from './liveShadingAdaptiveVolumeShadowWgsl.ts'
 import { ADAPTIVE_VOLUME_SHADOW_READ_WGSL } from './volumetricShadow/adaptiveVolumeShadowReadWgsl.ts'
 import {
   ADAPTIVE_VOLUME_SHADOW_BLOCK_ALIGN,
@@ -18,8 +18,8 @@ test('the options keep their defaults', () => {
 })
 
 test('the build keeps its steps: first sample, error test, stitch, last sample at the last extinction', () => {
-  const text = wgslModule(HV_ADAPTIVE_VOLUME_SHADOW_BUILD_WGSL)
-  assert.match(text, /fn hvAdaptiveVolumeShadowShadowMain\(/)
+  const text = wgslModule(ADAPTIVE_VOLUME_SHADOW_BUILD_WGSL)
+  assert.match(text, /fn dvAdaptiveVolumeShadowMain\(/)
   assert.match(text, /adaptiveVolumeShadowAddSample\(adaptiveVolumeShadowSample\(worldT,grey\),pixel,&prevElement,&element\)/)
   assert.match(
     text,
@@ -59,18 +59,18 @@ test('a program of each variant declares its extra buffer, and the plain one a m
     await import('../../gpu/core/engineShaders.densityVolumes.fixture.ts')
   assert.match(
     shaders.DENSITY_VOLUME_BOXES,
-    /@binding\(57\) var<storage,read> hvBoxes:array<u32>/,
+    /@binding\(57\) var<storage,read> dvBoxes:array<u32>/,
   )
   assert.match(
     shaders.DENSITY_VOLUME_BOXES,
-    /fn hvNextVoxelSpan\(origin:vec3f,direction:vec3f,tMin:f32,tMax:f32\)->vec2f\{\n/,
+    /fn dvNextVoxelSpan\(origin:vec3f,direction:vec3f,tMin:f32,tMax:f32\)->vec2f\{\n/,
   )
   assert.match(
     shaders.DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_BUILD,
     /@binding\(58\) var<storage,read_write> adaptiveVolumeShadowList/,
   )
-  assert.match(shaders.DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_BUILD, /fn hvAdaptiveVolumeShadowShadowMain\(/)
+  assert.match(shaders.DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_BUILD, /fn dvAdaptiveVolumeShadowMain\(/)
   assert.match(shaders.DENSITY_VOLUME, /return vec2f\(0\.0,-1\.0\);/)
-  assert.equal(shaders.DENSITY_VOLUME.includes('hvBoxes'), false)
-  assert.equal(shaders.DENSITY_VOLUME.includes('hvAdaptiveVolumeShadowShadowMain'), false)
+  assert.equal(shaders.DENSITY_VOLUME.includes('dvBoxes'), false)
+  assert.equal(shaders.DENSITY_VOLUME.includes('dvAdaptiveVolumeShadowMain'), false)
 })

@@ -19,7 +19,7 @@ function samplePipelineOf(c: FrameContext, program: Program) {
         layout: device.createPipelineLayout({
           bindGroupLayouts: [program.layout, gridSampleLayoutOf(device)],
         }),
-        compute: { module: program.module, entryPoint: 'hvGridSampleMain' },
+        compute: { module: program.module, entryPoint: 'dvGridSampleMain' },
       })
       .then(
         (pipeline) => {

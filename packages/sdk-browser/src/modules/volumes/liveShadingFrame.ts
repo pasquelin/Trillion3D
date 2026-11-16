@@ -4,7 +4,7 @@ import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { publishDensityVolumeCamera } from './cameraMap.ts'
 import { beginFrame, type FrameContext, frameView } from './liveShadingContext.ts'
 import { composeVolumes } from './liveShadingCompose.ts'
-import { HV_FORMAT } from './liveShadingProgram.ts'
+import { DENSITY_VOLUME_FORMAT } from './liveShadingProgram.ts'
 import { builtShadowMaps } from './beerShadowMapGpu.ts'
 import { packAdaptiveMaps, packShadowMaps } from './liveShadingShadows.ts'
 import { encodeVolume } from './liveShadingVolume.ts'
@@ -53,7 +53,7 @@ function publishCameraMap(c: FrameContext, maps: [GPUTexture, GPUTexture]) {
     const texture = device.createTexture({
       label: 'Trillion3D density volume camera map',
       size: [scaled[0], scaled[1], 2],
-      format: HV_FORMAT,
+      format: DENSITY_VOLUME_FORMAT,
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     })
     held.camera = { texture, view: arrayView(texture), size: scaled }

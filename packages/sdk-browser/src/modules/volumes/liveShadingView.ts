@@ -1,5 +1,5 @@
 /** The bytes of the view's uniform: two matrices and eleven vectors. */
-export const HV_VIEW_BYTES = (16 + 4 * 9 + 16 + 8) * 4
+export const DENSITY_VOLUME_VIEW_BYTES = (16 + 4 * 9 + 16 + 8) * 4
 
 /** The view's uniform: the unprojection, the eye, the forward and the depth's numbers, the rectangle, the pre-exposure
  *  and the lights' exposure, the clocks, the switches (whether this is the first volume, the downsample, the frame, the node
@@ -22,7 +22,7 @@ export function packView(
   flags: readonly [number, number, number, number],
   words: ArrayLike<number>,
 ) {
-  const out = new ArrayBuffer(HV_VIEW_BYTES)
+  const out = new ArrayBuffer(DENSITY_VOLUME_VIEW_BYTES)
   const floats = new Float32Array(out)
   const unsigned = new Uint32Array(out)
   floats.set(camera.inverseViewProj, 0)
