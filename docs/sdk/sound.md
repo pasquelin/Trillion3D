@@ -238,7 +238,7 @@ the audio thread runs the reverb of the volume the listener stands in, and the o
 
 ## Left out
 
-Sound mixes beyond a
+Sound cues and procedural sound graphs, submixes and effect chains, sound mixes beyond a
 class's level and pitch, the non-spatialized radius and stereo spread, the high-pass of the air
 absorption and its custom curves, the priority attenuation, the concurrency's volume scaling, a
 listener attenuation override, an occlusion amount from several hits, and sources other than decoded

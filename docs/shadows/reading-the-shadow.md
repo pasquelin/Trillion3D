@@ -3,7 +3,7 @@
 One estimator shades every surface: the receiver's trace (`trace/receiverTraceWgsl.ts`) — the normal
 bias, a screen ray for the contact, then rays across the light's disk or sphere marched through the
 stored depths. Opaque surfaces read it from the mask, where the projection pass traced it 64 pixels
-a workgroup, every lane tracing exactly its ray count (`shadowRayCountDirectional`, `shadowRayCountLocal`): none by default and at every quality level, the map read through the filter below; one or more, jittered rays a pixel a frame (fresh blue noise each frame), which the spatial denoise (`pagedShadow/denoise/`) and the temporal antialiasing integrate.  A blended surface reads its own fragment on
+a workgroup, every lane tracing exactly its ray count (`shadowRayCountDirectional`, `shadowRayCountLocal`): none by default and at every quality level, the map read through the filter below; one or more, jittered rays a pixel a frame (fresh blue noise each frame), which the spatial denoise (`pagedShadow/denoise/`) and the temporal antialiasing integrate. No adaptive ray count is kept: a block vote would bias sparse occlusion into 8x4 blocks. A blended surface reads its own fragment on
 the same view and maps, as two project switches say (`shadowTranslucentQuality`,
 `shadowTranslucentLocalLights`, read once when the session opens, `frame/prepare/setup.ts`, a later write refused by name): by
 default one sample of the sun's map (`lighting/direct/shadowTraceWgsl.ts:pagedShadowSampleFactor`, the local

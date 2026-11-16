@@ -69,7 +69,7 @@ world.shadows = { shadowDynamicResolutionLoadBudget: null } // back to the defau
 
 Trace options: every lane traces exactly `shadowRayCountDirectional` / `shadowRayCountLocal` rays (0 each by
 default and at every level: the map read through a filter of 4 by 4 texels, `reading-the-shadow.md`; one or more,
-jittered rays a pixel a frame, integrated by the spatial denoise and the temporal antialiasing; the count is per frame for an integrated frame, while a still capture (frozen temporal sequences), a view without temporal antialiasing and a translucent fragment's own trace, which no mask denoise filters, take at least `PAGED_SHADOW_UNFILTERED_RAYS` = 8, `PagedShadowProjectionFrame.integrates`), `shadowMarchMaxRayAngleFromLight` (0.03), `shadowMarchExtrapolateMaxSlopeLocal` (0.05) and
+jittered rays a pixel a frame, integrated by the spatial denoise and the temporal antialiasing; no adaptive ray count is kept, a block vote would bias sparse occlusion into 8x4 blocks; the count is per frame for an integrated frame, while a still capture (frozen temporal sequences), a view without temporal antialiasing and a translucent fragment's own trace, which no mask denoise filters, take at least `PAGED_SHADOW_UNFILTERED_RAYS` = 8, `PagedShadowProjectionFrame.integrates`), `shadowMarchMaxRayAngleFromLight` (0.03), `shadowMarchExtrapolateMaxSlopeLocal` (0.05) and
 `...Directional` (5), `shadowMarchTexelDitherScaleLocal` (2) and `...Directional` (2),
 `shadowMarchMaxSlopeBiasLocal` (50), `shadowMarchRayLengthScaleDirectional` (1.5),
 `shadowMarkPixelPagesMipModeLocal` (0: every mip; 1 even; 2 odd). Sun ray start dither: a UV step

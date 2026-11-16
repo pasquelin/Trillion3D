@@ -39,7 +39,7 @@ hit, the hits' distance and the rays a pixel. Its reconstruction fills the full-
 the rays' grid (a ray cast from a different pixel of each cell every image, whatever the division); the
 pre-convolutions and the accumulation in time keep the history inside the neighbourhood's colours; the
 optional convolution of the history cleans it further. The sample is two textures: the mean colour (half
-floats) and the sample's weight in a  whole float.
+floats) and the sample's weight in a whole float (a weight past ten bits of mantissa loses nothing).
 
 The ray-traced sky light:
 

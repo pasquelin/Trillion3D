@@ -187,6 +187,12 @@ world.controls.armParent = model.bone('head')
 world.controls.armPivot = [0, 0.05, -0.12]
 ```
 
+First person also draws the character's own body apart, by two settings of the engine ([object
+switches](../material-graph/world-position-offset.md#world-position-offset-and-object-switches)):
+the body hidden from its owner's view, its shadow kept (`firstPersonWorldSpaceRepresentation` on the
+body's model), and the arms and the weapon drawn as first-person ones (`firstPerson`). The
+first-person objects are drawn at the camera's field of view and their own size.
+
 ## The character's gravity
 
 Gravity is `world.physics.gravity` times `world.controls.gravityScale` (1; 0 floats the body),
