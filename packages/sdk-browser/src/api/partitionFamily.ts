@@ -142,8 +142,8 @@ export interface WorldPartition {
  *  refused while the world's partition module is off (`MODULE_OFF`), before the family is asked —
  *  an off module fetches nothing — and again once it arrived, the module switched off meanwhile. */
 export async function worldPartition(parts: WorldParts): Promise<WorldPartition> {
-  refusePartitionOff('world.partition()', parts.modules)
+  refusePartitionOff('world.partition()', parts)
   const code = await families.partition.load()
-  refusePartitionOff('world.partition()', parts.modules)
+  refusePartitionOff('world.partition()', parts)
   return code.partitionOf(parts)
 }

@@ -10,18 +10,25 @@ import type { WorldModules } from '../../../session/world/worldModules.ts'
 /**
  * THE WORLD PARTITION MODULE'S WORD. A call of the page's control of the partition —
  * `world.partition()`, and the calls of its handle that stream: a source added, a grid's loading
- * range written, a listener of the cells, the streaming's completion — reads the world's own word
- * (`world.modules.state('worldPartition')`) and is refused while it is off (`refusePartitionOff`).
+ * range written, a listener of the cells, the streaming's completion — reads whether it runs, the
+ * world's feed's word its life writes (`PartitionFeed.running`), and is refused while it is off
+ * (`refusePartitionOff`), naming who holds it off (`world.modules.state('worldPartition')`).
  * Its part `hlod` is held in the world's feed (`PartitionFeed.hlod`), which every session the world
  * opens reads live, written by the module's life alone (`createPartitionLife`), and read by one
  * reader (`partitionStreaming`): the session's streaming settings as its frames stream by them.
  */
 
-/** Refuses `call` while the world partition module of the world whose modules are `modules` is off
- *  (`MODULE_OFF`), naming how the source that holds it off switches it on; nothing while it runs. */
-export function refusePartitionOff(call: string, modules: Pick<WorldModules, 'page'>) {
-  const { enabled, by } = modules.page.state('worldPartition')
-  if (!enabled) throw moduleOff(call, 'worldPartition', by)
+/** Refuses `call` while the world partition module of the world of `parts` is off (`MODULE_OFF`),
+ *  naming how the source that holds it off switches it on; nothing while it runs. Whether it runs is
+ *  the feed's word its life writes (`PartitionFeed.running`), read allocation-free — a page polls
+ *  `isStreamingComplete` at every frame —; the world's modules are asked who holds it off only to
+ *  word the refusal. */
+export function refusePartitionOff(
+  call: string,
+  { partition, modules }: { partition: Pick<PartitionFeed, 'running'>; modules: Pick<WorldModules, 'page'> },
+) {
+  if (partition.running !== false) return
+  throw moduleOff(call, 'worldPartition', modules.page.state('worldPartition').by)
 }
 
 /** The streaming settings `options` name (`resolveWorldStreaming`, written in `into` when given),

@@ -4,7 +4,8 @@ import type { PartitionLife } from '../../../session/world/worldModules.ts'
 
 /**
  * THE WORLD PARTITION MODULE'S LIFE IN A WORLD (`PartitionLife`), over the world's feed `feed`,
- * which every session the world opens reads at each frame: its part `hlod` turned writes the feed's
+ * which every session the world opens reads at each frame: whether it runs (`PartitionFeed.running`,
+ * which the page's calls on it read, written only once it stopped); its part `hlod` turned writes the feed's
  * word on the HLOD actors (`PartitionFeed.hlod`) and asks an image (`invalidate`) — off, that
  * image's frame lets go of every HLOD cell its partitions hold, as `hlodEnabled: false` does;
  * on, the setting decides again —, nothing where the word stands so already. The stop lets go of
@@ -24,9 +25,13 @@ export function createPartitionLife(
     invalidate()
   }
   return {
-    start: turn,
+    start(hlod) {
+      if (feed.running === false && !disposed()) feed.running = true
+      turn(hlod)
+    },
     stop() {
       if (disposed()) return
+      feed.running = false
       families.partition.held()?.releasePartition(feed)
       turn(false)
     },
