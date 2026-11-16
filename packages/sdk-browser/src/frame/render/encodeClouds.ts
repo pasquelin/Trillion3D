@@ -101,7 +101,8 @@ export function encodeCloudDebugView(rt: WebgpuPagesRuntime) {
   held.compose()
 }
 
-/** Nothing where nothing was held, so the stage that finds the water done and the one
+/** What the image held back for the water, in order after it: the sky, the fog, the haze, then the clouds' composition
+ *  (`water` as `composeDeferredClouds` has it). Nothing where nothing was held, so the stage that finds the water done and the one
  *  that closes the image can both call it: it plays once. */
 export function encodeAfterWater(rt: WebgpuPagesRuntime, water?: GPUTextureView) {
   const held = afterWater.get(rt)

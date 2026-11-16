@@ -112,8 +112,8 @@ export function viewClosureMax(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * Whether the readers evaluate several closures a pixel: the drawn view's pixels hold more than one (`viewClosureMax`)::SupportsMultipleClosureEvaluation(View)`: its views' most closures per pixel past one (its first test, that
- * the gbuffer is not blendable, holds for every view of ours). A reader compiles its variant of several closures only then, so a
+ * Whether the readers evaluate several closures a pixel: the drawn view's pixels hold more than one (`viewClosureMax`): its views' most closures per pixel past one (the gbuffer being not blendable,
+ * which holds for every view of ours). A reader compiles its variant of several closures only then, so a
  * scene of one closure keeps every reader's text and work.
  */
 export const supportsMultipleClosures = (rt: WebgpuPagesRuntime) => viewClosureMax(rt) > 1
