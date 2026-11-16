@@ -3,7 +3,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { screenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import {
+  ensureFieldOcclusion,
   fieldOcclusionSettings,
   fieldSearchesOcclusion,
   reservoirOcclusionSettings,
@@ -83,4 +85,19 @@ test('the reservoir gather searches no occlusion where its switch or the probesâ
       false,
       String(Object.keys(off)),
     )
+})
+
+// Caught: an answer made at each image (`encodeTileOcclusion` returned a new record), and the
+// resources' key built as a string at each image: the run and its answer are those held while the
+// size and the settings they read stand.
+test('the occlusion alone keeps its resources and its answer while the size and its settings stand', () => {
+  const { device } = fakeDevice()
+  const settings = fieldOcclusionSettings(screenProbeSettings({}))
+  const run = ensureFieldOcclusion(undefined, device, [64, 32], settings)
+  assert.equal(ensureFieldOcclusion(run, device, [64, 32], settings), run, 'held')
+  assert.deepEqual(
+    [run.answer.view, run.answer.reduction, run.answer.bent],
+    [run.view, settings.occlusionDownsample, settings.bentNormal],
+  )
+  assert.notEqual(ensureFieldOcclusion(run, device, [64, 33], settings), run, 'another size')
 })
