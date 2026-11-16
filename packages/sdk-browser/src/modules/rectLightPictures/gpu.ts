@@ -472,18 +472,18 @@ export function encodeAdd(
 ) {
   const program = programs(device, target.format!)
   const sampler = postSamplers(device).clamped
-  pictureGroups.length = 0
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each redraw.
   for (let at = 0; at < drawn.length; at++)
-    pictureGroups.push(
-      pictureGroup(
-        device,
-        encoder,
-        pictures,
-        drawn[at]!.source as HostImage,
-        program.layouts.add,
-        sampler,
-      ),
+    pictureGroups[at] = pictureGroup(
+      device,
+      encoder,
+      pictures,
+      drawn[at]!.source as HostImage,
+      program.layouts.add,
+      sampler,
     )
+  if (pictureGroups.length !== drawn.length) pictureGroups.length = drawn.length
   const words = scratchFor(drawn.length)
   writeAddSlots(drawn, words.rects, words.shares)
   const pass = passes.add

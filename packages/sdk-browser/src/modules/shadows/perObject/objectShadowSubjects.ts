@@ -71,39 +71,42 @@ export function objectShadowSubjects(
   primitives: readonly ObjectShadowPrimitive[],
   out: ObjectShadowSubject[] = [],
 ): ObjectShadowSubject[] {
-  out.length = 0
-  if (!makesTranslucentObjectShadow(input.settings)) return out
-  for (const l of lights) {
-    if (!l.castTranslucentShadows) continue
-    for (let place = 0; place < primitives.length; place++) {
-      const o = primitives[place]!
-      if (!o.hasTranslucent || !reaches(l.light, o.bounds)) continue
-      const size = objectShadowSize(
-        input.settings,
-        { center: o.bounds.origin, radius: o.bounds.radius },
-        input.view,
-        l.resolutionScale,
-        o.asked,
-      )
-      if (!size) continue
-      const init = objectShadowInitializer(l.light, o.bounds, input.settings)
-      if (!init) continue
-      const projection = setupObjectProjection(
-        init,
-        size.translucentX,
-        size.translucentMaxY,
-        size.maxScreenPercent,
-        true,
-      )
-      if (!projection) continue
-      out.push({
-        lightId: l.id,
-        primitiveId: o.id,
-        place,
-        projection,
-        fade: size.fade,
-      })
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  let n = 0
+  if (makesTranslucentObjectShadow(input.settings))
+    for (const l of lights) {
+      if (!l.castTranslucentShadows) continue
+      for (let place = 0; place < primitives.length; place++) {
+        const o = primitives[place]!
+        if (!o.hasTranslucent || !reaches(l.light, o.bounds)) continue
+        const size = objectShadowSize(
+          input.settings,
+          { center: o.bounds.origin, radius: o.bounds.radius },
+          input.view,
+          l.resolutionScale,
+          o.asked,
+        )
+        if (!size) continue
+        const init = objectShadowInitializer(l.light, o.bounds, input.settings)
+        if (!init) continue
+        const projection = setupObjectProjection(
+          init,
+          size.translucentX,
+          size.translucentMaxY,
+          size.maxScreenPercent,
+          true,
+        )
+        if (!projection) continue
+        out[n++] = {
+          lightId: l.id,
+          primitiveId: o.id,
+          place,
+          projection,
+          fade: size.fade,
+        }
+      }
     }
-  }
+  if (out.length !== n) out.length = n
   return out
 }
