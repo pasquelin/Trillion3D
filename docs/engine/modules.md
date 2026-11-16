@@ -551,10 +551,12 @@ its address once compiled (`pageCompile.ts`) whatever any world's module says, a
 workers are its call's, ended with it; its start makes a new stop and fetches nothing. The one
 call that names a world's object is the ragdoll's fit: on a root under the scene of a world whose
 module is off (`worldOfScene`), it is refused (`MODULE_OFF`) before the ragdolls' family is asked,
-and again as the ragdolls' code and the compiler's arrive; then it runs under the world's stop
-joined with the page's own signal, so the module switched off while the compiler's WebAssembly is
-fetched and compiled, or while its workers run, refuses it at once with the same refusal — no host
-started, or the host told to stop and ended past its grace —, never told as a cancelled fit. A world
+and again as the ragdolls' code and the compiler's arrive; then it runs under a signal of its own
+following the world's stop and the page's own signal, both let go as it ends, so the module
+switched off while the compiler's WebAssembly is fetched and compiled, or while its workers run,
+refuses it at once with a refusal of its own — no host started, or the host told to stop and ended
+in the background, past its grace at most —, never told as a cancelled fit; a fit the page stopped
+first keeps its own end. A world
 disposed stops none: its scene names no world from then on, and a fit under way ends as one under
 no world's scene. A root under no world's scene, or under one whose module runs, is fitted.
 `prepareInBrowser` and `listNodesInBrowser` name no world: no world's switch refuses them, and no

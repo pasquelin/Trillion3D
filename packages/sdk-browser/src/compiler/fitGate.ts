@@ -6,8 +6,8 @@
  * ragdolls' code and the compiler's arrive; then its run goes under the world's stop
  * (`CompilerLife`): the module switched off while the compiler's WebAssembly is fetched and compiled,
  * or while its workers run, refuses the fit at once with that refusal, its run cancelled as a
- * page's own signal cancels it — no host started, or the host told to stop and ended past its
- * grace. A root under no world's scene, or under one whose module runs, is fitted: no world's switch
+ * page's own signal cancels it — no host started, or the host told to stop and ended in the
+ * background, past its grace at most (`runHost`); a fit the page stopped first keeps its own end. A root under no world's scene, or under one whose module runs, is fitted: no world's switch
  * reaches it, as none reaches `prepareInBrowser` and `listNodesInBrowser`, which name no world. A
  * world holds nothing else of the compiler: its compiled module is the page's, kept by its address
  * once compiled (`pageCompile.ts`), and each run's workers are its call's, ended with it.
@@ -70,7 +70,8 @@ export function createCompilerLife(
 /** The compiler's fit for a ragdoll on `root` (`browserCompiler`): refused while the compiler
  *  module of the world whose scene holds `root` is off (`refuseFitOff`), before its family is asked
  *  and again once it has arrived; its run under a signal of its own following that world's stop
- *  and the page's own signal, both let go as it ends, a refusal of the module keeping its error — never told as a cancelled fit. */
+ *  and the page's own signal, both let go as it ends; the module switched off meanwhile refuses it
+ *  at once with its own error — never told as a cancelled fit. */
 export async function compilerForFit(root: Object3D) {
   refuseFitOff(root)
   const { fitRagdollInPage } = await families.browserCompiler.load()
@@ -84,13 +85,23 @@ export async function compilerForFit(root: Object3D) {
       // so the world's long-lived stop holds nothing of a fit past it.
       const own = new AbortController()
       const leaves = [followSignal(own, job.signal), followSignal(own, stop)]
+      // The module's stop refuses the fit at once, its run told to stop and ended in the background
+      // (`runHost`); only where that stop is what aborted the fit's signal: a page that stopped its
+      // own fit first keeps its own end, whatever the module does meanwhile.
+      const refused = new Promise<never>((_, reject) => {
+        const refuse = () => {
+          if (own.signal.reason === stop.reason)
+            reject(moduleOff(FIT, 'compiler', (stop.reason as FitsStopped).by))
+        }
+        if (own.signal.aborted) refuse()
+        else {
+          own.signal.addEventListener('abort', refuse, { once: true })
+          leaves.push(() => own.signal.removeEventListener('abort', refuse))
+        }
+      })
       try {
-        return await fitRagdollInPage(source, { ...job, signal: own.signal }, forced)
-      } catch (error) {
-        // Refused by the module only where its stop is what cancelled the run: a page that stopped
-        // its own fit first keeps its own end, whatever the module does meanwhile.
-        const stopped = own.signal.aborted && own.signal.reason === stop.reason
-        throw stopped ? moduleOff(FIT, 'compiler', (stop.reason as FitsStopped).by) : error
+        const run = fitRagdollInPage(source, { ...job, signal: own.signal }, forced)
+        return await Promise.race([run, refused])
       } finally {
         for (const leave of leaves) leave()
       }
