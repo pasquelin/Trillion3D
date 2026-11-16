@@ -1,6 +1,6 @@
 import { bounceRigOwed } from './lit.ts'
 import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
-import { bounceCode } from '../../modules/bounce/engine.ts'
+import { bounceCode, bounceCodeRefused } from '../../modules/bounce/engine.ts'
 import { bounceRuns } from '../../modules/bounce/world/engine.ts'
 import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
@@ -30,6 +30,7 @@ const BOUNCE_APPROXIMATIONS = [
 
 /** Why there is no bounce while the host has switched it off: the one reason a toggle lifts. */
 const BOUNCE_OFF = 'the bounce is switched off; create the explorer with bounce: true'
+const CODE_REFUSED = "bounce unavailable: the bounce's code could not be loaded"
 
 /**
  * Turns bouncing light on or off during the session (the host's word, `asked`). Off, the pool stops being traced and read,
@@ -89,7 +90,8 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // The placements' extent is the cut's: rigged at the first image that has one.
   const selection = rt.run.gpuSelection
   const code = bounceCode(rt)
-  if (!selection || !code) return
+  if (!code) return codeRefused(rt)
+  if (!selection) return
   selection.placementBoxes()
   const rigging = code.createGpuBounceProbes(
     device,
@@ -107,6 +109,7 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
         return
       }
       bounce.probes = probes
+      if (bounce.reason === CODE_REFUSED) bounce.reason = null
       grantCapability(rt.capabilities, BOUNCE_CAPABILITY)
       rt.run.gate.resourcesChanged(CAUSE.screenProbes)
       publish(rt)
@@ -123,6 +126,16 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
   // The images go on while it is made: the bounce shows once the probes land, which is a resource change, and the view is held after (`unsettled`: `bounceProbes`).
   bounce.pending = rigging
+}
+
+/** The probes' rig met no code: where its family's round was refused (`bounceCodeRefused`), that is told once, as the rig's own
+ *  refusal (`bounce-unavailable`), and kept as the reason until probes stand, which a later round's code rigs at its ask (`askBounce`);
+ *  while the code is on its way, nothing. */
+function codeRefused(rt: WebgpuPagesRuntime) {
+  if (rt.bounce.reason || !bounceCodeRefused()) return
+  rt.bounce.reason = CODE_REFUSED
+  rt.diag.diagnosticFailure('bounce-unavailable', CODE_REFUSED)
+  publish(rt)
 }
 
 /**
