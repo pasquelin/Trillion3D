@@ -1,6 +1,5 @@
 // A caster that moves and stops leaves no stale page behind (`castDiff.ts`, `castDiffWgsl.ts` run in JavaScript): at each move the box it leaves and the one it enters are named, in the layer
-// each is cached in, and at its stop the last pose it quitted is named as well as the one it stands on, in the static layer that now draws it. The reference invalidates a moved instance by its
-// previous and its new bounds ( and `ProcessInvalidations`, which read the instance's previous and current transforms).
+// each is cached in, and at its stop the last pose it quitted is named as well as the one it stands on, in the static layer that now draws it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MOBILITY_MOVING, MOBILITY_SHADOWLESS } from '../mobilityBits.ts'

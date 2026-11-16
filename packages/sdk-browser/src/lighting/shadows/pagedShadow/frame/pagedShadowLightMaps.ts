@@ -125,7 +125,7 @@ export function sunMapsFor(lights: readonly PagedShadowFrameLight[], least = PAG
 
 /**
  * The pool pages the set asks, fixed: the setting's most pages (`shadowMaxPoolPages`) rounded
- * up to whole rows of the pool, as the reference rounds them,
+ * up to whole rows of the pool,
  * never past the pages one binding of the device holds (`pagedShadowPoolPagesBound`).
  */
 function pagedShadowPoolAsked(rt: WebgpuPagesRuntime) {

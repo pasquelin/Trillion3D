@@ -15,7 +15,7 @@ import { visibleBytes } from '../../../geometry/dag/visible/layout.ts'
  *  the box a skin lies in this frame and the last, in its palette's space (`posedBoxOf`), an axis a
  *  section, its low corner then its high one — zeros, an empty box, where none bounds it.
  *  Each holds the room the buffer was made with, past the placements; their count is the word
- *  after them, as the reference's scene buffers are sized apart from the primitives they hold. */
+ *  after them. */
 export const ROOT_SECTION = {
   word: 0,
   state: 1,

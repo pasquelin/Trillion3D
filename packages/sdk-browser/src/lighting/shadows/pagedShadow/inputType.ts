@@ -1,6 +1,5 @@
 /**
- * WHERE A PASS OVER THE VIEW'S PIXELS READS THEM FROM, the reference's input type of its page marking and
- * its projection: the deferred buffers (`gbuffer`: the opaque surfaces' depth, normal and flags, a group a
+ * WHERE A PASS OVER THE VIEW'S PIXELS READS THEM FROM: the deferred buffers (`gbuffer`: the opaque surfaces' depth, normal and flags, a group a
  * tile of the view), the hair strands (`strands`: the depth of the nearest strand, a group a tile of
  * the list of all the tiles with strands, `HairShadowSource`), or the thin water (`water`: the depth
  * and normal of the water's surface, a group a tile of the list of the tiles that hold water, the suns' pass

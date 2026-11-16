@@ -75,7 +75,7 @@ test('the accumulation clamps the history to 1.25 deviations and caps it at the 
   assert.ok(indirect.includes('let targeted=128.0;'))
   assert.ok(indirect.includes('interleavedGradientNoise(center,dnParams.time.x)'))
   assert.ok(indirect.includes('dnBilateral(2u,true,false,'))
-  // The history's weight is never negative (the reference lets a signal with more weight than its target subtract the history).
+  // The history's weight is never negative.
   assert.ok(indirect.includes('max(min(kept.n,targeted-current.n),0.0)'))
 })
 

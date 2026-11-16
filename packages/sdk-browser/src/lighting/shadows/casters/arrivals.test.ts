@@ -150,7 +150,7 @@ test('the arrivals an image carries are told once it is submitted, none by one d
   assert.equal(mobility.hasArrivals(), false)
 })
 
-// Roots a growth appends arrive as the reference's primitives added do — one often moving cached as
+// Roots a growth appends arrive — one often moving cached as
 // dynamic from its first image —, past the room the state holds as within it, where the new ones
 // alone are weighed and written: the kept ones are not touched.
 test('roots appended within the room the state holds arrive, them alone', () => {

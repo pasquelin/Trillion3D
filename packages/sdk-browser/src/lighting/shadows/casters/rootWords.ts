@@ -83,7 +83,7 @@ function sourceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       const root = selectionRoots[rank],
         offsets = rt.vis.rootOffsets.rowOf(rank)
       // A placement arrives moving when a surface of it wears an offset or a displacement and the
-      // primitives that wear one are not cached: the reference's mesh shape that is often moving.
+      // primitives that wear one are not cached.
       const wpoMoves =
         !source.cachesWpo && (!!offsets?.worn || pagesDisplacementReach(root?.pages ?? []) > 0)
       return castFlagsOf(root, offsets, source.rests(rank), wpoMoves)
@@ -131,8 +131,7 @@ export function uploadRootWords(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!pose) poseReaders.set(rt, (pose = (rank) => rt.layout.selectionRoots[rank].world.elements))
   mobility.ensure(selectionRoots.length, pose)
   const source = sourceOf(rt, device)
-  // The option turned: the primitives that wear an offset are made anew, as the reference recreates
-  // the render state of every primitive when it changes, and each arrives as a new one.
+  // The option turned: the primitives that wear an offset are made anew, and each arrives as a new one.
   const cachesWpo = readShadowSetting(rt, 'shadowCacheWpoPrimitives')
   if (cachesWpo !== source.cachesWpo) {
     source.cachesWpo = cachesWpo

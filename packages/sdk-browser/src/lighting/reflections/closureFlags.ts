@@ -27,8 +27,7 @@ import {
 } from '../../visibility/closureTiles/closureTilesWgsl.ts'
 
 /**
- * @internal THE SURFACE FLAGS OF A CLOSURE PAST THE FIRST, the pixel data the reflections read of it (the reference's packed pixel data of that closure,
- * clearing it, the reference's reading it by the overflow tile entry's closure index): a kernel over the overflow
+ * @internal THE SURFACE FLAGS OF A CLOSURE PAST THE FIRST, the pixel data the reflections read of it: a kernel over the overflow
  * tiles of the closure (`closureTilesOf`, indirect over `closureArgsAt`) writes, for each pixel of those tiles that holds the closure (its normal is not zero,
  * `closureClears`), the closure's own flags (the pixel's with the closure's specular and lobe mark, `SURFACE_CLOSURES`) and its lobes texel, and zero (no surface) for one that does not; the texture is emptied before it, so the pixels outside the overflow
  * tiles are none. The pixel's shading model is the graph's, the pixel's; the closure's lobes (a coat, a skew, a cloth) are its own. The reflections' kernels then read the closure through the readers of the first closure's, bound to this texture, to the lobes texture and to the closure's

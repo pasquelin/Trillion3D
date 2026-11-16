@@ -21,7 +21,7 @@ import { SKY_READ_WGSL } from '../atmosphere/skyReadWgsl.ts'
 const REFLECTED_WGSL = wgslStruct('Reflected', [], 'struct Reflected{base:vec3f,coat:vec3f,}')
 
 /** The look of the light an opaque surface reflects (`reflectionLook`): the light raised to the view's contrast about the mid grey, so that the overall exposure does not
- *  change, and multiplied by the view's scale (`View.reflection`). The opaque resolve alone gives it, as the reference does: the front layer's and the water's
+ *  change, and multiplied by the view's scale (`View.reflection`). The opaque resolve alone gives it: the front layer's and the water's
  *  reflections have none. A light is never negative: the floor keeps `pow` off a negative base. */
 const REFLECTION_LOOK_WGSL = wgslBlock(
   'REFLECTION_LOOK_WGSL',
@@ -36,8 +36,7 @@ fn reflectionLook(light:vec3f)->vec3f{
 
 /**
  * What a lit surface keeps of the radiance it reflects (`reflectionWeighWgsl`). `reflectionWeight`
- * is the energy terms of its GGX lobe at its roughness as it is and N·V held to [0, 1] (`energyTerms`, in every
- * lighting program; the table's own clamp is the only floor, as the reference reads it on every path), on its reflectance `f0`: `surfaceF0` of its colour and metalness, a dielectric's on a coat, the water's own,
+ * is the energy terms of its GGX lobe at its roughness as it is and N·V held to [0, 1], on its reflectance `f0`: `surfaceF0` of its colour and metalness, a dielectric's on a coat, the water's own,
  * and its grazing value `f90`, by the rule of the pass (`reflectionF90`): the green channel's for the opaque composite (`envBrdfF90`), the greatest
  * channel's for the forward fragments and the sky's own light (`slabF90`).
  * `Reflected` is what its lobes reflect, the radiance of each: the base lobe's and, where the surface
@@ -260,8 +259,6 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
    * occludes (`skySpecular`, and `skyAdd` the occlusion's tint times what it lost, weighed on the pixel's reflectance as the
    * light it stands for, `reflectionWeight`); what the screen and the trace of the scene answered, hits of the
    * scene and not the sky, is left as it is. Both go under the occlusion of the material and the screen (`ambientSpecularOcclusion`).
-   * The coat's rough share is the same, under the coat's own pair (`coatSpecular`, `coatAdd`): the reference gathers the coat's sky light with the coat's reflection
-   * direction and roughness, so its sky occlusion and tint are another pair than the base lobe's, the tint weighed by the coat's share of the layers (one minus `coatLayerKeep`).
    * The tints are added after the look and the weight of the lights: they stand for light the weight has already been applied to.
    */
   const resolvedReflectionOccludedWgsl = wgslBlock(
@@ -316,7 +313,7 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
      : `let traced=resolvedReflectionTexel(coord);
  let coatLeft=resolvedCoatLeft(coord);
  `
- }// The pixel the view probes read takes their light; where they left none it has none while they gather light, as in the reference, and the
+ }// The pixel the view probes read takes their light; where they left none it has none while they gather light, and the
  // sky light's, under their occlusion alone (screenShortRange), where the level gathers none or they did not run (screenOcclusionOnly).
  let seen=screenIndirectAt(coord);
  let screened=screenLights(seen);

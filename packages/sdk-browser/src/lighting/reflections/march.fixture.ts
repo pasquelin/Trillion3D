@@ -12,9 +12,6 @@ function flatView(width: number, height: number) {
   return viewOf(identity, identity, [0, 0, 1, 0], [width, height])
 }
 
-/** The shipped march over the depth image `depth`, `width × height`, over the pyramid of the planes
- *  (`hizTrace` `'planes'`, which the march tests pin) or, `planes` false, over the closest depth of
- *  each centre the reference's walk reads, down to the full-resolution depth. */
 export function marcher(
   width: number,
   height: number,
@@ -38,7 +35,7 @@ export function marcher(
     hit(o: number[], d: number[], { cap = defaultReflections().screenSteps } = {}) {
       run.counter.loads = 0
       const end = run.screenMarchEnd(o.slice(0, 2), d.slice(0, 2), size)
-      // The planes' march takes the thickness in pixels, the reference's walk a share of the depth.
+      // The planes' march takes the thickness in pixels.
       const {
         t,
         plane,
