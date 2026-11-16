@@ -143,7 +143,7 @@ const FILTER_MEANINGS_REST = /* @__PURE__ */ (() =>
       'The base of the power that sizes each next level of the diffuse grid against the first (2 by default).',
     diffuseGridNumProbesToTraceBudget:
       'The probes of the diffuse grid traced each image, in the cost of a whole map each (100 by default).',
-    diffuseGridGridResolution:
+    diffuseGridResolution:
       "The cells a side of a level of the diffuse grid's probe placement grid, from 1 to 256 (64 by default).",
     diffuseGridProbeResolution:
       "The texels a side of a probe's radiance map in the diffuse grid, 8 to 64 (16 by default): the rays traced for a probe are its square.",

@@ -13,7 +13,7 @@ import {
 test('the field’s cache is shaped by the field’s settings: its levels, the cells and growth of them, and the pool of its atlas', () => {
   const field = viewProbeSettings({
     diffuseGridNumClipmaps: 3,
-    diffuseGridGridResolution: 32,
+    diffuseGridResolution: 32,
   }).diffuseGrid
   assert.deepEqual(diffuseGridShape(field), {
     cascadeLevels: 3,
