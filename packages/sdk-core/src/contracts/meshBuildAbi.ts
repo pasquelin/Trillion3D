@@ -41,8 +41,7 @@ export const MAX_ALWAYS_RESIDENT_KIB = 0xffffffff
 /** The most rays a voxel casts (`voxelRays`): a larger count casts this many. */
 export const MAX_VOXEL_RAYS = 1024
 /** The most imprints a mesh may keep (`maxMeshCards`): 32, the one lookup mask of a imprint each direction
- *  the runtime reads a mesh's imprints by holds (`MAX_IMPRINTS_PER_MESH`, `lighting/surfaceAtlas`). The
- *  reference's setting names no bound of its own, but its mask is the same width, so a count past
+ *  the runtime reads a mesh's imprints by holds (`MAX_IMPRINTS_PER_MESH`, `lighting/surfaceAtlas`). A count past
  *  it names imprints nothing reads and would drop the last directions' (the walls and the roofs). */
 export const MAX_MESH_CARDS = 32
 /** Rays are cast in packets of this many: a count past 1 is rounded up to a whole packet. */
@@ -51,7 +50,7 @@ export const VOXEL_RAY_PACKET = 16
  *  more, none hitting means the volume is empty. */
 export const VOXEL_REMEMBER_BELOW_RAYS = 32
 
-/** The settings of a mesh's build that have a default — the reference's —, by field, in the order
+/** The settings of a mesh's build that have a default by field, in the order
  *  `MESH_BUILD_SETTINGS` lists them:
  *  - `storedTangents`: whether a mesh's pages store its build's tangents, which the shading then
  *    takes in place of the frame it rebuilds from the triangle. They are the source's own
@@ -115,9 +114,7 @@ export const VOXEL_REMEMBER_BELOW_RAYS = 32
  *    the spread dropped and no ratio kept (`false`).
  *  - `voxelOpacity`: whether the coverage stays with its voxels (`true`), none handed over to the
  *    neighbours of a voxel dropped, every voxel a ray hit kept; or the coverage is handed over
- *    until no more voxels are left than it sums to (`false`, the default). The reference also
- *    writes the coverage into the voxel's vertex colour for a material to read; the engine keeps
- *    no such record.
+ *    until no more voxels are left than it sums to (`false`, the default).
  *  - the distance field's settings (`distanceFieldAbi.ts`): `distanceField`, `distanceFieldScale`,
  *    `distanceFieldTwoSided`, `distanceFieldDensity`, `distanceFieldMaxResolution`.
  *  - `maxMeshCards`: the most imprints the compiler keeps for a mesh, a whole number from 0 to
@@ -137,8 +134,8 @@ export const VOXEL_REMEMBER_BELOW_RAYS = 32
  *    built: each node of the assembly is then a node of the scene under every node that places the
  *    mesh, carrying its part's mesh, whose pages are written once however many nodes name it
  *    (`true`); or the mesh is its own triangles alone and the import report counts the assemblies
- *    left unbuilt (`false`, the default, as the reference does not build an assembly where its
- *    project switch is off). */
+ *    left unbuilt.
+ */
 export const MESH_BUILD_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the pages store the build's tangents — the source's glTF TANGENT unless the build
@@ -386,8 +383,7 @@ export type MeshBuildWire = MeshBuildSettingsWire & {
 export const HLOD_SHAPE_PRESERVATIONS = ['none', 'area'] as const
 /** One of `HLOD_SHAPE_PRESERVATIONS`. */
 export type HlodShapePreservation = (typeof HLOD_SHAPE_PRESERVATIONS)[number]
-/** How a mesh keeps its shape as its DAG is built, each setting also the key of a glTF mesh's
- *  `extras` naming it, its default the reference's:
+/**
  *  - `shapePreservation` (`VOXELIZE_EXTRA`): a mesh keeps no shape apart unless a setting names one.
  *  - `edgeLengthBound`: the bound on the edges a mesh's simplification makes, a number of at least
  *    0: a collapse costs at least the square of each edge it makes over it, in units where the
@@ -413,11 +409,8 @@ export const HLOD_SHAPE_RULES = /* @__PURE__ */ (() =>
      *  false). @defaultValue false */
     holdTextureCoordinates: flagSetting('holdTextureCoordinates', false),
   }))()
-/** The settings a `merge` or `simplify` layer's `meshBuild` names for the mesh of each actor it
- *  builds, as the reference reads them from the layer: what its finest level keeps, whether its
- *  near-collapsed triangles are dropped and its always-resident size — a mesh's own settings,
- *  `meshBuild`'s —, and how it keeps its shape (`HLOD_SHAPE_RULES`); each its default, the
- *  reference's, when left out. An actor's mesh stores the tangents its builder bakes, none other. */
+/**
+ *  An actor's mesh stores the tangents its builder bakes, none other. */
 export const HLOD_MESH_BUILD_SETTINGS = [
   'keptTriangles',
   'trimmedError',

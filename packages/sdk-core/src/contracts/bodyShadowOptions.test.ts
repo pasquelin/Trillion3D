@@ -10,13 +10,12 @@ import {
   capsuleIndirectOn,
 } from './bodyShadowOptions.ts'
 
-test('the body shadows are on at half resolution, with the reference reach', () => {
+test('the body shadows are on at half resolution, with their default reach', () => {
   const defaults = resolveSettings(BODY_SHADOW_RULES, {})
   assert.equal(defaults.bodyShadows, true)
   assert.equal(defaults.capsuleDirectShadows, true)
   assert.equal(defaults.capsuleIndirectShadows, true)
   assert.equal(defaults.bodyShadowsFullResolution, false)
-  // 400 and 200 centimetres, 60 degrees and 22.5 degrees in radians, as the reference's cvars.
   assert.equal(defaults.capsuleMaxDirectOcclusionDistance, 4)
   assert.equal(defaults.capsuleMaxIndirectOcclusionDistance, 2)
   assert.equal(defaults.bodyShadowFadeAngleFromVertical, Math.PI / 3)
@@ -62,7 +61,7 @@ test('the master switch gates both kinds', () => {
   assert.ok(capsuleDirectOn(direct) && !capsuleIndirectOn(direct))
 })
 
-test('each says what it means, and none speaks of the reference', () => {
+test('each says what it means, and none cites a source', () => {
   for (const { field } of Object.values(BODY_SHADOW_RULES)) {
     const text = BODY_SHADOW_MEANINGS[field]
     assert.ok(text.length > 20, field)

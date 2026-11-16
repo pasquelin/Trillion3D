@@ -6,17 +6,14 @@ import {
 } from './settingRules.ts'
 
 /**
- * The reflections' hit shading (`packages/sdk-browser/src/modules/reflections/hitShading/`), settings of the reflections family
- * (`./reflectionOptions.ts`, which lists `HIT_SHADING_RULES`): run-time settings as `./settingRules.ts` says, each default the reference's.
- *
  * WHAT IT IS. A reflection ray that meets the scene's triangles reads the light the surface atlas holds at the hit. With the hit shading the
  * hits that need it are traced again, sorted by material, and lit where they stand: the hit's own material (diffuse colour, emission) lit by the
  * scene's lights with a shadow ray each, plus the surface atlas's indirect light (or, with `hardwareRayTracingHitShadingSkylight`, the sky light's).
  *
  * - `reflectionHardwareRayTracingHitShading`, off — the second trace for the hits the surface atlas cannot light (no imprint gave any light);
  * - `hardwareRayTracingLightingMode`, `'surfaceAtlas'` — `'hitShading'` and `'hitShadingForReflections'` light every hit of the reflections
- *   where it stands, `'surfaceAtlas'` leaves it to the setting above; `'hitShading'` alone lights the hits of the view probes' rays and of the probe cache's too (the reference's
- *   `GetHitShadingMode == HitShading` gate of both), the other two keep the surface atlas for them;
+ *   where it stands, `'surfaceAtlas'` leaves it to the setting above; `'hitShading'` alone lights the hits of the view probes' rays and of the probe cache's too,
+ *   the other two keep the surface atlas for them;
  * - `hardwareRayTracingHitShadingAllowed`, on — the scalability switch that lets any of them be on;
  * - `reflectionHardwareRayTracingBucketMaterials`, on — the traces of the second pass are sorted by material so that the threads that follow one another shade the same one;
  * - `hardwareRayTracingHitShadingDirectLighting`, on — the lights are evaluated at the hit, the material's whole response (diffuse and specular lobe) toward the eye; off, the surface atlas's own light is read as it stands (with the sky light on, the hit has the sky light's terms alone);
@@ -27,14 +24,14 @@ import {
  * - `hardwareRayTracingHitShadingForceOpaque`, off — the hit shading's own trace (the one that meets the hit again) skips the any-hit test of the masks;
  * - `hardwareRayTracingHitShadingShadowTranslucencyMode`, `'masked'` — `'opaque'`, `'masked'` or `'fractional'`: whether the shadow rays cut the masked and the translucent surfaces;
  * - `reflectionMaxBounces`, 1 — the reflection rays that continue from a lit hit, a mirror seen in a mirror: 1 is a single ray, more follow the hit's own specular reflection (the surfaces rougher than the reflections trace keep the rough approximation of the light), each hit lit as the first;
- * - `reflectionRayTracedTranslucentRefractions`, on — the project's switch that lets the translucent surfaces be traced through (the reference's per-project setting; the refraction events below need it);
+ * - `reflectionRayTracedTranslucentRefractions`, on — the project's switch that lets the translucent surfaces be traced through;
  * - `reflectionMaxRefractionBounces`, 0 — the refraction events of a path: with 1 or more, the hit shading meets the translucent surfaces (they are no longer passed by) and the path goes on through each, weighed by what the surface lets through, up to that many times;
  * - `rayTracingLightGridResolution`, 256 — the cells a side of the 2D light grid that culls the lights out of the hit shading's loop (the lights that reach a hit are found in its cell; the suns are always looped over);
  * - `rayTracingLightGridMaxCount`, 128 — the most lights a cell keeps (the lesser of it and the number of local lights is used);
  * - `rayTracingLightGridAxis`, -1 — the axis the grid is projected along: 0 to 2 forces one, -1 picks, cell by cell, the axis whose cell keeps the fewest lights.
  */
 
-/** The reflection bounces the hit shading follows: the most a path is given (the reference's bound). */
+/** The reflection bounces the hit shading follows: the most a path is given. */
 const HIT_SHADING_MAX_BOUNCES = 64
 
 /** The modes of `hardwareRayTracingLightingMode`. */
@@ -51,7 +48,6 @@ const LIGHT_GRID_MAX_RESOLUTION = 2048
 /** The most lights a cell of the light grid can keep. */
 const LIGHT_GRID_MAX_COUNT = 65536
 
-/** The hit shading's settings by field, each with the reference's default. */
 export const HIT_SHADING_RULES = /* @__PURE__ */ rulesOf({
   /** Whether the reflection hits the surface atlas cannot light (no imprint gave any light) are traced
    *  again and lit where they stand, with the hit's own material and the scene's lights (off by
@@ -217,7 +213,6 @@ export interface HitShadingSettings {
   lightGrid: LightGridSettings
 }
 
-/** The hit shading of the reflections' values: the reference's gates (`GetHitShadingMode`, `UseHitShading`) and the numbers its kernels read. */
 export function hitShadingOf(values: HitShadingValues): HitShadingSettings {
   const allowed = values.hardwareRayTracingHitShadingAllowed
   const forced = allowed && values.hardwareRayTracingLightingMode !== 'surfaceAtlas'
@@ -251,7 +246,7 @@ export function hitShadingOf(values: HitShadingValues): HitShadingSettings {
   }
 }
 
-/** Whether the hit shading's passes run: it is on, and lights the hit by something that is not the surface atlas's own final light (the direct lighting or the sky light — with neither, the reference reads that light as it stands). */
+/** Whether the hit shading's passes run: it is on, and lights the hit by something that is not the surface atlas's own final light. */
 export const hitShadingRuns = (hit: HitShadingSettings) => hit.on && (hit.direct || hit.skylight)
 
 /** Whether the passes that light the hits of the view probes' and the probe cache's rays run: the mode lights them, and it lights by something that is not the surface atlas's own final light (as `hitShadingRuns`). */

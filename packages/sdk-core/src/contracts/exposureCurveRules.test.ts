@@ -183,7 +183,7 @@ test('an exposure curve goes on outside its keys by its extrapolation', () => {
   )
 })
 
-test('the exposure methods and the camera start where the reference starts; the lens sets the saturation luminance', () => {
+test('the exposure methods and the camera start at their defaults; the lens sets the saturation luminance', () => {
   const defaults = resolveSettings(EXPOSURE_RULES, {})
   assert.equal(defaults.exposureMethod, 'histogram')
   assert.equal(defaults.exposureApplyPhysicalCamera, true)

@@ -43,8 +43,7 @@ const HIZ_PRIMES = ['whenMissing', 'always', 'off'] as const
 const HZB_OCCLUSION_MODES: readonly [number, number] = [0, 2]
 
 /** The shifts the primed draw's size takes: the image's size shifted right by one more than the
- *  bias, so a bias from 0 to 30 — a shift is a whole number of bits of a 32-bit word, and the
- *  reference clamps a lower bias to 0. */
+ *  bias, so a bias from 0 to 30 — a shift is a whole number of bits of a 32-bit word. */
 const PRIME_SIZE_BIASES: readonly [number, number] = [0, 30]
 
 /** The words a cell of the view's light grid may hold, whole numbers from 1 to 1024: the pool of

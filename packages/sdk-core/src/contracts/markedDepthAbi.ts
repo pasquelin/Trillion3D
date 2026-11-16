@@ -6,7 +6,7 @@ import { integerSetting } from './settingRules.ts'
  * they write it (`markedDepthStencilWriteMask`). The mask is `'default'` (the whole value), `255`, or one bit, `1`, `2`, `4`, `8`, `16`, `32`, `64`
  * or `128`: the pixel takes the value under the mask. The image holds one surface a pixel, so the stencil of a pixel is the value under the mask of
  * the surface in front there: the bits of a mask are not merged over a surface behind, nor written where the object is hidden by a surface that
- * does not ask. The mask-by-bit merge ignoring the depth is not done (the same limit as the reference's visibility-buffer emission).
+ * does not ask. The mask-by-bit merge ignoring the depth is not done.
  *
  * The engine's form is one word an object: the value in its low byte, the mask above it (zero for `'default'`, the bits otherwise),
  * and the object's request above both (`markedDepthWord`).

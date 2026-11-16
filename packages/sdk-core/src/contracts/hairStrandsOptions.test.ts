@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { HAIR_STRANDS_RULES } from './hairStrandsOptions.ts'
 import { resolveSettings, settingFits } from './settingRules.ts'
 
-test("the debug settings default to the reference's values", () => {
+test("the debug settings default to their values", () => {
   const settings = resolveSettings(HAIR_STRANDS_RULES, {})
   assert.equal(settings.hairWriteGBufferData, 1)
   assert.equal(settings.hairCastShadowWhenOutOfViewDebug, false)

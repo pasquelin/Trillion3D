@@ -80,8 +80,7 @@ export const BLOOM_CONVOLUTION_RULES = /* @__PURE__ */ (() =>
     bufferScale: nonNegative('bufferScale', 0.133),
   }))()
 
-/** What a page may pass to `effect.bloom({ convolution })`. Each field left out is its default,
- *  the reference's own (`BLOOM_CONVOLUTION_RULES`):
+/** What a page may pass to `effect.bloom({ convolution })`.
  *  - `intensity` 1 and `scatterDispersion` 1: the whole of the kernel's scatter, at the strength
  *    the bloom's intensity gives it; 0 or more, an `intensity` of 0 turns the convolution off, a
  *    `scatterDispersion` of 0 spreads nothing;

@@ -25,8 +25,7 @@ export type ExposureCurveTangentMode = 'auto' | 'user' | 'break' | 'none' | 'sma
 export type ExposureCurveWeightMode = 'none' | 'arrive' | 'leave' | 'both'
 /** What a curve does outside its keys: `cycle` repeats it, `cycleWithOffset` repeats it from the
  *  value the last cycle ended at, `oscillate` repeats it back and forth, `linear` goes on along the
- *  first or last segment's line, `constant` holds the end value. `none` reads as a cycle, as the
- *  reference does. */
+ *  first or last segment's line, `constant` holds the end value. `none` reads as a cycle. */
 export type ExposureCurveExtrapolation =
   'cycle' | 'cycleWithOffset' | 'oscillate' | 'linear' | 'constant' | 'none'
 
@@ -179,10 +178,7 @@ function keyOf(key: unknown, refuse: ReturnType<typeof refusal>): ExposureCurveK
 }
 
 /**
- * The tangents of the `auto` keys, from their neighbours, as the reference sets them after an edit:
- * the first key leaves flat; an inner cubic key takes the slope between its neighbours' values over
- * their span (arriving and leaving the same); the last cubic key arrives flat; around a constant
- * segment the tangent that meets it is zero. Keys of another tangent mode keep theirs.
+ * Keys of another tangent mode keep theirs.
  */
 function setAutoTangents(keys: ExposureCurveKey[]) {
   const last = keys.length - 1
