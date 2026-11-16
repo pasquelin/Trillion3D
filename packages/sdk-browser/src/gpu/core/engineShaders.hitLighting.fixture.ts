@@ -1,7 +1,7 @@
 // The reflections' hit lighting texts the engine compiles (`lighting/reflections/hitLighting/`), read by the shaders' Node tests.
 import { reflectionTraceShader } from '../../modules/reflections/kit.fixture.ts'
 import { litCompactProgram } from '../../lighting/reflections/hitLighting/litWgsl.ts'
-importimport {
+import {
   cacheLitCompactProgram,
   cacheLitDirectProgram,
   cacheLitFinishProgram,
@@ -11,7 +11,7 @@ importimport {
   probeLitFinishProgram,
   traceTracedShader,
 } from '../../modules/bounce/kit.fixture.ts'
- { SORT_TRACES_WGSL } from '../../lighting/reflections/translucency/sortWgsl.ts'
+import { SORT_TRACES_WGSL } from '../../lighting/reflections/translucency/sortWgsl.ts'
 import { lightGridBuildProgram } from '../../lighting/rays/lightGrid/lightGridWgsl.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 

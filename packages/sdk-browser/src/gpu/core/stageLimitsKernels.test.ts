@@ -25,7 +25,7 @@ import { COMPOSE_ROOTS_WGSL, COMPOSE_WORLDS_WGSL } from '../../placement/compose
 import { wgslComputeLayout } from './wgslBindings.fixture.ts'
 import { storageBufferCount, withinDefaults } from './stageLimits.fixture.ts'
 import { RAY_QUERY_WGSL } from '../../lighting/rays/rayQueryWgsl.ts'
-import { DEFORM_INDEX_SHADER } fimport {
+import {
   cacheFixupProgram,
   cacheLitMaker,
   cacheSplatProgramOf,
@@ -40,7 +40,7 @@ import { DEFORM_INDEX_SHADER } fimport {
   YOUNG_BINDINGS,
   YOUNG_COPY_BINDINGS,
 } from '../../modules/bounce/kit.fixture.ts'
-rom '../../lighting/rays/deformIndexWgsl.ts'
+import { DEFORM_INDEX_SHADER } from '../../lighting/rays/deformIndexWgsl.ts'
 import { SCENE_TRACE_PROBE } from '../../lighting/rays/sceneTrace/sceneTraceProbe.fixture.ts'
 import { NO_SCENE_MASKS } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'

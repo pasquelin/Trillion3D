@@ -26,7 +26,7 @@ import {
   litSortArgsLayout,
   litSortLayout,
 } from '../reflections/hitLighting/kernels.ts'
-import { litCompactProgram } from '../reflections/hitLighting/litWgsimport {
+import {
   cacheLitCompactLayout,
   cacheLitCompactProgram,
   cacheLitDirectLayout,
@@ -48,7 +48,7 @@ import { litCompactProgram } from '../reflections/hitLighting/litWgsimport {
   traceTracedSceneEntries,
   traceTracedShader,
 } from '../../modules/bounce/kit.fixture.ts'
-l.ts'
+import { litCompactProgram } from '../reflections/hitLighting/litWgsl.ts'
 import { SORT_TRACES_WGSL } from '../reflections/translucency/sortWgsl.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
