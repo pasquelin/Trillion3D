@@ -29,6 +29,11 @@ const STRANDS = parseHairStrands(
   hairStrandsFixture([{ id: 0, curves: [[0, 0, 0, 0, 0.1, 0, 0, 0.2, 0]] }]),
 )
 
+/** What a device of a desktop adapter grants a stage beyond WebGPU's defaults, which the strands'
+ *  programs bind past: the light of their samples reads 13 storage buffers in its fragment stage,
+ *  the lit passes' and their own. The engine asks the adapter's own (`requestExplorerDevice`). */
+const ROOM = { maxStorageBuffersPerShaderStage: 16 }
+
 type Groom = ReturnType<typeof groomSession>
 
 /** Whether a buffer or texture the device made is one the strands' code holds for the session, by
@@ -80,7 +85,7 @@ function hairWorld(t: TestContext, on = true, context: Partial<EngineContext> = 
   })
   /** The session the world opens now, told it opened (`WorldModules.opened`). */
   const open = () => {
-    const opened = (groom = groomSession(on, { ...context, hairGate: gate }, STRANDS))
+    const opened = (groom = groomSession(on, { ...context, hairGate: gate }, STRANDS, ROOM))
     modules.opened()
     return opened
   }
