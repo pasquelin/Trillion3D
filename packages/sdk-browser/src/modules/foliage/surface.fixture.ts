@@ -1,7 +1,7 @@
 // What the tests of the surfaces share: a tile's surface as the compiler writes it
 // (`physics_cook/surface.rs`), and the cook of a model of one floor collider served to the page.
 import type { TestContext } from 'node:test'
-import { JOLT_COMMIT } from '../../../sdk-core/src/contracts/writtenFormats.ts'
+import { JOLT_COMMIT } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
 
 /** The bytes of a surface as the compiler writes them: its head, its floats, its ranks. */
 export function surfaceBytes(
