@@ -1,6 +1,8 @@
-// The light a pixel keeps (`temporalWgsl.ts`): this image's read of the probes, whose memory by direction is the light's — no history
-// of it blended, which kept what a mover lit or shaded where it left —; a pixel that read nothing shows the last image's light, set
-// aside for the young history's filter to give it its neighbours' read: never black, never a frozen image.
+// The light a pixel keeps (`temporalWgsl.ts`), the reference's per-pixel law: this image's read of the probes blended with the
+// pixel's history — its light, its rough specular and its back alike — at `1 / (1 + N)`, `N` the images the history holds and this
+// one, the longest at most, cut by the share of the light that moves to `(1 − fast) · longest`; at `1 / (1 + 4N)` where the pixel
+// read no probe and `N` is one at least. The cut count is the one kept for the next image, with this image's share that moves.
+// With no history, this image's read whole.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
@@ -12,47 +14,105 @@ const ROAD = {
     [0.05, 0.05, 0.05, 0.05],
   ],
 }
-const near = (a: number, b: number) => Math.abs(a - b) < 0.01
+/** Whether `a` is `b` to what the 11-11-10 word the light is kept in holds (a sixty-fourth), and a thousandth. */
+const near = (a: number, b: number) => Math.abs(a - b) <= b / 64 + 1e-3
 
-test('a pixel keeps this image’s read of the probes, whatever its history held: no light of the last image blended in', () => {
-  // The road's history 0.1 over ten images, where a car's shadow lay; the probes now read 0.8, still or near a mover.
-  for (const moving of [0.004, 0.5]) {
-    const pixel = temporalPixel({
-      ...ROAD,
-      fresh: [0.8, 0.8, 0.8, moving],
-      kept: { light: [0.1, 0.1, 0.1], occlusion: [0, 1, 0, 0.6], counts: [LONGEST, 0, LONGEST] },
-    })
-    assert.ok(near(pixel.light[0]!, 0.8), `moving ${moving}: ${pixel.light}`)
-    assert.equal(pixel.frames, LONGEST, `moving ${moving}: its surface seen, not cut`)
-    assert.equal(pixel.aside, false, `moving ${moving}: settled, no filter`)
+/** The fixture's motion: a share moving past a fiftieth cuts, over a tenth (inverse fraction ten), at most nine tenths. The share
+ *  `moving` of a light for a fast amount `fast` above none (`spFastAmount`: `(10 · moving − 0.2) / 0.8`). */
+const movingFor = (fast: number) => (0.2 + 0.8 * fast) / 10
+
+/** A pixel whose history holds `frames` images (the share `fastHeld` of their light moving) of no light, rough specular nor back; the
+ *  probes read one for all three this image, the share `moving` of it moving (none: it read no probe). */
+const pixelOf = (frames: number, moving: number, fastHeld = 0) =>
+  temporalPixel({
+    ...ROAD,
+    fresh: [1, 1, 1, moving],
+    rough: [1, 1, 1],
+    back: [1, 1, 1],
+    kept: {
+      light: [0, 0, 0],
+      rough: [0, 0, 0],
+      back: [0, 0, 0],
+      occlusion: [0, 1, 0, 0.6],
+      counts: [frames, fastHeld, LONGEST],
+    },
+  })
+
+test('the light, its rough specular and its back take this image’s read at 1 / (1 + N), N the images the history holds and this one', () => {
+  // Histories of 1, 3 and 7 images, and one held at the longest: N is 2, 4, 8 and the longest, ten.
+  for (const [held, N] of [
+    [1, 2],
+    [3, 4],
+    [7, 8],
+    [LONGEST, LONGEST],
+  ]) {
+    const pixel = pixelOf(held!, 0.004)
+    for (const [what, value] of [
+      ['light', pixel.light[0]!],
+      ['rough specular', pixel.rough[0]!],
+      ['back', pixel.back[0]!],
+    ] as const)
+      assert.ok(
+        near(value, 1 / (1 + N!)),
+        `${held} images held: the ${what} ${value}, not 1/${1 + N!}`,
+      )
+    assert.ok(
+      Math.abs(pixel.frames - N!) < 1e-9,
+      `${held} images held: ${pixel.frames} kept, not ${N}`,
+    )
   }
 })
 
-test('the light’s count is the images its surface was seen in a row: one more each image, none on a surface newly seen', () => {
-  const seen = (counts?: number[]) =>
-    temporalPixel({
-      ...ROAD,
-      fresh: [0.5, 0.5, 0.5, 0.004],
-      ...(counts && { kept: { light: [0.5, 0.5, 0.5], occlusion: [0, 1, 0, 0.6], counts } }),
-    })
-  assert.deepEqual([seen().frames, seen().aside], [0, true], 'newly seen: young, filtered')
-  const three = seen([3, 0, LONGEST])
-  assert.ok(three.frames > 3 && three.frames < 5, `${three.frames}`)
-  assert.equal(seen([LONGEST, 0, LONGEST]).frames, LONGEST, 'held to the longest')
+test('the share of the light that moves cuts the count to (1 − fast) · longest: the light blended by the cut count, which is the one kept', () => {
+  // A fast amount of 0.6 leaves four images of the ten, 0.8 two, the most (0.9) one.
+  for (const [fast, N] of [
+    [0.6, 4],
+    [0.8, 2],
+    [0.9, 1],
+  ]) {
+    const pixel = pixelOf(LONGEST, movingFor(fast!))
+    assert.ok(
+      near(pixel.light[0]!, 1 / (1 + N!)),
+      `fast ${fast}: ${pixel.light[0]}, not 1/${1 + N!}`,
+    )
+    assert.ok(Math.abs(pixel.frames - N!) < 0.7, `fast ${fast}: ${pixel.frames} kept, not ${N}`)
+  }
+  // Past its most the amount is held there: one image, never none.
+  const most = pixelOf(LONGEST, 0.5)
+  assert.ok(near(most.light[0]!, 1 / 2), `${most.light[0]}`)
 })
 
-test('a pixel that read nothing shows the last image’s light, set aside for its neighbours’ read: never black', () => {
-  const pixel = temporalPixel({
-    ...ROAD,
-    fresh: [0, 0, 0, 0],
-    kept: { light: [0.4, 0.3, 0.2], occlusion: [0, 1, 0, 0.6], counts: [LONGEST, 0, LONGEST] },
-  })
-  assert.ok(
-    near(pixel.light[0]!, 0.4) && near(pixel.light[1]!, 0.3) && near(pixel.light[2]!, 0.2),
-    `the last image's light: ${pixel.light}`,
-  )
-  assert.deepEqual([pixel.frames, pixel.aside], [0, true], 'young: the filter gives its neighbours')
-  assert.equal(pixel.youngTiles.count, 1, 'its tile listed for the filter')
+test('the history’s own share that moves cuts too, held to its most; what is kept is this image’s share, not the history’s', () => {
+  // This image still (0.004 moving: no amount), its history's share 0.6: four images.
+  const still = pixelOf(LONGEST, 0.004, 0.6)
+  assert.ok(near(still.light[0]!, 1 / 5), `${still.light[0]}`)
+  assert.ok(Math.abs(still.frames - 4) < 1e-9, `${still.frames} kept`)
+  assert.equal(still.fastHeld, 0, 'this image moves none: none kept')
+  // The history's share past the most is held to it: one image.
+  assert.ok(near(pixelOf(LONGEST, 0.004, 1).light[0]!, 1 / 2))
+  // A moving image keeps its own share.
+  assert.ok(pixelOf(LONGEST, movingFor(0.6)).fastHeld > 0.5)
+})
+
+test('a pixel that read no probe leans on its history: 1 / (1 + 4N), its count kept, not dropped', () => {
+  for (const [held, N] of [
+    [1, 2],
+    [LONGEST, LONGEST],
+  ]) {
+    const pixel = pixelOf(held!, 0)
+    assert.ok(
+      near(pixel.light[0]!, 1 / (1 + 4 * N!)),
+      `${held} held: ${pixel.light[0]}, not 1/${1 + 4 * N!}`,
+    )
+    assert.ok(Math.abs(pixel.frames - N!) < 1e-9, `${held} held: ${pixel.frames} kept, not ${N}`)
+  }
+  assert.equal(pixelOf(LONGEST, 0).aside, false, 'a settled history: not set aside')
+})
+
+test('a pixel with no history shows this image’s read whole and counts none', () => {
+  const pixel = temporalPixel({ ...ROAD, fresh: [0.8, 0.8, 0.8, 0.004] })
+  assert.ok(near(pixel.light[0]!, 0.8), `${pixel.light}`)
+  assert.deepEqual([pixel.frames, pixel.aside], [0, true], 'newly seen: young, filtered')
 })
 
 test('a pixel that read nothing and holds nothing keeps nothing, set aside: the filter fills it from its neighbours', () => {

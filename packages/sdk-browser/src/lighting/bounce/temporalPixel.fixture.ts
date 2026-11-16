@@ -12,17 +12,26 @@ import { temporalShader } from './screen/temporalWgsl.ts'
 /** The longest history the pixel's counts are held to. */
 export const LONGEST = 10
 
-/** What the pixel reads: the integration's light with the share of it that moves in `w` (zero: it read no probe), whether the probes
- *  only estimated it (`noise` -1; 0 unless named), this image's occlusion (the open sky's direction and its amount) with the mean and
- *  deviation of its neighbourhood, and what its history kept — its light and occlusion, its counts (the light's frames, the share
- *  that moved, the occlusion's frames) —, none for a pixel with no history; `clamp` the scale of the deviation the occlusion's
- *  history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
+/** What the pixel reads: the integration's light with the share of it that moves in `w` (zero: it read no probe), its rough specular
+ *  and its back (none unless named), whether the probes only estimated it (`noise` -1; 0 unless named), this image's occlusion (the
+ *  open sky's direction and its amount) with the mean and deviation of its neighbourhood, and what its history kept — its light, rough
+ *  specular and back (none unless named) and occlusion, its counts (the light's frames, the share that moved, the occlusion's frames) —,
+ *  none for a pixel with no history; `clamp` the scale of the deviation the occlusion's history is held to
+ *  (`screenProbeOcclusionClampScale`, 1 unless named). */
 export type TemporalPixel = {
   fresh: number[]
+  rough?: number[]
+  back?: number[]
   noise?: number
   occlusion: number[]
   hood: number[][]
-  kept?: { light: number[]; occlusion: number[]; counts: number[] }
+  kept?: {
+    light: number[]
+    rough?: number[]
+    back?: number[]
+    occlusion: number[]
+    counts: number[]
+  }
   clamp?: number
 }
 
@@ -102,8 +111,8 @@ export function temporalPixel(
       }),
       spKeptOf: () => ({
         light: kept?.light ?? [0, 0, 0],
-        rough: [0, 0, 0],
-        back: [0, 0, 0],
+        rough: kept?.rough ?? [0, 0, 0],
+        back: kept?.back ?? [0, 0, 0],
         occlusion: kept?.occlusion ?? [0, 0, 0, 0],
         held: kept ? 1 : 0,
       }),
@@ -112,8 +121,8 @@ export function temporalPixel(
       // The integration's texel, the pixel's own.
       spFreshOf: () => ({
         light: pixel.fresh,
-        rough: [0, 0, 0],
-        back: [0, 0, 0],
+        rough: pixel.rough ?? [0, 0, 0],
+        back: pixel.back ?? [0, 0, 0],
         noise: pixel.noise ?? 0,
       }),
       textureLoad: () => [0, 0, 0, 0],
@@ -133,6 +142,8 @@ export function temporalPixel(
     youngMarks,
     youngTiles,
     light: words.unpackLight(word[0]),
+    rough: words.unpackLight(word[1]),
+    back: words.unpackLight(word[2]),
     occlusion: words.spBentUnpack(word[3])[3],
     frames: words.spFramesHeld(shading[1]),
     occlusionFrames: words.spOcclusionFramesHeld(shading[1]),

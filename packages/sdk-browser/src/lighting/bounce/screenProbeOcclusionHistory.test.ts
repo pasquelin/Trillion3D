@@ -8,7 +8,7 @@ import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
 import { temporalShader } from './screen/temporalWgsl.ts'
 import { LONGEST, temporalPixel } from './temporalPixel.fixture.ts'
 
-test('near a moving object the occlusion keeps its own count where its clamp holds it; the light is this image’s read', () => {
+test('near a moving object the occlusion keeps its own count where its clamp holds it; the light’s count is cut', () => {
   // A history of ten images (occlusion 0.5, light 0) under a fresh light half of which moves (the fast update at its most, 0.9), and a
   // texel of 0.9 whose neighbourhood, 0.7 ± 0.3, holds the history's 0.5 within its deviation: no clamp. The occlusion's fresh sample
   // is that neighbourhood's mean, not the pixel's one texel.
@@ -22,9 +22,9 @@ test('near a moving object the occlusion keeps its own count where its clamp hol
     kept: { light: [0, 0, 0], occlusion: [0, 1, 0, 0.5], counts: [LONGEST, 0, LONGEST] },
   }
   const pixel = temporalPixel(moving)
-  // The light is this image's read, none of the history's 0 kept; its count the images its surface was seen.
-  assert.ok(Math.abs(pixel.light[0] - 1) < 0.01, `light ${pixel.light}`)
-  assert.equal(pixel.frames, LONGEST, 'its surface seen ten images')
+  // The light's count cut to (1 − 0.9) · 10 = one image: this image's read at a half over the history's 0.
+  assert.ok(Math.abs(pixel.light[0] - 0.5) < 0.01, `light ${pixel.light}`)
+  assert.ok(pixel.frames < 2, `its count cut to an image: ${pixel.frames}`)
   // The occlusion's: 0.5 + 0.2 / 11, the mean an eleventh (0.5 + 0.4 / 11 with the one texel).
   assert.ok(Math.abs(pixel.occlusion - (0.5 + 0.2 / 11)) < 3e-3, `occlusion ${pixel.occlusion}`)
   assert.equal(pixel.occlusionFrames, LONGEST, 'and keeps its ten images')
