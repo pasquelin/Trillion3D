@@ -5,7 +5,7 @@ import { frontStamp } from './frontLayer.ts'
 import { firstPersonBoundsOf } from './firstPersonBounds.ts'
 import type { ScreenReflection } from './gpu.ts'
 import { reflectionLightView } from '../rays/view/group.ts'
-import { reflectionSceneRays } from './hardware.ts'
+import { wants } from './wanted.ts'
 import { followReflectionLight } from './reflectionStages.ts'
 import { surfaceCacheLightOf } from '../surfaceCache/light.ts'
 import { mirrorRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'
@@ -14,7 +14,12 @@ import { holdLitImage } from './litImage.ts'
 import { cameraSeen, previousCameraOf } from '../../frame/backend/state/previousCamera.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import { litFieldReach } from '../surfaceCache/frame.ts'
-import { fieldBandOf } from './trace/meshes.ts'
+import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import {
+  clipmapExtent,
+  clipmapResolution,
+  numClipmaps,
+} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { reflects } from '../../frame/backend/state/viewOverrides.ts'
 import { waterFrontOf } from '../../modules/water/engine.ts'
@@ -36,6 +41,32 @@ function jitterOf(rt: WebgpuPagesRuntime): readonly [number, number] {
   jitter[0] = (2 * x) / targetSize[0]
   jitter[1] = (2 * y) / targetSize[1]
   return jitter
+}
+
+/** The scene trace the lighting made for this image's reflections where they cast their rays through the scene's triangles: none where the settings or the view say otherwise, or the scene has no acceleration structures. */
+export function reflectionSceneRays(rt: WebgpuPagesRuntime, settings: ReflectionSettings) {
+  return wants(rt, settings) ? mirrorRaysOf(rt.surfaceCache?.lighting, rt.run.frame) : undefined
+}
+
+/**
+ * The band over a surface in which the global field `field` holds the surface and what stands on it as one, into `band`
+ * (`ReflectionView.fieldVoxel`, `fieldSlope`; `reflectionFieldBand`, `trace/meshesWgsl.ts`): the half voxel of the finest clipmap, metres, and the
+ * half voxel of the clipmap that holds a point at most per metre of its distance from the eye — a point past a clipmap's half side lies in the
+ * next, whose half side reaches `exponent` times as far, its half voxel `1 / resolution` of it. None where the field has no clipmap, or where
+ * the scene stage does not march it (`marched` false: the scene's triangles answer, exactly, or nothing does).
+ */
+export function fieldBandOf(
+  field: GlobalDistanceFieldSettings | undefined,
+  marched: boolean,
+  band: [number, number],
+) {
+  band[0] = 0
+  band[1] = 0
+  if (!field || !marched || numClipmaps(field) === 0) return band
+  const resolution = clipmapResolution(field)
+  band[0] = clipmapExtent(field, 0) / resolution / CM
+  band[1] = field.globalDistanceFieldClipmapExponent / resolution
+  return band
 }
 
 /** The sphere that holds the first-person stand-ins, the scratch every image fills (`firstPersonBoundsOf`). */

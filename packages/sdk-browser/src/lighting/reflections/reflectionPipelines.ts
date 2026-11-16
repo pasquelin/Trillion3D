@@ -66,7 +66,7 @@ const hardwareKernelsOver = oncePerDeviceOverPrograms(
         ],
       }),
     }
-    // Where the hit lighting runs the program also marks the hits to light again, and is the very module its first pass runs (`hitLighting/kernels.ts`).
+    // Where the hit lighting runs the program also marks the hits to light again, and is the very module its first pass runs (`hitLighting/traceKernels.ts`).
     const module = reflectionTraceModule(
       device,
       light,
