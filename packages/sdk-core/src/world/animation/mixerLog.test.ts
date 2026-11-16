@@ -1,11 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// What the updates and seeks made while the mixers' update of layers, masks and root motion is on
-// its way (`mixerRich.ts`) log for it (`Mixer._log`, `mixerLog.ts`): once it arrived it walks them
-// in the order they were made, update by update as it would have walked them — each action the
-// lowest layer first, its events, then the ends, its fade outs' and its actions' —, each one's
-// root motion blended by the weights it had and their moves summed, as Unreal sums its ticks' root
-// motion.
 import { animation } from './family.ts'
 import type { Track } from './clip.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
@@ -45,7 +39,7 @@ const reading = (s: Slides) => ({
   drained: drained(s.mixer),
 })
 
-test("the updates logged are walked one by one once the rich update arrived: each one's root motion blended by its own weights, their moves summed, as Unreal sums its ticks", () => {
+test("the updates logged are walked one by one once the rich update arrived: each one's root motion blended by its own weights, their moves summed", () => {
   const { late, loaded } = lateAndLoadedOf(
     slides,
     reading,
@@ -76,7 +70,7 @@ test("the updates logged are walked one by one once the rich update arrived: eac
   assert.ok(late[2].drained, 'nothing left')
 })
 
-test("the moves walked once the rich update arrived on a seek are the next update's to publish, as Unreal's SetPosition consumes no root motion: read after each update, they sum as in a world that had it all along", () => {
+test("the moves walked once the rich update arrived on a seek are the next update's to publish: read after each update, they sum as in a world that had it all along", () => {
   type Summing = Slides & { sum: number }
   const update = (s: Summing) => {
     s.mixer.update(0.1)

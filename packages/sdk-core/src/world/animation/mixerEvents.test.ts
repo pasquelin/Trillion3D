@@ -139,7 +139,7 @@ test('a once action tells an event at its very end, then its end, once', () => {
   assert.deepEqual(told, ['last', 'end'])
 })
 
-test("an update tells its events and laps first, then its ends — a fade out's, a 'once' action's —, as Unreal triggers its notifies, then its montages' ends: the rich update there or on its way", () => {
+test("an update tells its events and laps first, then its ends — a fade out's, a 'once' action's —, then its montages' ends: the rich update there or on its way", () => {
   const { late, loaded } = lateAndLoadedOf(
     () => {
       const mixer = new Mixer(new Object3D()),

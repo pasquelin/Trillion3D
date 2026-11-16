@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// Fades and cross-fades of the mixer's actions, and Unreal's montage: blend in, blend out at the end.
 import { animation } from './family.ts'
 import { Mixer, playingOn, richUpdate, type Action } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
@@ -112,7 +111,7 @@ test('a fade of no seconds is done by the next update, as a montage stopped with
   assert.equal(action.playingNow, true, 'and stands there, playing')
 })
 
-test('a fade of seconds below 0 or NaN is one of no time, as Unreal keeps no blend time below 0', () => {
+test('a fade of seconds below 0 or NaN is one of no time', () => {
   const { arm, mixer, ten, twenty } = rig()
   let ended = 0
   const action = mixer.clipAction(ten).fadeIn(NaN)
@@ -274,7 +273,7 @@ test("a 'once' action its clock takes past its end forgets its fade and its blen
   close(arm.position.x, 10, 'and no blend out left from the montage')
 })
 
-test('a fade over infinite seconds never moves: its action counts what it counted, a stopped one nothing, as Unreal blends over no end', () => {
+test('a fade over infinite seconds never moves: its action counts what it counted, a stopped one nothing', () => {
   const { arm, mixer, ten } = rig()
   const action = mixer.clipAction(ten).fadeIn(Infinity)
   mixer.update(0.1)

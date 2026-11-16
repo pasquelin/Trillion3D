@@ -1,15 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// When a move of an action's clock tells what it passed, as Unreal's
-// dispatches a tick's notifies once the tick advanced:
-// all of it once the update ended, so a listener's stop or restart finds the move whole; a page's
-// stop tells the windows it closes before it returns, a seek and a stop of all once the actions
-// stand where the page put them, so a listener's seek, stop or play holds and a listener that lets
-// an action go moves none out from under the stop; an update a throw ends drops what it passed,
-// untold; a pause between two updates closes the windows its action held open, as Unreal ends a
-// paused montage's notify states, and so does a clock standing still whose action tells no more; a
-// move or a seek onto a lap's seam stands in the lap its pose reads; an update made while the rich
-// update was on its way is told once it arrived as it was passed.
 import { animation } from './family.ts'
 import { Mixer } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
@@ -46,8 +36,6 @@ test("a listener's stop finds the move whole: the laps it passed told, its root 
   back.action.play()
   back.mixer.update(1.5)
   assert.deepEqual(back.told, ['stop', 'loop', 'stop'], 'backward')
-  // A walk of one second carrying the hips from z 0 to z 2, its listener stopping it at its middle:
-  // the move's root motion taken whole, as Unreal takes a tick's before it dispatches its notifies.
   const walk = animation.clip(
     'walk',
     1,

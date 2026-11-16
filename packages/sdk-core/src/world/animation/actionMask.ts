@@ -1,7 +1,6 @@
-// AN ACTION'S MASK: the weight each track of its clip counts by — the bones it moves (`Action.bones`,
-// each with every node under it, Unreal's branch filter of a layered blend per bone,
-//) times a weight per track (`Action.trackWeights`, Unreal's blend
-// mask). Read again when another array is set to either, never per frame, and when a track of the
+// AN ACTION'S MASK: the weight each track of its clip counts by — the bones it moves
+//times a weight per track.
+// Read again when another array is set to either, never per frame, and when a track of the
 // action binds a node (`actionSlots.ts`), so a node added under the root late is masked as the others.
 // A track's node is the one its binding writes into, never one found again by its name.
 import type { Action } from './mixer.ts'

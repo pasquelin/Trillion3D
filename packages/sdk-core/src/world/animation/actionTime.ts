@@ -1,12 +1,10 @@
 // An action's clock moved by its mixer or by a graph, and what it passes on the way: the clip's
-// events (`Action.onEvent`, `Action.onEventEnd`, Unreal's notifies and notify states,
-// `actionEvents.ts`), its laps (`Action.onLoop`), its end (`Action.onFinished`), and the stretches
+// events,
+// its laps (`Action.onLoop`), its end (`Action.onFinished`), and the stretches
 // of the clip its root motion is read over (`rootMotion.ts`). Only an action that walks its clip
 // (`walksClip`: one that listens, takes root motion or holds a window open, which its move closes)
-// walks its stretches: the others move their time alone. What the listeners are told is held
-// until the update that passed it ends (`tell`, `actionTell.ts`), then told — its events, laps and
-// closes, then its ends — as Unreal dispatches its notifies, then its montages' ends, once its
-// update ended. Every time and weight a move hands on goes through `handed` (`handOver.ts`), never
+// walks its stretches: the others move their time alone.
+// Every time and weight a move hands on goes through `handed` (`handOver.ts`), never
 // a call's arguments: a move each frame makes nothing.
 import type { Action } from './mixer.ts'
 import {
@@ -28,9 +26,7 @@ import { endWindows, lapOf, leaveWindows, tellEvents, tellsEvents } from './acti
 import { COUNTED, GOAL, SINCE, START, STOP, UNTIL, handed } from './handOver.ts'
 
 /**
- * Moves `action` to `handed[GOAL]` seconds of its own time and walks what it passed: each stretch
- * of the clip between two of its turning points — a lap's end, a ping-pong's turn, a once action's
- * end — as Unreal's splits a move at the loop. A `'once'`
+ * A `'once'`
  * action whose time moves onto its end stops there (`ends`), its fade and blend out ended with it,
  * told by `onFinished`; one that stands still at its end keeps playing, a held last pose. A driver
  * that ends its actions itself passes `ends` false (`animation.graph`); the mixer's update passes
@@ -71,9 +67,6 @@ export function moveAction(action: Action, ends = true, take = rootTakeOf(action
  * move (`moveAction`), or one an update made while the rich update was on its way logged for it
  * (`Mixer._log`), walked once its clock stands elsewhere — a log's stretch may join many updates
  * (`joined`, `mixerLog.ts`'s `UPDATES`) and walks `MOST_LAPS` laps for each, as a move walks them.
- * Then closes the windows of its clip open that do not hold the clock where the stretch leaves it
- * (`leaveWindows`): all of them, told where a listener hears, for a move that tells nothing
- * (`tellsEvents`) — Unreal's diff of a frame's notify states.
  */
 export function walkStretch(action: Action, mode: number, take: RootTake | null, joined = 1) {
   const from = handed[SINCE],
@@ -101,12 +94,8 @@ export function walkStretch(action: Action, mode: number, take: RootTake | null,
   leaveWindows(action, to < from, mode)
 }
 
-/** The most laps one update's move walks. Unreal gathers a move's notifies over 1 000 laps at
- * most, its first ones (`MaxLoopCount` clamped to 2 to
- *  1 000: Engine/Source/Runtime/Engine/Private/Animation/AnimSequenceBase.cpp:398-404); a move
- *  past them here — a hitch, a speed of 1e30 — walks its first `MOST_LAPS − 1` and, in place of
- *  the last of Unreal's, the one its clock lands in, so its windows stand where its clock does; the
- *  laps between are told nothing and their root motion is not taken. A stretch of the log, the
+/** The most laps one update's move walks.
+ *  A stretch of the log, the
  *  engine's own record of the updates made while the rich update was on its way, walks
  *  `MOST_LAPS` laps for each update it joined (`mixerLog.ts`'s `joins`): every lap of updates of a
  *  frame each, one update's hitch bounded as it is played live. */
@@ -158,10 +147,8 @@ function walkLaps(
 
 /**
  * One stretch of the clip, from clip time `handed[START]` to `handed[STOP]` either way: its events
- * told where the move `tells` them (`tellEvents`) — forward each instant at `a ≤ t < b`, backward
- * each at `b < t ≤ a`, an instant where the clock starts told and one where it arrives left to the
- * next move, as Unreal triggers a notify just after its frame; `closed` tells one at `b` too (a
- * once action's end, a repeat's seam); each window it overlaps opened — and the root motion of
+ * told where the move `tells` them (`tellEvents`)
+ * and the root motion of
  * `take` taken.
  */
 function stretch(

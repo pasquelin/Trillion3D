@@ -113,7 +113,7 @@ export function clockOf(action: Clocked) {
 }
 
 /** Track `t` of a clip, `track`, at clip time `handed[CLIP_AT]` through `binding`: its first key
- *  for a root bone's track `take` holds — Unreal's root lock (`Action.rootMotion`) —, else its
+ *  for a root bone's track `take` holds else its
  *  sample. What every write of a pose reads, masked or not (`sampleTracks`, `mixerRich.ts`). */
 export const trackValue = (
   take: RootTake | null,
@@ -128,8 +128,8 @@ export const trackValue = (
 /**
  * Samples `action`'s clip at its clip time into `blends`, each track bound weighed
  * `handed[WEIGHED]` as the call starts (`handOver.ts`); an additive action adds its motion from its
- * first key. The root bone's tracks of `take` stay at their first key, Unreal's root lock
- * (`Action.rootMotion`). One sample of an action of the base pose with no mask for every write that
+ * first key.
+ * One sample of an action of the base pose with no mask for every write that
  * lays one — the plain update, the core's while the rich update is on its way and that update
  * (`mixerRich.ts`) —, so each writes the same pose.
  */

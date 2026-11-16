@@ -51,7 +51,7 @@ test('a way whose condition holds cross-fades into its state over its blend', ()
   assert.deepEqual(entered, ['idle>walk'])
 })
 
-test("a cross-fade eases by Unreal's Hermite cubic unless asked linear, over 0.2 s", () => {
+test("a cross-fade eases by a Hermite cubic unless asked linear, over 0.2 s", () => {
   const { root, mixer, graph } = graphOf({
     states: { idle: { clip: idle }, walk: { clip: walk } },
     parameters: { speed: 1 },
@@ -128,7 +128,6 @@ test('a fade interrupted keeps blending under the next one, the weights summing 
   mixer.update(0.5)
   graph.set('speed', 5)
   mixer.update(0.25)
-  // Unreal's state weights: the first fade at 0.75 under the second at 0.25.
   close(graph.stateWeight('idle'), 0.25 * 0.75)
   close(graph.stateWeight('walk'), 0.75 * 0.75)
   close(graph.stateWeight('run'), 0.25)

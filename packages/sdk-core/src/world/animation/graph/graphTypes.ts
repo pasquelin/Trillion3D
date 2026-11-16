@@ -1,6 +1,3 @@
-// What an animation graph is made of (`animation.graph`): its states, the ways between them and
-// the parameters they read — Unreal's animation state machine with its
-// sequence players and blend grids, as plain data a file can hold.
 import type { Clip } from '../clip.ts'
 import type { Mixer } from '../mixer.ts'
 
@@ -21,8 +18,8 @@ export interface GraphBlendSample {
   /** Its own speed, taking the state's: 1. */ readonly speed?: number
 }
 
-/** A blend grid: clips laid along one parameter or two, each counting by how near the reading
- *  stands — Unreal's blend grid 1D and 2D. Its clips play as one: its pace is theirs blended, and
+/**
+ *  Its clips play as one: its pace is theirs blended, and
  *  each follows the one that counts most, on the sync markers they share (`Clip.markers`), else
  *  on the same fraction of its length. */
 export interface GraphBlendGrid {
@@ -42,28 +39,23 @@ export interface GraphState {
    *  the page decides. */
   readonly speedFrom?: string
   /** Whether its clips take root motion (`Action.rootMotion`). */ readonly rootMotion?: boolean
-  /** A sync group: entered while another state of the group counts, it starts where that state
-   *  stands — on their shared markers, else at the same fraction — as Unreal resyncs a player
-   *  joining its group. */
   readonly syncGroup?: string
 }
 
 /** A way from one state to another. */
 export interface GraphTransition {
-  /** The state it leaves; omitted, any state but `to` — Unreal's alias of every state. */
   readonly from?: string
   /** The state it enters. */ readonly to: string
   /** What it waits for: every condition true; none, nothing. */
   readonly when?: readonly GraphCondition[]
-  /** Taken once the state left has `blend` seconds or less of its clip to play — Unreal's
-   *  automatic rule on its sequence player —, its blend then ending with the clip. */
+  /** Taken once the state left has `blend` seconds or less of its clip to play
+   *  its blend then ending with the clip. */
   readonly atEnd?: boolean
   /** The fraction of the left state's clip, 0 to 1, before which it waits: a landing played out. */
   readonly exitTime?: number
-  /** Seconds the two states cross-fade over: 0.2, Unreal's. */ readonly blend?: number
-  /** How the cross-fade eases: `'smooth'` (Unreal's Hermite cubic, the default) or `'linear'`. */
+  /** Seconds the two states cross-fade over: 0.2. */ readonly blend?: number
+  /** How the cross-fade eases: `'smooth'` or `'linear'`. */
   readonly curve?: 'smooth' | 'linear'
-  /** Lower first among the ways out of a state: 1, Unreal's priority order; equal, as listed. */
   readonly priority?: number
 }
 

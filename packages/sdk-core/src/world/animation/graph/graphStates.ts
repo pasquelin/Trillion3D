@@ -1,10 +1,8 @@
-// A GRAPH'S STATES at play: each a clip or a blend grid, its actions on the graph's mixer, its
-// weight given by the machine (`graphMachine.ts`) and its clocks moved by the graph — Unreal's
-// sequence player and blend grid player inside a state. A blend grid's pace is its clips' paces
-// blended by their weights (Unreal's `GetAnimationLengthFromSampleData`); the clip that counts most
+// A blend grid's pace is its clips' paces
+// blended by their weights; the clip that counts most
 // leads, the others follow it on their shared sync markers (`syncMarkers.ts`), else on the same
-// fraction of their length. Only the leader tells its events (Unreal's highest weighted
-// animation), at the weight it plays at this update; a clip that stops leading, or a state left,
+// fraction of their length. Only the leader tells its events,
+// at the weight it plays at this update; a clip that stops leading, or a state left,
 // ends the windows it held open. An update makes nothing.
 import type { Action, Mixer } from '../mixer.ts'
 import type { Clip } from '../clip.ts'

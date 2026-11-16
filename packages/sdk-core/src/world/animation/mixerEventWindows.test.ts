@@ -1,10 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// A clip's windows (`ClipEvent.duration`, Unreal's notify states) as its actions tell them: opened
-// as a move of the clock overlaps them from either side (`onEvent`), closed once a move or a seek
-// leaves the clock outside them or as the action stops, fades out, is scrubbed or is let go by a
-// graph (`onEventEnd`), with nothing made, in Unreal's order; and an action that counts for nothing
-// tells none, as Unreal fires a notify at `ZERO_ANIMWEIGHT_THRESH` and above alone.
 // `mixerEventOverlap.test.ts` enters them mid-way.
 import { animation } from './family.ts'
 import { Mixer } from './mixer.ts'
@@ -52,9 +47,7 @@ test('a listener of the closes alone takes the update that tells them', () => {
   assert.deepEqual(closed, ['swing'])
 })
 
-test('a stretch tells its instants, then the closings, then the openings, as Unreal does', () => {
-  // Unreal's `TriggerAnimNotifies`: the notifies, then `NotifyEnd`, then `NotifyBegin`; the move
-  // done, the windows it passed closed.
+test('a stretch tells its instants, then the closings, then the openings', () => {
   const one = heard([
     { name: 'a', time: 0.1, duration: 0.1 },
     { name: 'b', time: 0.3 },
@@ -149,8 +142,6 @@ test('a stop, a fade out, a seek out of them and a scrub close the windows held 
     close((_, action) => action.seek(0.9)),
     ['swing', '/swing'],
   )
-  // A seek landing inside keeps it open, told nothing, as Unreal's `SetPosition` sets the time
-  // alone and the next frame's range still meets the window.
   assert.deepEqual(
     close((mixer, action) => {
       action.seek(0.6)
@@ -177,7 +168,7 @@ test('an action counting for nothing tells none, and ends what it held open', ()
   assert.deepEqual(faint.told, ['swing'], 'above 1e-5, it tells')
   faint.action.weight = 1e-5
   faint.mixer.update(0.05)
-  assert.deepEqual(faint.told, ['swing'], 'at 1e-5 itself, Unreal’s threshold, it tells')
+  assert.deepEqual(faint.told, ['swing'], 'at 1e-5 itself, the threshold, it tells')
   faint.action.weight = 0.9e-5
   faint.mixer.update(0.15)
   assert.deepEqual(faint.told, ['swing', '/swing'], 'below, the tap untold, the window ended')

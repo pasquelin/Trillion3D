@@ -1,10 +1,4 @@
-// When the listeners of a rich update's actions are told (`Action.onEvent`, `onEventEnd`,
-// `onLoop`, `onFinished`, and a graph's `onEnter`): what they are told is held in `told`
-// (`mixerLog.ts`, `tell`, `tellEntered`) while an update or a dispatch is under way (`hold`), as
-// Unreal queues its notifies, then told once that update ended (`dispatch`) — its events, laps
-// and windows' closes in the order it passed them, then the states a graph entered, then its
-// ends — as triggers its notifies, then its montages'
-// ends. A close made outside them — a page's stop or seek, a graph disposed — is told
+// A close made outside them — a page's stop or seek, a graph disposed — is told
 // before that call returns (`flush`), once the action stands where it put it, a seek's pose
 // written; a stop of every action and a scrub hold theirs while they walk the mixer's actions, and
 // tell them once the walk ended (`Mixer.stopAll`, `evaluate`): a listener changes no list under it.
@@ -62,12 +56,8 @@ export function easeTold() {
 /**
  * Tells what `told` holds from `from` on — each to its action's listener as it stands now, a
  * close to the one it had when that changed —, then drops it: the end of an update of the rich
- * kind, and of each update it walks late. As Unreal's
- * triggers its notifies (`TriggerAnimNotifies`), then its montages' ends
- * (`TriggerQueuedMontageEvents`), the events, laps and closes go first in the order they were
- * passed, then the states a graph entered (`onEnter`), then the ends (`onFinished`), a fade out's
- * and a `'once'` action's, in theirs: a listener of a state entered that lets its graph go or
- * stops the actions hears the update whole first. What a listener holds meanwhile — a stop's or a
+ * kind, and of each update it walks late.
+ * What a listener holds meanwhile — a stop's or a
  * seek's closes, a forced state — is told after them, in a round of its own; a listener's own
  * update tells its own. Makes nothing.
  */

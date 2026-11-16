@@ -1,8 +1,7 @@
-// A BLEND GRID'S WEIGHTS: how much each of its clips counts at a reading of its parameters —
-// Unreal's. Along one parameter, the two samples around the reading, linearly
+// Along one parameter, the two samples around the reading, linearly
 // (`GetSamples1D`); along two, the triangle of a Delaunay triangulation of the samples holding the
 // reading, by its barycentric coordinates, and outside them the nearest point of their hull
-// (`GetSamples2D`). Both read the samples in their box made unit, as Unreal normalises its axes.
+// (`GetSamples2D`).
 // The triangulation is made once; a reading makes nothing.
 import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 
@@ -27,7 +26,7 @@ export type BlendGridRun = {
 const EPSILON = 1e-9
 
 /** The run of a blend grid whose samples stand at `points`; `two` when it reads two parameters.
- *  Two samples at one place are refused (`RangeError`), as Unreal refuses one too close. */
+ */
 export function blendGridOf(points: readonly BlendPoint[], two: boolean): BlendGridRun {
   const n = points.length
   if (n === 0) throw new RangeError('A blend grid holds at least one sample.')

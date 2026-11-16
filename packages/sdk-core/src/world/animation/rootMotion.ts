@@ -1,8 +1,5 @@
-// ROOT MOTION: the motion of a mixer's root bone (`Mixer.rootBone`) taken out of the pose of each
-// action that asks it (`Action.rootMotion`) and given to the page (`Mixer.rootMotion`) or to the
-// mixer's root (`Mixer.applyRootMotion`) — Unreal's root motion (
-//). The bone is locked to its clip's first key (Unreal's
-//); each stretch the clock passes is read as the bone's move
+//The bone is locked to its clip's first key;
+//each stretch the clock passes is read as the bone's move
 // seen from where it stood, so a turn of the clip turns the moves after it; the actions' moves are
 // blended by their weights and layers as their poses are, the rest topped up by no move.
 import {
@@ -95,7 +92,7 @@ const qa = new Float64Array(4),
  * `handed[STOP]` (`handOver.ts`) — to the move of this frame of its root take `take`, in the frame
  * of the bone locked at its first key `L`: from the bone at `a` (`p₀, q₀`) to the bone at `b`
  * (`p₁, q₁`), `Δp = L · q₀⁻¹ · (p₁ − p₀)` and `Δq = L · q₀⁻¹ · q₁ · L⁻¹`, composed after the
- * stretches before it this frame (Unreal's `GetRelativeTransform` of the two ends).
+ * stretches before it this frame.
  */
 export function takeStretch(take: RootTake, action: Action) {
   const a = handed[START],
