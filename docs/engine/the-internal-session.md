@@ -5,8 +5,7 @@ beyond `WorldOptions` serve the bench and the proofs, and a published world runs
 
 ## One device for every world
 
-Every world that names no device draws on the engine's one WebGPU device, as the reference renders
-every viewport of a process with one device (`session/world/sharedDevice.ts`, `shareWorldDevice`):
+Every world that names no device draws on the engine's one WebGPU device (`session/world/sharedDevice.ts`, `shareWorldDevice`):
 the first world asks it (`holdWorldDevice`, `session/world/device.ts`), every later one draws on it,
 and the last one disposed gives it back. Each world keeps its own sessions, scene, sky, exposure,
 display curve, controls, pools and page cache; each session creates through its own handle, whose
@@ -30,8 +29,7 @@ place: each world reopens and fails by name (`WEBGPU_LOST`, `final`).
 
 ## One set of texture pages for every world
 
-The worlds on one device read one set of virtual-texture pages, as the reference keeps one virtual
-texture system for every scene of a process (`materials/virtual/streamer/residency.ts`,
+The worlds on one device read one set of virtual-texture pages (`materials/virtual/streamer/residency.ts`,
 `createTileResidency`). The first world's session opens them with its census and, once granted,
 leaves them open on the device (`sharePages`, `frame/prepare/joinTextures.ts`); a later session sits
 on them (`joinedTextures`): those of the encoding it chose, or any when all its textures are host

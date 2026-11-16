@@ -193,5 +193,4 @@ turns draws its own maps again, the cache keeping its frame). The field's debug 
 turns (`worldFieldPartialUpdates` off, `worldFieldForceFullUpdate`,
 `worldFieldForceRecacheOnStreaming`) make every image that composites one a fill, cut
 after it: a submit more an image, beside the whole clipmap's work the setting asks.
-`FrameMetrics.imagesCut` and `imageCutParts` count the images cut and their parts. The reference splits a command list past a count of commands for the same reason
-(`D3D12.MaxCommandsPerCommandList`, "too many commands in a single command list can cause TDRs").
+`FrameMetrics.imagesCut` and `imageCutParts` count the images cut and their parts. 

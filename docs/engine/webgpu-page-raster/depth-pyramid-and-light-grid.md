@@ -20,7 +20,7 @@ The view probes' trace walks the same pyramid with `screenMarch(..., full)`: `hi
 walks to full-resolution depth; off, it stops at half resolution, each tile's depth scaled by a factor
 rising 0.99 to 1 over the first tenth of the march. Relative thickness:
 `viewProbeRelativeDepthThickness` (0.02) times the depth scale (`screenRelativeThickness`, CPU). A hit
-on a thin light-transmitting sheet (`SUBSURFACE_FLAG`; UE:) is dropped by
+on a thin light-transmitting sheet (`SUBSURFACE_FLAG`) is dropped by
 `viewProbeSkipFoliageHits` (on). Thickness is scaled by the probe pixel's surface: 1 with a distance
 field (`hasFieldShape`, surface flag 8 `FLAG_DISTANCE_FIELD`), else
 `viewProbeThicknessScaleWithoutField` (2) (`screenTraceDepthThresholdScale`). Where foliage hits are
@@ -52,5 +52,4 @@ push of level 0 (`visibility/hiz/gpu/primedWgsl.ts`): depth to distance, `hizPri
 back, clamped to [0, 1]. Own command buffer, submitted before the image's; the image's cut runs two
 passes against it; not kept. No `farField` object: nothing allocated. Tessellation patches test the
 same pyramid; only a view running the cut's occlusion primes. A compiled node carries `farField` (job
-`objectSettings.farField`). Limits: the reference's sixth setting (early depth pass of non-cluster
-geometry) has no counterpart; deformation is the previous image's; a tessellated cluster is left out.
+`objectSettings.farField`). Limits: deformation is the previous image's; a tessellated cluster is left out.

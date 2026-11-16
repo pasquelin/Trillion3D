@@ -43,8 +43,7 @@ other switch starts.
 
 **Stitching.** `switching.ts`, `drawEdges`: each side shared by two held components is drawn at the
 coarsest level either may draw now, both levels of each during a switch. Each of those levels
-collapses its side's inner points onto that level's grid (`collapseSide`, the reference's collapse
-of a finer edge onto a coarser one), with that grid's normals; a component's corners take the
+collapses its side's inner points onto that level's grid (`collapseSide`), with that grid's normals; a component's corners take the
 level-0 normal in every level. Two sides meet bit for bit; the triangles a collapse empties draw
 nothing. Sides are written in place, ring first: a few hundred vertices uploaded.
 
@@ -58,7 +57,7 @@ component wears an instance of the terrain's material (`layerTextures.ts`, `mate
 holding one RGBA texture of `grain + 1` texels a side per four layers, filled from the weights and
 written again over a write's texels; a material whose graph names no `terrainWeights0` is worn as
 it is. The vertices carry their texel's coordinate in their component, at the texel's centre
-(`levelMesh.ts`). `layerBlend.ts` writes the reference's layer blend into a graph: one texture read
+(`levelMesh.ts`). `layerBlend.ts` writes the layer blend into a graph: one texture read
 a four layers, then each layer weighed. The layer dominating a quad — most weight over its four
 samples, at least its `minimumWeight` — names what it is made of (`dominantLayer`).
 
@@ -73,11 +72,9 @@ material (`TerrainMaterial`, told apart by its name's address: no RTTI), a rank 
 the last of them; a write widens the region to whole blocks (`GetHeights`, `SetHeights`) or sets the
 quads' materials (`SetMaterials`) and tells the body its shape changed. Jolt quantizes the heights
 over the range a field is made over, here its heights' with room about them (`FIELD_ROOM`, 64 m or
-its own range; a field of no ground gets one too, its samples kept), at 16 bits a sample (Jolt's
-most, the reference's own): a height write within that range goes in place, as fine as a field
+its own range; a field of no ground gets one too, its samples kept), at 16 bits a sample (Jolt's most): a height write within that range goes in place, as fine as a field
 made again; one past it has the field made again over its heights, untouched (`remadeField`, about
-0.5 ms at grain 64, 3.7 ms at 256) — decided before anything is written, as the reference's
-`EditGeomData` resamples its whole field past its range. A component, `grain + 1` samples a side,
+0.5 ms at grain 64, 3.7 ms at 256) — decided before anything is written. A component, `grain + 1` samples a side,
 is written in place too: Jolt's `SetHeights` keeps its range hierarchy over any count of blocks
 since its fix #2119 (before, over a count no power of two, it wrote the levels above the finest at
 half their stride, and bodies over the written ground were culled and fell through). The page's
@@ -85,7 +82,7 @@ heights are taken by the body's y scale. Before a write, the dynamic bodies and 
 the ground it changes (the written samples and a quad about them) are gathered, each with what it
 raises the ground under it — the most it raises a sample of the quads under the body, written
 against held at the same sample —; after it, each is lifted by that (`terrainLift.cpp`; Jolt's
-field meets a body from above alone, and the reference's character follows its floor) or woken, and
+field meets a body from above alone) or woken, and
 no other body. A hole is rejected in `OnContactValidate` (`contacts.cpp`), skipped by the ray
 collector (`castRayPastHoles`, `restore.cpp`; both faces of triangles, as Jolt's closest-hit ray),
 by the wheels' testers (`terrainWheels.cpp`, Jolt's ray and cylinder cast but for holes) and by the

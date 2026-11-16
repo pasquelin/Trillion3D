@@ -16,8 +16,7 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
 4. scene colour, for listed tiles alone where the refraction mask limits what is read;
 5. refraction mask (`fsWaterMask`: distance, Fresnel and depth cullings, packed with a water flag);
 6. shading (`fsWater`, no blend): forward lights split into diffuse share under the base material's
-   coverage and specular share, ambient, `waterVolume` (the reference's
-   `EvaluateWaterVolumeLighting`, on the bilateral read of the copy's depth; sun = forward directional light), fog;
+   coverage and specular share, ambient, `waterVolume` (on the bilateral read of the copy's depth; sun = forward directional light), fog;
    writes water normal, roughness, reflectance and flag beside (reflectance and flag as the bytes of
    an integer target, `rgba8uint`, `waterSpecularBytes`: the shading's five targets hold in WebGPU's
    default 32 colour bytes a sample);

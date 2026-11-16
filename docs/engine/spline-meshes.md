@@ -10,7 +10,7 @@ length, an offset across from the middle of its width and a height, its normal a
 frame, its triangles run after run, and the distinct shares a cross-section of vertices stands at.
 The points resolve into segments of sixteen numbers each (`curve.ts`, `resolveSegments`), Hermite
 curves whose lengths are measured over 64 chords (`lengthTable`) and read back as parameters
-(`parameterAt`). A segment's copies are tiled as Unreal's landscape spline tiles them (`slices.ts`,
+(`parameterAt`). A segment's copies are tiled (`slices.ts`,
 `tileShares`); each copy's distinct shares make slices (`sliceAt`: the point, the frame turned by
 the roll, the scales across and up), and every vertex of a cross-section is laid from its slice
 (`bake.ts`, `bakeSegment`), its normal through the inverse of the slice's scales.

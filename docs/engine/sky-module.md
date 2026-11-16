@@ -80,7 +80,7 @@ what that scene said: captured once and again when the scene changes, not every 
 (`realTimeCapture` off, `sourceType: 'capturedScene'`), with the light's colour, intensity, ground
 colour and volumetric scattering.
 
-**The backdrop** (`modules/sky/backdrop.ts`), Unreal's Sky Picture without its mesh: its picture is
+**The backdrop** (`modules/sky/backdrop.ts`): its picture is
 held whole on the device by the path a page's picture takes (`createTileScratch`,
 `modules/sky/backdrop/picture.ts`), under its own label (`gpuAllocatedByLabel`), and drawn first in
 the sky pass — its first draw, in the pass itself, the feedback target written none; in a pass of its
@@ -96,15 +96,14 @@ drawn, its landing a write that wakes the view (a video's first frame, a picture
 `error`, heard where its loading is seen, one hearing an element: `hearPictureLoad`,
 `materials/texture/imageExtent.ts`); `visible` off keeps it held and does nothing else; a disposed texture is
 let go (`textureDisposals`). The backdrop is no source of the sky light (`skyLightSource` keeps its
-three): the frame hands its picture, once built (`SkyLightInputs.backdrop`), to whichever source reads
-it, and Unreal's choices follow. A real-time capture draws it as the sky of its faces in the place of
+three): the frame hands its picture, once built (`SkyLightInputs.backdrop`), to whichever source reads it. A real-time capture draws it as the sky of its faces in the place of
 the atmosphere, as a sky material's mesh is drawn (`backdropFaceMain`, `captureFaces.ts`), at its
 intensity, the scene's sky meshes laid over it as the image's sky pass draws them over it — their image
 letting through what they leave uncovered, the alpha of the meshes' cube (`SkyMeshes.drawFace`) —, the
 distant fog and the clouds laid over it as the view lays them, on the capture's own
 slices — one state machine, `schedule.ts` —, each filtered cube keeping the intensity its faces were
 drawn at, its light carried to the intensity of now where it is read (`readCaptured`'s `scale`: a drag
-same-frame, exact at rest, as Unreal's `SkyLight` intensity is applied where the cube is read); a
+same-frame, exact at rest); a
 picture handed, written, turned, scaled or taken back
 owes the view the cube that shows it (`oweCubes`), the rays restarted once, as the last cube it owes
 is whole (`landed`); what its faces
@@ -121,15 +120,13 @@ camera that moves costs nothing. A specified cubemap given no
 cube copies it in its place (`copyPanoramaFaceMain`, `capturePicture.ts`), as the Sky Picture gives
 its light its cubemap, on the same steps (`encodeRealTime`): whole in a frame for another picture or
 turn, a write (a film's frame) over the frames on the slices, the ready cube read meanwhile, at 1, the
-intensity carried by the light's colour from the frame it moves in (`skyLightColorScale`, as Unreal's
-`GetEffectiveLightColor` reads the light's intensity), read alike by the programs, the fog, the rays'
+intensity carried by the light's colour from the frame it moves in (`skyLightColorScale`), read alike by the programs, the fog, the rays'
 restart and the bounce's big change of the lighting; another picture or turn lands (`skyEpoch`), a
 write of it once the last cube it owes is whole, the picture taken back as its cube is let go: each
 cube the light reads made whole with a light the rays have not read, or let go, is told by the
 capture once (`SkyLightCapture`'s `landed`), the one place the sky's epoch moves for a cube, and
 never at rest. A captured scene draws it in its faces and is captured again for another picture
-alone, not as it turns, scales or plays (`captureSceneSchedule.ts`), as Unreal dirties a capture by the
-light's own setters only. Each program is made where it is wanted and not before (`backdropSky`,
+alone, not as it turns, scales or plays (`captureSceneSchedule.ts`). Each program is made where it is wanted and not before (`backdropSky`,
 `createCubemapPipelines`' copies), its light's as soon as the part appears (`prepareBackdrop`). Known
 ahead, made ahead; arrived later, swapped in: the backdrop's pass and the programs of the sky light's
 capture (`askedPipelines`), its tracing of the clouds among them, hold the frames only before the

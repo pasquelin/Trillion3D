@@ -8,7 +8,7 @@ the record's `graph` word names the values, their header the program
 
 - A lobed module's lobes are the graph's (`blendGraphLobes`).
 - Refraction is the graph's where it wires one (`transmitInvIor`: the index as wired, zero meaning
-  none); only the index-of-refraction mode of the reference is ported.
+  none); only the index-of-refraction mode is ported.
 - The specular sets the pixel's reflectance before its lights (`surfaceSpecular`).
 - Copies bringing a program its modules lack rebuild the blend programs (`grantGraphs`,
   `buildGranted`).
@@ -57,5 +57,4 @@ height map, the output being wired, has a displacement record
 (`materials/table/displacementRecord.ts`): mark `1` in `map.z`, rank in `map.w`, texture set in
 `map.y`. `diceHeight` (`visibility/tessellation/heightWgsl.ts`; weak default in `modules/displacement/diceSetupWgsl.ts`)
 reads `displacementValue` for that rank, in the dicing of the image and of the shadow maps. Rows
-carry `FLAG_DISPLACED`; culling boxes grow by the reach (`pagesDisplacementReach`). The reference's
-deprecated `TessellationMultiplier` is no output.
+carry `FLAG_DISPLACED`; culling boxes grow by the reach (`pagesDisplacementReach`). 

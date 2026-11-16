@@ -961,7 +961,7 @@ places foliage with and draws it as — a compiled model's collision surface (`m
 tree and file), the world's queries at once over the surfaces held and the copies of models'
 instances (`world.raycastNow`, `world.overlapNow`, the copies' index), what a brush places and
 tests its room by, and the copies that scale with the world's foliage density
-(`enableDensityScaling`, `foliageDensityScale`), the reference's foliage instances. The terrain's
+(`enableDensityScaling`, `foliageDensityScale`). The terrain's
 grass is no part of it: it is the terrain module's part `grass`, grown by `grassDensityScale`
 whatever the foliage says. Its code is the `modelSurface` family, fetched by the first
 `model.surface()`; the copies' data are the `modelCopies` family's, no module's, since every

@@ -150,13 +150,12 @@ below, black default), only where a sky light gives it (sky module's `skyLight` 
   light's own unoccluded irradiance (`bounce/applyWgsl.ts`).
 - Scene with no sky light: environment (ambient, hemisphere) is the pixel's own term.
 - Sky light capturing in real time: probes wait for its first capture.
-- A lamp or a sky light that lights the world rigs the probes, as Lumen has no lamp term. Bounce off,
+- A lamp or a sky light that lights the world rigs the probes. Bounce off,
   or the sky's first capture not there yet: sky light lights with unoccluded irradiance everywhere.
 - Last lamp gone: rigged probes keep working, on sky light and emissive surfaces, and lamp's light
   leaves. A world with neither lamp nor sky light rigs none, casts no view probe, and its emissive
   surfaces bounce no light.
-- A capture of the scene that lights it, no lamp in the world: no global illumination in its view,
-  as Lumen allows none there. With a lamp it still reads the probes and its eye moves them.
+- A capture of the scene that lights it, no lamp in the world: no global illumination in its view. With a lamp it still reads the probes and its eye moves them.
 - Sky light's colour changes, or a cube it was given or captured lands: probes restart, as for a
   lamp. The same colour given again at a relight changes nothing.
 
@@ -189,7 +188,7 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
 - The screen answers first, as far as a ray looks: a far hit it shows keeps the light it was lit
   with, which the world's probes only approach. A still hit is read in the last lit image at the
   pixel it was found at, the change of sub-pixel jitter between the two images taken out
-  (`spHitHistory`, the reference's `GetHistoryScreenPosition`): a hit stands on the edge of the
+  (`spHitHistory`): a hit stands on the edge of the
   pixel its ray enters, and the change would move it back, one image in two, onto the surface the
   ray passed in front of. Frames drawn with the antialiasing's jitter or a reference sample's offset
   bounce the light of steady ones.
@@ -257,8 +256,7 @@ history, the young history's filter's words laid over it where the temporal pass
     their footprint, a settled history lay outside the range in probe-wide patches (about an image
     in eight: all four probes off the same way), was cut and restarted: clouds of the probes' noise
     on the road for the images after every car. A spacing apart the texels read other probes.
-  - The reference's clamp is off by default and holds only the images the probes see the motion.
-    The darkness a passing car left on the road stayed at a young history's share, 2 / (n + 1)
+  - The darkness a passing car left on the road stayed at a young history's share, 2 / (n + 1)
     after n images.
   - While the fast update runs, its own law holds the history. Held then, a pixel near the car took
     one image's noise.
@@ -344,7 +342,7 @@ history, the young history's filter's words laid over it where the temporal pass
   (1 − angle / half angle)², half angle a radian at no image down to 0.35 at the longest, same kind
   only, times (1 − n / 8)² and its own history's images plus one; its occlusion's amount, from the
   first image, also 2^(−((amount − reference) / deviation)²).
-  - The reference holds still: the pixel's own occlusion history where it holds an image of its
+  - Holds still: the pixel's own occlusion history where it holds an image of its
     own, the mean of its own 3 × 3 this image only at its first. The deviation is that 3 × 3's;
     the temporal pass keeps both beside the counts wherever the occlusion is young.
   - A settled neighbour weighs its 11 images. A pixel the wheel just uncovered in its contact shadow
@@ -692,13 +690,11 @@ true mirror whose hit's light carries no noise of the image — its one ray is i
 reach for one whose hit shading draws soft shadows or paths past a bounce (`bilateralHitNoisy`: hit
 shading on, shadow mode soft or bounces past one); taps twice the setting's over images + 1 while
 young, never fewer; a quiet pixel's neighbours weighed by the share's square (and by the share for
-luminance), fading out as its history fills; edge weight and tonemap of the law. The composition is the
-reference's spatial filter's, not the view probes': the pixel's own sample weighs one, the taps a
+luminance), fading out as its history fills; edge weight and tonemap of the law. The composition is not the view probes': the pixel's own sample weighs one, the taps a
 2 × 2-seeded disc. A settled pixel whose footprint is under a pixel keeps its own. The traced
 translucency's filter takes the same law over its own lobe's term (the radius times saturate(8 r)), a
 smooth front's path kept as it is. Rays, resolve, accumulation and filter read top-layer roughness pulled
-toward a mirror under `reflectionSmoothBias` (0.1, a declared deviation: the reference has none; 0 turns
-it off) — the lobe the rays are drawn from (`reflectionCastRay`). A pixel whose lobe casts no ray
+toward a mirror under `reflectionSmoothBias` (0.1; 0 turns it off) — the lobe the rays are drawn from (`reflectionCastRay`). A pixel whose lobe casts no ray
 (rougher than `reflectionMaxRoughnessToTrace`) reflects surroundings through its lobe and, where
 view probes read it, their rough specular, which opaque resolve adds (`resolvedIndirect`), and
 lobe share in the band where its ray gives way (`reflectionRoughnessFadeLength`), resolve reading
@@ -707,8 +703,7 @@ answers transparents and the part of a ray scene did not settle, sky light's whe
 
 A hit's history under jitter: a still hit is read in the last lit image at the pixel it was found
 at, carried there by the camera's motion alone, the change of sub-pixel jitter between the two
-images taken out (`stillPast`, `bounce/viewProbes/vectorsWgsl.ts`; the reference's
-`GetHistoryScreenPosition` and `ReprojectHit`, whose `ClipToPrevClip` holds no jitter); a hit on a
+images taken out (`stillPast`, `bounce/viewProbes/vectorsWgsl.ts`); a hit on a
 surface that moves by itself, at its own position (where it lies in its pixel, not the pixel's
 centre) less its vector, drawn without jitter. The view probes take that position back to the
 world point it stood at with the last image's own jitter on, as the last view-projection drew it
