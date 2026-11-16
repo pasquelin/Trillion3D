@@ -1074,7 +1074,7 @@ const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
     diffuseGridNumProbesToTraceBudget: count('diffuseGridNumProbesToTraceBudget', 100, 0),
     /** The cells a side of a level of the diffuse grid's probe placement grid, from 1 to 256
      *  (64 by default). Takes a whole number from 1 to 256. @defaultValue 64 */
-    diffuseGridGridResolution: integer('diffuseGridGridResolution', 64, [1, 256]),
+    diffuseGridResolution: integer('diffuseGridResolution', 64, [1, 256]),
     /** The texels a side of a probe's radiance map in the diffuse grid, 8 to 64 (16 by
      *  default): the rays traced for a probe are its square. Takes a whole number from 8 to 64.
      *  @defaultValue 16 */
@@ -1606,7 +1606,7 @@ function diffuseGridOf(values: ViewProbeValues): DiffuseGridSettings {
     worldExtent: values.diffuseGridClipmapWorldExtent,
     distributionBase: values.diffuseGridClipmapDistributionBase,
     budget: values.diffuseGridNumProbesToTraceBudget,
-    gridResolution: values.diffuseGridGridResolution,
+    gridResolution: values.diffuseGridResolution,
     probeResolution: values.diffuseGridProbeResolution,
     irradianceResolution: values.diffuseGridIrradianceProbeResolution,
     occlusionResolution: values.diffuseGridOcclusionProbeResolution,

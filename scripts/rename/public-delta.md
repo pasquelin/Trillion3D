@@ -284,7 +284,7 @@ for the site and the editor to follow in the same merge.
 | `irradianceFieldAdaptivePlacementFeedbackTileSize` | `diffuseGridAdaptivePlacementFeedbackTileSize` |
 | `irradianceFieldClipmapDistributionBase` | `diffuseGridClipmapDistributionBase` |
 | `irradianceFieldClipmapWorldExtent` | `diffuseGridClipmapWorldExtent` |
-| `irradianceFieldGridResolution` | `diffuseGridGridResolution` |
+| `irradianceFieldGridResolution` | `diffuseGridResolution` |
 | `irradianceFieldInterpolateDownsampleFactor` | `diffuseGridInterpolateDownsampleFactor` |
 | `irradianceFieldIrradianceProbeResolution` | `diffuseGridIrradianceProbeResolution` |
 | `irradianceFieldMarkProbesDownsampleFactor` | `diffuseGridMarkProbesDownsampleFactor` |
