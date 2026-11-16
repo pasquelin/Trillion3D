@@ -6,7 +6,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { ensureCasterFeed, releaseCasterFeed } from './casterFeed.ts'
+import { ensureCasterFeed } from './casterFeed.ts'
+import { releaseCasterFeed } from './release.ts'
 import { casterFeedBytes } from './rowBuffers.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 

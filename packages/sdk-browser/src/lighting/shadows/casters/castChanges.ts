@@ -146,9 +146,3 @@ export function castStateMadeAnew(lights: { changes: { worldChanged: WorldChange
 }
 type WorldChanged = (min: ArrayLike<number>, max: ArrayLike<number>, movingOnly?: boolean) => void
 const EVERYWHERE = [-Infinity, Infinity].map((bound) => [bound, bound, bound])
-
-/** Releases what the list and the memory hold, with the session. */
-export function releaseCastChanges(casts: CastChanges | undefined) {
-  casts?.buffer.destroy()
-  casts?.state?.destroy()
-}

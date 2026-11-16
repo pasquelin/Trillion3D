@@ -20,6 +20,7 @@ import { DECODE_ARGS_BYTES } from '../../../visibility/decode/contract.ts'
 import { visibleBytes } from '../../../geometry/dag/visible/layout.ts'
 import { PAGE_BYTES, workBytes } from './rowBuffers.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { releaseCasterFeed } from './release.ts'
 
 /** The decode of the casters on `device`, compiled once and kept for every session of it: its groups
  *  follow the buffers they name, which only the casters use. */
@@ -65,12 +66,6 @@ function createCasterFeed(device: GPUDevice, cap: number): CasterFeed {
     args: make('decode arguments', DECODE_ARGS_BYTES, storage | GPUBufferUsage.INDIRECT),
     inputs: {} as DecodeInputs,
   }
-}
-
-/** Frees the casters' buffers. */
-export function releaseCasterFeed(feed: CasterFeed | undefined) {
-  if (!feed) return
-  for (const buffer of [feed.list, feed.pages, feed.work, feed.args]) buffer.destroy()
 }
 
 /** The roots' worlds the casters' decode named, replaced (`../../../placement/roots/rootWorlds.ts`,
