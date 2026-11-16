@@ -843,9 +843,11 @@ function composeDraw() {
     const kind = presentation ? 'present' : 'draw'
     const pipeline =
       canvas ?? compositions.pipeline(input, !!finish, kind, upscales, fringes, !alone)
-    groups.length = 0
-    groups.push(composition.group)
-    if (finish) groups.push(finish)
+    // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+    // next write made one, at each image.
+    groups[0] = composition.group
+    if (finish) groups[1] = finish
+    if (groups.length !== (finish ? 2 : 1)) groups.length = finish ? 2 : 1
     drawFullscreenTriangle(
       encoder,
       canvas ? canvasOnly : presentation ? presented : plain,

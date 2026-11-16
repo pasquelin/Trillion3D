@@ -84,10 +84,12 @@ function swappedSet(device: GPUDevice, set: ClassPipelines, landing: LandingGate
   return compiled
 }
 
-/** The pipelines of `set` that are compiled, by class, in `into`. */
+/** The pipelines of `set` that are compiled, by class, in `into`: written in place, cut to the
+ *  set's count — emptied by `length = 0`, it gave its store back and the next write made one, at each
+ *  image. */
 function compiledOf(set: ClassPipelines, into: (GPURenderPipeline | undefined)[]) {
-  into.length = 0
-  for (const pipeline of set) into.push(pipeline.get())
+  for (let k = 0; k < set.length; k++) into[k] = set[k].get()
+  if (into.length !== set.length) into.length = set.length
   return into
 }
 

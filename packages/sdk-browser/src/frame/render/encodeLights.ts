@@ -68,7 +68,6 @@ import { encodeAtmosphere } from './encodeAtmosphere.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { frameRecord } from '../frameRecord.ts'
 
 /**
@@ -115,10 +114,15 @@ function markersOf(rt: WebgpuPagesRuntime): readonly PoolMarker[] {
   let held = markings.get(rt)
   if (!held)
     markings.set(rt, (held = { hair: probesCode(rt).hairMarker(rt), eye: eyeMarker(rt), list: [] }))
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
   const { list } = held
-  list.length = 0
-  appendAll(list, probesCode(rt).translucencyGiMarkers(rt, 'shared'))
-  list.push(held.hair, held.eye)
+  const volumes = probesCode(rt).translucencyGiMarkers(rt, 'shared')
+  let n = 0
+  for (; n < volumes.length; n++) list[n] = volumes[n]
+  list[n++] = held.hair
+  list[n++] = held.eye
+  if (list.length !== n) list.length = n
   return list
 }
 

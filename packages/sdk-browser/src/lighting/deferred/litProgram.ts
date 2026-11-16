@@ -45,7 +45,6 @@ import { drawTileClasses, lightPipelineDescriptor, moduleOfClass } from './tileP
 import { TILE_CLASS, TILE_CLASS_NAMES, TILE_CLASSES, type TileClass } from './tileClass.ts'
 import { createPerLightProgram, type PerLightProgram } from './perLightProgram.ts'
 import type { PerLightLights, VsmHairMasks } from '../../modules/shadows/engine.ts'
-import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** What a program is made from: whether it reads the probes (`bounce`), the key of the lights it
  *  lights (`ContractKey`: its list width, its cuts of shadow, rectangle and lobe code), whether it
@@ -710,43 +709,92 @@ function nameResources(
   r: Resolved,
   fallback: Fallback,
 ) {
+  // Each written in place, cut to its count: emptied by `length = 0`, it gave its store back and
+  // the next write made one, at each image.
   const { sun: sunNamed, local: localNamed, indirect: indirectNamed } = p.named
   const { cloudShadow, sky, shadowing } = r
-  sunNamed.length = 0
-  sunNamed.push(surface, depth, lights, tileList, r.sunRanks, r.sunMask, r.toonTables)
-  sunNamed.push(r.lightFunction, cloudShadow.block, cloudShadow.maps[0], cloudShadow.maps[1])
-  sunNamed.push(cloudShadow.sampler, r.occlusion)
-  if (p.contact) sunNamed.push(r.contactBend.view, r.contactBend.ranks)
-  if (p.volume) sunNamed.push(r.volumeShadowMaps)
-  localNamed.length = 0
-  localNamed.push(surface, depth, lights, tileList, r.tiles, r.mask, r.sunMask, r.toonTables)
-  localNamed.push(r.lightFunction, r.lightGrid, r.occlusion)
+  let n = 0
+  sunNamed[n++] = surface
+  sunNamed[n++] = depth
+  sunNamed[n++] = lights
+  sunNamed[n++] = tileList
+  sunNamed[n++] = r.sunRanks
+  sunNamed[n++] = r.sunMask
+  sunNamed[n++] = r.toonTables
+  sunNamed[n++] = r.lightFunction
+  sunNamed[n++] = cloudShadow.block
+  sunNamed[n++] = cloudShadow.maps[0]
+  sunNamed[n++] = cloudShadow.maps[1]
+  sunNamed[n++] = cloudShadow.sampler
+  sunNamed[n++] = r.occlusion
+  if (p.contact) {
+    sunNamed[n++] = r.contactBend.view
+    sunNamed[n++] = r.contactBend.ranks
+  }
+  if (p.volume) sunNamed[n++] = r.volumeShadowMaps
+  if (sunNamed.length !== n) sunNamed.length = n
+  n = 0
+  localNamed[n++] = surface
+  localNamed[n++] = depth
+  localNamed[n++] = lights
+  localNamed[n++] = tileList
+  localNamed[n++] = r.tiles
+  localNamed[n++] = r.mask
+  localNamed[n++] = r.sunMask
+  localNamed[n++] = r.toonTables
+  localNamed[n++] = r.lightFunction
+  localNamed[n++] = r.lightGrid
+  localNamed[n++] = r.occlusion
   // The atlas's view changes only when its texture is made: the group follows it.
-  if (p.profiled) localNamed.push(r.lightProfile.view, r.lightProfile.rectView)
-  if (p.contact) localNamed.push(r.contactBend.view, r.contactBend.ranks)
-  if (p.sampled) localNamed.push(r.sampledLight)
-  if (p.volume) localNamed.push(r.volumeShadowMaps)
-  localNamed.push(
-    fallback.vsmUniforms.buffer,
-    fallback.vsmPageTable.buffer,
-    fallback.vsmProjectionData.buffer,
-    fallback.vsmPool.buffer,
-    fallback.vsmView.buffer,
-  )
-  indirectNamed.length = 0
-  indirectNamed.push(surface, depth, lights, tileList, r.occlusion, r.reflection, sky.cube)
-  indirectNamed.push(r.toonTables)
-  indirectNamed.push(r.lightmapLight)
-  indirectNamed.push(sky.sampler, sky.harmonics, sky.params)
-  if (p.bounce) indirectNamed.push(r.screen)
-  if (p.closures) indirectNamed.push(r.screenClosures, r.screenGiClosures)
-  if (p.skyShadowing) indirectNamed.push(shadowing.bent, shadowing.params)
-  if (p.capsule) indirectNamed.push(r.capsuleIndirect)
-  if (p.cubed) indirectNamed.push(r.cube.view, r.cube.colour)
+  if (p.profiled) {
+    localNamed[n++] = r.lightProfile.view
+    localNamed[n++] = r.lightProfile.rectView
+  }
+  if (p.contact) {
+    localNamed[n++] = r.contactBend.view
+    localNamed[n++] = r.contactBend.ranks
+  }
+  if (p.sampled) localNamed[n++] = r.sampledLight
+  if (p.volume) localNamed[n++] = r.volumeShadowMaps
+  localNamed[n++] = fallback.vsmUniforms.buffer
+  localNamed[n++] = fallback.vsmPageTable.buffer
+  localNamed[n++] = fallback.vsmProjectionData.buffer
+  localNamed[n++] = fallback.vsmPool.buffer
+  localNamed[n++] = fallback.vsmView.buffer
+  if (localNamed.length !== n) localNamed.length = n
+  n = 0
+  indirectNamed[n++] = surface
+  indirectNamed[n++] = depth
+  indirectNamed[n++] = lights
+  indirectNamed[n++] = tileList
+  indirectNamed[n++] = r.occlusion
+  indirectNamed[n++] = r.reflection
+  indirectNamed[n++] = sky.cube
+  indirectNamed[n++] = r.toonTables
+  indirectNamed[n++] = r.lightmapLight
+  indirectNamed[n++] = sky.sampler
+  indirectNamed[n++] = sky.harmonics
+  indirectNamed[n++] = sky.params
+  if (p.bounce) indirectNamed[n++] = r.screen
+  if (p.closures) {
+    indirectNamed[n++] = r.screenClosures
+    indirectNamed[n++] = r.screenGiClosures
+  }
+  if (p.skyShadowing) {
+    indirectNamed[n++] = shadowing.bent
+    indirectNamed[n++] = shadowing.params
+  }
+  if (p.capsule) indirectNamed[n++] = r.capsuleIndirect
+  if (p.cubed) {
+    indirectNamed[n++] = r.cube.view
+    indirectNamed[n++] = r.cube.colour
+  }
   if (p.captured) {
     const set = reflectionCaptureReadOf(p.device)
-    indirectNamed.push(set.cube, set.block)
+    indirectNamed[n++] = set.cube
+    indirectNamed[n++] = set.block
   }
+  if (indirectNamed.length !== n) indirectNamed.length = n
 }
 
 /** The three groups of a frame, made again only when a resource of one was replaced. */
@@ -806,12 +854,20 @@ function hairGroup(
 ) {
   const suns = masks.suns ?? r.sunMask,
     locals = masks.locals ?? r.mask
-  const named = p.named.hair
-  named.length = 0
-  appendAll(named, p.named.local)
-  named.push(suns, locals)
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  const named = p.named.hair,
+    local = p.named.local
+  let n = 0
+  for (; n < local.length; n++) named[n] = local[n]
+  named[n++] = suns
+  named[n++] = locals
   const { cloudShadow } = r
-  named.push(cloudShadow.block, cloudShadow.maps[0], cloudShadow.maps[1], cloudShadow.sampler)
+  named[n++] = cloudShadow.block
+  named[n++] = cloudShadow.maps[0]
+  named[n++] = cloudShadow.maps[1]
+  named[n++] = cloudShadow.sampler
+  if (named.length !== n) named.length = n
   return p.groups.hair.get(named, () => [
     ...localEntries(
       p,
@@ -834,14 +890,33 @@ function perLightGroup(
   perLight: PerLightLights,
   mask: GPUTextureView,
 ) {
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
   const named = p.named.perLight
-  named.length = 0
-  named.push(pixel.colours, pixel.emissiveAo, pixel.words, pixel.depth, pixel.subsurface)
-  named.push(pixel.lobes, lights, tileList, r.lightFunction, mask, perLight.records)
-  named.push(r.occlusion, r.toonTables)
-  if (p.profiled) named.push(r.lightProfile.view, r.lightProfile.rectView)
-  if (p.contact) named.push(r.contactBend.view, r.contactBend.ranks)
-  if (p.volume) named.push(r.volumeShadowMaps)
+  let n = 0
+  named[n++] = pixel.colours
+  named[n++] = pixel.emissiveAo
+  named[n++] = pixel.words
+  named[n++] = pixel.depth
+  named[n++] = pixel.subsurface
+  named[n++] = pixel.lobes
+  named[n++] = lights
+  named[n++] = tileList
+  named[n++] = r.lightFunction
+  named[n++] = mask
+  named[n++] = perLight.records
+  named[n++] = r.occlusion
+  named[n++] = r.toonTables
+  if (p.profiled) {
+    named[n++] = r.lightProfile.view
+    named[n++] = r.lightProfile.rectView
+  }
+  if (p.contact) {
+    named[n++] = r.contactBend.view
+    named[n++] = r.contactBend.ranks
+  }
+  if (p.volume) named[n++] = r.volumeShadowMaps
+  if (named.length !== n) named.length = n
   return p.groups.perLight.get(named, () => [
     ...namedEntries(DEFERRED_BINDINGS, {
       ...pixel,
@@ -866,10 +941,14 @@ function oneLightGroup(
   fallback: Fallback,
   perLight: PerLightLights,
 ) {
-  const named = p.named.oneLight
-  named.length = 0
-  appendAll(named, p.named.local)
-  named.push(perLight.records)
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  const named = p.named.oneLight,
+    local = p.named.local
+  let n = 0
+  for (; n < local.length; n++) named[n] = local[n]
+  named[n++] = perLight.records
+  if (named.length !== n) named.length = n
   return p.groups.oneLight.get(named, () => [
     ...localEntries(p, shared, r, fallback),
     {
