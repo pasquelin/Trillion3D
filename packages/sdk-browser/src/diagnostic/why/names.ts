@@ -280,7 +280,7 @@ export const WHY_CAUSES = [
   'inspection',
   'litProgram',
   'reflectionPrograms',
-  'reflectionCaptured',
+  'cubeCaptured',
   'captureDue',
   'cloudPrograms',
   'feedbackVariant',

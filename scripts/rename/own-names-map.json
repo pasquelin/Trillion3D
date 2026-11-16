@@ -763,6 +763,14 @@
       ]
     },
     {
+      "term": "reflection captured",
+      "forms": [
+        ["reflectionCaptured", "cubeCaptured"],
+        ["ReflectionCaptured", "CubeCaptured"],
+        ["reflection captured", "cube captured"]
+      ]
+    },
+    {
       "term": "sequencer",
       "forms": [
         ["sequencer", "sequencePlayer"],

@@ -2721,7 +2721,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'reflection programs',
     'The programs of a planar reflection or a cube capture landed.',
   ),
-  'cause.reflectionCaptured': word('reflection captured', 'A cube capture made its cube.'),
+  'cause.cubeCaptured': word('cube captured', 'A cube capture made its cube.'),
   'cause.captureDue': word(
     'capture due',
     'An engine capture can start: the slot it waited for is free, or the one before was refused.',

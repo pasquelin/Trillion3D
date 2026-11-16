@@ -115,7 +115,7 @@ export function cubeCapturesSubmitted(rt: WebgpuPagesRuntime) {
       (captures = createCubeCaptures(device, {
         failed: (error) => rt.diag.diagnosticFailure('cube-capture-failed', error),
         landed: () => rt.run.gate.resourcesChanged(CAUSE.reflectionPrograms),
-        captured: () => rt.run.gate.resourcesChanged(CAUSE.reflectionCaptured),
+        captured: () => rt.run.gate.resourcesChanged(CAUSE.cubeCaptured),
         due: () => rt.run.gate.resourcesChanged(CAUSE.captureDue),
       })),
     )
