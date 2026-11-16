@@ -173,13 +173,16 @@ export const RENDERER_MODULES = [
     ],
     held: true,
   },
-  // The tessellation of the displaced surfaces, behind the renderer's pass slots too, ahead of its
-  // descriptor: its code the `displacement` family. Its doors the renderer's (`engine.ts`: its row
-  // and the follow of a raster's instance its code lends) and the shadow maps' (`shadows/engine.ts`:
-  // the chain its code lends); tests read the rest through the kit.
+  // The tessellation of the displaced surfaces, behind the renderer's pass slots too: its code the
+  // `displacement` family. Its doors the renderer's (`engine.ts`: its row and the follow of a
+  // raster's instance its code lends), the shadow maps' (`shadows/engine.ts`: the chain its code
+  // lends) and the core's (its descriptor); tests read the rest through the kit.
   {
     name: 'displacement',
-    folders: ['packages/sdk-browser/src/modules/displacement/'],
+    folders: [
+      'packages/sdk-browser/src/modules/displacement/',
+      'packages/sdk-core/src/modules/displacement/',
+    ],
     held: true,
   },
   // The light that bounces — the probes and their pool, the radiance cache, the screen probes, the
@@ -195,18 +198,22 @@ export const RENDERER_MODULES = [
     held: true,
   },
   // The shadows — the shadow maps, the classic atlas and the field shadows, the capsule, contact,
-  // first-person, per-object and ray-traced shadows —, behind the renderer's pass slots too, ahead
-  // of their descriptor: their code the `shadows` family. Their door the renderer's (`engine.ts`:
+  // first-person, per-object and ray-traced shadows —, behind the renderer's pass slots too: their
+  // code the `shadows` family. Their door the renderer's (`engine.ts`:
   // their row, the fetch of their code, the preparation's wait for it and the reading of it the
   // renderer calls where it called it before, and the types of what the lighting, the frame, the
   // blends and the other modules hold for them; the water's and the strands' code read their share
   // of the suns' shadows through the reading of the code) and the displaced relief's chain's
   // (`vsm/engine.ts`: the maps' texts, groups' entries and raster context it composes and binds);
   // tests read the rest through the kits (`kit.fixture.ts`, `vsm/kit.fixture.ts`). The read side
-  // stays in `lighting/shadows/`, `lighting/capsuleShadows/` and `lighting/contactShadow/`.
+  // stays in `lighting/shadows/`, `lighting/capsuleShadows/` and `lighting/contactShadow/`. Their
+  // descriptor is the core's.
   {
     name: 'shadows',
-    folders: ['packages/sdk-browser/src/modules/shadows/'],
+    folders: [
+      'packages/sdk-browser/src/modules/shadows/',
+      'packages/sdk-core/src/modules/shadows/',
+    ],
     held: true,
   },
   // The instruments — the debug views drawn over the composed image —, behind the renderer's pass
