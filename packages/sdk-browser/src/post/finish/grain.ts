@@ -9,7 +9,8 @@ import { GRAIN_BYTES, GRAIN_CHANNELS as CHANNELS, GRAIN_TEXTURE_SIDE } from './f
 const GRAIN_SEED = 0x6772616e
 
 /**
- * Each channel of its texels has a mean near a half and its own spread (`std`), skewed toward the
+ * What a 128 × 128 scan of film grain measures — the only thing the look of the generated texture is built from, the texels
+ * themselves being an authored asset that is not copied. Each channel of its texels has a mean near a half and its own spread (`std`), skewed toward the
  * bright (`skew`) and a little heavier in its tails than a bell (`kurtosis`, the excess over a
  * normal's); the three channels follow one another (`correlation`, the red-green, red-blue and
  * green-blue Pearson coefficients); a texel follows its neighbour at one texel's distance along
@@ -113,6 +114,15 @@ function correlatedPlanes() {
   ]
 }
 
+/**
+ * The grain's texture, generated once: `GRAIN_TEXTURE_SIDE` squared texels of a byte a channel,
+ * generated to the measured statistics (`GRAIN_STATISTICS`): the correlated
+ * planes (`correlatedPlanes`) bent to each channel's skewness and kurtosis and set to its mean and
+ * spread exactly; the planes wrap, so the texture repeats without a seam. `decode` is
+ * the number of texels over the sum of a
+ * channel, so that the texture times it has a mean of 1 and the grain neither brightens nor
+ * darkens the image.
+ */
 export function grainTexels(): GrainTexels {
   if (cached) return cached
   const count = GRAIN_TEXTURE_SIDE * GRAIN_TEXTURE_SIDE

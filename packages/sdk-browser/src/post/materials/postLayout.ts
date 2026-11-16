@@ -44,6 +44,9 @@ export const POST_GIVEN = {
   words: 12,
 } as const
 
+/** The ways the pixel a material writes meets the pixel it replaces, in the order of the blend states for a material that
+ *  outputs alpha: the colour replaces it, mixes by the opacity, adds, multiplies, is laid over it premultiplied, or holds it out; and,
+ *  for a material that outputs no alpha, the colour replaces the pixel's and its alpha is kept (`rgbOnly`). */
 export const POST_BLEND = {
   replace: 0,
   translucent: 1,

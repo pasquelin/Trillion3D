@@ -88,7 +88,7 @@ export function askLocalExposure(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** Whether the finishing's film grain is drawn: its pattern follows the image's number, so a view
- *  that rests is drawn again at each image. The dither's pattern follows it too, on every image that
+ *  that rests is drawn again at each image (`../../frame/loop/hold.ts`). The dither's pattern follows it too, on every image that
  *  is drawn; a view that rests keeps the pattern of its last image. Its held image holds the 8-bit
  *  values that dither made, and a new noise added to them would average, over the images, to those
  *  values and not to the light (`film.test.ts` runs the two); a new pattern at rest needs the image

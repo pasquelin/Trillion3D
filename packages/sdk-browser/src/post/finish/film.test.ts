@@ -123,6 +123,7 @@ test('the grain multiplies the light by its texture times its decode, by the sha
   const scope = { grainImage: 'grain', grainSampler: 'repeat', textureSampleLevel: () => raw }
   const { grained, finish } = filmRun<Grain>(film, ['grained'], scope)
   near(finish.grainLevels, [0.1, 0.5, 0.2, 0], 'the zones', 1e-7)
+  // The luminance read: the grading gamut's matrix applied to its luminance row.
   near(GRAIN_LUMA, [0.040555, 0.73297, -0.031568], 'luminance', 1e-5)
   for (const [at, share] of Object.entries({ 0: 0.1, 0.3: 0.5, 2: 0.2 })) {
     const light = GRAIN_LUMA.map(() => Number(at) / GRAIN_LUMA.reduce((sum, w) => sum + w))
@@ -166,6 +167,7 @@ test('an effect the settings leave off is a word the shader tests once: the defa
       finish.dither[0],
     ]
   }
+  // The default: the vignette and the dither on, the rest off.
   const [tint, colour, fringe, grain, step] = flags({})
   assert.deepEqual([tint, colour, fringe, grain], [0, 0, 0, [0, 0, 0, 0]])
   near(step as number, 1 / 255, 'step', 1e-9)

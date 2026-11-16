@@ -299,7 +299,10 @@ function passMembers(
  * than the display's, the resolve that brings it down to the colour composition reads (`historyResolve.ts`); and
  * the histories of the analysis (`analysis.ts`) on the grid its shading analysis runs on — the shading history of
  * each frame, the flicker measure's —, read first and written last. The histories follow the display size and the
- * level's percent, the analysis the render targets' and its grid's step (`resize`).
+ * level's percent, the analysis the render targets' and its grid's step (`resize`). The analysis
+ * runs over the rendered size, then the history update (`historyUpdate.ts`), a compute dispatch over the history,
+ * one program for every render scale (`resolveWgsl.ts`), as `execution` runs it (`waveOps.ts`): the
+ * device's wave variants at their defaults where none is given.
  */
 export async function createTemporalAntialiasing(
   device: GPUDevice,

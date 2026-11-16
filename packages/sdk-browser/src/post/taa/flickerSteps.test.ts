@@ -3,14 +3,17 @@
 // and widens no clamp: its history is rejected at once, as any changed shading's, and where the texel
 // counted flickers of its own the step adds none. A texel whose luma swings back within the period —
 // every image, or every other image where the period holds two — counts its flickers and widens the
-// clamp. The measure runs in JavaScript from the shipped text on a tile whose texels are all alike
+// clamp. A gradient carried until it fades, by a twentieth an image, let a car's shadow leaving the road meet the gradient of its
+// arrival, a flicker, which the measure's 3×3 maxima spread over the road behind it, the shadow's history kept there in specks.
+// The measure runs in JavaScript from the shipped text on a tile whose texels are all alike
 // (`onUniformTile`), image after image, each reading the flicker history the last one wrote, as its
-// eight bits keep it. Mutants, each red here: the gradient carried over every image without a swing;
+// eight bits keep it. Mutants, each red here: the gradient carried over every image without a swing
+// (`carries` always: the step counts against its arrival, and adds its whole contrast to a counting texel's swings);
 // never (`carries` the swing alone: the swing every other image counts none); the carried mark left
 // unwritten or unread (`carriedOver` false, `stored.y` none: carried on and on, the step counts at 60
 // images a second); the period holding two images at any rate (`periodHoldsTwo` true: at 30 images a
 // second a step held one image counts) or at none (the swing every other image counts none); the
-// carried gradient read unshifted; the rate of two images at a period of two (an image a little longer
+// carried gradient read unshifted (its swing the half range's); the rate of two images at a period of two (an image a little longer
 // than 60 hertz's holds one).
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -146,6 +149,7 @@ test('a still texel whose luma steps and holds past the period counts no flicker
       images[back].plain < 0.1,
       `${name}: the shadow's history rejected (${images[back].plain})`,
     )
+    // The carried-on program counted the light coming back against the shadow's arrival.
     assert.ok(
       imagesOf(REFERENCE, luma, STEP_IMAGES, rate).some(({ words }) => words[3] > 0),
       `${name}: counts a flicker`,
@@ -172,6 +176,7 @@ test('where a still texel counted flickers of its own, a step held past the peri
     )
   })
   assert.ok(step[4].error > 0, 'its own flickers widen the clamp')
+  // The carried-on program adds the step to them: a flicker more, the shadow's whole contrast its swing.
   const [stepped, left] = [run(REFERENCE, 3), run(REFERENCE, count)]
   assert.ok(stepped[4].error > left[4].error, 'the clamp widens further')
 })
