@@ -37,9 +37,10 @@ import { trackSwapped } from '../../lighting/deferred/compileLedger.ts'
  * The session can move what `roots` bring, the float geometries of the `pages` that read them
  * placed in the pool: the stage's code loaded for them by the open's rule (`deformsAny`) and its
  * compute made when the session was opened with none — none while the module is off
- * (`deformationOn`) —, the session taking both together as the compute lands, only while it still
- * deforms (`prepareDeformationCompute`): a stop written meanwhile leaves it neither. False where
- * the device or the pool refuses (no room).
+ * (`deformationOn`), nor for a session at rest, whose start's restart takes every root joined
+ * meanwhile —, the session taking both together as the compute lands, only while it still deforms
+ * (`prepareDeformationCompute`): a stop written meanwhile leaves it neither. False where the device
+ * or the pool refuses (no room).
  */
 export async function prepareDeformationGrowth(
   rt: WebgpuPagesRuntime,
@@ -130,8 +131,8 @@ const restarting = new WeakMap<WebgpuPagesRuntime, SessionDeformation>()
  * while the code was on its way among them —, as its preparation makes it, and the pool's tail
  * drawn again for it (`placeDeformation`, whole): the frames meanwhile draw on at rest, and the one
  * after it deforms. Nothing is made where the session closed, the module stopped again or another
- * turn made its deformation anew before the code arrived: a compute that lands then is retired at
- * once, the session taking neither it nor its code (`prepareDeformationCompute`). It loops while
+ * turn made its deformation anew before the code arrived: a compute that lands then is given back
+ * at once, the session taking neither it nor its code (`prepareDeformationCompute`). It loops while
  * the session holds no compute — which it only ever holds with its code.
  */
 async function restartDeformation(rt: WebgpuPagesRuntime, asked: SessionDeformation) {
