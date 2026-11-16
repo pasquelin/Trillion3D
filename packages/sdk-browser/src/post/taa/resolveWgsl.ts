@@ -497,14 +497,14 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * image's weight (the coarse alignment's where it has none) times `(1 − b) / b` of the rejection's
  * blend factor, at most the history's validity — clamped by the validity drop
  * (`rejectedValidityDrop`) — times its reach and the reach less the image's. The reach is one whole
- * history, and, on an image under a view that stood, still or not (`view.layers.w`,
+ * history, and, on an image where something moves under a view that stood (`view.layers.w`,
  * `stillReachOf`), up to `STILL_HISTORIES` where the pixel stands still — its slide under
  * `STILL_SLIDE`, no pixel animation — and its history is whole (`stillReach`): a still pixel's colour
  * then keeps accumulating toward the mean of the jitter's cycle, where a history of one moved it by
  * up to a sixteenth of the contrast it met at every well aligned image, the shimmer of thin edges at
- * a still view. The rejection bounds it as it did, the history weighing at most `(1 − b) / b` of the
- * image's weight. A still view is held once its history has forgotten the view before at that
- * reach (`taaForgettingImages`); every moving pixel takes one, as it did. The kernel refines — its footprint a
+ * a view drawn for ever. The rejection bounds it as it did, the history weighing at most `(1 − b) / b`
+ * of the image's weight. A still image takes one — its view is held once a history of one forgot the
+ * view before (`taaForgettingImages`) —, and so does every moving pixel. The kernel refines — its footprint a
  * history pixel, its alignment at the history's scale — as far as the rejection passes 13/16
  * (`saturate(16·r − 13)`) where the history refines: its weight when refining is no less than when
  * rejecting, and it holds a sample; elsewhere a render pixel, softened by the noise filtering.

@@ -60,10 +60,6 @@ export interface TaaFrameState {
    *  still pixel's history has had to forget the view before, which its reach grows by
    *  (`stillReachOf`). A camera that moves, or a history dropped (`dropTaaHistory`), restarts it. */
   stood: number
-  /** The images the camera had stood (`stood`) at the image that began the view's still run, the one
-   *  that restarted `accumulated`: the reach of each image after it, which a still view's history
-   *  forgets the view before at before it is held (`taaForgettingImages`). */
-  reachFrom: number
   /** Resources revision of the last accumulated image: another one restarts `accumulated`. */
   resourcesSeen: number
   /** Whether the last accumulated image ran the flicker measure: one that runs it after an image
@@ -108,7 +104,6 @@ export function createTaaFrameState(): TaaFrameState {
     historyScale: 1,
     accumulated: 0,
     stood: 0,
-    reachFrom: 0,
     resourcesSeen: -1,
     flickerRan: false,
     thinRan: false,

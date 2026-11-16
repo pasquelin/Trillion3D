@@ -9,8 +9,9 @@ since the last frame entry (`camera/cameraJump.ts`) —, which drops every histo
 
 A still view is drawn until every history pixel holds its most samples, 16 at the display's
 resolution and 4 at twice it (`taaConverged`, `historySampleLaws`), and its history has forgotten
-the view before at the reach its still pixels are given (`taaForgettingImages`, [A still pixel's
-longer reach](#a-still-pixels-longer-reach)), then held (`taaConverging`, `frame/loop/hold.ts`); a session opened with `drawConverged` keeps drawing. An image whose offsets
+the view before as a history of one does (`taaForgettingImages`: a still image weighs one whole
+history, [A still pixel's longer reach](#a-still-pixels-longer-reach)), then held (`taaConverging`,
+`frame/loop/hold.ts`); a session opened with `drawConverged` keeps drawing. An image whose offsets
 sway with a moving clock is not still (`imageStill`): its history converges on nothing while that
 clock runs, and each of its images is drawn for the clock (`graphsAnimated`), not for the history
 (`offsetsMoving`); the clock stood, the history converges on the still images.
@@ -152,26 +153,42 @@ a wire's against the sky, a mullion's against the glass. That is one shimmer of 
 still view, the history update's, not the lighting's; the other, the shading rejection's cut of
 detail under a render texel, is under "A still quad's history".
 
-On every image under a camera that stood, still or not, a pixel whose history is whole, that slides
-under `STILL_SLIDE` (a 1024th of a pixel an image) and is no pixel animation weighs up to
-`STILL_HISTORIES`, four, whole histories (`stillReach`, `view.layers.w`): its colour keeps
-accumulating toward the cycle's mean, moved four times less an image. The reach grows as the camera
-stands (`TaaFrameState.stood`, `stillReachOf`): none until a history has filled (`taaHistoryImages`),
-four once a history of one has forgotten the view before, so the softer samples the camera's motion
-left fade as fast as before.
+On an image where something moves under a camera that stood — the velocity stage's verdict
+`Velocity.still` false: a placement, a deformation, an offset on a moving clock, the scene or its
+resources, the verdict the still images are counted by (`TaaFrameState.accumulated`) and the hold
+reads (`taaConverged`) —, a pixel whose history is whole, that slides under `STILL_SLIDE` (a 1024th
+of a pixel an image) and is no pixel animation weighs up to `STILL_HISTORIES`, four, whole histories
+(`stillReach`, `view.layers.w`): its colour keeps accumulating toward the cycle's mean, moved four
+times less an image. The reach grows as the camera stands (`TaaFrameState.stood`, `stillReachOf`):
+none until a history has filled (`taaHistoryImages`), four once one has forgotten the view before
+(`taaForgettingImages`), so the softer samples the camera's motion left fade as fast as before.
 
-A still view is held once its history has forgotten the view before at the reach its images gave it
-(`taaForgettingImages`): a sample at a reach of `R` histories forgets `ln(1 + 1/(16R)) / ln(1 + 1/16)`
-of what one of a history of one forgets, each image at the reach the images its camera stood give
-it, from those it had stood at the image that began the still run (`TaaFrameState.reachFrom`), until
-they weigh the samples a history of one forgets in (`imagesToForget`), at the end of a cycle. At half
-the display's side that is 370 images at a history of one, 999 for a run begun as the camera stopped
-and 1443 for one begun under a camera that stood past the reach's growth (`reachForgetting.test.ts`);
-held at a history of one's count, a view at the full reach kept a quarter of the view before, which
-a world opened on the view does not have. Still images until then are drawn as before, each at the
-cost of any image; the hold comes up to four times later. What stays:
+A still image weighs one whole history (`layersOf`, `frame.ts`): a still view forgets the view
+before as a history of one does, in `imagesToForget` samples (370 images at half the display's side,
+99 at its side), whatever reach the images before it had, and is held then. A sample at a reach of
+`R` forgets `ln(1 + 1/(16R)) / ln(1 + 1/16)` of what one of a history of one forgets: a still view
+at the full reach would take four times as long to forget, drawn for some 25 s at half the display's
+side, which the rest law refuses. So a view drawn for ever because something moves has its still
+pixels' shimmer cut; a wholly still view shimmers as a history of one while it converges, then holds
+an image that moves no more.
 
-- a moving pixel, a pixel animation and a history still filling: updated as before, bit for bit;
+Where the motion stops the reach falls to one on the next image, and nothing steps: the blend is the
+same, the image's share alone grows from about 1/65 to 1/17. On a wire whose contrast is `C`, met
+by four of the ten samples a cycle at half the display's side, its pixel's swing over a cycle grows
+fourfold (by derivation), to `0.03 C` where its samples alternate with the wall's and `0.13 C` where
+they come in a row, within some sixteen samples, two cycles;
+the view is then held at a cycle's end, whose level differs from the one at the full reach by the
+two histories' weights over the cycle: `0.02 C` where the wire's samples are spread, `0.05 C` where
+they gather at its end. A still line under a render texel keeps its lift through the change: its
+witness is the reprojection's (`stillWitness`), not the reach's (`witnessedLine.test.ts` runs that
+still view at a history of one). Where something moves again, the reach is the one the camera's
+standing grew: the first image moves the wire by `C/65` at most, and its level drifts by those few
+hundredths toward the full reach's over some sixty samples. Showing nothing at the stop would ask a
+reach past one while the still view converges, which the rest law refuses with one history. What
+stays:
+
+- a moving pixel, a pixel animation, a history still filling and a still image: updated as before,
+  bit for bit;
 - the rejection: the history weighs at most `(1 − b) / b` of the image's weight, so a change the
   analysis rejects is taken as fast as before;
 - the validity: one whole history at most, as the hold and the next image read it;
@@ -180,8 +197,8 @@ cost of any image; the hold comes up to four times later. What stays:
   contrast).
 
 It costs a few operations a pixel. A change the analysis does not reject — under its clamp error,
-within a textured surface's box — is followed up to four times slower at a still pixel of such an
-image.
+within a textured surface's box — is followed up to four times slower at a still pixel of an image
+where something moves.
 
 ## The passes
 

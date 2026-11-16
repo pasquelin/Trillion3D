@@ -18,7 +18,6 @@ export function dropTaaHistory(frame: TaaFrameState | undefined) {
   frame.sample = 0
   frame.accumulated = 0
   frame.stood = 0
-  frame.reachFrom = 0
   dropFrames(frame.ring)
 }
 
@@ -47,33 +46,18 @@ export function standCamera(frame: TaaFrameState, cam: EngineCamera) {
   frame.stood = cameraStood(frame, cam) ? frame.stood + 1 : 0
 }
 
-/** How a still pixel's reach grows as the camera stands (`stillReachOf`), images drawn `render`
- *  pixels wide on a display `display` wide: from the images a history of one takes to fill
- *  (`filled`, `taaHistoryImages`) over those it then takes to forget the view before it (`span`,
- *  one at least), and the samples a history of one holds (`samples`). */
-function reachGrowth(frame: TaaFrameState, render: number, display: number, maxSamples: number) {
-  const samples = historySamples(frame.historyScale, maxSamples)
-  const filled = historyImages(frame, render, display, samples)
-  const forgotten = historyImages(frame, render, display, imagesToForget(samples))
-  return { samples, filled, span: Math.max(forgotten - filled, 1) }
-}
-
-/** The whole histories beyond one a still pixel's history weighs on an image whose camera has stood
- *  `stood` images in a row, its reach growing from `filled` over `span` (`reachGrowth`). */
-const reachBeyondOne = (stood: number, filled: number, span: number) =>
-  (STILL_HISTORIES - 1) * saturate((stood - filled) / span)
-
 /**
  * The whole histories beyond one a still pixel's history may weigh on this image (`stillReach`,
  * `resolveWgsl.ts`, through `TaaView.layers.w`), images drawn `render` pixels wide on a display
- * `display` wide, still or not: none until the camera has stood (`TaaFrameState.stood`) the images a
- * history takes to fill (`taaHistoryImages`), `STILL_HISTORIES − 1` once it has stood those a history
- * of one takes to forget the view before it, in proportion between. A pixel's history the camera's
- * motion left keeps that motion's softer samples — its four, a quarter of a whole history, when it
- * fills again —: a reach of four at once would forget them four times slower and keep the view
- * softer for seconds after the camera stops; grown while a history of one forgets them, about a
- * fiftieth of the history is still theirs at full reach, by estimate. A still view is held once its
- * history has forgotten the view before at the reach its images were given (`taaForgettingImages`).
+ * `display` wide: none until the camera has stood (`TaaFrameState.stood`) the images a history takes
+ * to fill (`taaHistoryImages`), `STILL_HISTORIES − 1` once it has stood those a history takes to
+ * forget the view before it (`taaForgettingImages`), in proportion between. A pixel's history the
+ * camera's motion left keeps that motion's softer samples — its four, a quarter of a whole history,
+ * when it fills again —: a reach of four at once would forget them four times slower and keep the
+ * view softer for seconds after the camera stops; grown while a history of one forgets them, about
+ * a fiftieth of the history is still theirs at full reach, by estimate. The pass gives it an image
+ * where something moves alone (`layersOf`, `frame.ts`): a still image weighs one whole history, and
+ * its view is held once a history of one forgot the view before (`taaConverging`).
  */
 export function stillReachOf(
   frame: TaaFrameState,
@@ -81,8 +65,10 @@ export function stillReachOf(
   display: number,
   maxSamples = TEMPORAL_DEFAULTS.temporalHistorySampleCount,
 ) {
-  const { filled, span } = reachGrowth(frame, render, display, maxSamples)
-  return reachBeyondOne(frame.stood, filled, span)
+  const filled = taaHistoryImages(frame, render, display, maxSamples),
+    forgotten = taaForgettingImages(frame, render, display, maxSamples)
+  const grown = saturate((frame.stood - filled) / Math.max(forgotten - filled, 1))
+  return (STILL_HISTORIES - 1) * grown
 }
 
 /**
@@ -133,88 +119,26 @@ export const taaHistoryImages = (
   maxSamples = TEMPORAL_DEFAULTS.temporalHistorySampleCount,
 ) => historyImages(frame, render, display, historySamples(frame.historyScale, maxSamples))
 
-/**
- * The images a history that followed a change takes to forget the view before it, under one display
- * step, as the other histories do (`imagesToForget`), at the reach its images give a still pixel
- * (`stillReachOf`): counted from the image that began its still run, whose camera had then stood
- * `TaaFrameState.reachFrom` images, in whole cycles of the jitter's phases. A sample blended into a
- * history `R` histories long keeps `16R / (16R + 1)` of it at the default sixteen: a history of one
- * forgets the view before in `imagesToForget` samples, one of four in some four times as many
- * (`forgettingAtReach`). A view held sooner keeps a residue of the view before, which a world opened
- * on the view does not have.
- */
-export function taaForgettingImages(
+/** The images a history that followed a change takes to forget the view before it, under one display
+ *  step, as the other histories do (`imagesToForget`), at one whole history: the reach a still image
+ *  gives every pixel (`stillReachOf`). A view held sooner keeps a residue of the view before, which a
+ *  world opened on the view does not have. */
+export const taaForgettingImages = (
   frame: TaaFrameState,
   render: number,
   display: number,
   maxSamples = TEMPORAL_DEFAULTS.temporalHistorySampleCount,
-) {
-  const { samples, filled, span } = reachGrowth(frame, render, display, maxSamples)
-  return forgettingAtReach(frame, hitsPerCycle(frame, render, display), filled, span, samples)
-}
+) =>
+  historyImages(
+    frame,
+    render,
+    display,
+    imagesToForget(historySamples(frame.historyScale, maxSamples)),
+  )
 
-/** The terms a count of `forgettingAtReach` is made of, and the images counted: none yet. */
-const COUNT_TERMS = { from: NaN, phases: 0, perCycle: 0, filled: 0, span: 0, samples: 0, images: 0 }
-/** A view's last count, by its frame: its hold asks it at every image of a still run with the same
- *  terms, and reads it again with nothing allocated. */
-const counts = new WeakMap<TaaFrameState, typeof COUNT_TERMS>()
-
-/**
- * The images, in whole cycles of the jitter's phases, a still pixel's history takes to forget the view
- * before it at the reach each image gives it: a cycle blends `perCycle` samples into it, each image
- * its share of them; a sample at a reach of `R` histories forgets as much of the view before as
- * `ln(1 + 1 / (samples·R)) / ln(1 + 1 / samples)` of a sample of a history of one, the reach an
- * image's that of the images its camera stood, from `frame.reachFrom` on (`reachBeyondOne`, which
- * `stillReachOf` gives the pass); forgotten once the samples weigh those a history of one forgets in
- * (`imagesToForget`). Each image of a cycle where the reach grows is summed, the other cycles taken
- * whole. A grid of no pixels counts what `historyImages` counts, none of its cycles reaching one.
- */
-function forgettingAtReach(
-  frame: TaaFrameState,
-  perCycle: number,
-  filled: number,
-  span: number,
-  samples: number,
-) {
-  const { reachFrom: from, phases } = frame
-  const hits = imagesToForget(samples)
-  if (!(perCycle > 0)) return phases * ceilDiv(hits, perCycle)
-  let c = counts.get(frame)
-  if (!c) counts.set(frame, (c = { ...COUNT_TERMS }))
-  const same = c.from === from && c.phases === phases && c.perCycle === perCycle
-  if (same && c.filled === filled && c.span === span && c.samples === samples) return c.images
-  const one = Math.log(1 + 1 / samples)
-  const share = (stood: number) =>
-    Math.log(1 + 1 / (samples * (1 + reachBeyondOne(stood, filled, span)))) / one
-  let forgotten = 0,
-    cycles = 0
-  while (forgotten < hits) {
-    const first = from + cycles * phases
-    let sum = 0
-    if (first + phases - 1 <= filled) sum = phases
-    else if (first >= filled + span) sum = phases * share(first)
-    else for (let k = 0; k < phases; k++) sum += share(first + k)
-    forgotten += perCycle * (sum / phases)
-    cycles++
-  }
-  c.from = from
-  c.phases = phases
-  c.perCycle = perCycle
-  c.filled = filled
-  c.span = span
-  c.samples = samples
-  c.images = cycles * phases
-  return c.images
-}
-
-/** The samples a cycle of the jitter's phases blends into a history pixel: `phases`, fewer where the
- *  history is finer than the render. */
-function hitsPerCycle(frame: TaaFrameState, render: number, display: number) {
-  return frame.phases * Math.min(1, (render / (display * frame.historyScale)) ** 2)
-}
-
-/** The images, in whole cycles of the jitter's phases, that blend `hits` samples into a history pixel
- *  (`hitsPerCycle`). */
+/** The images, in whole cycles of the jitter's phases, that blend `hits` samples into a history pixel:
+ *  a cycle reaches it `phases` times, fewer where the history is finer than the render. */
 function historyImages(frame: TaaFrameState, render: number, display: number, hits: number) {
-  return frame.phases * ceilDiv(hits, hitsPerCycle(frame, render, display))
+  const perCycle = frame.phases * Math.min(1, (render / (display * frame.historyScale)) ** 2)
+  return frame.phases * ceilDiv(hits, perCycle)
 }
