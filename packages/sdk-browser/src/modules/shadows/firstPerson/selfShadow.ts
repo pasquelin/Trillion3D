@@ -59,14 +59,11 @@ export function encodeFirstPersonSelfShadow(
     for (let k = 0; k < count; k++) {
       // The direction toward the sun, and 0: a sun's record.
       const d = lights[first + k]!.direction
-      records.set([-d[0]!, -d[1]!, -d[2]!, 0], 4 * k)
+      records[4 * k] = -d[0]!
+      records[4 * k + 1] = -d[1]!
+      records[4 * k + 2] = -d[2]!
+      records[4 * k + 3] = 0
     }
-    runSelfShadow(
-      rt,
-      encoder,
-      settings,
-      { lights: records, count, output: sunMask, layerBase: first },
-      views,
-    )
+    runSelfShadow(rt, encoder, settings, records, count, sunMask, first, undefined, views)
   }
 }

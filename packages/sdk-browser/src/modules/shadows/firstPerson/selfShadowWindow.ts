@@ -8,21 +8,18 @@ export type SelfShadowRect = readonly [number, number, number, number]
 const WINDOW_MARGIN = 2
 
 /**
- * The windows of a run over `rect` of an image of `size` pixels: the low-resolution one (the rect at half the resolution, with the margin, held to the grid of
- * `lowSize`) the trace and the filter cover, and the rect itself the full-resolution kernels cover. Each as first column and row, one past the last.
+ * The low-resolution window of a run over `rect` (first column and row, one past the last) of an image whose half-resolution grid is `lowWidth` by `lowHeight`: the rect at half
+ * the resolution, with the margin, held to the grid — what the trace and the filter cover, where the full-resolution kernels cover the rect itself. Written into `into`, which it returns.
  */
-export function selfShadowWindows(
-  rect: SelfShadowRect,
-  lowSize: readonly [number, number],
-): { low: SelfShadowRect; full: SelfShadowRect } {
-  const [x0, y0, x1, y1] = rect
-  return {
-    low: [
-      Math.max(0, (x0 >> 1) - WINDOW_MARGIN),
-      Math.max(0, (y0 >> 1) - WINDOW_MARGIN),
-      Math.min(lowSize[0], ceilDiv(x1, 2) + WINDOW_MARGIN),
-      Math.min(lowSize[1], ceilDiv(y1, 2) + WINDOW_MARGIN),
-    ],
-    full: rect,
-  }
+export function selfShadowLowWindow(
+  rect: ArrayLike<number>,
+  lowWidth: number,
+  lowHeight: number,
+  into: [number, number, number, number],
+) {
+  into[0] = Math.max(0, (rect[0]! >> 1) - WINDOW_MARGIN)
+  into[1] = Math.max(0, (rect[1]! >> 1) - WINDOW_MARGIN)
+  into[2] = Math.min(lowWidth, ceilDiv(rect[2]!, 2) + WINDOW_MARGIN)
+  into[3] = Math.min(lowHeight, ceilDiv(rect[3]!, 2) + WINDOW_MARGIN)
+  return into
 }
