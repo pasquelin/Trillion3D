@@ -7,12 +7,15 @@ import { registerWorld } from '../session/world/session.ts'
 import { createWorldModules } from '../session/world/worldModules.ts'
 
 /** A world of its own modules over a scene of its own (a group: the gate reads its identity
- *  alone), registered as a world's so a node under that scene names it (`worldOfScene`);
- *  `modules` its page's words (`world.modules`). */
+ *  alone), registered as a world's with its modules among its parts, so a node under that scene
+ *  names it (`worldOfScene`) and a fit there runs under its compiler's stop; `modules` its page's
+ *  words (`world.modules`), `dispose` its modules' disposal (`WorldModules.dispose`). */
 export function compilerWorld() {
   const scene = new Group()
-  const modules = createWorldModules({ canvas: {} as never, changed() {} }).page
-  const access = { session: () => null, last: () => null, awaitPages: async () => {} }
+  const made = createWorldModules({ canvas: {} as never, changed() {} })
+  const modules = made.page
+  const parts = { modules: made } as never
+  const access = { session: () => null, last: () => null, awaitPages: async () => {}, parts }
   registerWorld({ scene, modules }, access)
-  return { scene, modules }
+  return { scene, modules, dispose: () => made.dispose() }
 }
