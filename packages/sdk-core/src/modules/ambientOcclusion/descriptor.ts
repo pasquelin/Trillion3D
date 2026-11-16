@@ -20,4 +20,5 @@ export const AMBIENT_OCCLUSION_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { ambientOcclusion: false, rayTracedAmbientOcclusion: 'off' },
 })

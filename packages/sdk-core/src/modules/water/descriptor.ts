@@ -22,4 +22,5 @@ export const WATER_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { singleLayerWater: false },
 })

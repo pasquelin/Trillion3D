@@ -20,4 +20,5 @@ export const HAIR_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { hairStrands: false },
 })

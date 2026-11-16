@@ -21,4 +21,5 @@ export const SORTED_TRANSLUCENCY_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { oitSortedPixels: false },
 })
