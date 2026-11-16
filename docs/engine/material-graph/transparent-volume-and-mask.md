@@ -55,7 +55,7 @@ _Displacement_: a surface whose record has `displacement` numbers (`displacement
 `displacementCenter`, `displacementFadeStart`/`End`, `session/world/materials/surface.ts`) and no
 height map, the output being wired, has a displacement record
 (`materials/table/displacementRecord.ts`): mark `1` in `map.z`, rank in `map.w`, texture set in
-`map.y`. `diceHeight` (`visibility/tessellation/heightWgsl.ts`; weak default in `diceSetupWgsl.ts`)
+`map.y`. `diceHeight` (`visibility/tessellation/heightWgsl.ts`; weak default in `modules/displacement/diceSetupWgsl.ts`)
 reads `displacementValue` for that rank, in the dicing of the image and of the shadow maps. Rows
 carry `FLAG_DISPLACED`; culling boxes grow by the reach (`pagesDisplacementReach`). The reference's
 deprecated `TessellationMultiplier` is no output.
