@@ -202,11 +202,13 @@ function render(
   return plural(c.to, mark)
 }
 
-/** Whether the match `start`..`end` is joined by a dot to a name (`vsm.render`, `lights.vsm`):
- *  a path of code, a label or a key, even inside a sentence, never a word of prose. */
-function dotted(text: string, start: number, end: number) {
+/** Whether the match `start`..`end` of `kind` is joined to code even inside a sentence, never a
+ *  word of prose: by a dot to a name (`vsm.render`, `lights.vsm`: a member, a label, a key), or, a
+ *  lower-case name, by a slash to a path (`shadows/vsm/froxel`). */
+function joinedAsCode(text: string, start: number, end: number, kind: Kind) {
   if (text[end] === '.' && /[A-Za-z_$]/.test(text[end + 1] ?? '')) return true
-  return text[start - 1] === '.' && /[\w$]/.test(text[start - 2] ?? '')
+  if (text[start - 1] === '.' && /[\w$]/.test(text[start - 2] ?? '')) return true
+  return kind === 'camel' && (text[start - 1] === '/' || text[end] === '/')
 }
 
 /** Whether `start`..`end` lies in a long run of base-64 characters. */
@@ -259,7 +261,8 @@ export function renameText(
       if (c.kind === 'prose' && /\s/.test(hit[0]) && !isProse(start)) continue
       const end = start + hit[0].length
       if (isFrozen(start, end) || inBlob(text, start, end)) break
-      const next = render(c, hit, text, end, place, isProse(start) && !dotted(text, start, end))
+      const asProse = isProse(start) && !joinedAsCode(text, start, end, c.kind)
+      const next = render(c, hit, text, end, place, asProse)
       out += text.slice(last, start) + next
       last = end
       word.lastIndex = end
