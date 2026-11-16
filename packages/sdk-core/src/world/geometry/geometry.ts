@@ -69,12 +69,14 @@ export class Geometry extends Releasable {
   /** Who built it, the world or the application: whether its normalised lists read as stored
    *  (`readsStored`). */
   _owner: 'world' | 'host' = 'world'
-  /** Tells every holder the geometry changed; the bounds are forgotten when its positions did. */
+  /** Tells every holder the geometry changed; the bounds are forgotten when its positions did. A
+   *  geometry no holder hears tells none: the telling makes the list of its arguments at each call,
+   *  which a soft body drawn at each image paid for nothing. */
   _changed(moved = true) {
     this.version++
     if (moved) this.boundingBox = this.boundingSphere = null
     this.recipe = null
-    this._listeners.emit()
+    if (this._listeners.size) this._listeners.emit()
     return this
   }
   /** Stores a per-vertex list under `name`. */
