@@ -17,7 +17,7 @@ import {
   type VolumetricLightmapGpu,
 } from './gpu.ts'
 import type { VolumetricLightmapReader } from './fileLoad.ts'
-import { disposeVolumetricLightmapVisualize } from './visualize.ts'
+import { disposeVolumetricLightmapVisualize } from './visualizeState.ts'
 import { bakedLightRuns } from './world/gate.ts'
 
 /**
