@@ -45,8 +45,9 @@ export function viewState<T extends object>(
     set(gpu: { viewKey?: object }, state: T) {
       held.set(viewKey(gpu), state)
     },
-    /** The view's state let go (`dispose`) and forgotten: whether it held one. */
-    release: (gpu: { viewKey?: object }) => release(viewKey(gpu)),
+    /** The view's state let go (`dispose`) and forgotten: whether it held one. A view with no key
+     *  of its own held none, and is given none. */
+    release: (gpu: { viewKey?: object }) => !!gpu.viewKey && release(gpu.viewKey),
   }
 }
 
