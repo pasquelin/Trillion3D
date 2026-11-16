@@ -16,6 +16,16 @@ import {
   REFLECTION_VIEW_BINDING,
 } from './viewLayout.ts'
 
+/** Writes the sky light's reads into an identity's `next` from `at`, its last: the list cut there.
+ *  Written in place: emptied by `length = 0` at each image, the list gave its store back and the
+ *  next write made one. */
+function writeSky(next: unknown[], at: number, sky: SkyLightReadSet) {
+  next[at] = sky.cube
+  next[at + 1] = sky.harmonics
+  next[at + 2] = sky.params
+  if (next.length !== at + 3) next.length = at + 3
+}
+
 /** The reflection group of `reflection` over the depth pyramid `depth` (`GpuHiz.depth`), the lit
  *  image it holds now, its front layer's depth and the lighting's view `lightView`, made
  *  again when one of them is not the one it was made over: the two HDR targets taking turns find a
@@ -29,8 +39,10 @@ export function reflectionGroup(
   const image = reflection.lit.image.texture,
     { identity, slots } = reflection.group
   const { next } = identity
-  next.length = 0
-  next.push(depth, image, lightView, sky.cube, sky.harmonics, sky.params)
+  next[0] = depth
+  next[1] = image
+  next[2] = lightView
+  writeSky(next, 3, sky)
   const moved = identity.moved()
   const kept = slots[identity.slot]
   if (kept && !moved) return kept
@@ -60,8 +72,8 @@ export function reflectionSceneGroup(
 ) {
   const { device, scene } = reflection
   const { next } = scene.identity
-  next.length = 0
-  next.push(lightView, sky.cube, sky.harmonics, sky.params)
+  next[0] = lightView
+  writeSky(next, 1, sky)
   return (
     heldProgramGroup(scene) ??
     keptProgramGroup(
@@ -88,8 +100,9 @@ export function reflectionHitGroup(
 ) {
   const { device, hit } = reflection
   const { next } = hit.identity
-  next.length = 0
-  next.push(depth, lightView, sky.cube, sky.harmonics, sky.params)
+  next[0] = depth
+  next[1] = lightView
+  writeSky(next, 2, sky)
   return (
     heldProgramGroup(hit) ??
     keptProgramGroup(
