@@ -32,6 +32,12 @@ interface Bound {
 /** Each view's `Bound`, by the view's trace groups. */
 const bound = new WeakMap<object, Bound>()
 
+/** What the radiance cache holds of the view whose trace is `trace` forgotten — its group, the
+ *  identity of the grids and inputs it named, its stage —: the traced reflections module's stop
+ *  (`releaseReflections`), which retires those grids. The next image that reads the cache makes
+ *  them again. */
+export const releaseRadianceCacheStage = (trace: object) => void bound.delete(trace)
+
 /** The kernel `entry` of `held`'s image over the list `tiles`. */
 function dispatchCache(
   pass: GPUComputePassEncoder,
