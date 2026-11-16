@@ -78,15 +78,6 @@ export function writeSampledGeometry(
   return into
 }
 
-/** The geometry of an image of `width` × `height` pixels downsampled by `downsample`, `samples` to a downsampled pixel. */
-export const sampledGeometry = (
-  width: number,
-  height: number,
-  downsample: readonly [number, number],
-  samples: readonly [number, number],
-): SampledGeometry =>
-  writeSampledGeometry(createSampledGeometry(), width, height, downsample, samples)
-
 /** The samples of a downsampled pixel, in all. */
 export const samplesOfPixel = (g: SampledGeometry) => g.samplesPerPixel[0] * g.samplesPerPixel[1]
 

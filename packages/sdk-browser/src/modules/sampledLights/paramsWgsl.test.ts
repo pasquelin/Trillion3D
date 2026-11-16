@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SAMPLED_LIGHTS_RULES } from '../../../../sdk-core/src/contracts/sampledLightsOptions.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { sampledGeometry } from '../../lighting/lightSampling/layout.ts'
+import { sampledGeometry } from '../../lighting/lightSampling/layout.fixture.ts'
 import { hashFilterOn } from './hashWgsl.ts'
 import {
   directionalRatio,
