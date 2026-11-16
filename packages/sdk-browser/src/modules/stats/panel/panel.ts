@@ -133,11 +133,10 @@ function observeFrame(
  *  page's, the readers' state, the panel's fault and the instruments the build lacks, what the
  *  viewer asked (`asked.every` `null`: no cadence chosen, the panel's own) and the time reader's
  *  options in force (`timed`), and the instruments' windows of the last minute as the engine gave
- *  them, each time window with the options its reader was opened with (`StatsKeptWindows`) — its
- *  `cadence` the loop's counts and pace (`TimeWindow.cadence`). Schema 2: a frame's `bound` names
- *  what was counted (`FrameBound`) where 1 said `pacing` for whatever neither processor held.
- *  Schema 3: `quality` says what the world read draws at (`DrawnQuality`), where 2 said nothing of
- *  it. */
+ *  them, each time window with the options its reader was opened with (`StatsKeptWindows`). A
+ *  frame's `bound` is the frame time's (`FrameBound`): `pacing` for whatever neither processor
+ *  held. Schema 3: `quality` says what the world read draws at (`DrawnQuality`), where 1 and 2
+ *  said nothing of it. */
 export interface StatsInstrumentsReport extends StatsKeptWindows {
   readonly schema: 'trillion3d-stats/3'
   readonly url: string | null
