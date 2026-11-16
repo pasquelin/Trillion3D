@@ -22,7 +22,7 @@ interface VisualizeState {
   readonly lightmapEntries: () => GPUBindGroupEntry[]
 }
 type Lightmap = NonNullable<WebgpuPagesRuntime['volumetricLightmap']>['gpu']
-export const states = new WeakMap<WebgpuPagesRuntime, VisualizeState>()
+const states = new WeakMap<WebgpuPagesRuntime, VisualizeState>()
 
 /** Gives the spheres' buffer back: retired on `device` where one is given — the baked light module's stop, outside a
  *  frame —, destroyed at once else. */
@@ -31,8 +31,14 @@ export function disposeVolumetricLightmapVisualize(rt: WebgpuPagesRuntime, devic
   states.delete(rt)
 }
 
-/** A runtime's state of the view, made at its first draw on `device`. */
-export function newState(device: GPUDevice): VisualizeState {
+/** `rt`'s state of the view, made at its first draw on `device` and kept until its release. */
+export function visualizeStateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  let state = states.get(rt)
+  if (!state) states.set(rt, (state = newState(device)))
+  return state
+}
+
+function newState(device: GPUDevice): VisualizeState {
   const block = uniformBlock(
     device,
     `${VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS} viewer`,
