@@ -1,6 +1,6 @@
 // A WebGPU session's preparation state for the deformation module's proofs
-// (`deformationTurn.test.ts`, `deformationStop.test.ts`): its roots, its word on the module, the
-// pool's layout spied.
+// (`deformationTurn.test.ts`, `deformationStop.test.ts`, `prepare.test.ts`): its roots, its word on
+// the module, the pool's layout spied.
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import type { SlotGate } from '../../session/world/worldModules.ts'
 import { prepareDeformationGeometry } from './prepare.ts'
@@ -17,13 +17,37 @@ export const still = () => ({ attributes: G.triangleAttributes() })
 
 /** A root of the session: its pages, its world, its pages' results once it deforms, the measure
  *  of what moves its pages and whether a class move parked it. */
-export type Root = {
+type Root = {
   pages: object[]
   world: object
   deformationOutputs?: unknown[]
   deformation?: { joints: number[]; targets: number[] }
   retired?: boolean
 }
+
+/** A root that joins the session later, over a page that morphs. */
+export const joiningRoot = (): Root => ({ pages: [morphed()], world: {} })
+
+/** The preparation state of a session under `context`, over `pages` and `roots`, with no copy. */
+export const preparationState = <C extends object>(
+  context: C,
+  pages: object[],
+  roots: object[] = [],
+) => ({
+  context,
+  vis: { geometryBlocks: new Map() } as Record<string, unknown> & {
+    geometryBlocks: Map<never, never>
+  },
+  layout: { selectionRoots: roots, clusters: { placementInfo: { layOut() {} } } },
+  setup: {
+    worlds: { of: () => undefined },
+    blendCopies: [],
+    allPages: pages,
+    deformationBlocks: [] as unknown[],
+  },
+  blendState: { blendGpu: [] },
+  run: { lost: false, gate: { resourcesChanged() {} } },
+})
 
 /**
  * A WebGPU session's prepare state on `device`, over the roots of `pages` — one each —, under the
@@ -34,22 +58,10 @@ export function sessionOf(device: GPUDevice, gate: SlotGate, pages: object[]) {
   const roots: Root[] = pages.map((page) => ({ pages: [page], world: {} }))
   const failed: string[] = []
   const rt = {
-    context: { deformationGate: gate },
+    ...preparationState({ deformationGate: gate }, pages, roots),
     gpu: { device },
     signal: new AbortController().signal,
     diag: { diagnosticFailure: (phase: string) => void failed.push(phase) },
-    vis: { geometryBlocks: new Map() } as Record<string, unknown> & {
-      geometryBlocks: Map<never, never>
-    },
-    layout: { selectionRoots: roots, clusters: { placementInfo: { layOut() {} } } },
-    setup: {
-      worlds: { of: () => undefined },
-      blendCopies: [],
-      allPages: pages,
-      deformationBlocks: [] as unknown[],
-    },
-    blendState: { blendGpu: [] },
-    run: { lost: false, gate: { resourcesChanged() {} } },
   }
   const laid: { code: unknown; whole: boolean }[] = []
   /** The preparation done, the pool's layout spied: what a turn asks of it is counted. */

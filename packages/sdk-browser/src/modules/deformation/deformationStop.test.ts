@@ -11,7 +11,7 @@ import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { joinDeformation, prepareDeformationGrowth } from './growth.ts'
 import { deformationAhead, remakeDeformation } from './prepare.ts'
 import { deformationStages } from './stages.ts'
-import { follow, morphed, sessionOf, still } from './deformationSession.fixture.ts'
+import { follow, joiningRoot, morphed, sessionOf, still } from './deformationSession.fixture.ts'
 
 /** Some turns of the event loop: what the awaits under way take. */
 const turns = async () => {
@@ -35,7 +35,7 @@ test('a stop while a growth makes the compute leaves the session nothing; the st
   const { rt } = session
   await session.prepared()
   const land = holdPipelines(gpu.device)
-  const joining = { pages: [morphed()], world: {} }
+  const joining = joiningRoot()
   const growing = prepareDeformationGrowth(rt as never, gpu.device, [joining] as never, [])
   await turns()
   gate.drawn = false
@@ -63,7 +63,7 @@ test('a compute that lands after a stop no session heard lets go of its stage', 
   const session = sessionOf(gpu.device, gate, [still()])
   await session.prepared()
   const land = holdPipelines(gpu.device)
-  const joining = { pages: [morphed()], world: {} }
+  const joining = joiningRoot()
   const growing = prepareDeformationGrowth(session.rt as never, gpu.device, [joining] as never, [])
   await turns()
   gate.drawn = false
@@ -100,7 +100,7 @@ test('a growth under a session at rest, its start under way, makes no compute of
   gate.drawn = true
   const made = () => [gpu.computePipelines.length, gpu.buffers.length]
   const before = made()
-  const joining = { pages: [morphed()], world: {} }
+  const joining = joiningRoot()
   await prepareDeformationGrowth(session.rt as never, gpu.device, [joining] as never, [])
   assert.deepEqual(made(), before, 'no pipeline nor buffer made')
   assert.deepEqual([session.rt.vis.deformationCompute, deformationStages.known(gpu.device)], [
@@ -116,7 +116,7 @@ test('a deforming source that joins a session left at rest with its module on de
   await session.prepared()
   // On, but at rest, no start under way: what a start whose code or compile was refused leaves.
   gate.drawn = true
-  const joining = { pages: [morphed()], world: {} }
+  const joining = joiningRoot()
   session.roots.push(joining)
   joinDeformation(session.rt as never, [joining] as never, 1)
   await swapsSettled(gpu.device)
@@ -131,7 +131,7 @@ test('a growth switched off while its code comes builds nothing', async () => {
   await session.prepared()
   const made = () => [gpu.computePipelines.length, gpu.buffers.length]
   const before = made()
-  const joining = { pages: [morphed()], world: {} }
+  const joining = joiningRoot()
   const growing = prepareDeformationGrowth(session.rt as never, gpu.device, [joining] as never, [])
   gate.drawn = false
   await growing

@@ -4,24 +4,11 @@ import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { families } from '../../session/host/families.ts'
 import { prepareDeformationGeometry } from './prepare.ts'
+import { preparationState } from './deformationSession.fixture.ts'
 
 /** A WebGPU session's prepare state, over `pages` and `roots`, with no copy, opened by no world:
  *  it deforms. */
-const session = (pages: object[], roots: object[] = []) => ({
-  context: {},
-  vis: { geometryBlocks: new Map() } as Record<string, unknown> & {
-    geometryBlocks: Map<never, never>
-  },
-  layout: { selectionRoots: roots, clusters: { placementInfo: { layOut() {} } } },
-  setup: {
-    worlds: { of: () => undefined },
-    blendCopies: [],
-    allPages: pages,
-    deformationBlocks: [],
-  },
-  blendState: { blendGpu: [] },
-  run: { gate: { resourcesChanged() {} } },
-})
+const session = (pages: object[], roots: object[] = []) => preparationState({}, pages, roots)
 
 test('a session that deforms nothing loads no deformation code; one whose page deforms does', async () => {
   const { device } = fakeDevice()
