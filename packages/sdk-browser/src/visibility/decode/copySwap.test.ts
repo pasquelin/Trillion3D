@@ -16,6 +16,7 @@ import {
 } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { decodeOf } from '../passes/binning.ts'
+import { RASTER_PASS_MAIN } from '../raster/contract.ts'
 import { createGpuDecode } from './decode.ts'
 
 test('after the first image the copies’ variant is swapped in: no frame held, the plain decode draws the copies meanwhile, its landing draws the view again', async () => {
@@ -47,6 +48,17 @@ test('before the first image the copies’ variant is asked: the image waits for
   await land()
   assert.equal(variant.compiled(rt.run.gate, CAUSE.programLanded), true)
   assert.equal(pipelinesCompiling(device), false)
+})
+
+test("a later decode of the device — the casters', the cards' — binds the session's stages: made after the first image, it is compiled at once and holds no frame", async () => {
+  const { rt, device, land } = armed()
+  askVisibleStages(rt, device)
+  await land()
+  noteFirstImage(device)
+  const later = createGpuDecode(device)
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+  assert.equal(later.ready, true, "compiled with the session's")
+  assert.equal(later.chain(RASTER_PASS_MAIN), rt.vis.gpuDecode!.chain(RASTER_PASS_MAIN))
 })
 
 test('the plain decode, the one draw path, is asked as it is made, after the first image too: nothing draws the cut in its stead', () => {
