@@ -146,18 +146,26 @@ ${boxPastText(p)}
  *  band is thin, and the history update would keep the band past its box image after image (#1598).
  *  As it stands, a history keeps its lift where the input spans it: in space, its value in the
  *  input's filtered box — an edge or a line shifted by a texel —, or over the last images, the
- *  flicker error's spread.
+ *  flicker error's spread. But where the texel is \`settled\` — a still quad of a view still as many
+ *  images in a row as its history takes to forget the view before (\`viewSettled\`) —, measured on
+ *  the history held onto the input: nothing its history holds can have left since, every value of it
+ *  the image showed at some phase of the jitter, and a line under a render texel the history holds
+ *  is darker than every input texel around on each image whose jitter misses it, the band's case in
+ *  one image; as it stands, the lift was lost on those images, the history update held the line's
+ *  history to the wall and dropped its validity, and the next image that met the line drew it
+ *  again — the line blinked at rest (#1598). A band that leaves leaves on an image where something
+ *  moved, which no settled view holds.
  *  The history is compared as its offset from the input (\`offset\`, \`standing\`, filtered
  *  \`filteredOffset\`, \`filteredStanding\`) and the box as its bounds' offsets from the texel's filtered
  *  input, which it holds: the same values, each offset rounded at its own size, never at the
  *  colour's — in 16 bits a colour's rounding is the display's step itself, an offset's a small share
  *  of it, so 16 and 32 bits reject alike. */
 fn measureRejection(input:PxW3,heldInput:PxW3,heldHistory:PxW3,unheld:PxW3,cellError:array<${F},${rows}>,
- relax:array<${F},${rows}>,relaxing:bool,flickerOn:bool)->Measured{
+ relax:array<${F},${rows}>,relaxing:bool,flickerOn:bool,settled:array<bool,${rows}>)->Measured{
  var offset:PxW3;var standing:PxW3;
  for(var r=0;r<${rows};r++){
   offset[r]=heldHistory[r]-heldInput[r];
-  standing[r]=unheld[r]-heldInput[r];
+  standing[r]=select(unheld[r],heldHistory[r],settled[r])-heldInput[r];
  }
  let offsets=blurPairW3(offset,standing);
  let filteredOffset=offsets.first;let filteredStanding=offsets.second;
@@ -419,7 +427,7 @@ const entryHeadText = (
  var inner:array<bool,${rows}>;var writes:array<bool,${rows}>;
  var word:array<u32,${rows}>;var composed:array<vec3f,${rows}>;var layers:array<vec4f,${rows}>;var opaque:array<vec3f,${rows}>;
  var closest:array<vec2i,${rows}>;var back:array<vec2f,${rows}>;var astray:array<${F},${rows}>;var nearMoves:array<bool,${rows}>;
- var relax:array<${F},${rows}>;var phased:array<bool,${rows}>;`
+ var relax:array<${F},${rows}>;var phased:array<bool,${rows}>;var settled:array<bool,${rows}>;`
 
 /** Each texel of the tile loaded once, a grid texel's quad pooled (`analysisGridWgsl.ts`): the
  *  translucency at the quad's centre, by one bilinear tap, or through the size it was drawn at
@@ -447,6 +455,9 @@ const loadText = (rows: LaneRows, reduced: boolean, { F, cast }: RejectionTypes)
   nearMoves[r]=nearerMoves(word[r],followed.vector);
   if(view.layers.x!=0.0&&followed.astray&&!isAnimated(word[r])){astray[r]=${cast(F, 'translucencyRatio(composed[r],lay)')};}
   phased[r]=standsStill(word[r],followed,c,lay);
+  // A still quad of a view settled still (\`view.draws.z\`, \`viewSettled\`): its clamp's lift is
+  // measured on its history held onto the image (\`measureRejection\`).
+  settled[r]=phased[r]&&view.draws.z!=0u;
  }
  // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[${Math.min(2, rows - 1)}].z)+f32(composed[${Math.min(3, rows - 1)}].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[${Math.min(2, rows - 1)}])+f32(word[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(1.0));}`
 }
@@ -543,7 +554,7 @@ const holdText = (
  // @cut box2 keep: if(f32(heldInput[0].x)+f32(historyHeld[1].y)+f32(heldInput[${Math.min(2, rows - 1)}].z)+f32(historyHeld[${Math.min(3, rows - 1)}].x)<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(5.0));}
  let flickerOn=flickerRejects();
  // The rejection of the history held to the input; the clamp's lift of the history as it stands.
- let measured=measureRejection(exposedInput,heldInput,historyHeld,exposedHistory,cellError,relax,relaxing,flickerOn);
+ let measured=measureRejection(exposedInput,heldInput,historyHeld,exposedHistory,cellError,relax,relaxing,flickerOn,settled);
  var blend=measured.blend;var clampBlend=measured.clampBlend;
  // @cut measure keep: if(f32(blend[0])+f32(blend[1])+f32(blend[${Math.min(2, rows - 1)}])+f32(blend[${Math.min(3, rows - 1)}])+f32(clampBlend[0])+f32(clampBlend[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(6.0));}
  var resurrect:array<bool,${rows}>;`
@@ -560,7 +571,7 @@ const resurrectText = (rows: LaneRows, { F, V3, cast }: RejectionTypes) => ` if(
    // the range of the old frame's neighbours, a kerb's lines, an old shadow's edge — it measured the
    // image wherever its neighbours spanned it, whatever the texel held (#1598).
    var none:array<${F},${rows}>;
-   let fromOther=measureRejection(exposedInput,exposedInput,exposedOther,exposedOther,none,none,false,flickerOn);
+   let fromOther=measureRejection(exposedInput,exposedInput,exposedOther,exposedOther,none,none,false,flickerOn,settled);
    // A quad whose texels restart apart is not resurrected: the update sends each texel of a
    // resurrected quad to that frame, and a texel that keeps the last image's history must keep the
    // last image's rejection.
@@ -692,7 +703,8 @@ const entryText = (rows: LaneRows, t: RejectionTypes, wave: Wave | undefined, re
  *   flicker error where the level rejects by it and by how far the stored history may stand from what
  *   it follows (`guideError`), relaxed by the thin geometry where it runs; the clamp's lift measured
  *   alike on the history as it stands, never held to the input, which keeps it only where the input
- *   spans it, in its filtered 3×3 box or by the flicker error's spread (#1598).
+ *   spans it, in its filtered 3×3 box or by the flicker error's spread (#1598) — but on a still quad
+ *   of a view settled still (`view.draws.z`, `viewSettled`), held to it as the rejection's.
  * - Resurrection, where the history resurrects (`RESURRECTION`) and may this image
  *   (`view.resurrection.x`): the resurrected frame is closer to the image where, over the 3×3, the
  *   channels' differences to the last image's history less those to the resurrected one's sum past

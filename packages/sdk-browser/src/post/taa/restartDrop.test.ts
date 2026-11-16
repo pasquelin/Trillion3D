@@ -23,25 +23,24 @@ import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { DISPLAY_STEP_ERROR } from './colorSpaceWgsl.ts'
 import { LANE_ROWS_GUARANTEED as ROWS } from './rejectionNetworkWgsl.ts'
 import { inLockstep } from './rejectionNetwork.fixture.ts'
-import { alikeDown, BAND_LANES, bandReads, INNER, SIXTEEN } from './rejectionBand.fixture.ts'
+import {
+  alikeDown,
+  BAND_LANES,
+  bandReads,
+  HOLD_REGION,
+  INNER,
+  regionOf,
+  SIXTEEN,
+} from './rejectionBand.fixture.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
 import { REPROJECT_BITS } from './reprojectWgsl.ts'
 
-/** The text of `program` that `pattern` matches, its comments taken out. */
-function regionOf(program: string, pattern: RegExp) {
-  const found = pattern.exec(program)
-  assert.ok(found, `the entry holds ${pattern}`)
-  return found[0].replace(/\/\/[^\n]*/g, '')
-}
-/** The rejection of the last image's history, from the histories held to each other on. */
-const HOLD =
-  /let boxes=minMaxPairW3\(exposedInput,exposedHistory\);[\s\S]*?let measured=measureRejection\([^;]*\);/
 /** The edges' and the medians' 3×3 least, and the lift and the raise the words store. */
 const WORDS = /var kept:PxW2;[\s\S]*?raises\[r\]=select\([^\n]*\n \}/
 
 /** The shipped program, with its entry's text from the held histories to the words' lift and raise
  *  a function of its own (`worded`): no flicker error, nothing relaxed, nothing resurrected, no
- *  layer astray, the history's edge whole. */
+ *  layer astray, no view settled still, the history's edge whole. */
 function programOf(half: boolean) {
   const program = wgslSource(rejectShadingShader('rgb10a2unorm', half))
   const F = half ? 'f16' : 'f32'
@@ -49,10 +48,10 @@ function programOf(half: boolean) {
   return `${program}
 struct Worded{lift:${of(F)},raise:${of(F)},clampBlend:${of(F)}}
 fn worded(exposedInput:PxW3,exposedHistory:PxW3,word:${of('u32')},nearMoves:${of('bool')})->Worded{
- var cellError:${of(F)};var relax:${of(F)};let relaxing=false;
+ var cellError:${of(F)};var relax:${of(F)};let relaxing=false;var settled:${of('bool')};
  var resurrect:${of('bool')};var other:${of('vec4f')};var guide:${of('vec4f')};var astray:${of(F)};
  for(var r=0;r<${ROWS};r++){guide[r]=vec4f(1.0);}
-${regionOf(program, HOLD)}
+${regionOf(program, HOLD_REGION)}
  var clampBlend=measured.clampBlend;
 ${regionOf(program, WORDS)}
  return Worded(lifts,raises,clampBlend);

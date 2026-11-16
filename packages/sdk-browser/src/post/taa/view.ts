@@ -35,12 +35,15 @@ const T = TAA_VIEW.at,
  *  `Velocity.still`: the camera, the placements, the deformations, the offsets that read a clock and
  *  the resources as they were); and, beside them, the whole histories beyond one a still pixel's
  *  history may weigh this image (`reach`, `stillReachOf`; none where untold), which an image where
- *  something moves alone reads: a still image's view is held once its history is whole. */
+ *  something moves alone reads: a still image's view is held once its history is whole; and whether
+ *  the images before it were still as many as settle a view (`settled`, `viewSettled`; not where
+ *  untold), which a still image alone tells. */
 export interface TaaLayerTerms {
   readonly motion: boolean
   readonly refracted: boolean
   readonly still: boolean
   readonly reach?: number
+  readonly settled?: boolean
 }
 
 /** What the pass's uniform says of its history (`writeTaaView`): its size and its size over the
@@ -395,14 +398,19 @@ export function writeTaaView(
  *  that surfaces may move apart, and how far a still pixel's history reaches beyond one whole
  *  history (`reach`). On a still image every vector is none, the one the layers would give too: the
  *  four words are 0, every pass reads the dilated vector at the pixel alone, and every history
- *  weighs one whole history at most, as the hold counts it (`taaConverged`). */
+ *  weighs one whole history at most, as the hold counts it (`taaConverged`). Beside them, in the
+ *  draws' word (`TaaView.draws.z`), whether a still image's view settled (`settled`). */
 function writeLayers(terms: TaaLayerTerms | undefined) {
   const moving = !!terms && !terms.still
   packed[T.layers] = moving && terms.motion ? 1 : 0
   packed[T.layers + 1] = moving && terms.refracted ? 1 : 0
-  // Whether surfaces may move apart this image: the history update's box then leaves out the
-  // samples of another surface than the one a pixel follows (`otherSurface`, `resolveWgsl.ts`).
+  // Whether surfaces may move apart this image: the history update's box then takes a sample of
+  // another surface than the one a pixel follows toward the kernel's centre, by the share of the
+  // pixel its own surface cannot cover (`otherSurface`, `boxedTowardCentre`, `resolveWgsl.ts`).
   packed[T.layers + 2] = moving ? 1 : 0
   // The whole histories beyond one a still pixel's history weighs (`stillReach`, `resolveWgsl.ts`).
   packed[T.layers + 3] = moving ? (terms.reach ?? 0) : 0
+  // Whether the view settled still: the shading rejection then measures a still quad's lift on its
+  // history held onto the image (`measureRejection`, `rejectionWgsl.ts`).
+  packedWords[T.draws + 2] = !moving && terms?.settled ? 1 : 0
 }

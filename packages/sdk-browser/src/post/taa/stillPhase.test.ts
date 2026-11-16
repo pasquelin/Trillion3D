@@ -214,6 +214,7 @@ const MEASURED = `${PROGRAM}
 fn stillMeasured(pixel:${of('vec2i')},word:${of('u32')},composed:${of('vec3f')},layers:${of('vec4f')},back:${of('vec2f')},phased:${of('bool')})->Measured{
  let scale=view.preExposure.y;let most=${wgslF32(LARGEST_SCENE_COLOR)}/scale;
  var closest=pixel;var opaque=composed;var astray:${of('f32')};var relax:${of('f32')};var cellError:${of('f32')};let relaxing=false;
+ var settled:${of('bool')};
 ${HOLD}
  return measured;
 }`
