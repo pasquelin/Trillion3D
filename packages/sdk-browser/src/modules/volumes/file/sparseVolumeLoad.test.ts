@@ -1,5 +1,6 @@
 // The volumes' file is read once however often its reader is called, and again once that read is
-// let go (`forget`, the volumes module's stop): a start reads it as if asked then.
+// let go (`forget`, the volumes module's stop): a start reads it as if asked then, a download the
+// stop found under way aborted, never beside the next.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geometry.ts'
@@ -39,6 +40,36 @@ test('the volumes file is read once however often it is asked, and again once it
   assert.equal(fetched.mock.callCount(), 1, 'letting go reads nothing')
   assert.notEqual(await reader(), first, 'let go, the file is read again')
   assert.equal(fetched.mock.callCount(), 2)
+})
+
+test('a read let go while it downloads is aborted, and the read asked after it is the one under way', async (t) => {
+  const bytes = new Uint8Array([1, 2, 3, 4])
+  const signals: AbortSignal[] = []
+  // The first download never ends of itself; it fails once its signal aborts. The next answers.
+  const fetched = t.mock.method(globalThis, 'fetch', (_url: unknown, init?: RequestInit) => {
+    const signal = init!.signal!
+    signals.push(signal)
+    if (signals.length > 1) return Promise.resolve(new Response(bytes.slice()))
+    return new Promise<Response>((_, reject) =>
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+    )
+  })
+  const reader = sparseVolumesReader(
+    await manifestOf(bytes),
+    'https://cache.test/scene/',
+    undefined,
+    unmetered,
+  )!
+  const stopped = reader()
+  for (let turn = 0; turn < 200 && !signals.length; turn++)
+    await new Promise<void>((done) => setImmediate(done))
+  assert.equal(signals.length, 1, 'its download under way')
+  reader.forget()
+  await assert.rejects(stopped)
+  assert.equal(signals[0].aborted, true, 'the download let go is aborted')
+  await reader()
+  assert.equal(fetched.mock.callCount(), 2, 'one download more, none beside it')
+  assert.equal(signals[1].aborted, false)
 })
 
 test('a cache whose manifest announces no volumes has no reader', async () => {
