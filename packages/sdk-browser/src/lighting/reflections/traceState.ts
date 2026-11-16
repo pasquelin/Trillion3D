@@ -2,6 +2,7 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { newMeshStageState } from '../bounce/screen/meshStage.ts'
 import { sceneTraceGroupBinder } from '../rays/sceneTrace/sceneTraceGroup.ts'
+import type { MeshGridHeld } from '../rays/meshTrace/gridPasses.ts'
 import type { ReflectionCensus } from './census.ts'
 import type { ClosureSides } from './closureSides.ts'
 import type { FrontLayer } from './frontLayer.ts'
@@ -54,6 +55,28 @@ interface ReflectionTraceView {
   readonly front: FrontLayer
 }
 
+/** What the trace reads of the view it traces for, read through it (`ReflectionTraceView`): the
+ *  target, the closures' sides, the kept depth, the counters and the front layer, as the view holds
+ *  them now. */
+const viewReads = (view: ReflectionTraceView) => ({
+  get targetView() {
+    return view.targetView
+  },
+  /** The traced reflections of the closures past the first (`closureSides.ts`), none for a record of one closure. */
+  get closureSides() {
+    return view.closureSides
+  },
+  get depthView() {
+    return view.depthView
+  },
+  get census() {
+    return view.census
+  },
+  get front() {
+    return view.front
+  },
+})
+
 /**
  * THE TRACE'S OWN STATE OF A VIEW'S REFLECTION at `width × height`, apart from the view it traces for
  * (`ScreenReflection`, which the screen probes, the translucency's light, the lighting and the screen's
@@ -77,25 +100,10 @@ export function createReflectionTrace(
     [width, height],
     REFLECTION_GRID_FORMAT,
   )
-  const grids = heldGrids(device, width, height)
-  return joined({
+  const grids = heldGrids(device, width, height),
+    meshes = heldMeshes()
+  return joined(viewReads(view), {
     device,
-    get targetView() {
-      return view.targetView
-    },
-    /** The traced reflections of the closures past the first (`closureSides.ts`), none for a record of one closure. */
-    get closureSides() {
-      return view.closureSides
-    },
-    get depthView() {
-      return view.depthView
-    },
-    get census() {
-      return view.census
-    },
-    get front() {
-      return view.front
-    },
     /** The opaque surface's resolved pixels (`resolveWgsl.ts`); the front surface's are its own (`frontLayer.ts`). */
     resolvedView: resolved.createView(),
     /** The opaque surface's grids (`grids.ts`), made when first read, by the first image that traces. */
@@ -109,7 +117,12 @@ export function createReflectionTrace(
      *  (`encodeReflectionTrace`). */
     trace: createTraceGroups(device),
     /** What the meshes' fields stage keeps between two images: the grid's resources and the groups made over them (`trace/meshes.ts`). */
-    meshes: newMeshStageState(),
+    get meshes() {
+      return meshes.get()
+    },
+    /** The meshes' grid the stage made of its own given back through `give` — the traced
+     *  reflections module's stop —, its state made anew: whether it held one. */
+    releaseMeshes: meshes.release,
     /** What the image binds for the trace (`bindTraceInputs`), filled only by an image that traces
      *  the reflections: the traced translucency reads its own (`encodeTracedTranslucency`). */
     inputs: {} as TraceInputs,
@@ -119,6 +132,7 @@ export function createReflectionTrace(
     mirrorProgramWaited: false,
     dispose() {
       grids.release((made) => made.destroy())
+      meshes.release((made) => made.dispose())
       resolved.destroy()
     },
   })
@@ -137,6 +151,26 @@ function heldGrids(device: GPUDevice, width: number, height: number) {
       if (!grids) return false
       give(grids)
       grids = undefined
+      return true
+    },
+  }
+}
+
+/** What the meshes' fields stage keeps of a view between two images (`trace/meshes.ts`), and the
+ *  grid it made of its own — a view whose screen probes keep a grid reads theirs, the store's to
+ *  give back (`reflectionMeshesOf`) —, given back on asking: the stage's state made anew. */
+function heldMeshes() {
+  let state = newMeshStageState()
+  let own = state.grid
+  return {
+    get: () => state,
+    /** The grid the stage made of its own given back through `give`: whether there was one. */
+    release(give: (made: NonNullable<MeshGridHeld['view']>) => void) {
+      const { view } = own
+      state = newMeshStageState()
+      own = state.grid
+      if (!view) return false
+      give(view)
       return true
     },
   }

@@ -10,7 +10,7 @@ import { createReflectionsGate } from './world/engine.ts'
 export type Session = ReturnType<typeof litSession>
 
 /** The grids of the opaque surface's trace, by their label (`traceState.ts`). */
-const GRID = 'Trillion3D reflection grid'
+export const GRID = 'Trillion3D reflection grid'
 
 /** The program of the trace's kernels, by its label (`reflectionStages.ts`). */
 export const TRACE = 'Trillion3D reflection trace (subgroups'

@@ -40,6 +40,9 @@ export interface ClosureSide {
   readonly marked: GPUBuffer
   /** The closure's grids, made when first read. */
   readonly grids: ReturnType<typeof createReflectionGrids>
+  /** The closure's grids given back through `give` — the traced reflections module's stop —, made
+   *  again by the next read: whether it held any. */
+  releaseGrids(give: (grids: ReturnType<typeof createReflectionGrids>) => void): boolean
   dispose(): void
 }
 
@@ -54,6 +57,96 @@ export const closureSideBytes = (width: number, height: number) =>
   4 * tilesOf(width, height) +
   listBytes(tilesOf(width, height), 1)
 
+/** The textures and buffers of the side of the closure `closure` at `width × height`: its flags,
+ *  lobes and resolved pixels, the marks of its tracing tiles and the list of the marked ones. */
+function closureSideResources(device: GPUDevice, width: number, height: number, closure: number) {
+  const storage = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
+  const make = (name: string, format: GPUTextureFormat, usage: GPUTextureUsageFlags) =>
+    device.createTexture({
+      label: `Trillion3D reflection closure ${closure} ${name}`,
+      size: [width, height],
+      format,
+      usage,
+    })
+  // The flags are emptied by a render pass before their kernel writes them; the lobes are written only over the closure's overflow tiles (the kernel of `closureFlags.ts` writes the tiles it lists), the readers going through the flags, which say whether a lobe is there.
+  const flags = make('flags', CLOSURE_FLAGS_FORMAT, storage | GPUTextureUsage.RENDER_ATTACHMENT)
+  const lobes = make('lobes', CLOSURE_LOBES_FORMAT, storage)
+  const resolved = createKernelTexture(
+    device,
+    `Trillion3D reflection closure ${closure} resolved`,
+    [width, height],
+    REFLECTION_GRID_FORMAT,
+  )
+  const marks = device.createBuffer({
+    label: `Trillion3D reflection closure ${closure} marks`,
+    size: 4 * tilesOf(width, height),
+    usage: GPUBufferUsage.STORAGE,
+  })
+  const marked = createList(
+    device,
+    `Trillion3D reflection closure ${closure} marked tiles`,
+    tilesOf(width, height),
+    1,
+  )
+  return { flags, lobes, resolved, marks, marked }
+}
+
+/** The side of the closure `closure` at `width × height`, over its two layers of `target` (laid
+ *  out by `layersOf`, `layers` a closure); its grids made when first read. */
+function createClosureSide(
+  device: GPUDevice,
+  width: number,
+  height: number,
+  closure: number,
+  target: GPUTexture,
+  layers: number,
+): ClosureSide {
+  const { flags, lobes, resolved, marks, marked } = closureSideResources(
+    device,
+    width,
+    height,
+    closure,
+  )
+  let grids: ReturnType<typeof createReflectionGrids> | undefined
+  return {
+    closure,
+    written: false,
+    marks,
+    marked,
+    copyFirst(encoder) {
+      encoder.copyTextureToTexture(
+        { texture: target },
+        { texture: target, origin: [0, 0, layers * closure] },
+        [target.width, target.height, layers],
+      )
+    },
+    flags,
+    flagsView: flags.createView(),
+    lobes,
+    lobesView: lobes.createView(),
+    resolvedView: resolved.createView(),
+    targetView: target.createView({
+      dimension: '2d-array',
+      baseArrayLayer: layers * closure,
+      arrayLayerCount: layers,
+    }),
+    get grids() {
+      const label = `Trillion3D reflection closure ${closure} grid`
+      return (grids ??= createReflectionGrids(device, label, [width, height], true))
+    },
+    releaseGrids(give) {
+      if (!grids) return false
+      give(grids)
+      grids = undefined
+      return true
+    },
+    dispose() {
+      for (const made of [flags, lobes, resolved, marks, marked]) made.destroy()
+      grids?.destroy()
+    },
+  }
+}
+
 /** The sides of the closures past the first of a record of `closures` closures, over `target` (laid out by `layersOf`). */
 export function createClosureSides(
   device: GPUDevice,
@@ -64,77 +157,8 @@ export function createClosureSides(
   layers: number,
 ) {
   const sides: ClosureSide[] = []
-  for (let closure = 1; closure < closures; closure++) {
-    const storage = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
-    const make = (name: string, format: GPUTextureFormat, usage: GPUTextureUsageFlags) =>
-      device.createTexture({
-        label: `Trillion3D reflection closure ${closure} ${name}`,
-        size: [width, height],
-        format,
-        usage,
-      })
-    // The flags are emptied by a render pass before their kernel writes them; the lobes are written only over the closure's overflow tiles (the kernel of `closureFlags.ts` writes the tiles it lists), the readers going through the flags, which say whether a lobe is there.
-    const flags = make('flags', CLOSURE_FLAGS_FORMAT, storage | GPUTextureUsage.RENDER_ATTACHMENT)
-    const lobes = make('lobes', CLOSURE_LOBES_FORMAT, storage)
-    const resolved = createKernelTexture(
-      device,
-      `Trillion3D reflection closure ${closure} resolved`,
-      [width, height],
-      REFLECTION_GRID_FORMAT,
-    )
-    const marks = device.createBuffer({
-      label: `Trillion3D reflection closure ${closure} marks`,
-      size: 4 * tilesOf(width, height),
-      usage: GPUBufferUsage.STORAGE,
-    })
-    const marked = createList(
-      device,
-      `Trillion3D reflection closure ${closure} marked tiles`,
-      tilesOf(width, height),
-      1,
-    )
-    let grids: ReturnType<typeof createReflectionGrids> | undefined
-    sides.push({
-      closure,
-      written: false,
-      marks,
-      marked,
-      copyFirst(encoder) {
-        encoder.copyTextureToTexture(
-          { texture: target },
-          { texture: target, origin: [0, 0, layers * closure] },
-          [target.width, target.height, layers],
-        )
-      },
-      flags,
-      flagsView: flags.createView(),
-      lobes,
-      lobesView: lobes.createView(),
-      resolvedView: resolved.createView(),
-      targetView: target.createView({
-        dimension: '2d-array',
-        baseArrayLayer: layers * closure,
-        arrayLayerCount: layers,
-      }),
-      get grids() {
-        grids ??= createReflectionGrids(
-          device,
-          `Trillion3D reflection closure ${closure} grid`,
-          [width, height],
-          true,
-        )
-        return grids
-      },
-      dispose() {
-        flags.destroy()
-        lobes.destroy()
-        resolved.destroy()
-        marks.destroy()
-        marked.destroy()
-        grids?.destroy()
-      },
-    })
-  }
+  for (let closure = 1; closure < closures; closure++)
+    sides.push(createClosureSide(device, width, height, closure, target, layers))
   return {
     sides,
     dispose() {
