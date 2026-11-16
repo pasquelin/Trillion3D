@@ -11,17 +11,15 @@ import {
   tracedPrimaryEventsOf,
   tracedRefractionOn,
   tracedSecondaryEventsOf,
-  tracedTranslucencyOn,
   type TracedTranslucencyValues,
 } from '../../../../../sdk-core/src/contracts/tracedTranslucencyOptions.ts'
-import { waterFrontOf } from '../../../modules/water/engine.ts'
+import { tracedTranslucencyValuesOf } from '../wanted.ts'
 import {
   TRACED_TRANSLUCENCY_COMPOSE_PASS,
   TRACED_TRANSLUCENCY_DENOISE_PASS,
   TRACED_TRANSLUCENCY_TRACE_PASS,
 } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { wantsContractLighting } from '../../../frame/prepare/lit.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
@@ -37,7 +35,6 @@ import {
   OVER,
   SCALED_BY_ALPHA,
 } from '../../../materials/surface/materialBlending.ts'
-import { drawsLit } from '../../../visibility/shader/shadeMode.ts'
 import {
   TRACE_TRACED_FOG,
   TRACE_TRACED_HIT,
@@ -260,24 +257,6 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
   return state
 }
-
-/** The traced translucency's settings of the image, resolved with the reflections', when the view is the main one of a perspective camera lit by the contract's lighting and the scene is traced through its triangles. */
-function tracedTranslucencyValuesOf(rt: WebgpuPagesRuntime): TracedTranslucencyValues | undefined {
-  const reflection = rt.gpu.reflection
-  if (
-    !reflection ||
-    rt.views.active !== rt.views.main ||
-    rt.run.gate.cam.perspective !== 1 ||
-    !wantsContractLighting(rt) ||
-    !drawsLit(rt.run.diagnostic)
-  )
-    return undefined
-  const { traced } = reflection.settings(rt.context, waterFrontOf(rt))
-  return tracedTranslucencyOn(traced) ? traced : undefined
-}
-
-/** Whether the lighting keeps the scene trace for this image because the see-through surfaces are traced (`LightingInputs.probes`). */
-export const tracedTranslucencyTraced = (rt: WebgpuPagesRuntime) => !!tracedTranslucencyValuesOf(rt)
 
 /** Writes the image's parameters (`RTT_PARAMS`) into the stage's uniform. */
 function writeParams(

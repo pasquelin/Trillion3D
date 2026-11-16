@@ -1,39 +1,12 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { isPending, isReady, REFLECTION_HIT_GROUP } from '../rays/sceneTrace/sceneMaskHold.ts'
-import { wantsContractLighting } from '../../frame/prepare/lit.ts'
-import { waterFrontOf } from '../../modules/water/engine.ts'
-import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { mirrorRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'
-import {
-  castsSceneRays,
-  type ReflectionSettings,
-} from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { ScreenReflection } from './gpu.ts'
+import { wants } from './wanted.ts'
 import { hardwareKernelKey, hardwareReflectionMaker } from './reflectionPipelines.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
-
-/**
- * THE SCENE STAGE'S RAYS THROUGH THE SCENE'S TRIANGLES (`sceneTraceHardware.ts`), whether this image casts them: the view is the main one — the
- * scene trace the lighting makes is written for its eye, `SceneRays` — and traces its reflections of a lit image, the settings say so
- * (`reflectionHardwareRayTracing`, the scene traced). A session that counts (`reflectionStatistics`) takes this path as well: the
- * field stage before it counts every ray, and this stage, which binds no counters, only refines a mirror's.
- */
-function wants(rt: WebgpuPagesRuntime, settings: ReflectionSettings) {
-  return castsSceneRays(settings) && rt.views.active === rt.views.main
-}
-
-/** Whether this image's reflections want the scene trace made for their rays (`LightingInputs.probes`): the lighting then keeps it for the image
- *  (`mirrorRaysOf`) whatever else is traced, once the scene has acceleration structures. */
-export function reflectionsTraced(rt: WebgpuPagesRuntime) {
-  const reflection = rt.gpu.reflection
-  return (
-    !!reflection &&
-    wantsContractLighting(rt) &&
-    drawsLit(rt.run.diagnostic) &&
-    wants(rt, reflection.settings(rt.context, waterFrontOf(rt)))
-  )
-}
 
 /** The scene trace the lighting made for this image's reflections where they cast their rays through the scene's triangles: none where the settings or the view say otherwise, or the scene has no acceleration structures. */
 export function reflectionSceneRays(rt: WebgpuPagesRuntime, settings: ReflectionSettings) {

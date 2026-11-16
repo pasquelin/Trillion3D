@@ -87,7 +87,7 @@ export const castsThroughTriangles = (
 /**
  * Whether the screen probes of this image may cast the rays the screen left through the scene's triangles (`castsThroughTriangles`): the
  * image casts probes. The scene trace is the surface cache lighting's, which keeps it for them
- * (`sceneRaysOf`) as it does for the radiance cache (`../cache/cacheFrame.ts`).
+ * (`sceneRaysOf`) as it does for the radiance cache (`../wanted.ts`).
  */
 export const screenProbesTraced = (rt: WebgpuPagesRuntime) =>
   screenProbesCast(rt) &&
