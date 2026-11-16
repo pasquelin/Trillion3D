@@ -306,14 +306,15 @@ export const heldCompileLabel = (device: GPUDevice | undefined) =>
 /** The labels of the compiles the frames of `device` wait for now, for a trace of why a frame was
  *  held: on a device sessions draw on through their handles, those their frames wait for too
  *  (`beneath`), as a wait on it takes them in — a page or a test that holds the device, not the
- *  handle, names what holds its sessions' frames. */
+ *  handle, names what holds its sessions' frames. A compile named once, the device's own name where
+ *  both hold it. */
 export function heldCompiles(device: GPUDevice | undefined) {
   const labels: string[] = []
   if (!device) return labels
-  for (const { waits, label } of ledgers.get(device)?.compiles.values() ?? [])
-    if (waits === HELD) labels.push(label)
-  for (const { waits, label } of beneath.get(device)?.values() ?? [])
-    if (waits === HELD) labels.push(label)
+  const own = ledgers.get(device)?.compiles
+  for (const { waits, label } of own?.values() ?? []) if (waits === HELD) labels.push(label)
+  for (const [compile, { waits, label }] of beneath.get(device) ?? [])
+    if (waits === HELD && own?.get(compile)?.waits !== HELD) labels.push(label)
   return labels
 }
 
