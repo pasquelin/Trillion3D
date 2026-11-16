@@ -72,12 +72,17 @@ test('a compute that lands after a stop no session heard lets go of its stage', 
   assert.equal(deformationStages.known(gpu.device), undefined)
 })
 
-test('a stage asked ahead is built only while the module runs, and goes with its stop', async () => {
+test('a stage asked ahead is built only while the module runs, and goes with its stop', async (t) => {
   const gpu = fakeDevice()
   await families.deformation.load()
   const gate = { drawn: true }
   const session = sessionOf(gpu.device, gate, [still()])
   await session.prepared()
+  const loads = t.mock.method(families.deformation, 'load')
+  gate.drawn = false
+  deformationAhead(session.rt as never, gpu.device, true)
+  assert.equal(loads.mock.callCount(), 0, 'off: its code not even asked')
+  gate.drawn = true
   deformationAhead(session.rt as never, gpu.device, true)
   gate.drawn = false
   await turns()
@@ -91,7 +96,7 @@ test('a stage asked ahead is built only while the module runs, and goes with its
   assert.equal(deformationStages.known(gpu.device), undefined, 'let go by the stop')
 })
 
-test('a growth under a session at rest, its start under way, makes no compute of its own', async () => {
+test('a growth under a session at rest, its start under way, makes no compute of its own', async (t) => {
   const gpu = fakeDevice()
   await families.deformation.load()
   const gate = { drawn: false }
@@ -100,9 +105,11 @@ test('a growth under a session at rest, its start under way, makes no compute of
   gate.drawn = true
   const made = () => [gpu.computePipelines.length, gpu.buffers.length]
   const before = made()
+  const loads = t.mock.method(families.deformation, 'load')
   const joining = joiningRoot()
   await prepareDeformationGrowth(session.rt as never, gpu.device, [joining] as never, [])
   assert.deepEqual(made(), before, 'no pipeline nor buffer made')
+  assert.equal(loads.mock.callCount(), 0, 'its code not even asked: the restart takes the root')
   assert.deepEqual([session.rt.vis.deformationCompute, deformationStages.known(gpu.device)], [
     undefined,
     undefined,
