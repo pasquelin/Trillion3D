@@ -1639,7 +1639,7 @@ cursor (`blend/oit/oitDebug.ts`; its text, `oitDebugView.ts`, is the row's). The
 the `overImageLate` point, over the composed image once the `overImage` rows — the hair strands',
 the sampled lighting's, the subsurface scattering's, whose debug views stay their modules' — and
 the shadow maps' views of what the projection drew lie on it, in the order they lay before they
-moved. Those shadow maps' views (`lighting/shadows/vsm/debug/visualizeView.ts`, 8.8 k) stay in the
+moved. Those shadow maps' views (`modules/shadows/vsm/debug/visualizeView.ts`, 8.8 k) stay in the
 renderer: a census shape draws one, and the frame's census stays the same. What the views copy for
 the CPU is mapped through the row (`PassSlotCode.submitted`), and a session's close gives back what
 they hold (`PassSlotCode.release`): their texts, lines and readbacks, their own buffers and textures

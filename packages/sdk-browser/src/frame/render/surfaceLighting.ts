@@ -40,7 +40,7 @@ import { encodePoint, slotSwitches, slotsReplaceLighting } from '../slots/run.ts
 import { encodeSkyLightTraced } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeVolumetricLightmapVisualize } from '../../modules/bakedLight/samples/engine.ts'
-import { encodeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
+import { encodeVsmVisualizeView } from '../../modules/shadows/vsm/debug/visualizeView.ts'
 import { screenProbeStoreOf } from '../../lighting/bounce/screen/storeOf.ts'
 import { beginDisplayFilter, endDisplayFilter } from './encodeDisplayFilter.ts'
 import {

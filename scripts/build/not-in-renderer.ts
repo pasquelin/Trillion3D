@@ -227,7 +227,7 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // its scene trace read too (`hardware/wants.ts`); the eye's mark the lights draw
     // (`eyeMarker.ts`); and the lines' sink the translucency volume's spheres, drawn into the lit
     // image, write through (`gpuLines.ts`). The shadow maps' views of what the projection drew
-    // (`lighting/shadows/vsm/debug/visualizeView.ts`) are no part of the group: a census shape
+    // (`modules/shadows/vsm/debug/visualizeView.ts`) are no part of the group: a census shape
     // draws one. And the world's gate on their images, which the core holds and the row and the
     // read sides that work for the views read (`world/gate.ts`).
     held: [

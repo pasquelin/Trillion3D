@@ -189,7 +189,7 @@ fn vsmVisualizeOutput(k:u32,r:VsmTraceResult,accumulator:vec4f,directional:bool)
 
 /**
  * @internal The colour a light adds at a pixel in the overdraw view (`vsmVisualizeOutput`, in the place of the views' above in a pool that holds the slice of counts): the count of draws of the pool texel the
- * light's last ray read, in the red channel, the lights' counts added when every light is shown. The post pass (`../debug/visualizeView.ts`) gives the count its colour.
+ * light's last ray read, in the red channel, the lights' counts added when every light is shown. The post pass (`../../../../modules/shadows/vsm/debug/visualizeView.ts`) gives the count its colour.
  */
 export const VSM_VISUALIZE_OVERDRAW_OUTPUT_WGSL = wgslBlock(
   'VSM_VISUALIZE_OVERDRAW_OUTPUT_WGSL',

@@ -1,6 +1,6 @@
 /**
  * Host side of the virtual shadow map views' projection (`visualizeWgsl.ts`): which view the diagnostic mode asks for (`vsmVisualizeRequest`), the pipelines of the two kernels, and their
- * dispatch into the colour targets the screen pass (`../debug/visualizeView.ts`) draws. Run after the projection of the frame, over the same pixels, lights and tables, and only while a view
+ * dispatch into the colour targets the screen pass (`../../../../modules/shadows/vsm/debug/visualizeView.ts`) draws. Run after the projection of the frame, over the same pixels, lights and tables, and only while a view
  * is on: the projection, its pipelines and its masks are the same with the view off.
  */
 import type { DiagnosticMode } from '../../../../../../sdk-core/src/diagnostic/views.ts'
