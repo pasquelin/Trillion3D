@@ -10,7 +10,6 @@ import { followBlendScene } from '../../blend/resources.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { holdDeformationRanks } from './deformationRanks.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
 import { stopped } from '../../frame/io/lost.ts'
 
 /**
@@ -89,8 +88,8 @@ export function deformationAhead(
  * being loaded only for work to deform (`deformsAny`) —, the session `rt` taking the code and the
  * compute together as it lands, where `stands()` still says it wants them and none stands on it
  * yet: a compute that lands for a session that no longer wants it — the module stopped, the
- * session closed while it was made — or beside one made meanwhile is retired at once (`retire`),
- * so the session never holds a compute without its code, and its next start makes both again;
+ * session closed while it was made — or beside one made meanwhile is given back at once, bound by
+ * no encoder, so the session never holds a compute without its code, and its next start makes both again;
  * the module off or the session closed, the device lets go of the stage too
  * (`forgetDeformationStages`).
  */
@@ -104,7 +103,8 @@ export async function prepareDeformationCompute(
   if (!code || vis.deformationCompute) return
   const compute = await code.createDeformationCompute(device)
   if (vis.deformationCompute || !stands()) {
-    retire(device, { destroy: () => compute.dispose() })
+    // Never taken, it was bound by no encoder: given back at once, no image to wait for.
+    compute.dispose()
     // The module off or the session closed: the stage the compute was made of goes with it. A
     // compute refused beside one that stands, or for a deformation another turn made anew with the
     // module on, leaves the stage to the session that still deforms.
