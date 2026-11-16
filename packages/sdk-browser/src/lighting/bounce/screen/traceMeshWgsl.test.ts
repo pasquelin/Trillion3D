@@ -7,12 +7,11 @@ import { traceSceneShader } from './traceSceneWgsl.ts'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import {
   TRACE_MESH_GROUP,
-  compactMeshShader,
   TRACE_MESH_LIST,
   traceMeshEntries,
   traceMeshListEntries,
-  traceMeshShader,
-} from './traceMeshWgsl.ts'
+} from '../../rays/meshTrace/stageLayout.ts'
+import { compactMeshShader, traceMeshShader } from './traceMeshWgsl.ts'
 
 test('the meshes’ stage is the scene stage’s program with its own entry beside it', () => {
   for (const fog of [false, true]) {

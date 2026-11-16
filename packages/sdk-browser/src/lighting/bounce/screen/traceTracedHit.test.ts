@@ -15,7 +15,8 @@ import {
   screenProbeGeometry,
 } from './screenProbeLayout.ts'
 import { traceSceneShader } from './traceSceneWgsl.ts'
-import { TRACE_TRACED_FOG, traceTracedShader } from './traceTracedWgsl.ts'
+import { TRACE_TRACED_FOG } from '../../rays/sceneTrace/tracedBindings.ts'
+import { traceTracedShader } from './traceTracedWgsl.ts'
 
 const PROGRAM = traceTracedShader(8, [4, 4], false)
 const FOG_PROGRAM = traceTracedShader(8, [4, 4], true)

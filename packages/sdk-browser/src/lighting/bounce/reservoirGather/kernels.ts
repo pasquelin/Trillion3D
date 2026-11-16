@@ -7,7 +7,7 @@ import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { reflectionLayout } from '../../rays/view/layouts.ts'
-import { TRACE_TRACED_SCENE } from '../screen/traceTracedWgsl.ts'
+import { TRACE_TRACED_SCENE } from '../../rays/sceneTrace/tracedBindings.ts'
 import { IMAGE_ENTRIES, imageEntries, imageProgram } from './imageWgsl.ts'
 import { RESAMPLE_ENTRIES, resampleEntries, resampleProgram } from './resampleWgsl.ts'
 import {
