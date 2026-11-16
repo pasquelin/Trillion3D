@@ -366,6 +366,13 @@ export function worldParts(
   }
 }
 
+/** The path tracer's and the sampled lighting's settings, the page's words on their modules: each
+ *  life asks the runtime an image. */
+function followModuleSettings({ switches, modules }: Pick<WorldParts, 'switches' | 'modules'>) {
+  followSettingWord(switches.settings, modules.page, 'pathTracing')
+  followSettingWord(switches.settings, modules.page, 'sampledLights')
+}
+
 /** `worldParts` on its canvas, each part that holds something once made filed in `taken`. */
 function builtParts(
   { canvas, releaseCanvas }: Pick<WorldParts, 'canvas' | 'releaseCanvas'>,
@@ -411,10 +418,7 @@ function builtParts(
   })
   taken.push(runtime)
   const physics = worldPhysicsOf({ runtime, scene, state, modules, headless }, options)
-  // The path tracer's and the sampled lighting's settings, the page's words on their modules: each
-  // life asks the runtime an image.
-  followSettingWord(switches.settings, modules.page, 'pathTracing')
-  followSettingWord(switches.settings, modules.page, 'sampledLights')
+  followModuleSettings({ switches, modules })
   const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
   adopt(state.camera)
   worldMixerView(scene, canvas, () => state.camera)
