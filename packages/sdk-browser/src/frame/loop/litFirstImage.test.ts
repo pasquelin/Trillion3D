@@ -147,8 +147,13 @@ test('the unlit view keeps what a surface emits, opaque and transparent alike', 
     UNLIT_LIGHTING_SHADER,
     /colours,coord,0,0\)\.rgb\+surfaceEmissiveAo\(coord,flag\)\.rgb/,
   )
+  // The layer's light, its emission added, is laid pre-exposed through the display layers' route.
   assert.match(
     BLEND_SHADER,
-    /\}else\{rgb\+=s\.emissive;\}[^]*?let hdr=select\(preExposedClipped\(rgb\),vec3f\(0\.0\),holdoutPrimitive\(in\)\);\s*let r=displayRoute/,
+    /\}else\{rgb\+=s\.emissive;\}[^]*?return blendShownOut\(in,s,vec4f\(preExposedClipped\(rgb\),alpha\),unlit,masked\);/,
+  )
+  assert.match(
+    BLEND_SHADER,
+    /fn blendShownOut\([^]*?let hdr=select\(shown\.rgb,vec3f\(0\.0\),holdoutPrimitive\(in\)\);\s*let r=displayRoute\(hdr,/,
   )
 })
