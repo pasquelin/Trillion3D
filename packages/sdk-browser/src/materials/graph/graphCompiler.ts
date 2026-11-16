@@ -18,11 +18,11 @@ import type { DrawSource } from '../../geometry/selection/drawSource.ts'
  * refusal for its shape: no compile is reached while the compiler is absent (`compilerAbsent`) — on
  * its way, or its round refused and the pause before the next running. A family's refusal is never a
  * graph's: nothing is kept nor named of the graph, drawn meanwhile as one with no graph is, and the
- * round that lands compiles it. The surfaces wait for the round under way where they are first read
- * — the preparation (`graphsArriving`, `../../frame/prepare/preparePages.ts`), an object joining
- * (`../../placement/append/webgpuAppend.ts`, `joinWebgpuSource`) —; a surface read while it is absent has no program
- * (`programOf`), its record and rows held where it wore one, written again once it arrived
- * (`../table/materialHold.ts`, `compilerHolds`); the other domains draw without their graph
+ * round that lands compiles it. Every domain waits for the round under way where it is first read
+ * — the preparation (`graphsArriving` over `./sceneGraphs.ts`, `../../frame/prepare/preparePages.ts`),
+ * an object joining (`../../placement/append/webgpuAppend.ts`, `joinWebgpuSource`) —; a surface read
+ * while it is absent has no program (`programOf`): read as one with no graph, written again once it
+ * arrived (`../table/materialHold.ts`, `awaitCompiler`); the other domains draw without their graph
  * meanwhile; its arrival draws the view again (`askGraphCompiler`). A compile reached while it is
  * absent is a defect: it throws.
  */
