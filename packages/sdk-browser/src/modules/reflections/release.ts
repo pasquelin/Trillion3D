@@ -5,7 +5,7 @@
 // view, its target, lit image, front layer and closures' sides but for their grids, the opaque
 // surface's resolved pixels, the trace's records — stays; the kernels on the session's handle of
 // the device stay with it (`vis.reflectionPipelines`), found made by the next image that traces.
-import { retireDisposable, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
 import { releaseTracedTranslucency } from './translucency/stage.ts'
@@ -34,10 +34,11 @@ function releaseView(
   let held = traced.releaseGrids(give)
   for (const side of traced.closureSides?.sides ?? []) held = side.releaseGrids(give) || held
   const borrowed = !!lent?.meshes.grid.view && traced.meshes.grid === lent.meshes.grid
-  // Retired whole, its bytes declared (`retireDisposable`): a wrapper of no bytes gave the device's books none back.
-  held = traced.releaseMeshes((view) => retireDisposable(device, view)) || held
+  // Each of a grid's buffers and textures retired with its own bytes by its own dispose
+  // (`viewResources`), the one owner of them: no wrapper declares them again.
+  held = traced.releaseMeshes((view) => view.dispose()) || held
   const grid = borrowed ? lent!.releaseGrid() : undefined
-  retireDisposable(device, grid)
+  grid?.dispose()
   held = !!grid || held
   held = reflection.front.releaseGrids(gpu) || held
   traced.trace.groups = traced.trace.hardware.groups = undefined

@@ -10,6 +10,9 @@ export interface ViewTexture {
  * The buffers and textures of one view of the distance fields' programs, named `name` after
  * `label`, and kept to be given back together (`dispose`, after the frames in flight): a buffer is
  * never under a vector's, a texture never under a texel. `sizes` names the buffers' bytes for `sized`.
+ * Its `dispose` retires each one with its own bytes, the one owner of them: the budget's admissions
+ * call it while an image may still name them (`ledgerAdmitted`), so no caller retires a view whole
+ * around it, which would declare its bytes a second time and hold them one more image.
  */
 export function viewResources<Sizes extends Record<string, number> = Record<string, number>>(
   device: GPUDevice,

@@ -59,13 +59,15 @@ export interface ScreenProbeStore {
    *  through it too (`keepGrid`, `reflectionMeshesOf`): the grid then stays the store's, the one
    *  owner, for the reflections, given back by a later stop that finds none culling, by the
    *  reflections' stop (`releaseGrid`) or by the store's disposal — and the stand-ins, let go and made anew by the next image that asks them, and what
-   *  the groups named of the last image cast (`inputs`). Answers what was let go as one part — its
-   *  bytes and what destroys it —, for the stop to retire whole with the image that may still name
-   *  it (`retireDisposable`); none where nothing was made. */
+   *  the groups named of the last image cast (`inputs`). The grid retires its own buffers and textures,
+   *  each with its bytes (`viewResources`); answers the stand-ins as one part — their bytes and what
+   *  destroys them —, for the stop to retire whole with the image that may still name them
+   *  (`retireDisposable`); none where none was made. */
   release(keepGrid: boolean): HeldAllocation | undefined
   /** The meshes' grid alone given back, the stage's state made anew: what the reflections' stop
    *  gives back of a grid they culled through once the bounce is off (`releaseReflections`), the
-   *  lender gone. Answers it, a part to retire whole (`retireDisposable`), none where none was culled. */
+   *  lender gone. Answers it, its dispose retiring each of its buffers and textures with its own bytes
+   *  (`viewResources`), none where none was culled. */
   releaseGrid(): HeldAllocation | undefined
   dispose(): void
 }
@@ -102,15 +104,8 @@ export function createScreenProbeStore(
         store.meshes.grid = kept
       }
       store.inputs = undefined
-      const stood = stands.detach()
-      if (!grid || !stood) return grid ?? stood
-      return {
-        bytes: grid.bytes + stood.bytes,
-        dispose() {
-          grid.dispose()
-          stood.dispose()
-        },
-      }
+      grid?.dispose()
+      return stands.detach()
     },
     releaseGrid() {
       const grid = store.meshes.grid.view
