@@ -85,7 +85,7 @@ test('our report gives each measured segment’s frame time, families and what t
   })
 })
 
-test('the reference’s per-cell file gives its cells; one its parser could not read is left out', () => {
+test('the compared run’s per-cell file gives its cells; one its parser could not read is left out', () => {
   const file = written({
     map: 't1a',
     cells: {

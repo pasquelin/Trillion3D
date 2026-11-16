@@ -9,7 +9,7 @@ import { change, meanChange, regionMask, toPixels } from './regions.ts'
 import { FAMILIES, type CellTiming } from './timing.ts'
 import { judgeLower, TOLERANCES, verdictText, type Judged } from './verdict.ts'
 
-/** Each measure of one view judged, ours against the reference. */
+/** Each measure of one view judged, ours against the compared run. */
 type ViewJudged = {
   stillNoise: Judged
   stillNoise16: Judged
@@ -78,11 +78,11 @@ export type CellReport = {
   description: string
   timing: {
     ours: CellTiming | null
-    /** The reference's fastest quality level on this cell, the one ours is judged against. */
+    /** The compared run's fastest quality level on this cell, the one ours is judged against. */
     reference: CellTiming | null
-    /** Its level (`sg3` Epic, `sg4` Cinematic; empty where a run named none). */
+    /** Its level (`sg<n>`; empty where a run named none). */
     referenceQuality: string | null
-    /** Every level the reference was timed at on this cell: its mean GPU time, ms. */
+    /** Every level the compared run was timed at on this cell: its mean GPU time, ms. */
     referenceLevels: Record<string, number>
     mean: Judged
     p95: Judged
@@ -100,8 +100,8 @@ export type CellReport = {
   >
 }
 
-/** The timing of a cell judged: ours against the reference at its FASTEST quality level timed on the
- *  cell (the lower mean GPU time of its levels, `levels` by name: Epic and Cinematic), its p95 that
+/** The timing of a cell judged: ours against the compared run at its FASTEST quality level timed on the
+ *  cell (the lower mean GPU time of its levels, `levels` by name), its p95 that
  *  same level's. */
 export function judgeTiming(ours: CellTiming | null, levels: Record<string, CellTiming>) {
   const timed = Object.entries(levels).filter(([, t]) => t.gpuMs)
@@ -171,7 +171,7 @@ export function reportMarkdown(cells: readonly CellReport[]) {
   const lines = [
     '# Reference matrix',
     '',
-    `Measures judged: ${t.better} better, ${t.equal} equal, ${t.worse} worse (ours against the reference; lower is better for every one).`,
+    `Measures judged: ${t.better} better, ${t.equal} equal, ${t.worse} worse (ours against the compared run; lower is better for every one).`,
     '',
     '| tier | cell | GPU ms mean ours / ref | verdict | p95 ours / ref | still noise | trail | settle | smear |',
     '|---|---|---|---|---|---|---|---|---|',
@@ -189,7 +189,7 @@ export function reportMarkdown(cells: readonly CellReport[]) {
       .map(([level, mean]) => `${level || 'unnamed'} ${mean.toFixed(2)}`)
       .join(', ')
     lines.push(
-      `- frame: ${verdictText(c.timing.mean, 2)} ms mean; p95 ${verdictText(c.timing.p95, 2)}; against the reference's fastest level, ${c.timing.referenceQuality || 'unnamed'} (its levels, ms mean: ${levels || 'none'})`,
+      `- frame: ${verdictText(c.timing.mean, 2)} ms mean; p95 ${verdictText(c.timing.p95, 2)}; against the compared run's fastest level, ${c.timing.referenceQuality || 'unnamed'} (its levels, ms mean: ${levels || 'none'})`,
     )
     lines.push(`- ours ran at: ${describeResolved(c.timing.ours?.resolved)}`)
     lines.push(

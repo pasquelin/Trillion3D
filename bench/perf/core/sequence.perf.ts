@@ -47,7 +47,7 @@ const sequences = await measure<Played, number>({
   ],
   calculation: ({ sequence, move }) => move(sequence),
   motif:
-    'no oracle: each value is pinned to Unreal 5.8 references by packages/sdk-core/src/world/sequence/*.test.ts',
+    'no oracle: each value is pinned to fixed references by packages/sdk-core/src/world/sequence/*.test.ts',
   options: { tours: 200, budgetMs: 1500 },
 })
 
