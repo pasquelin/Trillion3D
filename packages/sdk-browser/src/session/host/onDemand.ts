@@ -93,8 +93,20 @@ export function onDemand<M>(
   let module: M | undefined,
     refusal: EngineError | undefined,
     loading: Promise<void> | undefined,
-    refusedAt = -Infinity
+    refusedAt = -Infinity,
+    // Whether the end of a refused round's pause is timed (`pauseEnd`): one timer for every refusal.
+    ending = false
   const waiters = arrivalWaiters<M>()
+  // Its pause's end told to who waits for it (`waitArrival`'s `paused`): a view at rest asks the next
+  // round. Told once the pause has passed on the engine's clock, which `resting` reads: a timer that
+  // fired before — timers and that clock drift apart, a later refusal moved the pause — is set again
+  // for what is left.
+  const pauseEnd = () => {
+    const left = pauseLeft(refusedAt)
+    if (left > 0) return void later(pauseEnd, left)
+    ending = false
+    waiters.pauseEnded()
+  }
   const round = async () => {
     waiters.prune()
     const wait = pauseLeft(refusedAt)
@@ -114,9 +126,8 @@ export function onDemand<M>(
     refusedAt = cpuNow()
     refusal = loadRefused(family, cause)
     loading = undefined // the next ask tries again
-    // Its pause's end told to who waits for it (`waitArrival`'s `paused`): a view at rest asks the
-    // next round.
-    later(() => waiters.pauseEnded(), RETRY_AFTER_CAP_MS)
+    if (!ending) later(pauseEnd, RETRY_AFTER_CAP_MS)
+    ending = true
     refused(refusal)
   }
   const start = () => (loading ??= round())
