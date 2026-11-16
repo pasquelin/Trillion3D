@@ -5,7 +5,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
-import { OIT_ADDRESS_WGSL, OIT_PACK_WGSL } from './oitWgsl.ts'
+import { OIT_ADDRESS_WGSL, OIT_PACK_WGSL } from '../../blend/oit/oitWgsl.ts'
 import {
   OIT_GLOBAL_DEMAND,
   OIT_GLOBAL_NODES,
@@ -25,7 +25,7 @@ import {
   OIT_NODE_TRI,
   OIT_RUN,
   OIT_RUNS,
-} from './oitLayout.ts'
+} from '../../blend/oit/oitLayout.ts'
 
 /**
  * @internal The multi-layer insertion of one fragment into the array of the nearest `samples` (`oitKept`, `oitCount` of them), as the reference's

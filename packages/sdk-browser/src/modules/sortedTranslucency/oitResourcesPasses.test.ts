@@ -3,9 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
-import { OIT_POOL_FLOOR, OIT_RETRY_FRAMES, oitPoolDraws, oitRefusalHolds } from './oitLayout.ts'
+import { OIT_POOL_FLOOR, OIT_RETRY_FRAMES, oitPoolDraws, oitRefusalHolds } from '../../blend/oit/oitLayout.ts'
 import { clearOitDemand, copyOitDemand, oitBuffersOf, oitPassGroups } from './oitResources.ts'
-import { oitLayouts } from './oitDevice.ts'
+import { oitLayouts } from '../../blend/oit/oitDevice.ts'
 import { PIXELS, SAMPLES, session, started } from './oitResources.fixture.ts'
 
 test('each pass of an encoder reads a uniform buffer of its own, given back when the encoder is dropped, and a dropped image does not hold the next one', async () => {

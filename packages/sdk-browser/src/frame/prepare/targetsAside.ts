@@ -22,7 +22,7 @@ import {
   type TargetSet,
 } from './targetsSet.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { oitBytesFor, oitReadyFor } from '../../blend/oit/oitPass.ts'
+import { oitBytesFor, oitReadyFor } from '../../modules/sortedTranslucency/oitPass.ts'
 
 /*
  * Targets of another render size or other members at the display's size in place are made BESIDE
