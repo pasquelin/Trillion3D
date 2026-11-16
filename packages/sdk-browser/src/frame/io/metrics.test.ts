@@ -50,6 +50,15 @@ test('metricsOf publishes drawnTriangles as the cut selected them', () => {
   assert.equal(metrics.submittedTriangles, null, 'witness: the pending guard does hide this one')
 })
 
+test("the bounce's metrics are one record its state keeps, refilled at each read", () => {
+  const rt = runtimeOver(createWebgpuRunState())
+  const first = metricsOf(rt).bounce
+  rt.bounce.probesUpdated = 7
+  const second = metricsOf(rt).bounce
+  assert.equal(second, first, 'none made')
+  assert.equal(second?.probesUpdated, 7, 'refilled')
+})
+
 test('what the streaming’s last update walked reaches the result', () => {
   const metrics = metricsOf(
     runtimeOver(createWebgpuRunState(), {}, { walkedRequests: 3, walkedUnits: 41 }),
