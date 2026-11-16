@@ -3,7 +3,7 @@
 // (`applySkyToRuntime`, `skyCubemapsPending`, `disposeSkyModule`, `skyStateOf`) —, the air's asks
 // and the clouds' shadow maps encoded before the atmosphere, the sky light's capture after it
 // (`requestSkyAir`, `encodeCloudShadow`, `encodeSkyCapture`), the view's clouds and their drift
-// (`encodeClouds`, `cloudsMoved`, `disposeCloudView`), the backdrop in the sky pass
+// (`encodeClouds`, `cloudsMoved`), the backdrop in the sky pass
 // (`backdropDrawOf`, `backdropInPass`, `drawSkyBackdrop`, `encodeSkyBackdrop`), the captured scene
 // due between two frames (`skySceneDue`), the sky meshes' capture drawn aside
 // (`renderSkyMeshes`, `encodeSkyMeshFace`, `disposeSkyMeshes`), the sky light's distance-field
@@ -16,12 +16,11 @@
 // is no part of it: while this is absent no source is set, the image of a world whose sky module
 // is off.
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
-import { followGivenSky, releaseSky } from './life.ts'
+import { followGivenSky, releaseSky, releaseViewSky } from './life.ts'
 
 export { backdropInPass } from './backdrop/pass.ts'
 export { encodeCloudShadow } from './clouds/encodeShadowMaps.ts'
 export { cloudsMoved, encodeClouds, requestSkyAir } from './clouds/encodeViewClouds.ts'
-export { disposeCloudView } from './clouds/viewTargets.ts'
 export {
   applySkyToRuntime,
   disposeSkyModule,
@@ -44,4 +43,6 @@ export const passSlot: PassSlotCode = {
   ask: followGivenSky,
   // The module's stop: all the session holds of the sky.
   release: releaseSky,
+  // A view parked or let go: its clouds and its ray-traced sky light.
+  releaseView: releaseViewSky,
 }
