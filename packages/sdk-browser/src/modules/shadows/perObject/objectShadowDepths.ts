@@ -490,7 +490,8 @@ function drawAtlases(
       drawFloats[at + 18] =
         casters[place]!.node.matrixWorld.getMaxScaleOnAxis() / (p.maxSubjectZ - p.minSubjectZ)
       pass.setViewport(slot.x + p.border, slot.y + p.border, p.resolutionX, p.resolutionY, 0, 1)
-      pass.setBindGroup(1, group, [encoded * SLOT_BYTES])
+      drawOffset[0] = encoded * SLOT_BYTES
+      pass.setBindGroup(1, group, drawOffset)
       pass.draw(maxVertexWords, held, first << vertexShift, 0)
       encoded++
     }
@@ -498,6 +499,9 @@ function drawAtlases(
   }
   return encoded
 }
+
+/** A draw's slot in the draws' buffer, written at each draw. */
+const drawOffset = new Uint32Array(1)
 
 /** Whether a subject's slot lies in atlas `index`. */
 function holdsSlot(slots: ObjectShadowFrame['atlases']['slots'], index: number) {
