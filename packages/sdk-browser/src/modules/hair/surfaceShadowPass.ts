@@ -343,7 +343,8 @@ export function encodeHairSurfaceShadow(
     return undefined
   const pipeline = pipelineOf(device).get()
   if (!pipeline) return undefined
-  const [width, height] = gpu.allocatedSize
+  const width = gpu.allocatedSize[0]
+  const height = gpu.allocatedSize[1]
   const count = Math.min(lightIds.length, device.limits.maxTextureArrayLayers)
   const set = ensureSurfaceShadowSet(view, device, width, height, count)
   if (!set) return undefined
