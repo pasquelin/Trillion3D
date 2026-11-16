@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { cutPagesOffThread } from './workCode.ts'
+import { cutPagesOffThread, fieldTasks, patientTask, type FieldTaskRun } from './workCode.ts'
 import { packDrawn } from '../runtime/runtimePack.ts'
 
 const MODULE = readFileSync(join(import.meta.dirname, '../../wasm/kernels.wasm'))
@@ -29,4 +29,33 @@ test('a cut refused by name is raised by that name on the thread that asked', as
     cutPagesOffThread('cut', packDrawn(drawn, false, false)),
     (error: EngineError) => error.code === 'MEMORY_REFUSED' && /reload/.test(error.message),
   )
+})
+
+// A run-time field measured whole on the CPU while the device's program compiles is asked of the workers with a signal: run on the
+// thread that asked, it would hold the page's frames for seconds (#1599). Mutant: the `if (lane.signal)` branch of `patientTask` removed,
+// red: the task runs on this thread and answers.
+test('a task its caller may withdraw is never run on the thread that asked: with no worker, it rejects', async () => {
+  const cells = new TextEncoder().encode(JSON.stringify({ version: 4, nodes: [] }))
+  const signal = new AbortController().signal
+  await assert.rejects(patientTask('cells', cells, {}, undefined, { signal }), /PAGE_TASK_WORKER/)
+  assert.equal((await patientTask('cells', cells)).ok, true, 'without one, it runs here')
+})
+
+// A build's record tells the worker's own time on a half from the wait for a worker (#1599). Mutants, each red: `run.taskMs =
+// answer.taskMs` removed from the plan, then from the assembly.
+test('both halves of a run-time field tell the time the task itself took', async () => {
+  const [a, b, c, d] = [
+    [0, 0, 0],
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ]
+  const positions = new Float32Array([a, c, b, a, b, d, a, d, c, b, c, d].flat())
+  const planned: FieldTaskRun = {}
+  const prepared = await fieldTasks.plan(positions, false, undefined, planned)
+  assert.ok(prepared && planned.taskMs! >= 0)
+  const results = new Uint32Array(prepared.points.length / 2).fill(0xffffffff)
+  const finished: FieldTaskRun = {}
+  assert.ok(await fieldTasks.finish(-1, positions, false, { results }, undefined, finished))
+  assert.ok(finished.taskMs! >= 0)
 })
