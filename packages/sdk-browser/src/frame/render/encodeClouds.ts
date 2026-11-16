@@ -5,7 +5,7 @@ import { skyDrawn } from './skyRoots.ts'
 import { encodeOpaqueHaze, encodeSky } from './encodeAtmosphere.ts'
 import { encodeHeightFog } from './encodeHeightFog.ts'
 import { encodeSeparateFog, finishSeparateFog, planSeparateFog } from './encodeFogSeparate.ts'
-import { encodeClouds } from '../../modules/sky/clouds/encodeViewClouds.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import { waterViewOf } from '../../modules/water/engine.ts'
 
 /**
@@ -76,7 +76,8 @@ export function encodeSkyAndClouds(
       finish: () => finishSeparateFog(rt, encoder),
     })
   else layAtmosphere(rt, encoder, air, separate, dome)
-  encodeClouds(rt, device, encoder, cam, air, water)
+  // The clouds are the sky's code's: none while it is absent.
+  skyCode()?.encodeClouds(rt, device, encoder, cam, air, water)
   if (!water) finishSeparateFog(rt, encoder)
 }
 

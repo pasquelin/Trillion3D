@@ -11,7 +11,7 @@ import {
 import { webgpuAudits } from '../io/audits.ts'
 import { dropTaaHistory } from '../../post/taa/landing.ts'
 import { followFrameDifference } from '../../diagnostic/see/frameDifference.ts'
-import { applySkyToRuntime } from '../../modules/sky/frame/encodeCloudsSky.ts'
+import { giveSky, skyCode } from '../../modules/sky/engine.ts'
 import { releaseParticles } from '../../modules/particles/gpu/engine.ts'
 import { releaseEffects } from '../../modules/effects/engine.ts'
 import { releaseGuidePass } from '../render/encodeGuides.ts'
@@ -25,8 +25,7 @@ import { followBakedLight } from '../../modules/bakedLight/engine.ts'
 import { reflectionCaptureHosts } from '../render/reflectionCaptureState.ts'
 import { recaptureReflections } from '../../modules/reflectionCaptures/engine.ts'
 import { renderPlanarReflections } from '../../modules/planarReflections/engine.ts'
-import { renderSkyMeshes, type PersistentViews } from '../../modules/sky/frame/encodeSkyMeshes.ts'
-import { renderCustomDepth } from '../render/encodeCustomDepth.ts'
+import { renderCustomDepth, type PersistentViews } from '../render/encodeCustomDepth.ts'
 import { setWebgpuMeshEdges } from '../../visibility/passes/binning.ts'
 import { removeWebgpuView, renderWebgpuView, resizeWebgpuView } from './state/persistentView.ts'
 import { mainViewGpu, viewGpu } from './state/view.ts'
@@ -43,7 +42,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { stampMainImage } from '../prepare/timing.ts'
 import { captureDrawing } from '../io/captureSlot.ts'
 import type { ViewCamera } from '../../camera/world.ts'
-/** What the sky meshes' capture draws and gives up its faces' views with. */
+/** What the custom depth draws and gives up its view with. */
 const persistentViews: PersistentViews = {
   render: renderWebgpuView,
   resize: resizeWebgpuView,
@@ -62,8 +61,9 @@ function drawFrame(rt: WebgpuPagesRuntime, camera: ViewCamera) {
   stampMainImage(rt)
   // The mirrored views of the planar reflections are drawn first: the main image reads the ones of its own camera.
   renderPlanarReflections(rt, camera)
-  // The sky meshes the real-time sky capture shows in the place of the atmosphere, drawn aside likewise.
-  renderSkyMeshes(rt, camera, persistentViews)
+  // The sky meshes the real-time sky capture shows in the place of the atmosphere, drawn aside likewise
+  // by the sky's code, none while it is absent: no sky light captures.
+  skyCode()?.renderSkyMeshes(rt, camera)
   // The custom depth of the objects that ask for it, drawn aside likewise.
   renderCustomDepth(rt, camera, persistentViews)
   renderWebgpuPages(rt, camera)
@@ -119,8 +119,9 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     refreshLightPictures: () => refreshLightPictures(rt),
     refreshFogVolumes: () => refreshFogVolumes(rt),
     recaptureReflections: () => recaptureReflections(rt),
-    // The engine draws the scene aside for a captured sky light (`captureHdrViews`).
-    applySky: (sky) => applySkyToRuntime(rt, sky, backend),
+    // The engine draws the scene aside for a captured sky light (`captureHdrViews`); the word kept
+    // for the sky's code, which takes it once it arrived (`giveSky`).
+    applySky: (sky) => giveSky(rt, sky, backend),
     releaseParticles: () => releaseParticles(rt.gpu),
     releaseEffects: (off) => releaseEffects(rt, off, viewGpu),
     releaseGuides: () => releaseGuidePass(rt.gpu),

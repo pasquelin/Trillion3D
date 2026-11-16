@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import {
   CLOUD_MATERIAL_WGSL,
   cloudMaterialBindings,
-} from '../../modules/sky/clouds/materialWgsl.ts'
+} from '../../modules/sky/cloudMaterialCode.ts'
 
 /** The bindings the traced clouds take in the first group of the trace and finish programs: the cloud material (its block, its four textures and its sampler, seven bindings from `material`), the clouds' block and the acceleration map. */
 export const PT_CLOUD_BINDINGS = { material: 16, params: 23, map: 24 } as const

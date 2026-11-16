@@ -26,6 +26,7 @@ import { mainCanvasImage } from '../io/displayRead.ts'
 import { reflectionsAhead } from '../../modules/reflections/engine.ts'
 import { bounceAhead, followBounceCode } from '../../modules/bounce/engine.ts'
 import { shadowsAhead } from '../../modules/shadows/engine.ts'
+import { skyAhead } from '../../modules/sky/engine.ts'
 import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
 import { sceneGraphs } from '../../materials/graph/sceneGraphs.ts'
 
@@ -59,6 +60,10 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // The shadows' code fetched from now on, where a light takes a shadow: the step that makes the
   // maps' pipelines waits for it (`shadowsArriving`) and finds it there.
   shadowsAhead(rt)
+  // The sky's code fetched from now on, where the world's sky module runs: the preparation's asks
+  // track it (`askPassSlots`), and its end waits for it, so the word the session is given after it
+  // (`Engine.applySky`) is drawn by the first image, as before it moved.
+  skyAhead(rt)
   await preparePrograms(rt, gpuDevice, step)
   preparePresenter(rt, gpuDevice)
   await prepareGeometryAndBlend(rt, gpuDevice, step)

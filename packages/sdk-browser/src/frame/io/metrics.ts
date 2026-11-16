@@ -1,6 +1,6 @@
 import { disposePlanarReflections } from '../../modules/planarReflections/engine.ts'
 import { disposeTiming } from '../prepare/timing.ts'
-import { disposeSkyMeshes } from '../../modules/sky/frame/encodeSkyMeshes.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import { disposeCustomDepth } from '../render/encodeCustomDepth.ts'
 import { DEFORMATION_PASS } from '../../modules/deformation/labels/engine.ts'
 import { releaseLightProfiles } from '../../modules/lightProfiles/engine.ts'
@@ -57,7 +57,6 @@ import {
   disposeVolumetricLightmap,
   disposeVolumetricLightmapVisualize,
 } from '../../modules/bakedLight/engine.ts'
-import { disposeSkyModule } from '../../modules/sky/frame/encodeCloudsSky.ts'
 import { releaseUnlitLights } from '../render/captureLights.ts'
 import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
 import { restFrameRecords } from '../frameRecord.ts'
@@ -343,7 +342,8 @@ function disposeBlend(rt: WebgpuPagesRuntime) {
 function disposeLighting(rt: WebgpuPagesRuntime) {
   runAllOn(rt, [
     ({ gpu }) => disposeImagePasses(gpu),
-    disposeSkyModule,
+    // The sky's word followed and what it holds, its code's: none while it is absent.
+    (rt) => skyCode()?.disposeSkyModule(rt),
     ({ lights }) => lights.tiles?.dispose(),
     ({ lights }) => releaseEngineVsm(lights),
     // The shadow masks' denoise holds its ring, tile lists and scratch by the session's handle.
@@ -396,7 +396,7 @@ export function disposeWebgpuPages(rt: WebgpuPagesRuntime) {
       (rt) => markWebgpuLost(rt),
       // The main view's resources are released below; a capture under way releases its own view.
       disposePlanarReflections,
-      disposeSkyMeshes,
+      (rt) => skyCode()?.disposeSkyMeshes(rt),
       disposeCustomDepth,
       // Released without a walk of the retire list each: the last step frees what they retired.
       (rt) =>

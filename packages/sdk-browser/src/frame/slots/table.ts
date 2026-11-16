@@ -20,6 +20,7 @@ import { PLANAR_REFLECTIONS_SLOT } from '../../modules/planarReflections/engine.
 import { REFLECTIONS_SLOT } from '../../modules/reflections/engine.ts'
 import { BOUNCE_SLOT } from '../../modules/bounce/engine.ts'
 import { SHADOWS_SLOT } from '../../modules/shadows/engine.ts'
+import { SKY_SLOT } from '../../modules/sky/engine.ts'
 import type { PassSlot } from './passSlot.ts'
 
 /** The rows: the decals' before the path tracing's, so at the lit surfaces (`overLitImage`) the
@@ -33,7 +34,7 @@ import type { PassSlot } from './passSlot.ts'
  *  the subsurface scattering's, so over the transparents (`overTransparents`) its spheres lie over
  *  the volumes and once the surfaces are lit (`beforeSky`) the volume is built before the scattering,
  *  as they were before it moved. The reflection captures', the planar reflections', the traced
- *  reflections', the bounce's and the shadows', standing at no point, anywhere. */
+ *  reflections', the bounce's, the shadows' and the sky's, standing at no point, anywhere. */
 export const PASS_SLOTS: readonly PassSlot[] = [
   AMBIENT_OCCLUSION_SLOT,
   DECALS_SLOT,
@@ -54,4 +55,5 @@ export const PASS_SLOTS: readonly PassSlot[] = [
   REFLECTIONS_SLOT,
   BOUNCE_SLOT,
   SHADOWS_SLOT,
+  SKY_SLOT,
 ]

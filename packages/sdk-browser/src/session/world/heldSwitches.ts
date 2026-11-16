@@ -32,6 +32,7 @@ import { createSortedTranslucencyGate } from '../../modules/sortedTranslucency/w
 import { createReflectionsGate } from '../../modules/reflections/world/engine.ts'
 import { createBounceGate } from '../../modules/bounce/world/engine.ts'
 import { createShadowsGate } from '../../modules/shadows/world/engine.ts'
+import { createSkyGate } from '../../modules/sky/world/engine.ts'
 import { createLightProfilesGate } from '../../modules/lightProfiles/world/engine.ts'
 import { createLightFunctionsGate } from '../../modules/lightFunctions/world/engine.ts'
 import { createAutoExposureGate } from '../../modules/autoExposure/world/engine.ts'
@@ -185,6 +186,7 @@ export function heldSwitches(
     bounceGate: createBounceGate(),
     // The shadows module's word on the world's images, read live: on until the module stops.
     shadowsGate: createShadowsGate(),
+    skyGate: createSkyGate(),
     guides: createGuideSet(invalidate),
     // The ambient cubemap's cube as the page last gave it, at creation or since
     // (`ambientCubemapAccessors`): what every session opens with.

@@ -1,0 +1,38 @@
+// THE SKY'S CODE, the `sky` family (`session/host/families.ts`): the module's word followed — its
+// sources set, the clouds' material, the sky light's cubes, the backdrop's picture
+// (`applySkyToRuntime`, `skyCubemapsPending`, `disposeSkyModule`, `skyStateOf`) —, the air's asks
+// and the clouds' shadow maps encoded before the atmosphere, the sky light's capture after it
+// (`requestSkyAir`, `encodeCloudShadow`, `encodeSkyCapture`), the view's clouds and their drift
+// (`encodeClouds`, `cloudsMoved`, `disposeCloudView`), the backdrop in the sky pass
+// (`backdropDrawOf`, `backdropInPass`, `drawSkyBackdrop`, `encodeSkyBackdrop`), the captured scene
+// due between two frames (`skySceneDue`) and the sky meshes' capture drawn aside
+// (`renderSkyMeshes`, `encodeSkyMeshFace`, `disposeSkyMeshes`) — called where the renderer called
+// them before they moved, through the door's reading of the family (`./engine.ts`, `skyCode`) —,
+// and what it does over a session's life (`./life.ts`). What the lighting reads of the sky whatever
+// the module says — the sky light's read side and stand-in, the clouds' read side for the blends —
+// is no part of it: while this is absent no source is set, the image of a world whose sky module
+// is off.
+import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
+import { followGivenSky, releaseSky } from './life.ts'
+
+export { backdropInPass } from './backdrop/pass.ts'
+export { encodeCloudShadow } from './clouds/encodeShadowMaps.ts'
+export { cloudsMoved, encodeClouds, requestSkyAir } from './clouds/encodeViewClouds.ts'
+export { disposeCloudView } from './clouds/viewTargets.ts'
+export {
+  applySkyToRuntime,
+  disposeSkyModule,
+  skyCubemapsPending,
+  skyStateOf,
+} from './frame/encodeCloudsSky.ts'
+export { encodeSkyMeshFace } from './frame/encodeSkyMeshFace.ts'
+export { disposeSkyMeshes, renderSkyMeshes } from './frame/encodeSkyMeshes.ts'
+export { backdropDrawOf, drawSkyBackdrop, encodeSkyBackdrop } from './frame/skyBackdrop.ts'
+export { encodeSkyCapture, skySceneDue } from './skyLight/encodeCapture.ts'
+
+export const passSlot: PassSlotCode = {
+  // The word the session was given, taken in where the code arrived after it.
+  ask: followGivenSky,
+  // The module's stop: all the session holds of the sky.
+  release: releaseSky,
+}

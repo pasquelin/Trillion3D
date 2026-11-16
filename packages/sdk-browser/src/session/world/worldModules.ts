@@ -300,6 +300,9 @@ type Lives = {
   bounce: SlotLife | undefined
   /** The life of the world's shadows (`SlotLife`), given with the world's modules. */
   shadows: SlotLife | undefined
+  /** The life of the sky's code in the world's sessions (`SlotLife`), given with the world's
+   *  modules. */
+  sky: SlotLife | undefined
   /** The life of the world's light profiles (`SlotLife`), given with the world's modules. */
   lightProfiles: SlotLife | undefined
   /** The life of the world's light functions (`SlotLife`), given with the world's modules. */
@@ -500,21 +503,26 @@ function pictureHearing(pictured: (() => void) | undefined) {
 }
 
 /** The sky module's start, update and stop: its parts resolved and its lights made, `held` told of
- *  the sky running now (none once it stops), its backdrop's picture heard through `hearing`. */
+ *  the sky running now (none once it stops), its backdrop's picture heard through `hearing`, and
+ *  the life of its code in the world's sessions (`lives.sky`, `SlotLife`) started and stopped with
+ *  it: a stop gives back all the open session holds of the sky. */
 function skyHooks(
   hearing: ReturnType<typeof pictureHearing>,
   held: (sky: SkyRun | undefined) => void,
+  lives: Lives,
 ): ModuleHooks<Context, Run> {
   return {
     start(_, parts) {
       const sky = skyRun(parts)
       held(sky)
       hearing.follow(sky)
+      lives.sky?.start()
       return sky
     },
     stop() {
       hearing.stop()
       held(undefined)
+      lives.sky?.stop()
     },
     update(run, parts) {
       hearing.follow(Object.assign(run as SkyRun, skyRun(parts)))
@@ -765,6 +773,9 @@ interface ModulesHost {
   /** The life of the world's shadows (`createSlotLife`), which the shadows module starts and
    *  stops, given here for the same reason. */
   shadows?: SlotLife
+  /** The life of the sky's code in the world's sessions (`createSlotLife`), which the sky module
+   *  starts and stops, given here for the same reason. */
+  sky?: SlotLife
   /** The life of the world's light profiles (`createSlotLife`), which the light profiles module
    *  starts and stops, given here for the same reason. */
   lightProfiles?: SlotLife
@@ -828,6 +839,7 @@ const contextOf = (host: ModulesHost, compiler: CompilerLife): Context => ({
     reflections: host.reflections,
     bounce: host.bounce,
     shadows: host.shadows,
+    sky: host.sky,
     lightProfiles: host.lightProfiles,
     lightFunctions: host.lightFunctions,
     autoExposure: host.autoExposure,
@@ -846,12 +858,14 @@ const contextOf = (host: ModulesHost, compiler: CompilerLife): Context => ({
 })
 
 /** Each module's hooks, by its name: the sky's made over `hearing`, `held` told of the sky running
- *  now. A module added to the table is given its hooks here, or the types refuse it. */
+ *  now, and the world's `lives`. A module added to the table is given its hooks here, or the types
+ *  refuse it. */
 const moduleHooks = (
   hearing: ReturnType<typeof pictureHearing>,
   held: (sky: SkyRun | undefined) => void,
+  lives: Lives,
 ): Readonly<Record<ModuleName, ModuleHooks<Context, Run>>> => ({
-  sky: skyHooks(hearing, held),
+  sky: skyHooks(hearing, held, lives),
   stats: STATS_HOOKS,
   physics: lifeHooks('physics'),
   terrain: TERRAIN_HOOKS,
@@ -900,7 +914,7 @@ const moduleHooks = (
  * sampled lighting, the water, the deformation, the ambient occlusion, the hair, the fog, the
  * translucency volume, the reflection captures, the planar reflections, the sorted translucency, the light that bounces, the shadows, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export and the world partition —, their
  * layered options (the scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
- * no lights and no parts, the stats no collector, the physics no session, the terrain no component
+ * no lights and no parts, nothing of its code fetched nor held, the stats no collector, the physics no session, the terrain no component
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
  * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
  * theirs on the GPU, the benchmark no run, no worker nor code fetched, the guides nothing drawn,
@@ -924,7 +938,7 @@ export function createWorldModules(host: ModulesHost) {
   const hearing = pictureHearing(host.pictured)
   const manager = createModuleManager<ModuleName, Context, Run>(
     ENGINE_MODULES,
-    moduleHooks(hearing, (run) => void (sky = run)),
+    moduleHooks(hearing, (run) => void (sky = run), context.lives),
   )
   manager.apply(context)
   const write: Write = (source, name, value) => {

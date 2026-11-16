@@ -1,0 +1,97 @@
+// The sky module's word (`skyRuns`, the world's gate) and its code, the `sky` family: off, the row
+// wants no image and a session fetches, follows and holds nothing of the sky; turned on after the
+// first image, the session draws the image of the module off, no frame held, until the code arrived,
+// then the word it was given swaps in (`giveSky`, the code's ask); the stop gives back every
+// resource of the sky the session held (`releaseSky`).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import {
+  draw,
+  litSession,
+  servedFamily,
+  settleImages,
+} from '../../frame/slots/passSlot.fixture.ts'
+import { liveOf } from '../../frame/slots/censusFacts.fixture.ts'
+import { word } from '../../frame/render/skyFollow.fixture.ts'
+import { SKY_SLOT, skyGiven } from './engine.ts'
+import { createSkyGate } from './world/engine.ts'
+
+/** The resources of the sky alive on the session's device, by their census line: the sky light's,
+ *  the clouds', the sky meshes' and the backdrop's. */
+const skyLive = (gpu: Parameters<typeof liveOf>[0]) =>
+  liveOf(gpu).filter((line) => /cloud|sky light|sky meshes|backdrop/i.test(line))
+
+/** The sky's family served by the test, behind its gate: the engine's own code. */
+const servedSky = () => servedFamily('sky', () => import('./skyCode.ts'))
+
+test("the row wants an image where the module runs: off by default in a world, on where no world opened the session", () => {
+  const gate = createSkyGate()
+  const of = (context: object) => ({ context }) as unknown as WebgpuPagesRuntime
+  assert.equal(SKY_SLOT.wanted(of({ skyGate: gate })), false, 'a world whose sky is off')
+  gate.drawn = true
+  assert.equal(SKY_SLOT.wanted(of({ skyGate: gate })), true, 'a world whose sky runs')
+  assert.equal(SKY_SLOT.wanted(of({})), true, 'no world')
+})
+
+test('a world whose sky is off fetches none of its code and makes nothing of the sky', async () => {
+  const served = servedSky()
+  served.open()
+  const session = litSession({ skyGate: createSkyGate() })
+  try {
+    await session.backend.prepare()
+    // The world's word on an off module: no part.
+    session.backend.applySky(undefined)
+    await draw(session.backend, 3)
+    assert.equal(served.asked(), 0, 'nothing fetched')
+    assert.equal(skyGiven(session.rt)?.sky, undefined, 'no word kept')
+    assert.deepEqual(
+      skyLive(session.gpu).filter((line) => !/no sky light/.test(line)),
+      [],
+      'nothing of the sky made',
+    )
+  } finally {
+    await session.close()
+    served.restore()
+  }
+})
+
+test('turned on after the first image: the image of the module off until the code arrived, then the sky; the stop gives it all back', async () => {
+  const served = servedSky()
+  const gate = createSkyGate()
+  const session = litSession({ skyGate: gate })
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    const off = skyLive(session.gpu)
+    // The module started: the world's gate turned, the session told, the word given.
+    gate.drawn = true
+    session.backend.passSlotStarted()
+    session.backend.applySky(word({ skyLight: true, clouds: true }))
+    for (let image = 0; image < 2; image++) {
+      session.backend.render(cameraAt(0.1 + image * 0.02, 5))
+      assert.deepEqual(skyLive(session.gpu), off, 'the image of the module off, no frame held')
+    }
+    assert.equal(served.asked(), 1, 'the code fetched once')
+    served.open()
+    await served.demand.settled()
+    await settleImages(session, 6)
+    const on = skyLive(session.gpu)
+    assert.ok(on.length > off.length, 'the sky swapped in once its code arrived')
+    // The module stopped: the world's gate turned, the session gives back all it holds of the sky.
+    gate.drawn = false
+    assert.equal(session.backend.releasePassSlot('sky'), true, 'it held the sky')
+    session.backend.applySky(undefined)
+    await settleImages(session, 2)
+    // The sky light's read uniform, which the lighting's read side writes, aside.
+    assert.deepEqual(
+      skyLive(session.gpu).filter((line) => !off.includes(line) && !/sky light read/.test(line)),
+      [],
+      'every resource of the sky given back',
+    )
+  } finally {
+    await session.close()
+    served.restore()
+  }
+})
