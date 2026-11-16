@@ -1,6 +1,6 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { bounceAsked } from '../backend/state/bounce.ts'
-import { keepsBeautyChain } from '../../visibility/shader/shadeMode.ts'
+import { keepsBeautyChain, showsRaw } from '../../visibility/shader/shadeMode.ts'
 import { skyLightGetsCube, skyLightShines } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { heldSkyLight } from '../render/skyLightHeld.ts'
 
@@ -20,6 +20,12 @@ export function wantsContractLighting(rt: WebgpuPagesRuntime) {
 /** Whether the active view draws light: the contract's lighting, and the view's own switch. */
 export const litView = (rt: WebgpuPagesRuntime) =>
   wantsContractLighting(rt) && rt.views.active.overrides.lighting
+
+/** Whether the image shows the lit image as the lighting draws it — a lit view that paints no raw
+ *  values (`showsRaw`) —: what the air and the fog are laid over; the unlit view and the views that
+ *  paint raw values show neither. */
+export const litImageShown = (rt: WebgpuPagesRuntime) =>
+  wantsContractLighting(rt) && !showsRaw(rt.run.diagnostic)
 
 /** The lamps the world declares, the simple ones counted: a scene with only those is lit and builds its lists. */
 export const lampCount = ({ lights: { store } }: Pick<WebgpuPagesRuntime, 'lights'>) =>
