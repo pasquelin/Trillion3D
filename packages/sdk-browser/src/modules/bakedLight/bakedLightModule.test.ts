@@ -25,7 +25,10 @@ import {
   volumetricLightmapReader,
   type VolumetricLightmapReader,
 } from './fileLoad.ts'
-import { volumetricLightmapOf } from './frame.ts'
+import { followBakedLight, volumetricLightmapOf } from './frame.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
+import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { createBakedLightGate } from './world/engine.ts'
 
 /** A layer of `texels` texels of `bytes` bytes each, every byte `fill`. */
@@ -268,4 +271,32 @@ test('a session opened while the baked light is off and held nothing is asked no
   // The modules off by default (the path tracing, the sampled lighting) are told as it opens too.
   const followed = told.said.slice(said).filter((name) => name === 'bakedLight')
   assert.deepEqual([followed.length, told.frames], [1, 0])
+})
+
+/** A runtime the baked light module was just stopped for, holding a lightmap of `bytes` on `device`
+ *  whose dispose counts on `disposed` and runs `then`. */
+const stoppedHolding = (
+  device: GPUDevice | undefined,
+  disposed: { count: number },
+  bytes = 64,
+  then = () => {},
+) =>
+  ({
+    context: { bakedLightGate: { drawn: false } },
+    gpu: { device },
+    volumetricLightmap: { gpu: { bytes, dispose: () => (disposed.count++, then()) } },
+  }) as never
+
+// Caught: the lightmap wrapped in a resource of no bytes, which the ledger counts 0 given back
+// until the image's submit (`room` 28, not 128).
+test("the stop retires the lightmap whole, its bytes given back to the budget at once, destroyed once the image settled", () => {
+  const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 128 })
+  const made = device.createBuffer({ size: 100, usage: GPUBufferUsage.STORAGE })
+  const disposed = { count: 0 }
+  const image = openEncoder(device, () => device.createCommandEncoder())
+  assert.equal(followBakedLight(stoppedHolding(device, disposed, 100, () => made.destroy())), true)
+  assert.deepEqual([ledger.bytes, ledger.room, disposed.count], [100, 128, 0], 'live, given back')
+  destroyRetired(device, image)
+  assert.deepEqual([ledger.bytes, ledger.room, disposed.count], [0, 128, 1], 'destroyed once')
 })
