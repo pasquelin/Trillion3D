@@ -81,24 +81,24 @@ test('the view’s flag rides both layers’ flags of an image that draws the vi
   for (const word of flags(false)) assert.equal(word & bit, 0)
 })
 
-/** The colour the view of the histories paints the texel `historyPack` writes of `count` images, `mover`, `settled` images settled, for a
- *  pixel whose texel cast a ray (`cast`), the setting's twelve images. */
-function shade(count: number, { mover = false, settled = 0, cast = true } = {}) {
+/** The colour the view of the histories paints the texel `historyPack` writes of `count` images, `mover`, `settled` images settled, the
+ *  accumulation having written it this image (`written`), the setting's twelve images. */
+function shade(count: number, { mover = false, settled = 0, written = true } = {}) {
   const run = shaderRun<{
     historyPack: (...words: unknown[]) => number[]
-    reflectionHistoryShade: (h: number[], cast: boolean) => number[]
+    reflectionHistoryShade: (h: number[], written: boolean) => number[]
   }>(REFLECTION_DEBUG_WGSL, ['historyPack', 'reflectionHistoryShade'], {
     reflectionView: { denoise: [12, 0, 0, 0] },
   })
   return Array.from(
-    run.reflectionHistoryShade(run.historyPack(LIGHT, 7.5, 0.01, count, mover, settled), cast),
+    run.reflectionHistoryShade(run.historyPack(LIGHT, 7.5, 0.01, count, mover, settled), written),
   )
 }
 
 test('a history is painted red where it restarted, magenta where it reflected a mover, blue where it was handed on, green settled, else grey by its images — the first that holds (kills: an order or a mark read wrong)', () => {
-  assert.deepEqual(shade(0, { mover: true, cast: false }), [1, 0, 0], 'restarted')
-  assert.deepEqual(shade(5, { mover: true, cast: false, settled: 3 }), [1, 0, 1], 'a mover’s')
-  assert.deepEqual(shade(5, { cast: false, settled: 3 }), [0, 0, 1], 'handed on')
+  assert.deepEqual(shade(0, { mover: true, written: false }), [1, 0, 0], 'restarted')
+  assert.deepEqual(shade(5, { mover: true, written: false, settled: 3 }), [1, 0, 1], 'a mover’s')
+  assert.deepEqual(shade(5, { written: false, settled: 3 }), [0, 0, 1], 'handed on')
   assert.deepEqual(shade(12, { settled: 3 }), [0, 1, 0], 'settled')
   assert.deepEqual(shade(6), [0.5, 0.5, 0.5], 'half the setting’s images')
   assert.deepEqual(shade(24), [1, 1, 1], 'full')
