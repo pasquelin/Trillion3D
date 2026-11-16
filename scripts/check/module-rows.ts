@@ -1,9 +1,11 @@
 // The table of the engine modules whose work border `check-module-borders.ts` reads (#1527): each
 // module's name, its folders and whether it is held to its border now. The doors themselves, who may
 // import each and what crosses a border, are `module-doors.ts`', which re-exports this table. The
-// rows of the modules that draw in the renderer's image stand in a table of their own
-// (`module-rows-renderer.ts`), taken in here.
+// rows of the modules that draw in the renderer's image stand in tables of their own, those behind
+// its pass slots (`module-rows-renderer.ts`) and those whose code rides with it
+// (`module-rows-riding.ts`), taken in here.
 import { RENDERER_MODULES } from './module-rows-renderer.ts'
+import { RIDING_MODULES } from './module-rows-riding.ts'
 
 /** A module whose border is read: its name, its folders, each ending in `/`, and whether it is
  *  held to it now — a crossing fails the check — or its crossings are counted and not failed on,
@@ -157,6 +159,8 @@ export const MODULES = [
     ],
     held: true,
   },
-  // The modules that draw in the renderer's image (`./module-rows-renderer.ts`).
+  // The modules that draw in the renderer's image: behind its pass slots
+  // (`./module-rows-renderer.ts`), and those whose code rides with it (`./module-rows-riding.ts`).
   ...RENDERER_MODULES,
+  ...RIDING_MODULES,
 ] as const satisfies readonly BorderedModule[]
