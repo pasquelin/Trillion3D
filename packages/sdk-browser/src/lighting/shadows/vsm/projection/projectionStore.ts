@@ -55,7 +55,7 @@ interface VsmVisualizeState {
 }
 
 /** The single-layer water's sun projection's mask, a layer a sun of the frame at the target's size, and its pass group. */
-interface VsmWaterProjectionState {
+export interface VsmWaterProjectionState {
   mask?: GPUTexture
   view?: GPUTextureView
   group: HeldGroup
@@ -63,7 +63,7 @@ interface VsmWaterProjectionState {
 
 /** What the per-light path holds (`vsmPerLightState`): its records, their group and the frame's lights while the
  *  frame takes the path. Its mask is the set's (`VsmMask.perLight`, `../frame/vsmMask.ts`). */
-interface VsmPerLightState {
+export interface VsmPerLightState {
   /** The lights' records (`perLightRecord.ts`), the words they are uploaded from and the same words as the integers the
    *  rectangles are written in. */
   records?: GPUBuffer
@@ -76,14 +76,6 @@ interface VsmPerLightState {
   /** This frame's lights (`beginPerLightFrame`); none while the frame takes the one-pass path. */
   frame?: PerLightLights
 }
-
-/** Bytes the projection of `res` holds — its view uniform and its shadowed lights' grid —, which
- *  freeing the set gives back (`releaseVsmProjection`; the pass draws into the engine's mask). */
-export const vsmProjectionHeldBytes = (res: VsmResources) =>
-  (res.projection?.uniform ? VSM_PROJECTION_VIEW_BYTES : 0) +
-  (res.projection?.lightGrid?.size ?? 0) +
-  perLightHeldBytes(res.projection?.perLight) +
-  waterHeldBytes(res.projection?.water)
 
 /** Bytes the projection of `res` still asks — its view uniform, where it holds none —; of a set not
  *  made yet, all of it. */
@@ -148,13 +140,6 @@ function projectionState(res: VsmResources) {
     },
   })
 }
-
-/** Bytes the water's sun mask holds. */
-const waterHeldBytes = (held: VsmWaterProjectionState | undefined) =>
-  held?.mask ? held.mask.width * held.mask.height * held.mask.depthOrArrayLayers * 4 : 0
-
-/** Bytes the per-light path of a projection holds: its records. */
-const perLightHeldBytes = (held: VsmPerLightState | undefined) => held?.records?.size ?? 0
 
 /** The per-light state of `state`, made at its first ask. */
 export const vsmPerLightState = (state: VsmProjectionState) =>

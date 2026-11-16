@@ -23,7 +23,7 @@ import {
 } from './vsmLightMaps.ts'
 import { engineVsmSideBytes, type EngineVsm } from './engineVsm.ts'
 import { ensureMasks, masksGrowth, sharedMaskSize } from './vsmMask.ts'
-import { vsmRenderContextBytes } from '../render/renderPass.ts'
+import { vsmRenderContextBytes } from '../setHeld.ts'
 import { vsmRenderFloorBytes } from '../render/renderLists.ts'
 import { vsmRenderParamSlots } from '../render/renderParams.ts'
 import { vsmViewsLaid } from '../render/renderParamsWgsl.ts'
