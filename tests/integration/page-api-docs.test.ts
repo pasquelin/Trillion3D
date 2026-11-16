@@ -33,6 +33,6 @@ test('the graph family lists the value a parameter takes among the calls that fe
   assert.ok(compile.includes('material.parameterValue'))
   assert.match(
     families,
-    /`material\.check`, `material\.cost` and\s+\*\s+`material\.parameterValue`/,
+    /`material\.check`, `material\.cost` or\s+(?:\*\s+)?`material\.parameterValue`/,
   )
 })
