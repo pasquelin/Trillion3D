@@ -116,7 +116,10 @@ const PROBES: Readonly<Record<string, Probe>> = {
   shadows: row(SHADOWS_SLOT),
   // The blend programs hold the stage that collects the layers a pixel sorts, which the row reads
   // (`vis.blendPipelines.oit`), by what the world asks of them.
-  sortedTranslucency: { on: { oitSortedPixels: true }, draws: (rt) => worldVariant(rt).oit === true },
+  sortedTranslucency: {
+    on: { oitSortedPixels: true },
+    draws: (rt) => worldVariant(rt).oit === true,
+  },
   // The lightmap asked of the cache's file by the frame: none is read while none is asked.
   bakedLight: {
     draws(rt) {
