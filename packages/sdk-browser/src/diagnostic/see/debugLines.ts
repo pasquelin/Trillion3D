@@ -1,6 +1,6 @@
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { transformPointRow } from '../../../../math/src/vector/vector.ts'
-import { textSegments } from './debugFont.ts'
+import { FONT_CELLS, glyphRuns } from './debugFont.ts'
 
 /** The floats of a line (`DEBUG_LINE_STRUCT`, `../../modules/hair/debugLines/engine.ts`): the first end and its colour (the bytes r, g, b, a of a word), the second end and the space the ends are in. */
 export const DEBUG_LINE_FLOATS = 8
@@ -8,6 +8,8 @@ export const DEBUG_LINE_FLOATS = 8
 export const DEBUG_CPU_LINES = 16384
 /** The space of a line's ends: the world, relative to the eye, or the pixels of the display. */
 const SPACE = { world: 0, pixel: 1 } as const
+/** A new line's code point. */
+const NEW_LINE = 10
 
 /** A colour of linear components in [0, 1] as the bytes r, g, b, a of a word, read signed: the
  *  same bits the lines' words take (`DebugLines.words`), held as a small integer the engine hands
@@ -86,11 +88,6 @@ export class DebugLines {
   private readonly eye = new Float64Array(3)
   private readonly corners = new Float64Array(24)
   private readonly inverse = new Float64Array(16)
-  /** The colour of the text being written, which its segments are drawn in (`textPut`). */
-  private textColor = 0
-  /** Draws a segment of the text being written, one function for every text: none made a call. */
-  private readonly textPut = (x0: number, y0: number, x1: number, y1: number) =>
-    this.pixel(x0, y0, x1, y1, this.textColor)
 
   /** Empties the list for an image seen from `from` (the world's points are written relative to it). */
   begin(from: ArrayLike<number>) {
@@ -171,10 +168,37 @@ export class DebugLines {
     this.put(x0, y, Math.abs(y1 - y0), x1, y, 0, color, SPACE.pixel)
   }
 
-  /** `text` from the pixel (`x`, `y`), cells of `cell` pixels. */
+  /**
+   * `text` from the pixel (`x`, `y`), cells of `cell` pixels, each run of lit cells of a glyph one
+   * segment from the middle of the cell it starts in to the middle of the cell it ends in
+   * (`glyphRuns`), so that a line of width `cell` covers the lit cells exactly; a character
+   * `FONT_CELLS.advance` cells after the last, a new line (`\n`) `FONT_CELLS.line` cells down.
+   * Read by code point, as a string's iteration reads it — a pair of surrogates one character, a
+   * lone one a character of its own —, by index, each segment written here: a text made of the
+   * same characters at every image makes nothing.
+   */
   text(text: string, x: number, y: number, color: number, cell = 2) {
-    this.textColor = color
-    textSegments(text, x, y, cell, this.textPut)
+    let column = 0,
+      line = 0
+    for (let at = 0; at < text.length; at++) {
+      const code = text.codePointAt(at)!
+      // A pair of surrogates is one character: its second half is passed.
+      if (code > 0xffff) at++
+      if (code === NEW_LINE) {
+        column = 0
+        line++
+        continue
+      }
+      const runs = glyphRuns(code)
+      for (let run = 0; run < runs.length; run += 3) {
+        const py = y + (line * FONT_CELLS.line + runs[run]! + 0.5) * cell
+        const px = x + column * FONT_CELLS.advance * cell
+        const x0 = px + (runs[run + 1]! + 0.5) * cell,
+          x1 = px + (runs[run + 2]! + 0.5) * cell
+        this.put(x0, py, 0, x1, py, 0, color, SPACE.pixel)
+      }
+      column++
+    }
   }
 
   /** The twelve edges of the eight `corners` already placed. */
