@@ -115,12 +115,10 @@ export function encodeVolumetricLightmapVisualize(
     lightViewCode(rt.run.diagnostic) === LIGHTING_VIEW ? LIGHTING_ONLY_ALBEDO : SPHERE_ALBEDO
   state.block.send()
   const surfaces = gpu.surfaces.views()
-  const pass = beginSpheresPass(
-    encoder,
-    VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS,
-    [surfaces[BASE_VIEW]!, surfaces[FLAGS_VIEW]!],
-    gpu.depthView,
-  )
+  const { targets } = state
+  targets[0] = surfaces[BASE_VIEW]!
+  targets[1] = surfaces[FLAGS_VIEW]!
+  const pass = beginSpheresPass(encoder, VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS, targets, gpu.depthView)
   pass.setPipeline(pipeline.get()!)
   pass.setBindGroup(
     0,
