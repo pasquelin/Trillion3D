@@ -900,7 +900,8 @@ drawn without it until it lands, as a scene baked with none, then drawn again wi
 pass — is compiled: one set (`lightmapProgramsReady`), asked before the session's first image,
 which waits for it, and started after it with no frame held, its landing drawing the view again
 once; the capsule shadows' light directions over it are the shadows' own program, asked by their
-passes, which draw no capsule shadow until it lands — the lightmap never waits for it; a read that fails is told (`volumetric-lightmap-load-failed`) and
+passes, which derive them from the sky light until it lands, then from the lightmap, told once —
+the lightmap never waits for it, and the capsule shadows never vanish meanwhile; a read that fails is told (`volumetric-lightmap-load-failed`) and
 asked no more until the next stop. What stays outside, the lighting's whatever the module says
 (`lighting/volumetricLightmap/`): the sampling's text every reading program carries, the
 textures' layout, bindings and stand-in, and the view block; the gather pass itself stays the
