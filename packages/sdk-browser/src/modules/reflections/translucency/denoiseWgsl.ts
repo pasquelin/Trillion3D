@@ -151,7 +151,7 @@ fn ${RTT_RESOLVE_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  }
  let texel=rttResolve(pixel,reflectionFrontDepth(pixel));
  textureStore(rttResolved,pixel,texel.radiance);
- // The background the surfaces let show, as the reference finalizes it: the share the path leaves visible times what the image behind holds, which the composition lays on the image's alpha.
+ // The background the surfaces let show: the share the path leaves visible times what the image behind holds, which the composition lays on the image's alpha.
  textureStore(rttFinalThroughput,pixel,vec4f(texel.throughput,select(texel.background.y,1.0,texel.background.y<=0.0&&texel.background.x<=0.0)));
 }`
 

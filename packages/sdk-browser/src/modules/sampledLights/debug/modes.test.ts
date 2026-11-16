@@ -31,7 +31,7 @@ test('a view is the setting’s number when it names one, else the diagnostic mo
   )
 })
 
-test('the overviews lay their tiles out as the reference does', () => {
+test('the overviews lay their tiles out', () => {
   assert.deepEqual(overviewLayout(VISUALIZE.overview), {
     tiles: [VISUALIZE.shadowCasters, VISUALIZE.shadowCasterQuality],
     perRow: 3,
@@ -58,7 +58,7 @@ test('a tile of an overview is the share of the image after the margins, a lone 
   assert.deepEqual(tileRect([1920, 1080], 5, 4, false), [483, 273, 475, 265])
 })
 
-test('each view but the plain surface carries the words the reference writes', () => {
+test('each view but the plain surface carries its words', () => {
   assert.match(visualizeLabel(VISUALIZE.shadowCasters), /^Shadow Casters, Materials:0/)
   assert.match(
     visualizeLabel(VISUALIZE.framesAccumulated),
@@ -80,7 +80,7 @@ test('the light complexity view is the mode’s input, else the setting’s, non
   for (const [mode, target] of modes) assert.equal(complexityTargetOf(on(), mode), target, mode)
   assert.equal(complexityTargetOf(on(), 'beauty'), 0)
   assert.equal(complexityTargetOf(on({ sampledLightsVisualizeLightComplexity: 4 }), 'beauty'), 4)
-  // A mode wins over the setting, as the reference’s visualization mode wins over its variable.
+  // A mode wins over the setting.
   assert.equal(
     complexityTargetOf(on({ sampledLightsVisualizeLightComplexity: 4 }), modes[0][0]),
     COMPLEXITY.opaque,

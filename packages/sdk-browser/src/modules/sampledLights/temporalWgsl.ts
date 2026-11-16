@@ -4,9 +4,8 @@
  *   clamped to the mean plus or minus the deviation times `sampledLightsTemporalClampScale` (and the pixel itself), more permissively where the shading confidence is
  *   high; the further the history lies from the box, the less it is trusted (`confidence`);
  * - the history: where the surface stood in the image before (the camera's motion, or the surface's own vector), its four neighbours kept where they were lit at a depth within
- *   `sampledLightsTemporalHistoryDistance` of the reprojected one (more at grazing angles) and were of the same kind as the pixel (a hair pixel's history is a hair
- *   pixel's: the reference tests no normal on these taps, only the depth and the hair); the 4 by 4 texels about it but the corners all kept, it is read by Catmull-Rom
- *   in five bilinear taps, else by the bilinear weights of the kept ones; scaled by the change of pre-exposure;
+ *   `sampledLightsTemporalHistoryDistance` of the reprojected one (more at grazing angles) and were of the same kind as the pixel; the 4 by 4 texels about it but the corners
+ *   all kept, it is read by Catmull-Rom in five bilinear taps, else by the bilinear weights of the kept ones; scaled by the change of pre-exposure;
  * - the length: the history's frames plus one, held to the longest (`sampledLightsTemporalMaxFrames`, and the least after a miss, `…MinFrames`, by the confidence) and to
  *   what the shading confidence allows; the pixel enters the blend by one over that, with the moments of its luminance;
  * - a stochastic rounding of the blend, the history being kept in a half float.
@@ -38,7 +37,7 @@ const SIDE = SAMPLED_GROUP + 4
 
 export const TEMPORAL_ENTRY = 'denoiseTemporalMain'
 
-/** The light is divided by this before it enters the filter's half floats (the reference's extra exposure). */
+/** The light is divided by this before it enters the filter's half floats. */
 const TEMPORAL_EXTRA_EXPOSURE = 16
 
 const TEMPORAL_PART_1 = `
