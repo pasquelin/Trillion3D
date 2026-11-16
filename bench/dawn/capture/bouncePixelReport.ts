@@ -7,6 +7,7 @@
 // directions (`directionWord`: the images each holds, the marks of a mover); and the occlusion.
 import { fromHalf } from '../../../packages/math/src/float/half.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
 import { f32 } from './vanProbesReport.ts'
@@ -71,14 +72,18 @@ export function framesWord(word: number, longest: number) {
   }
 }
 
+/** The last code of a direction's images (`SP_WORD_CODES`, `probeFilterWgsl.ts`): the longest history. */
+const WORD_CODES = 15
+
 /** A direction's history word (`spHistoryWord`, the alpha of the probes' history radiance), under a history of `longest` images:
- *  its hit's code, the images it holds (four bits of a step of the longest over fifteen, `spWordImages`), whether a mover's ray made
- *  it (`spWordMover`). */
+ *  its hit's code, the images it holds (four bits: each image up to fourteen, the last code the longest, `spWordImages`), whether a
+ *  mover's ray made it (`spWordMover`). */
 export function directionWord(alpha: number, longest: number) {
   const word = Math.abs(alpha) >>> 0
+  const code = word & 15
   return {
     hit: word >>> 4,
-    images: (word & 15) * (Math.max(longest, FRAME_CODES) / FRAME_CODES),
+    images: code === WORD_CODES ? longest : code,
     mover: alpha < 0,
   }
 }
@@ -145,7 +150,7 @@ function occlusionLine(read: BounceRead, now: FramesWord, code: number) {
 
 /** The memory of the directions of the probe at slot `k` of the read: the texels that hold an image, their images (mean, fewest,
  *  most), those a mover's ray made. */
-export function directionsLine(words: Uint32Array, k: number, longest: number) {
+function directionsLine(words: Uint32Array, k: number, longest: number) {
   const A = BOUNCE_AT
   const side = Math.min(words[A.side]!, BOUNCE_SIDE)
   const texels = Array.from({ length: side * side }, (_, t) =>
@@ -154,7 +159,7 @@ export function directionsLine(words: Uint32Array, k: number, longest: number) {
   const held = texels.filter((t) => t.images > 0)
   const images = held.map((t) => t.images)
   const mean = images.reduce((a, b) => a + b, 0) / Math.max(held.length, 1)
-  const range = held.length ? `${n(Math.min(...images), 1)} to ${n(Math.max(...images), 1)}` : '-'
+  const range = held.length ? `${n(minOf(images), 1)} to ${n(maxOf(images), 1)}` : '-'
   const marked = texels.filter((t) => t.mover).length
   return `its directions: ${held.length} of ${texels.length} hold a history, ${n(mean, 1)} images (${range}), ${marked} a mover's`
 }
