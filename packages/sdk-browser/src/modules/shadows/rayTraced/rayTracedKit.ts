@@ -15,14 +15,14 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { arrayView } from '../../../gpu/core/textureViews.ts'
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
 import { groupFor } from '../../../gpu/bind/cachedGroup.ts'
-import { reflectionGroup, reflectionLightView } from '../../rays/view/group.ts'
-import { reflectionLayout } from '../../rays/view/layouts.ts'
-import { isPending, isReady } from '../../rays/sceneTrace/sceneMaskHold.ts'
-import { sceneMaskStageOf } from '../../rays/sceneTrace/sceneMaskStage.ts'
-import { sceneMaskedLayoutEntries } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
-import { sceneTraceGroupBinder } from '../../rays/sceneTrace/sceneTraceGroup.ts'
-import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
-import type { SelfShadowRect } from '../../../modules/shadows/firstPerson/selfShadowWindow.ts'
+import { reflectionGroup, reflectionLightView } from '../../../lighting/rays/view/group.ts'
+import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
+import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { sceneMaskStageOf } from '../../../lighting/rays/sceneTrace/sceneMaskStage.ts'
+import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
+import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
+import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import type { SelfShadowRect } from '../firstPerson/selfShadowWindow.ts'
 import {
   RAY_TRACED_BINDINGS as B,
   RAY_TRACED_ENTRY,
@@ -106,7 +106,7 @@ export function releaseRayTracedGroups(gpu: { viewKey?: object }) {
  * THE RAY TRACED SHADOW KERNEL (`rayTracedWgsl.ts`) run for the light of rank `job.rank`, `job.samples` rays a pixel, into layer `job.layerBase` of `job.output` (a storage
  * array of `r32float`), over `job.rect` (the drawn image by default), the rays cast through the scene's triangles of this image
  * (`rays`: the lighting made them for it). With `job.hits` (a storage array of `r32float`, the same layer) the light's visibility is written whole there and the distance of the nearest blocker
- * beside it, for the denoiser (`../../denoise/`); without it a sun's is taken into the mask by the minimum. `views` are the surfaces' views (the normals at 1, the flags at 3).
+ * beside it, for the denoiser (`../../../lighting/denoise/`); without it a sun's is taken into the mask by the minimum. `views` are the surfaces' views (the normals at 1, the flags at 3).
  * Nothing while the stage compiles; whether it ran.
  */
 export function runRayTracedShadow(

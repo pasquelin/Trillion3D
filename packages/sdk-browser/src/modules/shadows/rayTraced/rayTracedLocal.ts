@@ -1,16 +1,16 @@
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
+import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import {
   encodeShadowDenoise,
   releaseShadowSignal,
   trimShadowDenoise,
   type ShadowDenoiseJob,
-} from '../../denoise/shadowDenoiseFrame.ts'
+} from '../../../lighting/denoise/shadowDenoiseFrame.ts'
 import { idleTooLong } from '../../../gpu/core/idleKeep.ts'
-import { localMaskMerge, type LocalMaskFormat, type LocalMaskLayers } from '../localMaskMerge.ts'
-import type { SelfShadowRect } from '../../../modules/shadows/firstPerson/selfShadowWindow.ts'
+import { localMaskMerge, type LocalMaskFormat, type LocalMaskLayers } from '../../../lighting/shadows/localMaskMerge.ts'
+import type { SelfShadowRect } from '../firstPerson/selfShadowWindow.ts'
 import { lastTracedAt, releaseRayTracedGroups, runRayTracedShadow } from './rayTracedKit.ts'
 import { RAY_TRACED_MERGE_ENTRY, rayTracedMergeProgram } from './rayTracedWgsl.ts'
 

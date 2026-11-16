@@ -38,7 +38,7 @@ import { rayTracedAoProgram } from '../../modules/ambientOcclusion/kit.fixture.t
 import {
   rayTracedMergeProgram,
   rayTracedProgram,
-} from '../../lighting/shadows/rayTraced/rayTracedWgsl.ts'
+} from '../../modules/shadows/rayTraced/rayTracedWgsl.ts'
 import {
   capsuleComposeShader,
   capsuleUpsampleShader,

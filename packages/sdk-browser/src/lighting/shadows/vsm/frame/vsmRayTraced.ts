@@ -8,8 +8,8 @@ import {
   trimRayTraced,
   type LocalRayTraced,
   type SunRayTraced,
-} from '../../rayTraced/rayTracedLocal.ts'
-import { runRayTracedShadow } from '../../rayTraced/rayTracedKit.ts'
+} from '../../../../modules/shadows/rayTraced/rayTracedLocal.ts'
+import { runRayTracedShadow } from '../../../../modules/shadows/rayTraced/rayTracedKit.ts'
 import { shadowDenoiseReady } from '../../../denoise/shadowDenoiseFrame.ts'
 import { rayTracedDenoised, rayTracedSamples } from '../../rayTraced/rayTracedLights.ts'
 import type { PerLightInputs } from '../projection/perLightPass.ts'
