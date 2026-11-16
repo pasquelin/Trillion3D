@@ -202,8 +202,8 @@ The memory of the light, in ten lines (#1598):
 1. The light keeps its memory in the probes, by direction; a pixel keeps none of its light.
 2. Each texel of a probe's octahedron blends this image's rays with what the last image's probes
    held in that direction where the probe stood (`probeFilterWgsl.ts`).
-3. A direction drops its history the image its fresh ray meets a mover, the image its history had
-   met one (a mark in its word), and where its hit moved past a quarter of its distance.
+3. A direction drops its history the image its fresh ray meets a mover and the image its history had
+   met one (a mark in its word); never by its hit's distance.
 4. A direction no mover touches accumulates up to `screenProbeMaxFramesAccumulated` images (10).
 5. A direction whose history is a mover's gets a ray first, whatever the sampling's odds.
 6. A pixel's light is this image's read of the filtered probes: the four round it, as they stand.
