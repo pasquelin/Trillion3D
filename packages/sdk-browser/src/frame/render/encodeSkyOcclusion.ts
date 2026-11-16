@@ -1,4 +1,7 @@
-import { resolveSettingsInto } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  resolveSettingsInto,
+  settingsRecord,
+} from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   DISTANCE_FIELD_OCCLUSION_RULES,
   resolveDistanceFieldOcclusion,
@@ -22,7 +25,10 @@ interface SkyOcclusionGate {
   readonly settings: DistanceFieldOcclusionSettings
 }
 
-const values = {} as DistanceFieldOcclusionValues
+/** The occlusion's settings as each image reads them, written in place: a record made whole once
+ *  (`settingsRecord`), where an empty one filled by its reading turned into a dictionary, each
+ *  number it took a new copy. */
+const values: DistanceFieldOcclusionValues = settingsRecord(DISTANCE_FIELD_OCCLUSION_RULES)
 
 /** What a gate that holds hands (`skyOcclusionGate`), its settings with it: written in place at
  *  each ask and read by the caller at once. */
