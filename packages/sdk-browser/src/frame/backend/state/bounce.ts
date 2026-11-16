@@ -6,8 +6,8 @@ import type { ScreenProbeStore } from '../../../lighting/bounce/screen/store.ts'
 import type { ScreenProbeSettingsReader } from '../../../lighting/bounce/screen/settingsReader.ts'
 import type { SurfaceHitReads } from '../../../lighting/surfaceCache/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
-import type { IrradianceFieldHold } from '../../../lighting/bounce/irradianceField/cache.ts'
-import type { TranslucencyCacheHold } from '../../../lighting/translucencyGi/cache.ts'
+import type { IrradianceFieldHold } from '../../../lighting/bounce/irradianceFieldHold.ts'
+import type { TranslucencyCacheHold } from '../../../lighting/translucencyGi/cacheHold.ts'
 
 /** What the image's probe pass is encoded with, taken when the image's lights are encoded: the lights lit, what the rays' hits read,
  *  the scene trace the rays may be cast through (none where the image made none) and what the image drew. */
@@ -23,10 +23,10 @@ export interface QueuedBounce {
  */
 export interface WebgpuBounceState {
   probes: GpuBounceProbes | undefined
-  /** The radiance cache of the translucency volume's own (`lighting/translucencyGi/cache.ts`), made where the volume reads one that is
+  /** The radiance cache of the translucency volume's own (`lighting/translucencyGi/cacheHold.ts`, its pass `cache.ts`), made where the volume reads one that is
    *  not the world's. */
   translucency?: TranslucencyCacheHold
-  /** The radiance cache of the irradiance field (`lighting/bounce/irradianceField/cache.ts`), made where the indirect light is gathered by the field. */
+  /** The radiance cache of the irradiance field (`lighting/bounce/irradianceFieldHold.ts`, its pass `irradianceField/cache.ts`), made where the indirect light is gathered by the field. */
   irradianceField?: IrradianceFieldHold
   /** The screen probes of the views, made at the first image that casts them
    *  (`lighting/bounce/screen/frame.ts`). */

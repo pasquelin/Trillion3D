@@ -29,16 +29,16 @@ import {
 } from '../../lighting/bounce/pool/pool.ts'
 import {
   encodeIrradianceField,
-  releaseIrradianceField,
   restartIrradianceField,
 } from '../../lighting/bounce/irradianceField/cache.ts'
+import { releaseIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
 import { screenProbesCast } from '../../lighting/bounce/screen/cast.ts'
 import { lastCastProbes } from '../../lighting/bounce/screen/frame.ts'
 import {
   encodeTranslucencyCache,
-  releaseTranslucencyCache,
   restartTranslucencyCache,
 } from '../../lighting/translucencyGi/cache.ts'
+import { releaseTranslucencyCache } from '../../lighting/translucencyGi/cacheHold.ts'
 import { holdVolumeMarks, markDrawable, radianceMarker } from '../../blend/radianceMark.ts'
 import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
