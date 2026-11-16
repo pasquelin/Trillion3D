@@ -18,7 +18,7 @@ export const BOUNCE_LEVEL = fieldLayout('BounceLevel', [
  * of the levels (`counts`: cells along a side, levels, cells a level, probes in the pool), the frame state
  * (`frame`: the image's noise phase, which the rays, the marks and the cache's dither turn on — the lighting's (`lightingPhase`), so that
  * a view at rest holds the canonical one whatever image the probes were rigged at —, the probes dispatched — written by the GPU: the pool's
- * last pass puts the count of the probes it queued there (`pool/poolWgsl.ts`) —, the pool's own image count, which its stamps keep
+ * last pass puts the count of the probes it queued there (`../../modules/bounce/pool/poolWgsl.ts`) —, the pool's own image count, which its stamps keep
  * ages by), the eye (`eye`, the light functions' fade is measured
  * from), the direction the view looks along (`forward`: its xyz; its w is one under an orthographic view, where a distance to the camera is
  * measured along it, zero under a perspective one), then every level the declared count holds.

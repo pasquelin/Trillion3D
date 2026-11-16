@@ -17,7 +17,7 @@ export const BOUNCE_SETTINGS = {
   cascadeLevels: 4,
   /**
    * Cells along an axis of a level: a level is a cube of `cascadeSize³` cells, and holds a probe in
-   * a cell only while the image reads it (`probePool`, `pool/poolWgsl.ts` of the browser engine).
+   * a cell only while the image reads it (`probePool`, `modules/bounce/pool/poolWgsl.ts` of the browser engine).
    */
   cascadeSize: 48,
   /**
