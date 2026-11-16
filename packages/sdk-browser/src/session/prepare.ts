@@ -20,6 +20,8 @@ import type { ExplorerSession } from './session.ts'
 import { standServed } from '../geometry/streaming/served.ts'
 import type { ViewCamera } from '../camera/world.ts'
 import type { SceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
+import { graphsArriving } from '../materials/graph/graphCompiler.ts'
+import type { DrawSource } from '../geometry/selection/drawSource.ts'
 
 /** What a session owns as it opens, released by whoever ends it: by its failure path before the
  *  runtime exists (`explorer.ts`), by the runtime's disposal after. */
@@ -152,11 +154,21 @@ function openPageSources(
   )
 }
 
+/** The graphs the surfaces of `draws` wear, one declaration or each of a list: what the session's
+ *  preparation fetches the material graph's compiler for before its engine reads them. */
+function* drawnGraphs(draws: readonly DrawSource[]) {
+  for (const { declaration } of draws)
+    if (Array.isArray(declaration)) for (const surface of declaration) yield surface.graph
+    else yield declaration.graph
+}
+
 export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) {
   const { options, signal, diagnosticChannel } = session
   const { manifestUrl, metadataUrl, base, resources } = inputs
   // The optional families the first frame draws with load beside the scene (#1353).
   const families = sessionFamilies(options, diagnosticChannel.enabled)
+  // So does the material graph's compiler, where the scene handed in wears a graph (`drawnGraphs`).
+  void graphsArriving(drawnGraphs(inputs.scene?.draws ?? []))
   // The machine is read before the scene: a browser that grants no WebGPU device is refused by
   // name before anything is read for it.
   const { capabilities, gpuDevice } = await probeExplorerCapabilities(session)

@@ -104,9 +104,10 @@ export const families = {
   /** The glTF 2.0 writer behind `scene.exportGlb` and `scene.exportGltf`
    *  (`../../modules/gltfExport/export.ts`), fetched by the first export. */
   gltfExport: family('glTF export', () => import('../../modules/gltfExport/export.ts')),
-  /** The material graph's check and cost, and the values its parameters take
-   *  (`../../materials/graph/graphCode.ts`), behind `material.check`, `material.cost` and
-   *  `material.parameterValue`, fetched by the first of them. */
+  /** The material graph's compiler, and a graph's check and cost and the values its parameters take
+   *  (`../../materials/graph/graphCode.ts`): fetched as the preparation of a session whose scene
+   *  holds a graph starts, by the first graph a session comes to hold (`graphCompiler.ts`), or by
+   *  the first `material.check`, `material.cost` or `material.parameterValue`. */
   materialGraph: family('material graph', () => import('../../materials/graph/graphCode.ts')),
   /** A node's preview with no world (`../../materials/graph/preview/previewRun.ts`), behind
    *  `capture.graphNode`, fetched by the first preview: no page downloads it before its first
