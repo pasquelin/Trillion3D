@@ -18,6 +18,8 @@ import { word } from '../../frame/render/skyFollow.fixture.ts'
 import { SKY_SLOT } from './engine.ts'
 import { skyGiven } from './given.ts'
 import { createSkyGate } from './world/engine.ts'
+import { createWorldModules } from '../../session/world/worldModules.ts'
+import { createSlotLife } from '../../session/world/slotLife.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
 import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
 import { start, traced, untilShown } from './skyLanding.fixture.ts'
@@ -148,4 +150,20 @@ test('the close of a session whose sky landed gives back every resource of the s
     [],
     'every resource of the sky given back',
   )
+})
+
+test("the world's gate draws only for a sky with a part its code draws: a sky of air and sun alone fetches nothing", (t) => {
+  const gate = createSkyGate()
+  const told: boolean[] = []
+  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
+  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, sky: life })
+  t.after(() => modules.dispose())
+  modules.page.set('sky', { skyLight: false, clouds: false, backdrop: false })
+  assert.deepEqual([gate.drawn, told], [false, []], 'air and sun alone: nothing to fetch')
+  modules.page.set('sky', { skyLight: false, clouds: true, backdrop: false })
+  assert.deepEqual([gate.drawn, told], [true, [true]], 'clouds: the code drawn')
+  modules.page.set('sky', { skyLight: false, clouds: false, backdrop: false })
+  assert.deepEqual([gate.drawn, told], [false, [true, false]], 'its last part gone: given back')
+  modules.page.set('sky', false)
+  assert.deepEqual([gate.drawn, told], [false, [true, false]], 'off: nothing more to give back')
 })
