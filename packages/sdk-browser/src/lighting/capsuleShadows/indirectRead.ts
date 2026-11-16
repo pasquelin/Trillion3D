@@ -1,7 +1,7 @@
 // What the lighting reads of the indirect capsule shadows whatever they draw: the factors buffer the
 // image drew (`capsuleIndirectRead`), which the indirect pass binds (`DirectLightResources.capsuleIndirect`,
 // `capsuleIndirectAt`), a stand-in in its place where it drew none. Their encoding sets it
-// (`../shadows/capsuleShadows/host.ts`, `encodeCapsuleIndirectFactors`). No pass.
+// (`../../modules/shadows/capsuleShadows/host.ts`, `encodeCapsuleIndirectFactors`). No pass.
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** The factors drawn this image, by the runtime: none until the encoding sets them, none again each image. */

@@ -17,12 +17,12 @@ import { describeImage } from '../../../frame/backend/helpers.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { FLAGS_VIEW } from '../../../materials/surface/surfaceOutputs.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
-import { volumetricLightmapOf } from '../../../modules/bakedLight/engine.ts'
-import type { VsmProjectionLight } from '../../../modules/shadows/vsm/projection/projectionPass.ts'
-import { PER_LIGHT_MASK_FORMAT } from '../vsm/projection/maskFormat.ts'
+import { volumetricLightmapOf } from '../../bakedLight/engine.ts'
+import type { VsmProjectionLight } from '../vsm/projection/projectionPass.ts'
+import { PER_LIGHT_MASK_FORMAT } from '../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import { alignUp } from '../../../../../math/src/scalar/integers.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
-import { shadowsOn } from '../vsm/frame/vsmGates.ts'
+import { shadowsOn } from '../../../lighting/shadows/vsm/frame/vsmGates.ts'
 import {
   CAPSULE_BLENDS,
   beginCapsuleImage,
@@ -46,7 +46,7 @@ import {
 } from './shapes.ts'
 import { arrayView, eachLayerView } from '../../../gpu/core/textureViews.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
-import { drawn } from '../../capsuleShadows/indirectRead.ts'
+import { drawn } from '../../../lighting/capsuleShadows/indirectRead.ts'
 
 /**
  * THE CAPSULE SHADOWS OF A SESSION'S FRAME: the objects whose nodes cast them (`capsuleObjectsOf`, read from the cut's roots once for as long as
