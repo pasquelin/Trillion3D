@@ -14,7 +14,11 @@ import type {
 } from './inputs.ts'
 import { HAIR_COMPONENT } from '../../lighting/direct/hairBsdfWgsl.ts'
 import { createHairLut, hairLutKey, type HairLutSettings } from './hairLutPass.ts'
-import { deepShadowLights, type HairDeepShadowSettings } from './deepShadowMath.ts'
+import {
+  deepShadowLights,
+  type HairDeepShadowSettings,
+  type StrandLight,
+} from './deepShadowMath.ts'
 import { voxelPageResolution } from './voxelMath.ts'
 import { HAIR_RASTER_DEFAULTS } from './rasterModes.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
@@ -139,18 +143,18 @@ const deepSettings: { -readonly [K in keyof HairDeepShadowSettings]: HairDeepSha
   densityScale: 0,
   depthBiasScale: 0,
 }
-/** The deep shadows' record, refilled by each image: its lights are the session's until its close
- *  puts it back (`frameRecord`). */
+/** The deep shadows' record, refilled by each image: its lights, records written in place
+ *  (`deepShadowLights`), are the session's until its close puts it back (`frameRecord`). */
 const deepShadow = frameRecord({
   settings: deepSettings,
-  lights: [] as ReturnType<typeof deepShadowLights>,
+  lights: [] as StrandLight[],
 })
 
 /** The deep shadows of the frame for the view of `cam`: the lights that draw one and the settings; none
  *  where no light does or the voxels give the transmittance and the shadow alone. */
 function deepShadowInputs(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   if (readHairStrandsSetting(rt, 'hairVoxelForceTransmittanceAndShadow')) return undefined
-  deepShadow.lights = deepShadowLights(frameLights(rt, 'plan', cam), cam.eye)
+  deepShadowLights(frameLights(rt, 'plan', cam), cam.eye, deepShadow.lights)
   if (!deepShadow.lights.length) return undefined
   deepSettings.resolution = readHairStrandsSetting(rt, 'hairDeepShadowResolution')
   deepSettings.minResolution = readHairStrandsSetting(rt, 'hairDeepShadowMinResolution')
@@ -199,17 +203,23 @@ const lutSettings: { -readonly [K in keyof HairLutSettings]: HairLutSettings[K] 
 
 /** The components of the fibre's BSDF the settings switch on. */
 function componentsOf(rt: WebgpuPagesRuntime) {
-  const on = (name: Parameters<typeof readHairStrandsSetting>[1], bit: number) =>
-    readHairStrandsSetting(rt, name) ? bit : 0
   return (
-    on('hairComponentR', HAIR_COMPONENT.r) |
-    on('hairComponentTT', HAIR_COMPONENT.tt) |
-    on('hairComponentTRT', HAIR_COMPONENT.trt) |
-    on('hairComponentLocalScattering', HAIR_COMPONENT.localScattering) |
-    on('hairComponentGlobalScattering', HAIR_COMPONENT.globalScattering) |
-    on('hairComponentTTModel', HAIR_COMPONENT.ttModel)
+    componentBit(rt, 'hairComponentR', HAIR_COMPONENT.r) |
+    componentBit(rt, 'hairComponentTT', HAIR_COMPONENT.tt) |
+    componentBit(rt, 'hairComponentTRT', HAIR_COMPONENT.trt) |
+    componentBit(rt, 'hairComponentLocalScattering', HAIR_COMPONENT.localScattering) |
+    componentBit(rt, 'hairComponentGlobalScattering', HAIR_COMPONENT.globalScattering) |
+    componentBit(rt, 'hairComponentTTModel', HAIR_COMPONENT.ttModel)
   )
 }
+
+/** `bit` where the setting `name` switches its component on, else 0: a function of the module, where a closure of `rt` was
+ *  made at each call. */
+const componentBit = (
+  rt: WebgpuPagesRuntime,
+  name: Parameters<typeof readHairStrandsSetting>[1],
+  bit: number,
+) => (readHairStrandsSetting(rt, name) ? bit : 0)
 
 /** The centimetres of the settings, in metres. */
 const CENTIMETRE = 0.01

@@ -16,7 +16,13 @@ import { shadowsCode } from '../shadows/engine.ts'
 import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { HAIR_NODE_GROUP_SIZE } from './visibilityMath.ts'
-import { deepShadowIndexOf, strandLightOf, type HairDeepShadowLight } from './deepShadowMath.ts'
+import {
+  blankStrandLight,
+  drawsDeepShadow,
+  strandLightOf,
+  type HairDeepShadowLight,
+  type StrandLight,
+} from './deepShadowMath.ts'
 import {
   deepShadowMaskBinds,
   deepShadowOffset,
@@ -418,7 +424,7 @@ function encodeBatchLight(frame: BatchFrame, batch: number) {
 /** The slot of each traced light by its rank: its place in the traced lights, the batch it is lit in and its place in the batch from it. */
 function writeSlotTable(device: GPUDevice, set: HairLighting, traced: readonly Tracing[]) {
   set.table.fill(HAIR_LIGHT_NO_SLOT)
-  traced.forEach(({ rank }, at) => (set.table[rank] = at))
+  for (let at = 0; at < traced.length; at++) set.table[traced[at]!.rank] = at
   writeChanged(device, set.slotTable, set.table, 0, set.ranks)
 }
 
@@ -704,19 +710,39 @@ function tracedLights(
   shadows: HairDeepShadows | undefined,
   voxelized: boolean,
   sampled: boolean,
-): Tracing[] {
-  const found: Tracing[] = []
+): readonly Tracing[] {
   const entries = frameLights(rt, 'plan', cam)
-  const deep = deepShadowIndexOf(entries, cam.eye)
-  for (const { light: source } of entries) {
-    const light = strandLightOf(source, cam.eye)
+  let count = 0
+  // The place of a light among those that draw a deep shadow, counted along (`deepShadowIndex`).
+  let deepIndex = 0
+  for (let at = 0; at < entries.length; at++) {
+    const source = entries[at]!.light
+    const record = (tracedRecords[count] ??= {
+      rank: 0,
+      light: blankStrandLight(),
+      deepOffset: undefined,
+    })
+    const light = strandLightOf(source, cam.eye, record.light)
+    const index = drawsDeepShadow(source) ? deepIndex++ : undefined
     if (!light || !source.castsShadow) continue
     // The local lights the sampled lighting draws are traced per draw, not per sample and light.
     if (sampled && !light.directional) continue
-    const index = deep.get(source.id)
     const deepOffset = index === undefined ? undefined : deepShadowOffset(shadows, index)
     if (deepOffset === undefined && !voxelized) continue
-    found.push({ rank: rt.lights.store.slotOf(source.id), light, deepOffset })
+    record.rank = rt.lights.store.slotOf(source.id)
+    record.deepOffset = deepOffset
+    traced[count++] = record
   }
-  return found
+  traced.length = count
+  return traced
 }
+
+/** A light an image traces, written in place (`tracedLights`). */
+interface TracingRecord {
+  rank: number
+  readonly light: StrandLight
+  deepOffset: number | undefined
+}
+/** The records of the traced lights, made only where their count grows, and the list of an image's (`tracedLights`). */
+const tracedRecords: TracingRecord[] = frameRecord([])
+const traced: TracingRecord[] = frameRecord([])
