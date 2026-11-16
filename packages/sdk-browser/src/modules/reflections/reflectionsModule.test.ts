@@ -12,12 +12,12 @@
 // code is fetched as the preparation starts, and the kernels compile beside the visibility programs.
 // Turned on after the first image, the images are drawn as with the module off until the code is
 // held and the kernels landed — never a view lit from a reflection no ray traced —, then traced.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { REFLECTIONS_MODULE } from '../../../../sdk-core/src/modules/reflections/descriptor.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
-import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { createReflectionSettingsReader } from '../../lighting/reflections/settings.ts'
 import { createReflectionsGate } from './world/engine.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
@@ -25,64 +25,7 @@ import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
 import { REFLECTIONS_SLOT } from './engine.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-
-type Session = ReturnType<typeof litSession>
-
-/** The grids of the opaque surface's trace, by their label (`traceState.ts`). */
-const GRID = 'Trillion3D reflection grid'
-
-/** The program of the trace's kernels, by its label (`reflectionStages.ts`). */
-const TRACE = 'Trillion3D reflection trace (subgroups'
-
-/** The lit quad's session opened with `settings` under a world's gate on its reflections, its
- *  modules over the trace's life (`createSlotLife`) told as a world tells its open session —
- *  `session`, once opened: on, its views drawn again; off, what it holds given back —, the family
- *  served by the test behind its gate. */
-function tracedWorld(t: TestContext, settings: Record<string, unknown> = {}) {
-  const served = servedFamily('reflections', () => import('./reflectionsCode.ts'))
-  const gate = createReflectionsGate()
-  const released: boolean[] = []
-  let session: Session | undefined
-  const life = createSlotLife(gate, (on) => {
-    if (on) session?.backend.passSlotStarted()
-    else if (session) released.push(session.backend.releasePassSlot('reflections'))
-  })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, reflections: life })
-  t.after(() => {
-    modules.dispose()
-    session?.close()
-    served.restore()
-  })
-  /** The session the world opens now, told it opened (`WorldModules.opened`). */
-  const open = () => {
-    const opened = (session = litSession({ ...settings, reflectionsGate: gate }))
-    modules.opened()
-    return opened
-  }
-  return { served, gate, released, modules, open }
-}
-
-/** What `session` holds of the trace: the grids of its view's opaque surface not destroyed, whether
- *  its kernels are made, and whether its reflections' settings trace. */
-function held({ rt, gpu }: Session) {
-  const grids = gpu.textures.filter(
-    (texture) => texture.label === GRID && !gpu.destroyed.includes(texture),
-  ).length
-  const traces = !!rt.gpu.reflection?.settings(rt.context).enabled
-  return { grids, kernels: !!rt.vis.reflectionPipelines, traces }
-}
-
-/** Images of `session` drawn, a turn of the event loop after each, so what it asks lands, until
- *  `done` or fifty; the compiles its frames waited for meanwhile. */
-async function until(session: Session, done: () => boolean) {
-  const waited: string[] = []
-  for (let image = 0; image < 50 && !done(); image++) {
-    await draw(session.backend, 1)
-    for (const label of session.waitedFor()) waited.push(label)
-    await turn()
-  }
-  return waited
-}
+import { held, refusingTrace, TRACE, tracedWorld, until } from './tracedWorld.fixture.ts'
 
 test('the traced reflections module is on by default, with no part', () => {
   const { name, enabledByDefault, requires, parts } = REFLECTIONS_MODULE
@@ -209,17 +152,29 @@ test('the code is fetched as the preparation starts, and the kernels compile in 
 test("a device that cannot make the trace's kernels refuses the scene at its preparation, as it always did", async (t) => {
   const world = tracedWorld(t)
   const session = world.open()
-  const { device } = session.gpu
-  const make = device.createShaderModule.bind(device)
-  // The device's compiler refuses the trace's program alone.
-  device.createShaderModule = (descriptor) => {
-    const made = make(descriptor)
-    if (!descriptor.label?.includes(TRACE)) return made
-    const refused = [{ type: 'error', message: 'refused' }] as unknown as GPUCompilationMessage[]
-    return Object.assign(made, { getCompilationInfo: async () => ({ messages: refused }) })
-  }
+  refusingTrace(session)
   world.served.open()
   await assert.rejects(session.backend.prepare(), /WEBGPU_REFLECTIONS_UNAVAILABLE/)
+})
+
+test("refused after the first image: the trace's program made once and told once, asked again only by the module's next start", async (t) => {
+  const world = tracedWorld(t)
+  world.modules.page.set('reflections', false)
+  const session = world.open()
+  const made = refusingTrace(session)
+  const told: string[] = []
+  session.rt.diag.diagnosticFailure = (code: string) => void told.push(code)
+  world.served.open()
+  await session.backend.prepare()
+  await draw(session.backend, 2)
+  world.modules.page.set('reflections', true)
+  await settleImages(session, 8)
+  const refusals = () => told.filter((code) => code === 'reflection-kernels-refused').length
+  assert.deepEqual([made(), refusals(), held(session).kernels], [1, 1, false], 'kept, told once')
+  world.modules.page.set('reflections', false)
+  world.modules.page.set('reflections', true)
+  await settleImages(session, 8)
+  assert.deepEqual([made(), refusals()], [2, 2], 'the start asks them again')
 })
 
 test('opened with the module off, turned on after its first image: no frame held, the kernels swapped in once landed', async (t) => {
