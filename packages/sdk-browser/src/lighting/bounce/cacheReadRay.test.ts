@@ -48,3 +48,26 @@ test('probes that hold different light give a ray each its own radiance by its s
     assert.ok(Math.abs(seen - expected) < 1e-5, `along ${d.map((c) => c.toFixed(2))}: ${seen}`)
   }
 })
+
+test('a thread gathers the eight probes as a workgroup does, bit for bit, reading the table once for the two of a row where one texel holds both', () => {
+  // The table keeps four cells along x a texel: the rows of the probes at x 0 and 1, 1 and 2, 2 and 3 share one; at 3 and 4, or at 47 and 0 across
+  // the level's wrap, they do not.
+  for (const [shift, tables] of [
+    [0, 4],
+    [1, 4],
+    [2, 4],
+    [3, 8],
+    [-1, 8],
+  ] as const)
+    for (const valid of [ALL, ALL.map((_, k) => k !== 1 && k !== 6)]) {
+      const own = cacheScene(valid, 3, 0, 'private', 1, undefined, shift)
+      const shared = cacheScene(valid, 3, 0, 'workgroup', 1, undefined, shift)
+      for (const d of sphere(16)) {
+        const [mine, theirs] = [own.run(0, 8, false, 0, d), shared.run(0, 8, false, 0, d)]
+        assert.deepEqual(mine.sample, theirs.sample, `shift ${shift}`)
+        assert.deepEqual(mine.slots, theirs.slots)
+        assert.equal(mine.tables, tables, `shift ${shift}: the thread's table loads`)
+        assert.equal(theirs.tables, 8, 'a lane a corner')
+      }
+    }
+})

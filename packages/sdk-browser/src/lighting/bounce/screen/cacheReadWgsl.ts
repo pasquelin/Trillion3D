@@ -94,7 +94,26 @@ fn spCacheGatherOwnBiased(P:vec3f,bias:u32,random:f32){
  let spacing=bounce.levels[cover.level].spacing;
  let bottom=probeBottomCell(cover.level,P);
  spCacheHeld(cover,P);
- for(var lane=0u;lane<8u;lane++){spCacheCorner(cover,bottom,spacing,lane);}
+ for(var lane=0u;lane<8u;lane+=2u){spCacheCornerPair(cover,bottom,spacing,lane);}
+}
+/** The probes at corners \`lane\` and \`lane + 1\`, the two of a row along x, as \`spCacheCorner\` finds each: the table's texel of the first read once for
+ *  both where it holds the second's entry too (its lanes are cells along x: three rows in four), the second's own texel else. */
+fn spCacheCornerPair(cover:CacheCoverage,bottom:vec3i,spacing:f32,lane:u32){
+ cacheNow.corner[lane]=0u;
+ cacheNow.corner[lane+1u]=0u;
+ if(!cover.valid){return;}
+ let cell=bottom+vec3i(0,i32((lane>>1u)&1u),i32(lane>>2u));
+ let entry=cellEntry(cover.level,probeWrap(cell));
+ let beside=cellEntry(cover.level,probeWrap(cell+vec3i(1,0,0)));
+ let lanes=tableLanes(entry);
+ var slots=vec2u(u32(lanes[entry%TABLE_LANES]),0u);
+ if(beside/TABLE_LANES==entry/TABLE_LANES){slots.y=u32(lanes[beside%TABLE_LANES]);}else{slots.y=tableEntry(beside);}
+ for(var k=0u;k<2u;k++){
+  if(slots[k]!=0u){
+   cacheNow.corner[lane+k]=slots[k];
+   cacheNow.place[lane+k]=probePosition(cell+vec3i(i32(k),0,0),spacing);
+  }
+ }
 }
 fn spCacheGatherOwn(P:vec3f){spCacheGatherOwnBiased(P,0u,0.0);}
 /** The probes on the side of normal \`N\` of the surface at \`P\`, the thread reads, the level drawn by \`random\`. */
