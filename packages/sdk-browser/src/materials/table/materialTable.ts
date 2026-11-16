@@ -316,14 +316,19 @@ function follow(p: MaterialRecords, layers: MaterialLayers) {
 /** The surfaces read wearing a graph while the material graph's compiler was absent, written now it
  *  arrived (`awaitCompiler`): each held as a write in place is where its rows move into classes not
  *  compiled yet; those whose rows took their new values at once handed to `followReleased`, as at a
- *  hold's end — the scene moved in place, the shadow pages over them cut again. */
+ *  hold's end — the scene moved in place, the shadow pages over them cut again. A record held, or
+ *  whose hold this write ended, is done with at its first wearer: the hold read every wearer and
+ *  keeps them all as they wore until it ends (`endHold`), and its end wrote them all and handed
+ *  them — a wearer after it written again would read every wearer again, or write it twice. */
 function followCompiled(p: MaterialRecords, layers: MaterialLayers) {
   for (const entry of p.compiling)
     for (const worn of entry.wornBy) {
       const mat = worn.deref()
       if (!mat) continue
+      const wasHeld = isHeld(p, entry)
       refresh(p, mat, entry, layers)
-      if (!isHeld(p, entry)) p.released.add(mat)
+      if (wasHeld || isHeld(p, entry)) break
+      p.released.add(mat)
     }
   p.compiling.clear()
 }
