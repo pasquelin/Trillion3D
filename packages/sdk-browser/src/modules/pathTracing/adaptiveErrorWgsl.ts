@@ -3,7 +3,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 /**
  * @internal ONE LEVEL OF THE ERROR'S MIP CHAIN the adaptive sampling reads (`ptAdaptiveErrorLevel`): the pixel `out` of a level `outRes` wide, made from the pixels of the level above, `inRes` wide, that it covers. A pixel is (the mean of its error, the mean of its squared error, its sample
  * count, 0); two pixels are combined by `ptCombinePixels` so that the result is the weighted mean of both with the samples interpolated, which makes a level of an odd size share the odd row and column between the pixels that touch them (two pixels without samples give a pixel without samples,
- * where a division of zero by zero would give none a number). The caller's `ptErrorInput(coord)` reads the level above; the samples of the result count four times as many, as the pixel stands for four. On an odd size the pixel on the right of a pair weighs its own share of the covered span.
+ * where a division of zero by zero would give none a number). The caller's `ptErrorInput(coord)` reads the level above; the samples of the result count four times as many, as the pixel stands for four. On an odd size the pixel on the right of a pair weighs its own share of the covered span (the first and the second pixels of a row weigh `w0` and `w1`, so the second weighs `w1 / (w0 + w1)`).
  */
 export const PT_ADAPTIVE_ERROR_WGSL = wgslBlock(
   'PT_ADAPTIVE_ERROR_WGSL',

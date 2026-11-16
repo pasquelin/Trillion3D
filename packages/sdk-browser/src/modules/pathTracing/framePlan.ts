@@ -25,7 +25,7 @@ export const visualizedSettings = (settings: PathTracingSettings): PathTracingSe
         pathTracingDenoiser: false,
       }
 
-/** The same object where both fit. */
+/** The settings with the sides of the air's optical depth table and of the clouds' acceleration map held to what the device makes a 2D texture of (`maxTextureDimension2D`); the contract holds the cloud map to its range. The same object where both fit. */
 export const fittedToDevice = (
   settings: PathTracingSettings,
   textureSide: number,
