@@ -17,10 +17,12 @@ import { ptFinishProgram, ptTraceProgram } from './traceProgram.ts'
 
 const BOTH = [false, true]
 
-/** Develop's digests of the same texts, printed there. */
+/** Develop's digests of the same texts, printed there; the trace's and the finish's recorded again
+ *  at develop ddd6f045a0, whose texts had moved since the first print, and equal at the head of the
+ *  path tracing module's branch. */
 const DEVELOP = {
-  trace: 'fc2d269c1120942676cdfca072e444a8c31cbe71735af5287127cd087400ebd7',
-  finish: '1775e8d7a2c94afeb607c34ec64e5de6053e35a5bf42ed8a5fbc0372170775c2',
+  trace: '7ba7c39c4cbb9c6c312f304b4ac9d1d6d660f97480646de67b75d101261ceb59',
+  finish: 'ba72874097cff525eb3207e40d5812701f8043e671c89d2085678b907a9f817e',
   shade: '70e2815ff1880077fb0deb55ec8e0c517ee7fe9e63760201100b358d0b1ea903',
   others: '7595bb34277d67ffe5e37f9c7514f7dbf0737e49ec97ec07dc49207db1150f97',
 }
