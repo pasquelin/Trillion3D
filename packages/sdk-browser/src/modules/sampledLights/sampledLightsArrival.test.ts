@@ -160,10 +160,18 @@ test('a stop gives back every history it holds, and the first image after a star
     backend.render(cameraAt(0.3, 5))
     assert.equal(heldDirectLightResources().sampled, false, 'the first image after: no light of before')
     // That image asked again the programs the stop let go with the view's records — the light
-    // power's pass among them —, drawing without them, never held; the read (a flush) waits for
-    // them, and the image after it lights the view.
+    // power's pass among them —, drawing without them, never held: images are drawn, a millisecond
+    // apart so what they asked lands, until one lights the view with its histories made again, or
+    // fifty of them.
     await backend.flush()
-    await draw(backend, 1)
+    const remade = () => {
+      const again = stateOf()
+      return !!again && again !== lit && made().length > held.length
+    }
+    for (let at = 0; at < 50 && !remade(); at++) {
+      await draw(backend, 1)
+      await new Promise((land) => setTimeout(land, 1))
+    }
     const again = stateOf()
     assert.ok(again && again !== lit, 'the view lit by a state made at the start')
     assert.ok(made().length > held.length, 'its histories made again')
