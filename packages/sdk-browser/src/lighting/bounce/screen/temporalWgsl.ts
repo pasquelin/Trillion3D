@@ -117,8 +117,8 @@ fn spKeptGi(h:SpHistory)->vec3f{
 )
 
 /** The share a pixel's new sample takes of a history of `frames` (`spShareOf`, the engine's accumulation share,
- *  `accumulationShare`, of a history `longest` frames long at most): where the new sample is not `trusted` the history
- *  leans on four times its count and length. */
+ *  `accumulationShare`, of a history `longest` frames long at most): `1 / (1 + frames)`; where the new sample is not
+ *  `trusted` and the history holds an image at least, it leans on four times its count and length, `1 / (1 + 4 · frames)`. */
 const SP_SHARE = wgslBlock(
   'SP_SHARE',
   [ACCUMULATION_WGSL],
@@ -203,45 +203,42 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  // @cut fresh keep: if(freshLight.x+freshLight.w+integrated.rough.y+integrated.back.z+f32(pick.cell.x+pick.moved.y)+select(0.0,1.0,fresh.valid)+dither+longest<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
 `
 
-/** The temporal kernel's counts: the history reprojected, the images the pixel's surface was seen in a row, the share of
- *  the light that moves and the occlusion's count. */
+/** The temporal kernel's counts: the history reprojected, the images its light holds and the share of that light that moves,
+ *  and the occlusion's count. */
 const SP_TEMPORAL_KEPT = ` let h=spReproject(id.xy,s.P,s.N,s.foliage,noise);
  let kept=spKeptOf(h);
  // @cut reproject keep: if(kept.light.x+kept.rough.y+kept.back.z+kept.occlusion.w+kept.held+h.weights.y<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
- // The light's count: the images the pixel's surface was seen in a row, no light kept with it; the share of the light
- // that moves (\`spFastAmount\`, held an image) cuts the counts of what keeps a history of its own beside the light where
- // no clamp holds it: the occlusion's, the short-range illumination's.
+ // The light's count: the images the history holds and this one, the longest at most, cut by the share of the light that moves
+ // (\`spFastAmount\`: this image's, or the history's where it is more, held to its most) to \`(1 − fast) · longest\`: the count the
+ // light is blended by and kept for the next image; none with no history. The occlusion's own count is cut alike where no clamp holds it.
  var frames=0.0;
  var amount=0.0;
  var fast=0.0;
  var occlusionFrames=0.0;
- var cut=0.0;
  if(kept.held>0.0){
   let before=spHistoryKept(h);
   amount=spFastAmount(abs(freshLight.a));
   fast=max(amount,min(before.y,sp.motion.z));
-  frames=min(before.x+1.0,longest);
-  cut=min(frames,(1.0-fast)*longest);
+  frames=min(min(before.x+1.0,longest),(1.0-fast)*longest);
   let own=min(before.z+1.0,longest);
   occlusionFrames=select(min(own,(1.0-fast)*longest),own,clamps);
  }
- // @cut history keep: if(frames+amount+fast+occlusionFrames+cut<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}`
+ // @cut history keep: if(frames+amount+fast+occlusionFrames<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}`
 
-/** The temporal kernel's light: this image's read of the probes, the last image's where it read none. */
+/** The temporal kernel's light: this image's read of the probes blended with the pixel's history. */
 const SP_TEMPORAL_LIGHT = ` let reading=freshLight.a>0.0&&fresh.valid;
  // The occlusion is trusted where the light was read and an occlusion texel could stand for the pixel.
  let trusted=reading&&pick.valid;
- // THE LIGHT is this image's read of the probes, whose memory by direction is the light's (\`probeFilterWgsl.ts\`):
- // a pixel's history of it would keep what a mover lit or shaded where the mover left. A pixel that read none shows the
- // last image's where it holds it, young, so that the young history's filter blends its neighbours' read over it.
+ // THE LIGHT, its rough specular and its back: the history's, this image's read entering at one over one and the count
+ // (\`spShareOf\`), at one over one and four times it where the pixel read none; with no history, this image's read alone.
  var light=freshLight.rgb;
  var rough=integrated.rough;
  var back=integrated.back;
- if(!reading&&kept.held>0.0){
-  light=kept.light;
-  rough=kept.rough;
-  back=kept.back;
-  frames=0.0;
+ if(kept.held>0.0){
+  let share=spShareOf(frames,longest,reading);
+  light=mix(kept.light,light,share);
+  rough=mix(kept.rough,rough,share);
+  back=mix(kept.back,back,share);
  }
  // The history keeps the occlusion as the search found it: the strength a pixel with backface diffuse light takes it at is the lighting's.
  var occlusion=select(vec4f(0.0,0.0,1.0,1.0),spOcclusionTexel(pick.cell),occluded);`
@@ -273,12 +270,7 @@ const spTemporalOcclusion = (bentNormal: boolean, gi: boolean) =>
    occlusionFrames=min(occlusionFrames,longest*(1.0-saturate((abs(historyOcclusion.w-unclamped)-dead)/dead)));
   }
   occlusion=select(occlusion,mix(historyOcclusion,occlusion,spShareOf(occlusionFrames,longest,trusted)),spFlag(SP_FLAG_OCCLUSION_TEMPORAL));
-${gi ? '  gathered=mix(spKeptGi(h),gathered,spShareOf(cut,longest,trusted&&!estimated));\n' : ''} }else if(!reading){
-  light=vec3f(0.0);
-${gi ? '  gathered=vec3f(0.0);\n' : ''}  rough=vec3f(0.0);
-  back=vec3f(0.0);
-  occlusion=vec4f(0.0);
- }
+${gi ? '  gathered=mix(spKeptGi(h),gathered,spShareOf(frames,longest,trusted&&!estimated));\n' : ''} }
  // @cut blend keep: if(light.x+rough.y+back.z+occlusion.w+occlusion.x<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
 `
 
@@ -302,24 +294,24 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
 
 /**
  * THE TEMPORAL PASS: each pixel's light, rough specular and back — this image's read of the probes (`spFreshAt`, what
- * the integration left of it, `integratePassWgsl.ts`), whose memory by direction is the light's (`probeFilterWgsl.ts`):
- * no history of the light a pixel reads is kept, which would keep what a mover lit or shaded where the mover left — and
- * its short-range occlusion blended with its history, the per-pixel search no probe holds. The history is where the
- * pixel's surface was in the last image (`spReproject`: its four texels, bilinear, each kept only where its own depth is
- * the one the point is expected at and it has backface diffuse light as the pixel does).
- * - THE COUNTS, each up to `sp.counts.x`: the light's, the images the pixel's surface was seen in a row, which tells the
- *   young history's filter a surface newly seen, whose probes are newly placed there too; the occlusion's own, its new
- *   sample entering at the engine's accumulation share (`accumulationShare`; leaning on four times its count where the
+ * the integration left of it, `integratePassWgsl.ts`) — and its short-range occlusion, each blended with its history. The
+ * history is where the pixel's surface was in the last image (`spReproject`: its four texels, bilinear, each kept only where its own depth is the one
+ * the point is expected at and it has backface diffuse light as the pixel does).
+ * - THE LIGHT'S COUNT, up to `sp.counts.x` (`screenProbeMaxFramesAccumulated`): the images its history holds and this one,
+ *   cut where the light moves — the share of it that moves (`spFastAmount`: past a fifth, over `screenProbeFastUpdateFraction`,
+ *   to `screenProbeMaxFastUpdate` at most; the history's own share, held to that most, where it is more) leaves
+ *   `(1 − share) · longest` images at most. The light, the rough specular and the back take this image's read at one over one
+ *   and that count, at one over one and four times it where the pixel read no probe (`spShareOf`); with no history, this
+ *   image's read whole. The cut count is the one kept, with this image's share of moving light.
+ * - THE OCCLUSION'S COUNT, its own, its new sample entering at the same law (leaning on four times its count where the
  *   light read no probe or no occlusion texel could stand for the pixel). Where the occlusion's 3 × 3 clamp holds it
- *   (`screenProbeOcclusionClampScale` above zero) its count is its own, cut by how far the clamp moved it past a dead
- *   zone of the box's deviation and a step of the word (the step alone where a mover stands over or beside the pixel:
- *   the share of the light that moves at its most, `spFastAmount`); where no clamp holds it, it is cut by that share,
- *   held an image (`screenProbeMaxFastUpdate`, `screenProbeFastUpdateFraction`), as the short-range illumination's is.
+ *   (`screenProbeOcclusionClampScale` above zero) it is cut by how far the clamp moved it past a dead zone of the box's
+ *   deviation and a step of the word (the step alone where a mover stands over or beside the pixel: the share of the light
+ *   that moves at its most); where no clamp holds it, by the light's share that moves, as the short-range illumination's is.
  * - Where the clamp holds the occlusion, its fresh sample is its 3 × 3's mean, not the pixel's one texel; its mean and
  *   deviation are kept beside the frames (`spHoodMeanOf`, `spDeviationOf`) wherever the neighbourhood is taken, for the
  *   young history's filter.
- * - A pixel that read no probe shows the last image's light where it holds a history, young; one that read none and
- *   holds none keeps nothing (the young history's filter gives it its neighbours' words).
+ * - A pixel that read no probe and holds no history keeps nothing (the young history's filter gives it its neighbours' words).
  * The pixel's normal with its kind, its counts with the share that moves, the device depth it showed (whatever its
  * surface) are kept for the next image, its light, rough specular, back and occlusion in the words the lighting reads
  * (the occlusion's direction, with the bent normal, the unit direction of the blend; else the surface's own normal).
