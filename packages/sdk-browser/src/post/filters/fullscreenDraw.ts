@@ -20,9 +20,11 @@ export function fullscreenDraw(label: string) {
     corner?: readonly number[],
   ) => {
     attachment.view = view
-    groups.length = 0
-    groups.push(group)
-    if (second) groups.push(second)
+    // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+    // next write made one, at each draw.
+    groups[0] = group
+    if (second) groups[1] = second
+    if (groups.length !== (second ? 2 : 1)) groups.length = second ? 2 : 1
     drawFullscreenTriangle(encoder, descriptor, pipeline, groups, corner?.[0], corner?.[1])
   }
 }
