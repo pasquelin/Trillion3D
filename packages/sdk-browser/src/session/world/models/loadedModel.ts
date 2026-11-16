@@ -240,15 +240,25 @@ export class LoadedModel extends Object3D {
     const words = foliageWordsOf(this)
     const refuseOff = () => refuseModuleOff(SURFACE_READ, 'foliage', words())
     refuseOff()
-    const { modelSurface } = await families.modelSurface.load()
+    const { modelSurface, releaseSurface } = await families.modelSurface.load()
     refuseOff()
+    let surface: ModelSurface
     try {
-      return await modelSurface(this)
+      surface = await modelSurface(this)
     } catch (error) {
       // The module's stop cut the read short (`releaseSurface`): its refusal names the switch.
       refuseOff()
       throw error
     }
+    try {
+      refuseOff()
+    } catch (error) {
+      // Switched off while the read was on its way, its stop not knowing the model yet — the
+      // scene's models are read at the frame —: the surface read is let go here.
+      releaseSurface(this)
+      throw error
+    }
+    return surface
   }
   /** Its material slots by rank — each table material one of its meshes wears, with its name —
    *  and what this placement wears in each (`setMaterial`), `null` for its file's. */
