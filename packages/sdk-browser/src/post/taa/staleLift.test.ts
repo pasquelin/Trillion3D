@@ -19,10 +19,10 @@
 // history's (`standingHistory[r]=…+filteredOffset[r]`): the thin geometry's band loses it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { DISPLAY_STEP_ERROR, LUMA_TO_CHANNEL } from './colorSpaceWgsl.ts'
-import { LANE_ROWS_GUARANTEED as ROWS, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
-import { inLockstep, TILE } from './rejectionNetwork.fixture.ts'
+import { LANE_ROWS_GUARANTEED as ROWS } from './rejectionNetworkWgsl.ts'
+import { inLockstep } from './rejectionNetwork.fixture.ts'
+import { alikeDown, BAND_LANES, bandReads, INNER, SIXTEEN } from './rejectionBand.fixture.ts'
 import { measureProgramOf } from './rejectionField.fixture.ts'
 import { runImages, texture } from './stillView.fixture.ts'
 
@@ -45,13 +45,6 @@ const BAND = 0.04
 const CONTRAST = LIT - BAND
 const Q = DISPLAY_STEP_ERROR
 
-/** The 16-bit program's types, run in double precision. */
-const SIXTEEN = {
-  f16: builtins.f32,
-  vec2h: builtins.vec2f,
-  vec3h: builtins.vec3f,
-  vec4h: builtins.vec4f,
-}
 const PROGRAMS = [
   { name: '32 bits', program: measureProgramOf('rgb10a2unorm'), scope: {} },
   { name: '16 bits', program: measureProgramOf('rgb10a2unorm', true), scope: SIXTEEN },
@@ -80,13 +73,6 @@ function band(from: number, to: number): Field {
   return (x) => (x >= from && x <= to ? BAND : LIT)
 }
 
-/** A place of the tile held within the band's rows and the tile's columns: its cell. */
-function cellOf(x: number, y: number, s: number) {
-  const row = Math.min(Math.max(y, 0), ROWS - 1)
-  const column = Math.min(Math.max(x, 0), TILE - 1)
-  return s * TILE * TILE + row * TILE + column
-}
-
 /**
  * The rejection's blend and the clamp's lift at each column of a band of the tile, alike down it,
  * where the level rejects by the flicker when the case hands an error, the store's error left out
@@ -99,9 +85,7 @@ function columnsOf(program: string, scope: object, at: Case) {
   }
   const each = (v: number) => Array<number>(ROWS).fill(v)
   const view = { params: [0, 0, 0, 0], quality: [at.error === undefined ? 0 : 1, 0, 0, 0] }
-  const noError = (m: number[]) => m.map(() => 0)
-  const reads = { ...scope, view, guideError: noError, networkAt: cellOf }
-  const lanes = Array.from({ length: TILE }, (_, x) => ({ x, row: 0 }))
+  const reads = bandReads(scope, view)
   const errors = each(at.error ?? 0)
   const relax = each(at.relax ?? 0)
   const relaxing = at.relax !== undefined
@@ -109,20 +93,12 @@ function columnsOf(program: string, scope: object, at: Case) {
     const input = column(at.input, x)
     const history = column(at.history, x)
     const found = run.heldMeasured(input, history, errors, relax, relaxing)
-    for (const rows of [found.blend, found.clampBlend]) {
-      assert.ok(
-        rows.every((v) => v === rows[0]),
-        `column ${x}: rows alike`,
-      )
-    }
+    alikeDown(x, [found.blend, found.clampBlend])
     return { blend: found.blend[0], lift: found.clampBlend[0] }
   }
-  return inLockstep<Measure, Texel>(program, ['heldMeasured'], reads, measure, lanes)
+  return inLockstep<Measure, Texel>(program, ['heldMeasured'], reads, measure, BAND_LANES)
 }
 
-/** The columns a workgroup writes. */
-const FIRST = REJECT_SHADING_OVERSCAN
-const INNER = Array.from({ length: TILE - 2 * FIRST }, (_, k) => k + FIRST)
 /** The band's first column; the bands one and two texels wide. */
 const AT = 14
 const WIDTHS = [1, 2] as const
@@ -206,15 +182,18 @@ test('the history update then holds the band to its box: the image the input no 
   }
 })
 
+/** The band keeps its lift whole at every column, and the rejection keeps the history. */
+const keepsLift: Check = (found, width, name) => {
+  for (const x of INNER) {
+    assert.equal(found[x].lift, 1, `${name}, ${width} wide, column ${x}: lift`)
+    assert.equal(found[x].blend, 1, `${name}, ${width} wide, column ${x}: the rejection`)
+  }
+}
+
 test('where the input swung across the band over its last images, the band keeps its lift as it did', () => {
   // A flicker error whose spread (`LUMA_TO_CHANNEL` times it) is the band's contrast: the box grown
   // to it holds the band's filtered offset, −C/2 or −3C/4.
-  overBands({ error: CONTRAST / LUMA_TO_CHANNEL }, (found, width, name) => {
-    for (const x of INNER) {
-      assert.equal(found[x].lift, 1, `${name}, ${width} wide, column ${x}: lift`)
-      assert.equal(found[x].blend, 1, `${name}, ${width} wide, column ${x}: the rejection`)
-    }
-  })
+  overBands({ error: CONTRAST / LUMA_TO_CHANNEL }, keepsLift)
 })
 
 test('an edge shifted by a texel between the history and the input keeps its lift as it did', () => {
@@ -233,10 +212,5 @@ test('an edge shifted by a texel between the history and the input keeps its lif
 })
 
 test('where the thin geometry relaxes the box, the band keeps its lift as it did: the box moves toward the history as it stands', () => {
-  overBands({ relax: 1 }, (found, width, name) => {
-    for (const x of INNER) {
-      assert.equal(found[x].lift, 1, `${name}, ${width} wide, column ${x}: lift`)
-      assert.equal(found[x].blend, 1, `${name}, ${width} wide, column ${x}: the rejection`)
-    }
-  })
+  overBands({ relax: 1 }, keepsLift)
 })
