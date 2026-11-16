@@ -223,6 +223,10 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  by the code it asks: off, the displaced surfaces are drawn flat; on or absent (a measurement's
    *  session), the session's own `tessellation` setting and its scene say. */
   displacementGate?: SlotGate
+  /** The virtual textures module's word on the world's images (`SlotGate`), read live by the
+   *  frame and the seat on the texture pages: off, nothing is streamed, every texture drawn from what
+   *  its pages hold; on or absent (a measurement's session), the tiles the images name stream. */
+  virtualTexturesGate?: SlotGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */

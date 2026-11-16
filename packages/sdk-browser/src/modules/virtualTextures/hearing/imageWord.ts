@@ -1,10 +1,12 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { taaPhaseCount } from '../../../post/taa/frame.ts'
 import { hearsEveryPixel, verifyImages } from '../barrier/convergeRules.ts'
+import { texturesStream } from '../session/streams.ts'
 
-/** A tile was served or left pending within a whole round of the jitter. */
+/** A tile was served or left pending within a whole round of the jitter, by a session that streams
+ *  (`texturesStream`): one that streams nothing waits for no tile its pixels named. */
 export const texturesVerifying = (rt: WebgpuPagesRuntime) =>
-  !!rt.vis.textures?.counters.verifying(verifyImages(taaPhaseCount(rt)))
+  !!rt.vis.textures?.counters.verifying(verifyImages(taaPhaseCount(rt))) && texturesStream(rt)
 
 /** What a seat's still hearing decided, and at which image, and the scene and view revisions it saw then: decided once an image, read alike by every
  *  pass that asks tiles and by the reduction. One record a seat, made once. */
