@@ -47,7 +47,8 @@ const heldOnPipelines = (rt: WebgpuPagesRuntime) => rt.run.heldEmptyByAnswer.pip
  *  responsiveness, feedback and upsample, the late composition —, the translucent light
  *  volume's stages, and the temporal pass's steps that read smaller layers. */
 const LAYER_NAMED = [
-  /translucency (compose|upsample|depth|responsive|feedback|late|volume)/,
+  /translucency (compose|upsample|depth|responsive|feedback|late)/,
+  /translucent light volume/,
   /^TAA_\w+ reduced$/,
 ]
 
