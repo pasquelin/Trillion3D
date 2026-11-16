@@ -1,8 +1,8 @@
-import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
 import {
-  largestAxisScale,
+  length3,
+  lengthVector3,
   transformDirectionRow,
   transformPointRow,
 } from '../../../../math/src/vector/vector.ts'
@@ -109,11 +109,18 @@ export function writeShadowShapes(
   preViewTranslation: readonly [number, number, number],
 ) {
   let word = at
-  for (let at = 0; at < bodies.length; at++) {
-    const body = bodies[at]
+  for (let k = 0; k < bodies.length; k++) {
+    const body = bodies[k]
     const bone = skin(body.bone)
     const matrix = bone ? multiplyMatrix4(carried, localToWorld, bone) : localToWorld
-    const scale = largestAxisScale(matrix)
+    // The largest axis's length (`largestAxisScale`'s rule) and the axis's (`length3`, the engine's
+    // length) from the small readers the optimiser inlines: a larger function left a call boxed the
+    // numbers it was handed and gave back at every body, where a frame of casters makes none.
+    const scale = Math.max(
+      lengthVector3(matrix, 0),
+      lengthVector3(matrix, 4),
+      lengthVector3(matrix, 8),
+    )
     const { center, axis } = body
     out[word] =
       transformPointRow(matrix, 0, center[0], center[1], center[2]) + preViewTranslation[0]
@@ -125,7 +132,7 @@ export function writeShadowShapes(
     const x = transformDirectionRow(matrix, 0, axis[0], axis[1], axis[2]),
       y = transformDirectionRow(matrix, 1, axis[0], axis[1], axis[2]),
       z = transformDirectionRow(matrix, 2, axis[0], axis[1], axis[2])
-    const length = hypot3(x, y, z)
+    const length = length3(x, y, z)
     // The axis scaled to unit length; zero where it has none.
     const hasLength = length > 1e-8
     out[word + 4] = hasLength ? x / length : 0
