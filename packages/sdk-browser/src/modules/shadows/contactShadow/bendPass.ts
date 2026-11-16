@@ -5,8 +5,8 @@ import { autoKernel } from '../../../gpu/core/computeStages.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { uniformStride } from '../../../session/memory/pools.ts'
-import { vsmWriteDepthFromDeviceZ } from '../vsm/constants.ts'
-import { BEND_MAX_DISPATCHES, bendDispatchList, type BendDispatchList } from '../../contactShadow/bendDispatches.ts'
+import { vsmWriteDepthFromDeviceZ } from '../../../lighting/shadows/vsm/constants.ts'
+import { BEND_MAX_DISPATCHES, bendDispatchList, type BendDispatchList } from '../../../lighting/contactShadow/bendDispatches.ts'
 import { BEND_BINDING, BEND_ENTRY, BEND_PARAMS, BEND_WGSL } from './bendWgsl.ts'
 
 /** The intensity modes (`contactShadowIntensityMode`), the kernels' pipeline constant: by the surface the ray hit, by the pixel's depth,

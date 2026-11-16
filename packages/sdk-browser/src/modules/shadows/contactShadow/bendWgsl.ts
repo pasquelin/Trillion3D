@@ -2,10 +2,10 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import { SURFACE_WORDS } from '../../../materials/surface/surfaceOutputs.ts'
-import { vsmViewDepthOfDeviceZ } from '../vsm/projection/projectionDataWgsl.ts'
-import { BEND_WAVE } from '../../contactShadow/bendDispatches.ts'
-import { BEND_OUTPUT_FORMAT } from '../../contactShadow/bendTarget.ts'
-import { hitCastsContactShadow } from '../../contactShadow/contactShadowWgsl.ts'
+import { vsmViewDepthOfDeviceZ } from '../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
+import { BEND_WAVE } from '../../../lighting/contactShadow/bendDispatches.ts'
+import { BEND_OUTPUT_FORMAT } from '../../../lighting/contactShadow/bendTarget.ts'
+import { hitCastsContactShadow } from '../../../lighting/contactShadow/contactShadowWgsl.ts'
 
 /** The samples a pixel's shadow is made of, the first `BEND_HARD` of which can shadow alone and the last `BEND_FADE` of which fade out. */
 const BEND_SAMPLES = 60
