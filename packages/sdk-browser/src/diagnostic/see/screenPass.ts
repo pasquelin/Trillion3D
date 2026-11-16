@@ -49,7 +49,8 @@ export const screenPassGroup = (
     entries: sequentialEntries(resources),
   })
 
-/** The display image a screen pass draws over, and its descriptor: written in place by each pass. */
+/** The display image a screen pass draws over, and its descriptor: written in place by each pass,
+ *  the image let go once the pass is encoded — the record outlives the session. */
 const screenTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
 const SCREEN_PASS = frameRecord({ label: '', colorAttachments: [screenTarget] })
 
@@ -70,4 +71,5 @@ export function drawScreenPass(
   for (let at = 0; at < groups.length; at++) pass.setBindGroup(at, groups[at]!)
   pass.draw(3)
   pass.end()
+  screenTarget.view = undefined as never
 }
