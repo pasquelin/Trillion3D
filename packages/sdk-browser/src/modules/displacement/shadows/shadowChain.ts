@@ -23,6 +23,7 @@ import {
   TESS_CHAIN_SHADOW_POST,
 } from '../../../visibility/tessellation/uniform.ts'
 import { readTessellationSetting } from '../../../../../sdk-core/src/contracts/tessellationOptions.ts'
+import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
   shadowLodScale,
   VSM_RENDER_TESSELLATE_DIRECTIONAL,
@@ -371,6 +372,17 @@ export function forgetShadowTessellation(res: VsmResources | undefined) {
   if (ctx) chains.get(ctx)?.forget()
 }
 
+/** What the tessellation reads of the maps: their resources, whether the frame is drawn as far as
+ *  the cache is concerned, and the settings they are planned with (`planMapSettings`, the frame
+ *  state's `maps`), whose bias the patches' level of detail reads (`shadowLodScale`). */
+type TessellatedMaps = {
+  readonly res: VsmResources
+  renderedStamp: number
+  readonly state: {
+    readonly maps: { readonly shadows: Pick<ShadowValues, 'shadowGeometryLodBias'> }
+  }
+}
+
 /**
  * The shadow maps' tessellation of this frame over the maps of `vsm` (see `VsmShadowTessellation`),
  * none where nothing asks it. While its pipelines compile the casters draw the flat triangles they
@@ -380,7 +392,7 @@ export function forgetShadowTessellation(res: VsmResources | undefined) {
 export function vsmShadowTessellation(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
-  vsm: { res: VsmResources; renderedStamp: number },
+  vsm: TessellatedMaps,
   pageLayout: GPUBindGroupLayout,
 ): VsmShadowTessellation | undefined {
   const kinds = tessellationWanted(rt) ? kindsOf(rt) : 0
