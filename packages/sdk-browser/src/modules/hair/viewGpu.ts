@@ -272,7 +272,7 @@ function disposeHairView(device: GPUDevice, state: HairViewGpu) {
     ...[...instances.values()].map(({ block }) => block.buffer),
   ]
   // Each retired with its bytes: the image being encoded may still name it.
-  retire(device, bounds)
+  bounds.retire(device)
   for (const buffer of buffers) retire(device, buffer)
   instances.clear()
   state.targets =
