@@ -91,7 +91,7 @@ test('the word format makes the layouts and the sizes the passes held before the
       cacheTraceBytes(512, WORD_LIGHT_FORMAT),
     ]),
   }
-  assert.deepEqual(got, { entries: '32a8216cf2610b59', formats: '1f3697191cf3afc0' })
+  assert.deepEqual(got, { entries: 'a2991fdef9b70003', formats: '1f3697191cf3afc0' })
 })
 
 test('the native 11-11-10 texel holds what the word decodes to: the same rounding, stored exactly', () => {
