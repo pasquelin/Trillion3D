@@ -18,8 +18,7 @@ import {
   type SurfaceOverlap,
   type SurfaceQueryOptions,
 } from '../../modules/foliage/engine.ts'
-import { refuseFoliageOff } from '../../modules/foliage/world/engine.ts'
-import type { ModuleState } from '../../../../sdk-core/src/modules/descriptor.ts'
+import { refuseModuleOff, type ModuleWords } from './liveModuleState.ts'
 
 /** The surfaces' family (`../../modules/foliage/surfaceCode.ts`), which a query never fetches: none read,
  *  none arrived. */
@@ -75,9 +74,9 @@ export function worldSceneMethods(
   viewport: () => ViewRect | undefined,
   /** The world's guides (`world.guides`), which a raycast meets where asked. */
   guides: Guides,
-  /** The world's word on its foliage module (`world.modules.state('foliage')`), read at each query
-   *  at once of the surfaces; none once the world is disposed (`liveModuleState`). */
-  foliage: () => ModuleState | undefined,
+  /** The world's words on its modules (`world.modules`), which a query at once of the surfaces is
+   *  refused by while its foliage module is off (`refuseModuleOff`). */
+  words: ModuleWords,
 ) {
   return {
     /** A promise of the nearest object under a canvas point (CSS pixels) or along a world ray, or
@@ -110,17 +109,17 @@ export function worldSceneMethods(
     setTransform(nodeName: string, matrix: Float32Array) {
       runtime.moveNamed(nodeName, matrix)
     },
-    ...surfaceQueries(runtime, foliage),
+    ...surfaceQueries(runtime, words),
   }
 }
 
 /** The queries a world answers at once of the surfaces the models its scene holds now
  *  (`runtime.models`), the surfaces' family's code, each input checked at its door first
  *  (`../../modules/foliage/surfaceInputs.ts`), each refused while the world's foliage module is off
- *  (`foliage`, `refuseFoliageOff`): they are the placement's queries, its surfaces let go. */
+ *  (`words`, `refuseModuleOff`): they are the placement's queries, its surfaces let go. */
 const surfaceQueries = (
   runtime: { readonly models: ReadonlySet<LoadedModel> },
-  foliage: () => ModuleState | undefined,
+  words: ModuleWords,
 ) => ({
   /**
    * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once — as
@@ -143,7 +142,7 @@ const surfaceQueries = (
    */
   raycastNow(ray: Ray, options?: SurfaceQueryOptions): SurfaceHit | null {
     const query = rayQuery(ray, options)
-    refuseFoliageOff('world.raycastNow', foliage())
+    refuseModuleOff('world.raycastNow', 'foliage', words)
     return surfaces.arrived ? surfaces.get()!.raycastNow(runtime.models, query) : null
   },
   /**
@@ -160,7 +159,7 @@ const surfaceQueries = (
    */
   overlapNow(box: OverlapBox, options?: SurfaceQueryOptions): SurfaceOverlap | null {
     const query = boxQuery(box, options)
-    refuseFoliageOff('world.overlapNow', foliage())
+    refuseModuleOff('world.overlapNow', 'foliage', words)
     return surfaces.arrived ? surfaces.get()!.overlapNow(runtime.models, query) : null
   },
 })

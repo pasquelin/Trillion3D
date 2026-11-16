@@ -23,7 +23,7 @@ import { keptCopies } from '../../session/world/models/copyData.ts'
 import { placedCopies } from '../../session/world/models/modelCopies.fixture.ts'
 import { loadedModel, meshLinks } from '../../session/world/models/models.fixture.ts'
 import { createFoliageLife } from './life/engine.ts'
-import { refuseFoliageOff } from './world/engine.ts'
+import { refuseModuleOff } from '../../session/world/liveModuleState.ts'
 import { heldSurface } from './modelSurface.ts'
 import { copiesOf } from './surfaceCopies.fixture.ts'
 import { served } from './surface.fixture.ts'
@@ -52,9 +52,9 @@ test('the foliage module is on by default, with no part; the foliage’s setting
 })
 
 test('a call that needs the foliage is refused while it is off, naming how to switch it on', () => {
-  assert.doesNotThrow(() => refuseFoliageOff('model.surface()', undefined), 'under no world')
-  const off = { enabled: false, by: 'page' } as const
-  assert.throws(() => refuseFoliageOff('model.surface()', off as never), (error: unknown) => {
+  assert.doesNotThrow(() => refuseModuleOff('model.surface()', 'foliage', undefined), 'no world')
+  const off = { state: () => ({ enabled: false, by: 'page', parts: {} }) }
+  assert.throws(() => refuseModuleOff('model.surface()', 'foliage', off), (error: unknown) => {
     const { code, message } = error as { code: string; message: string }
     assert.equal(code, 'MODULE_OFF')
     assert.match(message, /world\.modules\.set\('foliage', true\)/)
@@ -133,7 +133,7 @@ test('the world’s queries at once are refused while its foliage is off', (t) =
     runtime,
     () => undefined,
     {} as Guides,
-    () => world.modules.page.state('foliage'),
+    world.modules.page,
   )
   const ray = new Ray(new Vector3(0, 10, 0), new Vector3(0, -1, 0))
   const box = { center: { x: 0, y: 0, z: 0 }, halfExtents: { x: 1, y: 1, z: 1 } }
