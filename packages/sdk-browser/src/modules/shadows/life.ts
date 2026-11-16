@@ -88,8 +88,8 @@ export function releaseShadowsView(gpu: { viewKey?: object }) {
  * given back, whatever `shadowDynamicDeallocationMode` keeps while the module runs — each view's
  * share (`releaseShadowsView`) with its per-object depth pass's buffers, the light profiles' table
  * the blends read kept where it folds them, as the per-object shadows off keep it; the maps with
- * their pool, tables, mask and readbacks, the casters' words, diff and feed, each retired with the
- * image that may still name it; the denoise's scratch, tile lists and uniform ring, the contact
+ * their pool, tables, mask and readbacks — a pool refused forgotten —, the casters' words, diff and
+ * feed, each retired with the image that may still name it; the denoise's scratch, tile lists and uniform ring, the contact
  * shadows' march, the capsule shadows' view, layers and factors, the maps' debug view —; and
  * the maps' programs forgotten, an ask under way with them, so the module's next start asks them
  * again (`askShadowPrograms`). Whether it held any: the image after is then drawn again.
@@ -108,6 +108,8 @@ export function releaseShadows(rt: WebgpuPagesRuntime) {
   })
   const vsm = lights.vsm
   lights.vsm = undefined
+  // A pool the device refused is asked again at the next start, as a session's first would be.
+  lights.vsmRefusal = undefined
   if (vsm) retireOrDestroy(device, { destroy: () => destroyEngineVsm(vsm) })
   const casters = { rootWords: lights.rootWords, casts: lights.casts, casters: lights.casters }
   lights.rootWords = undefined
