@@ -10,7 +10,10 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { displacedVelocityProgram } from '../../post/taa/velocityFrame.ts'
-import { tessellationPrograms } from '../../modules/displacement/engine.ts'
+import {
+  tessellationPrograms,
+  tessellationShadowPrograms,
+} from '../../modules/displacement/engine.ts'
 import { noteTessellating, tessellationDrawable } from './wanted.ts'
 
 /** What a runtime's word waits for: its programs, refilled at each entry, and their set, the one
@@ -20,7 +23,9 @@ const waited = new WeakMap<WebgpuPagesRuntime, Waited>()
 
 /** Refills `into` with what the image binds of the tessellation on `device`: the kernels of the
  *  raster's instance (`tessellationPrograms`), the displaced pipelines of every class a resident
- *  displaced surface draws under, and the velocity stage's displaced program where it is drawn. */
+ *  displaced surface draws under, the shadow maps' chain where a kind of light casts tessellated
+ *  shadows (`tessellationShadowPrograms`), and the velocity stage's displaced program where it is
+ *  drawn: one set, one landing. */
 function fillPrograms(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -33,6 +38,8 @@ function fillPrograms(
   if (classes)
     for (const key of presentClassKeys(rt.vis.displacedClasses))
       into.push(classes.displaced(key))
+  const shadows = tessellationShadowPrograms(rt, device)
+  if (shadows) for (const program of shadows) into.push(program)
   const velocity = displacedVelocityProgram(rt, device)
   if (velocity) into.push(velocity)
 }
