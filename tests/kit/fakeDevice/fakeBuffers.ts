@@ -131,8 +131,9 @@ export function fakeBuffers(
     let mapped: Mapping | undefined = mappedAtCreation
       ? { from: 0, to: size, writes: true, handed: [] }
       : undefined
-    // Its bytes not enumerable: a failing assert on a buffer prints its label and size alone.
-    const buffer: FakeBuffer = hideBacking(
+    // Its bytes not enumerable: a failing assert on a buffer prints its label and size alone. The
+    // members but the bytes named, so the object is not read as a whole buffer before they join.
+    const buffer: FakeBuffer = hideBacking<Omit<FakeBuffer, 'data'>, 'data', Uint8Array>(
       {
         label: untag(label),
         size,
