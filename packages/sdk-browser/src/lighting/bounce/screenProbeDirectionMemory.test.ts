@@ -6,71 +6,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
-import { GATHER, draws, runProbeFilter, wallProbe } from './probeFilter.fixture.ts'
-import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
+import {
+  GATHER,
+  LONGEST,
+  MEMORY_PARAMS as PARAMS,
+  draws,
+  memoryImage as image,
+  type Texels,
+} from './probeFilter.fixture.ts'
 
-/** The images a still direction accumulates (`screenProbeMaxFramesAccumulated`, `sp.counts.x`). */
-const LONGEST = 10
 /** The code of the wall's and of the column's hits alike, the history's word of it, and the column's light. */
 const CODE = 40
 const HIT = (CODE / 2) * 16
 const COLUMN = [0.1, 0.1, 0.6]
 /** The wall's still light along texel `t`. */
 const still = (t: number[]) => [0.5 + 0.01 * t[0]!, 0.4, 0.3 + 0.01 * t[1]!]
-/** The parameters of an image whose history is read, the light kept unrounded. */
-const PARAMS = {
-  grid: [1, 1, 1, 0],
-  mode: [0, 0, F.temporal | F.exactLight, 0],
-  counts: [LONGEST, 1, 0, 0],
-}
-
-type Texel = number[]
-type Texels = Map<string, Texel>
-
-/** How an image of the filter is drawn: the probe's surface's speed (none: still), where its point stood in the last image (in tiles
- *  from its own: there unless named), the longest history and the grid of the last image's probes (the probe's own alone unless named:
- *  the others hold no history). */
-type Draw = { speed?: number; at?: number[]; longest?: number; grid?: number[] }
-
-/** One image of the temporal filter of the probes over every texel of a wall probe drawn as `draw` says, `fresh` the composite's texel
- *  at each and `history` the last image's words of the probe: what it writes. */
-function image(fresh: (t: number[]) => Texel, history: Texels, draw: Draw = {}) {
-  const { speed = 0, at = [0, 0], longest = LONGEST, grid = PARAMS.grid } = draw
-  const composite = {},
-    historyRadiance = {},
-    historyInfo = {},
-    filtered = {},
-    historyOut = {}
-  const probe = wallProbe(1, speed)
-  const out = { filtered: new Map() as Texels, history: new Map() as Texels }
-  const texels = Array.from({ length: GATHER * GATHER }, (_, i) => [
-    i % GATHER,
-    Math.floor(i / GATHER),
-  ])
-  runProbeFilter(
-    {
-      sp: { ...PARAMS, grid, counts: [longest, 1, 0, 0] },
-      probePixels: [0],
-      composite,
-      historyRadiance,
-      historyInfo,
-      filtered,
-      historyOut,
-      spProbeOrDead: () => probe,
-      spHistoryTile: () => [...at, 1],
-      spTargetDither: () => 0.5,
-      textureLoad: (texture: object, at: number[]) => {
-        if (texture === composite) return fresh(at)
-        if (texture === historyInfo) return [0, 0, 0.5, 1]
-        return history.get(String(at)) ?? [0, 0, 0, 0]
-      },
-      textureStore: (texture: object, at: number[], value: Texel) =>
-        void (texture === filtered ? out.filtered : out.history).set(String(at), value),
-    },
-    texels,
-  )
-  return out
-}
 
 /** Whether the column covers texel `t` at image `k`: the rows under four, the columns whose middle lies in its two texels' width, its
  *  left edge `step` texels further each image from two texels left of the probe's first. */

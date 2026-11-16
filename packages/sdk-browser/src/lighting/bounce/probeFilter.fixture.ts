@@ -74,6 +74,63 @@ export function runProbeFilter(
   for (const id of ids) run.spFilterTexel([...id], wg)
 }
 
+/** The images a still direction accumulates in the runs of the memory (`screenProbeMaxFramesAccumulated`, `sp.counts.x`). */
+export const LONGEST = 10
+/** The parameters of an image of the memory whose history is read, the light kept unrounded. */
+export const MEMORY_PARAMS = {
+  grid: [1, 1, 1, 0],
+  mode: [0, 0, SCREEN_PROBE_FLAGS.temporal | SCREEN_PROBE_FLAGS.exactLight, 0],
+  counts: [LONGEST, 1, 0, 0],
+}
+
+export type Texel = number[]
+export type Texels = Map<string, Texel>
+
+/** How an image of the memory is drawn: the probe's surface's speed (none: still), where its point stood in the last image (in tiles
+ *  from its own: there unless named), the longest history and the grid of the last image's probes (the probe's own alone unless named:
+ *  the others hold no history). */
+type MemoryDraw = { speed?: number; at?: number[]; longest?: number; grid?: number[] }
+
+/** One image of the shipped temporal filter of the probes over every texel of a wall probe drawn as `draw` says, `fresh` the composite's
+ *  texel at each and `history` the last image's words of the probe: what it writes for the spatial filter and for the next image. */
+export function memoryImage(fresh: (t: number[]) => Texel, history: Texels, draw: MemoryDraw = {}) {
+  const { speed = 0, at = [0, 0], longest = LONGEST, grid = MEMORY_PARAMS.grid } = draw
+  const composite = {},
+    historyRadiance = {},
+    historyInfo = {},
+    filtered = {},
+    historyOut = {}
+  const probe = wallProbe(1, speed)
+  const out = { filtered: new Map() as Texels, history: new Map() as Texels }
+  const texels = Array.from({ length: GATHER * GATHER }, (_, i) => [
+    i % GATHER,
+    Math.floor(i / GATHER),
+  ])
+  runProbeFilter(
+    {
+      sp: { ...MEMORY_PARAMS, grid, counts: [longest, 1, 0, 0] },
+      probePixels: [0],
+      composite,
+      historyRadiance,
+      historyInfo,
+      filtered,
+      historyOut,
+      spProbeOrDead: () => probe,
+      spHistoryTile: () => [...at, 1],
+      spTargetDither: () => 0.5,
+      textureLoad: (texture: object, at: number[]) => {
+        if (texture === composite) return fresh(at)
+        if (texture === historyInfo) return [0, 0, 0.5, 1]
+        return history.get(String(at)) ?? [0, 0, 0, 0]
+      },
+      textureStore: (texture: object, at: number[], value: Texel) =>
+        void (texture === filtered ? out.filtered : out.history).set(String(at), value),
+    },
+    texels,
+  )
+  return out
+}
+
 /** The shipped temporal filter of the probes run on texel `FILTERED` as `draw` says, the probe’s point standing in the last image
  *  where `historyReads` puts it — amid that image’s probes (1, 1) to (2, 2), a 32nd of a tile short of (2, 2) —, each probe holding at
  *  every texel its place and the texel’s rank in its octahedron: what it writes for the spatial filter and for the next image, and

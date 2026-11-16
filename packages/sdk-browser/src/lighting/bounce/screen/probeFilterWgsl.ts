@@ -75,7 +75,13 @@ fn spWordMover(word:f32)->bool{return word<0.0;}`,
  * - a direction this image's ray of which met what moves (the composite's mark, the code's sign) takes this
  *   image's light alone and is marked a mover's: a mover's light is never accumulated;
  * - a neighbour's history marked a mover's is not read: the image a mover leaves a direction, the direction takes
- *   its still light again.
+ *   its still light again;
+ * - a texel no ray fell in this image, beside one a mover's ray met (`spMoverBeside`, its eight neighbours across the
+ *   octahedron's folds), reads no history: a ray lands in one of four texels, so a quarter of the texels a mover newly
+ *   covers had no ray the image it came, and kept the light it hid as a still history — where it stopped, a strip at
+ *   its leading edge took that light at a tenth an image (#1598). Shown none, the spatial filter fills it; its next ray
+ *   counts whole. Cost: the eight composite texels beside a texel no ray fell in whose history was found (a quarter of
+ *   the texels), read in the probe's own block.
  * No hit is weighed against the history's: a texel's nearest hit is one image's least of the one to four rays the
  * composite's noise lands in it, over a texel of the octahedron's breadth, and on any surface seen aslant it ranged
  * past a quarter of its distance from image to image — a still direction lost its history at every few images and
@@ -186,6 +192,16 @@ fn spDirectionHistory(own:SpFilterProbe,t:vec2u,marks:bool)->SpProbeHistory{
  if(!(sum.w>0.0)){return none;}
  return SpProbeHistory(sum.rgb/sum.w,sum.w,round(held/sum.w),farthest);
 }
+/** Whether a ray of this image that met what moves fell in one of the eight texels beside the texel \`t\` of the probe at \`atlas\`, across the
+ *  octahedron's folds (\`octWrapBorder\`, the composite's landing wrap): the composite's code of that texel negative. */
+fn spMoverBeside(atlas:vec2u,t:vec2u)->bool{
+ for(var k=0u;k<9u;k++){
+  if(k==4u){continue;}
+  let beside=octWrapBorder(t+vec2u(k%3u,k/3u),SP_GATHER+2u,1u);
+  if(textureLoad(composite,vec2i(atlas*SP_GATHER+beside),0).w<0.0){return true;}
+ }
+ return false;
+}
 /** The texel \`id\` of the workgroup \`wg\` filtered, its probe made (\`spFillFilterProbes\`). */
 fn spFilterTexel(id:vec2u,wg:vec2u){
  let atlas=id/SP_GATHER;
@@ -205,7 +221,8 @@ fn spFilterTexel(id:vec2u,wg:vec2u){
  var kept=hit;
  if(probe.depth>0.0&&spFlag(SP_FLAG_TEMPORAL)&&!mover){
   let history=spDirectionHistory(probe,t,marks);
-  if(history.found>0.0){
+  // A still probe's texel no ray fell in, beside one a mover's ray met, cannot vouch for its history: the mover may cover it now.
+  if(history.found>0.0&&!(marks&&code==0.0&&spMoverBeside(atlas,t))){
    let longest=f32(sp.counts.x);
    let most=select(min(SP_MOVING_IMAGES,longest),longest,marks);
    light=mix(history.radiance,fresh.rgb,accumulationShare(history.held,1.0,most));
