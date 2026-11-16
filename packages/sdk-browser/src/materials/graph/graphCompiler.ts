@@ -2,7 +2,7 @@ import type { MaterialGraph } from '../../../../sdk-core/src/world/material/grap
 import type { CompileOptions, CompiledGraph } from './compile.ts'
 import { families } from '../../session/host/families.ts'
 import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { arrivalTelling } from '../../frame/slots/arrivalTelling.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 
@@ -91,32 +91,24 @@ export function* drawnGraphs(draws: readonly Pick<DrawSource, 'declaration'>[]) 
     else yield declaration.graph
 }
 
-/** The runtimes told of the compiler's arrival: one telling each, whatever asks it after. */
-const awaiting = new WeakSet<WebgpuPagesRuntime>()
-
-/** What tells a runtime the compiler arrived, where it asked it before (`askedBy`): its resources
- *  move, so a view at rest draws again, its graphs taken in. Captures nothing: the family holds the
- *  runtime weakly. */
-const tellLanded = (rt: WebgpuPagesRuntime) => {
-  if (askedBy.has(rt)) rt.run.gate.resourcesChanged(CAUSE.programLanded)
-}
+/** The telling of the compiler's arrival, and of the end of a refused round's pause before
+ *  (`arrivalTelling`): a runtime that asked it (`askedBy`) is drawn again, its graphs taken in or its
+ *  next round asked. */
+const tellArrival = arrivalTelling((rt) => askedBy.has(rt))
 
 /**
  * At each frame's entry, while the compiler has not arrived: the runtime told of its arrival, whichever
- * round brings it (`tellLanded`), from its first frame on — a pass asks it inside a frame, after this
- * entry, and a view at rest has no entry after it —; and its round, once it asked it (`askedBy`),
- * followed as a pass slot's code is (`../../frame/slots/run.ts`, `askPassSlots`):
- * at the preparation, tracked as a compile the frames wait for, so the first image is drawn with
- * every graph; after it, as a program swapped in, which a page's read waits for. None within the
- * pause a refused round keeps (`resting`).
+ * round brings it, and of the end of a refused round's pause (`tellArrival`), from its first frame on
+ * — a pass asks it inside a frame, after this entry, and a view at rest has no entry after it —; and
+ * its round, once it asked it (`askedBy`), followed as a pass slot's code is
+ * (`../../frame/slots/run.ts`, `askPassSlots`): at the preparation, tracked as a compile the frames
+ * wait for, so the first image is drawn with every graph; after it, as a program swapped in, which a
+ * page's read waits for. None within the pause a refused round keeps (`resting`).
  */
 export function askGraphCompiler(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) {
   const family = families.materialGraph
   if (family.arrived) return
-  if (!awaiting.has(rt)) {
-    awaiting.add(rt)
-    family.waitArrival(rt, tellLanded)
-  }
+  tellArrival(rt, family)
   if (!askedBy.has(rt) || family.resting()) return
   family.get()
   if (preparing) track(device, family.settled(), true, 'material graph compiler')
