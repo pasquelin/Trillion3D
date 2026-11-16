@@ -1,13 +1,10 @@
 // A family's object written with a field none of its rules hold (`world.cut = { … }`, `ruledSwitches`'s `set`): the field is said by name,
-// once a world and a family, never thrown — the object's other fields are taken —, with the name a renamed setting took
-// (`RENAMED_SETTINGS`) or the world member a placed option is written through. `Fields.settings.set` refuses the same name, a `TypeError`.
+// once a world and a family, never thrown — the object's other fields are taken —, with the world member a placed option is
+// written through. `Fields.settings.set` refuses the same name, a `TypeError`. A setting written under the name it had before
+// it was renamed is no unknown one: it is read under its new name (`api/renamedSettings.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { worldSwitches } from './switches.ts'
-import { worldFamilies } from './ruledSwitches.ts'
-import { createWorldSettings } from './settings.ts'
-import { RENAMED_SETTINGS } from '../../../../sdk-core/src/contracts/renamedSettings.ts'
-import { flagSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { memberOf } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 
 type Family = { get(field: string): unknown; set(options: Record<string, unknown>): void }
@@ -49,34 +46,5 @@ test('a world option placed in a family, written in its object, is told the worl
     [
       `[trillion3d] "pixelError" is not a setting of ${CUT}: it is written through world.pixelError; the object's other settings are taken`,
     ],
-  )
-})
-
-test('a renamed setting written by its old name is told the name it took, where its family holds that name', (t) => {
-  const warned = t.mock.method(console, 'warn', () => {})
-  const said = () => warned.mock.calls.map(({ arguments: [text] }) => String(text))
-  // A family that holds every new name: what the families will be once each rename has landed.
-  const rules = Object.fromEntries(
-    Object.values(RENAMED_SETTINGS).map((name) => [name, flagSetting(name, false)]),
-  )
-  const table = { renamed: { rules, group: null } }
-  const { renamed } = worldFamilies(createWorldSettings(), table) as unknown as Record<
-    string,
-    Family
-  >
-  for (const [old, name] of Object.entries(RENAMED_SETTINGS)) {
-    renamed.set({ [old]: true })
-    assert.equal(
-      said().at(-1),
-      `[trillion3d] unknown setting "${old}" in world.renamed; did you mean "${name}"? The object's other settings are taken`,
-    )
-  }
-  assert.equal(said().length, Object.keys(RENAMED_SETTINGS).length)
-  // A family that does not hold the new name suggests none.
-  const [old] = Object.keys(RENAMED_SETTINGS)
-  familiesOfAWorld().cut.set({ [old!]: 1 })
-  assert.equal(
-    said().at(-1),
-    `[trillion3d] unknown setting "${old}" in ${CUT}; the object's other settings are taken`,
   )
 })

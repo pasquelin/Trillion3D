@@ -1,4 +1,5 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { currentKeys } from '../../../../sdk-core/src/contracts/renamedNames.ts'
 import type { WorldTarget } from './target.ts'
 import { registerWorld } from './session.ts'
 import type { WorldOptions } from './options.ts'
@@ -25,7 +26,9 @@ export function createWorld(target: WorldTarget, options: WorldOptions = {}) {
 
 /** `createWorld`'s world; a `headless` one draws and simulates nothing (`worldParts`): what
  *  `headless().createWorld` makes. */
-export function openWorld(target: WorldTarget, options: WorldOptions, headless?: HeadlessParts) {
+export function openWorld(target: WorldTarget, given: WorldOptions, headless?: HeadlessParts) {
+  // An option written under the name it had before it was renamed is read under its new one.
+  const options = currentKeys(given)
   // Refused before its device is asked; what refuses it later gives it back (`worldParts`). No
   // vehicle and no avatar is in hand before the world exists: refused here, before its physics starts.
   if (options.controls === 'vehicle') throw noVehicle()
