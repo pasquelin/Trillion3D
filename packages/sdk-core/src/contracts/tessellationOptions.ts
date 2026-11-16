@@ -42,13 +42,15 @@ const DEFAULT_PATCHES = 2_097_152
  * - `tessellationShadowsDirectional` (on) and `tessellationShadowsLocal` (on): whether the
  *   displaced surfaces cast their displaced shape into the shadow maps of the suns and of the local
  *   lights; off, the casters of that kind of light keep the flat shape their triangles describe.
+ *
+ * `tessellation` is read beneath the displacement module's word (`world.modules`, `displacement`, on
+ * by default): while that module is off nothing is tessellated, whatever it says.
  */
 export const TESSELLATION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether a material that names a displacement and switches its tessellation on is cut into
-     *  micro-triangles and displaced along its normals each frame; true by default. Read beneath the
-     *  displacement module's word (`world.modules`): while that module is off nothing is
-     *  tessellated, whatever this says. @defaultValue true */
+     *  micro-triangles and displaced along its normals each frame; true by default. @defaultValue
+     *  true */
     tessellation: flag('tessellation', true),
     /** The size, in pixels, of the micro-triangles a displaced triangle is diced to, above 0; 2 by
      *  default. Takes a finite number of pixels above zero. @defaultValue 2 */
