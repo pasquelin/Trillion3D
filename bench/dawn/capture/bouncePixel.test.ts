@@ -1,27 +1,31 @@
-// A road pixel's bounce light through the images (#1598), the pure part: the instrument asked; the
-// frames word decoded as the engine packs it (`spFramesOf`, the hold and the set-aside bit); the fast
-// update's amount as the engine's (`spFastAmount`); which gate cut the history; and the occlusion's
-// word as the engine packs it (`spBentPack`). Mutants, each red here: a field read at another shift;
-// the fifteenth code read as fifteen images, not the longest; the amount's fifth for nothing left out;
-// the cap taken from this image's amount alone, not the last's held; the pre-blur's verdict given
-// within a code of the cap; the bent word's amount read off another field's bits.
+// A road pixel's bounce light through the images (#1598), the pure part: the instrument asked; its two programs assembling over
+// the engine at hand (every name they call declared: the pick's entry on the integration's own program); the frames word decoded as
+// the engine packs it (`spFramesOf`, the set-aside bit); the share that moves as the engine's (`spFastAmount`); the occlusion's own
+// count kept or cut; a direction's history word as the probe filter writes it (`spHistoryWord`); and the occlusion's word as the engine
+// packs it (`spBentPack`). Mutants, each red here: a field read at another shift; the fifteenth code read as fifteen images, not the
+// longest; the amount's fifth for nothing left out; a count kept read as cut; a direction's images read off three bits; its mark read
+// off the hit; the bent word's amount read off another field's bits; the pick calling a function the engine no longer holds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../packages/sdk-browser/src/materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../packages/math/src/wgsl/assemble.ts'
+import { assertProgramAssembles } from '../../../packages/sdk-browser/src/gpu/core/wgslNames.fixture.ts'
 import { integrateShader } from '../../../packages/sdk-browser/src/lighting/bounce/screen/integratePassWgsl.ts'
 import { SP_BENT_WGSL } from '../../../packages/sdk-browser/src/lighting/bounce/screen/historyWgsl.ts'
+import { SP_DIRECTION_WORD } from '../../../packages/sdk-browser/src/lighting/bounce/screen/probeFilterWgsl.ts'
 import { readInstrument } from './vanPoseReport.ts'
-import { bentAmount, fastAmount, framesWord, historyVerdict } from './bouncePixelReport.ts'
+import { PICK_WGSL, historyWgsl } from './bouncePixelWgsl.ts'
+import {
+  bentAmount,
+  directionWord,
+  fastAmount,
+  framesWord,
+  occlusionVerdict,
+} from './bouncePixelReport.ts'
 
-/** A frames word as the temporal pass writes it: the frames code, the amount, the occlusion's code, set aside, the hold. */
-const word = (frames: number, amount: number, occlusion: number, aside = false, hold = 0) =>
-  (frames |
-    (Math.ceil(amount * 15) << 4) |
-    (occlusion << 8) |
-    (aside ? 1 << 20 : 0) |
-    (hold << 29)) >>>
-  0
+/** A frames word as the temporal pass writes it: the frames code, the amount, the occlusion's code, set aside. */
+const word = (frames: number, amount: number, occlusion: number, aside = false) =>
+  (frames | (Math.ceil(amount * 15) << 4) | (occlusion << 8) | (aside ? 1 << 20 : 0)) >>> 0
 
 test('the bounce pixel is asked by its display pixel, at the segments named', () => {
   assert.deepEqual(readInstrument('bounce-pixel:1300,1000', 'far 005'), {
@@ -33,11 +37,23 @@ test('the bounce pixel is asked by its display pixel, at the segments named', ()
     assert.throws(() => readInstrument(kind, 'a'), /BENCH_INSTRUMENT/, kind)
 })
 
+test('the pick’s entry assembles on the integration’s own program, and the history’s on its own, with and without the bent normal', () => {
+  for (const [integrate, classified] of [
+    [1, true],
+    [2, true],
+    [1, false],
+  ] as const) {
+    const code = integrateShader(1, integrate, 0, [4, 2], false, false, 1, classified)
+    assertProgramAssembles(`${code}\n${PICK_WGSL}`, 'bouncePick', `integrate ${integrate}`)
+  }
+  for (const bent of [false, true]) assertProgramAssembles(historyWgsl(bent), 'bounceHistory')
+})
+
 test('the frames word reads as the temporal pass packs it: the fifteenth code the longest history', () => {
-  const w = framesWord(word(7, 0.4, 15, true, 3), 32)
+  const w = framesWord(word(7, 0.4, 15, true), 32)
   assert.deepEqual(
-    [w.code, w.frames, w.amount, w.occlusion, w.aside, w.hold, w.none],
-    [7, 7, 6 / 15, 32, true, 3, false],
+    [w.code, w.frames, w.amount, w.occlusionCode, w.occlusion, w.aside, w.none],
+    [7, 7, 6 / 15, 15, 32, true, false],
   )
   assert.equal(framesWord(word(15, 0, 0), 32).frames, 32, 'the last code: the longest')
   assert.equal(
@@ -48,7 +64,7 @@ test('the frames word reads as the temporal pass packs it: the fifteenth code th
   assert.equal(framesWord(0, 32).none, true)
 })
 
-test('the fast update’s amount is the engine’s', () => {
+test('the share that moves is the engine’s', () => {
   const { spFastAmount } = shaderRun<{ spFastAmount: (moving: number) => number }>(
     integrateShader(1, 1, 0, [4, 2], false, false, 1, true),
     ['spFastAmount'],
@@ -58,21 +74,47 @@ test('the fast update’s amount is the engine’s', () => {
     assert.ok(Math.abs(fastAmount(moving, 10, 0.9) - spFastAmount(moving)) < 1e-12, `${moving}`)
 })
 
-test('the verdict names the gate: the fast update’s cap, the pre-blur’s box giving way, a cut past it, a history kept whole', () => {
+test('the verdict says the occlusion’s own count kept whole, or cut and by how much', () => {
   const at = (now: number, last: number) =>
-    historyVerdict(framesWord(now, 32), framesWord(last, 32), 32, 0.9)
-  // The last image kept 14 at an amount of a third: free 15, its cap (1 − 1/3) · 32 ≈ 21.3: whole.
-  assert.match(at(word(15, 1 / 3, 15), word(14, 0, 14)), /kept whole/)
-  // An amount of 0.8: the cap 6.4, the code 6.
-  assert.match(at(word(6, 0.8, 6), word(14, 0, 14)), /THE FAST UPDATE cut it/)
-  // The amount of the last image held: this image's none, the last's 0.8.
-  assert.match(at(word(6, 0, 6), word(14, 0.8, 14)), /THE FAST UPDATE cut it/)
-  // The pre-blur held: 15 kept where the cap was 6.
-  assert.match(at(word(15, 0.8, 15), word(14, 0, 14)), /THE PRE-BLUR held/)
-  // Cut to two where the cap kept six: the box, the change or the hold.
-  assert.match(at(word(2, 0.8, 2), word(14, 0, 14)), /CUT PAST THE FAST UPDATE by 4 codes/)
-  assert.match(at(0, word(14, 0, 14)), /nothing kept/)
+    occlusionVerdict(framesWord(now, 32), framesWord(last, 32), 32)
+  // The last image held 14 codes of a history of 32 (14 images): one more, 15.
+  assert.match(at(word(15, 0, 15), word(15, 0, 14)), /kept whole \(15\.0\)/)
+  // Held at 6 codes, one more image: 7 codes.
+  assert.match(at(word(15, 0.9, 7), word(15, 0, 6)), /kept whole/)
+  // Cut to 2 codes where it would hold 7.
+  assert.match(at(word(15, 0.9, 2), word(15, 0, 6)), /CUT by 5 codes/)
+  assert.match(at(0, word(15, 0, 14)), /nothing kept/)
   assert.match(at(word(1, 0, 1), 0), /the last image kept nothing/)
+})
+
+test('a direction’s history word reads as the probe filter writes it: its hit, its images in four bits, a mover’s mark', () => {
+  for (const longest of [10, 30]) {
+    const { spHistoryWord, spWordImages, spWordHit, spWordMover } = shaderRun<{
+      spHistoryWord: (hit: number, images: number, mover: boolean) => number
+      spWordImages: (word: number) => number
+      spWordHit: (word: number) => number
+      spWordMover: (word: number) => boolean
+    }>(
+      wgslModule(SP_DIRECTION_WORD),
+      ['spHistoryWord', 'spWordImages', 'spWordHit', 'spWordMover'],
+      { sp: { counts: [longest, 0, 0, 0] } },
+    )
+    for (const [hit, images, mover] of [
+      [0, 1, false],
+      [37, 6, true],
+      [127, longest, false],
+      [12, 0, true],
+    ] as const) {
+      const alpha = spHistoryWord(hit, images, mover)
+      const read = directionWord(alpha, longest)
+      assert.deepEqual(
+        [read.hit, read.images, read.mover],
+        [spWordHit(alpha), spWordImages(alpha), spWordMover(alpha)],
+        `longest ${longest}: hit ${hit}, ${images} images, mover ${mover}`,
+      )
+      assert.equal(read.mover, mover)
+    }
+  }
 })
 
 test('the occlusion reads as the engine packs it: the bent word’s amount, the length of its vector', () => {
