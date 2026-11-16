@@ -49,6 +49,7 @@ test('the frame metrics carry the sampled pool, fixed at its cells times the wor
   tiles.ensure(160, 160, lights, PER_CELL, true)
   const opened = tiles.poolMetrics()
   assert.deepEqual(opened, { ...opened, tileLightPoolOverflowed: null })
+  assert.equal(tiles.poolMetrics(), opened, 'one record refilled at each read, none made')
   const asked = POOL + 1000
   const overflowed = Object.values(await frame(0, [RECORDS, POOL, asked, POOL]))
   assert.deepEqual(overflowed, [asked, POOL, true], 'reserved, capacity, overflowed')
