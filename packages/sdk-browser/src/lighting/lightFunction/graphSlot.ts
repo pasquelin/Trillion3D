@@ -83,12 +83,20 @@ export const usableGraphSlot = (material: Material) => usable(graphSlotOf(materi
  *  its graph is refused or waits for the compiler (`compileKept`). */
 export const usableGraphStandalone = (material: Material) => usable(graphStandaloneOf(material))
 
+const NO_TEXTURES: readonly Texture[] = []
+
+/** The list of a material's emissive map alone, one a map: made once, read at every image. */
+const mapAlone = new WeakMap<Texture, readonly Texture[]>()
+
 /** The textures a material's slot reads: those of its graph, else its emissive map. */
-export function lightFunctionTextures(material: Material): Texture[] {
+export function lightFunctionTextures(material: Material): readonly Texture[] {
   const slot = usableGraphSlot(material)
   if (slot) return slot.compiled.slots.current(material.graph as MaterialGraph)
   const map = material.emissiveMap as Texture | null | undefined
-  return map ? [map] : []
+  if (!map) return NO_TEXTURES
+  let alone = mapAlone.get(map)
+  if (!alone) mapAlone.set(map, (alone = [map]))
+  return alone
 }
 
 /**
@@ -117,7 +125,10 @@ ${g.textured ? `${tileDeclarations(MAP_BINDINGS, 'color')}\n@group(0) @binding($
   return wgslProgram(text, [g.compiled.wgsl, FULLSCREEN_VERTEX])
 }
 
-/** Writes a slot's parameters into `out` at `offset`: the world's time and the wall clock's, then
+/** The clocks' view over each buffer a slot's parameters are written into: its writer's, held for its life. */
+const heads = new WeakMap<ArrayBuffer, Float32Array<ArrayBuffer>>()
+
+/** Writes a slot's parameters into `out` at `offset`:the world's time and the wall clock's, then
  *  the graph's values, each texture at the slot `slotOf` gives it. False while a texture has none. */
 export function writeGraphSlot(
   g: GraphSlot,
@@ -126,7 +137,8 @@ export function writeGraphSlot(
   clocks: GraphClocks,
   slotOf: (texture: Texture) => number | undefined,
 ) {
-  const head = new Float32Array(out, 0, 2)
+  let head = heads.get(out)
+  if (!head) heads.set(out, (head = new Float32Array(out, 0, 2)))
   head[0] = clocks.time
   head[1] = clocks.realTime
   return g.compiled.slots.fill(material.graph as MaterialGraph, out, HEAD_BYTES, slotOf)
