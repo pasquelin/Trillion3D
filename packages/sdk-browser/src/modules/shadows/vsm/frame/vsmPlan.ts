@@ -19,7 +19,12 @@ import type { VsmProjectionLight } from '../projection/projectionPass.ts'
 import { vsmCastBoxes } from '../invalidation/castBoxes.ts'
 import { shadowsFollowCells } from '../../../../lighting/shadows/casters/followChanges.ts'
 import { assignChannels, heldVsm } from './vsmPlanSteps.ts'
-import { noteShadowMoves, planMapSettings, vsmFirstPersonActive } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
+import {
+  forgetSetMove,
+  noteShadowMoves,
+  planMapSettings,
+  vsmFirstPersonActive,
+} from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { followCacheContent } from './cacheContent.ts'
 import { applyCascades } from './vsmCascadeCache.ts'
 import { dropEngineVsmCache, type EngineVsm } from './engineVsm.ts'
@@ -40,7 +45,6 @@ import { castingLights, frameLights } from '../../../../lighting/shadows/vsm/fra
 import { followRoots } from '../../../../lighting/shadows/casters/castDiff.ts'
 import { followDistantWorld } from './distantFollow.ts'
 import { framePipelinesCompiled, throttleOn } from './vsmPipelines.ts'
-import { forgetSetMove } from './vsmSetMove.ts'
 
 /** A light as the projection pass reads it (`VsmProjectionLight`), kept by its frame and written again at each (`writeProjectionLight`):
  *  every kind's fields in one shape, those its kind has not at rest — a sun's no position, range nor cone, a local light's no first-person

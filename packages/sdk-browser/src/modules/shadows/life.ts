@@ -14,6 +14,7 @@ import { disposeDenoise } from '../../lighting/shadows/vsm/denoise/denoiseHeld.t
 import { dropBendTarget } from '../../lighting/contactShadow/bendTarget.ts'
 import { disposeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeHeld.ts'
 import { destroyEngineVsm } from '../../lighting/shadows/vsm/frame/vsmRelease.ts'
+import { forgetSetMove } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import {
   landShadows,
   shadowsLanded,
@@ -28,7 +29,6 @@ import { releaseFirstPersonSelfShadow } from './firstPerson/selfShadow.ts'
 import { releaseObjectShadows } from './perObject/objectShadowFrame.ts'
 import { releaseRayTracedLocal } from './rayTraced/rayTracedLocal.ts'
 import { wantedVsmPipelines } from './vsm/frame/vsmPipelines.ts'
-import { forgetSetMove } from './vsm/frame/vsmSetMove.ts'
 
 /** The name the maps' programs asked after a session's first image are tracked under. */
 const PROGRAMS_LABEL = 'shadows maps programs'
