@@ -471,7 +471,8 @@ export function contextReader<R extends SettingRules>(rules: R) {
       const values = reading?.values ?? new Map<keyof R, unknown>()
       // A refusal midway leaves no reading standing.
       readings.delete(context)
-      for (const [field, rule] of namedRules(rules)) values.set(field, resolveHeld(rule, context))
+      const { names, rules: ruled } = namedRules(rules)
+      for (let k = 0; k < names.length; k++) values.set(names[k], resolveHeld(ruled[k], context))
       readings.set(context, (reading = { epoch: settingsEpoch, values }))
     }
     return reading.values.get(field) as R[F]['default']
@@ -565,11 +566,18 @@ export type SettingValue = boolean | number | string | readonly number[]
 export const sameValue = (a: SettingValue, b: SettingValue) =>
   a === b || (typeof a === 'object' && typeof b === 'object' && sameValues(a, b))
 
-/** Each group's rules in their order, read once: a frame's reading allocates no list. */
-const entries = new WeakMap<SettingRules, readonly (readonly [string, SettingRule])[]>()
+/** A group's rules in their order, read once: their names, and their rules at the same places. */
+interface NamedRules {
+  readonly names: readonly string[]
+  readonly rules: readonly SettingRule[]
+}
+const entries = new WeakMap<SettingRules, NamedRules>()
+/** A group's rules in their order (`NamedRules`), walked by index: a frame's reading allocates
+ *  nothing, where a walk of the pairs made an iterator, and one a pair it took apart. */
 const namedRules = (rules: SettingRules) => {
   let named = entries.get(rules)
-  if (!named) entries.set(rules, (named = Object.entries(rules)))
+  if (!named)
+    entries.set(rules, (named = { names: Object.keys(rules), rules: Object.values(rules) }))
   return named
 }
 
@@ -585,8 +593,9 @@ export function resolveSettingsInto<T extends SettingRules, V extends SettingVal
 ): V {
   const held = options as Readonly<Record<string, SettingValue | null | undefined>>
   const out = into as Record<string, SettingValue>
-  for (const [name, rule] of namedRules(rules))
-    out[name] = resolveHeld(rule, held, within) as SettingValue
+  const { names, rules: ruled } = namedRules(rules)
+  for (let k = 0; k < names.length; k++)
+    out[names[k]] = resolveHeld(ruled[k], held, within) as SettingValue
   return into
 }
 
@@ -637,7 +646,9 @@ export function settingsDiffer<T extends SettingRules>(
 ) {
   const before = used as Record<string, SettingValue>
   const now = settings as Record<string, SettingValue>
-  for (const [name] of namedRules(rules)) if (!sameValue(before[name], now[name])) return true
+  const { names } = namedRules(rules)
+  for (let k = 0; k < names.length; k++)
+    if (!sameValue(before[names[k]], now[names[k]])) return true
   return false
 }
 
