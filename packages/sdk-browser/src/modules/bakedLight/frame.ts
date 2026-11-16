@@ -144,13 +144,14 @@ function stopBakedLight(rt: Rt) {
  * The baked light module turned, or the session opened under its word (`Engine.followBakedLight`): the session follows
  * it (`bakedLightRuns`). Off, what it holds of the lightmap given back (`stopBakedLight`) — every reader of it answering
  * black, the image a scene baked with none draws —, its views drawn again once where it held some; on, its views drawn
- * again once, the next image that reads the lightmap asking its file anew and making it as a session's first does.
- * Whether its image may change: the module's life asks one then.
+ * again once — where the scene baked one and the setting reads it —, the next image that reads the lightmap asking its
+ * file anew and making it as a session's first does. Whether its image may change: the module's life asks one then.
  */
 export const followBakedLight = (rt: Rt) =>
   followAtlasModule(
     rt,
     bakedLightRuns(rt.context),
-    () => true,
+    // The start changes the image only where the scene baked a lightmap the setting lets it read.
+    () => !!rt.context.volumetricLightmapFile && settingsOf(rt).volumetricLightmap,
     () => stopBakedLight(rt),
   )
