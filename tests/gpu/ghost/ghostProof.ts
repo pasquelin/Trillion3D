@@ -36,7 +36,7 @@
 // sooner keeps what it held. No picture reaches the disk unless asked: on failure, the worst image,
 // the one it was read against and their difference eight times over; the contact sheets of the
 // cases `TRILLION3D_GHOST_SHEETS` names (`sheetFiles.ts`), and the run's last line their count and
-// bytes — both in `.mesure/out/ghost/<id>/[<situation>/]<regime>/<preset>/`.
+// bytes — both in `.mesure/out/ghost/<id>/<regime>/<preset>/`.
 //
 // Every world opens at a named quality preset, never `'auto'`, whose benchmark gives the bench
 // other levels than a browser on the same machine: the chart is proved at each preset its judged
@@ -56,7 +56,7 @@ import { failuresOf, qualityWords, skippedPresets, skippedRegimes } from './ghos
 import type { GhostReading, Plan, Regime } from './ghostPage.ts'
 import { SPEEDS, type Speed } from '../../../bench/kit/charts/ghost.ts'
 import { CHARTS } from '../../../bench/kit/charts/index.ts'
-import { situated, type History } from '../../../bench/kit/charts/chart.ts'
+import type { History } from '../../../bench/kit/charts/chart.ts'
 import type { QualityPreset } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
 import { dressedOf, SIZE } from './ghostWorld.ts'
 import { lawOf } from './ghostPasses.ts'
@@ -116,17 +116,12 @@ const ONLY_PRESET = process.env.TRILLION3D_GHOST_PRESET
 /** The longest a regime's proof may take: its worlds (`PLANS`), the slowest walk 720 images. */
 const WITHIN_MS = 3_600_000
 
-/** One test of a proof: its chart by its id, the situation of it, its regime, its preset. */
-type Run = { id: string; situation?: string; regime: Regime; preset: QualityPreset }
+/** One test of a proof: its chart by its id, its regime, its preset. */
+type Run = { id: string; regime: Regime; preset: QualityPreset }
 
 /** Where a run writes its pictures, when it writes any. */
-const picturesOf = ({ id, situation, regime, preset }: Run) =>
-  join(
-    REPOSITORY_ROOT,
-    ...['.mesure', 'out', 'ghost', id, ...(situation ? [situation.replaceAll(' ', '-')] : [])],
-    regime.name,
-    preset,
-  )
+const picturesOf = ({ id, regime, preset }: Run) =>
+  join(REPOSITORY_ROOT, '.mesure', 'out', 'ghost', id, regime.name, preset)
 
 /** The worst image of `run`'s reading `read`, the image it was read against — its twin's, or a
  *  reference's — and their difference as PNGs (`picturesOf`). */
@@ -146,35 +141,35 @@ function writeWorst(run: Run, read: GhostReading) {
   console.log(`the worst image, ${worst.where}, and its ${worst.of}'s are in ${dir}`)
 }
 
-/** What a chart's proof may name of its own: its plans (`PLANS` where left out), the situation of
- *  the chart it walks, and the pass it judges where its chart isolates every pass but judges one —
- *  the presets it is proved at are that pass's (`PassLaw.presets`). */
-type ProofAsk = { plans?: Plans; situation?: string; judges?: History }
+/** What a chart's proof may name of its own: its plans (`PLANS` where left out), and the pass it
+ *  judges where its chart isolates every pass but judges one — the presets it is proved at are that
+ *  pass's (`PassLaw.presets`). */
+type ProofAsk = { plans?: Plans; judges?: History }
 
-/** The history `id`'s chart, in its `situation` where named, isolates, read of it dressed in a
- *  world that draws nothing (`dressedOf`). */
-async function historyOf(id: string, situation: string | undefined) {
+/** The history `id`'s chart isolates, read of it dressed in a world that draws nothing
+ *  (`dressedOf`). */
+async function historyOf(id: string) {
   const chart = CHARTS.find((each) => each.id === id)
   if (!chart) throw new Error(`no chart ${id}`)
-  return (await dressedOf(situated(chart, situation))).isolates.history
+  return (await dressedOf(chart)).isolates.history
 }
 
 /** The ghost proof of the chart `id`, as `title`, in each regime (`regimesOf`) at each preset its
  *  judged pass runs at by a path of its own (`PassLaw.presets`), or the regime and the preset asked;
  *  the presets the engine states no law of declared owed, skipped with why. */
 export async function proveChart(id: string, title: string, ask: ProofAsk = {}) {
-  const { plans = PLANS, situation, judges } = ask
+  const { plans = PLANS, judges } = ask
   const regimes = regimesOf(plans)
   const skipped = skippedRegimes(
     regimes.map(({ name }) => name),
     ONLY,
   )
-  const { presets, owed } = lawOf(judges ?? (await historyOf(id, situation)))
+  const { presets, owed } = lawOf(judges ?? (await historyOf(id)))
   const notPlayed = skippedPresets(presets, Object.keys(owed), ONLY_PRESET)
   for (const [k, regime] of regimes.entries()) {
     for (const [p, preset] of presets.entries()) {
       const skip = skipped[k] || notPlayed[p]
-      const run = { id, ...(situation ? { situation } : {}), regime, preset }
+      const run = { id, regime, preset }
       test(`${title}, ${regime.name}, ${preset}`, { timeout: WITHIN_MS, skip }, () => proveIn(run))
     }
     for (const [preset, why] of Object.entries(owed))

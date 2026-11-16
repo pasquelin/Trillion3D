@@ -5,7 +5,10 @@
 import type { Chart } from './chart.ts'
 import { cadence } from './cadence.ts'
 import { car } from './car.ts'
-import { colourBounce } from './colour-bounce.ts'
+import { colourBounceCar } from './colour-bounce-car.ts'
+import { colourBounceLamps } from './colour-bounce-lamps.ts'
+import { colourBounceRoom } from './colour-bounce-room.ts'
+import { colourBounceSunlitPanel } from './colour-bounce-sunlit-panel.ts'
 import { contactShadow } from './contact-shadow.ts'
 import { cube } from './cube.ts'
 import { indirectLight } from './indirect-light.ts'
@@ -16,7 +19,10 @@ import { temporalResolve } from './temporal-resolve.ts'
 
 export const CHARTS: readonly Chart[] = [
   car,
-  colourBounce,
+  colourBounceRoom,
+  colourBounceSunlitPanel,
+  colourBounceLamps,
+  colourBounceCar,
   temporalResolve,
   cadence,
   cube,
