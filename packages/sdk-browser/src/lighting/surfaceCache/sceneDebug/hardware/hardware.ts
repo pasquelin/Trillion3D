@@ -55,7 +55,7 @@ import {
   hardwareTraceSceneEntries,
   hardwareTraceWgsl,
 } from './traceWgsl.ts'
-import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
+import { sizedBuffer } from '../../../../gpu/core/sizedBuffer.ts'
 
 const LABEL = 'Trillion3D debug scene visualization triangles'
 /** The shortest trace the view asks for, in centimetres, and the longest. */
@@ -128,18 +128,6 @@ const answerStages = oncePerDeviceKey((device: GPUDevice, key: string) => {
     ),
   }
 })
-
-/** A storage buffer of `bytes` at least: `held` where it is large enough, else one made in its
- *  place. */
-function sizedBuffer(device: GPUDevice, held: GPUBuffer | undefined, label: string, bytes: number) {
-  if (held && held.size >= bytes) return held
-  retireOrDestroy(device, held)
-  return device.createBuffer({
-    label: `${LABEL} ${label}`,
-    size: bytes,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-}
 
 /** What the scene view's triangle trace keeps between images (`createSceneHardware`): its target,
  *  the words of its parameters, the buffers of its tiles and rays, and the binder of the scene's
@@ -340,21 +328,33 @@ function encodeSceneHardware(
   const draws = [rect.width, rect.height] as const
   const textures = target.texturesOf(draws, true)
   const parameters = hardwareParameters(kept, call, draws, rays, fog, tone.baked)
-  const tiles = (kept.tiles = sizedBuffer(
-    device,
-    kept.tiles,
-    'tiles',
-    hardwareTileWords(draws) * 4,
-  ))
-  const work = (kept.work = sizedBuffer(device, kept.work, 'rays', hardwareRayWords(draws) * 4))
+  // The tiles and rays grown by the engine's one rule, those they replace retired (`sizedBuffer`).
+  const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+  const tileBytes = hardwareTileWords(draws) * 4
+  const tiles = (kept.tiles = sizedBuffer(device, kept.tiles, tileBytes, usage, `${LABEL} tiles`))
+  const rayBytes = hardwareRayWords(draws) * 4
+  const work = (kept.work = sizedBuffer(device, kept.work, rayBytes, usage, `${LABEL} rays`))
   encoder.clearBuffer(tiles, 0, 4)
   encoder.clearBuffer(work, 0, 4)
   const reads = surfaceHitReads(rt, device, undefined, light)
   const hit = hardwareAnswerHit(mode, feedback, compressed)
-  const kernels = { lists, trace, answer }
-  const binds = { parameters, tiles, work, textures, deferred, lights, tone, rays, hit, reads }
-  const groups = hardwareGroups(rt, device, kept, { ...binds, ...kernels })
-  dispatchHardware(encoder, mode, draws, kernels, groups)
+  // One record for the groups and the dispatch: no copy of it made at a draw.
+  const binds: HardwareBinds = {
+    parameters,
+    tiles,
+    work,
+    textures,
+    deferred,
+    lights,
+    tone,
+    rays,
+    lists,
+    trace,
+    answer,
+    hit,
+    reads,
+  }
+  dispatchHardware(encoder, mode, draws, binds, hardwareGroups(rt, device, kept, binds))
   target.blit(encoder, call.display, rect, parameters)
   return true
 }

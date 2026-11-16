@@ -297,23 +297,23 @@ function drawSceneOrHistory(
   encoder: GPUCommandEncoder,
   state: DebugState,
   probeView: ProbeDebug,
+  display: GPUTextureView,
 ) {
-  const { gpu } = rt
   let sceneLabels: readonly SceneLabel[] = []
   const historyShown =
     probeView.sceneVisualization && VISUALIZE_HISTORY_MODES.includes(probeView.sceneMode)
   if (probeView.sceneVisualization && !historyShown) {
     state.scene ??= createSceneVisualize(device)
-    sceneLabels = state.scene.encode(rt, encoder, gpu.displayView!, gpu.displaySize, probeView)
+    sceneLabels = state.scene.encode(rt, encoder, display, rt.gpu.displaySize, probeView)
   } else if (state.scene) {
-    retirePart(rt.gpu.device, state.scene)
+    retirePart(device, state.scene)
     state.scene = undefined
   }
   if (historyShown) {
     state.history ??= createHistoryVisualize(device)
     state.history.encode(rt, encoder, probeView.sceneMode)
   } else if (state.history) {
-    retirePart(rt.gpu.device, state.history)
+    retirePart(device, state.history)
     state.history = undefined
   }
   return sceneLabels
@@ -328,24 +328,16 @@ function cursorCardDraw(
   state: DebugState,
   cacheView: SceneDebug | undefined,
   probeView: ProbeDebug,
+  display: GPUTextureView,
 ) {
-  const { gpu } = rt
   const cards = cacheView && (cacheView.viewCards || cacheView.viewTiles || cacheView.cursorCard)
   let cursorCard: ((lines: GpuLines) => boolean) | undefined
   if (cards) {
     const card = (state.cursorCard ??= createCursorCard(device))
     cursorCard = (lines) =>
-      card.encode(
-        rt,
-        encoder,
-        lines,
-        gpu.displayView!,
-        gpu.displaySize,
-        probeView.cursor,
-        cacheView,
-      )
+      card.encode(rt, encoder, lines, display, rt.gpu.displaySize, probeView.cursor, cacheView)
   } else if (state.cursorCard) {
-    retirePart(rt.gpu.device, state.cursorCard)
+    retirePart(device, state.cursorCard)
     state.cursorCard = undefined
   }
   return cursorCard
@@ -361,38 +353,36 @@ function drawPointViews(
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
   state: DebugState,
-  views: { probeView: ProbeDebug; cacheView: SceneDebug | undefined; line: number },
+  views: {
+    probeView: ProbeDebug
+    cacheView: SceneDebug | undefined
+    line: number
+    display: GPUTextureView
+  },
 ) {
   const { gpu } = rt
-  const { probeView, cacheView } = views
+  const { probeView, cacheView, display } = views
   if (probeView.materialProperties) {
     state.material ??= createMaterialProperties(device)
     if (state.material.encode(rt, encoder, probeView.cursor, gpu.displaySize))
       writeTable(state, gpu.displaySize, state.material.text(), views.line)
   } else if (state.material) {
-    retirePart(rt.gpu.device, state.material)
+    retirePart(device, state.material)
     state.material = undefined
   }
   const relative = cam.viewProjectionRelative
   if (probeView.radianceProbes) {
     state.spheres ??= createRadianceProbes(device)
-    state.spheres.encode(rt, encoder, gpu.displayView!, gpu.displaySize, relative, probeView)
+    state.spheres.encode(rt, encoder, display, gpu.displaySize, relative, probeView)
   } else if (state.spheres) {
-    retirePart(rt.gpu.device, state.spheres)
+    retirePart(device, state.spheres)
     state.spheres = undefined
   }
   if (cacheView?.radiosityProbes) {
     state.radiosityProbes ??= createRadiosityProbes(device)
-    state.radiosityProbes.encode(
-      rt,
-      encoder,
-      gpu.displayView!,
-      gpu.displaySize,
-      relative,
-      cacheView,
-    )
+    state.radiosityProbes.encode(rt, encoder, display, gpu.displaySize, relative, cacheView)
   } else if (state.radiosityProbes) {
-    retirePart(rt.gpu.device, state.radiosityProbes)
+    retirePart(device, state.radiosityProbes)
     state.radiosityProbes = undefined
   }
 }
@@ -412,16 +402,18 @@ export function encodeSceneDebug(
   if (!(cacheShown || probeDebugShown(probeView)) || !gpu.displayView) return disposeSceneDebug(rt)
   const state = stateOf(rt, device)
   state.text.begin(cam)
-  const sceneLabels = drawSceneOrHistory(rt, device, encoder, state, probeView)
+  const display = gpu.displayView
+  const sceneLabels = drawSceneOrHistory(rt, device, encoder, state, probeView, display)
   const shownCache = cacheShown ? cacheView : undefined
   const next = shownCache ? drawCacheViews(rt, encoder, state, shownCache) : 0
   const after = drawProbeViews(rt, device, encoder, state, probeView, next)
-  const cursorCard = cursorCardDraw(rt, device, encoder, state, shownCache, probeView)
+  const cursorCard = cursorCardDraw(rt, device, encoder, state, shownCache, probeView, display)
   const appended = drawProbeLines(rt, device, encoder, state, probeView, cursorCard)
   const line = state.reflection
     ? writeTable(state, gpu.displaySize, state.reflection.text(), after)
     : after
-  drawPointViews(rt, device, encoder, cam, state, { probeView, cacheView: shownCache, line })
+  const views = { probeView, cacheView: shownCache, line, display }
+  drawPointViews(rt, device, encoder, cam, state, views)
   for (const { text, x, y } of sceneLabels) state.text.lines.text(text, x, y, DEBUG_COLORS.yellow)
-  state.text.encode(encoder, gpu.displayView, gpu.displaySize, cam, appended)
+  state.text.encode(encoder, display, gpu.displaySize, cam, appended)
 }
