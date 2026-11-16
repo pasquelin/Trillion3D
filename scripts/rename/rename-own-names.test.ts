@@ -26,7 +26,7 @@ test('camel, Pascal and SCREAMING forms are renamed inside identifiers, prose as
   assert.equal(
     renamed(code),
     [
-      'const pagedShadowPageMap = traceViewProbes(isPagedShadowPage, PAGED_SHADOW_THROTTLE_ENTRY, VIEW_PROBE_RULES)',
+      'const pagedShadowPageTable = traceViewProbes(isPagedShadowPage, PAGED_SHADOW_THROTTLE_ENTRY, VIEW_PROBE_RULES)',
       'class ViewProbeViews extends SurfaceAtlasBase {}',
       "const mode = 'paged-shadow-map-page'",
       '// the paged shadow maps and the view probes',
