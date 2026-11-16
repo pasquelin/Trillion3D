@@ -20,6 +20,7 @@ import { createVoxelBuffers, type VoxelBuffers, type VoxelGraphMaps } from './vo
 import type { SceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
 import { clocksReadBy, type GraphClocks } from '../../materials/graph/clocks.ts'
 import type { VolumeProgram } from './voxelGraph.ts'
+import { sameRange, sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 
 /** What one image gives the volume's passes: the image — its camera, the medium, the run's settings,
  *  the sun's rank, the light grid's columns and rows, the image's number (`FogVolumeImage`), minus
@@ -112,9 +113,8 @@ export const tracedFor = (
     held !== undefined &&
     held.volume === volume &&
     held.words.length === count &&
-    held.words.every((word, i) => word === words[i]) &&
-    held.owners.length === owners.length &&
-    held.owners.every((id, i) => id === owners[i])
+    sameRange(held.words, words, count) &&
+    sameValues(held.owners, owners)
   )
 }
 
@@ -155,9 +155,8 @@ function writeFrame(
   return kept
 }
 
-/** The volume of one image, built in the run `steps` (`createFogVolumeGpu`): its integrated view, none
- *  where the quality is `off` or the device's budget refuses the
- *  textures. */
+/** The volume of one image, built in the run `steps` (`createFogVolumeGpu`): its integrated view,
+ *  none where the quality is `off` or the device's budget refuses the textures. */
 function buildVolume(parts: Parts, history: History, steps: ComputeRun, input: FogVolumeInputs) {
   const { resources, none, maxDimension, context } = parts
   const knobs = volumetricFogKnobs(input.settings.volumetricFogQuality)
@@ -314,10 +313,10 @@ const usesOfProgram = (program: VolumeProgram) => program.compiled.uses
  * Each image it builds the volume in passes: the furthest depth around each cell across the
  * image, the objects of the volume material domain voxelised into the medium (where the scene
  * holds any), the light each cell scatters blended with the volume of the image before, and the
- * sum along each column. It builds none — `encode` answers no volume — where the quality is `off` or the
- * budget refuses the textures. Its pipelines compile off the
- * frame (`ask`): the frames wait for them. The passes hold the local fog volumes' code unless `local` is
- * false, the project switch `localFogVolumeSupport` off.
+ * sum along each column. It builds none — `encode` answers no volume — where the quality is `off` or
+ * the budget refuses the textures. Its pipelines compile off the frame from its making
+ * (`askFogVolume`), the frames waiting for them. The passes hold the local fog volumes' code unless
+ * `local` is false, the project switch `localFogVolumeSupport` off.
  */
 export function createFogVolumeGpu(
   device: GPUDevice,

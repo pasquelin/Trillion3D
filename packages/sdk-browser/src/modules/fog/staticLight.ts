@@ -33,19 +33,19 @@ export const newFogStaticLight = (): FogStaticLight => ({
  *  image reads a lightmap). */
 export const staticTermWanted = (light: FogStaticLight) => light.intensity > 0 || light.skyShadowing
 
-/** What the rules read. */
+/** What the rules read: a record a frame rewrites in place (`fillFogStaticLight`). */
 export interface FogStaticLightSources {
-  readonly medium: Pick<ResolvedVolumetricFog, 'staticLightingScatteringIntensity'>
+  medium: Pick<ResolvedVolumetricFog, 'staticLightingScatteringIntensity'>
   /** The image's lighting is on. */
-  readonly lit: boolean
+  lit: boolean
   /** The view's sky lighting is on. */
-  readonly skyLighting: boolean
+  skyLighting: boolean
   /** The lightmap the view reads: none where the scene has none or the setting is off. */
-  readonly lightmap: VolumetricLightmapData | undefined
+  lightmap: VolumetricLightmapData | undefined
   /** The sky light the frame holds, if any. */
-  readonly sky: SkyLightPart | undefined
+  sky: SkyLightPart | undefined
   /** The image made a translucency volume, which the cells take in the place of the sky light's term. */
-  readonly translucencyGi: boolean
+  translucencyGi: boolean
 }
 
 /** `into` set to what the image takes of the baked light (`FogStaticLight`). Nothing is allocated. */

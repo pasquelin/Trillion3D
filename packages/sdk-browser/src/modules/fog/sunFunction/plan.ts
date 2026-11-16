@@ -2,10 +2,9 @@ import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { cascadeSphere } from '../../../lighting/shadows/classic/cascadeSplits.ts'
-import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /**
- * THE VIEW OF THE SUN'S LIGHT FUNCTION FOR THE VOLUMETRIC FOG, the numbers of it (`sunFog.ts` draws it, `sunFogReadWgsl.ts` reads it): the
+ * THE VIEW OF THE SUN'S LIGHT FUNCTION FOR THE VOLUMETRIC FOG, the numbers of it (`frame.ts` draws it, `readWgsl.ts` reads it): the
  * light function of the sun is drawn once into a square texture laid across the sun's direction over the sphere that bounds the view
  * from the eye to the fog's distance, and each cell of the volume reads it at its point seen along the sun. The side of the texture is
  * the volume's cells along the axis the sun faces most, times a supersample scale, cut to a multiple of 32 so that the textures made
@@ -47,12 +46,12 @@ export function sunFogSide(
   supersample: number,
   maxSide: number,
 ) {
-  const weights = [
+  const weight = Math.max(
     Math.abs(dot(direction, camera.right)) * grid[0],
     Math.abs(dot(direction, camera.up)) * grid[1],
     Math.abs(dot(direction, camera.forward)) * grid[2],
-  ]
-  const estimate = Math.trunc(maxOf(weights) * supersample)
+  )
+  const estimate = Math.trunc(weight * supersample)
   const snapped = ceilDiv(estimate, SNAP) * SNAP
   return clampLowWins(snapped, SNAP, maxSide)
 }
@@ -61,46 +60,66 @@ export function sunFogSide(
  * The sphere that bounds the part of the view between the distances `near` and `far` along the camera's forward. A perspective view's
  * slice is a frustum: its corners (shifted by the asymmetry) and the centre along the forward that makes the sphere smallest, kept within
  * the slice (`cascadeSphere`). An orthographic view's is a box as wide as the projection says, shifted by its offset, centred in its own
- * middle. The radius is at least 1.
+ * middle. The radius is at least 1. Written into `out`, a frame's record, and returned.
  */
-export function frustumSliceSphere(camera: SunFogCamera, near: number, far: number) {
-  if (!camera.perspective) return orthographicSliceSphere(camera, near, far)
+export function frustumSliceSphere(
+  camera: SunFogCamera,
+  near: number,
+  far: number,
+  out: SunFogSphere = { centre: [0, 0, 0], radius: 0 },
+) {
+  if (!camera.perspective) return orthographicSliceSphere(camera, near, far, out)
   const tanX = 1 / camera.scaleX,
     tanY = 1 / camera.scaleY
   const { depth } = cascadeSphere(near, far, tanX, tanY)
-  const at = (i: number) => camera.eye[i]! + camera.forward[i]! * depth
-  const centre: Vec3 = [at(0), at(1), at(2)]
+  const { centre } = out
+  for (let i = 0; i < 3; i++) centre[i] = camera.eye[i]! + camera.forward[i]! * depth
   let squared = 0
-  for (const along of [near, far]) {
+  for (let end = 0; end < 2; end++) {
     // The slice's four corners at this distance: the half extents across and up, shifted by the asymmetry.
+    const along = end === 0 ? near : far
     const halfX = along * tanX,
       halfY = along * tanY
-    for (const sx of [-halfX * (1 + camera.offsetX), halfX * (1 - camera.offsetX)])
-      for (const sy of [-halfY * (1 + camera.offsetY), halfY * (1 - camera.offsetY)]) {
-        let distance = 0
-        for (let i = 0; i < 3; i++) {
-          const corner =
-            camera.eye[i]! + camera.forward[i]! * along + camera.right[i]! * sx + camera.up[i]! * sy
-          distance += (corner - centre[i]!) ** 2
-        }
-        squared = Math.max(squared, distance)
+    for (let corner = 0; corner < 4; corner++) {
+      const sx = corner & 1 ? halfX * (1 - camera.offsetX) : -halfX * (1 + camera.offsetX)
+      const sy = corner & 2 ? halfY * (1 - camera.offsetY) : -halfY * (1 + camera.offsetY)
+      let distance = 0
+      for (let i = 0; i < 3; i++) {
+        const at =
+          camera.eye[i]! + camera.forward[i]! * along + camera.right[i]! * sx + camera.up[i]! * sy
+        distance += (at - centre[i]!) ** 2
       }
+      squared = Math.max(squared, distance)
+    }
   }
-  return { centre, radius: Math.max(Math.sqrt(squared), 1) }
+  out.radius = Math.max(Math.sqrt(squared), 1)
+  return out
+}
+
+/** The sphere that bounds a slice of the view: its centre and radius, rewritten in place. */
+export interface SunFogSphere {
+  readonly centre: [number, number, number]
+  radius: number
 }
 
 /** The sphere of an orthographic view's slice: the box `1 / scale` wide and high on each side of the view's axis moved by the offset (the
  *  projection's translation, in half extents), as long as the slice, so centred in its middle with half its diagonal as radius. */
-function orthographicSliceSphere(camera: SunFogCamera, near: number, far: number) {
+function orthographicSliceSphere(
+  camera: SunFogCamera,
+  near: number,
+  far: number,
+  out: SunFogSphere,
+) {
   const halfX = 1 / camera.scaleX,
     halfY = 1 / camera.scaleY
   const depth = (near + far) / 2
   const across = -camera.offsetX * halfX,
     up = -camera.offsetY * halfY
-  const at = (i: number) =>
-    camera.eye[i]! + camera.forward[i]! * depth + camera.right[i]! * across + camera.up[i]! * up
-  const centre: Vec3 = [at(0), at(1), at(2)]
-  return { centre, radius: Math.max(hypot3(halfX, halfY, (far - near) / 2), 1) }
+  for (let i = 0; i < 3; i++)
+    out.centre[i] =
+      camera.eye[i]! + camera.forward[i]! * depth + camera.right[i]! * across + camera.up[i]! * up
+  out.radius = Math.max(hypot3(halfX, halfY, (far - near) / 2), 1)
+  return out
 }
 
 /** The floats of the view block (`viewWgsl.ts`): the sphere's centre and radius, the texture's right and up axes (unit) with the
@@ -129,7 +148,9 @@ export function writeSunFogView(
   out[7] = side
   out.set(axes.up, 8)
   out[11] = drawn ? 1 : 0
-  out.set([eye[0]!, eye[1]!, eye[2]!], 12)
+  out[12] = eye[0]!
+  out[13] = eye[1]!
+  out[14] = eye[2]!
   out[15] = 0
   out[16] = fade.distance
   out[17] = fade.disabled

@@ -72,16 +72,38 @@ function volumeProgramOf(graph: MaterialGraph): VolumeProgram | undefined {
 /** Whether two programs are one: the same whole text, no hash standing for it. */
 const sameProgram = (a: VolumeProgram, b: VolumeProgram) => a.compiled.key === b.compiled.key
 
+/** The programs `voxelGraphSet` finds, by their text: emptied once it answered. */
+const found = new Map<string, VolumeProgram>()
+
+/** Whether `set` holds the programs `found` holds, the very ones. */
+function holdsFound(set: VoxelGraphSet) {
+  const { programs } = set
+  if (programs.length !== found.size) return false
+  for (let i = 0; i < programs.length; i++)
+    if (found.get(programs[i]!.compiled.key) !== programs[i]) return false
+  return true
+}
+
 /** The distinct programs the graphs of `objects` compile to, in a stable order; none where no
- *  object wears a graph that compiles. */
-export function voxelGraphSet(objects: Iterable<ResolvedFogVolume>): VoxelGraphSet | undefined {
-  const found = new Map<string, VolumeProgram>()
+ *  object wears a graph that compiles. `before`, the set an image made last, is answered again
+ *  where it holds the same programs: an image whose objects wear the graphs they wore makes no
+ *  set. */
+export function voxelGraphSet(
+  objects: Iterable<ResolvedFogVolume>,
+  before?: VoxelGraphSet,
+): VoxelGraphSet | undefined {
+  found.clear()
   for (const { graph } of objects) {
     const program = graph && volumeProgramOf(graph)
     if (program && !found.has(program.compiled.key)) found.set(program.compiled.key, program)
   }
   if (!found.size) return undefined
+  if (before && holdsFound(before)) {
+    found.clear()
+    return before
+  }
   const programs = [...found.values()].sort((a, b) => (a.hash < b.hash ? -1 : 1))
+  found.clear()
   return {
     key: programs.map((p) => p.hash).join(','),
     programs,
@@ -158,15 +180,24 @@ ${cases}
  * The values of the objects' graphs, as the buffer of the voxelisation reads them: each object's
  * block — the vectors of its parameters, then its texture words, each texel four words — one after
  * the other. `add` writes an object's block and gives its `graph` word: its program's place in the
- * set (from 1, zero where the program is none of the set's) and the block's first texel.
+ * set (from 1, zero where the program is none of the set's) and the block's first texel, in one
+ * pair rewritten at each call, read before the next.
  */
 export function createGraphValues() {
   let words = new Uint32Array(64)
   let used = 0
+  /** The `graph` word `add` gives. */
+  const word: [number, number] = [0, 0]
+  /** The slot of a texture in the atlas the object being added reads (`add`), zero for none. */
+  let slotOf: (texture: Texture) => number | undefined = () => undefined
+  const slotOrZero = (texture: Texture) => slotOf(texture) ?? 0
   return {
-    /** The words written, whole texels. */
-    get words() {
-      return words.subarray(0, used)
+    /** The words written, whole texels: the first `used` of `all`. */
+    get all() {
+      return words
+    },
+    get used() {
+      return used
     },
     reset() {
       used = 0
@@ -174,18 +205,29 @@ export function createGraphValues() {
     add(
       object: ResolvedFogVolume,
       set: VoxelGraphSet,
-      slotOf: (texture: Texture) => number | undefined,
-    ): [number, number] {
+      slotIn: (texture: Texture) => number | undefined,
+    ): readonly [number, number] {
       const program = object.graph && volumeProgramOf(object.graph)
-      const ordinal = program ? set.programs.findIndex((p) => sameProgram(p, program)) + 1 : 0
-      if (!program || !ordinal) return [0, 0]
+      const ordinal = program ? placeOf(set, program) : 0
+      word[0] = word[1] = 0
+      if (!program || !ordinal) return word
       const { slots } = program.compiled
       const size = (slots.bytes / 4) | 0
       words = resized(words, used + size)
       const texel = used / 4
-      slots.fill(program.graph, words.buffer, used * 4, (texture) => slotOf(texture) ?? 0)
+      slotOf = slotIn
+      slots.fill(program.graph, words.buffer, used * 4, slotOrZero)
       used += size
-      return [ordinal, texel]
+      word[0] = ordinal
+      word[1] = texel
+      return word
     },
   }
+}
+
+/** The place of `program` in `set`, from 1; zero where it is none of the set's. */
+function placeOf(set: VoxelGraphSet, program: VolumeProgram) {
+  for (let i = 0; i < set.programs.length; i++)
+    if (sameProgram(set.programs[i]!, program)) return i + 1
+  return 0
 }

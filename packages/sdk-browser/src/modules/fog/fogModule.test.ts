@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { FOG_MODULE } from '../../../../sdk-core/src/modules/fog/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { draw, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
@@ -20,21 +20,12 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import { FOG_PASS_SLOT } from './engine.ts'
 import { createFogGate } from './world/engine.ts'
 import { loadFogCode } from './kit.fixture.ts'
-import { fogSession } from './fogSession.fixture.ts'
+import { drawnUntil as drawUntil, fogSession } from './fogSession.fixture.ts'
 
 /** A height fog that builds a volume (`volumetric`). */
 const VOLUMETRIC = { baseDensity: 0.01, volumetric: true }
 
 type Fog = ReturnType<typeof fogSession>
-
-/** Images drawn a turn apart, so the programs the frame asks land, until `done`, or fifty. */
-async function drawUntil(fog: Fog, done: () => boolean) {
-  for (let image = 0; image < 50 && !done(); image++) {
-    await draw(fog.session.backend, 1)
-    await turn()
-  }
-  return done()
-}
 
 /** A session of a local fog volume under a volumetric height fog, `context` over its own (the fog's
  *  settings), opened under a world's gate on the fog, its modules over the fog's life

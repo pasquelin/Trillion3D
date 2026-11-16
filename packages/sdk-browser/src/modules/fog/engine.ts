@@ -2,9 +2,9 @@
  * The fog's door to the renderer: what a frame reads of the volumetric fog's and the local fog
  * volumes' own passes while their code may be absent — their row of the pass slots
  * (`FOG_PASS_SLOT`) and the volume as the renderer's encode of the fog builds it (`fogVolumePass`,
- * lent by their code as it loads) — and the types of what a frame holds of them. Their code — the volume, its lights,
- * static and traced terms, voxelisation and sun light function, the local volumes' plan, lists and
- * sky term, and what they give back — is the `fog` family's (`./fogCode.ts`), fetched by the first
+ * lent by their code as it loads) — and the types of what a frame holds of them. Their code — the
+ * volume, its lights, static and traced terms, voxelisation and sun light function, the local
+ * volumes' plan, lists and sky term, and what they give back — is the `fog` family's (`./fogCode.ts`), fetched by the first
  * image of a session that may draw them. The read side the lighting, the transparents, the sky, the
  * water and the other modules bind whatever the fog does is no part of it (`lighting/fog/`,
  * `frame/render/encodeFogVolume.ts`, `localFogGpu.ts`). Tests read the rest through the kit
@@ -42,9 +42,8 @@ const fogWanted = (rt: WebgpuPagesRuntime) =>
  *  sky light's term in them once its read uniform is written (`skyLightWritten`), the sun's light
  *  function for the volume before the volume is built, after the sampled lighting's passes there
  *  (`beforeFog`, by the table's order); wanted where the module runs and the session may draw them
- *  (`fogWanted`). A
- *  quiet view is drawn again while the sun's function waits (`fogSunLightFunction`, the code's
- *  `drawsAgain`). No lit resource, switch nor metric: while the code is absent the image is the one
+ *  (`fogWanted`). A quiet view is drawn again while the sun's function waits
+ *  (`fogSunLightFunction`, the code's `drawsAgain`). No lit resource, switch nor metric: while the code is absent the image is the one
  *  drawn while the volume's passes compile — the analytic fog alone, the local volumes drawn by none,
  *  the programs bound to the stand-ins. */
 export const FOG_PASS_SLOT: PassSlot = {

@@ -1,7 +1,34 @@
 // What the tests of the surfaces share: a tile's surface as the compiler writes it
-// (`physics_cook/surface.rs`), and the cook of a model of one floor collider served to the page.
+// (`physics_cook/surface.rs`), the cook of a model of one floor collider served to the page, and
+// the world's queries at once over a world's modules.
 import type { TestContext } from 'node:test'
 import { JOLT_COMMIT } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
+import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import { worldSceneMethods } from '../../session/world/sceneMethods.ts'
+import type { createWorldModules } from '../../session/world/worldModules.ts'
+import type { Guides } from '../guides/engine.ts'
+
+/** The world's queries at once over `modules`, as the world makes them (`worldMethods`), over a
+ *  scene of no model: whether the foliage runs is the modules' own word (`WorldModules.runs`). */
+export function queriesOver(modules: ReturnType<typeof createWorldModules>) {
+  const runtime = {
+    moveNamed: () => {},
+    explorer: null,
+    models: new Set<LoadedModel>(),
+    opened: async () => false,
+    leftBehind: () => undefined,
+  }
+  return worldSceneMethods(
+    () => ({}) as never,
+    {} as HTMLCanvasElement,
+    () => null,
+    runtime,
+    () => undefined,
+    {} as Guides,
+    modules.page,
+    () => modules.runs('foliage'),
+  )
+}
 
 /** The bytes of a surface as the compiler writes them: its head, its floats, its ranks. */
 export function surfaceBytes(

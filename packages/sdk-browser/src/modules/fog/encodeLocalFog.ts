@@ -56,9 +56,9 @@ export function prepareLocalFog(rt: WebgpuPagesRuntime, device: GPUDevice, cam: 
   localFogLimits(settings, planned)
   planned.inVolume = settings.localFogVolumeInVolume
   planned.onTranslucent = settings.localFogVolumeOnTranslucent
-  const [width, height] = rt.gpu.targetSize
+  const size = rt.gpu.targetSize
   let tiling = localCullOf(device, rt.diag).ready
-    ? localFogTiling(width, height, planned.tileSize, planned.maxCount, plan.tiling)
+    ? localFogTiling(size[0], size[1], planned.tileSize, planned.maxCount, plan.tiling)
     : undefined
   if (tiling && tiling.words * 4 > storageBufferCap(device.limits)) {
     sayTooLarge(rt, tiling.words)

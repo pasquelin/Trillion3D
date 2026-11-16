@@ -18,6 +18,7 @@ import {
 import {
   TESS_CHAIN_SHADOW,
   TESS_CHAIN_SHADOW_POST,
+  type TessellationSettings,
 } from '../../../visibility/tessellation/uniform.ts'
 import { readTessellationSetting } from '../../../../../sdk-core/src/contracts/tessellationOptions.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
@@ -199,6 +200,17 @@ type ChainFrame = {
   bias?: GPUBindGroup
 }
 
+/** What the record of a chain whose instance was given back holds (`forget`): nothing it names,
+ *  no kind of light. */
+const FORGOTTEN = {
+  shadow: undefined,
+  groups: undefined,
+  input: undefined,
+  frame: undefined,
+  kinds: 0,
+  bias: undefined,
+} satisfies Record<keyof ChainFrame, unknown>
+
 /** The chain a pass runs in: the main pass's, or the post pass's. */
 const chainOf = (post: boolean) => (post ? TESS_CHAIN_SHADOW_POST : TESS_CHAIN_SHADOW)
 
@@ -260,18 +272,9 @@ function launchPlan(
   pass.dispatchWorkgroups(1)
 }
 
-/** The frame `bind` sets: the groups over the buffers of the instance whose shadow side is
- *  `shadow`, made once for each (`groupsOf`), the geometry `input`, the groups over the frame set
- *  of `res` and the kinds of light that take it. */
-function chainFrame(
-  device: GPUDevice,
-  programs: ShadowPrograms,
-  frameOf: ReturnType<typeof frameGroups>,
-  shadow: Tessellation['shadow'],
-  input: TessInput,
-  res: VsmResources,
-  kinds: number,
-): ChainFrame {
+/** The groups over the buffers of the instance whose shadow side is `shadow`, made once for each
+ *  (`groupsOf`). */
+function shadowGroups(device: GPUDevice, programs: ShadowPrograms, shadow: Tessellation['shadow']) {
   let groups = groupsOf.get(shadow.resources)
   if (!groups)
     groupsOf.set(
@@ -280,64 +283,71 @@ function chainFrame(
         resources: shadow.resources,
       })),
     )
-  return { shadow, groups, input, frame: frameOf(res), kinds }
+  return groups
 }
 
 /** The chain of a raster context: its pipelines, made the first time a frame asks, the groups it
- *  binds, kept while what they name stands, and what the frame set (`bind`), let go by `forget`. */
+ *  binds, kept while what they name stands, and what the frame set (`bind`) — one record rewritten
+ *  in place, which `forget` empties. */
 function createShadowChain(ctx: VsmRenderContext) {
   const programs = createShadowPrograms(ctx.device, ctx.layout, ctx.held)
   const listsGroup = listsGroups(ctx.device, programs),
     frameOf = frameGroups(ctx.device, programs)
   const biasGroups = biasGroupsOf(ctx.device, programs)
-  let current: ChainFrame | undefined
+  /** What the last frame bound: its fields read only between a `bind` and the next `forget`. */
+  const current = {} as ChainFrame
   const chain: VsmShadowTessellation & {
     programs: ShadowPrograms
     bind(shadow: Tessellation['shadow'], input: TessInput, res: VsmResources, kinds: number): void
     forget(): void
   } = {
     get kinds() {
-      return current!.kinds
+      return current.kinds
     },
     programs,
     bind(shadow, input, res, kinds) {
-      current = chainFrame(ctx.device, programs, frameOf, shadow, input, res, kinds)
+      current.shadow = shadow
+      current.groups = shadowGroups(ctx.device, programs, shadow)
+      current.input = input
+      current.frame = frameOf(res)
+      current.kinds = kinds
+      current.bias = undefined
     },
     // The instance it was bound to given back: its programs stay, bound again by the next image
-    // that tessellates.
-    forget: () => void (current = undefined),
+    // that tessellates; the record names nothing of the instance nor of the frame meanwhile.
+    forget: () => void Object.assign(current, FORGOTTEN),
     bias(buffer) {
-      current!.bias = biasGroups(buffer)
+      current.bias = biasGroups(buffer)
     },
-    sight: () => current!.shadow.sight(),
-    begin: (encoder, post) => current!.shadow.clear(encoder, post),
+    sight: () => current.shadow.sight(),
+    begin: (encoder, post) => current.shadow.clear(encoder, post),
     compute: (pass, post, lists, offset, occlusion) =>
       encodeChain(
         pass,
         programs,
-        current!,
-        current!.bias!,
+        current,
+        current.bias!,
         post,
         listsGroup(lists),
         offset,
         occlusion,
       ),
     dice(pass, post, pageCompute) {
-      const { shadow, groups, input, frame } = current!
+      const { shadow, groups, input, frame } = current
       const which = chainOf(post)
       pass.setBindGroup(0, pageCompute)
       pass.setBindGroup(1, groups.of('shadowDice', which, input))
       // Each layer's patches lie in a list of their own, the arguments of its dispatch the chain's.
-      DICE_LAYERS.forEach(({ dispatchWord }, layer) => {
+      for (let layer = 0; layer < DICE_LAYERS.length; layer++) {
         const pool = frame.pools[layer]
-        if (!pool) return
+        if (!pool) continue
         pass.setPipeline(programs.pipelines.dice[layer]!)
         pass.setBindGroup(2, pool)
         pass.dispatchWorkgroupsIndirect(
           shadow.resources.dispatch,
-          dispatchOffset(which, dispatchWord),
+          dispatchOffset(which, DICE_LAYERS[layer]!.dispatchWord),
         )
-      })
+      }
     },
   }
   return chain
@@ -345,6 +355,20 @@ function createShadowChain(ctx: VsmRenderContext) {
 
 /** The chain of each raster context. */
 const chains = new WeakMap<VsmRenderContext, ReturnType<typeof createShadowChain>>()
+
+/** The chain of the raster context `ctx`, made the first time it is asked. */
+function chainFor(ctx: VsmRenderContext) {
+  let chain = chains.get(ctx)
+  if (!chain) chains.set(ctx, (chain = createShadowChain(ctx)))
+  return chain
+}
+
+/** The settings the chain's uniforms take, rewritten in place by each frame
+ *  (`vsmShadowTessellation`). */
+const settings = frameRecord<TessellationSettings>({
+  tessellationDicingRate: 0,
+  tessellationMaxPatchesPerGroup: 0,
+})
 
 /** The chain's programs of the maps' raster context of `rt` on `device`, its chain made ahead where
  *  the image may cast tessellated shadows — a kind of light asks them (`kindsOf`) —, so that the
@@ -355,9 +379,7 @@ const chains = new WeakMap<VsmRenderContext, ReturnType<typeof createShadowChain
 export function shadowChainPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const ctx = rt.lights.vsm?.res.render
   if (!kindsOf(rt) || !ctx || ctx.device !== device || ctx.held !== rt.vis.rasters) return undefined
-  let chain = chains.get(ctx)
-  if (!chain) chains.set(ctx, (chain = createShadowChain(ctx)))
-  return chain.programs.all
+  return chainFor(ctx).programs.all
 }
 
 /** The chain over the maps `res` lets go of the instance it was last bound to — the displacement
@@ -395,20 +417,20 @@ export function vsmShadowTessellation(
   const tessellation = rt.vis.gpuRaster?.tessellation
   const input = kinds && tessellation ? frameGeometry(rt) : undefined
   if (!kinds || !tessellation || !input) return undefined
-  const ctx = vsmRenderContext(vsm.res, device, pageLayout, rt.vis.rasters)
-  let chain = chains.get(ctx)
-  if (!chain) chains.set(ctx, (chain = createShadowChain(ctx)))
+  const chain = chainFor(vsmRenderContext(vsm.res, device, pageLayout, rt.vis.rasters))
   if (!chain.programs.ready(rt.run.gate)) {
     vsm.renderedStamp = 0
     return undefined
   }
   const { shadow } = tessellation
+  settings.tessellationDicingRate = readTessellationSetting(rt, 'tessellationDicingRate')
+  settings.tessellationMaxPatchesPerGroup = readTessellationSetting(
+    rt,
+    'tessellationMaxPatchesPerGroup',
+  )
   shadow.prepare(
     rt.vis.materialTable.displaced,
-    {
-      tessellationDicingRate: readTessellationSetting(rt, 'tessellationDicingRate'),
-      tessellationMaxPatchesPerGroup: readTessellationSetting(rt, 'tessellationMaxPatchesPerGroup'),
-    },
+    settings,
     rt.run.selectionUniforms.pixelError,
     shadowLodScale(rt, vsm.state.maps.shadows),
   )
