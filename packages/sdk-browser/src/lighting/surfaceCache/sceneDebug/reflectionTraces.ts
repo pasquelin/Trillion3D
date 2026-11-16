@@ -100,9 +100,10 @@ function encodeReflectionTraces(
 ) {
   const reflection = rt.gpu.reflection
   const deferred = rt.gpu.deferred
-  // The traced reflections module off traces no ray: none to read, the grids it gave back not made again.
-  if (!reflection || !deferred || !reflectionsRun(rt.context) || reflectionsPending(reflection))
-    return false
+  // The traced reflections module off, or an image staged that traced none — the level 'off', the
+  // trace's code or kernels not yet landed —, casts no ray: none to read, its grids not made.
+  if (!reflection || !deferred || reflectionsPending(reflection)) return false
+  if (!reflectionsRun(rt.context) || !reflection.frame.settings?.enabled) return false
   cursor.set([cursorAt[0], cursorAt[1], size[0], size[1]])
   device.queue.writeBuffer(query, 0, cursor)
   const surfaces: (GPUBindingResource | undefined)[] = []
