@@ -18,7 +18,7 @@ export type { CloudFogSet } from '../clouds/translucentRead.ts'
 export { skyShown } from '../shown.ts'
 export { uploadCubeFloats } from '../skyLight/cubeFloatUpload.ts'
 export { cubemapPairFit, followMeasured } from '../skyLight/cubemap.ts'
-export { cubePeak, takeFloatCube } from '../skyLight/cubePeak.ts'
+export { takeFloatCube } from '../skyLight/cubePeak.ts'
 export { SKY_CUBE_WGSL, SKY_SAMPLING_WGSL } from '../skyLight/cubeWgsl.ts'
 export {
   BLOCK_STRIDE,
@@ -26,8 +26,6 @@ export {
   CUBE_FACES,
   FILTERED_CUBE_USAGE,
   FILTER_GROUP_SIDE,
-  HARMONICS_SETS,
-  HARMONICS_SET_VECTORS,
   IRRADIANCE_VECTORS,
   SKY_LIGHT_CUBE_FORMAT,
   capturedIrradianceMip,

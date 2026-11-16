@@ -3,10 +3,8 @@
 // did owe them broke the main view at each hand-in, whose histories began again: the world never held.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  resolveSkyLight,
-  DEFAULT_SKY_QUALITY,
-} from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
