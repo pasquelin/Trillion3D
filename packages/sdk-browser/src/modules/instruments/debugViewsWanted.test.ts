@@ -3,14 +3,14 @@
 // copies the frame's encode refreshes (the shadow maps', the distance fields', the surface cache's),
 // which the frame's entry and the preparation read ahead of —, none where nothing asks one — the
 // shadow maps' views of what the projection drew among them, which the renderer draws itself —,
-// and the screen probes' views read from the session's store of their settings only where it
-// stands: the row never makes it.
+// and the screen probes' views read from the session's reader of their settings only where it
+// stands: the row never makes it, nor the store of their kernels.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { debugViewsWanted } from './wanted.ts'
 
-/** The facts of a session the row reads: its mode, its settings, the store of its probes'
+/** The facts of a session the row reads: its mode, its settings, the reader of its probes'
  *  settings, and the copies of the settings its last image's encode left (`stale`). */
 interface Facts {
   diagnostic?: string
@@ -28,7 +28,7 @@ function session(facts: Facts = {}) {
     lights: stale ? { vsm: { state: { maps: { shadows: stale } } } } : {},
     distanceFields: stale && { settings: stale },
     surfaceCache: stale && { settings: stale },
-    bounce: probes ? { screen: { read: () => ({ values: probes }) } } : {},
+    bounce: probes ? { screenSettings: () => ({ values: probes }) } : {},
   } as unknown as WebgpuPagesRuntime
 }
 
@@ -92,13 +92,13 @@ test('what the last image’s encode left of the settings is never read: a setti
   assert.equal(debugViewsWanted(session(asked)), true, 'the setting written since the last image')
 })
 
-test('the probes’ views are read from the store of their settings where it stands, never made by the row', () => {
+test('the probes’ views are read from the reader of their settings where it stands, never made by the row', () => {
   assert.equal(debugViewsWanted(session({ diagnostic: 'material-properties', probes: {} })), true)
   assert.equal(debugViewsWanted(session({ probes: { screenProbeGatherDebug: true } })), true)
   assert.equal(debugViewsWanted(session({ probes: {} })), false)
 })
 
-test('where no store of the probes’ settings stands, their views are read from the mode and the context', () => {
+test('where no reader of the probes’ settings stands, their views are read from the mode and the context', () => {
   for (const diagnostic of [
     'material-properties',
     'radiance-cache-stats',
@@ -109,6 +109,7 @@ test('where no store of the probes’ settings stands, their views are read from
   ]) {
     const bare = session({ diagnostic })
     assert.equal(debugViewsWanted(bare), true, diagnostic)
+    assert.equal(bare.bounce.screenSettings, undefined, 'the reader not made')
     assert.equal(bare.bounce.screen, undefined, 'the store not made')
   }
   assert.equal(debugViewsWanted(session({ context: { screenProbeGatherDebug: true } })), true)
