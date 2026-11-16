@@ -24,15 +24,14 @@ function drawerOf(h: CubemapHolds) {
 
 /**
  * THE CUBE OF THE SKY MODULE'S BACKDROP, a specified cubemap given no cube taking its picture in its
- * place, as Unreal's Sky Picture gives its sky light its cubemap (`copyPanoramaFaceMain`): made on
- * the real-time capture's steps (`encodeRealTime`, `schedule.ts`: one state machine), the faces
- * copied where it draws its sky, at 1, the intensity carried by the light's colour
+ * place: made on the real-time capture's steps (`encodeRealTime`, `schedule.ts`: one state machine),
+ * the faces copied where it draws its sky, at 1, the intensity carried by the light's colour
  * (`skyLightColorScale`). Another picture, turn, side or lower hemisphere (`cubemapKey`) is made whole
  * in its frame and lands (`landed`: a light the rays have not read); a write of the same picture (its
  * version: a film's frame, `writeRows`) owes the cubes that show it, made over the frames on the
- * capture's slices while the ready one is read — sliced where the light asks it and no blend reads
- * the other cube —, and lands once the last of them is made: its light too is one the rays have not
- * read. At rest nothing is done, nothing told. Whether its cube is read (`h.done`).
+ * capture's slices while the ready one is read — sliced where the light asks it and no blend reads the
+ * other cube —, and lands once the last of them is made: its light too is one the rays have not read.
+ * At rest nothing is done, nothing told. Whether its cube is read (`h.done`).
  */
 export function encodePicture(
   h: CubemapHolds,

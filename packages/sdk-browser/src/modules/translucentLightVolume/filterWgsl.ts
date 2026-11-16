@@ -84,7 +84,7 @@ fn temporalMain(@builtin(global_invocation_id) id:vec3u){
  var value=tvInjected(cascade,cell);
  if(tv.mode.z!=0u){
   let P=tvCellPoint(cascade,vec3f(cell));
-  // Floored: a point up to a cell before the previous volume is outside it (the reference truncates toward zero, which would read its first cell there).
+  // Floored: a point up to a cell before the previous volume is outside it.
   let history=vec3i(floor((P-tv.prevCorner[cascade].xyz)/tv.prevScale[cascade].w));
   let dimension=i32(dim);
   var alpha=1.0;

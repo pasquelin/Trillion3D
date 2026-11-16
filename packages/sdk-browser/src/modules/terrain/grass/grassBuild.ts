@@ -9,10 +9,9 @@ import type { CheckedVariety } from './grassOptions.ts'
 
 /**
  * ONE PIECE OF A TERRAIN'S GRASS, grown at once: one variety over one square of one component —
- * the whole of it, or one of its subsections when it would hold more than `MAX_PIECE_COPIES` —,
- * as the reference grows a grass component. Its square in the terrain's
- * local metres, the cells a side its copies are laid on, the seed its copies' places are drawn
- * from and the first index of its Halton points.
+ * the whole of it, or one of its subsections when it would hold more than `MAX_PIECE_COPIES` —.
+ * Its square in the terrain's local metres, the cells a side its copies are laid on, the seed
+ * its copies' places are drawn from and the first index of its Halton points.
  */
 export type GrassPiece = {
   readonly x: number
@@ -28,8 +27,7 @@ export type GrassPiece = {
 const MAX_PIECE_COPIES = 65536
 
 /** The cells a side each subsection of a component `metres` a side lays a variety of `density`
- *  (copies per 100 m²) on, and its subsections a side, as the reference counts them; none for a
- *  density that grows nothing. */
+ *  (copies per 100 m²) on, and its subsections a side; none for a density that grows nothing. */
 export function pieceCells(metres: number, density: number) {
   const whole = Math.ceil(Math.sqrt(Math.abs((metres * metres * density) / 100)))
   if (whole === 0) return undefined
@@ -64,14 +62,13 @@ function normalOf(ux: number, uy: number, uz: number, vx: number, vy: number, vz
 }
 
 /**
- * The terrain at local point `(x, z)` into `at`, as the reference samples a landscape for its grass:
- * the layer's weight bilinear between the four samples about it, the height on the triangle of
- * their quad it falls in — every quad cut along the diagonal from its first sample to its last, its
- * least x and z to its most, as the mesh cuts it (`levelIndices`) —, a point on that diagonal read
- * on the triangle of its first row's two samples, its height and its normal alike; that
- * triangle's normal (straight up on a sample's row or column, where it has none, as the
- * reference's), and whether the quad is a hole. On the grid: a terrain's offsets move its drawn
- * samples, never its grass, as they never move its collision.
+ * The terrain at local point `(x, z)` into `at`: the layer's weight bilinear between the four
+ * samples about it, the height on the triangle of their quad it falls in — every quad cut along the
+ * diagonal from its first sample to its last, its least x and z to its most, as the mesh cuts it
+ * (`levelIndices`) —, a point on that diagonal read on the triangle of its first row's two samples,
+ * its height and its normal alike; that triangle's normal, and whether the quad is a hole. On the
+ * grid: a terrain's offsets move its drawn samples, never its grass, as they never move its
+ * collision.
  */
 function sampleAt(data: TerrainSamples, layer: number, x: number, z: number) {
   const { samplesX, samplesZ, quad } = data.grid
@@ -110,9 +107,9 @@ function sampleAt(data: TerrainSamples, layer: number, x: number, z: number) {
       : 0
 }
 
-/** Whether a copy grows where `at` was sampled, as the reference keeps one: its weight above the
- *  range's least, not above its most, not below the next number drawn — drawn only past the two
- *  first tests, as the reference's — and its quad no hole. */
+/** Whether a copy grows where `at` was sampled: its weight above the range's least, not above
+ *  its most, not below the next number drawn — drawn only past the two first tests — and its
+ *  quad no hole. */
 function keeps(v: CheckedVariety, next: Random) {
   const range = v.allowedDensityRange,
     weight = at[WEIGHT]
@@ -124,15 +121,15 @@ type Range = readonly [number, number]
 
 /** Whether `range` has a width: a scale is drawn within it. */
 const wide = (range: Range) => range[1] - range[0] > 0
-/** The scale a range of no width gives: its value above 0, else 1, as the reference's default. */
+/** The scale a range of no width gives: its value above 0, else 1. */
 const fixed = (range: Range) =>
   range[0] > 0 && Math.abs(range[1] - range[0]) < 1e-8 ? range[0] : 1
 /** A scale drawn within `range` by the next number. */
 const drawn = (range: Range, next: Random) => range[0] + (range[1] - range[0]) * next()
 
 /** The scale a copy of `v` is drawn, x, y (up) and z, into `scale`: drawn from its ranges when any
- *  its mode reads has a width — x, then z, then y, the reference's x, y, z —, else each range's
- *  value (`fixed`), the mode's axes alike. */
+ *  its mode reads has a width — x, then z, then y, y, z —, else each range's value (`fixed`), the
+ *  mode's axes alike. */
 function drawScale(v: CheckedVariety, next: Random, scale: Float64Array) {
   const { scaling, scaleX: x, scaleY: y, scaleZ: z } = v
   if (scaling === 'uniform') scale.fill(wide(x) ? drawn(x, next) : fixed(x))
@@ -154,10 +151,7 @@ function drawScale(v: CheckedVariety, next: Random, scale: Float64Array) {
 const scale = new Float64Array(3)
 
 /**
- * Copy `k`'s matrix into `out`, column after column, of a copy of `v` standing where `at` was
- * sampled at `(x, z)`: scaled (`drawScale`), turned about its up by a drawn angle — scale then
- * angle, drawn in the reference's order —, its up along its triangle's normal when aligned (its x
- * square to the terrain's z), then set down. On level ground an unturned copy stands as its model.
+ * On level ground an unturned copy stands as its model.
  */
 function writeCopy(
   out: Float32Array,
@@ -201,10 +195,7 @@ function writeCopy(
   out[o + 15] = 1
 }
 
-/** The copies of `v` on `piece`'s jittered grid: each cell's point jittered by two
- *  numbers drawn, kept or not by the third (`keeps`); then each kept copy's matrix
- *  (`writeCopy`) and the two numbers the reference draws for its random, cell after cell along z
- *  within each column along x. A pause after each column. */
+/** A pause after each column. */
 function* gridCopies(
   data: TerrainSamples,
   layer: number,
@@ -239,7 +230,6 @@ function* gridCopies(
       if (!kept[cell]) continue
       for (let e = 0; e < PLACE; e++) at[e] = places[6 * cell + 2 + e]
       writeCopy(out, k++, v, next, places[6 * cell], places[6 * cell + 1])
-      // The reference's `SetInstance(…, GetFraction())` draws one, and one more within it.
       next()
       next()
     }
@@ -273,10 +263,10 @@ function* haltonCopies(
 }
 
 /**
- * The copies of variety `v` grown on `piece` where layer `layer` of `data` is painted, as the
- * reference's grass builder grows them from its seed: their matrices in the terrain's local frame,
- * sixteen numbers each. A generator: each step one column of its grid, the pause its caller's
- * budget is read at (`grassField.ts`); O(cells²) in all, the same copies whatever the pauses.
+ * The copies of variety `v` grown on `piece` where layer `layer` of `data` is painted: their
+ * matrices in the terrain's local frame, sixteen numbers each. A generator: each step one column
+ * of its grid, the pause its caller's budget is read at (`grassField.ts`); O(cells²) in all, the
+ * same copies whatever the pauses.
  */
 export function growPiece(
   data: TerrainSamples,

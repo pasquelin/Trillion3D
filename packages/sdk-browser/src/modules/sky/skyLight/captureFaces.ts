@@ -191,7 +191,7 @@ function faceWork(withSky: boolean, withClouds: boolean, input: SkyLightInputs):
   // The backdrop's picture, where the frame hands one, is the sky the view shows where no surface is: drawn first, as the image's sky
   // pass draws it, the scene's sky meshes over it.
   const backdropDrawn = withSky && input.backdrop !== undefined
-  // The scene's sky meshes, where it has a sky material, are drawn instead of the atmosphere (the reference's).
+  // The scene's sky meshes, where it has a sky material, are drawn instead of the atmosphere.
   const meshesDrawn = withSky && !!input.skyMeshes?.ready
   const atmosphereDrawn =
     withSky && !meshesDrawn && !backdropDrawn && input.atmosphere && input.air !== undefined

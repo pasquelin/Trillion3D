@@ -78,7 +78,7 @@ export function skyLightTracedViewOf(
     })
   const light = texture('light', SKY_LIGHT_FORMAT)
   const open = texture('openness', SKY_OPEN_FORMAT)
-  // The record that stands in for the directions where each pixel draws its own (the reference's dummy buffer, cleared: a new buffer holds zeros).
+  // The record that stands in for the directions where each pixel draws its own.
   const records = decoupled ? SKY_RAYS_SIDE * SKY_RAYS_SIDE * samples : 1
   const made: SkyLightTracedView = {
     device,

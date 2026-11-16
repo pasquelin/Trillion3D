@@ -59,16 +59,11 @@ import { skyShown } from '../shown.ts'
 import type { Written } from '../../../frame/frameRecord.ts'
 
 /**
- * THE CLOUDS IN THE VIEW'S IMAGE, drawn after the sky and the haze on the surfaces and before the
- * transparents (`frame/render/encodeClouds.ts`, `encodeSkyAndClouds`): the scene's depth range, the
- * trace, the haze per pixel where it is asked, the reconstruction from the last image and the
- * composition over the lit image (`./viewResolve.ts`), in the order of the reference's volumetric
- * clouds and their render target. Each view keeps its own images and history
- * (`WebgpuGpuState.clouds`). A view whose sky has no clouds part, that keeps them out of the main
- * view (`inMainView`), whose image shows no lit scene, or whose atmosphere is not drawn yet, draws
- * none, makes none and releases what it made. The clouds stand on the atmosphere's tables where
- * there is one, else on the stand-in air of a scene with none (`cloudAirOf`): the light's own
- * illuminance, no haze.
+ * Each view keeps its own images and history (`WebgpuGpuState.clouds`). A view whose sky has no
+ * clouds part, that keeps them out of the main view (`inMainView`), whose image shows no lit scene,
+ * or whose atmosphere is not drawn yet, draws none, makes none and releases what it made. The
+ * clouds stand on the atmosphere's tables where there is one, else on the stand-in air of a scene
+ * with none (`cloudAirOf`): the light's own illuminance, no haze.
  */
 
 /** The images after a cut a still camera needs before its clouds hold: the longest cycle of the
@@ -190,10 +185,9 @@ function continues(rt: WebgpuPagesRuntime, key: string, rebuilds: boolean) {
   return continued
 }
 
-/** Whether the clouds of this image hold anything out of the alpha, where the alpha holdout is in effect: the
- *  clouds themselves (`alphaHole`), or the haze of the air and the fog in front of them, which hold out
- *  (`SceneAtmosphere.holdout`, `SceneHeightFog.holdout`). As the reference does it, for the clouds traced one
- *  pixel to a pixel (the fourth mode) alone, never for a direct trace, and not where the clouds go into the fog's own texture. */
+/** Whether the clouds of this image hold anything out of the alpha, where the alpha holdout is in effect: the clouds themselves
+ *  (`alphaHole`), or the haze of the air and the fog in front of them, which hold out (`SceneAtmosphere.holdout`,
+ *  `SceneHeightFog.holdout`). */
 function cloudsHoldOut(rt: WebgpuPagesRuntime, part: CloudPart, setup: CloudSetup) {
   if (!holdoutOn(rt) || setup.direct || setup.mode.index !== 3 || separateFogTarget(rt))
     return false

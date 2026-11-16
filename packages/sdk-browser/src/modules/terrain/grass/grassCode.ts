@@ -16,24 +16,23 @@ import type { GrassField } from './grassPieces.ts'
  */
 
 /**
- * GRASS GROWN ON A TERRAIN WHERE A LAYER IS PAINTED (`terrain.grass`), as the reference's landscape
- * grass type: each variety laid on each component — cut into subsections past 65 536 copies —
- * on a jittered grid or a Halton sequence of its density, each point kept where the layer's weight
- * is not below a number drawn, set on the terrain's surface, scaled, turned and aligned as drawn
- * from the seed of its piece (`grassBuild.ts`). A piece grows once an eye comes within 1.3 times
- * its variety's end cull distance and its component is drawn, the nearest first, a column of its
- * grid at a time in the world's terrain budget (`grassField.ts`), and is let go past 1.4 times,
- * the standing pieces looked at 64 a frame once an eye moved (`grassReach.ts`); a
- * write of heights, weights or holes over a component grows its pieces again, written into the
- * copies they had where those hold them, else drawn until the new ones are: never an image
- * without them. A variety whose model is copied no more — destroyed, or found to stream by cells —
- * is told once by name on the world's notices (`grass-variety-left-out`) and left out, its copies
- * let go; the rest grows on. Each piece's copies are one model's instances under `node`, a
- * child of the terrain the terrain carries: drawn, culled and faded per copy on the GPU, decoration
- * (no collision), passed by a pick and a query (`world.raycast`, `world.raycastNow`; `helpers` meets
- * it), as the reference's grass is neither selectable nor collides, never saved — the page grows its
- * grass again. The terrain module's part `grass` switched off — or the module — lets every copy go
- * and stops it growing, its handle and its node kept; switched on again, it grows anew.
+ * GRASS GROWN ON A TERRAIN WHERE A LAYER IS PAINTED (`terrain.grass`): each variety laid on each
+ * component — cut into subsections past 65 536 copies — on a jittered grid or a Halton sequence of
+ * its density, each point kept where the layer's weight is not below a number drawn, set on the
+ * terrain's surface, scaled, turned and aligned as drawn from the seed of its piece
+ * (`grassBuild.ts`). A piece grows once an eye comes within 1.3 times its variety's end cull
+ * distance and its component is drawn, the nearest first, a column of its grid at a time in the
+ * world's terrain budget (`grassField.ts`), and is let go past 1.4 times, the standing pieces looked
+ * at 64 a frame once an eye moved (`grassReach.ts`); a write of heights, weights or holes over a
+ * component grows its pieces again, written into the copies they had where those hold them, else
+ * drawn until the new ones are: never an image without them. A variety whose model is copied no more
+ * — destroyed, or found to stream by cells — is told once by name on the world's notices
+ * (`grass-variety-left-out`) and left out, its copies let go; the rest grows on. Each piece's copies
+ * are one model's instances under `node`, a child of the terrain the terrain carries: drawn, culled
+ * and faded per copy on the GPU, decoration (no collision), passed by a pick and a query
+ * (`world.raycast`, `world.raycastNow`; `helpers` meets it), never saved — the page grows its grass
+ * again. The terrain module's part `grass` switched off — or the module — lets every copy go and
+ * stops it growing, its handle and its node kept; switched on again, it grows anew.
  */
 export class TerrainGrass {
   /** The node its copies hang under: a child of its terrain, its pieces' instances its children. */
@@ -192,8 +191,7 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   const grass = checkedGrass(options, state.data.layers)
   const parts = worldPartsOf(world)
   const settings = grass.enableDensityScaling ? parts?.switches.settings : undefined
-  // Made by its terrain for itself, never saved; passed by a pick and a query, as the reference's
-  // grass is neither selectable nor collides.
+  // Made by its terrain for itself, never saved; passed by a pick and a query.
   const node = markHelper(markInternal(new GrassNode()))
   node.name = `terrain grass ${grass.name}`
   const density = settings?.get('grassDensityScale') ?? 1

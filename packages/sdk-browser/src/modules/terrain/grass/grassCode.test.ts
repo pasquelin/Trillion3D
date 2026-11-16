@@ -1,8 +1,8 @@
-// A terrain's grass in a world (`terrain.grass`, the reference's landscape grass type): grown on the
-// components its views' eyes come within 1.3 times a variety's end cull distance of, let go past
-// 1.4 times — kept between the two —, grown again where the terrain is written, anew at a new
-// `world.foliage.grassDensityScale` unless it scales with none, the same copies in every world
-// built alike; its terrain disposed or destroyed takes it with it.
+// A terrain's grass in a world: grown on the components its views' eyes come within 1.3 times a
+// variety's end cull distance of, let go past 1.4 times — kept between the two —, grown again where
+// the terrain is written, anew at a new `world.foliage.grassDensityScale` unless it scales with
+// none, the same copies in every world built alike; its terrain disposed or destroyed takes it with
+// it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
@@ -129,7 +129,7 @@ test('a copy is a model’s instance of its variety: its cull distances, shadow 
     [4, 10, false],
   )
   assert.equal(first.collision, false, 'decoration')
-  assert.ok(isHelper(grass.node), 'passed by a pick, as the reference’s grass is not selectable')
+  assert.ok(isHelper(grass.node), 'passed by a pick')
   assert.notEqual(first.instancingRandomSeed, second.instancingRandomSeed)
   const again = meadow()
   again.frame()

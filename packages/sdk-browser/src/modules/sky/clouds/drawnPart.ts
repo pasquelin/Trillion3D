@@ -25,7 +25,7 @@ const withoutHighQualityAerial = remade((part) => ({
 /**
  * The part a view draws from the part its sky has: the clouds that hold their light out (`alphaHole`) do so with
  * the alpha holdout alone (`holdout`: in effect), and a debug view of the tracing (`cloudDebugView`) has no haze
- * traced apart, the reference turning the high quality aerial perspective off there.
+ * traced apart.
  */
 export function drawnPartOf(part: CloudPart, holdout: boolean) {
   const held = part.settings.alphaHole && !holdout ? withoutHole(part) : part

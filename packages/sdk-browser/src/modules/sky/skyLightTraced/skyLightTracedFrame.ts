@@ -163,7 +163,6 @@ function skyTableOf(
   const side = skyTableSize(2 ** uniform[5]!, device.limits.maxTextureDimension2D)
   const table = skyTableAt(view, side)
   if (view.tableWords && sameWords(view.tableWords, uniform)) return table
-  // The reference builds it with the MIS compensation always on.
   if (
     !encodeSkyTable(device, encoder, table, skyLightReadOf(rt), true, 'Trillion3D sky light table')
   )
@@ -441,7 +440,7 @@ function encodeSkyComposite(passes: SkyLightPasses, sky: GPUTextureView, scale: 
 }
 
 /**
- * THE RAY-TRACED SKY LIGHT of this image, after the lit pass (the reference runs it after the subsurface pass): the sky's table built from the light's cube, the directions of the rays drawn
+ * THE RAY-TRACED SKY LIGHT of this image, after the lit pass: the sky's table built from the light's cube, the directions of the rays drawn
  * once in their table where the generation is decoupled, the trace over the view's pixels (one a cell of `upscale` pixels, a different one of the cell each image), the denoiser, and the
  * composite that adds the light times the pixels' diffuse colour into the lit image. Does nothing unless `skyLightDiffuseTraced` said so this image, in which case the indirect pass cut the sky's
  * diffuse; the resources of a view that stopped lighting the sky this way are let go.

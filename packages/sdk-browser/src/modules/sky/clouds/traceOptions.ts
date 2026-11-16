@@ -29,8 +29,6 @@ export const cloudHazeInSecondPass = (
   airPresent: boolean,
 ) => quality.cloudHighQualityAerial && quality.cloudAerialPerspective && airPresent
 
-/** The block's fields the reference's options set (`CLOUD_TRACE_LAYOUT`): the haze, the sun's
- *  shadow channel, the light grid, the empty-space table, the ground and the lamps' shadow rays. */
 export function writeCloudTraceOptions(
   out: Float32Array,
   words: Uint32Array,

@@ -8,12 +8,11 @@ import { dominantLayer } from './layers.ts'
 import type { TerrainSamples } from './samples.ts'
 
 /**
- * A TERRAIN'S COLLISION, the reference's: each held
- * component a hidden static mesh at its corner whose body is a height field of its samples
- * (`PhysicsHeightField`, Jolt's `HeightFieldShape`), each quad of the material its dominant layer
- * names (`dominantLayer`) — else its component's, else the terrain's —, a hole of none. A write
- * sends the region it moved alone (`writeHeightField`); the samples' horizontal offsets stay out of
- * it, as the reference's height field collision leaves them.
+ * A TERRAIN'S COLLISION: each held component a hidden static mesh at its corner whose body is a
+ * height field of its samples (`PhysicsHeightField`, Jolt's `HeightFieldShape`), each quad of the
+ * material its dominant layer names (`dominantLayer`) — else its component's, else the terrain's —,
+ * a hole of none. A write sends the region it moved alone (`writeHeightField`); the samples'
+ * horizontal offsets stay out of it.
  */
 
 /** The physics materials of component `rank`'s quads: its own first (the component's, else the

@@ -7,12 +7,8 @@ import type { TerrainSamples } from './samples.ts'
 import { spanWithin } from './grid.ts'
 
 /**
- * THE WEIGHTS A COMPONENT IS DRAWN WITH: one RGBA texture of `grain + 1` texels a side per four
- * layers, a texel a sample — the reference's weightmaps —, read by the surface at the vertex's own
- * texel coordinate (`levelMesh.ts`) under the texture parameters `terrainWeights0`,
- * `terrainWeights1`… the terrain's material names (`blendLayers`). Each held component wears an
- * instance of the terrain's material holding its own textures (`material.instance`): one program,
- * no compile. A material that names none is worn as it is.
+ * Each held component wears an instance of the terrain's material holding its own textures
+ * (`material.instance`): one program, no compile. A material that names none is worn as it is.
  */
 
 /** The name of the texture parameter of the weights of layers `4k` to `4k + 3`. */
@@ -84,7 +80,7 @@ const moved = new Float64Array(4)
 
 /** The weights of samples `region` written into `held`'s textures, the rows of texels they cross
  *  told written (`Texture.writeRows`): the surface reads them again at the next frame, the upload
- *  sends those rows alone, as the reference updates a weightmap's region (`AddMipUpdateRegion`). */
+ *  sends those rows alone. */
 export function weightsMoved(data: TerrainSamples, held: HeldComponent, region: ArrayLike<number>) {
   if (!spanWithin(data.grid, held.x, held.z, region, moved)) return
   const sz = held.z * data.grid.grain

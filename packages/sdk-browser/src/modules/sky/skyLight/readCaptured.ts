@@ -23,13 +23,12 @@ const carried = (captured: number, now: number | undefined) =>
 
 /** What the lighting reads: the filtered cubes as an array, and a view of each as a cube (`cubes`,
  *  the one the fog reads the layer of), with their mips, the layer of the ready one and the
- *  harmonics' buffer — the scale the light's colour carries is its source's
- *  (`skyLightColorScale`), and for a real-time cube the backdrop's intensity of now over the one its
- *  faces were drawn at (`scale`): a drag moves its light in the frame it moves in, as Unreal's
- *  `SkyLight` intensity is applied where the cube is read, its fog and clouds caught up as the next
- *  cube lands —; none before the first frame, and none while a specified cubemap or a scene is not
- *  captured yet, nor while the real-time capture has not once been complete: a cube made and never
- *  drawn into holds no sky. `backdropScale` is the intensity of the backdrop handed now. */
+ *  harmonics' buffer — the scale the light's colour carries is its source's (`skyLightColorScale`),
+ *  and for a real-time cube the backdrop's intensity of now over the one its faces were drawn at
+ *  (`scale`): a drag moves its light in the frame it moves in, its fog and clouds caught up as the
+ *  next cube lands —; none before the first frame, and none while a specified cubemap or a scene is
+ *  not captured yet, nor while the real-time capture has not once been complete: a cube made and
+ *  never drawn into holds no sky. `backdropScale` is the intensity of the backdrop handed now. */
 export function readCaptured(
   targets: SkyLightTargets | undefined,
   source: ReturnType<typeof skyLightSource> | undefined,

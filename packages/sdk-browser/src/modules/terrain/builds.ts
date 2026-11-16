@@ -11,13 +11,11 @@ import type { TerrainState } from './state.ts'
 /**
  * A TERRAIN'S BUILDS, spread over frames by the engine's main-thread budget (`FrameBudget`, its first
  * piece always admitted, then pieces while the budget lasts): what a held component makes before it
- * is drawn — its collision, its box, its levels' errors and its weights' textures, its LOAD — and
- * the lists of each level it keeps, one row of samples a piece, so a frame spends past the budget
- * by one row at most, as the reference registers a streamed level's components over frames
- * (`s.LevelStreamingComponentsRegistrationGranularity`, `s.LevelStreamingActorsUpdateTimeLimit`).
- * The components drawing nothing come first, then those whose level is not built yet, then the
- * levels kept ahead, each the nearest a streaming source first. A component draws the level it
- * wears until the one the views ask is built whole (`frame.ts`, `wearTargets`); a loaded one draws
+ * is drawn — its collision, its box, its levels' errors and its weights' textures, its LOAD — and the
+ * lists of each level it keeps, one row of samples a piece, so a frame spends past the budget by one
+ * row at most. The components drawing nothing come first, then those whose level is not built yet,
+ * then the levels kept ahead, each the nearest a streaming source first. A component draws the level
+ * it wears until the one the views ask is built whole (`frame.ts`, `wearTargets`); a loaded one draws
  * its coarsest first, four samples. A write over a build under way writes the rows it built again
  * (`edits.ts`).
  */
@@ -35,8 +33,7 @@ const LOAD = -2,
   NOTHING = -1
 
 /** The level `held` is drawn at for every view in `state.views`: the finest any of them asks
- *  (`levelAt`), as the reference picks a landscape's level in each view and one mesh draws them
- *  all; an orthographic view's error is the same at every distance. */
+ *  (`levelAt`); an orthographic view's error is the same at every distance. */
 export function levelFor(state: TerrainState, held: HeldComponent) {
   const { views, viewCount } = state
   let level = state.data.grid.levels - 1

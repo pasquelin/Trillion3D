@@ -1,7 +1,7 @@
 // Ground a height write raises under what stands on it lifts it by what it rose there
 // (`terrainLift.cpp`): a cube resting on a slope, one on a quad beside the written samples, and the
-// character, which follows its floor as the reference's character movement does.
-// Needs the module built with `terrainLift.cpp`'s lift by the ground under the body (layout 25).
+// character, which follows its floor. Needs the module built with `terrainLift.cpp`'s lift by the
+// ground under the body (layout 25).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/kit.fixture.ts'
