@@ -300,6 +300,13 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
 
 - Only layer count follows budget. Every texture's tail is resident from `prepare()`; a missing tile
   uses its finest resident ancestor.
+- The streaming is a module, on by default (`virtualTextures`, [modules](engine/modules.md)): off,
+  a world's sessions write, read back and hear no feedback (their programs those of a scene that
+  wears no texture), serve no tile, ask no warm-up (answered warm) and grow no pool, and `flush()`
+  converges nothing; every texture is drawn from what its pages hold — its tail, and the tiles
+  already resident, which stay until the budget or another world's arrivals take their places. The
+  read side — the atlases, the page tables, the pools and tails, the sampling, the request text —
+  stays in `materials/virtual/`, read whatever the module says.
 - The worlds on one device read one set of pages (`materials/virtual/streamer/residency.ts`): a
   texture worn in two worlds is one slot, sent once; each world keeps its own feedback, pump and
   bindings ([the internal session](engine/the-internal-session.md#one-set-of-texture-pages-for-every-world)).
