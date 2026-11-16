@@ -87,6 +87,7 @@ export type { PhysicsStats } from '../../sdk-browser/src/physics/protocol.ts'
 export type {
   Ragdoll,
   RagdollActOptions,
+  RagdollCatalogue,
   RagdollDamping,
   RagdollEvent,
   RagdollGetUpClips,

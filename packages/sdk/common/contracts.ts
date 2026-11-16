@@ -90,6 +90,7 @@ export type {
   ModuleParts,
   ModuleReason,
   ModuleState,
+  ModuleSwitches,
 } from '../../sdk-core/src/modules/descriptor.ts'
 export {
   DEPTH_LAYER_BIAS_UNITS,
