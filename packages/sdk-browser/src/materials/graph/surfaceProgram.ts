@@ -3,7 +3,8 @@ import type { GraphBlend } from '../../../../sdk-core/src/world/material/graph/o
 import type { Blending } from '../../../../sdk-core/src/world/constants/index.ts'
 import { TILE_REQUEST_WGSL } from '../virtual/requestWgsl.ts'
 import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
-import { compileGraph, type CompileOptions, type CompiledGraph } from './compile.ts'
+import type { CompileOptions, CompiledGraph } from './compile.ts'
+import { compileHeld } from './graphCompiler.ts'
 import { clampClosureLimit } from '../closures/closureLimit.ts'
 import { compileKept, COMPILES_KEPT, isRefusal, readingKey, type GraphRefusal } from './kept.ts'
 import { askedLast } from '../../../../math/src/sequence/askedLast.ts'
@@ -117,7 +118,7 @@ function compileFor(
     // `wpoGraphWgsl.ts`), the transparent pass in its colour lane (`../../blend/vertexWgsl.ts`).
     vertexColor: true,
   }
-  const compiled = compileGraph(graph, options)
+  const compiled = compileHeld(graph, options)
   // The values are this graph's; the program is the first graph's of the same text.
   return { kind, compiled, graph, id: idOf(kind, compiled) }
 }

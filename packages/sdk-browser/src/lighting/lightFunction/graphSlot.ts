@@ -3,7 +3,8 @@ import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
-import { compileGraph, type CompiledGraph } from '../../materials/graph/compile.ts'
+import type { CompiledGraph } from '../../materials/graph/compile.ts'
+import { compileHeld } from '../../materials/graph/graphCompiler.ts'
 import { timeReadOf, type GraphClocks } from '../../materials/graph/clocks.ts'
 import { fallbackOf } from '../../materials/graph/programText.ts'
 import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
@@ -45,7 +46,7 @@ function compiledSlotOf(
     graph,
     key,
     () => {
-      const compiled = compileGraph(graph, { sample: SHADOW_COLOR_SAMPLE_WGSL, derivatives })
+      const compiled = compileHeld(graph, { sample: SHADOW_COLOR_SAMPLE_WGSL, derivatives })
       return {
         compiled,
         bytes: HEAD_BYTES + compiled.slots.bytes,

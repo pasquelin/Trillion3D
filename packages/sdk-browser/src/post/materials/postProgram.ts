@@ -2,7 +2,8 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
-import { compileGraph, type CompiledGraph } from '../../materials/graph/compile.ts'
+import type { CompiledGraph } from '../../materials/graph/compile.ts'
+import { compileHeld } from '../../materials/graph/graphCompiler.ts'
 import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
 import { GRAPH_CONTEXT, outputCall } from '../../materials/graph/programText.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
@@ -78,7 +79,7 @@ const PLAIN: PostProgram = {
 /** The program of `graph`, refused (naming the node or the read) where a pass of the image cannot evaluate it: a graph that reads a
  *  texture needs the material atlas, which this pass does not bind. */
 function programOfGraph(graph: MaterialGraph): PostProgram {
-  const compiled = compileGraph(graph, {
+  const compiled = compileHeld(graph, {
     sample: SHADOW_COLOR_SAMPLE_WGSL,
     derivatives: 'screen',
     vertexColor: true,
