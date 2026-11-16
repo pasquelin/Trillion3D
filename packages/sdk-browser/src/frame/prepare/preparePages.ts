@@ -31,6 +31,7 @@ import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { askFramePipelines } from '../loop/framePipelines.ts'
 import { sceneGraphs } from '../../materials/graph/sceneGraphs.ts'
+import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 
 /** Builds every GPU resource an image needs, once; `gpuDevice` is then kept as `gpu.device`. A
  *  backend closed or a device lost starts no further step; the teardown releases what steps built. */
@@ -60,9 +61,11 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // a graph (`../../session/prepare.ts`), is waited for before any program is asked, where any domain
   // of the scene wears one (`sceneGraphs`): every graph's program, its rasters' first, its decals',
   // its fog's and volumes', its post-process materials' and its light functions', is compiled for the
-  // first image (`graphsArriving`).
+  // first image (`graphsArriving`). A session closed meanwhile stops at once, never held till the
+  // download ends, and makes nothing after it.
   const arriving = graphsArriving(sceneGraphs(rt), rt)
-  if (arriving) await arriving
+  if (arriving) await waited(arriving, rt.signal)
+  throwIfStopped(rt)
   holdGraphRasters(rt, gpuDevice)
   // The deformation stage's pipelines compile from now on, beside the lighting programs and every
   // step below, for roots that deform while its module runs: the step that makes its compute finds
