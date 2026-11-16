@@ -7,13 +7,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { probeFilterShader } from './screen/probeFilterWgsl.ts'
+import { GATHER, PROBE_FILTER, draws, wallProbe } from './probeFilter.fixture.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 
-const GATHER = 8
 /** The images a still direction accumulates (`screenProbeMaxFramesAccumulated`, `sp.counts.x`). */
 const LONGEST = 10
-const program = probeFilterShader(GATHER, [4, 2])
 /** The code of the wall's and of the column's hits alike, the history's word of it, and the column's light. */
 const CODE = 40
 const HIT = (CODE / 2) * 16
@@ -44,10 +42,10 @@ function image(fresh: (t: number[]) => Texel, history: Texels, draw: Draw = {}) 
     historyInfo = {},
     filtered = {},
     historyOut = {}
-  const probe = { P: [0, 0, 0.5], depth: 1, N: [0, 0, 1], speed, foliage: false, hair: false }
+  const probe = wallProbe(1, speed)
   const out = { filtered: new Map() as Texels, history: new Map() as Texels }
   const { probeFilter } = shaderRun<{ probeFilter: (id: number[]) => void }>(
-    program,
+    PROBE_FILTER,
     ['probeFilter'],
     {
       sp: { ...PARAMS, grid, counts: [longest, 1, 0, 0] },
@@ -73,15 +71,6 @@ function image(fresh: (t: number[]) => Texel, history: Texels, draw: Draw = {}) 
     for (let x = 0; x < GATHER; x++) probeFilter([x, y, 0])
   }
   return out
-}
-
-/** A draw of [0, 1) a call, the same for the same seed (`Math.imul`: no double past 2^53). */
-function draws(seed: number) {
-  let s = seed >>> 0
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
-    return s / 2 ** 32
-  }
 }
 
 /** Whether the column covers texel `t` at image `k`: the rows under four, the columns whose middle lies in its two texels' width, its
