@@ -11,8 +11,6 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 // The device first: the kit's device loads the SDK module before any engine module.
 import { gridDevice } from '../../frame/restGridPool.fixture.ts'
 import { MEMBERS, SUN, gridScene } from '../../frame/restGridScenes.fixture.ts'
-import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { camera } from '../../frame/backend/testScenes.fixture.ts'
 import { createWebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { webgpuPagesEngine } from '../../frame/backend/pages.ts'
@@ -28,19 +26,6 @@ import type { SlotGate } from '../../session/world/worldModules.ts'
  *  `compute <label>`): every label of theirs begins with the shading's (`WATER_PASS`). */
 const WATER_COMMAND = /^(render|compute) Trillion3D water/
 
-/** The grid's water member made single-layer water: a surface is water only where its graph wires
- *  a water output (`isWaterGraph`), which the model's name alone does not — the member's own
- *  surface is drawn as a plain translucent layer, which no water item asks. A colour and the
- *  scattering of its volume wired, as the engine's shader texts' water is
- *  (`engineShaders.blend.fixture.ts`). */
-function waterMember() {
-  const g = material.graph('surface')
-  g.output('baseColor', g.constant(0.1, 0.3, 0.5))
-  g.output('scatteringCoefficients', g.constant(0.01, 0.02, 0.03))
-  const surface = G.standardSurface({ graph: g, transparent: true, opacity: 0.8 })
-  return { ...MEMBERS.water(), surface }
-}
-
 /** The session of the grid's water scene (or of the same scene without its water, `water` false),
  *  opened with `settings` and, where given, a world's word on its water (`gate`), not prepared. */
 export function waterSession(
@@ -50,7 +35,7 @@ export function waterSession(
 ) {
   installGpuGlobals()
   const members = [MEMBERS.floor(), MEMBERS.caster()]
-  if (water) members.push(waterMember())
+  if (water) members.push(MEMBERS.water())
   const scene = gridScene(members)
   const device = gridDevice(scene),
     { gpu } = device
