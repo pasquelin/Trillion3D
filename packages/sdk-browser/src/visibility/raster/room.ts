@@ -30,8 +30,9 @@ export function rasterRoom(r: Roomed, rasters: GraphRasters, clipping: boolean) 
   const { work } = r
   return {
     /** Keeps the tessellation of the displaced surfaces as `asked` says — its capacity, none where
-     *  the image tessellates nothing: made, its pipelines asked off the frame, made again when the
-     *  capacity moved, given back when none. */
+     *  the image tessellates nothing: made — its pipelines asked by the image's word on the
+     *  tessellation, not here (`followTessellationReady`) —, made again when the capacity moved,
+     *  given back when none. */
     followTessellation: (device: GPUDevice, asked: TessellationCapacity | undefined) =>
       followTessellation(r, device, work, () => r.lists, asked, clipping, rasters),
     /** The tessellation given back outside a frame — the displacement module's stop —, retired on
