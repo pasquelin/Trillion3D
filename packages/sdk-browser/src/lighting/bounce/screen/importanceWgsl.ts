@@ -20,7 +20,7 @@ import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { spCacheRead } from './cacheReadWgsl.ts'
 import { SP_CACHE_RECORD } from './cacheRecordWgsl.ts'
-import { SP_DIRECTION_WORD } from './probeFilterWgsl.ts'
+import { SP_DIRECTION_WORD } from './directionWordWgsl.ts'
 import { SP_CACHE_DITHER, spPdfLobes, spProbes } from './probesWgsl.ts'
 import {
   SCREEN_PROBE_FORMATS as F,
