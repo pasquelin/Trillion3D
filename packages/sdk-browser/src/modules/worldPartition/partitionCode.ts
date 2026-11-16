@@ -301,9 +301,7 @@ function streamingComplete(
 ) {
   // A source not added, or that streams nothing, waits for nothing, as the reference's provider
   // that gives no source.
-  const streaming = asked?.filter(
-    (source) => source.enabled && sources.includes(source as SourceHandle),
-  )
+  const streaming = asked && streamingOf(asked, sources)
   if (streaming && !streaming.length) return true
   const answer = runtime.explorer
     ? feed.complete?.(streaming as SourceRecord[] | undefined)
@@ -311,6 +309,13 @@ function streamingComplete(
   if (answer !== undefined) return answer
   // No session draws: nothing streams, a partitioned model's cells wait for one.
   return !anyPartitioned(runtime.models)
+}
+
+/** The sources of `asked` the page added and that stream. Its own function: the filter's visit
+ *  captures `sources`, and a capture in `streamingComplete` made that function's context at every
+ *  call — a poll with no source asked made 40 bytes a frame. */
+function streamingOf(asked: readonly PartitionSource[], sources: readonly SourceHandle[]) {
+  return asked.filter((source) => source.enabled && sources.includes(source as SourceHandle))
 }
 
 /** Whether a model of the walk under way is partitioned (`anyPartitioned`): one flag, so the walk's
