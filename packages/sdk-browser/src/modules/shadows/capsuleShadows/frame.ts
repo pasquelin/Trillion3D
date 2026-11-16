@@ -34,6 +34,8 @@ import {
   type CapsuleLight,
 } from './plan.ts'
 import { capsulePrograms, type CapsuleProgramKey } from './pipelines.ts'
+import { compiledOrSwapped, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { CAPSULE_SHAPE_FLOATS, LIGHT_DIRECTION_WORDS } from '../../../lighting/capsuleShadows/shapes.ts'
 import {
   BLOCK_BYTES,
@@ -93,6 +95,9 @@ export interface CapsuleSources {
   readonly lightmap?: VolumetricLightmapGpu
   /** The sky light's harmonics: the light directions are derived from them on the GPU where the lightmap gives none. */
   readonly sky?: SkyLightReadSet
+  /** The frame's gate, told once the light directions' program the passes asked lands (`compiledOrSwapped`): a pass
+   *  draws no capsule shadow until then, no frame held after the first image. */
+  readonly gate: LandingGate
 }
 
 /** The image the shadows are drawn for. */
@@ -515,6 +520,16 @@ function programsReady(
   return wanted.every((pipeline) => pipeline.ready)
 }
 
+/** Whether the light directions' program over `sources` — the lightmap's where it has one, the sky light's else — is
+ *  compiled: asked while the session has not shown its first image, which waits for it, started after it, no frame
+ *  held, the view drawn again once it lands (`compiledOrSwapped`). */
+const directionsReady = (
+  device: GPUDevice,
+  programs: ReturnType<typeof capsulePrograms>,
+  sources: CapsuleSources,
+) =>
+  compiledOrSwapped(device, programs.directions(!!sources.lightmap), sources.gate, CAUSE.programLanded)
+
 function runCamera(
   pass: Pass,
   scissor: readonly [number, number, number, number],
@@ -668,7 +683,7 @@ export function encodeCapsuleIndirectShadows(
   const key: CapsuleProgramKey = { mode: 'indirect', casters }
   if (
     !programsReady(programs, key, output) ||
-    (data.derive && !programs.directions(!!sources.lightmap).ask().ready)
+    (data.derive && !directionsReady(device, programs, sources))
   )
     return false
   const downsample = capsuleDownsample(settings.capsuleShadowsFullResolution)
@@ -713,7 +728,7 @@ export function encodeCapsuleSkyShadows(
   const key: CapsuleProgramKey = { mode: 'skylight', casters: false }
   if (
     !programsReady(programs, key, undefined) ||
-    (data.derive && !programs.directions(!!sources.lightmap).ask().ready)
+    (data.derive && !directionsReady(device, programs, sources))
   )
     return undefined
   const pass = viewPass(

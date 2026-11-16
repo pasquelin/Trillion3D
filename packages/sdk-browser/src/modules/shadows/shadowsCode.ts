@@ -6,8 +6,7 @@
 // `prepareReserveVsmPipelines`), the frame's plan and the maps encoded among the lights
 // (`planVsmFrame`, `encodeVsmFrame`), the projection held for the pre-light step and the indirect
 // capsule shadows before it (`encodeHeldVsmProjection`, `encodeCapsuleIndirectFactors`), the sky
-// light's capsule shadow over the occlusion (`capsuleSkyShadows`) and its light directions' programs
-// over the baked lightmap (`capsulePrograms`), the contact shadows' marches
+// light's capsule shadow over the occlusion (`capsuleSkyShadows`), the contact shadows' marches
 // (`bendStages`, `bendSettingsOf`, `encodeBendContactShadow`), the transparents' and the water's
 // layers drawn before the marking (`drawsFrontBeforeMarking`, `drawsWaterBeforeMarking`), the frame's
 // end, an image submitted or dropped (`finishVsmFrame`, `vsmSubmitted`, `vsmImageDropped`), the
@@ -26,7 +25,6 @@ import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
 import { askShadowPrograms, releaseShadows, releaseShadowsView } from './life.ts'
 
 export { capsuleSkyShadows, encodeCapsuleIndirectFactors } from './capsuleShadows/host.ts'
-export { capsulePrograms } from './capsuleShadows/pipelines.ts'
 export { releaseFieldWaterMask } from './classic/fieldShadow/fieldShadowKit.ts'
 export { encodeFieldWaterSun, forwardFieldSun } from './classic/fieldShadow/fieldShadowWater.ts'
 export { bendSettingsOf, bendStages, encodeBendContactShadow } from './contactShadow/bendPass.ts'
