@@ -1,6 +1,7 @@
 import { CLOUD_SHADOW_BLOCK } from '../../../lighting/atmosphere/cloudShadowRead.ts'
 import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
 import { createCloudShadowPasses } from './shadow.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { createCloudShadowEncoders, createCloudShadowSlots } from './shadowRunPasses.ts'
@@ -91,8 +92,9 @@ export function createCloudShadowRun(
       release(0)
       release(1)
       occlusion.release()
-      block.buffer.destroy()
-      standIn.destroy()
+      // Retired: the image being encoded may bind them.
+      retire(device, block.buffer)
+      retire(device, standIn)
     },
   }
 }
