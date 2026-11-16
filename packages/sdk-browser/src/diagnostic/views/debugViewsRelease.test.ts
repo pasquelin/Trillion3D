@@ -14,8 +14,14 @@ test('a disposal that throws keeps none of the others from running, its error th
       ran.push('first')
       throw new Error('refused')
     },
-    () => (ran.push('second'), true),
-    () => (ran.push('third'), false),
+    () => {
+      ran.push('second')
+      return true
+    },
+    () => {
+      ran.push('third')
+      return false
+    },
   ]
   assert.throws(() => releaseEach(rt, releases), /refused/)
   assert.deepEqual(ran, ['first', 'second', 'third'])
