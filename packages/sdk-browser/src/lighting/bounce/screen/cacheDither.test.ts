@@ -43,7 +43,7 @@ test('a probe’s rays trace and read the radiance cache in the one level its nu
     spCacheGatherFacing: (_P: Vec3, _N: Vec3, random: number) => void asked.read.push(random),
     spLeavingNormal: () => [0, 1, 0],
     spFarOf: () => ({ radiance: [1, 1, 1], distance: 12, stored: 12 }),
-    spHitWord: (distance: number, moving: boolean) => [distance, moving],
+    spHitWord: (distance: number, mark: number) => [distance, mark],
     spSkyLeak: () => [0, 0, 0],
     spCrossesLeft: () => false,
   })

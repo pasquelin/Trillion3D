@@ -14,7 +14,7 @@ import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
 import { lightTraits, lightUndrawn, localLightReaches } from '../../direct/lightReachWgsl.ts'
 import { moverListRead } from '../../movers/moverListWgsl.ts'
 import { CHANGED_REGIONS, LEFT_BOXES, LIGHT_CHANGES } from './lightChanges.ts'
-import { spCommon, spParams } from './commonWgsl.ts'
+import { SP_HITS, spCommon, spParams } from './commonWgsl.ts'
 import { bindingTable } from './screenProbeLayout.ts'
 
 /** The build's bindings: the parameters, the movers' list, the lights, the lights the host found changed, the list written. */
@@ -35,8 +35,8 @@ const changesStruct = (name: string) =>
 
 /**
  * THE LIGHT'S CHANGES OF AN IMAGE AS A STAGE READS THEM (`spLightChanged`, the uniform at `binding` of group 0): whether the direct light of the
- * still surface at `p` (the lighting's frame, metres) may have changed since the last image — a ray of a probe meeting it is then a mover's
- * (`spHitWord`'s moving bit, which the memory by direction drops the next image, `probeFilterWgsl.ts`). Every point where the list overflowed
+ * surface at `p` (the lighting's frame, metres) may have changed since the last image — a ray of a probe meeting it is then a mover's, kept over
+ * no image (`spEndMark`: the memory by direction keeps none of its light, `probeFilterWgsl.ts`). Every point where the list overflowed
  * (`head.y`, a sun that changed); else any of its `head.x` entries, three `vec4f` each, the first's `w` telling its kind:
  * - above zero, the shadow of a mover's box (the second and third, low and high) from the lamp at the first's point, its range `w`: the segment
  *   from `p` to the lamp, `p` within its range, crosses the box;
@@ -49,14 +49,20 @@ const changesStruct = (name: string) =>
  * this image (its box at the last drawn image, `head.z` the clusters held): what stood there hid or lit what the ray now reaches, so its
  * light changed though nothing it met moves — the floor's rays toward the place a box left kept its glow and its shadow ten images. Cost a
  * ray: the head's word and its compare where no pose moved; a slab test a cluster held.
+ *
+ * ON A MOVER (`onMover`: the hit met what moves against its probe) neither the shadow of a mover's box nor a box left counts where the box
+ * holds the hit: that is its own box's, whose light and place move with it — the memory keeps a mover's light over the images it slides by
+ * half a texel at most (`spEndMark`), every hit on it marked changed dropped it at every image. `spRayMark` is a ray's mark, from `start`
+ * to `end`, its light found on a surface at `point` where `surface`.
  */
 export const spLightChangesRead = (binding: number) =>
   wgslBlock(
     `spLightChangesRead(${binding})`,
-    [localLightReaches, rayBoxSpan, rayInverseDirection, segmentBoxSpan],
+    [SP_HITS, localLightReaches, rayBoxSpan, rayInverseDirection, segmentBoxSpan],
     `${changesStruct('SpLightChanges')}
 @group(0) @binding(${binding}) var<uniform> spChanges:SpLightChanges;
-fn spLightChanged(p:vec3f)->bool{
+fn spBoxHolds(low:vec3f,high:vec3f,p:vec3f)->bool{return all(p>=low)&&all(p<=high);}
+fn spLightChanged(p:vec3f,onMover:bool)->bool{
  if(spChanges.head.y!=0u){return true;}
  for(var k=0u;k<spChanges.head.x;k++){
   let a=spChanges.entries[3u*k];
@@ -66,6 +72,7 @@ fn spLightChanged(p:vec3f)->bool{
    continue;
   }
   let c=spChanges.entries[3u*k+2u].xyz;
+  if(onMover&&spBoxHolds(b.xyz,c,p)){continue;}
   if(a.w==0.0){
    let span=rayBoxSpan(b.xyz,c,p,rayInverseDirection(a.xyz));
    if(span.x<span.y){return true;}
@@ -76,15 +83,22 @@ fn spLightChanged(p:vec3f)->bool{
  }
  return false;
 }
-fn spCrossesLeft(a:vec3f,b:vec3f)->bool{
+fn spCrossesLeft(a:vec3f,b:vec3f,onMover:bool)->bool{
  var held=spChanges.head.z;
  for(var k=0u;k<${LEFT_BOXES}u&&held!=0u;k++){
   let c=firstTrailingBit(held);
   held^=1u<<c;
-  let span=segmentBoxSpan(a,b,spChanges.left[2u*c].xyz,spChanges.left[2u*c+1u].xyz);
+  let low=spChanges.left[2u*c].xyz;
+  let high=spChanges.left[2u*c+1u].xyz;
+  if(onMover&&spBoxHolds(low,high,b)){continue;}
+  let span=segmentBoxSpan(a,b,low,high);
   if(span.x<span.y){return true;}
  }
  return false;
+}
+fn spRayMark(start:vec3f,end:vec3f,point:vec3f,surface:bool,motion:SpHitMotion,distance:f32)->u32{
+ let changed=(surface&&spLightChanged(point,motion.moving))||spCrossesLeft(start,end,motion.moving);
+ return spEndMark(changed,motion,distance);
 }`,
   )
 

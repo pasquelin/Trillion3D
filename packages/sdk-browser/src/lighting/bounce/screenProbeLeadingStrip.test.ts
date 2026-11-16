@@ -1,7 +1,8 @@
 // The texels beside a mover's (#1598, `probeFilterWgsl.ts` run in JavaScript by `shaderRun`, the composite's mark of them laid on by the
-// shipped `spBesideMover`, `probeFilter.fixture.ts`): a ray lands in one of the four texels round its point, so a texel's history holds the
-// light of the directions up to a texel from its centre. A still probe's texel beside one a mover's ray met this image — its eight
-// neighbours, across the octahedron's folds — reads no history. One no ray fell in (a quarter of the directions a mover newly covers: kept,
+// shipped `spBesideImages`, `probeFilter.fixture.ts`): a ray lands in one of the four texels round its point, so a texel's history holds the
+// light of the directions up to a texel from its centre. A still probe's texel beside one a mover's ray met this image whose marks allow no
+// image (a light that changed, the place a mover left; `screenProbeMoverKept.test.ts` for those that allow some) — its eight neighbours,
+// across the octahedron's folds — reads no history. One no ray fell in (a quarter of the directions a mover newly covers: kept,
 // it held the light the mover hid, the mover's leading strip where it stopped) shows none, the spatial filter fills it, its next ray counts
 // whole; one a ray fell in (its ray passed beside the mover: kept, it held the red of a box where the box left, a tenth of it going an
 // image) shows its own ray alone. One no mover's ray stands beside keeps its history as before.

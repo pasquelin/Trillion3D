@@ -77,14 +77,15 @@ test('a hit writes its light dithered by the tile’s blue noise and its distanc
     entry,
     /let lit=spTracedLit\(ray,probe,direction\);[^]*packLight\(ditherLight\(lit,noise\)\)/,
   )
-  assert.match(entry, /spHitWord\(end,moving\),0u,0u,0u/)
+  assert.match(entry, /spHitWord\(end,mark\),0u,0u,0u/)
   // A hit moves when the probe's speed and the speed of the placement met differ, over the probe's depth, by more than the setting's share;
-  // for a probe whose surface does not move, wherever the placement met moved at all (a pose's speed, none bit for bit where it did not);
-  // or where the direct light of the still surface it met changed (`spLightChanged`, `lightChangesWgsl.test.ts`).
-  assert.match(entry, /let moving=spTracedMoving\(probe,ray,direction\);/)
+  // for a probe whose surface does not move, wherever the placement met moved at all (a pose's speed, none bit for bit where it did not):
+  // its light kept over the images it slides by half a texel at most, the two speeds' sum the most it moves by; or where the direct light
+  // of the surface it met changed (`spLightChanged`, `lightChangesWgsl.test.ts`): kept over none.
+  assert.match(entry, /let mark=spTracedMark\(probe,ray,direction\);/)
   assert.match(
     PROGRAM,
-    /let start=spTracedStart\(probe,d\);\n let hit=start\+d\*ray\.distance;\n return spPoseHitMoving\(probe,ray\.speed\)\|\|spLightChanged\(hit\)\|\|spCrossesLeft\(start,hit\);/,
+    /let start=spTracedStart\(probe,d\);\n let hit=start\+d\*ray\.distance;\n return spRayMark\(start,hit,hit,true,SpHitMotion\(spPoseHitMoving\(probe,ray\.speed\),probe\.speed\+ray\.speed\),ray\.distance\);/,
   )
   assert.match(
     PROGRAM,
@@ -105,7 +106,7 @@ test('a hit writes its light dithered by the tile’s blue noise and its distanc
   assert.match(far, /if\(textureLoad\(hitIo,texel\)\.r!=SP_FAR_PENDING\)\{return;\}/)
   assert.match(
     far,
-    /spHitWord\(far\.stored,spCrossesLeft\(ray\.probe\.P,ray\.probe\.P\+direction\*far\.distance\)\)/,
+    /spHitWord\(far\.stored,spRayMark\(ray\.probe\.P,reached,reached,false,SpHitMotion\(false,0\.0\),far\.distance\)\)/,
   )
   assert.match(march, /const SP_FAR_PENDING:u32=0xffffffffu;/)
 })

@@ -109,10 +109,11 @@ test('the composite writes the dithered light, the code of the nearest hit, and 
     composite,
     /atomicAdd\(&accumulated\[base\+5u\],select\(0u,u32\(weight\*share\),spHitMoves\(hitWord\)\)\);/,
   )
+  assert.match(composite, /let moving=spTexelMoving\(texelLane\)>0\.0;/)
   assert.match(
     composite,
-    /out=vec4f\(spQuantize\(light,e\),select\(1\.0,-1\.0,spTexelMoving\(texelLane\)>0\.0\)\*\(spHitCode\(nearest\)\+select\(0\.0,SP_BESIDE_MOVER,beside\)\)\);/,
-    'the code negative where a ray of the texel met what moves, the mark beside one on it (`compositeBeside.test.ts`)',
+    /out=vec4f\(spQuantize\(light,e\),select\(1\.0,-1\.0,moving\)\*\(spHitCode\(nearest\)\+f32\(above\)\*SP_CODE_SPAN\)\);/,
+    'the code negative where a ray of the texel met what moves, the images above it (`compositeBeside.test.ts`)',
   )
   assert.match(
     composite,

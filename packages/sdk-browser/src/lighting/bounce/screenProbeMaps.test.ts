@@ -62,23 +62,54 @@ test('the equal-area map of the sphere and its inverse agree, and the octahedron
     assert.deepEqual(map.octWrapBorder([...texel], 10, 1), [...inside], `${texel}`)
 })
 
-test("a ray's end word keeps its distance to a few millionths, and whether what it met moves", () => {
+test("a ray's end word keeps its distance to two millionths and its mark whole: whether its light moves, the images it may be kept over", () => {
   const word = shaderRun<{
-    spHitWord: (distance: number, moving: boolean) => number
+    spHitWord: (distance: number, mark: number) => number
     spHitDistance: (word: number) => number
     spHitMoves: (word: number) => boolean
-  }>(wgslModule(spCommon([4, 2])), ['spHitWord', 'spHitDistance', 'spHitMoves'], {})
-  for (const [distance, moving] of [
-    [0, false],
-    [12.5, false],
-    [199.99, true],
-    [3.3, true],
+    spHitImages: (word: number) => number
+  }>(wgslModule(spCommon([4, 2])), ['spHitWord', 'spHitDistance', 'spHitMoves', 'spHitImages'], {})
+  for (const [distance, mark] of [
+    [0, 0],
+    [12.5, 0],
+    [199.99, 1],
+    [3.3, 1 | (5 << 1)],
+    [0.7, 1 | (7 << 1)],
   ] as const) {
-    const packed = word.spHitWord(distance, moving)
-    assert.ok(Math.abs(word.spHitDistance(packed) - distance) <= distance * 4e-7, `${distance}`)
-    assert.equal(word.spHitMoves(packed), moving)
+    const packed = word.spHitWord(distance, mark)
+    assert.ok(Math.abs(word.spHitDistance(packed) - distance) <= distance * 2e-6, `${distance}`)
+    assert.equal(word.spHitMoves(packed), (mark & 1) === 1, `${distance}`)
+    assert.equal(word.spHitImages(packed), mark >> 1, `${distance}`)
   }
-  assert.equal(word.spHitDistance(word.spHitWord(-5, true)), 0, 'a distance is never negative')
+  assert.equal(word.spHitDistance(word.spHitWord(-5, 1)), 0, 'a distance is never negative')
+})
+
+test("a ray's mark: none for a still end; moving and kept over none where its light changed; on a mover, kept over the images it slides across its direction by half a texel at most, seven at most", () => {
+  type Motion = { moving: boolean; speed: number }
+  const { spEndMark } = shaderRun<{
+    spEndMark: (changed: boolean, motion: Motion, distance: number) => number
+  }>(wgslModule(spCommon([4, 2])), ['spEndMark'], { sp: { counts: [0, 0, 0, 8] } })
+  const still = { moving: false, speed: 0 }
+  assert.equal(spEndMark(false, still, 2), 0)
+  assert.equal(spEndMark(true, still, 2), 1)
+  assert.equal(
+    spEndMark(true, { moving: true, speed: 0.01 }, 2),
+    1,
+    'a light that changed: none, on a mover too',
+  )
+  // Half a texel of an octahedron of eight a side spans ½ · √(4π) / 8 = 0.2216 of an angle: at 2 m, 0.443 m; at 0.1 m an image, four images.
+  assert.equal(spEndMark(false, { moving: true, speed: 0.1 }, 2), 1 | (4 << 1))
+  assert.equal(
+    spEndMark(false, { moving: true, speed: 0.04 }, 1),
+    1 | (5 << 1),
+    'at 1 m, 4 cm an image: five',
+  )
+  assert.equal(
+    spEndMark(false, { moving: true, speed: 1 }, 2),
+    1,
+    'past half a texel an image: none',
+  )
+  assert.equal(spEndMark(false, { moving: true, speed: 0.001 }, 2), 1 | (7 << 1), 'slow: seven')
 })
 
 test('a hit of the screen trace is kept by its gap in device depth, as the depth buffer holds it: a distance does not loosen the test a relative one would', () => {
