@@ -34,9 +34,13 @@ meshes' capture with its views, every view's clouds and the sky light's read uni
 (`releaseSky`, `PassSlotCode.release`). What every lit pass, ray, cache and blend binds whatever the
 module says stays in the renderer (its group of `scripts/build/not-in-renderer-lighting.ts`): the sky
 light's read side and stand-in, the `ambientCubemap` setting's cube, and the clouds' read side for
-the blends. The path tracer's traced clouds, the reflection captures and the planar reflections
-compose what they share of it through code doors (`cloudMaterialCode.ts`, `cubeCaptureCode.ts`),
-and the instruments the clouds' maps' debug text (`cloudShadowDebugCode.ts`). The light shafts are no part of the sky: any
+the blends. The other families compose what they share of its code through the doors of its
+parts, which no frame of the renderer reads: the path tracer's traced clouds the clouds' material
+and the instruments the clouds' maps' debug text (`clouds/engine.ts`), the reflection captures and
+the planar reflections the sky light's capture (`skyLight/engine.ts`) — files those families share
+with the sky's, none of them reaching its family's entry (`skyCode.ts`), so a world whose sky
+is off fetches those files with them and never the sky's family. `check:module-borders` holds the
+border. The light shafts are no part of the sky: any
 directional light asking for them draws them, whatever the module says (`lighting/lightShafts/`).
 The core holds what a world reads of the
 sky at once, whatever the module says, and nothing else (the sky's group of
