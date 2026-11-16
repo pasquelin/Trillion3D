@@ -220,9 +220,12 @@ function drawAll(
   return drawn
 }
 
+/** The view of a pass's target no image named yet, or let go (`DecalGpu.release`). */
+const NO_VIEW = undefined as unknown as GPUTextureView
+
 /** A target of a decals' pass, loaded and stored, its view set by the image that begins it. */
 const loaded = (): GPURenderPassColorAttachment => ({
-  view: undefined as unknown as GPUTextureView,
+  view: NO_VIEW,
   loadOp: 'load',
   storeOp: 'store',
 })
@@ -293,10 +296,13 @@ export function createDecalGpu(device: GPUDevice) {
     given: uniforms.given,
     keep,
     /** Lets go of all it holds — every uniform and its group, every program and its pipelines, the
-     *  view's uniform —, each buffer retired with the image that may still name it. */
+     *  view's uniform —, each buffer retired with the image that may still name it, and the targets
+     *  the passes' records last named (`layPass`, `emitPass`), which each image writes again. */
     release() {
       keep(NOTHING, NOTHING)
       retire(device, view.buffer)
+      for (const target of layPass.colorAttachments) target.view = NO_VIEW
+      emitPass.colorAttachments[0].view = NO_VIEW
     },
     /** Each decal of `draws` faded then laid over the surfaces' `base` and `normal` targets. */
     lay(

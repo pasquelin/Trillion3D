@@ -241,7 +241,8 @@ function shapesHeld(walk: Walk) {
 /** The walk of `store` for `gpu`, made once a revision of the store and the shapes of its graphs —
  *  and once more where a graph waited for the material graph's compiler, as it arrives: an entry or
  *  an image compares the shape of each decal's graph, and walks no decal until one of them or the
- *  store moves. */
+ *  store moves. Made again, the image's draws past its decals are let go (`image.draws`): each
+ *  names a uniform and a program the store may have let go. */
 function walkOf(gpu: DecalGpu, store: NonNullable<ReturnType<typeof drawnDecals>>): Walk {
   const held = walks.get(gpu)
   if (
@@ -270,6 +271,7 @@ function walkOf(gpu: DecalGpu, store: NonNullable<ReturnType<typeof drawnDecals>
     ...{ revision: store.revision, decals, programs, shapes, alive, worn, waits },
     ...{ asked: false, kept: false },
   }
+  if (image.draws.length > decals.length) image.draws.length = decals.length
   walks.set(gpu, walk)
   return walk
 }
@@ -422,15 +424,16 @@ export function encodeDecalEmission(
  * The decals module stopped (`PassSlotCode.release`): what the session `rt` holds of its decals
  * given back at once — its store's state on its device (`DecalGpu.release`: each decal's uniform
  * and group, the programs and their pipelines, the view's uniform, each buffer retired with the
- * image that may still name it), the emissions kept for the image under way, and each view's
- * record of its last image —; made again by the first image that draws a decal once it starts.
- * Whether it held any.
+ * image that may still name it), what the last image wrote of its decals in the record every
+ * session's images share (`image`: its draws, their uniforms and programs, the colour atlas and its
+ * slots, the depth, the session that emits) — rewritten by each image before it reads it, so no
+ * other session's image is changed —, and each view's record of its last image —; made again by
+ * the first image that draws a decal once it starts. Whether it held any.
  */
 export function releaseDecals(rt: WebgpuPagesRuntime) {
-  if (image.emitter === rt) {
-    image.emitter = undefined
-    image.lit.length = image.laid.length = image.draws.length = 0
-  }
+  image.emitter = image.layers = undefined
+  image.lit.length = image.laid.length = image.draws.length = image.maps.length = 0
+  image.scene.depth = undefined as unknown as GPUTextureView
   releaseEveryView(rt, left.release)
   const byStore = rt.gpu.device ? states.get(rt.gpu.device) : undefined
   const store = rt.context.sceneDecals

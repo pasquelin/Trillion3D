@@ -4,8 +4,9 @@
 // again, and one whose graph reads the world's time while it moves since the view's last image —
 // neither paused nor while a reference stands it —, which the hold itself asks: a world resumed
 // after a paused image draws it again, one out of sight asks nothing; a decal whose graph is written
-// in place drawn with the program of its new shape; a program no decal wears let go, and a uniform
-// made again let go with its group.
+// in place drawn with the program of its new shape; the module stopped letting go of what the last
+// image named of the session, and the image after a decal left the store naming nothing of it; a
+// program no decal wears let go, and a uniform made again let go with its group.
 import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -14,10 +15,16 @@ import { viewProj } from '../../frame/backend/helpers.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { sessionHandle } from '../../gpu/core/sessionHandle.ts'
 import type { UniformBlock } from '../../gpu/core/uniformBlock.ts'
-import { askDecalPrograms, decalsWaiting, encodeDecalEmission, encodeDecals } from './decalFrame.ts'
+import {
+  askDecalPrograms,
+  decalsWaiting,
+  encodeDecalEmission,
+  encodeDecals,
+  releaseDecals,
+} from './decalFrame.ts'
 import { heldCompiles, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { createDecalGpu } from './decalGpu.ts'
-import { usableDecalProgram } from './decalProgram.ts'
+import { decalProgramOf, usableDecalProgram } from './decalProgram.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { clockedView } from '../../materials/graph/clocks.fixture.ts'
@@ -111,6 +118,50 @@ test('a decal whose graph is written in place wears the program of its new shape
   assert.equal(decalsWaiting(rt), true, 'the image is drawn again')
   await landed()
   assert.equal(encode(), 2, 'drawn with its new program')
+})
+
+test('the decals module stopped lets go of what the last image named of the session', async () => {
+  const store = createSceneDecalStore()
+  store.add({ id: 'lit', matrix: placed(0), emissive: [2, 2, 2] })
+  // The session's own: let go but for what the decals' records hold of it.
+  const held = await (async () => {
+    const { device, rt, cam } = decalRuntime(store)
+    const image = () => {
+      const encoder = device.createCommandEncoder()
+      return encodeDecals(rt, device, encoder, cam) + encodeDecalEmission(rt, device, encoder)
+    }
+    image()
+    await landed()
+    assert.equal(image(), 3, 'faded, laid, then its emission added')
+    assert.equal(releaseDecals(rt), true)
+    return { atlas: new WeakRef(rt.vis.mapLayer), depth: new WeakRef(rt.gpu.depthView!) }
+  })()
+  // Was: kept but where the session still emitted, the draws named its uniforms and programs, the
+  // record its colour atlas's slots and depth, until the session closed.
+  assert.ok(await collectUntil(() => !held.atlas.deref()), 'the colour atlas’s slots let go')
+  assert.ok(await collectUntil(() => !held.depth.deref()), 'the depth let go')
+})
+
+test('a decal the store lets go of is let go by the image after: no draw past the decals names it', async () => {
+  const store = createSceneDecalStore()
+  store.add({ id: 'kept', matrix: placed(-1) })
+  // The store's hold of the graph alone: its program goes with it.
+  const program = (() => {
+    const g = material.graph('deferredDecal')
+    g.output('baseColor', g.constant(0, 1, 0))
+    store.add({ id: 'gone', matrix: placed(1), sortOrder: 1, graph: g })
+    return new WeakRef(decalProgramOf({ graph: g, blend: 'normal' }) as object)
+  })()
+  const { device, rt, cam } = decalRuntime(store)
+  const encode = () => encodeDecals(rt, device, device.createCommandEncoder(), cam)
+  encode()
+  await landed()
+  assert.equal(encode(), 4, 'both faded then laid')
+  store.remove('gone')
+  assert.equal(encode(), 2, 'the one left')
+  // Was: the image's draws kept their length, the second naming the program and the uniform the
+  // store let go.
+  assert.ok(await collectUntil(() => !program.deref()), 'its program let go with its graph')
 })
 
 test('a program no decal wears any more is let go, here and on the device; one still worn is kept', async () => {
