@@ -28,6 +28,7 @@
 //
 // Before the window spans the sample time, a loop at every refresh whose work fits none takes the
 // schedule its first costs hold (`opening`).
+import { clamp } from '../../../math/src/scalar/reals.ts'
 import { PAUSE_MS } from './refreshClock.ts'
 import {
   firstLate,
@@ -76,7 +77,7 @@ export function repace(p: FramePace, now: number, period: number, gap: number) {
   if (!spansSample(frames)) return opening(p, now, period)
   // The frames late at the schedule in force: those of a schedule left were judged with it.
   const late = lateSince(frames, p.changedAt),
-    most = Math.min(Math.max(p.spacing, slowest(period)), p.bound),
+    most = clamp(p.spacing, slowest(period), p.bound),
     vsync = vsyncOf(p, period)
   trendOf(costs, p.trend)
   // A step down holds at its new level: it stirs no wait for costs that hold (`turned`).
