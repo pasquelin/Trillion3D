@@ -35,7 +35,7 @@ function releaseView(
   // Retired whole, its bytes declared (`retireDisposable`): a wrapper of no bytes gave the device's books none back.
   held = traced.releaseMeshes((view) => retireDisposable(device, view)) || held
   const grid = borrowed ? lent!.releaseGrid() : undefined
-  if (grid) give({ destroy: grid })
+  retireDisposable(device, grid)
   held = !!grid || held
   held = reflection.front.releaseGrids(gpu) || held
   traced.trace.groups = traced.trace.hardware.groups = undefined
