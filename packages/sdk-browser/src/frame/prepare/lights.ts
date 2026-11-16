@@ -57,7 +57,7 @@ export async function prepareDirectLights(rt: WebgpuPagesRuntime, device: GPUDev
 export async function prepareShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!rt.lights.pageLayout) return
   // The shadows' code, on its way since the preparation started (`shadowsAhead`): none, no map made.
-  if (!shadowsCode()) await shadowsArriving(rt)
+  await shadowsArriving(rt)
   let shadowMaps: Promise<void>[] = []
   try {
     shadowMaps = shadowsCode()?.prepareVsmPipelines(rt, device) ?? []
