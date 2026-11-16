@@ -422,19 +422,6 @@ function encodeToneAndHair(
   encodePoint(rt, 'afterToneTable', device, encoder, cam)
 }
 
-/** The passes of the pass slots' `beforeSky` point once the surfaces are lit, before the sky, the
- *  fog and the transparents: the translucency lighting volume built over the same shadow maps (the
- *  blends lit from it read it), first by the table's order, then the diffuse light of the
- *  subsurface-profile pixels scattered over the lit image. */
-function encodeVolumeAndScattering(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  cam: EngineCamera,
-) {
-  encodePoint(rt, 'beforeSky', device, encoder, cam)
-}
-
 /** What the lights of the image are prepared with, before the surfaces are lit: the tone table and
  *  the hair, the transparents selected and ordered, the lights' power and their direct lights, the
  *  local fog volumes, the transparents bound and their front pass drawn, the passes of the
@@ -546,7 +533,10 @@ export function encodeSurfaceLighting(
   // The passes of the `afterSkyTraced` point: the hair strands lit with the lights, laid on the
   // image where `hairStrandsComposition` says (`encodeBlend`).
   encodePoint(rt, 'afterSkyTraced', device, encoder, cam)
-  encodeVolumeAndScattering(rt, device, encoder, cam)
+  // The passes of the `beforeSky` point, before the sky, the fog and the transparents: the
+  // translucency volume built over the same shadow maps (the blends lit from it read it), first by
+  // the table's order, then the subsurface-profile pixels' diffuse light scattered over the image.
+  encodePoint(rt, 'beforeSky', device, encoder, cam)
   const over = { overrides, clear, air, blendKey }
   const { responsive, filter } = drawOverLitAndAbove(rt, device, encoder, cam, over)
   // The light shapes are laid over the lit image once the scene is on it, and the shading furnace test replaces it after them.

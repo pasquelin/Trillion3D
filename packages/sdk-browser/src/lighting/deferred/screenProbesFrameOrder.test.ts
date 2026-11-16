@@ -37,9 +37,9 @@ test('the frame stages the reflections, runs the screen probes, the radiance cac
   )
 })
 
-// Retaken when the volume and the scattering became one step (`encodeVolumeAndScattering`,
-// `surfaceLighting.ts`, 49172391ca): the frame calls the step, and the step builds the volume first;
-// and when the volume moved behind a row of the pass slots: the step's point encodes its row first.
+// Retaken when the volume and the scattering became one step (`surfaceLighting.ts`, 49172391ca),
+// when the volume moved behind a row of the pass slots — the step's point encodes its row first —,
+// and when the step, one call of its point, was inlined: the frame encodes its `beforeSky` point.
 test('the frame builds the translucency lighting volume once the surfaces are lit, before the subsurface scattering and the blends that read it, and not in the pre-light step', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
   assert.ok(!read('../../frame/render/preLight.ts').includes('encodeTranslucencyVolume'))
@@ -59,7 +59,7 @@ test('the frame builds the translucency lighting volume once the surfaces are li
   const order = [
     'prepareLighting(rt, device, encoder, cam, overrides)',
     'lightSurfaces(rt, device, encoder, cam, clear, raw, direct, !slotsReplaceLighting(rt))',
-    'encodeVolumeAndScattering(rt, device, encoder, cam)',
+    "encodePoint(rt, 'beforeSky', device, encoder, cam)",
     'drawOverLitAndAbove(',
   ].map(inFrame)
   assert.ok(
@@ -71,9 +71,8 @@ test('the frame builds the translucency lighting volume once the surfaces are li
     [...order].sort((a, b) => a - b),
     'in this order',
   )
-  // The step builds the volume, then scatters the subsurface light over the lit image: both rows
-  // stand at its `beforeSky` point (`../../frame/slots/table.ts`), the volume's first.
-  assert.ok(body('encodeVolumeAndScattering').includes("encodePoint(rt, 'beforeSky', device"))
+  // The point builds the volume, then scatters the subsurface light over the lit image: both rows
+  // stand at it (`../../frame/slots/table.ts`), the volume's first.
   const rows = PASS_SLOTS.filter(({ points }) => points.includes('beforeSky'))
   assert.deepEqual(
     rows.map(({ family }) => family),
