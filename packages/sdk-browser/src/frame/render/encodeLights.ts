@@ -56,7 +56,7 @@ import {
   lightFunctionResources,
   lightFunctionRevision,
 } from '../../lighting/lightFunction/frame.ts'
-import { encodeLightProfiles } from '../../modules/lightProfiles/frame.ts'
+import { encodeLightProfiles } from '../../modules/lightProfiles/engine.ts'
 import { encodeRectLightAtlas } from '../../lighting/rectLightAtlas/frame.ts'
 import { encodeDistanceFields } from '../../lighting/distanceField/frame.ts'
 import {
