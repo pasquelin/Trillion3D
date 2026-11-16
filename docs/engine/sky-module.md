@@ -13,7 +13,7 @@ A module that is off holds nothing. The sky's start is the only place its lights
 parts resolved (`resolveSky`); off, `WorldModules.sky` is `NO_SKY` (no resolved part, no light), the
 display carries no fog and no atmosphere, and a pass reading a part reads it from
 `modules.sky.resolved`, where an absent part is the pass's gate: no resource made, no pass encoded.
-The module's lights hang from no scene (`session/world/skyLights.ts`): the sun is one directional
+The module's lights hang from no scene (`modules/sky/world/skyLights.ts`): the sun is one directional
 light aimed by the part's `rotation` (`sunDirection`), the sky light one light of kind `sky`; each
 sync shows them after the scene's lights (`session/world/lights.ts`).
 
