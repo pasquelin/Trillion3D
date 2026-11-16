@@ -51,7 +51,13 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   transparents (`encodeVolumeAndScattering`), the view's subsurface settings read once at the head
   of the lit image whether a code arrived or not; `overImage` over the composed image, among the debug views
   (`encodeOverImage`), the hair strands' under the sampled lighting's and the sampled lighting's
-  under the subsurface scattering's by the table's order; `markedLayers` among the transparents'
+  under the subsurface scattering's by the table's order, and `overImageLate` once they and the
+  shadow maps' views of what the projection drew lie on it, last of what lies over the image: the
+  debug views that belong to no module (the shadow maps' statistics and casters, the sorted
+  translucency's figures, the clouds' maps, the light grid, the translucency volume's table, the
+  global field's page statistics, the two atlases, the surface cache's and the probes' views), the
+  session's store of the screen probes' settings made right after it where no image made it before,
+  as those views made it before they moved; `markedLayers` among the transparents'
   layers the sun's page marking reads, their groups
   bound over the lights resolved ahead of it, before their front pass (`encodeMarkedLayers`), and
   `inTransparents` within the transparents, after the layers drawn under the water and before those
@@ -129,7 +135,9 @@ The renderer's chunk never holds a row's code: `check:bundle-size` refuses one o
 ([Ambient occlusion](ambient-occlusion.md)), the path tracer
 ([Path tracer](../sdk/path-tracer-and-its-denoiser.md)), the heterogeneous volumes
 ([Heterogeneous volumes](../sdk/lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)),
-the decals ([Decals](../sdk/material-graph/decals.md)), the sampled lighting
+the decals ([Decals](../sdk/material-graph/decals.md)), the debug views over the image that belong
+to no module (`diagnostic/views/`, [Modules](modules.md): the shadow maps' views of what the
+projection drew stay in the renderer, which a census shape draws), the sampled lighting
 (`modules/sampledLights/`: the lights' power, its samples, the fog's volume, the lit surfaces and
 the nearest translucent layer, its debug views), the subsurface scattering
 ([Subsurface scattering](subsurface-scattering.md)), the single-layer water
