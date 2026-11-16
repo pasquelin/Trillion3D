@@ -18,7 +18,10 @@ export const grownBufferSize = (device: Pick<GPUDevice, 'limits'>, held: number,
  * least, the device's largest at most), then `held` released by the one growth's release (`grownByCopy`): retired, since the
  * image being encoded may still name it. What it held is not copied: the caller tells a buffer
  * made anew by identity. One order whatever makes it — the device, or `make` (a cut's, which may
- * refuse: a refusal throws with `held` whole) —: made first, released after.
+ * refuse: a refusal throws with `held` whole) —: made first, released after. `exact`: a buffer the
+ * size of a screen — a debug view's —, which no growth amortises and the next image asks the same of:
+ * `held` kept only at `bytes` exactly, made again at `bytes` where the need moved, up or down, so it
+ * holds no room past the image's.
  */
 export function sizedBuffer(
   device: GPUDevice,
@@ -27,9 +30,11 @@ export function sizedBuffer(
   usage: GPUBufferUsageFlags,
   label: string,
   make?: BufferMaker,
+  exact = false,
 ) {
-  if (held && held.size >= bytes) return held
-  const descriptor = { label, size: grownBufferSize(device, held ? held.size : 0, bytes), usage }
+  if (held && (exact ? held.size === bytes : held.size >= bytes)) return held
+  const size = exact ? bytes : grownBufferSize(device, held ? held.size : 0, bytes)
+  const descriptor = { label, size, usage }
   const made = make ? make(descriptor, held) : device.createBuffer(descriptor)
   if (held) grownByCopy(device, [held])
   return made

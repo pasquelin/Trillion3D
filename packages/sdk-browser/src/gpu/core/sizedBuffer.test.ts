@@ -51,3 +51,19 @@ test('a maker is asked first: its refusal keeps the held buffer, its buffer repl
   destroyRetired(device)
   assert.ok(destroyed.includes(held) && !destroyed.includes(grown))
 })
+
+test('a screen-sized buffer (`exact`) holds the size asked, made again as the need moves either way', () => {
+  const { device, destroyed } = fakeDevice()
+  const sized = (held: GPUBuffer | undefined, bytes: number) =>
+    sizedBuffer(device, held, bytes, USAGE, 'Trillion3D screen', undefined, true)
+  const held = sized(undefined, 1000)
+  assert.equal(held.size, 1000, 'no room past the image')
+  assert.equal(sized(held, 1000), held, 'the same need: kept')
+  const larger = sized(held, 1004)
+  assert.equal(larger.size, 1004, 'grown to the need, not doubled')
+  const smaller = sized(larger, 500)
+  assert.equal(smaller.size, 500, 'shrunk where the need drops')
+  assert.ok(!destroyed.includes(larger), 'retired, never destroyed while the image may name it')
+  destroyRetired(device)
+  assert.ok(destroyed.includes(held) && destroyed.includes(larger), 'both replaced given back')
+})
