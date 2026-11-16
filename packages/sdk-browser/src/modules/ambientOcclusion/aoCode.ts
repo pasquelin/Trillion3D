@@ -8,8 +8,9 @@ import {
   ambientOcclusionSettling,
   encodeAmbientOcclusion,
   occlusions,
+  releaseOcclusionView,
 } from './frame.ts'
-import { releaseOcclusion, releaseOcclusionView } from './release.ts'
+import { releaseOcclusion } from './release.ts'
 
 export const passSlot: PassSlotCode = {
   encode: (rt, _point, frame) => encodeAmbientOcclusion(rt, frame.encoder, frame.cam),
