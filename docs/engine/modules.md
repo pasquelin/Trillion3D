@@ -111,7 +111,10 @@ deformation moves) and is read again when it starts. The rule, the same for ever
 - A call that needs its code or its running state — an asynchronous maker whose object fetched
   code makes, a query of what runs — is refused while it is off, before any fetch: `MODULE_OFF`
   (`moduleOff`, `sdk-core/src/contracts/errorCodes.ts`), naming the module, or its part, and the
-  `world.modules.set` that switches it on. The physics keeps its own `PHYSICS_OFF`.
+  `world.modules.set` that switches it on. The physics keeps its own `PHYSICS_OFF`. A world
+  disposed refuses nothing: its manager reads every module off with no source to switch it on
+  again, so the one reader of the refusals (`liveModuleState`, `session/world/liveModuleState.ts`)
+  gives none for it, as for no world, and the call answers as it did before its module.
 - Its stop releases all it holds in the world — GPU resources, buffers, pools, hooks, clocks,
   workers — and leaves its objects in the scene, declared; its start builds them again, in the same
   order, as if made then. A world that never used it holds nothing of it, on or off: its start
