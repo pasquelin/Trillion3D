@@ -8,7 +8,8 @@
 // which a world binds to its open session's release and image, `slotTurned`), and a session opened
 // while the module is off is told so, as a stop is, and traces none. Turned on after the session's
 // first image, no frame waits for any compile, the kernels swapped in once they landed. A device
-// that cannot make the trace's kernels refuses the scene at its preparation, as it always did.
+// that cannot make the trace's kernels refuses the scene at its preparation, as it always did; the
+// code is fetched as the preparation starts, and the kernels compile beside the visibility programs.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { REFLECTIONS_MODULE } from '../../../../sdk-core/src/modules/reflections/descriptor.ts'
@@ -150,6 +151,30 @@ test("the module on, the setting off: nothing traced, as `reflectionQuality: 'of
   await session.backend.prepare()
   await draw(session.backend, 3)
   assert.equal(held(session).traces, false)
+})
+
+test('the code is fetched as the preparation starts, and the kernels compile in the step of the visibility programs, as before the trace was a module', async (t) => {
+  const steps: string[] = []
+  let askedAtStart = -1
+  const world = tracedWorld(t, {
+    preparationStep: (step: string) => {
+      if (!steps.length) askedAtStart = world.served.asked()
+      steps.push(step)
+    },
+  })
+  const session = world.open()
+  const { device } = session.gpu
+  const make = device.createShaderModule.bind(device)
+  let madeIn: string | undefined
+  device.createShaderModule = (descriptor) => {
+    if (descriptor.label?.includes(TRACE)) madeIn ??= steps.at(-1)
+    return make(descriptor)
+  }
+  world.served.open()
+  await session.backend.prepare()
+  assert.equal(askedAtStart, 1, 'the code asked before the first step of the preparation')
+  assert.equal(madeIn, 'visibility programs', 'the kernels compiled with the depth pyramid')
+  assert.equal(held(session).kernels, true)
 })
 
 test("a device that cannot make the trace's kernels refuses the scene at its preparation, as it always did", async (t) => {

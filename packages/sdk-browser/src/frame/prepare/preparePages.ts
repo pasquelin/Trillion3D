@@ -23,6 +23,7 @@ import {
   followDeformationGate,
 } from '../../modules/deformation/engine.ts'
 import { mainCanvasImage } from '../io/displayRead.ts'
+import { reflectionsAhead } from '../../modules/reflections/engine.ts'
 
 /** Builds every GPU resource an image needs, once; `gpuDevice` is then kept as `gpu.device`. A
  *  backend closed or a device lost starts no further step; the teardown releases what steps built. */
@@ -37,6 +38,10 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // step below, for roots that deform while its module runs: the step that makes its compute finds
   // them on the device.
   deformationAhead(rt, gpuDevice, deformsAny(rt.layout.selectionRoots))
+  // The traced reflections' code fetched from now on, while their module runs: the step that makes
+  // the depth pyramid makes their kernels with it, beside the visibility programs
+  // (`prepareReflectionKernels`), and finds the code there.
+  reflectionsAhead(rt)
   await preparePrograms(rt, gpuDevice, step)
   preparePresenter(rt, gpuDevice)
   await prepareGeometryAndBlend(rt, gpuDevice, step)

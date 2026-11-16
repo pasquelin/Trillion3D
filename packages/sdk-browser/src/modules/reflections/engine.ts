@@ -28,11 +28,21 @@ export type { HardwareGroups } from './trace/traceHardwareGroups.ts'
 export const reflectionsCode = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   reflectionsRun(rt.context) ? families.reflections.held() : undefined
 
+/** The traced reflections' code fetched as the preparation of the session `rt` starts, where the
+ *  module runs: the row's `wanted` is the module's word alone, known at once, so the code is on its
+ *  way before the step that makes the depth pyramid and the trace's kernels with it
+ *  (`prepareReflectionKernels`), which then compile beside the visibility programs as they did
+ *  before the trace was a module. Nothing awaited. */
+export function reflectionsAhead(rt: Pick<WebgpuPagesRuntime, 'context'>) {
+  if (reflectionsRun(rt.context)) families.reflections.get()
+}
+
 /**
  * The trace's kernels of the session `rt` made on `device` for its first image where its
  * preparation makes the depth pyramid they march, beside the visibility programs, as the
  * preparation made them before the trace was a module (`frame/prepare/visibility.ts`): the code
- * awaited, then the kernels made by it (`makeReflectionKernels`). A device that cannot make them
+ * awaited — on its way since the preparation started (`reflectionsAhead`) —, then the kernels made
+ * by it (`makeReflectionKernels`). A device that cannot make them
  * refuses the scene (`WEBGPU_REFLECTIONS_UNAVAILABLE`): the device's verdict, read here by the
  * preparation, whatever the code that compiled them. Nothing while the module is off — no code
  * fetched, no verdict read —; a code refused leaves the kernels to the row's ask once it arrives
