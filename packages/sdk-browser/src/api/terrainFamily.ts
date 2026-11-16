@@ -10,8 +10,10 @@ import type {
 /** Refuses `call` while `world`'s terrain module is off, or, `grass` asked, its part `grass`, or
  *  `world` is disposed (`MODULE_OFF`, `refuseModuleOff`): run before the family is asked and again
  *  once it arrived (`loadModuleFamily`). */
-const refuser = (world: World, call: string, grass = false) => () =>
-  refuseModuleOff(call, 'terrain', world.modules, false, grass ? 'grass' : undefined)
+const refuser =
+  (world: World, call: string, grass = false) =>
+  () =>
+    refuseModuleOff(call, 'terrain', world.modules, false, grass ? 'grass' : undefined)
 
 /**
  * The `terrain` family: the reference's landscape, the terrain module's page word (`world.modules`,
