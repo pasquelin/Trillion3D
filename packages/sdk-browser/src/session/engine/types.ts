@@ -494,6 +494,10 @@ export interface EngineContext extends SettingOptions {
    *  scene's reflection captures, read live: off, none whatever the settings say, the lighting
    *  reading none; on or absent, the session's own `reflectionCaptures` setting says. */
   reflectionCapturesGate?: SlotGate
+  /** The planar reflections module's word on the images (`SlotGate`): whether they may draw the
+   *  scene's planar reflections, read live: off, no mirrored view drawn nor laid, the image a scene
+   *  holding none draws; on or absent, they are drawn. */
+  planarReflectionsGate?: SlotGate
   /** The light profiles module's word on the images (`SlotGate`): whether their lamps wear the
    *  profiles they name, read live: off, every lamp shines as one with none, no profile file asked
    *  nor atlas made; on or absent, they wear them. */

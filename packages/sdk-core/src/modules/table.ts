@@ -21,6 +21,7 @@ import { PARTICLES_MODULE } from './particles/engine.ts'
 import { PATH_TRACING_MODULE } from './pathTracing/engine.ts'
 import { PAWN_MODULE } from './pawn/engine.ts'
 import { PHYSICS_MODULE } from './physics/engine.ts'
+import { PLANAR_REFLECTIONS_MODULE } from './planarReflections/engine.ts'
 import { RECT_LIGHT_PICTURES_MODULE } from './rectLightPictures/engine.ts'
 import { REFLECTION_CAPTURES_MODULE } from './reflectionCaptures/engine.ts'
 import { SAMPLED_LIGHTS_MODULE } from './sampledLights/engine.ts'
@@ -66,6 +67,7 @@ export const ENGINE_MODULES = Object.freeze([
   FOG_MODULE,
   TRANSLUCENCY_VOLUME_MODULE,
   REFLECTION_CAPTURES_MODULE,
+  PLANAR_REFLECTIONS_MODULE,
   LIGHT_PROFILES_MODULE,
   LIGHT_FUNCTIONS_MODULE,
   AUTO_EXPOSURE_MODULE,

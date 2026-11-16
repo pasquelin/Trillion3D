@@ -17,23 +17,25 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { families } from '../../session/host/families.ts'
+import { planarReflectionsRun } from './world/gate.ts'
 
 /** The planar reflections' code once its family arrived, none before: read by what the family
  *  holds, never by an ask — a read starts no fetch. Allocation-free. */
 const planarCode = () => families.planarReflections.held()
 
-/** Whether the session of `rt` may draw planar reflections: its scene holds one
- *  (`scenePlanarReflection`). Read from the scene's store alone, allocation-free: a SUPERSET of what
- *  the code draws — a mirrored view is drawn only while the viewer faces its plane and its box meets
- *  the view's frustum. */
+/** Whether the session of `rt` may draw planar reflections: the planar reflections module runs
+ *  (`planarReflectionsRun`, the world's word read live — on where no world opened the session) and
+ *  its scene holds one (`scenePlanarReflection`). Read from the module's word and the scene's store
+ *  alone, allocation-free: a SUPERSET of what the code draws — a mirrored view is drawn only while
+ *  the viewer faces its plane and its box meets the view's frustum, none while the module is off. */
 const planarReflectionsWanted = (rt: WebgpuPagesRuntime) =>
-  (rt.context.scenePlanarReflection?.count ?? 0) > 0
+  planarReflectionsRun(rt.context) && (rt.context.scenePlanarReflection?.count ?? 0) > 0
 
 /** The planar reflections' row of the pass slots: at no point of the frame — their mirrored views
  *  are drawn before the main view and their images laid over its reflection through the calls below
- *  —, wanted where the scene holds one (`planarReflectionsWanted`). No lit resource, switch, history
- *  nor metric: while the code is absent no mirrored view is drawn and none is laid, the image a
- *  scene holding none draws. */
+ *  —, wanted where the module runs and the scene holds one (`planarReflectionsWanted`). No lit
+ *  resource, switch, history nor metric: while the code is absent no mirrored view is drawn and none
+ *  is laid, the image a scene holding none draws. */
 export const PLANAR_REFLECTIONS_SLOT: PassSlot = {
   family: 'planarReflections',
   points: [],
