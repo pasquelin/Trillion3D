@@ -69,3 +69,17 @@ test('the module started again after its stop, the code loaded: off until the pr
   assert.deepEqual(await untilBounced(session), [], 'no image bounced before the probes stood')
   assert.equal(held(session).wanted, true, 'then bounced')
 })
+
+test('a raw view, the code loaded: nothing rigged; a view of the lit image then rigs, off until the probes stand', async (t) => {
+  const world = bouncedWorld(t)
+  const session = await preparedWithCode(world)
+  // A row the view does not want asks nothing of its loaded code (`askSlotPrograms`), nor rigs (`ensureBounce`).
+  session.backend.setDiagnostic('clusters')
+  await session.backend.prepare()
+  await draw(session.backend, 3)
+  const { bounce } = session.rt
+  assert.equal(bounce.probes ?? bounce.pending, undefined, 'a raw view rigs nothing')
+  session.backend.setDiagnostic('beauty')
+  assert.deepEqual(await untilBounced(session), [], 'no image bounced before the probes stood')
+  assert.equal(held(session).wanted, true, 'then bounced')
+})

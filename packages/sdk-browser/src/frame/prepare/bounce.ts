@@ -2,6 +2,7 @@ import { bounceRigOwed } from './lit.ts'
 import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
 import { bounceCode, bounceCodeRefused } from '../../modules/bounce/engine.ts'
 import { bounceRuns } from '../../modules/bounce/world/engine.ts'
+import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import { restartIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
@@ -80,7 +81,8 @@ function missingInput(rt: WebgpuPagesRuntime) {
  */
 export function ensureBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { bounce } = rt
-  if (bounce.probes || bounce.pending || bounce.reason) return
+  // A raw view rigs no probe, as its row asks nothing (`drawsLit`, `askSlotPrograms`).
+  if (bounce.probes || bounce.pending || bounce.reason || !drawsLit(rt.run.diagnostic)) return
   const missing = missingInput(rt)
   if (!missing) return rig(rt, device)
   bounce.reason = missing
