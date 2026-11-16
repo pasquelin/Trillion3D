@@ -7,7 +7,8 @@
  *  (`tests/kit/fakeDevice/fakeDevice.ts`). Test code (`*.fixture.ts`): only a test, a fixture,
  *  `bench/`, `scripts/` or `tests/` may import it (`check:module-borders`). */
 export { binnedWgsl } from './binnedWgsl.ts'
-export { HAIR_BOUNDS_FLOATS, HAIR_MIN_VOXEL_SIZE } from './boundsPass.ts'
+export { HAIR_BOUNDS_FLOATS } from './boundsPass.ts'
+export { HAIR_MIN_VOXEL_SIZE } from './voxelMath.ts'
 export { GROUP_BOUNDS_WGSL, HAIR_AABB_PRECISION_SCALE, MACRO_BOUNDS_WGSL } from './boundsWgsl.ts'
 export { compactWgsl, NODE_ARGS_WGSL } from './compactionWgsl.ts'
 export { hairComposeWgsl } from './compositionWgsl.ts'

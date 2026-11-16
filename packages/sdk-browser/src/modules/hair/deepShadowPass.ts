@@ -11,7 +11,8 @@ import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { uniformStride } from '../../session/memory/pools.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairBoundsGpu } from './boundsPass.ts'
-import { hairNodeResources, type HairNodes } from './compactionPass.ts'
+import type { HairNodes } from './compactionPass.ts'
+import { hairNodeResources } from './strandBindings.ts'
 import {
   deepShadowLayerDepths,
   deepShadowReaches,
