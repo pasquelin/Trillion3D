@@ -155,9 +155,13 @@ export const families = {
   /** The reader of an IES file into a light profile (`../../lighting/lightProfile/ies/iesCode.ts`), behind
    *  `loader.lightProfile`, fetched by the first file read. */
   lightProfile: family('light profile', () => import('../../lighting/lightProfile/ies/iesCode.ts')),
-  /** The ambient occlusion's passes (`../../lighting/ao/aoCode.ts`), behind its row of the renderer's
-   *  pass slots (`../../frame/slots/table.ts`), fetched by the first image that wants it. */
-  ambientOcclusion: family('ambient occlusion', () => import('../../lighting/ao/aoCode.ts')),
+  /** The ambient occlusion's passes (`../../modules/ambientOcclusion/aoCode.ts`), behind its row of
+   *  the renderer's pass slots (`../../frame/slots/table.ts`), fetched by the first image that
+   *  wants it. */
+  ambientOcclusion: family(
+    'ambient occlusion',
+    () => import('../../modules/ambientOcclusion/aoCode.ts'),
+  ),
   /** The path tracer (`../../modules/pathTracing/pathTracingCode.ts`): its traced image, its
    *  denoiser, its tables and the views' accumulations, behind its row of the renderer's pass slots
    *  (`../../frame/slots/table.ts`), fetched by the first image that wants it. */
@@ -190,6 +194,11 @@ export const families = {
    *  (`../../modules/water/passes/waterCode.ts`), behind its row of the renderer's pass slots
    *  (`../../frame/slots/table.ts`), fetched by the first image that may draw water. */
   water: family('single-layer water', () => import('../../modules/water/passes/waterCode.ts')),
+  /** The hair strands' passes — their visibility, lighting, composition, shadow over the surfaces
+   *  and debug views — (`../../hair/hairCode.ts`), behind their row of the renderer's pass slots
+   *  (`../../frame/slots/table.ts`), fetched by the first image of a session whose cache carries
+   *  strands while they are on. */
+  hair: family('hair strands', () => import('../../hair/hairCode.ts')),
   /** The spline meshes (`../../api/splineMeshCode.ts`): the curve, its bake and its node, behind
    *  `object.splineMesh`, fetched by the first of them. */
   splineMesh: family('spline meshes', () => import('../../api/splineMeshCode.ts')),

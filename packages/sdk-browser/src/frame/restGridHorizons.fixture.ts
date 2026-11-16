@@ -17,7 +17,7 @@ import {
   occlusions,
   settlingImages,
   type AmbientOcclusion,
-} from '../lighting/ao/kit.fixture.ts'
+} from '../modules/ambientOcclusion/kit.fixture.ts'
 import type { Grid } from './restGrid.fixture.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
 

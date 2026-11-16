@@ -9,7 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { draw, litSession, servedOcclusion, turn } from './passSlot.fixture.ts'
-import { loadOcclusionCode } from '../../lighting/ao/kit.fixture.ts'
+import { loadOcclusionCode } from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
 import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
 

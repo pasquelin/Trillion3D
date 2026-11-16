@@ -1,12 +1,16 @@
-import type { RayTracedAmbientOcclusionSettings } from '../../../../../sdk-core/src/contracts/rayTracedAmbientOcclusionOptions.ts'
+import type {
+  RayTracedAmbientOcclusionSettings,
+} from '../../../../../sdk-core/src/contracts/rayTracedAmbientOcclusionOptions.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import {
   encodeOcclusionDenoise,
   occlusionDenoiseReady,
   releaseOcclusionDenoise,
-} from '../../shadows/denoise/shadowDenoiseFrame.ts'
-import { OCCLUSION_TARGETED_SAMPLES } from '../../shadows/denoise/shadowDenoiseSpatialWgsl.ts'
+} from '../../../lighting/shadows/denoise/shadowDenoiseFrame.ts'
+import {
+  OCCLUSION_TARGETED_SAMPLES,
+} from '../../../lighting/shadows/denoise/shadowDenoiseSpatialWgsl.ts'
 
 /** The share of the history's limit the accumulation reaches before a view may rest: nine tenths (the horizon method's rule). */
 const SETTLED_SHARE = 0.9

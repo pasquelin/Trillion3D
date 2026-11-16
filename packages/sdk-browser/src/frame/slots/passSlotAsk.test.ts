@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { track } from '../../lighting/deferred/compileLedger.ts'
-import { AMBIENT_OCCLUSION_SLOT } from '../../lighting/ao/engine.ts'
+import { AMBIENT_OCCLUSION_SLOT } from '../../modules/ambientOcclusion/engine.ts'
 import { litSession, servedFamily, turn } from './passSlot.fixture.ts'
 import type { PassSlotCode } from './passSlot.ts'
 

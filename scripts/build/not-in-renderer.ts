@@ -7,19 +7,19 @@ import type { NotInCore } from './not-in-core.ts'
 
 export const NOT_IN_RENDERER: readonly NotInCore[] = [
   {
-    // The ambient occlusion, fetched with its family (`lighting/ao/aoCode.ts`); its sky occlusion of
-    // the strands, which its passes alone draw, with it.
+    // The ambient occlusion, fetched with its family (`modules/ambientOcclusion/aoCode.ts`); its sky
+    // occlusion of the strands, which its passes alone draw, with it.
     name: 'the ambient occlusion',
-    under: ['sdk-browser/src/lighting/ao/', 'sdk-browser/src/hair/skyAoPass.js'],
+    under: ['sdk-browser/src/modules/ambientOcclusion/', 'sdk-browser/src/hair/skyAoPass.js'],
     // Its row of the pass slots and what decides it, which the renderer reads while the code is
-    // absent (`lighting/ao/engine.ts`, `wanted.ts`), and whether an image casts its ray-traced
-    // rays, for which the surface cache's lighting keeps the scene trace
+    // absent (`modules/ambientOcclusion/engine.ts`, `wanted.ts`), and whether an image casts its
+    // ray-traced rays, for which the surface cache's lighting keeps the scene trace
     // (`rayTraced/rayTracedAoGate.ts`): settings read, no pass. The format of the stand-in the
     // lighting binds in its place is the lighting's (`lighting/deferred/ambientOcclusionWgsl.ts`).
     held: [
-      'sdk-browser/src/lighting/ao/engine.js',
-      'sdk-browser/src/lighting/ao/wanted.js',
-      'sdk-browser/src/lighting/ao/rayTraced/rayTracedAoGate.js',
+      'sdk-browser/src/modules/ambientOcclusion/engine.js',
+      'sdk-browser/src/modules/ambientOcclusion/wanted.js',
+      'sdk-browser/src/modules/ambientOcclusion/rayTraced/rayTracedAoGate.js',
     ],
   },
   {
