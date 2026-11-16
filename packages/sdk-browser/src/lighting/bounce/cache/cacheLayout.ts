@@ -158,7 +158,8 @@ export const cacheTempExtent = (resolution: number, temp: CacheTemp): [number, n
 /** The most tiles the trace atlas holds: the rows of a texture of the side every device grants at least (8192 texels; `limits.ts` checks the device's own). */
 const MAX_TRACE_ATLAS_TILES = CACHE_TRACE_ATLAS_TILES * (8192 / CACHE_TILE_SIDE)
 
-/** The tiles the trace atlas holds for the queue's block `temp`: the most the list can hold, every probe at twice the side, no more than the
+/** The tiles the trace atlas holds for the queue's block `temp`: the most the list can hold, every probe at twice the side (the lobes cut a
+ *  probe's tiles to three levels past the first, near the eye), no more than the
  *  atlas can, the rest of the tiles being traced in further slices (`cacheTraceSlices`). */
 export const cacheTraceTiles = (resolution: number, temp: CacheTemp) =>
   Math.min(temp.probes * maxTilesPerProbe(resolution), MAX_TRACE_ATLAS_TILES)

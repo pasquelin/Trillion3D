@@ -27,6 +27,7 @@ export const ensureTrace = (
 /** The word of a placement of the world DAG at instance 0 in the table. */
 export const WORLD = SCENE_TRACE_WORLD_BIT
 
+/** The culling of the defaults, a view looking along -z. */
 export const CULLING = {
   mode: 3,
   radius: 300,

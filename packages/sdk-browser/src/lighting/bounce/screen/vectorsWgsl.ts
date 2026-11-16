@@ -71,7 +71,7 @@ fn screenPast(vectors:texture_2d<u32>,P:vec3f,S:vec2f,z:f32)->ScreenPast{
  * device position in this image (`P` through `viewProj`, a hit's where it lies in its pixel, not the pixel's centre) less its
  * vector: that is `ndc`, in the last image's raster with this image's jitter, as `stillPast` reads a still point; the last image
  * drew it with its own jitter (`ReflectionView.jitter`: this image's `xy` off, the last one's `zw` on), at the device depth its
- * depth step gives, and is taken back from there through that image's
+ * depth step gives (`depthStepOf`), and is taken back from there through that image's
  * view-projection inverse (`sp.previous`, jitter included): a dynamic surface that stands reads no speed whatever the jitter of
  * either image. A still one stood where it is. A program that
  * reads no vector (`SP_FLAG_VELOCITY` down) has none: its surfaces are still. `spStoodClip` is the clip position of the point, in the

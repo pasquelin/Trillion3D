@@ -38,6 +38,8 @@ const uniform = () => ({
   forward: [0, 0, 0, 0],
 })
 
+/** A level of the clipmap round `origin`: the origin snapped down to whole cells, the corner half a cell and half the cube before
+ *  it; a probe of coordinate `k` at the corner plus `(k + 0.5)` cells; a point's coordinate its distance from the corner in cells. */
 function referenceLevel(origin: Vec, spacing: number) {
   const snapped = origin.map((v) => Math.floor(v / spacing) * spacing)
   const corner = snapped.map((v) => v - 0.5 * spacing - (size * spacing) / 2)
@@ -53,6 +55,7 @@ function referenceLevel(origin: Vec, spacing: number) {
         const corner = v - 0.5
         return corner - Math.floor(corner)
       }),
+    /** The level picked for `P`: the first whose edge fade, from the first probe to a fade size inside, is above `random`. */
     pick: (P: Vec, random: number, inverseFade: number) => {
       const coord = coordFloat(P)
       const bottom = coord.map((v) => Math.min(Math.max((v - 0.5) * inverseFade, 0), 1))

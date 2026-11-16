@@ -116,6 +116,8 @@ export const SHEEN_LOBE_WGSL = wgslBlock(
  * radiance, times the albedo. A small rectangle far away gives its solid angle times what a point light in its direction gives
  * (`sheenFuzzEval` times the albedo), the same light by either path. Per unit of the rectangle's radiance and before its range window
  * (`r.window`), the caller's; the integral already holds the cosine and the distance, so the light's falloff is not applied to it again.
+ * The integral is not scaled again: an extra factor of 2π on a rectangle's fuzz, and a second multiplication by the
+ * rectangle's base irradiance, give a rectangle what a point light of the same solid angle does not get, so neither is applied.
  */
 export const SHEEN_RECT_WGSL = wgslBlock(
   'SHEEN_RECT_WGSL',

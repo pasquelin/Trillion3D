@@ -144,6 +144,8 @@ test('height fog: a clip plane between the eye and the point starts the fog at t
     'slanted: the ray, 50 long, is along the normal by 50 and the plane lies 24 away on it',
     1e-6,
   )
+  // A plane whose normal points the other way — drawn side beyond it, as a view clipped from above
+  // or from the right is — starts the fog just the same: ours tests a non-zero normal.
   const away: V3 = [0, 4, -100]
   near(
     fogged([0, 0, -1, -30], away),
