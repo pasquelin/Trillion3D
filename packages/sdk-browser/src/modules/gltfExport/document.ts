@@ -7,9 +7,9 @@
  * its texture is met and its bytes, encoded off the walk, are laid at `finish`, after the
  * geometry: the document's ranks never wait for an encoder.
  */
-import { alignUp } from '../../../../../math/src/scalar/integers.ts'
-import type { ClipEvent } from '../../../../../sdk-core/src/world/animation/engine.ts'
-import type { TableChannel } from '../../../../../sdk-core/src/scene/core/tableMotion.ts'
+import { alignUp } from '../../../../math/src/scalar/integers.ts'
+import type { ClipEvent } from '../../../../sdk-core/src/world/animation/engine.ts'
+import type { TableChannel } from '../../../../sdk-core/src/scene/core/tableMotion.ts'
 
 /** One node of the document: its name, local transform and what it carries. */
 export interface GltfNode {

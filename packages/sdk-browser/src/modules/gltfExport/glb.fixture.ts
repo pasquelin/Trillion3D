@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
-import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
+import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
+import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import type { GltfAnimation, GltfDocument, GltfPrimitive } from './document.ts'
 import type { GltfSkipped } from './context.ts'
-import type { Clip } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import type { Clip } from '../../../../sdk-core/src/world/animation/engine.ts'
 
 /** A quad of two triangles, its vertices given as each list holds them. */
 export function quad() {

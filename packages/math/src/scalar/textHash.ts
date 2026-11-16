@@ -4,7 +4,7 @@ export const FNV1A_BASIS = 0x811c9dc5
 
 /** `hash` with the code unit `unit` folded in, FNV-1a's step: a 32-bit word, signed, read
  *  unsigned by `>>> 0`. A hash of more than one lane folds its first by it (`textWord`), and the
- *  glTF export its key times' bits (`session/saved/gltf/animations.ts`). */
+ *  glTF export its key times' bits (`modules/gltfExport/animations.ts`). */
 export const fnv1aStep = (hash: number, unit: number) => Math.imul(hash ^ unit, 16777619)
 
 /** FNV-1a of `text`'s UTF-16 code units, unsigned 32 bits: the engine's one hash of a text — the

@@ -1,6 +1,6 @@
 // CRC-32 (the IEEE polynomial, reflected), read by the capture's zip
 // (`../../../sdk-browser/src/modules/stats/panel/zip.ts`) and the glTF export's PNG
-// (`../../../sdk-browser/src/session/saved/gltf/png.ts`): here, apart from either, so neither pulls
+// (`../../../sdk-browser/src/modules/gltfExport/png.ts`): here, apart from either, so neither pulls
 // the other into its chunk — the zip belongs to the instruments, which the CDN core never holds.
 
 /** The CRC-32 tables (the IEEE polynomial, reflected), made once: table k (`T[k * 256 + byte]`)
