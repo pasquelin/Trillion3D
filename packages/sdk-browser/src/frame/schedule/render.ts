@@ -73,6 +73,8 @@ export function createExplorerRender(session: ExplorerRenderSession, inputs: Inp
     check()
     const frameNumber = ++state.frame
     const start = cpuNow()
+    // The world was stepped just before (`beforeFrame`): its image's delays are read from here.
+    engine.frameStepped(start)
     if (pose) setPose(pose)
     guides?.follow() // no integration: it spends none of the budget
     streamFrame()

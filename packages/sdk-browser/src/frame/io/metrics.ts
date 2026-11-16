@@ -76,6 +76,7 @@ import { disposeSubsurfaceDebug } from '../../lighting/subsurface/visualize.ts'
 import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
 import { restFrameRecords } from '../frameRecord.ts'
 import { dropCaptureRing } from '../../gpu/core/heldReadback.ts'
+import type { ImageDelay } from '../loop/imageDelay.ts'
 
 /** Geometry bytes beside the page pool: the float pool's three lists. */
 export function vertexBytesOf(
@@ -164,12 +165,20 @@ function writeImageMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   out.frame = timing.mainFrame
   out.image = timing.mainImage
   out.imageAtMs = timing.mainAtMs
+  writeDelayMetrics(run.delay, out)
   out.drawnBecause = run.drawnBecause
   out.rafIntervalMs = rt.views.main.scale.frameIntervalMs
   out.displayRefreshMs = rt.views.main.scale.refreshMs
   out.renderWidth = gpu.targetSize[0]
   out.renderHeight = gpu.targetSize[1]
   writeHeldMetrics(rt, out)
+}
+
+/** The time the last image put on the canvas took from its world's step, and the last the device
+ *  answered for (`../loop/imageDelay.ts`): `null` where none is known. */
+function writeDelayMetrics({ toCanvas, toDone }: ImageDelay, out: PublishedMetrics) {
+  out.stepToCanvasMs = Number.isNaN(toCanvas) ? null : toCanvas
+  out.stepToDoneMs = Number.isNaN(toDone) ? null : toDone
 }
 
 /** The main view's images held empty, in all and by answer, and the answer holding it now

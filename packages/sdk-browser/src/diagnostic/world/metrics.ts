@@ -44,6 +44,8 @@ function publishVerdictMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.frame = from.frame ?? null
   into.image = from.image ?? null
   into.imageAtMs = from.imageAtMs ?? null
+  into.stepToCanvasMs = from.stepToCanvasMs ?? null
+  into.stepToDoneMs = from.stepToDoneMs ?? null
   into.drawnBecause = from.drawnBecause ?? null
   into.imagesHeldEmpty = from.imagesHeldEmpty ?? null
   into.heldEmptyByAnswer = from.heldEmptyByAnswer ?? null
