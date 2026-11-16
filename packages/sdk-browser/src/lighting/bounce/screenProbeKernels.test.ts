@@ -99,8 +99,11 @@ test('every kernel reads the blue noise where the probes need a random number â€
     screenData: ['blueNoiseScalar(pixel,sp.frames.z)'],
     // The occlusion draws its slices and steps at its texel (`id`), not at the pixel the texel stands for, which the jitter moves.
     occlusion: ['blueNoiseVec2(id.xy,sp.frames.x)', 'fourRooksJitter(cell,sp.frames.x)'],
-    // The integration draws nothing a pixel reads: its noise rounds its targets alone.
-    integrate: ['blueNoiseScalar(cell,sp.size.w%8u)'],
+    // The integration draws nothing a pixel reads: its noise rounds its targets alone, the samples of its lobes unscrambled.
+    integrate: [
+      'blueNoiseScalar(cell,sp.size.w%8u)',
+      'hammersley16(i,SP_ROUGH_SAMPLES,SP_SAMPLE_SEED)',
+    ],
     temporal: [
       'blueNoiseScalar(id.xy,sp.frames.z)',
       'blueNoiseScalar(id.xy,sp.frames.x)',
@@ -116,7 +119,10 @@ test('every kernel reads the blue noise where the probes need a random number â€
   for (const [name, { code }] of Object.entries(sources)) {
     for (const call of reads[name as keyof typeof reads] ?? [])
       assert.ok(code.includes(call), `${name} reads ${call}`)
-    assert.ok(!/spNoise|rand3dPcg16\(vec3i\(vec2i\(coord/.test(code), `${name} holds no hash noise`)
+    assert.ok(
+      !/spNoise|rand3dPcg16\(vec3i\(vec2i\((coord|pixel)/.test(code),
+      `${name} holds no hash noise`,
+    )
   }
   assert.equal(BLUE_NOISE_HALF_PERIOD, 31, 'half of the frames largest index, rounded down')
 })
