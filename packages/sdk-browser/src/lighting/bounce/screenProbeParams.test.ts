@@ -35,8 +35,7 @@ test('the screen probes flags say what each image can read: the screen, the hist
       F.fullResDepth |
       F.skipFoliageHits |
       F.backfaceDiffuse |
-      F.materialAo |
-      F.movingHistory,
+      F.materialAo,
   )
   const high = screenProbeSettings({ screenProbes: 'high' })
   assert.equal(
@@ -68,9 +67,9 @@ test('the screen probes flags leave out what an image has not: no history, no ve
   }
   assert.equal(
     screenProbeFlags(ultra, first) &
-      (F.screenTraces | F.radianceHistory | F.temporal | F.cache | F.velocity | F.movingHistory),
+      (F.screenTraces | F.radianceHistory | F.temporal | F.cache | F.velocity),
     0,
-    'no history, so neither its vectors nor the moving probes’ own',
+    'no history, so neither its vectors nor the probes’ memory',
   )
   assert.equal(
     screenProbeFlags(screenProbeSettings({ screenProbeTemporal: false }), IMAGE_READS) & F.temporal,
@@ -91,28 +90,18 @@ test('the screen probes flags leave out what an image has not: no history, no ve
   )
 })
 
-test('the hair and unlit hits of the screen trace are skipped only where asked, and the probes’ temporal filter runs only on an image that holds a history', () => {
+test('the hair and unlit hits of the screen trace are skipped only where asked, and the probes’ memory runs only on an image that holds a history', () => {
   const F = SCREEN_PROBE_FLAGS
   const flag = (
     options: Parameters<typeof screenProbeSettings>[0],
     bit: number,
     image = IMAGE_READS,
   ) => screenProbeFlags(screenProbeSettings(options), image) & bit
-  assert.equal(
-    flag({}, F.skipHairHits | F.skipUnlitHits | F.probeTemporal),
-    0,
-    'all off by default',
-  )
+  assert.equal(flag({}, F.skipHairHits | F.skipUnlitHits), 0, 'both off by default')
   assert.equal(flag({ screenProbeSkipHairHits: true }, F.skipHairHits), F.skipHairHits)
   assert.equal(flag({ screenProbeSkipUnlitHits: true }, F.skipUnlitHits), F.skipUnlitHits)
-  assert.equal(flag({ screenProbeTemporalFilterProbes: true }, F.probeTemporal), F.probeTemporal)
-  const first = { ...IMAGE_READS, history: false }
-  assert.equal(flag({ screenProbeTemporalFilterProbes: true }, F.probeTemporal, first), 0)
-  assert.equal(
-    flag({ screenProbeTemporalFilterProbes: true, screenProbes: 'off' }, F.probeTemporal),
-    0,
-    'a level that casts no probe',
-  )
+  assert.equal(flag({}, F.temporal), F.temporal, 'the memory on by default')
+  assert.equal(flag({}, F.temporal, { ...IMAGE_READS, history: false }), 0, 'no history read')
 })
 
 test('the material’s occlusion reaches the integration by default, and the setting turns it off', () => {
@@ -188,8 +177,8 @@ test('the screen probes parameters are the words of the settings and the image, 
   )
   assert.deepEqual(
     floats(at.screen),
-    [0.02, 2, 5, 0.5].map(Math.fround),
-    'the hair bias of the screen trace, the images the probes’ radiance history holds at most (a history weight of a half: two), the extra occlusion’s furthest hit and exponent',
+    [0.02, 0, 5, 0.5].map(Math.fround),
+    'the hair bias of the screen trace, none, the extra occlusion’s furthest hit and exponent',
   )
   assert.deepEqual(
     floats(at.leak),

@@ -22,10 +22,10 @@ const ultra = screenProbeSources(
   false,
 )
 
-test('the extra ambient occlusion and the coarser levels of the gather exist only where asked, the border of the finest level and the temporal filter of the probes always (the moving probes’ own history, #1598), and every kernel assembles with all of them', () => {
+test('the extra ambient occlusion and the coarser levels of the gather exist only where asked, the border of the finest level and the temporal filter of the probes always (the memory of their light), and every kernel assembles with all of them', () => {
   const plain = Object.keys(ultra)
   assert.ok(!plain.includes('mip1'))
-  assert.ok(plain.includes('probeFilter'), 'the moving probes keep a history of their own')
+  assert.ok(plain.includes('probeFilter'), 'the probes keep the memory of their light')
   assert.ok(
     plain.includes('fixup'),
     'the border of the gather is fixed up at the default of one level',
@@ -37,7 +37,6 @@ test('the extra ambient occlusion and the coarser levels of the gather exist onl
     kernelShapeOf(
       screenProbeSettings({
         screenProbes: 'ultra',
-        screenProbeTemporalFilterProbes: true,
         screenProbeExtraAmbientOcclusion: true,
         screenProbeGatherNumMips: 2,
       }),

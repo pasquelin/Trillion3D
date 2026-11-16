@@ -274,14 +274,12 @@ export const SCREEN_PROBE_FLAGS = {
   backfaceDiffuse: 1 << 18,
   skipUnlitHits: 1 << 20,
   occlusionInIntegration: 1 << 21,
-  probeTemporal: 1 << 22,
   materialAo: 1 << 23,
   posesMoving: 1 << 24,
   forceMoving: 1 << 25,
   exactLight: 1 << 26,
   historyView: 1 << 27,
   youngHistory: 1 << 28,
-  movingHistory: 1 << 29,
 } as const
 
 /**
@@ -308,7 +306,7 @@ export const SCREEN_PROBE_FLAGS = {
  * occlusion applies on a thin double-sided sheet's pixels (`screenProbeOcclusionFoliageStrength`, `x`) and the occlusion's intensity
  * (`screenProbeOcclusionIntensity`, `y`), which the rough specular's directions are weighed by, the plane's depth weight of the pixels that
  * have backface diffuse light (`z`, in the exponent like `weights.x`) and the albedo the occlusions' multiple bounces are capped at (`screenProbeOcclusionMaxAlbedo`, `w`); `screen`, the screen trace's start off a hair pixel along its ray, metres
- * (`screenProbeScreenTracesHairBias`, `x`), the images the probes' radiance history holds at most (`y`, `probeHistoryMost`), and the extra ambient
+ * (`screenProbeScreenTracesHairBias`, `x`), none (`y`), and the extra ambient
  * occlusion's furthest hit, metres, and exponent (`z`, `w`); `leak`, the sky light's share that leaks onto the surfaces the rays find, by channel (`xyz`), and the
  * roughness it is read at (`w`); `frames`, the frame indices the noise of three families of passes is drawn at, which a fixed index may move apart: the screen probes'
  * gather state (`x`: the probes' screen trace, the short-range occlusion and the light's last blend), the probes' jitter (`y`: the pixels' jitter and the probe they pick) and the stochastic

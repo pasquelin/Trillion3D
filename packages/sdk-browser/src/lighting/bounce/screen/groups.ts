@@ -72,6 +72,7 @@ function rayGroups(g: GroupParts, kernels: CastKernels) {
         ...records,
         historyInfo: r.info[last],
         historyGather: r.gather[final],
+        historyRadiance: r.probeHistory[last],
         ray: r.ray,
         blue: inputs.blue,
         cacheFinal: inputs.cacheFinal,

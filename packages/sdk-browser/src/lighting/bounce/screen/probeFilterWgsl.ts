@@ -13,8 +13,9 @@ import {
 } from './screenProbeLayout.ts'
 import { spVectors } from './vectorsWgsl.ts'
 
-/** The temporal filter of the probes' bindings: the probes' records and pixels, the last image's records and radiance history, this image's composited
- *  radiance, the filtered radiance written, the surfaces' vectors, the radiance history written, the probes' share of moving rays. */
+/** The temporal filter of the probes' bindings: the probes' records and pixels, the last image's records and
+ *  radiance history, this image's composited radiance, the filtered radiance written, the surfaces' vectors, the
+ *  radiance history written. */
 export const PROBE_FILTER_BINDINGS = bindingTable({
   ...PROBE_PIXEL_BINDINGS,
   historyInfo: [5, 'float'],
@@ -23,120 +24,125 @@ export const PROBE_FILTER_BINDINGS = bindingTable({
   filtered: [8, { store: F.gather }],
   vectors: [9, 'uint'],
   historyOut: [10, { store: F.gather }],
-  moving: [11, 'buffer-read'],
 })
 
 const B = PROBE_FILTER_BINDINGS.at
 
-/** The scale of the plane test of a probe of the last image (`exp2(scale · (distance / depth)²)`) and the weight over which it stands on the probe's plane. */
+/** The scale of the plane test of a probe of the last image (`exp2(scale · (distance / depth)²)`) and the weight
+ *  over which it stands on the probe's plane. */
 const PLANE_SCALE = -10000
 const PLANE_MIN_WEIGHT = 0.1
 
+/** The images a moving probe's direction keeps at most (`SP_MOVING_IMAGES`): its own light changes as it moves. */
+const MOVING_IMAGES = 7
+
 /**
- * THE TEMPORAL FILTER OF THE PROBES (`probeFilter`, `screenProbeTemporalFilterProbes`): the radiance a probe's rays composited, blended with the
- * radiance history of the probes round where its surface stood in the last image. A thread a texel of a probe's octahedron. The probe's point goes to
- * where it was in the last image (its own motion, `spMotionOf`, or, still, the camera's alone, the change of sub-pixel jitter between the two images taken
- * out, `stillPast`); inside that image, the four uniform probes round it, in the tiles of
- * the last image's jitter, are read at the same texel — each only where it stands on the probe's plane (`exp2(-10000 · (distance / depth)²)` over a tenth); the
- * probes' radiance is not pre-exposed, so it needs no scaling by the exposure between the images —: their mean, and the fewest images their
- * history holds (`spHistoryRadiance`, none where no probe stood there). The new radiance enters at the engine's accumulation share of the images the
- * history holds (`accumulationShare`), held to `sp.screen.y` images (`probeHistoryMost` of `screenProbeTemporalFilterProbesHistoryWeight`): a young
- * history weighs as many images as it holds, a settled one keeps the setting's share. The result is quantized as the 11-11-10 target of the reference is,
- * dithered by a hash of the texel and the frame's rank plus ten, and written twice: with the code of the texel's nearest hit for the spatial filter, with
- * the images its history now holds (a whole number a half float holds exactly) for the next image. Without a history the radiance is kept as it is, one image.
- *
- * THE MOVING PROBES' HISTORY, without the setting (#1598, `spMovingHistory`): a probe some of whose rays meet what moves against it
- * (`probeMoving` above none: a probe on the road beside a car, one on the car) keeps a history of its texels of its own. Round a moving car
- * the fast update cut the history of every pixel such a probe stands for to a few images, because some of its rays met the car: the
- * probe's few rays of each image showed as a grain over the road that followed the car. A texel is blended with the history of the
- * probes round where it stood, on its plane as the setting's, each read only where its texel's nearest hit lay as far as this image's
- * (`spHitsAgree`: a step of the code apart, or a quarter of the farther — a probe stands up to a tile from where the last image's
- * stood, and a step of the code is some six hundredths at ten metres): a direction where the car came or went, its hit nearer or
- * farther, takes this image's rays whole, the others keep theirs — the rejection by direction, not by probe. Up to `SP_MOVING_IMAGES`
- * images, each weighing as much: the light of what moves is seven images old at most, and gone at once where it leaves a direction. The
- * history keeps the code of the nearest hit beside the images (`spMovingWord`). A texel no ray fell in, a probe no ray of which meets
- * a mover and a texel without a history are written as the composite left them, bit for bit. Where the last image's probes stood is
- * `spHistoryTile`'s (`historyTileWgsl.ts`).
+ * THE WORD A DIRECTION'S HISTORY KEEPS, the `w` of the probes' radiance history (`SCREEN_PROBE_FORMATS.gather`, a
+ * half float): `±(hit · 16 + images)`. `hit` is the code of the nearest hit the direction last saw, halved
+ * (`spHitCode` over two; 0 none known: no ray ever fell in it, or a hit under a centimetre); `images` the images its
+ * light holds on four bits, each image a step where the pixels' longest (`sp.counts.x`) is 15 or fewer, a fifteenth
+ * of the longest past it; the sign says the light it holds is a mover's (`spWordMover`: a ray of the image that
+ * wrote it met what moves), which a word of an image at least carries. A whole number under 2048: a half float
+ * holds it exactly.
+ */
+export const SP_DIRECTION_WORD = wgslBlock(
+  'SP_DIRECTION_WORD',
+  [],
+  `const SP_WORD_CODES:f32=15.0;
+fn spWordStep()->f32{return max(f32(sp.counts.x),SP_WORD_CODES)/SP_WORD_CODES;}
+fn spHistoryWord(hit:f32,images:f32,mover:bool)->f32{
+ // A step at least where it holds an image: a history of one past fifteen images is no history of none.
+ let coded=clamp(round(images/spWordStep()),select(0.0,1.0,images>0.0),SP_WORD_CODES);
+ return select(1.0,-1.0,mover)*(hit*16.0+coded);
+}
+fn spWordImages(word:f32)->f32{return f32(u32(abs(word))&15u)*spWordStep();}
+fn spWordHit(word:f32)->f32{return f32(u32(abs(word))>>4u);}
+fn spWordMover(word:f32)->bool{return word<0.0;}`,
+)
+
+/**
+ * THE MEMORY OF THE PROBES' LIGHT, by direction (`probeFilter`, a thread a texel of a probe's octahedron): the
+ * radiance a probe's rays composited this image, blended with the history each of its directions keeps, wherever
+ * the history is read (`SP_FLAG_TEMPORAL`: the last image's is there and `screenProbeTemporal` asks it). A
+ * direction's history is that of the last image's uniform probes round where the probe's point stood
+ * (`spHistoryTile`: its own motion, or the camera's alone, the change of sub-pixel jitter taken out), bilinear by
+ * where it fell among them, each only where it stood on the probe's plane (`exp2(-10000 · (distance / depth)²)`
+ * over a tenth), at the same texel (`spDirectionHistory`). It is kept as long as what it saw still stands:
+ * - a direction this image's ray of which met what moves (the composite's mark, the code's sign) takes this
+ *   image's light alone and is marked a mover's: a mover's light is never accumulated;
+ * - a neighbour's history marked a mover's is not read: the image a mover leaves a direction, the direction takes
+ *   its still light again;
+ * - a neighbour's history whose hit lay elsewhere is not read (`spHitsAgree`: a step of the halved code, or a
+ *   quarter of the farther's distance); a texel no ray fell in this image, or whose hit was never known, agrees.
+ * The marks are a still probe's (its surface's speed none); a probe on a mover sees the still world move against
+ * it at every ray: it keeps no mark, its directions held by their hits alone, `SP_MOVING_IMAGES` images at most.
+ * The new light enters at the engine's accumulation share of the images the history holds, the weighed mean of the
+ * neighbours read (`accumulationShare`), held to the pixels' longest (`sp.counts.x`,
+ * `screenProbeMaxFramesAccumulated`): a still direction averages as many images as a pixel's history did. A texel
+ * no ray fell in mixes its none at that share — a ray lands in one of four texels by the tile's noise, the
+ * composite's — and keeps the history's hit; one with no history and no ray knows nothing (no image, no code: the
+ * spatial filter fills it from its neighbours). The result is quantized as the 11-11-10 target of the reference is,
+ * dithered by a hash of the texel and the frame's rank plus ten, and written twice: with the code of its nearest hit
+ * for the spatial filter, with its word (`SP_DIRECTION_WORD`) for the next image.
  */
 const SP_PROBE_FILTER = wgslBlock(
   'SP_PROBE_FILTER',
-  [SP_QUANTIZE, SP_TARGET_DITHER, SP_HISTORY_TILE, ACCUMULATION_WGSL],
+  [SP_QUANTIZE, SP_TARGET_DITHER, SP_HISTORY_TILE, ACCUMULATION_WGSL, SP_DIRECTION_WORD],
   `const SP_FILTER_PLANE_SCALE:f32=${PLANE_SCALE};
 const SP_FILTER_MIN_WEIGHT:f32=${PLANE_MIN_WEIGHT};
+const SP_MOVING_IMAGES:f32=${MOVING_IMAGES}.0;
+const SP_HIT_SHARE:f32=0.25;
 @group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
 @group(0) @binding(${B.historyInfo}) var historyInfo:texture_2d<f32>;
 @group(0) @binding(${B.history}) var historyRadiance:texture_2d<f32>;
 @group(0) @binding(${B.composite}) var composite:texture_2d<f32>;
 @group(0) @binding(${B.filtered}) var filtered:texture_storage_2d<${F.gather},write>;
 @group(0) @binding(${B.historyOut}) var historyOut:texture_storage_2d<${F.gather},write>;
-@group(0) @binding(${B.moving}) var<storage,read> probeMoving:array<f32>;
-/** The last image's radiance history of the probes round a point: their mean, how many stood there and the fewest images their history holds. */
-struct SpProbeHistory{radiance:vec3f,found:f32,held:f32,}
-/** Whether the last image's probe \`neighbour\` stood on a lit surface on the plane of \`probe\` (\`exp2(-10000 · (distance / depth)²)\` over a tenth). */
+/** A direction's history read round a point: the light, the weight found, the images held, the farthest halved hit. */
+struct SpProbeHistory{radiance:vec3f,found:f32,held:f32,hit:f32,}
+/** Whether the last image's probe \`neighbour\` stood on a lit surface on the plane of \`probe\`. */
 fn spHistoryOnPlane(probe:SpProbe,neighbour:vec2u)->bool{
  let kept=textureLoad(historyInfo,vec2i(neighbour),0);
  if(!(kept.w>0.0)){return false;}
  let away=abs(dot(kept.xyz,probe.N)-dot(probe.P,probe.N))/probe.depth;
  return exp2(SP_FILTER_PLANE_SCALE*away*away)>SP_FILTER_MIN_WEIGHT;
 }
-/** The last image's radiance history of the probes round the point of \`probe\`, standing on pixel \`pixel\`, at texel \`t\` of their octahedra. */
-fn spHistoryRadiance(probe:SpProbe,pixel:vec2u,t:vec2u)->SpProbeHistory{
- let none=SpProbeHistory(vec3f(0.0),0.0,0.0);
- let tile=spHistoryTile(probe,pixel);
- if(tile.z<=0.0){return none;}
- var radiance=vec3f(0.0);
- var total=0.0;
- var held=sp.screen.y;
- for(var i=0u;i<4u;i++){
-  let neighbour=spHistoryNeighbour(tile.xy,i);
-  if(spHistoryOnPlane(probe,neighbour)){
-   let texel=textureLoad(historyRadiance,vec2i(neighbour*SP_GATHER+t),0);
-   radiance+=texel.rgb;
-   held=min(held,texel.w);
-   total+=1.0;
-  }
- }
- if(total<=0.0){return none;}
- return SpProbeHistory(radiance/total,total,held);
-}
-/** The images a moving probe's texel keeps at most (\`spMovingHistory\`), and the share of the farther of two hits they may lie apart. */
-const SP_MOVING_IMAGES:f32=7.0;
-const SP_MOVING_HIT_SHARE:f32=0.25;
-/** The history's \`w\` of a moving probe's texel: the code of its nearest hit and the images it holds, \`code · 8 + images\`, a whole number
- *  under 2048 a half float holds exactly. */
-fn spMovingWord(code:f32,images:f32)->f32{return code*8.0+images;}
-/** Whether a texel's nearest hit of code \`was\` and one of code \`now\` lie as far: a step of the code apart, or a quarter of the farther's
- *  distance; a texel no ray fell in (the code 0) agrees with none but another, the nearest hit (the code 1) too. */
+/** Whether halved hits \`was\` and \`now\` lie as far: one not known, a step apart, or a quarter of the farther's. */
 fn spHitsAgree(was:f32,now:f32)->bool{
- if(was<=0.0||now<=0.0){return was==now;}
- if(abs(was-now)<=1.0){return true;}
- let a=spHitFromCode(was);
- let b=spHitFromCode(now);
- return abs(a-b)<=SP_MOVING_HIT_SHARE*max(a,b);
+ if(was<=0.0||now<=0.0||abs(was-now)<=1.0){return true;}
+ let a=spHitFromCode(2.0*was);
+ let b=spHitFromCode(2.0*now);
+ return abs(a-b)<=SP_HIT_SHARE*max(a,b);
 }
-/** The last image's history of a moving probe's texel \`t\` (\`probe\`, standing on pixel \`pixel\`): the mean of the probes round where it
- *  stood, on its plane, whose texel's nearest hit lay as far as this image's (code \`code\`), and the fewest images they hold. */
-fn spMovingHistory(probe:SpProbe,pixel:vec2u,t:vec2u,code:f32)->SpProbeHistory{
- let none=SpProbeHistory(vec3f(0.0),0.0,0.0);
+/** The bilinear share of the last image's uniform probe \`i\` of the four round the place \`at\`, in tiles. */
+fn spCornerShare(at:vec2f,i:u32)->f32{
+ let f=fract(at);
+ return select(1.0-f.x,f.x,(i&1u)!=0u)*select(1.0-f.y,f.y,(i>>1u)!=0u);
+}
+/** The history of texel \`t\` of \`probe\` (on pixel \`pixel\`), whose ray this image saw the halved hit \`hit\`: the
+ *  last image's probes round where it stood, on its plane, holding an image, not a mover's where \`marks\`, whose
+ *  hit agrees; none where none. */
+fn spDirectionHistory(probe:SpProbe,pixel:vec2u,t:vec2u,hit:f32,marks:bool)->SpProbeHistory{
+ let none=SpProbeHistory(vec3f(0.0),0.0,0.0,0.0);
  let tile=spHistoryTile(probe,pixel);
  if(tile.z<=0.0){return none;}
- var radiance=vec3f(0.0);
- var total=0.0;
- var held=SP_MOVING_IMAGES;
+ var sum=vec4f(0.0);
+ var held=0.0;
+ var farthest=0.0;
  for(var i=0u;i<4u;i++){
   let neighbour=spHistoryNeighbour(tile.xy,i);
   if(!spHistoryOnPlane(probe,neighbour)){continue;}
   let texel=textureLoad(historyRadiance,vec2i(neighbour*SP_GATHER+t),0);
-  let word=u32(max(texel.w,0.0));
-  let images=f32(word&7u);
-  if(images>0.0&&spHitsAgree(f32(word>>3u),code)){
-   radiance+=texel.rgb;
-   held=min(held,images);
-   total+=1.0;
-  }
+  let images=spWordImages(texel.w);
+  let was=spWordHit(texel.w);
+  if(!(images>0.0)||(marks&&spWordMover(texel.w))||!spHitsAgree(was,hit)){continue;}
+  let w=spCornerShare(tile.xy,i);
+  sum+=vec4f(texel.rgb,1.0)*w;
+  held+=images*w;
+  farthest=max(farthest,was);
  }
- if(total<=0.0){return none;}
- return SpProbeHistory(radiance/total,total,held);
+ if(!(sum.w>0.0)){return none;}
+ return SpProbeHistory(sum.rgb/sum.w,sum.w,round(held/sum.w),farthest);
 }
 @compute @workgroup_size(8,8)
 fn probeFilter(@builtin(global_invocation_id) id:vec3u){
@@ -145,28 +151,28 @@ fn probeFilter(@builtin(global_invocation_id) id:vec3u){
  let t=id.xy%SP_GATHER;
  let fresh=textureLoad(composite,vec2i(id.xy),0);
  let probe=spProbeOrDead(atlas);
- let index=spIndexOf(atlas);
- var out=fresh;
- // A history of this image alone, where the probe keeps none.
- var images=1.0;
- let filtering=spFlag(SP_FLAG_PROBE_TEMPORAL);
- if(probe.depth>0.0&&filtering){
-  let own=probePixels[index];
-  let kept=spHistoryRadiance(probe,vec2u(own&0xffffu,own>>16u),t);
-  let mixed=mix(kept.radiance,fresh.rgb,accumulationShare(kept.held,1.0,sp.screen.y));
-  images=accumulationCount(kept.held,1.0,sp.screen.y);
-  let dither=spTargetDither(id.xy,10);
-  out=vec4f(spQuantize(mixed,dither),fresh.w);
- }else if(probe.depth>0.0&&spFlag(SP_FLAG_MOVING_HISTORY)&&probeMoving[index]>0.0&&fresh.w>0.0){
-  let own=probePixels[index];
-  let kept=spMovingHistory(probe,vec2u(own&0xffffu,own>>16u),t,fresh.w);
-  if(kept.found>0.0){
-   images=min(kept.held+1.0,SP_MOVING_IMAGES);
-   out=vec4f(spQuantize(mix(kept.radiance,fresh.rgb,1.0/images),spTargetDither(id.xy,10)),fresh.w);
+ let code=abs(fresh.w);
+ let hit=floor(code*0.5);
+ // A probe whose surface does not move marks a direction a mover met; one on a mover keeps none.
+ let marks=probe.speed==0.0;
+ let mover=marks&&fresh.w<0.0;
+ var out=vec4f(fresh.rgb,code);
+ var images=select(0.0,1.0,code>0.0);
+ var kept=hit;
+ if(probe.depth>0.0&&spFlag(SP_FLAG_TEMPORAL)&&!mover){
+  let own=probePixels[spIndexOf(atlas)];
+  let history=spDirectionHistory(probe,vec2u(own&0xffffu,own>>16u),t,hit,marks);
+  if(history.found>0.0){
+   let longest=f32(sp.counts.x);
+   let most=select(min(SP_MOVING_IMAGES,longest),longest,marks);
+   let mixed=mix(history.radiance,fresh.rgb,accumulationShare(history.held,1.0,most));
+   images=accumulationCount(history.held,1.0,most);
+   kept=select(history.hit,hit,code>0.0);
+   out=vec4f(spQuantize(mixed,spTargetDither(id.xy,10)),select(2.0*kept,code,code>0.0));
   }
  }
  textureStore(filtered,vec2i(id.xy),out);
- textureStore(historyOut,vec2i(id.xy),vec4f(out.rgb,select(spMovingWord(fresh.w,images),images,filtering)));
+ textureStore(historyOut,vec2i(id.xy),vec4f(out.rgb,spHistoryWord(kept,images,mover)));
 }`,
 )
 

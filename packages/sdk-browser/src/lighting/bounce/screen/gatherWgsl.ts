@@ -142,7 +142,8 @@ fn spCompositeRay(atlas:vec2u,index:u32,t:vec2u){
  * tracing one's scaled by `screenProbeGatherScale`). A group a probe, a thread each ray (`spCompositeRay`) and each texel. A texel
  * keeps the distance of the nearest hit it received, as the 8-bit code `spHitCode` gives it (`0` where it received none), and the radiance
  * its rays gave, the sum of their weights, zero where none fell, as an 11-11-10 target holds it (`spQuantize`, dithered by a hash of the
- * texel and the frame). A texel's share of moving light is its rays' moving weights, held to an unsigned normalised byte; a probe keeps beside it
+ * texel and the frame); the code is written negative where a ray of the texel met what moves (`spHitMoves`), the mark the temporal filter of
+ * the probes reads, which writes it whole for the passes after it. A texel's share of moving light is its rays' moving weights, held to an unsigned normalised byte; a probe keeps beside it
  * (`probeMoving`) the mean of its texels' bytes, as a byte too. A probe on no lit surface holds zero light and the greatest distance. With the extra
  * ambient occlusion, a texel keeps beside them how near its nearest hit lies, as an eight-bit number (`spExtraAoStored`): the distance over the furthest that counts
  * (`sp.screen.z`) to the power `sp.screen.w`, one where no ray fell in it and on a probe on no surface.
@@ -177,9 +178,10 @@ ${extraAo ? '  var ao=1.0;\n' : ''}  if(valid){
    let light=vec3f(f32(atomicLoad(&accumulated[base])),f32(atomicLoad(&accumulated[base+1u])),f32(atomicLoad(&accumulated[base+2u])))*unscale;
    let e=spTargetDither(texel,0);
    let nearest=select(-1.0,bitcast<f32>(atomicLoad(&accumulated[base+${HIT_WORD}u])),atomicLoad(&accumulated[base+3u])>0u);
-   out=vec4f(spQuantize(light,e),spHitCode(nearest));
-${extraAo ? '   ao=select(1.0,pow(saturate(nearest/sp.screen.z),sp.screen.w),nearest>=0.0);\n' : ''}   let moving=round(saturate(f32(atomicLoad(&accumulated[base+${MOVING_WORD}u]))*(f32(SP_RAYS)/4294967295.0))*255.0);
-   atomicAdd(&movingBytes,u32(moving));
+   let moving=round(saturate(f32(atomicLoad(&accumulated[base+${MOVING_WORD}u]))*(f32(SP_RAYS)/4294967295.0))*255.0);
+   // A texel some ray of which met what moves carries its code negative: the mark the memory of its direction reads.
+   out=vec4f(spQuantize(light,e),select(1.0,-1.0,moving>0.0)*spHitCode(nearest));
+${extraAo ? '   ao=select(1.0,pow(saturate(nearest/sp.screen.z),sp.screen.w),nearest>=0.0);\n' : ''}   atomicAdd(&movingBytes,u32(moving));
   }
   textureStore(gatherOut,vec2i(texel),out);
 ${extraAo ? '  textureStore(aoOut,vec2i(texel),vec4f(spExtraAoStored(ao),0.0,0.0,0.0));\n' : ''} }

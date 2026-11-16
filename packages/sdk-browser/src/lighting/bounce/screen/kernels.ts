@@ -260,7 +260,7 @@ const castFilterSources = (shape: KernelShape, waves: number) => {
       compositeEntries(extraAo),
       'composite',
     ),
-    // The temporal filter of the probes: the setting's history of every probe, else the moving probes' own (`spMovingHistory`).
+    // The temporal filter of the probes: the memory of their light, by direction.
     probeFilter: sourceOf(
       `${gather}|${samples}`,
       probeFilterShader(gather, samples),
@@ -473,8 +473,7 @@ export interface CastKernels {
   composite: Kernel<'composite'>
   spatial: Kernel<'spatialFilter'>
   convert: Kernel<'convert'>
-  /** The temporal filter of the probes: every probe's history where `screenProbeTemporalFilterProbes` asks it, else the moving probes' own
-   *  (`spMovingHistory`). */
+  /** The temporal filter of the probes: the memory of their light, by direction (`probeFilterWgsl.ts`). */
   probeFilter: Kernel<'probeFilter'>
   /** The border of the filtered radiance's finest level. */
   fixup: Kernel<'fixup'>

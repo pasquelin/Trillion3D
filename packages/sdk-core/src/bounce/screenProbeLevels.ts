@@ -224,7 +224,4 @@ export const SCREEN_PROBE_CONSTANTS = {
   youngFrames: 8,
   /** The most neighbours the young history's filter reads for a pixel: those of a history of no frame. */
   youngTaps: 16,
-  /** The most images the probes' radiance history counts (`screenProbeTemporalFilterProbes`): the largest whole number a half float holds
-   *  with every one below it, the count being kept in the alpha of the history's texels. */
-  probeHistoryMostFrames: 2048,
 } as const

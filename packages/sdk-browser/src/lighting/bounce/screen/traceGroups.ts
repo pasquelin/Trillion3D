@@ -154,7 +154,7 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
 }
 
 /** The composite into the octahedron, into the second gathered texture, free until the spatial passes, and the temporal filter of the probes,
- *  which reads it beside the last turn's radiance history and the probes' share of moving rays, writing the first and this turn's history. */
+ *  which reads it beside the last turn's radiance history, writing the first and this turn's history. */
 function compositeGroups(g: GroupParts, kernels: CastKernels) {
   const { device, r, inputs, features, last, turn, common, records } = g
   return {
@@ -185,7 +185,6 @@ function compositeGroups(g: GroupParts, kernels: CastKernels) {
         filtered: r.gather[0],
         historyOut: r.probeHistory[turn],
         vectors: inputs.vectors,
-        ...buffers({ moving: r.moving }),
       }),
     ),
   }

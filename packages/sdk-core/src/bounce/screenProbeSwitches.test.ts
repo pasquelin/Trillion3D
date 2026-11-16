@@ -113,12 +113,10 @@ test("the radiance cache: its maps' side and its probes' budget are a level's ro
     assert.throws(() => screenProbeSettings(refused as never), TypeError, JSON.stringify(refused))
 })
 
-test('the options the reference leaves off carry its defaults: the probes’ temporal filter and extra ambient occlusion are off, the gather holds one level, the hair and unlit hits are kept', () => {
+test('the options the reference leaves off carry its defaults: the extra ambient occlusion is off, the gather holds one level, the hair and unlit hits are kept', () => {
   const { values } = screenProbeSettings()
   assert.deepEqual(
     [
-      values.screenProbeTemporalFilterProbes,
-      values.screenProbeTemporalFilterProbesHistoryWeight,
       values.screenProbeExtraAmbientOcclusion,
       values.screenProbeExtraAmbientOcclusionMaxDistance,
       values.screenProbeExtraAmbientOcclusionExponent,
@@ -130,26 +128,18 @@ test('the options the reference leaves off carry its defaults: the probes’ tem
       values.screenProbeFullSkylightLeakingDistance,
       values.screenProbeHeightFogOnGI,
     ],
-    [false, 0.5, false, 5, 0.5, 1, false, false, 0.02, 0.3, 10, false],
+    [false, 5, 0.5, 1, false, false, 0.02, 0.3, 10, false],
   )
   const settings = screenProbeSettings()
-  assert.deepEqual(
-    [settings.temporalFilterProbes, settings.extraAo, settings.gatherMips],
-    [false, false, 1],
-  )
+  assert.deepEqual([settings.extraAo, settings.gatherMips], [false, 1])
 })
 
-test('the temporal filter of the probes and the extra ambient occlusion need a level that casts; the levels of the gather are the number asked, however its side halves', () => {
-  const on = {
-    screenProbeTemporalFilterProbes: true,
-    screenProbeExtraAmbientOcclusion: true,
-  } as const
-  const ultra = screenProbeSettings(on)
-  assert.deepEqual([ultra.temporalFilterProbes, ultra.extraAo], [true, true])
-  const off = screenProbeSettings({ ...on, screenProbes: 'off' })
-  assert.deepEqual(
-    [off.temporalFilterProbes, off.extraAo],
-    [false, false],
+test('the extra ambient occlusion needs a level that casts; the levels of the gather are the number asked, however its side halves', () => {
+  const on = { screenProbeExtraAmbientOcclusion: true } as const
+  assert.equal(screenProbeSettings(on).extraAo, true)
+  assert.equal(
+    screenProbeSettings({ ...on, screenProbes: 'off' }).extraAo,
+    false,
     'a level that casts no probe',
   )
   // The levels asked are the levels made, whatever the side the gather has; a request of none, or of more than the texture holds, is refused.
