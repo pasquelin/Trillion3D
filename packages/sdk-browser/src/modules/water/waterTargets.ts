@@ -222,7 +222,8 @@ export const waterSeparates = (rt: {
   readSingleLayerWaterSetting(rt, 'singleLayerWaterShadersSupportVsmFiltering')
 
 /** The water targets of the image at the render size, made or remade for the setting's factor
- *  (`singleLayerWaterRefractionDownsample`). */
+ *  (`singleLayerWaterRefractionDownsample`) and for the scene's depth whose whole extent the water's
+ *  depth copies (`copySceneDepth`), its width and its height. */
 export function waterTargetsOf(rt: WebgpuPagesRuntime, device: GPUDevice): WaterTargets {
   const [width, height] = rt.gpu.targetSize,
     factor = readSingleLayerWaterSetting(rt, 'singleLayerWaterRefractionDownsample')
@@ -233,7 +234,8 @@ export function waterTargetsOf(rt: WebgpuPagesRuntime, device: GPUDevice): Water
     held.width === width &&
     held.height === height &&
     held.factor === factor &&
-    held.waterDepth.width === depthTexture!.width
+    held.waterDepth.width === depthTexture!.width &&
+    held.waterDepth.height === depthTexture!.height
   )
     return held
   // The targets of another size or factor given back as the module's stop gives them back.
