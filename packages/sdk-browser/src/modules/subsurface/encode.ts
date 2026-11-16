@@ -12,7 +12,46 @@ const PASS: GPUComputePassDescriptor = { label: SUBSURFACE_PASS }
 const drawTarget = frameRecord({ loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment)
 const DRAW: GPURenderPassDescriptor = { label: SUBSURFACE_PASS, colorAttachments: [drawTarget] }
 
-/** The compute passes: classification, clears, setup, mips, the scatterings and the variance update. */
+/** A kernel's stage, its pipeline once compiled. */
+type Stage = { get(): GPUComputePipeline | undefined }
+
+/**
+ * The kernels' dispatches, one compute pass after another: `run` dispatches a kernel over the image's groups — directly, or indirectly
+ * from the arguments' buffer —, `build` a kernel that writes those arguments, and `end` closes the last pass. A build ends its pass: its
+ * group binds the arguments' buffer as writable storage, which a dispatch that reads its arguments from that buffer may not see bound in
+ * its own scope, so the dispatches after it run in a pass of their own, where it is bound no more. A stage not compiled is skipped, the
+ * frame held for it (`pipelinesCompiling`).
+ */
+function kernelPasses(encoder: GPUCommandEncoder, view: SubsurfaceView, g: ReturnType<typeof subsurfaceGroups>) {
+  let pass = encoder.beginComputePass(PASS)
+  const bind = (pipeline: GPUComputePipeline, textures: GPUBindGroup) => {
+    pass.setPipeline(pipeline)
+    pass.setBindGroup(0, g.common)
+    pass.setBindGroup(1, textures)
+    pass.setBindGroup(2, g.tiles)
+  }
+  return {
+    run(stage: Stage, textures: GPUBindGroup, args?: { slot: number } | { x: number; y: number }) {
+      const pipeline = stage.get()
+      if (!pipeline) return
+      bind(pipeline, textures)
+      if (args && 'slot' in args) pass.dispatchWorkgroupsIndirect(view.buffers.dispatch, args.slot * 12)
+      else if (args) pass.dispatchWorkgroups(args.x, args.y)
+    },
+    build(stage: Stage) {
+      const pipeline = stage.get()
+      if (!pipeline) return
+      bind(pipeline, g.none)
+      pass.setBindGroup(3, g.arguments)
+      pass.dispatchWorkgroups(1)
+      pass.end()
+      pass = encoder.beginComputePass(PASS)
+    },
+    end: () => pass.end(),
+  }
+}
+
+/** The compute passes: classification, clears, setup, mips, the scatterings and the variance update (`kernelPasses`). */
 export function encodeKernels(
   encoder: GPUCommandEncoder,
   view: SubsurfaceView,
@@ -22,34 +61,7 @@ export function encodeKernels(
   history: number,
   image: SubsurfaceImage,
 ) {
-  const pass = encoder.beginComputePass(PASS)
-  const common = g.common
-  const run = (
-    stage: { get(): GPUComputePipeline | undefined },
-    textures: GPUBindGroup,
-    args?: { slot: number } | { x: number; y: number },
-  ) => {
-    const pipeline = stage.get()
-    // Not compiled: the step is skipped, the frame is held for it (`pipelinesCompiling`).
-    if (!pipeline) return
-    pass.setPipeline(pipeline)
-    pass.setBindGroup(0, common)
-    pass.setBindGroup(1, textures)
-    pass.setBindGroup(2, g.tiles)
-    if (args && 'slot' in args)
-      pass.dispatchWorkgroupsIndirect(view.buffers.dispatch, args.slot * 12)
-    else if (args) pass.dispatchWorkgroups(args.x, args.y)
-  }
-  const build = (stage: { get(): GPUComputePipeline | undefined }) => {
-    const pipeline = stage.get()
-    if (!pipeline) return
-    pass.setPipeline(pipeline)
-    pass.setBindGroup(0, common)
-    pass.setBindGroup(1, g.none)
-    pass.setBindGroup(2, g.tiles)
-    pass.setBindGroup(3, g.arguments)
-    pass.dispatchWorkgroups(1)
-  }
+  const { run, build, end } = kernelPasses(encoder, view, g)
   const [tilesX, tilesY] = image.tiles
   run(p.mark, g.clearSetup, { x: tilesX, y: tilesY })
   run(p.lists, g.clearSetup, { x: ceilDiv(tilesX, SSS_TILE), y: ceilDiv(tilesY, SSS_TILE) })
@@ -68,7 +80,7 @@ export function encodeKernels(
   run(p.horizontal, g.horizontal, { slot: separable })
   run(p.vertical, g.vertical, { slot: separable })
   if (!shape.forceSeparable) run(p.variance, g.variance[history], { slot: T.sampled })
-  pass.end()
+  end()
 }
 
 /** The recombine into the view's own image, then the copy back onto the lit image: tile quads drawn indirect over the `all` list. */
