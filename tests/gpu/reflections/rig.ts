@@ -14,7 +14,7 @@ import {
 import { reflectionGroup } from '../../../packages/sdk-browser/src/lighting/rays/view/group.ts'
 import { createHitCards } from '../../../packages/sdk-browser/src/lighting/reflections/hitCards.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import { createReflectionPipelines } from '../../../packages/sdk-browser/src/lighting/reflections/reflectionStages.ts'
+import { createReflectionPipelines } from '../../../packages/sdk-browser/src/modules/reflections/reflectionStages.ts'
 import {
   adoptLitImage,
   holdLitImage,
@@ -25,7 +25,7 @@ import {
   HDR_FORMAT,
   hdrTargetDescriptor,
 } from '../../../packages/sdk-browser/src/scene/targetFormats.ts'
-import { encodeReflectionTrace } from '../../../packages/sdk-browser/src/lighting/reflections/trace/traceEncode.ts'
+import { encodeReflectionTrace } from '../../../packages/sdk-browser/src/modules/reflections/trace/traceEncode.ts'
 import { usedAxis } from '../../../packages/sdk-browser/src/lighting/reflections/grids.ts'
 import { lightProfileStandIn } from '../../../packages/sdk-browser/src/lighting/lightProfile/profileStandIn.ts'
 import { noLayerMotion } from '../../../packages/sdk-browser/src/blend/layerMotionHeld.ts'
@@ -153,11 +153,11 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
     fog: { cubemap: standIns.fog.cubemap, sampler: standIns.fog.sampler },
     // No screen probes: no vectors, every surface still, as an image without them binds.
     vectors: reflection.noVectors,
-    // No layers' motion: the stand-in a set without its target binds (`reflections/traceFrame.ts`).
+    // No layers' motion: the stand-in a set without its target binds (`modules/reflections/traceFrame.ts`).
     layerMotion: noLayerMotion(device),
     // The blue noise the rays are drawn from.
     blue: noiseViewOn(device),
-    // No light function nor profile: the stand-ins an image without them binds (`reflections/traceFrame.ts`).
+    // No light function nor profile: the stand-ins an image without them binds (`modules/reflections/traceFrame.ts`).
     lightFunction: standIns.lightFunction,
     lightProfile: lightProfileStandIn(device),
   }
@@ -188,7 +188,7 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
         frame.size,
         [settings.block, settings.blockY],
         settings.frontBlock,
-        // The grid this image uses, as the frame sizes it (`reflections/traceFrame.ts`).
+        // The grid this image uses, as the frame sizes it (`modules/reflections/traceFrame.ts`).
         [
           usedAxis(frame.size[0], settings.block, settings.frontBlock[0]),
           usedAxis(frame.size[1], settings.blockY, settings.frontBlock[1]),

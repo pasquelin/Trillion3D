@@ -60,7 +60,7 @@ function projectSwitches(context: EngineContext) {
     },
     /** Whether the reflections' trace counts its rays, the project switch `reflectionStatistics` (off): decided here, as
      *  `translucentShadow` is, for the trace's kernels are compiled with the counting or without it
-     *  (`../../lighting/reflections/reflectionPipelines.ts`), which need a storage buffer more than a device has to grant. */
+     *  (`../../modules/reflections/reflectionPipelines.ts`), which need a storage buffer more than a device has to grant. */
     reflectionStatistics:
       readAtOpen(REFLECTION_RULES, context, 'reflectionStatistics') &&
       (!context.gpuDevice ||

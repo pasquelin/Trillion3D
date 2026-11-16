@@ -1,5 +1,5 @@
 // The reflections' hit lighting texts the engine compiles (`lighting/reflections/hitLighting/`), read by the shaders' Node tests.
-import { reflectionTraceShader } from '../../lighting/reflections/trace/trace.ts'
+import { reflectionTraceShader } from '../../modules/reflections/trace/trace.ts'
 import { litCompactProgram } from '../../lighting/reflections/hitLighting/litWgsl.ts'
 import { SORT_TRACES_WGSL } from '../../lighting/reflections/translucency/sortWgsl.ts'
 import {

@@ -19,7 +19,7 @@ import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
  *
  * - THE GRID, a texel a block of the level's pixels a side (`ReflectionView.grid`; here `pixels` texels at most), the tracing
  *   buffers: the fresh texels the trace writes (`fresh`, a ray's radiance and hit), and the rays (`rays`), the layers of one array
- *   texture of `REFLECTION_RAY_FORMAT` (`REFLECTION_RAY_LAYERS`) which the ray generation writes (`generateRays`, `trace/trace.ts`)
+ *   texture of `REFLECTION_RAY_FORMAT` (`REFLECTION_RAY_LAYERS`) which the ray generation writes (`generateRays`, `../../modules/reflections/trace/trace.ts`)
  *   and every later kernel reads: the depth of the pixel the texel casts from this image, an `f32`'s bits, negative where the texel
  *   casts none (the clear of an unused tracing tile writes -1), which the resolve reads in place of the neighbour's surface; then the
  *   ray's direction, two halves in a word and the third beside the cone angle in the next — the cone angle the inverse of the ray's pdf,
@@ -33,7 +33,7 @@ import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
  *   and the count — then its entries, four: the tracing tiles
  *   (`tracing`, `REFLECTION_SIDE`² texels where a pixel traces) and the others (`clearTracing`), the
  *   resolve tiles (`resolve`, `REFLECTION_SIDE`² pixels where one traces) and the others (`clear`), a
- *   word each; and the rays the screen missed (`pending`, `trace/trace.ts`), a ray of
+ *   word each; and the rays the screen missed (`pending`, `../../modules/reflections/trace/trace.ts`), a ray of
  *   `REFLECTION_PENDING_WORDS` words, the trace's `vec2u`, which the scene stage runs over.
  * - THE MARKS OF THE EMPTY TILES (`emptyMarks`, `REFLECTION_EMPTY_FORMAT`), a word a resolve tile in each of three layers: whether the
  *   tile's resolved pixels, and its history of each parity, hold only what a clear wrote there, which the classification reads and sets
@@ -65,7 +65,7 @@ const REFLECTION_EMPTY_LAYERS = 3
 export const depthBytes = (width: number, height: number) =>
   width * height * texelBytesOf(REFLECTION_DEPTH_FORMAT)
 
-/** Words of a ray the screen missed (`trace/trace.ts`): its texel and the distance its miss reached. */
+/** Words of a ray the screen missed (`../../modules/reflections/trace/trace.ts`): its texel and the distance its miss reached. */
 const REFLECTION_PENDING_WORDS = 2
 
 /** Bytes of a ray the screen missed, an entry of the list of the rays it left. */
@@ -337,11 +337,11 @@ function createGridLists(
     /** The tiles of pixels a pixel traces in, listed every image (`tiles.ts`), and the others. */
     resolve: list('resolve tiles', tilesOf(pixels[0], pixels[1])),
     clear: list('clear tiles', tilesOf(pixels[0], pixels[1])),
-    /** The rays the screen missed, listed every image (`trace/trace.ts`). */
+    /** The rays the screen missed, listed every image (`../../modules/reflections/trace/trace.ts`). */
     pending: list('rays missed', size[0] * size[1], REFLECTION_PENDING_WORDS),
-    /** The rays of `pending` the field took near a surface, from where it did, that the scene's triangles answer again (`trace/trace.ts`). */
+    /** The rays of `pending` the field took near a surface, from where it did, that the scene's triangles answer again (`../../modules/reflections/trace/trace.ts`). */
     refined: list('rays refined', meshes ? size[0] * size[1] : 1, REFLECTION_PENDING_WORDS),
-    /** The rays of `pending` the meshes' fields stage traces, the rank of each in it (`trace/meshes.ts`); only where `meshes`. */
+    /** The rays of `pending` the meshes' fields stage traces, the rank of each in it (`../../modules/reflections/trace/meshes.ts`); only where `meshes`. */
     ...(meshes ? { meshRays: list('rays near the meshes', size[0] * size[1]) } : {}),
   }
 }

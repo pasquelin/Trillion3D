@@ -477,7 +477,9 @@ history, the young history's filter's words laid over it where the temporal pass
 
 ## Reflection rays
 
-Code `lighting/reflections/`, settings `contracts/reflectionOptions.ts`, levels
+Code `lighting/reflections/` (the view, what the lighting, the probes and the forward programs
+read whatever the trace does) and `modules/reflections/` (the trace, its kernels and its
+accumulation), settings `contracts/reflectionOptions.ts`, levels
 `contracts/reflectionLevels.ts`. Level (`reflectionQuality`) sets the pixel-block side one grid
 texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium` and `high`; `medium` marches the screen alone (no scene march, far trace or radiance cache).
 

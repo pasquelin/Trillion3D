@@ -1,7 +1,7 @@
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { encodeHeldVsmProjection } from '../../lighting/shadows/vsm/frame/vsmProject.ts'
 import { encodeDepthPyramid, stageReflections } from '../../lighting/reflections/frame.ts'
-import { keepReflectionGrids, traceReflections } from '../../lighting/reflections/traceFrame.ts'
+import { keepReflectionGrids, traceReflections } from '../../modules/reflections/traceFrame.ts'
 import { drawHeldVolumeMarks } from '../../blend/radianceMark.ts'
 import { flushRadianceCache } from '../../lighting/bounce/cache/cacheFrame.ts'
 import { encodeFieldPixels } from '../../lighting/bounce/irradianceField/cache.ts'
@@ -20,7 +20,7 @@ import { writeSkyLightParams } from './encodeSkyLight.ts'
 import { encodeQueuedBounce } from './encodeLights.ts'
 import { encodeSkyOcclusion } from './encodeSkyOcclusion.ts'
 import { encodePlanarReflections } from '../../modules/planarReflections/engine.ts'
-import { encodeCapsuleIndirectFactors } from '../../lighting/capsuleShadows/host.ts'
+import { encodeCapsuleIndirectFactors } from '../../lighting/shadows/capsuleShadows/host.ts'
 import { encodeLightShaftOcclusion } from '../../modules/sky/lightShafts/frame.ts'
 import {
   encodeScreenSpaceIndirect,

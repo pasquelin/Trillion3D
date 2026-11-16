@@ -10,7 +10,7 @@ import type {
 import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import { SHADE_UNIFORM_WORDS } from '../../../visibility/shader/request.ts'
 import type { GpuHiz } from '../../../visibility/hiz/gpu/types.ts'
-import type { ReflectionPipelines } from '../../../lighting/reflections/reflectionStages.ts'
+import type { ReflectionPipelines } from '../../../modules/reflections/reflectionStages.ts'
 import type { GpuRaster } from '../../../visibility/raster/raster.ts'
 import { MAX_DRAW_SLOTS } from '../../../visibility/bins/contract.ts'
 import type { BinStages, GpuBins } from '../../../visibility/bins/bins.ts'

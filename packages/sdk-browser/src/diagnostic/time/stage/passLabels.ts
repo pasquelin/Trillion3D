@@ -145,7 +145,7 @@ export const BOUNCE_PASS = 'Trillion3D bounce v1'
 export const SCREEN_PROBE_PASS = 'Trillion3D screen probes'
 /** The reflections' compute pass of the depth pyramid's nearest mips (`../../../lighting/reflections/frame.ts`). */
 export const REFLECTION_PASS = 'Trillion3D reflections'
-/** The reflections' tile classification and screen stage, both surfaces' (`../../../lighting/reflections/trace/trace.ts`). */
+/** The reflections' tile classification and screen stage, both surfaces' (`../../../modules/reflections/trace/trace.ts`). */
 export const REFLECTION_TRACE_PASS = 'Trillion3D reflection trace'
 /** The reflections' scene stage, the rays the screen left, both surfaces'. */
 export const REFLECTION_SCENE_PASS = 'Trillion3D reflection scene'
@@ -190,7 +190,7 @@ export const TRANSLUCENCY_VOLUME_SPHERES_PASS = 'Trillion3D translucency volume 
  *  harmonics the see-through surfaces read their indirect light from (`../../../lighting/translucencyGi/gpu.ts`). */
 export const TRANSLUCENCY_GI_PASS = 'Trillion3D translucency global illumination'
 /** The traced translucency: the rays through the see-through surfaces, their denoising, and their composition onto the lit image
- *  (`../../../lighting/reflections/translucency/stage.ts`). */
+ *  (`../../../modules/reflections/translucency/stage.ts`). */
 export const TRACED_TRANSLUCENCY_TRACE_PASS = 'Trillion3D traced translucency trace'
 export const TRACED_TRANSLUCENCY_DENOISE_PASS = 'Trillion3D traced translucency denoise'
 export const TRACED_TRANSLUCENCY_COMPOSE_PASS = 'Trillion3D traced translucency compose'

@@ -22,7 +22,7 @@ const SAMPLE_FLOATS = 8
 /**
  * One texel in `stride`² of a surface's grid (`grid`: the stride, the columns and the count; then the blocks of
  * pixels a texel stands for, across and down), read where the last image left it
- * (`../../lighting/reflections/trace/traceGroups.ts`): the history the accumulation wrote at the texel's
+ * (`../../modules/reflections/trace/traceGroups.ts`): the history the accumulation wrote at the texel's
  * block's first pixel — its surface's linear depth (`historyDepth`) —, the fresh texel the trace wrote
  * — its hit's distance and valid bit (`freshPack`) —, and the ray's direction
  * (the ray texture's second and third layers, `REFLECTION_RAY_DIRECTION` and `REFLECTION_RAY_CONE`; `../../lighting/reflections/texelWgsl.ts` lays the words out).

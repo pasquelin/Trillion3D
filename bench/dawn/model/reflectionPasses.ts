@@ -39,10 +39,10 @@ export const REFLECTION_PASSES: K.PassModel[] = [
       passes: 1,
     }),
     sources: [
-      K.engine('lighting/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
-      K.engine('lighting/reflections/tiles.ts', 'REFLECTION_CLASSIFY_WGSL'),
+      K.engine('modules/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
+      K.engine('modules/reflections/tiles.ts', 'REFLECTION_CLASSIFY_WGSL'),
       K.engine('visibility/hiz/gpu/screenMarch.ts', 'SCREEN_MARCH_WGSL'),
-      K.engine('lighting/reflections/trace/trace.ts', 'reflectionTraceShader'),
+      K.engine('modules/reflections/trace/trace.ts', 'reflectionTraceShader'),
     ],
   },
   {
@@ -54,10 +54,10 @@ export const REFLECTION_PASSES: K.PassModel[] = [
       passes: 1,
     }),
     sources: [
-      K.engine('lighting/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
-      K.engine('lighting/reflections/sceneTrace.ts', 'reflectionSceneTraceWgsl'),
+      K.engine('modules/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
+      K.engine('modules/reflections/sceneTrace.ts', 'reflectionSceneTraceWgsl'),
       K.engine('lighting/surfaceCache/hitWgsl.ts', 'surfaceHitWgsl'),
-      K.engine('lighting/reflections/trace/trace.ts', 'reflectionTraceShader'),
+      K.engine('modules/reflections/trace/trace.ts', 'reflectionTraceShader'),
     ],
   },
   {
@@ -68,8 +68,8 @@ export const REFLECTION_PASSES: K.PassModel[] = [
       passes: 1,
     }),
     sources: [
-      K.engine('lighting/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
-      K.engine('lighting/reflections/bilateralWgsl.ts', 'REFLECTION_BILATERAL_WGSL'),
+      K.engine('modules/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
+      K.engine('modules/reflections/bilateralWgsl.ts', 'REFLECTION_BILATERAL_WGSL'),
     ],
   },
   {
@@ -81,7 +81,7 @@ export const REFLECTION_PASSES: K.PassModel[] = [
       passes: 1,
     }),
     sources: [
-      K.engine('lighting/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
+      K.engine('modules/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
       K.engine('lighting/reflections/resolveWgsl.ts', 'REFLECTION_RESOLVE_WGSL'),
     ],
   },
@@ -94,8 +94,8 @@ export const REFLECTION_PASSES: K.PassModel[] = [
       passes: 1,
     }),
     sources: [
-      K.engine('lighting/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
-      K.engine('lighting/reflections/temporalWgsl.ts', 'REFLECTION_TEMPORAL_WGSL'),
+      K.engine('modules/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
+      K.engine('modules/reflections/temporalWgsl.ts', 'REFLECTION_TEMPORAL_WGSL'),
     ],
   },
   {
@@ -107,8 +107,8 @@ export const REFLECTION_PASSES: K.PassModel[] = [
       passes: 1,
     }),
     sources: [
-      K.engine('lighting/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
-      K.engine('lighting/reflections/bilateralWgsl.ts', 'REFLECTION_BILATERAL_WGSL'),
+      K.engine('modules/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
+      K.engine('modules/reflections/bilateralWgsl.ts', 'REFLECTION_BILATERAL_WGSL'),
     ],
   },
   {
@@ -117,7 +117,7 @@ export const REFLECTION_PASSES: K.PassModel[] = [
       "the opaque depth of every pixel copied to the next image's history (one read, 4 B written)",
     work: (f) => ({ texels: f.P, bytes: 4 * f.P, passes: 1 }),
     sources: [
-      K.engine('lighting/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
+      K.engine('modules/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
       K.engine('lighting/reflections/past.ts', 'reflectionPastWgsl'),
     ],
   },

@@ -15,7 +15,7 @@ import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
 import { DAG_SELECTION_SHADER } from '../../geometry/dag/shader/selectionShader.fixture.ts'
 import { HIZ_IMAGE_LEVEL0, HIZ_SHADER, hizBuildShader } from '../../visibility/hiz/gpu/shader.ts'
 import { hizWorkSource } from '../../visibility/hiz/gpu/workDepthSource.ts'
-import { reflectionTraceShader } from '../../lighting/reflections/trace/trace.ts'
+import { reflectionTraceShader } from '../../modules/reflections/trace/trace.ts'
 import { blendFrontShader, blendFrontSplitShader } from '../../blend/frontStageWgsl.ts'
 import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from '../../modules/sortedTranslucency/kit.fixture.ts'
 import { blendRadianceMarkShader } from '../../blend/radianceMarkWgsl.ts'
@@ -45,7 +45,7 @@ import { LIGHTING_SHADERS, LIT_PASS_SHADERS } from './engineShaders.lighting.fix
 import { TAA_SHADERS } from './engineShaders.taa.fixture.ts'
 import { closureTilesWgsl } from '../../visibility/closureTiles/closureTilesWgsl.ts'
 import { closureFlagsWgsl } from '../../lighting/reflections/closureFlags.ts'
-import { closureClassifyWgsl } from '../../lighting/reflections/trace/closureClassify.ts'
+import { closureClassifyWgsl } from '../../modules/reflections/trace/closureClassify.ts'
 import { integrateShader, tileShader } from '../../lighting/bounce/screen/integratePassWgsl.ts'
 import { vsmVariants } from './engineShaders.vsm.fixture.ts'
 import { BLEND_SHADERS } from './engineShaders.blend.fixture.ts'
@@ -191,7 +191,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   CLOSURE_TILES: closureTilesWgsl(),
   // The flags of a closure past the first, read by its traced reflections (`lighting/reflections/closureFlags.ts`).
   CLOSURE_FLAGS: closureFlagsWgsl(),
-  // The classification of the tiles of a closure past the first over its overflow tiles (`lighting/reflections/trace/closureClassify.ts`).
+  // The classification of the tiles of a closure past the first over its overflow tiles (`modules/reflections/trace/closureClassify.ts`).
   CLOSURE_CLASSIFY: closureClassifyWgsl(),
   // The screen probes' integration of the overflow tiles of the closures past the first (`lighting/bounce/screen`).
   SCREEN_PROBE_TILE_OVERFLOW: tileShader(1, 0, [4, 4], true),

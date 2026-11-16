@@ -6,7 +6,7 @@ import { firstPersonBoundsOf } from './firstPersonBounds.ts'
 import type { ScreenReflection } from './gpu.ts'
 import { reflectionLightView } from '../rays/view/group.ts'
 import { wants } from './wanted.ts'
-import { followReflectionLight } from './reflectionStages.ts'
+import { followReflectionLight } from '../../modules/reflections/reflectionStages.ts'
 import { surfaceCacheLightOf } from '../surfaceCache/light.ts'
 import { mirrorRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'
 import { stageReflectionImage } from './image.ts'
@@ -50,7 +50,7 @@ export function reflectionSceneRays(rt: WebgpuPagesRuntime, settings: Reflection
 
 /**
  * The band over a surface in which the global field `field` holds the surface and what stands on it as one, into `band`
- * (`ReflectionView.fieldVoxel`, `fieldSlope`; `reflectionFieldBand`, `trace/meshesWgsl.ts`): the half voxel of the finest clipmap, metres, and the
+ * (`ReflectionView.fieldVoxel`, `fieldSlope`; `reflectionFieldBand`, `../../modules/reflections/trace/meshesWgsl.ts`): the half voxel of the finest clipmap, metres, and the
  * half voxel of the clipmap that holds a point at most per metre of its distance from the eye — a point past a clipmap's half side lies in the
  * next, whose half side reaches `exponent` times as far, its half voxel `1 / resolution` of it. None where the field has no clipmap, or where
  * the scene stage does not march it (`marched` false: the scene's triangles answer, exactly, or nothing does).
@@ -178,7 +178,7 @@ export interface StagedReflections {
 /**
  * The image's reflection view, staged before the screen probes, which read it (`stageReflections`), and the image's reflections traced after them
  * (`traceReflections`), before its lighting, as the probes' light is what they read: the view uniform, then one compute pass — both
- * surfaces' rays, traced a pixel each, reused and accumulated (`trace/trace.ts`) into the reflection target the
+ * surfaces' rays, traced a pixel each, reused and accumulated (`../../modules/reflections/trace/trace.ts`) into the reflection target the
  * resolve reads and the front radiance the forward fragments read, when the image is lit, its field
  * read from the bounce cascades, its hits from the surface cache. What the lighting's view holds of the image — its
  * inverse view-projection, the eye, the exposure, the display curve, the background — the trace
