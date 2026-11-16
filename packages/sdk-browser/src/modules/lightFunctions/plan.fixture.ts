@@ -1,9 +1,13 @@
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import {
+  lightFunctionIdOf,
+  lightFunctionMaterialOf,
+} from '../../../../sdk-core/src/world/material/lightFunctionMaterial.ts'
 
-/** Point lamps along the axis at `xs`, each wearing its own light function material named `a`, `b`, … in order, in a store the
- *  planner reads (`planLightFunctions`): the entries it writes kept in `entries`, each written entry that moved bumping the epoch as
- *  the store's does. */
+/** Point lamps along the axis at `xs`, each wearing its own light function material named `a`, `b`, … in order, named by its id
+ *  (`lightFunctionIdOf`), in a store the planner reads (`planLightFunctions`): the entries it writes kept in `entries`, each written
+ *  entry that moved bumping the epoch as the store's does. */
 export function lampsAlong(xs: readonly number[]) {
   const names = xs.map((_, at) => String.fromCharCode(97 + at))
   const materials = new Map(
@@ -18,7 +22,7 @@ export function lampsAlong(xs: readonly number[]) {
         position: [x, 0, 0],
         color: [1, 1, 1],
         intensity: 1,
-        lightFunction: names[at],
+        lightFunction: lightFunctionIdOf(materials.get(names[at]!)!),
       } as SceneLight,
     ]),
   )
@@ -35,5 +39,5 @@ export function lampsAlong(xs: readonly number[]) {
       store.epoch++
     },
   }
-  return { store, materialOf: (id: string) => materials.get(id), materials, entries }
+  return { store, materialOf: lightFunctionMaterialOf, materials, entries }
 }

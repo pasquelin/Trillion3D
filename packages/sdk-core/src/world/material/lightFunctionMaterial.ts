@@ -19,6 +19,8 @@ export const LIGHT_FUNCTION_MATERIAL_KIND = 'lightFunction'
 const ALIVE = weakValues<string, Material>()
 const IDS = new WeakMap<Material, string>()
 let made = 0
+/** How many materials were forgotten (`forgetLightFunctionMaterial`). */
+let forgotten = 0
 
 /** Whether `material` is of the light function domain. */
 const isLightFunctionMaterial = (material: Material) =>
@@ -37,12 +39,20 @@ export function lightFunctionIdOf(material: Material): string {
   return id
 }
 
-/** Forgets the id of a disposed material: a light that names it has no light function. */
+/** Forgets the id of a disposed material: a light that names it has no light function. The version of the materials moves
+ *  (`lightFunctionMaterialsVersion`). */
 export function forgetLightFunctionMaterial(material: Material) {
   const id = IDS.get(material)
-  if (id !== undefined) ALIVE.delete(id)
+  if (id === undefined) return
+  ALIVE.delete(id)
   IDS.delete(material)
+  forgotten++
 }
+
+/** Moves each time a material is forgotten: what found the lights' materials before it moved (the light functions' plan, the lamps
+ *  evaluated apart from it) may hold a disposed one, and finds them again — a light's own change moves its store's epoch, a
+ *  material's dispose does not. */
+export const lightFunctionMaterialsVersion = () => forgotten
 
 /** The live light function material of `id`, if any. */
 export const lightFunctionMaterialOf = (id: string) => ALIVE.get(id)
