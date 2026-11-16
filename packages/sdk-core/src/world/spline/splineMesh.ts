@@ -96,6 +96,7 @@ export class SplineMesh extends Group {
     this._points = keptPoints(points)
     this.lay(false)
   }
+  /** The source's axis laid along the curve. @defaultValue "x" */
   get forwardAxis(): SplineAxis {
     return this._forwardAxis
   }
@@ -110,6 +111,9 @@ export class SplineMesh extends Group {
   set upAxis(axis: SplineAxis) {
     this.relay(this._source, this._forwardAxis, axis, false)
   }
+  /** Copies of the source laid end to end along each segment, as many as its length holds — 20 at
+   *  most, each stretched a little to fit; `false`, one copy stretched over each segment.
+   *  @defaultValue true */
   get tile() {
     return this._tile
   }
@@ -117,6 +121,8 @@ export class SplineMesh extends Group {
     this._tile = tile
     this.lay(true)
   }
+  /** Whether a point's width scales the source's height with its width and length; `false` keeps
+   *  its height. @defaultValue true */
   get scaleHeight() {
     return this._scaleHeight
   }
