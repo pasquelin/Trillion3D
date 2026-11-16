@@ -416,7 +416,8 @@ function modulesWithLives(
  *  device of every world, `worldDevice`), scene, session runtime, physics and controls, built
  *  around one state. A `headless` world (`headless()`) holds no device and asks none, runs no
  *  benchmark, opens no session, starts no physics session and plays no sound: it holds what its
- *  page writes, and its page ticks it (`render`). A world an option refuses once its device was asked — a physics
+ *  page writes, and its page ticks it (`render`). This engine's render scene is a session on a WebGPU device, so a
+ *  world with none opens none. A world an option refuses once its device was asked — a physics
  *  option, a setting — gives back what it took meanwhile: its share of the device, its timers, its
  *  hearing of the families' refusals, the canvas it made. */
 export function worldParts(

@@ -79,6 +79,9 @@ const told = (report: (error: unknown) => void, call: () => void) => {
  *  is and its controls made (`switchTo`); a change asked while one is under way — from those
  *  callbacks — waits until it and its callbacks are through (`later`), checked at its call against
  *  the hand it will apply to (`planned`). */
+/** Each avatar's own arm (`Avatar.arm`), made whole from the defaults the first time it is taken
+ *  or written — its settings checked by `possess` (`checkTarget`), its points copied
+ *  (`keptArmValue`) — and kept for the next. */
 function changes(
   state: ControlState,
   switchTo: (kind: WorldControls, written?: boolean) => void,
@@ -138,7 +141,8 @@ function changes(
 /**
  * `world.controls.possess`, `unpossess` and a `kind` written: each is checked at its call — `checkTarget`'s refusals and `refused`'s
  * (`NO_VEHICLE`, `NO_AVATAR`), the avatar family come or not —, one avatar in hand at a time, each change
- * done as `changes` says. A change asked from them applies once the change under way and
+ * done as `changes` says. A callback reads the hand at that point: inside
+ * `onUnpossessed`, the avatar let go; inside `onPossessed`, the avatar taken. A change asked from them applies once the change under way and
  * its callbacks are through, in the order asked, so no callback reads a hand not yet or no longer its
  * own, and the last asked wins: an avatar respawned from `onUnpossessed` is the one in hand, every avatar
  * told `onPossessed` told `onUnpossessed` once. What a callback throws is reported, the change going

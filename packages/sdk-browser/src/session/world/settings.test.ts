@@ -97,6 +97,7 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   ...resolveSettings(WORLD_STREAMING_RULES, {}),
   // The cut's occlusion, culls and level-of-detail bias: each its contract's default.
   ...resolveSettings(CUT_RULES, {}),
+  // The dynamic resolution's heuristic: its defaults, the budget the frame cap's.
   ...resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
   // The animation the GPU plays: each its contract's default.
   ...resolveSettings(ANIMATION_RULES, {}),
@@ -132,17 +133,22 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   ...resolveSettings(COLOR_GRADING_RULES, {}),
   // The volumetric fog: the quality level `max`, its other settings the contract's defaults.
   ...resolveSettings(VOLUMETRIC_FOG_RULES, {}),
+  // The translucent light volume: its cascades, blur and history, in metres.
   ...resolveSettings(TRANSLUCENT_LIGHT_VOLUME_RULES, {}),
   ...resolveSettings(TRANSLUCENT_BOUNCE_RULES, {}),
   ...resolveSettings(SUBSURFACE_SCATTERING_RULES, {}),
+  // The thin water: its defaults.
   ...resolveSettings(THIN_WATER_RULES, {}),
   // The hair strands: off, a new project's defaults.
   ...resolveSettings(HAIR_STRANDS_RULES, {}),
+  // The marked depth: its defaults.
   ...resolveSettings(MARKED_DEPTH_RULES, {}),
   ...resolveSettings(POST_PROCESS_MATERIAL_RULES, {}),
+  // The density volumes: their defaults.
   ...resolveSettings(DENSITY_VOLUME_RULES, {}),
   // The view probes: the level `ultra`, its other settings the contract's defaults.
   ...resolveSettings(VIEW_PROBE_RULES, {}),
+  // The reflections' trace: 50 screen iterations and 256 steps a ring.
   ...resolveSettings(REFLECTION_RULES, {}),
   // The screen-space traces: the scene answers the reflections and the indirect light.
   ...resolveSettings(SCREEN_SPACE_TRACING_RULES, {}),
@@ -154,12 +160,14 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   ...resolveSettings(CLOSURE_RULES, {}),
   // The meshes' fields trace: off by default.
   ...resolveSettings(MESH_FIELD_TRACE_RULES, {}),
+  // The screen-space ambient occlusion: its post-process defaults, in metres.
   ...resolveSettings(AMBIENT_OCCLUSION_RULES, {}),
   // The ambient cubemap: a white tint at an intensity of 1, the cube none.
   ...resolveSettings(AMBIENT_CUBEMAP_RULES, {}),
   ...resolveSettings(CUBE_CAPTURE_RULES, {}),
   // The foliage: every copy drawn and the grass at its own density.
   ...resolveSettings(FOLIAGE_RULES, {}),
+  // The light patterns: their atlas defaults, the translucent layers off.
   ...resolveSettings(LIGHT_PATTERN_RULES, {}),
   // The light profiles' atlas.
   ...resolveSettings(LIGHT_PROFILE_RULES, {}),
@@ -171,7 +179,9 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   // The sampled lights: each its contract's default.
   ...resolveSettings(SAMPLED_LIGHTS_RULES, {}),
   ...resolveSettings(PATH_TRACING_RULES, {}),
+  // The world field: its clipmaps, update rhythm and atlas budgets.
   ...resolveSettings(WORLD_FIELD_RULES, {}),
+  // The surface atlas: its atlas, imprint law, capture budgets and feedback.
   ...resolveSettings(SURFACE_ATLAS_RULES, {}),
   // The field-sky occlusion.
   ...resolveSettings(FIELD_SKY_OCCLUSION_RULES, {}),

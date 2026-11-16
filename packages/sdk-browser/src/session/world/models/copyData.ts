@@ -18,6 +18,9 @@ import type { ModelInstances } from './modelInstances.ts'
  *  the count they were drawn for. */
 const drawn = new WeakMap<ModelInstances, { given: number; values: Float32Array }>()
 
+/** The seed `model`'s copies draw from: the one it was given (`instancingRandomSeed`), else its
+ *  model's address and its rank among its record's placements mixed, the same in every world built
+ *  alike, never 0. */
 const seedOf = (model: ModelInstances) =>
   model.instancingRandomSeed ||
   (fnv1a(model.record.manifestUrl) ^ Math.imul(placementIndex(model), GOLDEN_U32)) | 0 ||

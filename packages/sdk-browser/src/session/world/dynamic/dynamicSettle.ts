@@ -13,7 +13,8 @@
  * their coarser levels (`../cuts.ts`, `refine`), each drawing its dynamic resource until the static
  * one draws with every page resident (`../contents.ts`, `handOver`) — the same triangles, no image
  * without them —; one no mesh draws any more simply leaves it. Its next rewrite turns it dynamic
- * again at once, said again: its stroke goes on. A geometry declared dynamic
+ * again at once, said again: its stroke goes on. An edited landscape is drawn its static way again once its edits
+ * stopped for a lag, and a primitive cached as static again once it stopped invalidating. A geometry declared dynamic
  * (`usage: 'dynamic'`) is never turned, and stays so — one declared while turned too (`step`). The
  * turn is this world's: `usage` keeps what the page declared.
  *

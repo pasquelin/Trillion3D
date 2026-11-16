@@ -1,5 +1,6 @@
 /**
- * THE POSE OF ONE PLACEMENT OF A COMPILED MODEL. The graph a model's loader built is its
+ * THE POSE OF ONE PLACEMENT OF A COMPILED MODEL: each placement keeps its own
+ * component-space transforms over the model's file it never writes. The graph a model's loader built is its
  * file's: its rest pose, read-only once loaded. Each placement poses the nodes it built
  * (`modelNode`), which a page, a clip, a body or a ragdoll writes; a node written away from its
  * file's pose (`posePlacement`) gives the placement matrices of its own, in the model's frame, over

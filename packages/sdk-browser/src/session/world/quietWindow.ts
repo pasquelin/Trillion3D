@@ -13,6 +13,11 @@ export const QUIET_MS = 500
  *  lived (`createWorldFrames().quietClock`); the wall clock where none. Read every frame, so read in
  *  place: a slot, never a function chosen at run time, whose number is boxed wherever the optimiser
  *  does not inline its call (`docs/engine/rules-across-files.md`, "No garbage in a frame"). */
+/** The time `held`'s waits read, in milliseconds: the wall clock, or, for a world on a fixed time
+ *  step (`WorldOptions.fixedTimeStep`), the real time its frames lived (`parts.clock`), whatever
+ *  its clock's pause and dilation: two runs of one sequence of
+ *  frames then take the same things as still at the same frames (a merge lands when its worker
+ *  answers), a paused world's included. */
 export const msOn = (clock: Float64Array | undefined) => (clock === undefined ? cpuNow() : clock[0])
 
 export const quietNow = (held: Pick<QuietTimer, 'parts'>) => msOn(held.parts.clock)

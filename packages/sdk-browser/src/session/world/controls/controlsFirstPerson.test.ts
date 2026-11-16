@@ -1,4 +1,5 @@
-// Hung before the eyes in the body's frame turned by the yaw alone
+// A first-person camera is the arm camera at length 0, which stands the camera at the arm's origin,
+// the look turning it alone and no probe swept. Hung before the eyes in the body's frame turned by the yaw alone
 // (`armPivot`), it never enters the head however far the look goes down; hung from a bone
 // (`armParent`), it stands where the frame's clip left the bone.
 import './avatarFamily.fixture.ts'

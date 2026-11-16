@@ -1,4 +1,7 @@
 /**
+ * THE MATERIAL SLOTS OF A COMPILED MODEL, AND WHAT ONE PLACEMENT WEARS IN THEM: a slot per material
+ * of the mesh, an override per placement, the mesh's own where none is set.
+ *
  * A slot is a material of the model's table that one of its drawn meshes wears, named by its rank
  * there — the id `world.materials()` lists it by — and its name in the file. A placement keeps the
  * page's material for each slot it dresses (`PlacementMaterials`), hears it while in a world, and
