@@ -1690,7 +1690,8 @@ while it is off and read again at its start. The stop gives back at once, throug
 (`Engine.releasePassSlot`, the code's `releaseBounce`), what `bounce: false` keeps — the probes and
 their radiance cache (a rig under way forgotten, its landing keeping nothing), the irradiance
 field's and the translucency volume's own caches, the screen probes' kernels and the field's
-occlusion, the meshes' grid and the stand-ins the probes bind — and every view's screen probes,
+occlusion, the meshes' grid (kept, the store's still, where the reflections' meshes' stage culls
+through it) and the stand-ins the probes bind — and every view's screen probes,
 translucency volume and reservoirs, retired with the image that may still name them, the last
 image's counts and a refused rig's reason forgotten; a session opened after the stop is told so as it opens
 (`SlotLife.opened`), fetches no code and bounces nothing. A session opened while the module is off,
