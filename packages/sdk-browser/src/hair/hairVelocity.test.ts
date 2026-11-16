@@ -19,10 +19,12 @@ function strandsVelocity(gpu: ReturnType<typeof litSession>['gpu']) {
   }
 }
 
-test("a session whose cache carries no strands compiles nothing of their velocity's patch", async () => {
+test("a session whose cache carries no strands compiles nothing of their velocity's patch, their code arrived or not", async () => {
   const served = servedFamily('hair', loadHairCode)
   try {
     served.open()
+    // Their code arrived, as another session of the page fetched it: its ask runs at every entry.
+    await served.demand.load()
     const session = litSession({ hairStrands: true })
     try {
       await session.backend.prepare()
