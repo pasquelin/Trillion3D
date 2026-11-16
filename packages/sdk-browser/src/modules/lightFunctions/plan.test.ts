@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import { forgetLightFunctionMaterial } from '../../../../sdk-core/src/world/material/lightFunctionMaterial.ts'
 import { createLightFunctionPlanner, planLightFunctions, type AtlasShape } from './plan.ts'
 import { lampsAlong } from './plan.fixture.ts'
 
@@ -56,4 +57,16 @@ test('a plan of no limit is walked again only where the store or a setting moved
   planLightFunctions(planner, store, AT, -1, [0, 0, 0], true, materialOf)
   assert.notEqual(plan.table, table, 'the fog’s word is written in the table')
   assert.equal(plan.version, version, 'no entry nor slot moved')
+})
+
+test('a material disposed leaves the plan at the next image, though no light moved the store', () => {
+  const { store, materialOf, materials, entries } = lampsAlong([1, 2])
+  const planner = createLightFunctionPlanner()
+  const plan = () => planLightFunctions(planner, store, AT, -1, [0, 0, 0], false, materialOf)
+  assert.deepEqual(cellsOf(plan()), { a: 0, b: 1 })
+  const { epoch } = store
+  forgetLightFunctionMaterial(materials.get('b')!)
+  assert.equal(store.epoch, epoch, 'the store did not move')
+  assert.deepEqual(cellsOf(plan()), { a: 0 }, 'the disposed material holds no cell')
+  assert.deepEqual(entries, [1, 0], 'its lamp wears none')
 })

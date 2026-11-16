@@ -4,6 +4,7 @@ import {
 } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import { lightFunctionMaterialsVersion } from '../../../../sdk-core/src/world/material/lightFunctionMaterial.ts'
 import { writeDefaultEntry, writeEntry } from '../../lighting/lightFunction/entries.ts'
 import { ENTRY_STEP, tableRows } from '../../lighting/lightFunction/layout.ts'
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
@@ -115,8 +116,10 @@ interface Planner extends LightFunctionPlanner {
   readonly held: Map<Material, Held>
   /** The material of each cell, by rank: refilled by each plan. */
   readonly cells: (Material | undefined)[]
-  /** The store's epoch and the settings the plan was made at, −1 for none; whether a limit left a light out. */
+  /** The store's epoch, the version of the materials (`lightFunctionMaterialsVersion`) and the settings the plan was made at, −1
+   *  for none; whether a limit left a light out. */
   epoch: number
+  materials: number
   edge: number
   slotSize: number
   maxLights: number
@@ -134,6 +137,7 @@ export function createLightFunctionPlanner(): LightFunctionPlanner {
     held: new Map(),
     cells: [],
     epoch: -1,
+    materials: -1,
     edge: -1,
     slotSize: -1,
     maxLights: 0,
@@ -364,7 +368,8 @@ function writeTable(planner: Planner, shape: AtlasShape, fog: boolean, entries: 
 
 /**
  * Plans an image's light functions, filling the planner's plan in place; the lights' entries written into `store` where they moved.
- * The plan is walked again where the store, the settings or the eye may move it: the store's epoch or a setting moved, or a limit
+ * The plan is walked again where the store, the settings or the eye may move it: the store's epoch, a setting or the version of the
+ * materials (a material disposed, `lightFunctionMaterialsVersion`) moved, or a limit
  * leaves some light out — the atlas holds fewer materials than the lights wear, or `maxLights` is below their number —: the lights are
  * then taken nearest the eye first, a sun first of all. A light gets an entry of the table, counted from 1 (entry 0 is none, and counts
  * as one against `maxLights`, as in the reference); its material a cell of the atlas, once however many lights wear it, or, with no
@@ -384,8 +389,10 @@ export function planLightFunctions(
 ): LightFunctionPlan {
   const planner = planned as Planner
   const { plan } = planner
+  const materials = lightFunctionMaterialsVersion()
   const fresh =
     planner.epoch !== store.epoch ||
+    planner.materials !== materials ||
     planner.edge !== shape.edge ||
     planner.slotSize !== shape.slot ||
     planner.maxLights !== maxLights ||
@@ -414,6 +421,7 @@ export function planLightFunctions(
   planner.fog = fogLocals
   // The assignment moved the epoch itself: the plan is held as of it.
   planner.epoch = store.epoch
+  planner.materials = materials
   planner.limited = plan.skipped > 0
   return plan
 }

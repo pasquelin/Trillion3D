@@ -2,7 +2,10 @@
 // does not read.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lightFunctionIdOf } from '../../../../sdk-core/src/world/material/lightFunctionMaterial.ts'
+import {
+  forgetLightFunctionMaterial,
+  lightFunctionIdOf,
+} from '../../../../sdk-core/src/world/material/lightFunctionMaterial.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { standaloneLightFunctions } from './frame.ts'
 import type { LightFunctionPlan } from './plan.ts'
@@ -75,4 +78,15 @@ test('a view that draws no light functions, or a scene with none, evaluates none
     [],
   )
   assert.deepEqual(standaloneLightFunctions(runtime([false, false], undefined)), [])
+})
+
+test('a material disposed leaves the lamps apart at the next ask, though no light moved the store', () => {
+  const own = { kind: 'lightFunction' } as unknown as Material
+  const named = lightFunctionIdOf(own)
+  const rt = runtime([true], undefined)
+  const { store } = (rt as unknown as { lights: { store: { light: unknown } } }).lights
+  store.light = (name: string) => ({ id: name, lightFunction: named })
+  assert.equal(standaloneLightFunctions(rt).length, 1)
+  forgetLightFunctionMaterial(own)
+  assert.deepEqual(standaloneLightFunctions(rt), [], 'its lamp wears none')
 })
