@@ -230,6 +230,26 @@ const pass: Pass = frameRecord({
   at: slotOffsets({ window: { shapes: 0, lights: 0, casters: 0 } }, 0),
 })
 
+/** No attachment: the upsample's pass between two images. */
+const NO_ATTACHMENTS: readonly GPURenderPassColorAttachment[] = []
+
+/** What the last pass of an image named let go — the device, the encoder, the view, the image, the
+ *  sources (the sky light's read, the lightmap), the data, the light, the targets —: nothing of a
+ *  session, nor of a module it read, held between two images (`endCapsuleImage`). */
+export function letGoCapsulePass() {
+  pass.device = pass.encoder = pass.view = pass.key = undefined as never
+  pass.image = pass.sources = pass.data = pass.settings = undefined as never
+  cameraWords.viewToWorld = cameraWords.preViewTranslation = cameraWords.scissor = undefined as never
+  cameraWords.light = undefined
+  upsampleWords.scissor = upsampleWords.viewport = upsampleWords.extent = undefined as never
+  upsampleWords.grid = undefined as never
+  UPSAMPLE_PASS.colorAttachments = NO_ATTACHMENTS
+  shapeAsked.extent = NO_EXTENT
+  shapeAsked.bent = undefined
+}
+/** No extent: the shape asked between two images. */
+const NO_EXTENT: readonly [number, number] = [0, 0]
+
 /** The pass of `job` over a view with room for its data (see `ensureView`), in the next slot of the image's passes; none where the pass
  *  cannot be drawn. */
 function viewPass(
