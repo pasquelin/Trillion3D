@@ -226,9 +226,10 @@ const inputs = frameRecord({} as VelocityInputs)
 /**
  * Draws the velocity stage of this image, before the lighting, in the image's encoder: the
  * placements' motion decided and written, the uniform, then the vectors of every render texel
- * (`velocity.vectors`). Nothing where no pass reads them (`followVelocity`) or the frame lacks what
- * the stage reads. Where the temporal pass does not run, the image is kept here as the one the next
- * is measured against; where it runs, it keeps it after its own use of the last image's view.
+ * (`velocity.vectors`). Nothing where no pass reads them (`followVelocity`), the frame lacks what
+ * the stage reads or no program of the stage landed yet (`Velocity.encode`). Where the temporal
+ * pass does not run, the image is kept here as the one the next is measured against; where it runs,
+ * it keeps it after its own use of the last image's view.
  */
 export function encodeVelocity(
   rt: WebgpuPagesRuntime,
@@ -263,8 +264,10 @@ export function encodeVelocity(
     false,
     !!vis.deformationCompute || vis.rasters.offsets.length > 0,
   )
-  // Its program, flat or displaced as `tessellationWanted` says, was asked at the frame's entry (`askVelocity`).
-  velocity.encode(encoder, inputs, gpu.targetSize, state.tessellated)
+  // Its program, flat or displaced as `tessellationWanted` says, was asked at the frame's entry (`askVelocity`), or swapped in: the
+  // stage draws with the one it drew with until it lands, and where none landed yet no vector is measured — the passes that read
+  // them draw this image without them, as an image no pass asked them of.
+  if (!velocity.encode(encoder, inputs, gpu.targetSize, state.tessellated)) return
   rt.run.gpuDrawCalls++
   velocity.scan = scan
   velocity.moved = moved
