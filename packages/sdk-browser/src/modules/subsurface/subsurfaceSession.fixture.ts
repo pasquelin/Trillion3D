@@ -3,6 +3,7 @@
 // whose view carries the subsurface target the passes draw over —, the scattering's passes its
 // device recorded, and a still view's images. For the scattering's tests.
 import * as G from '../../scene/host/graph/graph.fixture.ts'
+import { trackSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { draw, litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import type { SlotGate } from '../../session/world/worldModules.ts'
@@ -11,12 +12,17 @@ import { createSubsurfaceGate } from './world/engine.ts'
 type Session = ReturnType<typeof litSession>
 
 /** The lit quad wearing a double-sided sheet that transmits, the module's word on it `gate`'s
- *  (none: no world, it runs). */
-export const sheetSession = (gate?: SlotGate) =>
-  litSession(
+ *  (none: no world, it runs). Its context tracked before its first image, as a session's engine
+ *  tracks its own (`session/engine.ts`): a write told of it (`settingsWritten`) — the module's stop
+ *  or start among them — draws a view at rest again, where an untracked one moves no revision. */
+export function sheetSession(gate?: SlotGate) {
+  const session = litSession(
     gate ? { subsurfaceGate: gate } : {},
     G.standardSurface({ side: 'double', subsurfaceColor: 0x33aa22 }),
   )
+  trackSettings(session.rt.context)
+  return session
+}
 
 /** The sheet's session under a gate of its own whose word is off, and that gate, for a test to turn
  *  it on. */
