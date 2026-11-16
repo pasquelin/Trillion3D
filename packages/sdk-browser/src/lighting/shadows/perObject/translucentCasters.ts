@@ -177,6 +177,7 @@ export function releaseTranslucentCasters(rt: object) {
   h.asking.clear()
 }
 
-/** Whether `node` wears a translucent item of the blends the casters were last found from (`translucentCastersOf`). */
-export const wearsTranslucent = (rt: WebgpuPagesRuntime, node: Object3D) =>
-  heldOf(rt).translucent.has(node)
+/** The nodes that wear a translucent item of the blends the casters were last found from (`translucentCastersOf`): one read an
+ *  image, a lookup a caster after it. */
+export const translucentNodesOf = (rt: WebgpuPagesRuntime): ReadonlySet<Object3D> =>
+  heldOf(rt).translucent

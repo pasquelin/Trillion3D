@@ -19,7 +19,7 @@ import { volumetricShadowsOn } from '../../../lighting/shadows/vsm/frame/vsmGate
 import {
   objectShadowCastersOf,
   translucentCastersOf,
-  wearsTranslucent,
+  translucentNodesOf,
   type TranslucentCaster,
 } from '../../../lighting/shadows/perObject/translucentCasters.ts'
 
@@ -243,12 +243,13 @@ export function objectShadowSubjectsOf(
       asked: false,
     })
   h.primitives.length = all.length
+  const translucent = translucentNodesOf(rt)
   for (let place = 0; place < all.length; place++) {
     const caster = all[place]!
     const primitive = h.primitives[place]!
     primitive.id = caster.rank
     casterBounds(caster, primitive.bounds)
-    primitive.hasTranslucent = wearsTranslucent(rt, caster.node)
+    primitive.hasTranslucent = translucent.has(caster.node)
     primitive.asked = caster.asked
   }
   while (h.lights.length < lights.length) h.lights.push(createHeldLight())
