@@ -1,10 +1,16 @@
 // The traced reflections module's stop gives back every resource the trace made of a session, by
 // whatever label: what a session holds of the reflections once it traced and stopped is what a
-// session that never traced holds. Retired, they are destroyed once no image may name them.
+// session that never traced holds — the front layer's grids past a texel, each closure's past the
+// first and the meshes' grid the trace's fields stage made among them. Retired, they are destroyed
+// once no image may name them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { draw, litSession } from '../../frame/slots/passSlot.fixture.ts'
-import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
+import { destroyAllRetired, destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { createScreenReflection } from '../../lighting/reflections/gpu.ts'
+import { releaseReflections } from './release.ts'
 import { GRID, held, type Session, tracedWorld, until } from './tracedWorld.fixture.ts'
 
 /** The reflections' resources by their labels: the view's, the trace's, the see-through surfaces'. */
@@ -41,4 +47,31 @@ test('the stop gives back every resource the trace made, whatever its label: non
     [],
     'every one given back',
   )
+})
+
+test("the stop gives back a view's front layer's grids past a texel, each closure's grids and the meshes' grid the trace made", () => {
+  const gpu = fakeDevice()
+  const { device } = gpu
+  // A view of transparents and of two closures a pixel.
+  const reflection = createScreenReflection(device, 8, 4, true, false, 2)
+  const share = { device, reflection, targetBytes: 1 << 20 }
+  const main = {}
+  const views = { main, active: main, persistent: [] }
+  const rt = { gpu: share, vis: {}, views } as unknown as WebgpuPagesRuntime
+  const front = device
+    .createTexture({ size: [8, 4], format: 'r32float', usage: GPUTextureUsage.RENDER_ATTACHMENT })
+    .createView()
+  // A reflecting layer's pass: its grids at the view's size.
+  reflection.front.begin(1, front, 1, share)
+  const frontGrids = reflection.front.grids
+  const closureGrids = reflection.closureSides.sides[0]!.grids
+  const disposed: string[] = []
+  reflection.traced.meshes.grid.view = { dispose: () => void disposed.push('meshes') } as never
+  assert.equal(releaseReflections(rt), true)
+  destroyRetired(device)
+  const destroyed = (grids: { textures: unknown[] }) =>
+    grids.textures.every((made) => gpu.destroyed.includes(made as never))
+  assert.deepEqual(reflection.front.grids.pixels, [1, 1], "the front layer's a texel again")
+  assert.deepEqual([destroyed(frontGrids), destroyed(closureGrids)], [true, true], 'destroyed')
+  assert.deepEqual(disposed, ['meshes'], "the meshes' grid given back")
 })
