@@ -41,7 +41,7 @@ module, `dist/trillion3d.module.js.modules.json` lists every file of `dist/` tha
 each with the modules that ask it; a file it does not list is one any world may ask. A host
 serving the engine leaves a file out when every module listed for it is off in EVERY world it
 serves and no module that is on requires it (`requires`), and the file's source map (`<file>.map`)
-with it. A module off by default (the sky, the stats, the physics, the path tracing) is off while no word — the
+with it. A module off by default (the sky, the stats, the physics, the path tracing, the sampled lighting) is off while no word — the
 editor's, the page's, the quality's, the scene's — turns it on. A module ON by default (the
 terrain, the particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
 volumes, the decals, the subsurface scattering) is off
