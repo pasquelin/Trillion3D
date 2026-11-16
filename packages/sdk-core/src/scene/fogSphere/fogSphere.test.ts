@@ -2,8 +2,8 @@
 // every field held to its range, the sphere its matrix makes, and the store that holds them by name.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { localFogRadius, resolveFogSphere } from './contracts.ts'
-import { createSceneLocalFogStore } from './store.ts'
+import { fogSphereRadius, resolveFogSphere } from './contracts.ts'
+import { createSceneFogSphereStore } from './store.ts'
 
 test('a fog sphere: every field at its default, each held to its range, a field that is no number refused', () => {
   const bare = resolveFogSphere({ id: 'a' })
@@ -73,13 +73,13 @@ test('a fog sphere: every field at its default, each held to its range, a field 
 })
 
 test('a fog sphere’s sphere: five metres at a scale of 1, the largest column’s length times that', () => {
-  assert.equal(localFogRadius(resolveFogSphere({ id: 'a' })), 5)
+  assert.equal(fogSphereRadius(resolveFogSphere({ id: 'a' })), 5)
   const scaled = [2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1, 0, 4, 5, 6, 1]
-  assert.equal(localFogRadius(resolveFogSphere({ id: 'a', matrix: scaled })), 15)
+  assert.equal(fogSphereRadius(resolveFogSphere({ id: 'a', matrix: scaled })), 15)
 })
 
 test('the fog spheres’ store: a name once, a change bumps the revision, the same volume again does not', () => {
-  const store = createSceneLocalFogStore()
+  const store = createSceneFogSphereStore()
   assert.deepEqual([store.count, store.revision], [0, 0])
   store.add({ id: 'valley', heightDensity: 2 })
   assert.deepEqual([store.count, store.revision], [1, 1])

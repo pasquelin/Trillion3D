@@ -11,9 +11,9 @@ import {
   LOCAL_CULL_PROGRAM,
   LOCAL_CULL_PYRAMID_PROGRAM,
   localPassOf,
-  type LocalFogDiagnostics,
+  type FogSphereDiagnostics,
 } from './localPrograms.ts'
-import type { LocalFogTiling } from '../../lighting/fog/localTiling.ts'
+import type { FogSphereTiling } from '../../lighting/fog/localTiling.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const LABEL = 'Trillion3D fog local volumes cull'
@@ -71,7 +71,7 @@ function createLocalCull(device: GPUDevice) {
   const groupOf = heldGroups(device, layouts)
   const cull = {
     /** Where a refusal to compile is said: the diagnostics of the runtime that last asked for the pass. */
-    diag: undefined as LocalFogDiagnostics | undefined,
+    diag: undefined as FogSphereDiagnostics | undefined,
     /** Whether the pass can run: its program without the pyramid is compiled. */
     get ready() {
       return stages.plain.ready
@@ -86,7 +86,7 @@ function createLocalCull(device: GPUDevice) {
       steps: ComputeRun,
       lights: GPUBuffer,
       tiles: GPUBuffer,
-      tiling: LocalFogTiling,
+      tiling: FogSphereTiling,
       count: number,
       hiz?: HizDepth,
     ) {

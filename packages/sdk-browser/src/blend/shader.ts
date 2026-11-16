@@ -87,7 +87,7 @@ interface BlendVariant {
   clipping?: Clipping
   programs: readonly SurfaceProgram[]
   reads: VertexReads
-  localFog: boolean
+  fogSphere: boolean
   offsets: WpoSet
   translucentShadow: TranslucentShadow
   volume: boolean
@@ -126,11 +126,11 @@ function blendStageOptions(key: Partial<ContractKey>, variant: BlendVariant) {
 }
 
 /** The bindings a blend module's light loop reads (`declaredLightingWgsl`). */
-function blendBindings({ reads, localFog, rectPictures, objectShadow }: BlendVariant) {
+function blendBindings({ reads, fogSphere, rectPictures, objectShadow }: BlendVariant) {
   return {
     pagedShadow: BLEND_PAGED_SHADOW_BINDINGS,
     trace: BLEND_TRACE_BINDINGS,
-    fog: { ...BLEND_FOG_BINDINGS, localFog },
+    fog: { ...BLEND_FOG_BINDINGS, fogSphere },
     lightPattern: BLEND_LIGHT_PATTERN_BINDINGS,
     // Where the layout holds no profile atlas (the folded read) the profiles are read from the packed table.
     lightProfile: {
@@ -185,14 +185,14 @@ const blendVolumeReadWgsl = (self: ReturnType<typeof selfShadowText> | undefined
  *  (`translucencyLighting`): its fragments read the volume where their material says, the plain
  *  module holding none of that code. */
 const blendProgram = (key: Partial<ContractKey>, variant: BlendVariant) => {
-  const { clipping, programs, localFog, offsets, translucentShadow, volume, oit } = variant
+  const { clipping, programs, fogSphere, offsets, translucentShadow, volume, oit } = variant
   const { options, self } = blendStageOptions(key, variant)
   const gi = translucentGiWgsl(BLEND_BINDINGS.translucentBounce, BLEND_BINDINGS.translucentBounceSampler)
   const graphs = programs.length ? blendGraphs(programs, stageLobes(options)) : undefined
   const bindings = blendBindings(variant)
   const variantLabels = blendVariantLabels(variant, !!self)
   return wgslBlock(
-    `blendProgram(${variantLabel(key)}${clipping ? `, ${clipping}` : ''}${graphs ? `, ${graphs.key}` : ''}${options.shade.key}${localFog ? '' : ', no fog spheres'}${translucentShadowLabel(translucentShadow)}${variantLabels})`,
+    `blendProgram(${variantLabel(key)}${clipping ? `, ${clipping}` : ''}${graphs ? `, ${graphs.key}` : ''}${options.shade.key}${fogSphere ? '' : ', no fog spheres'}${translucentShadowLabel(translucentShadow)}${variantLabels})`,
     [
       // The layers' motion pass's vertex stage too, in a program that does not sort its layers per pixel.
       blendVertexWgsl(stageLobes(options), clipping, options.shade, offsets, !!graphs, !oit),
@@ -240,7 +240,7 @@ interface BlendShaderOptions {
   graphs?: readonly SurfaceProgram[]
   /** What its vertex stage reads: the clouds' shade and image, and the fog of the surfaces whose fog is per vertex (`VertexReads`). */
   reads?: VertexReads
-  localFog?: boolean
+  fogSphere?: boolean
   /** The offsets the module's vertex stage moves vertices by (`blendWpo`). */
   offsets?: WpoSet
   /** How its fragments read a light's shadow (`TranslucentShadow`). */
@@ -272,7 +272,7 @@ interface BlendShaderOptions {
  *  `reads`, the module that reads the clouds' shade and the cloud image per vertex, and lays the fog per vertex (the
  *  project switch `cloudShadowOnTranslucent`, or a scene that holds a surface whose material has
  *  `cloudFog`: `cloudVertex.ts`, `cloudVertexText.ts`), the plain module holding none of that code
- *  either: its `stage` is built with the same flag (`transmitWgsl`); with `localFog` false, the module of a session whose project
+ *  either: its `stage` is built with the same flag (`transmitWgsl`); with `fogSphere` false, the module of a session whose project
  *  switch `fogSphereSupport` is off, holding none of the fog spheres' code; with
  *  `translucentShadow`, the module of a session whose project switches `shadowTranslucentQuality`
  *  and `shadowTranslucentLocalLights` are set (`TranslucentShadow`), its fragments reading each
@@ -292,7 +292,7 @@ export const blendShader = (
     clipping,
     graphs,
     reads = NO_VERTEX_READS,
-    localFog = true,
+    fogSphere = true,
     offsets = NO_WPO,
     translucentShadow = TRANSLUCENT_SHADOW_DEFAULT,
     scene = DEFAULT_TRANSLUCENT_SCENE,
@@ -310,7 +310,7 @@ export const blendShader = (
       clipping,
       programs: graphs ?? [],
       reads,
-      localFog,
+      fogSphere,
       offsets,
       translucentShadow,
       volume: translucentLightVolume,

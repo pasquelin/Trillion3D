@@ -36,7 +36,7 @@ export function createExplorerPlacedObjectApi({
       'cube capture',
     ),
     FogSphere: createNamedStoreApi(
-      { check, engine, store: context.sceneLocalFog },
+      { check, engine, store: context.sceneFogSphere },
       'fog sphere',
     ),
   } as Record<string, Put | undefined>

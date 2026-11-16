@@ -77,7 +77,7 @@ export interface SeparateLook {
 export function createFogSeparateGpu(
   device: GPUDevice,
   failed: (error: unknown) => void,
-  localFog: boolean,
+  fogSphere: boolean,
 ) {
   const sampler = device.createSampler({
     label: FOG_BLUR_PASS,
@@ -88,7 +88,7 @@ export function createFogSeparateGpu(
   const fragment = GPUShaderStage.FRAGMENT
   const composeModule = device.createShaderModule({
     label: FOG_SEPARATE_PASS,
-    code: wgslModule(separateComposeWgsl(localFog)),
+    code: wgslModule(separateComposeWgsl(fogSphere)),
   })
   const composeLayout = device.createBindGroupLayout({
     label: FOG_SEPARATE_PASS,

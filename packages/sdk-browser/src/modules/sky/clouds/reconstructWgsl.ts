@@ -221,10 +221,10 @@ ${outputs('ReconstructedFogged', minMax, true)}
  *   the centres of the traced texels.
  * The traced image is read through its bounds, so that no read reaches past the view.
  */
-export function reconstructProgram(setup: CloudSetup, hasHistory: boolean, localFog = true) {
+export function reconstructProgram(setup: CloudSetup, hasHistory: boolean, fogSphere = true) {
   const kind = reconstructKind(setup, hasHistory)
   const fogged = setup.lateFogOnTranslucent
-  const key = `${kind}${setup.mode.index}${setup.minMaxDepth}${setup.boxConstraint}${fogged}${localFog}`
+  const key = `${kind}${setup.mode.index}${setup.minMaxDepth}${setup.boxConstraint}${fogged}${fogSphere}`
   let code = programs.get(key)
   if (code === undefined) {
     // Where the fog is laid on the image, the air's group is the first and the reconstruction's the second.
@@ -235,7 +235,7 @@ export function reconstructProgram(setup: CloudSetup, hasHistory: boolean, local
     code = fogged
       ? airProgram(COMPOSE_AIR_BINDINGS, own, [
           ...uses,
-          fogBlockOf({ ...AIR_FOG_BINDINGS, localFog }),
+          fogBlockOf({ ...AIR_FOG_BINDINGS, fogSphere }),
           FOG_ON_CLOUD_WGSL,
           preExposedWgsl('view.fog.x'),
         ]).code

@@ -1,13 +1,13 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { FOG_FURTHEST_READ_WGSL } from '../../lighting/fog/integrateWgsl.ts'
-import { LOCAL_FOG_SLOT } from '../../lighting/fog/localLayout.ts'
-import { FOG_LOCAL_DATA_WGSL, localFogBlock } from '../../lighting/fog/localWgsl.ts'
+import { FOG_SPHERE_SLOT } from '../../lighting/fog/localLayout.ts'
+import { FOG_LOCAL_DATA_WGSL, fogSphereBlock } from '../../lighting/fog/localWgsl.ts'
 
-const row = (at: number) => localFogBlock(LOCAL_FOG_SLOT.projection + at)
-/** The rows of the view-projection, for a point relative to the eye (`LOCAL_FOG_SLOT.projection`). */
+const row = (at: number) => fogSphereBlock(FOG_SPHERE_SLOT.projection + at)
+/** The rows of the view-projection, for a point relative to the eye (`FOG_SPHERE_SLOT.projection`). */
 const ROWS = { x: row(0), y: row(1), z: row(2), w: row(3) } as const
-const SCREEN = localFogBlock(LOCAL_FOG_SLOT.screen)
-const TILING = localFogBlock(LOCAL_FOG_SLOT.tiling)
+const SCREEN = fogSphereBlock(FOG_SPHERE_SLOT.screen)
+const TILING = fogSphereBlock(FOG_SPHERE_SLOT.tiling)
 
 /** Threads of a workgroup along each side of the tile grid, and along the volumes. */
 export const LOCAL_CULL_TILE_SIDE = 8
@@ -15,9 +15,9 @@ export const LOCAL_CULL_VOLUME_GROUP = 64
 
 /**
  * THE FOG SPHERES CULLED BY TILE (`localCullTile`): the view is cut into square tiles of pixels
- * (`LOCAL_FOG_SLOT.tiling`), and one thread a tile keeps, in the lists' buffer (`localFogTiles`), the
+ * (`FOG_SPHERE_SLOT.tiling`), and one thread a tile keeps, in the lists' buffer (`fogSphereTiles`), the
  * list of the volumes of the view that can show over it — a count, then the numbers of the volumes,
- * four to a word, in the order they are drawn (`localFogListVolume` reads them back). A pixel, or a cell
+ * four to a word, in the order they are drawn (`fogSphereListVolume` reads them back). A pixel, or a cell
  * of the fog's volume, then walks the list of its tile and not every volume of the view.
  *
  * A volume stays in a tile's list unless its sphere lies wholly outside the tile's frustum: past one
@@ -30,7 +30,7 @@ export const LOCAL_CULL_VOLUME_GROUP = 64
  * `FOG_LOCAL_CULL_SEEN_WGSL` and `FOG_LOCAL_CULL_HIDDEN_WGSL` are the two readings of
  * `localCullVolumeSeen` a program takes: every volume seen, or the pyramid's verdict, which
  * `localCullVolume` wrote once a volume for all the tiles. The program declares the light buffer as
- * `directLights` and the lists as the storage `localFogTiles`; for the second it lists the depth
+ * `directLights` and the lists as the storage `fogSphereTiles`; for the second it lists the depth
  * pyramid's reader (`hizDepthWgsl`). The flags the pyramid's verdicts are kept in follow the tiles' lists.
  */
 export const FOG_LOCAL_CULL_WGSL = wgslBlock(
@@ -65,23 +65,23 @@ fn localCullTile(tile:vec2u){
  let bottom=${ROWS.y}+last.y*${ROWS.w};
  let top=-first.y*${ROWS.w}-${ROWS.y};
  let list=(tile.y*u32(tiling.y)+tile.x)*u32(tiling.w);
- let count=localFogCount();
+ let count=fogSphereCount();
  var kept=0u;
  var word=0u;
  for(var i=0u;i<count;i++){
-  let f=localFogAt(i);
+  let f=fogSphereAt(i);
   if(localCullOutside(left,f.centre,f.radius)||localCullOutside(right,f.centre,f.radius)||
    localCullOutside(bottom,f.centre,f.radius)||localCullOutside(top,f.centre,f.radius)||
    localCullBeforeNear(f.centre,f.radius)||!localCullVolumeSeen(i)){continue;}
   word|=i<<((kept&3u)*8u);
   kept++;
   if((kept&3u)==0u){
-   localFogTiles[list+(kept>>2u)]=word;
+   fogSphereTiles[list+(kept>>2u)]=word;
    word=0u;
   }
  }
- if((kept&3u)!=0u){localFogTiles[list+1u+(kept>>2u)]=word;}
- localFogTiles[list]=kept;
+ if((kept&3u)!=0u){fogSphereTiles[list+1u+(kept>>2u)]=word;}
+ fogSphereTiles[list]=kept;
 }`,
 )
 
@@ -134,12 +134,12 @@ fn localCullHidden(c:vec3f,r:f32)->bool{
 }
 /** Where the flags of the volumes lie in the lists' buffer: behind the lists of every tile. */
 fn localCullFlags()->u32{return u32(${TILING}.y)*u32(${TILING}.z)*u32(${TILING}.w);}
-fn localCullVolumeSeen(i:u32)->bool{return localFogTiles[localCullFlags()+i]!=0u;}
+fn localCullVolumeSeen(i:u32)->bool{return fogSphereTiles[localCullFlags()+i]!=0u;}
 /** The verdict on the volume \`i\`, kept for every tile (\`localCullVolumeSeen\`). */
 fn localCullVolume(i:u32){
- if(i>=localFogCount()){return;}
- let f=localFogAt(i);
- localFogTiles[localCullFlags()+i]=select(1u,0u,localCullHidden(f.centre,f.radius));
+ if(i>=fogSphereCount()){return;}
+ let f=fogSphereAt(i);
+ fogSphereTiles[localCullFlags()+i]=select(1u,0u,localCullHidden(f.centre,f.radius));
 }
 @compute @workgroup_size(${LOCAL_CULL_VOLUME_GROUP})
 fn localCullVolumesMain(@builtin(global_invocation_id) id:vec3u){localCullVolume(id.x);}`,

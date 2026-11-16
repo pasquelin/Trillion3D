@@ -13,7 +13,7 @@
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { imageFogMedium } from '../../frame/render/encodeFogVolume.ts'
-import { encodeLocalFog, encodeLocalFogSky, prepareLocalFog } from './encodeLocalFog.ts'
+import { encodeFogSphere, encodeFogSphereSky, prepareFogSphere } from './encodeFogSphere.ts'
 import { encodeSunFogFunction, sunFogWaiting } from './sunFunction/frame.ts'
 import { askFogVolume, encodeFogVolumePass } from './volumePass.ts'
 import { lendFogVolume } from './volumeLent.ts'
@@ -31,7 +31,7 @@ export const passSlot: PassSlotCode = {
     // function either, whose medium the module's word holds back (`sceneMedium`).
     if (!fogRuns(rt.context)) return
     if (point === 'lightsPushed') {
-      prepareLocalFog(rt, device, cam)
+      prepareFogSphere(rt, device, cam)
       return
     }
     if (point === 'beforeFog') {
@@ -40,8 +40,8 @@ export const passSlot: PassSlotCode = {
       return
     }
     const steps = compute.begin(encoder)
-    if (point === 'depthPyramidBuilt') encodeLocalFog(rt, device, steps)
-    else encodeLocalFogSky(rt, device, steps)
+    if (point === 'depthPyramidBuilt') encodeFogSphere(rt, device, steps)
+    else encodeFogSphereSky(rt, device, steps)
     compute.end()
   },
   // The volume's pipelines, once the image builds it: the first image of a preparation has them

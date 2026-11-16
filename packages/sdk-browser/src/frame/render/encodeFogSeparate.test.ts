@@ -23,7 +23,7 @@ function runtime(fog: object | undefined, state?: FogSeparateState) {
       hdrView: hdr,
       targetSize: [64, 32],
       displaySize: [64, 32],
-      localFog: { plan: { count: 0 } },
+      fogSphere: { plan: { count: 0 } },
       fogSeparate: state,
       deferred: { usesContract: true, fogBinding: () => ({}) },
     },

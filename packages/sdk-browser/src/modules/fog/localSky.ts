@@ -7,7 +7,7 @@ import {
   LOCAL_SKY_BINDING as BINDING,
   LOCAL_SKY_PROGRAM,
   localPassOf,
-  type LocalFogDiagnostics,
+  type FogSphereDiagnostics,
 } from './localPrograms.ts'
 
 const SKY_PASS: GPUComputePassDescriptor = { label: 'Trillion3D fog local volumes sky' }
@@ -36,7 +36,7 @@ function createLocalSky(device: GPUDevice) {
   const held = heldGroup()
   const sky = {
     /** Where a refusal to compile is said: the diagnostics of the runtime that last asked for the pass. */
-    diag: undefined as LocalFogDiagnostics | undefined,
+    diag: undefined as FogSphereDiagnostics | undefined,
     /** Writes the sky light's term into `lights` in the run `steps`, from what `reads` reads it with: nothing
      *  while the pipeline is not compiled. */
     encode(steps: ComputeRun, lights: GPUBuffer, reads: SkyLightReadSet) {

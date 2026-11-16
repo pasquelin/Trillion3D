@@ -119,7 +119,7 @@ export const VIEW_GPU_KEYS = [
   // The translucency global illumination volume and its history, which follow the camera of the view that built them.
   'translucentBounce',
   // The lists of the fog spheres, made for the view's tiles.
-  'localFog',
+  'fogSphere',
   // The light shafts' histories, which follow the camera of the view that drew them.
   'lightShafts',
   // The hair strands' visibility and macro groups, which follow the camera of the view that built

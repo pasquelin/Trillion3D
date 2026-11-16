@@ -33,10 +33,10 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 /** The radius of a fog sphere whose matrix has a scale of 1, metres: five, 500 centimetres of
  *  the engines that fixed the volume. */
-const LOCAL_FOG_BASE_RADIUS = 5
+const FOG_SPHERE_BASE_RADIUS = 5
 
 /** The defaults of a fog sphere's fields. */
-const LOCAL_FOG_DEFAULTS = {
+const FOG_SPHERE_DEFAULTS = {
   radialDensity: 1,
   heightDensity: 1,
   heightFalloff: 1000,
@@ -50,11 +50,11 @@ const LOCAL_FOG_DEFAULTS = {
 
 /** The range of the scattering distribution, the phase function's `g`: the engines that fixed it
  *  stop short of 1, where the function is infinite. */
-const LOCAL_FOG_DISTRIBUTION_RANGE = [0, 0.999] as const
+const FOG_SPHERE_DISTRIBUTION_RANGE = [0, 0.999] as const
 /** The range of the sort priority: a whole number. */
-const LOCAL_FOG_PRIORITY_RANGE = [-127, 127] as const
+const FOG_SPHERE_PRIORITY_RANGE = [-127, 127] as const
 /** The least falloff: below it the density near the horizon of the sphere shows artefacts. */
-const LOCAL_FOG_LEAST_FALLOFF = 1
+const FOG_SPHERE_LEAST_FALLOFF = 1
 /** The most a colour's channel is held to: what a 32-bit float keeps of the engines' 10³⁸. */
 const LARGEST = 1e38
 
@@ -134,7 +134,7 @@ function colour(id: string, name: string, value: unknown, most: number): LinearR
 export function resolveFogSphere(volume: SceneFogSphere): ResolvedFogSphere {
   const { id, matrix = IDENTITY_MATRIX } = volume
   checkPlaced(refuse, id, matrix)
-  const d = LOCAL_FOG_DEFAULTS
+  const d = FOG_SPHERE_DEFAULTS
   // A field left out (undefined) is the default; one that is not a number is refused, null included.
   const given = <K extends keyof typeof d>(name: K): unknown =>
     volume[name] === undefined ? d[name] : volume[name]
@@ -145,19 +145,19 @@ export function resolveFogSphere(volume: SceneFogSphere): ResolvedFogSphere {
     matrix: [...matrix],
     radialDensity: number('radialDensity', 0),
     heightDensity: number('heightDensity', 0),
-    heightFalloff: number('heightFalloff', LOCAL_FOG_LEAST_FALLOFF),
+    heightFalloff: number('heightFalloff', FOG_SPHERE_LEAST_FALLOFF),
     heightOffset: number('heightOffset', -Infinity),
-    scatteringDistribution: number('scatteringDistribution', ...LOCAL_FOG_DISTRIBUTION_RANGE),
+    scatteringDistribution: number('scatteringDistribution', ...FOG_SPHERE_DISTRIBUTION_RANGE),
     albedo: colour(id, 'albedo', given('albedo'), 1),
     emissive: colour(id, 'emissive', given('emissive'), LARGEST),
     startDistance: number('startDistance', 0),
-    sortPriority: Math.round(number('sortPriority', ...LOCAL_FOG_PRIORITY_RANGE)),
+    sortPriority: Math.round(number('sortPriority', ...FOG_SPHERE_PRIORITY_RANGE)),
   }
 }
 
 /** The sphere's radius, metres: the base radius times the largest of the matrix's columns. */
-export const localFogRadius = (volume: Pick<ResolvedFogSphere, 'matrix'>) =>
-  LOCAL_FOG_BASE_RADIUS *
+export const fogSphereRadius = (volume: Pick<ResolvedFogSphere, 'matrix'>) =>
+  FOG_SPHERE_BASE_RADIUS *
   Math.max(
     columnLength(volume.matrix, 0),
     columnLength(volume.matrix, 4),

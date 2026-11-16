@@ -261,25 +261,25 @@ test('the fog spheres add to the medium of a cell their extinction, their albedo
   const a = Math.exp(-1),
     b = Math.exp(-1)
   const extinction = -Math.log(a - a * b + b)
-  const stored = scatter(CELL, { density: 0, localFog: slots })!
+  const stored = scatter(CELL, { density: 0, fogSphere: slots })!
   near(stored, [2 * extinction, extinction, 0, extinction], 'at the centre', 1e-6)
   // The global fog adds its own, the volume's albedo its share, no light scattered: the glow alone shows.
-  const both = scatter(CELL, { density: 0.1, localFog: slots })!
+  const both = scatter(CELL, { density: 0.1, fogSphere: slots })!
   near([both[3]], [EXTINCTION + extinction], 'summed', 1e-6)
   // A volume that begins past the cell's back: none of it. The run's start distance cuts it the same.
   const behind = localSlots([{ ...volume, startDistance: Math.hypot(...rel) + 5 }]).slots
-  assert.equal(scatter(CELL, { density: 0, localFog: behind })![3], 0)
+  assert.equal(scatter(CELL, { density: 0, fogSphere: behind })![3], 0)
   const view = localSlots([volume], {
     settings: planSettings({ startDistance: Math.hypot(...rel) + 5 }),
   }).slots
-  assert.equal(scatter(CELL, { density: 0, localFog: view })![3], 0)
+  assert.equal(scatter(CELL, { density: 0, fogSphere: view })![3], 0)
   // Kept out of the fog's volume by the run, the volume's cells hold none of it.
   const out = localSlots([volume], { settings: planSettings({ inVolume: false }) }).slots
-  assert.equal(scatter(CELL, { density: 0, localFog: out })![3], 0)
+  assert.equal(scatter(CELL, { density: 0, fogSphere: out })![3], 0)
   // Where the glow is off, the emissive light of the volume is too: the extinction stays.
   const dark = scatter(CELL, {
     density: 0,
-    localFog: slots,
+    fogSphere: slots,
     settings: { volumetricFogGlow: false },
   })!
   near(dark, [0, 0, 0, extinction], 'glow off', 1e-6)

@@ -2,8 +2,8 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /** How the view is cut into the tiles the fog spheres are culled by: the tile's side in pixels, the
  *  tiles across the view and down it, the words a tile's list takes, and the words of the lists of all
- *  the tiles and of the flags that follow them (`localFogTiling`). */
-export interface LocalFogTiling {
+ *  the tiles and of the flags that follow them (`fogSphereTiling`). */
+export interface FogSphereTiling {
   size: number
   across: number
   down: number
@@ -12,7 +12,7 @@ export interface LocalFogTiling {
 }
 
 /** The words a tile's list takes for up to `maxCount` volumes: its count, then their numbers, four to a
- *  word — a number is a byte, which the count of volumes a view draws is held to (`LOCAL_FOG_MOST_VOLUMES`). */
+ *  word — a number is a byte, which the count of volumes a view draws is held to (`FOG_SPHERE_MOST_VOLUMES`). */
 const tileStride = (maxCount: number) => 1 + ceilDiv(maxCount, 4)
 
 /**
@@ -22,13 +22,13 @@ const tileStride = (maxCount: number) => 1 + ceilDiv(maxCount, 4)
  * depth pyramid's verdicts (`../../modules/fog/localCullWgsl.ts`): the buffer is made for the grid, whatever its size.
  * Written into `out` where one is given (an image allocates none), else into a new object.
  */
-export function localFogTiling(
+export function fogSphereTiling(
   width: number,
   height: number,
   size: number,
   maxCount: number,
-  out: LocalFogTiling = { size, across: 0, down: 0, stride: 0, words: 0 },
-): LocalFogTiling | undefined {
+  out: FogSphereTiling = { size, across: 0, down: 0, stride: 0, words: 0 },
+): FogSphereTiling | undefined {
   if (!(width >= 1 && height >= 1)) return undefined
   out.size = size
   out.across = ceilDiv(width, size)

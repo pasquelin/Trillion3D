@@ -103,7 +103,7 @@ test('a session whose scene holds no fog never loads the fog’s code', async ()
       try {
         await session.backend.prepare()
         await draw(session.backend, 3)
-        assert.equal(session.rt.gpu.localFog, undefined)
+        assert.equal(session.rt.gpu.fogSphere, undefined)
       } finally {
         session.close()
       }

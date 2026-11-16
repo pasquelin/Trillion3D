@@ -26,7 +26,7 @@ import {
 import { createSceneFogVolumeStore } from '../../../sdk-core/src/scene/volume/store.ts'
 import { createSceneDecalStore } from '../../../sdk-core/src/scene/decal/store.ts'
 import { createScenePlanarReflectionStore } from '../../../sdk-core/src/scene/planarReflection/store.ts'
-import { createSceneLocalFogStore } from '../../../sdk-core/src/scene/fogSphere/store.ts'
+import { createSceneFogSphereStore } from '../../../sdk-core/src/scene/fogSphere/store.ts'
 import { createSceneCubeCaptureStore } from '../../../sdk-core/src/scene/cubeCapture/store.ts'
 import { createSceneDensityVolumeStore } from '../../../sdk-core/src/scene/densityVolume/store.ts'
 import { sparseVolumesReader } from '../modules/volumes/file/engine.ts'
@@ -66,7 +66,7 @@ type Inputs = {
 
 /** One light store per session, one of the objects voxelised into the fog's volume
  *  (`sceneVolumes`), one of the decals (`sceneDecals`) and one of the fog spheres
- *  (`sceneLocalFog`): the engine reads them and the
+ *  (`sceneFogSphere`): the engine reads them and the
  *  host writes them, with the page's own lights (`declare`) and those the
  *  source file carried declared before the engine: the `auto` view knows from its first frame
  *  that it has a source, and no engine prepares on an empty store that would then be pushed. A
@@ -105,7 +105,7 @@ async function sessionLights(
     importedLightIds,
     sceneVolumes: createSceneFogVolumeStore(),
     sceneDecals: createSceneDecalStore(),
-    sceneLocalFog: createSceneLocalFogStore(),
+    sceneFogSphere: createSceneFogSphereStore(),
     sceneCubeCapture: createSceneCubeCaptureStore(),
     scenePlanarReflection: createScenePlanarReflectionStore(),
     sceneDensityVolumes: createSceneDensityVolumeStore(),

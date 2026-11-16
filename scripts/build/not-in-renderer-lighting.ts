@@ -58,7 +58,7 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     // that holds a fog sphere: the volume, its lights, static and traced terms, voxelisation
     // and sun light pattern, the local volumes' plan, lists and sky term, and their programs. What
     // the lighting, the transparents, the sky, the water and the other modules bind whatever the fog
-    // does is no part of it (`lighting/fog/`, `frame/render/encodeFogVolume.ts`, `localFogGpu.ts`).
+    // does is no part of it (`lighting/fog/`, `frame/render/encodeFogVolume.ts`, `fogSphereGpu.ts`).
     name: 'the fog',
     under: ['sdk-browser/src/modules/fog/'],
     // Their row of the pass slots and what decides it, which the renderer reads while the code is
