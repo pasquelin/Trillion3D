@@ -8,7 +8,7 @@ import { edgeFactors, quarterRateDepth } from './patchWgsl.ts'
  * measured and the point where it is zero, the near plane, the pixels a unit subtends at depth one
  * per pixel an edge may span (`edgesPerUnit`), and whether the projection is perspective. The image's
  * own view is the visibility uniform's (`mainView`); a shadow map's is its projection's
- * (`../../lighting/shadows/vsm/tessellation/`): the kernels that cut and dice a patch are written
+ * (`./shadows/`): the kernels that cut and dice a patch are written
  * once over it.
  */
 export const TESS_VIEW = wgslStruct(

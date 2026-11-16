@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
-import * as D from './tessellation/domainWgsl.ts'
+import * as D from '../modules/displacement/domainWgsl.ts'
 
 type Domain = {
   pointDisplacement(

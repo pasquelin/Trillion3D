@@ -1,10 +1,10 @@
 import { wgslBlock, wgslFn, type WgslDecl } from '../../../../math/src/wgsl/decl.ts'
-import { MATERIAL_RANK_MASK } from '../types.ts'
+import { MATERIAL_RANK_MASK } from '../../visibility/types.ts'
 import {
   DISPLACEMENT_RECORD,
   DISPLACEMENT_WORDS,
 } from '../../materials/table/displacementRecord.ts'
-import { TESS_UNIFORM } from './uniform.ts'
+import { TESS_UNIFORM } from '../../visibility/tessellation/uniform.ts'
 import {
   ARG_LISTED,
   ARG_OCCLUDED,
@@ -16,7 +16,7 @@ import {
   OCCLUSION_MAIN,
   PATCH_WORDS,
   VISIBLE_LISTS,
-} from './contract.ts'
+} from '../../visibility/tessellation/contract.ts'
 import {
   PATTERN_WGSL,
   unpackCorner,

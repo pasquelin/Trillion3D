@@ -1,7 +1,7 @@
-import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
-import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
-import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
-import { TESS_DECLARATIONS as D } from '../../../../visibility/tessellation/bindings.ts'
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
+import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
+import { TESS_DECLARATIONS as D } from '../../../visibility/tessellation/bindings.ts'
 import {
   ARG_WINDOWS,
   OCCLUSION_POST,
@@ -12,17 +12,17 @@ import {
   WINDOW_POOL_AT,
   WINDOW_VIEW_AT,
   WINDOW_WORDS,
-} from '../../../../visibility/tessellation/contract.ts'
-import { TESS_STATE_WGSL, TESS_WORD4_WGSL } from '../../../../visibility/tessellation/queueWgsl.ts'
-import { DRAW_LIFT_WGSL, atlasTileWgsl } from '../../classic/atlas/atlasTileWgsl.ts'
-import { VSM_VIEW_LENS_WGSL } from '../invalidation/boxCullWgsl.ts'
-import { VSM_PROJECTION_DATA_WGSL } from '../projection/projectionDataWgsl.ts'
-import { VSM_RENDER_RECORD_WGSL, VSM_VIEW_WORDS_WGSL } from '../render/renderParamsWgsl.ts'
-import { VSM_RENDER_PAGE_ORIGIN_WGSL } from '../render/renderRasterWgsl.ts'
-import { VSM_PAGE_ADDRESS_WGSL } from '../pageTableWgsl.ts'
-import { VSM_CONSTANTS_WGSL } from '../constants.ts'
-import { vsmBindingsWgsl, type VsmBindingSpec } from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
+} from '../../../visibility/tessellation/contract.ts'
+import { TESS_STATE_WGSL, TESS_WORD4_WGSL } from '../queueWgsl.ts'
+import { DRAW_LIFT_WGSL, atlasTileWgsl } from '../../../lighting/shadows/classic/atlas/atlasTileWgsl.ts'
+import { VSM_VIEW_LENS_WGSL } from '../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
+import { VSM_PROJECTION_DATA_WGSL } from '../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
+import { VSM_RENDER_RECORD_WGSL, VSM_VIEW_WORDS_WGSL } from '../../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
+import { VSM_RENDER_PAGE_ORIGIN_WGSL } from '../../../lighting/shadows/vsm/render/renderRasterWgsl.ts'
+import { VSM_PAGE_ADDRESS_WGSL } from '../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import { VSM_CONSTANTS_WGSL } from '../../../lighting/shadows/vsm/constants.ts'
+import { vsmBindingsWgsl, type VsmBindingSpec } from '../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
 
 /**
  * THE WINDOWS OF A CHAIN (`WINDOW_WORDS`), as the kernels count them: a chain opens a window for each

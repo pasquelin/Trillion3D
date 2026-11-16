@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { unitOrZero } from '../../../../math/src/wgsl/inverseTranspose.ts'
-import { visTriangle } from '../visWords.ts'
-import { SEED_SPLIT_LIMIT, TABLE_SIZE } from './contract.ts'
+import { visTriangle } from '../../visibility/visWords.ts'
+import { SEED_SPLIT_LIMIT, TABLE_SIZE } from '../../visibility/tessellation/contract.ts'
 import { CHILDREN_WGSL, QUEUE_WGSL } from './queueWgsl.ts'
 import {
   BOX3,
@@ -16,7 +16,7 @@ import { CORNER_FACTORS_WGSL, TESS_VIEW, WORLD_SCALE_WGSL } from './viewWgsl.ts'
  * WHAT THE SPLITTING DOES WITH A PATCH, over a view (`TessView`): the patch placed on its triangle
  * (`patchShape`) — its three corners, and the box they span grown by the displacement along normals
  * in the cone the three make, which the view judges (`patchSight` for the image,
- * `../../lighting/shadows/vsm/tessellation/` for a shadow map) —, then, for a patch the view lets
+ * `./shadows/` for a shadow map) —, then, for a patch the view lets
  * through, the edge factors of its corners in the world (`patchFactors`, `settlePatch`): one pattern holds it and it
  * goes to the visible list as it is, or a factor past `TABLE_SIZE` cuts it by the pattern of its
  * factors over `TABLE_SIZE`, held to `SEED_SPLIT_LIMIT`, the children left for the next level

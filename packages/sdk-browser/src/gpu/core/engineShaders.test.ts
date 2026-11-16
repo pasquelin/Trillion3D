@@ -123,7 +123,7 @@ const HANDED_IN = new Set([
   'lighting/shadows/vsm/pageManagementPass.ts',
   'lighting/shadows/vsm/projection/projectionPipelines.ts',
   'lighting/shadows/vsm/render/renderPipes.ts',
-  'lighting/shadows/vsm/tessellation/shadowPrograms.ts',
+  'modules/displacement/shadows/shadowPrograms.ts',
   'modules/particles/gpu/particleStep.ts',
 ])
 

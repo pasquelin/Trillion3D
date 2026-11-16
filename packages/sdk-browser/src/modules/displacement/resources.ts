@@ -2,8 +2,8 @@ import type { DisplacementRecords } from '../../materials/table/displacementReco
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { arrayView } from '../../gpu/core/textureViews.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
-import { HIZ_LEVELS } from '../hiz/gpu/pyramidTexture.ts'
-import { PASS_ARG_WORDS, PASS_DISPATCH_WORDS, PATCH_WORDS, TABLE_DATA_WORD } from './contract.ts'
+import { HIZ_LEVELS } from '../../visibility/hiz/gpu/pyramidTexture.ts'
+import { PASS_ARG_WORDS, PASS_DISPATCH_WORDS, PATCH_WORDS, TABLE_DATA_WORD } from '../../visibility/tessellation/contract.ts'
 import { buildTessellationTable } from './table/build.ts'
 import {
   TESS_CHAINS,
@@ -11,7 +11,7 @@ import {
   fitCapacity,
   tessLayout,
   type TessellationCapacity,
-} from './uniform.ts'
+} from '../../visibility/tessellation/uniform.ts'
 
 /** The table, built the first time a displaced surface is drawn and kept for the session. */
 let table: ReturnType<typeof buildTessellationTable> | undefined
@@ -22,7 +22,7 @@ let table: ReturnType<typeof buildTessellationTable> | undefined
  * and the visible lists in the one storage buffer (`tessLayout`) — the table written once, the
  * records when the table's version moves (`follow`), the rest by the passes —; `dispatch`, the
  * workgroups the levels and the dicing are launched with, a buffer only the arguments' kernels write
- * and only the dispatches read; a uniform for each pass of the cut (`uniform.ts`); the buffer that
+ * and only the dispatches read; a uniform for each pass of the cut (`../../visibility/tessellation/uniform.ts`); the buffer that
  * keeps the patches the main pass's occlusion test hid for the post pass (`occluded`), a stand-in
  * of a patch's size until a pass tests against a pyramid, then as large as the queue; and what the
  * splitting binds where there is no pyramid to test against (`standIn`). `asked` is the capacity
@@ -91,7 +91,7 @@ function occludedStore(device: GPUDevice, capacity: number) {
  * and the visible lists in the one storage buffer (`tessLayout`) — the table written once, the
  * records when the table's version moves (`follow`), the rest by the passes —; `dispatch`, the
  * workgroups the levels and the dicing are launched with, a buffer only the arguments' kernels write
- * and only the dispatches read; a uniform for each chain (`uniform.ts`); the patches the main pass's
+ * and only the dispatches read; a uniform for each chain (`../../visibility/tessellation/uniform.ts`); the patches the main pass's
  * occlusion test hid (`occluded`); and what the splitting binds where there is no pyramid to test
  * against (`standIn`). `asked` is the capacity the settings name, the buffer's what the device lets
  * it be (`fitCapacity`).

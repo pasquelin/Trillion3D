@@ -1,7 +1,7 @@
-import { graphFrameWgsl } from '../shader/graphFrameWgsl.ts'
+import { graphFrameWgsl } from '../../visibility/shader/graphFrameWgsl.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { materialTableWgsl } from '../../materials/table/materialWgsl.ts'
-import { wpoGraphWgsl } from '../shader/wpoGraphWgsl.ts'
+import { wpoGraphWgsl } from '../../visibility/shader/wpoGraphWgsl.ts'
 import { NO_MASKS, type MaskSet } from '../../materials/graph/maskProgram.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
@@ -18,16 +18,16 @@ import {
   VIS_UNIFORMS_WGSL,
   maskKeepWgsl,
   normalAtlasWgsl,
-} from '../shader/pageWgsl.ts'
-import { PAGE_GEOMETRY_WGSL, PAGE_NORMAL_WGSL } from '../shader/pageGeometryWgsl.ts'
-import { PAGE_UV_OR_FIRST_WGSL, maskUvWgsl } from '../shader/pageUvSetWgsl.ts'
-import { FLAG_MASK } from '../types.ts'
-import { MODE_DEPTH, MODE_ID } from '../raster/contract.ts'
-import { RASTER_TRI_WGSL } from '../raster/triWgsl.ts'
-import { pixelOffset, visWorkDeclaration, visWriteWgsl } from '../raster/pixelWgsl.ts'
-import { visPageIndex, visTriangle } from '../visWords.ts'
-import { TESS_BINDINGS, TESS_DECLARATIONS as D } from './bindings.ts'
-import { ARG_VISIBLE, MAX_PATTERN_VERTICES, NEAR_CUT, NEAR_DROP } from './contract.ts'
+} from '../../visibility/shader/pageWgsl.ts'
+import { PAGE_GEOMETRY_WGSL, PAGE_NORMAL_WGSL } from '../../visibility/shader/pageGeometryWgsl.ts'
+import { PAGE_UV_OR_FIRST_WGSL, maskUvWgsl } from '../../visibility/shader/pageUvSetWgsl.ts'
+import { FLAG_MASK } from '../../visibility/types.ts'
+import { MODE_DEPTH, MODE_ID } from '../../visibility/raster/contract.ts'
+import { RASTER_TRI_WGSL } from '../../visibility/raster/triWgsl.ts'
+import { pixelOffset, visWorkDeclaration, visWriteWgsl } from '../../visibility/raster/pixelWgsl.ts'
+import { visPageIndex, visTriangle } from '../../visibility/visWords.ts'
+import { TESS_BINDINGS, TESS_DECLARATIONS as D } from '../../visibility/tessellation/bindings.ts'
+import { ARG_VISIBLE, MAX_PATTERN_VERTICES, NEAR_CUT, NEAR_DROP } from '../../visibility/tessellation/contract.ts'
 import { DICE_CUTOUT_WGSL, DICE_PATCH_WGSL } from './diceSetupWgsl.ts'
 import { displacedClip } from './domainWgsl.ts'
 import { PATTERN_WGSL } from './patchWgsl.ts'
@@ -37,7 +37,7 @@ import { MAIN_VIEW_WGSL } from './viewWgsl.ts'
 /**
  * The visibility write of a micro-triangle's pixel: covered when none of its three edge constants
  * is negative, the depth key of its plane there, the identifier of the SOURCE triangle — the pixel
- * is shaded from the triangle it was diced from (`../shader/prismWgsl.ts`) — under the rule both
+ * is shaded from the triangle it was diced from (`../../visibility/tessellation/prismWgsl.ts`) — under the rule both
  * rasters write by (`visWriteWgsl`). `RASTER_PIXEL_WGSL`'s without its cutout: a masked row's is
  * read at the vertices of its micro-triangles (`diceGroup`), where the pixels of one are all alike.
  */
@@ -87,7 +87,7 @@ var<workgroup> usable:array<u32,${MAX_PATTERN_VERTICES}>;
 
 /**
  * What the dicing's group (`diceKernelText`) takes of the raster it writes to, the image's visibility buffer
- * or a shadow map's pool (`../../lighting/shadows/vsm/tessellation/shadowDiceWgsl.ts`): the text of these WGSL
+ * or a shadow map's pool (`./shadows/shadowDiceWgsl.ts`): the text of these WGSL
  * functions, of fixed signature, which the program of a target declares beside the kernel —
  * - `diceCount(mode)`: the patches the entry point of `mode` dices; `dicePatchWord(mode, i)`: the word of the `tess` buffer
  *   the `i`-th of them lies at;
