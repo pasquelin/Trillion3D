@@ -13,7 +13,7 @@ the probes' light alone, at `screenProbeOcclusionIntensity`.
 It is a module, `ambientOcclusion`, on by default ([Modules](../modules.md)):
 `world.modules.set('ambientOcclusion', false)` draws it in no view — the ray-traced occlusion
 included —, fetches none of its code and gives back what the views held of it, the lighting
-applying none, the image `ambientOcclusion: false` draws. The module is a switch over the settings
+applying none, the image `ambientOcclusion: false` draws with the ray-traced occlusion off. The module is a switch over the settings
 below, never in their place: while it runs they decide as before, so a quality level or a saved
 scene that turns the occlusion off still turns it off; off, they stay as written and are read again
 when it is back on.

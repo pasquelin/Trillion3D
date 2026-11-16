@@ -509,18 +509,23 @@ before the module, and a saved scene, a quality level, the page or the editor th
 occlusion off still turns it off while the module runs. The gate is one record for the world's
 life, handed by reference to every session it opens (`EngineContext.ambientOcclusionGate`); one
 reader the row, the code and the lighting's keep of the scene trace share (`occlusionRuns`) reads
-it — off, the mode is `none` whatever the settings say, the ray-traced method's included; on, or
+it — off, nothing of it is drawn whatever the settings say, the ray-traced method's included; on, or
 in a session no world opened, the settings decide. No call is refused: the settings are
 declarations, kept as written while it is off and read again at its start. Off (`drawn` false), the
-row wants no image (`occlusionWanted`), so its code is never fetched; a code that arrived before
-draws no pass and tells the lighting none (`setAmbientOcclusion(0, 0)`), its stand-in bound in
-place of the texture — the pixel lit as with `ambientOcclusion: false` —, and the surface cache's
+row wants no image (`occlusionWanted`, its settings unread), so its code is never fetched; a code
+that arrived before returns at its head (`drawOff`) — no record of a view kept nor its settings
+read, a state a view still held given back — and tells the lighting none
+(`setAmbientOcclusion(0, 0)`), its stand-in bound in
+place of the texture — the pixel lit as `ambientOcclusion: false` lights it with the ray-traced
+occlusion off —, and the surface cache's
 lighting keeps no scene trace for its rays (`rayTracedAoTraced`). What the lighting reads of it
 whatever the module says stays the lighting's: the texture's format and its stand-in, its read and
 its application in the lit passes (`lighting/deferred/ambientOcclusionWgsl.ts`, `setup.ts`). The
 stop gives back at once, through the open session (`Engine.releasePassSlot`, the code's
 `releaseOcclusion`), each view's state — its textures, uniforms and bind groups, the horizon
-search's history — and its ray-traced method's uniforms, groups and denoiser history, retired with
+search's history —, its ray-traced method's uniforms, groups and denoiser history, and the hair
+strands' sky occlusion its code laid on the view (`releaseHairSkyAo`: their texture at the
+occlusion's size, its parameters and group), retired with
 the image that may still name them, asking an image where it held some; a view parked or let go
 gives back its own share (`PassSlotCode.releaseView`); a session opened after the stop is told so
 as it opens (`SlotLife.opened`); a world being disposed leaves it to its session's close. The
