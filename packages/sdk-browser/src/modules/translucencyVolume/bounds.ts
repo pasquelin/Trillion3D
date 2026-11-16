@@ -3,7 +3,7 @@ import { LIGHT_KIND, SCENE_LIGHT_FLOATS } from '../../../../sdk-core/src/scene/l
 import type { SimpleLights } from '../../../../sdk-core/src/scene/light/simpleLights.ts'
 import { DEG2RAD, QUARTER_PI } from '../../../../math/src/constants.ts'
 import type { TranslucencyVolumeValues } from '../../../../sdk-core/src/contracts/translucencyVolumeOptions.ts'
-import { TRANSLUCENCY_CASCADES } from './layout.ts'
+import { TRANSLUCENCY_CASCADES } from '../../lighting/translucency/layout.ts'
 
 /**
  * WHERE THE TWO CASCADES LIE, and which lights reach each: the volume follows the camera, a cube of cells that

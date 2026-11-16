@@ -10,7 +10,7 @@ import {
   TV_DEBUG_CULL_WGSL,
   TV_DEBUG_VISUALIZE_WGSL,
   debugGroups,
-} from './debugWgsl.ts'
+} from '../../lighting/translucency/debugWgsl.ts'
 
 test('the debug settings default to the reference', () => {
   const s = resolveSettings(TRANSLUCENCY_VOLUME_RULES, {})

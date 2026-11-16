@@ -106,7 +106,7 @@ const HANDED_IN = new Set([
   'lighting/surfaceCache/copy.ts',
   'lighting/surfaceCache/kernel.ts',
   'lighting/surfaceCache/lighting/kernels.ts',
-  'lighting/translucency/volumePrograms.ts',
+  'modules/translucencyVolume/volumePrograms.ts',
   'post/taa/analysisPipelines.ts',
   'post/taa/historyResolve.ts',
   'lighting/bounce/cache/cacheKernels.ts',

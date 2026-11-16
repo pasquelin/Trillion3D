@@ -180,9 +180,9 @@ export const VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS = 'Trillion3D volumetric lightma
  *  each scatters, the sum along each column (`../../../modules/fog/passes.ts`). */
 export const FOG_VOLUME_PASS = 'Trillion3D fog volume'
 /** The translucency lighting volume: the light of every light injected into the two cascades of cells around the camera, filtered
- *  and packed, which the see-through surfaces lit from it read (`../../../lighting/translucency/gpu.ts`). */
+ *  and packed, which the see-through surfaces lit from it read (`../../../modules/translucencyVolume/gpu.ts`). */
 export const TRANSLUCENCY_VOLUME_PASS = 'Trillion3D translucency volume'
-/** The debug view that draws a sphere for each cell of the volume, into the lit image (`../../../lighting/translucency/debugSpheres.ts`). */
+/** The debug view that draws a sphere for each cell of the volume, into the lit image (`../../../modules/translucencyVolume/debugSpheres.ts`). */
 export const TRANSLUCENCY_VOLUME_SPHERES_PASS = 'Trillion3D translucency volume spheres'
 /** The translucency global illumination volume: the cones of every cell of the view-fitted grid traced, filtered and integrated into the
  *  harmonics the see-through surfaces read their indirect light from (`../../../lighting/translucencyGi/gpu.ts`). */

@@ -6,7 +6,7 @@ import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { createGpuPeriodicReadback } from '../../gpu/core/periodicReadback.ts'
 import { DEBUG_COLORS, debugColor } from '../../diagnostic/see/debugLines.ts'
 import { FONT_CELLS } from '../../diagnostic/see/debugFont.ts'
-import type { PublishedVolume } from './gpu.ts'
+import type { PublishedVolume } from '../../modules/translucencyVolume/gpu.ts'
 import { createGpuLines, type GpuLines } from '../surfaceCache/sceneDebug/gpuLines.ts'
 import {
   DEBUG_BOXES_BINDING,

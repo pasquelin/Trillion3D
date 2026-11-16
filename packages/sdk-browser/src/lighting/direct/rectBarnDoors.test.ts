@@ -15,7 +15,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { LIGHT_KIND, LIGHT_KIND_MARKER } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { FOG_PROGRAMS } from '../../modules/fog/kit.fixture.ts'
-import { INJECT_PROGRAM } from '../translucency/injectWgsl.ts'
+import { INJECT_PROGRAM } from '../../modules/translucencyVolume/injectWgsl.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 type V = number[]
